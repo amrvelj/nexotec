@@ -35,6 +35,11 @@ from app.vehicle.services.configuration_vin_arrival import (
 from app.vehicle.services.configuration_vin_arrival import (
     find_record_for_configuration_vin as _find_record_for_configuration_vin,
 )
+from app.vehicle.services.configuration_vin_correction import (
+    ConfigurationVinCorrected,
+    correct_record_configuration_vin,
+    revert_record_configuration_vin_correction,
+)
 from app.vehicle.services.data_export import VehicleExporter
 from app.vehicle.services.host_configuration import BUILD as CONFIGURATION_MODE_BUILD
 from app.vehicle.services.host_configuration import RECORD as CONFIGURATION_MODE_RECORD
@@ -56,6 +61,7 @@ from app.vehicle.services.plate_lookup_cache import purge_expired_plate_lookups
 from app.vehicle.services.reconciliation_targets import (
     configuration_exists,
     configuration_has_record,
+    configuration_names_another_record,
     configuration_reference_check,
     configuration_untaken,
     configuration_vin_distinct_from,
@@ -749,6 +755,7 @@ __all__ = [
     "ConfigurationModeNotAllowedError",
     "ConfigurationPriceLine",
     "ConfigurationVinAssigned",
+    "ConfigurationVinCorrected",
     "CorrectedVehicleVin",
     "HostConfiguration",
     "NoCatalogueVariantError",
@@ -771,10 +778,12 @@ __all__ = [
     "configuration_exists",
     "configuration_has_record",
     "configuration_held_by_another_host",
+    "configuration_names_another_record",
     "configuration_reference_check",
     "configuration_untaken",
     "configuration_vin_distinct_from",
     "copy_configuration_for_host",
+    "correct_record_configuration_vin",
     "correct_vehicle_vin",
     "count_unapplied_stock_purchase_facts",
     "create_or_get_vehicle_mdm",
@@ -802,6 +811,7 @@ __all__ = [
     "resolve_merged_vehicle_id",
     "resolve_vehicle_mdm_by_chassis_number",
     "resolve_vehicle_mdm_by_vin",
+    "revert_record_configuration_vin_correction",
     "run_daily_plate_lookup_purge",
     "search_targets",
     "spec_block_as_dict",

@@ -31,5 +31,7 @@
   "outbox_drain_not_in_production": "In der Produktion stellt der Worker die Ereignisse selbst zu.",
   "own_mailbox_in_error": "Ihr eigenes Postfach kann im Moment nicht senden. Verbinden Sie es unter «Mein Postfach» neu.",
   "setup_checklist_item_missing": "Ein Punkt der Einrichtung fehlt: «{{item}}». Erledigen Sie ihn in der Verwaltung › Einrichtung.",
-  "field_withheld": "Dieses Feld wird ohne Preise gezeigt; danach wird weder sortiert noch gefiltert."
+  "field_withheld": "Dieses Feld wird ohne Preise gezeigt; danach wird weder sortiert noch gefiltert.",
+  "vin_already_in_stock": "Diese VIN ist bereits im Bestand als {{stockNumber}}.",
+  "vin_unchanged": "Das ist bereits die VIN dieses Fahrzeugs."
 }

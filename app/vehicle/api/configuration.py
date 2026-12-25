@@ -108,23 +108,30 @@ def _require_mode_write(
 
 
 def _refuse_identity_change(db: Session, config, body: ConfigurationUpdate) -> None:
-    """KAN-916 (ADR-242 (1), (4)): a configuration a workshop order or stay names is a car before
-    its VIN, known by its plate. The PATCH, whoever sends it, neither empties that plate (422
-    `configuration_plate_required`) nor writes a VIN on it (409 `configuration_vin_through_workshop`:
-    the VIN arrives through the workshop's own «VIN eintragen»). A changed plate is a plate."""
+    """KAN-916 (ADR-242 (1), (4)): a configuration a workshop order or stay names is a car the workshop
+    knows by its plate. The PATCH, whoever sends it, neither empties that plate (422
+    `configuration_plate_required`) nor writes its VIN: that arrives through the workshop's own «VIN
+    eintragen» (409 `configuration_vin_through_workshop`) and, once it is in, changes only through its
+    «VIN korrigieren», which takes the car's orders along (KAN-935, ruling 234; 409
+    `configuration_vin_corrected_in_workshop`). A changed plate is a plate."""
 
     fields = body.model_fields_set
     vin_written = "vin" in fields and (body.vin or None) != (config.vin or None)
     plate_emptied = "licence_plate" in fields and not (body.licence_plate or "").strip()
     if not (vin_written or plate_emptied) or not car_identity_kept_by_host(db, config.id):
         return
+    if vin_written and config.vin:
+        raise ConflictError(
+            "The VIN of this car was entered on a workshop order; it is corrected there with «VIN korrigieren».",
+            details={"reason": "configuration_vin_corrected_in_workshop", "field": "vin"},
+        )
     if vin_written:
         raise ConflictError(
             "This car is in the workshop without its VIN; its VIN is entered on the workshop order.",
             details={"reason": "configuration_vin_through_workshop", "field": "vin"},
         )
     raise UnprocessableEntityError(
-        "A car in the workshop without its VIN is known by its plate; the plate cannot be emptied.",
+        "The workshop knows this car by its plate; the plate cannot be emptied.",
         details={"reason": "configuration_plate_required", "field": "licencePlate"},
     )
 

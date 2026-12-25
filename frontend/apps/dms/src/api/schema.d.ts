@@ -7664,6 +7664,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/service-orders/{order_id}/vin-correction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Vin Correction
+         * @description KAN-935: what «VIN korrigieren» opens with — the VIN the car carries now and the other orders the
+         *     correction reaches, by order number, the list `shownOrderIds` sends back.
+         */
+        get: operations["get_vin_correction_v1_service_orders__order_id__vin_correction_get"];
+        put?: never;
+        /**
+         * Correct Vin
+         * @description KAN-935 (ruling 234) «VIN korrigieren»: a VIN typed wrong on the order — the car's orders, its stay,
+         *     its planner bookings and its mileages move to the car the corrected VIN names. While the car is in the
+         *     house and none of its orders is ready for billing.
+         */
+        post: operations["correct_vin_v1_service_orders__order_id__vin_correction_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/service-orders/{order_id}/vin/other-orders": {
         parameters: {
             query?: never;
@@ -23825,6 +23852,62 @@ export interface components {
             } | null;
             /** Versionnumber */
             versionNumber: number;
+        };
+        /**
+         * VinCorrectionCreate
+         * @description KAN-935 (ruling 234) «VIN korrigieren»: the car's right VIN (or a pre-1981 car's chassis number),
+         *     normalised and checked by Vehicle, and the reason, audited on every order that follows.
+         *     `alsoOrderIds` and `shownOrderIds` as in `VinEntry`, against `GET …/vin-correction`; `alsoOrderIds`
+         *     absent: the proposed ones follow.
+         */
+        VinCorrectionCreate: {
+            /** Alsoorderids */
+            alsoOrderIds?: string[] | null;
+            /** Newvin */
+            newVin: string;
+            /** Reason */
+            reason: string;
+            /** Shownorderids */
+            shownOrderIds?: string[] | null;
+        };
+        /**
+         * VinCorrectionOrderRead
+         * @description KAN-935: another order «VIN korrigieren» reaches. `alwaysFollows`: it names the car the VIN was
+         *     entered on. The others name the car that VIN really belongs to and are held by the same stay;
+         *     `proposed` ones were opened for the car in the house since. The ticked ids are what `alsoOrderIds`
+         *     sends; an unticked order is the other car's and is told apart from this one.
+         */
+        VinCorrectionOrderRead: {
+            /** Alwaysfollows */
+            alwaysFollows: boolean;
+            /** Contactlabel */
+            contactLabel: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Orderdate
+             * Format: date
+             */
+            orderDate: string;
+            /** Ordernumber */
+            orderNumber: string;
+            /** Proposed */
+            proposed: boolean;
+            state: components["schemas"]["ServiceOrderState"];
+        };
+        /**
+         * VinCorrectionRead
+         * @description KAN-935: what the dialog «VIN korrigieren» opens with. `vin` is null and `orders` empty where no
+         *     VIN was entered on the order (its car has none yet, or was chosen among the vehicles).
+         */
+        VinCorrectionRead: {
+            /** Orders */
+            orders: components["schemas"]["VinCorrectionOrderRead"][];
+            /** Vin */
+            vin?: string | null;
         };
         /**
          * VinEntry
@@ -43127,6 +43210,83 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["VinEntry"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_vin_correction_v1_service_orders__order_id__vin_correction_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VinCorrectionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_vin_v1_service_orders__order_id__vin_correction_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VinCorrectionCreate"];
             };
         };
         responses: {

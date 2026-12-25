@@ -15,6 +15,7 @@ from typing import Any
 
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     Date,
     ForeignKey,
     Index,
@@ -24,6 +25,7 @@ from sqlalchemy import (
     case,
     func,
     select,
+    text,
     type_coerce,
 )
 from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
@@ -47,8 +49,19 @@ class OdometerSource(str, enum.Enum):
     STOCK_PURCHASE = "stock_purchase"
 
 
+class ServiceStayMoment(str, enum.Enum):
+    """Which of a workshop stay's two mileages a reading is (KAN-935)."""
+
+    ARRIVAL = "arrival"
+    DEPARTURE = "departure"
+
+
 class VehicleOdometerReading(PrimaryKeyMixin, TimestampMixin, Base):
-    """Append-only. Current mileage is the most recent row BY reading_date,
+    """Append-only: a value is never changed or removed. Two things move a row to
+    another car's record: a merge, and «VIN korrigieren» on the workshop order
+    (KAN-935) — the reading was of the car in the house, recorded on the wrong one.
+
+    Current mileage is the most recent row BY reading_date,
     computed at read time (app.vehicle.services.odometer.current_mileage) —
     never cached on VehicleMdm, so there is nowhere for it to go stale.
 
@@ -58,10 +71,32 @@ class VehicleOdometerReading(PrimaryKeyMixin, TimestampMixin, Base):
     destroys the evidence at exactly the moment (a rolled-back odometer)
     the stakes are highest. implausible is computed once, at insert time,
     against whatever was current then, and stored — not recomputed on
-    every read, so it doesn't silently change if a later reading arrives.
+    every read, so it doesn't silently change if a later reading arrives. A
+    reading moved to the corrected car is judged once more, against that car.
+
+    `service_stay_id` and `service_stay_moment` (KAN-935) name the workshop stay a
+    «service visit» reading comes from, at most one row per stay and moment;
+    `service_stay_stated_at` is when the newest fact that placed it occurred, so an
+    older fact delivered late never moves it back. Null on every other reading and
+    on the ones recorded before KAN-935.
     """
 
     __tablename__ = "vehicle_odometer_reading"
+    __table_args__ = (
+        CheckConstraint(
+            "(service_stay_id IS NULL) = (service_stay_moment IS NULL)"
+            " AND (service_stay_id IS NULL) = (service_stay_stated_at IS NULL)",
+            name="ck_vehicle_odometer_reading_service_stay",
+        ),
+        Index(
+            "uq_vehicle_odometer_reading_service_stay",
+            "service_stay_id",
+            "service_stay_moment",
+            unique=True,
+            postgresql_where=text("service_stay_id IS NOT NULL"),
+            sqlite_where=text("service_stay_id IS NOT NULL"),
+        ),
+    )
 
     vehicle_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("vehicle_mdm.id"), nullable=False, index=True)
     value: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -71,6 +106,15 @@ class VehicleOdometerReading(PrimaryKeyMixin, TimestampMixin, Base):
     recording_tenant_id: Mapped[uuid.UUID] = mapped_column(
         GUID(), nullable=False, comment="Owned by the platform context (Dealership). No DB-level FK — reconciled nightly."
     )
+    service_stay_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(),
+        nullable=True,
+        comment="Owned by the aftersales context (ServiceStay.id). No DB-level FK; the stay may have ended in another.",
+    )
+    service_stay_moment: Mapped[ServiceStayMoment | None] = mapped_column(
+        StoredEnum(ServiceStayMoment, length=16), nullable=True
+    )
+    service_stay_stated_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
     vehicle: Mapped[VehicleMdm] = relationship()
 

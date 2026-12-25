@@ -1,0 +1,21 @@
+{
+  "open": "Correct VIN",
+  "title": "Correct VIN",
+  "submit": "Correct VIN",
+  "carNotHere": "The VIN is corrected while the car is in the house.",
+  "body": "The order, the stay, the planner bookings and the mileages move to the car with the new VIN. The car with the current VIN keeps what belongs to it.",
+  "current": "Current VIN:",
+  "newVin": "New VIN",
+  "missing": "Please enter the new VIN.",
+  "reason": "Reason",
+  "reasonMissing": "Please give a reason.",
+  "failed": "The VIN could not be corrected.",
+  "orders": {
+    "loading": "Loading the orders",
+    "loadError": "The other orders of this car could not be loaded.",
+    "follow": "These orders move too",
+    "choose": "Other orders in the same stay",
+    "chooseHint": "Tick what belongs to the car in the house. An unticked order belongs to the car with the current VIN.",
+    "apart": "Stays with the car with the current VIN and is separated from this order."
+  }
+}

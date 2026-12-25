@@ -57,6 +57,9 @@ export const REASON_PARAMS: Record<string, (details: Details, t: TFunction) => R
   // KAN-817: the orders that hold the car or are not ready, by their numbers.
   service_stay_order_not_ready_for_billing: (d) => ({ orderNumbers: orderNumbersText(d.orderNumbers) }),
   service_stay_held_by_other_order: (d) => ({ orderNumbers: orderNumbersText(d.orderNumbers) }),
+  // KAN-935: the orders that keep a VIN from being corrected; the VIN a correction left unfinished.
+  service_order_vin_correction_ready_for_billing: (d) => ({ orderNumbers: orderNumbersText(d.orderNumbers) }),
+  configuration_vin_correction_unfinished: (d) => ({ vin: String(d.vin ?? '—') }),
   // KAN-811: the people clocked on the job, named before a change (ruling 49, check 6).
   service_order_job_clocked_confirm: (d) => ({
     names: Array.isArray(d.people) ? d.people.map((p) => String((p as { label?: unknown }).label ?? '—')).join(', ') : '—',

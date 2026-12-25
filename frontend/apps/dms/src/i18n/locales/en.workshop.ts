@@ -5,13 +5,14 @@
 import ns_planner from './en/planner.json'
 import ns_serviceOrder__history from './en/serviceOrder.history.json'
 import ns_serviceOrder from './en/serviceOrder.json'
+import ns_serviceOrder__vinCorrection from './en/serviceOrder.vinCorrection.json'
 import ns_serviceOrderBilling from './en/serviceOrderBilling.json'
 import ns_serviceOrders from './en/serviceOrders.json'
 import ns_workshop from './en/workshop.json'
 
 const bundle = {
   planner: ns_planner,
-  serviceOrder: { ...ns_serviceOrder, history: ns_serviceOrder__history },
+  serviceOrder: { ...ns_serviceOrder, history: ns_serviceOrder__history, vinCorrection: ns_serviceOrder__vinCorrection },
   serviceOrderBilling: ns_serviceOrderBilling,
   serviceOrders: ns_serviceOrders,
   workshop: ns_workshop,
