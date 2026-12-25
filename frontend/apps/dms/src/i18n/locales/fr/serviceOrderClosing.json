@@ -45,6 +45,7 @@
     "beforeFail": "Avant le contrôle {{time}}",
     "typed": "Autre",
     "typedChosen": "Autre : {{time}}",
+    "reopen": "Rouvrir le choix",
     "wasOffered": "offert <duration>{{time}}</duration>",
     "wasCounted": "imputé <duration>{{time}}</duration>",
     "above": "Le temps imputé dépasse le temps offert.",

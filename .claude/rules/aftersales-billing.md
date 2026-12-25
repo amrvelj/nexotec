@@ -34,7 +34,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   (the clocks cut at the latest failed check), `offered`, `typed` — the minutes are worked out by the server, the two
   counted ones rounded up to **O17** `aftersales.billing_step_minutes` (quiet: exact; `billing_settings.py`, check 43).
   A choice locks the position's time (`refuse_time_locked` in `positions.change_position`, 409
-  `service_order_position_time_to_bill_chosen`) until reopened (`DELETE …/time-to-bill`); a clock correction reopens it
+  `service_order_position_time_to_bill_chosen`) until reopened (`DELETE …/time-to-bill`, «Wahl öffnen»); a clock correction reopens it
   in its own transaction (decision 81, `reopen_after_correction`, named in the correction's history row), and so does a
   yes taking over a changed line's figures (KAN-1005, `additions.take_over_on_yes`, `timeToBillReopened` in its history row). **More time clocked reopens it** (KAN-895, ruling 233; `services/bill_time_reopen.py`): a clock started on the
   position, or a running clock on it ended (his stop, his next start, «done», the customer's stop), sets the choice aside in
