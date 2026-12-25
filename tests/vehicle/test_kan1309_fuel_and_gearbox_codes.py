@@ -8,7 +8,7 @@ own steps against the test schema (the real `alembic upgrade heads` run is `scri
 
 - platform `9fb623c63efd` adds the canonical `fuel_type` value `gas` (Gas · Gaz · Gas · Gas), listed last;
 - vehicle `20e812c01588` seeds Anto's rows;
-- `scripts/resolve_mapped_mapping_gaps.py` closes the gaps stored before through `catalogue_admin.resolve_gap`,
+- `scripts/repair_mapped_mapping_gaps.py` (a dry run unless `--commit`) closes the gaps stored before through `catalogue_admin.resolve_gap`,
   filling the variants they left NULL.
 """
 
@@ -28,7 +28,7 @@ from app.vehicle.models.catalogue import ModelVariant
 from app.vehicle.models.provider import MappingGap, ProviderCodeMap
 from app.vehicle.services import catalogue_sync
 from app.vehicle.services.provider import resolve_provider_code
-from scripts.resolve_mapped_mapping_gaps import REASON, resolve_mapped_gaps
+from scripts.repair_mapped_mapping_gaps import REASON, render, run
 from tests.vehicle.test_provider_code_map_seed import _canonical_values, _seed_migration
 from tests.vehicle.test_vehicle_catalogue_sync import _seed_reference_list
 
@@ -215,24 +215,50 @@ def test_after_the_seed_a_new_etsi_dsg_car_is_a_hybrid_with_an_automatic_and_fil
         assert resolved is not None and resolved.value_code == value, (kind, group, code)
 
 
-@_postgres_only
-def test_the_cars_stored_before_are_filled_when_the_script_resolves_their_gaps(db_session):
+def _stored_before_the_seed(db_session) -> ModelVariant:
     _catalogue(db_session)
     before = _store_golf_etsi_dsg(db_session, "KAN1309-C")
     assert (before.fuel_type, before.transmission) == (None, None)
     _vehicle_migration().apply_data(db_session.connection())
     db_session.commit()
+    return before
 
-    resolved, refused = resolve_mapped_gaps(db_session, provider=PROVIDER)
 
-    assert (resolved, refused) == (2, 0)
+def _fuel_and_gearbox(db_session, variant: ModelVariant) -> tuple[str | None, str | None]:
     db_session.expire_all()
-    filled = db_session.get(ModelVariant, before.id)
-    assert (filled.fuel_type, filled.transmission) == ("hybrid", "automatic")
+    row = db_session.get(ModelVariant, variant.id)
+    return row.fuel_type, row.transmission
+
+
+@_postgres_only
+def test_the_scripts_dry_run_reports_what_it_would_resolve_and_writes_nothing(db_session):
+    before = _stored_before_the_seed(db_session)
+
+    report = run(db_session.get_bind(), provider=PROVIDER, commit=False)
+
+    assert {(r.vehicle_kind, r.code_group, r.provider_code, r.value_code, r.variants_filled) for r in report.resolved} == {
+        ("01", "fuel_type", "11", "hybrid", 1), ("01", "transmission", "2", "automatic", 1),
+    }
+    assert report.refused == []
+    assert render(PROVIDER, report, committed=False).startswith("DRY RUN — nothing written")
+    assert _fuel_and_gearbox(db_session, before) == (None, None)
+    assert {("01", "fuel_type", "11"), ("01", "transmission", "2")} <= _open_gaps(db_session)
+    assert db_session.scalars(select(AuditEvent).where(AuditEvent.entity_type == "vehicle_mapping_gap")).all() == []
+
+
+@_postgres_only
+def test_the_cars_stored_before_are_filled_when_the_script_resolves_their_gaps(db_session):
+    before = _stored_before_the_seed(db_session)
+
+    report = run(db_session.get_bind(), provider=PROVIDER, commit=True)
+
+    assert (len(report.resolved), len(report.refused)) == (2, 0)
+    assert _fuel_and_gearbox(db_session, before) == ("hybrid", "automatic")
     assert not {("01", "fuel_type", "11"), ("01", "transmission", "2")} & _open_gaps(db_session)
     audit = db_session.scalars(select(AuditEvent).where(AuditEvent.entity_type == "vehicle_mapping_gap")).all()
     assert {(a.action, a.actor_id, a.reason) for a in audit} == {("resolve", None, REASON)}
-    assert resolve_mapped_gaps(db_session, provider=PROVIDER) == (0, 0), "a second run resolves nothing"
+    again = run(db_session.get_bind(), provider=PROVIDER, commit=True)
+    assert (again.resolved, again.refused) == ([], []), "a second run resolves nothing"
 
 
 @_postgres_only

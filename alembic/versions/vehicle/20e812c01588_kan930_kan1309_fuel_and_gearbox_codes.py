@@ -28,7 +28,8 @@ What this does not do: resolve the open gaps or fill what they left NULL.
 That is the production resolve, `catalogue_admin.resolve_gap`, which fills the
 variants, the provider configurations built from them (never an advisor's
 value or a frozen snapshot) and the rest in one audited write — run after the
-deploy by `scripts/resolve_mapped_mapping_gaps.py --provider auto_i_dat`, or
+deploy by `scripts/repair_mapped_mapping_gaps.py --provider auto_i_dat --commit`
+(a dry run without `--commit`; README «One-time backfills after a deploy»), or
 gap by gap in the queue. A migration cannot call it (it imports no bounded
 context), and re-implementing its fill rules in SQL would be a second copy of
 them.

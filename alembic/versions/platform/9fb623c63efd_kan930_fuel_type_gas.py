@@ -15,6 +15,10 @@ already added by hand is left as it is. The value is listed **last**: a
 **Downgrade** removes the value only when this migration wrote it: a row with
 no `created_by` (a write through the API records its user). A `gas` an admin
 added by hand, before or after, stays.
+It does not look at what carries the code: a variant or configuration whose
+`fuel_type` is `gas` keeps it, a code the list no longer holds, until the
+vehicle chain is downgraded too (`20e812c01588` removes the mapping, never a
+value it gave).
 
 Revision ID: 9fb623c63efd
 Revises: a7d3c51e9f20
