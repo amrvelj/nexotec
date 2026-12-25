@@ -102,6 +102,8 @@ def _unit_price(price: Price | None) -> UnitPriceRead | None:
 
 
 _TIME_SHOWN = Decimal("0.01")
+# The workshop statuses of a car that is not in the house; a cancelled order whose car never came has none (KAN-950).
+_CAR_NOT_HERE = (None, WorkshopStatus.NOT_PLANNED, WorkshopStatus.PLANNED, WorkshopStatus.HANDED_OVER)
 
 
 def _answer_line(line: ServiceOrderJobAnswerLine) -> JobAnswerLineRead:
@@ -282,7 +284,7 @@ def summary(
         has_answerable_job=answerable,
         created_at=order.created_at,
         # KAN-813: the projection's, through the order's read-only expression.
-        workshop_status=order.workshop_status or WorkshopStatus.PLANNED,  # type: ignore[attr-defined]
+        workshop_status=order.workshop_status,  # type: ignore[attr-defined]
         drop_off_at=order.drop_off_at,
         pick_up_at=order.pick_up_at,
         no_show_refusal=no_show_refusal,
@@ -290,7 +292,7 @@ def summary(
         quality_check_failed=bool(order.quality_check_failed),  # type: ignore[attr-defined]
         # KAN-817 (check 41): a cancelled order whose car the projection still sees in the house.
         car_still_here=order.state is ServiceOrderState.CANCELLED
-        and order.workshop_status not in (None, WorkshopStatus.PLANNED, WorkshopStatus.HANDED_OVER),  # type: ignore[attr-defined]
+        and order.workshop_status not in _CAR_NOT_HERE,  # type: ignore[attr-defined]
         invoice_recipient=PartyRead(contact_id=order.invoice_recipient_contact_id, label=order.invoice_recipient_label),
         driver=(
             PartyRead(contact_id=order.driver_contact_id, label=order.driver_label or "")

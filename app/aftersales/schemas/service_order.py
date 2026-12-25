@@ -510,7 +510,8 @@ class ServiceOrderSummary(CamelModel):
     has_answerable_job: bool
     created_at: dt.datetime
     # KAN-813, criterion 5: worked out, read from its projection; no endpoint sets it.
-    workshop_status: WorkshopStatus = WorkshopStatus.PLANNED
+    # Null: a cancelled order whose car never came has no workshop status (KAN-950).
+    workshop_status: WorkshopStatus | None = None
     # KAN-812 (decision 12): the appointment, the order's own times.
     drop_off_at: dt.datetime | None = None
     pick_up_at: dt.datetime | None = None

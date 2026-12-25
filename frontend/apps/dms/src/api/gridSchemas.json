@@ -3773,6 +3773,10 @@
         ],
         "options": [
           {
+            "labelKey": "serviceOrder.workshopStatus.not_planned",
+            "value": "not_planned"
+          },
+          {
             "labelKey": "serviceOrder.workshopStatus.planned",
             "value": "planned"
           },

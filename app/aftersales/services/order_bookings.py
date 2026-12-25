@@ -34,7 +34,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from app.aftersales.models.order_planning import (
@@ -48,6 +48,10 @@ from app.planning.public import BookingRecord
 
 # The reference type an order's bookings carry in the planner.
 REFERENCE_TYPE = "aftersales.order"
+
+# The bookings that plan an order (KAN-950; Anto, 2026-12-25): its drop-off, or work on one of its
+# groups. The pick-up alone does not.
+PLANNING_KINDS = (OrderBookingKind.DROP_OFF, OrderBookingKind.WORK)
 
 
 @dataclass(frozen=True)
@@ -178,3 +182,20 @@ def bookings_of(db: Session, order_id: uuid.UUID, *, include_released: bool = Tr
 
 def booked(rows: Sequence[ServiceOrderBooking]) -> list[ServiceOrderBooking]:
     return [row for row in rows if row.status is OrderBookingStatus.BOOKED]
+
+
+def is_planned(db: Session, order_id: uuid.UUID) -> bool:
+    """Whether a live booking plans the order (`PLANNING_KINDS`). The booking is asked, never the
+    order's drop-off time: that stays on the order after «Nicht erschienen» or a release."""
+
+    return bool(
+        db.scalar(
+            select(
+                exists().where(
+                    ServiceOrderBooking.service_order_id == order_id,
+                    ServiceOrderBooking.status == OrderBookingStatus.BOOKED,
+                    ServiceOrderBooking.kind.in_(PLANNING_KINDS),
+                )
+            )
+        )
+    )
