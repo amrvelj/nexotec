@@ -98,7 +98,7 @@ describe('Stock detail — technical data (KAN-459, PRD-Stock FR-I-07 block 2)',
   it('shows the towing capacity «1\'600 kg» beside its label, and every stored figure formatted', async () => {
     backend()
     renderWithProviders(
-      <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} onRecordPurchase={vi.fn()} />,
+      <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />,
     )
 
     const block = await screen.findByTestId('configuration-technical-data')
@@ -124,7 +124,7 @@ describe('Stock detail — technical data (KAN-459, PRD-Stock FR-I-07 block 2)',
   it('renders an absent value as italic «Nicht angegeben», never zero or blank', async () => {
     backend()
     renderWithProviders(
-      <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} onRecordPurchase={vi.fn()} />,
+      <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />,
     )
 
     const block = await screen.findByTestId('configuration-technical-data')
@@ -136,7 +136,7 @@ describe('Stock detail — technical data (KAN-459, PRD-Stock FR-I-07 block 2)',
   it('keeps the commercial price group out of the technical block', async () => {
     backend()
     renderWithProviders(
-      <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} onRecordPurchase={vi.fn()} />,
+      <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />,
     )
 
     const block = await screen.findByTestId('configuration-technical-data')
@@ -148,7 +148,7 @@ describe('Stock detail — technical data (KAN-459, PRD-Stock FR-I-07 block 2)',
   it('puts the technical data straight after the hero band, before the commercial card (block 2)', async () => {
     backend()
     renderWithProviders(
-      <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} onRecordPurchase={vi.fn()} />,
+      <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />,
     )
 
     const block = await screen.findByTestId('configuration-technical-data')
@@ -160,7 +160,7 @@ describe('Stock detail — technical data (KAN-459, PRD-Stock FR-I-07 block 2)',
     await i18n.changeLanguage('fr')
     backend()
     renderWithProviders(
-      <DetailsTab item={ITEM} locale="fr-CH" onSaveField={vi.fn()} onReload={vi.fn()} onRecordPurchase={vi.fn()} />,
+      <DetailsTab item={ITEM} locale="fr-CH" onSaveField={vi.fn()} onReload={vi.fn()} />,
     )
 
     const block = await screen.findByTestId('configuration-technical-data')
@@ -175,7 +175,7 @@ describe('One technical section in every host (KAN-459 exit criterion 2)', () =>
     renderWithProviders(
       <>
         <div data-testid="stock">
-          <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} onRecordPurchase={vi.fn()} />
+          <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />
         </div>
         <div data-testid="vehicle-360">
           <SpecificationTab vehicleId="veh-1" />
@@ -210,7 +210,7 @@ describe('Stock detail — a configured car\'s name follows its configuration (K
     backend()
     const onSaveField = vi.fn()
     renderWithProviders(
-      <DetailsTab item={ITEM} locale="de-CH" onSaveField={onSaveField} onReload={vi.fn()} onRecordPurchase={vi.fn()} />,
+      <DetailsTab item={ITEM} locale="de-CH" onSaveField={onSaveField} onReload={vi.fn()} />,
     )
 
     await screen.findByTestId('configuration-technical-data')
@@ -231,7 +231,6 @@ describe('Stock detail — a configured car\'s name follows its configuration (K
         locale="de-CH"
         onSaveField={vi.fn()}
         onReload={vi.fn()}
-        onRecordPurchase={vi.fn()}
       />,
     )
 
@@ -262,7 +261,7 @@ describe('Stock detail — «Neu laden» of the catalogue details (KAN-211)', ()
       { method: 'POST', match: /^\/catalogue\/variants\/v1\/details\/reload$/, handler: () => reloaded },
     ])
     renderWithProviders(
-      <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} onRecordPurchase={vi.fn()} canReloadCatalogueDetails />,
+      <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} canReloadCatalogueDetails />,
     )
 
     await screen.findByTestId('configuration-technical-data')
@@ -281,7 +280,7 @@ describe('Stock detail — «Neu laden» of the catalogue details (KAN-211)', ()
   it('is not offered to anyone else', async () => {
     backend()
     renderWithProviders(
-      <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} onRecordPurchase={vi.fn()} />,
+      <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />,
     )
     await screen.findByTestId('configuration-technical-data')
     expect(screen.queryByRole('button', { name: i18n.t('stockDetail.configuration.reloadDetails') })).not.toBeInTheDocument()
@@ -296,7 +295,7 @@ describe('Stock detail — «Neu laden» of the catalogue details (KAN-211)', ()
       { method: 'POST', match: /^\/catalogue\/variants\/v1\/details\/reload$/, handler: () => status(503, { error: { code: 'provider_unavailable', message: 'down' } }) },
     ])
     renderWithProviders(
-      <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} onRecordPurchase={vi.fn()} canReloadCatalogueDetails />,
+      <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} canReloadCatalogueDetails />,
     )
     await screen.findByTestId('configuration-technical-data')
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.configuration.reloadDetails') }))
@@ -317,7 +316,7 @@ describe('Stock detail — «Energieetikette abrufen» (KAN-927)', () => {
       { method: 'POST', match: /^\/catalogue\/variants\/v1\/details\/energy-label\/reload$/, handler: () => answer },
     ])
     renderWithProviders(
-      <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} onRecordPurchase={vi.fn()} canReloadCatalogueDetails />,
+      <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} canReloadCatalogueDetails />,
     )
     return backend
   }
@@ -386,7 +385,7 @@ describe('Stock detail — «Energieetikette abrufen» (KAN-927)', () => {
   it('is not offered to anyone else', async () => {
     backend()
     renderWithProviders(
-      <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} onRecordPurchase={vi.fn()} />,
+      <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />,
     )
     await screen.findByTestId('configuration-technical-data')
     expect(screen.queryByRole('button', { name: i18n.t('stockDetail.configuration.energyLabelFetch') })).not.toBeInTheDocument()

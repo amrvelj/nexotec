@@ -6,7 +6,7 @@ import { installFakeBackend, status } from '../../../../test/fakeBackend'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { ApiError } from '../../../../api/client'
 import { BlockingConditionBanner } from './BlockingConditionBanner'
-import { RecordPurchaseDialog } from './RecordPurchaseDialog'
+import { CarPurchaseInPlace } from './CarPurchaseInPlace'
 import { pickSupplier, SUPPLIER, supplierSearchRoute } from '../../../../test/purchaseSupplier'
 import { needsSupplierRole, sellerRolesForType } from './supplierContact'
 import type { ContactRole } from '../../../../api/types'
@@ -34,11 +34,11 @@ function purchaseDateField(): HTMLInputElement {
   return screen.getByLabelText(i18n.t('stockDetail.purchase.fields.purchaseDate'), { exact: false }) as HTMLInputElement
 }
 
-describe('RecordPurchaseDialog — the default purchase date (KAN-358)', () => {
+describe('CarPurchaseInPlace — the default purchase date (KAN-358)', () => {
   it('is the Swiss calendar day at 00:30 in summer, not the UTC day before', () => {
     // 2026-10-14T22:30Z is 00:30 on 15 October in Zurich (CEST, UTC+2).
     vi.setSystemTime(new Date('2026-10-14T22:30:00Z'))
-    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={async () => {}} />)
+    renderWithProviders(<CarPurchaseInPlace onClose={() => {}} onSubmit={async () => {}} />)
 
     expect(purchaseDateField().value).toBe('2026-10-15')
   })
@@ -46,7 +46,7 @@ describe('RecordPurchaseDialog — the default purchase date (KAN-358)', () => {
   it('is the Swiss calendar day at 00:30 in winter', () => {
     // 2026-12-31T23:30Z is 00:30 on 1 January 2027 in Zurich (CET, UTC+1).
     vi.setSystemTime(new Date('2026-12-31T23:30:00Z'))
-    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={async () => {}} />)
+    renderWithProviders(<CarPurchaseInPlace onClose={() => {}} onSubmit={async () => {}} />)
 
     expect(purchaseDateField().value).toBe('2027-01-01')
   })
@@ -55,7 +55,7 @@ describe('RecordPurchaseDialog — the default purchase date (KAN-358)', () => {
 // KAN-437 — since KAN-376 a sales user reaches a stock item's detail and can
 // open «Einkauf erfassen», which their role may not write (KAN-430). The 403
 // is said in the UI language, never as the API's English text.
-describe('RecordPurchaseDialog — a refusal in the UI language (KAN-437)', () => {
+describe('CarPurchaseInPlace — a refusal in the UI language (KAN-437)', () => {
   afterEach(async () => {
     await i18n.changeLanguage('de')
   })
@@ -63,12 +63,12 @@ describe('RecordPurchaseDialog — a refusal in the UI language (KAN-437)', () =
   it('says a refused purchase in Italian, never in the API\'s English text', async () => {
     await i18n.changeLanguage('it')
     const refused = new ApiError(403, 'forbidden', "Not permitted to write 'stock_acquisition'.", null)
-    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={() => Promise.reject(refused)} />)
+    renderWithProviders(<CarPurchaseInPlace onClose={() => {}} onSubmit={() => Promise.reject(refused)} />)
 
     const field = (key: string) => screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t(key)) })
     await pickSupplier()
-    fireEvent.change(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), { target: { value: '18000' } })
-    fireEvent.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') }))
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePrice'), { target: { value: '18000' } })
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') }))
 
     expect((await screen.findByRole('alert')).textContent).toBe(i18n.t('apiRefusal.forbidden'))
     expect(screen.queryByText(/Not permitted/)).not.toBeInTheDocument()
@@ -78,7 +78,7 @@ describe('RecordPurchaseDialog — a refusal in the UI language (KAN-437)', () =
 // KAN-446 (ADR-045, FR-V-04) — a pipeline item is bought with its VIN: the
 // dialog asks for it, holds the booking back without it, sends it, and says a
 // refused VIN in the UI language.
-describe('RecordPurchaseDialog — a pipeline item is bought with its VIN (KAN-446)', () => {
+describe('CarPurchaseInPlace — a pipeline item is bought with its VIN (KAN-446)', () => {
   afterEach(async () => {
     await i18n.changeLanguage('de')
   })
@@ -86,13 +86,13 @@ describe('RecordPurchaseDialog — a pipeline item is bought with its VIN (KAN-4
   const field = (key: string) => screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t(key)) })
   const fillPurchase = async () => {
     await pickSupplier()
-    fireEvent.change(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), { target: { value: '8000' } })
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePrice'), { target: { value: '8000' } })
   }
-  const submitButton = () => screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') })
+  const submitButton = () => screen.getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') })
 
   it('an empty form submits, names the VIN, supplier and price, and sends nothing (KAN-847)', async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined)
-    renderWithProviders(<RecordPurchaseDialog opened requiresVin onClose={() => {}} onSubmit={onSubmit} />)
+    renderWithProviders(<CarPurchaseInPlace requiresVin onClose={() => {}} onSubmit={onSubmit} />)
 
     expect(submitButton()).toBeEnabled()
     fireEvent.click(submitButton())
@@ -104,14 +104,14 @@ describe('RecordPurchaseDialog — a pipeline item is bought with its VIN (KAN-4
   })
 
   it('asks for no VIN for an item already in stock', () => {
-    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={async () => {}} />)
+    renderWithProviders(<CarPurchaseInPlace onClose={() => {}} onSubmit={async () => {}} />)
 
     expect(screen.queryByRole('textbox', { name: (n) => n.startsWith(i18n.t('stockDetail.purchase.fields.vin')) })).toBeNull()
   })
 
   it('holds the booking back until the VIN is entered, then sends it', async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined)
-    renderWithProviders(<RecordPurchaseDialog opened requiresVin onClose={() => {}} onSubmit={onSubmit} />)
+    renderWithProviders(<CarPurchaseInPlace requiresVin onClose={() => {}} onSubmit={onSubmit} />)
 
     await fillPurchase()
     // KAN-847: the submit is never held back; without the VIN it says so and sends nothing.
@@ -134,7 +134,7 @@ describe('RecordPurchaseDialog — a pipeline item is bought with its VIN (KAN-4
     await i18n.changeLanguage('fr')
     const status = reason === 'vin_already_in_stock' ? 409 : 422
     const refused = new ApiError(status, 'refused', 'English text for logs only.', { reason, ...extra })
-    renderWithProviders(<RecordPurchaseDialog opened requiresVin onClose={() => {}} onSubmit={() => Promise.reject(refused)} />)
+    renderWithProviders(<CarPurchaseInPlace requiresVin onClose={() => {}} onSubmit={() => Promise.reject(refused)} />)
 
     await fillPurchase()
     fireEvent.change(field('stockDetail.purchase.fields.vin'), { target: { value: 'WVWZZZ1KZAW004461' } })
@@ -159,7 +159,7 @@ describe('RecordPurchaseDialog — a pipeline item is bought with its VIN (KAN-4
       supplierSearchRoute(),
       { method: 'GET', match: /^\/configurations\/cfg-1$/, handler: () => configurationRead({ vin: '1130101234567', firstRegistrationDate: '1975-04-01' }) },
     ])
-    renderWithProviders(<RecordPurchaseDialog opened requiresVin configurationId="cfg-1" onClose={() => {}} onSubmit={onSubmit} />)
+    renderWithProviders(<CarPurchaseInPlace requiresVin configurationId="cfg-1" onClose={() => {}} onSubmit={onSubmit} />)
 
     await vi.waitFor(() => expect((field('stockDetail.purchase.fields.vin') as HTMLInputElement).value).toBe('1130101234567'))
     await fillPurchase()
@@ -175,7 +175,7 @@ describe('RecordPurchaseDialog — a pipeline item is bought with its VIN (KAN-4
     const refused = new ApiError(422, 'unprocessable_entity', 'Request validation failed.', {
       errors: [{ type: 'value_error', loc: ['body', 'vin'], msg: 'Value error, not a VIN' }],
     })
-    renderWithProviders(<RecordPurchaseDialog opened requiresVin onClose={() => {}} onSubmit={() => Promise.reject(refused)} />)
+    renderWithProviders(<CarPurchaseInPlace requiresVin onClose={() => {}} onSubmit={() => Promise.reject(refused)} />)
 
     await fillPurchase()
     fireEvent.change(field('stockDetail.purchase.fields.vin'), { target: { value: 'WVWZZZ1KZAW004461' } })
@@ -188,16 +188,16 @@ describe('RecordPurchaseDialog — a pipeline item is bought with its VIN (KAN-4
 // KAN-920 — «ABC» raised no message and «-500» silently became CHF 0.00. The
 // dialog checks the VIN and the price as the server does, with a message at
 // the field, and sends nothing until they hold.
-describe('RecordPurchaseDialog — the VIN and the price are checked at the field (KAN-920)', () => {
+describe('CarPurchaseInPlace — the VIN and the price are checked at the field (KAN-920)', () => {
   const field = (key: string) => screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t(key)) })
-  const submitButton = () => screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') })
+  const submitButton = () => screen.getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') })
 
   it.each(['ABC', 'WVWZZZ1KZAW00446O', '1130101234567'])('says at the field that %s is no VIN and sends nothing', async (typed) => {
     const onSubmit = vi.fn().mockResolvedValue(undefined)
-    renderWithProviders(<RecordPurchaseDialog opened requiresVin onClose={() => {}} onSubmit={onSubmit} />)
+    renderWithProviders(<CarPurchaseInPlace requiresVin onClose={() => {}} onSubmit={onSubmit} />)
 
     await pickSupplier()
-    fireEvent.change(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), { target: { value: '8000' } })
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePrice'), { target: { value: '8000' } })
     fireEvent.change(field('stockDetail.purchase.fields.vin'), { target: { value: typed } })
     fireEvent.click(submitButton())
 
@@ -207,10 +207,10 @@ describe('RecordPurchaseDialog — the VIN and the price are checked at the fiel
 
   it.each(['-500', '0'])('says at the field that a price of %s is not above zero, keeps it as typed and sends nothing', async (typed) => {
     const onSubmit = vi.fn().mockResolvedValue(undefined)
-    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={onSubmit} />)
+    renderWithProviders(<CarPurchaseInPlace onClose={() => {}} onSubmit={onSubmit} />)
 
     await pickSupplier()
-    const price = field('stockDetail.purchase.fields.purchasePriceFromOtherSeller') as HTMLInputElement
+    const price = field('stockDetail.purchase.fields.purchasePrice') as HTMLInputElement
     fireEvent.change(price, { target: { value: typed } })
     fireEvent.blur(price)
     fireEvent.click(submitButton())
@@ -223,10 +223,10 @@ describe('RecordPurchaseDialog — the VIN and the price are checked at the fiel
 
   it('sends the «Nebenkosten» as a decimal string, and none when left empty', async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined)
-    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={onSubmit} />)
+    renderWithProviders(<CarPurchaseInPlace onClose={() => {}} onSubmit={onSubmit} />)
 
     await pickSupplier()
-    fireEvent.change(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), { target: { value: '8000' } })
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePrice'), { target: { value: '8000' } })
     fireEvent.change(field('stockDetail.purchase.fields.additionalCosts'), { target: { value: '650' } })
     fireEvent.click(submitButton())
 
@@ -236,10 +236,10 @@ describe('RecordPurchaseDialog — the VIN and the price are checked at the fiel
 
   it('refuses negative «Nebenkosten» at the field', async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined)
-    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={onSubmit} />)
+    renderWithProviders(<CarPurchaseInPlace onClose={() => {}} onSubmit={onSubmit} />)
 
     await pickSupplier()
-    fireEvent.change(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), { target: { value: '8000' } })
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePrice'), { target: { value: '8000' } })
     fireEvent.change(field('stockDetail.purchase.fields.additionalCosts'), { target: { value: '-50' } })
     fireEvent.click(submitButton())
 
@@ -251,16 +251,16 @@ describe('RecordPurchaseDialog — the VIN and the price are checked at the fiel
 // KAN-920 (Anto, 2026-12-03, Q1) — a purchase price more than 3× or less than
 // ⅓ of the list price (with none: outside CHF 500 – 1'000'000) is asked
 // about; the dealer can always save it.
-describe('RecordPurchaseDialog — an implausible price asks for confirmation (KAN-920)', () => {
+describe('CarPurchaseInPlace — an implausible price asks for confirmation (KAN-920)', () => {
   const field = (key: string) => screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t(key)) })
-  const submitButton = () => screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') })
+  const submitButton = () => screen.getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') })
 
   it('asks about a price far above the list price; «Zurück» sends nothing, «Trotzdem speichern» sends it', async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined)
-    renderWithProviders(<RecordPurchaseDialog opened listPrice="25000.00" onClose={() => {}} onSubmit={onSubmit} />)
+    renderWithProviders(<CarPurchaseInPlace listPrice="25000.00" onClose={() => {}} onSubmit={onSubmit} />)
 
     await pickSupplier()
-    fireEvent.change(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), { target: { value: '5490055900' } })
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePrice'), { target: { value: '5490055900' } })
     fireEvent.click(submitButton())
 
     const question = await screen.findByTestId('price-check')
@@ -279,10 +279,10 @@ describe('RecordPurchaseDialog — an implausible price asks for confirmation (K
   })
 
   it('without a list price, asks about a price below CHF 500', async () => {
-    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={async () => {}} />)
+    renderWithProviders(<CarPurchaseInPlace onClose={() => {}} onSubmit={async () => {}} />)
 
     await pickSupplier()
-    fireEvent.change(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), { target: { value: '120' } })
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePrice'), { target: { value: '120' } })
     fireEvent.click(submitButton())
 
     expect((await screen.findByTestId('price-check')).textContent).toBe(
@@ -292,10 +292,10 @@ describe('RecordPurchaseDialog — an implausible price asks for confirmation (K
 
   it('asks nothing about a price within a third and three times the list price', async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined)
-    renderWithProviders(<RecordPurchaseDialog opened listPrice="25000.00" onClose={() => {}} onSubmit={onSubmit} />)
+    renderWithProviders(<CarPurchaseInPlace listPrice="25000.00" onClose={() => {}} onSubmit={onSubmit} />)
 
     await pickSupplier()
-    fireEvent.change(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), { target: { value: '9000' } })
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePrice'), { target: { value: '9000' } })
     fireEvent.click(submitButton())
 
     await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
@@ -304,9 +304,9 @@ describe('RecordPurchaseDialog — an implausible price asks for confirmation (K
 })
 
 // KAN-920 — the supplier picker opened with «Keine Treffer» before anything was typed.
-describe('RecordPurchaseDialog — the supplier picker asks for a search term first (KAN-920)', () => {
+describe('CarPurchaseInPlace — the supplier picker asks for a search term first (KAN-920)', () => {
   it('says «Suchbegriff eingeben», not «Keine Treffer», before a search', async () => {
-    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={async () => {}} />)
+    renderWithProviders(<CarPurchaseInPlace onClose={() => {}} onSubmit={async () => {}} />)
 
     fireEvent.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.supplier.search') }))
 
@@ -343,18 +343,18 @@ describe('BlockingConditionBanner — in the UI language (KAN-437)', () => {
 
 // KAN-465 (PRD-Stock: supplier = reference + label; Anto, 2026-11-21, option
 // A) — the supplier is a contact picked with the contact search, never typed.
-describe('RecordPurchaseDialog — the supplier is a contact picked by search (KAN-465)', () => {
+describe('CarPurchaseInPlace — the supplier is a contact picked by search (KAN-465)', () => {
   const field = (key: string) => screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t(key)) })
-  const submitButton = () => screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') })
+  const submitButton = () => screen.getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') })
   const vatBox = () => screen.getByRole('checkbox', { name: i18n.t('stockDetail.purchase.fields.supplierIsVatRegistered') }) as HTMLInputElement
 
   it('has no free-text supplier field: it searches contacts and sends the picked contact', async () => {
     const backend = installFakeBackend([supplierSearchRoute()])
     const onSubmit = vi.fn().mockResolvedValue(undefined)
-    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={onSubmit} />)
+    renderWithProviders(<CarPurchaseInPlace onClose={() => {}} onSubmit={onSubmit} />)
 
     expect(screen.queryByRole('textbox', { name: (n) => n === i18n.t('stockDetail.purchase.fields.supplierName') })).toBeNull()
-    fireEvent.change(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), { target: { value: '8000' } })
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePrice'), { target: { value: '8000' } })
     // KAN-847: without a supplier the submit says so and sends nothing.
     fireEvent.click(submitButton())
     expect(await screen.findByText(i18n.t('stockDetail.purchase.missing.supplier'))).toBeInTheDocument()
@@ -374,7 +374,7 @@ describe('RecordPurchaseDialog — the supplier is a contact picked by search (K
   it('prefills «MWST-pflichtig» from a contact whose VAT status is confirmed, and says an override', async () => {
     const amag = { ...SUPPLIER, id: 'c-amag', contactNumber: 'K-0466', contactType: 'business' as const, companyName: 'AMAG', firstName: null, lastName: null, vatRegistered: true, vatStatusConfirmed: true }
     installFakeBackend([supplierSearchRoute([amag])])
-    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={async () => {}} />)
+    renderWithProviders(<CarPurchaseInPlace onClose={() => {}} onSubmit={async () => {}} />)
 
     fireEvent.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.supplier.search') }))
     fireEvent.change(await screen.findByRole('textbox', { name: i18n.t('stockDetail.purchase.supplier.search') }), { target: { value: 'AMAG' } })
@@ -393,11 +393,11 @@ describe('RecordPurchaseDialog — the supplier is a contact picked by search (K
       { method: 'PATCH', match: /^\/contacts\/[^/]+$/, handler: () => ({ ...customerOnly, roles: ['customer', 'supplier'], version: 4 }) },
     ])
     const onSubmit = vi.fn().mockResolvedValue(undefined)
-    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={onSubmit} />)
+    renderWithProviders(<CarPurchaseInPlace onClose={() => {}} onSubmit={onSubmit} />)
 
     await pickSupplier(customerOnly)
     expect(screen.getByText(i18n.t('stockDetail.purchase.supplier.roleWillBeAdded'))).toBeInTheDocument()
-    fireEvent.change(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), { target: { value: '8000' } })
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePrice'), { target: { value: '8000' } })
     fireEvent.click(submitButton())
 
     await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
@@ -424,10 +424,10 @@ describe('RecordPurchaseDialog — the supplier is a contact picked by search (K
       },
     ])
     const onSubmit = vi.fn().mockResolvedValue(undefined)
-    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={onSubmit} />)
+    renderWithProviders(<CarPurchaseInPlace onClose={() => {}} onSubmit={onSubmit} />)
 
     await pickSupplier(customerOnly)
-    fireEvent.change(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), { target: { value: '8000' } })
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePrice'), { target: { value: '8000' } })
     fireEvent.click(submitButton())
     expect((await screen.findByRole('alert')).textContent).toBe(i18n.t('apiRefusal.staleVersion'))
     expect(onSubmit).not.toHaveBeenCalled()
@@ -442,7 +442,7 @@ describe('RecordPurchaseDialog — the supplier is a contact picked by search (K
     const confirmed = { ...SUPPLIER, id: 'c-1', contactNumber: 'K-0001', lastName: 'Eins', vatRegistered: true, vatStatusConfirmed: true }
     const unknown = { ...SUPPLIER, id: 'c-2', contactNumber: 'K-0002', contactType: 'business' as const, companyName: 'Zwei AG', firstName: null, lastName: 'Zwei' }
     installFakeBackend([supplierSearchRoute([confirmed, unknown])])
-    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={async () => {}} />)
+    renderWithProviders(<CarPurchaseInPlace onClose={() => {}} onSubmit={async () => {}} />)
 
     await pickSupplier(confirmed)
     expect(vatBox().checked).toBe(true)
@@ -456,7 +456,7 @@ describe('RecordPurchaseDialog — the supplier is a contact picked by search (K
     // Staging, 7.12.2026: «Test Lieferant AG» created as MwSt-pflichtig, status not confirmed.
     const created = { ...SUPPLIER, id: 'c-1066', contactNumber: 'K-0005', contactType: 'business' as const, companyName: 'Test Lieferant AG', firstName: null, lastName: null, vatRegistered: true, vatStatusConfirmed: false }
     installFakeBackend([supplierSearchRoute([created])])
-    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={async () => {}} />)
+    renderWithProviders(<CarPurchaseInPlace onClose={() => {}} onSubmit={async () => {}} />)
 
     await pickSupplier(created)
 
@@ -469,7 +469,7 @@ describe('RecordPurchaseDialog — the supplier is a contact picked by search (K
   it('keeps the plain note for an unconfirmed private person, who is not VAT-registered (KAN-1066)', async () => {
     const person = { ...SUPPLIER, id: 'c-person', contactNumber: 'K-0006', contactType: 'individual' as const, vatRegistered: false, vatStatusConfirmed: false }
     installFakeBackend([supplierSearchRoute([person])])
-    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={async () => {}} />)
+    renderWithProviders(<CarPurchaseInPlace onClose={() => {}} onSubmit={async () => {}} />)
 
     await pickSupplier(person)
 
@@ -480,7 +480,7 @@ describe('RecordPurchaseDialog — the supplier is a contact picked by search (K
 
   it("preselects the trade-in's contact as the supplier, which the user can change (KAN-820)", async () => {
     installFakeBackend([{ method: 'GET', match: /^\/contacts\/c-trade$/, handler: () => ({ ...SUPPLIER, id: 'c-trade', firstName: 'Anna', lastName: 'Keller' }) }])
-    renderWithProviders(<RecordPurchaseDialog opened preselectedSupplierId="c-trade" preselectedFromTradeIn onClose={() => {}} onSubmit={async () => {}} />)
+    renderWithProviders(<CarPurchaseInPlace preselectedSupplierId="c-trade" preselectedFromTradeIn onClose={() => {}} onSubmit={async () => {}} />)
 
     await waitFor(() => expect(screen.getByTestId('purchase-supplier').textContent).toContain('Anna Keller'))
     fireEvent.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.supplier.change') }))
@@ -493,7 +493,7 @@ describe('RecordPurchaseDialog — the supplier is a contact picked by search (K
 
   it("preselects an ordered car's supplier (KAN-1265 PR 9a-2), with no «übernehmen» after «Ändern»", async () => {
     installFakeBackend([{ method: 'GET', match: /^\/contacts\/c-amag$/, handler: () => ({ ...SUPPLIER, id: 'c-amag', contactType: 'business', companyName: 'AMAG Import AG' }) }])
-    renderWithProviders(<RecordPurchaseDialog opened preselectedSupplierId="c-amag" onClose={() => {}} onSubmit={async () => {}} />)
+    renderWithProviders(<CarPurchaseInPlace preselectedSupplierId="c-amag" onClose={() => {}} onSubmit={async () => {}} />)
 
     await waitFor(() => expect(screen.getByTestId('purchase-supplier').textContent).toContain('AMAG Import AG'))
     fireEvent.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.supplier.change') }))
@@ -503,7 +503,7 @@ describe('RecordPurchaseDialog — the supplier is a contact picked by search (K
 
   it('preselects nothing on a car that is not a trade-in (the picker contract)', async () => {
     installFakeBackend([])
-    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={async () => {}} />)
+    renderWithProviders(<CarPurchaseInPlace onClose={() => {}} onSubmit={async () => {}} />)
 
     expect(await screen.findByRole('button', { name: i18n.t('stockDetail.purchase.supplier.search') })).toBeInTheDocument()
     expect(screen.queryByTestId('purchase-supplier')).toBeNull()
@@ -512,10 +512,10 @@ describe('RecordPurchaseDialog — the supplier is a contact picked by search (K
 
 // KAN-1262 (ADR-380 (4); Anto, 2026-12-10): a private seller in a normal
 // purchase stays a plain contact — never given, never offered the supplier role.
-describe('RecordPurchaseDialog — a private seller stays a plain contact (KAN-1262)', () => {
-  const submitButton = () => screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') })
+describe('CarPurchaseInPlace — a private seller stays a plain contact (KAN-1262)', () => {
+  const submitButton = () => screen.getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') })
   const priceField = () =>
-    screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t('stockDetail.purchase.fields.purchasePriceFromOtherSeller')) })
+    screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t('stockDetail.purchase.fields.purchasePrice')) })
 
   it.each([
     ['no role', [] as ContactRole[]],
@@ -524,7 +524,7 @@ describe('RecordPurchaseDialog — a private seller stays a plain contact (KAN-1
     const graf = { ...SUPPLIER, id: 'c-graf', contactNumber: 'K-1262', firstName: 'Peter', lastName: 'Graf', roles }
     const backend = installFakeBackend([supplierSearchRoute([graf])])
     const onSubmit = vi.fn().mockResolvedValue(undefined)
-    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={onSubmit} />)
+    renderWithProviders(<CarPurchaseInPlace onClose={() => {}} onSubmit={onSubmit} />)
 
     await pickSupplier(graf)
     expect(screen.getByTestId('purchase-supplier').textContent).toContain(
@@ -543,7 +543,7 @@ describe('RecordPurchaseDialog — a private seller stays a plain contact (KAN-1
     const graf = { ...SUPPLIER, id: 'c-graf', contactNumber: 'K-1262', firstName: 'Peter', lastName: 'Graf', roles: [] }
     const aarau = { ...SUPPLIER, id: 'c-aarau', contactNumber: 'K-1263', contactType: 'business' as const, companyName: 'Auto Zentrum Aarau AG', firstName: null, lastName: 'Graf' }
     installFakeBackend([supplierSearchRoute([aarau, graf])])
-    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={async () => {}} />)
+    renderWithProviders(<CarPurchaseInPlace onClose={() => {}} onSubmit={async () => {}} />)
 
     fireEvent.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.supplier.search') }))
     fireEvent.change(await screen.findByRole('textbox', { name: i18n.t('stockDetail.purchase.supplier.search') }), { target: { value: 'Graf' } })
@@ -558,7 +558,7 @@ describe('RecordPurchaseDialog — a private seller stays a plain contact (KAN-1
     const anna = { ...SUPPLIER, id: 'c-trade', firstName: 'Anna', lastName: 'Keller', roles: ['customer' as const] }
     const backend = installFakeBackend([{ method: 'GET', match: /^\/contacts\/c-trade$/, handler: () => anna }])
     const onSubmit = vi.fn().mockResolvedValue(undefined)
-    renderWithProviders(<RecordPurchaseDialog opened preselectedSupplierId="c-trade" preselectedFromTradeIn onClose={() => {}} onSubmit={onSubmit} />)
+    renderWithProviders(<CarPurchaseInPlace preselectedSupplierId="c-trade" preselectedFromTradeIn onClose={() => {}} onSubmit={onSubmit} />)
 
     await waitFor(() => expect(screen.getByTestId('purchase-supplier').textContent).toContain('Anna Keller (privat)'))
     fireEvent.change(priceField(), { target: { value: '8000' } })
@@ -588,39 +588,63 @@ describe('RecordPurchaseDialog — a private seller stays a plain contact (KAN-1
 
 // KAN-1261 (ADR-380 (3); Anto, 2026-12-10): from a supplier who charges VAT the
 // price is typed without VAT, so the field says which number it wants, and the
-// label follows «Lieferant ist MWST-pflichtig» at once.
-describe('RecordPurchaseDialog — the price says whether it is with or without VAT (KAN-1261)', () => {
+// label follows «Lieferant ist MWST-pflichtig» at once — in the board's words
+// since KAN-1265 PR 10.
+describe('CarPurchaseInPlace — the price says whether it is with or without VAT (KAN-1261)', () => {
   afterEach(async () => {
     await i18n.changeLanguage('de')
   })
 
   const priceLabelled = (key: string) =>
     screen.queryByRole('textbox', { name: (n) => n.startsWith(i18n.t(`stockDetail.purchase.fields.${key}`)) })
+  // The price field's label as drawn, without the required mark: the board's labels share a start.
+  const priceLabel = () =>
+    (document.querySelector('input[data-purchase-field="purchasePrice"]') as HTMLInputElement).labels![0].textContent!.replace(/\s*\*\s*$/, '')
+  const label = (key: string) => i18n.t(`stockDetail.purchase.fields.${key}`)
+  const tick = () => screen.getByRole('checkbox', { name: (n) => n.startsWith(i18n.t('stockDetail.purchase.fields.supplierIsVatRegistered')) })
 
-  it.each(['de', 'fr', 'it', 'en'])('reads «paid» unticked and «without VAT» ticked, back and forth (%s)', async (lng) => {
+  // KAN-1265 PR 10 (ruling v): the board's words — «Einkaufspreis» while no seller is known, then
+  // which number it is: without VAT from a VAT seller, «Verkäufer ohne MWST» otherwise.
+  it.each(['de', 'fr', 'it', 'en'])('says the board\'s label, following the seller and the tick, back and forth (%s)', async (lng) => {
     await i18n.changeLanguage(lng)
-    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={async () => {}} />)
-    const tick = screen.getByRole('checkbox', { name: (n) => n.startsWith(i18n.t('stockDetail.purchase.fields.supplierIsVatRegistered')) })
+    renderWithProviders(<CarPurchaseInPlace onClose={() => {}} onSubmit={async () => {}} />)
 
-    expect(priceLabelled('purchasePriceFromOtherSeller')).toBeInTheDocument()
-    expect(priceLabelled('purchasePriceFromVatSupplier')).toBeNull()
+    expect(priceLabel()).toBe(label('purchasePrice'))
+    fireEvent.click(tick())
+    expect(priceLabel()).toBe(label('purchasePrice'))
+    fireEvent.click(tick())
 
-    fireEvent.click(tick)
-    expect(priceLabelled('purchasePriceFromVatSupplier')).toBeInTheDocument()
-    expect(priceLabelled('purchasePriceFromOtherSeller')).toBeNull()
+    await pickSupplier()
+    expect(priceLabel()).toBe(label('purchasePriceFromNonVatSeller'))
+    fireEvent.click(tick())
+    expect(priceLabel()).toBe(label('purchasePriceFromVatSeller'))
+    fireEvent.click(tick())
+    expect(priceLabel()).toBe(label('purchasePriceFromNonVatSeller'))
+  })
 
-    fireEvent.click(tick)
-    expect(priceLabelled('purchasePriceFromOtherSeller')).toBeInTheDocument()
+  it('says «laut Rechnung» on a used car from a VAT seller, and a trade-in\'s «Eintauschpreis»', async () => {
+    renderWithProviders(<CarPurchaseInPlace used onClose={() => {}} onSubmit={async () => {}} />)
+    await pickSupplier()
+    fireEvent.click(tick())
+    expect(priceLabel()).toBe('Einkaufspreis laut Rechnung, ohne MWST')
+    cleanup()
+
+    renderWithProviders(<CarPurchaseInPlace used tradeIn onClose={() => {}} onSubmit={async () => {}} />)
+    expect(priceLabel()).toBe('Eintauschpreis')
+    await pickSupplier()
+    expect(priceLabel()).toBe('Eintauschpreis')
+    fireEvent.click(tick())
+    expect(priceLabel()).toBe('Eintauschpreis exkl. MWST')
   })
 
   it('sends the number as typed with the tick on: the net price is the purchase price', async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined)
-    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={onSubmit} />)
+    renderWithProviders(<CarPurchaseInPlace onClose={() => {}} onSubmit={onSubmit} />)
     await pickSupplier()
     const tick = screen.getByRole('checkbox', { name: (n) => n.startsWith(i18n.t('stockDetail.purchase.fields.supplierIsVatRegistered')) })
     if (!(tick as HTMLInputElement).checked) fireEvent.click(tick)
-    fireEvent.change(priceLabelled('purchasePriceFromVatSupplier')!, { target: { value: '18500' } })
-    fireEvent.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') }))
+    fireEvent.change(priceLabelled('purchasePriceFromVatSeller')!, { target: { value: '18500' } })
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') }))
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ supplierIsVatRegistered: true, purchasePrice: '18500' })

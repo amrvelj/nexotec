@@ -1,12 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, Badge, Card, Checkbox, Group, Select, Stack, Text, TextInput } from '@mantine/core'
+import { Alert, Badge, Card, Group, Stack, Text } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Eye, Pencil, Search } from 'lucide-react'
+import { Eye, Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
-  ColumnConfigPanel,
   DataGrid,
+  FilterEditor,
+  type FilterPredicate,
+  GridFilterPanel,
+  gridFilterChips,
+  GridToolbar,
+  type GridToolbarView,
+  offeredPredicates,
+  type SavedView,
+  toggleColumnVisibility,
   defaultColumnLayout,
   slate,
   sortRowsInBrowser,
@@ -18,8 +26,13 @@ import type { UiTranslationKeyPage, UiTranslationKeyRead, UiTranslationNamespace
 import { useCanWrite } from '../../auth/useCanWrite'
 import { SUPPORTED_LANGUAGES, toSwissLocale, type SupportedLanguage } from '../../i18n'
 import { reloadPublishedTranslations } from '../../i18n/runtimeTranslations'
-import { useColumnPanelLabels } from '../../hooks/useColumnPanelLabels'
 import { useDataGridLabels } from '../../hooks/useDataGridLabels'
+import { useGridToolbarLabels } from '../../hooks/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../../hooks/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../hooks/useGridFilterLabels'
+import { useViewsAndFiltersLabels } from '../../hooks/useViewsAndFiltersLabels'
+import { useSavedViews } from '../../hooks/useSavedViews'
+import { parseFiltersParam } from '../../shared/filtersParam'
 import { useGridPreferences } from '../../hooks/useGridPreferences'
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
 import { useSortInUrl } from '../../hooks/useSortInUrl'
@@ -28,6 +41,7 @@ import { apiRefusalText } from '../../utils/apiRefusal'
 import { columnRegistryOf } from '../../utils/columnRegistry'
 import { formatDateTime } from '../../utils/format'
 import { FourLanguageEditor, type EditorLanguageRow, type PublishOutcome } from './FourLanguageEditor'
+import { buildUiStringFilterFields, filterUiStrings, keyPath, lastChanged, serverNarrowing } from './uiStringFilters'
 import { MissingTranslationsCard } from './MissingTranslationsCard'
 import { useSearchParamsPatch } from '../../shared/useSearchParamsPatch'
 
@@ -36,16 +50,6 @@ import { useSearchParamsPatch } from '../../shared/useSearchParamsPatch'
 const PAGE_SIZE = 100
 const BASE = '/platform/ui-translations'
 const GRID_KEY = 'platform.translations.uiStrings'
-
-/** The latest change to any language of the key. */
-function lastChanged(item: UiTranslationKeyRead): string | null {
-  const stamps = SUPPORTED_LANGUAGES.map((language) => item[language]?.updatedAt).filter((stamp): stamp is string => Boolean(stamp))
-  return stamps.length > 0 ? stamps.reduce((latest, stamp) => (stamp > latest ? stamp : latest)) : null
-}
-
-function keyPath(item: { namespace: string; key: string }): string {
-  return `${item.namespace}.${item.key}`
-}
 
 function editorRows(item: UiTranslationKeyRead): Partial<Record<SupportedLanguage, EditorLanguageRow>> {
   const rows: Partial<Record<SupportedLanguage, EditorLanguageRow>> = {}
@@ -65,7 +69,7 @@ function rowPath(row: { namespace: string; key: string; language: string }): str
  * namespace/key search over every key the bundles shipped, the four-column
  * editor, the diff against the shipped text, publish and revert. Every write
  * is platform staff's at the API; anyone else reads (KAN-430: the actions
- * are hidden, never the data). Search, area, «edited only», the sort and the
+ * are hidden, never the data). The search, the filters, the sort and the
  * open key live in the URL (ADR-056).
  *
  * KAN-516 (Anto, 2026-11-13, option C): the keys are the kit's grid — the row
@@ -75,21 +79,32 @@ function rowPath(row: { namespace: string; key: string; language: string }): str
  * part loaded so far: while one is set, the remaining pages are loaded too
  * (the search narrows them; the whole catalogue is some 3'000 keys). No sort
  * keeps the endpoint's order (area, then key).
+ *
+ * KAN-1207 (UIR-04): on the toolbar line — «Alle» and the user's own views,
+ * the search, «Filter» (every column, and «Bearbeitet», which the old switch
+ * held), «Ansicht» (row height, columns) and refresh. A filter orders nothing
+ * the server has not sent: while one is set the remaining pages load too, as
+ * for a sort, and the browser narrows the whole result (ADR-430).
  */
 export function UiStringsPanel() {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale((SUPPORTED_LANGUAGES as readonly string[]).includes(i18n.language) ? (i18n.language as SupportedLanguage) : 'de')
-  const { density } = useUiPreferencesContext()
+  const { density, setDensity } = useUiPreferencesContext()
   const labels = useDataGridLabels()
-  const columnPanelLabels = useColumnPanelLabels()
+  const toolbarLabels = useGridToolbarLabels()
+  const conditionLabels = useViewsAndFiltersLabels().filters
+  const editorLabels = useFilterEditorLabels()
+  const filterPanelLabels = useGridFilterPanelLabels()
+  const headingFilterLabels = useHeadingFilterLabels()
+  const sortedBy = useGridSortedByLabel()
+  const savedViews = useSavedViews(GRID_KEY)
+  const [appliedViewId, setAppliedViewId] = useState<string | null>(null)
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: [] })
   const [sort, setSort] = useSortInUrl(gridPrefs)
   const canWrite = useCanWrite('ui_translations')
   const queryClient = useQueryClient()
   const revertKey = useIdempotencyKey()
   const [searchParams, patchSearchParams] = useSearchParamsPatch()
-  const namespace = searchParams.get('ns') ?? ''
-  const editedOnly = searchParams.get('edited') === '1'
   const openKey = searchParams.get('key')
   const [query, setQuery] = useState(searchParams.get('q') ?? '')
   const [debouncedQuery] = useDebouncedValue(query.trim(), 250)
@@ -103,6 +118,23 @@ export function UiStringsPanel() {
     if ((searchParams.get('q') ?? '') !== debouncedQuery) updateUrl({ q: debouncedQuery || null })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedQuery])
+
+  const namespaces = useQuery({
+    queryKey: ['ui-translations', 'namespaces'],
+    queryFn: () => api.get<UiTranslationNamespaces>(`${BASE}/namespaces`),
+  })
+  const filterFields = useMemo(() => buildUiStringFilterFields(t, namespaces.data?.items ?? []), [t, namespaces.data])
+  const filtersParam = searchParams.get('filters')
+  // A predicate from the URL or a saved view that this grid does not apply is neither applied nor shown (ADR-102).
+  // An area filter from the URL applies at once; its choices fill in when the areas are read.
+  const predicates = useMemo(() => offeredPredicates(parseFiltersParam(filtersParam), filterFields), [filtersParam, filterFields])
+  const setPredicates = (next: FilterPredicate[]) => patchSearchParams({ filters: next.length > 0 ? JSON.stringify(next) : null, key: null })
+  /** A field's one filter (ADR-102) replaced, or dropped with `null`: the view is now the user's own. */
+  const setFieldFilter = (fieldId: string, next: FilterPredicate | null) => {
+    setPredicates([...predicates.filter((p) => p.fieldId !== fieldId), ...(next ? [next] : [])])
+    setAppliedViewId(null)
+  }
+  const { namespace, edited: editedOnly } = serverNarrowing(predicates, debouncedQuery !== '')
 
   const listKey = ['ui-translations', debouncedQuery, namespace, editedOnly] as const
   const list = useInfiniteQuery({
@@ -118,9 +150,12 @@ export function UiStringsPanel() {
     },
     getNextPageParam: (last) => last.nextCursor ?? null,
   })
-  const namespaces = useQuery({
-    queryKey: ['ui-translations', 'namespaces'],
-    queryFn: () => api.get<UiTranslationNamespaces>(`${BASE}/namespaces`),
+  // «Alle» counts what the search leaves of the catalogue. Unfiltered, that is the list's own first page; filtered,
+  // one row read with the search alone tells it (the list's reads are narrowed by the area or «bearbeitet»).
+  const allTotal = useQuery({
+    queryKey: ['ui-translations', 'total', debouncedQuery] as const,
+    queryFn: () => api.get<UiTranslationKeyPage>(`${BASE}?${new URLSearchParams({ limit: '1', ...(debouncedQuery ? { q: debouncedQuery } : {}) })}`),
+    enabled: predicates.length > 0,
   })
 
   const items = useMemo(() => list.data?.pages.flatMap((page) => page.items) ?? [], [list.data])
@@ -182,14 +217,15 @@ export function UiStringsPanel() {
   )
   const columnRegistry = useMemo(() => columnRegistryOf(columns), [columns])
   const columnLayout = useMemo(() => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry), [gridPrefs.columnLayout, columnRegistry])
-  const gridRows = useMemo(() => sortRowsInBrowser(items, sort, columns, locale), [items, sort, columns, locale])
+  const filtered = useMemo(() => filterUiStrings(items, predicates, filterFields, locale), [items, predicates, filterFields, locale])
+  const gridRows = useMemo(() => sortRowsInBrowser(filtered, sort, columns, locale), [filtered, sort, columns, locale])
 
-  // A sort orders the whole result: while one is set, load what is left.
-  const sorting = sort.length > 0
+  // A sort or a filter works on the whole result (ADR-430): while one is set, load what is left.
+  const wholeResult = sort.length > 0 || predicates.length > 0
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = list
   useEffect(() => {
-    if (sorting && hasNextPage && !isFetchingNextPage) void fetchNextPage()
-  }, [sorting, hasNextPage, isFetchingNextPage, fetchNextPage])
+    if (wholeResult && hasNextPage && !isFetchingNextPage) void fetchNextPage()
+  }, [wholeResult, hasNextPage, isFetchingNextPage, fetchNextPage])
 
   // ADR-061: the one definition of what can be done to a key from the list.
   const rowMenu = (item: UiTranslationKeyRead): RowMenuGroups => ({
@@ -259,12 +295,106 @@ export function UiStringsPanel() {
     }
   }
 
-  const namespaceOptions = useMemo(
-    () => [{ value: '', label: t('translations.namespace.all') }, ...(namespaces.data?.items ?? []).map((ns) => ({ value: ns, label: ns }))],
-    [namespaces.data, t],
-  )
+  const nothingImported = firstPage && firstPage.total === 0 && !debouncedQuery && predicates.length === 0
 
-  const nothingImported = firstPage && firstPage.total === 0 && !debouncedQuery && !namespace && !editedOnly
+  // The toolbar line (ADR-377 (1)): one standard view, «Alle», with the catalogue's count; the user's own views
+  // follow (KAN-1284), one the grid narrowed no tab's (ADR-102).
+  const applyView = (view: SavedView) => {
+    setAppliedViewId(view.id)
+    if (view.snapshot.sort) setSort(view.snapshot.sort)
+    if (view.snapshot.columnLayout) gridPrefs.setColumnLayout(view.snapshot.columnLayout)
+    setPredicates(view.snapshot.filters ?? [])
+  }
+  const appliedView = savedViews.views.find((v) => v.id === appliedViewId)
+  const ownViewId =
+    appliedView && offeredPredicates(appliedView.snapshot.filters ?? [], filterFields).length === (appliedView.snapshot.filters ?? []).length
+      ? appliedView.id
+      : null
+  // «Alle» counts the catalogue the search leaves; a filter narrows the grid, not the tab (as on the other lists).
+  const allCount = firstPage && predicates.length === 0 ? firstPage.total : (allTotal.data?.total ?? null)
+  const toolbarViews: GridToolbarView[] = [
+    { id: 'all', label: t('translations.views.all'), count: allCount, countIsEstimate: (predicates.length === 0 ? firstPage?.totalIsEstimate : allTotal.data?.totalIsEstimate) ?? false },
+    ...savedViews.views.map((own) => ({ id: own.id, label: own.name, own: true, isDefault: own.isDefault })),
+  ]
+  const selectView = (id: string) => {
+    if (id === 'all') {
+      setAppliedViewId(null)
+      setPredicates([])
+      return
+    }
+    const own = savedViews.views.find((v) => v.id === id)
+    if (own) applyView(own)
+  }
+  /** The one filter editor (ADR-377 (2)) for a field, as a heading's sign and «Filter» open it. */
+  const renderEditor = (fieldId: string, nav: { onClose: () => void; onBack?: () => void }) => {
+    const field = filterFields.find((f) => f.id === fieldId)
+    if (!field) return null
+    const isShown = !columnLayout.hidden.includes(fieldId) && columns.some((c) => c.id === fieldId)
+    const entry = columnRegistry.find((e) => e.id === fieldId)
+    return (
+      <FilterEditor
+        field={field}
+        predicate={predicates.find((p) => p.fieldId === fieldId)}
+        onChange={(next) => setFieldFilter(fieldId, next)}
+        sort={isShown ? { direction: sort[0]?.field === fieldId ? sort[0].direction : null, onSort: (direction) => setSort([{ field: fieldId, direction }]) } : undefined}
+        onHide={
+          isShown && entry && !entry.locked
+            ? () => {
+                gridPrefs.setColumnLayout(toggleColumnVisibility(columnLayout, fieldId, false, Boolean(entry.auto)))
+                nav.onClose()
+              }
+            : undefined
+        }
+        onClose={nav.onClose}
+        onBack={nav.onBack}
+        labels={editorLabels}
+      />
+    )
+  }
+  const toolbar = (
+    <GridToolbar
+      views={toolbarViews}
+      activeViewId={appliedViewId ? ownViewId : predicates.length === 0 ? 'all' : null}
+      onSelectView={selectView}
+      ownViews={{
+        onSave: (name) => setAppliedViewId(savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates })),
+        onSetDefault: savedViews.setDefaultView,
+        onDelete: (id) => {
+          savedViews.deleteView(id)
+          if (appliedViewId === id) setAppliedViewId(null)
+        },
+      }}
+      search={{ value: query, onChange: setQuery, placeholder: t('translations.search.placeholder') }}
+      filter={{
+        count: predicates.length,
+        chips: gridFilterChips(predicates, filterFields, conditionLabels, (fieldId) => setFieldFilter(fieldId, null)),
+        onClearAll: () => {
+          setPredicates([])
+          setAppliedViewId(null)
+        },
+        panel: (close, fieldId) => (
+          <GridFilterPanel
+            fields={filterFields}
+            predicates={predicates}
+            onClose={close}
+            initialFieldId={fieldId}
+            renderEditor={(id, nav) => renderEditor(id, nav)}
+            labels={filterPanelLabels}
+          />
+        ),
+      }}
+      density={density}
+      onDensityChange={setDensity}
+      columns={{ registry: columnRegistry, layout: columnLayout, onLayoutChange: gridPrefs.setColumnLayout }}
+      onRefresh={() => {
+        void list.refetch()
+        void namespaces.refetch()
+        if (predicates.length > 0) void allTotal.refetch()
+      }}
+      refreshing={list.isRefetching}
+      labels={toolbarLabels}
+    />
+  )
 
   return (
     <Stack gap="md">
@@ -281,83 +411,47 @@ export function UiStringsPanel() {
 
       <Card withBorder padding="lg" radius="md">
         <Stack gap="md">
-          <Group gap="md" align="flex-end" wrap="wrap">
-            <TextInput
-              label={t('translations.search.label')}
-              placeholder={t('translations.search.placeholder')}
-              leftSection={<Search size={14} />}
-              value={query}
-              onChange={(event) => setQuery(event.currentTarget.value)}
-              style={{ flex: '1 1 260px' }}
-            />
-            <Select
-              label={t('translations.namespace.label')}
-              data={namespaceOptions}
-              value={namespace}
-              onChange={(value) => updateUrl({ ns: value || null, key: null })}
-              allowDeselect={false}
-              searchable
-              style={{ flex: '0 1 240px' }}
-            />
-            <Checkbox
-              label={t('translations.editedOnly')}
-              checked={editedOnly}
-              onChange={(event) => updateUrl({ edited: event.currentTarget.checked ? '1' : null })}
-              mb={8}
-            />
-            <Group ml="auto">
-              <ColumnConfigPanel registry={columnRegistry} layout={columnLayout} onLayoutChange={gridPrefs.setColumnLayout} labels={columnPanelLabels} />
-            </Group>
-          </Group>
-
-          {firstPage && (
-            <Text size="sm" c={slate[5]}>
-              {firstPage.totalIsEstimate
-                ? t('translations.countEstimate', { count: firstPage.total })
-                : t('translations.count', { count: firstPage.total })}
-            </Text>
-          )}
-
-          {list.isError && (
-            <Alert color="red" variant="light">
-              {apiRefusalText(t, list.error, 'translations.loadError')}
-            </Alert>
-          )}
           {nothingImported && (
             <Alert color="yellow" variant="light">
               {t('translations.noSeed')}
             </Alert>
           )}
-          {firstPage && items.length === 0 && !nothingImported && (
-            <Text size="sm" c={slate[5]}>
-              {t('translations.empty')}
-            </Text>
-          )}
 
-          {items.length > 0 && (
-            <DataGrid<UiTranslationKeyRead>
-              ariaLabel={t('translations.gridLabel')}
-              columns={columns}
-              rows={gridRows}
-              getRowId={keyPath}
-              sort={sort}
-              onSortChange={setSort}
-              density={density}
-              loading={false}
-              refetching={sorting && hasNextPage}
-              fetchingNextPage={isFetchingNextPage}
-              hasNextPage={hasNextPage}
-              onLoadMore={() => void fetchNextPage()}
-              total={firstPage?.total ?? null}
-              totalIsEstimate={firstPage?.totalIsEstimate ?? false}
-              isFiltered={Boolean(debouncedQuery || namespace || editedOnly)}
-              labels={labels}
-              emptyState={{ icon: null, title: t('translations.empty'), description: '' }}
-              rowActions={rowMenu}
-              columnLayout={columnLayout}
-              onColumnLayoutChange={gridPrefs.setColumnLayout}
-            />
-          )}
+          <DataGrid<UiTranslationKeyRead>
+            ariaLabel={t('translations.gridLabel')}
+            columns={columns}
+            rows={gridRows}
+            getRowId={keyPath}
+            sort={sort}
+            onSortChange={setSort}
+            density={density}
+            // Filtered and still reading pages with nothing kept yet: loading, never «nothing matches» (ADR-430).
+            loading={list.isPending || (predicates.length > 0 && Boolean(hasNextPage) && gridRows.length === 0 && !list.isError)}
+            refetching={wholeResult && hasNextPage}
+            fetchingNextPage={isFetchingNextPage}
+            hasNextPage={hasNextPage}
+            onLoadMore={() => void fetchNextPage()}
+            // Filtered, the count is the rows the browser kept — an estimate until every page is in.
+            total={predicates.length > 0 ? gridRows.length : (firstPage?.total ?? null)}
+            totalIsEstimate={predicates.length > 0 ? hasNextPage : (firstPage?.totalIsEstimate ?? false)}
+            isFiltered={Boolean(debouncedQuery) || predicates.length > 0}
+            error={list.isError ? apiRefusalText(t, list.error, 'translations.loadError') : null}
+            onRetry={() => void list.refetch()}
+            labels={{ ...labels, sortedBy }}
+            toolbar={toolbar}
+            headingFilters={{
+              columnIds: new Set(filterFields.map((f) => f.id)),
+              filteredIds: new Set(predicates.map((p) => p.fieldId)),
+              renderEditor: (columnId, onClose) => renderEditor(columnId, { onClose }),
+              labels: headingFilterLabels,
+            }}
+            // Nothing imported yet: the alert above says why, so the grid says nothing more.
+            emptyState={{ icon: null, title: nothingImported ? '' : t('translations.empty'), description: '' }}
+            emptyFilteredState={{ icon: null, title: t('translations.emptyFiltered'), description: '' }}
+            rowActions={rowMenu}
+            columnLayout={columnLayout}
+            onColumnLayoutChange={gridPrefs.setColumnLayout}
+          />
         </Stack>
       </Card>
 

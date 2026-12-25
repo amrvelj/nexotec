@@ -36,7 +36,7 @@ function renderTab(item: StockItemRead) {
       <QueryClientProvider client={new QueryClient()}>
         <TranslatedOverlayProvider>
           <MemoryRouter>
-            <DetailsTab item={item} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} onRecordPurchase={vi.fn()} />
+            <DetailsTab item={item} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />
           </MemoryRouter>
         </TranslatedOverlayProvider>
       </QueryClientProvider>

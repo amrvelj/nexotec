@@ -11,7 +11,7 @@ export interface ContactCreateDialogProps {
    * panel. Omit where there is nowhere sensible to navigate to. */
   onOpenExisting?: (contactId: string) => void
   initialContactType?: ContactType
-  /** KAN-465: the roles the new contact starts with, as a list or by contact type (the purchase dialog: KAN-1262). */
+  /** KAN-465: the roles the new contact starts with, as a list or by contact type (the car page's purchase: KAN-1262). */
   initialRoles?: ContactRole[] | ((contactType: ContactType) => ContactRole[])
 }
 

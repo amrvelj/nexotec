@@ -40,4 +40,30 @@ describe("ProcessParts (KAN-1260)", () => {
     await userEvent.setup().click(tiles[1]);
     expect(onSelect).toHaveBeenCalledExactlyOnceWith("vehicle");
   });
+
+  it("draws a «later» part as shown but unusable: muted, saying why, focusable, and pressing it does nothing (KAN-1265 PR 10)", async () => {
+    const onSelect = vi.fn();
+    render(
+      <MantineProvider theme={testTheme}>
+        <ProcessParts
+          label="Teile des Einkaufs"
+          parts={[
+            { id: "configuration", label: "Konfiguration", state: "later", stateLabel: "kommt bald", detail: "kommt bald" },
+            { id: "purchase", label: "Einkauf", state: "open", stateLabel: "offen", detail: "Lieferant, Preis, Datum", onSelect },
+          ]}
+        />
+      </MantineProvider>,
+    );
+    const [later, open] = within(screen.getByRole("navigation", { name: "Teile des Einkaufs" })).getAllByRole("button");
+    expect(later.textContent).toBe("Konfigurationkommt bald");
+    expect(later).toHaveAttribute("aria-disabled", "true");
+    expect(later).not.toBeDisabled();
+    expect(later.getAttribute("aria-label")).toBe("Konfiguration: kommt bald");
+    expect(open).not.toHaveAttribute("aria-disabled");
+    const user = userEvent.setup();
+    await user.click(later);
+    expect(onSelect).not.toHaveBeenCalled();
+    await user.click(open);
+    expect(onSelect).toHaveBeenCalledOnce();
+  });
 });

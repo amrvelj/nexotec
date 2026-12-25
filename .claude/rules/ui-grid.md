@@ -40,7 +40,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
 
 # Data grids
 
-Filters, saved views, URL state and the list-query layer: `ui-grid-filters.md`; keys, row links, cut cells and widths: `ui-grid-keys.md`.
+Filters, saved views, URL state and the list-query layer: `ui-grid-filters.md` (in the browser: `ui-grid-browser-filters.md`); keys, row links, cut cells and widths: `ui-grid-keys.md`.
 
 - **Every grid** (UI/UX Core Principles): every column sortable server-side (the short administration lists, a Betrieb's suppliers (T14) and purchases without an order (T11), Standorte, the Wagenbuch and Contact 360's tabs, each read whole, sort in the browser: kit `sortRowsInBrowser`, sort in the URL via `useSortInUrl`; ADR-158, KAN-516); column order,
   visibility, width and pinning configurable and persisted per user; a three-dots row menu on every
@@ -53,7 +53,7 @@ Filters, saved views, URL state and the list-query layer: `ui-grid-filters.md`; 
   renders every column (ADR-092).
 - **The toolbar line** (ADR-377 (1), ADR-396; kit `GridToolbar`, labels `useGridToolbarLabels`): `DataGrid`'s
   `toolbar` — view tabs with counts, search (`search`, left out where the endpoint does not search, ADR-418), «Filter» (the caller's panel), «Ansicht» (switches, row height
-  Kompakt/Luftig; `ColumnChooser`), export, refresh. Stock, Contacts, Sales, Valuations, the workshop orders, the parts lists (articles, suppliers, without an order), the vehicle register, Verwaltung › Benutzer, Providers › connections, the support-session log, Standorte, the reference data and the standard texts are on it (KAN-1205, KAN-1206, KAN-1207; `StockListPage` the pattern), the
+  Kompakt/Luftig; `ColumnChooser`), export, refresh. Stock, Contacts, Sales, Valuations, the workshop orders, the parts lists (articles, suppliers, without an order), the vehicle register, Verwaltung › Benutzer, Providers › connections, the support-session log, Standorte, the reference data, the standard texts and the UI strings are on it (KAN-1205, KAN-1206, KAN-1207; `StockListPage` the pattern), the
   other lists move in UIR-04 (KAN-1207); `ownViews` (KAN-1284): ★, «⋯», «+ Ansicht speichern» — an own view the grid narrowed is no
   tab's (ADR-102 on the line, ADR-404); key figures: kit `KeyFigureLine`.
 - **Rows** (ADR-377 (6), (7)): one line, two heights (`comfortable` draws as `default`); `meta.grow` shares

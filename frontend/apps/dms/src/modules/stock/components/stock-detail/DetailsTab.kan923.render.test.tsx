@@ -35,7 +35,7 @@ const ITEM: StockItemRead = {
 function renderTab(item: StockItemRead) {
   installFakeBackend([])
   renderWithProviders(
-    <DetailsTab item={item} locale="de-CH" onSaveField={vi.fn(async () => {})} onReload={vi.fn()} onRecordPurchase={vi.fn(async () => {})} />,
+    <DetailsTab item={item} locale="de-CH" onSaveField={vi.fn(async () => {})} onReload={vi.fn()} />,
   )
 }
 

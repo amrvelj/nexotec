@@ -333,7 +333,7 @@ describe('the rest of the kit speaks the UI language on the app\'s screens (KAN-
     installFakeBackend([])
     const item = { ...STOCK_PAGE.items[0], odometerKm: null } as unknown as StockItemRead
     renderWithProviders(
-      <DetailsTab item={item} locale="fr-CH" onSaveField={vi.fn()} onReload={vi.fn()} onRecordPurchase={vi.fn()} />,
+      <DetailsTab item={item} locale="fr-CH" onSaveField={vi.fn()} onReload={vi.fn()} />,
     )
 
     expect(screen.getByText('Saisir le kilométrage')).toBeInTheDocument()
