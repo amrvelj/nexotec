@@ -22474,7 +22474,7 @@ export interface components {
         UnmappedCodeRead: {
             /**
              * Code
-             * @description The code number; null when the provider sent a word, which is never returned (ADR-044).
+             * @description The code number; null when the provider sent a word or the Euronorm, which are never returned (ADR-044).
              */
             code: string | null;
             /**

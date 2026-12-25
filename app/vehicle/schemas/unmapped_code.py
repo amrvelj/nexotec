@@ -9,5 +9,5 @@ from app.core.schemas import CamelModel
 class UnmappedCodeRead(CamelModel):
     field: str = Field(description="The empty coded field, by its API name (`fuelType`; a spec-block field without `spec.`).")
     code: str | None = Field(
-        description="The code number; null when the provider sent a word, which is never returned (ADR-044)."
+        description="The code number; null when the provider sent a word or the Euronorm, which are never returned (ADR-044)."
     )

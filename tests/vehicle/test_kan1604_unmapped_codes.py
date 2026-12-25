@@ -106,6 +106,29 @@ def test_a_mapped_variant_names_nothing(client, db_session):
     assert read["unmappedCodes"] == []
 
 
+def test_a_euro_norm_sent_as_a_number_is_the_norm_itself_never_our_code(client, db_session):
+    """A provider that writes «6d» sends the norm: its «5» is Euro 5, so no screen may read «Unbekannt (Code 5)»."""
+
+    _seed_code_map(db_session)
+    variant = _seen(db_session, fuel="3", category=None, euronorm="5")
+
+    assert _codes(_variant_read(client, variant)) == {"emissionStandard": None}
+    config = _provider_configuration(client, variant, _bearer(uuid.uuid4()))
+    assert _codes(config) == {"emissionStandard": None}
+
+
+@pytest.mark.parametrize("zero", [0, "0", "00"])
+def test_a_zero_means_unknown_to_the_provider_and_keeps_the_dash(client, db_session, zero):
+    """The provider's own convention: 0 is «not known», so nothing was sent that Nexotec could map."""
+
+    _seed_code_map(db_session)
+    variant = _seen(db_session, category=zero, consumptionNorm=zero, gearbox=zero, euronorm=zero)
+
+    assert _codes(_variant_read(client, variant)) == {"fuelType": "99"}
+    config = _provider_configuration(client, variant, _bearer(uuid.uuid4()))
+    assert _codes(config) == {"fuelType": "99"}
+
+
 def test_a_browsed_page_names_them_per_row(client, db_session, monkeypatch):
     tree = fix.tree_body(fix.tree_brand(models=[{
         "model": "Prüfling", "modelFr": None, "modelGroupKey": fix.DEMO_MODEL_GROUP_KEY,
