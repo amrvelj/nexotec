@@ -60,9 +60,9 @@ const ENTERED = order({
 const SCOPE: VinCorrectionRead = {
   vin: WRONG,
   orders: [
-    { id: 'order-2', orderNumber: 'SA-2026-00002', state: 'draft', contactLabel: 'Laura Bernasconi', orderDate: '2026-12-10', alwaysFollows: true, proposed: true },
-    { id: 'order-3', orderNumber: 'SA-2026-00003', state: 'accepted', contactLabel: 'Reto Wyss', orderDate: '2026-12-10', alwaysFollows: false, proposed: true },
-    { id: 'order-4', orderNumber: 'SA-2026-00004', state: 'accepted', contactLabel: 'Sina Keller', orderDate: '2026-12-02', alwaysFollows: false, proposed: false },
+    { id: 'order-2', orderNumber: 'SA-2026-00002', state: 'draft', contactLabel: 'Laura Bernasconi', orderDate: '2026-12-10', vehicleConfigurationId: 'config-1', alwaysFollows: true, proposed: true },
+    { id: 'order-3', orderNumber: 'SA-2026-00003', state: 'accepted', contactLabel: 'Reto Wyss', orderDate: '2026-12-10', vehicleConfigurationId: null, alwaysFollows: false, proposed: true },
+    { id: 'order-4', orderNumber: 'SA-2026-00004', state: 'accepted', contactLabel: 'Sina Keller', orderDate: '2026-12-02', vehicleConfigurationId: null, alwaysFollows: false, proposed: false },
   ],
 }
 
@@ -145,6 +145,36 @@ describe('«VIN korrigieren» on the overview (KAN-935)', () => {
     expect(call.headers.get('Idempotency-Key')).toBeTruthy()
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(screen.getByRole('link', { name: `Volkswagen Golf · ${RIGHT}` })).toBeInTheDocument()
+  })
+
+  it('ticks the orders of one car that was typed for itself together, and says they may be of another visit', async () => {
+    const [follows, since, older] = SCOPE.orders
+    const typed = { ...since, vehicleConfigurationId: 'config-2' }
+    const scope = {
+      ...SCOPE,
+      orders: [follows, typed, older, { ...typed, id: 'order-5', orderNumber: 'SA-2026-00005', state: 'cancelled' as const }],
+    }
+    const backend = install(ENTERED, [
+      { method: 'GET', match: PATH, handler: () => scope },
+      { method: 'POST', match: PATH, handler: () => ({ ...ENTERED, version: 9 }) },
+    ])
+    const user = userEvent.setup()
+    renderPage()
+    const dialog = await openDialog(user)
+    const choose = within(dialog).getByTestId('vin-correction-choose')
+    expect(within(choose).getByText('Weitere Aufträge mit der bisherigen VIN')).toBeInTheDocument()
+    const ticks = () => within(choose).getAllByRole('checkbox').map((box) => (box as HTMLInputElement).checked)
+    expect(ticks()).toEqual([true, false, true])
+    await user.click(within(choose).getAllByRole('checkbox')[2])
+    expect(ticks()).toEqual([false, false, false])
+    await user.click(within(choose).getAllByRole('checkbox')[0])
+    expect(ticks()).toEqual([true, false, true])
+
+    await user.type(field(dialog, 'serviceOrder.vinCorrection.newVin'), RIGHT)
+    await user.type(field(dialog, 'serviceOrder.vinCorrection.reason'), 'Zahlendreher')
+    await user.click(submit(dialog))
+    await waitFor(() => expect(backend.callsTo(PATH, 'POST')).toHaveLength(1))
+    expect(backend.callsTo(PATH, 'POST')[0].body).toMatchObject({ alsoOrderIds: ['order-2', 'order-3', 'order-5'] })
   })
 
   it('says a refusal in the user language, the orders it names among it, and stays open', async () => {

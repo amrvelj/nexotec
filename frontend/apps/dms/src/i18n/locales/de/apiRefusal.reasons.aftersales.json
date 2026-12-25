@@ -118,6 +118,7 @@
   "service_order_vin_correction_no_vin": "Dieses Fahrzeug hat noch keine VIN. Tragen Sie sie mit «VIN eintragen» ein.",
   "service_order_vin_not_entered_here": "Dieses Fahrzeug wurde unter den Fahrzeugen gewählt; auf diesem Auftrag wurde keine VIN eingetragen, die sich korrigieren lässt.",
   "service_order_vin_correction_car_not_here": "Das Fahrzeug ist nicht im Haus. Seine VIN wird korrigiert, solange es im Haus ist.",
+  "service_order_vin_correction_orders_together": "Die Aufträge {{orderNumbers}} gehören zu einem Fahrzeug. Haken Sie alle an oder keinen.",
   "service_order_vin_correction_ready_for_billing": "Die VIN kann nicht korrigiert werden: Auftrag {{orderNumbers}} ist rechnungsbereit. Nehmen Sie «Rechnungsbereit» zuerst zurück.",
   "service_stay_payment_not_recorded": "Der Rechnungsempfänger hat eine Kreditsperre: Das Fahrzeug geht erst, wenn die Zahlung erfasst ist. Geben Sie Betrag und Zahlungsart ein.",
   "service_stay_payment_not_asked": "Diese Übergabe hat keine Kreditsperre: Hier wird keine Zahlung erfasst.",

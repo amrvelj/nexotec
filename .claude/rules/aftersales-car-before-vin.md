@@ -93,14 +93,20 @@ Last verified against main@e3ef324 (2026-12-21). -->
   409 `…_vin_orders_changed`, so no order is told apart or taken along unseen (ADR-242 T22). That 409 reads the list again.
 - **«VIN korrigieren»** (KAN-935, ruling 234; `services/vin_correction.py`, `GET`/`POST …/{id}/vin-correction`, If-Match,
   `VinCorrectionDialog`): the role aftersales and the manager, with a reason (audited), on an order whose VIN was entered on
-  it (it names the configuration too, else 409 `…_vin_not_entered_here`), while the car is in the house and no order of the car
-  or its stay is «Rechnungsbereit». Vehicle's half first (`correct_record_configuration_vin`), taken back when Aftersales'
-  fails; same locks as the entry, both records' merge locks in id order. Every order naming the configuration follows; a further order of the stay
-  follows when ticked (proposed: opened after the entry, while the car here is this one), else it is the other car's. The stay goes with the order the car
-  was received on (`receivedOnOrderId` in the arrival's history); the others leave it. Two running
-  stays the entry had merged are told apart again. Both facts carry the car left: `formerCarIds` (Planning moves the
-  bookings of each) and `correctedFromVehicleId` (Vehicle moves the stay's readings: `services/service_stay_readings.py`,
-  one reading per stay and moment whatever the order of delivery).
+  it (it names the configuration too, else 409 `…_vin_not_entered_here`), while the car is in the house. Vehicle's half
+  first (`correct_record_configuration_vin`, once per configuration that moves), every one taken back when a part fails;
+  same locks as the entry, for each of them, both records' merge locks in id order. Every order naming the configuration
+  follows; a further order naming the wrong record follows when ticked, else it is the other car's and leaves the running
+  stay. Listed are those of the running stay, and of this car's past visits the ones opened since the entry or with a car
+  typed for themselves; proposed are those opened since on a stay of this car. **An order with its own configuration has
+  that configuration corrected with it** (a car typed twice, both given the same wrong VIN), and all orders naming it
+  follow together or not at all (409 `…_vin_correction_orders_together`). «Rechnungsbereit» stops the correction by order
+  number on every order that follows, on the running stay, and on one opened since the entry that a visit received for
+  this configuration held; an older order that a past visit held neither stops it nor moves. A stay, the running one or a
+  past one with both its mileages, goes with the order the car was received on (`receivedOnOrderId` in the arrival's
+  history). Two running stays the entry had merged are told apart again. Both facts carry the car left: `formerCarIds`
+  (Planning moves the bookings of each) and `correctedFromVehicleId` (Vehicle moves the stay's readings:
+  `services/service_stay_readings.py`, one reading per stay and moment whatever the order of delivery).
 - **The road end to end** (criterion 6, PR-4): `tests/cross_context/test_kan862_the_road.py` — typed car by plate and
   model, order, booking, «Fahrzeug ist da», «Fertig», clock and «Rechnungsbereit» refused, «VIN eintragen», the clock
   started — every fact delivered by the worker's own registry (`register_handlers` + `poll_once`), none retried or dead.
