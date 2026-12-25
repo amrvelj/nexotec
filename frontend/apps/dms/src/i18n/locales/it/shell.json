@@ -78,7 +78,8 @@
     "placeholder": "Cerca…",
     "recents": "Recenti",
     "noResults": "Nessun risultato",
-    "error": "Ricerca non riuscita — riprovi."
+    "error": "Ricerca non riuscita — riprovi.",
+    "serviceOrders": "Ordini d'officina"
   },
   "switchDealershipError": {
     "notAMember": "Cambio rifiutato: non è più associato a questa azienda. Rimane nell’azienda attuale.",

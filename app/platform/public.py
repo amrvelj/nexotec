@@ -136,7 +136,8 @@ from app.platform.organisation.services.labour_rate_settings import (
     labour_time_unit,
 )
 from app.platform.organisation.services.location import LocationLabel, get_location_labels
-from app.platform.organisation.services.number_range import allocate_number
+from app.platform.organisation.services.number_range import allocate_number, continue_sequence
+from app.platform.organisation.services.number_range_check import number_known_to_range_check
 from app.platform.organisation.services.organisation_refs import (
     DealershipSummary,
     LocationSummary,
@@ -384,6 +385,7 @@ __all__ = [
     "closed_days_until",
     "connected_account_states",
     "contact_group_codes",
+    "continue_sequence",
     "create_labour_rate_agreement",
     "dealer_group_reference_check",
     "dealership_exists",
@@ -431,6 +433,7 @@ __all__ = [
     "lock_agreement_contact",
     "message_types",
     "notify",
+    "number_known_to_range_check",
     "oldest_agreement_contact_label_age_seconds",
     "on_demand_delivery",
     "platform_support_session_grid_schema",

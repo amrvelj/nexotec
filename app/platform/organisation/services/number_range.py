@@ -18,8 +18,14 @@ code, a label — never a second counter, D-A-17) and exactly one
 16 characters (`sales_offer.offer_number` and the other document numbers).
 
 A range freezes when it hands out its first number (A-RULE-3; at activation
-too, once FR-A-34's activation exists): pattern, start value and yearly reset
-then change only by a platform admin, with a reason, audited.
+too, FR-A-34): pattern, start value and yearly reset then change only by a
+platform admin, with a reason, audited.
+
+ADR-NEW-1335 (KAN-1335): a module that numbered on its own before passes the
+last number its own counter handed out as `continue_after`. A range that has
+handed out nothing takes that sequence over — current value and freeze — and
+one an instance still running the old code numbered past catches up, so no
+number repeats during a rolling deploy.
 """
 
 import datetime as dt
@@ -79,9 +85,8 @@ class Seed:
 
 
 # Neutral seeds, one per document type. The offer, contract and stock-number
-# seeds print what Nexotec prints today (`O-000123`, `C-000045`, `S-000067`);
-# the contract and stock ranges are not drawn from yet and keep today's shape
-# for when their modules switch.
+# seeds print what their modules printed before they drew from their ranges
+# (`O-000123`, `C-000045`, `S-000067`).
 SEEDS: dict[NumberRangeDocumentType, Seed] = {
     DocumentType.OFFER: Seed("O-{counter:6}", False),
     DocumentType.ORDER_CONFIRMATION: Seed("AB-{year}-{counter:5}", True),
@@ -98,8 +103,24 @@ SEEDS: dict[NumberRangeDocumentType, Seed] = {
 }
 
 # A document type whose documents do not know their site yet cannot print
-# `{location_code}` (KAN-207, settled (a)): an offer carries no location today.
-_NO_LOCATION_YET = frozenset({DocumentType.OFFER})
+# `{location_code}` (KAN-207, settled (a)): an offer and a contract carry no
+# location today, and a stock item may be numbered before it has one (KAN-1335).
+_NO_LOCATION_YET = frozenset({DocumentType.OFFER, DocumentType.SALES_CONTRACT, DocumentType.STOCK_NUMBER})
+
+# KAN-1335: the ranges a module really draws from (`allocate_number`). The
+# screen says of every other one that it is not in use yet, so an unbuilt range
+# is never shown as a live one. `tests/platform/test_number_ranges.py` holds
+# this set equal to the types `app/` allocates.
+IN_USE = frozenset(
+    {
+        DocumentType.OFFER,
+        DocumentType.SALES_CONTRACT,
+        DocumentType.STOCK_NUMBER,
+        DocumentType.SERVICE_ORDER,
+        DocumentType.PARTS_ORDER,
+        DocumentType.PARTS_WRITE_OFF,
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -127,6 +148,25 @@ class ParsedPattern:
             return f"{counter:0{self.counter_digits}d}"
 
         return _TOKEN_RE.sub(token, self.pattern)
+
+    def matcher(self) -> re.Pattern[str]:
+        """What a number of this pattern looks like, with the groups `counter`
+        and, when the pattern has one, `year` (KAN-1335). A location code is a
+        label that may have changed since, so any text stands for it."""
+
+        parts: list[str] = []
+        end = 0
+        for match in _TOKEN_RE.finditer(self.pattern):
+            parts.append(re.escape(self.pattern[end : match.start()]))
+            name = match.group(1)
+            if name == "year":
+                parts.append(r"(?P<year>[0-9]{4})")
+            elif name == "location_code":
+                parts.append(".+?")
+            else:
+                parts.append(f"(?P<counter>[0-9]{{{self.counter_digits}}})")
+            end = match.end()
+        return re.compile("".join(parts) + re.escape(self.pattern[end:]))
 
     def length_with(self, location_code_length: int) -> int:
         literal = len(_TOKEN_RE.sub("", self.pattern))
@@ -427,14 +467,22 @@ def allocate_number(
     dealership_id: uuid.UUID,
     document_type: NumberRangeDocumentType,
     location_id: uuid.UUID | None = None,
+    continue_after: int | None = None,
 ) -> AllocatedNumber:
     """The next number of the Betrieb's range, inside the caller's transaction
     (ADR-109): the range row is locked until the caller commits or rolls
     back, so concurrent callers are served one after the other and a rolled
     back document gives its number back. Never commits. The first number
-    freezes the range (A-RULE-3)."""
+    freezes the range (A-RULE-3).
+
+    `continue_after` is the last number the module's own counter from before
+    the switch stands at; the caller holds that counter locked and keeps it in
+    step, never lowering it (ADR-NEW-1335). The range never hands out one at or
+    below it — but a yearly range that has numbered already does not look at it,
+    so its restart works: its numbers carry the year, the old ones do not."""
 
     row = get_or_seed(db, dealership_id=dealership_id, document_type=document_type, lock=True)
+    _continue(db, row, after=continue_after or 0)
     parsed = parse_pattern(row.pattern)
     year = swiss_year()
     counter = _next_counter(row, year=year)
@@ -476,6 +524,68 @@ def allocate_number(
         )
     db.flush()
     return AllocatedNumber(number=number, counter=counter)
+
+
+def _continue(db: Session, row: NumberRange, *, after: int) -> bool:
+    """The locked range goes on after `after`, the last number a module's own
+    counter handed out; False when there was nothing to do.
+
+    A range at `None` takes the sequence over: its current value becomes
+    `after`, and it is frozen, since the Betrieb has issued numbers in it
+    (A-RULE-3). A range behind `after` was passed by an instance still running
+    the old code and catches up. The Betrieb's own pattern stays. Only one
+    that could never print — `{location_code}` for a document that knows no
+    location (the screen took it until KAN-1335), or a counter too short for
+    the next number — gives way to the seed: nothing was ever printed with it.
+    Audited; never commits."""
+
+    ahead = after > (row.last_value or 0) and (row.last_value is None or not row.yearly_reset)
+    parsed = parse_pattern(row.pattern)
+    unprintable = row.last_value is None and (
+        (parsed.has_location_code and row.document_type in _NO_LOCATION_YET)
+        or (ahead and after + 1 >= 10**parsed.counter_digits)
+    )
+    if not ahead and not unprintable:
+        return False
+    before = _audit_state(row)
+    if unprintable:
+        seed = SEEDS[row.document_type]
+        row.pattern, row.yearly_reset = seed.pattern, seed.yearly_reset
+        if row.start_value >= 10 ** parse_pattern(seed.pattern).counter_digits:
+            row.start_value = 1
+    if ahead:
+        row.last_value = after
+        row.last_year = swiss_year()
+        row.frozen_at = row.frozen_at or utcnow()
+    row.version += 1
+    record_audit_event(
+        db,
+        entity_type=ENTITY_TYPE,
+        entity_id=row.id,
+        tenant_id=row.tenant_id,
+        action="number_range_continued",
+        actor_id=None,
+        before=before,
+        after=_audit_state(row),
+        reason="continues the sequence the module numbered with before" if ahead else "the pattern could not be printed",
+    )
+    db.flush()
+    return True
+
+
+def continue_sequence(
+    db: Session, *, dealership_id: uuid.UUID, document_type: NumberRangeDocumentType, after: int
+) -> bool:
+    """ADR-NEW-1335: what the Betrieb's next number would do to its range
+    (`allocate_number(continue_after=…)`), done now, so the screen shows the
+    true last number before that next one
+    (`scripts/continue_contract_and_stock_number_ranges.py`). A range that has
+    handed out a number is left alone. Never commits."""
+
+    row = get_or_seed(db, dealership_id=dealership_id, document_type=document_type, lock=True)
+    if row.last_value is not None:
+        return False
+    return _continue(db, row, after=after)
 
 
 def confirm_ranges(db: Session, *, dealership_id: uuid.UUID, actor_id: uuid.UUID) -> NumberRangeConfirmation:

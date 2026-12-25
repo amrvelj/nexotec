@@ -21,7 +21,8 @@
   "rates": {
     "empty": "No hourly rate yet.",
     "title": "Hourly rates {{name}}",
-    "add": "Enter rate"
+    "add": "Enter rate",
+    "needsEntered": "First set above whether labour rates are entered net or with VAT."
   },
   "members": {
     "title": "People",
@@ -39,7 +40,8 @@
       "contact": "Contact",
       "category": "Category"
     },
-    "more": "Load more"
+    "more": "Load more",
+    "needsCategory": "This needs an active labour category first: an agreement always applies to a category."
   },
   "columns": {
     "location": "Location",

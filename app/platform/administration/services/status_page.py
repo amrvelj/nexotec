@@ -11,7 +11,9 @@ through `app.core.status` in its own ticket):
 
 - **Number ranges** (platform's own): a range is a warning at 90 % of what its
   pattern's counter can hold and blocked at 100 % (no number left) — of the
-  current year for a range that resets yearly.
+  current year for a range that resets yearly. Only such a range has an item of
+  its own; the healthy ones together are one ok item (KAN-1336, ADR-NEW-1336:
+  a dozen lines «0 % belegt» hid what needs attention).
 - **Nexotec's status** (platform's own): every current
   `platform_status_incident`; one ok item when there is none.
 - **Contributions** of contexts above platform (`app.core.status`, registered
@@ -60,7 +62,9 @@ class StatusPage:
     unavailable_sources: frozenset[str] = frozenset()
 
 
-def _number_range_item(row: NumberRange, *, year: int) -> StatusItem:
+def _number_range_item(row: NumberRange, *, year: int) -> StatusItem | None:
+    """The item of a range near or at its end; None while it has room left."""
+
     parsed = number_range_service.parse_pattern(row.pattern)
     capacity = 10**parsed.counter_digits - 1
     restarts = row.yearly_reset and row.last_year != year
@@ -71,7 +75,7 @@ def _number_range_item(row: NumberRange, *, year: int) -> StatusItem:
     elif percent >= NUMBER_RANGE_WARNING_PERCENT:
         state, message = StatusState.WARNING, "nearlyExhausted"
     else:
-        state, message = StatusState.OK, "ok"
+        return None
     return StatusItem(
         key=f"number_range.{row.document_type.value}",
         source=NUMBER_RANGE_SOURCE,
@@ -85,10 +89,21 @@ def _number_range_item(row: NumberRange, *, year: int) -> StatusItem:
 def number_range_items(db: Session, dealership_id: uuid.UUID) -> list[StatusItem]:
     modules = [ModuleCode(code) for code in list_active_modules(db, dealership_id)]
     year = number_range_service.swiss_year()
-    return [
+    found = [
         _number_range_item(row, year=year)
         for row in number_range_service.list_ranges(db, dealership_id=dealership_id, modules=modules)
     ]
+    attention = [item for item in found if item is not None]
+    if len(attention) == len(found):
+        return attention
+    healthy = StatusItem(
+        key="number_range.healthy",
+        source=NUMBER_RANGE_SOURCE,
+        state=StatusState.OK,
+        message_key=f"statusPage.items.numberRange.{'othersHealthy' if attention else 'allHealthy'}",
+        link=_NUMBER_RANGES_LINK,
+    )
+    return [*attention, healthy]
 
 
 def current_incidents(db: Session, now: dt.datetime) -> list[PlatformStatusIncident]:

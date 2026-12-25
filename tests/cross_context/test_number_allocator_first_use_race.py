@@ -24,7 +24,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.contact.services.contact import _allocate_contact_number
-from app.inventory.services.stock_item import allocate_stock_number
+from app.inventory.services.stock_number import allocate_stock_number
 from app.sales.services.numbering import allocate_contract_number, allocate_offer_number
 from app.valuation.services.valuation import allocate_valuation_number
 from app.vehicle.services.vehicle_mdm import allocate_vehicle_number

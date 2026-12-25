@@ -7,7 +7,7 @@ paths:
   - "app/platform/documents/services/standard_text*.py"
   - "app/platform/services/standard_text_seed.py"
   - "app/platform/identity/services/text_delegation.py"
-  - "app/platform/organisation/services/number_range.py"
+  - "app/platform/organisation/services/number_range*.py"
   - "app/platform/documents/models/document_template.py"
   - "app/platform/documents/models/standard_text*.py"
   - "app/platform/documents/services/message_*.py"
@@ -131,7 +131,7 @@ A-RULE-3). Cut from platform.md by KAN-614 (2026-11-10). Last verified against m
   Aftersales; contact numbers stay per group, not here), seeded unfrozen at `create_dealership` (`services/number_range.py::SEEDS`).
 - Pattern: literals `A–Z a–z 0–9 - / . _`, `{year}` (Swiss year), `{location_code}`, exactly one
   `{counter:N}` (N 1–9), at most 16 characters rendered (422 `number_pattern_*`). A yearly reset
-  needs `{year}`; an offer may not print `{location_code}` (it knows no site yet); a counter too
+  needs `{year}`; an offer, a contract and a stock number may not print `{location_code}` (they may know no site); a counter too
   short for the next value is refused.
 - **Platform hands the number out inside the caller's transaction** —
   `platform.public.allocate_number(...)`, `SELECT … FOR UPDATE` on the range row, never a commit —
@@ -140,11 +140,13 @@ A-RULE-3). Cut from platform.md by KAN-614 (2026-11-10). Last verified against m
   the only shared transaction it rules (ADR-091's backfill expired with its script, KAN-79).
 - The first number freezes the range (audit `number_range_frozen`); after that a change is 409
   `number_range_frozen` for everyone but a `platform_admin`, who must give a reason.
-- The screen shows the ranges of the modules the Betrieb holds, the next number as an example and
-  the current value read-only, and states the freeze before the first number. **The offer and the workshop
-  order draw from it today** (the offer: no `continue_after` since KAN-540, ADR-159; the workshop order,
-  `SERVICE_ORDER`, since KAN-810 — `aftersales/services/service_order.py::create_order`, at the order's
-  location) and the parts order (`PARTS_ORDER`, «Teilebestellung», a range of the module Aftersales since
-  KAN-1006, ruling 190 — `parts/services/purchases.py::order_for_purposes`) and the write-off of a part
-  (`PARTS_WRITE_OFF`, «Abschreibung», `parts/services/without_order.py::write_off`); contracts, stock numbers, workshop
-  jobs and the rest switch in their own tickets.
+- The screen shows the ranges of the modules the Betrieb holds, the next number and the current value
+  read-only, and states the freeze first. **Every numbered record draws from its range**
+  (`number_range.py::IN_USE`, test-held): offers, contracts and stock numbers (KAN-1335), workshop and
+  parts orders, part write-offs. The other six exist ahead of their modules: `inUse` false,
+  «Noch nicht in Gebrauch», editable until activation freezes them.
+- **Taking over a module's own counter** (ADR-NEW-1335): the module locks it first, passes it as
+  `continue_after` and keeps it in step, so old and new code never repeat a number in a rolling deploy;
+  `scripts/continue_contract_and_stock_number_ranges.py` sets the screen's last number.
+- Each numbered record has a `number_known_to_range_check` in its context's `reconciliation.py`; a
+  test inserting one itself takes its number from `tests/number_range_support.py`.

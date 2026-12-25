@@ -4,7 +4,8 @@ what every other context's nightly reconciliation checks against its
 `dealer_group`, `dealership`, `location` and `user` tables
 (`app/platform/organisation/services/reconciliation_targets.py`,
 `app/platform/identity/services/reconciliation_targets.py`, and since KAN-795
-`app/platform/documents/services/reconciliation_targets.py` for `document_link`).
+`app/platform/documents/services/reconciliation_targets.py` for `document_link`; since KAN-1335
+`app/platform/organisation/services/number_range_check.py` for `number_range`).
 
 Each builder is a ReferenceCheck, an EXISTS or a scalar subquery over
 platform's tables, or a plain read of them by id; none is scoped to the
@@ -36,6 +37,7 @@ _BUILDERS = (
     "find_dealership_group_ids",
     "labour_rate_category_reference_check",
     "location_reference_check",
+    "number_known_to_range_check",
     "user_is_deactivated",
     "user_reference_check",
 )

@@ -512,6 +512,9 @@ ships it (moved here from the rule files by KAN-615; the script's docstring is t
   seed has mapped since through `catalogue_admin.resolve_gap`, filling the variants and provider configurations
   it left NULL (KAN-930/KAN-1309: fuel codes 5–8, 11, 14 and gearbox code 2, `20e812c01588`); on a database with
   the demo provider, `scripts/seed_demo_provider_code_map.py` after it.
+- `scripts/continue_contract_and_stock_number_ranges.py` — each Betrieb's contract and stock number ranges
+  take over the sequence their modules numbered with before (KAN-1335), so the Number ranges screen shows
+  the true last number before the next record does. Staging runs it at every start.
 - `scripts/restate_module_entitlements.py --module aftersales` — restates
   `platform.module_entitlement.granted` for every Betrieb that holds Aftersales, so a consumer that
   arrived after a Betrieb got the module still acts on it: the planner's starting sets (KAN-808,

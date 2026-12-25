@@ -132,4 +132,5 @@ have their own inventory-*.md. Last verified against main@e3ef324 (2026-12-21). 
   names it by a **whole** VIN (the item's, its record's, or only its configuration's), Stammnummer, current plate
   or `vehicleId`; not held, partial or another Betrieb's is 200 with an empty list. The create checks the VIN
   whatever is sent — without `vin`, its configuration's ISO VIN, under a per-(tenant, VIN) lock; checked, not stored.
-- Stock numbers are allocated per dealership in the caller's transaction.
+- Stock numbers come from the Betrieb's `stock_number` range in the caller's transaction
+  (`services/stock_number.py`, ADR-NEW-1335).

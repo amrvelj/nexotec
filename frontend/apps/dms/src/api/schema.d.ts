@@ -15936,6 +15936,8 @@ export interface components {
             documentType: components["schemas"]["NumberRangeDocumentType"];
             /** Frozenat */
             frozenAt: string | null;
+            /** Inuse */
+            inUse: boolean;
             /** Lastvalue */
             lastValue: number | null;
             module: components["schemas"]["ModuleCode"];
@@ -20566,7 +20568,7 @@ export interface components {
             link: string;
             /**
              * Refusesitsuse
-             * @description KAN-1267: an item whose absence makes its own area refuse the work that needs it, though `blocks` names no action — the checklist says so instead of «blocks nothing». Any kind of item: a setting whose «not set» refuses what reads it (the planner's grid and slot, P7), a platform item (labour_rates: a rate-priced position is refused without a rate) or an item another module contributes (parts_article_groups: the article dialog refuses without a group).
+             * @description KAN-1267: an item whose absence makes its own area refuse the work that needs it, though `blocks` names no action — the checklist says so instead of «blocks nothing». Any kind of item: a setting whose «not set» refuses what reads it (the planner's grid and slot, P7), a platform item (labour_rates: a rate-priced position is refused without a rate) or an item another module contributes (parts_article_groups: the article dialog refuses without a group; planner_resources: the planner plans no work without a workplace).
              * @default false
              */
             refusesItsUse?: boolean;
@@ -20957,7 +20959,7 @@ export interface components {
             incident?: components["schemas"]["StatusIncidentRead"] | null;
             /**
              * Key
-             * @description Stable per Betrieb: `integration.connection.<id>`, `number_range.offer`, …
+             * @description Stable per Betrieb: `integration.connection.<id>`, `number_range.healthy`, …
              */
             key: string;
             /**
@@ -40927,6 +40929,7 @@ export interface operations {
     list_deals_v1_sales_deals_get: {
         parameters: {
             query?: {
+                /** @description The deal's number, the number of the offer a contract was made from, the buyer or the car. */
                 q?: string | null;
                 entityType?: string | null;
                 ownerUserId?: string | null;
@@ -40936,6 +40939,8 @@ export interface operations {
                 vehicleChanged?: boolean | null;
                 /** @description KAN-1375 (HO-01): the view «Übergaben» — signed contracts (confirmed or invoiced); without a `sort`, by the agreed handover day and time, undated last. */
                 handovers?: boolean;
+                /** @description KAN-1332, the global search's: also list a draft offer whose whole number is `q`. Without it, drafts never show here. */
+                draftByNumber?: boolean;
                 /** @description Repeatable, ANDed: `field:operator[:value]` over the fields of `GET /v1/sales/deals/grid-schema` (KAN-461 PR-4c); anything else is 422 (`details.reason`: unknown_field, operator_not_allowed, filter_malformed, invalid_filter_value, field_withheld). */
                 filter?: string[] | null;
                 /** @description Any grid-schema field that sorts, e.g. 'status:asc,updatedAt:desc' */

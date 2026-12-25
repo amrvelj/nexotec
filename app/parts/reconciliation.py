@@ -29,7 +29,7 @@ from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.contact.public import contact_reference_check
-from app.core.reconciliation import ReconciliationRun, ReferenceCheck, StateCheck, run_reconciliation
+from app.core.reconciliation import ReconciliationRun, ReferenceCheck, RowsCheck, StateCheck, run_reconciliation
 from app.parts.models.article import Article, ArticleAlternative, ArticleSupplierNumber
 from app.parts.models.article_location import ArticleLocation, ArticlePrice, PartsLocation
 from app.parts.models.master_data import ArticleGroup, Reason, Unit
@@ -45,9 +45,11 @@ from app.parts.models.starting_set import StartingSet
 from app.parts.models.stock import Stock, StockMovement
 from app.parts.models.supplier import Supplier
 from app.platform.public import (
+    NumberRangeDocumentType,
     actor_reference_checks,
     dealership_reference_check,
     location_reference_check,
+    number_known_to_range_check,
     user_reference_check,
 )
 from app.vehicle.public import vehicle_reference_check
@@ -99,7 +101,7 @@ def _stock_disagrees_with_its_journal() -> ColumnElement[bool]:
     )
 
 
-CHECKS: list[ReferenceCheck | StateCheck] = [
+CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
     *(
         dealership_reference_check(
             label=f"{model.__tablename__}.tenant_id -> dealership.id",
@@ -169,6 +171,24 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         where=_stock_disagrees_with_its_journal,
     ),
     *actor_reference_checks(*ACTOR_TABLES),
+    # --- every number is one the business's number range has handed out (KAN-1335) ---
+    number_known_to_range_check(
+        label="parts_purchase_order.number is not a number the business's range has handed out",
+        source_model=PurchaseOrder,
+        source_row_id_column=PurchaseOrder.id,
+        tenant_column=PurchaseOrder.tenant_id,
+        number_column=PurchaseOrder.number,
+        document_type=NumberRangeDocumentType.PARTS_ORDER,
+    ),
+    number_known_to_range_check(
+        label="parts_purchase_movement.document_number is not a number the business's range has handed out",
+        source_model=PurchaseMovement,
+        source_row_id_column=PurchaseMovement.id,
+        tenant_column=PurchaseMovement.tenant_id,
+        number_column=PurchaseMovement.document_number,
+        document_type=NumberRangeDocumentType.PARTS_WRITE_OFF,
+        source_where=lambda: PurchaseMovement.document_number.is_not(None),
+    ),
 ]
 
 

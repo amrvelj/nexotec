@@ -185,7 +185,41 @@ describe('SetupChecklistPage (KAN-214)', () => {
     expect(screen.queryByRole('button', { name: i18n.t('setup.activate.button') })).not.toBeInTheDocument()
   })
 
-  it('names a setting item by the setting\'s label and links to its area (KAN-805)', async () => {
+  // KAN-1336: three rows shared one sentence, and «Stundenansätze erfasst» was really the choice
+  // net or incl. VAT; the planner's people and workplaces were not in the guide at all.
+  it('says in each row what to do and why, in its own words', async () => {
+    const codes = ['labour_rates.rates_entered', 'planning.grid_minutes', 'planning.slot_minutes', 'planner_resources']
+    install(
+      checklist(
+        {
+          items: codes.map((code) => ({
+            code,
+            complete: false,
+            blocks: null,
+            link: code === 'planner_resources' ? '/administration/workshop/planner-resources' : '/administration/settings/planning',
+            requiredForActivation: false,
+            refusesItsUse: true,
+          })),
+        },
+        codes,
+      ),
+    )
+    renderWithProviders(<SetupChecklistPage />, { route: '/administration/setup' })
+    const table = await screen.findByRole('table', { name: i18n.t('setup.itemsTitle') })
+    const row = (title: string) => within(table).getByRole('row', { name: (n) => n.startsWith(title) })
+    expect(within(row('Stundenansätze netto oder inkl. MWST')).getByText(/^Legen Sie fest, ob Sie Ihre Stundenansätze netto/)).toBeInTheDocument()
+    expect(within(row('Raster des Planers')).getByText(/^Legen Sie fest, in welchen Schritten/)).toBeInTheDocument()
+    expect(within(row('Dauer eines Annahme- oder Abholtermins')).getByText(/^Legen Sie fest, wie viel Zeit/)).toBeInTheDocument()
+    const planner = row('Personen und Arbeitsplätze im Planer')
+    expect(within(planner).getByText(/^Erfassen Sie an einem aktiven Standort mindestens eine Person/)).toBeInTheDocument()
+    expect(within(planner).getByRole('link', { name: i18n.t('setup.open') })).toHaveAttribute(
+      'href',
+      '/administration/workshop/planner-resources',
+    )
+    expect(within(table).queryByText(i18n.t('setup.settingItem.description'))).not.toBeInTheDocument()
+  })
+
+  it('names a setting item the guide has no words for by the setting\'s label and links to its area (KAN-805)', async () => {
     i18n.addResource('de', 'translation', 'settings.keys.testarea.wait_minutes.label', 'Wartezeit')
     install(
       checklist(
@@ -253,7 +287,6 @@ describe('SetupChecklistPage — reminders that can wait (KAN-1267)', () => {
   })
 
   it('says that a setting its area refuses to work without blocks that work, never «Sperrt nichts»', async () => {
-    i18n.addResource('de', 'translation', 'settings.keys.planning.grid_minutes.label', 'Planungsraster')
     install(
       checklist(
         {
@@ -273,7 +306,7 @@ describe('SetupChecklistPage — reminders that can wait (KAN-1267)', () => {
     )
     renderWithProviders(<SetupChecklistPage />, { route: '/administration/setup' })
     const table = await screen.findByRole('table', { name: i18n.t('setup.itemsTitle') })
-    const row = within(table).getByRole('row', { name: (n) => n.startsWith('Planungsraster') })
+    const row = within(table).getByRole('row', { name: (n) => n.startsWith(i18n.t('setup.settingItems.planning.grid_minutes.title')) })
     expect(within(row).getByText(i18n.t('setup.blocks.ownUse'))).toBeInTheDocument()
     expect(within(row).queryByText(i18n.t('setup.blocks.nothing'))).not.toBeInTheDocument()
   })
