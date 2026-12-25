@@ -1,8 +1,11 @@
 {
   "title": "Zuordnungslücken",
-  "searchPlaceholder": "Nach Anbieter oder Code suchen…",
+  "searchPlaceholder": "Anbieter oder Code suchen …",
   "resolve": "Zuordnen",
   "loadError": "Zuordnungslücken konnten nicht geladen werden.",
+  "views": {
+    "all": "Alle"
+  },
   "columns": {
     "provider": "Anbieter",
     "vehicleKind": "Fahrzeugart",
@@ -17,8 +20,8 @@
   },
   "emptyFilteredState": {
     "title": "Keine Treffer",
-    "description": "Keine Zuordnungslücken entsprechen Ihrer Suche.",
-    "action": "Suche zurücksetzen"
+    "description": "Keine Zuordnungslücke passt zur Suche oder zu den Filtern.",
+    "action": "Suche und Filter zurücksetzen"
   },
   "resolveModal": {
     "title": "Zuordnungslücke auflösen",

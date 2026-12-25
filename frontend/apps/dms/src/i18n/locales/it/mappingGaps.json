@@ -1,8 +1,11 @@
 {
   "title": "Lacune di mappatura",
-  "searchPlaceholder": "Cerca per fornitore o codice…",
+  "searchPlaceholder": "Cerca fornitore o codice …",
   "resolve": "Risolvi",
   "loadError": "Impossibile caricare le lacune di mappatura.",
+  "views": {
+    "all": "Tutte"
+  },
   "columns": {
     "provider": "Fornitore",
     "vehicleKind": "Tipo di veicolo",
@@ -17,8 +20,8 @@
   },
   "emptyFilteredState": {
     "title": "Nessun risultato",
-    "description": "Nessuna lacuna di mappatura corrisponde alla ricerca.",
-    "action": "Cancella ricerca"
+    "description": "Nessuna lacuna di mappatura corrisponde alla ricerca o ai filtri.",
+    "action": "Cancella ricerca e filtri"
   },
   "resolveModal": {
     "title": "Risolvi lacuna di mappatura",

@@ -1,8 +1,11 @@
 {
   "title": "Mapping gaps",
-  "searchPlaceholder": "Search by provider or code…",
+  "searchPlaceholder": "Search provider or code …",
   "resolve": "Resolve",
   "loadError": "Failed to load mapping gaps.",
+  "views": {
+    "all": "All"
+  },
   "columns": {
     "provider": "Provider",
     "vehicleKind": "Vehicle kind",
@@ -17,8 +20,8 @@
   },
   "emptyFilteredState": {
     "title": "No matching gaps",
-    "description": "No mapping gaps match your search.",
-    "action": "Clear search"
+    "description": "No mapping gaps match your search or filters.",
+    "action": "Clear search and filters"
   },
   "resolveModal": {
     "title": "Resolve mapping gap",

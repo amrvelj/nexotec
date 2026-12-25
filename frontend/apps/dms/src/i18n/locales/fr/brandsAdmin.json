@@ -3,7 +3,7 @@
   "edit": "Modifier",
   "createTitle": "Ajouter une marque",
   "editTitle": "Modifier la marque",
-  "searchPlaceholder": "Rechercher une marque ou un code …",
+  "searchPlaceholder": "Chercher marque ou code …",
   "loadError": "Les marques n'ont pas pu être chargées.",
   "saveFailed": "La marque n'a pas pu être enregistrée. Veuillez réessayer.",
   "columns": {
