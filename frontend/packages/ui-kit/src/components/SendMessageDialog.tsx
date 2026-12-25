@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { Alert, Button, Chip, Group, Loader, Modal, Stack, Text, Textarea } from "@mantine/core";
 import { submitShortcut } from "./submitShortcut";
 import { AlertTriangle, Send } from "lucide-react";
@@ -33,8 +33,9 @@ export interface SendMessageDialogLabels {
   text: string;
   /** Said under a fixed text (WhatsApp sends its approved template as it is). */
   textFixed: string;
-  /** Said when no channel is offered at all (nothing connected). */
-  noChannel: string;
+  /** Said when no channel is offered at all (nothing connected); a node, so the caller can link
+   * the screens a channel is connected on (KAN-1331). */
+  noChannel: ReactNode;
   /** Said while no channel is chosen yet. */
   chooseChannel: string;
   /** Said under an emptied editable text when «Senden» is pressed (KAN-847). */

@@ -166,8 +166,26 @@ def set_trade_in(
         canton=body.canton,
         vehicle_label=body.vehicle_label,
         contact_id=body.contact_id,
+        final_offer=body.final_offer,
+        final_offer_sent="final_offer" in body.model_fields_set,
         actor_id=principal.user_id,
     )
+    return _offer_read(db, offer)
+
+
+@router.delete("/sales/offers/{offer_id}/trade-in", response_model=OfferRead)
+def remove_trade_in(
+    offer_id: uuid.UUID,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write("sales_offers")),
+    db: Session = Depends(get_db),
+):
+    """KAN-1331 — takes the trade-in off a draft offer: its car, its valuation reference and its
+    figure. Answers with the offer re-priced; one without a trade-in is returned as it is."""
+
+    offer = offer_service.get_offer_or_404(db, principal.tenant_id, offer_id, for_update=True)
+    check_version(offer.version, if_match, entity_name="SalesOffer")
+    offer = trade_in_service.remove_trade_in(db, deal=offer, actor_id=principal.user_id)
     return _offer_read(db, offer)
 
 

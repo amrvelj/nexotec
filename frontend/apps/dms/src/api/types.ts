@@ -545,6 +545,7 @@ export type SalesContractHandoverRead = Schemas['ContractHandoverRead']
 // carries every field they touch.
 export type SalesDealOwnerType = 'offer' | 'contract'
 export type SalesPricedDealRead = SalesOfferRead | SalesContractRead
+export type TradeInRequest = Schemas['TradeInRequest']
 
 export type SalesLineItemRead = Omit<Schemas['LineItemRead'], 'discountType'> & {
   discountType: 'percent' | 'amount' | null

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Alert, Button, Group, Loader, Modal, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { DocumentPreview } from '@nexotec/ui-kit'
@@ -18,22 +18,23 @@ export interface OfferGenerateReviewModalProps {
   onFinalized: (offer: SalesOfferRead) => void
 }
 
-type Step = 'build' | 'review'
+/** Fills the dialog (its own ceiling is 90% of the screen) less the title, the toolbar and the
+ * buttons, so the document is read without scrolling the dialog. */
+const PREVIEW_HEIGHT = 'max(480px, calc(90dvh - 240px))'
 
 /**
  * WP-8 PR-8 (ADR-063) — "generating an offer is two steps: build, then
  * review the rendered document in the contact's correspondence language
- * with the seller-only margin panel BESIDE it, never on it." Step 1 calls
- * the plain document-generation endpoint built in PR-7
- * (POST .../documents — no status change); step 2 shows the result via
+ * with the seller-only margin panel BESIDE it, never on it." Opening the
+ * dialog runs step 1, the plain document-generation endpoint built in PR-7
+ * (POST .../documents — no status change), without a click of its own
+ * (KAN-1331: «Offerte generieren» was that click); step 2 shows the result via
  * the existing DocumentPreview component's own `marginPanel` prop and
  * only THEN offers the explicit "Bestätigen" action that transitions the
  * offer out of draft (POST .../finalize).
  */
 export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }: OfferGenerateReviewModalProps) {
   const { t } = useTranslation()
-  const [step, setStep] = useState<Step>('build')
-  const [building, setBuilding] = useState(false)
   const [buildError, setBuildError] = useState<string | null>(null)
   const [document, setDocument] = useState<SalesDocumentRead | null>(null)
   const [pdfUrl, setPdfUrl] = useState<string | null>(null)
@@ -45,16 +46,43 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
   // closing, renews the key.
   const documentKey = useIdempotencyKey()
   const finalizeKey = useIdempotencyKey()
+  // Which opening a build belongs to: an answer landing after the dialog was closed is dropped.
+  const opening = useRef(0)
+  const built = useRef(false)
+
+  const build = async () => {
+    const mine = opening.current
+    setDocument(null)
+    setPdfUrl(null)
+    setBuildError(null)
+    setFinalizeError(null)
+    try {
+      const path = `/sales/offers/${offer.id}/documents`
+      const created = await api.post<SalesDocumentRead>(path, undefined, documentKey.headers([path]))
+      if (mine !== opening.current) return
+      documentKey.renew()
+      setDocument(created)
+    } catch (err) {
+      if (mine === opening.current) setBuildError(apiRefusalText(t, err, 'offerWorkspace.generate.buildError'))
+    }
+  }
+  const buildRef = useRef(build)
+  buildRef.current = build
 
   useEffect(() => {
     if (!opened) {
+      opening.current += 1
+      built.current = false
       documentKey.renew()
       finalizeKey.renew()
-      setStep('build')
       setDocument(null)
       setPdfUrl(null)
       setBuildError(null)
       setFinalizeError(null)
+    } else if (!built.current) {
+      // Once per opening, also where StrictMode runs the effect twice.
+      built.current = true
+      void buildRef.current()
     }
   }, [opened, documentKey, finalizeKey])
 
@@ -78,22 +106,6 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
   }, [document])
-
-  const build = async () => {
-    setBuilding(true)
-    setBuildError(null)
-    try {
-      const path = `/sales/offers/${offer.id}/documents`
-      const created = await api.post<SalesDocumentRead>(path, undefined, documentKey.headers([path]))
-      documentKey.renew()
-      setDocument(created)
-      setStep('review')
-    } catch (err) {
-      setBuildError(apiRefusalText(t, err, 'offerWorkspace.generate.buildError'))
-    } finally {
-      setBuilding(false)
-    }
-  }
 
   const confirm = async () => {
     setFinalizing(true)
@@ -136,19 +148,23 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
   )
 
   return (
-    <Modal opened={opened} onClose={onClose} title={t('offerWorkspace.generate.title')} size="xl">
+    <Modal opened={opened} onClose={onClose} title={t('offerWorkspace.generate.title')} size={1280}>
       <Stack gap="md">
-        {step === 'build' && (
+        {!document && !buildError && (
+          <Group gap="sm" role="status">
+            <Loader size="sm" />
+            <Text size="sm" c="dimmed">{t('offerWorkspace.generate.building')}</Text>
+          </Group>
+        )}
+
+        {buildError && (
           <Stack gap="sm" align="flex-start">
-            <Text size="sm" c="dimmed">{t('offerWorkspace.generate.buildHint')}</Text>
-            {buildError && <Alert color="red">{buildError}</Alert>}
-            <Button loading={building} onClick={() => void build()}>
-              {t('offerWorkspace.generate.build')}
-            </Button>
+            <Alert color="red">{buildError}</Alert>
+            <Button onClick={() => void build()}>{t('common.retry')}</Button>
           </Stack>
         )}
 
-        {step === 'review' && (
+        {document && (
           <Stack gap="sm">
             {!pdfUrl ? (
               <Loader size="sm" />
@@ -156,14 +172,15 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
               <DocumentPreview
                 src={pdfUrl}
                 title={t('offerWorkspace.generate.previewTitle', { number: offer.offerNumber })}
-                correspondenceLanguage={document?.correspondenceLanguage?.toUpperCase()}
+                correspondenceLanguage={document.correspondenceLanguage?.toUpperCase()}
                 loadingLabel={t('common.loading')}
                 marginPanel={marginPanel}
+                minHeight={PREVIEW_HEIGHT}
               />
             )}
             {finalizeError && <Alert color="red">{finalizeError}</Alert>}
             <Group justify="space-between">
-              <Button variant="default" onClick={() => setStep('build')}>
+              <Button variant="default" onClick={() => void build()}>
                 {t('offerWorkspace.generate.regenerate')}
               </Button>
               <Button loading={finalizing} onClick={() => void confirm()}>

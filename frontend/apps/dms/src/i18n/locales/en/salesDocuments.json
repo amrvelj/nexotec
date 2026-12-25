@@ -19,7 +19,7 @@
     "channels": "Channel",
     "text": "Text",
     "textFixed": "WhatsApp sends the approved template as it is; its text cannot be changed here.",
-    "noChannel": "No channel is connected. Connect your own mailbox under «My mailbox», or a manager connects the business's mailbox or an SMS or WhatsApp provider under Administration › Integrations.",
+    "noChannel": "No channel is connected. Connect your own mailbox under «<mailbox>My mailbox</mailbox>», or a manager connects the business's mailbox or an SMS or WhatsApp provider under <integrations>Administration › Integrations</integrations>.",
     "chooseChannel": "Choose a channel.",
     "textMissing": "Enter the message text.",
     "submit": "Send",

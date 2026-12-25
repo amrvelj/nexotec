@@ -57,8 +57,9 @@ KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last ve
 - **«Vertrag erstellen» from an offer** (KAN-921, `dealRowMenu.tsx`): a sent offer's primary
   and row (KAN-944: contracted → «Vertrag öffnen», cancelled → «Offerte kopieren»).
 - **The contract page** («Rechnung anfordern», «Vertrag bestätigen»): `sales-contract-screens.md`.
-- **A draft's car and buyer change and come off** (KAN-948): the vehicle and contact cards carry
-  «ändern» and «entfernen» while the deal is editable (`LockedWhile`); `contactId: null` clears the
+- **A draft's car, buyer and trade-in change and come off** (KAN-948, KAN-1331): their cards carry
+  «ändern» (a trade-in's only if entered by hand) and «entfernen» (a trade-in's asks first)
+  while the deal is editable (`LockedWhile`); `contactId: null` clears the
   buyer, `vehicleSource: null` on the offer or contract PATCH takes the car off with its snapshot,
   factory-option lines and price build-up (`deal_editing._remove_vehicle`; discount and accessories
   stay). Internal cost and margin sit behind `ProgressiveDisclosure`, closed on every load.

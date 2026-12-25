@@ -12,7 +12,7 @@ Valuation sits below Sales and may not ask Sales back, so it keeps its own
   «Verwendung aufheben» (KAN-520) never sees a pending contract without its
   carry: a missed release afterwards only keeps the clear refused.
 - **signed, after the signing commits**; **released, after a pending
-  contract's cancel or the replacement of its valuation commits**. A failure
+  contract's cancel or the replacement or removal of its valuation commits**. A failure
   there is logged and left to the nightly reconciliation, which reports a
   carry that disagrees with Sales (rule 10); the Sales write stands.
 
@@ -88,8 +88,8 @@ def commit_carrying(
     """Commits `db` — a write after which the pending `contract` carries
     `contract.trade_in_valuation_id` — with valuation told before and after
     (module docstring). `previous_valuation_id` is what the contract carried
-    before this write; it is released once the write has committed, when it
-    is another one. A refusal of the pending call refuses the write: it
+    before this write; it is released once the write has committed, when the
+    contract carries another one or none. A refusal of the pending call refuses the write: it
     propagates before anything of it commits."""
 
     factory = own_session_factory(db, session_factory)

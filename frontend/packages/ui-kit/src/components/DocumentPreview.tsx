@@ -30,6 +30,9 @@ interface DocumentPreviewBaseProps {
    * rendered document ... with the seller-only margin panel BESIDE it,
    * never on it"). Never rendered inside the document itself. */
   marginPanel?: ReactNode;
+  /** How tall the document area is at least, any CSS length — a dialog that shows nothing else
+   * gives it the screen (KAN-1331). */
+  minHeight?: number | string;
 }
 
 export type DocumentPreviewProps = DocumentPreviewBaseProps & DocumentPreviewDownloadProps;
@@ -54,6 +57,7 @@ export function DocumentPreview({
   onDownload,
   downloadLabel,
   marginPanel,
+  minHeight = 480,
 }: DocumentPreviewProps) {
   return (
     <div style={{ display: "flex", gap: spacing.lg, alignItems: "flex-start" }}>
@@ -129,7 +133,7 @@ export function DocumentPreview({
             above. */}
         {/* Busy while the document loads (KAN-1213): the standard marker, which the recorded drives
             wait for before a screenshot. */}
-        <div aria-busy={loading || undefined} style={{ flex: 1, minHeight: 480, boxShadow: shadow.sm, position: "relative" }}>
+        <div aria-busy={loading || undefined} style={{ flex: 1, minHeight, boxShadow: shadow.sm, position: "relative" }}>
           {loading && <CenteredMessage>{loadingLabel}</CenteredMessage>}
           {!loading && error && (
             <CenteredMessage>
@@ -138,7 +142,7 @@ export function DocumentPreview({
             </CenteredMessage>
           )}
           {!loading && !error && src && (
-            <iframe title={title} src={src} style={{ width: "100%", height: "100%", minHeight: 480, border: "none", display: "block" }} />
+            <iframe title={title} src={src} style={{ width: "100%", height: "100%", minHeight, border: "none", display: "block" }} />
           )}
         </div>
       </div>
