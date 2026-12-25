@@ -3,8 +3,9 @@ import { contact, contactAddress, contactPage } from '../src/test/fixtures'
 import { serveStaffSession, test } from './fixtures'
 
 // KAN-1206 (UIR-03): the contact list on the new grid in a real browser. jsdom lays nothing out, so
-// whether Anto's default set (Nr., Name, Rolle, Sperre, Telefon, E-Mail, Ort; 22.12.2026) shows whole
-// at a normal window, and the automatic columns join as the width allows, is proved here.
+// whether Anto's default set (Nr., Name, Rollen, Sperre, Telefon, Ort, E-Mail; 22.12.2026, «Ort» before
+// «E-Mail» since KAN-1237) shows whole at a normal window, and the automatic columns join as the width
+// allows, is proved here.
 // `KAN1206_SHOTS=<dir>` also writes the ticket's screenshots (exit criterion 3).
 
 const PEOPLE: [string, string, string, string | null, string, string, ('customer' | 'supplier')[], boolean, boolean][] = [
@@ -79,7 +80,7 @@ test('at a normal window Anto’s default set shows whole, the views as tabs wit
   await page.goto('/contacts')
   await expect(page.getByText('K-000101')).toBeVisible()
   const shown = await headings(page)
-  expect(shown.slice(0, 7)).toEqual(['Kontaktnr.', 'Name', 'Rollen', 'Sperre', 'Telefon', 'E-Mail', 'Ort'])
+  expect(shown.slice(0, 7)).toEqual(['Kontaktnr.', 'Name', 'Rollen', 'Sperre', 'Telefon', 'Ort', 'E-Mail'])
   await expect(page.getByRole('button', { name: /^Gesperrt, 3/ })).toBeVisible()
   expect(await cut(page)).toEqual([])
   await shot(page, 'kan1206-contact-list-1600')

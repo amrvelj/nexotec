@@ -50,7 +50,7 @@ budget; the backend rules stay in contact.md, vehicle parties in contact-vehicle
   is dropped; what is required and what is sent are the two-step form's, except that a company never sends a salutation.
 - **The contact list on the new grid** (KAN-1206, UIR-03; Anto, 22.12.2026, «A» on 1–3): tabs Alle, Meine (Betreuer is me),
   Kunden (the role), Interessenten, Gesperrt (`blocks`: either block) with counts (`contactViews.ts`); columns Nr., Name,
-  Rollen, Sperre, Telefon (mobile, else landline, else work: `grid_phone`; ★ when the phone is preferred), E-Mail, Ort, then
+  Rollen, Sperre, Telefon (mobile, else landline, else work: `grid_phone`; ★ when the phone is preferred), Ort, E-Mail, then
   automatic Typ, Sprache, Status, Betreuer, Tags, Geändert; what were chips (type, role) are filters on their columns; the
   search and Export / Print of ticked rows (D-25) as before.
 - **One contact picker** (KAN-946): `ContactPickerDialog`, through the module's door, serves the deal's buyer, a sold car's keeper and the
