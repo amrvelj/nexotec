@@ -39,21 +39,35 @@ current). An offer document printed while its offer is still a draft carries
 the Betrieb's draft watermark («ENTWURF», when its template has it on); a
 contract document never does — a contract is printed to be signed.
 
+KAN-1329 (FR-S-15; ADR-NEW-1329): both documents say which car is sold — the
+facts frozen in the deal's `vehicle_snapshot` (`services/car_facts.py`),
+completed when an unsigned deal is printed; an older snapshot prints what it
+holds — name the buyer at his domicile address (D-20), and carry the trade-in
+car and the leasing figures alike. The day printed is the Swiss one.
+
+KAN-1329 (ADR-NEW-1329a): the contract also prints its four legal texts above
+the signatures — the warranty and payment line the seller picked, the
+reservation of ownership and the general terms (`services/contract_terms.py`);
+a signed contract prints the words it was signed with.
+
 ADR-057: exactly one VAT line, computed at the dealership's own
 dealer_settings.vat_rate — never a second source of truth, never a net
 price, never a rate breakdown across multiple lines.
 """
 
+import datetime as dt
 import re
 import uuid
 from collections.abc import Sequence
 from decimal import Decimal
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.contact.public import domicile_address
 from app.core.base import utcnow
-from app.core.errors import ConflictError
+from app.core.errors import ConflictError, NotFoundError
 from app.core.i18n import SwissLanguage, format_currency_chf, format_date_ch, format_number_ch
 from app.core.money import included_vat
 from app.platform.public import (
@@ -72,9 +86,9 @@ from app.platform.public import (
     StandardTextAppliesTo,
     StandardTextCategory,
     StandardTextSlot,
-    get_dealership_default_correspondence_language,
     get_dealership_or_404,
     get_primary_location_id,
+    get_reference_value_label,
     render_document,
     render_standard_text,
 )
@@ -85,30 +99,87 @@ from app.sales.models.document import DocumentOwnerType, SalesDocument
 from app.sales.models.line_item import LineItemKind, SalesLineItem
 from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.models.version import VersionKind
+from app.sales.services.car_facts import bring_car_facts_up_to_date
 from app.sales.services.contract_completeness import require_complete
 from app.sales.services.contract_handover import handover_of
+from app.sales.services.contract_terms import FrozenTerms, contract_text_values, printed_terms, terms_of
+from app.sales.services.deal_editing import financing_of
 from app.sales.services.deal_projection import upsert_deal_projection
-from app.sales.services.priced_deal import require_no_live_contract
+from app.sales.services.document_basics import document_language, printed_day
+from app.sales.services.priced_deal import (
+    PricedDeal,
+    line_item_owner_clause,
+    require_no_live_contract,
+    vehicle_condition,
+)
 from app.sales.services.versions import record_contract_version, record_offer_version
 
-
-def _document_language(db: Session, *, tenant_id: uuid.UUID, contact_language: str | None) -> SwissLanguage:
-    """The language a document is printed in: the contact's correspondence
-    language, else the Betrieb's own default for contacts (KAN-104 item 5,
-    Anto 2026-11-03, decision 3 A; Contacts FR-13) — never a silent German."""
-
-    if contact_language:
-        return SwissLanguage(contact_language)
-    return get_dealership_default_correspondence_language(db, tenant_id)
+_CONDITIONS = frozenset({"new", "used", "demo", "tagesz"})
 
 
-def _vehicle_block(vehicle_label: str | None, *, language: SwissLanguage) -> KeyValueBlock:
-    heading = t(language, "vehicle.heading")
-    return KeyValueBlock(
-        heading=heading,
-        boxed=True,
-        rows=[KeyValueRow(label=heading, value=vehicle_label or "—")],
-    )
+def _vehicle_blocks(
+    deal: PricedDeal, *, language: SwissLanguage, equipment: Sequence[str] = ()
+) -> list[KeyValueBlock | ParagraphBlock]:
+    """KAN-1329: the car, by the facts frozen with the deal, a row for each
+    one it holds, then its options. A condition is printed when it is one of
+    Stock's four; a contract without a snapshot prints the name alone."""
+
+    snapshot: dict[str, Any] = deal.vehicle_snapshot or {}
+    registered = snapshot.get("firstRegistrationDate")
+    mileage = snapshot.get("odometerKm")
+    condition = vehicle_condition(deal)
+    values = [
+        ("vehicle.description", deal.vehicle_label or "—"),
+        ("vehicle.vin", snapshot.get("vin")),
+        ("vehicle.stammnummer", _printed_stammnummer(snapshot.get("stammnummer"))),
+        ("vehicle.firstRegistration", format_date_ch(dt.date.fromisoformat(registered)) if registered else None),
+        (
+            "vehicle.mileage",
+            t(language, "vehicle.mileageValue", km=format_number_ch(mileage)) if mileage is not None else None,
+        ),
+        ("vehicle.exteriorColour", snapshot.get("exteriorColour")),
+        ("vehicle.condition", t(language, f"vehicle.condition.{condition}") if condition in _CONDITIONS else None),
+    ]
+    blocks: list[KeyValueBlock | ParagraphBlock] = [
+        KeyValueBlock(
+            heading=t(language, "vehicle.heading"),
+            boxed=True,
+            rows=[KeyValueRow(label=t(language, key), value=value) for key, value in values if value],
+        )
+    ]
+    if equipment:
+        blocks.append(KeyValueBlock(heading=t(language, "vehicle.equipment"), rows=[]))
+        blocks.append(ParagraphBlock(text=" · ".join(equipment)))
+    return blocks
+
+
+def _printed_stammnummer(value: str | None) -> str | None:
+    """As the Fahrzeugausweis prints it, 123.456.789 (the screens' `formatStammnummer`)."""
+
+    if value is None or not re.fullmatch(r"[0-9]{9}", value):
+        return value
+    return f"{value[:3]}.{value[3:6]}.{value[6:]}"
+
+
+def _trade_in_blocks(deal: PricedDeal, *, language: SwissLanguage) -> list[KeyValueBlock]:
+    """KAN-1329 (FR-S-15's trade-in block): the car taken in trade and the
+    value credited for it, as the deal holds them; none without one. The
+    figure is the final trade-in offer, the one the price lines take off."""
+
+    if deal.trade_in_label is None and deal.trade_in_vin is None:
+        return []
+    values = [
+        ("tradeIn.description", deal.trade_in_label),
+        ("tradeIn.vin", deal.trade_in_vin),
+        ("tradeIn.value", format_currency_chf(deal.trade_in_value) if deal.trade_in_value is not None else None),
+    ]
+    return [
+        KeyValueBlock(
+            heading=t(language, "tradeIn.heading"),
+            boxed=True,
+            rows=[KeyValueRow(label=t(language, key), value=value) for key, value in values if value],
+        )
+    ]
 
 
 def _compute_vat_amount(*, gross_price: Decimal, vat_rate: Decimal) -> Decimal:
@@ -129,6 +200,7 @@ def _price_build_up_lines(
     option_lines: Sequence[tuple[str, Decimal]] = (),
     options_total: Decimal | None,
     list_price: Decimal | None,
+    accessory_lines: Sequence[tuple[str, Decimal]] = (),
     accessories_total: Decimal | None,
     discount_amount: Decimal | None,
     gross_price: Decimal | None,
@@ -141,10 +213,22 @@ def _price_build_up_lines(
     -> list -> accessories -> discount -> price -> (KAN-23) included VAT of
     that price (KAN-434) -> trade-in -> payable. NEVER margin, cost_basis, or
     trade_in_purchase_price (see module docstring).
+
+    KAN-1329: a car priced without options has one price, so it prints one
+    «Fahrzeugpreis». «Grundpreis» and «Listenpreis» are printed where they are
+    two figures; on a used car «Listenpreis» would name its asking price by
+    the word the car page keeps for the new-car catalogue price.
     """
 
     lines: list[DocumentLine] = []
-    if base_price is not None:
+    one_price = not option_lines and not options_total and (base_price is None or list_price in (None, base_price))
+    if one_price:
+        vehicle_price = list_price if list_price is not None else base_price
+        if vehicle_price is not None:
+            lines.append(
+                DocumentLine(label=t(language, "priceBuildUp.vehiclePrice"), amount=vehicle_price, style=LineStyle.TOTAL)
+            )
+    elif base_price is not None:
         lines.append(DocumentLine(label=t(language, "priceBuildUp.basePrice"), amount=base_price))
     # C-F (KAN-10, FR-C-12) — a configured car's factory-option lines,
     # itemised: the configuration's price lines (options, colour and
@@ -157,16 +241,18 @@ def _price_build_up_lines(
         lines.append(
             DocumentLine(label=t(language, "priceBuildUp.optionsTotal"), amount=options_total, style=LineStyle.SUB)
         )
-    if list_price is not None:
+    if list_price is not None and not one_price:
         lines.append(
             DocumentLine(label=t(language, "priceBuildUp.listPrice"), amount=list_price, style=LineStyle.TOTAL)
         )
-    if accessories_total is not None and accessories_total > 0:
-        lines.append(
-            DocumentLine(
-                label=t(language, "priceBuildUp.accessoriesTotal"), amount=accessories_total, style=LineStyle.SUB
-            )
-        )
+    # KAN-1329: each accessory by its name, at its own price after its own
+    # discount; their sum when there is more than one. A contract that holds
+    # the sum without its lines (priced without inputs) prints the sum.
+    for label, amount in accessory_lines:
+        lines.append(DocumentLine(label=label, amount=amount))
+    if accessories_total is not None and accessories_total > 0 and len(accessory_lines) != 1:
+        key = "priceBuildUp.accessoriesSubtotal" if accessory_lines else "priceBuildUp.accessoriesTotal"
+        lines.append(DocumentLine(label=t(language, key), amount=accessories_total, style=LineStyle.SUB))
     if discount_amount is not None and discount_amount > 0:
         lines.append(DocumentLine(label=t(language, "priceBuildUp.discountAmount"), amount=-discount_amount))
     if gross_price is not None:
@@ -213,6 +299,9 @@ def build_offer_content(
     language: SwissLanguage,
     vat_rate: Decimal | None,
     option_lines: Sequence[tuple[str, Decimal]] = (),
+    accessory_lines: Sequence[tuple[str, Decimal]] = (),
+    equipment: Sequence[str] = (),
+    address: Sequence[str] = (),
     intro: str | None = None,
     footer: str | None = None,
 ) -> ContentDefinition:
@@ -224,24 +313,27 @@ def build_offer_content(
     (this function does no lookup of its own) so a later rate change
     never alters an already-generated document. `intro` and `footer` are
     the offer's standard texts, already rendered (KAN-208,
-    `offer_standard_texts`); None prints none.
+    `offer_standard_texts`); None prints none. `accessory_lines`, `equipment`
+    and `address` (KAN-1329) are read by the caller too, `address` being the
+    lines under the buyer's name.
     """
 
     intro_blocks = [ParagraphBlock(text=intro)] if intro else []
     return ContentDefinition(
         title=t(language, "offer.title", number=offer.offer_number),
-        metadata=[KeyValueRow(label=t(language, "date"), value=utcnow().date().isoformat())],
-        addressee=Addressee(lines=[offer.contact_label or "—"]),
+        metadata=[KeyValueRow(label=t(language, "date"), value=printed_day())],
+        addressee=Addressee(lines=[offer.contact_label or "—", *address]),
         footer_text=footer,
         blocks=[
             *intro_blocks,
-            _vehicle_block(offer.vehicle_label, language=language),
+            *_vehicle_blocks(offer, language=language, equipment=equipment),
             LineItemsBlock(
                 lines=_price_build_up_lines(
                     base_price=offer.base_price,
                     option_lines=option_lines,
                     options_total=offer.options_total,
                     list_price=offer.list_price,
+                    accessory_lines=accessory_lines,
                     accessories_total=offer.accessories_total,
                     discount_amount=offer.discount_amount,
                     gross_price=offer.gross_price,
@@ -251,6 +343,8 @@ def build_offer_content(
                     language=language,
                 )
             ),
+            *_trade_in_blocks(offer, language=language),
+            *_leasing_blocks(offer, language=language),
             # KAN-206: the responsible seller signs the offer — named under
             # the line, their signature image above it at print time.
             SignatureBlock(
@@ -266,28 +360,35 @@ def build_contract_content(
     *,
     language: SwissLanguage,
     vat_rate: Decimal | None,
+    accessory_lines: Sequence[tuple[str, Decimal]] = (),
+    equipment: Sequence[str] = (),
+    address: Sequence[str] = (),
     footer: str | None = None,
     handover: SalesContractHandover | None = None,
+    terms: FrozenTerms | None = None,
 ) -> ContentDefinition:
     """See build_offer_content's own docstring — same explicit-language,
     explicit-rate posture. `footer` is the contract's footer standard text,
     already rendered (KAN-208, `contract_footer`); None prints none.
     `handover` is the contract's agreed handover (KAN-1375), read by the
     caller: its day prints under the price when one is set (KAN-1563).
+    `terms` are the contract's legal texts, already rendered or signed
+    (`contract_terms.terms_of`); a place without a text prints nothing.
     """
 
     return ContentDefinition(
         title=t(language, "contract.title", number=contract.contract_number),
-        metadata=[KeyValueRow(label=t(language, "date"), value=utcnow().date().isoformat())],
-        addressee=Addressee(lines=[contract.contact_label or "—"]),
+        metadata=[KeyValueRow(label=t(language, "date"), value=printed_day())],
+        addressee=Addressee(lines=[contract.contact_label or "—", *address]),
         footer_text=footer,
         blocks=[
-            _vehicle_block(contract.vehicle_label, language=language),
+            *_vehicle_blocks(contract, language=language, equipment=equipment),
             LineItemsBlock(
                 lines=_price_build_up_lines(
                     base_price=contract.base_price,
                     options_total=contract.options_total,
                     list_price=contract.list_price,
+                    accessory_lines=accessory_lines,
                     accessories_total=contract.accessories_total,
                     discount_amount=contract.discount_amount,
                     gross_price=contract.gross_price,
@@ -297,8 +398,14 @@ def build_contract_content(
                     language=language,
                 )
             ),
+            *_trade_in_blocks(contract, language=language),
             *_leasing_blocks(contract, language=language),
             *_handover_blocks(handover, language=language),
+            # KAN-1329 (Anto, 2026-12-22, A): what both sides sign stands above their signatures.
+            *(
+                ParagraphBlock(heading=t(language, f"terms.{slot.value}"), text=text)
+                for slot, text in printed_terms(terms or {})
+            ),
             # KAN-1563 (Anto, 24.12.2026, A): the real day of a signature on paper is
             # written on the paper — a blank «Ort, Datum» line above each signature.
             SignatureBlock(labels=[t(language, "signature.placeAndDate"), t(language, "signature.placeAndDate")]),
@@ -326,32 +433,35 @@ def _handover_blocks(handover: SalesContractHandover | None, *, language: SwissL
     return [KeyValueBlock(rows=[KeyValueRow(label=t(language, "handover.date"), value=value)])]
 
 
-def _leasing_blocks(contract: SalesContract, *, language: SwissLanguage) -> list[KeyValueBlock]:
-    """KAN-943 — a leasing contract prints the leasing figures it holds, under
-    the price, in the contact's language; a cash sale prints none. The figures
-    are free inputs (S-D03): they sit beside the price, never in it."""
+def _leasing_blocks(deal: PricedDeal, *, language: SwissLanguage) -> list[KeyValueBlock]:
+    """KAN-943 — a leasing deal prints the leasing figures it holds, under the
+    price, in the contact's language; a cash sale prints none. KAN-1329: the
+    offer alike, by the one rule that makes its contract a leasing contract
+    (`financing_of`: a term). The figures are free inputs (S-D03): they sit
+    beside the price, never in it."""
 
-    if contract.financing != FinancingKind.LEASING:
+    financing = deal.financing if isinstance(deal, SalesContract) else financing_of(deal)
+    if financing != FinancingKind.LEASING:
         return []
     rows = []
-    if contract.leasing_down_payment is not None:
+    if deal.leasing_down_payment is not None:
         rows.append(
             KeyValueRow(
-                label=t(language, "leasing.downPayment"), value=format_currency_chf(contract.leasing_down_payment)
+                label=t(language, "leasing.downPayment"), value=format_currency_chf(deal.leasing_down_payment)
             )
         )
-    if contract.leasing_term_months is not None:
+    if deal.leasing_term_months is not None:
         rows.append(
             KeyValueRow(
                 label=t(language, "leasing.term"),
-                value=t(language, "leasing.termValue", months=format_number_ch(contract.leasing_term_months)),
+                value=t(language, "leasing.termValue", months=format_number_ch(deal.leasing_term_months)),
             )
         )
-    if contract.leasing_km_per_year is not None:
+    if deal.leasing_km_per_year is not None:
         rows.append(
             KeyValueRow(
                 label=t(language, "leasing.kmPerYear"),
-                value=t(language, "leasing.kmPerYearValue", km=format_number_ch(contract.leasing_km_per_year)),
+                value=t(language, "leasing.kmPerYearValue", km=format_number_ch(deal.leasing_km_per_year)),
             )
         )
     return [KeyValueBlock(heading=t(language, "leasing.heading"), boxed=True, rows=rows)] if rows else []
@@ -390,6 +500,89 @@ def _included_option_lines(db: Session, *, offer: SalesOffer, language: SwissLan
     ]
 
 
+def _accessory_lines(db: Session, *, deal: PricedDeal) -> list[tuple[str, Decimal]]:
+    """KAN-1329: the deal's accessories as the seller named them (one typed
+    text, FR-S-21), a quantity above one in front, each after its own discount."""
+
+    rows = db.scalars(
+        select(SalesLineItem)
+        .where(
+            line_item_owner_clause(deal),
+            SalesLineItem.kind == LineItemKind.ACCESSORY,
+            SalesLineItem.included.is_(True),
+        )
+        .order_by(SalesLineItem.position, SalesLineItem.id)
+    ).all()
+    return [
+        (
+            f"{row.quantity} × {row.label}" if row.quantity > 1 else row.label,
+            (row.unit_price * row.quantity) - (row.discount_resolved_amount or Decimal(0)),
+        )
+        for row in rows
+    ]
+
+
+def _equipment(
+    db: Session, *, deal: PricedDeal, language: SwissLanguage, option_lines: Sequence[tuple[str, Decimal]] = ()
+) -> list[str]:
+    """KAN-1329: the options frozen with the car, in the document's language.
+    Left out: one the seller took off this deal (its line is deselected,
+    FR-S-07, so the paper must not promise it), and one the price lines
+    already name."""
+
+    taken_off = db.execute(
+        select(SalesLineItem.code, SalesLineItem.label).where(
+            line_item_owner_clause(deal),
+            SalesLineItem.kind == LineItemKind.FACTORY_OPTION,
+            SalesLineItem.included.is_(False),
+        )
+    ).all()
+    codes, labels = {row.code for row in taken_off if row.code}, {row.label for row in taken_off}
+    itemised = {label for label, _ in option_lines}
+    printed: list[str] = []
+    for entry in (deal.vehicle_snapshot or {}).get("equipment") or []:
+        if entry.get("code") in codes or entry["label"][:200] in labels:
+            continue
+        text = (entry.get("labels") or {}).get(language.value) or entry["label"]
+        if text[:200] not in itemised:
+            printed.append(text)
+    return printed
+
+
+def _buyer_address(
+    db: Session, *, deal: PricedDeal, group_id: uuid.UUID, language: SwissLanguage
+) -> list[str]:
+    """KAN-1329: the lines under the buyer's name — his domicile address (the
+    one a contract cannot be signed without, D-20), read when the document is
+    made and frozen in it. An addition, street and number, postal code and
+    locality; the country, in the document's language, only abroad. None while
+    Contacts holds no usable one: an offer is never blocked by it."""
+
+    if deal.contact_id is None:
+        return []
+    try:
+        address = domicile_address(db, group_id=group_id, contact_id=deal.contact_id)
+    except NotFoundError:
+        # A dangling contact is the nightly reference check's to report; the
+        # deal's own copy of the name still prints.
+        return []
+    if address is None:
+        return []
+    country = None
+    if address.country != "CH":
+        country = (
+            get_reference_value_label(db, list_code="country", value_code=address.country, language=language)
+            or address.country
+        )
+    lines = [
+        address.line2,
+        f"{address.street} {address.house_number}",
+        f"{address.postal_code} {address.locality}",
+        country,
+    ]
+    return [line.strip() for line in lines if line and line.strip()]
+
+
 def _line_label(row: SalesLineItem, language: SwissLanguage) -> str:
     """KAN-595 — the option's text in the document's language as the provider
     delivered it, else the delivered default (`label`). Provider text, not a
@@ -406,7 +599,7 @@ def offer_placeholder_values(offer: SalesOffer) -> dict[str, str | None]:
 
     return {
         Placeholder.DOCUMENT_NUMBER.value: offer.offer_number,
-        Placeholder.DOCUMENT_DATE.value: format_date_ch(utcnow().date()),
+        Placeholder.DOCUMENT_DATE.value: printed_day(),
         Placeholder.VEHICLE_MAKE_MODEL.value: offer.vehicle_label,
         Placeholder.USER_FULL_NAME.value: offer.owner_label,
     }
@@ -435,8 +628,7 @@ def offer_standard_texts(db: Session, *, offer: SalesOffer, language: SwissLangu
 def contract_footer(db: Session, *, contract: SalesContract, language: SwissLanguage) -> str | None:
     """The contract's footer (`contract` / `footer`), through platform's
     resolver — the footer the contract printed from the document template
-    before KAN-208 is the Betrieb's default footer text since then. The same
-    facts the offer supplies, the contract's own."""
+    before KAN-208 is the Betrieb's default footer text since then."""
 
     rendered = render_standard_text(
         db,
@@ -445,12 +637,7 @@ def contract_footer(db: Session, *, contract: SalesContract, language: SwissLang
         applies_to=StandardTextAppliesTo.CONTRACT,
         slot=StandardTextSlot.FOOTER,
         language=language,
-        values={
-            Placeholder.DOCUMENT_NUMBER.value: contract.contract_number,
-            Placeholder.DOCUMENT_DATE.value: format_date_ch(utcnow().date()),
-            Placeholder.VEHICLE_MAKE_MODEL.value: contract.vehicle_label,
-            Placeholder.USER_FULL_NAME.value: contract.owner_label,
-        },
+        values=contract_text_values(contract),
     )
     return rendered.text if rendered is not None else None
 
@@ -477,14 +664,20 @@ def generate_offer_document(db: Session, *, offer: SalesOffer, actor_id: uuid.UU
             f"Offer {offer.offer_number} is cancelled; no document can be generated from it.",
             details={"reason": "offer_cancelled", "offerNumber": offer.offer_number},
         )
-    language = _document_language(db, tenant_id=offer.tenant_id, contact_language=offer.contact_language)
+    language = document_language(db, tenant_id=offer.tenant_id, contact_language=offer.contact_language)
     dealership = get_dealership_or_404(db, offer.tenant_id)
+    # An offer is never signed: every print names the car as it is known now (KAN-1329).
+    bring_car_facts_up_to_date(db, deal=offer)
     intro, footer = offer_standard_texts(db, offer=offer, language=language)
+    option_lines = _included_option_lines(db, offer=offer, language=language)
     content = build_offer_content(
         offer,
         language=language,
         vat_rate=dealership.vat_rate,
-        option_lines=_included_option_lines(db, offer=offer, language=language),
+        option_lines=option_lines,
+        accessory_lines=_accessory_lines(db, deal=offer),
+        equipment=_equipment(db, deal=offer, language=language, option_lines=option_lines),
+        address=_buyer_address(db, deal=offer, group_id=dealership.dealer_group_id, language=language),
         intro=intro,
         footer=footer,
     )
@@ -523,15 +716,22 @@ def generate_contract_document(db: Session, *, contract: SalesContract, actor_id
     # KAN-67 — a contract with no vehicle or no price is refused by reason,
     # never rendered as an empty document; the same rule confirmation uses.
     require_complete(contract, action="printed")
-    language = _document_language(db, tenant_id=contract.tenant_id, contact_language=contract.contact_language)
+    language = document_language(db, tenant_id=contract.tenant_id, contact_language=contract.contact_language)
     dealership = get_dealership_or_404(db, contract.tenant_id)
+    if contract.status == ContractStatus.PENDING:
+        bring_car_facts_up_to_date(db, deal=contract)  # KAN-1329; a signed contract stays as signed
     footer = contract_footer(db, contract=contract, language=language)
+    terms = terms_of(db, contract)
     content = build_contract_content(
         contract,
         language=language,
         vat_rate=dealership.vat_rate,
+        accessory_lines=_accessory_lines(db, deal=contract),
+        equipment=_equipment(db, deal=contract, language=language),
+        address=_buyer_address(db, deal=contract, group_id=dealership.dealer_group_id, language=language),
         footer=footer,
         handover=handover_of(db, contract),
+        terms=terms,
     )
     document = SalesDocument(
         tenant_id=contract.tenant_id,
@@ -550,7 +750,7 @@ def generate_contract_document(db: Session, *, contract: SalesContract, actor_id
     db.flush()
     # FR-S-13 (KAN-928 PR-3): a version is written on generation, in the document's transaction.
     record_contract_version(
-        db, contract=contract, actor_id=actor_id, kind=VersionKind.GENERATED, document_id=document.id
+        db, contract=contract, actor_id=actor_id, kind=VersionKind.GENERATED, document_id=document.id, terms=terms
     )
     upsert_deal_projection(db, contract=contract)  # the grid's document count (KAN-408)
     db.commit()

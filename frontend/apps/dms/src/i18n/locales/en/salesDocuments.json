@@ -4,7 +4,7 @@
   "empty": "No document generated yet.",
   "previewError": "Preview could not be loaded.",
   "download": "Download",
-  "version": "Version {{version}}",
+  "documentNumber": "Document {{n}}",
   "liveContract": "This offer has contract {{contractNumber}} – documents are generated in the contract.",
   "offerCancelled": "This offer is cancelled – no further documents are generated. The earlier ones stay listed here.",
   "contractCancelled": "This contract is cancelled – no further documents are generated. The earlier ones stay listed here.",
@@ -80,6 +80,7 @@
     "current": "Current",
     "changed": "changed",
     "signed": "signed",
+    "noDocument": "no document of its own",
     "unknownUser": "Unknown",
     "fields": {
       "vehicle": "Vehicle",

@@ -63,6 +63,7 @@ from app.platform.documents.services.message_types import (
 )
 from app.platform.documents.services.reconciliation_targets import document_link_reference_check
 from app.platform.documents.services.standard_text import RenderedStandardText, render_standard_text
+from app.platform.documents.services.standard_text_choices import StandardTextChoice, list_standard_text_choices
 from app.platform.documents.services.standard_text_placeholders import PLACEHOLDER_UNRESOLVED, Placeholder
 from app.platform.identity.models.connected_account import ConnectedAccountStatus
 from app.platform.identity.models.standard_text_delegation import StandardTextCategory
@@ -193,7 +194,8 @@ from app.platform.reference.services.reference_data import (
 # prints its wording through (language → Betrieb default → DE; location →
 # dealership → seed), with the closed Placeholder set it fills from the
 # caller's values; an unresolvable token is a 422 carrying
-# PLACEHOLDER_UNRESOLVED (A-RULE-4).
+# PLACEHOLDER_UNRESOLVED (A-RULE-4). KAN-1329: list_standard_text_choices is the
+# list a user picks one text of a slot from (plain StandardTextChoice values).
 # KAN-216 (D-A-40, FR-A-47): notify / NotificationEventCode /
 # NotificationSubject are the staff-notification catalogue's entry point.
 # notify(db, …) writes platform's own tables (the inbox row and its outbox
@@ -382,6 +384,7 @@ __all__ = [
     "SignatureBlock",
     "StandardTextAppliesTo",
     "StandardTextCategory",
+    "StandardTextChoice",
     "StandardTextSlot",
     "TextValue",
     "UnknownNotificationEvent",
@@ -437,6 +440,7 @@ __all__ = [
     "list_active_users_acting_in",
     "list_dealer_manager_emails",
     "list_group_read_dealerships",
+    "list_standard_text_choices",
     "list_user_dealer_group_ids",
     "list_user_dealership_ids",
     "location_channel_facts",

@@ -30,7 +30,8 @@ from app.sales.models.line_item import SalesLineItem
 from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.models.version import VersionKind
 from app.sales.schemas.contract import ContractUpdate
-from app.sales.services import ownership
+from app.sales.services import contract_terms, ownership
+from app.sales.services.car_facts import bring_car_facts_up_to_date
 from app.sales.services.configuration_reference import (
     publish_held_configurations,
     publish_trade_in_vehicle_linked,
@@ -351,36 +352,23 @@ def update_contract(
     the buyer, bumps the version and touches no price figure; a buyer sent
     with any other field, an empty PATCH, and clearing or replacing a buyer
     it already has are still refused (`contract_priced_without_inputs`).
-    KAN-405: a PATCH of the responsible seller alone is accepted on it too.
+    KAN-405: a PATCH of the responsible seller alone is accepted on it too,
+    and one of the warranty and payment line alone (KAN-1329).
     """
 
     changes = data.model_dump(exclude_unset=True)
-    if changes.keys() == {"owner_user_id"} and is_priced_without_inputs(contract):
+    touches_no_price = is_priced_without_inputs(contract) and (
         # KAN-405 (Anto, 2026-10-28, option A): its price stands, but its
-        # responsible seller may change, as on an open offer — a PATCH of
-        # the seller alone, no price figure touched.
+        # responsible seller may change, as on an open offer.
+        changes.keys() == {"owner_user_id"}
+        or _gives_a_buyer_only(contract, changes)
+        # KAN-1329: it can still be signed, so its legal texts can be chosen.
+        or (bool(changes) and changes.keys() <= contract_terms.CHOICE_FIELDS)
+    )
+    if touches_no_price:
         require_pending(contract)
-        ownership.apply_owner(
-            contract,
-            ownership.resolve_owner_change(db, tenant_id=contract.tenant_id, owner_user_id=changes["owner_user_id"]),
-        )
-        contract.updated_by = actor_id
-        contract.version += 1
-        upsert_deal_projection(db, contract=contract)
-        db.commit()
-        db.refresh(contract)
-        return contract
-    if _gives_a_buyer_only(contract, changes):
-        require_pending(contract)
-        apply_contact_change(db, deal=contract, group_id=group_id, contact_id=changes["contact_id"], host="a contract")
-        contract.updated_by = actor_id
-        contract.version += 1
-        upsert_deal_projection(db, contract=contract)
-        db.commit()
-        db.refresh(contract)
-        return contract
-
-    require_editable(db, contract)
+    else:
+        require_editable(db, contract)
     if "contact_id" in changes:
         # KAN-307 (ADR-083 amended): the buyer, as on the offer.
         apply_contact_change(
@@ -394,7 +382,12 @@ def update_contract(
                 db, tenant_id=contract.tenant_id, owner_user_id=changes.pop("owner_user_id")
             ),
         )
-    apply_vehicle_and_pricing_changes(db, deal=contract, changes=changes, actor_id=actor_id, host="contract")
+    contract_terms.apply_choices(db, contract=contract, changes=changes)
+    if touches_no_price:
+        contract.updated_by = actor_id
+        contract.version += 1
+    else:
+        apply_vehicle_and_pricing_changes(db, deal=contract, changes=changes, actor_id=actor_id, host="contract")
     upsert_deal_projection(db, contract=contract)
     db.commit()
     db.refresh(contract)
@@ -406,8 +399,7 @@ def _gives_a_buyer_only(contract: SalesContract, changes: dict) -> bool:
     buyer for a contract that has none, and nothing else in the request."""
 
     return (
-        is_priced_without_inputs(contract)
-        and contract.contact_id is None
+        contract.contact_id is None
         and changes.keys() == {"contact_id"}
         and changes["contact_id"] is not None
     )
@@ -614,6 +606,8 @@ def confirm_contract(
     # the contract is for, so that is named first when both are true.
     # KAN-67: the one definition, shared with contract document generation.
     require_complete(contract, action="confirmed")
+    # KAN-1329: the words that are signed; a text that cannot print refuses before any call below.
+    terms = contract_terms.terms_of(db, contract)
 
     # Plain values for the compensating actions: after db.rollback() the
     # contract's attributes are expired, and reloading them could itself fail
@@ -688,6 +682,9 @@ def confirm_contract(
         reservation_id = uuid.UUID(result["reservationId"])
 
     try:
+        # KAN-1329: what is signed names the car as it is known now (a VIN that arrived since the
+        # freeze); snapshot keys only, no price.
+        bring_car_facts_up_to_date(db, deal=contract)
         contract.status = ContractStatus.CONFIRMED
         contract.signed_at = utcnow()
         contract.reservation_id = reservation_id
@@ -695,7 +692,7 @@ def confirm_contract(
         contract.version += 1
         db.flush()
         # FR-S-13 (KAN-928 PR-3): signing freezes the contract and writes its final version.
-        record_contract_version(db, contract=contract, actor_id=actor_id, kind=VersionKind.CONFIRMED)
+        record_contract_version(db, contract=contract, actor_id=actor_id, kind=VersionKind.CONFIRMED, terms=terms)
         if delivery_date is not None:
             # KAN-1563 (Anto, 24.12.2026, A): «Vertrag bestätigen» may name the agreed delivery day;
             # it fills the handover row beside the contract (ADR-408 (1)) in the signing's own

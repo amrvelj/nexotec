@@ -39,6 +39,15 @@
     "requestInvoiceDisabledLegacy": "Sale migrated from the legacy system — already invoiced there.",
     "reopen": "Reopen"
   },
+  "missing": {
+    "title": "Still open before confirming",
+    "buyer": "Buyer",
+    "doNotContact": "The buyer is marked do-not-contact",
+    "address": "The buyer's domicile address",
+    "vehicle": "Vehicle",
+    "price": "Price",
+    "terms": "Contract texts"
+  },
   "requestInvoice": {
     "title": "Request invoice",
     "hint": "Which licence plate is the vehicle handed over with? It is recorded on the vehicle and can be found by search.",
@@ -63,7 +72,17 @@
     "margin": "Margin"
   },
   "financing": "Financing",
-  "cancelReasonPrompt": "Reason for cancellation:",
+  "cancelDialog": {
+    "title": "Cancel contract {{contractNumber}}?",
+    "whatPending": "The contract is cancelled. It can then be reopened.",
+    "whatSigned": "The signed contract is cancelled. It cannot be reopened afterwards.",
+    "whatReservation": "The car's reservation is released.",
+    "whatValuationFreed": "The valuation of the trade-in vehicle becomes available again.",
+    "whatValuationUsed": "The valuation of the trade-in vehicle stays used.",
+    "reason": "Reason",
+    "reasonRequired": "Please give a reason.",
+    "submit": "Cancel contract"
+  },
   "edit": {
     "title": "Complete the contract",
     "hint": "Until the contract is confirmed, its contact, vehicle, price build-up and trade-in can be added or adjusted here. Confirming freezes it.",
@@ -89,6 +108,25 @@
     "saveFailed": "The handover date could not be saved.",
     "saved": "Saved.",
     "loadFailed": "The handover date could not be loaded."
+  },
+  "terms": {
+    "title": "Contract texts",
+    "hint": "These texts are printed on the purchase contract above the signatures. Choose the warranty and the payment; the reservation of ownership and the general terms are always printed.",
+    "signedHint": "The contract was signed with this wording.",
+    "sample": "Template — please review",
+    "sampleHint": "Templates from Nexotec, not legal advice. Enter your business's own wording under Administration › Standard texts.",
+    "none": "No text available; the contract prints nothing here.",
+    "missing": "No text available. This text is always on the contract: without it the contract can be neither printed nor confirmed. Switch it on under Administration › Standard texts.",
+    "noValue": "This text contains a placeholder that has no value for this contract and cannot be printed.",
+    "unavailable": "The chosen text is no longer in the business's list. Choose another one.",
+    "loadFailed": "The contract texts could not be loaded.",
+    "confirmBlocked": "A contract text cannot be printed. Check the contract texts.",
+    "slot": {
+      "warranty": "Warranty",
+      "payment": "Payment",
+      "title_retention": "Reservation of ownership",
+      "general_terms": "General terms and conditions"
+    }
   },
   "confirmDialog": {
     "title": "Confirm the contract?",

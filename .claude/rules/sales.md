@@ -82,8 +82,8 @@ Rendering, wording and sending: `sales-documents.md`.
   re-frozen on a new configuration version while editable; it travels to the contract and onto the
   pipeline item. **A copied offer gets a configuration of its own** (FR-C-11, copied on its own
   session and discarded if the offer write fails); the trade-in keeps the one its valuation was
-  judged on and has no vehicle-mdm record. The offer document itemises factory-option lines, the
-  contract's does not; a stock car's lines carry four texts
+  judged on and has no vehicle-mdm record. The offer document prices factory-option lines, the
+  contract's only names them; a stock car's lines carry four texts
   (`test_kan665_stock_options_four_languages.py`).
 
 ## Visibility and numbers

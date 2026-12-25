@@ -34,7 +34,11 @@
     "body": "Texte",
     "footer": "Pied de page",
     "terms": "Conditions",
-    "closing": "Conclusion"
+    "closing": "Conclusion",
+    "warranty": "Garantie",
+    "payment": "Paiement",
+    "title_retention": "Réserve de propriété",
+    "general_terms": "Conditions générales (CG)"
   },
   "language": {
     "de": "Allemand",

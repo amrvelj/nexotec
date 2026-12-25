@@ -383,6 +383,12 @@ _READS = {
     # KAN-964 criterion 7, KAN-1099: the invoice recipient in the group and the address an invoice goes
     # to (billing, else domicile), on one read of the contact; SELECTs only.
     "app.contact.public.invoice_recipient",
+    # KAN-1329: the buyer's domicile, a stock or configured car's facts and a country's name, for the
+    # printed offer and Kaufvertrag. SELECTs only.
+    "app.contact.public.domicile_address",
+    "app.inventory.public.get_stock_item_document_facts",
+    "app.platform.public.get_reference_value_label",
+    "app.vehicle.public.document_car_facts",
     # KAN-185: Sales' contact.merged consumer follows the survivor's merge chain; a SELECT only.
     "app.contact.public.resolve_live_contact_id",
     "app.integration.public.get_enabled_connection",
@@ -469,6 +475,7 @@ _READS = {
     "app.platform.public.render_document",
     "app.platform.public.get_reference_value_label",  # KAN-1310: one label of one code, a select
     "app.platform.public.render_standard_text",  # KAN-208: resolves and renders a text, writes nothing
+    "app.platform.public.list_standard_text_choices",  # KAN-1329: lists and renders a slot's texts, writes nothing
     # KAN-217 PR-5: the send's reads — the registry (in-process), Contacts'
     # recipient and verdict, integration's refusals before anything is written.
     "app.platform.public.get_message_type",

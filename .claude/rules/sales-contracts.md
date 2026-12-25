@@ -69,8 +69,8 @@ pending/frozen contract, do-not-contact) stays in sales.md, which loads beside t
   From a car it is a pending contract with that car (Path A, in the creating transaction); its
   buyer is picked as an offer's is (`sales.md`).
 - **No contract is signed without a buyer** (`missing_contact`, before the vehicle and price
-  gates). A pending contract priced without inputs takes a PATCH carrying `contactId` alone or
-  `ownerUserId` alone, price untouched, and can still be confirmed or cancelled; any other field is
+  gates). A pending contract priced without inputs takes a PATCH carrying `contactId` alone,
+  `ownerUserId` alone or the legal-text picks alone (KAN-1329), price untouched, and can still be confirmed or cancelled; any other field is
   `contract_priced_without_inputs`.
 - **A contract cancelled before signing reopens to pending** (Anto, KAN-928 option 1; ADR-347;
   `contract_reopen.py`): offer locked first; refused when signed, its offer cancelled or

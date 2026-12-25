@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Group, Loader, Stack, Text, UnstyledButton } from '@mantine/core'
 import { FileText, Send } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -7,9 +7,12 @@ import { Badge, DocumentPreview, type BadgeTone } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../api/client'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
+import { apiRefusalText } from '../../../utils/apiRefusal'
 import { formatDateTime } from '../../../utils/format'
-import type { SalesDocumentDeliveryRead, SalesDocumentOwnerType, SalesDocumentPage, SalesDocumentRead } from '../../../api/types'
+import type { SalesDocumentDeliveryRead, SalesDocumentOwnerType, SalesDocumentRead } from '../../../api/types'
 import { DocumentSendDialog } from './DocumentSendDialog'
+import { isContractTextRefusal } from './contract-detail/useContractTerms'
+import { useSalesDocuments } from './useSalesDocuments'
 
 export interface SalesDocumentsSectionProps {
   ownerType: SalesDocumentOwnerType
@@ -25,6 +28,10 @@ export interface SalesDocumentsSectionProps {
    * document, «Dokument erzeugen» disabled with its reason; the earlier
    * versions stay listed and can be opened. */
   contractCancelled?: boolean
+  /** KAN-1329 — one of a pending contract's legal texts cannot print: the
+   * server refuses the document as it refuses the signing, so «Dokument
+   * erzeugen» is disabled with the same reason (ADR-061). */
+  contractTextsBlocked?: boolean
 }
 
 /**
@@ -57,6 +64,7 @@ export function SalesDocumentsSection({
   liveContractNumber = null,
   offerCancelled = false,
   contractCancelled = false,
+  contractTextsBlocked = false,
 }: SalesDocumentsSectionProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -77,16 +85,15 @@ export function SalesDocumentsSection({
   const blockedByContract = ownerType === 'offer' && liveContractNumber != null
   const blockedByCancellation = ownerType === 'offer' && offerCancelled && !blockedByContract
   const blockedByContractCancellation = ownerType === 'contract' && contractCancelled
-  // The deal refuses a new document — an offer's live contract, or a
-  // cancellation of either — and the section says which beneath the button (ADR-061).
-  const documentRefused = blockedByContract || blockedByCancellation || blockedByContractCancellation
+  const blockedByTexts = ownerType === 'contract' && contractTextsBlocked && !blockedByContractCancellation
+  // The deal refuses a new document — an offer's live contract, a cancellation
+  // of either, or a contract text that cannot print — and the section says
+  // which beneath the button (ADR-061).
+  const documentRefused = blockedByContract || blockedByCancellation || blockedByContractCancellation || blockedByTexts
 
   const basePath = ownerType === 'offer' ? `/sales/offers/${ownerId}` : `/sales/contracts/${ownerId}`
 
-  const documentsQuery = useQuery({
-    queryKey: ['sales-documents', ownerType, ownerId],
-    queryFn: () => api.get<SalesDocumentPage>(`${basePath}/documents`),
-  })
+  const documentsQuery = useSalesDocuments(ownerType, ownerId)
 
   const documents = documentsQuery.data?.items ?? []
   const newest = documents[0] ?? null
@@ -130,6 +137,8 @@ export function SalesDocumentsSection({
   // language, never the backend's English message. KAN-495 — an offer whose
   // contract was made after this page loaded is refused the same way.
   const generateRefusalMessage = (err: unknown): string => {
+    // KAN-1329 — a standard text that cannot print (409, or 422 for a placeholder without a value).
+    if (isContractTextRefusal(err)) return apiRefusalText(t, err, 'salesDocuments.errors.generic')
     const details = err instanceof ApiError && err.status === 409 ? (err.details as { reason?: unknown; contractNumber?: unknown } | null) : null
     const reason = details?.reason
     if (reason === 'missing_vehicle') return t('salesDocuments.errors.missingVehicle')
@@ -163,6 +172,10 @@ export function SalesDocumentsSection({
       // KAN-1047: a contract cancelled after this page loaded.
       if (ownerType === 'contract' && refusedReason === 'contract_cancelled') {
         void queryClient.invalidateQueries({ queryKey: ['sales-contract', ownerId] })
+      }
+      // KAN-1329: a contract text the Betrieb changed after this page loaded.
+      if (ownerType === 'contract' && isContractTextRefusal(err)) {
+        void queryClient.invalidateQueries({ queryKey: ['sales-contract-terms', ownerId] })
       }
     } finally {
       setGenerating(false)
@@ -253,6 +266,11 @@ export function SalesDocumentsSection({
           {t('salesDocuments.contractCancelled')}
         </Text>
       )}
+      {blockedByTexts && (
+        <Text size="sm" c="dimmed">
+          {t('contractDetail.terms.confirmBlocked')}
+        </Text>
+      )}
 
       {generateError && (
         <Alert color="red" py="xs" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={() => setGenerateError(null)}>
@@ -282,7 +300,7 @@ export function SalesDocumentsSection({
                 }}
               >
                 <Text size="sm" fw={doc.id === selectedId ? 600 : 400}>
-                  {t('salesDocuments.version', { version: doc.version })}
+                  {t('salesDocuments.documentNumber', { n: doc.version })}
                 </Text>
                 <Text size="xs" c="dimmed">
                   {formatDateTime(doc.renderedAt)} · {doc.correspondenceLanguage.toUpperCase()}
@@ -295,7 +313,7 @@ export function SalesDocumentsSection({
           <div style={{ flex: 1, minWidth: 0 }}>
             <DocumentPreview
               src={pdfUrl}
-              title={selectedId ? t('salesDocuments.version', { version: documents.find((d) => d.id === selectedId)?.version ?? '' }) : ''}
+              title={selectedId ? t('salesDocuments.documentNumber', { n: documents.find((d) => d.id === selectedId)?.version ?? '' }) : ''}
               correspondenceLanguage={documents.find((d) => d.id === selectedId)?.correspondenceLanguage?.toUpperCase()}
               loading={pdfUrl == null && pdfError == null}
               error={pdfError}

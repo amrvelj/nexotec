@@ -61,7 +61,8 @@ def get_active_reference_value_codes(db: Session, list_code: str) -> set[str] | 
 
 def get_reference_value_label(db: Session, *, list_code: str, value_code: str, language: SwissLanguage) -> str | None:
     """One code's label in ``language`` for a text the server writes itself
-    (KAN-1310: the listing text's prompt); a retired value keeps its label.
+    (KAN-1310: the listing text's prompt; KAN-1329: the country of a buyer who
+    lives abroad, on a Sales document); a retired value keeps its label.
     ``None`` when the list holds no such code — the caller says what then."""
 
     value = db.scalar(

@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.core.base import utcnow
 from app.inventory.public import get_stock_item_pricing
 from app.sales.models.line_item import LineItemKind, SalesLineItem
+from app.sales.services.car_facts import snapshot_car_facts
 from app.sales.services.priced_deal import PricedDeal, line_item_owner, line_item_owner_clause
 from app.sales.services.pricing import resolve_discount
 from app.vehicle.public import HostConfiguration, get_configuration_for_host
@@ -237,7 +238,8 @@ def freeze_vehicle_snapshot(db: Session, *, deal: PricedDeal, force: bool = Fals
             "notionalInputTaxAmount": None,
         }
 
-    deal.vehicle_snapshot = snapshot
+    # KAN-1329 (ADR-NEW-1329): which car it is, for the printed offer and Kaufvertrag.
+    deal.vehicle_snapshot = {**snapshot, **snapshot_car_facts(db, deal=deal)}
     deal.vehicle_snapshot_frozen_at = utcnow()
     # KAN-553: whatever Stock changed concerned the car frozen before; a
     # fresh freeze (another car, or «Aktualisieren») starts clean.

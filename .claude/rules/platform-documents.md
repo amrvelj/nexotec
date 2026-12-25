@@ -10,7 +10,8 @@ paths:
   - "app/platform/organisation/services/number_range*.py"
   - "app/platform/documents/models/document_template.py"
   - "app/platform/documents/models/standard_text*.py"
-  - "app/platform/documents/services/message_*.py"
+  - "app/platform/documents/services/message_types.py"
+  - "app/platform/documents/services/*_text_seed.py"
   - "app/message_type_registry.py"
   - "app/sales/message_types.py"
   - "tests/platform/test_kan217_message_types.py"
@@ -67,6 +68,7 @@ A-RULE-3). Cut from platform.md by KAN-614 (2026-11-10). Last verified against m
   `sales_document.location_id` at generation; none prints for the seat (Anto, KAN-717).
 - The header logo is the site's, else the primary branding asset, while `document_header` is on.
   A `SignatureBlock` freezes the signer's user id; the image is read at render time (Q2 A).
+  No page break falls inside a boxed block or between two signature blocks (KAN-1329).
   `render_document(watermark=DRAFT)` prints the draft mark only while the template has it on.
 - The preview (`GET …/document-template/preview?document=offer|invoice&location=`) goes through
   `render_document` with «MUSTER»; only `document_templates` writers may call it (it prints the IBAN).
@@ -81,8 +83,8 @@ A-RULE-3). Cut from platform.md by KAN-614 (2026-11-10). Last verified against m
   by PATCH `seedReviewed: true`. `category` + `applies_to` + `slot` say where a text is used.
 - **Placeholders are a closed registry** (`services/standard_text_placeholders.py`, the PRD's eight
   tokens per target): an unknown, invalid or malformed token is refused on save (422
-  `standard_text_placeholder_invalid`), and **a render fails** on any of those or on a token without
-  a value (422 `standard_text_placeholder_unresolved`, A-RULE-4) — never a blank.
+  `standard_text_placeholder_invalid`); **a render fails** on one, or on one without a value
+  (422 `standard_text_placeholder_unresolved`, A-RULE-4) — never a blank.
 - Resolution: language requested → `default_correspondence_language` → DE outside; location →
   dealership → seed inside. A dealership row masks its seed even switched off; a slot resolves to
   its default (narrowest scope, then `sort_order`, `code`) or to nothing. Other contexts call
@@ -97,10 +99,11 @@ A-RULE-3). Cut from platform.md by KAN-614 (2026-11-10). Last verified against m
   override of it reads `seedChanged`; revert restores the shipped wording
   (`services/standard_text_seed.py`). **Dealers never override UI strings** — no endpoint exists.
 - The texts screen edits the Betrieb's scope only; a location variant is written through the API
-  alone (neither the texts nor the Locations screen offers it yet).
-- **Two shipped editions** (ADR-133): KAN-208's starter set (`services/standard_text_seed.py`,
-  frozen) and KAN-217's message texts (`documents/services/message_text_seed.py`, literals in
-  `a4d9e6c3b7f2`); `standard_text.SHIPPED_SEED_TEXTS` is both, for install, listing and revert.
+  alone (no screen offers it yet).
+- **Three shipped editions** (`standard_text.SHIPPED_SEED_TEXTS`: KAN-208, KAN-217, KAN-1329), a `*_text_seed.py`
+  each, frozen with its migration (ADR-133).
+- **The contract's legal slots** (KAN-1329, ADR-NEW-1329a): `warranty`, `payment` (short lists), `title_retention`,
+  `general_terms`. Picked from `public.list_standard_text_choices`, printed by `code`.
 - **Message types (FR-A-52/53, KAN-217):** `documents/services/message_types.py` — a module
   registers each document or reminder type it sends (purpose transactional | marketing, its text
   code per channel) through `platform.public.register_message_type`, from the composition root
@@ -122,7 +125,7 @@ A-RULE-3). Cut from platform.md by KAN-614 (2026-11-10). Last verified against m
   offer and contract footer (`offer|contract.footer.carried_over`) and an invoice text that is not
   the default (`invoice.footer.carried_over`), so documents keep printing what they printed; an
   unprintable one was removed and printing falls back to the seed footer (Anto).
-  Sales prints the offer's intro and footer and the contract's footer.
+  Sales prints the offer's intro and footer, the contract's footer and legal texts.
 
 ## Number ranges (D-A-17, A-RULE-3, ADR-109) — built
 - **Gapless per legal entity**, one sequence across all its sites; `{location_code}` is a label.
