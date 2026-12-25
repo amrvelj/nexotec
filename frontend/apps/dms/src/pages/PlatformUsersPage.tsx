@@ -295,13 +295,14 @@ export function PlatformUsersPage() {
               </Button>
             )}
           </Group>
-          <div style={{ height: 360 }}>
-            <SupportSessionLogGrid
-              gridKey="platformSupportSessionLog"
-              path={picked ? `/platform/support-sessions?staffUserId=${picked.id}` : '/platform/support-sessions'}
-              showDealership
-            />
-          </div>
+          {/* KAN-1583: the log takes the page's flow. A fixed box never held it: the kit's card sizes to its
+              rows and scrolls inside its own 70vh scroller, so a box left space under a short log and was
+              overrun by a long one. */}
+          <SupportSessionLogGrid
+            gridKey="platformSupportSessionLog"
+            path={picked ? `/platform/support-sessions?staffUserId=${picked.id}` : '/platform/support-sessions'}
+            showDealership
+          />
         </>
       )}
 

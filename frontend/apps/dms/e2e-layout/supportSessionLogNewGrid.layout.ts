@@ -66,8 +66,8 @@ test('/administration/support-sessions: a link\'s state filter narrows the log, 
   await shot(page, 'kan1207-support-log-filtered-1600')
 })
 
-// The platform's staff page shows every Betrieb's log (or one staff member's) in a fixed box under the staff
-// grid: the same line, with the Betrieb column.
+// The platform's staff page shows every Betrieb's log (or one staff member's) under the staff grid: the same
+// line, with the Betrieb column, in the page's flow (KAN-1583: no fixed box).
 const STAFF = [
   { id: '00000000-0000-7000-8000-000000000001', email: 'petra@nexotec.ch', firstName: 'Petra', lastName: 'Support', homeDealershipId: '00000000-0000-7000-8000-000000000002', homeDealershipName: 'Nexotec', inPlatformTenant: true, mfaEnrolled: true, runningSupportSessionId: null, status: 'active', version: 1 },
 ]
@@ -85,4 +85,53 @@ test('/platform/users at 1440 px: the support-session log on the line, with its 
   await expect(page.getByRole('button', { name: /^Alle, 3\b/ })).toBeVisible()
   await expect(page.locator('[data-grid-toolbar]').last().locator('input')).toHaveCount(0)
   await shot(page, 'kan1207-support-log-platform-1440')
+})
+
+// KAN-1583: the log sat in a 360 px box the kit's card did not fill — a short log left the box half empty, a long
+// one grew past it over what followed. Now the card is the log's whole extent: it ends where its parent ends, and
+// many sessions scroll inside the card's own scroller.
+async function platformLog(page: Page, entries: ReturnType<typeof entry>[]) {
+  await serveStaffSession(page)
+  await page.route('**/v1/platform/staff?**', (route) => route.fulfill({ json: { items: STAFF, nextCursor: null, total: 1, totalIsEstimate: false } }))
+  await page.route('**/v1/platform/support-sessions/grid-schema', (route) => route.fulfill({ json: GRID_SCHEMAS['/v1/platform/support-sessions'] }))
+  await page.route('**/v1/platform/support-sessions?**', (route) => {
+    const rows = new URL(route.request().url()).searchParams.get('limit') === '1' ? entries.slice(0, 1) : entries
+    return route.fulfill({ json: { items: rows, nextCursor: null, total: entries.length, totalIsEstimate: false } })
+  })
+  await page.goto('/platform/users')
+  await expect(page.getByText(entries[0]!.targetUserName).first()).toBeVisible()
+  // The log's card: the kit's grid root around the last scroller on the page.
+  return page.locator('.dg-scroll').last().evaluate((scroller) => {
+    const card = scroller.parentElement!
+    const parent = card.parentElement!
+    const box = card.getBoundingClientRect()
+    return {
+      cardBottom: box.bottom,
+      parentBottom: parent.getBoundingClientRect().bottom,
+      overflowing: [...parent.children].some((sibling) => sibling !== card && sibling.getBoundingClientRect().top < box.bottom - 1 && sibling.getBoundingClientRect().top > box.top),
+      scrollsInside: scroller.scrollHeight > scroller.clientHeight + 1,
+      scrollerHeight: scroller.clientHeight,
+      viewport: window.innerHeight,
+    }
+  })
+}
+
+test('/platform/users: a short support-session log leaves no empty box under its card', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  const log = await platformLog(page, ENTRIES)
+  expect(Math.abs(log.parentBottom - log.cardBottom)).toBeLessThanOrEqual(1)
+  expect(log.scrollsInside).toBe(false)
+})
+
+test('/platform/users: a long support-session log scrolls inside its card and overruns nothing', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  const many = Array.from({ length: 40 }, (_, i) =>
+    entry(`m${i}`, new Date(Date.UTC(2026, 11, 24, 8) - i * 3_600_000).toISOString(), 'Petra Support', `Kunde ${i + 1}`, `Ticket ${4800 + i}`, 'staff'),
+  )
+  const log = await platformLog(page, many)
+  expect(log.scrollsInside).toBe(true)
+  expect(log.scrollerHeight).toBeLessThanOrEqual(Math.ceil(log.viewport * 0.7))
+  expect(Math.abs(log.parentBottom - log.cardBottom)).toBeLessThanOrEqual(1)
+  expect(log.overflowing).toBe(false)
+  await shot(page, 'kan1583-support-log-platform-40-rows')
 })
