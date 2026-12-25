@@ -49,9 +49,10 @@ export function BrandField({ value, onChange, given = null, ...input }: BrandFie
     if (name !== null && name !== value) onChange(name)
   }
 
-  // The list can answer after the seller has moved on: what he typed is spelled then.
+  // The list can answer after the seller has moved on: what he typed is spelled then. A list still
+  // cached is there from the start, where nobody has touched the field.
   useEffect(() => {
-    if (brands.length > 0 && !inField.current) spellAsCatalogue()
+    if (used && brands.length > 0 && !inField.current) spellAsCatalogue()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [brands])
 
