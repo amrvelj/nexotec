@@ -61,5 +61,8 @@
   },
   "views": {
     "all": "Tutte"
+  },
+  "filters": {
+    "sizeMb": "Dimensione (MB)"
   }
 }

@@ -61,5 +61,8 @@
   },
   "views": {
     "all": "Alle"
+  },
+  "filters": {
+    "sizeMb": "Grösse (MB)"
   }
 }

@@ -1012,7 +1012,8 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
         case 'createdAt': case 'producedAt': case 'downloadExpiresAt': case 'acknowledgedAt':
           return { ...row, [fieldId]: typeof value === 'string' ? `${value}T12:00:00Z` : null } as ExportRead
         case 'reason': return { ...row, reason: (value as string | null) ?? null }
-        case 'byteSize': return { ...row, byteSize: (value as number | null) ?? null }
+        // «Grösse» filters in megabytes, as its cell shows the size: the sample is a size of that many megabytes.
+        case 'byteSize': return { ...row, byteSize: typeof value === 'number' ? value * 1024 * 1024 : null }
         default: return { ...row, [fieldId]: value } as ExportRead
       }
     }

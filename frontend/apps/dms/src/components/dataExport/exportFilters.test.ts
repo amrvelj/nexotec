@@ -42,3 +42,18 @@ describe('filterExports — the stamps by their day in Europe/Zurich', () => {
     expect(filterExports([row({})], day('downloadExpiresAt', 'onOrAfter', '2026-03-01'), fields, 'de-CH')).toHaveLength(1)
   })
 })
+
+describe('filterExports — «Grösse» in megabytes, as the cell shows it', () => {
+  it('«mindestens 2» keeps a 2.3 MB export and drops a 1.8 MB one — never bytes', () => {
+    const big = row({ id: 'big', byteSize: 2_412_000 })
+    const small = row({ id: 'small', byteSize: 1_904_000 })
+    const atLeast: FilterPredicate[] = [{ id: 'p', fieldId: 'byteSize', type: 'number', condition: 'atLeast', value: 2 }]
+    expect(filterExports([big, small], atLeast, fields, 'de-CH').map((r) => r.id)).toEqual(['big'])
+  })
+
+  it('reads the size as the cell rounds it: 2.3 is «zwischen 2.3 und 2.3»', () => {
+    const big = row({ byteSize: 2_412_000 })
+    const between: FilterPredicate[] = [{ id: 'p', fieldId: 'byteSize', type: 'number', condition: 'between', value: 2.3, valueTo: 2.3 }]
+    expect(filterExports([big], between, fields, 'de-CH')).toHaveLength(1)
+  })
+})

@@ -67,9 +67,9 @@ interface Props {
   downloadableKind?: ExportJobKind
   /** Undefined: the row offers no acknowledgement (no write, or not the manager's own). */
   onAcknowledge?: (row: ExportRead) => void
-  /** The toolbar's refresh: the host reads the exports again. */
-  onRefresh: () => void
-  refreshing?: boolean
+  /** The toolbar's refresh: the host reads the exports again; the button turns until that read ends. The host's own
+   * polling while an export is produced does not turn it — only a refresh the user asked for. */
+  onRefresh: () => Promise<unknown>
 }
 
 /**
@@ -83,7 +83,7 @@ interface Props {
  * browser as it sorts (ADR-338), the filters in the URL under the grid's own key
  * (`<gridKey>Filters`) beside its sort.
  */
-export function ExportsGrid({ gridKey, ariaLabel, exports, loading, showKind = false, onDownload, downloadableKind, onAcknowledge, onRefresh, refreshing = false }: Props) {
+export function ExportsGrid({ gridKey, ariaLabel, exports, loading, showKind = false, onDownload, downloadableKind, onAcknowledge, onRefresh }: Props) {
   const { t, i18n } = useTranslation()
   const labels = useDataGridLabels()
   const toolbarLabels = useGridToolbarLabels()
@@ -100,6 +100,11 @@ export function ExportsGrid({ gridKey, ariaLabel, exports, loading, showKind = f
   const [appliedViewId, setAppliedViewId] = useState<string | null>(null)
   const [searchParams, patchSearchParams] = useSearchParamsPatch()
   const filtersKey = `${gridKey}Filters`
+  const [refreshing, setRefreshing] = useState(false)
+  const refresh = () => {
+    setRefreshing(true)
+    void onRefresh().finally(() => setRefreshing(false))
+  }
   const columns: GridColumnDef<ExportRead>[] = useMemo(() => {
     const stamp = (value: string | null) => (value ? formatDateTime(value, locale) : '—')
     return [
@@ -264,7 +269,7 @@ export function ExportsGrid({ gridKey, ariaLabel, exports, loading, showKind = f
       density={density}
       onDensityChange={setDensity}
       columns={{ registry: columnRegistry, layout: columnLayout, onLayoutChange: gridPrefs.setColumnLayout }}
-      onRefresh={onRefresh}
+      onRefresh={refresh}
       refreshing={refreshing}
       labels={toolbarLabels}
     />

@@ -49,6 +49,10 @@ for (const width of [1440, 1600]) {
     await expect(page.locator('[data-grid-toolbar] input')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Filter', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Ansicht', exact: true })).toBeVisible()
+    // Every heading has its filter sign.
+    for (const column of ['Angefordert', 'Status', 'Erstellt', 'Download bis', 'Grösse', 'Erhalt bestätigt']) {
+      await expect(page.getByRole('button', { name: `Filtern, sortieren, ausblenden: ${column}`, exact: true })).toBeAttached()
+    }
     await shot(page, `kan1207-exports-${width}`)
   })
 }

@@ -106,6 +106,23 @@ describe('Datenexport on the toolbar line (KAN-1207)', () => {
     await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('dataExportsFilters='))
   })
 
+  it('reads every page: the newest export, on the second page, shows and «Alle» counts both', async () => {
+    const backend = installFakeBackend([
+      {
+        method: 'GET',
+        match: EXPORTS,
+        handler: (req) =>
+          req.params.get('cursor') === 'c-2'
+            ? { items: [exportRow('e-9', 'requested', '2026-12-25T08:00:00Z', null)], nextCursor: null }
+            : { items: ROWS, nextCursor: 'c-2' },
+      },
+    ])
+    render()
+    expect(await screen.findByText(t('dataExport.status.requested'))).toBeInTheDocument()
+    await waitFor(() => expect(all()).toHaveAttribute('aria-label', expect.stringMatching(/4/)))
+    expect(backend.callsTo(EXPORTS, 'GET').map((c) => c.params.get('cursor'))).toEqual([null, 'c-2'])
+  })
+
   it('refresh reads the exports again', async () => {
     const user = userEvent.setup()
     const backend = serve()

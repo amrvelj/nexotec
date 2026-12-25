@@ -43,9 +43,15 @@ export function buildExportFilterFields(t: (key: string) => string, showKind: bo
     },
     day('producedAt'),
     day('downloadExpiresAt'),
-    { id: 'byteSize', label: label('byteSize'), type: 'number', numberFormat: 'grouped', conditions: ['atLeast', 'atMost', 'between'] },
+    // In megabytes, the unit the cell shows sizes in (`formatByteSize`), named in the label: a size typed is never bytes.
+    { id: 'byteSize', label: t('dataExport.filters.sizeMb'), type: 'number', numberFormat: 'grouped', conditions: ['atLeast', 'atMost', 'between'] },
     day('acknowledgedAt'),
   ]
+}
+
+/** A size in megabytes as the cell rounds it: binary megabytes, one decimal (`formatByteSize`). */
+export function sizeInMb(bytes: number | null): number | null {
+  return bytes === null ? null : Math.round((bytes / (1024 * 1024)) * 10) / 10
 }
 
 /** An instant's calendar day in Europe/Zurich (ADR-389). */
@@ -64,7 +70,7 @@ export function filterExports(rows: readonly ExportRead[], predicates: FilterPre
     status: (row) => row.status,
     producedAt: (row) => zurichDay(row.producedAt),
     downloadExpiresAt: (row) => (row.status === 'ready' ? zurichDay(row.downloadExpiresAt) : null),
-    byteSize: (row) => row.byteSize,
+    byteSize: (row) => sizeInMb(row.byteSize),
     acknowledgedAt: (row) => zurichDay(row.acknowledgedAt),
   }
   const offered = new Set(fields.map((field) => field.id))

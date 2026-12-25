@@ -61,5 +61,8 @@
   },
   "views": {
     "all": "Tous"
+  },
+  "filters": {
+    "sizeMb": "Taille (Mo)"
   }
 }

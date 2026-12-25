@@ -5,12 +5,13 @@ import { FileArchive } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../api/client'
-import type { ExportPage, ExportRead } from '../api/types'
+import type { ExportRead } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { useCanWrite } from '../auth/useCanWrite'
 import { ExportsGrid } from '../components/dataExport/ExportsGrid'
 import { downloadExport } from '../components/dataExport/downloadExport'
 import { apiRefusalText } from '../utils/apiRefusal'
+import { allExports } from '../components/dataExport/allExports'
 
 const dataExportsKey = (dealershipId: string) => ['data-exports', dealershipId] as const
 
@@ -39,7 +40,8 @@ export function DataExportPage() {
 
   const exports = useQuery({
     queryKey: dataExportsKey(dealershipId),
-    queryFn: () => api.get<ExportPage>(`/dealerships/${dealershipId}/exports?limit=100`),
+    // Every page (KAN-1207): the list sorts, filters and counts in the browser, so it holds every export, the newest too.
+    queryFn: () => allExports(`/dealerships/${dealershipId}/exports`),
     enabled: dealershipId !== '',
     retry: false,
     refetchInterval: (query) => (query.state.data?.items.some((item) => item.status === 'requested') ? POLL_MS : false),
@@ -130,8 +132,7 @@ export function DataExportPage() {
           loading={exports.isPending}
           onDownload={canWrite ? (row) => void download(row) : undefined}
           onAcknowledge={canWrite ? (row) => acknowledge.mutate(row) : undefined}
-          onRefresh={() => void exports.refetch()}
-          refreshing={exports.isRefetching}
+          onRefresh={() => exports.refetch()}
         />
       )}
       <Text c="dimmed" fz="xs">
