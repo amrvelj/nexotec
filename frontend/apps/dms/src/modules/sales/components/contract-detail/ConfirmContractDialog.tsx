@@ -3,18 +3,12 @@ import { Stack, Text, TextInput } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { formatDateOnly } from '../../../../utils/format'
+import { formatDateOnly, todayLocalIsoDate } from '../../../../utils/format'
 
 /** What «Vertrag bestätigen» sends (`POST /sales/contracts/{id}/confirm`): the agreed
  * delivery day when one is entered, else nothing. */
 export interface ConfirmContractBody {
   deliveryDate?: string
-}
-
-/** Today as a date-only value (`YYYY-MM-DD`) in the user's own clock. */
-function todayDateOnly(now: Date = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
 
 /**
@@ -66,7 +60,7 @@ export function ConfirmContractDialog({
       <Stack gap="sm">
         <Text size="sm">{t('contractDetail.confirmDialog.what')}</Text>
         <Text size="sm" data-testid="confirm-signed-on">
-          {t('contractDetail.confirmDialog.signedOn', { date: formatDateOnly(todayDateOnly(), locale) })}
+          {t('contractDetail.confirmDialog.signedOn', { date: formatDateOnly(todayLocalIsoDate(), locale) })}
         </Text>
         <TextInput
           type="date"
