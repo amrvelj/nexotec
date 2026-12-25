@@ -49,7 +49,6 @@
     "reception": "Annahme",
     "planning": "Planung",
     "work": "Arbeit & Zeit",
-    "billing": "Verrechnung",
     "parts": "Teile"
   },
   "actions": {
@@ -384,7 +383,6 @@
     "failed": "Nicht bestanden",
     "note": "Bemerkung",
     "noteMissing": "Bei «Nicht bestanden» ist eine Bemerkung nötig: Was ist nicht in Ordnung?",
-    "none": "Noch keine Qualitätskontrolle.",
     "selfCheck": "Selbstkontrolle",
     "selfCheckReason": "Grund der Selbstkontrolle",
     "selfCheckReasonMissing": "Sie haben an diesem Auftrag gearbeitet: Sagen Sie, warum Sie ihn selbst kontrollieren.",

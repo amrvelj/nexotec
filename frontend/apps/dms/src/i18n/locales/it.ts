@@ -72,6 +72,8 @@ import ns_serviceOrder__history from './it/serviceOrder.history.json'
 import ns_serviceOrder from './it/serviceOrder.json'
 import ns_serviceOrder__vinCorrection from './it/serviceOrder.vinCorrection.json'
 import ns_serviceOrderBilling from './it/serviceOrderBilling.json'
+import ns_serviceOrderClosing from './it/serviceOrderClosing.json'
+import ns_serviceOrderPage from './it/serviceOrderPage.json'
 import ns_serviceOrders from './it/serviceOrders.json'
 import ns_settings from './it/settings.json'
 import ns_setup from './it/setup.json'
@@ -157,6 +159,8 @@ const bundle = {
   serviceCatalogue: ns_serviceCatalogue,
   serviceOrder: { ...ns_serviceOrder, history: ns_serviceOrder__history, vinCorrection: ns_serviceOrder__vinCorrection },
   serviceOrderBilling: ns_serviceOrderBilling,
+  serviceOrderClosing: ns_serviceOrderClosing,
+  serviceOrderPage: ns_serviceOrderPage,
   serviceOrders: ns_serviceOrders,
   settings: ns_settings,
   setup: ns_setup,

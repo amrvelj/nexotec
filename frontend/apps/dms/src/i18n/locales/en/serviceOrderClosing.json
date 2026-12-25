@@ -1,0 +1,77 @@
+{
+  "title": "Completion",
+  "heading": "Completion: {{car}}",
+  "backToOrder": "Back to the order",
+  "intro": "What is still missing before «Ready for billing», on one page. Every point can be settled here.",
+  "doInOrder": "Settle in the order",
+  "changeInOrder": "Change in the order",
+  "toOrder": "To the order",
+  "state": {
+    "open": "open",
+    "done": "done",
+    "failed": "failed"
+  },
+  "bar": {
+    "open": "Still open: {{points}}.",
+    "missing": "Still missing: {{points}}.",
+    "ready": "All done."
+  },
+  "stops": {
+    "service_order_billing_vin_missing": "enter the VIN",
+    "service_order_billing_no_job_accepted": "no group accepted",
+    "service_order_billing_job_waits_for_answer": "answer for a group",
+    "service_order_billing_stopped_hours_not_decided": "hours of the stopped group",
+    "service_order_billing_clock_running": "a running clock",
+    "service_order_billing_car_not_received": "reception of the vehicle",
+    "service_order_billing_work_not_done": "work not finished"
+  },
+  "open": {
+    "times_one": "time to bill for one piece of work",
+    "times_other": "time to bill for {{count, number}} pieces of work",
+    "check": "quality check",
+    "checkUnsaved": "save the check",
+    "checkFailed": "failed check (rework)"
+  },
+  "times": {
+    "title": "Time to bill",
+    "allOffered": "All: offered",
+    "allCounted": "All: counted",
+    "step": "Counted time is rounded up to {{minutes, number}} minutes. More than offered is only a hint.",
+    "noStep": "Counted time is taken exactly. More than offered is only a hint.",
+    "group": "Time for «{{position}}»",
+    "offered": "Offered {{time}}",
+    "counted": "Counted {{time}}",
+    "beforeFail": "Before the check {{time}}",
+    "typed": "Other",
+    "typedChosen": "Other: {{time}}",
+    "wasOffered": "offered <duration>{{time}}</duration>",
+    "wasCounted": "counted <duration>{{time}}</duration>",
+    "above": "Counted is more than offered.",
+    "none": "No work by time: there is no time to choose."
+  },
+  "check": {
+    "needed": "Check needed: {{positions}}.",
+    "position": "{{position}} ({{who}})",
+    "checker": "You are checking as {{name}}.",
+    "result": "Result",
+    "resultGroup": "Result of the check",
+    "resultMissing": "Choose «Passed» or «Failed».",
+    "failNote": "What is not in order?",
+    "rework": "Failed: the work goes back to the workshop. After the rework a new check is needed."
+  },
+  "invoiceTo": {
+    "title": "Invoice to",
+    "noCostCeiling": "no cost ceiling",
+    "costCeiling": "cost ceiling {{amount}}"
+  },
+  "totals": {
+    "title": "Total per payer: {{name}}",
+    "preview": "Preview with the offered time until the time is chosen.",
+    "chosen": "With the chosen time."
+  },
+  "ready": {
+    "saved": "Version {{version}} saved: {{when}}, {{by}}.",
+    "takenBack": "«Ready for billing» taken back: {{reason}}. Version {{version}} stays in the history; the next one is version {{next}}.",
+    "handedOver": "Handed over to {{name}}"
+  }
+}

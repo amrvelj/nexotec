@@ -1,0 +1,78 @@
+{
+  "title": "Clôture",
+  "heading": "Clôture : {{car}}",
+  "backToOrder": "Retour à l'ordre",
+  "intro": "Ce qui manque encore avant «Prêt à facturer», sur une seule page. Chaque point peut être réglé ici.",
+  "doInOrder": "Régler dans l'ordre",
+  "changeInOrder": "Modifier dans l'ordre",
+  "toOrder": "Vers l'ordre",
+  "state": {
+    "open": "à faire",
+    "done": "terminé",
+    "failed": "non réussi"
+  },
+  "bar": {
+    "open": "Encore ouvert : {{points}}.",
+    "missing": "Il manque encore : {{points}}.",
+    "ready": "Tout est réglé."
+  },
+  "stops": {
+    "service_order_billing_vin_missing": "VIN à saisir",
+    "service_order_billing_no_job_accepted": "aucun groupe accepté",
+    "service_order_billing_job_waits_for_answer": "réponse pour un groupe",
+    "service_order_billing_stopped_hours_not_decided": "heures du groupe arrêté",
+    "service_order_billing_clock_running": "pointage en cours",
+    "service_order_billing_car_not_received": "réception du véhicule",
+    "service_order_billing_work_not_done": "travail non terminé"
+  },
+  "open": {
+    "times_one": "temps à facturer pour un travail",
+    "times_other": "temps à facturer pour {{count, number}} travaux",
+    "times_many": "temps à facturer pour {{count, number}} travaux",
+    "check": "contrôle qualité",
+    "checkUnsaved": "enregistrer le contrôle",
+    "checkFailed": "contrôle non réussi (retouche)"
+  },
+  "times": {
+    "title": "Temps à facturer",
+    "allOffered": "Tous : offert",
+    "allCounted": "Tous : imputé",
+    "step": "Le temps imputé est arrondi vers le haut à {{minutes, number}} minutes. Dépasser le temps offert n'est qu'une indication.",
+    "noStep": "Le temps imputé est repris exactement. Dépasser le temps offert n'est qu'une indication.",
+    "group": "Temps pour «{{position}}»",
+    "offered": "Offert {{time}}",
+    "counted": "Imputé {{time}}",
+    "beforeFail": "Avant le contrôle {{time}}",
+    "typed": "Autre",
+    "typedChosen": "Autre : {{time}}",
+    "wasOffered": "offert <duration>{{time}}</duration>",
+    "wasCounted": "imputé <duration>{{time}}</duration>",
+    "above": "Le temps imputé dépasse le temps offert.",
+    "none": "Aucun travail au temps : il n'y a pas de temps à choisir."
+  },
+  "check": {
+    "needed": "Contrôle requis : {{positions}}.",
+    "position": "{{position}} ({{who}})",
+    "checker": "Vous contrôlez en tant que {{name}}.",
+    "result": "Résultat",
+    "resultGroup": "Résultat du contrôle",
+    "resultMissing": "Choisissez «Réussi» ou «Non réussi».",
+    "failNote": "Qu'est-ce qui n'est pas en ordre ?",
+    "rework": "Non réussi : le travail retourne à l'atelier. Après la retouche, un nouveau contrôle est nécessaire."
+  },
+  "invoiceTo": {
+    "title": "Facture à",
+    "noCostCeiling": "aucun plafond de coûts",
+    "costCeiling": "plafond de coûts {{amount}}"
+  },
+  "totals": {
+    "title": "Total par payeur : {{name}}",
+    "preview": "Aperçu avec le temps offert, jusqu'à ce que le temps soit choisi.",
+    "chosen": "Avec le temps choisi."
+  },
+  "ready": {
+    "saved": "Version {{version}} enregistrée : {{when}}, {{by}}.",
+    "takenBack": "«Prêt à facturer» annulé : {{reason}}. La version {{version}} reste dans l'historique ; la suivante sera la version {{next}}.",
+    "handedOver": "Remis à {{name}}"
+  }
+}

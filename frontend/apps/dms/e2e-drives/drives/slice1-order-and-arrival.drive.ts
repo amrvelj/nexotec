@@ -11,7 +11,7 @@
 //     a whole number of kilometres; the order then says the car is here.
 
 import { expect, signIn, step, test } from '../support/drive'
-import { orderHeader } from '../support/orderHeader'
+import { openSection, orderHeader } from '../support/orderHeader'
 import { runVin } from '../support/records'
 
 test('Ein Auftrag entsteht, und das Fahrzeug ist da', async ({ page }, testInfo) => {
@@ -73,15 +73,14 @@ test('Ein Auftrag entsteht, und das Fahrzeug ist da', async ({ page }, testInfo)
     await expect(arrival).toBeHidden()
     // The order's header now carries the state «Fahrzeug ist da», and the action is spent.
     const main = page.getByRole('main')
-    const badge = main.getByText('Fahrzeug ist da', { exact: true }).locator('xpath=self::*[not(ancestor::button)]')
-    await expect(badge).toBeVisible()
-    await expect(orderHeader(main).button('Fahrzeug ist da')).toBeDisabled()
+    await expect(orderHeader(main).badge('Fahrzeug ist da')).toBeVisible()
+    await expect(orderHeader(main).button('Fahrzeug ist da')).toHaveCount(0)
   })
 
   await step(page, testInfo, 'Die Annahme zeigt den Kilometerstand und den Parkplatz', async () => {
     const main = page.getByRole('main')
-    await main.getByRole('tab', { name: 'Annahme' }).click()
-    await expect(main.getByText(/^42['’]180 km$/)).toBeVisible()
-    await expect(main.getByText('P7', { exact: true })).toBeVisible()
+    const reception = await openSection(main, 'Annahme')
+    await expect(reception.getByText(/^42['’]180 km$/)).toBeVisible()
+    await expect(reception.getByText('P7', { exact: true })).toBeVisible()
   })
 })

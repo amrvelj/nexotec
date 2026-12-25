@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { Alert, Button, Loader, Stack, Text } from '@mantine/core'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Alert, Loader, Modal, Stack, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, Ban, CalendarCheck, Car, CarFront, KeyRound, Plus, ReceiptText, ShieldCheck, UserCheck, Wrench } from 'lucide-react'
+import { AlertTriangle, Ban, CalendarCheck, Car, CarFront, KeyRound, Plus, ReceiptText, UserCheck, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge, DetailHeader, DetailTabs, useSetBreadcrumb, type DetailHeaderAction } from '@nexotec/ui-kit'
+import { Badge, DetailHeader, useSetBreadcrumb, type DetailHeaderAction } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../api/client'
 import type { ServiceOrderJobCreate, ServiceOrderJobRead, ServiceOrderRead, StayPaymentRead } from '../../../api/types'
 import { useCanWrite } from '../../../auth/useCanWrite'
@@ -21,28 +21,26 @@ import { BookWorkDialog } from '../components/order-detail/BookWorkDialog'
 import { CarLeavesDialog } from '../components/order-detail/CarLeavesDialog'
 import { HandoverDialog } from '../components/order-detail/HandoverDialog'
 import { PaymentCorrectionDialog } from '../components/order-detail/HandoverPayment'
-import { BillingTab } from '../components/order-detail/BillingTab'
 import { HistoryTab } from '../components/order-detail/HistoryTab'
 import { NoShowDialog } from '../components/order-detail/NoShowDialog'
 import { OrderAdvisorSelect } from '../components/order-detail/OrderAdvisorSelect'
+import { OrderProgressLine } from '../components/order-detail/OrderProgressLine'
+import { OrderSection } from '../components/order-detail/OrderSection'
 import { OrderTopFacts } from '../components/order-detail/OrderTopFacts'
 import { JobNameDialog } from '../components/order-detail/OrderDialogs'
 import { OverviewTab } from '../components/order-detail/OverviewTab'
-import { PartsTab, partLines } from '../components/order-detail/PartsTab'
+import { PartsTab } from '../components/order-detail/PartsTab'
 import { PlanningTab } from '../components/order-detail/PlanningTab'
 import { PositionsTab } from '../components/order-detail/PositionsTab'
 import { ReceptionTab } from '../components/order-detail/ReceptionTab'
-import { QualityCheckDialog, WorkTab } from '../components/order-detail/WorkTab'
 import { WorkTimeTab } from '../components/order-detail/WorkTimeTab'
 import { OrderStateBadge } from '../components/OrderStateBadge'
 import { WorkshopStatusBadge } from '../components/WorkshopStatusBadge'
 import { buildServiceOrderRowMenu } from '../components/serviceOrderRowMenu'
-import { OPEN_STATES } from '../serviceOrderOptions'
-import { carIsHere, checkWaitsForWork, dueStep, type DueStep } from '../serviceOrderDueStep'
+import { OPEN_STATES, serviceOrderClosingHref } from '../serviceOrderOptions'
+import { carIsHere, dueStep, type DueStep } from '../serviceOrderDueStep'
+import { dueSection, isOrderSection, sectionState, type OrderSectionId } from '../orderSections'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
-
-type Tab = 'positions' | 'parts' | 'overview' | 'planning' | 'reception' | 'work' | 'billing' | 'history'
-const TABS: Tab[] = ['positions', 'parts', 'overview', 'planning', 'reception', 'work', 'billing', 'history']
 
 /**
  * KAN-812 (criterion 3, check 20; «the advisor is told»): what a change of the order released
@@ -70,58 +68,53 @@ function releasedByChange(before: ServiceOrderRead, after: ServiceOrderRead): { 
 }
 
 /**
- * D3 — the workshop order (KAN-810 criterion 6): the kit's DetailHeader
- * («<vehicle> · <ordering party>», the number, the state, the workshop status
- * worked out by the server, KAN-813), one primary — the step that is due (KAN-1173,
- * `dueStep`): «Antwort erfassen» (D8, KAN-811) while a group waits for one, «Gruppe
- * hinzufügen» while no group can take an answer (KAN-950), «Fahrzeug ist da» before the car is
- * here, «Qualitätskontrolle» (D10) when a check is due — disabled with its reason while the work
- * still runs and a position needs it (KAN-1258) —, «Rechnungsbereit» (D11, on the tab
- * «Verrechnung»), then «Fahrzeug übergeben» (D12) —
- * one alternative, «Fahrzeug ist da» (D14, KAN-813; «Antwort erfassen» while the arrival is the primary,
- * none once the handover is), and the
- * overflow carrying the order's row menu (ADR-061; «Antwort erfassen»,
- * «Fahrzeug ist da», «Auftrag stornieren»). «Gruppe hinzufügen» sits on the
- * positions tab, as the design draws it; «Position» on each job.
+ * D3 — the workshop order (KAN-810 criterion 6) on one page instead of tabs (KAN-1266, ADR-380
+ * (9)). From top to bottom:
+ *
+ * - the kit's DetailHeader («<vehicle> · <ordering party>», the number, the state, the workshop
+ *   status worked out by the server, KAN-813) with one filled button, the step that is due
+ *   (KAN-1173, `dueStep`): «Gruppe hinzufügen», «Antwort erfassen» (D8, KAN-811), «Fahrzeug ist da»
+ *   (D14, KAN-813), «Abschluss» (its own page, `ServiceOrderClosingPage`: the quality check, the time
+ *   to bill and «Rechnungsbereit»), «Fahrzeug übergeben» (D12, KAN-817); none while the work runs, on
+ *   a cancelled order (but «Fahrzeug geht: festhalten» while its car is here) and once the car left.
+ *   It is never disabled. Beside it only «Fahrzeug ist da», outlined, while the answer is due and the
+ *   car not here (ruling 302). The overflow is the order's row menu (ADR-061), with «Verlauf» over the
+ *   page;
+ * - the progress line with the order's seven steps (`orderProgress`);
+ * - every former tab as a section, in the tabs' order. The positions and the section of the next
+ *   step (`dueSection`) are open; the others are folded and say where they stand (`sectionState`).
+ *   `?tab=…`, the address of a former tab, opens the page at that section; `?tab=history` opens
+ *   «Verlauf» and `?tab=billing` the page «Abschluss». Every other step button in a section is
+ *   outlined.
+ *
  * `?dialog=answer` opens D8, `?dialog=arrival` D14 and `?dialog=no-show` D16 (the list's row menu).
- * Tabs: Positionen, Teile (D17, KAN-964 PR-5), Übersicht, Planung (PL3, KAN-812), Annahme, Arbeit & Zeit (D10, KAN-815), Verrechnung
- * (D11 «Rechnungsbereit», KAN-816), Verlauf
- * (the tab is in the URL). KAN-815, KAN-891: the header carries «Kontrolle nicht bestanden» (a failed check still open).
+ * KAN-815, KAN-891: the header carries «Kontrolle nicht bestanden» (a failed check still open).
  * KAN-866: the responsible advisor under the header, changed in place (If-Match).
  * KAN-812: the header carries «Nicht erschienen», «Verspätet», «Abholung gefährdet» and «Abholung
  * überfällig» as the server works them out; the overflow «Einplanen» and «Nicht erschienen»; a
  * change that released bookings in the planner says so (check 20).
  * «Arbeit ohne Antwort» is the server's, worked out (section 3.9). Every change is sent with the order's version (If-Match) and
  * answers the order as it is now; a stale version offers «Neu laden». An
- * action the role may not write is hidden (ADR-104); one the order's state
- * forbids is disabled with its reason. The rules are the server's.
+ * action the role may not write is hidden (ADR-104). The rules are the server's.
  */
 export function ServiceOrderDetailPage() {
   const { id = '' } = useParams<{ id: string }>()
+  const navigate = useNavigate()
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
-  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const canWrite = useCanWrite('service_orders')
   const idempotency = useIdempotencyKey()
   const [searchParams, patchSearchParams] = useSearchParamsPatch()
-  const tabParam = searchParams.get('tab') as Tab | null
-  const tab: Tab = tabParam && TABS.includes(tabParam) ? tabParam : 'positions'
+  const tabParam = searchParams.get('tab')
+  // The sections the reader opened; the positions and the next step's section are open anyway.
+  const [unfolded, setUnfolded] = useState<ReadonlySet<OrderSectionId>>(new Set())
+  const page = useRef<HTMLDivElement>(null)
   const [addJobOpen, setAddJobOpen] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
   const [appointmentKind, setAppointmentKind] = useState<AppointmentKind | null>(null)
   const [bookJob, setBookJob] = useState<ServiceOrderJobRead | null>(null)
   const [correctedPayment, setCorrectedPayment] = useState<StayPaymentRead | null>(null)
-  const [checkOpen, setCheckOpen] = useState(false)
-  // KAN-1173: the header's «Rechnungsbereit» asks the tab «Verrechnung» to run its button; the tab
-  // ends the ask once it ran it, so a later visit to the tab runs nothing.
-  const [readyAsked, setReadyAsked] = useState(false)
-  // An ask not yet run ends once the URL's tab is not «Verrechnung» (a tab click, back or forward),
-  // so a later visit presses nothing by itself. Keyed on the URL, not on the tab's unmount, which
-  // StrictMode's double mount would run too.
-  useEffect(() => {
-    if (tab !== 'billing') setReadyAsked(false)
-  }, [tab])
   const [releaseNotice, setReleaseNotice] = useState<{ released: number; kept: number } | null>(null)
   const dialog = searchParams.get('dialog')
   const setDialog = (name: 'answer' | 'arrival' | 'no-show' | 'handover' | 'car-leaves' | null) =>
@@ -158,10 +151,29 @@ export function ServiceOrderDetailPage() {
     // A booking made or released from the order is the planner page's too.
     void queryClient.invalidateQueries({ queryKey: ['planner'] })
   }
-  const showTab = (next: Tab) =>
-    patchSearchParams({ tab: next === 'positions' ? null : next })
-  const reload = () => void orderQuery.refetch()
+  const unfold = (section: OrderSectionId, open: boolean) =>
+    setUnfolded((before) => {
+      const next = new Set(before)
+      if (open) next.add(section)
+      else next.delete(section)
+      return next
+    })
+  /** Opens a section and brings it into view. */
+  const goToSection = (section: OrderSectionId) => {
+    unfold(section, true)
+    page.current?.querySelector(`[data-section="${section}"]`)?.scrollIntoView({ block: 'start' })
+  }
+  // KAN-1266 criterion 3: the address of a former tab opens the page at that section, once the order
+  // is there — and again when the address changes.
+  const askedSection = order !== undefined && isOrderSection(tabParam) ? tabParam : null
+  useEffect(() => {
+    if (askedSection) goToSection(askedSection)
+  }, [askedSection])
+  const { refetch } = orderQuery
+  const reload = useCallback(() => refetch(), [refetch])
 
+  // KAN-1266 criterion 3: the former tab «Verrechnung» is the page «Abschluss».
+  if (tabParam === 'billing') return <Navigate to={serviceOrderClosingHref(id)} replace />
   if (orderQuery.isLoading) return <Loader />
   if (orderQuery.isError || !order) {
     return (
@@ -174,9 +186,11 @@ export function ServiceOrderDetailPage() {
 
   const frozen = !OPEN_STATES.has(order.state)
   const menu = buildServiceOrderRowMenu(t, order, {
+    onHistory: () => patchSearchParams({ tab: 'history' }),
+    onClosing: () => navigate(serviceOrderClosingHref(id)),
     onRecordAnswer: canWrite ? () => setAnswerOpen(true) : undefined,
     onArrive: canWrite ? () => setArrivalOpen(true) : undefined,
-    onPlan: canWrite ? () => showTab('planning') : undefined,
+    onPlan: canWrite ? () => goToSection('planning') : undefined,
     onNoShow: canWrite ? () => setNoShowOpen(true) : undefined,
     onHandOver: canWrite ? () => setHandoverOpen(true) : undefined,
     onCarLeaves: canWrite ? () => setCarLeavesOpen(true) : undefined,
@@ -197,65 +211,44 @@ export function ServiceOrderDetailPage() {
         ? t('serviceOrder.reception.notHere')
         : undefined
 
-  const checkReason = checkWaitsForWork(order) ? t('serviceOrder.qualityCheck.refusal.service_order_check_work_not_done') : undefined
-
-  // KAN-1173: the filled button runs the step that is due; the others stay where they are.
+  // KAN-1173: the filled button runs the step that is due; the others stay where they are. Each is
+  // open whenever it leads (`dueStep`), so none is ever drawn disabled (KAN-1266).
   const addJob = () => setAddJobOpen(true)
   const recordAnswer = () => setAnswerOpen(true)
   const arrive = () => setArrivalOpen(true)
-  const checkQuality = () => setCheckOpen(true)
-  const askReadyForBilling = () => {
-    setReadyAsked(true)
-    showTab('billing')
-  }
+  const openClosing = () => navigate(serviceOrderClosingHref(id))
   const handOver = () => setHandoverOpen(true)
+  const recordCarLeaves = () => setCarLeavesOpen(true)
   const actions: Record<DueStep, DetailHeaderAction> = {
     // KAN-950: an open order without a group has nothing to answer — its next step is a group.
     addJob: { label: t('serviceOrder.actions.addJob'), icon: <Plus size={16} />, onClick: addJob },
-    answer: {
-      label: t('serviceOrder.actions.recordAnswer'),
-      icon: <UserCheck size={16} />,
-      onClick: recordAnswer,
-      disabled: frozen,
-      disabledReason: frozenReason,
-    },
-    arrival: {
-      label: t('serviceOrder.arrival.title'),
-      icon: <Car size={16} />,
-      onClick: arrive,
-      disabled: arrivalReason !== undefined,
-      disabledReason: arrivalReason,
-    },
-    // D10 opens over the page; the server's refusal is none, so the check can be recorded. KAN-1258:
-    // while the work runs and a position needs the check, it leads disabled with the refusal's reason.
-    qualityCheck: {
-      label: t('serviceOrder.qualityCheck.title'),
-      icon: <ShieldCheck size={16} />,
-      onClick: checkQuality,
-      disabled: checkReason !== undefined,
-      disabledReason: checkReason,
-    },
-    // D11 lives on the tab «Verrechnung», which reads the billing: the tab runs its own button.
-    readyForBilling: {
-      label: t('serviceOrderBilling.confirm.button'),
-      icon: <ReceiptText size={16} />,
-      onClick: askReadyForBilling,
-    },
-    handover: {
-      label: t('serviceOrder.handover.title'),
-      icon: <KeyRound size={16} />,
-      onClick: handOver,
-      disabled: handoverReason !== undefined,
-      disabledReason: handoverReason,
-    },
+    answer: { label: t('serviceOrder.actions.recordAnswer'), icon: <UserCheck size={16} />, onClick: recordAnswer },
+    arrival: { label: t('serviceOrder.arrival.title'), icon: <Car size={16} />, onClick: arrive },
+    // Its own page: the quality check (D10), the time to bill and «Rechnungsbereit» (D11).
+    closing: { label: t('serviceOrderClosing.title'), icon: <ReceiptText size={16} />, onClick: openClosing },
+    handover: { label: t('serviceOrder.handover.title'), icon: <KeyRound size={16} />, onClick: handOver },
+    carLeaves: { label: t('serviceOrder.carLeaves.action'), icon: <CarFront size={16} />, onClick: recordCarLeaves },
   }
   const step = dueStep(order)
-  // KAN-817 (D12): once the order is ready for billing, the handover is the primary and there is
-  // no alternative; before, «Fahrzeug ist da» — or «Antwort erfassen» while the arrival leads.
-  const alternative = step === 'handover' ? undefined : step === 'arrival' ? actions.answer : actions.arrival
+  // Ruling 302: while the answer (or the first group) is due, «Fahrzeug ist da» stays beside it.
+  const alternative = (step === 'answer' || step === 'addJob') && !order.stay ? actions.arrival : undefined
+
+  const due = dueSection(order)
+  /** One former tab: the positions and the next step's section do not fold. */
+  const section = (id: OrderSectionId, content: ReactNode) => (
+    <OrderSection
+      id={id}
+      title={t(`serviceOrder.tabs.${id}`)}
+      state={sectionState(t, order, id)}
+      open={id === 'positions' || id === due || unfolded.has(id)}
+      onOpenChange={id === 'positions' || id === due ? undefined : (open) => unfold(id, open)}
+    >
+      {content}
+    </OrderSection>
+  )
 
   return (
-    <Stack gap="lg">
+    <Stack gap="lg" ref={page}>
       <DetailHeader
         labels={{ moreActions: t('common.moreActions') }}
         entityMark={<Wrench size={24} />}
@@ -278,7 +271,7 @@ export function ServiceOrderDetailPage() {
         }
         primaryAction={
           // Each step's handler named here, so the tab-switch guard follows every primary (ADR-061).
-          !canWrite
+          !canWrite || step === null
             ? undefined
             : step === 'addJob'
               ? { ...actions.addJob, onClick: addJob }
@@ -286,15 +279,17 @@ export function ServiceOrderDetailPage() {
                 ? { ...actions.answer, onClick: recordAnswer }
                 : step === 'arrival'
                   ? { ...actions.arrival, onClick: arrive }
-                  : step === 'qualityCheck'
-                    ? { ...actions.qualityCheck, onClick: checkQuality }
-                    : step === 'readyForBilling'
-                      ? { ...actions.readyForBilling, onClick: askReadyForBilling }
-                      : { ...actions.handover, onClick: handOver }
+                  : step === 'closing'
+                    ? { ...actions.closing, onClick: openClosing }
+                    : step === 'handover'
+                      ? { ...actions.handover, onClick: handOver }
+                      : { ...actions.carLeaves, onClick: recordCarLeaves }
         }
         alternativeAction={canWrite ? alternative : undefined}
-        overflowActions={menu.destructive || menu.edit ? menu : undefined}
+        overflowActions={menu}
       />
+
+      <OrderProgressLine order={order} />
 
       <OrderTopFacts order={order} />
 
@@ -312,14 +307,8 @@ export function ServiceOrderDetailPage() {
 
       {order.carStillHere && (
         <Alert color="orange" icon={<CarFront size={18} />} title={t('serviceOrder.carLeaves.bannerTitle')} data-testid="car-still-here">
-          <Stack gap="xs" align="flex-start">
-            <Text size="sm">{t('serviceOrder.carLeaves.bannerBody')}</Text>
-            {canWrite && (
-              <Button size="xs" variant="default" leftSection={<CarFront size={14} />} onClick={() => setCarLeavesOpen(true)}>
-                {t('serviceOrder.carLeaves.action')}
-              </Button>
-            )}
-          </Stack>
+          {/* «Fahrzeug geht: festhalten» is the header's button (KAN-1266). */}
+          <Text size="sm">{t('serviceOrder.carLeaves.bannerBody')}</Text>
         </Alert>
       )}
 
@@ -350,52 +339,32 @@ export function ServiceOrderDetailPage() {
         </Alert>
       )}
 
-      <DetailTabs
-        tabs={[
-          { id: 'positions', label: t('serviceOrder.tabs.positions'), count: order.jobs.reduce((n, job) => n + job.positions.length, 0) },
-          // KAN-964 PR-5: D17 «Teile», the order's article lines.
-          { id: 'parts', label: t('serviceOrder.tabs.parts'), count: partLines(order).length },
-          { id: 'overview', label: t('serviceOrder.tabs.overview') },
-          {
-            id: 'planning',
-            label: t('serviceOrder.tabs.planning'),
-            count: order.planning.jobs.reduce((n, job) => n + job.bookings.filter((b) => b.status === 'booked').length, 0),
-          },
-          { id: 'reception', label: t('serviceOrder.tabs.reception') },
-          // KAN-814 part 4c: D3 «Arbeit & Zeit» — the clocks and their corrections (D21); KAN-815: D10 below them.
-          { id: 'work', label: t('serviceOrder.tabs.work') },
-          { id: 'billing', label: t('serviceOrder.tabs.billing') },
-          { id: 'history', label: t('serviceOrder.tabs.history') },
-        ]}
-        activeTab={tab}
-        onTabChange={(next) => showTab(next as Tab)}
-      />
-
-      {tab === 'positions' && (
-        <PositionsTab order={order} canWrite={canWrite} frozen={frozen} onOrder={setOrder} onReload={reload} onAddJob={() => setAddJobOpen(true)} />
+      {section(
+        'positions',
+        <PositionsTab order={order} canWrite={canWrite} frozen={frozen} onOrder={setOrder} onReload={reload} onAddJob={addJob} />,
       )}
-      {tab === 'parts' && <PartsTab order={order} />}
-      {tab === 'overview' && <OverviewTab order={order} canWrite={canWrite} frozen={frozen} onOrder={setOrder} onReload={reload} />}
-      {tab === 'planning' && (
-        <PlanningTab order={order} canWrite={canWrite} frozen={frozen} onAppointment={setAppointmentKind} onBook={setBookJob} />
+      {/* KAN-964 PR-5: D17 «Teile», the order's article lines. */}
+      {section('parts', <PartsTab order={order} />)}
+      {section('overview', <OverviewTab order={order} canWrite={canWrite} frozen={frozen} onOrder={setOrder} onReload={reload} />)}
+      {section(
+        'planning',
+        <PlanningTab order={order} canWrite={canWrite} frozen={frozen} onAppointment={setAppointmentKind} onBook={setBookJob} />,
       )}
-      {tab === 'reception' && (
+      {section(
+        'reception',
         <ReceptionTab
           order={order}
-          onArrive={canWrite && arrivalReason === undefined ? () => setArrivalOpen(true) : undefined}
+          onArrive={canWrite && arrivalReason === undefined ? arrive : undefined}
           onCorrectPayment={canWrite ? setCorrectedPayment : undefined}
-        />
+        />,
       )}
-      {tab === 'work' && (
-        <Stack gap="lg">
-          <WorkTimeTab order={order} canWrite={canWrite} frozen={frozen} onOrder={setOrder} onReload={reload} />
-          <WorkTab order={order} onCheck={canWrite ? () => setCheckOpen(true) : undefined} />
-        </Stack>
-      )}
-      {tab === 'billing' && (
-        <BillingTab order={order} canWrite={canWrite} onChanged={reload} onReload={reload} readyAsked={readyAsked} onReadyAskHandled={() => setReadyAsked(false)} />
-      )}
-      {tab === 'history' && <HistoryTab orderId={order.id} version={order.version} />}
+      {/* KAN-814 part 4c: «Arbeit & Zeit» — the clocks and their corrections (D21). */}
+      {section('work', <WorkTimeTab order={order} canWrite={canWrite} frozen={frozen} onOrder={setOrder} onReload={reload} />)}
+
+      {/* KAN-1266: «Verlauf» is an entry of «⋯» and opens over the page. */}
+      <Modal opened={tabParam === 'history'} onClose={() => patchSearchParams({ tab: null })} title={t('serviceOrder.history.title')} size="xl">
+        <HistoryTab orderId={order.id} version={order.version} />
+      </Modal>
 
       <JobNameDialog
         opened={addJobOpen}
@@ -414,7 +383,6 @@ export function ServiceOrderDetailPage() {
           idempotency.renew()
           setOrder(updated)
           setAddJobOpen(false)
-          if (tab !== 'positions') navigate({ search: '' }, { replace: true })
         }}
         onReload={reload}
       />
@@ -475,18 +443,6 @@ export function ServiceOrderDetailPage() {
           onSaved={(updated) => {
             setOrder(updated)
             setNoShowOpen(false)
-          }}
-          onReload={reload}
-        />
-      )}
-      {canWrite && (
-        <QualityCheckDialog
-          opened={checkOpen && order.qualityCheckRefusal == null}
-          order={order}
-          onClose={() => setCheckOpen(false)}
-          onSaved={(updated) => {
-            setOrder(updated)
-            setCheckOpen(false)
           }}
           onReload={reload}
         />

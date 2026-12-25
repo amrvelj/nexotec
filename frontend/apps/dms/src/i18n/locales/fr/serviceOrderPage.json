@@ -1,0 +1,38 @@
+{
+  "progress": {
+    "label": "État de l'ordre",
+    "steps": {
+      "promised": "Accepté",
+      "planned": "Planifié",
+      "arrived": "Véhicule arrivé",
+      "work": "En travail",
+      "checked": "Contrôlé",
+      "ready": "Prêt à facturer",
+      "handedOver": "Remis"
+    },
+    "state": {
+      "done": "atteint",
+      "current": "en cours",
+      "open": "à venir"
+    }
+  },
+  "sections": {
+    "noParts": "Aucun article",
+    "parts_one": "{{count, number}} article",
+    "parts_other": "{{count, number}} articles",
+    "parts_many": "{{count, number}} articles",
+    "invoiceTo": "Facture à {{name}}",
+    "notPlanned": "Aucun travail planifié",
+    "planned_one": "{{count, number}} entrée au planning",
+    "planned_other": "{{count, number}} entrées au planning",
+    "planned_many": "{{count, number}} entrées au planning",
+    "dropOff": "Réception {{when}}",
+    "notHere": "Le véhicule n'est pas encore là",
+    "here": "Ici depuis le {{when}}",
+    "left": "Parti le {{when}}",
+    "noWork": "Aucun travail accepté",
+    "work_one": "{{done, number}} travail terminé sur {{count, number}}",
+    "work_other": "{{done, number}} travaux terminés sur {{count, number}}",
+    "work_many": "{{done, number}} travaux terminés sur {{count, number}}"
+  }
+}

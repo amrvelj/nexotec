@@ -96,6 +96,7 @@ const SupplierDetailPage = lazyPage(() => import('./modules/parts/pages/Supplier
 const WithoutOrderListPage = lazyPage(() => import('./modules/parts/pages/WithoutOrderListPage'), 'WithoutOrderListPage', ['parts'])
 const ServiceOrdersListPage = lazyPage(() => import('./modules/aftersales/pages/ServiceOrdersListPage'), 'ServiceOrdersListPage', ['sales', 'workshop'])
 const ServiceOrderDetailPage = lazyPage(() => import('./modules/aftersales/pages/ServiceOrderDetailPage'), 'ServiceOrderDetailPage', ['sales', 'workshop'])
+const ServiceOrderClosingPage = lazyPage(() => import('./modules/aftersales/pages/ServiceOrderClosingPage'), 'ServiceOrderClosingPage', ['sales', 'workshop'])
 const WorkshopMyDayPage = lazyPage(() => import('./modules/aftersales/pages/WorkshopMyDayPage'), 'WorkshopMyDayPage', ['workshop'])
 const WorkshopJobPage = lazyPage(() => import('./modules/aftersales/pages/WorkshopJobPage'), 'WorkshopJobPage', ['workshop'])
 const WorkshopNotificationsPage = lazyPage(
@@ -286,6 +287,8 @@ export default function App() {
                 <Route element={<RequireModuleRead screen="/aftersales" />}>
                   <Route path="/aftersales" element={<ServiceOrdersListPage />} />
                   <Route path="/aftersales/orders/:id" element={<ServiceOrderDetailPage />} />
+                  {/* KAN-1266: «Abschluss», the order's process up to «Rechnungsbereit». */}
+                  <Route path="/aftersales/orders/:id/closing" element={<ServiceOrderClosingPage />} />
                 </Route>
                 <Route element={<RequireModuleRead screen="/parts" />}>
                   {/* KAN-963: «Teile» — Aftersales' area (ADR-258; the switch «Parts» only adds shelf

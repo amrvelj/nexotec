@@ -76,7 +76,8 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
   `emptyAction` — the step to take, «Preis erfassen» (KAN-923, `InlineEditDisplay`).
 - **An editable value at rest is `InlineEditDisplay`, its one look:** a small pencil always shown, not only on
   hover (ADR-343; UI/UX Spec, Anto 2026-12-08, KAN-923 option 1). The kit's other detail parts: `FoldableSection`
-  (the title is the button, `aria-expanded`; folded content stays mounted), `FieldGrid` (`minmax(200px, 1fr)`)
+  (the title is the button, `aria-expanded`; folded content stays mounted; `scope="page"`: a section of a one-page
+  record, with its `state` line while folded, KAN-1266), `FieldGrid` (`minmax(200px, 1fr)`)
   and `SpecValue` (`detail/SpecGrid.tsx`).
 - A CHF input is the kit's `ChfInput` (or `chfInlineEditor()` inside an `InlineEditField`), never a
   bare `NumberInput` (`ui-formats.md`).

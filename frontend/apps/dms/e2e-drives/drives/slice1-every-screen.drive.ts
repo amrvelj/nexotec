@@ -6,7 +6,7 @@
 // the record. The screenshots are what a person looks at; what that look found is in the ticket's
 // hand-over, and each defect is a ticket of its own (criterion 5).
 //
-// Each step's title starts with the screen's name on the slice page («D3 Verrechnung», «PL4», «P2»):
+// Each step's title starts with the screen's name on the slice page («D3 Übersicht», «PL4», «P2»):
 // the slice-1 index (tests/aftersales/test_slice1_acceptance_checks.py, SCREENS) names, per screen,
 // the step that shows it, and fails when a screen of section 4 has none.
 //
@@ -19,7 +19,7 @@
 
 import type { Locator, Page } from '@playwright/test'
 import { expect, nativeFieldParts, signIn, step, test } from '../support/drive'
-import { orderHeader } from '../support/orderHeader'
+import { backToOrder, closingPage, openClosing, openSection, orderHeader, passCheck } from '../support/orderHeader'
 import { runVin } from '../support/records'
 
 // The seed's package (scripts/seed_test_betrieb_setup.py, SERVICE_PACKAGES): one labour position of
@@ -73,7 +73,7 @@ test('Jeder Bildschirm von Slice 1, einmal angesehen: am Schreibtisch und am Tel
     await group.getByLabel('Bezeichnung').fill(PACKAGE)
     await group.getByRole('button', { name: 'Hinzufügen' }).click()
     await expect(group).toBeHidden()
-    await expect(main.getByRole('tab', { name: 'Positionen' })).toHaveAttribute('aria-selected', 'true')
+    await expect((await openSection(main, 'Positionen')).getByText(PACKAGE, { exact: true })).toBeVisible()
   })
 
   await step(page, testInfo, 'D13 Position: ein Paket aus dem Servicekatalog', async () => {
@@ -101,14 +101,11 @@ test('Jeder Bildschirm von Slice 1, einmal angesehen: am Schreibtisch und am Tel
     const answer = page.getByRole('dialog', { name: 'Antwort erfassen' })
     await answer.getByRole('button', { name: 'Speichern' }).click()
     await expect(answer).toBeHidden()
-    await main.getByRole('tab', { name: 'Übersicht' }).click()
-    await expect(main.getByRole('tab', { name: 'Übersicht' })).toHaveAttribute('aria-selected', 'true')
+    await expect((await openSection(main, 'Übersicht')).getByTestId('party-invoiceRecipient')).toHaveText('Laura Muster')
   })
 
   await step(page, testInfo, 'PL3 Die Planung am Auftrag', async () => {
-    await main.getByRole('tab', { name: 'Planung' }).click()
-    await expect(main.getByRole('tab', { name: 'Planung' })).toHaveAttribute('aria-selected', 'true')
-    await expect(main.getByText(PACKAGE, { exact: true }).first()).toBeVisible()
+    await expect((await openSection(main, 'Planung')).getByText(PACKAGE, { exact: true })).toBeVisible()
   })
 
   await step(page, testInfo, 'PL2 Einplanen: die Gruppe im Planer buchen', async () => {
@@ -130,8 +127,7 @@ test('Jeder Bildschirm von Slice 1, einmal angesehen: am Schreibtisch und am Tel
     const arrival = page.getByRole('dialog', { name: 'Fahrzeug ist da' })
     await arrival.getByRole('button', { name: 'Fahrzeug ist da' }).click()
     await expect(arrival).toBeHidden()
-    await main.getByRole('tab', { name: 'Annahme' }).click()
-    await expect(main.getByRole('tab', { name: 'Annahme' })).toHaveAttribute('aria-selected', 'true')
+    await expect((await openSection(main, 'Annahme')).getByTestId('reception-received')).toBeVisible()
   })
 
   await step(phone, testInfo, 'P1 Der Techniker am Telefon: sein Start mit den Fahrzeugen im Haus', async () => {
@@ -160,8 +156,8 @@ test('Jeder Bildschirm von Slice 1, einmal angesehen: am Schreibtisch und am Tel
   await step(page, testInfo, 'D3 Arbeit & Zeit', async () => {
     // The desk's window shows what it read last; the advisor opens the order afresh.
     await page.reload()
-    await main.getByRole('tab', { name: 'Arbeit & Zeit' }).click()
-    await expect(main.getByText('Noch keine Qualitätskontrolle.')).toBeVisible()
+    const work = await openSection(main, 'Arbeit & Zeit')
+    await expect(work.getByTestId('work-time-clock').first()).toBeVisible()
   })
 
   await step(page, testInfo, 'D21 Eine Stempelung korrigieren', async () => {
@@ -179,28 +175,21 @@ test('Jeder Bildschirm von Slice 1, einmal angesehen: am Schreibtisch und am Tel
     const correct = page.getByRole('dialog', { name: 'Stempelung korrigieren' })
     await correct.getByRole('button', { name: 'Abbrechen' }).click()
     await expect(correct).toBeHidden()
-    // KAN-1272: since KAN-1173 the header's filled button and the «Arbeit & Zeit» tab both read
-    // «Qualitätskontrolle»; the step is the order's main action, so the drive presses the header's.
-    const mainButton = orderHeader(main).dueStep
-    await expect(mainButton).toHaveText('Qualitätskontrolle')
-    await mainButton.click()
-    await expect(page.getByRole('dialog', { name: 'Qualitätskontrolle' })).toBeVisible()
+    // KAN-1266: the check is a card of the page «Abschluss», the step that is due.
+    const check = (await openClosing(main)).card('Qualitätskontrolle')
+    await expect(check.getByRole('button', { name: 'Bestanden', exact: true })).toBeVisible()
+    await check.scrollIntoViewIfNeeded()
   })
 
-  await step(page, testInfo, 'D3 Verrechnung', async () => {
-    const check = page.getByRole('dialog', { name: 'Qualitätskontrolle' })
-    await check.getByRole('button', { name: 'Kontrolle speichern' }).click()
-    await expect(check).toBeHidden()
-    await main.getByRole('tab', { name: 'Verrechnung' }).click()
-    await main.getByLabel('Zeit zum Verrechnen wählen').click()
-    await page.getByRole('option', { name: /^Offerierte Zeit/ }).click()
-    await main.getByRole('button', { name: 'Übernehmen' }).click()
-    await expect(main.getByRole('alert', { name: 'Das verhindert «Rechnungsbereit»' })).toBeHidden()
+  await step(page, testInfo, 'D3 Verrechnung: die Seite «Abschluss»', async () => {
+    const closing = await closingPage(main)
+    await passCheck(closing)
+    await closing.card('Zeit zu verrechnen').getByRole('button', { name: /^Angeboten/ }).click()
+    await expect(closing.bar.getByText('Alles erledigt.')).toBeVisible()
   })
 
   await step(page, testInfo, 'D11 «Rechnungsbereit» bestätigen', async () => {
-    // KAN-1277: D11 is the tab «Verrechnung», which is open; the header names the step too.
-    await main.getByTestId('billing-confirm').click()
+    await (await closingPage(main)).mainButton.click()
     await expect(page.getByRole('dialog', { name: 'Rechnungsbereit bestätigen' })).toBeVisible()
   })
 
@@ -208,9 +197,10 @@ test('Jeder Bildschirm von Slice 1, einmal angesehen: am Schreibtisch und am Tel
     const confirm = page.getByRole('dialog', { name: 'Rechnungsbereit bestätigen' })
     await confirm.getByRole('button', { name: 'Rechnungsbereit' }).click()
     await expect(confirm).toBeHidden()
-    await expect(main.getByRole('alert', { name: 'Rechnungsbereit' })).toBeVisible()
-    await moreActions(page).click()
-    await page.getByRole('menuitem', { name: 'Fahrzeug übergeben' }).click()
+    await expect(main.getByTestId('billing-ready')).toBeVisible()
+    const { mainButton } = await closingPage(main)
+    await expect(mainButton).toHaveText('Fahrzeug übergeben')
+    await mainButton.click()
     await expect(page.getByRole('dialog', { name: 'Fahrzeug übergeben' })).toBeVisible()
   })
 
@@ -218,10 +208,12 @@ test('Jeder Bildschirm von Slice 1, einmal angesehen: am Schreibtisch und am Tel
     const handover = page.getByRole('dialog', { name: 'Fahrzeug übergeben' })
     await handover.getByRole('button', { name: 'Abbrechen' }).click()
     await expect(handover).toBeHidden()
-    await main.getByRole('tab', { name: 'Verlauf' }).click()
-    await expect(main.getByRole('tab', { name: 'Verlauf' })).toHaveAttribute('aria-selected', 'true')
+    await backToOrder(main)
+    // KAN-1266: an entry of «⋯», shown over the page.
+    await moreActions(page).click()
+    await page.getByRole('menuitem', { name: 'Verlauf' }).click()
     // KAN-1252: «Position erledigt» names the position; nobody changed its description.
-    const done = main.getByTestId('history-entry').filter({ hasText: 'Position erledigt:' })
+    const done = page.getByRole('dialog', { name: 'Verlauf' }).getByTestId('history-entry').filter({ hasText: 'Position erledigt:' })
     await expect(done.first()).toBeVisible()
     await expect(done.getByText('Bezeichnung', { exact: true })).toHaveCount(0)
   })
@@ -247,7 +239,7 @@ test('Jeder Bildschirm von Slice 1, einmal angesehen: am Schreibtisch und am Tel
 
   await step(page, testInfo, 'PL3 Die Annahme festlegen: gestern früh, mit einem Slot im Planer', async () => {
     await page.keyboard.press('Escape')
-    await main.getByRole('tab', { name: 'Planung' }).click()
+    await openSection(main, 'Planung')
     await main.getByRole('button', { name: 'Annahme festlegen' }).click()
     const dialog = page.getByRole('dialog', { name: 'Annahme' })
     // Yesterday morning, so the appointment has passed and «Nicht erschienen» may be recorded.
@@ -265,7 +257,7 @@ test('Jeder Bildschirm von Slice 1, einmal angesehen: am Schreibtisch und am Tel
     const dialog = page.getByRole('dialog', { name: 'Annahme' })
     await dialog.getByRole('button', { name: 'Speichern', exact: true }).click()
     // The planner may answer with a warning (a block on «Hebebühne 1» at that hour): the dialog then
-    // stays and asks once more, «Trotzdem speichern». Otherwise it closes and the tab shows the slot.
+    // stays and asks once more, «Trotzdem speichern». Otherwise it closes and «Planung» shows the slot.
     const anyway = dialog.getByRole('button', { name: 'Trotzdem speichern' })
     const slot = main.getByText('Slot im Planer: Hebebühne 1')
     await expect(anyway.or(slot)).toBeVisible()
@@ -302,7 +294,9 @@ test('Jeder Bildschirm von Slice 1, einmal angesehen: am Schreibtisch und am Tel
   })
 
   await step(page, testInfo, 'D12 «Fahrzeug geht: festhalten»', async () => {
-    await main.getByRole('button', { name: 'Fahrzeug geht: festhalten' }).click()
+    // KAN-1266: the one step a cancelled order still has, in its header.
+    await expect(orderHeader(main).dueStep).toHaveText('Fahrzeug geht: festhalten')
+    await orderHeader(main).dueStep.click()
     const leaves = page.getByRole('dialog', { name: 'Fahrzeug geht: festhalten' })
     await leaves.getByLabel('Wer hat das Fahrzeug mitgenommen').fill('Laura Muster')
     await expect(leaves.getByRole('button', { name: 'Speichern' })).toBeEnabled()

@@ -184,6 +184,15 @@ def booked(rows: Sequence[ServiceOrderBooking]) -> list[ServiceOrderBooking]:
     return [row for row in rows if row.status is OrderBookingStatus.BOOKED]
 
 
+def was_planned(rows: Sequence[ServiceOrderBooking], *, car_came: bool) -> bool:
+    """The progress line's «Eingeplant» (KAN-1266), of the order's bookings already read: `is_planned`
+    while the car has not come, so it says what the workshop status says; from the arrival on, where
+    the status is silent, whether a booking ever planned the order — a walk-in nobody planned was
+    not, and work done before its time gives its booking back without unplanning the order."""
+
+    return any(row.kind in PLANNING_KINDS and (car_came or row.status is OrderBookingStatus.BOOKED) for row in rows)
+
+
 def is_planned(db: Session, order_id: uuid.UUID) -> bool:
     """Whether a live booking plans the order (`PLANNING_KINDS`). The booking is asked, never the
     order's drop-off time: that stays on the order after «Nicht erschienen» or a release."""

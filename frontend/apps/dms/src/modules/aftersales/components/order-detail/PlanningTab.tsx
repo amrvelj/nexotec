@@ -78,7 +78,7 @@ function Fact({ label, value, testId, children }: { label: string; value: string
 }
 
 /**
- * KAN-812 — PL3, the planning tab of the order (criterion 1): the drop-off
+ * KAN-812 — PL3, the order's section «Planung» (criterion 1): the drop-off
  * and the pick-up with the slots that carry them (criterion 2, decision 12),
  * «fertig laut Plan», and per job its bookings with hours sold, hours planned
  * (each booking's length times its people) and the number of people;
@@ -203,6 +203,7 @@ export function PlanningTab({
               {writable && (
                 <Button
                   size="xs"
+                  variant="default"
                   leftSection={<CalendarPlus size={14} />}
                   onClick={() => onBook(job)}
                   disabled={!row.bookable}

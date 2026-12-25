@@ -100,6 +100,8 @@ export const onDemandTexts: TextSource = {
     serviceCatalogue: 'admin',
     serviceOrder: 'workshop',
     serviceOrderBilling: 'workshop',
+    serviceOrderClosing: 'workshop',
+    serviceOrderPage: 'workshop',
     serviceOrders: 'workshop',
     settings: 'core',
     setup: 'core',

@@ -9328,13 +9328,14 @@ export interface components {
         };
         /**
          * BillingRead
-         * @description D11 and the tab «Verrechnung»: the review (every stop, every warning), the time to bill
-         *     per position by time, the customer's total, the terms, the cost ceiling — and the package
+         * @description D11 on the page «Abschluss» (KAN-1266): the review (every stop, every warning), the time to
+         *     bill per position by time, the customer's total, the terms, the cost ceiling — and the package
          *     once the order is ready for billing. `version` is the order's (If-Match).
          */
         BillingRead: {
             /** Costceiling */
             costCeiling: string | null;
+            invoiceRecipientAddress?: components["schemas"]["BillingAddressRead"] | null;
             /**
              * Orderid
              * Format: uuid
@@ -16649,6 +16650,8 @@ export interface components {
             pickUpAtRisk: boolean;
             /** Pickupoverdue */
             pickUpOverdue: boolean;
+            /** Planned */
+            planned: boolean;
             /** Plannedfinishat */
             plannedFinishAt: string | null;
             /** Replancount */

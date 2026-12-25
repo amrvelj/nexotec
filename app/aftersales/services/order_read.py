@@ -692,6 +692,7 @@ def planning_read(
     return OrderPlanningRead(
         drop_off=_slot(order.drop_off_at, order.drop_off_booking_id, by_id),
         pick_up=_slot(order.pick_up_at, order.pick_up_booking_id, by_id),
+        planned=order_bookings.was_planned(rows, car_came=bool(stays)),
         planned_finish_at=worked_out.planned_finish_at,
         late=worked_out.late,
         pick_up_at_risk=worked_out.pick_up_at_risk,

@@ -49,7 +49,6 @@
     "reception": "Reception",
     "planning": "Planning",
     "work": "Work & time",
-    "billing": "Billing",
     "parts": "Parts"
   },
   "actions": {
@@ -384,7 +383,6 @@
     "failed": "Failed",
     "note": "Note",
     "noteMissing": "A failed check needs a note: what is not right?",
-    "none": "No quality check yet.",
     "selfCheck": "Self-check",
     "selfCheckReason": "Reason for the self-check",
     "selfCheckReasonMissing": "You worked on this order: say why you check it yourself.",
