@@ -127,9 +127,10 @@ describe('TranslationsPage › standard-text seeds (KAN-209)', () => {
     expect(await screen.findByText('offer.footer.validity')).toBeInTheDocument()
     expect(screen.getByText('Dokumente · Offerte · Fusszeile')).toBeInTheDocument()
     expect(screen.getByText("Validité de l'offre")).toBeInTheDocument()
-    expect(screen.getByText('1 Vorlage')).toBeInTheDocument()
+    // KAN-1207: the count is the «Alle» tab's.
+    expect(document.querySelector('[data-view-tab="all"]')).toHaveAttribute('aria-label', 'Alle, 1')
 
-    await user.type(screen.getByRole('textbox', { name: 'Suchen' }), 'validity')
+    await user.type(screen.getByRole('textbox', { name: 'Code, Titel oder Text' }), 'validity')
     await waitFor(() =>
       expect(backend.callsTo(/^\/platform\/standard-text-seeds$/).some((c) => c.params.get('q') === 'validity')).toBe(true),
     )
@@ -223,7 +224,9 @@ describe('TranslationsPage › standard-text seeds (KAN-209)', () => {
     const backend = install([], ALL_GATED_CAPABILITIES, () => [group(), intro])
     renderPage()
 
+    // KAN-1207: the grid is drawn while it loads, so its rows are waited for.
     const table = await screen.findByRole('table', { name: 'Standardtext-Vorlagen' })
+    await within(table).findByText('offer.intro.standard')
     const codes = () =>
       within(table)
         .getAllByRole('row')

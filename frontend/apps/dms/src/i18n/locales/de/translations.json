@@ -71,15 +71,8 @@
   "seeds": {
     "subtitle": "Die Vorlagen, die Nexotec jedem Betrieb mitliefert. Eine Änderung überschreibt nie die Anpassung eines Betriebs; der Betrieb sieht, dass sich die Vorlage geändert hat.",
     "search": {
-      "label": "Suchen",
       "placeholder": "Code, Titel oder Text"
     },
-    "category": {
-      "label": "Kategorie",
-      "all": "Alle Kategorien"
-    },
-    "count_one": "{{count, number}} Vorlage",
-    "count_other": "{{count, number}} Vorlagen",
     "columns": {
       "code": "Code",
       "target": "Verwendung",
@@ -90,6 +83,10 @@
     "fieldTitle": "Titel",
     "fieldBody": "Text",
     "empty": "Keine Vorlagen gefunden.",
+    "emptyFiltered": "Keine Vorlagen passen zu den Filtern.",
+    "views": {
+      "all": "Alle"
+    },
     "loadError": "Die Vorlagen konnten nicht geladen werden.",
     "gridLabel": "Standardtext-Vorlagen"
   },

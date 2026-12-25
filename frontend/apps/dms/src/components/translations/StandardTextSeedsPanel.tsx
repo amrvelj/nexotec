@@ -1,12 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, Badge, Card, Group, Select, Stack, Text, TextInput } from '@mantine/core'
+import { Alert, Badge, Card, Group, Stack, Text } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Eye, Pencil, Search } from 'lucide-react'
+import { Eye, Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
-  ColumnConfigPanel,
   DataGrid,
+  FilterEditor,
+  type FilterPredicate,
+  GridFilterPanel,
+  gridFilterChips,
+  GridToolbar,
+  type GridToolbarView,
+  offeredPredicates,
+  type SavedView,
+  toggleColumnVisibility,
   defaultColumnLayout,
   slate,
   sortRowsInBrowser,
@@ -14,11 +22,16 @@ import {
   type RowMenuGroups,
 } from '@nexotec/ui-kit'
 import { api } from '../../api/client'
-import type { StandardTextCategory, StandardTextSeedGroup, StandardTextSeedList, StandardTextSeedRead } from '../../api/types'
+import type { StandardTextSeedGroup, StandardTextSeedList, StandardTextSeedRead } from '../../api/types'
 import { useCanWrite } from '../../auth/useCanWrite'
 import { SUPPORTED_LANGUAGES, toSwissLocale, type SupportedLanguage } from '../../i18n'
-import { useColumnPanelLabels } from '../../hooks/useColumnPanelLabels'
 import { useDataGridLabels } from '../../hooks/useDataGridLabels'
+import { useGridToolbarLabels } from '../../hooks/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../../hooks/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../hooks/useGridFilterLabels'
+import { useViewsAndFiltersLabels } from '../../hooks/useViewsAndFiltersLabels'
+import { useSavedViews } from '../../hooks/useSavedViews'
+import { parseFiltersParam } from '../../shared/filtersParam'
 import { useGridPreferences } from '../../hooks/useGridPreferences'
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
 import { useSortInUrl } from '../../hooks/useSortInUrl'
@@ -27,19 +40,13 @@ import { apiRefusalText } from '../../utils/apiRefusal'
 import { columnRegistryOf } from '../../utils/columnRegistry'
 import { formatDateTime } from '../../utils/format'
 import { FourLanguageEditor, type EditorLanguageRow, type PublishOutcome } from './FourLanguageEditor'
+import { buildStandardTextSeedFilterFields, filterStandardTextSeeds, seedLastChanged as lastChanged, seedTarget } from './standardTextSeedFilters'
 import { useSearchParamsPatch } from '../../shared/useSearchParamsPatch'
 
 const BASE = '/platform/standard-text-seeds'
-const CATEGORIES: StandardTextCategory[] = ['document', 'email', 'sms', 'whatsapp', 'internal_note', 'workshop']
 const GRID_KEY = 'platform.translations.standardTextSeeds'
 
 type Field = 'title' | 'body'
-
-/** The latest change to any language of the seed. */
-function lastChanged(group: StandardTextSeedGroup): string | null {
-  const stamps = SUPPORTED_LANGUAGES.map((language) => group[language]?.updatedAt).filter((stamp): stamp is string => Boolean(stamp))
-  return stamps.length > 0 ? stamps.reduce((latest, stamp) => (stamp > latest ? stamp : latest)) : null
-}
 
 function editorRows(group: StandardTextSeedGroup, field: Field): Partial<Record<SupportedLanguage, EditorLanguageRow>> {
   const rows: Partial<Record<SupportedLanguage, EditorLanguageRow>> = {}
@@ -63,27 +70,37 @@ function editorRows(group: StandardTextSeedGroup, field: Field): Partial<Record<
  * never touches a Betrieb's adaptation; the Betrieb's row is flagged "the
  * standard text has changed". Platform staff write at the API
  * (`ui_translations`, the matrix row "UI translations and seed library");
- * anyone else reads. Search, category, the sort and the open code are in
- * the URL.
+ * anyone else reads. The search, the filters, the sort and the open code
+ * are in the URL.
  *
  * KAN-516 (Anto, 2026-11-13, option C): the library is the kit's grid — the
  * row menu opens a seed (ADR-061), the Columns panel is the user's (ADR-060)
  * — and, a short fixed list the endpoint does not sort, it sorts in the
  * browser. No sort keeps the endpoint's order.
+ *
+ * KAN-1207 (UIR-04): on the toolbar line — «Alle» and the user's own views,
+ * the search, «Filter» (every column, the category the old picker held, all
+ * applied in the browser as the list sorts, ADR-338), «Ansicht» and refresh.
  */
 export function StandardTextSeedsPanel() {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale((SUPPORTED_LANGUAGES as readonly string[]).includes(i18n.language) ? (i18n.language as SupportedLanguage) : 'de')
-  const { density } = useUiPreferencesContext()
+  const { density, setDensity } = useUiPreferencesContext()
   const labels = useDataGridLabels()
-  const columnPanelLabels = useColumnPanelLabels()
+  const toolbarLabels = useGridToolbarLabels()
+  const conditionLabels = useViewsAndFiltersLabels().filters
+  const editorLabels = useFilterEditorLabels()
+  const filterPanelLabels = useGridFilterPanelLabels()
+  const headingFilterLabels = useHeadingFilterLabels()
+  const sortedBy = useGridSortedByLabel()
+  const savedViews = useSavedViews(GRID_KEY)
+  const [appliedViewId, setAppliedViewId] = useState<string | null>(null)
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: [] })
   const [sort, setSort] = useSortInUrl(gridPrefs)
   const canWrite = useCanWrite('ui_translations')
   const queryClient = useQueryClient()
   const revertKey = useIdempotencyKey()
   const [searchParams, patchSearchParams] = useSearchParamsPatch()
-  const category = searchParams.get('category') ?? ''
   const openCode = searchParams.get('code')
   const [query, setQuery] = useState(searchParams.get('q') ?? '')
   const [debouncedQuery] = useDebouncedValue(query.trim(), 250)
@@ -98,25 +115,30 @@ export function StandardTextSeedsPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedQuery])
 
-  const listKey = ['standard-text-seeds', debouncedQuery, category] as const
+  // The library is read whole (the search narrows it on the server); every filter is applied in the browser.
+  const listKey = ['standard-text-seeds', debouncedQuery] as const
   const list = useQuery({
     queryKey: listKey,
-    queryFn: () => {
-      const params = new URLSearchParams()
-      if (debouncedQuery) params.set('q', debouncedQuery)
-      if (category) params.set('category', category)
-      const qs = params.toString()
-      return api.get<StandardTextSeedList>(qs ? `${BASE}?${qs}` : BASE)
-    },
+    queryFn: () => api.get<StandardTextSeedList>(debouncedQuery ? `${BASE}?${new URLSearchParams({ q: debouncedQuery })}` : BASE),
   })
   const items = useMemo(() => list.data?.items ?? [], [list.data])
+  const filterFields = useMemo(() => buildStandardTextSeedFilterFields(t), [t])
+  const filtersParam = searchParams.get('filters')
+  // A predicate from the URL or a saved view that this grid does not apply is neither applied nor shown (ADR-102).
+  const predicates = useMemo(() => offeredPredicates(parseFiltersParam(filtersParam), filterFields), [filtersParam, filterFields])
+  const setPredicates = (next: FilterPredicate[]) => patchSearchParams({ filters: next.length > 0 ? JSON.stringify(next) : null, code: null })
+  /** A field's one filter (ADR-102) replaced, or dropped with `null`: the view is now the user's own. */
+  const setFieldFilter = (fieldId: string, next: FilterPredicate | null) => {
+    setPredicates([...predicates.filter((p) => p.fieldId !== fieldId), ...(next ? [next] : [])])
+    setAppliedViewId(null)
+  }
+  const filtered = useMemo(() => filterStandardTextSeeds(items, predicates, filterFields, t, locale), [items, predicates, filterFields, t, locale])
   const selected = useMemo(() => items.find((group) => group.code === openCode) ?? null, [items, openCode])
   const titleRows = useMemo(() => (selected ? editorRows(selected, 'title') : {}), [selected])
   const bodyRows = useMemo(() => (selected ? editorRows(selected, 'body') : {}), [selected])
 
   const columns: GridColumnDef<StandardTextSeedGroup>[] = useMemo(() => {
-    const target = (group: StandardTextSeedGroup) =>
-      `${t(`standardTexts.category.${group.category}`)} · ${t(`standardTexts.appliesTo.${group.appliesTo}`)} · ${t(`standardTexts.slot.${group.slot}`)}`
+    const target = (group: StandardTextSeedGroup) => seedTarget(t, group)
     return [
       {
         id: 'code',
@@ -187,7 +209,7 @@ export function StandardTextSeedsPanel() {
   }, [t, locale])
   const columnRegistry = useMemo(() => columnRegistryOf(columns), [columns])
   const columnLayout = useMemo(() => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry), [gridPrefs.columnLayout, columnRegistry])
-  const gridRows = useMemo(() => sortRowsInBrowser(items, sort, columns, locale), [items, sort, columns, locale])
+  const gridRows = useMemo(() => sortRowsInBrowser(filtered, sort, columns, locale), [filtered, sort, columns, locale])
 
   // ADR-061: the one definition of what can be done to a seed from the list.
   const rowMenu = (group: StandardTextSeedGroup): RowMenuGroups => ({
@@ -247,12 +269,97 @@ export function StandardTextSeedsPanel() {
     }
   }
 
-  const categoryOptions = useMemo(
-    () => [
-      { value: '', label: t('translations.seeds.category.all') },
-      ...CATEGORIES.map((c) => ({ value: c, label: t(`standardTexts.category.${c}`) })),
-    ],
-    [t],
+  // The toolbar line (ADR-377 (1)): one standard view, «Alle», with the templates the search leaves; the user's own
+  // views follow (KAN-1284), one the grid narrowed no tab's (ADR-102).
+  const applyView = (view: SavedView) => {
+    setAppliedViewId(view.id)
+    if (view.snapshot.sort) setSort(view.snapshot.sort)
+    if (view.snapshot.columnLayout) gridPrefs.setColumnLayout(view.snapshot.columnLayout)
+    setPredicates(view.snapshot.filters ?? [])
+  }
+  const appliedView = savedViews.views.find((v) => v.id === appliedViewId)
+  const ownViewId =
+    appliedView && offeredPredicates(appliedView.snapshot.filters ?? [], filterFields).length === (appliedView.snapshot.filters ?? []).length
+      ? appliedView.id
+      : null
+  const toolbarViews: GridToolbarView[] = [
+    { id: 'all', label: t('translations.seeds.views.all'), count: list.data ? items.length : null },
+    ...savedViews.views.map((own) => ({ id: own.id, label: own.name, own: true, isDefault: own.isDefault })),
+  ]
+  const selectView = (id: string) => {
+    if (id === 'all') {
+      setAppliedViewId(null)
+      setPredicates([])
+      return
+    }
+    const own = savedViews.views.find((v) => v.id === id)
+    if (own) applyView(own)
+  }
+  /** The one filter editor (ADR-377 (2)) for a field, as a heading's sign and «Filter» open it. */
+  const renderEditor = (fieldId: string, nav: { onClose: () => void; onBack?: () => void }) => {
+    const field = filterFields.find((f) => f.id === fieldId)
+    if (!field) return null
+    const isShown = !columnLayout.hidden.includes(fieldId) && columns.some((c) => c.id === fieldId)
+    const entry = columnRegistry.find((e) => e.id === fieldId)
+    return (
+      <FilterEditor
+        field={field}
+        predicate={predicates.find((p) => p.fieldId === fieldId)}
+        onChange={(next) => setFieldFilter(fieldId, next)}
+        sort={isShown ? { direction: sort[0]?.field === fieldId ? sort[0].direction : null, onSort: (direction) => setSort([{ field: fieldId, direction }]) } : undefined}
+        onHide={
+          isShown && entry && !entry.locked
+            ? () => {
+                gridPrefs.setColumnLayout(toggleColumnVisibility(columnLayout, fieldId, false, Boolean(entry.auto)))
+                nav.onClose()
+              }
+            : undefined
+        }
+        onClose={nav.onClose}
+        onBack={nav.onBack}
+        labels={editorLabels}
+      />
+    )
+  }
+  const toolbar = (
+    <GridToolbar
+      views={toolbarViews}
+      activeViewId={appliedViewId ? ownViewId : predicates.length === 0 ? 'all' : null}
+      onSelectView={selectView}
+      ownViews={{
+        onSave: (name) => setAppliedViewId(savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates })),
+        onSetDefault: savedViews.setDefaultView,
+        onDelete: (id) => {
+          savedViews.deleteView(id)
+          if (appliedViewId === id) setAppliedViewId(null)
+        },
+      }}
+      search={{ value: query, onChange: setQuery, placeholder: t('translations.seeds.search.placeholder') }}
+      filter={{
+        count: predicates.length,
+        chips: gridFilterChips(predicates, filterFields, conditionLabels, (fieldId) => setFieldFilter(fieldId, null)),
+        onClearAll: () => {
+          setPredicates([])
+          setAppliedViewId(null)
+        },
+        panel: (close, fieldId) => (
+          <GridFilterPanel
+            fields={filterFields}
+            predicates={predicates}
+            onClose={close}
+            initialFieldId={fieldId}
+            renderEditor={(id, nav) => renderEditor(id, nav)}
+            labels={filterPanelLabels}
+          />
+        ),
+      }}
+      density={density}
+      onDensityChange={setDensity}
+      columns={{ registry: columnRegistry, layout: columnLayout, onLayoutChange: gridPrefs.setColumnLayout }}
+      onRefresh={() => void list.refetch()}
+      refreshing={list.isRefetching}
+      labels={toolbarLabels}
+    />
   )
 
   return (
@@ -290,67 +397,37 @@ export function StandardTextSeedsPanel() {
 
       <Card withBorder padding="lg" radius="md">
         <Stack gap="md">
-          <Group gap="md" align="flex-end" wrap="wrap">
-            <TextInput
-              label={t('translations.seeds.search.label')}
-              placeholder={t('translations.seeds.search.placeholder')}
-              leftSection={<Search size={14} />}
-              value={query}
-              onChange={(event) => setQuery(event.currentTarget.value)}
-              style={{ flex: '1 1 260px' }}
-            />
-            <Select
-              label={t('translations.seeds.category.label')}
-              data={categoryOptions}
-              value={category}
-              onChange={(value) => updateUrl({ category: value || null, code: null })}
-              allowDeselect={false}
-              style={{ flex: '0 1 240px' }}
-            />
-            <Group ml="auto">
-              <ColumnConfigPanel registry={columnRegistry} layout={columnLayout} onLayoutChange={gridPrefs.setColumnLayout} labels={columnPanelLabels} />
-            </Group>
-          </Group>
-
-          {list.data && (
-            <Text size="sm" c={slate[5]}>
-              {t('translations.seeds.count', { count: items.length })}
-            </Text>
-          )}
-          {list.isError && (
-            <Alert color="red" variant="light">
-              {apiRefusalText(t, list.error, 'translations.seeds.loadError')}
-            </Alert>
-          )}
-          {list.data && items.length === 0 && (
-            <Text size="sm" c={slate[5]}>
-              {t('translations.seeds.empty')}
-            </Text>
-          )}
-
-          {items.length > 0 && (
-            <DataGrid<StandardTextSeedGroup>
-              ariaLabel={t('translations.seeds.gridLabel')}
-              columns={columns}
-              rows={gridRows}
-              getRowId={(group) => group.code}
-              sort={sort}
-              onSortChange={setSort}
-              density={density}
-              loading={false}
-              fetchingNextPage={false}
-              hasNextPage={false}
-              onLoadMore={() => {}}
-              total={gridRows.length}
-              totalIsEstimate={false}
-              isFiltered={Boolean(debouncedQuery || category)}
-              labels={labels}
-              emptyState={{ icon: null, title: t('translations.seeds.empty'), description: '' }}
-              rowActions={rowMenu}
-              columnLayout={columnLayout}
-              onColumnLayoutChange={gridPrefs.setColumnLayout}
-            />
-          )}
+          <DataGrid<StandardTextSeedGroup>
+            ariaLabel={t('translations.seeds.gridLabel')}
+            columns={columns}
+            rows={gridRows}
+            getRowId={(group) => group.code}
+            sort={sort}
+            onSortChange={setSort}
+            density={density}
+            loading={list.isPending}
+            fetchingNextPage={false}
+            hasNextPage={false}
+            onLoadMore={() => {}}
+            total={gridRows.length}
+            totalIsEstimate={false}
+            isFiltered={Boolean(debouncedQuery) || predicates.length > 0}
+            error={list.isError ? apiRefusalText(t, list.error, 'translations.seeds.loadError') : null}
+            onRetry={() => void list.refetch()}
+            labels={{ ...labels, sortedBy }}
+            toolbar={toolbar}
+            headingFilters={{
+              columnIds: new Set(filterFields.map((f) => f.id)),
+              filteredIds: new Set(predicates.map((p) => p.fieldId)),
+              renderEditor: (columnId, onClose) => renderEditor(columnId, { onClose }),
+              labels: headingFilterLabels,
+            }}
+            emptyState={{ icon: null, title: t('translations.seeds.empty'), description: '' }}
+            emptyFilteredState={{ icon: null, title: t('translations.seeds.emptyFiltered'), description: '' }}
+            rowActions={rowMenu}
+            columnLayout={columnLayout}
+            onColumnLayoutChange={gridPrefs.setColumnLayout}
+          />
         </Stack>
       </Card>
     </Stack>

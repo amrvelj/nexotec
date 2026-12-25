@@ -5,11 +5,14 @@ import { wallClockIn } from '../../utils/format'
 import { TEXT_LANGUAGES, effective, entryKind, entryTitle, type EntryKind, type TextEntry } from './standardTextModel'
 
 // Every value of the two enums, held complete by the compiler: a new use or position is offered as soon as the API has it.
-const APPLIES_TO: Record<StandardTextAppliesTo, true> = {
+const APPLIES_TO_SET: Record<StandardTextAppliesTo, true> = {
   offer: true, contract: true, order_confirmation: true, invoice: true, appointment_reminder: true, vehicle_ready: true, workshop_order: true, customer_note: true,
 }
-const SLOTS: Record<StandardTextSlot, true> = { header: true, intro: true, body: true, footer: true, terms: true, closing: true }
+const SLOTS_SET: Record<StandardTextSlot, true> = { header: true, intro: true, body: true, footer: true, terms: true, closing: true }
 const KINDS: EntryKind[] = ['template', 'adapted', 'own']
+/** Every use and every position a standard text can have, in the API's order. */
+export const STANDARD_TEXT_APPLIES_TO = Object.keys(APPLIES_TO_SET) as StandardTextAppliesTo[]
+export const STANDARD_TEXT_SLOTS = Object.keys(SLOTS_SET) as StandardTextSlot[]
 
 /** The latest change to any language of the entry — the Betrieb's row where it has one, else the seed's. */
 export function lastChanged(entry: TextEntry): string | null {
@@ -34,8 +37,8 @@ export function buildStandardTextFilterFields(t: (key: string) => string): Filte
   return [
     text('title'),
     text('code'),
-    choice('appliesTo', Object.keys(APPLIES_TO).map((value) => ({ value, label: t(`standardTexts.appliesTo.${value}`) }))),
-    choice('slot', Object.keys(SLOTS).map((value) => ({ value, label: t(`standardTexts.slot.${value}`) }))),
+    choice('appliesTo', STANDARD_TEXT_APPLIES_TO.map((value) => ({ value, label: t(`standardTexts.appliesTo.${value}`) }))),
+    choice('slot', STANDARD_TEXT_SLOTS.map((value) => ({ value, label: t(`standardTexts.slot.${value}`) }))),
     choice('source', KINDS.map((value) => ({ value, label: t(`standardTexts.badge.${value}`) }))),
     { id: 'languages', label: t('standardTexts.columns.languages'), type: 'number', numberFormat: 'ungrouped', conditions: ['equals', 'atLeast', 'atMost'] },
     choice('default', [
