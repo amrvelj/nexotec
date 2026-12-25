@@ -37,7 +37,7 @@ from sqlalchemy.orm import Session
 
 from app.contact.public import get_contact_sales_labels, resolve_live_contact_id
 from app.core.config import get_settings
-from app.inventory.models.stock_item import StockItem, StockItemCondition
+from app.inventory.models.stock_item import EarlierOdometerSource, StockItem, StockItemCondition, TakeOverTyres
 from app.inventory.schemas.stock_history import (
     StockItemHistoryEntryRead,
     StockItemHistoryKind,
@@ -112,6 +112,20 @@ def _condition(raw: Any) -> StockItemCondition | None:
         return StockItemCondition(raw)
     except ValueError:
         return None
+
+
+def _tyres(raw: Any) -> TakeOverTyres | None:
+    try:
+        return TakeOverTyres(raw)
+    except ValueError:
+        return None
+
+
+def _count(raw: Any) -> int | None:
+    return raw if isinstance(raw, int) and not isinstance(raw, bool) else None
+
+
+_SOURCES = frozenset(source.value for source in EarlierOdometerSource)
 
 
 def _uuid(raw: Any) -> uuid.UUID | None:
@@ -258,6 +272,22 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
                 expected_delivery=_date(after.get("expectedDelivery")),
                 from_expected_delivery=_date(before.get("expectedDelivery")),
             )
+        if row.action == Kind.ODOMETER_BELOW_AT_PURCHASE.value:
+            source = before.get("source")
+            return StockItemHistoryParams(
+                odometer_km=_count(after.get("odometerKm")),
+                earlier_odometer_km=_count(before.get("odometerKm")),
+                earlier_odometer_source=EarlierOdometerSource(source) if source in _SOURCES else None,
+            )
+        if row.action == Kind.KEY_COUNT_CHANGED.value:
+            return StockItemHistoryParams(
+                key_count=_count(after.get("keyCount")), from_key_count=_count(before.get("keyCount"))
+            )
+        if row.action == Kind.TYRES_CHANGED.value:
+            return StockItemHistoryParams(tyres=_tyres(after.get("tyres")), from_tyres=_tyres(before.get("tyres")))
+        if row.action == Kind.TAKE_OVER_CONDITION_CHANGED.value:
+            # The text is the car's internal note of its condition: the entry says only that it changed.
+            return StockItemHistoryParams()
         if row.action in _PHOTOS:
             return StockItemHistoryParams(photo_count=photo_counts.get(row.id, 1))
         if row.action == Kind.NOTIONAL_INPUT_TAX_OVERRIDE.value:

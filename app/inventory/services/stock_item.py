@@ -26,6 +26,7 @@ from app.inventory.models.stock_item import (
 from app.inventory.schemas.stock_item import StockItemCreate, StockItemUpdate, StockItemVinCorrectionRequest
 from app.inventory.services import commercial_change, price_rules, stock_holding, website_listing
 from app.inventory.services.location_labels import location_label_for, set_location
+from app.inventory.services.odometer_mark import odometer_below_earlier
 from app.inventory.services.stock_holding import vin_already_in_stock as _vin_already_in_stock
 from app.inventory.services.stock_item_audit import StockItemAuditAction, record_stock_item_audit
 from app.inventory.services.stock_item_events import stock_item_event
@@ -105,7 +106,11 @@ def derived_read_fields(item: StockItem) -> dict[str, object]:
     """The read's fields computed on read, never stored — every route that
     answers a `StockItemRead` copies these onto it."""
 
-    return {"ageing_bucket": compute_ageing_bucket(item), "days_in_stock": compute_days_in_stock(item)}
+    return {
+        "ageing_bucket": compute_ageing_bucket(item),
+        "days_in_stock": compute_days_in_stock(item),
+        "odometer_below_earlier": odometer_below_earlier(item),
+    }
 
 
 def allocate_stock_number(db: Session, tenant_id: uuid.UUID) -> str:

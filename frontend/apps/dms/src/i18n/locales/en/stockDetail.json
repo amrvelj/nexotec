@@ -483,5 +483,10 @@
     },
     "confirm": "Yes, the price is right",
     "saveFailed": "The selling price could not be saved."
+  },
+  "tyres": {
+    "summer_mounted": "Summer tyres fitted",
+    "summer_and_winter": "Summer and winter",
+    "winter_mounted": "Winter tyres fitted"
   }
 }

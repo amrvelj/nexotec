@@ -19,7 +19,8 @@ Rules held here:
 - **Kept current:** every write path that changes a field of the snapshot
   calls `restate_if_listed` after its change (the item PATCH, the pricing
   dialog, «Konfiguration zuordnen», the label refresh, the condition, the
-  photos, a reservation and its release, the car leaving stock). A change
+  photos, a reservation and its release, the car leaving stock, a purchase
+  booking whose take-over km changes the car's — KAN-1265 PR 12). A change
   nothing public sees states nothing (`snapshot_digest`); a car that left
   stock is taken off the website by the same call.
 - `revision` rises with each statement, so the projection applies only a

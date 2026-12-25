@@ -38,11 +38,12 @@ from app.inventory.schemas.stock_item import (
     StockItemOrderUpdate,
     StockItemPage,
     StockItemRead,
+    StockItemTakeOverUpdate,
     StockItemUpdate,
     StockItemVinCorrectionRequest,
 )
 from app.inventory.services import purchase as purchase_service
-from app.inventory.services import stock_holding, stock_item_condition, stock_list, stock_order
+from app.inventory.services import stock_holding, stock_item_condition, stock_list, stock_order, take_over
 from app.inventory.services import stock_item as stock_item_service
 from app.inventory.services.margin import GridMargin, betrieb_vat_rate, car_margin_at, grid_margin_expression
 from app.inventory.services.stock_car_facts import StockFacts, read_stock_facts
@@ -483,6 +484,29 @@ def record_order(
     item = stock_item_service.get_stock_item_for_update_or_404(db, principal.tenant_id, stock_item_id)
     check_version(item.version, if_match, entity_name="StockItem")
     item = stock_order.record_order(db, item=item, data=body, actor_id=principal.user_id)
+    return _stock_item_read(db, item, group_id=principal.group_id)
+
+
+@router.patch(
+    "/inventory/stock-items/{stock_item_id}/take-over",
+    response_model=StockItemRead,
+    description=(
+        "KAN-1265 PR 12 (ruling dd): a bought car's take-over facts, changed in its «Einkauf» card — `keyCount`, "
+        "`tyres`, `takeOverCondition`. A field left out is kept; `tyres` and `takeOverCondition` clear with null, "
+        "`keyCount` cannot (422). A save that changes nothing steps no version. Audited on the car (its "
+        "«Verlauf»). 409 `take_over_needs_purchase` before the booking, which records them."
+    ),
+)
+def record_take_over(
+    stock_item_id: uuid.UUID,
+    body: StockItemTakeOverUpdate,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write("stock_acquisition")),
+    db: Session = Depends(get_db),
+):
+    item = stock_item_service.get_stock_item_for_update_or_404(db, principal.tenant_id, stock_item_id)
+    check_version(item.version, if_match, entity_name="StockItem")
+    item = take_over.record_take_over(db, item=item, data=body, actor_id=principal.user_id)
     return _stock_item_read(db, item, group_id=principal.group_id)
 
 
