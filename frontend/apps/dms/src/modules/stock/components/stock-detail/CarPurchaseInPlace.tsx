@@ -17,6 +17,8 @@ import { useFieldHint } from '../../../../hooks/useFieldHint'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { useDiscardQuestion } from '../../../../shared/useDiscardQuestion'
 import { purchasePriceLabelKey } from './purchasePriceLabel'
+import { PurchaseConfigurationPart, type PurchaseConfigurationOrigin } from './PurchaseConfigurationPart'
+import { purchaseConfigurationChanges } from './purchaseConfigurationChanges'
 
 /** A ChfInput's value as a number, or '' while it holds none. Mantine hands
  * some values over as text (KAN-920: «0» came as a string and read as empty). */
@@ -60,6 +62,13 @@ interface CarPurchaseInPlaceProps {
    * editing, where a wrong VIN is corrected. Omitted when the user's role
    * may not write configurations. */
   onEditConfiguration?: (configuration: ConfigurationRead) => void
+  /** KAN-1265 PR 11: why «Konfiguration ändern» is not offered on this car (the row menu's reason: a
+   * contract reserves it). */
+  editConfigurationDisabledReason?: string
+  /** KAN-1265 PR 11: «Konfiguration zuordnen» on a car without a configuration, where the row menu offers it. */
+  onAttachConfiguration?: () => void
+  /** An ordered car's «Bestellt bei» (`orderedFromLabel`), named in «Konfiguration prüfen». */
+  orderedFrom?: string | null
   /** KAN-920: the car's list price — what the purchase price is judged
    * against (more than 3× or less than ⅓ asks the dealer to confirm). */
   listPrice?: string | null
@@ -81,9 +90,10 @@ interface CarPurchaseInPlaceProps {
 /**
  * KAN-1265 PR 10 (ADR-380 (5), ADR-429; Anto, 24.12.2026, rulings v, w, x): «Einkauf erfassen» on
  * the car's own page, no longer a dialog — the page shows it in place of its open points and tabs.
- * Three parts as tiles (the kit's `ProcessParts`): «Konfiguration» and «Technische Angaben» are
- * shown but not usable yet («kommt bald»: PR 11, PR 12), «Einkauf» holds today's fields, the VIN
- * among them until «Konfiguration» takes it. Its act sits in the kit's process bar: «Abbrechen» at
+ * Three parts as tiles (the kit's `ProcessParts`): «Konfiguration» (`PurchaseConfigurationPart`, PR 11:
+ * the configuration read-only with «Konfiguration ändern», the VIN, «Konfiguration stimmt»; rulings y, z,
+ * aa), «Technische Angaben», shown but not usable yet («kommt bald», PR 12), and «Einkauf» with today's
+ * fields. Its act sits in the kit's process bar: «Abbrechen» at
  * the left (asks «Eingaben verwerfen?» when something was typed, ADR-401; «Später weitermachen»
  * once drafts exist, PR 13), what is still open in words, «Einkauf buchen» at the right. The price
  * field says the board's words (`purchasePriceLabel.ts`).
@@ -160,6 +170,9 @@ export function CarPurchaseInPlace({
   preselectedSupplierId = null,
   preselectedFromTradeIn = false,
   onEditConfiguration,
+  editConfigurationDisabledReason,
+  onAttachConfiguration,
+  orderedFrom = null,
   listPrice = null,
   used = false,
   tradeIn = false,
@@ -226,7 +239,8 @@ export function CarPurchaseInPlace({
   const configurationQuery = useQuery({
     queryKey: ['configuration', configurationId],
     queryFn: () => api.get<ConfigurationRead>(`/configurations/${configurationId}`),
-    enabled: requiresVin && configurationId != null,
+    // KAN-1265 PR 11: read on every car with one — «Konfiguration prüfen» shows it.
+    enabled: configurationId != null,
   })
   const configuration = configurationQuery.data ?? null
   const configurationVin = configuration?.vin ?? null
@@ -249,6 +263,28 @@ export function CarPurchaseInPlace({
       : null
   })()
 
+  // KAN-1265 PR 11 (ruling z): the configuration as the purchase found it, once per configuration (one
+  // assigned meanwhile is its own baseline); what changed since is said under the part.
+  const [baseline, setBaseline] = useState<ConfigurationRead | null>(null)
+  useEffect(() => {
+    if (configuration != null && baseline?.id !== configuration.id) setBaseline(configuration)
+  }, [configuration, baseline])
+  const spelled = (value: string | null | undefined) => (value ? normalisedVinOrChassisNumber(value) ?? value.trim().toUpperCase() : null)
+  const openedVin = baseline ? spelled(baseline.vin ?? (requiresVin ? tradeInVin : null)) : null
+  const vinChanged = requiresVin && openedVin != null && spelled(vin) !== openedVin
+  const changes = purchaseConfigurationChanges(baseline, configuration, vinChanged)
+
+  // Ruling aa: «Konfiguration stimmt» holds for the configuration and VIN it was pressed on; any save of
+  // the configuration (its version) or another VIN takes it back. Nothing of it is stored: the booking is
+  // audited, each configuration save by Vehicle.
+  const confirmationOf = configuration ? `${configuration.id}:${configuration.version}:${spelled(vin) ?? ''}` : null
+  const [confirmedOn, setConfirmedOn] = useState<string | null>(null)
+  useEffect(() => {
+    if (confirmedOn != null && confirmedOn !== confirmationOf) setConfirmedOn(null)
+  }, [confirmedOn, confirmationOf])
+  const confirmed = confirmedOn != null && confirmedOn === confirmationOf
+  const origin: PurchaseConfigurationOrigin = tradeIn ? 'tradeIn' : used ? 'used' : 'ordered'
+
   // KAN-847: the submit is never held back; it says what is missing and sends nothing.
   const missing = useMissingFields({
     vin: !requiresVin
@@ -258,6 +294,7 @@ export function CarPurchaseInPlace({
         : vinToSend == null
           ? t('stockDetail.purchase.invalid.vin')
           : undefined,
+    configuration: configurationId != null && !confirmed ? t('stockDetail.purchase.inPlace.configuration.missing') : undefined,
     supplier: supplier == null ? t('stockDetail.purchase.missing.supplier') : undefined,
     purchasePrice:
       purchasePrice === ''
@@ -274,6 +311,7 @@ export function CarPurchaseInPlace({
   const p = missing.problems
   const open = [
     p.vin === undefined ? null : !vin.trim() ? 'vin' : 'vinInvalid',
+    p.configuration === undefined ? null : 'configuration',
     p.supplier === undefined ? null : 'supplier',
     p.purchasePrice === undefined ? null : purchasePrice === '' ? 'purchasePrice' : 'purchasePriceInvalid',
     p.additionalCosts === undefined ? null : 'additionalCosts',
@@ -288,9 +326,9 @@ export function CarPurchaseInPlace({
     target?.scrollIntoView?.({ block: 'center' })
     ;(target?.querySelector<HTMLElement>('input, button') ?? target)?.focus()
   }
-  // The tile «Einkauf»: to the part, without saying anything is missing.
-  const goToPart = () => {
-    const part = document.querySelector<HTMLElement>('[data-purchase-part="purchase"]')
+  // A tile: to its part, without saying anything is missing.
+  const goToPart = (id: 'configuration' | 'purchase') => () => {
+    const part = document.querySelector<HTMLElement>(`[data-purchase-part="${id}"]`)
     part?.scrollIntoView?.({ block: 'start' })
     part?.focus()
   }
@@ -322,6 +360,7 @@ export function CarPurchaseInPlace({
     additionalCosts !== '' ||
     purchaseInvoiceRef.trim() !== '' ||
     purchaseDate !== today ||
+    confirmedOn != null ||
     (requiresVin && vin.trim() !== (knownVin ?? ''))
   const discard = useDiscardQuestion(typed, closeOverlay)
 
@@ -409,19 +448,41 @@ export function CarPurchaseInPlace({
     }
   }
 
-  // The three parts of the board as tiles; two are not built yet (ruling x).
-  const purchaseDone = open.length === 0
+  // The three parts of the board as tiles; «Technische Angaben» is not built yet (ruling x).
+  const CONFIGURATION_PART = ['vin', 'vinInvalid', 'configuration']
+  const configurationDone = !open.some((word) => CONFIGURATION_PART.includes(word))
+  const purchaseDone = !open.some((word) => !CONFIGURATION_PART.includes(word))
   const later = t('stockDetail.purchase.inPlace.part.later')
+  const stateLabel = (done: boolean) => t(done ? 'stockDetail.purchase.inPlace.part.done' : 'stockDetail.purchase.inPlace.part.open')
   const parts: ProcessPart[] = [
-    { id: 'configuration', label: t('stockDetail.purchase.inPlace.part.configuration'), state: 'later', stateLabel: later, detail: later },
+    {
+      id: 'configuration',
+      label: t('stockDetail.purchase.inPlace.part.configuration'),
+      state: configurationDone ? 'done' : 'open',
+      stateLabel: stateLabel(configurationDone),
+      detail: !configurationDone
+        ? t(
+            configurationId == null
+              ? 'stockDetail.purchase.inPlace.part.configurationVin'
+              : requiresVin
+                ? 'stockDetail.purchase.inPlace.part.configurationOpen'
+                : 'stockDetail.purchase.inPlace.part.configurationCheck',
+          )
+        : configurationId == null
+          ? t('stockDetail.purchase.inPlace.part.configurationNone')
+          : changes.length > 0
+            ? t('stockDetail.purchase.inPlace.part.configurationChanged', { count: changes.length })
+            : t('stockDetail.purchase.inPlace.part.configurationConfirmed'),
+      onSelect: goToPart('configuration'),
+    },
     { id: 'technical', label: t('stockDetail.purchase.inPlace.part.technical'), state: 'later', stateLabel: later, detail: later },
     {
       id: 'purchase',
       label: t('stockDetail.purchase.inPlace.part.purchase'),
       state: purchaseDone ? 'done' : 'open',
-      stateLabel: t(purchaseDone ? 'stockDetail.purchase.inPlace.part.done' : 'stockDetail.purchase.inPlace.part.open'),
+      stateLabel: stateLabel(purchaseDone),
       detail: purchaseDone && purchasePrice !== '' ? formatCurrencyChf(purchasePrice) : t('stockDetail.purchase.inPlace.part.purchaseOpen'),
-      onSelect: goToPart,
+      onSelect: goToPart('purchase'),
     },
   ]
 
@@ -434,18 +495,36 @@ export function CarPurchaseInPlace({
         <Text c="dimmed">{t('stockDetail.purchase.inPlace.partsHint')}</Text>
       </Group>
       <ProcessParts label={t('stockDetail.purchase.inPlace.partsLabel')} parts={parts} />
+      <PurchaseConfigurationPart
+        hasConfiguration={configurationId != null}
+        configuration={configuration}
+        loadError={configurationQuery.error}
+        onRetry={() => void configurationQuery.refetch()}
+        origin={origin}
+        orderedFrom={orderedFrom}
+        listPrice={listPrice}
+        changes={changes}
+        vinField={
+          requiresVin && (
+            <TextInput
+              data-purchase-field="vin"
+              {...hint(t('stockDetail.purchase.fields.vin'), t('stockDetail.purchase.fields.vinHint'))}
+              value={vin}
+              onChange={(e) => setVin(e.currentTarget.value)}
+              error={missing.error('vin')}
+              required
+            />
+          )
+        }
+        confirmed={confirmed}
+        onToggleConfirmed={() => setConfirmedOn(confirmed ? null : confirmationOf)}
+        confirmError={missing.error('configuration')}
+        onChange={configuration && onEditConfiguration ? () => onEditConfiguration(configuration) : undefined}
+        changeDisabledReason={editConfigurationDisabledReason}
+        onAttach={onAttachConfiguration}
+      />
       <Paper withBorder radius="lg" p="lg" data-purchase-part="purchase" tabIndex={-1} role="group" aria-label={t('stockDetail.purchase.inPlace.part.purchase')}>
             <Stack gap="md">
-              {requiresVin && (
-                <TextInput
-                  data-purchase-field="vin"
-                  {...hint(t('stockDetail.purchase.fields.vin'), t('stockDetail.purchase.fields.vinHint'))}
-                  value={vin}
-                  onChange={(e) => setVin(e.currentTarget.value)}
-                  error={missing.error('vin')}
-                  required
-                />
-              )}
               <Stack gap={4} data-purchase-field="supplier">
                 <Text size="sm" fw={500}>
                   {t('stockDetail.purchase.fields.supplierName')}

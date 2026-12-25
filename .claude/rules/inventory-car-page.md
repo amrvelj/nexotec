@@ -77,9 +77,9 @@ against d19b6a8 + PR 9a-2. The Stock list and the row menu stay in inventory-scr
 - **«Einkauf erfassen» on the page (KAN-1265 PR 10, ADR-429; Anto, 24.12.2026, rulings v, w, x):** no dialog — the
   open point, the row menu (here or from the Stock list) and the Details tab's purchase card open `CarPurchaseInPlace`
   under the hero, in place of the open points, the price card (hidden, its draft kept) and the tabs; only where the menu
-  offers «Einkauf erfassen». The board's three parts as the kit's `ProcessParts`: «Konfiguration» and «Technische
-  Angaben» shown as «kommt bald» (the kit's `later` state: muted, focusable, `aria-disabled`, no action; PR 11, PR 12),
-  «Einkauf» with today's fields, requests and refusals (the VIN among them until «Konfiguration» takes it), its price
+  offers «Einkauf erfassen». The board's three parts as the kit's `ProcessParts`: «Konfiguration» (PR 11, below), «Technische
+  Angaben» shown as «kommt bald» (the kit's `later` state: muted, focusable, `aria-disabled`, no action; PR 12),
+  «Einkauf» with today's fields, requests and refusals, its price
   label the board's (`inventory-purchase.md`). The kit's process bar (a process page, `process-pages-use-the-process-bar`):
   «Abbrechen» (asks «Eingaben verwerfen?» once something was typed, ADR-401; «Später weitermachen» with the draft, PR 13),
   «Noch offen: VIN, Lieferant, Einkaufspreis.» in the board's words and order (red «Es fehlt noch: …» on an early press,
@@ -88,5 +88,17 @@ against d19b6a8 + PR 9a-2. The Stock list and the row menu stay in inventory-scr
   header action run on the Details tab (kept mounted, hidden; the tab left open stays). Its title takes the focus on
   opening; closing gives it back to the opener if still there, else «Preis ändern» or the selected tab. Hidden, not unmounted, under the present overlay; inside an
   overlay layer its ✕ and Escape ask first too. Not yet: «INS WAGENBUCH», the done line, the odd price inline.
+- **«Konfiguration prüfen» (KAN-1265 PR 11; Anto, 25.12.2026, rulings y, z, aa):** the purchase's first part
+  (`PurchaseConfigurationPart`), on every car with a configuration: an intro by origin (ordered, naming «Bestellt bei»;
+  trade-in; used), the configuration read-only — «Aussenfarbe» (unless a price line carries it), the vehicle module's
+  `ConfigurationPaidExtras`, the stock list price (not on a used car; it does not follow a configuration change) — and
+  «Konfiguration ändern», today's configurator over the page (the row menu's rule: disabled with its reason on a car a
+  contract reserves, hidden for a role that may not), never inline pills or checkboxes (y). The VIN is typed here. Under it,
+  what changed since the purchase opened (`purchaseConfigurationChanges.ts`: the colour, options added or dropped, the VIN),
+  «Geändert gegenüber der Bestellung|der Bewertung|der Aufnahme: …»; no stored as-ordered snapshot (z). «Konfiguration
+  stimmt» is needed to book («Konfiguration bestätigen» in «Noch offen», after the VIN); it holds for the configuration's
+  version and the VIN it was pressed on, so any save or another VIN takes it back (aa). It is a draft, never sent: the
+  booking is audited, each configuration save by Vehicle. A car without a configuration says so, offers «Konfiguration
+  zuordnen» where the row menu does, and books without it.
 - **Ruled, not built (ADR-380 (6), (8), (12)):** the rest of the one car page for every car (regrouped tabs,
   the price asked against a market value, which the stock read does not carry; KAN-1265's later PRs).
