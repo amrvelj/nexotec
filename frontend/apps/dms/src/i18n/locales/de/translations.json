@@ -58,7 +58,11 @@
     "title": "Gemeldete fehlende Schlüssel",
     "subtitle": "Schlüssel, die ein Browser weder hier noch in den ausgelieferten Texten fand und als Warnmarke anzeigte.",
     "empty": "Keine fehlenden Schlüssel gemeldet.",
-    "latestOnly": "Gezeigt werden nur die {{limit}} zuletzt gemeldeten Schlüssel; eine Sortierung ordnet nur diese.",
+    "emptyFiltered": "Keine gemeldeten Schlüssel passen zu den Filtern.",
+    "views": {
+      "all": "Alle"
+    },
+    "latestOnly": "Gezeigt werden nur die {{limit}} zuletzt gemeldeten Schlüssel; eine Sortierung oder ein Filter gilt nur für diese.",
     "columns": {
       "key": "Schlüssel",
       "language": "Sprache",
