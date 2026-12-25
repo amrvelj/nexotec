@@ -115,5 +115,22 @@
       "effect": "Da ora {{name}} accede con il nuovo indirizzo. I link di invito e di reimpostazione aperti non funzionano più, {{name}} viene disconnesso ovunque e {{email}} viene informato del cambio. La password non cambia.",
       "done": "L'indirizzo e-mail di {{name}} è stato cambiato."
     }
+  },
+  "views": {
+    "all": "Tutti"
+  },
+  "filters": {
+    "roleNone": "Nessun ruolo",
+    "lockout": {
+      "locked": "Bloccato",
+      "attempts": "Tentativi falliti",
+      "none": "Nessuno"
+    },
+    "roleBoth": "Manager e collaboratore Nexotec"
+  },
+  "emptyFiltered": {
+    "title": "Nessun risultato",
+    "description": "Nessun account corrisponde ai filtri.",
+    "action": "Reimposta i filtri"
   }
 }
