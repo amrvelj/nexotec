@@ -66,7 +66,7 @@ class StandardTextSlot(str, enum.Enum):
     FOOTER = "footer"
     TERMS = "terms"
     CLOSING = "closing"
-    # KAN-1329 (ADR-NEW-1329a): the Kaufvertrag's four legal texts, each a place of its own.
+    # KAN-1329 (ADR-437): the Kaufvertrag's four legal texts, each a place of its own.
     # Warranty and payment hold a short list the seller picks one line from.
     WARRANTY = "warranty"
     PAYMENT = "payment"

@@ -8,7 +8,7 @@ The days are the Standtage every screen shows (`compute_days_in_stock`). The
 grid's green, amber and red (0–60, 61–120, 121+) is the other, fixed reading of
 the same number and is not touched here.
 
-**Once per threshold** (ADR-NEW-926): `stock_item.ageing_checked_days` holds the
+**Once per threshold** (ADR-440): `stock_item.ageing_checked_days` holds the
 Standtage at the car's last check, so a threshold is crossed when it lies
 above that and not above today's. Days, not «the last threshold told»: a Betrieb
 that changes its thresholds is not told again about days already behind a car,

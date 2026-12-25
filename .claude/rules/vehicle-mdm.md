@@ -51,7 +51,7 @@ paths:
   - "tests/vehicle/test_kan950_*.py"
 ---
 <!-- Maintainer note. Summarises PRD-Vehicles, ADR-039 and ADR-043
-as amended, ADR-045, ADR-075, ADR-103, ADR-107, ADR-112, ADR-114, ADR-119, ADR-121, ADR-131, ADR-160, ADR-325, ADR-328, ADR-361 (superseding ADR-085), ADR-NEW-942. Cut from vehicle.md by KAN-614 (2026-11-10) to
+as amended, ADR-045, ADR-075, ADR-103, ADR-107, ADR-112, ADR-114, ADR-119, ADR-121, ADR-131, ADR-160, ADR-325, ADR-328, ADR-361 (superseding ADR-085), ADR-441. Cut from vehicle.md by KAN-614 (2026-11-10) to
 the invariants. Last verified against main@e3ef324 (2026-12-21). -->
 
 # Vehicle master data (PRD-Vehicles)

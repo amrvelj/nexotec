@@ -21,7 +21,7 @@ A range freezes when it hands out its first number (A-RULE-3; at activation
 too, FR-A-34): pattern, start value and yearly reset then change only by a
 platform admin, with a reason, audited.
 
-ADR-NEW-1335 (KAN-1335): a module that numbered on its own before passes the
+ADR-443 (KAN-1335): a module that numbered on its own before passes the
 last number its own counter handed out as `continue_after`. A range that has
 handed out nothing takes that sequence over — current value and freeze — and
 one an instance still running the old code numbered past catches up, so no
@@ -477,7 +477,7 @@ def allocate_number(
 
     `continue_after` is the last number the module's own counter from before
     the switch stands at; the caller holds that counter locked and keeps it in
-    step, never lowering it (ADR-NEW-1335). The range never hands out one at or
+    step, never lowering it (ADR-443). The range never hands out one at or
     below it — but a yearly range that has numbered already does not look at it,
     so its restart works: its numbers carry the year, the old ones do not."""
 
@@ -576,7 +576,7 @@ def _continue(db: Session, row: NumberRange, *, after: int) -> bool:
 def continue_sequence(
     db: Session, *, dealership_id: uuid.UUID, document_type: NumberRangeDocumentType, after: int
 ) -> bool:
-    """ADR-NEW-1335: what the Betrieb's next number would do to its range
+    """ADR-443: what the Betrieb's next number would do to its range
     (`allocate_number(continue_after=…)`), done now, so the screen shows the
     true last number before that next one
     (`scripts/continue_contract_and_stock_number_ranges.py`). A range that has

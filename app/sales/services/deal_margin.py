@@ -1,5 +1,5 @@
 """A deal's cost basis and margin follow the car's cost in Stock (KAN-1327,
-ADR-NEW-1327; KAN-1067, Anto, 15.12.2026, option 1; ADR-NEW-1067).
+ADR-433; KAN-1067, Anto, 15.12.2026, option 1; ADR-434).
 
 - **Which deals:** an open offer and a pending contract, and a confirmed
   contract until its invoice is requested (`cost_following_clause`): a car is

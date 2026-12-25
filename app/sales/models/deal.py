@@ -59,7 +59,7 @@ class SalesNumberSequence(Base):
     `976ea5f43dc0` deleted its rows). The "contract" series numbers nothing any
     more: contracts draw from the Betrieb's `sales_contract` range in Platform
     (KAN-1335), and this row is only kept in step for an instance still running
-    the old code (ADR-NEW-1335, `services/numbering.py`).
+    the old code (ADR-443, `services/numbering.py`).
     """
 
     __tablename__ = "sales_number_sequence"

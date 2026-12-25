@@ -1,4 +1,4 @@
-"""The workshop's name for a car: its plate first (KAN-942, ADR-NEW-942).
+"""The workshop's name for a car: its plate first (KAN-942, ADR-441).
 
 Anto, 2026-12-02: Aftersales works with the plate; 2026-12-24: every car with a record is named
 «Kontrollschild · Marke Modell», read from the register. One wording for the order, its stay and

@@ -1,4 +1,4 @@
-"""KAN-1335 (ADR-109, ADR-NEW-1335): contracts and stock numbers draw from the
+"""KAN-1335 (ADR-109, ADR-443): contracts and stock numbers draw from the
 Betrieb's ranges in Platform and continue the sequence their modules numbered
 with before; no number is issued twice, an instance still running the old code
 during a rolling deploy included; the screen shows the true last number and a

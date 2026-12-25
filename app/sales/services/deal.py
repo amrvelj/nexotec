@@ -53,7 +53,7 @@ def list_deals(
     handover, every signed contract is one not handed over yet.
 
     The search `q` looks in the number, the number of the offer a contract was made from, the buyer
-    and the car (KAN-1332, FR-UI-08). `draft_by_number` is the global search's (ADR-NEW-1332): a
+    and the car (KAN-1332, FR-UI-08). `draft_by_number` is the global search's (ADR-445): a
     draft whose whole number is `q` is listed too. The grid never asks for it."""
 
     listed = ~and_(SalesDeal.entity_type == _EXCLUDED_ENTITY_TYPE, SalesDeal.status == _EXCLUDED_STATUS)

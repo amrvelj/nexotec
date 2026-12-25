@@ -356,7 +356,7 @@ def _build_and_flush_stock_item(
         location_label=location_label_for(db, tenant_id=tenant_id, location_id=data.location_id),
         location_label_refreshed_at=utcnow() if data.location_id is not None else None,
         odometer_km=data.odometer_km,
-        # KAN-1310 (ADR-NEW-1310): the configuration's colour and body are the car's.
+        # KAN-1310 (ADR-439): the configuration's colour and body are the car's.
         exterior_colour=configuration_facts.exterior_colour,
         body_style=configuration_facts.body_style,
         list_price=data.list_price,

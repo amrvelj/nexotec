@@ -1,5 +1,5 @@
 """A configured stock car's colour and body are its configuration's
-(KAN-1310, ADR-NEW-1310, extending ADR-117 (2) from the car's name).
+(KAN-1310, ADR-439, extending ADR-117 (2) from the car's name).
 
 `stock_item.exterior_colour` and `stock_item.body_style` are Stock's copies
 of two facts the configuration owns (rule 1): the list's columns, the listing

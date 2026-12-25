@@ -56,7 +56,7 @@ def handle_stock_item_purchased_message(db: Session, message: OutboxMessage) -> 
 
 
 def handle_stock_item_cost_changed_message(db: Session, message: OutboxMessage) -> None:
-    """KAN-1067 (Anto, 15.12.2026, option 1; ADR-NEW-1067) — a Nebenkosten was
+    """KAN-1067 (Anto, 15.12.2026, option 1; ADR-434) — a Nebenkosten was
     booked on the car: the deals that still follow its cost re-read it
     (`deal_margin.refresh_deals_on_car`); one whose invoice was requested does
     not. Flushes only; consume_once commits it together with the

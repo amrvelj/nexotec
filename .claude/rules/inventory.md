@@ -84,7 +84,7 @@ have their own inventory-*.md. Last verified against main@e3ef324 (2026-12-21). 
   and signature, which the contact context uses (`contact-vehicle-party.md`).
 - **A configured car is named by its configuration** (ADR-117 (2)): on an item with one,
   `vehicle_label` **is** the configuration's label, `exterior_colour` its colour and `body_style` its
-  canonical code (ADR-NEW-1310, `services/configuration_facts.py`) — at every create, at «Konfiguration
+  canonical code (ADR-439, `services/configuration_facts.py`) — at every create, at «Konfiguration
   zuordnen» (audited), by the consumer of `configuration.updated` (`inventory.configuration_on_updated`)
   and by the nightly `inventory.configuration_labels`, the backstop. A PATCH may resend a value, never
   another (422 `…_follows_configuration`); an item without one keeps its own editable text, and so does a
@@ -99,7 +99,7 @@ have their own inventory-*.md. Last verified against main@e3ef324 (2026-12-21). 
 - **Landed cost is Wagenbuch lines** (ADR-254, KAN-920): no landed-cost figure on the stock item.
   The purchase's «Nebenkosten» (`additionalCosts`) book an automatic `landed_cost` line with
   the booking (key `purchase:…`, reversed by its storno); any other is booked by hand.
-- **One margin formula, `services/margin.py`** (KAN-1327; Anto, 24.12.2026; ADR-291 (8), ADR-NEW-1327), for Stock and,
+- **One margin formula, `services/margin.py`** (KAN-1327; Anto, 24.12.2026; ADR-291 (8), ADR-433), for Stock and,
   through `inventory.public`, Sales: the sale price incl. MWST − the cost basis, in percent of that price. The cost basis is
   what was paid incl. VAT: the purchase price (from a VAT-charging supplier with its VAT at the Betrieb's `vat_rate`; no rate:
   no cost basis) + every `landed_cost` line as booked; the fiktiver Vorsteuerabzug never lowers it. Its SQL twin
@@ -121,7 +121,7 @@ have their own inventory-*.md. Last verified against main@e3ef324 (2026-12-21). 
   before the contract). Statuses are Stock's contract projection's — a contract with a fact not
   yet applied keeps its car (`events-stock-sales.md`). One commit per orphan; a failed release logs
   ERROR, retried next night.
-- **The ageing alert** (FR-I-14, ADR-NEW-926): the nightly `inventory.ageing_alerts` (`services/ageing_alert.py`) states
+- **The ageing alert** (FR-I-14, ADR-440): the nightly `inventory.ageing_alerts` (`services/ageing_alert.py`) states
   `inventory.stock_item.ageing_threshold_crossed` once per threshold of the Betrieb (`ageing_alert_thresholds`, default
   30/60/90; `platform.public.get_ageing_alert_thresholds`); platform tells the managers. `ageing_checked_days` is its
   memory, no change of the car. The colour cue stays fixed (0–60/61–120/121+) and never reads the thresholds.
@@ -141,4 +141,4 @@ have their own inventory-*.md. Last verified against main@e3ef324 (2026-12-21). 
   or `vehicleId`; not held, partial or another Betrieb's is 200 with an empty list. The create checks the VIN
   whatever is sent — without `vin`, its configuration's ISO VIN, under a per-(tenant, VIN) lock; checked, not stored.
 - Stock numbers come from the Betrieb's `stock_number` range in the caller's transaction
-  (`services/stock_number.py`, ADR-NEW-1335).
+  (`services/stock_number.py`, ADR-443).

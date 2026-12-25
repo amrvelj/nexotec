@@ -1,4 +1,4 @@
-"""The texts a user picks from (KAN-1329; ADR-NEW-1329a; PRD "Standard texts": «several
+"""The texts a user picks from (KAN-1329; ADR-437; PRD "Standard texts": «several
 texts may exist for one slot; one is the default and the user picks another from a dropdown
 when writing the document»).
 

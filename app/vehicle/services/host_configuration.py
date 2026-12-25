@@ -57,7 +57,7 @@ class ConfigurationPriceLine:
 class ConfigurationLabel:
     """KAN-534 — a configuration's current label and the Betrieb it belongs
     to: what a host's rule-2 copy (`stock_item.configuration_label`) is
-    refreshed from. KAN-1310 (ADR-NEW-1310): with its exterior colour (text)
+    refreshed from. KAN-1310 (ADR-439): with its exterior colour (text)
     and body (canonical `body_style` code), which Stock copies beside it."""
 
     tenant_id: uuid.UUID

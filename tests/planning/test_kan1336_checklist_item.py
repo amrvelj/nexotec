@@ -2,7 +2,7 @@
 
 A workshop order cannot be planned without them, and the guide never said so. Planning owns the
 item; Platform derives it through the core port, registered by `app/checklist_registry.py`
-(ADR-266, ADR-NEW-1336). Pinned: a Betrieb holding Aftersales has the item, open until one active
+(ADR-266, ADR-444). Pinned: a Betrieb holding Aftersales has the item, open until one active
 location holds both an active workplace and an active person who works in the Betrieb (a booking's
 resources are at one active location), and open again when that ends; a Betrieb without Aftersales
 has none; another Betrieb's resources complete nothing; it is a reminder that never holds

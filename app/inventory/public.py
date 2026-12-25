@@ -18,7 +18,7 @@ a plain dict, never an ORM row, matching app.vehicle.public's own
 "getter returns a dict" posture for exactly the same reason: the caller
 must not be able to hold or mutate an inventory object across a context
 boundary. `get_stock_item_cost_basis` and `margin_amount` (KAN-1327,
-ADR-NEW-1327) are the one margin formula: what the car cost as it is now, and
+ADR-433) are the one margin formula: what the car cost as it is now, and
 the margin at a price, so Sales' offer and contract show the car page's
 figure. Private figures (ADR-029). Sales re-reads the cost when Stock states a
 purchase, its storno or `inventory.stock_item.cost_changed` (KAN-1067).

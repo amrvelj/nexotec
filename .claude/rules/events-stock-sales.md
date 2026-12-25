@@ -52,7 +52,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   and is flagged with those fields, plus a price that differs without one (KAN-928).
   Those `commercial_changed` outbox rows are history: a prune must keep them (ADR-271;
   tripwire `tests/architecture/test_commercial_change_history_is_kept.py`).
-- **What the car cost** (KAN-1067, ADR-NEW-1067): Stock states `inventory.stock_item.cost_changed` with every booked
+- **What the car cost** (KAN-1067, ADR-434): Stock states `inventory.stock_item.cost_changed` with every booked
   `landed_cost` (`ledger.record_cost`), the car and no amount (ADR-029). On it, on `purchased` and on `storno`, Sales
   re-reads the cost through `inventory.public` for the deals that follow it (`sales-pricing.md`).
 - **Stock's projection of Sales' contracts** (ADR-145; ADR-131: Stock imports nothing from

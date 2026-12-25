@@ -7,7 +7,7 @@ import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
-// KAN-1330 (ADR-NEW-1330): the app never opens the browser's own box (`window.prompt`, `window.confirm`,
+// KAN-1330 (ADR-438): the app never opens the browser's own box (`window.prompt`, `window.confirm`,
 // `window.alert`). Its buttons are not in the user's language, it says nothing about what the step does,
 // and an embedded browser shows nothing at all. A question is the kit's `FormDialog`; a message stands on
 // the page. The source is parsed, not searched, so a comment, a text or a function of the file's own that

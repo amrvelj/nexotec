@@ -1,4 +1,4 @@
-"""KAN-1335 (ADR-NEW-1335): each business's «Kaufvertrag» and «Lagernummer» number
+"""KAN-1335 (ADR-443): each business's «Kaufvertrag» and «Lagernummer» number
 ranges take over the sequence Sales and Stock numbered with before.
 
 Contracts and stock items were numbered by counters of their own, so the

@@ -1,4 +1,4 @@
-"""KAN-1327 (Anto, 24.12.2026; ADR-291 (8), ADR-NEW-1327): one car at one price has one margin — on
+"""KAN-1327 (Anto, 24.12.2026; ADR-291 (8), ADR-433): one car at one price has one margin — on
 the stock read, the Stock list (its row, its SQL twin and its key figures), the price card's preview,
 the offer, the contract and the Sales list. Stock works it out (`services/margin.py`); Sales reads
 the cost through `inventory.public`. Over both contexts, on Postgres.

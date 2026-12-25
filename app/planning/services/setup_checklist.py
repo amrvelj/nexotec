@@ -1,4 +1,4 @@
-"""Planning's item on the setup checklist (KAN-1336, ADR-NEW-1336).
+"""Planning's item on the setup checklist (KAN-1336, ADR-444).
 
 A workshop order is planned onto a workplace and a person, and Nexotec ships neither: a new
 Betrieb's planner is empty, and the set-up guide never said so. The checklist is platform's and

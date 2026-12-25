@@ -1,5 +1,5 @@
 """A discount never exceeds what it is taken off: written, it is refused
-(KAN-1328, ADR-NEW-1328); a price that falls below it later caps it (KAN-190).
+(KAN-1328, ADR-435); a price that falls below it later caps it (KAN-190).
 
 KAN-190 item 4: a discount is never more than the amount it is taken
 off. `resolve_discount` returned an amount discount as typed, so CHF 5'000

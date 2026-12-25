@@ -44,7 +44,7 @@ class PlateSource(enum.StrEnum):
 
     # Recorded on a car that has its record: Vehicle 360's «Kontrollschild erfassen», Sales' «Rechnung
     # anfordern», and the workshop's «Neuer Auftrag» («Nein, neues Fahrzeug» or «Wechselschild»,
-    # `services/order_plate.py`; ADR-NEW-942), where the desk named both cars before it answered.
+    # `services/order_plate.py`; ADR-441), where the desk named both cars before it answered.
     REGISTER = "register"
     # «Werkstatt, vor der VIN» (Anto, 2026-12-15): the plate the workshop's desk typed for a car
     # before its VIN, recorded unverified when the VIN gave the car its record. Nothing else takes it.

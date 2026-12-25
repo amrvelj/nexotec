@@ -131,7 +131,7 @@ class StockNumberSequence(Base):
     """The counter Stock numbered with before KAN-1335, one row per tenant. It
     numbers nothing any more: a stock number comes from the Betrieb's
     `stock_number` range in Platform, and this row is only kept in step for an
-    instance still running the old code (ADR-NEW-1335, `services/stock_number.py`).
+    instance still running the old code (ADR-443, `services/stock_number.py`).
     """
 
     __tablename__ = "stock_number_sequence"
@@ -270,7 +270,7 @@ class StockItem(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
     location_label_refreshed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
     odometer_km: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    # KAN-1310 (ADR-NEW-1310) — the car's colour. On a configured car a copy
+    # KAN-1310 (ADR-439) — the car's colour. On a configured car a copy
     # of its configuration's own text (rule 2), written with the
     # configuration and following it (`services/configuration_facts.py`);
     # without a configuration, or while it names no colour, Stock's own text.
@@ -430,7 +430,7 @@ class StockItem(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
     # FR-I-12: a sold (invoiced) item leaves the active list — enforced by
     # filtering WHERE left_stock_at IS NULL, never a 4th lifecycle value.
     left_stock_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
-    # KAN-926 (FR-I-14, ADR-NEW-926): the Standtage at the last nightly ageing check — what makes
+    # KAN-926 (FR-I-14, ADR-440): the Standtage at the last nightly ageing check — what makes
     # the ageing alert fire once per threshold (`services/ageing_alert.py`, the one writer). Null
     # until the check has seen the car. Never shown: `daysInStock` is computed on read.
     ageing_checked_days: Mapped[int | None] = mapped_column(Integer, nullable=True)

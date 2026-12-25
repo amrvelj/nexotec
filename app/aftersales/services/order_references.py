@@ -284,7 +284,7 @@ def handle_vehicle_merged(db: Session, message: OutboxMessage) -> list[uuid.UUID
 
 def rename_cars_on_plate_fact(db: Session, message: OutboxMessage) -> int:
     """`vehicle.vehicle_plate.recorded` / `.ended` → the orders and stays naming that car take its name
-    as the register now gives it (ADR-NEW-942). The plate is read from its owner, never from the fact
+    as the register now gives it (ADR-441). The plate is read from its owner, never from the fact
     (delivery is unordered); a Betrieb of another group reads its own register and so keeps its name.
     A label refresh: no version, no history; a current name is left alone. In id order, the orders
     before the stays. Returns the rows renamed."""

@@ -1,5 +1,5 @@
-"""Give every open deal on a stock car the one margin (KAN-1327, ADR-NEW-1327), and every signed
-contract without one its margin (KAN-1067, ADR-NEW-1067).
+"""Give every open deal on a stock car the one margin (KAN-1327, ADR-433), and every signed
+contract without one its margin (KAN-1067, ADR-434).
 
 Until KAN-1327 an offer and a contract worked out their margin from cost
 figures frozen with the car: a supplier's price without its VAT, less the

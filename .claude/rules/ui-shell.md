@@ -80,7 +80,7 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   Kontrollschild through `vehicle.public.search_targets` (ids only); naming a plate's car
   is a plain read in the caller's group (ADR-361).
   A valuation is found by its car's make or model too, a contract by its offer's number. Only ⌘K sends `draftByNumber`
-  (ADR-NEW-1332): a draft is found by its whole number, never on the grid. The article whose number is typed is a read
+  (ADR-445): a draft is found by its whole number, never on the grid. The article whose number is typed is a read
   of its own, shown first.
 - **ADR-084 — one environment-notice slot.** `AppShell`'s optional `notice` strip (ui-kit
   `shell/EnvironmentNotice.tsx`, between the top bar and the content, `role="status"`, no dismiss)

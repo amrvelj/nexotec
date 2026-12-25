@@ -44,7 +44,7 @@ paths:
 ---
 <!-- Maintainer note (stripped before Claude sees it). Summarises ADR-047, ADR-051, ADR-109, ADR-159 and
 the Dealer Administration PRD's standard texts (FR-A-28, D-A-23, A-RULE-4) and number ranges (D-A-17,
-A-RULE-3). Cut from platform.md by KAN-614 (2026-11-10). Last verified against main@e3ef324 (2026-12-21). -->
+A-RULE-3). Last verified against main@e3ef324 (2026-12-21). -->
 
 # Documents, standard texts and number ranges
 
@@ -68,7 +68,7 @@ A-RULE-3). Cut from platform.md by KAN-614 (2026-11-10). Last verified against m
   `sales_document.location_id` at generation; none prints for the seat (Anto, KAN-717).
 - The header logo is the site's, else the primary branding asset, while `document_header` is on.
   A `SignatureBlock` freezes the signer's user id; the image is read at render time (Q2 A).
-  No page break falls inside a boxed block or between two signature blocks (KAN-1329).
+  No page break inside a boxed block or between two signatures (KAN-1329).
   `render_document(watermark=DRAFT)` prints the draft mark only while the template has it on.
 - The preview (`GET …/document-template/preview?document=offer|invoice&location=`) goes through
   `render_document` with «MUSTER»; only `document_templates` writers may call it (it prints the IBAN).
@@ -102,7 +102,7 @@ A-RULE-3). Cut from platform.md by KAN-614 (2026-11-10). Last verified against m
   alone (no screen offers it yet).
 - **Three shipped editions** (`standard_text.SHIPPED_SEED_TEXTS`: KAN-208, KAN-217, KAN-1329), a `*_text_seed.py`
   each, frozen with its migration (ADR-133).
-- **The contract's legal slots** (KAN-1329, ADR-NEW-1329a): `warranty`, `payment` (short lists), `title_retention`,
+- **The contract's legal slots** (KAN-1329, ADR-437): `warranty`, `payment` (short lists), `title_retention`,
   `general_terms`. Picked from `public.list_standard_text_choices`, printed by `code`.
 - **Message types (FR-A-52/53, KAN-217):** `documents/services/message_types.py` — a module
   registers each document or reminder type it sends (purpose transactional | marketing, its text
@@ -134,7 +134,7 @@ A-RULE-3). Cut from platform.md by KAN-614 (2026-11-10). Last verified against m
   Aftersales; contact numbers stay per group, not here), seeded unfrozen at `create_dealership` (`services/number_range.py::SEEDS`).
 - Pattern: literals `A–Z a–z 0–9 - / . _`, `{year}` (Swiss year), `{location_code}`, exactly one
   `{counter:N}` (N 1–9), at most 16 characters rendered (422 `number_pattern_*`). A yearly reset
-  needs `{year}`; an offer, a contract and a stock number may not print `{location_code}` (they may know no site); a counter too
+  needs `{year}`; an offer, a contract and a stock number may not print `{location_code}`; a counter too
   short for the next value is refused.
 - **Platform hands the number out inside the caller's transaction** —
   `platform.public.allocate_number(...)`, `SELECT … FOR UPDATE` on the range row, never a commit —
@@ -146,10 +146,10 @@ A-RULE-3). Cut from platform.md by KAN-614 (2026-11-10). Last verified against m
 - The screen shows the ranges of the modules the Betrieb holds, the next number and the current value
   read-only, and states the freeze first. **Every numbered record draws from its range**
   (`number_range.py::IN_USE`, test-held): offers, contracts and stock numbers (KAN-1335), workshop and
-  parts orders, part write-offs. The other six exist ahead of their modules: `inUse` false,
-  «Noch nicht in Gebrauch», editable until activation freezes them.
-- **Taking over a module's own counter** (ADR-NEW-1335): the module locks it first, passes it as
-  `continue_after` and keeps it in step, so old and new code never repeat a number in a rolling deploy;
+  parts orders, part write-offs. The other six: `inUse` false,
+  «Noch nicht in Gebrauch», editable until activation.
+- **Taking over a module's own counter** (ADR-443): the module locks it first, passes it as
+  `continue_after` and keeps it in step, so a rolling deploy repeats no number;
   `scripts/continue_contract_and_stock_number_ranges.py` sets the screen's last number.
 - Each numbered record has a `number_known_to_range_check` in its context's `reconciliation.py`; a
   test inserting one itself takes its number from `tests/number_range_support.py`.

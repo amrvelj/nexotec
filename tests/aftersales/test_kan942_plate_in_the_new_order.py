@@ -1,4 +1,4 @@
-"""KAN-942 slice B (Anto, 2026-12-24; ADR-NEW-942): «Neuer Auftrag» asks whose plate it is.
+"""KAN-942 slice B (Anto, 2026-12-24; ADR-441): «Neuer Auftrag» asks whose plate it is.
 
 A plate the group's register knows on another car is answered before the order is saved: «Ja, dieses
 Fahrzeug» names that car; «Nein, neues Fahrzeug» ends its plate once the order is saved, and a new car

@@ -1,4 +1,4 @@
-"""KAN-1067 (Anto, 15.12.2026, option 1; ADR-NEW-1067): the margin of a contract comes from the
+"""KAN-1067 (Anto, 15.12.2026, option 1; ADR-434): the margin of a contract comes from the
 car's purchase and is fixed at «Rechnung anfordern».
 
 - A car bought after signing gives the confirmed contract its cost and margin; the price stays.

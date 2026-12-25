@@ -47,7 +47,7 @@ Last verified against main@e3ef324 (2026-12-21); /drift-audit re-checks "not bui
   `invoice`, `credit_note` and `dunning` ranges exist and are seeded; nothing draws from them until
   WP-9. ADR-109 rules this shared transaction for number allocation alone.
 - **`app/sales/services/numbering.py` is not the WP-9 kernel** — offers and contracts draw from Platform's
-  ranges; Sales' old contract counter is only kept in step (ADR-NEW-1335). Do not grow it into the kernel.
+  ranges; Sales' old contract counter is only kept in step (ADR-443). Do not grow it into the kernel.
 - **ADR-052:** invoicing reads Stock's `is_invoiceable` through Sales' replica, never
   synchronously (`sales-contracts.md`); `request_invoice` refuses a car not bought and a legacy contract.
   `inventory/services/invoicing_gate.py::apply_finance_invoice_issued` re-asserts it on

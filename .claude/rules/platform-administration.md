@@ -109,7 +109,7 @@ platform-notifications.md) by KAN-751, 2026-11-18, for platform's `administratio
 ## Status page (D-A-38) — built (KAN-223)
 `GET /v1/dealerships/{id}/status`, derived on read (`administration/services/status_page.py`;
 every role reads, 404 cross-tenant): number ranges (warning 90 %, blocked 100 %: an item each; the healthy ones
-one ok item, `number_range.healthy`, ADR-NEW-1336), Nexotec's
+one ok item, `number_range.healthy`, ADR-444), Nexotec's
 `platform_status_incident` (staff, `/platform/status`) and contributions through
 `app/core/status.py`, registered in `app/status_registry.py` (integration's connections; Google
 Business Profile, KAN-776: one item for a Betrieb with a live binding, blocked while Nexotec's client

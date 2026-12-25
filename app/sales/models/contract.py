@@ -156,7 +156,7 @@ class SalesContract(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, Timestam
     # SalesOffer.cost_basis (ADR-029).
     cost_basis: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
     margin: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
-    # KAN-1067 (Anto, 2026-12-15, option 1; ADR-NEW-1067): when the two figures
+    # KAN-1067 (Anto, 2026-12-15, option 1; ADR-434): when the two figures
     # above were fixed — the moment the invoice was requested; the signature for
     # a contract signed with a figure before KAN-1327's formula (migration
     # 7d3b9e1f4a60; Anto, 2026-12-24: it keeps that figure). Null while they
@@ -208,7 +208,7 @@ class SalesContract(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, Timestam
     leasing_term_months: Mapped[int | None] = mapped_column(Integer, nullable=True)
     leasing_km_per_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
-    # KAN-1329 (Anto, 2026-12-22, option A; ADR-NEW-1329a): the warranty and the payment line the
+    # KAN-1329 (Anto, 2026-12-22, option A; ADR-437): the warranty and the payment line the
     # seller picked for the Kaufvertrag, by the code of the Betrieb's standard text; null prints
     # the Betrieb's default line. Editable while pending. The wording signed is the confirmed
     # version's (`SalesContractVersion.terms`), never read from the library again.

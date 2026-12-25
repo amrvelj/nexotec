@@ -29,7 +29,7 @@ is the host's fact vehicle stamps the configuration taken from. KAN-862 PR-3 (th
 `configurationId`, with `vehicleLabel`) — Planning moves the order's bookings to the record — and
 `aftersales.service_stay.vehicle_identified` (the stay's shape) — Vehicle records the stay's
 mileages on the record, each with its day.
-KAN-942 (ADR-NEW-942): `aftersales.service_order.plate_answered` (the order's shape, `plateAnswer` set:
+KAN-942 (ADR-441): `aftersales.service_order.plate_answered` (the order's shape, `plateAnswer` set:
 the other car's plate assignments the desk answered about, never the plate) says an order took in a new
 car on a plate the register knows on another; Vehicle writes its register from it.
 KAN-964 (ruling 207, ADR-278 (6)): `record_invoice_issued` is Finance's call down — it issued an

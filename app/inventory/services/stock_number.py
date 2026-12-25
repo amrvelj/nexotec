@@ -1,4 +1,4 @@
-"""Stock numbers (WP-7 PR-1; KAN-1335, ADR-NEW-1335).
+"""Stock numbers (WP-7 PR-1; KAN-1335, ADR-443).
 
 A stock number comes from the Betrieb's `stock_number` range in Platform
 (ADR-109), handed out inside the transaction that writes the stock item

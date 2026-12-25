@@ -20,7 +20,7 @@ Audit rows of a write carry the validity and the plate group, never the plate
 value: the audit log is listable by a manager, and plate values in it would
 make the register enumerable through the back door (ADR-039).
 
-Every write states its fact in the same transaction (KAN-942, ADR-NEW-942):
+Every write states its fact in the same transaction (KAN-942, ADR-441):
 `vehicle.vehicle_plate.recorded` and `vehicle.vehicle_plate.ended`, naming the car and the
 group, never the plate value — a consumer (the workshop names its cars by their plate) reads
 the plate through `vehicle.public.current_plates`.

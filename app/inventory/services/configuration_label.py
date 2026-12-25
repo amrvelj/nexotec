@@ -14,7 +14,7 @@ commits per batch in this context alone (ADR-047) — the same rules as the
 contact's vehicle-party labels (KAN-84) and Sales' owner labels (KAN-404).
 A refreshed copy is not a repair (.claude/rules/events.md).
 
-KAN-1310 (ADR-NEW-1310): the car's colour and body follow the configuration
+KAN-1310 (ADR-439): the car's colour and body follow the configuration
 the same way (`services/configuration_facts.py`). A published car's feed and
 website must not wait a night for them, so
 `follow_updated_configuration` is the consumer `inventory.configuration_on_updated`.
@@ -59,7 +59,7 @@ def _follow(
     `first_colour_is_a_change=False` (the nightly job) leaves a colour the
     item had none of out of `commercial_changed`: there the configuration had
     it all along and only Stock's copy was empty, so no open offer is told
-    its car changed (ADR-NEW-1310)."""
+    its car changed (ADR-439)."""
 
     facts = ConfigurationFacts.of_label(current)
     shown_before = (item.exterior_colour, item.body_style)

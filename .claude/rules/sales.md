@@ -91,4 +91,4 @@ Rendering, wording and sending: `sales-documents.md`.
 - Offer and contract numbers are working business keys; the gapless legal number is the
   invoice's (ADR-032, `finance.md`). **Both come from the Betrieb's ranges** (ADR-109,
   `platform.public.allocate_number`, inside the document's transaction). Sales' old `offer` counter is
-  retired (ADR-159); the `contract` one is kept in step for old code only (ADR-NEW-1335, `platform-documents.md`).
+  retired (ADR-159); the `contract` one is kept in step for old code only (ADR-443, `platform-documents.md`).

@@ -2,7 +2,7 @@
 derivation, base -> options -> list -> accessories -> total -> discount ->
 price (FR-S's own level order), read from the FROZEN snapshot and the
 line-item table, never from live stock data (ADR-041). The margin is the
-one exception, because it is no price (KAN-1327, ADR-NEW-1327): what the car
+one exception, because it is no price (KAN-1327, ADR-433): what the car
 cost is Stock's fact, read as it is now each time an editable deal is
 derived, and the margin is Stock's one formula — so the offer and the
 contract show the car page's figure at the same price. A confirmed contract's
@@ -58,7 +58,7 @@ def require_discount_within(
     **details: Any,
 ) -> None:
     """Refuses a discount larger than what it is taken off (KAN-1328,
-    ADR-NEW-1328): a percentage over 100, an amount over `base_amount`. A
+    ADR-435): a percentage over 100, an amount over `base_amount`. A
     deal without a price passes 0. Called where the seller writes the
     discount, never for a stored one: a price that falls later is
     `resolve_discount`'s cap, so no deal is locked by it."""

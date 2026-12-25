@@ -175,7 +175,7 @@ def _sales(transport: InProcessTransport) -> None:
         consumer_name="sales.stock_item_commercial_changed",
         handler=handle_stock_item_commercial_changed_message,
     )
-    # KAN-1067 (ADR-NEW-1067) — a Nebenkosten booked on the car: the deals on
+    # KAN-1067 (ADR-434) — a Nebenkosten booked on the car: the deals on
     # it re-read its cost, a contract until its invoice is requested.
     transport.register(
         "inventory.stock_item.cost_changed",
@@ -316,7 +316,7 @@ def _inventory(transport: InProcessTransport) -> None:
         consumer_name="inventory.marketplace_transmission_on_commercial_changed",
         handler=handle_stock_item_commercial_changed_for_feed_message,
     )
-    # KAN-1310 (ADR-NEW-1310) — a configuration was edited: the stock car it
+    # KAN-1310 (ADR-439) — a configuration was edited: the stock car it
     # describes takes its name, colour and body.
     transport.register(
         "configuration.updated",
@@ -498,7 +498,7 @@ def _vehicle(transport: InProcessTransport) -> None:
         consumer_name="vehicle.odometer_on_vin_entered",
         handler=handle_stay_vehicle_identified_message,
     )
-    # KAN-942 (ADR-NEW-942) — a new car taken in on a plate another car carries: the register follows
+    # KAN-942 (ADR-441) — a new car taken in on a plate another car carries: the register follows
     # the desk's answer once the order is saved.
     transport.register(
         SERVICE_ORDER_PLATE_ANSWERED_EVENT,

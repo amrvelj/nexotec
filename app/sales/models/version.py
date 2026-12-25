@@ -72,7 +72,7 @@ class SalesContractVersion(_VersionColumns, Base):
     )
 
     contract_id: Mapped[uuid.UUID] = mapped_column(GUID(), nullable=False)
-    # KAN-1329 (ADR-NEW-1329a): the legal texts this version printed or signed, as worded then
+    # KAN-1329 (ADR-437): the legal texts this version printed or signed, as worded then
     # (`services/contract_terms.py`). The confirmed version's are what a signed contract prints
     # from then on. Null on a version written before them: that contract agreed none.
     terms: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)

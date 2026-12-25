@@ -63,7 +63,7 @@ def record_cost(
 
     A `landed_cost` is part of what the car cost (`services/margin.py`), so its
     booking states `inventory.stock_item.cost_changed` in the same transaction
-    (KAN-1067, ADR-NEW-1067): the car and no amount, a private figure (ADR-029);
+    (KAN-1067, ADR-434): the car and no amount, a private figure (ADR-029);
     a consumer re-reads the cost. Stated for a car not bought yet too — the
     purchase may be booked beside it, and a reader of the cost sees none. The
     purchase and its storno state their own facts.

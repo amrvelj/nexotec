@@ -1,4 +1,4 @@
-"""KAN-942 (ADR-NEW-942, amending ADR-242): the plate typed for a car before its VIN enters the group's
+"""KAN-942 (ADR-441, amending ADR-242): the plate typed for a car before its VIN enters the group's
 register when the VIN gives the car its record — source «Werkstatt, vor der VIN», audited, one car of
 the group at a time — and a plate on another car is a question asked before anything is written.
 """

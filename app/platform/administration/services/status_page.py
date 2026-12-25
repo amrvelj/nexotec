@@ -12,7 +12,7 @@ through `app.core.status` in its own ticket):
 - **Number ranges** (platform's own): a range is a warning at 90 % of what its
   pattern's counter can hold and blocked at 100 % (no number left) — of the
   current year for a range that resets yearly. Only such a range has an item of
-  its own; the healthy ones together are one ok item (KAN-1336, ADR-NEW-1336:
+  its own; the healthy ones together are one ok item (KAN-1336, ADR-444:
   a dozen lines «0 % belegt» hid what needs attention).
 - **Nexotec's status** (platform's own): every current
   `platform_status_incident`; one ok item when there is none.

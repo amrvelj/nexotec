@@ -1,4 +1,4 @@
-"""stock_item: the Standtage at the last nightly ageing check (KAN-926, FR-I-14, ADR-NEW-926)
+"""stock_item: the Standtage at the last nightly ageing check (KAN-926, FR-I-14, ADR-440)
 
 `ageing_checked_days` is what makes the ageing alert fire once per threshold
 crossed: the nightly job compares it with today's Standtage. A car in stock

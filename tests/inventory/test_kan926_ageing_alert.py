@@ -1,4 +1,4 @@
-"""KAN-926 (PRD-Stock FR-I-14; Anto, 2026-12-11; ADR-NEW-926): the nightly ageing alert.
+"""KAN-926 (PRD-Stock FR-I-14; Anto, 2026-12-11; ADR-440): the nightly ageing alert.
 
 A car in stock that has reached one of its Betrieb's thresholds (30/60/90 days unless it set its
 own) states `inventory.stock_item.ageing_threshold_crossed` once per threshold; platform's consumer

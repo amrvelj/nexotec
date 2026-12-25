@@ -90,7 +90,7 @@ def _plate_refs(refs: list[dict]) -> list[PlateVersionRef]:
 
 
 def handle_order_plate_answered_message(db: Session, message: OutboxMessage) -> None:
-    """KAN-942 (ADR-NEW-942) — an order was saved for a new car on a plate the register knows on another:
+    """KAN-942 (ADR-441) — an order was saved for a new car on a plate the register knows on another:
     `plateAnswer` names the assignments the desk answered about (never the plate), the group whose
     register it is and who answered; the order names the car by its record or, before its VIN, by its
     configuration, and `orderDate` is the day it holds from. Flushes only."""

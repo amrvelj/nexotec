@@ -290,7 +290,7 @@ def assign_vin_to_record_configuration(
     `configuration_mode_not_allowed` (another mode), `configuration_vin_differs` (it carries
     another VIN); 409 `vin_names_merged_vehicle`.
 
-    KAN-942 (ADR-NEW-942): the plate the desk typed on the configuration enters the register of
+    KAN-942 (ADR-441): the plate the desk typed on the configuration enters the register of
     `group_id` (from the token) on that record, source «Werkstatt, vor der VIN»; one that is no
     Swiss plate is left out. On another car of the group: 409 `plate_current_on_other_vehicle`
     (`details.holders`) before anything is written, until `plate_answer` moves it from exactly
@@ -578,7 +578,7 @@ def check_plate_handover(
 def known_cars_by_plate(
     db: Session, *, tenant_id: uuid.UUID, group_id: uuid.UUID, typed: str, configuration_id: uuid.UUID | None = None
 ) -> list[KnownCar]:
-    """KAN-942 (ADR-NEW-942) — the one or two cars of the caller's group (from the token) that carry
+    """KAN-942 (ADR-441) — the one or two cars of the caller's group (from the token) that carry
     exactly the typed plate today, for «Neuer Auftrag» to ask which car it is; none for a text that is
     no Swiss plate, and none for a car before its VIN (`configuration_id`, the caller's Betrieb's, else
     404) whose Wechselschild was answered before. Plain values; reads only."""
@@ -597,7 +597,7 @@ def check_order_plate(
     vehicle_id: uuid.UUID | None = None,
     configuration_id: uuid.UUID | None = None,
 ) -> OrderPlate:
-    """KAN-942 (ADR-NEW-942) — the register's refusals for a workshop order's car before the order is
+    """KAN-942 (ADR-441) — the register's refusals for a workshop order's car before the order is
     saved: 409 `plate_current_on_other_vehicle` while a car before its VIN (`configuration_id`) carries
     a plate another car of the group has and `answer` does not settle it; for a car with its record
     (`vehicle_id`) the answer names the plate it takes over. What comes back is what the order states in

@@ -1,7 +1,7 @@
 import bundledSchemas from '../api/gridSchemas.json'
 import type { GridSchemaRead } from '../api/types'
 
-// KAN-946 (ADR-NEW-946): a grid shows its default columns from the first paint. Which columns
+// KAN-946 (ADR-446): a grid shows its default columns from the first paint. Which columns
 // those are is the endpoint's served registry (`GET …/grid-schema`, ADR-179); until it has
 // answered, the copy generated from the same registry (`make generate-frontend-types`, kept
 // current by tests/test_kan461_grid_schemas_file.py) says it. Only the default visibility: what

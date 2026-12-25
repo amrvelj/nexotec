@@ -1,5 +1,5 @@
 """KAN-1329 slice B: the Kaufvertrag prints its four legal texts (Anto, 2026-12-22, option A;
-PRD-Sales FR-S-15; ADR-NEW-1329a) — the warranty and the payment line the seller picked, the
+PRD-Sales FR-S-15; ADR-437) — the warranty and the payment line the seller picked, the
 reservation of ownership and the general terms, all the Betrieb's standard texts. Signing freezes
 the wording; a signed contract prints the words it was signed with."""
 

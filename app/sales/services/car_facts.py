@@ -1,4 +1,4 @@
-"""KAN-1329 (ADR-NEW-1329): which car a deal is about, frozen in `vehicle_snapshot` beside its price.
+"""KAN-1329 (ADR-436): which car a deal is about, frozen in `vehicle_snapshot` beside its price.
 
 An offer and a Kaufvertrag name the car by more than its model (PRD Sales FR-S-15, FR-S-06): VIN,
 Stammnummer, first registration, mileage, colour, chosen options. The facts join the snapshot when

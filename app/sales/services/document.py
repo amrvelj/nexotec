@@ -39,13 +39,13 @@ current). An offer document printed while its offer is still a draft carries
 the Betrieb's draft watermark («ENTWURF», when its template has it on); a
 contract document never does — a contract is printed to be signed.
 
-KAN-1329 (FR-S-15; ADR-NEW-1329): both documents say which car is sold — the
+KAN-1329 (FR-S-15; ADR-436): both documents say which car is sold — the
 facts frozen in the deal's `vehicle_snapshot` (`services/car_facts.py`),
 completed when an unsigned deal is printed; an older snapshot prints what it
 holds — name the buyer at his domicile address (D-20), and carry the trade-in
 car and the leasing figures alike. The day printed is the Swiss one.
 
-KAN-1329 (ADR-NEW-1329a): the contract also prints its four legal texts above
+KAN-1329 (ADR-437): the contract also prints its four legal texts above
 the signatures — the warranty and payment line the seller picked, the
 reservation of ownership and the general terms (`services/contract_terms.py`);
 a signed contract prints the words it was signed with.

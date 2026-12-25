@@ -88,7 +88,7 @@ CREATED_EVENT = "aftersales.service_order.created"
 CANCELLED_EVENT = "aftersales.service_order.cancelled"
 # KAN-862 (ADR-242, KAN-270): the order took a configuration (a car before its VIN).
 CONFIGURATION_ATTACHED_EVENT = "aftersales.service_order.configuration_attached"
-# KAN-942 (ADR-NEW-942): the order takes in a new car on a plate the register knows on another car.
+# KAN-942 (ADR-441): the order takes in a new car on a plate the register knows on another car.
 PLATE_ANSWERED_EVENT = "aftersales.service_order.plate_answered"
 
 # Table 3.1: jobs, positions and the people of the order change only while it is open.
@@ -594,7 +594,7 @@ def _publish(db: Session, order: ServiceOrder, event_type: str, payload: dict) -
 def _publish_plate_answer(
     db: Session, order: ServiceOrder, answer: PlateAnswer, *, group_id: uuid.UUID, actor_id: uuid.UUID
 ) -> None:
-    """KAN-942 (ADR-NEW-942): the order's own fact, from which Vehicle writes its register. The answer
+    """KAN-942 (ADR-441): the order's own fact, from which Vehicle writes its register. The answer
     names the other car's assignments, never the plate (ADR-039)."""
 
     def named(ref: PlateVersionRef) -> dict:
@@ -680,7 +680,7 @@ def create_order(
     configuration in mode record that identifies it (`vehicle_configuration_id`) — one of the
     two (422 `service_order_car_twice`); such an order is published with its `configurationId`
     (`aftersales.service_order.configuration_attached`, Vehicle keeps the configuration).
-    KAN-942 (ADR-NEW-942): `plate_answer` is what the desk said about the car(s) the new car's plate is
+    KAN-942 (ADR-441): `plate_answer` is what the desk said about the car(s) the new car's plate is
     on. It is judged before the order is saved and stated with it
     (`aftersales.service_order.plate_answered`): Vehicle's consumer writes the register, so an order
     that is refused changes no plate."""

@@ -6,7 +6,7 @@ rolled back offer or contract gives its number back, and concurrent callers
 wait on the range's row lock.
 
 Offers draw from the `offer` range alone since KAN-540 (ADR-159). Contracts
-switched with KAN-1335 (ADR-NEW-1335): the `sales_contract` range continues
+switched with KAN-1335 (ADR-443): the `sales_contract` range continues
 each Betrieb's sequence, and until every environment runs this code the
 counter Sales numbered contracts with before (`sales_number_sequence`, series
 `contract`) is locked first, passed as `continue_after` and kept in step — an
@@ -61,7 +61,7 @@ def allocate_offer_number(db: Session, tenant_id: uuid.UUID) -> str:
 
 def allocate_contract_number(db: Session, tenant_id: uuid.UUID) -> str:
     """From the Betrieb's `sales_contract` range in Platform, continuing after
-    Sales' own counter while that is kept (ADR-NEW-1335; the module docstring)."""
+    Sales' own counter while that is kept (ADR-443; the module docstring)."""
 
     counter = _locked_counter(db, tenant_id=tenant_id, series=_CONTRACT_SERIES)
     allocated = allocate_number(

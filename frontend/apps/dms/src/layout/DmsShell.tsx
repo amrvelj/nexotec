@@ -317,7 +317,7 @@ async function readable<T>(read: () => Promise<T>): Promise<T | null> {
  * Stammnummer and Kontrollschild too (Vehicle names the car,
  * `vehicle.public.search_targets`).
  *
- * KAN-1332 (ADR-NEW-1332): `draftByNumber` lets a draft offer be found by its
+ * KAN-1332 (ADR-445): `draftByNumber` lets a draft offer be found by its
  * whole number, though the Sales list never shows one. An article's number is
  * free text, so many articles can hold what was typed: the one whose number it
  * is comes from a read of its own and stands first.

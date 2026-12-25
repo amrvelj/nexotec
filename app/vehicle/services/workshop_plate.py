@@ -1,4 +1,4 @@
-"""«Werkstatt, vor der VIN» (KAN-942; ADR-NEW-942, amending ADR-242): the plate the workshop typed for a
+"""«Werkstatt, vor der VIN» (KAN-942; ADR-441, amending ADR-242): the plate the workshop typed for a
 car before its VIN enters the group's register when the VIN gives the car its record.
 
 Until then the plate is the configuration's own free text (`licence_plate`, the host's data). With the

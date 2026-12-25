@@ -23,7 +23,7 @@ const UNFOLDS_ON_FOCUS = 'input[aria-haspopup="listbox"]:not([readonly])';
  * button remains reachable by keyboard; a dialog whose body has nothing to
  * focus keeps the close button.
  *
- * KAN-1333 (ADR-NEW-1333) — and it opens with that field's list closed. A
+ * KAN-1333 (ADR-442) — and it opens with that field's list closed. A
  * searchable Select unfolds its list whenever it is focused, so «Zeit
  * nachtragen» opened with the technicians over the fields below. Mantine 7 has
  * no switch for it, so focus that enters a dialog on such a field, by the

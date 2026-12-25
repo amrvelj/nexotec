@@ -3,7 +3,7 @@ registration, mileage, colour, chosen options), name the buyer at his domicile, 
 Swiss reader writes it, carry the trade-in car and the leasing figures alike, name each accessory,
 and print one price for a car that has one.
 
-The facts are frozen in the deal's `vehicle_snapshot` and completed until signing (ADR-NEW-1329)."""
+The facts are frozen in the deal's `vehicle_snapshot` and completed until signing (ADR-436)."""
 
 import datetime as dt
 import uuid
@@ -226,7 +226,7 @@ def test_a_configured_cars_options_print_once_on_each_document(db_session):
     assert "Pompe à chaleur · Panoramadach" in _paragraphs(content)
 
 
-# --- the frozen facts, and when they move (ADR-NEW-1329) --------------------------
+# --- the frozen facts, and when they move (ADR-436) --------------------------
 
 
 def _strip_facts(db, deal) -> None:

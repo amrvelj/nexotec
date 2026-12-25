@@ -33,14 +33,14 @@ Last verified against main@e3ef324 (2026-12-21). -->
   `platform.public.render_standard_text` with Sales' facts; a token Sales cannot fill fails the
   generation before anything is written. Sales holds no text column (ADR-051,
   `platform-documents.md`).
-- **What offer and Kaufvertrag print alike** (KAN-1329, ADR-NEW-1329): the car's facts (VIN, Stammnummer, first
+- **What offer and Kaufvertrag print alike** (KAN-1329, ADR-436): the car's facts (VIN, Stammnummer, first
   registration, mileage, colour, condition, chosen options) from the `vehicle_snapshot`, the buyer's domicile
   (`contact.public.domicile_address`, D-20), the trade-in car, the leasing figures (`financing_of`), each accessory by
   name, the Swiss day. One «Fahrzeugpreis» where the car has one price; «Grundpreis» and «Listenpreis» only where
   they differ. An option prints once: in the price lines, or under «Ausstattung». `services/car_facts.py` completes an
   unsigned deal's snapshot at each print and at signing: VIN, Stammnummer and first registration follow the car;
   mileage, colour and options wait for «Aktualisieren» (ADR-115). No version bump; a missing snapshot stays missing.
-- **The Kaufvertrag's legal texts** (KAN-1329, Anto 2026-12-22, A; FR-S-15, ADR-NEW-1329a; `services/contract_terms.py`)
+- **The Kaufvertrag's legal texts** (KAN-1329, Anto 2026-12-22, A; FR-S-15, ADR-437; `services/contract_terms.py`)
   print above the signatures: the seller's warranty and payment line, reservation of ownership, AGB, all the Betrieb's
   `contract` texts. The contract holds the picked code only (`warrantyTextCode`, `paymentTextCode`; null = the Betrieb's
   default line); a pick no longer listed refuses print and signing (409 `contract_text_unavailable`), never swapped.

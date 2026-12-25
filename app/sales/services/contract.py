@@ -697,7 +697,7 @@ def request_invoice(
     repeat. The route holds the contract's row lock (`for_update`), so two
     concurrent requests run one after the other and the second sees both.
 
-    KAN-1067 (Anto, 2026-12-15, option 1; ADR-NEW-1067): the margin follows
+    KAN-1067 (Anto, 2026-12-15, option 1; ADR-434): the margin follows
     the car's cost until here and is fixed here (`deal_margin.fix_margin`).
     """
 

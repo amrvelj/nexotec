@@ -1,5 +1,5 @@
 """A car's cost basis and its margin: the one formula (KAN-1327; Anto, 24.12.2026; ADR-291 (8),
-which changes ADR-254 for the margin; ADR-NEW-1327). The car page, the Stock list and its key
+which changes ADR-254 for the margin; ADR-433). The car page, the Stock list and its key
 figures, the car's Verlauf, and Sales' offer, contract and list all read it from here — Sales through
 `inventory.public` (`get_stock_item_cost_basis`, `margin_amount`) — so one car at one price has one
 margin on every screen.

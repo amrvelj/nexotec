@@ -214,7 +214,7 @@ def freeze_vehicle_snapshot(db: Session, *, deal: PricedDeal, force: bool = Fals
             "basePrice": None,
         }
 
-    # KAN-1329 (ADR-NEW-1329): which car it is, for the printed offer and Kaufvertrag.
+    # KAN-1329 (ADR-436): which car it is, for the printed offer and Kaufvertrag.
     deal.vehicle_snapshot = {**snapshot, **snapshot_car_facts(db, deal=deal)}
     deal.vehicle_snapshot_frozen_at = utcnow()
     # KAN-553: whatever Stock changed concerned the car frozen before; a

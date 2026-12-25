@@ -1,4 +1,4 @@
-"""sales_contract.margin_fixed_at: the margin is fixed at «Rechnung anfordern» (KAN-1067, ADR-NEW-1067)
+"""sales_contract.margin_fixed_at: the margin is fixed at «Rechnung anfordern» (KAN-1067, ADR-434)
 
 Anto, 2026-12-15, option 1: a confirmed contract's margin follows the car's cost (purchase and
 Nebenkosten) until the invoice is requested, and is fixed from then on. This column says when.

@@ -1,4 +1,4 @@
-"""KAN-1310 (ADR-NEW-1310): the colour and body of a configuration are the
+"""KAN-1310 (ADR-439): the colour and body of a configuration are the
 colour and body of the stock car — in the list's columns and in the
 publication check.
 

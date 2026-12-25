@@ -1,4 +1,4 @@
-"""«Neuer Auftrag» asks whose plate it is (KAN-942; Anto, 2026-12-24; ADR-NEW-942).
+"""«Neuer Auftrag» asks whose plate it is (KAN-942; Anto, 2026-12-24; ADR-441).
 
 The desk types a plate and the group's register knows a car carrying it. Before the order is saved the
 desk says which car it is: «Ja, dieses Fahrzeug» (the order names that car, nothing here to do), «Nein,

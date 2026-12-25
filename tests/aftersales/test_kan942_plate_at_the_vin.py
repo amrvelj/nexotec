@@ -1,4 +1,4 @@
-"""KAN-942 (ADR-NEW-942): a car with its record is named «Kontrollschild · Marke Modell» in the workshop.
+"""KAN-942 (ADR-441): a car with its record is named «Kontrollschild · Marke Modell» in the workshop.
 
 «VIN eintragen» and «Fahrzeug ist da» ask about a plate that is on another car of the group and take the
 desk's answer; the order and its stay keep the name when the plate changes later, by the register's fact
@@ -140,7 +140,7 @@ def test_no_a_new_car_takes_the_plate_and_the_other_car_is_renamed(client, db_se
 def test_an_order_changed_meanwhile_leaves_the_plate_moved_and_the_vin_again_asks_nothing(
     client, db_session, betrieb, monkeypatch, told_apart
 ):
-    """The register's half stands on its own (ADR-NEW-942): the desk said which car carries the plate, and
+    """The register's half stands on its own (ADR-441): the desk said which car carries the plate, and
     that holds although the workshop's half was refused — with the VIN on a copy, discarded again, too."""
 
     order = _before_vin(client, db_session, betrieb)
