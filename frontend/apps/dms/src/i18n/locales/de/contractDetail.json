@@ -39,6 +39,15 @@
     "requestInvoiceDisabledLegacy": "Aus dem Altsystem übernommener Verkauf — dort bereits fakturiert.",
     "reopen": "Wieder öffnen"
   },
+  "missing": {
+    "title": "Noch offen vor der Bestätigung",
+    "buyer": "Käufer",
+    "doNotContact": "Käufer ist als «nicht kontaktieren» markiert",
+    "address": "Wohnadresse des Käufers",
+    "vehicle": "Fahrzeug",
+    "price": "Preis",
+    "terms": "Vertragstexte"
+  },
   "requestInvoice": {
     "title": "Rechnung anfordern",
     "hint": "Mit welchem Kontrollschild übergeben Sie das Fahrzeug? Es wird beim Fahrzeug erfasst und ist in der Suche auffindbar.",
@@ -63,7 +72,17 @@
     "margin": "Marge"
   },
   "financing": "Finanzierung",
-  "cancelReasonPrompt": "Grund für die Stornierung:",
+  "cancelDialog": {
+    "title": "Vertrag {{contractNumber}} stornieren?",
+    "whatPending": "Der Vertrag wird storniert. Danach kann er wieder geöffnet werden.",
+    "whatSigned": "Der unterzeichnete Vertrag wird storniert. Er kann danach nicht wieder geöffnet werden.",
+    "whatReservation": "Die Reservation des Fahrzeugs wird aufgehoben.",
+    "whatValuationFreed": "Die Bewertung des Eintauschfahrzeugs wird wieder frei.",
+    "whatValuationUsed": "Die Bewertung des Eintauschfahrzeugs bleibt verwendet.",
+    "reason": "Grund",
+    "reasonRequired": "Bitte einen Grund angeben.",
+    "submit": "Vertrag stornieren"
+  },
   "edit": {
     "title": "Vertrag vervollständigen",
     "hint": "Solange der Vertrag nicht bestätigt ist, lassen sich Kontakt, Fahrzeug, Preisaufbau und Eintauschfahrzeug hier ergänzen oder anpassen. Mit der Bestätigung wird er eingefroren.",

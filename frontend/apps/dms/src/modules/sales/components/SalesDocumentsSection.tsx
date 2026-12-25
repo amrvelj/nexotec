@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Group, Loader, Stack, Text, UnstyledButton } from '@mantine/core'
 import { FileText, Send } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -8,8 +8,9 @@ import { api, ApiError } from '../../../api/client'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { formatDateTime } from '../../../utils/format'
-import type { SalesDocumentDeliveryRead, SalesDocumentOwnerType, SalesDocumentPage, SalesDocumentRead } from '../../../api/types'
+import type { SalesDocumentDeliveryRead, SalesDocumentOwnerType, SalesDocumentRead } from '../../../api/types'
 import { DocumentSendDialog } from './DocumentSendDialog'
+import { useSalesDocuments } from './useSalesDocuments'
 
 export interface SalesDocumentsSectionProps {
   ownerType: SalesDocumentOwnerType
@@ -83,10 +84,7 @@ export function SalesDocumentsSection({
 
   const basePath = ownerType === 'offer' ? `/sales/offers/${ownerId}` : `/sales/contracts/${ownerId}`
 
-  const documentsQuery = useQuery({
-    queryKey: ['sales-documents', ownerType, ownerId],
-    queryFn: () => api.get<SalesDocumentPage>(`${basePath}/documents`),
-  })
+  const documentsQuery = useSalesDocuments(ownerType, ownerId)
 
   const documents = documentsQuery.data?.items ?? []
   const newest = documents[0] ?? null
@@ -282,7 +280,7 @@ export function SalesDocumentsSection({
                 }}
               >
                 <Text size="sm" fw={doc.id === selectedId ? 600 : 400}>
-                  {t('salesDocuments.version', { version: doc.version })}
+                  {t('salesDocuments.documentNumber', { n: doc.version })}
                 </Text>
                 <Text size="xs" c="dimmed">
                   {formatDateTime(doc.renderedAt)} · {doc.correspondenceLanguage.toUpperCase()}
@@ -295,7 +293,7 @@ export function SalesDocumentsSection({
           <div style={{ flex: 1, minWidth: 0 }}>
             <DocumentPreview
               src={pdfUrl}
-              title={selectedId ? t('salesDocuments.version', { version: documents.find((d) => d.id === selectedId)?.version ?? '' }) : ''}
+              title={selectedId ? t('salesDocuments.documentNumber', { n: documents.find((d) => d.id === selectedId)?.version ?? '' }) : ''}
               correspondenceLanguage={documents.find((d) => d.id === selectedId)?.correspondenceLanguage?.toUpperCase()}
               loading={pdfUrl == null && pdfError == null}
               error={pdfError}

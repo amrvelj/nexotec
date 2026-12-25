@@ -39,6 +39,15 @@
     "requestInvoiceDisabledLegacy": "Vente reprise de l'ancien système — déjà facturée là-bas.",
     "reopen": "Rouvrir"
   },
+  "missing": {
+    "title": "Encore à régler avant la confirmation",
+    "buyer": "Acheteur",
+    "doNotContact": "L’acheteur est marqué « ne pas contacter »",
+    "address": "Adresse de domicile de l'acheteur",
+    "vehicle": "Véhicule",
+    "price": "Prix",
+    "terms": "Textes du contrat"
+  },
   "requestInvoice": {
     "title": "Demander la facture",
     "hint": "Avec quelle plaque le véhicule est-il remis ? Elle est enregistrée sur le véhicule et retrouvée par la recherche.",
@@ -63,7 +72,17 @@
     "margin": "Marge"
   },
   "financing": "Financement",
-  "cancelReasonPrompt": "Motif de l'annulation :",
+  "cancelDialog": {
+    "title": "Annuler le contrat {{contractNumber}} ?",
+    "whatPending": "Le contrat est annulé. Il peut ensuite être rouvert.",
+    "whatSigned": "Le contrat signé est annulé. Il ne peut plus être rouvert ensuite.",
+    "whatReservation": "La réservation du véhicule est levée.",
+    "whatValuationFreed": "L'évaluation du véhicule de reprise redevient disponible.",
+    "whatValuationUsed": "L'évaluation du véhicule de reprise reste utilisée.",
+    "reason": "Motif",
+    "reasonRequired": "Veuillez indiquer un motif.",
+    "submit": "Annuler le contrat"
+  },
   "edit": {
     "title": "Compléter le contrat",
     "hint": "Tant que le contrat n'est pas confirmé, le contact, le véhicule, la composition du prix et la reprise peuvent être complétés ou ajustés ici. La confirmation le fige.",

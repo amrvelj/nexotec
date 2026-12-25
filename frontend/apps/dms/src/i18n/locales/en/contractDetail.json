@@ -39,6 +39,15 @@
     "requestInvoiceDisabledLegacy": "Sale migrated from the legacy system — already invoiced there.",
     "reopen": "Reopen"
   },
+  "missing": {
+    "title": "Still open before confirming",
+    "buyer": "Buyer",
+    "doNotContact": "The buyer is marked do-not-contact",
+    "address": "The buyer's domicile address",
+    "vehicle": "Vehicle",
+    "price": "Price",
+    "terms": "Contract texts"
+  },
   "requestInvoice": {
     "title": "Request invoice",
     "hint": "Which licence plate is the vehicle handed over with? It is recorded on the vehicle and can be found by search.",
@@ -63,7 +72,17 @@
     "margin": "Margin"
   },
   "financing": "Financing",
-  "cancelReasonPrompt": "Reason for cancellation:",
+  "cancelDialog": {
+    "title": "Cancel contract {{contractNumber}}?",
+    "whatPending": "The contract is cancelled. It can then be reopened.",
+    "whatSigned": "The signed contract is cancelled. It cannot be reopened afterwards.",
+    "whatReservation": "The car's reservation is released.",
+    "whatValuationFreed": "The valuation of the trade-in vehicle becomes available again.",
+    "whatValuationUsed": "The valuation of the trade-in vehicle stays used.",
+    "reason": "Reason",
+    "reasonRequired": "Please give a reason.",
+    "submit": "Cancel contract"
+  },
   "edit": {
     "title": "Complete the contract",
     "hint": "Until the contract is confirmed, its contact, vehicle, price build-up and trade-in can be added or adjusted here. Confirming freezes it.",

@@ -13,6 +13,8 @@ paths:
   - "tests/cross_context/test_kan217_*.py"
   - "tests/architecture/test_margin_never_in_rendered_document.py"
   - "frontend/apps/dms/src/modules/sales/components/DocumentSendDialog*"
+  - "frontend/apps/dms/src/modules/sales/components/SalesDocumentsSection*"
+  - "frontend/apps/dms/src/modules/sales/components/SalesVersionsSection*"
 ---
 <!-- Maintainer note. ADR-047, ADR-051, ADR-063, ADR-204; Dealer Administration D-A-41, FR-A-51–54.
 Split out of sales.md by KAN-800 (2026-11-25) for the scenario budget (KAN-743's precedent).
@@ -56,4 +58,5 @@ Last verified against main@e3ef324 (2026-12-21). -->
   the vehicle snapshot, the pricing build-up, the trade-in and a contract's legal texts as JSON, the actor and his name as they
   stood; a contract's signing writes its final row (`kind=confirmed`, no document). Editing a draft
   writes none. Append-only (ADR-276); no backfill of older generations. `GET /v1/sales/{offers|contracts}/{id}/versions`,
-  newest first, 404 as the documents list; the detail's «Versionen» section compares one with the current deal.
+  newest first, 404 as the documents list; the detail's «Versionen» section compares one with the current deal
+  and names its «Dokument n» (`DocumentRead.version`, numbered apart: a signing takes a version and prints nothing; KAN-1330).

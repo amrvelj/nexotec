@@ -180,7 +180,8 @@ class ContractRead(CamelModel):
 
 
 class ContractCancelRequest(CamelModel):
-    reason: str
+    # KAN-1330: as long as `cancelled_reason` holds.
+    reason: str = Field(max_length=500)
 
 
 class PlateMoveAnswer(CamelModel):

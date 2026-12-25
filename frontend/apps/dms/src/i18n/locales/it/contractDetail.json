@@ -39,6 +39,15 @@
     "requestInvoiceDisabledLegacy": "Vendita ripresa dal vecchio sistema — già fatturata lì.",
     "reopen": "Riapri"
   },
+  "missing": {
+    "title": "Ancora da sistemare prima della conferma",
+    "buyer": "Acquirente",
+    "doNotContact": "L’acquirente è contrassegnato come «non contattare»",
+    "address": "Indirizzo di domicilio dell’acquirente",
+    "vehicle": "Veicolo",
+    "price": "Prezzo",
+    "terms": "Testi del contratto"
+  },
   "requestInvoice": {
     "title": "Richiedi fattura",
     "hint": "Con quale targa viene consegnato il veicolo? Viene registrata sul veicolo e si trova con la ricerca.",
@@ -63,7 +72,17 @@
     "margin": "Margine"
   },
   "financing": "Finanziamento",
-  "cancelReasonPrompt": "Motivo dell'annullamento:",
+  "cancelDialog": {
+    "title": "Annullare il contratto {{contractNumber}}?",
+    "whatPending": "Il contratto viene annullato. In seguito può essere riaperto.",
+    "whatSigned": "Il contratto firmato viene annullato. In seguito non può più essere riaperto.",
+    "whatReservation": "La prenotazione del veicolo viene annullata.",
+    "whatValuationFreed": "La valutazione del veicolo in permuta torna disponibile.",
+    "whatValuationUsed": "La valutazione del veicolo in permuta resta utilizzata.",
+    "reason": "Motivo",
+    "reasonRequired": "Indichi un motivo.",
+    "submit": "Annulla contratto"
+  },
   "edit": {
     "title": "Completa il contratto",
     "hint": "Finché il contratto non è confermato, il contatto, il veicolo, la composizione del prezzo e la permuta possono essere completati o modificati qui. La conferma lo congela.",

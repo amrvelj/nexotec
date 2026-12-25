@@ -118,4 +118,24 @@ describe('SalesVersionsSection (FR-S-13)', () => {
     await user.click(within(screen.getByTestId('sales-version-1')).getByRole('button', { name: t('salesDocuments.versions.compare'), hidden: true }))
     expect(screen.queryByTestId('compare-warranty')).toBeNull()
   })
+
+  it('says which document each version is, and that the signed one has none of its own (KAN-1330)', async () => {
+    const user = userEvent.setup()
+    installFakeBackend([
+      // Numbers run apart: the signing took version 2, so the second document is version 3.
+      { method: 'GET', match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [{ ...version(3, '34000.00') }, version(2, '34000.00', 'confirmed'), version(1, '34000.00')] }) },
+      { method: 'GET', match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [{ id: 'd3', version: 2 }, { id: 'd1', version: 1 }] }) },
+    ])
+    renderWithProviders(<SalesVersionsSection ownerType="contract" ownerId="k1" current={CURRENT} />)
+
+    expect(await screen.findByText(/Dokument 2/)).toBeInTheDocument()
+    expect(screen.getByTestId('sales-version-3')).toHaveTextContent('Version 3 · Dokument 2')
+    expect(screen.getByTestId('sales-version-2')).toHaveTextContent('Version 2 · unterzeichnet · ohne eigenes Dokument')
+    expect(screen.getByTestId('sales-version-1')).toHaveTextContent('Version 1 · Dokument 1')
+
+    // The note about the version's document is not said of a version that has none.
+    await user.click(within(screen.getByTestId('sales-version-2')).getByRole('button', { name: t('salesDocuments.versions.compare') }))
+    await screen.findByTestId('sales-version-compare')
+    expect(screen.queryByText(t('salesDocuments.versions.linesNote'))).toBeNull()
+  })
 })

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Group, Loader, Stack, Text, Title } from '@mantine/core'
@@ -30,6 +30,9 @@ import { HandoverSection } from '../components/contract-detail/HandoverSection'
 import { ContractTermsSection } from '../components/contract-detail/ContractTermsSection'
 import { contractTermsBlocked, useContractTerms } from '../components/contract-detail/useContractTerms'
 import { ConfirmContractDialog, type ConfirmContractBody } from '../components/contract-detail/ConfirmContractDialog'
+import { CancelContractDialog } from '../components/contract-detail/CancelContractDialog'
+import { ContractMissingLine, type ContractMissingItem } from '../components/contract-detail/ContractMissingLine'
+import { goToDealPart } from '../components/deal-workspace/goToDealPart'
 import { DealOwnerSelect } from '../components/deal-workspace/DealOwnerSelect'
 import { DealLeasingContainer } from '../components/deal-workspace/DealLeasingContainer'
 import { InventoryNumberLink } from '../components/deal-workspace/InventoryNumberLink'
@@ -84,9 +87,9 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   // KAN-1563: «Vertrag bestätigen» asks once, in a dialog, before it signs.
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false)
   const [cancelError, setCancelError] = useState<string | null>(null)
-  // A failed cancel keeps its reason: the next prompt offers it again, and
-  // sent unchanged it is the same request under the same key.
-  const [unsentCancelReason, setUnsentCancelReason] = useState<string | null>(null)
+  // KAN-1330: «Stornieren …» asks in a dialog what it undoes and why. A failed cancel keeps its
+  // reason there; sent unchanged it is the same request under the same key.
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false)
   // KAN-266 — one key per kind: a confirm retried after a lost response
   // gets its success replayed instead of a version conflict. Each success
   // renews its kind's key.
@@ -100,6 +103,9 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   const [pricingUnsaved, setPricingUnsaved] = useState(false)
   // KAN-943 — a leasing figure waiting out its debounce holds it too.
   const [leasingUnsaved, setLeasingUnsaved] = useState(false)
+  // KAN-1330: the cards a «still open» link goes to, looked up in this contract alone (another
+  // may lie under it as an overlay, ADR-059).
+  const pageRef = useRef<HTMLDivElement>(null)
   const overlay = useOverlay()
   // KAN-928 — «Wieder öffnen» on a cancelled contract.
   const canWriteContracts = useCanWrite('sales_contracts')
@@ -276,13 +282,10 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
     return t('contractDetail.errors.cancelRefused.generic')
   }
 
-  const cancel = async () => {
+  const cancel = async (reason: string): Promise<boolean> => {
     const contract = contractQuery.data
-    if (!contract) return
-    const reason = window.prompt(t('contractDetail.cancelReasonPrompt'), unsentCancelReason ?? undefined)
-    if (!reason) return
+    if (!contract) return false
     setCancelError(null)
-    setUnsentCancelReason(reason)
     try {
       const path = `/sales/contracts/${id}/cancel`
       const body = { reason }
@@ -291,10 +294,11 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
         ...cancelKey.headers([path, body]),
       })
       cancelKey.renew()
-      setUnsentCancelReason(null)
       queryClient.setQueryData(['sales-contract', id], updated)
+      return true
     } catch (err) {
       setCancelError(cancelRefusalMessage(err))
+      return false
     }
   }
 
@@ -400,6 +404,22 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
     })
   }
 
+  // KAN-1330: everything that keeps «Vertrag bestätigen» back, said on the page at once, each with
+  // the way to settle it. The button's own reason names the first only; a save on its way is no gap.
+  const goTo = (part: string) => () =>
+    goToDealPart(pageRef.current?.querySelector<HTMLElement>(`[data-contract-part="${part}"]`))
+  const missingItems: ContractMissingItem[] = !isPending
+    ? []
+    : [
+        ...(hasNoBuyer ? [{ id: 'buyer', onGo: goTo('contact') } as const] : []),
+        ...(buyerDoNotContact ? [{ id: 'doNotContact', onGo: goTo('contact') } as const] : []),
+        ...(buyerMissingAddress ? [{ id: 'address', onGo: openContactOverlay } as const] : []),
+        // Priced without inputs, it has no vehicle card and the server takes no car: named, no link.
+        ...(contract.vehicleSource == null ? [{ id: 'vehicle', onGo: pricedWithoutInputs ? undefined : goTo('vehicle') } as const] : []),
+        ...(contract.grossPrice == null ? [{ id: 'price', onGo: goTo('pricing') } as const] : []),
+        ...(termsBlocked ? [{ id: 'terms', onGo: goTo('terms') } as const] : []),
+      ]
+
   // KAN-405: «Übernehmen» — the deal's one definition, shared with the Sales
   // list's row menu (ADR-061); sent through this page's save queue.
   const takeOverAction = buildDealTakeOverAction(t, { entityType: 'contract', ...contract }, currentUserId, () => {
@@ -425,7 +445,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       {
         label: t('contractDetail.actions.cancel'),
         icon: <Ban size={16} />,
-        onClick: cancel,
+        onClick: () => setCancelDialogOpen(true),
         // KAN-147 — a sale migrated from the legacy system is history; the
         // backend refuses its cancellation (409 legacy_sale).
         disabled: isTerminal || contract.isLegacy,
@@ -439,7 +459,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <div ref={pageRef} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {confirmError && (
         <Alert color="red" title={t('contractDetail.errors.confirmRefused.title')} withCloseButton closeButtonLabel={t('common.dismiss')} onClose={() => setConfirmError(null)}>
           {confirmError}
@@ -503,6 +523,8 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
         overflowActions={overflowActions}
       />
 
+      <ContractMissingLine items={missingItems} />
+
       <StatRow
         stats={[
           { label: t('contractDetail.stats.grossPrice'), value: contract.grossPrice != null ? formatCurrencyChf(Number(contract.grossPrice)) : '—' },
@@ -550,7 +572,9 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
             </Alert>
           )}
           {ownerSelect}
-          <DealContactContainer ownerType="contract" deal={contract} patch={patchContract} onOpenContact={openContactOverlay} />
+          <div data-contract-part="contact" tabIndex={-1}>
+            <DealContactContainer ownerType="contract" deal={contract} patch={patchContract} onOpenContact={openContactOverlay} />
+          </div>
         </Stack>
       )}
 
@@ -581,9 +605,15 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
             </Alert>
           )}
           {ownerSelect}
-          <DealContactContainer ownerType="contract" deal={contract} patch={patchContract} onOpenContact={openContactOverlay} />
-          <DealVehicleContainer {...containerProps} onOpenStockItem={openStockItemOverlay} />
-          <DealPricingContainer {...containerProps} onOpenStockItem={openStockItemOverlay} onUnsavedChange={setPricingUnsaved} />
+          <div data-contract-part="contact" tabIndex={-1}>
+            <DealContactContainer ownerType="contract" deal={contract} patch={patchContract} onOpenContact={openContactOverlay} />
+          </div>
+          <div data-contract-part="vehicle" tabIndex={-1}>
+            <DealVehicleContainer {...containerProps} onOpenStockItem={openStockItemOverlay} />
+          </div>
+          <div data-contract-part="pricing" tabIndex={-1}>
+            <DealPricingContainer {...containerProps} onOpenStockItem={openStockItemOverlay} onUnsavedChange={setPricingUnsaved} />
+          </div>
           <DealTradeInContainer {...containerProps} />
           {/* KAN-943 — the offer's leasing figures, edited here while pending. */}
           <DealLeasingContainer deal={contract} patch={patchContract} onUnsavedChange={setLeasingUnsaved} />
@@ -608,6 +638,8 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       <SalesVersionsSection ownerType="contract" ownerId={id} current={contract} currentTerms={termsQuery.data?.terms} />
 
       <ConfirmContractDialog opened={confirmDialogOpen} onClose={() => setConfirmDialogOpen(false)} onConfirm={confirm} />
+      {/* Keyed: another contract's dialog starts without this one's reason. */}
+      <CancelContractDialog key={id} contract={contract} opened={cancelDialogOpen} onClose={() => setCancelDialogOpen(false)} onCancelContract={cancel} />
       <RequestInvoiceDialog opened={invoiceDialogOpen} onClose={() => setInvoiceDialogOpen(false)} onRequest={requestInvoice} />
     </div>
   )

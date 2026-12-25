@@ -14,6 +14,7 @@ import {
   useDealContact,
 } from '../components/deal-workspace/DealWorkspaceContainers'
 import { DealOwnerSelect } from '../components/deal-workspace/DealOwnerSelect'
+import { goToDealPart } from '../components/deal-workspace/goToDealPart'
 import { buildDealRowActions, useCancelOffer, useCreateContractRowMenu, useTakeOverDeal } from '../components/dealRowMenu'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { LockedWhile } from '../components/deal-workspace/LockedWhile'
@@ -268,11 +269,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   const goToPart = (part: string | null) => {
     if (!part) return
     if (part === heldPart && focusHeldFigure(part)) return
-    const element = document.querySelector<HTMLElement>(`[data-offer-part="${part}"]`)
-    if (!element) return
-    element.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
-    const focusable = element.querySelector<HTMLElement>('input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])')
-    ;(focusable ?? element).focus({ preventScroll: true })
+    goToDealPart(document.querySelector<HTMLElement>(`[data-offer-part="${part}"]`))
   }
   // ADR-378 (1): the way out. The draft is saved as it is typed and is found again from its
   // contact, so it is «Später weitermachen»: back where the user came from (the Sales list when

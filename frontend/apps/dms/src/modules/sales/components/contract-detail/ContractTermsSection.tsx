@@ -37,7 +37,7 @@ export function ContractTermsSection({ query, isPending, canWrite, onPick }: Con
     (choice.titles as Record<string, string | undefined>)[i18n.language] ?? Object.values(choice.titles)[0] ?? choice.code
 
   return (
-    <Card withBorder radius="md" padding="lg" component="section" aria-label={t('contractDetail.terms.title')}>
+    <Card withBorder radius="md" padding="lg" component="section" aria-label={t('contractDetail.terms.title')} data-contract-part="terms" tabIndex={-1}>
       <Group gap="sm" mb="xs">
         <ScrollText size={20} />
         <Text component="h3" fw={600} fz="lg" m={0}>

@@ -3,6 +3,7 @@ paths:
   - "frontend/apps/dms/src/modules/sales/pages/ContractDetailPage*"
   - "frontend/apps/dms/src/modules/sales/components/contract-detail/**"
   - "frontend/apps/dms/src/modules/sales/test/confirmContract.ts"
+  - "frontend/apps/dms/src/modules/sales/test/cancelContract.ts"
 ---
 <!-- Maintainer note. PRD-Sales v2 (FR-S-11), ADR-061, ADR-408. Split out of sales-screens.md by KAN-1563
 (2026-12-25): the rules only the contract page's own files need; sales-screens.md loads beside this file
@@ -22,3 +23,8 @@ for them. Last verified against main@6df7f04 (2026-12-25). -->
 - **«Vertrag bestätigen» asks once** (`ConfirmContractDialog`; KAN-1563, Anto 24.12.2026, A; FR-S-11):
   what it does (signed, frozen, the car reserved), «Unterzeichnet am: heute» shown and never
   editable, the delivery day optional (it fills «Übergabe»). A signed contract shows «Unterzeichnet am».
+- **«Stornieren …» asks in a dialog** (`CancelContractDialog`; KAN-1330, FR-S-11): the reason, and only what this contract
+  undoes: a reserved car (`reservationId`, or a signed configured car, whose reservation is Stock's), an unsigned
+  contract's trade-in valuation. A refusal stands on the page and the dialog keeps the reason under its key.
+- **What holds «Vertrag bestätigen» back stands under the header** (`ContractMissingLine`; KAN-1330), all of it, each item a
+  link to its card (`data-contract-part`) or to the buyer's record. A record page: no process bar (ADR-378).
