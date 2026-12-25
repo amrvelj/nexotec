@@ -71,6 +71,28 @@ describe("InlineEditField — opened by keyboard (KAN-1113)", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Kilometerstand bearbeiten" })).toHaveFocus());
   });
 
+  it("saves the next edit after one ended with Esc: with Enter, and by moving away", async () => {
+    const { onSave } = field();
+    const user = userEvent.setup();
+    const open = () => user.click(screen.getByRole("button", { name: "Kilometerstand bearbeiten" }));
+    const type = async (text: string) => {
+      await user.clear(screen.getByRole("textbox"));
+      await user.type(screen.getByRole("textbox"), text);
+    };
+    await open();
+    await type("1{Escape}");
+    await open();
+    await type("13000{Enter}");
+    expect(vi.mocked(onSave).mock.calls).toEqual([["13000"]]);
+
+    await open();
+    await user.keyboard("{Escape}");
+    await open();
+    await type("14000");
+    await user.click(screen.getByRole("button", { name: "before" }));
+    expect(vi.mocked(onSave).mock.calls).toEqual([["13000"], ["14000"]]);
+  });
+
   it("takes no focus and is no button when it cannot be edited", async () => {
     field({ disabled: true });
     expect(screen.queryByRole("button", { name: "Kilometerstand bearbeiten" })).toBeNull();
