@@ -40,7 +40,4 @@ vehicle-configurator.md by KAN-615 (2026-11-13). Last verified against main@e3ef
   ADR-250; `vehicle-configurator-record-writers.md`). A bought stock car's VIN is
   corrected through Stock's «VIN korrigieren», never by the PATCH (`inventory-vin-correction.md`).
 - **One card shows a configuration** (KAN-10, `configurationHosts.test.ts`): every host renders `HostConfigurationCard`.
-  The one other drawing is `ConfigurationPaidExtras` (KAN-1265 PR 9b, ADR-417): the read's `priceLines`, what a `build`
-  configuration costs on top of its variant by the rule a host's snapshot itemises (`configuration_host.price_lines`),
-  a list the host puts in a card of its own — also in the stock purchase's «Konfiguration prüfen» (KAN-1265 PR 11), which
-  adds the exterior colour when no price line carries it and names the options a save added or dropped, never a card.
+  The one other drawing, `ConfigurationPaidExtras`: `vehicle-configurator-paid-extras.md`.
