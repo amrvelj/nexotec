@@ -65,6 +65,7 @@ from app.aftersales.services import (
     stays,
     vin_arrival,
     vin_correction,
+    vin_correction_car,
     work_ends,
     workshop_status,
 )
@@ -472,9 +473,11 @@ def get_vin_correction(
     """KAN-935: what «VIN korrigieren» opens with — the VIN the car carries now and the other orders the
     correction reaches, by order number, the list `shownOrderIds` sends back."""
 
-    scope = vin_correction.correction_scope(db, tenant_id=principal.tenant_id, order_id=order_id)
+    scope = vin_correction_car.correction_scope(db, tenant_id=principal.tenant_id, order_id=order_id)
     return VinCorrectionRead(
-        vin=scope.vin, orders=[VinCorrectionOrderRead(**dataclasses.asdict(other)) for other in scope.orders]
+        vin=scope.vin,
+        plate=scope.plate,
+        orders=[VinCorrectionOrderRead(**dataclasses.asdict(other)) for other in scope.orders],
     )
 
 

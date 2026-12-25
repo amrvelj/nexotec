@@ -4,7 +4,7 @@ import { api } from '../../../../api/client'
 import type { ServiceOrderRead, VinCorrectionRead } from '../../../../api/types'
 
 /**
- * KAN-935: what «VIN korrigieren» reaches — the VIN the car carries now and the other orders. An order
+ * KAN-935: what «VIN korrigieren» reaches — the VIN the car carries now, its plate and the other orders. An order
  * that names the car the VIN was entered on always follows; of the further ones its stays held, the desk
  * says which are this car's, starting from the server's proposal — orders naming one other typed car
  * (`vehicleConfigurationId`) together, as the server takes them. `following` and `shown` are what the
@@ -49,5 +49,5 @@ export function useVinCorrectionOrders(order: ServiceOrderRead, enabled: boolean
     setTurned(new Set())
     void query.refetch()
   }
-  return { query, vin: listed?.vin ?? null, following, shown, toggle, reread }
+  return { query, vin: listed?.vin ?? null, plate: listed?.plate ?? null, following, shown, toggle, reread }
 }

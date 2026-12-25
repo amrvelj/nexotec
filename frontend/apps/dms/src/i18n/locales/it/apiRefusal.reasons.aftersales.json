@@ -119,6 +119,7 @@
   "service_order_vin_not_entered_here": "Questo veicolo è stato scelto tra i veicoli; su questo ordine non è stato inserito alcun VIN da correggere.",
   "service_order_vin_correction_car_not_here": "Il veicolo non è in officina. Il suo VIN si corregge finché è in officina.",
   "service_order_vin_correction_orders_together": "Gli ordini {{orderNumbers}} riguardano un solo veicolo. Li spunti tutti o nessuno.",
+  "service_order_vin_correction_other_make": "Un numero di telaio identifica un veicolo solo insieme alla sua marca, e per l'ordine {{orderNumbers}} è inserita un'altra marca. Uniformi la marca o tolga la spunta.",
   "service_order_vin_correction_ready_for_billing": "Il VIN non può essere corretto: l'ordine {{orderNumbers}} è pronto per la fatturazione. Annulli prima «Pronto per la fatturazione».",
   "service_stay_payment_not_recorded": "Il destinatario della fattura ha un blocco del credito: il veicolo parte solo quando il pagamento è registrato. Inserisca l'importo e il modo di pagamento.",
   "service_stay_payment_not_asked": "Questa consegna non ha un blocco del credito: qui non si registra alcun pagamento.",

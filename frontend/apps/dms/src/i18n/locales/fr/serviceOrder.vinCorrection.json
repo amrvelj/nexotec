@@ -10,6 +10,7 @@
   "reason": "Motif",
   "reasonMissing": "Veuillez indiquer un motif.",
   "failed": "Le VIN n'a pas pu être corrigé.",
+  "refusedFor": "Cela concerne le véhicule de l'ordre {{orderNumbers}}. Non coché, l'ordre reste au véhicule portant le VIN actuel.",
   "orders": {
     "loading": "Chargement des ordres",
     "loadError": "Les autres ordres de ce véhicule n'ont pas pu être chargés.",

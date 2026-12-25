@@ -10,6 +10,7 @@
   "reason": "Motivo",
   "reasonMissing": "Indichi un motivo.",
   "failed": "Non è stato possibile correggere il VIN.",
+  "refusedFor": "Riguarda il veicolo dell'ordine {{orderNumbers}}. Senza spunta l'ordine resta al veicolo con il VIN attuale.",
   "orders": {
     "loading": "Caricamento degli ordini",
     "loadError": "Non è stato possibile caricare gli altri ordini di questo veicolo.",

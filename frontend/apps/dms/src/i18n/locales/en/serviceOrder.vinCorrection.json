@@ -10,6 +10,7 @@
   "reason": "Reason",
   "reasonMissing": "Please give a reason.",
   "failed": "The VIN could not be corrected.",
+  "refusedFor": "This is about the car of order {{orderNumbers}}. Unticked, the order stays with the car with the current VIN.",
   "orders": {
     "loading": "Loading the orders",
     "loadError": "The other orders of this car could not be loaded.",

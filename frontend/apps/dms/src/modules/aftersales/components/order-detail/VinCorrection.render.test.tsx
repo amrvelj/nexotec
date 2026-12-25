@@ -59,10 +59,11 @@ const ENTERED = order({
 
 const SCOPE: VinCorrectionRead = {
   vin: WRONG,
+  plate: 'ZH 111 111',
   orders: [
-    { id: 'order-2', orderNumber: 'SA-2026-00002', state: 'draft', contactLabel: 'Laura Bernasconi', orderDate: '2026-12-10', vehicleConfigurationId: 'config-1', alwaysFollows: true, proposed: true },
-    { id: 'order-3', orderNumber: 'SA-2026-00003', state: 'accepted', contactLabel: 'Reto Wyss', orderDate: '2026-12-10', vehicleConfigurationId: null, alwaysFollows: false, proposed: true },
-    { id: 'order-4', orderNumber: 'SA-2026-00004', state: 'accepted', contactLabel: 'Sina Keller', orderDate: '2026-12-02', vehicleConfigurationId: null, alwaysFollows: false, proposed: false },
+    { id: 'order-2', orderNumber: 'SA-2026-00002', state: 'draft', contactLabel: 'Laura Bernasconi', orderDate: '2026-12-10', vehicleConfigurationId: 'config-1', plate: 'ZH 111 111', alwaysFollows: true, proposed: true },
+    { id: 'order-3', orderNumber: 'SA-2026-00003', state: 'accepted', contactLabel: 'Reto Wyss', orderDate: '2026-12-10', vehicleConfigurationId: null, plate: null, alwaysFollows: false, proposed: true },
+    { id: 'order-4', orderNumber: 'SA-2026-00004', state: 'accepted', contactLabel: 'Sina Keller', orderDate: '2026-12-02', vehicleConfigurationId: null, plate: null, alwaysFollows: false, proposed: false },
   ],
 }
 
@@ -175,6 +176,33 @@ describe('«VIN korrigieren» on the overview (KAN-935)', () => {
     await user.click(submit(dialog))
     await waitFor(() => expect(backend.callsTo(PATH, 'POST')).toHaveLength(1))
     expect(backend.callsTo(PATH, 'POST')[0].body).toMatchObject({ alsoOrderIds: ['order-2', 'order-3', 'order-5'] })
+  })
+
+  it('shows the plate each car was typed with, and says whose car a refusal is about', async () => {
+    const [follows, since, older] = SCOPE.orders
+    const theirs = { ...older, vehicleConfigurationId: 'config-2', plate: 'BE 222 222' }
+    install(ENTERED, [
+      { method: 'GET', match: PATH, handler: () => ({ ...SCOPE, orders: [follows, since, theirs] }) },
+      {
+        method: 'POST',
+        match: PATH,
+        handler: () => refused({ reason: 'chassis_number_requires_pre_1981_registration', carOfOrderNumbers: ['SA-2026-00004'] }),
+      },
+    ])
+    const user = userEvent.setup()
+    renderPage()
+    const dialog = await openDialog(user)
+    expect(within(dialog).getByTestId('vin-correction-current').parentElement).toHaveTextContent('ZH 111 111')
+    expect(within(dialog).getByTestId('vin-correction-follow')).toHaveTextContent('ZH 111 111')
+    const [chosen, other] = within(within(dialog).getByTestId('vin-correction-choose')).getAllByRole('checkbox')
+    expect(other).toHaveAccessibleName(expect.stringContaining('BE 222 222'))
+    expect(chosen).not.toHaveAccessibleName(expect.stringMatching(/ZH 111 111|BE 222 222/))
+
+    await user.type(field(dialog, 'serviceOrder.vinCorrection.newVin'), '1190441001')
+    await user.type(field(dialog, 'serviceOrder.vinCorrection.reason'), 'Zahlendreher')
+    await user.click(submit(dialog))
+    expect(await within(dialog).findByText(t('common.chassisNumberNeedsPre1981'))).toBeInTheDocument()
+    expect(within(dialog).getByText(t('serviceOrder.vinCorrection.refusedFor', { orderNumbers: 'SA-2026-00004' }))).toBeInTheDocument()
   })
 
   it('says a refusal in the user language, the orders it names among it, and stays open', async () => {

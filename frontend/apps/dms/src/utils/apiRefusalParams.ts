@@ -64,6 +64,7 @@ export const REASON_PARAMS: Record<string, (details: Details, t: TFunction) => R
   // KAN-935: the orders that keep a VIN from being corrected; the VIN a correction left unfinished.
   service_order_vin_correction_ready_for_billing: (d) => ({ orderNumbers: orderNumbersText(d.orderNumbers) }),
   service_order_vin_correction_orders_together: (d) => ({ orderNumbers: orderNumbersText(d.orderNumbers) }),
+  service_order_vin_correction_other_make: (d) => ({ orderNumbers: orderNumbersText(d.orderNumbers) }),
   configuration_vin_correction_unfinished: (d) => ({ vin: String(d.vin ?? '—') }),
   // KAN-811: the people clocked on the job, named before a change (ruling 49, check 6).
   service_order_job_clocked_confirm: (d) => ({

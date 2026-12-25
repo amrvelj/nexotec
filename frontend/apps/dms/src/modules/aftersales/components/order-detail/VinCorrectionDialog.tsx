@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Group, Stack, Text, TextInput, Textarea } from '@mantine/core'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { FormDialog } from '@nexotec/ui-kit'
+import { Badge, FormDialog } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../../api/client'
 import type { ServiceOrderRead, VinCorrectionCreate } from '../../../../api/types'
 import { useFieldHint } from '../../../../hooks/useFieldHint'
@@ -15,14 +15,20 @@ import { useVinCorrectionOrders } from './useVinCorrectionOrders'
 /** The API's limit on the reason (`VinCorrectionCreate.reason`). */
 const REASON_MAX = 500
 
+/** The orders of a further car Vehicle refused the VIN for: the sentence alone would read as this order's. */
+function carOfOrderNumbers(error: unknown): string | null {
+  const numbers = error instanceof ApiError ? error.details?.carOfOrderNumbers : null
+  return Array.isArray(numbers) && numbers.length > 0 ? numbers.map(String).join(', ') : null
+}
+
 /**
  * KAN-935 (ruling 234) «VIN korrigieren» on the overview: a VIN entered wrongly on the order is
  * corrected, and the orders, the stay, the planner bookings and the mileages follow to the car with the
  * new VIN (`POST /service-orders/{id}/vin-correction`; If-Match; an Idempotency-Key per opening). The
  * dialog says what moves before it is sent and lists the car's other orders, the list on screen going
- * with the request, as `VinEntryDialog` does. The reason is required: it is audited on every order. The
- * server judges the VIN; the dialog only says an empty field, a shape no VIN or chassis number has, or
- * the VIN the car has already.
+ * with the request, as `VinEntryDialog` does; the plate each car was typed with tells the desk whose an
+ * order is. The reason is required: it is audited on every order. The server judges the VIN; the dialog
+ * only says an empty field, a shape no VIN or chassis number has, or the VIN the car has already.
  */
 export function VinCorrectionDialog({
   opened,
@@ -49,6 +55,7 @@ export function VinCorrectionDialog({
   const orders = useVinCorrectionOrders(order, opened)
   // KAN-266: a retried submit replays the first answer instead of a second correction.
   const idempotency = useIdempotencyKey()
+  const refusedFor = carOfOrderNumbers(error)
 
   useEffect(() => {
     if (opened) {
@@ -134,6 +141,7 @@ export function VinCorrectionDialog({
           <Text size="sm" ff="monospace" data-testid="vin-correction-current">
             {orders.vin ?? '—'}
           </Text>
+          {orders.plate && <Badge tone="slate">{orders.plate}</Badge>}
         </Group>
         <TextInput
           {...hint(t('serviceOrder.vinCorrection.newVin'), t('serviceOrder.vin.fieldHint'))}
@@ -174,6 +182,7 @@ export function VinCorrectionDialog({
           <RefusalAlert
             error={error}
             fallbackKey="serviceOrder.vinCorrection.failed"
+            note={refusedFor ? t('serviceOrder.vinCorrection.refusedFor', { orderNumbers: refusedFor }) : undefined}
             onReload={() => {
               onReload()
               onClose()
