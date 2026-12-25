@@ -67,6 +67,7 @@ A-RULE-3). Cut from platform.md by KAN-614 (2026-11-10). Last verified against m
   `sales_document.location_id` at generation; none prints for the seat (Anto, KAN-717).
 - The header logo is the site's, else the primary branding asset, while `document_header` is on.
   A `SignatureBlock` freezes the signer's user id; the image is read at render time (Q2 A).
+  No page break falls inside a boxed block or between two signature blocks (KAN-1329).
   `render_document(watermark=DRAFT)` prints the draft mark only while the template has it on.
 - The preview (`GET …/document-template/preview?document=offer|invoice&location=`) goes through
   `render_document` with «MUSTER»; only `document_templates` writers may call it (it prints the IBAN).

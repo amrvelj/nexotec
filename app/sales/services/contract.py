@@ -31,6 +31,7 @@ from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.models.version import VersionKind
 from app.sales.schemas.contract import ContractUpdate
 from app.sales.services import ownership
+from app.sales.services.car_facts import bring_car_facts_up_to_date
 from app.sales.services.configuration_reference import publish_held_configurations
 from app.sales.services.contact_attach_lock import lock_contact_for_attach
 from app.sales.services.contract_compensation import ConfirmationIds, compensate_confirmation
@@ -684,6 +685,9 @@ def confirm_contract(
         reservation_id = uuid.UUID(result["reservationId"])
 
     try:
+        # KAN-1329: what is signed names the car as it is known now (a VIN that arrived since the
+        # freeze); snapshot keys only, no price.
+        bring_car_facts_up_to_date(db, deal=contract)
         contract.status = ContractStatus.CONFIRMED
         contract.signed_at = utcnow()
         contract.reservation_id = reservation_id

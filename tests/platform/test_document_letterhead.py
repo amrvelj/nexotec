@@ -23,6 +23,7 @@ from app.platform.documents.schemas.document_content import (
     ContentDefinition,
     DocumentLine,
     DocumentWatermark,
+    KeyValueBlock,
     KeyValueRow,
     LineItemsBlock,
     ParagraphBlock,
@@ -447,3 +448,52 @@ def test_a_location_prints_its_own_logo_else_the_betriebs(db_session, tmp_path):
     assert site_logo in compose(site.id) and betrieb_logo not in compose(site.id)
     assert betrieb_logo in compose(plain_site.id)
     assert betrieb_logo in compose(None)
+
+
+def test_a_signature_never_prints_on_another_page_than_its_place_and_date(db_session):
+    """KAN-1329: a Kaufvertrag's «Ort, Datum» lines and the signature lines under them are two
+    blocks; a page break falls before both or after both, however long the document."""
+
+    dealership = _make_dealership(db_session)
+    broken_between_pages = 0
+    for paragraphs in range(4, 24):
+        content = _content(
+            blocks=[
+                *[ParagraphBlock(text=f"Zeile {n}") for n in range(paragraphs)],
+                SignatureBlock(labels=["Ort, Datum", "Ort, Datum"]),
+                SignatureBlock(labels=["Käufer", "Verkäufer"]),
+            ]
+        )
+        html_out = compose_document_html(
+            db_session, dealership_id=dealership.id, correspondence_language=SwissLanguage.DE, content=content
+        )
+        pages = [_page_text(page) for page in layout_document(html_out).pages]
+        (dated,) = [n for n, text in enumerate(pages) if "Ort, Datum" in text]
+        (signed,) = [n for n, text in enumerate(pages) if "Verkäufer" in text]
+        assert dated == signed, f"{paragraphs} paragraphs"
+        broken_between_pages += dated > 0
+    assert 0 < broken_between_pages  # the range covers documents that run onto a second page
+
+
+def test_a_boxed_block_never_breaks_across_two_pages(db_session):
+    """KAN-1329: the leasing figures stay under their heading, in one box."""
+
+    dealership = _make_dealership(db_session)
+    moved = 0
+    for paragraphs in range(4, 24):
+        rows = [KeyValueRow(label=f"Angabe {n}", value=str(n)) for n in range(1, 5)]
+        content = _content(
+            blocks=[
+                *[ParagraphBlock(text=f"Zeile {n}") for n in range(paragraphs)],
+                KeyValueBlock(heading="Leasing", boxed=True, rows=rows),
+            ]
+        )
+        html_out = compose_document_html(
+            db_session, dealership_id=dealership.id, correspondence_language=SwissLanguage.DE, content=content
+        )
+        pages = [_page_text(page) for page in layout_document(html_out).pages]
+        (first,) = [n for n, text in enumerate(pages) if "Leasing" in text]
+        (last,) = [n for n, text in enumerate(pages) if "Angabe 4" in text]
+        assert first == last, f"{paragraphs} paragraphs"
+        moved += first > 0
+    assert 0 < moved

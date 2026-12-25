@@ -28,6 +28,13 @@ Last verified against main@e3ef324 (2026-12-21). -->
   `platform.public.render_standard_text` with Sales' facts; a token Sales cannot fill fails the
   generation before anything is written. Sales holds no text column (ADR-051,
   `platform-documents.md`).
+- **What offer and Kaufvertrag print alike** (KAN-1329, ADR-NEW-1329): the car's facts (VIN, Stammnummer, first
+  registration, mileage, colour, condition, chosen options) from the `vehicle_snapshot`, the buyer's domicile
+  (`contact.public.domicile_address`, D-20), the trade-in car, the leasing figures (`financing_of`), each accessory by
+  name, the Swiss day. One «Fahrzeugpreis» where the car has one price; «Grundpreis» and «Listenpreis» only where
+  they differ. An option prints once: in the price lines, or under «Ausstattung». `services/car_facts.py` completes an
+  unsigned deal's snapshot at each print and at signing: VIN, Stammnummer and first registration follow the car;
+  mileage, colour and options wait for «Aktualisieren» (ADR-115). No version bump; a missing snapshot stays missing.
 - **Sending a document** (KAN-217, ADR-204): `POST /v1/sales/documents/{id}/send`
   (`services/message_send.py`) takes Contacts' recipient and verdict (`contact.public.message_recipient`;
   a refusal is 409 `recipient_refused`, nothing sent), the library's text in the contact's language

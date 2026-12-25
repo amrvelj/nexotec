@@ -154,7 +154,7 @@ body {{ font-family: {_FONT_FAMILY}; font-size: 13px; color: {_SLATE_9}; margin:
 .doc-meta-row span {{ color: {_SLATE_5}; min-width: 28mm; }}
 .doc-title {{ font-size: 19px; font-weight: 700; letter-spacing: -0.3px; margin: 0 0 20px; }}
 .doc-kv {{ margin-bottom: 20px; }}
-.doc-kv.boxed {{ border: 1px solid {_SLATE_2}; border-radius: {_RADIUS_MD}; padding: 12px 14px; }}
+.doc-kv.boxed {{ page-break-inside: avoid; border: 1px solid {_SLATE_2}; border-radius: {_RADIUS_MD}; padding: 12px 14px; }}
 .doc-kv-heading {{ font-weight: 700; margin-bottom: 6px; }}
 .doc-kv-row {{ display: flex; justify-content: space-between; gap: 8px; font-size: 12px; padding: 2px 0; }}
 .doc-kv-row span {{ color: {_SLATE_5}; }}
@@ -170,6 +170,7 @@ body {{ font-family: {_FONT_FAMILY}; font-size: 13px; color: {_SLATE_9}; margin:
 .doc-line.grand {{ font-size: 16px; border-bottom: 3px double {_SLATE_9}; }}
 .doc-line .amount {{ font-family: {_FONT_FAMILY_MONO}; font-size: 12.5px; text-align: right; }}
 .doc-sign {{ display: flex; gap: 40px; margin-top: 40px; page-break-inside: avoid; }}
+.doc-sign + .doc-sign {{ page-break-before: avoid; }}
 .doc-sign > div {{ flex: 1; }}
 .doc-sign-image {{ height: 18mm; display: flex; align-items: flex-end; }}
 .doc-sign-image img {{ max-height: 18mm; max-width: 60mm; }}

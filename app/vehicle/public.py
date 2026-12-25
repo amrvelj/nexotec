@@ -36,6 +36,8 @@ from app.vehicle.services.configuration_vin_arrival import (
     find_record_for_configuration_vin as _find_record_for_configuration_vin,
 )
 from app.vehicle.services.data_export import VehicleExporter
+from app.vehicle.services.document_car_facts import CarEquipment, DocumentCarFacts
+from app.vehicle.services.document_car_facts import document_car_facts as _document_car_facts
 from app.vehicle.services.host_configuration import BUILD as CONFIGURATION_MODE_BUILD
 from app.vehicle.services.host_configuration import RECORD as CONFIGURATION_MODE_RECORD
 from app.vehicle.services.host_configuration import (
@@ -489,6 +491,16 @@ def stock_list_facts(
     return _stock_list_facts(db, tenant_id=tenant_id, configuration_ids=configuration_ids, vehicle_ids=vehicle_ids)
 
 
+def document_car_facts(
+    db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.UUID | None, vehicle_id: uuid.UUID | None
+) -> DocumentCarFacts:
+    """KAN-1329: VIN, Stammnummer, first registration, mileage, colour and chosen options of one car,
+    for a sales document: from its vehicle record and its configuration (the caller's Betrieb's
+    only). Plain values (rule 3); a read."""
+
+    return _document_car_facts(db, tenant_id=tenant_id, configuration_id=configuration_id, vehicle_id=vehicle_id)
+
+
 def current_plate_for_billing_package(db: Session, *, group_id: uuid.UUID, vehicle_id: uuid.UUID) -> str | None:
     """KAN-964 (ADR-278 (4), ADR-327): the current plate of the one car a workshop order of the
     caller's Betrieb names, read when «Rechnungsbereit» makes the order's package — also after
@@ -721,6 +733,7 @@ __all__ = [
     "STOCK_HOLDING_CONSUMERS",
     "VEHICLE_MERGED_EVENT",
     "VIN_CORRECTED_EVENT",
+    "CarEquipment",
     "CarListFacts",
     "ConfigurationLabel",
     "ConfigurationListingFacts",
@@ -728,6 +741,7 @@ __all__ = [
     "ConfigurationPriceLine",
     "ConfigurationVinAssigned",
     "CorrectedVehicleVin",
+    "DocumentCarFacts",
     "HostConfiguration",
     "NoCatalogueVariantError",
     "PlateRecordingCheck",
@@ -759,6 +773,7 @@ __all__ = [
     "current_plate_for_billing_package",
     "current_plates",
     "discard_configuration_copy",
+    "document_car_facts",
     "find_merged_vehicle_ids",
     "find_vehicle_mdm_by_chassis_number",
     "find_vehicle_mdm_carrying_corrected_vin",

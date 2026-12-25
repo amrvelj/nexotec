@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.audit import record_audit_event
 from app.core.errors import ConflictError, NotFoundError
+from app.core.i18n import SwissLanguage
 from app.core.pagination import PageParams, build_page, paginate_query
 from app.platform.reference.models.reference_data import ReferenceList, ReferenceValue
 from app.platform.reference.schemas.reference_data import ReferenceValueCreate, ReferenceValueUpdate
@@ -56,6 +57,18 @@ def get_active_reference_value_codes(db: Session, list_code: str) -> set[str] | 
         )
     )
     return set(rows)
+
+
+def get_reference_value_label(db: Session, *, list_code: str, value_code: str, language: SwissLanguage) -> str | None:
+    """The label of one value in `language`, switched-off values included (a record that already
+    names one still reads), or None when the list or the value does not exist. KAN-1329: Sales prints
+    the country of a buyer who lives abroad with it. A SELECT only."""
+
+    return db.scalar(
+        select(getattr(ReferenceValue, f"label_{language.value}"))
+        .join(ReferenceList, ReferenceList.id == ReferenceValue.list_id)
+        .where(ReferenceList.list_code == list_code, ReferenceValue.value_code == value_code)
+    )
 
 
 def get_reference_value_or_404(db: Session, *, list_id: uuid.UUID, value_code: str) -> ReferenceValue:

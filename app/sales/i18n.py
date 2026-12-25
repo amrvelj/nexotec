@@ -1,6 +1,6 @@
 """The offer/contract PRINTED-DOCUMENT vocabulary (KAN-23, WP-8, ADR-044).
 
-ADR-044's tier decision, made explicit: these ~14 strings are UI chrome —
+ADR-044's tier decision, made explicit: these strings are UI chrome —
 fixed, identical for every dealership, never admin-editable — not
 canonical reference data (the `reference_list`/`reference_value` DB
 tables) and not per-dealership wording (the header note on
@@ -31,6 +31,25 @@ _STRINGS: dict[SwissLanguage, DocumentStrings] = {
         "contract.title": "Kaufvertrag {number}",
         "date": "Datum",
         "vehicle.heading": "Fahrzeug",
+        # KAN-1329: which car it is, in the words of the Stock and vehicle screens.
+        "vehicle.description": "Bezeichnung",
+        "vehicle.vin": "VIN",
+        "vehicle.stammnummer": "Stammnummer",
+        "vehicle.firstRegistration": "Erstinverkehrsetzung",
+        "vehicle.mileage": "Kilometerstand",
+        "vehicle.mileageValue": "{km} km",
+        "vehicle.exteriorColour": "Aussenfarbe",
+        "vehicle.condition": "Zustand",
+        "vehicle.equipment": "Ausstattung",
+        "vehicle.condition.new": "Neu",
+        "vehicle.condition.used": "Occasion",
+        "vehicle.condition.demo": "Vorführwagen",
+        "vehicle.condition.tagesz": "Tageszulassung",
+        # KAN-1329: the car taken in trade.
+        "tradeIn.heading": "Eintauschfahrzeug",
+        "tradeIn.description": "Bezeichnung",
+        "tradeIn.vin": "VIN",
+        "tradeIn.value": "Eintauschwert",
         # KAN-206: the signature lines' labels (Q2 A).
         "signature.buyer": "Käufer",
         "signature.placeAndDate": "Ort, Datum",
@@ -40,8 +59,10 @@ _STRINGS: dict[SwissLanguage, DocumentStrings] = {
         "signature.seller": "Verkäufer",
         "priceBuildUp.basePrice": "Grundpreis",
         "priceBuildUp.optionsTotal": "Optionen total",
+        "priceBuildUp.vehiclePrice": "Fahrzeugpreis",
         "priceBuildUp.listPrice": "Listenpreis",
         "priceBuildUp.accessoriesTotal": "Zubehör",
+        "priceBuildUp.accessoriesSubtotal": "Zubehör total",
         "priceBuildUp.discountAmount": "Rabatt",
         "priceBuildUp.grossPrice": "Verkaufspreis",
         "priceBuildUp.tradeInValue": "Eintauschfahrzeug",
@@ -49,7 +70,7 @@ _STRINGS: dict[SwissLanguage, DocumentStrings] = {
         # {rate} is the dealership's own dealer_settings.vat_rate,
         # formatted by the caller — never a second source of truth for it.
         "priceBuildUp.includedVat": "Enthaltene MWST ({rate}%)",
-        # KAN-943: the leasing figures, printed on a leasing contract only.
+        # KAN-943, KAN-1329: the leasing figures of a leasing contract or offer.
         "leasing.heading": "Leasing",
         "leasing.downPayment": "Anzahlung",
         "leasing.term": "Laufzeit",
@@ -62,6 +83,25 @@ _STRINGS: dict[SwissLanguage, DocumentStrings] = {
         "contract.title": "Contrat de vente {number}",
         "date": "Date",
         "vehicle.heading": "Véhicule",
+        # KAN-1329: which car it is, in the words of the Stock and vehicle screens.
+        "vehicle.description": "Désignation",
+        "vehicle.vin": "VIN",
+        "vehicle.stammnummer": "Numéro matricule",
+        "vehicle.firstRegistration": "1re mise en circulation",
+        "vehicle.mileage": "Kilométrage",
+        "vehicle.mileageValue": "{km} km",
+        "vehicle.exteriorColour": "Couleur extérieure",
+        "vehicle.condition": "État",
+        "vehicle.equipment": "Équipement",
+        "vehicle.condition.new": "Neuf",
+        "vehicle.condition.used": "Occasion",
+        "vehicle.condition.demo": "Véhicule de démonstration",
+        "vehicle.condition.tagesz": "Immatriculation journalière",
+        # KAN-1329: the car taken in trade.
+        "tradeIn.heading": "Véhicule de reprise",
+        "tradeIn.description": "Désignation",
+        "tradeIn.vin": "VIN",
+        "tradeIn.value": "Valeur de reprise",
         # KAN-206: the signature lines' labels (Q2 A).
         "signature.buyer": "Acheteur",
         "signature.placeAndDate": "Lieu, date",
@@ -71,14 +111,16 @@ _STRINGS: dict[SwissLanguage, DocumentStrings] = {
         "signature.seller": "Vendeur",
         "priceBuildUp.basePrice": "Prix de base",
         "priceBuildUp.optionsTotal": "Total des options",
+        "priceBuildUp.vehiclePrice": "Prix du véhicule",
         "priceBuildUp.listPrice": "Prix catalogue",
         "priceBuildUp.accessoriesTotal": "Accessoires",
+        "priceBuildUp.accessoriesSubtotal": "Total des accessoires",
         "priceBuildUp.discountAmount": "Remise",
         "priceBuildUp.grossPrice": "Prix de vente",
         "priceBuildUp.tradeInValue": "Véhicule de reprise",
         "priceBuildUp.payable": "Montant à payer",
         "priceBuildUp.includedVat": "TVA incluse ({rate}%)",
-        # KAN-943: the leasing figures, printed on a leasing contract only.
+        # KAN-943, KAN-1329: the leasing figures of a leasing contract or offer.
         "leasing.heading": "Leasing",
         "leasing.downPayment": "Acompte",
         "leasing.term": "Durée",
@@ -91,6 +133,25 @@ _STRINGS: dict[SwissLanguage, DocumentStrings] = {
         "contract.title": "Contratto di vendita {number}",
         "date": "Data",
         "vehicle.heading": "Veicolo",
+        # KAN-1329: which car it is, in the words of the Stock and vehicle screens.
+        "vehicle.description": "Denominazione",
+        "vehicle.vin": "VIN",
+        "vehicle.stammnummer": "Numero di matricola",
+        "vehicle.firstRegistration": "1a immatricolazione",
+        "vehicle.mileage": "Chilometraggio",
+        "vehicle.mileageValue": "{km} km",
+        "vehicle.exteriorColour": "Colore esterno",
+        "vehicle.condition": "Condizione",
+        "vehicle.equipment": "Dotazione",
+        "vehicle.condition.new": "Nuovo",
+        "vehicle.condition.used": "Occasione",
+        "vehicle.condition.demo": "Vettura dimostrativa",
+        "vehicle.condition.tagesz": "Immatricolazione giornaliera",
+        # KAN-1329: the car taken in trade.
+        "tradeIn.heading": "Veicolo permutato",
+        "tradeIn.description": "Denominazione",
+        "tradeIn.vin": "VIN",
+        "tradeIn.value": "Valore di permuta",
         # KAN-206: the signature lines' labels (Q2 A).
         "signature.buyer": "Acquirente",
         "signature.placeAndDate": "Luogo, data",
@@ -100,14 +161,16 @@ _STRINGS: dict[SwissLanguage, DocumentStrings] = {
         "signature.seller": "Venditore",
         "priceBuildUp.basePrice": "Prezzo base",
         "priceBuildUp.optionsTotal": "Totale opzioni",
+        "priceBuildUp.vehiclePrice": "Prezzo del veicolo",
         "priceBuildUp.listPrice": "Prezzo di listino",
         "priceBuildUp.accessoriesTotal": "Accessori",
+        "priceBuildUp.accessoriesSubtotal": "Totale accessori",
         "priceBuildUp.discountAmount": "Sconto",
         "priceBuildUp.grossPrice": "Prezzo di vendita",
         "priceBuildUp.tradeInValue": "Veicolo permutato",
         "priceBuildUp.payable": "Importo da pagare",
         "priceBuildUp.includedVat": "IVA inclusa ({rate}%)",
-        # KAN-943: the leasing figures, printed on a leasing contract only.
+        # KAN-943, KAN-1329: the leasing figures of a leasing contract or offer.
         "leasing.heading": "Leasing",
         "leasing.downPayment": "Acconto",
         "leasing.term": "Durata",
@@ -120,6 +183,25 @@ _STRINGS: dict[SwissLanguage, DocumentStrings] = {
         "contract.title": "Purchase contract {number}",
         "date": "Date",
         "vehicle.heading": "Vehicle",
+        # KAN-1329: which car it is, in the words of the Stock and vehicle screens.
+        "vehicle.description": "Description",
+        "vehicle.vin": "VIN",
+        "vehicle.stammnummer": "Stammnummer",
+        "vehicle.firstRegistration": "First registration",
+        "vehicle.mileage": "Mileage",
+        "vehicle.mileageValue": "{km} km",
+        "vehicle.exteriorColour": "Exterior colour",
+        "vehicle.condition": "Condition",
+        "vehicle.equipment": "Equipment",
+        "vehicle.condition.new": "New",
+        "vehicle.condition.used": "Used",
+        "vehicle.condition.demo": "Demo vehicle",
+        "vehicle.condition.tagesz": "Day registration",
+        # KAN-1329: the car taken in trade.
+        "tradeIn.heading": "Trade-in vehicle",
+        "tradeIn.description": "Description",
+        "tradeIn.vin": "VIN",
+        "tradeIn.value": "Trade-in value",
         # KAN-206: the signature lines' labels (Q2 A).
         "signature.buyer": "Buyer",
         "signature.placeAndDate": "Place, date",
@@ -129,14 +211,16 @@ _STRINGS: dict[SwissLanguage, DocumentStrings] = {
         "signature.seller": "Seller",
         "priceBuildUp.basePrice": "Base price",
         "priceBuildUp.optionsTotal": "Options total",
+        "priceBuildUp.vehiclePrice": "Vehicle price",
         "priceBuildUp.listPrice": "List price",
         "priceBuildUp.accessoriesTotal": "Accessories",
+        "priceBuildUp.accessoriesSubtotal": "Accessories total",
         "priceBuildUp.discountAmount": "Discount",
         "priceBuildUp.grossPrice": "Sale price",
         "priceBuildUp.tradeInValue": "Trade-in vehicle",
         "priceBuildUp.payable": "Amount payable",
         "priceBuildUp.includedVat": "VAT included ({rate}%)",
-        # KAN-943: the leasing figures, printed on a leasing contract only.
+        # KAN-943, KAN-1329: the leasing figures of a leasing contract or offer.
         "leasing.heading": "Leasing",
         "leasing.downPayment": "Down payment",
         "leasing.term": "Term",

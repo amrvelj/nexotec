@@ -19,6 +19,8 @@ a plain dict, never an ORM row, matching app.vehicle.public's own
 must not be able to hold or mutate an inventory object across a context
 boundary. `get_stock_item_vehicle` (KAN-523) is a third: which vehicle-mdm
 record (and VIN) a stock item is, so Sales can hand the sold car's plate on.
+`get_stock_item_document_facts` (KAN-1329) is a fourth: which car it is, its
+mileage, colour and chosen options, for Sales to freeze and print; plain values.
 `referenced_configuration_ids` (KAN-270) is vehicle's: which of the
 configurations it names a stock item holds, for its daily purge of the
 configurations no host ever took. A SELECT only. `get_stock_numbers`
@@ -62,6 +64,7 @@ from app.inventory.services.configuration_label import (
 )
 from app.inventory.services.configuration_reference import referenced_configuration_ids
 from app.inventory.services.data_export import InventoryExporter
+from app.inventory.services.document_car_facts import get_stock_item_document_facts
 from app.inventory.services.group_listing import get_stock_items_for_vehicles
 from app.inventory.services.location_labels import (
     oldest_location_label_age_seconds as oldest_stock_location_label_age_seconds,
@@ -108,6 +111,7 @@ __all__ = [
     "apply_backfilled_contract",
     "backfill_recorded",
     "commercial_changes_since",
+    "get_stock_item_document_facts",
     "get_stock_item_pricing",
     "get_stock_item_vehicle",
     "get_stock_items_for_vehicles",
