@@ -407,8 +407,10 @@ _READS = {
     # KAN-928: the commercial changes Stock stated about a car since a time, from
     # its own published facts; a SELECT only.
     "app.inventory.public.commercial_changes_since",
+    "app.inventory.public.get_stock_item_cost_basis",
     "app.inventory.public.get_stock_item_pricing",
     "app.inventory.public.get_stock_item_vehicle",
+    "app.inventory.public.margin_amount",  # KAN-1327: arithmetic, no session
     # KAN-243: builds the actor ReferenceChecks every context's nightly
     # reconciliation runs; reads nothing itself.
     "app.platform.public.actor_reference_checks",
@@ -473,7 +475,6 @@ _READS = {
     "app.platform.public.list_user_dealership_ids",
     # Builds a PDF from content Sales supplies; persists nothing.
     "app.platform.public.render_document",
-    "app.platform.public.get_reference_value_label",  # KAN-1310: one label of one code, a select
     "app.platform.public.render_standard_text",  # KAN-208: resolves and renders a text, writes nothing
     "app.platform.public.list_standard_text_choices",  # KAN-1329: lists and renders a slot's texts, writes nothing
     # KAN-217 PR-5: the send's reads — the registry (in-process), Contacts'
@@ -507,6 +508,7 @@ _READS = {
     "app.inventory.public.stock_item_differs_from_holding",
     "app.inventory.public.stock_item_exists",
     "app.inventory.public.stock_item_prices_moved",
+    "app.inventory.public.stock_item_cost_known",
     "app.inventory.public.stock_item_reference_check",
     "app.inventory.public.stock_item_reservation_exists",
     # KAN-225: the public stock projection's reconciliation against Stock's
@@ -620,6 +622,7 @@ _READS = {
     "app.platform.public.dealer_group_reference_check",
     "app.platform.public.dealership_exists",
     "app.platform.public.dealership_group_of",
+    "app.platform.public.dealership_vat_rate_of",
     "app.platform.public.dealership_outside_group",
     "app.platform.public.dealership_reference_check",
     "app.platform.public.document_link_reference_check",  # KAN-795: a builder, reads nothing itself

@@ -57,8 +57,8 @@ pending/frozen contract, do-not-contact) stays in sales.md, which loads beside t
   the invoicing path; `SalesContract.is_invoiceable` is **derived on read**.
   `inventory.stock_item.storno` deletes the replica row (locked first) unless Stock holds the car as
   bought again — re-read through `inventory.public.is_stock_item_purchased`, since delivery is
-  unordered; only that consumer reads asynchronously, `request_invoice` reads the replica alone
-  (ADR-052 addendum).
+  unordered; only that consumer reads asynchronously, `request_invoice` reads the replica alone for its gate
+  (ADR-052 addendum); the margin it fixes reads Stock (`sales-pricing.md`).
 - **ADR-050 — `sales_contract` superseded the legacy `transaction` table**, dropped (KAN-555,
   ADR-117). A legacy contract stays `CONFIRMED`; `request_invoice` and `cancel_contract`
   refuse it (`legacy_sale`: the old system invoiced it), so its offer never frees

@@ -1,4 +1,5 @@
 {
+  "discount_exceeds_price": "La remise dépasse le prix dont elle est déduite. Elle peut atteindre {{maximum}} au maximum.",
   "discount_suppressed_on_used_vehicle": "Sur un véhicule d’occasion, une remise par ligne est supprimée par défaut. Pour l’accorder malgré tout, indiquez un motif.",
   "legacy_sale": "Ce contrat a été repris de l’ancien système, qui l’a traité — il ne peut pas être modifié ici.",
   "missing_containers": "L’offre n’est pas encore complète. Il manque : {{containers}}.",

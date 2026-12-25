@@ -442,26 +442,28 @@ class StockItemRead(CamelModel):
     # left stock; null for a pipeline car. Computed on read like `ageingBucket`
     # (services/stock_item.py::compute_days_in_stock).
     days_in_stock: int | None = None
-    # KAN-1265 PR 4 (ADR-254, ADR-291; Anto, 22.12.2026): computed on read like `ageingBucket`
+    # KAN-1327 (ADR-291 (8); Anto, 24.12.2026): computed on read like `ageingBucket`
     # (services/margin.py, the one place), never stored; private figures, withheld from a reader of
     # Bestand or Verkauf «ohne Preise» (ADR-370). Not on the group read (ADR-029).
     cost_basis: Annotated[Decimal | None, MARGIN_FIGURE] = Field(
         default=None,
         description=(
-            "The car's cost basis (ADR-254): Einstandspreis + every Wagenbuch landed-cost line − the fiktiver "
-            "Vorsteuerabzug. Null for a car whose purchase is not booked, and for a reader without the figure."
+            "The car's cost basis (KAN-1327): what was paid, VAT included — the purchase price, with its VAT at the "
+            "Betrieb's rate where the supplier charges it, plus every Wagenbuch landed-cost line; the fiktiver "
+            "Vorsteuerabzug does not lower it. Null for a car whose purchase is not booked, for a VAT-charging "
+            "supplier's car while the Betrieb has no VAT rate, and for a reader without the figure."
         ),
     )
     margin: Annotated[Decimal | None, MARGIN_FIGURE] = Field(
         default=None,
         description=(
-            "ADR-291: the sale price (`effectivePrice`) without VAT at the Betrieb's VAT rate, minus `costBasis`. "
-            "Null without a cost basis, a sale price or a VAT rate, and for a reader without the figure."
+            "KAN-1327: the sale price (`effectivePrice`, incl. MWST) minus `costBasis`. Null without a cost basis or "
+            "a sale price, and for a reader without the figure."
         ),
     )
     margin_percent: Annotated[Decimal | None, MARGIN_FIGURE] = Field(
         default=None,
-        description="`margin` in percent of the sale price without VAT, to one decimal; null with `margin`.",
+        description="`margin` in percent of the sale price (incl. MWST), to one decimal; null with `margin`.",
     )
     version: int
     created_at: dt.datetime
@@ -478,20 +480,20 @@ class StockItemRead(CamelModel):
 
 class StockItemMarginRead(CamelModel):
     """KAN-1265 PR 4: the price card's preview — the cost basis and the margin the car would make at
-    a typed sale price (ADR-291, computed where the stock read's is: `services/margin.py`). The same
+    a typed sale price (KAN-1327, computed where the stock read's is: `services/margin.py`). The same
     figures, withheld the same way, as on the stock read."""
 
     cost_basis: Annotated[Decimal | None, MARGIN_FIGURE] = Field(
-        description="As `StockItemRead.costBasis`: null for a car not bought, and for a reader without the figure."
+        description="As `StockItemRead.costBasis`, null as there."
     )
     margin: Annotated[Decimal | None, MARGIN_FIGURE] = Field(
         description=(
-            "The typed price without VAT at the Betrieb's VAT rate, minus `costBasis`; null without a cost basis or "
-            "a VAT rate, and for a reader without the figure."
+            "The typed price (incl. MWST) minus `costBasis`; null without a cost basis, and for a reader without "
+            "the figure."
         )
     )
     margin_percent: Annotated[Decimal | None, MARGIN_FIGURE] = Field(
-        description="`margin` in percent of the price without VAT, to one decimal; null with `margin`."
+        description="`margin` in percent of the typed price (incl. MWST), to one decimal; null with `margin`."
     )
 
 
@@ -574,7 +576,7 @@ class StockFiguresRead(CamelModel):
         ),
     )
     margin_percent: Annotated[Decimal | None, MARGIN_FIGURE] = Field(
-        description="`margin` in percent of the same cars' sale prices without VAT, to one decimal; null with `margin`.",
+        description="`margin` in percent of the same cars' sale prices (incl. MWST), to one decimal; null with `margin`.",
     )
 
 

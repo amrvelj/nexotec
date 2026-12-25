@@ -114,6 +114,7 @@ from app.sales.consumers import (
     handle_contact_merged_message,
     handle_stock_item_added_message,
     handle_stock_item_commercial_changed_message,
+    handle_stock_item_cost_changed_message,
     handle_stock_item_purchased_message,
     handle_stock_item_reassigned_message,
     handle_stock_item_storno_message,
@@ -173,6 +174,13 @@ def _sales(transport: InProcessTransport) -> None:
         "inventory.stock_item.commercial_changed",
         consumer_name="sales.stock_item_commercial_changed",
         handler=handle_stock_item_commercial_changed_message,
+    )
+    # KAN-1067 (ADR-NEW-1067) — a Nebenkosten booked on the car: the deals on
+    # it re-read its cost, a contract until its invoice is requested.
+    transport.register(
+        "inventory.stock_item.cost_changed",
+        consumer_name="sales.stock_item_cost_changed",
+        handler=handle_stock_item_cost_changed_message,
     )
     # KAN-185 (ADR-047; Anto, 2026-10-31, option A) — a contact merge moves
     # Sales' records of the duplicate (offers, contracts, deals) to the

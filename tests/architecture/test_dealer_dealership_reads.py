@@ -69,6 +69,7 @@ _ALLOWED: dict[str, str] = {
     "app/platform/organisation/services/entitlement.py::read_entitlements_version": _BY_ID,
     "app/platform/organisation/services/reconciliation_targets.py::dealership_exists": _REFERENCE,
     "app/platform/organisation/services/reconciliation_targets.py::dealership_group_of": _REFERENCE,
+    "app/platform/organisation/services/reconciliation_targets.py::dealership_vat_rate_of": _REFERENCE,
     "app/platform/organisation/services/reconciliation_targets.py::dealership_outside_group": _REFERENCE,
     "app/platform/organisation/services/reconciliation_targets.py::find_dealer_group_ids": _REFERENCE,
     "app/platform/organisation/services/reconciliation_targets.py::find_dealership_group_ids": _REFERENCE,

@@ -1,5 +1,8 @@
 """ADR-041 — freeze the vehicle specification once, at generation time,
 never re-read from live catalogue/stock data afterward (WP-8 PR-3).
+What the car cost is no part of it (KAN-1327): `pricing.py` reads the cost
+basis from Stock. A snapshot frozen before KAN-1327 still carries the cost's
+parts; nothing reads them (`schemas/version.py` withholds them).
 
 KAN-67 (ADR-083): the same freeze serves a pending contract — `deal` is an
 offer or a contract, and a contract's factory-option lines hang off
@@ -144,23 +147,6 @@ def freeze_vehicle_snapshot(db: Session, *, deal: PricedDeal, force: bool = Fals
             # supplying basePrice.
             "listPrice": str(pricing["listPrice"]) if pricing["listPrice"] is not None else None,
             "effectivePrice": str(pricing["effectivePrice"]) if pricing["effectivePrice"] is not None else None,
-            "purchasePrice": str(pricing["purchasePrice"]) if pricing["purchasePrice"] is not None else None,
-            # KAN-25: frozen alongside purchasePrice, same ADR-041 posture
-            # — a later purchase-booking correction never changes an
-            # already-generated offer. notionalInputTaxAmount stays a
-            # positive credit here too; build_up() is where it gets
-            # subtracted. KAN-920 (ADR-254): the sum of the car's Wagenbuch
-            # `landed_cost` lines, which replaced the item's `landedCost`
-            # figure — a snapshot frozen before keeps that key, and build_up()
-            # reads it as it always did.
-            "landedCostTotal": str(pricing["landedCostTotal"]) if pricing["landedCostTotal"] is not None else None,
-            "notionalInputTaxApplicable": pricing["notionalInputTaxApplicable"],
-            "notionalInputTaxRate": (
-                str(pricing["notionalInputTaxRate"]) if pricing["notionalInputTaxRate"] is not None else None
-            ),
-            "notionalInputTaxAmount": (
-                str(pricing["notionalInputTaxAmount"]) if pricing["notionalInputTaxAmount"] is not None else None
-            ),
         }
         for position, option in enumerate(pricing["options"]):
             row = SalesLineItem(
@@ -198,11 +184,6 @@ def freeze_vehicle_snapshot(db: Session, *, deal: PricedDeal, force: bool = Fals
             "configurationVersion": configuration.version,
             "basePrice": None,
             "basePriceYear": configuration.base_price_year,
-            "purchasePrice": None,
-            "landedCostTotal": None,
-            "notionalInputTaxApplicable": None,
-            "notionalInputTaxRate": None,
-            "notionalInputTaxAmount": None,
             "spec": configuration.spec,
         }
         for position, line in enumerate(configuration.price_lines):
@@ -231,11 +212,6 @@ def freeze_vehicle_snapshot(db: Session, *, deal: PricedDeal, force: bool = Fals
             "vehicleLabel": deal.vehicle_label,
             "condition": deal.manual_vehicle_condition,
             "basePrice": None,
-            "purchasePrice": None,
-            "landedCostTotal": None,
-            "notionalInputTaxApplicable": None,
-            "notionalInputTaxRate": None,
-            "notionalInputTaxAmount": None,
         }
 
     # KAN-1329 (ADR-NEW-1329): which car it is, for the printed offer and Kaufvertrag.

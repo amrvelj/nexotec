@@ -62,6 +62,7 @@ from app.core.outbox_model import OutboxMessage
 from app.core.reconciliation import ReconciliationRun, ReferenceCheck, RowsCheck, StateCheck, run_reconciliation
 from app.inventory.public import (
     purchased_stock_item_check,
+    stock_item_cost_known,
     stock_item_exists,
     stock_item_prices_moved,
     stock_item_reference_check,
@@ -73,6 +74,7 @@ from app.platform.public import (
     dealership_exists,
     dealership_group_of,
     dealership_reference_check,
+    dealership_vat_rate_of,
     location_reference_check,
     number_known_to_range_check,
     user_is_deactivated,
@@ -86,6 +88,7 @@ from app.sales.models.line_item import SalesLineItem
 from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.models.stock_item_purchase import SalesStockItemPurchase
 from app.sales.models.version import SalesContractVersion, SalesOfferVersion
+from app.sales.services.deal_margin import cost_following_clause
 from app.sales.services.ownership import offer_is_open
 from app.valuation.public import (
     valuation_exists,
@@ -702,6 +705,24 @@ CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
         )
         .correlate(SalesStockItemPurchase)
         .exists(),
+    ),
+    StateCheck(
+        # KAN-1067 — a contract that still follows its car's cost has none, although
+        # Stock knows it for over an hour: the purchase was not consumed (or was before
+        # KAN-1067: `scripts/backfill_open_deal_margins.py`). A Nebenkosten whose event is
+        # lost is caught by «Rechnung anfordern», which reads the cost once more.
+        label="contract without a margin although Stock knows what its car cost",
+        source_model=SalesContract,
+        source_row_id_column=SalesContract.id,
+        where=lambda: cost_following_clause(SalesContract)
+        & SalesContract.cost_basis.is_(None)
+        & SalesContract.gross_price.is_not(None)
+        & stock_item_cost_known(
+            SalesContract.stock_item_id,
+            tenant_id=SalesContract.tenant_id,
+            vat_rate=dealership_vat_rate_of(SalesContract.tenant_id, correlate=SalesContract),
+            changed_before=utcnow() - _OUTBOX_LAG_GRACE,
+        ).correlate(SalesContract),
     ),
     StateCheck(
         # KAN-146 — «Einkauf stornieren» refuses a car whose invoice a contract

@@ -349,7 +349,7 @@ STOCK_ITEM_COLUMNS: Registry = (
         sort_column=StockItem.grid_plate, filter_builder=_unbound_plate_filter,  # type: ignore[attr-defined]
     ),
     # KAN-1322 (Anto, 22.12.2026, KAN-1205): «Marge», the first of the columns the list shows by
-    # itself as the width allows — the read's `margin` (services/margin.py, ADR-291), a private
+    # itself as the width allows — the read's `margin` (services/margin.py, KAN-1327), a private
     # figure of Bestand and Verkauf: withheld «ohne Preise», it neither sorts nor filters
     # (ADR-370). It needs the Betrieb's VAT rate, so it is bound per request (`stock_item_columns`);
     # this entry is the schema's.

@@ -7,6 +7,7 @@ import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, status, type FakeRequest } from '../../../test/fakeBackend'
 import type { SalesContractRead } from '../../../api/types'
+import { formatCurrencyChf } from '../../../utils/format'
 import { ContractDetailPage } from './ContractDetailPage'
 
 // KAN-523 — a confirmed contract's primary action is «Rechnung anfordern»,
@@ -71,6 +72,20 @@ async function typeThePlate(user: ReturnType<typeof userEvent.setup>, dialog: HT
 afterEach(async () => {
   cleanup()
   await i18n.changeLanguage('de')
+})
+
+describe('ContractDetailPage › the margin (KAN-1067)', () => {
+  it.each([
+    // Anto, 2026-12-15: a contract signed before its car was bought shows its margin from the purchase on.
+    ['«—» while the car is not bought', null, '—'],
+    ['the figure once Stock knows what the car cost', '6050.00', formatCurrencyChf(6050)],
+  ])('shows %s', async (_name, margin, shown) => {
+    install({ ...CONFIRMED, margin } as SalesContractRead)
+    renderPage()
+
+    const label = await screen.findByText(i18n.t('contractDetail.stats.margin'))
+    expect(label.parentElement).toHaveTextContent(shown)
+  })
 })
 
 describe('ContractDetailPage › «Rechnung anfordern» with the plate (KAN-523)', () => {

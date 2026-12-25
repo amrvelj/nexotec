@@ -207,6 +207,7 @@
   },
   "notYetANumber": "Not a valid number yet",
   "notNegative": "Must not be negative",
+  "notAbove": "Must not exceed {{limit}}",
   "noMatches": "No matches",
   "typeToSearch": "Enter a search term",
   "searchFailed": "The search failed.",

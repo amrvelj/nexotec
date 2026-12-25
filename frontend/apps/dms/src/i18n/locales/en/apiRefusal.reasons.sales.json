@@ -1,4 +1,5 @@
 {
+  "discount_exceeds_price": "The discount is larger than the price it is taken off. It can be {{maximum}} at most.",
   "discount_suppressed_on_used_vehicle": "A per-line discount is suppressed by default on a used vehicle. To grant it anyway, give a reason.",
   "legacy_sale": "This contract was migrated from the legacy system, which handled it there — it cannot be changed here.",
   "missing_containers": "The offer is not complete yet. Missing: {{containers}}.",

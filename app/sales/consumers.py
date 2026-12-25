@@ -7,8 +7,9 @@ as "sales.stock_item_purchased", since KAN-144 `inventory.stock_item.added`
 as "sales.stock_item_added", since KAN-146 `inventory.stock_item.storno`
 as "sales.stock_item_storno", and since KAN-185 `contact.merged` as
 "sales.contact_merged", since KAN-553 `inventory.stock_item.commercial_changed`
-as "sales.stock_item_commercial_changed", and since KAN-513
-`inventory.stock_item.reassigned` as "sales.stock_item_reassigned".
+as "sales.stock_item_commercial_changed", since KAN-513
+`inventory.stock_item.reassigned` as "sales.stock_item_reassigned", and since
+KAN-1067 `inventory.stock_item.cost_changed` as "sales.stock_item_cost_changed".
 """
 
 import datetime as dt
@@ -24,6 +25,7 @@ from app.core.outbox_model import OutboxMessage
 from app.inventory.public import is_stock_item_purchased
 from app.sales.services.contact_attach_lock import lock_contact_for_attach
 from app.sales.services.contact_merge import SurvivorLabel, repoint_merged_contact_records
+from app.sales.services.deal_margin import refresh_deals_on_car
 from app.sales.services.offer import resolve_contact_label
 from app.sales.services.pipeline_link import link_manual_configuration_to_pipeline_item
 from app.sales.services.stock_item_purchase import record_stock_item_purchased, record_stock_item_storno
@@ -34,8 +36,9 @@ logger = logging.getLogger(__name__)
 
 def handle_stock_item_purchased_message(db: Session, message: OutboxMessage) -> None:
     """ADR-052 — keeps Sales' local replica of Stock's purchase fact
-    (app.sales.services.stock_item_purchase). Flushes only; consume_once
-    commits it together with the processed_event row."""
+    (app.sales.services.stock_item_purchase), and gives the deals on the car
+    their margin: from here on what it cost is known (KAN-1067). Flushes only;
+    consume_once commits it together with the processed_event row."""
 
     if message.tenant_id is None:
         raise ValueError(f"inventory.stock_item.purchased message {message.id} has no tenant_id.")
@@ -47,6 +50,23 @@ def handle_stock_item_purchased_message(db: Session, message: OutboxMessage) -> 
         stock_item_label=(message.payload or {}).get("stockNumber"),
         recorded_at=message.occurred_at,
     )
+    refresh_deals_on_car(
+        db, tenant_id=message.tenant_id, stock_item_id=message.aggregate_id, reason=message.event_type
+    )
+
+
+def handle_stock_item_cost_changed_message(db: Session, message: OutboxMessage) -> None:
+    """KAN-1067 (Anto, 15.12.2026, option 1; ADR-NEW-1067) — a Nebenkosten was
+    booked on the car: the deals that still follow its cost re-read it
+    (`deal_margin.refresh_deals_on_car`); one whose invoice was requested does
+    not. Flushes only; consume_once commits it together with the
+    processed_event row."""
+
+    if message.tenant_id is None:
+        raise ValueError(f"inventory.stock_item.cost_changed message {message.id} has no tenant_id.")
+    refresh_deals_on_car(
+        db, tenant_id=message.tenant_id, stock_item_id=message.aggregate_id, reason=message.event_type
+    )
 
 
 def handle_stock_item_storno_message(db: Session, message: OutboxMessage) -> None:
@@ -56,8 +76,9 @@ def handle_stock_item_storno_message(db: Session, message: OutboxMessage) -> Non
     re-read as it is now (delivery is unordered: a storno may arrive after
     the car was bought again), through Stock's public read — the
     asynchronous consumer's read, never the invoicing path's, which stays
-    local (ADR-052). Flushes only; consume_once commits it together with the
-    processed_event row."""
+    local (ADR-052). The deals on the car lose the cost with it, or take the
+    new one of a car bought again (KAN-1067). Flushes only; consume_once
+    commits it together with the processed_event row."""
 
     if message.tenant_id is None:
         raise ValueError(f"inventory.stock_item.storno message {message.id} has no tenant_id.")
@@ -68,6 +89,7 @@ def handle_stock_item_storno_message(db: Session, message: OutboxMessage) -> Non
         stock_item_id=stock_item_id,
         purchased_in_stock=lambda: is_stock_item_purchased(db, tenant_id=tenant_id, stock_item_id=stock_item_id),
     )
+    refresh_deals_on_car(db, tenant_id=tenant_id, stock_item_id=stock_item_id, reason=message.event_type)
 
 
 def handle_stock_item_added_message(db: Session, message: OutboxMessage) -> None:

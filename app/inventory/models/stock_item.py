@@ -410,7 +410,7 @@ class StockItem(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
     # KAN-920 (ADR-254): no landed-cost figure here. The costs of acquiring
     # the car are Wagenbuch `landed_cost` lines (stock_item_ledger), the
     # purchase dialog's «Nebenkosten» among them; the margin's cost basis sums
-    # them (services/pricing.py::get_stock_item_pricing, `landedCostTotal`).
+    # them (services/margin.py).
     # Prefilled automatically from supplier_is_vat_registered (false for a
     # VAT-registered business, true for a private individual) — an admin
     # override is permitted but always produces its own audit entry

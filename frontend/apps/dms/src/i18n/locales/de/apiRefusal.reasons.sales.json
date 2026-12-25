@@ -1,4 +1,5 @@
 {
+  "discount_exceeds_price": "Der Rabatt ist höher als der Preis, von dem er abgezogen wird. Er darf höchstens {{maximum}} betragen.",
   "discount_suppressed_on_used_vehicle": "Auf einem Occasionsfahrzeug ist ein Rabatt pro Position standardmässig unterdrückt. Um ihn trotzdem zu gewähren, einen Grund angeben.",
   "legacy_sale": "Dieser Vertrag wurde aus dem Altsystem übernommen, das ihn dort abgewickelt hat – er kann hier nicht geändert werden.",
   "missing_containers": "Die Offerte ist noch nicht vollständig. Es fehlt: {{containers}}.",

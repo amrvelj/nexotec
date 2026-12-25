@@ -39,14 +39,16 @@ from app.sales.services.configuration_reference import (
 from app.sales.services.contact_attach_lock import lock_contact_for_attach
 from app.sales.services.contract_compensation import ConfirmationIds, compensate_confirmation
 from app.sales.services.contract_completeness import is_priced_without_inputs, require_complete
-from app.sales.services.contract_events import contract_envelope
+from app.sales.services.contract_events import confirmed_payload, contract_envelope, stock_item_named
 from app.sales.services.contract_handover import handover_of, write_handover
 from app.sales.services.deal_editing import apply_vehicle_and_pricing_changes, financing_of
+from app.sales.services.deal_margin import fix_margin, refresh_freed_offer
 from app.sales.services.deal_projection import upsert_deal_projection
 from app.sales.services.invoice_handover import HandoverPlate, handover_payload, swiss_today
 from app.sales.services.numbering import allocate_contract_number
 from app.sales.services.offer import apply_contact_change, refuse_unattachable_contact, resolve_contact_label
-from app.sales.services.priced_deal import has_trade_in, require_editable, require_pending
+from app.sales.services.priced_deal import require_editable, require_pending
+from app.sales.services.pricing import apply_margin
 from app.sales.services.valuation_carry import commit_carrying, record_signed_after_commit, release_after_cancel
 from app.sales.services.versions import record_contract_version
 from app.valuation.public import consume_valuation_for_contract
@@ -251,6 +253,10 @@ def create_contract(
     db.flush()
     if offer is not None:
         _copy_line_items(db, offer=offer, contract=contract)
+        if contract.vehicle_snapshot is not None:
+            # KAN-1327: the price travels from the offer, the cost does not —
+            # a sent offer may be older than the car's purchase.
+            apply_margin(db, deal=contract)
     if stock_item_id is not None:
         apply_vehicle_and_pricing_changes(
             db,
@@ -403,118 +409,6 @@ def _gives_a_buyer_only(contract: SalesContract, changes: dict) -> bool:
         and changes.keys() == {"contact_id"}
         and changes["contact_id"] is not None
     )
-
-
-def _pricing_snapshot(contract: SalesContract) -> dict:
-    """The price build-up as it stood at confirmation — the contract's own
-    columns (WP-8 PR-7, copied from the offer at creation and, since
-    KAN-67, rebuilt only while the contract is pending; confirmation
-    freezes them), not a recomputation at publish time. A frozen snapshot
-    that could drift would not be a snapshot.
-
-    Entity-private figures — `margin`, `trade_in_purchase_price`,
-    `cost_basis` — are DELIBERATELY absent (ADR-029). An event fans out to
-    consumers nobody reviewed, so this is the easiest place in the system
-    to leak them; `test_contract_confirmed_event.py` asserts their absence
-    by name.
-    """
-
-    def _money(value: object) -> str | None:
-        return str(value) if value is not None else None
-
-    leasing = contract.financing == FinancingKind.LEASING
-
-    return {
-        "currency": "CHF",
-        "basePrice": _money(contract.base_price),
-        "optionsTotal": _money(contract.options_total),
-        "listPrice": _money(contract.list_price),
-        "accessoriesTotal": _money(contract.accessories_total),
-        "discountAmount": _money(contract.discount_amount),
-        "grossPrice": _money(contract.gross_price),
-        "tradeInValue": _money(contract.trade_in_value),
-        "payable": _money(contract.payable),
-        # KAN-943 (Anto, 2026-12-09, 1A): a leasing deal is signed with its down payment,
-        # term and kilometres per year, so they freeze with the price (additive). Only a
-        # leasing contract carries them, as only its document prints them: a cash contract
-        # whose term was removed may still hold the other two, which nobody signed.
-        # Free inputs (S-D03): no price is computed from them. No leasing partner (2A).
-        "leasingDownPayment": _money(contract.leasing_down_payment) if leasing else None,
-        "leasingTermMonths": contract.leasing_term_months if leasing else None,
-        "leasingKmPerYear": contract.leasing_km_per_year if leasing else None,
-    }
-
-
-def _stock_item_named(contract: SalesContract) -> dict[str, str | None]:
-    """ADR-253: the stock item a contract on a stock car names, by id and by
-    its stock number (the contract's three-column copy); null otherwise."""
-
-    return {
-        "stockItemId": str(contract.stock_item_id) if contract.stock_item_id else None,
-        "stockNumber": contract.stock_item_label if contract.stock_item_id else None,
-    }
-
-
-def _confirmed_event_payload(contract: SalesContract) -> dict:
-    """The four keys inventory's handle_sales_contract_confirmed reads
-    (WP-7, plus `tradeIn.valuationId` since KAN-101) — "existing"/"manual" (not "stock"/"manual", SalesContract's own
-    vocabulary) is the one translation this function exists to make —
-    PLUS the frozen `pricingSnapshot` WP-8's exit criterion requires
-    (ADR-046, additive) — the inventory consumer ignores `pricingSnapshot`;
-    the WP-9 invoice leg is its second reader.
-    """
-
-    manual_configuration = None
-    if contract.vehicle_source == "manual":
-        manual_configuration = {"vehicleLabel": contract.vehicle_label, "condition": contract.manual_vehicle_condition}
-        if contract.configuration_id is not None:
-            # C-F (KAN-10, FR-C-12) — additive: inventory carries it onto
-            # the pipeline stock item it creates. No vehicle-mdm record is
-            # written for it (ADR-070).
-            manual_configuration["configurationId"] = str(contract.configuration_id)
-
-    trade_in = None
-    if has_trade_in(contract):
-        # Trade-ins are always a used car by definition — there is no
-        # separate condition concept on the trade-in side to carry here.
-        # C-F (KAN-10): a trade-in captured through the valuation path has a
-        # configuration and no vehicle-mdm record; it becomes a pipeline
-        # item all the same (S-D11). KAN-189: so does one recorded by VIN
-        # alone — the car is not in the register until its purchase is
-        # booked (ADR-103), which is why it must become a pipeline item.
-        trade_in = {"vehicleLabel": contract.trade_in_label, "condition": "used"}
-        if contract.trade_in_configuration_id is not None:
-            trade_in["configurationId"] = str(contract.trade_in_configuration_id)
-        if contract.trade_in_valuation_id is not None:
-            # KAN-101 — inventory copies this valuation's pointer onto the
-            # trade-in's pipeline stock item when it creates it.
-            trade_in["valuationId"] = str(contract.trade_in_valuation_id)
-        if contract.trade_in_vin:
-            # KAN-536 (additive; Anto, 2026-11-12, option A): the VIN the
-            # contract holds for the trade-in, as stored (one spelling). Stock
-            # keeps it on the pipeline item and prefills and checks the
-            # purchase booking with it — the car still has no vehicle-mdm
-            # record (ADR-045). Left out when the contract holds none.
-            trade_in["vin"] = contract.trade_in_vin
-
-    return {
-        # ADR-253 (KAN-926, additive): the contract's number and the stock
-        # item it reserves, by id and stock number — null for a manual
-        # configuration, whose pipeline item Stock creates from this fact.
-        **contract_envelope(contract),
-        **_stock_item_named(contract),
-        # KAN-632 (additive): the buyer — the contact who traded the car in,
-        # when there is a trade-in — named as `sales.contract.created` names
-        # it, and the signature. Stock keeps both on a trade-in's pipeline item
-        # and carries them on its purchase and storno events, so the contact
-        # context records the former owner without asking Sales (ADR-131).
-        "contactId": str(contract.contact_id) if contract.contact_id is not None else None,
-        "signedAt": contract.signed_at.isoformat() if contract.signed_at is not None else None,
-        "vehicleSource": "existing" if contract.vehicle_source == "stock" else "manual",
-        "manualConfiguration": manual_configuration,
-        "tradeIn": trade_in,
-        "pricingSnapshot": _pricing_snapshot(contract),
-    }
 
 
 def confirm_contract(
@@ -715,7 +609,7 @@ def confirm_contract(
                 producer=_EVENT_PRODUCER,
                 aggregate_type="sales_contract",
                 aggregate_id=contract.id,
-                payload=_confirmed_event_payload(contract),
+                payload=confirmed_payload(contract),
             ),
         )
         upsert_deal_projection(db, contract=contract)
@@ -802,6 +696,9 @@ def request_invoice(
     triggers for one sale, and the car never gets a second plate from a
     repeat. The route holds the contract's row lock (`for_update`), so two
     concurrent requests run one after the other and the second sees both.
+
+    KAN-1067 (Anto, 2026-12-15, option 1; ADR-NEW-1067): the margin follows
+    the car's cost until here and is fixed here (`deal_margin.fix_margin`).
     """
 
     if contract.status != ContractStatus.CONFIRMED:
@@ -856,6 +753,8 @@ def request_invoice(
         },
     )
     contract.invoice_requested_at = utcnow()
+    # KAN-1067: the margin is fixed here, on the cost as Stock has it now.
+    fix_margin(db, contract=contract, at=contract.invoice_requested_at, actor_id=actor_id)
     # KAN-1176: who asked, by the name as it stood — shown in the contract's header.
     contract.invoice_requested_by = actor_id
     contract.invoice_requested_by_label = _requester_label(db, actor_id)
@@ -871,7 +770,7 @@ def request_invoice(
             aggregate_id=contract.id,
             payload={
                 **contract_envelope(contract),
-                **_stock_item_named(contract),
+                **stock_item_named(contract),
                 "grossPrice": str(contract.gross_price) if contract.gross_price is not None else None,
                 "deliveryDate": contract.delivery_date.isoformat() if contract.delivery_date else None,
                 **handover,
@@ -966,6 +865,9 @@ def cancel_contract(
             contract_id=contract.id,
             actor_id=actor_id,
         )
+    if contract.offer_id is not None and contract.signed_at is not None:
+        # KAN-1067: the offer is work again and missed the costs of its signed time.
+        refresh_freed_offer(db, tenant_id=contract.tenant_id, offer_id=contract.offer_id)
     db.refresh(contract)
     return contract
 

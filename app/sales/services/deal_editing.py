@@ -9,6 +9,7 @@ differently.
 """
 
 import uuid
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import delete
@@ -19,7 +20,7 @@ from app.sales.models.contract import FinancingKind, SalesContract
 from app.sales.models.line_item import LineItemKind, SalesLineItem
 from app.sales.services.configuration_reference import SLOT_VEHICLE, publish_configuration_attached
 from app.sales.services.priced_deal import PricedDeal, line_item_owner_clause
-from app.sales.services.pricing import apply_build_up
+from app.sales.services.pricing import apply_build_up, require_discount_within
 from app.sales.services.snapshot import freeze_vehicle_snapshot
 from app.vehicle.public import CONFIGURATION_MODE_BUILD, get_configuration_for_host
 
@@ -29,12 +30,16 @@ def apply_vehicle_and_pricing_changes(
 ) -> None:
     """`changes` is the request's `model_dump(exclude_unset=True)` with any
     host-specific keys already taken out; every remaining key is a plain
-    column on both SalesOffer and SalesContract. `host` names the caller in
+    column on both SalesOffer and SalesContract. A discount this write sets is
+    refused when larger than the price the same write leaves (KAN-1328) — so
+    an amount is refused on a deal without a car, which has no price yet; a
+    discount sent as it stands is not. `host` names the caller in
     a configuration-mode refusal ("offer workspace", "contract"). Bumps the
     version and flushes; does not commit — the caller owns the transaction.
     """
 
     stock_item_before = deal.stock_item_id
+    discount_before = (deal.discount_type, deal.discount_value)
     if "vehicle_source" in changes and changes["vehicle_source"] is None:
         # KAN-948: `vehicleSource: null` takes the car off the deal — the
         # vehicle fields, the configuration, the price the car brought and
@@ -50,6 +55,10 @@ def apply_vehicle_and_pricing_changes(
     elif changes.get("vehicle_source") == "stock":
         # Path A replaces Path B — a stock car carries no configuration.
         _clear_configuration(deal)
+    if changes.get("vehicle_source") == "manual":
+        # A manual car is none of Stock's: the id of the stock car it replaces would name the
+        # wrong one once the contract is signed (its pipeline car, its cost: KAN-144, KAN-1067).
+        changes["stock_item_id"] = None
     if changes.get("vehicle_source", deal.vehicle_source) == "stock":
         # KAN-1167: a stock car's name is Stock's fact; the snapshot freeze below copies it
         # through inventory.public. A `vehicleLabel` sent for a stock car is ignored, so a
@@ -80,6 +89,9 @@ def apply_vehicle_and_pricing_changes(
     if deal.vehicle_snapshot is not None:
         apply_build_up(db, deal=deal)
         db.flush()
+    if (deal.discount_type, deal.discount_value) != discount_before:
+        # No car, no price: judged as 0, since the write that adds the car would not judge it.
+        require_discount_within(deal.discount_type, deal.discount_value, deal.total_before_discount or Decimal(0))
 
 
 def financing_of(deal: PricedDeal) -> FinancingKind:

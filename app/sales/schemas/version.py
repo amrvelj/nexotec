@@ -15,6 +15,7 @@ from app.sales.models.version import VersionKind
 # 24.12.2026, Q2) a reader gets the same answer here as on the stock car.
 _SNAPSHOT_FIGURES = PrivateFigureKeys(
     {
+        # Since KAN-1327 a snapshot carries none of the cost's parts; versions kept before it do.
         "purchasePrice": STOCK_FIGURE,
         "landedCostTotal": STOCK_FIGURE,
         # A snapshot frozen before KAN-920 keeps the item's single landed-cost figure under this key.

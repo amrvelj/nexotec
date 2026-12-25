@@ -106,6 +106,10 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   // KAN-1330: the cards a «still open» link goes to, looked up in this contract alone (another
   // may lie under it as an overlay, ADR-059).
   const pageRef = useRef<HTMLDivElement>(null)
+  // KAN-1328 — a figure a field holds and will not save: nothing is being saved, so the reason
+  // names the figure instead.
+  const [pricingHeld, setPricingHeld] = useState(false)
+  const [leasingHeld, setLeasingHeld] = useState(false)
   const overlay = useOverlay()
   // KAN-928 — «Wieder öffnen» on a cancelled contract.
   const canWriteContracts = useCanWrite('sales_contracts')
@@ -165,6 +169,10 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
     // container offers the survivor.
     if (err instanceof ApiError && err.status === 409 && err.details?.reason === 'contact_merged') {
       return t('offerWorkspace.contact.mergedRefused')
+    }
+    // KAN-1328: the field holds such a discount; this is a price that fell meanwhile.
+    if (err instanceof ApiError && err.details?.reason === 'discount_exceeds_price') {
+      return apiRefusalText(t, err, 'contractDetail.errors.editRefused.generic')
     }
     return t('contractDetail.errors.editRefused.generic')
   }
@@ -348,6 +356,8 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
           ? t('apiRefusal.reasons.missing_address')
           : isEmpty
           ? t('contractDetail.actions.confirmDisabledReasonEmpty')
+          : pricingHeld || leasingHeld
+            ? t('offerWorkspace.continueDisabled.heldFigure')
           : isSaving
             ? t('contractDetail.actions.confirmDisabledReasonSaving')
             : termsBlocked
@@ -611,11 +621,11 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
             <DealVehicleContainer {...containerProps} onOpenStockItem={openStockItemOverlay} />
           </div>
           <div data-contract-part="pricing" tabIndex={-1}>
-            <DealPricingContainer {...containerProps} onOpenStockItem={openStockItemOverlay} onUnsavedChange={setPricingUnsaved} />
+            <DealPricingContainer {...containerProps} onOpenStockItem={openStockItemOverlay} onUnsavedChange={setPricingUnsaved} onHeldChange={setPricingHeld} />
           </div>
           <DealTradeInContainer {...containerProps} />
           {/* KAN-943 — the offer's leasing figures, edited here while pending. */}
-          <DealLeasingContainer deal={contract} patch={patchContract} onUnsavedChange={setLeasingUnsaved} />
+          <DealLeasingContainer deal={contract} patch={patchContract} onUnsavedChange={setLeasingUnsaved} onHeldChange={setLeasingHeld} />
         </Stack>
       )}
 

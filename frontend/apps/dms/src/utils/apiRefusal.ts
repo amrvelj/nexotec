@@ -265,6 +265,7 @@ const REASON_KEYS: Record<string, string> = {
       'support_target_self',
       'contact_do_not_contact',
       'contact_tag_exists',
+      'discount_exceeds_price',
       'discount_suppressed_on_used_vehicle',
       'duplicate_connection',
       'email_already_on_contact',
