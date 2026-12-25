@@ -151,7 +151,7 @@ export interface ContactCreateFlowProps {
   onOpenExisting?: (contactId: string) => void;
   /** KAN-465: the roles the new contact starts with. The user may still
    * change them. A function presets them by the type chosen in step 1:
-   * the purchase dialog gives a business «Lieferant» and a private person
+   * the car page's purchase gives a business «Lieferant» and a private person
    * no role (KAN-1262). */
   initialRoles?: ContactRole[] | ((contactType: ContactType) => ContactRole[]);
 }

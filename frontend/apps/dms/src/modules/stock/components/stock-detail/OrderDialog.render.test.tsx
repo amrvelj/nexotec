@@ -86,7 +86,7 @@ describe('OrderDialog', () => {
   })
 
   // The plan's ruling (l): a business created from «Bestellung erfassen» starts with «Lieferant», as the
-  // purchase dialog's (sellerRolesForType), so that the purchase books against it later without asking.
+  // car page's purchase's (sellerRolesForType), so that the purchase books against it later without asking.
   it('gives a business created here the «Lieferant» role and takes it as «Bestellt bei»', async () => {
     const user = userEvent.setup()
     const backend = installFakeBackend([

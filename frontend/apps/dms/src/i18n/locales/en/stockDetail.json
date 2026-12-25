@@ -65,20 +65,21 @@
   "purchase": {
     "title": "Purchase",
     "recordButton": "Record purchase",
-    "dialogTitle": "Record purchase",
-    "submit": "Record",
     "fields": {
       "supplierName": "Supplier",
       "supplierIsVatRegistered": "Supplier is VAT-registered",
       "purchasePrice": "Purchase price",
-      "purchasePriceFromVatSupplier": "Purchase price excl. VAT",
-      "purchasePriceFromOtherSeller": "Purchase price (paid)",
       "purchaseDate": "Purchase date",
       "purchaseInvoiceRef": "Invoice reference",
       "vin": "VIN",
       "vinHint": "A pipeline vehicle is purchased with its VIN, which puts it on stock.",
       "additionalCosts": "Additional costs",
-      "additionalCostsHint": "Customs, transport and other costs of acquiring the car. They are booked in the Wagenbuch as «Landed cost» and count towards the margin's cost basis."
+      "additionalCostsHint": "Customs, transport and other costs of acquiring the car. They are booked in the Wagenbuch as «Landed cost» and count towards the margin's cost basis.",
+      "purchasePriceFromVatSeller": "Purchase price excl. VAT",
+      "purchasePriceOnInvoiceFromVatSeller": "Purchase price per invoice, excl. VAT",
+      "purchasePriceFromNonVatSeller": "Purchase price (seller not VAT-registered)",
+      "tradeInPriceFromVatSeller": "Trade-in price excl. VAT",
+      "tradeInPrice": "Trade-in price"
     },
     "supplier": {
       "search": "Search contacts",
@@ -122,12 +123,40 @@
     "missing": {
       "supplier": "Choose a supplier.",
       "purchasePrice": "Enter the purchase price.",
-      "vin": "Enter the VIN."
+      "vin": "Enter the VIN.",
+      "purchaseDate": "Enter the purchase date."
     },
     "invalid": {
       "vin": "Not a valid VIN: 17 characters, letters and digits only, never I, O or Q. A car first registered before 1981 is bought under its chassis number through its configuration.",
       "purchasePrice": "The purchase price must be above CHF 0.",
       "additionalCosts": "Additional costs must not be below CHF 0."
+    },
+    "inPlace": {
+      "title": "Record purchase",
+      "partsHint": "· three parts, in any order",
+      "partsLabel": "Parts of the purchase, in any order",
+      "part": {
+        "configuration": "Configuration",
+        "technical": "Technical details",
+        "purchase": "Purchase",
+        "later": "coming soon",
+        "open": "open",
+        "done": "done",
+        "purchaseOpen": "Supplier, price, date"
+      },
+      "book": "Book purchase",
+      "stillOpen": "Still open: {{fields}}.",
+      "missing": "Still missing: {{fields}}.",
+      "ready": "All set. You can book the purchase.",
+      "open": {
+        "vin": "VIN",
+        "vinInvalid": "valid VIN",
+        "supplier": "supplier",
+        "purchasePrice": "purchase price",
+        "purchasePriceInvalid": "purchase price above zero",
+        "additionalCosts": "additional costs as an amount",
+        "purchaseDate": "purchase date"
+      }
     }
   },
   "orderedConfiguration": {

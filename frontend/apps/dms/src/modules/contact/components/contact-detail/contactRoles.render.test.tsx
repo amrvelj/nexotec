@@ -174,7 +174,7 @@ describe('creating a contact asks for its roles (KAN-464)', () => {
   })
 })
 
-// KAN-465: the purchase dialog opens the one create dialog with the supplier role preset.
+// KAN-465: the car page's purchase opens the one create dialog with the supplier role preset.
 describe('a create that presets its roles (KAN-465)', () => {
   it('starts with the preset roles and sends them, so a new supplier has no status', async () => {
     const user = userEvent.setup()

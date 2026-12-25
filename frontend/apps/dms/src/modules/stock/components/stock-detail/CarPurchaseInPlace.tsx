@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
-import { Alert, Button, Checkbox, Group, Modal, Stack, Text, TextInput } from '@mantine/core'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Alert, Button, Checkbox, Group, Modal, Paper, Stack, Text, TextInput, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ChfInput, FormDialog, Picker, type PickerRow } from '@nexotec/ui-kit'
+import { ChfInput, formatCurrencyChf, Picker, ProcessParts, StickyActionFooter, type PickerRow, type ProcessPart } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../../api/client'
 import type { ConfigurationRead, ContactPage, ContactRead } from '../../../../api/types'
 import { ContactCreateDialog } from '../../../contact'
@@ -15,6 +15,8 @@ import { priceReference } from '../../pricePlausibility'
 import { usePriceConfirmation } from './usePriceConfirmation'
 import { useFieldHint } from '../../../../hooks/useFieldHint'
 import { useMissingFields } from '../../../../shared/useMissingFields'
+import { useDiscardQuestion } from '../../../../shared/useDiscardQuestion'
+import { purchasePriceLabelKey } from './purchasePriceLabel'
 
 /** A ChfInput's value as a number, or '' while it holds none. Mantine hands
  * some values over as text (KAN-920: «0» came as a string and read as empty). */
@@ -24,9 +26,14 @@ function asAmount(value: string | number): number | '' {
   return value.trim() === '' || Number.isNaN(parsed) ? '' : parsed
 }
 
-interface RecordPurchaseDialogProps {
-  opened: boolean
+interface CarPurchaseInPlaceProps {
+  /** Leaves the purchase: after a booking, or by «Abbrechen» (asked first when something was typed). */
   onClose: () => void
+  /** Inside an overlay layer (the car page opened from a deal): the layer's close, so its ✕ and Escape ask
+   * «Eingaben verwerfen?» too (ADR-401) before they throw typed entries away. */
+  closeOverlay?: () => void
+  /** What had the focus when the purchase was opened: it gets it back on closing, if it is still on the page. */
+  opener?: Element | null
   /** KAN-446: a pipeline item is bought with its VIN, which puts it on stock. */
   requiresVin?: boolean
   /** KAN-510: the item's configuration. Its VIN prefills the field, and the
@@ -38,7 +45,7 @@ interface RecordPurchaseDialogProps {
    * `tradeInVin`). It prefills the field when the configuration carries
    * none, and the booking refuses another (422 `trade_in_vin_differs`). */
   tradeInVin?: string | null
-  /** The supplier preselected when the dialog opens — the exceptions to the
+  /** The supplier preselected when the purchase opens — the exceptions to the
    * picker contract's «nothing is preselected» (UI/UX Specification), which
    * the user can change: KAN-465/KAN-820 (Anto, 2026-12-11, option B) the
    * contact who traded the car in (the item's `tradeInContactId`), and
@@ -56,6 +63,10 @@ interface RecordPurchaseDialogProps {
   /** KAN-920: the car's list price — what the purchase price is judged
    * against (more than 3× or less than ⅓ asks the dealer to confirm). */
   listPrice?: string | null
+  /** The board's price label (ruling v): a used car is bought «laut Rechnung», a trade-in's
+   * price is its «Eintauschpreis». */
+  used?: boolean
+  tradeIn?: boolean
   onSubmit: (data: {
     supplierContactId: string
     supplierIsVatRegistered: boolean
@@ -68,11 +79,22 @@ interface RecordPurchaseDialogProps {
 }
 
 /**
+ * KAN-1265 PR 10 (ADR-380 (5), ADR-429; Anto, 24.12.2026, rulings v, w, x): «Einkauf erfassen» on
+ * the car's own page, no longer a dialog — the page shows it in place of its open points and tabs.
+ * Three parts as tiles (the kit's `ProcessParts`): «Konfiguration» and «Technische Angaben» are
+ * shown but not usable yet («kommt bald»: PR 11, PR 12), «Einkauf» holds today's fields, the VIN
+ * among them until «Konfiguration» takes it. Its act sits in the kit's process bar: «Abbrechen» at
+ * the left (asks «Eingaben verwerfen?» when something was typed, ADR-401; «Später weitermachen»
+ * once drafts exist, PR 13), what is still open in words, «Einkauf buchen» at the right. The price
+ * field says the board's words (`purchasePriceLabel.ts`).
+ *
+ * What follows was the retired dialog's, unchanged in what it sends and refuses.
+ *
  * WP-7 PR-3. `supplierIsVatRegistered` drives the backend's own
  * notional-input-tax prefill (Art. 28a MWSTG) — never computed here, this
- * dialog only collects the raw purchase facts.
+ * purchase only collects the raw purchase facts.
  *
- * KAN-272 (ADR-035): a failed save says so and keeps the dialog open with
+ * KAN-272 (ADR-035): a failed save says so and keeps the purchase open with
  * what was entered, so the retry — under the same Idempotency-Key — is one
  * click away.
  *
@@ -113,9 +135,9 @@ interface RecordPurchaseDialogProps {
  * follows the same rule.
  *
  * KAN-1261 (ADR-380 (3); Anto, 2026-12-10): from a supplier who charges VAT
- * the price is typed without VAT, so the field reads «Einkaufspreis ohne MWST»
- * while «Lieferant ist MWST-pflichtig» is ticked and «Einkaufspreis (bezahlt)»
- * otherwise; the label follows the tick at once. The number is sent as typed:
+ * the price is typed without VAT, so the field says so while «Lieferant ist
+ * MWST-pflichtig» is ticked (the board's words since KAN-1265 PR 10); the label
+ * follows the tick at once. The number is sent as typed:
  * it is the Einstandspreis and the margin's cost basis (ADR-254).
  *
  * KAN-920: the VIN and the price are checked here, with a message at the
@@ -128,9 +150,10 @@ interface RecordPurchaseDialogProps {
  * optional «Nebenkosten» (Zoll, Transport, …) are booked as a Wagenbuch
  * `landed_cost` line with the purchase (Anto, Q2; ADR-254).
  */
-export function RecordPurchaseDialog({
-  opened,
+export function CarPurchaseInPlace({
   onClose,
+  closeOverlay,
+  opener = null,
   requiresVin = false,
   configurationId = null,
   tradeInVin = null,
@@ -138,8 +161,10 @@ export function RecordPurchaseDialog({
   preselectedFromTradeIn = false,
   onEditConfiguration,
   listPrice = null,
+  used = false,
+  tradeIn = false,
   onSubmit,
-}: RecordPurchaseDialogProps) {
+}: CarPurchaseInPlaceProps) {
   const { t } = useTranslation()
   const priceConfirmation = usePriceConfirmation()
   const hint = useFieldHint()
@@ -157,23 +182,23 @@ export function RecordPurchaseDialog({
   const preselectedContact = useQuery({
     queryKey: ['contact', preselectedSupplierId],
     queryFn: () => api.get<ContactRead>(`/contacts/${preselectedSupplierId}`),
-    enabled: opened && preselectedSupplierId != null,
+    enabled: preselectedSupplierId != null,
   })
-  // KAN-820: preselected once per opening, so «Ändern» is not undone by it.
+  // KAN-820: preselected once per purchase (it is mounted for one), so «Ändern» is not undone by it.
   const preselectedData = preselectedContact.data ?? null
   const [preselectedFor, setPreselectedFor] = useState<string | null>(null)
+  // Something the user chose or typed: leaving then asks first (ADR-401). A preselection is not.
+  const [supplierChosen, setSupplierChosen] = useState(false)
+  // Unticking or ticking «Lieferant ist MWST-pflichtig» against the contact is a choice too (it is audited).
+  const [vatChosen, setVatChosen] = useState(false)
   useEffect(() => {
-    if (!opened) {
-      setPreselectedFor(null)
-      return
-    }
     if (preselectedData == null || preselectedFor === preselectedData.id) return
     setPreselectedFor(preselectedData.id)
     if (supplier == null) {
       setSupplier(preselectedData)
       setSupplierIsVatRegistered(supplierVatPrefill(preselectedData) ?? false)
     }
-  }, [opened, preselectedData, preselectedFor, supplier])
+  }, [preselectedData, preselectedFor, supplier])
   const vatPrefill = supplier ? supplierVatPrefill(supplier) : null
   const lacksSupplierRole = supplier != null && needsSupplierRole(supplier)
   // KAN-1262: a private seller is named «(privat)», never offered as a supplier.
@@ -183,12 +208,14 @@ export function RecordPurchaseDialog({
       : supplierLabel(contact)
 
   const pickSupplier = (contact: ContactRead) => {
+    setSupplierChosen(true)
     setSupplier(contact)
     // An unknown status starts unticked, never with the previous contact's value.
     setSupplierIsVatRegistered(supplierVatPrefill(contact) ?? false)
   }
   const [purchasePrice, setPurchasePrice] = useState<number | ''>('')
-  const [purchaseDate, setPurchaseDate] = useState(() => todayLocalIsoDate())
+  const [today] = useState(() => todayLocalIsoDate())
+  const [purchaseDate, setPurchaseDate] = useState(today)
   const [purchaseInvoiceRef, setPurchaseInvoiceRef] = useState('')
   const [additionalCosts, setAdditionalCosts] = useState<number | ''>('')
   const [vin, setVin] = useState('')
@@ -240,16 +267,63 @@ export function RecordPurchaseDialog({
           : undefined,
     additionalCosts:
       additionalCosts !== '' && additionalCosts < 0 ? t('stockDetail.purchase.invalid.additionalCosts') : undefined,
+    purchaseDate: !purchaseDate ? t('stockDetail.purchase.missing.purchaseDate') : undefined,
   })
-  const resetMissing = missing.reset
 
+  // The process bar's words: what is still open, in the board's short names and the fields' order.
+  const p = missing.problems
+  const open = [
+    p.vin === undefined ? null : !vin.trim() ? 'vin' : 'vinInvalid',
+    p.supplier === undefined ? null : 'supplier',
+    p.purchasePrice === undefined ? null : purchasePrice === '' ? 'purchasePrice' : 'purchasePriceInvalid',
+    p.additionalCosts === undefined ? null : 'additionalCosts',
+    p.purchaseDate === undefined ? null : 'purchaseDate',
+  ].filter((word): word is string => word !== null)
+  const openWords = open.map((word) => t(`stockDetail.purchase.inPlace.open.${word}`)).join(', ')
+  const goToFirstOpen = () => {
+    missing.guard()
+    // «gültige VIN» is the VIN field, «Einkaufspreis als Betrag über null» the price field.
+    const field = open[0]?.replace(/Invalid$/, '')
+    const target = document.querySelector<HTMLElement>(`[data-purchase-field="${field}"]`)
+    target?.scrollIntoView?.({ block: 'center' })
+    ;(target?.querySelector<HTMLElement>('input, button') ?? target)?.focus()
+  }
+  // The tile «Einkauf»: to the part, without saying anything is missing.
+  const goToPart = () => {
+    const part = document.querySelector<HTMLElement>('[data-purchase-part="purchase"]')
+    part?.scrollIntoView?.({ block: 'start' })
+    part?.focus()
+  }
+  const titleId = useId()
+  // The focus: opened, the title takes it (the button pressed is gone or hidden), so the purchase is
+  // announced; closed, it goes back to that button if it is still on the page, else to the hero's
+  // «Preis ändern» or the selected tab.
+  const titleRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
-    if (opened) {
-      setError(null)
-      setVinDiffers(false)
-      resetMissing()
-    }
-  }, [opened, resetMissing])
+    titleRef.current?.focus()
+  }, [])
+  const close = () => {
+    const back = opener
+    onClose()
+    setTimeout(() => {
+      const target =
+        back instanceof HTMLElement && back !== document.body && back.isConnected
+          ? back
+          : (document.querySelector<HTMLElement>('[data-car-hero-change-price]') ??
+            document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]'))
+      target?.focus()
+    })
+  }
+
+  const typed =
+    supplierChosen ||
+    vatChosen ||
+    purchasePrice !== '' ||
+    additionalCosts !== '' ||
+    purchaseInvoiceRef.trim() !== '' ||
+    purchaseDate !== today ||
+    (requiresVin && vin.trim() !== (knownVin ?? ''))
+  const discard = useDiscardQuestion(typed, closeOverlay)
 
   const submit = async () => {
     if (!missing.guard()) return
@@ -301,7 +375,7 @@ export function RecordPurchaseDialog({
         ...(requiresVin && vinToSend ? { vin: vinToSend } : {}),
         ...(additionalCosts !== '' && additionalCosts > 0 ? { additionalCosts: String(additionalCosts) } : {}),
       })
-      onClose()
+      close()
     } catch (err) {
       if (err instanceof ApiError && err.status === 422 && err.details?.reason === 'configuration_vin_differs') {
         setVinDiffers(true)
@@ -335,125 +409,174 @@ export function RecordPurchaseDialog({
     }
   }
 
+  // The three parts of the board as tiles; two are not built yet (ruling x).
+  const purchaseDone = open.length === 0
+  const later = t('stockDetail.purchase.inPlace.part.later')
+  const parts: ProcessPart[] = [
+    { id: 'configuration', label: t('stockDetail.purchase.inPlace.part.configuration'), state: 'later', stateLabel: later, detail: later },
+    { id: 'technical', label: t('stockDetail.purchase.inPlace.part.technical'), state: 'later', stateLabel: later, detail: later },
+    {
+      id: 'purchase',
+      label: t('stockDetail.purchase.inPlace.part.purchase'),
+      state: purchaseDone ? 'done' : 'open',
+      stateLabel: t(purchaseDone ? 'stockDetail.purchase.inPlace.part.done' : 'stockDetail.purchase.inPlace.part.open'),
+      detail: purchaseDone && purchasePrice !== '' ? formatCurrencyChf(purchasePrice) : t('stockDetail.purchase.inPlace.part.purchaseOpen'),
+      onSelect: goToPart,
+    },
+  ]
+
   return (
-    <>
-      <FormDialog
-        opened={opened}
-        onClose={onClose}
-        title={t('stockDetail.purchase.dialogTitle')}
-        onSubmit={submit}
-        submitLabel={t('stockDetail.purchase.submit')}
-        cancelLabel={t('common.cancel')}
-        submitting={submitting}
-      >
-        <Stack gap="md">
-          {requiresVin && (
-            <TextInput
-              {...hint(t('stockDetail.purchase.fields.vin'), t('stockDetail.purchase.fields.vinHint'))}
-              value={vin}
-              onChange={(e) => setVin(e.currentTarget.value)}
-              error={missing.error('vin')}
-              required
-            />
-          )}
-          <Stack gap={4}>
-            <Text size="sm" fw={500}>
-              {t('stockDetail.purchase.fields.supplierName')}
-            </Text>
-            {supplier ? (
-              <Group gap="xs">
-                <Text size="sm" data-testid="purchase-supplier">
-                  {sellerName(supplier)} · {supplier.contactNumber}
+    <section aria-labelledby={titleId} data-car-purchase="" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <Group gap="xs" align="baseline">
+        <Title order={2} id={titleId} size="h3" ref={titleRef} tabIndex={-1} style={{ outline: 'none' }}>
+          {t('stockDetail.purchase.inPlace.title')}
+        </Title>
+        <Text c="dimmed">{t('stockDetail.purchase.inPlace.partsHint')}</Text>
+      </Group>
+      <ProcessParts label={t('stockDetail.purchase.inPlace.partsLabel')} parts={parts} />
+      <Paper withBorder radius="lg" p="lg" data-purchase-part="purchase" tabIndex={-1} role="group" aria-label={t('stockDetail.purchase.inPlace.part.purchase')}>
+            <Stack gap="md">
+              {requiresVin && (
+                <TextInput
+                  data-purchase-field="vin"
+                  {...hint(t('stockDetail.purchase.fields.vin'), t('stockDetail.purchase.fields.vinHint'))}
+                  value={vin}
+                  onChange={(e) => setVin(e.currentTarget.value)}
+                  error={missing.error('vin')}
+                  required
+                />
+              )}
+              <Stack gap={4} data-purchase-field="supplier">
+                <Text size="sm" fw={500}>
+                  {t('stockDetail.purchase.fields.supplierName')}
                 </Text>
-                <Button variant="subtle" size="xs" onClick={() => setSupplier(null)}>
-                  {t('stockDetail.purchase.supplier.change')}
-                </Button>
-              </Group>
-            ) : (
-              <Group gap="xs">
-                <Button variant="default" size="xs" onClick={() => setPickerOpen(true)}>
-                  {t('stockDetail.purchase.supplier.search')}
-                </Button>
-                <Button variant="subtle" size="xs" onClick={() => setCreateOpen(true)}>
-                  {t('stockDetail.purchase.supplier.create')}
-                </Button>
-                {preselectedFromTradeIn && preselectedContact.data && (
-                  <Button variant="subtle" size="xs" onClick={() => pickSupplier(preselectedContact.data)}>
-                    {t('stockDetail.purchase.supplier.useTradeInContact', { name: sellerName(preselectedContact.data) })}
-                  </Button>
+                {supplier ? (
+                  <Group gap="xs">
+                    <Text size="sm" data-testid="purchase-supplier">
+                      {sellerName(supplier)} · {supplier.contactNumber}
+                    </Text>
+                    <Button
+                      variant="subtle"
+                      size="xs"
+                      onClick={() => {
+                        setSupplierChosen(true)
+                        setSupplier(null)
+                      }}
+                    >
+                      {t('stockDetail.purchase.supplier.change')}
+                    </Button>
+                  </Group>
+                ) : (
+                  <Group gap="xs">
+                    <Button variant="default" size="xs" onClick={() => setPickerOpen(true)}>
+                      {t('stockDetail.purchase.supplier.search')}
+                    </Button>
+                    <Button variant="subtle" size="xs" onClick={() => setCreateOpen(true)}>
+                      {t('stockDetail.purchase.supplier.create')}
+                    </Button>
+                    {preselectedFromTradeIn && preselectedContact.data && (
+                      <Button variant="subtle" size="xs" onClick={() => pickSupplier(preselectedContact.data)}>
+                        {t('stockDetail.purchase.supplier.useTradeInContact', { name: sellerName(preselectedContact.data) })}
+                      </Button>
+                    )}
+                  </Group>
                 )}
-              </Group>
-            )}
-            {missing.error('supplier') && (
-              <Text size="xs" c="red">
-                {missing.error('supplier')}
-              </Text>
-            )}
-            {lacksSupplierRole && (
-              <Text size="xs" c="dimmed">
-                {t('stockDetail.purchase.supplier.roleWillBeAdded')}
-              </Text>
-            )}
-          </Stack>
-          <Stack gap={4}>
-            <Checkbox
-              label={t('stockDetail.purchase.fields.supplierIsVatRegistered')}
-              checked={supplierIsVatRegistered}
-              onChange={(e) => setSupplierIsVatRegistered(e.currentTarget.checked)}
-            />
-            {supplier && (
-              <Text size="xs" c="dimmed">
-                {vatPrefill === null
-                  ? t('stockDetail.purchase.supplier.vatUnknown')
-                  : supplierIsVatRegistered !== vatPrefill
-                    ? t('stockDetail.purchase.supplier.vatOverridden')
-                    : !supplier.vatStatusConfirmed && supplier.vatRegistered
-                      ? t('stockDetail.purchase.supplier.vatFromContactUnconfirmed')
-                      : t('stockDetail.purchase.supplier.vatFromContact')}
-              </Text>
-            )}
-          </Stack>
-          <ChfInput
-            label={t(
-              supplierIsVatRegistered ? 'stockDetail.purchase.fields.purchasePriceFromVatSupplier' : 'stockDetail.purchase.fields.purchasePriceFromOtherSeller',
-            )}
-            value={purchasePrice}
-            onChange={(v) => setPurchasePrice(asAmount(v))}
-            error={missing.error('purchasePrice')}
-            required
-          />
-          <ChfInput
-            {...hint(t('stockDetail.purchase.fields.additionalCosts'), t('stockDetail.purchase.fields.additionalCostsHint'))}
-            value={additionalCosts}
-            onChange={(v) => setAdditionalCosts(asAmount(v))}
-            error={missing.error('additionalCosts')}
-          />
-          <TextInput
-            type="date"
-            label={t('stockDetail.purchase.fields.purchaseDate')}
-            value={purchaseDate}
-            onChange={(e) => setPurchaseDate(e.currentTarget.value)}
-            required
-          />
-          <TextInput
-            label={t('stockDetail.purchase.fields.purchaseInvoiceRef')}
-            value={purchaseInvoiceRef}
-            onChange={(e) => setPurchaseInvoiceRef(e.currentTarget.value)}
-          />
-          {error && (
-            <Alert color="red" role="alert">
-              <Stack gap="xs" align="flex-start">
-                <span>{error}</span>
-                {vinDiffers && configuration && onEditConfiguration && (
-                  <Button variant="default" size="xs" onClick={() => onEditConfiguration(configuration)}>
-                    {t('stockDetail.configuration.edit')}
-                  </Button>
+                {missing.error('supplier') && (
+                  <Text size="xs" c="red">
+                    {missing.error('supplier')}
+                  </Text>
+                )}
+                {lacksSupplierRole && (
+                  <Text size="xs" c="dimmed">
+                    {t('stockDetail.purchase.supplier.roleWillBeAdded')}
+                  </Text>
                 )}
               </Stack>
-            </Alert>
-          )}
-        </Stack>
-      </FormDialog>
+              <Stack gap={4}>
+                <Checkbox
+                  label={t('stockDetail.purchase.fields.supplierIsVatRegistered')}
+                  checked={supplierIsVatRegistered}
+                  onChange={(e) => {
+                    setSupplierIsVatRegistered(e.currentTarget.checked)
+                    setVatChosen(true)
+                  }}
+                />
+                {supplier && (
+                  <Text size="xs" c="dimmed">
+                    {vatPrefill === null
+                      ? t('stockDetail.purchase.supplier.vatUnknown')
+                      : supplierIsVatRegistered !== vatPrefill
+                        ? t('stockDetail.purchase.supplier.vatOverridden')
+                        : !supplier.vatStatusConfirmed && supplier.vatRegistered
+                          ? t('stockDetail.purchase.supplier.vatFromContactUnconfirmed')
+                          : t('stockDetail.purchase.supplier.vatFromContact')}
+                  </Text>
+                )}
+              </Stack>
+              <ChfInput
+                data-purchase-field="purchasePrice"
+                label={t(purchasePriceLabelKey({ vat: supplier ? supplierIsVatRegistered : null, used, tradeIn }))}
+                value={purchasePrice}
+                onChange={(v) => setPurchasePrice(asAmount(v))}
+                error={missing.error('purchasePrice')}
+                required
+              />
+              <ChfInput
+                data-purchase-field="additionalCosts"
+                {...hint(t('stockDetail.purchase.fields.additionalCosts'), t('stockDetail.purchase.fields.additionalCostsHint'))}
+                value={additionalCosts}
+                onChange={(v) => setAdditionalCosts(asAmount(v))}
+                error={missing.error('additionalCosts')}
+              />
+              <TextInput
+                data-purchase-field="purchaseDate"
+                type="date"
+                label={t('stockDetail.purchase.fields.purchaseDate')}
+                value={purchaseDate}
+                onChange={(e) => setPurchaseDate(e.currentTarget.value)}
+                error={missing.error('purchaseDate')}
+                required
+              />
+              <TextInput
+                label={t('stockDetail.purchase.fields.purchaseInvoiceRef')}
+                value={purchaseInvoiceRef}
+                onChange={(e) => setPurchaseInvoiceRef(e.currentTarget.value)}
+              />
+              {error && (
+                <Alert color="red" role="alert">
+                  <Stack gap="xs" align="flex-start">
+                    <span>{error}</span>
+                    {vinDiffers && configuration && onEditConfiguration && (
+                      <Button variant="default" size="xs" onClick={() => onEditConfiguration(configuration)}>
+                        {t('stockDetail.configuration.edit')}
+                      </Button>
+                    )}
+                  </Stack>
+                </Alert>
+              )}
+            </Stack>
+      </Paper>
+      <StickyActionFooter
+        exitAction={
+          <Button variant="subtle" onClick={() => discard.leave(close)} disabled={submitting}>
+            {t('common.cancel')}
+          </Button>
+        }
+        mainAction={{
+          label: t('stockDetail.purchase.inPlace.book'),
+          notReady:
+            open.length > 0
+              ? {
+                  words: t('stockDetail.purchase.inPlace.stillOpen', { fields: openWords }),
+                  pressedWords: t('stockDetail.purchase.inPlace.missing', { fields: openWords }),
+                }
+              : null,
+          readyWords: t('stockDetail.purchase.inPlace.ready'),
+          onClick: () => void submit(),
+          onNotReady: goToFirstOpen,
+          loading: submitting,
+        }}
+      />
       <Modal opened={pickerOpen} onClose={() => setPickerOpen(false)} title={t('stockDetail.purchase.supplier.search')}>
         <Picker
           rows={(search.data?.items ?? []).map(
@@ -488,6 +611,7 @@ export function RecordPurchaseDialog({
           setCreateOpen(false)
         }}
       />
-    </>
+      {discard.question}
+    </section>
   )
 }

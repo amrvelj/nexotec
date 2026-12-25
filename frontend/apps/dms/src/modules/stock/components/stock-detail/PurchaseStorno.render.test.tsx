@@ -50,7 +50,7 @@ function renderTab(item: StockItemRead, props: Partial<Parameters<typeof Details
       <MantineProvider theme={testTheme} env="test">
         <QueryClientProvider client={new QueryClient()}>
           <TranslatedOverlayProvider>
-            <DetailsTab item={item} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} onRecordPurchase={vi.fn()} {...props} />
+            <DetailsTab item={item} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} {...props} />
           </TranslatedOverlayProvider>
         </QueryClientProvider>
       </MantineProvider>
@@ -203,19 +203,8 @@ describe('«Einkauf stornieren» (KAN-146)', () => {
     expect(screen.queryByRole('button', { name: i18n.t('stockDetail.purchase.storno.button') })).not.toBeInTheDocument()
   })
 
-  it('books a stornoed car again without asking for a VIN: it kept its own', async () => {
-    installFakeBackend([])
-    const user = userEvent.setup()
-    renderTab(STORNOED, { onPurchaseStornoed: vi.fn() })
-    await openPurchaseBlock(user)
-
-    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.recordButton') }))
-    await screen.findByRole('dialog')
-
-    expect(
-      screen.queryByRole('textbox', { name: (n) => n.startsWith(i18n.t('stockDetail.purchase.fields.vin')) }),
-    ).not.toBeInTheDocument()
-  })
+  // A stornoed car is bought again without being asked for a VIN (it kept its own): the car page's
+  // purchase, StockDetailPage.purchaseInPlace.render.test.tsx (KAN-1265 PR 10).
 })
 
 // KAN-572 (Anto, 2026-11-07, option C) — on a trade-in's car the user says
