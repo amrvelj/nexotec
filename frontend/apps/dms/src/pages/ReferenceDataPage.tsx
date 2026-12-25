@@ -395,7 +395,14 @@ export function ReferenceDataPage() {
               aria-label={t('referenceData.list.pickLabel')}
               data={listOptions}
               value={list}
-              onChange={(value) => value && updateUrl({ list: value, q: null })}
+              onChange={(value) => {
+                if (!value) return
+                // KAN-1589: a search is typed for one list's values, so a switch clears it in the box
+                // and in the URL together (ADR-056: the URL holds what the list shows). The filters stay:
+                // «Sprache fehlt» is useful on every list.
+                setQuery('')
+                updateUrl({ list: value, q: null })
+              }}
               searchable
               w={260}
             />
