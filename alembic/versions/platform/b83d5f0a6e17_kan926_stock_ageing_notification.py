@@ -10,7 +10,7 @@ default and switchable. The row is a literal here (ADR-133);
 `app/platform/identity/services/notification_catalogue.py`.
 
 Revision ID: b83d5f0a6e17
-Revises: 9fb623c63efd
+Revises: e7b3a91d5c28
 Create Date: 2026-12-25 18:05:00.000000
 
 """
@@ -25,7 +25,7 @@ from app.core.types import GUID
 
 # revision identifiers, used by Alembic.
 revision: str = "b83d5f0a6e17"
-down_revision: str | Sequence[str] | None = "9fb623c63efd"
+down_revision: str | Sequence[str] | None = "e7b3a91d5c28"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

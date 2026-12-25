@@ -13,7 +13,7 @@ from app.vehicle.services.group_vehicle import group_vehicle_fill_recorded
 from tests.migration_support import migrated_copy, run_alembic
 from tests.vin_support import unique_vin
 
-_BEFORE = "20e812c01588"  # the vehicle head before KAN-1339
+_BEFORE = "5b2d9e8c4f17"  # the vehicle head before KAN-1339
 _AFTER = "7d1f4b9e2c36"
 
 pytestmark = pytest.mark.skipif(not os.environ.get("DMS_TEST_DATABASE_URL"), reason="Postgres-only (ADR-011)")

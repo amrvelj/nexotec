@@ -15,7 +15,7 @@ No other context's table is read here: the fill does that through each `public` 
 deploy (staging: `scripts/staging_start.py`; elsewhere the worker's daily job on its first poll).
 
 Revision ID: 7d1f4b9e2c36
-Revises: 20e812c01588
+Revises: 5b2d9e8c4f17
 Create Date: 2026-12-25 20:00:00.000000
 
 """
@@ -30,7 +30,7 @@ from app.core.uuid7 import uuid7
 
 # revision identifiers, used by Alembic.
 revision: str = "7d1f4b9e2c36"
-down_revision: str | Sequence[str] | None = "20e812c01588"
+down_revision: str | Sequence[str] | None = "5b2d9e8c4f17"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

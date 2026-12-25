@@ -9,7 +9,7 @@ A car that comes on the lot later starts at null and is told every threshold
 it reaches. One plain UPDATE, so it renders under `--sql` too.
 
 Revision ID: 4c7f1e92ab38
-Revises: d63721dd26cc
+Revises: a7c4e2b9d1f3
 Create Date: 2026-12-25 18:00:00.000000
 
 """
@@ -22,7 +22,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "4c7f1e92ab38"
-down_revision: str | Sequence[str] | None = "d63721dd26cc"
+down_revision: str | Sequence[str] | None = "a7c4e2b9d1f3"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

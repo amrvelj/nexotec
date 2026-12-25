@@ -12,7 +12,7 @@ Downgrade refuses while a Betrieb holds a text of its own in one of the four pla
 it would lose the dealer's wording; then it deletes the seeds and restores the CHECK.
 
 Revision ID: e7b3a91d5c28
-Revises: 9fb623c63efd
+Revises: c8e4f1a2b7d9
 Create Date: 2026-12-25 18:00:00.000000
 
 """
@@ -27,7 +27,7 @@ from app.core.uuid7 import uuid7
 
 # revision identifiers, used by Alembic.
 revision: str = "e7b3a91d5c28"
-down_revision: str | Sequence[str] | None = "9fb623c63efd"
+down_revision: str | Sequence[str] | None = "c8e4f1a2b7d9"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

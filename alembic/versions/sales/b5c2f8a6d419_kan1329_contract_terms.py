@@ -8,7 +8,7 @@ backfilled: a contract signed before this holds no wording, and none is invented
 Downgrade drops the three columns.
 
 Revision ID: b5c2f8a6d419
-Revises: f1c77774552b
+Revises: 7d3b9e1f4a60
 Create Date: 2026-12-25 18:05:00.000000
 
 """
@@ -21,7 +21,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "b5c2f8a6d419"
-down_revision: str | Sequence[str] | None = "f1c77774552b"
+down_revision: str | Sequence[str] | None = "7d3b9e1f4a60"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
