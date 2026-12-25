@@ -149,11 +149,11 @@
     "typeApprovalFailed": "Die Typenschein-Nr. konnte nicht in der Konfiguration gespeichert werden. Der Einkauf ist nicht gebucht.",
     "missing": {
       "odometerKm": "Kilometerstand fehlt",
-      "keyCount": "Anzahl Schlüssel von 0 bis 20"
+      "keyCount": "Anzahl Schlüssel von 0 bis {{max}}"
     },
     "invalid": {
       "odometerKm": "Kilometerstand nur in ganzen Kilometern"
     },
-    "typeApprovalStale": "Die Konfiguration wurde inzwischen geändert. Bitte prüfen und «Konfiguration stimmt» erneut drücken. Die Typenschein-Nr. wird mit dem Einkauf gespeichert."
+    "typeApprovalStale": "Die Konfiguration wurde inzwischen geändert. Bitte prüfen und «Konfiguration stimmt» erneut drücken. Die Typenschein-Nr. wird beim nächsten Klick auf «Einkauf buchen» gespeichert."
   }
 }

@@ -1,6 +1,8 @@
 ---
 paths:
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/CarPurchaseInPlace*"
+  - "frontend/apps/dms/src/modules/stock/components/stock-detail/StockDetailContent.tsx"
+  - "frontend/apps/dms/src/modules/stock/pages/StockDetailPage.purchaseInPlace*"
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/Purchase*"
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/usePurchase*"
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/purchase*"

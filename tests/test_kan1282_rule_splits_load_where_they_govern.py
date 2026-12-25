@@ -104,6 +104,8 @@ MOVED = [
         [
             "frontend/apps/dms/src/modules/stock/components/stock-detail/CarPurchaseInPlace.tsx",
             "frontend/apps/dms/src/modules/stock/components/stock-detail/CarPurchaseInPlace.render.test.tsx",
+            "frontend/apps/dms/src/modules/stock/components/stock-detail/StockDetailContent.tsx",
+            "frontend/apps/dms/src/modules/stock/pages/StockDetailPage.purchaseInPlace.render.test.tsx",
         ],
     ),
     (

@@ -70,7 +70,7 @@ export function usePurchaseTechnical({
         : odometerKm === null
           ? t('stockDetail.purchase.technical.invalid.odometerKm')
           : undefined,
-    keyCount: keys === null ? t('stockDetail.purchase.technical.missing.keyCount') : undefined,
+    keyCount: keys === null ? t('stockDetail.purchase.technical.missing.keyCount', { max: MAX_KEYS }) : undefined,
   }
   const open: PurchaseTechnicalOpen[] = [
     ...(problems.odometerKm === undefined

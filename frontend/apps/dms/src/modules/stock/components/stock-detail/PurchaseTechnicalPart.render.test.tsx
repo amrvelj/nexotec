@@ -314,6 +314,21 @@ describe('CarPurchaseInPlace — the Typenschein-Nr. is the configuration\'s (ru
     expect(textbox('stockDetail.purchase.technical.typeApproval')).toHaveAttribute('readonly')
     unmount()
 
+    // A car a contract reserves: «Konfiguration ändern» is offered but disabled, so the number is not typed either.
+    const reserved = renderWithProviders(
+      <CarPurchaseInPlace
+        stockItemId="item-1"
+        configurationId="cfg-1"
+        onEditConfiguration={() => {}}
+        editConfigurationDisabledReason="reserved"
+        onClose={() => {}}
+        onSubmit={async () => {}}
+      />,
+    )
+    await vi.waitFor(() => expect(textbox('stockDetail.purchase.technical.typeApproval').value).toBe('1VA123'))
+    expect(textbox('stockDetail.purchase.technical.typeApproval')).toHaveAttribute('readonly')
+    reserved.unmount()
+
     renderWithProviders(<CarPurchaseInPlace stockItemId="item-1" onClose={() => {}} onSubmit={async () => {}} />)
     expect(screen.queryByRole('textbox', { name: (n) => n.startsWith(t('stockDetail.purchase.technical.typeApproval')) })).toBeNull()
   })
