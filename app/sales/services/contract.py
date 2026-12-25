@@ -36,6 +36,7 @@ from app.sales.services.contact_attach_lock import lock_contact_for_attach
 from app.sales.services.contract_compensation import ConfirmationIds, compensate_confirmation
 from app.sales.services.contract_completeness import is_priced_without_inputs, require_complete
 from app.sales.services.contract_events import contract_envelope
+from app.sales.services.contract_handover import handover_of, write_handover
 from app.sales.services.deal_editing import apply_vehicle_and_pricing_changes, financing_of
 from app.sales.services.deal_projection import upsert_deal_projection
 from app.sales.services.invoice_handover import HandoverPlate, handover_payload, swiss_today
@@ -527,6 +528,7 @@ def confirm_contract(
     group_id: uuid.UUID,
     actor_id: uuid.UUID,
     session_factory: Callable[[], Session] = SessionLocal,
+    delivery_date: dt.date | None = None,
 ) -> SalesContract:
     """The core of PR-6. Guards (ADR-065/S-D19), then — for a "stock"
     vehicle source only — reserve_for_contract() on a DEDICATED SHORT-LIVED
@@ -690,6 +692,19 @@ def confirm_contract(
         db.flush()
         # FR-S-13 (KAN-928 PR-3): signing freezes the contract and writes its final version.
         record_contract_version(db, contract=contract, actor_id=actor_id, kind=VersionKind.CONFIRMED)
+        if delivery_date is not None:
+            # KAN-1563 (Anto, 24.12.2026, A): «Vertrag bestätigen» may name the agreed delivery day;
+            # it fills the handover row beside the contract (ADR-408 (1)) in the signing's own
+            # transaction, so the deal row projected below already carries it.
+            write_handover(
+                db,
+                contract=contract,
+                handover=handover_of(db, contract, for_update=True),
+                delivery_date=delivery_date,
+                delivery_time=None,
+                delivery_tentative=False,
+                actor_id=actor_id,
+            )
 
         publish(
             db,

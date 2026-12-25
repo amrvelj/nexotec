@@ -57,26 +57,21 @@ def format_time(value: dt.time | None) -> str | None:
     return value.strftime("%H:%M") if value is not None else None
 
 
-def set_handover(
+def write_handover(
     db: Session,
     *,
     contract: SalesContract,
-    if_match: int,
+    handover: SalesContractHandover | None,
     delivery_date: dt.date | None,
     delivery_time: dt.time | None,
     delivery_tentative: bool,
     actor_id: uuid.UUID | None,
 ) -> SalesContractHandover:
-    """`contract` is loaded `for_update` by the caller. `if_match` is the handover's version,
-    0 when the contract has none yet."""
+    """The write and its audit row, in the caller's transaction: no deal row, no commit.
+    `handover` is the contract's row, locked by the caller, or None while it has none.
+    `set_handover` uses it, and `confirm_contract` when «Vertrag bestätigen» names the
+    delivery day (KAN-1563): the row is written in the signing's own transaction."""
 
-    if contract.status not in SIGNED_STATUSES:
-        raise ConflictError(
-            f"Contract {contract.contract_number} is not signed; its handover is agreed once it is.",
-            details={"reason": "contract_not_signed", "status": contract.status.value},
-        )
-    handover = handover_of(db, contract, for_update=True)
-    check_version(handover.version if handover is not None else 0, if_match, entity_name="SalesContractHandover")
     before = _snapshot(handover)
     if handover is None:
         handover = SalesContractHandover(
@@ -98,6 +93,38 @@ def set_handover(
         actor_id=actor_id,
         before=before,
         after=_snapshot(handover),
+    )
+    return handover
+
+
+def set_handover(
+    db: Session,
+    *,
+    contract: SalesContract,
+    if_match: int,
+    delivery_date: dt.date | None,
+    delivery_time: dt.time | None,
+    delivery_tentative: bool,
+    actor_id: uuid.UUID | None,
+) -> SalesContractHandover:
+    """`contract` is loaded `for_update` by the caller. `if_match` is the handover's version,
+    0 when the contract has none yet."""
+
+    if contract.status not in SIGNED_STATUSES:
+        raise ConflictError(
+            f"Contract {contract.contract_number} is not signed; its handover is agreed once it is.",
+            details={"reason": "contract_not_signed", "status": contract.status.value},
+        )
+    handover = handover_of(db, contract, for_update=True)
+    check_version(handover.version if handover is not None else 0, if_match, entity_name="SalesContractHandover")
+    handover = write_handover(
+        db,
+        contract=contract,
+        handover=handover,
+        delivery_date=delivery_date,
+        delivery_time=delivery_time,
+        delivery_tentative=delivery_tentative,
+        actor_id=actor_id,
     )
     upsert_deal_projection(db, contract=contract)
     db.commit()

@@ -93,7 +93,10 @@ sales files belong to other rules. Last verified against main@e3ef324 (2026-12-2
 - The six contact projections (`phoneMobile`, `phoneLandline`, `phoneWork`, `email`,
   `emailSecondary`, `address`) are **read-model projections, never stored**: the flagged primary
   among usable rows, else the oldest usable, else null; `email` personal else work;
-  `emailSecondary` work when distinct. **Never add a flat column.**
+  `emailSecondary` work when distinct. **Never add a flat column.** One copy of the per-type rule,
+  `projections.primary_of_type`, for the projections, the recipient, the invoice address and
+  `contact.public.contact_phone_to_call`. That read checks no group: its caller hands in a contact
+  it already holds under its own tenant scope (the order's), never an id from a path or body.
 - `consentScope` (marketing / invoicing / service; required on a new grant, NULL on a legacy row
   reads as marketing) and `consentSource` (form / counter / web / phone) — FR-23.
 

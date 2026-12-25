@@ -64,6 +64,7 @@ from app.contact.models.contact import (
 from app.contact.services.contact_channels import channel_authorises_marketing
 from app.contact.services.contact_common import _is_usable_row, contact_display_name
 from app.contact.services.letter_salutation import letter_salutation
+from app.contact.services.projections import primary_of_type
 from app.platform.public import MessageChannel, MessagePurpose
 
 CONTACT_MERGED = "contact_merged"
@@ -102,11 +103,10 @@ class MessageRecipient:
 
 
 def _resolved(rows: list[Any], type_column: str, type_value: Any) -> Any | None:
-    """The projection's rule (ADR-067): among the usable rows of a type, the
-    one flagged primary, else the oldest."""
+    """The projection's rule (ADR-067, `projections.primary_of_type`), over
+    the usable rows: of a type, the one flagged primary, else the oldest."""
 
-    of_type = [row for row in rows if getattr(row, type_column) == type_value and _is_usable_row(row)]
-    return next((row for row in of_type if row.is_primary), of_type[0] if of_type else None)
+    return primary_of_type([row for row in rows if _is_usable_row(row)], type_column, type_value)
 
 
 def _email_row(db: Session, contact_id: uuid.UUID) -> Any | None:

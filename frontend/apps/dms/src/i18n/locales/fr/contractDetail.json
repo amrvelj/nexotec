@@ -89,5 +89,13 @@
     "saveFailed": "La date de remise n'a pas pu être enregistrée.",
     "saved": "Enregistré.",
     "loadFailed": "La date de remise n'a pas pu être chargée."
-  }
+  },
+  "confirmDialog": {
+    "title": "Confirmer le contrat ?",
+    "what": "Une fois confirmé, le contrat est considéré comme signé par l'acheteur : il est figé et le véhicule lui est réservé. Il ne peut plus être modifié ensuite.",
+    "signedOn": "Signé le : aujourd'hui, {{date}}",
+    "deliveryDate": "Remise le (facultatif)",
+    "submit": "Confirmer"
+  },
+  "signedAt": "Signé le {{date}}"
 }
