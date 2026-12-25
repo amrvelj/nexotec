@@ -66,7 +66,7 @@ export function WebsiteListingCard({ stockItemId, canPublish }: { stockItemId: s
           </List>
         )}
         {mayAdminister && !data.isListed && profileItems.length > 0 && (
-          <Anchor component={Link} to="/administration/publishing" fz="sm">
+          <Anchor component={Link} to="/administration/sales/publishing" fz="sm">
             {t('stockDetail.publishing.website.openProfile')}
           </Anchor>
         )}

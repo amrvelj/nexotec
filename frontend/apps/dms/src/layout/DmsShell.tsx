@@ -16,7 +16,6 @@ import {
   Database,
   Globe,
   FileArchive,
-  FileText,
   Handshake,
   Headset,
   Hash,
@@ -24,9 +23,7 @@ import {
   LayoutDashboard,
   LifeBuoy,
   ListChecks,
-  MapPin,
   Palette,
-  Megaphone,
   FileImage,
   Plug,
   RotateCcw,
@@ -40,8 +37,6 @@ import {
   SlidersHorizontal,
   Sparkles,
   Mail,
-  Tags,
-  UserCog,
   Users,
   Warehouse,
   Wrench,
@@ -72,6 +67,7 @@ import type {
   ValuationPage,
   VehicleSearchResult,
 } from '../api/types'
+import { ADMINISTRATION_MENUS } from '../shared/administrationMenus'
 import { filterNavGroupsByEntitlements } from './navEntitlements'
 import { useNavGroupsOpen } from './useNavGroupsOpen'
 import { useUnreadNotificationCount } from '../hooks/useNotifications'
@@ -107,7 +103,7 @@ interface NavGroupState {
 // a permission: every endpoint keeps its own matrix row (FR-A-59, A-RULE-7), and
 // a Verwaltung address opened without the flag shows the refusal page
 // (`RequireBetriebsAdmin`).
-function buildNavGroups(t: (key: string) => string, audience: NavAudience, state: NavGroupState): NavGroupConfig[] {
+function buildNavGroups(t: (key: string, options?: Record<string, unknown>) => string, audience: NavAudience, state: NavGroupState): NavGroupConfig[] {
   const groups: NavGroupConfig[] = [
     {
       // No `label` — a single top-level entry above Master Data, not its
@@ -159,9 +155,9 @@ function buildNavGroups(t: (key: string) => string, audience: NavAudience, state
   if (audience.mayAdminister) {
     groups.push({
       // The prototype's "Verwaltung / Administration" group: the Betrieb's own
-      // screens (Dealer Administration, A-RULE-0). KAN-910 PR-1 keeps its entries as
-      // they were; PR-2 and PR-3 fold them into four menus. Each screen's endpoint
-      // keeps its own matrix row — the comments name who reads and writes there.
+      // screens (Dealer Administration, A-RULE-0). At most five menus (FR-A-60). Each
+      // screen's endpoint keeps its own matrix row — the comments name who reads and
+      // writes there.
       collapsible: true,
       id: ADMINISTRATION_GROUP,
       label: t('shell.nav.administration'),
@@ -171,25 +167,24 @@ function buildNavGroups(t: (key: string) => string, audience: NavAudience, state
       items: [
         // KAN-214 — Setup: the checklist and «Betrieb aktivieren» (D-A-21). The manager's at the API (`setup_checklist`).
         { label: t('shell.nav.setup'), href: '/administration/setup', icon: ListChecks, status: 'active' },
-        // KAN-203 — Business (A-RULE-0: the one place the Betrieb's master data is
-        // configured). Any role reads at the API; the writes are the manager's.
-        { label: t('shell.nav.business'), href: '/administration/business', icon: Building2, status: 'active' },
-        // KAN-204 — Locations. Any role reads at the API; the manager writes (`locations`).
-        { label: t('shell.nav.locations'), href: '/administration/locations', icon: MapPin, status: 'active' },
+        // The menus of revision 1.3 (KAN-910): one entry each, its tabs on the page. Each tab's
+        // endpoints say who reads and who writes. «Verkauf» is an entry of «Module» too, so
+        // the accessible name carries the group (criterion 17).
+        ...ADMINISTRATION_MENUS.map((menu) => ({
+          label: t(menu.labelKey),
+          accessibleName: t('shell.nav.administrationMenu', { menu: t(menu.labelKey) }),
+          href: menu.path,
+          icon: menu.icon,
+          status: 'active' as const,
+        })),
+        // The entries below wait for the menu «Erweitert» (KAN-910 PR-3).
         // KAN-205 — Logo and colours (PRD «Logo and brand assets»). Any role reads, the manager writes.
         { label: t('shell.nav.branding'), href: '/administration/branding', icon: Palette, status: 'active' },
-        // KAN-225 — Publishing (PRD «Publishing profile»): what the Betrieb's website shows.
-        // Any role reads, inventory and the manager write; shown with `sales` (navEntitlements).
-        { label: t('shell.nav.publishing'), href: '/administration/publishing', icon: Megaphone, status: 'active' },
         // KAN-206 — Letterhead and template (PRD «Branding and documents»). Any role reads; the manager writes and previews.
         { label: t('shell.nav.letterhead'), href: '/administration/letterhead', icon: FileImage, status: 'active' },
-        // KAN-200 — Users. Manager-only at the API (`dealership_users`).
-        { label: t('shell.nav.users'), href: '/administration/users', icon: UserCog, status: 'active' },
         // KAN-221 PR-6 — Support sessions (FR-A-15): every session Nexotec staff held in
         // the Betrieb. Manager-only at the API (`support_session_log`).
         { label: t('shell.nav.supportSessions'), href: '/administration/support-sessions', icon: Headset, status: 'active' },
-        // KAN-208 — Standard texts. Any role reads; a category is written by the manager or its delegate (FR-A-28).
-        { label: t('shell.nav.standardTexts'), href: '/administration/texts', icon: FileText, status: 'active' },
         // KAN-227 — AI texts (D-A-33): the Betrieb's own AI provider in use and its prompts.
         // Inventory and sales read, the manager writes.
         { label: t('shell.nav.aiTexts'), href: '/administration/ai', icon: Sparkles, status: 'active' },
@@ -198,14 +193,6 @@ function buildNavGroups(t: (key: string) => string, audience: NavAudience, state
         { label: t('shell.nav.contactMail'), href: '/administration/mail', icon: Mail, status: 'active' },
         // KAN-207 — Number ranges. Any role reads; the manager edits an open range, platform staff a frozen one (A-RULE-3).
         { label: t('shell.nav.numberRanges'), href: '/administration/number-ranges', icon: Hash, status: 'active' },
-        // KAN-963 (ruling 197) — Werkstatt (Dealer Administration, revision 1.3): one menu whose
-        // tabs are the labour rates (KAN-806, D-A-19), the service catalogue (KAN-818, S1), the
-        // planner's resources (KAN-808, S7) and Parts' settings (slice 2, section 5). No
-        // sub-entries: the tabs are on the page. Each tab's endpoints say who reads and who
-        // writes. Shown with the aftersales module (navEntitlements).
-        { label: t('shell.nav.workshop'), href: '/administration/workshop', icon: Wrench, status: 'active' },
-        // KAN-466 — Contact groups. Any role reads; the manager switches a group on or off (A-RULE-0).
-        { label: t('shell.nav.contactGroups'), href: '/administration/contact-groups', icon: Tags, status: 'active' },
         // KAN-805 — Settings: the areas whose declared settings the Betrieb configures
         // (A-RULE-0). Any role reads; the manager writes; an area of a module the Betrieb lacks is not listed.
         { label: t('shell.nav.settings'), href: '/administration/settings', icon: SlidersHorizontal, status: 'active' },

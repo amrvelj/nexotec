@@ -43,7 +43,13 @@
     "contactMail": "Mail to contacts",
     "supportSessions": "Support sessions",
     "platformUsers": "Platform users",
-    "workshop": "Workshop"
+    "workshop": "Workshop",
+    "addressAndContact": "Address and contact",
+    "administrationMenu": "Administration: {{menu}}"
+  },
+  "menuSubtitles": {
+    "business": "What changes from day to day: address and contact, locations, users, contact groups and standard texts.",
+    "sales": "What is set up for sales: publishing the vehicles on the business's website."
   },
   "signOut": "Sign out",
   "environmentNotice": {

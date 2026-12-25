@@ -55,8 +55,17 @@ afterEach(async () => {
   await i18n.changeLanguage('de')
 })
 
+const t = (key: string) => i18n.getFixedT('de')(key)
+
+/** Opens «Verwaltung» and returns the addresses of the menus it offers. */
+async function administrationMenus(nav: HTMLElement) {
+  await userEvent.click(await within(nav).findByRole('button', { name: t('shell.nav.administration') }))
+  return within(nav)
+    .getAllByRole('link', { name: /^Verwaltung: / })
+    .map((link) => link.getAttribute('href'))
+}
+
 describe('DmsShell navigation follows the module entitlements (KAN-198)', () => {
-  const t = (key: string) => i18n.getFixedT('de')(key)
 
   it('a workshop without the sales entitlement sees no sales, stock or valuations entry', async () => {
     renderShell(['aftersales'])
@@ -69,32 +78,37 @@ describe('DmsShell navigation follows the module entitlements (KAN-198)', () => 
     for (const hidden of ['shell.nav.sales', 'shell.nav.inventory', 'shell.nav.valuations']) {
       expect(within(nav).queryByText(t(hidden))).not.toBeInTheDocument()
     }
-    // KAN-963 (ruling 197): the Aftersales master data in administration is the one menu
-    // «Werkstatt» (labour rates, service catalogue, planner resources, Parts' settings are its
-    // tabs) and shows with aftersales.
-    await userEvent.click(within(nav).getByRole('button', { name: t('shell.nav.administration') }))
-    expect(within(nav).getByRole('link', { name: t('shell.nav.workshop') })).toHaveAttribute('href', '/administration/workshop')
-    // never entitlement-hidden: master data, and administration entries without a module
+    // KAN-910 criterion 16 (FR-A-58): a menu of Verwaltung shows while the Betrieb is entitled
+    // to one of its tabs — «Werkstatt» with aftersales, «Verkauf» not without sales, «Betrieb»
+    // always (its tabs belong to no module).
+    expect(await administrationMenus(nav)).toEqual(['/administration/business', '/administration/workshop'])
+    // never entitlement-hidden: master data
     expect(within(nav).getByText(t('shell.nav.vehicles'))).toBeInTheDocument()
-    expect(within(nav).getByText(t('shell.nav.locations'))).toBeInTheDocument()
   })
 
   it('a Betrieb without aftersales sees no menu «Werkstatt» in administration (KAN-806, KAN-808, KAN-963)', async () => {
     renderShell(['sales'])
     const nav = await screen.findByRole('navigation', { name: t('shell.sidebar.mainNavigation') })
-    expect(await within(nav).findByText(t('shell.nav.sales'))).toBeInTheDocument()
-    await userEvent.click(within(nav).getByRole('button', { name: t('shell.nav.administration') }))
+    // By its link: the menu «Verkauf» of the closed group «Verwaltung» holds the same word.
+    expect(await within(nav).findByRole('link', { name: t('shell.nav.sales') })).toHaveAttribute('href', '/sales')
+    expect(await administrationMenus(nav)).toEqual(['/administration/business', '/administration/sales'])
     for (const hidden of ['shell.nav.orders', 'shell.nav.workshop', 'shell.nav.parts']) {
       expect(within(nav).queryByText(t(hidden))).not.toBeInTheDocument()
     }
-    expect(within(nav).getByText(t('shell.nav.locations'))).toBeInTheDocument()
+  })
+
+  it('a Betrieb without any module keeps the menu «Betrieb» alone (KAN-910 criterion 16)', async () => {
+    renderShell([])
+    const nav = await screen.findByRole('navigation', { name: t('shell.sidebar.mainNavigation') })
+    expect(await administrationMenus(nav)).toEqual(['/administration/business'])
   })
 
   it('a fully entitled Betrieb sees every module entry', async () => {
     renderShell(ALL_ENTITLEMENTS)
     const nav = await screen.findByRole('navigation', { name: t('shell.sidebar.mainNavigation') })
     for (const shown of ['shell.nav.sales', 'shell.nav.inventory', 'shell.nav.valuations', 'shell.nav.orders']) {
-      expect(await within(nav).findByText(t(shown))).toBeInTheDocument()
+      expect(await within(nav).findByRole('link', { name: t(shown) })).toBeInTheDocument()
     }
+    expect(await administrationMenus(nav)).toEqual(['/administration/business', '/administration/sales', '/administration/workshop'])
   })
 })

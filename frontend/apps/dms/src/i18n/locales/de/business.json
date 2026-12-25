@@ -1,5 +1,4 @@
 {
-  "title": "Betrieb",
   "subtitle": "Die Stammdaten Ihres Betriebs: rechtliche Identität, Adressen, Bankverbindungen, kaufmännische Vorgaben, Bewilligungen und Mitgliedschaften. Sie erscheinen auf Verträgen, Rechnungen und der QR-Rechnung.",
   "loadError": "Die Betriebsdaten konnten nicht geladen werden.",
   "saved": "Gespeichert.",

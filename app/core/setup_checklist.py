@@ -41,7 +41,7 @@ class ChecklistContribution:
     # when it names none (a contributed item never holds activation back:
     # KAN-1267, ADR-380 (10) — it is a reminder).
     blocks: str | None
-    # The SPA path that fixes it (`/administration/publishing`).
+    # The SPA path that fixes it (`/administration/sales/publishing`).
     link: str
     # Whether the item is complete for the Betrieb, read from the owner's data
     # on the caller's session. Must not write.

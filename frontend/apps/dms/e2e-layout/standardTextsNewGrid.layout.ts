@@ -42,10 +42,10 @@ async function shot(page: Page, name: string) {
 }
 
 for (const width of [1440, 1600]) {
-  test(`/administration/texts at ${width} px: the six categories as tabs, «Filter», «Ansicht» and refresh on the line`, async ({ page }) => {
+  test(`/administration/business/texts at ${width} px: the six categories as tabs, «Filter», «Ansicht» and refresh on the line`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await serve(page)
-    await page.goto('/administration/texts')
+    await page.goto('/administration/business/texts')
     await expect(page.getByText('Einleitung der Offerte').first()).toBeVisible()
     await expect(page.getByRole('button', { name: /^Dokumente, 4\b/ })).toBeVisible()
     await expect(page.getByRole('button', { name: /^E-Mail, 1\b/ })).toBeVisible()
@@ -59,23 +59,23 @@ for (const width of [1440, 1600]) {
   })
 }
 
-test('/administration/texts: a link\'s origin filter shows the Betrieb\'s own text, the tab keeps counting every text', async ({ page }) => {
+test('/administration/business/texts: a link\'s origin filter shows the Betrieb\'s own text, the tab keeps counting every text', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 })
   await serve(page)
   const filters = JSON.stringify([{ id: 'p', fieldId: 'source', type: 'select', condition: 'is', value: 'own' }])
-  await page.goto(`/administration/texts?filters=${encodeURIComponent(filters)}`)
+  await page.goto(`/administration/business/texts?filters=${encodeURIComponent(filters)}`)
   await expect(page.getByText('Dank auf der Rechnung').first()).toBeVisible()
   await expect(page.getByText('Einleitung der Offerte')).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Dokumente, 4\b/ })).toBeVisible()
   await shot(page, 'kan1207-standard-texts-filtered-1600')
 })
 
-test('/administration/texts: a failed read keeps the tab line and refresh and says it once, never that a category is empty', async ({ page }) => {
+test('/administration/business/texts: a failed read keeps the tab line and refresh and says it once, never that a category is empty', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 })
   await serveStaffSession(page)
   await page.route('**/v1/dealerships/dealership-1/standard-texts', (route) => route.fulfill({ status: 403, json: { code: 'forbidden', message: 'x' } }))
   await page.route('**/v1/standard-text-registry', (route) => route.fulfill({ json: REGISTRY }))
-  await page.goto('/administration/texts')
+  await page.goto('/administration/business/texts')
   await expect(page.getByText('Die Standardtexte konnten nicht geladen werden.').first()).toBeVisible()
   await expect(page.getByRole('button', { name: /^Dokumente/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Aktualisieren', exact: true })).toBeVisible()

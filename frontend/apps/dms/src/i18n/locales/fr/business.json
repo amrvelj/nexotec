@@ -1,5 +1,4 @@
 {
-  "title": "Entreprise",
   "subtitle": "Les données de base de votre entreprise : identité juridique, adresses, relations bancaires, paramètres commerciaux, autorisations et affiliations. Elles figurent sur les contrats, les factures et la QR-facture.",
   "loadError": "Les données de l'entreprise n'ont pas pu être chargées.",
   "saved": "Enregistré.",

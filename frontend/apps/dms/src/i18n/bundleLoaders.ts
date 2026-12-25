@@ -123,6 +123,6 @@ export const onDemandTexts: TextSource = {
     vehicleDetail: 'core',
     vehiclesList: 'core',
     workshop: 'workshop',
-    workshopAdmin: 'admin',
+    workshopAdmin: 'core',
   },
 }

@@ -48,7 +48,7 @@ const row = (name: string) =>
 describe('ContactGroupsPage (KAN-466)', () => {
   it('lists every group with its state and says what switching off does', async () => {
     install()
-    renderWithProviders(<ContactGroupsPage />, { route: '/administration/contact-groups' })
+    renderWithProviders(<ContactGroupsPage />, { route: '/administration/business/contact-groups' })
     await screen.findByRole('table', { name: i18n.t('contactGroups.title') })
     expect(within(row('Privat')).getByText(i18n.t('contactGroups.status.on'))).toBeInTheDocument()
     expect(within(row('Flotte')).getByText(i18n.t('contactGroups.status.off'))).toBeInTheDocument()
@@ -67,7 +67,7 @@ describe('ContactGroupsPage (KAN-466)', () => {
         handler: (req: FakeRequest) => contactGroup('fleet', 'Flotte', { enabled: (req.body as { enabled: boolean }).enabled }),
       },
     ])
-    renderWithProviders(<ContactGroupsPage />, { route: '/administration/contact-groups' })
+    renderWithProviders(<ContactGroupsPage />, { route: '/administration/business/contact-groups' })
     await screen.findByRole('table', { name: i18n.t('contactGroups.title') })
     await user.click(within(row('Flotte')).getByRole('switch', { name: i18n.t('contactGroups.switchLabel', { group: 'Flotte' }) }))
     await waitFor(() => expect(within(row('Flotte')).getByText(i18n.t('contactGroups.status.on'))).toBeInTheDocument())
@@ -86,7 +86,7 @@ describe('ContactGroupsPage (KAN-466)', () => {
           status(422, { error: { code: 'unprocessable_entity', message: 'English', details: { reason: 'contact_group_inactive' } } }),
       },
     ])
-    renderWithProviders(<ContactGroupsPage />, { route: '/administration/contact-groups' })
+    renderWithProviders(<ContactGroupsPage />, { route: '/administration/business/contact-groups' })
     await screen.findByRole('table', { name: i18n.t('contactGroups.title') })
     await user.click(within(row('Flotte')).getByRole('switch'))
     expect(await screen.findByText(i18n.t('apiRefusal.reasons.contact_group_inactive'))).toBeInTheDocument()
@@ -106,7 +106,7 @@ describe('ContactGroupsPage (KAN-466)', () => {
         }),
       },
     ])
-    renderWithProviders(<ContactGroupsPage />, { route: '/administration/contact-groups' })
+    renderWithProviders(<ContactGroupsPage />, { route: '/administration/business/contact-groups' })
     await screen.findByRole('table', { name: i18n.t('contactGroups.title') })
     expect(screen.getByText(i18n.t('contactGroups.readOnly'))).toBeInTheDocument()
     for (const name of ['Privat', 'Flotte']) expect(within(row(name)).getByRole('switch')).toBeDisabled()

@@ -43,7 +43,13 @@
     "contactMail": "E-mail ai contatti",
     "supportSessions": "Sessioni di supporto",
     "platformUsers": "Utenti della piattaforma",
-    "workshop": "Officina"
+    "workshop": "Officina",
+    "addressAndContact": "Indirizzo e contatto",
+    "administrationMenu": "Amministrazione: {{menu}}"
+  },
+  "menuSubtitles": {
+    "business": "Ciò che cambia nella quotidianità: indirizzo e contatto, sedi, utenti, gruppi di contatti e testi standard.",
+    "sales": "Ciò che si configura per la vendita: la pubblicazione dei veicoli sul sito web dell'azienda."
   },
   "signOut": "Disconnetti",
   "environmentNotice": {

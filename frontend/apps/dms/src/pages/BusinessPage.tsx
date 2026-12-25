@@ -1,10 +1,8 @@
-import { Alert, Skeleton, Stack, Text, Title } from '@mantine/core'
+import { Alert, Skeleton, Stack, Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { DealershipRead, DealershipSettingsRead } from '../api/types'
-import { useAuth } from '../auth/AuthContext'
 import { AddressAutocompleteSection } from '../components/business/AddressAutocompleteSection'
 import { AddressesSection } from '../components/business/AddressesSection'
 import { BankingSection } from '../components/business/BankingSection'
@@ -15,6 +13,7 @@ import { LegalIdentitySection } from '../components/business/LegalIdentitySectio
 import { LicencesSection } from '../components/business/LicencesSection'
 import { SecuritySection } from '../components/business/SecuritySection'
 import { dealershipKey, settingsKey } from '../components/business/queryKeys'
+import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 
 /**
  * Dealer Administration › Business (KAN-203; PRD "Dealership master data";
@@ -32,9 +31,7 @@ import { dealershipKey, settingsKey } from '../components/business/queryKeys'
  */
 export function BusinessPage() {
   const { t } = useTranslation()
-  useSetBreadcrumb([t('shell.nav.administration'), t('business.title')])
-  const { activeDealership } = useAuth()
-  const dealershipId = activeDealership?.id ?? ''
+  const { dealershipId } = useAdministeredDealership()
 
   const dealership = useQuery({
     queryKey: dealershipKey(dealershipId),
@@ -49,12 +46,9 @@ export function BusinessPage() {
 
   return (
     <Stack gap="md">
-      <div>
-        <Title order={2}>{t('business.title')}</Title>
-        <Text c="dimmed" fz="sm">
-          {t('business.subtitle')}
-        </Text>
-      </div>
+      <Text c="dimmed" fz="sm">
+        {t('business.subtitle')}
+      </Text>
       {(dealership.isError || settings.isError) && (
         <Alert color="red" role="alert">
           {t('business.loadError')}

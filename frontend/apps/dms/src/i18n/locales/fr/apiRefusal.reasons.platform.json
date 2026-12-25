@@ -33,7 +33,7 @@
   "logo_png_damaged": "Le fichier PNG est endommagé et ne peut pas être lu.",
   "logo_svg_invalid": "Le fichier SVG n’est pas un document SVG valide.",
   "logo_svg_entities": "Le fichier SVG déclare des entités XML, qui peuvent servir à attaquer les systèmes qui le lisent. Exportez à nouveau le logo sans DTD.",
-  "standard_text_placeholder_unresolved": "Un texte standard contient un espace réservé sans valeur ici ({{placeholders}}). Complétez l'information ou adaptez le texte sous Administration › Textes standard.",
+  "standard_text_placeholder_unresolved": "Un texte standard contient un espace réservé sans valeur ici ({{placeholders}}). Complétez l'information ou adaptez le texte sous Administration › Entreprise › Textes standard.",
   "standard_text_placeholder_invalid": "Le texte utilise des espaces réservés non autorisés ici ({{placeholders}}).",
   "standard_text_exists": "Ce texte existe déjà dans cette langue. Modifiez le texte existant.",
   "standard_text_category_mismatch": "Ce texte appartient à une autre catégorie.",

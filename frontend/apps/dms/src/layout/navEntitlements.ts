@@ -1,4 +1,5 @@
 import type { NavGroupConfig } from '@nexotec/ui-kit'
+import { ADMINISTRATION_MENUS, entitledTabs } from '../shared/administrationMenus'
 
 // Which nav entries belong to a module entitlement (KAN-198, D-A-04). An
 // entry whose module the active dealership is not licensed for is left out —
@@ -12,29 +13,30 @@ const NAV_MODULE_BY_HREF: Record<string, string> = {
   '/sales': 'sales',
   '/valuations': 'sales',
   '/stock': 'sales',
-  // KAN-225: the publishing profile feeds the website, which only lists stock.
-  '/administration/publishing': 'sales',
   '/aftersales': 'aftersales',
   // KAN-809: the planner is Aftersales' (its API 404s without the module).
   '/planner': 'aftersales',
-  // KAN-963: the menu «Werkstatt» — labour rates (KAN-806), the service catalogue (KAN-818),
-  // the planner's resources (KAN-808) and Parts' settings are all the Aftersales module's
-  // (their APIs 404 without it).
-  '/administration/workshop': 'aftersales',
   // KAN-963 (ADR-258): «Teile» is Aftersales' area; the switch «Parts» only adds shelf work.
   '/parts': 'aftersales',
   '/finance': 'finance',
   '/reporting': 'reporting',
 }
 
+/** A menu of «Verwaltung» shows while the Betrieb is entitled to one of its tabs
+ * (KAN-910 criterion 16, FR-A-58): which tab belongs to which module is said
+ * in `shared/administrationMenus.ts`. */
+function isOffered(href: string, entitlements: readonly string[]): boolean {
+  const menu = ADMINISTRATION_MENUS.find(({ path }) => path === href)
+  if (menu) return entitledTabs(menu, entitlements).length > 0
+  const module = NAV_MODULE_BY_HREF[href]
+  return module === undefined || entitlements.includes(module)
+}
+
 export function filterNavGroupsByEntitlements(groups: NavGroupConfig[], entitlements: readonly string[]): NavGroupConfig[] {
   return groups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => {
-        const module = NAV_MODULE_BY_HREF[item.href]
-        return module === undefined || entitlements.includes(module)
-      }),
+      items: group.items.filter((item) => isOffered(item.href, entitlements)),
     }))
     .filter((group) => group.items.length > 0)
 }

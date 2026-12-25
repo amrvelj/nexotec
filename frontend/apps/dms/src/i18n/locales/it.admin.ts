@@ -22,7 +22,6 @@ import ns_referenceData from './it/referenceData.json'
 import ns_serviceCatalogue from './it/serviceCatalogue.json'
 import ns_standardTexts from './it/standardTexts.json'
 import ns_usersAdmin from './it/usersAdmin.json'
-import ns_workshopAdmin from './it/workshopAdmin.json'
 
 const bundle = {
   aiPrompts: ns_aiPrompts,
@@ -45,7 +44,6 @@ const bundle = {
   serviceCatalogue: ns_serviceCatalogue,
   standardTexts: ns_standardTexts,
   usersAdmin: ns_usersAdmin,
-  workshopAdmin: ns_workshopAdmin,
 }
 
 export default bundle
