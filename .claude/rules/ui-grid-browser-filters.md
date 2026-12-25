@@ -17,6 +17,8 @@ paths:
   - "frontend/apps/dms/src/components/dataExport/**"
   - "frontend/apps/dms/src/components/recovery/recoveryFilters*"
   - "frontend/apps/dms/src/pages/AccountRecoveryPage*"
+  - "frontend/apps/dms/src/components/supportSessions/staffFilters*"
+  - "frontend/apps/dms/src/pages/PlatformUsersPage*"
   - "frontend/apps/dms/src/pages/StandardTextsPage*"
   - "frontend/apps/dms/src/components/standardTexts/**"
   - "frontend/apps/dms/src/components/translations/**"
