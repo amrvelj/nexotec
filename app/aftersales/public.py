@@ -29,6 +29,9 @@ is the host's fact vehicle stamps the configuration taken from. KAN-862 PR-3 (th
 `configurationId`, with `vehicleLabel`) — Planning moves the order's bookings to the record — and
 `aftersales.service_stay.vehicle_identified` (the stay's shape) — Vehicle records the stay's
 mileages on the record, each with its day.
+KAN-942 (ADR-NEW-942): `aftersales.service_order.plate_answered` (the order's shape, `plateAnswer` set:
+the other car's plate assignments the desk answered about, never the plate) says an order took in a new
+car on a plate the register knows on another; Vehicle writes its register from it.
 KAN-964 (ruling 207, ADR-278 (6)): `record_invoice_issued` is Finance's call down — it issued an
 invoice from a package version (the `packageId` of the `billingPackage` the order's facts carry);
 from then on «Rechnungsbereit» cannot be taken back. Nothing calls it until Finance exists.
@@ -57,6 +60,7 @@ from app.aftersales.services.service_order import (
     CONFIGURATION_ATTACHED_EVENT as SERVICE_ORDER_CONFIGURATION_ATTACHED_EVENT,
 )
 from app.aftersales.services.service_order import CREATED_EVENT as SERVICE_ORDER_CREATED_EVENT
+from app.aftersales.services.service_order import PLATE_ANSWERED_EVENT as SERVICE_ORDER_PLATE_ANSWERED_EVENT
 from app.aftersales.services.vin_arrival import STAY_VEHICLE_IDENTIFIED_EVENT as SERVICE_STAY_VEHICLE_IDENTIFIED_EVENT
 from app.aftersales.services.vin_arrival import VEHICLE_IDENTIFIED_EVENT as SERVICE_ORDER_VEHICLE_IDENTIFIED_EVENT
 
@@ -64,6 +68,7 @@ __all__ = [
     "SERVICE_ORDER_CANCELLED_EVENT",
     "SERVICE_ORDER_CONFIGURATION_ATTACHED_EVENT",
     "SERVICE_ORDER_CREATED_EVENT",
+    "SERVICE_ORDER_PLATE_ANSWERED_EVENT",
     "SERVICE_ORDER_READY_FOR_BILLING_EVENT",
     "SERVICE_ORDER_READY_FOR_BILLING_TAKEN_BACK_EVENT",
     "SERVICE_ORDER_VEHICLE_IDENTIFIED_EVENT",

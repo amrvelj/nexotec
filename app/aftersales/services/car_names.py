@@ -78,9 +78,12 @@ def _groups_of(db: Session, tenant_ids: set[uuid.UUID]) -> dict[uuid.UUID, uuid.
     return groups
 
 
-def names_of_recorded_cars(db: Session, cars: Iterable[RecordedCar]) -> dict[RecordedCar, CarName]:
+def names_of_recorded_cars(
+    db: Session, cars: Iterable[RecordedCar], *, coming_plate: str | None = None
+) -> dict[RecordedCar, CarName]:
     """Each car's name in its own Betrieb's group. Batched: one read per fact, the group one
-    per Betrieb, the plates one per group. A car whose record names nothing is absent."""
+    per Betrieb, the plates one per group. A car whose record names nothing is absent.
+    `coming_plate`: the plate the register takes for the car with this very write."""
 
     wanted = set(cars)
     if not wanted:
@@ -109,7 +112,8 @@ def names_of_recorded_cars(db: Session, cars: Iterable[RecordedCar]) -> dict[Rec
         if summary is None:
             continue
         known = before_vin.get(car.configuration_id) if car.configuration_id is not None else None
-        plate = plates.get(groups[car.tenant_id], {}).get(car.vehicle_id) if car.tenant_id in groups else None
+        registered = plates.get(groups[car.tenant_id], {}).get(car.vehicle_id) if car.tenant_id in groups else None
+        plate = coming_plate or registered
         names[car] = CarName(
             label=_record_label(summary, plate=plate, before_vin=known.label if known else None), vin=summary.vin
         )
@@ -117,10 +121,15 @@ def names_of_recorded_cars(db: Session, cars: Iterable[RecordedCar]) -> dict[Rec
 
 
 def name_of_recorded_car(
-    db: Session, *, tenant_id: uuid.UUID, vehicle_id: uuid.UUID, configuration_id: uuid.UUID | None = None
+    db: Session,
+    *,
+    tenant_id: uuid.UUID,
+    vehicle_id: uuid.UUID,
+    configuration_id: uuid.UUID | None = None,
+    coming_plate: str | None = None,
 ) -> CarName | None:
     car = RecordedCar(tenant_id=tenant_id, vehicle_id=vehicle_id, configuration_id=configuration_id)
-    return names_of_recorded_cars(db, [car]).get(car)
+    return names_of_recorded_cars(db, [car], coming_plate=coming_plate).get(car)
 
 
 def _recorded(row: ServiceOrder | ServiceStay) -> RecordedCar | None:

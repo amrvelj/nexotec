@@ -411,6 +411,17 @@ def get_vehicle_plate_or_404(
     return row
 
 
+def assignments_named(db: Session, *, group_id: uuid.UUID, plate_ids: Sequence[uuid.UUID]) -> list[VehiclePlate]:
+    """The assignments a user answered about (KAN-942), by their own ids in the caller's group's
+    register, each once; 404 for one of another group, as for one that does not exist."""
+
+    rows = [db.get(VehiclePlate, plate_id) for plate_id in dict.fromkeys(plate_ids)]
+    found = [row for row in rows if row is not None and row.group_id == group_id]
+    if len(found) != len(rows):
+        raise NotFoundError("The plate assignment was not found.")
+    return found
+
+
 def end_plate(
     db: Session,
     *,
@@ -419,6 +430,7 @@ def end_plate(
     expected_version: int,
     actor_id: uuid.UUID | None,
     tenant_id: uuid.UUID,
+    reason: str | None = None,
 ) -> VehiclePlate:
     """Ends an assignment on `valid_to` (FR-V-16 «beenden»); the row stays.
     A Wechselschild partner keeps its own assignment. Under the plate's lock,
@@ -439,7 +451,7 @@ def end_plate(
     row.version += 1
     record_audit_event(
         db, entity_type=PLATE_ENTITY_TYPE, entity_id=row.id, tenant_id=tenant_id,
-        action=ACTION_PLATE_ENDED, actor_id=actor_id, before=before, after=_audit_after(row),
+        action=ACTION_PLATE_ENDED, actor_id=actor_id, before=before, after=_audit_after(row), reason=reason,
     )
     _publish_fact(db, row, PLATE_ENDED_EVENT, tenant_id=tenant_id)
     db.flush()

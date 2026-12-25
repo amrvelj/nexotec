@@ -12,6 +12,7 @@ answers the order as it is now. A route decides no rule: it calls the
 services.
 """
 
+import dataclasses
 import uuid
 from collections.abc import Callable
 
@@ -29,6 +30,7 @@ from app.aftersales.schemas.service_order import (
     HistoryRead,
     JobCreate,
     JobUpdate,
+    KnownCarRead,
     LabourRateProposalRead,
     OrderArticleRead,
     PaymentCorrectionCreate,
@@ -90,7 +92,7 @@ from app.db import get_db, get_session_factory
 from app.parts.public import search_articles
 from app.planning.public import ConfirmedWarning
 from app.platform.public import get_active_user_acting_in
-from app.vehicle.public import PlateAnswer, PlateVersionRef, has_vehicle_data_connection
+from app.vehicle.public import PlateAnswer, PlateVersionRef, has_vehicle_data_connection, known_cars_by_plate
 
 router = APIRouter(
     tags=["aftersales"],
@@ -124,6 +126,16 @@ def _sees_cost(db: Session, principal: Principal) -> bool:
         roles=principal.roles,
         is_dealer_manager=principal.is_dealer_manager,
         settings=read_settings_of(db, principal),
+    )
+
+
+def _plate_answer(body: ServiceOrderCreate | VinEntry | ArrivalCreate) -> PlateAnswer:
+    """KAN-942: what the desk answered about the car(s) the plate is on, in Vehicle's terms."""
+
+    joined = body.plate_wechselschild_with
+    return PlateAnswer(
+        move_from=[PlateVersionRef(ref.plate_id, ref.version) for ref in body.plate_move_from],
+        wechselschild_with=PlateVersionRef(joined.plate_id, joined.version) if joined is not None else None,
     )
 
 
@@ -219,6 +231,7 @@ def create_service_order(
         driver_contact_id=body.driver_contact_id,
         vehicle_id=body.vehicle_id,
         vehicle_configuration_id=body.vehicle_configuration_id,
+        plate_answer=_plate_answer(body),
     )
     return order_read.order_read(
         db, order=order, group_id=principal.group_id, reader_id=principal.user_id, sees_cost=_sees_cost(db, principal)
@@ -265,6 +278,34 @@ def get_car_in_house(
             ],
         )
         for car in cars_in_house_by_plate(db, tenant_id=principal.tenant_id, plate=plate)
+    ]
+
+
+@router.get(
+    "/service-orders/known-cars",
+    response_model=list[KnownCarRead],
+    description=(
+        "KAN-942: the one or two cars of the dealer group that carry exactly `plate` today (spaces, dots and case "
+        "ignored; a text that is no Swiss plate names none), for «Neuer Auftrag» to ask which car it is before the "
+        "order is saved. With `vehicleConfigurationId`, a car before its VIN, none once its Wechselschild was "
+        "answered. Never a list of plates: a part of one finds nothing."
+    ),
+)
+def get_known_cars(
+    plate: str = Query(min_length=1, max_length=32),
+    vehicle_configuration_id: uuid.UUID | None = Query(default=None, alias="vehicleConfigurationId"),
+    principal: Principal = Depends(require_read(_READ)),
+    db: Session = Depends(get_db),
+):
+    return [
+        KnownCarRead(**dataclasses.asdict(car))
+        for car in known_cars_by_plate(
+            db,
+            tenant_id=principal.tenant_id,
+            group_id=principal.group_id,
+            typed=plate,
+            configuration_id=vehicle_configuration_id,
+        )
     ]
 
 
@@ -382,16 +423,6 @@ def record_answers(
 
 
 # --- the stay of the car (KAN-813) ---------------------------------------------------------------
-
-
-def _plate_answer(body: VinEntry | ArrivalCreate) -> PlateAnswer:
-    """KAN-942: what the desk answered about the car(s) the plate is on, in Vehicle's terms."""
-
-    joined = body.plate_wechselschild_with
-    return PlateAnswer(
-        move_from=[PlateVersionRef(ref.plate_id, ref.version) for ref in body.plate_move_from],
-        wechselschild_with=PlateVersionRef(joined.plate_id, joined.version) if joined is not None else None,
-    )
 
 
 @router.post("/service-orders/{order_id}/arrival", response_model=ServiceOrderRead, status_code=201)

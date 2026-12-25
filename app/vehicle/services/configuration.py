@@ -641,6 +641,7 @@ def copy_configuration(
         type_approval_number=source.type_approval_number,
         first_registration_date=source.first_registration_date,
         licence_plate=source.licence_plate,
+        plate_shared_with_id=source.plate_shared_with_id,
         mileage_km=source.mileage_km,
         vehicle_id=source.vehicle_id,
         vehicle_label=source.vehicle_label,

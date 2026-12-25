@@ -63,7 +63,9 @@
       "contact": "Scelga il committente.",
       "location": "Scelga la sede.",
       "plate": "Inserisca la targa.",
-      "inHouseAnswer": "Indichi se si tratta del veicolo in officina."
+      "inHouseAnswer": "Indichi se si tratta del veicolo in officina.",
+      "newCar": "Registri il nuovo veicolo.",
+      "plateAnswer": "Indichi se si tratta del veicolo conosciuto."
     },
     "unnamedContact": "Contatto senza nome",
     "withoutVin": "Veicolo senza VIN",
@@ -77,7 +79,9 @@
       "offer": "{{plate}} è in officina senza VIN: {{label}} (ordine {{orders}}). È questo veicolo?",
       "use": "Riprendi questo veicolo",
       "keep": "No, un altro"
-    }
+    },
+    "newCar": "Nuovo veicolo con {{plate}}",
+    "takeInNewCar": "Registri il nuovo veicolo. Riprende la targa."
   },
   "views": {
     "all": "Tutti",
@@ -103,6 +107,7 @@
     "knownHint": "L'ordine riprende il veicolo conosciuto con il VIN {{vin}}.",
     "new": "No, veicolo nuovo",
     "newHint": "La targa appartiene da ora al nuovo veicolo, l'altro la perde.",
-    "wechselschildHint": "Nuovo veicolo. La targa resta su entrambi, al massimo due veicoli."
+    "wechselschildHint": "Nuovo veicolo. La targa resta su entrambi, al massimo due veicoli.",
+    "knownTitle": "Targa su un veicolo conosciuto"
   }
 }

@@ -95,8 +95,8 @@ def _deliver_plate_facts(db_session) -> int:
 
 
 def test_the_question_leaves_the_order_as_it_was_and_yes_is_the_known_cars_vin(client, db_session, betrieb):
-    held = _held(db_session, betrieb)
     order = _before_vin(client, db_session, betrieb)
+    held = _held(db_session, betrieb)  # recorded elsewhere after the order was saved
     vin = unique_vin()
 
     holder = _holder(_post(client, betrieb, order, "vin", vin=vin))
@@ -117,13 +117,13 @@ def test_the_question_leaves_the_order_as_it_was_and_yes_is_the_known_cars_vin(c
 
 def test_no_a_new_car_takes_the_plate_and_the_other_car_is_renamed(client, db_session, betrieb):
     known = _with_record(client, db_session, betrieb)
+    order = _before_vin(client, db_session, betrieb)
     known_vin = known["vehicleVin"]
     held = seed_plate(
         db_session, vehicle_id=uuid.UUID(known["vehicleId"]), group_id=betrieb.group_id, plate=PLATE
     )
     _deliver_plate_facts(db_session)
     assert _read(client, betrieb, known)["vehicleLabel"] == f"{PLATE} · {known_vin}"
-    order = _before_vin(client, db_session, betrieb)
 
     entered = _ok(
         _post(client, betrieb, order, "vin", vin=unique_vin(),
@@ -137,10 +137,10 @@ def test_no_a_new_car_takes_the_plate_and_the_other_car_is_renamed(client, db_se
 
 def test_a_wechselschild_names_both_cars(client, db_session, betrieb):
     known = _with_record(client, db_session, betrieb)
+    order = _before_vin(client, db_session, betrieb)
     held = seed_plate(
         db_session, vehicle_id=uuid.UUID(known["vehicleId"]), group_id=betrieb.group_id, plate=PLATE
     )
-    order = _before_vin(client, db_session, betrieb)
 
     entered = _ok(
         _post(client, betrieb, order, "vin", vin=unique_vin(),
@@ -154,8 +154,8 @@ def test_a_wechselschild_names_both_cars(client, db_session, betrieb):
 
 
 def test_the_car_received_with_its_vin_is_asked_the_same_question(client, db_session, betrieb):
-    held = _held(db_session, betrieb)
     order = _before_vin(client, db_session, betrieb)
+    held = _held(db_session, betrieb)  # recorded elsewhere after the order was saved
     vin = unique_vin()
 
     holder = _holder(_post(client, betrieb, order, "arrival", mileage=42_000, vin=vin))

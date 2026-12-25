@@ -35,6 +35,15 @@ from app.planning.public import WarningCode
 # --- requests ---------------------------------------------------------------------------
 
 
+class PlateAssignmentRef(CamelModel):
+    """KAN-942: one other car's plate assignment the desk answered about, at the `version` the refusal
+    (`details.holders[]`) or `GET /service-orders/known-cars` showed: the If-Match of the row the
+    answer changes."""
+
+    plate_id: uuid.UUID
+    version: int
+
+
 class ServiceOrderCreate(CamelModel):
     """D2 «Neuer Auftrag». The invoice recipient defaults to the contact."""
 
@@ -47,6 +56,11 @@ class ServiceOrderCreate(CamelModel):
     # KAN-862 (ADR-242): or the car before its VIN — a configuration in mode `record` with the plate,
     # made by the configurator's «find the car» step. Never both (422 `service_order_car_twice`).
     vehicle_configuration_id: uuid.UUID | None = None
+    # KAN-942: a new car on a plate that is on another car of the group. `plateMoveFrom` names exactly
+    # the cars listed (`GET /service-orders/known-cars`, or the 409 `plate_current_on_other_vehicle`):
+    # they lose the plate; `plateWechselschildWith` the one car that keeps it as well.
+    plate_move_from: list[PlateAssignmentRef] = Field(default_factory=list, max_length=2)
+    plate_wechselschild_with: PlateAssignmentRef | None = None
 
 
 class ServiceOrderPartiesUpdate(CamelModel):
@@ -147,14 +161,6 @@ class QualityCheckCreate(CamelModel):
     passed: bool
     note: str | None = Field(default=None, max_length=1000)
     self_check_reason: str | None = Field(default=None, max_length=1000)
-
-
-class PlateAssignmentRef(CamelModel):
-    """KAN-942: one other car's plate assignment the desk answered about, at the `version` the refusal
-    showed (`details.holders[]`): the If-Match of the row the answer changes."""
-
-    plate_id: uuid.UUID
-    version: int
 
 
 class ArrivalCreate(CamelModel):
@@ -667,6 +673,21 @@ class CarInHouseRead(CamelModel):
     stay_id: uuid.UUID
     arrived_at: dt.datetime
     orders: list[StayOrderRead]
+
+
+class KnownCarRead(CamelModel):
+    """KAN-942: a car of the dealer group that carries the typed plate today, and the assignment
+    (`plateId`, `version`) an answer in `POST /service-orders` names."""
+
+    plate_id: uuid.UUID
+    version: int
+    plate: str
+    valid_from: dt.date
+    vehicle_id: uuid.UUID
+    vehicle_number: str
+    vin: str
+    make: str | None
+    model: str | None
 
 
 class VinOtherOrderRead(CamelModel):

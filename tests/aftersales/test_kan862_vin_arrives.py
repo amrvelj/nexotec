@@ -135,7 +135,8 @@ def test_a_vin_that_is_no_vin_is_refused_and_nothing_moves(client, db_session, b
 
 
 def test_the_vin_is_entered_once_a_stale_version_or_a_cancelled_order_is_refused(client, db_session, betrieb):
-    order = _order_before_vin(client, db_session, betrieb)
+    # Both before the VIN: with it the plate is that car's, and a later order's new car is asked about it.
+    order, cancelled = (_order_before_vin(client, db_session, betrieb) for _ in range(2))
     stale = _enter_vin(client, betrieb, {**order, "version": order["version"] + 5}, unique_vin())
     assert stale.status_code == 409
 
@@ -144,7 +145,6 @@ def test_the_vin_is_entered_once_a_stale_version_or_a_cancelled_order_is_refused
     assert again.status_code == 409
     assert _reason(again) == "service_order_vin_present"
 
-    cancelled = _order_before_vin(client, db_session, betrieb)
     cancelled = _ok(
         client.post(
             f"/v1/service-orders/{cancelled['id']}/cancel",

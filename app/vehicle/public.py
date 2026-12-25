@@ -51,6 +51,9 @@ from app.vehicle.services.merge import MERGED_EVENT as VEHICLE_MERGED_EVENT
 from app.vehicle.services.merge import follow_vehicle_merge_on_configuration
 from app.vehicle.services.merge import resolve_merged_id as _resolve_merged_id
 from app.vehicle.services.merge_chain import find_merged_vehicle_ids, merged_vehicle_chain
+from app.vehicle.services.order_plate import KnownCar, OrderPlate
+from app.vehicle.services.order_plate import check_order_plate as _check_order_plate
+from app.vehicle.services.order_plate import known_cars_by_plate as _known_cars_by_plate
 from app.vehicle.services.plate import PLATE_ENDED_EVENT, PLATE_RECORDED_EVENT, PlateRecordingCheck, PlateVersionRef
 from app.vehicle.services.plate_lookup_cache import purge_expired_plate_lookups
 from app.vehicle.services.reconciliation_targets import (
@@ -551,6 +554,44 @@ def check_plate_handover(
     )
 
 
+def known_cars_by_plate(
+    db: Session, *, tenant_id: uuid.UUID, group_id: uuid.UUID, typed: str, configuration_id: uuid.UUID | None = None
+) -> list[KnownCar]:
+    """KAN-942 (ADR-NEW-942) — the one or two cars of the caller's group (from the token) that carry
+    exactly the typed plate today, for «Neuer Auftrag» to ask which car it is; none for a text that is
+    no Swiss plate, and none for a car before its VIN (`configuration_id`, the caller's Betrieb's, else
+    404) whose Wechselschild was answered before. Plain values; reads only."""
+
+    return _known_cars_by_plate(
+        db, tenant_id=tenant_id, group_id=group_id, typed=typed, configuration_id=configuration_id
+    )
+
+
+def check_order_plate(
+    db: Session,
+    *,
+    tenant_id: uuid.UUID,
+    group_id: uuid.UUID,
+    answer: PlateAnswer,
+    vehicle_id: uuid.UUID | None = None,
+    configuration_id: uuid.UUID | None = None,
+) -> OrderPlate:
+    """KAN-942 (ADR-NEW-942) — the register's refusals for a workshop order's car before the order is
+    saved: 409 `plate_current_on_other_vehicle` while a car before its VIN (`configuration_id`) carries
+    a plate another car of the group has and `answer` does not settle it; for a car with its record
+    (`vehicle_id`) the answer names the plate it takes over. What comes back is what the order states in
+    `aftersales.service_order.plate_answered`, whose consumer here writes the register. Reads only."""
+
+    return _check_order_plate(
+        db,
+        tenant_id=tenant_id,
+        group_id=group_id,
+        answer=answer,
+        vehicle_id=vehicle_id,
+        configuration_id=configuration_id,
+    )
+
+
 def catalogue_variants_across_brands(
     db: Session, *, vehicle_kind: str, built_from: dt.date, built_until: dt.date
 ) -> list[CatalogueVariantPick]:
@@ -751,7 +792,9 @@ __all__ = [
     "ConfigurationVinAssigned",
     "CorrectedVehicleVin",
     "HostConfiguration",
+    "KnownCar",
     "NoCatalogueVariantError",
+    "OrderPlate",
     "PlateAnswer",
     "PlateRecordingCheck",
     "PlateVersionRef",
@@ -768,6 +811,7 @@ __all__ = [
     "assign_vin_to_record_configuration",
     "backfill_from_stock_purchase",
     "catalogue_variant_grid_schema",
+    "check_order_plate",
     "check_plate_handover",
     "configuration_exists",
     "configuration_has_record",
@@ -796,6 +840,7 @@ __all__ = [
     "get_vehicle_summaries",
     "has_current_energy_rating",
     "has_vehicle_data_connection",
+    "known_cars_by_plate",
     "match_vehicle",
     "merged_vehicle_chain",
     "register_hosts_fencing_record_writers",

@@ -5,9 +5,7 @@ paths:
   - "app/vehicle/services/vehicle*.py"
   - "app/vehicle/services/vin_correction.py"
   - "app/vehicle/services/vin_resolution.py"
-  - "app/vehicle/services/plate.py"
-  - "app/vehicle/services/plate_handover.py"
-  - "app/vehicle/services/workshop_plate.py"
+  - "app/vehicle/services/*plate*.py"
   - "app/vehicle/services/merge.py"
   - "app/vehicle/services/search.py"
   - "app/vehicle/services/lookup.py"
@@ -109,7 +107,7 @@ the invariants. Last verified against main@e3ef324 (2026-12-21). -->
   `vehicle.public.check_plate_handover` and recorded by the consumer
   `vehicle.plate_on_invoice_requested`; a refusal there is raised: retried, then dead-lettered.
 - `source` (ADR-NEW-942): `register`, or `workshop_before_vin` (typed by the workshop, unverified,
-  recorded with the VIN; `aftersales-car-before-vin.md`).
+  recorded with the VIN). It and «Neuer Auftrag» (`order_plate.py`): `aftersales-car-before-vin.md`.
 - Audit rows of a plate write and its facts `vehicle.vehicle_plate.recorded` / `.ended` carry validity,
   **never the plate value**. Every write
   service in `app/vehicle/services` has a production caller

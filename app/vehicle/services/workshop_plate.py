@@ -6,13 +6,16 @@ VIN it becomes an assignment of the register with its own source (`PlateSource.W
 Anto, 2026-12-15: unverified and typed, and taken all the same), under the register's own rules
 (`services/plate.py::record_plate`): one car of the group at a time, or a Wechselschild pair. A plate
 current on another car is asked about (409 `plate_current_on_other_vehicle`; Anto, 2026-12-24): the
-answer moves it here (`move_from`) or forms the Wechselschild (`wechselschild_with`).
+answer moves it here (`move_from`) or forms the Wechselschild (`wechselschild_with`). An answer given
+when the plate was typed, with the order (`services/order_plate.py`), is not asked for again: «neues
+Fahrzeug» has ended the other car's assignment, and «Wechselschild» waits on the configuration
+(`plate_shared_with_id`, here `shared_with_id`) for as long as that car alone carries the plate.
 
 **The plate never holds the VIN back**: the car cannot be worked on without its VIN (ADR-242 (5)).
 - Text that is no Swiss Kontrollschild (a foreign plate, a dealer plate, a number without its canton)
   is not recorded; the register takes only canton and number.
 - The register moves a plate by the day: one recorded on the other car today ends there today, and
-  starts here tomorrow.
+  starts here tomorrow. One that began and ended there today is leaving: it is not asked about.
 - A plate that goes to another car on a later day (a sold car's delivery) is recorded up to the day
   before; only a car that carries it today is asked about.
 """
@@ -29,7 +32,7 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session
 
 from app.core.errors import UnprocessableEntityError
-from app.vehicle.models.plate import PlateSource
+from app.vehicle.models.plate import PlateSource, VehiclePlate
 from app.vehicle.services.plate import (
     PlateVersionRef,
     check_plate_recording,
@@ -51,6 +54,10 @@ class PlateAnswer:
     move_from: Sequence[PlateVersionRef] = ()
     wechselschild_with: PlateVersionRef | None = None
 
+    @property
+    def given(self) -> bool:
+        return bool(self.move_from) or self.wechselschild_with is not None
+
 
 @dataclass(frozen=True)
 class _Recording:
@@ -58,6 +65,7 @@ class _Recording:
     plate: str
     valid_from: dt.date
     valid_to: dt.date | None
+    answer: PlateAnswer
 
 
 def typed_kontrollschild(typed: str | None) -> tuple[str, str] | None:
@@ -71,13 +79,28 @@ def typed_kontrollschild(typed: str | None) -> tuple[str, str] | None:
         return None
 
 
-def _planned(
-    db: Session, *, vehicle_id: uuid.UUID | None, group_id: uuid.UUID, canton: str, plate: str, answer: PlateAnswer
-) -> _Recording | None:
-    """From when to when the plate is recorded here, or None when there is nothing to record: the car
-    carries it already, or it leaves for another car before it could start here."""
+def leaves_on(row: VehiclePlate, day: dt.date) -> bool:
+    """The assignment began and ends that very day: the register cannot end it the day before."""
 
-    today = swiss_today()
+    return row.valid_from == row.valid_to == day
+
+
+def _planned(
+    db: Session,
+    *,
+    vehicle_id: uuid.UUID | None,
+    group_id: uuid.UUID,
+    canton: str,
+    plate: str,
+    answer: PlateAnswer,
+    shared_with_id: uuid.UUID | None = None,
+    day: dt.date | None = None,
+) -> _Recording | None:
+    """From when to when the plate is recorded here, and with which answer; or None when there is
+    nothing to record: the car carries it already, or it leaves for another car before it could start
+    here. `day`: the Swiss day it is recorded for, today unless a fact names an earlier one."""
+
+    today = day or swiss_today()
     live = [
         row
         for row in resolve_plate(db, group_id=group_id, plate=plate, canton=canton, include_historical=True)
@@ -86,30 +109,50 @@ def _planned(
     if any(row.vehicle_id == vehicle_id for row in live):
         return None
     valid_from = today
+    current = [row for row in live if row.valid_from <= today]
+    if not answer.given:
+        if shared_with_id is not None and [row.id for row in current] == [shared_with_id]:
+            answer = PlateAnswer(wechselschild_with=PlateVersionRef(current[0].id, current[0].version))
+        elif current and all(leaves_on(row, today) for row in current):
+            valid_from = today + dt.timedelta(days=1)
     if answer.move_from:
         # `record_plate` ends the other car's assignment the day before this one starts.
-        starts = [row.valid_from for row in live if row.valid_from <= today]
-        valid_from = max([today, *(start + dt.timedelta(days=1) for start in starts)])
+        valid_from = max([today, *(row.valid_from + dt.timedelta(days=1) for row in current)])
     later = [row.valid_from for row in live if row.valid_from > today]
     valid_to = min(later) - dt.timedelta(days=1) if later else None
     if valid_to is not None and valid_to < valid_from:
         return None
-    return _Recording(canton=canton, plate=plate, valid_from=valid_from, valid_to=valid_to)
+    return _Recording(canton=canton, plate=plate, valid_from=valid_from, valid_to=valid_to, answer=answer)
 
 
 def check_workshop_plate(
-    db: Session, *, vehicle_id: uuid.UUID | None, group_id: uuid.UUID, typed: str | None, answer: PlateAnswer
-) -> None:
-    """`record_workshop_plate`'s refusals, asked before the VIN is written or its record is made
-    (`vehicle_id` None: the VIN has no record yet), so an unanswered question leaves nothing behind.
-    Reads only."""
+    db: Session,
+    *,
+    vehicle_id: uuid.UUID | None,
+    group_id: uuid.UUID,
+    typed: str | None,
+    answer: PlateAnswer,
+    shared_with_id: uuid.UUID | None = None,
+) -> dt.date | None:
+    """`record_workshop_plate`'s refusals, asked before the VIN is written, its record is made or the
+    order is saved (`vehicle_id` None: the car has no record yet), so an unanswered question leaves
+    nothing behind. Answers the day the car would carry the plate from, None when nothing would be
+    recorded. Reads only."""
 
     spelled = typed_kontrollschild(typed)
     if spelled is None:
-        return
-    planned = _planned(db, vehicle_id=vehicle_id, group_id=group_id, canton=spelled[0], plate=spelled[1], answer=answer)
+        return None
+    planned = _planned(
+        db,
+        vehicle_id=vehicle_id,
+        group_id=group_id,
+        canton=spelled[0],
+        plate=spelled[1],
+        answer=answer,
+        shared_with_id=shared_with_id,
+    )
     if planned is None:
-        return
+        return None
     check_plate_recording(
         db,
         vehicle_id=vehicle_id,
@@ -118,9 +161,10 @@ def check_workshop_plate(
         canton=planned.canton,
         valid_from=planned.valid_from,
         valid_to=planned.valid_to,
-        move_from=answer.move_from,
-        wechselschild_with=answer.wechselschild_with,
+        move_from=planned.answer.move_from,
+        wechselschild_with=planned.answer.wechselschild_with,
     )
+    return planned.valid_from
 
 
 def record_workshop_plate(
@@ -132,6 +176,9 @@ def record_workshop_plate(
     actor_id: uuid.UUID | None,
     typed: str | None,
     answer: PlateAnswer,
+    shared_with_id: uuid.UUID | None = None,
+    source: PlateSource = PlateSource.WORKSHOP_BEFORE_VIN,
+    day: dt.date | None = None,
 ) -> None:
     """Records the typed plate on the car's record, in the caller's transaction (flushes only), or
     nothing when it is no Kontrollschild or the car carries it already. Audited as every plate write:
@@ -143,7 +190,16 @@ def record_workshop_plate(
         return
     canton, plate = spelled
     lock_plate(db, group_id=group_id, plate=plate, canton=canton)
-    planned = _planned(db, vehicle_id=vehicle_id, group_id=group_id, canton=canton, plate=plate, answer=answer)
+    planned = _planned(
+        db,
+        vehicle_id=vehicle_id,
+        group_id=group_id,
+        canton=canton,
+        plate=plate,
+        answer=answer,
+        shared_with_id=shared_with_id,
+        day=day,
+    )
     if planned is None:
         return
     record_plate(
@@ -156,7 +212,7 @@ def record_workshop_plate(
         canton=planned.canton,
         valid_from=planned.valid_from,
         valid_to=planned.valid_to,
-        move_from=answer.move_from,
-        wechselschild_with=answer.wechselschild_with,
-        source=PlateSource.WORKSHOP_BEFORE_VIN,
+        move_from=planned.answer.move_from,
+        wechselschild_with=planned.answer.wechselschild_with,
+        source=source,
     )

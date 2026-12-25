@@ -7066,6 +7066,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/service-orders/known-cars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Known Cars
+         * @description KAN-942: the one or two cars of the dealer group that carry exactly `plate` today (spaces, dots and case ignored; a text that is no Swiss plate names none), for «Neuer Auftrag» to ask which car it is before the order is saved. With `vehicleConfigurationId`, a car before its VIN, none once its Wechselschild was answered. Never a list of plates: a part of one finds nothing.
+         */
+        get: operations["get_known_cars_v1_service_orders_known_cars_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/service-orders/{order_id}": {
         parameters: {
             query?: never;
@@ -14103,6 +14123,40 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * KnownCarRead
+         * @description KAN-942: a car of the dealer group that carries the typed plate today, and the assignment
+         *     (`plateId`, `version`) an answer in `POST /service-orders` names.
+         */
+        KnownCarRead: {
+            /** Make */
+            make: string | null;
+            /** Model */
+            model: string | null;
+            /** Plate */
+            plate: string;
+            /**
+             * Plateid
+             * Format: uuid
+             */
+            plateId: string;
+            /**
+             * Validfrom
+             * Format: date
+             */
+            validFrom: string;
+            /**
+             * Vehicleid
+             * Format: uuid
+             */
+            vehicleId: string;
+            /** Vehiclenumber */
+            vehicleNumber: string;
+            /** Version */
+            version: number;
+            /** Vin */
+            vin: string;
+        };
         /** LabelledIdRead */
         LabelledIdRead: {
             /**
@@ -18027,7 +18081,8 @@ export interface components {
         /**
          * PlateAssignmentRef
          * @description KAN-942: one other car's plate assignment the desk answered about, at the `version` the refusal
-         *     showed (`details.holders[]`): the If-Match of the row the answer changes.
+         *     (`details.holders[]`) or `GET /service-orders/known-cars` showed: the If-Match of the row the
+         *     answer changes.
          */
         PlateAssignmentRef: {
             /**
@@ -20002,6 +20057,9 @@ export interface components {
              * Format: uuid
              */
             locationId: string;
+            /** Platemovefrom */
+            plateMoveFrom?: components["schemas"]["PlateAssignmentRef"][];
+            plateWechselschildWith?: components["schemas"]["PlateAssignmentRef"] | null;
             /** Vehicleconfigurationid */
             vehicleConfigurationId?: string | null;
             /** Vehicleid */
@@ -41847,6 +41905,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GridSchemaRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_known_cars_v1_service_orders_known_cars_get: {
+        parameters: {
+            query: {
+                plate: string;
+                vehicleConfigurationId?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnownCarRead"][];
                 };
             };
             /** @description Validation Error */

@@ -29,6 +29,7 @@ from app.aftersales.consumers import handle_plate_fact_message as rename_worksho
 from app.aftersales.consumers import handle_vehicle_merged_message as move_workshop_orders_on_vehicle_merged
 from app.aftersales.public import (
     SERVICE_ORDER_CONFIGURATION_ATTACHED_EVENT,
+    SERVICE_ORDER_PLATE_ANSWERED_EVENT,
     SERVICE_ORDER_VEHICLE_IDENTIFIED_EVENT,
     SERVICE_STAY_VEHICLE_IDENTIFIED_EVENT,
 )
@@ -118,6 +119,7 @@ from app.valuation.consumers import handle_contact_merged_message as move_valuat
 from app.vehicle.consumers import (
     handle_configuration_taken_message,
     handle_invoice_requested_message,
+    handle_order_plate_answered_message,
     handle_stay_arrived_message,
     handle_stay_departed_message,
     handle_stay_vehicle_identified_message,
@@ -468,6 +470,13 @@ def _vehicle(transport: InProcessTransport) -> None:
         SERVICE_STAY_VEHICLE_IDENTIFIED_EVENT,
         consumer_name="vehicle.odometer_on_vin_entered",
         handler=handle_stay_vehicle_identified_message,
+    )
+    # KAN-942 (ADR-NEW-942) — a new car taken in on a plate another car carries: the register follows
+    # the desk's answer once the order is saved.
+    transport.register(
+        SERVICE_ORDER_PLATE_ANSWERED_EVENT,
+        consumer_name="vehicle.plate_on_order_answered",
+        handler=handle_order_plate_answered_message,
     )
     # KAN-270 — a host took a configuration: vehicle stamps it taken, so the
     # daily purge of configurations no host ever took keeps it for good.

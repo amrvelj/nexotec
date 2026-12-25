@@ -4,7 +4,7 @@ import type { VinEntry } from '../../../../api/types'
 import { isStaleVersion } from '../../../../utils/apiRefusal'
 import { holdersOf, type PlateHolder } from '../../../vehicle'
 
-type PlateFields = Pick<VinEntry, 'plateMoveFrom' | 'plateWechselschildWith'>
+export type PlateFields = Pick<VinEntry, 'plateMoveFrom' | 'plateWechselschildWith'>
 
 /** What goes with the VIN: the VIN to send (the known car's own for «Ja, dieses Fahrzeug») and the answer. */
 export interface PlateAnswerRequest {
@@ -16,8 +16,18 @@ export const NEW_CAR = 'new'
 export const WECHSELSCHILD = 'wechselschild'
 
 /** The answer that names a known car, by its assignment. */
-export function knownCar(holder: PlateHolder): string {
+export function knownCar(holder: Pick<PlateHolder, 'plateId'>): string {
   return `car:${holder.plateId}`
+}
+
+/** What a request says for a new car on the plate, at the versions shown; null for any other answer. */
+export function newCarFields(answer: string | null, holders: Pick<PlateHolder, 'plateId' | 'version'>[]): PlateFields | null {
+  if (answer === NEW_CAR) return { plateMoveFrom: holders.map(({ plateId, version }) => ({ plateId, version })) }
+  const [first] = holders
+  if (answer === WECHSELSCHILD && first) {
+    return { plateWechselschildWith: { plateId: first.plateId, version: first.version } }
+  }
+  return null
 }
 
 /**
@@ -40,13 +50,8 @@ export function usePlateAnswer() {
   /** Null: the question is on screen and not answered — said there, nothing is sent. */
   const request = (vin: string): PlateAnswerRequest | null => {
     if (holders === null) return { vin, fields: {} }
-    if (answer === NEW_CAR) {
-      return { vin, fields: { plateMoveFrom: holders.map(({ plateId, version }) => ({ plateId, version })) } }
-    }
-    const [first] = holders
-    if (answer === WECHSELSCHILD && first) {
-      return { vin, fields: { plateWechselschildWith: { plateId: first.plateId, version: first.version } } }
-    }
+    const fields = newCarFields(answer, holders)
+    if (fields) return { vin, fields }
     const known = holders.find((holder) => knownCar(holder) === answer)
     if (known?.vin) return { vin: known.vin, fields: {} }
     setUnanswered(true)

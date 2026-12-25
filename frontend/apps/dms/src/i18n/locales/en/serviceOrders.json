@@ -63,7 +63,9 @@
       "contact": "Choose the ordering party.",
       "location": "Choose the location.",
       "plate": "Enter the licence plate.",
-      "inHouseAnswer": "Say whether it is the car in the house."
+      "inHouseAnswer": "Say whether it is the car in the house.",
+      "newCar": "Take in the new car.",
+      "plateAnswer": "Say whether it is the known car."
     },
     "unnamedContact": "Contact without a name",
     "withoutVin": "Car without VIN",
@@ -77,7 +79,9 @@
       "offer": "{{plate}} is in the house without its VIN: {{label}} (order {{orders}}). Is it this car?",
       "use": "Take this car",
       "keep": "No, another one"
-    }
+    },
+    "newCar": "New car with {{plate}}",
+    "takeInNewCar": "Take in the new car. It takes over the plate."
   },
   "views": {
     "all": "All",
@@ -103,6 +107,7 @@
     "knownHint": "The order takes the known car with the VIN {{vin}}.",
     "new": "No, a new car",
     "newHint": "From now on the plate belongs to the new car; the other one loses it.",
-    "wechselschildHint": "A new car. The plate stays on both, two cars at most."
+    "wechselschildHint": "A new car. The plate stays on both, two cars at most.",
+    "knownTitle": "Plate on a known car"
   }
 }

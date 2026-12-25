@@ -7,14 +7,16 @@ import { NEW_CAR, WECHSELSCHILD, knownCar } from './usePlateAnswer'
 
 /**
  * KAN-942 (Anto, 2026-12-24): the plate is on another car — is it this car, a new one, or a Wechselschild?
- * In «VIN eintragen» and «Fahrzeug ist da». No answer is preselected: each one changes a record. A
+ * In «VIN eintragen», «Fahrzeug ist da» and «Neuer Auftrag» (its own `title`). No answer is preselected: each one changes a record. A
  * Wechselschild is two cars at most, so it is offered while one car carries the plate.
  */
 export function PlateQuestion({
   plate,
+  title,
   question,
 }: {
   plate: string
+  title?: string
   question: Pick<ReturnType<typeof usePlateAnswer>, 'holders' | 'answer' | 'unanswered' | 'choose'>
 }) {
   const { t, i18n } = useTranslation()
@@ -22,7 +24,7 @@ export function PlateQuestion({
   const { holders, answer, unanswered, choose } = question
   if (holders === null) return null
   return (
-    <Alert color="yellow" title={t('vehicleDetail.plates.onOtherVehicleTitle')} data-testid="plate-question">
+    <Alert color="yellow" title={title ?? t('vehicleDetail.plates.onOtherVehicleTitle')} data-testid="plate-question">
       <Stack gap="sm">
         {holders.map((holder) => (
           <Text size="sm" key={holder.plateId}>

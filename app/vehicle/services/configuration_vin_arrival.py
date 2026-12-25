@@ -27,7 +27,8 @@ Vehicle's half is this one function, offered as
 6. in the same transaction the plate the desk typed on the configuration enters the group's
    register on that record, source «Werkstatt, vor der VIN» (KAN-942, `services/workshop_plate.py`).
    A plate on another car of the group is a question for the desk (409
-   `plate_current_on_other_vehicle`), asked before the record is made or the VIN is written.
+   `plate_current_on_other_vehicle`), asked before the record is made or the VIN is written, unless
+   the desk answered it with the order (`services/order_plate.py`).
 
 **On a session of its own**, like `resolve_vehicle_mdm_by_vin` (ADR-047, rule 12): the
 caller's transaction is never touched, and Vehicle commits its own work before Aftersales
@@ -209,6 +210,7 @@ def assign_vin_to_record_configuration(
             group_id=group_id,
             typed=config.licence_plate,
             answer=answer,
+            shared_with_id=config.plate_shared_with_id,
         )
         own.rollback()  # the lock is taken again below, after the record exists
 
@@ -246,6 +248,7 @@ def assign_vin_to_record_configuration(
                 actor_id=actor_id,
                 typed=config.licence_plate,
                 answer=answer,
+                shared_with_id=config.plate_shared_with_id,
             )
         own.commit()
         return ConfigurationVinAssigned(

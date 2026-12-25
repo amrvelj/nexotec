@@ -63,7 +63,9 @@
       "contact": "Choisissez le donneur d’ordre.",
       "location": "Choisissez le site.",
       "plate": "Saisissez la plaque d'immatriculation.",
-      "inHouseAnswer": "Indiquez s'il s'agit du véhicule au garage."
+      "inHouseAnswer": "Indiquez s'il s'agit du véhicule au garage.",
+      "newCar": "Saisissez le nouveau véhicule.",
+      "plateAnswer": "Indiquez s'il s'agit du véhicule connu."
     },
     "unnamedContact": "Contact sans nom",
     "withoutVin": "Véhicule sans VIN",
@@ -77,7 +79,9 @@
       "offer": "{{plate}} est au garage sans VIN : {{label}} (ordre {{orders}}). Est-ce ce véhicule ?",
       "use": "Reprendre ce véhicule",
       "keep": "Non, un autre"
-    }
+    },
+    "newCar": "Nouveau véhicule avec {{plate}}",
+    "takeInNewCar": "Saisissez le nouveau véhicule. Il reprend la plaque."
   },
   "views": {
     "all": "Tous",
@@ -103,6 +107,7 @@
     "knownHint": "L'ordre reprend le véhicule connu avec le VIN {{vin}}.",
     "new": "Non, nouveau véhicule",
     "newHint": "La plaque appartient désormais au nouveau véhicule, l'autre la perd.",
-    "wechselschildHint": "Nouveau véhicule. La plaque reste sur les deux, deux véhicules au plus."
+    "wechselschildHint": "Nouveau véhicule. La plaque reste sur les deux, deux véhicules au plus.",
+    "knownTitle": "Plaque sur un véhicule connu"
   }
 }

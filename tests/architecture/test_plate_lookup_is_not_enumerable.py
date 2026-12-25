@@ -48,6 +48,9 @@ _NOT_PLATE_LOOKUP_FUNCTIONS = {
     # KAN-467: one assignment by its own id, of a known vehicle, in the
     # caller's group — the Plates tab's «beenden» target, never a search.
     "get_vehicle_plate_or_404",
+    # KAN-942: the assignments the workshop's desk answered about, by their own ids, in the caller's
+    # group — what the plate question showed it, never a search.
+    "assignments_named",
     # KAN-467: operates on the already-loaded row («beenden»).
     "end_plate",
     # KAN-467: the Swiss calendar day a plate is "current" on — a clock,

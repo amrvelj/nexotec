@@ -12,6 +12,7 @@ paths:
   - "frontend/apps/dms/src/modules/aftersales/components/order-detail/Vin*.tsx"
   - "frontend/apps/dms/src/modules/aftersales/components/order-detail/useVinOtherOrders.ts"
   - "frontend/apps/dms/src/modules/aftersales/components/ServiceOrderCreateDialog*"
+  - "frontend/apps/dms/src/modules/aftersales/components/useKnownCars.ts"
   - "frontend/apps/dms/src/modules/aftersales/components/order-detail/ArrivalDialog*"
 ---
 <!-- Maintainer note. KAN-862 (Anto, 2026-12-02, «record only»); ADR-242 as amended (ADR-NEW-942), ADR-085 (superseded by ADR-361, KAN-1129); ruling 185 of
@@ -31,7 +32,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   `vehicle.public.has_vehicle_data_connection`, `GET /service-orders/car-before-vin` → `typedCarAllowed`), else 422
   `service_order_configuration_not_identified`; one with a VIN or a record
   `…_configuration_has_vin`; no plate `…_plate_required`; `build` `configuration_mode_not_allowed`; one Sales,
-  Stock or Valuation holds `…_configuration_held` (shared, an edit would change their car); another Betrieb's 404.
+  Stock or Valuation holds `…_configuration_held` (shared, an edit would change their car); another Betrieb's 404. A plate on another car: below.
 - **The plate first** (Anto, 2026-12-02: Aftersales works with the plate): before the VIN the car's label is
   `«plate» · «brand model type»` (`configuration_car_label`), the plate the configuration's (`get_configuration_labels`),
   never the register's. **With its record** (Anto, 2026-12-24; ADR-NEW-942): «Kontrollschild · Marke Modell», the plate
@@ -90,8 +91,13 @@ Last verified against main@e3ef324 (2026-12-21). -->
 - **Its plate enters the register with the VIN** (ADR-NEW-942; `vehicle/services/workshop_plate.py`), in Vehicle's half,
   source `workshop_before_vin`. On another car of the group: 409 `plate_current_on_other_vehicle` before anything is
   written; the desk answers (`PlateQuestion`): «Ja, dieses Fahrzeug» = that car's VIN, «Nein, neues Fahrzeug» =
-  `plateMoveFrom`, «Wechselschild» = `plateWechselschildWith`. No Swiss plate: not recorded, the VIN goes in. Not built: the
-  same question in D2 (slice B).
+  `plateMoveFrom`, «Wechselschild» = `plateWechselschildWith`. No Swiss plate: not recorded, the VIN goes in.
+- **The same question in D2, before the order is saved** (ADR-NEW-942; `useKnownCars`, `GET /service-orders/known-cars?plate=`):
+  at the car the search found by its plate and under «Kontrollschild». `POST /service-orders` with `plateMoveFrom` /
+  `plateWechselschildWith`; a car before its VIN whose plate is on another car is 409 without an answer. The order states it
+  (`aftersales.service_order.plate_answered`, `plateAnswer`: assignments, never the plate) and `vehicle.plate_on_order_answered`
+  writes the register: a car with its record takes the plate, one before its VIN ends the other's, and a Wechselschild waits
+  on the configuration (`plate_shared_with_id`) for the VIN, which then asks nothing.
 - **The screens** (PR-3b): D3 «Übersicht» offers «VIN eintragen» beside «VIN fehlt» (`VinEntryDialog`), and D14 «Fahrzeug
   ist da» an optional VIN field (`ArrivalDialog`); both list the car's other orders before its VIN, each ticked
   (`GET /service-orders/{id}/vin/other-orders` = `vin_arrival.other_orders_before_vin`, the very list `alsoOrderIds` is
