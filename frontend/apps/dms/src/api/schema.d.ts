@@ -19130,12 +19130,12 @@ export interface components {
              * @description KAN-536: the VIN the contract holds for a trade-in, kept on its pipeline item. «Einkauf buchen» prefills it, and the booking refuses another (422 `trade_in_vin_differs`) unless the item's configuration carries a VIN, which then decides (`configuration_vin_differs`). Null on every other item. It is not the item's `vin`, which stays empty until the purchase is booked.
              */
             tradeInVin?: string | null;
-            tyres?: components["schemas"]["TakeOverTyres"] | null;
             /**
              * Transmission
              * @description KAN-1321: «Getriebe», the canonical `transmission` reference code, read as `fuelType` is.
              */
             transmission?: string | null;
+            tyres?: components["schemas"]["TakeOverTyres"] | null;
             /**
              * Updatedat
              * Format: date-time
@@ -21786,12 +21786,12 @@ export interface components {
              * @description KAN-536: the VIN the contract holds for a trade-in, kept on its pipeline item. «Einkauf buchen» prefills it, and the booking refuses another (422 `trade_in_vin_differs`) unless the item's configuration carries a VIN, which then decides (`configuration_vin_differs`). Null on every other item. It is not the item's `vin`, which stays empty until the purchase is booked.
              */
             tradeInVin?: string | null;
-            tyres?: components["schemas"]["TakeOverTyres"] | null;
             /**
              * Transmission
              * @description KAN-1321: «Getriebe», the canonical `transmission` reference code, read as `fuelType` is.
              */
             transmission?: string | null;
+            tyres?: components["schemas"]["TakeOverTyres"] | null;
             /**
              * Updatedat
              * Format: date-time
