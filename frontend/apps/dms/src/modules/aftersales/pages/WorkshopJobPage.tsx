@@ -19,6 +19,7 @@ import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { CorrectClockDialog } from '../components/CorrectClockDialog'
 import { RefusalAlert } from '../components/order-detail/RefusalAlert'
+import { carNameBesidePlate } from '../carName'
 import { jobTitleOf } from '../jobTitle'
 import { WarningLine } from '../phone/JobCard'
 import { PhoneMenu } from '../phone/PhoneMenu'
@@ -152,13 +153,16 @@ export function WorkshopJobPage() {
   const mine = data.myRunningClock
   const myToday = data.myClocks.filter((clock) => isToday(clock.startedAt))
   const parts = data.positions.filter((position) => position.kind === 'article')
+  // KAN-942: the plate stands in the title; the VIN beside the car unless its name is the VIN already.
+  const carName = carNameBesidePlate(data.vehicleLabel, data.plate)
+  const vin = data.vehicleVin && !carName.includes(data.vehicleVin) ? data.vehicleVin : null
   const title = [data.plate, jobTitleOf(t, data)].filter(Boolean).join(' · ')
 
   return (
     <PhoneShell title={title} documentTitle={formatDocumentTitle(t, title)} back={back} actions={<PhoneMenu />} notice={notice}>
       <Stack gap="md">
         <Text size="sm" c="dimmed" data-testid="workshop-job-subline">
-          {data.vehicleLabel} · {data.orderNumber}
+          {[carName, vin, data.orderNumber].filter(Boolean).join(' · ')}
         </Text>
         {data.stopped ? (
           <WarningLine>{t('workshop.card.stopped')}</WarningLine>

@@ -7,6 +7,8 @@
   "otherAction": "Änderung",
   "withSubject": "{{action}}: {{subject}}",
   "reason": "Grund: {{reason}}",
+  "fact": "{{label}}: {{value}}",
+  "arrivalRemark": "Bemerkung",
   "actions": {
     "service_order_created": "Auftrag erfasst",
     "service_order_cancelled": "Auftrag storniert",

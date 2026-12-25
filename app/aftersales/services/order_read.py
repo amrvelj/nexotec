@@ -276,6 +276,7 @@ def summary(
         vehicle_configuration_id=order.vehicle_configuration_id,
         vin_missing=order.vehicle_id is None,
         vehicle_label=order.vehicle_label,
+        vehicle_vin=order.vehicle_vin,
         advisor_user_id=order.advisor_user_id,
         advisor_label=order.advisor_label,
         waiting_for_answer=waiting,

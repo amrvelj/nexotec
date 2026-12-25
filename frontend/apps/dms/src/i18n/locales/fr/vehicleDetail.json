@@ -65,6 +65,7 @@
     "current": "actuelle",
     "none": "Aucune plaque enregistrée",
     "wechselschild": "Plaque interchangeable",
+    "fromWorkshop": "Atelier, avant le VIN",
     "number": "Numéro",
     "recordTitle": "Saisir une plaque",
     "recordSubmit": "Enregistrer",

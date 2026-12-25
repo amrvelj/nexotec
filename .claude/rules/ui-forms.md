@@ -83,7 +83,7 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
 - **A dialog opens on its first field** (KAN-946): `[data-autofocus]`, else the first field, else the
   first tabbable — never the header's close button (`ui-kit/src/shell/initialFocus.ts`, mounted once
   through `DialogInitialFocus` in `shared/OverlayCloseLabel.tsx`; the kit `Overlay` layer and `Picker`
-  follow the same rule). Every plain focusable element without Mantine's own focus style shows the
+  follow the same rule); a searchable Select there opens with its list closed (KAN-1333, ADR-NEW-1333). Every plain focusable element without Mantine's own focus style shows the
   `focus.ring` token (`ui-kit/src/focusRing.css`, a zero-specificity `:where(...)` rule).
 - **⌘↵ / Ctrl+↵ submits a form dialog** (KAN-1130): the kit's `submitShortcut`; `FormDialog` and `Wizard` use it, a
   form on a bare Mantine `Modal` puts it on its content and presses its own submit path, never while in flight

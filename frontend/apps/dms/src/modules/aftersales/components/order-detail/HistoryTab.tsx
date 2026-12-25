@@ -7,7 +7,7 @@ import { slate } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { LabourTimeUnit, ServiceOrderHistoryEntryRead, ServiceOrderHistoryRead } from '../../../../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { formatCurrencyChf } from '../../../../utils/format'
+import { formatCurrencyChf, formatKilometres, formatNumber } from '../../../../utils/format'
 import { clockDateTime } from '../../phone/workshopTime'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { wallClock, zurichDateTime } from '../../../planning'
@@ -133,8 +133,69 @@ function clockLines(t: Translate, entry: ServiceOrderHistoryEntryRead): string[]
     }))
     if (typeof after.reason === 'string' && after.reason !== '') lines.push(t('serviceOrder.history.reason', { reason: after.reason }))
   }
+  // KAN-1333: worked time the desk added (ruling 211) — for whom, from when to when, and why.
+  if (entry.action === 'service_order_clock_added' && typeof after.person === 'string') {
+    lines.push(t('serviceOrder.history.fact', { label: after.person, value: span(after.startedAt, after.stoppedAt) }))
+    if (typeof after.reason === 'string' && after.reason !== '') lines.push(t('serviceOrder.history.reason', { reason: after.reason }))
+  }
   if (entry.action === 'service_order_position_done' && Array.isArray(after.clocksEnded) && after.clocksEnded.length > 0) {
     lines.push(t('serviceOrder.history.clock.ended', { people: after.clocksEnded.join(', ') }))
+  }
+  return lines
+}
+
+const record = (raw: unknown): Record<string, unknown> =>
+  typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
+const words = (raw: unknown): string | null => (typeof raw === 'string' && raw !== '' ? raw : null)
+
+/** KAN-1333: the facts of the car's arrival and departure, from the entry's own audit row
+ * (`stays.py`, `departure.py`) in the words «Annahme» uses: the mileage (flagged when lower than the
+ * last reading), the key, the place and the remark; who collected the car, the payment, and a
+ * payment's correction before → after. A fact the row does not carry has no line. */
+function stayLines(t: Translate, entry: ServiceOrderHistoryEntryRead): string[] {
+  const after = entry.after ?? {}
+  const lines: string[] = []
+  const fact = (labelKey: string, value: string | null) => {
+    if (value !== null) lines.push(t('serviceOrder.history.fact', { label: t(labelKey), value }))
+  }
+  const mileage = () => {
+    if (typeof after.mileage !== 'number') return null
+    const reading = formatKilometres(after.mileage)
+    return typeof after.previousMileage === 'number' && after.mileage < after.previousMileage
+      ? `${reading}, ${t('serviceOrder.reception.belowPrevious', { km: formatNumber(after.previousMileage) })}`
+      : reading
+  }
+  const paid = (raw: unknown) => {
+    const { amount, method } = record(raw)
+    return words(amount) && words(method)
+      ? `${formatCurrencyChf(String(amount))} · ${t(`serviceOrder.payment.methods.${String(method)}`)}`
+      : null
+  }
+  const taker = record(after.takenBy)
+  if (entry.action === 'service_order_car_arrived') {
+    fact('serviceOrder.arrival.mileage', mileage())
+    fact('serviceOrder.arrival.keyTag', words(after.keyTag))
+    fact('serviceOrder.arrival.parkingPlace', words(after.parkingPlace))
+    fact('serviceOrder.history.arrivalRemark', words(after.remark))
+  }
+  if (entry.action === 'service_order_handed_over') {
+    const kind = words(taker.kind)
+    fact('serviceOrder.departure.takenBy', words(taker.name) && [taker.name, kind && t(`serviceOrder.departure.takerKind.${kind}`)].filter(Boolean).join(' · '))
+    fact('serviceOrder.arrival.mileage', mileage())
+    if (after.keyHandedOver === true) {
+      lines.push(words(after.keyTag) ? t('serviceOrder.handover.keyWithTag', { tag: after.keyTag }) : t('serviceOrder.handover.key'))
+    }
+    // A handover from before KAN-1005 kept a tick only: its amount is not known.
+    if (after.paymentReceived === true) fact('serviceOrder.departure.paymentReceived', paid(after.payment) ?? t('serviceOrder.payment.amountUnknown'))
+  }
+  if (entry.action === 'service_order_car_left') {
+    // The desk types when a cancelled order's car left (check 41), so it differs from the entry's own time.
+    fact('serviceOrder.departure.left', words(after.departedAt) && when(after.departedAt))
+    fact('serviceOrder.departure.takenBy', words(taker.name))
+  }
+  if (entry.action === 'service_stay_payment_corrected') {
+    const [from, to] = [paid(entry.before), paid(after)]
+    fact('serviceOrder.payment.amount', from && to && `${from} → ${to}`)
   }
   return lines
 }
@@ -241,7 +302,7 @@ function Entry({ entry, locale }: { entry: ServiceOrderHistoryEntryRead; locale:
             {t('serviceOrder.history.reason', { reason: entry.reason })}
           </Text>
         )}
-        {[...planningLines(t, entry), ...clockLines(t, entry), ...billingLines(t, entry)].map((line) => (
+        {[...planningLines(t, entry), ...stayLines(t, entry), ...clockLines(t, entry), ...billingLines(t, entry)].map((line) => (
           <Text key={line} size="xs" c="dimmed">
             {line}
           </Text>

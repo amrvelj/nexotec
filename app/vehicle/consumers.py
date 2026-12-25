@@ -11,10 +11,13 @@ Aftersales' `aftersales.service_stay.arrived` as "vehicle.odometer_from_service_
 with the source «service visit», in the receiving Betrieb's name (the
 message's `tenant_id`), on the Swiss day of the arrival (`arrivedOn`). A
 lower reading than the last is taken and flagged by the reading's own rule
-(FR-V-07). A car merged since is followed to the record it lives on; and
-the facts that name a car a dealer group has dealt with (KAN-1339), each its
+(FR-V-07). A car merged since is followed to the record it lives on.
+And the facts that name a car a dealer group has dealt with (KAN-1339), each its
 own consumer of `handle_group_vehicle_message`
 (`services/group_vehicle.py::CONSUMERS`), for the list «Fahrzeuge».
+And `aftersales.service_order.plate_answered` as "vehicle.plate_on_order_answered"
+(KAN-942): what the desk answered about a typed plate that is on another car
+(`services/order_plate.py`).
 
 The plate event's contract, as Sales publishes it (`app/sales/services/contract.py
 ::request_invoice`; the contract is the aggregate, the delivering Betrieb the
@@ -46,11 +49,13 @@ from app.vehicle.models.vehicle_history import OdometerSource
 from app.vehicle.services.configuration_retention import mark_configuration_taken
 from app.vehicle.services.group_vehicle import apply_group_vehicle_message
 from app.vehicle.services.merge import resolve_merged_id
+from app.vehicle.services.order_plate import apply_order_plate_answer
 from app.vehicle.services.plate import PlateVersionRef
 from app.vehicle.services.plate_handover import record_plate_on_invoice_requested
 from app.vehicle.services.stock_holding import apply_stock_holding_message
 from app.vehicle.services.stock_purchase_record import apply_stock_purchase_message
 from app.vehicle.services.vehicle_history import record_odometer_reading
+from app.vehicle.services.workshop_plate import PlateAnswer
 
 
 def handle_invoice_requested_message(db: Session, message: OutboxMessage) -> None:
@@ -77,6 +82,37 @@ def handle_invoice_requested_message(db: Session, message: OutboxMessage) -> Non
         valid_from=dt.date.fromisoformat(valid_from),
         move_from=[PlateVersionRef(uuid.UUID(ref["plateId"]), int(ref["version"])) for ref in payload.get("moveFrom") or []],
         actor_id=uuid.UUID(requested_by) if requested_by else None,
+    )
+
+
+def _plate_refs(refs: list[dict]) -> list[PlateVersionRef]:
+    return [PlateVersionRef(uuid.UUID(ref["plateId"]), int(ref["version"])) for ref in refs]
+
+
+def handle_order_plate_answered_message(db: Session, message: OutboxMessage) -> None:
+    """KAN-942 (ADR-NEW-942) — an order was saved for a new car on a plate the register knows on another:
+    `plateAnswer` names the assignments the desk answered about (never the plate), the group whose
+    register it is and who answered; the order names the car by its record or, before its VIN, by its
+    configuration, and `orderDate` is the day it holds from. Flushes only."""
+
+    if message.tenant_id is None:
+        raise ValueError(f"{message.event_type} message {message.id} has no tenant_id.")
+    payload = message.payload or {}
+    answered = payload["plateAnswer"]
+    joined = _plate_refs([answered["wechselschildWith"]] if answered.get("wechselschildWith") else [])
+    vehicle_id = payload.get("vehicleId")
+    configuration_id = payload.get("configurationId")
+    apply_order_plate_answer(
+        db,
+        tenant_id=message.tenant_id,
+        group_id=uuid.UUID(answered["groupId"]),
+        actor_id=uuid.UUID(answered["answeredBy"]),
+        answer=PlateAnswer(
+            move_from=_plate_refs(answered.get("moveFrom") or []), wechselschild_with=joined[0] if joined else None
+        ),
+        day=dt.date.fromisoformat(payload["orderDate"]),
+        vehicle_id=resolve_merged_id(db, uuid.UUID(vehicle_id)) if vehicle_id else None,
+        configuration_id=uuid.UUID(configuration_id) if configuration_id else None,
     )
 
 

@@ -7086,6 +7086,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/service-orders/known-cars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Known Cars
+         * @description KAN-942: the one or two cars of the dealer group that carry exactly `plate` today (spaces, dots and case ignored; a text that is no Swiss plate names none), for «Neuer Auftrag» to ask which car it is before the order is saved. With `vehicleConfigurationId`, a car before its VIN, none once its Wechselschild was answered. Never a list of plates: a part of one finds nothing.
+         */
+        get: operations["get_known_cars_v1_service_orders_known_cars_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/service-orders/{order_id}": {
         parameters: {
             query?: never;
@@ -7675,7 +7695,9 @@ export interface paths {
          * Enter Vin
          * @description KAN-862 (criterion 3) «VIN eintragen»: the car finds or gets its record in Vehicles, and the order
          *     and the other orders of that car the desk confirmed (`alsoOrderIds`), with their stays, point to it;
-         *     a running stay joins the record's (check 23).
+         *     a running stay joins the record's (check 23). KAN-942: its plate enters the group's register, source
+         *     «Werkstatt, vor der VIN»; one current on another car is asked about first (409
+         *     `plate_current_on_other_vehicle`, `VinEntry`).
          */
         post: operations["enter_vin_v1_service_orders__order_id__vin_post"];
         delete?: never;
@@ -8892,6 +8914,9 @@ export interface components {
             mileage: number;
             /** Parkingplace */
             parkingPlace?: string | null;
+            /** Platemovefrom */
+            plateMoveFrom?: components["schemas"]["PlateAssignmentRef"][];
+            plateWechselschildWith?: components["schemas"]["PlateAssignmentRef"] | null;
             /** Remark */
             remark?: string | null;
             /** Shownorderids */
@@ -14136,6 +14161,40 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * KnownCarRead
+         * @description KAN-942: a car of the dealer group that carries the typed plate today, and the assignment
+         *     (`plateId`, `version`) an answer in `POST /service-orders` names.
+         */
+        KnownCarRead: {
+            /** Make */
+            make: string | null;
+            /** Model */
+            model: string | null;
+            /** Plate */
+            plate: string;
+            /**
+             * Plateid
+             * Format: uuid
+             */
+            plateId: string;
+            /**
+             * Validfrom
+             * Format: date
+             */
+            validFrom: string;
+            /**
+             * Vehicleid
+             * Format: uuid
+             */
+            vehicleId: string;
+            /** Vehiclenumber */
+            vehicleNumber: string;
+            /** Version */
+            version: number;
+            /** Vin */
+            vin: string;
+        };
         /** LabelledIdRead */
         LabelledIdRead: {
             /**
@@ -18072,6 +18131,21 @@ export interface components {
             resourceId?: string | null;
         };
         /**
+         * PlateAssignmentRef
+         * @description KAN-942: one other car's plate assignment the desk answered about, at the `version` the refusal
+         *     (`details.holders[]`) or `GET /service-orders/known-cars` showed: the If-Match of the row the
+         *     answer changes.
+         */
+        PlateAssignmentRef: {
+            /**
+             * Plateid
+             * Format: uuid
+             */
+            plateId: string;
+            /** Version */
+            version: number;
+        };
+        /**
          * PlateMoveAnswer
          * @description One other car's plate assignment the user confirmed moving the plate
          *     from, at the version the refusal showed (its If-Match).
@@ -18109,6 +18183,12 @@ export interface components {
             /** Vin */
             vin: string | null;
         };
+        /**
+         * PlateSource
+         * @description Where an assignment of the register comes from (KAN-942).
+         * @enum {string}
+         */
+        PlateSource: "register" | "workshop_before_vin";
         /**
          * PlateVersionRefIn
          * @description KAN-467 — one other car's assignment the user answered about, at the
@@ -20058,6 +20138,9 @@ export interface components {
              * Format: uuid
              */
             locationId: string;
+            /** Platemovefrom */
+            plateMoveFrom?: components["schemas"]["PlateAssignmentRef"][];
+            plateWechselschildWith?: components["schemas"]["PlateAssignmentRef"] | null;
             /** Vehicleconfigurationid */
             vehicleConfigurationId?: string | null;
             /** Vehicleid */
@@ -20182,6 +20265,8 @@ export interface components {
             vehicleMileage?: number | null;
             /** Vehicleplate */
             vehiclePlate?: string | null;
+            /** Vehiclevin */
+            vehicleVin?: string | null;
             /** Version */
             version: number;
             /**
@@ -20279,6 +20364,8 @@ export interface components {
             vehicleId?: string | null;
             /** Vehiclelabel */
             vehicleLabel: string;
+            /** Vehiclevin */
+            vehicleVin?: string | null;
             /** Version */
             version: number;
             /**
@@ -23625,6 +23712,7 @@ export interface components {
             plate: string;
             /** Plategroupid */
             plateGroupId: string | null;
+            source: components["schemas"]["PlateSource"];
             /**
              * Validfrom
              * Format: date
@@ -23967,10 +24055,19 @@ export interface components {
          *     (Anto, 2026-12-03); the others are told apart and keep «VIN fehlt». Absent: all of them follow.
          *     `shownOrderIds`: the list the screen showed (`GET …/vin/other-orders`); any other list of the car's
          *     orders now is 409 `service_order_vin_orders_changed`, so no order is told apart unseen (ADR-242 T22).
+         *
+         *     KAN-942: with the VIN the car's plate enters the group's register. Current on another car, it is
+         *     409 `plate_current_on_other_vehicle` naming the car(s) in `details.holders`, and nothing is written;
+         *     the desk's answer comes back on the same POST: `plateMoveFrom` (exactly the listed assignments: a
+         *     new car, the other loses the plate) or `plateWechselschildWith` (the one other car's: both keep it).
+         *     «That is the car» is the listed car's own `vin`.
          */
         VinEntry: {
             /** Alsoorderids */
             alsoOrderIds?: string[] | null;
+            /** Platemovefrom */
+            plateMoveFrom?: components["schemas"]["PlateAssignmentRef"][];
+            plateWechselschildWith?: components["schemas"]["PlateAssignmentRef"] | null;
             /** Shownorderids */
             shownOrderIds?: string[] | null;
             /** Vin */
@@ -24279,6 +24376,8 @@ export interface components {
             vehicleId: string | null;
             /** Vehiclelabel */
             vehicleLabel: string;
+            /** Vehiclevin */
+            vehicleVin?: string | null;
         };
         /** WorkshopPositionRead */
         WorkshopPositionRead: {
@@ -41989,6 +42088,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GridSchemaRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_known_cars_v1_service_orders_known_cars_get: {
+        parameters: {
+            query: {
+                plate: string;
+                vehicleConfigurationId?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnownCarRead"][];
                 };
             };
             /** @description Validation Error */

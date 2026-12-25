@@ -59,9 +59,8 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any
 
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
@@ -69,14 +68,13 @@ from sqlalchemy.orm import Session
 from app.aftersales.models.service_clock import ServiceOrderClock
 from app.aftersales.models.service_order import LABEL_LENGTH, ServiceOrder, ServiceOrderPosition
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceStay
+from app.aftersales.services.car_names import CarName, name_of_recorded_car, names_of_rows
 from app.aftersales.services.service_order import (
     OPEN_STATES,
-    configuration_car_label,
     lock_order_contacts,
     lock_order_vehicle,
     record_order_change,
     snapshot,
-    vehicle_label,
 )
 from app.contact.public import (
     contact_display_name,
@@ -92,8 +90,6 @@ from app.parts.public import article_labels
 from app.platform.public import get_location_labels, get_user_display_labels, labour_category_labels
 from app.vehicle.public import (
     find_merged_vehicle_ids,
-    get_configuration_labels,
-    get_vehicle_summaries,
     resolve_merged_vehicle_id,
 )
 
@@ -206,14 +202,15 @@ def repoint_orders_on_vehicle_merge(
     )
     if not orders:
         return []
-    summary = get_vehicle_summaries(db, [live_id]).get(live_id)
     now = utcnow()
+    before_by_order = {order.id: snapshot(order) for order in orders}
     for order in orders:
-        before = snapshot(order)
         order.vehicle_id = live_id
-        if summary is not None:
-            order.vehicle_label = vehicle_label(summary)
-            order.vehicle_label_refreshed_at = now
+    names = names_of_rows(db, orders)
+    for order in orders:
+        before = before_by_order[order.id]
+        if order.id in names:
+            _name_order(order, names[order.id], now=now)
         record_order_change(
             db, order, action="service_order_vehicle_merged", actor_id=None, before=before, after=snapshot(order),
             reason=f"vehicle {duplicate_vehicle_id} merged into {live_id}",
@@ -222,10 +219,13 @@ def repoint_orders_on_vehicle_merge(
     return [order.id for order in orders]
 
 
+def _name_order(order: ServiceOrder, name: CarName, *, now: dt.datetime) -> None:
+    order.vehicle_label, order.vehicle_vin, order.vehicle_label_refreshed_at = name.label, name.vin, now
+
+
 def _move_stays(db: Session, *, duplicate_vehicle_id: uuid.UUID, live_id: uuid.UUID) -> None:
     """KAN-813: the stays of the merged record follow the car (ADR-213). Flushes only."""
 
-    summary = get_vehicle_summaries(db, [live_id]).get(live_id)
     now = utcnow()
     stays = list(
         db.scalars(
@@ -249,8 +249,11 @@ def _move_stays(db: Session, *, duplicate_vehicle_id: uuid.UUID, live_id: uuid.U
             )
         if kept is None:
             stay.vehicle_id = live_id
-            if summary is not None:
-                stay.vehicle_label, stay.vehicle_label_refreshed_at = vehicle_label(summary), now
+            name = name_of_recorded_car(
+                db, tenant_id=stay.tenant_id, vehicle_id=live_id, configuration_id=stay.vehicle_configuration_id
+            )
+            if name is not None:
+                stay.vehicle_label, stay.vehicle_label_refreshed_at = name.label, now
             continue
         # One car received twice: its orders join the running stay that stays.
         held = set(db.scalars(select(ServiceOrderStay.service_order_id).where(ServiceOrderStay.stay_id == kept.id)))
@@ -274,6 +277,52 @@ def handle_vehicle_merged(db: Session, message: OutboxMessage) -> list[uuid.UUID
     return repoint_orders_on_vehicle_merge(
         db, duplicate_vehicle_id=message.aggregate_id, survivor_vehicle_id=uuid.UUID(survivor)
     )
+
+
+# --- a plate recorded or ended (KAN-942) ----------------------------------------------------
+
+
+def rename_cars_on_plate_fact(db: Session, message: OutboxMessage) -> int:
+    """`vehicle.vehicle_plate.recorded` / `.ended` → the orders and stays naming that car take its name
+    as the register now gives it (ADR-NEW-942). The plate is read from its owner, never from the fact
+    (delivery is unordered); a Betrieb of another group reads its own register and so keeps its name.
+    A label refresh: no version, no history; a current name is left alone. In id order, the orders
+    before the stays. Returns the rows renamed."""
+
+    vehicle_id = uuid.UUID((message.payload or {})["vehicleId"])
+    now = utcnow()
+    renamed = 0
+    orders = list(
+        db.scalars(
+            select(ServiceOrder)
+            .where(ServiceOrder.vehicle_id == vehicle_id)
+            .order_by(ServiceOrder.id)
+            .with_for_update(key_share=True)
+        )
+    )
+    names = names_of_rows(db, orders)
+    for order in orders:
+        name = names.get(order.id)
+        if name is not None and (name.label, name.vin) != (order.vehicle_label, order.vehicle_vin):
+            _name_order(order, name, now=now)
+            renamed += 1
+    db.flush()
+    stays = list(
+        db.scalars(
+            select(ServiceStay)
+            .where(ServiceStay.vehicle_id == vehicle_id)
+            .order_by(ServiceStay.id)
+            .with_for_update(key_share=True)
+        )
+    )
+    names = names_of_rows(db, stays)
+    for stay in stays:
+        name = names.get(stay.id)
+        if name is not None and name.label != stay.vehicle_label:
+            stay.vehicle_label, stay.vehicle_label_refreshed_at = name.label, now
+            renamed += 1
+    db.flush()
+    return renamed
 
 
 # --- the nightly label refresh ------------------------------------------------------------
@@ -451,8 +500,7 @@ def refresh_order_labels(db: Session, *, commit: Callable[[], None] | None = Non
         )
         vehicle_ids = {o.vehicle_id for o in batch if o.vehicle_id is not None}
         merged_vehicles = find_merged_vehicle_ids(db, vehicle_ids)
-        vehicles = get_vehicle_summaries(db, vehicle_ids - merged_vehicles)
-        before_vin = _configuration_car_labels(db, batch)
+        cars = names_of_rows(db, batch, merged_vehicle_ids=merged_vehicles)
         locations = get_location_labels(db, {o.location_id for o in batch})
         advisors = get_user_display_labels(db, {o.advisor_user_id for o in batch if o.advisor_user_id is not None})
         now = utcnow()
@@ -466,8 +514,11 @@ def refresh_order_labels(db: Session, *, commit: Callable[[], None] | None = Non
                 found = contacts.get(contact_id)
                 current = None if found is None or found.merged else found.label[:200]
                 _apply(order, label_column, stamp_column, current, now=now, restamp=restamp, report=report)
+            car = cars.get(order.id)
+            if car is not None and car.vin != order.vehicle_vin:
+                order.vehicle_vin = car.vin  # KAN-942: a copy written with the name, under its stamp
             _apply(
-                order, "vehicle_label", "vehicle_label_refreshed_at", _car_label(order, vehicles, before_vin),
+                order, "vehicle_label", "vehicle_label_refreshed_at", car.label if car is not None else None,
                 now=now, restamp=restamp, report=report,
             )
             location = locations.get(order.location_id)
@@ -502,32 +553,6 @@ def refresh_order_labels(db: Session, *, commit: Callable[[], None] | None = Non
         finish()
 
 
-def _configuration_car_labels(db: Session, rows: Sequence[ServiceOrder | ServiceStay]) -> dict[uuid.UUID, str]:
-    """KAN-862: the plate-first name of each car before its VIN among `rows`, from its configuration
-    in the row's own Betrieb (rule 2's copy; an unknown configuration is absent)."""
-
-    wanted = {
-        row.vehicle_configuration_id: row.tenant_id
-        for row in rows
-        if row.vehicle_id is None and row.vehicle_configuration_id is not None
-    }
-    return {
-        configuration_id: configuration_car_label(plate=found.licence_plate, label=found.label)
-        for configuration_id, found in get_configuration_labels(db, wanted).items()
-    }
-
-
-def _car_label(
-    row: ServiceOrder | ServiceStay, vehicles: Mapping[uuid.UUID, Any], before_vin: Mapping[uuid.UUID, str]
-) -> str | None:
-    """The car's current name: its record's, or — before its VIN — its configuration's, plate first."""
-
-    if row.vehicle_id is not None:
-        summary = vehicles.get(row.vehicle_id)
-        return vehicle_label(summary) if summary else None
-    return before_vin.get(row.vehicle_configuration_id) if row.vehicle_configuration_id else None
-
-
 def _refresh_stay_labels(db: Session, batch: list[ServiceOrder], *, now: dt.datetime, report: RefreshReport) -> None:
     """KAN-813: the stays of the batch's orders take their car's and location's name, as the
     order does (rule 2's copies; no version, a current label only restamped)."""
@@ -547,13 +572,13 @@ def _refresh_stay_labels(db: Session, batch: list[ServiceOrder], *, now: dt.date
     if not stays:
         return
     vehicle_ids = {stay.vehicle_id for stay in stays if stay.vehicle_id is not None}
-    vehicles = get_vehicle_summaries(db, vehicle_ids - find_merged_vehicle_ids(db, vehicle_ids))
-    before_vin = _configuration_car_labels(db, stays)
+    cars = names_of_rows(db, stays, merged_vehicle_ids=find_merged_vehicle_ids(db, vehicle_ids))
     locations = get_location_labels(db, {stay.location_id for stay in stays})
     for stay in stays:
         location = locations.get(stay.location_id)
+        car = cars.get(stay.id)
         for label_column, stamp_column, current in (
-            ("vehicle_label", "vehicle_label_refreshed_at", _car_label(stay, vehicles, before_vin)),
+            ("vehicle_label", "vehicle_label_refreshed_at", car.label if car is not None else None),
             (
                 "location_label", "location_label_refreshed_at",
                 location.label[:200] if location and location.dealership_id == stay.tenant_id else None,

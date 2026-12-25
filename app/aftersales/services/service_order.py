@@ -36,11 +36,12 @@ import datetime as dt
 import hashlib
 import uuid
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
-from sqlalchemy import Exists, Select, and_, exists, or_, select, text
+from sqlalchemy import Exists, Select, and_, exists, func, or_, select, text
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.aftersales.models.order_planning import NoShowEnd, ReleaseCause, ServiceOrderNoShow
 from app.aftersales.models.service_order import (
@@ -53,6 +54,7 @@ from app.aftersales.models.service_order import (
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceStay
 from app.aftersales.services import advisor as order_advisor
 from app.aftersales.services import booking_releases, no_shows, work_guard, workshop_status
+from app.aftersales.services.car_names import configuration_car_label, name_of_recorded_car
 from app.contact.public import (
     ContactLifecycleStatus,
     ContactRef,
@@ -70,10 +72,12 @@ from app.core.relative_dates import today_in_session_zone
 from app.platform.public import NumberRangeDocumentType, allocate_number, get_location_or_404
 from app.vehicle.public import (
     CONFIGURATION_MODE_RECORD,
+    PlateAnswer,
+    PlateVersionRef,
+    check_order_plate,
     configuration_held_by_another_host,
     get_configuration_for_host,
     get_vehicle_mdm_or_404,
-    get_vehicle_summaries,
     has_vehicle_data_connection,
     resolve_merged_vehicle_id,
 )
@@ -84,6 +88,8 @@ CREATED_EVENT = "aftersales.service_order.created"
 CANCELLED_EVENT = "aftersales.service_order.cancelled"
 # KAN-862 (ADR-242, KAN-270): the order took a configuration (a car before its VIN).
 CONFIGURATION_ATTACHED_EVENT = "aftersales.service_order.configuration_attached"
+# KAN-942 (ADR-NEW-942): the order takes in a new car on a plate the register knows on another car.
+PLATE_ANSWERED_EVENT = "aftersales.service_order.plate_answered"
 
 # Table 3.1: jobs, positions and the people of the order change only while it is open.
 OPEN_STATES = frozenset({ServiceOrderState.DRAFT, ServiceOrderState.ACCEPTED})
@@ -173,6 +179,19 @@ def _no_show_open(order_id_column: Any) -> Exists:
     )
 
 
+def _car_matches(q: str) -> list[ColumnElement[bool]]:
+    """KAN-942: the car by its VIN or a part of it, and by its plate however it is spaced: the
+    register writes «ZH 862900», the desk types «ZH 862 900»."""
+
+    compact = "".join(q.split())
+    if not compact:
+        return []
+    return [
+        ServiceOrder.vehicle_vin.icontains(compact, autoescape=True),
+        func.replace(ServiceOrder.vehicle_label, " ", "").icontains(compact, autoescape=True),
+    ]
+
+
 def list_orders(
     db: Session,
     *,
@@ -231,6 +250,7 @@ def list_orders(
                 ServiceOrder.contact_label.icontains(q, autoescape=True),
                 ServiceOrder.invoice_recipient_label.icontains(q, autoescape=True),
                 ServiceOrder.vehicle_label.icontains(q, autoescape=True),
+                *_car_matches(q),
             )
         )
     return run_list_query(
@@ -367,17 +387,17 @@ def lock_order_vehicle(db: Session, vehicle_id: uuid.UUID | None) -> None:
         _advisory_lock(db, f"aftersales.order_vehicle:{vehicle_id}")
 
 
-def vehicle_label(summary) -> str:
-    """The car as the order names it: make and model with the VIN, else the VIN."""
-
-    name = " ".join(part for part in (summary.make, summary.model) if part)
-    return (f"{name} · {summary.vin}" if name else summary.vin)[:200]
-
-
 @dataclass(frozen=True)
 class _Party:
     id: uuid.UUID
     label: str
+
+
+@dataclass(frozen=True)
+class _Car(_Party):
+    vin: str | None = None
+    # KAN-942: what the desk answered about the plate, as far as the register still needs it.
+    plate_answer: PlateAnswer = field(default_factory=PlateAnswer)
 
 
 def _party(db: Session, *, group_id: uuid.UUID, contact_id: uuid.UUID, role: str, refuse_blocked: bool) -> _Party:
@@ -413,9 +433,12 @@ def _refuse_merged(db: Session, *, group_id: uuid.UUID, contact: ContactRef) -> 
         )
 
 
-def _vehicle(db: Session, vehicle_id: uuid.UUID | None) -> _Party:
+def _vehicle(
+    db: Session, *, tenant_id: uuid.UUID, group_id: uuid.UUID, vehicle_id: uuid.UUID | None, plate_answer: PlateAnswer
+) -> _Car:
     """The car, identified (ruling 36): a record of the vehicle register, the
-    live one when the id names a merged record."""
+    live one when the id names a merged record; named by its plate, the one the
+    desk's answer brings it included (KAN-942)."""
 
     if vehicle_id is None:
         raise UnprocessableEntityError(
@@ -425,25 +448,24 @@ def _vehicle(db: Session, vehicle_id: uuid.UUID | None) -> _Party:
     lock_order_vehicle(db, vehicle_id)
     live_id = resolve_merged_vehicle_id(db, vehicle_id)
     record = get_vehicle_mdm_or_404(db, live_id)
-    summary = get_vehicle_summaries(db, [record.id]).get(record.id)
-    return _Party(id=record.id, label=vehicle_label(summary) if summary else record.vin[:200])
+    taken = check_order_plate(
+        db, tenant_id=tenant_id, group_id=group_id, answer=plate_answer, vehicle_id=record.id
+    )
+    name = name_of_recorded_car(db, tenant_id=tenant_id, vehicle_id=record.id, coming_plate=taken.plate)
+    return _Car(
+        id=record.id, label=name.label if name else record.vin, vin=record.vin, plate_answer=taken.answer
+    )
 
 
-def configuration_car_label(*, plate: str | None, label: str) -> str:
-    """A car before its VIN as the order names it: **the plate first** (Anto, 2026-12-02:
-    Aftersales works with the plate), then brand, model and type. One wording for the order's
-    creation and the nightly label refresh."""
-
-    plate = (plate or "").strip()
-    return (f"{plate} · {label}" if plate else label)[:200]
-
-
-def _configuration(db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.UUID) -> _Party:
+def _configuration(
+    db: Session, *, tenant_id: uuid.UUID, group_id: uuid.UUID, configuration_id: uuid.UUID, plate_answer: PlateAnswer
+) -> _Car:
     """A car before its VIN (KAN-862, ADR-242 (1)): the configuration in mode record the
     configurator's «find the car» step made — typed (manual) only where the Betrieb has no
     vehicle-data connection (Anto, 2026-12-03), else refused; the plate is required. A configuration that already carries a VIN names a car that has
     or gets its record: it is chosen among the vehicles (its VIN arriving on an order comes with
-    PR-3). Another Betrieb's configuration is a 404 (rule 7)."""
+    PR-3). Another Betrieb's configuration is a 404 (rule 7). A plate that is on another car of the
+    group is answered first (Anto, 2026-12-24; KAN-942): 409 `plate_current_on_other_vehicle`."""
 
     lock_order_configuration(db, configuration_id)
     configuration = get_configuration_for_host(db, tenant_id=tenant_id, configuration_id=configuration_id)
@@ -473,8 +495,13 @@ def _configuration(db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.
             "A car without its VIN needs its plate.",
             details={"reason": "service_order_plate_required", "field": "licencePlate"},
         )
-    return _Party(
-        id=configuration.id, label=configuration_car_label(plate=configuration.licence_plate, label=configuration.label)
+    taken = check_order_plate(
+        db, tenant_id=tenant_id, group_id=group_id, answer=plate_answer, configuration_id=configuration.id
+    )
+    return _Car(
+        id=configuration.id,
+        label=configuration_car_label(plate=configuration.licence_plate, label=configuration.label),
+        plate_answer=taken.answer,
     )
 
 
@@ -493,6 +520,7 @@ def snapshot(order: ServiceOrder) -> dict:
         "vehicleId": str(order.vehicle_id) if order.vehicle_id else None,
         "vehicleConfigurationId": str(order.vehicle_configuration_id) if order.vehicle_configuration_id else None,
         "vehicleLabel": order.vehicle_label,
+        "vehicleVin": order.vehicle_vin,
         "advisorUserId": str(order.advisor_user_id) if order.advisor_user_id else None,
         "advisorLabel": order.advisor_label,
     }
@@ -525,6 +553,8 @@ def _event_payload(order: ServiceOrder, billing_package: dict | None = None) -> 
         "billingPackage": billing_package,
         # KAN-939: the car the order named before it took its record — set on `vehicle_identified` only.
         "fromCarId": None,
+        # KAN-942: the desk's answer about the plate — set on `plate_answered` only.
+        "plateAnswer": None,
     }
 
 
@@ -544,6 +574,10 @@ def publish_order_fact(
     payload = _event_payload(order, billing_package)
     if from_car_id is not None:
         payload["fromCarId"] = str(from_car_id)
+    _publish(db, order, event_type, payload)
+
+
+def _publish(db: Session, order: ServiceOrder, event_type: str, payload: dict) -> None:
     publish(
         db,
         OutboxEvent(
@@ -555,6 +589,26 @@ def publish_order_fact(
             payload=payload,
         ),
     )
+
+
+def _publish_plate_answer(
+    db: Session, order: ServiceOrder, answer: PlateAnswer, *, group_id: uuid.UUID, actor_id: uuid.UUID
+) -> None:
+    """KAN-942 (ADR-NEW-942): the order's own fact, from which Vehicle writes its register. The answer
+    names the other car's assignments, never the plate (ADR-039)."""
+
+    def named(ref: PlateVersionRef) -> dict:
+        return {"plateId": str(ref.plate_id), "version": ref.version}
+
+    joined = answer.wechselschild_with
+    payload = _event_payload(order)
+    payload["plateAnswer"] = {
+        "groupId": str(group_id),
+        "answeredBy": str(actor_id),
+        "moveFrom": [named(ref) for ref in answer.move_from],
+        "wechselschildWith": named(joined) if joined is not None else None,
+    }
+    _publish(db, order, PLATE_ANSWERED_EVENT, payload)
 
 
 def record_order_change(
@@ -617,6 +671,7 @@ def create_order(
     driver_contact_id: uuid.UUID | None,
     vehicle_id: uuid.UUID | None,
     vehicle_configuration_id: uuid.UUID | None = None,
+    plate_answer: PlateAnswer | None = None,
 ) -> ServiceOrder:
     """A new order: a draft, with its number from the range (check 1). Refused for a
     blocked contact or invoice recipient (check 2) and for a car not identified. An
@@ -624,7 +679,11 @@ def create_order(
     KAN-862 (ADR-242): the car is its record (`vehicle_id`) or, before its VIN, the
     configuration in mode record that identifies it (`vehicle_configuration_id`) — one of the
     two (422 `service_order_car_twice`); such an order is published with its `configurationId`
-    (`aftersales.service_order.configuration_attached`, Vehicle keeps the configuration)."""
+    (`aftersales.service_order.configuration_attached`, Vehicle keeps the configuration).
+    KAN-942 (ADR-NEW-942): `plate_answer` is what the desk said about the car(s) the new car's plate is
+    on. It is judged before the order is saved and stated with it
+    (`aftersales.service_order.plate_answered`): Vehicle's consumer writes the register, so an order
+    that is refused changes no plate."""
 
     # KAN-837: every contact first, in id order (a merge consumer moves what this commits).
     lock_order_contacts(db, [contact_id, invoice_recipient_contact_id, driver_contact_id])
@@ -648,11 +707,14 @@ def create_order(
             "Name the car once: by its record, or before its VIN by its identification.",
             details={"reason": "service_order_car_twice"},
         )
+    answer = plate_answer or PlateAnswer()
     if vehicle_configuration_id is not None:
-        car = _configuration(db, tenant_id=tenant_id, configuration_id=vehicle_configuration_id)
+        car = _configuration(
+            db, tenant_id=tenant_id, group_id=group_id, configuration_id=vehicle_configuration_id, plate_answer=answer
+        )
         car_ref = CarRef(configuration_id=car.id)
     else:
-        car = _vehicle(db, vehicle_id)
+        car = _vehicle(db, tenant_id=tenant_id, group_id=group_id, vehicle_id=vehicle_id, plate_answer=answer)
         car_ref = CarRef(vehicle_id=car.id)
     lock_stay_car(db, tenant_id=tenant_id, car=car_ref)
 
@@ -680,6 +742,7 @@ def create_order(
         vehicle_configuration_id=car_ref.configuration_id,
         vehicle_label=car.label,
         vehicle_label_refreshed_at=now,
+        vehicle_vin=car.vin,
         # KAN-866: the creator is the responsible advisor, when they act in the Betrieb.
         **order_advisor.default_advisor(db, tenant_id=tenant_id, actor_id=actor_id),
         created_by=actor_id,
@@ -710,6 +773,8 @@ def create_order(
     if order.vehicle_configuration_id is not None:
         # The host's own fact (KAN-270): Vehicle stamps the configuration taken and keeps it.
         publish_order_fact(db, order, CONFIGURATION_ATTACHED_EVENT)
+    if car.plate_answer.given:
+        _publish_plate_answer(db, order, car.plate_answer, group_id=group_id, actor_id=actor_id)
     db.commit()
     db.refresh(order)
     return order

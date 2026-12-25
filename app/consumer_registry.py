@@ -21,12 +21,15 @@ from __future__ import annotations
 
 from app.aftersales.consumers import BOOKING_PROJECTION_CONSUMERS as AFTERSALES_BOOKING_PROJECTION_CONSUMERS
 from app.aftersales.consumers import CONTACT_MERGED_CONSUMER as AFTERSALES_CONTACT_MERGED_CONSUMER
+from app.aftersales.consumers import PLATE_CONSUMERS as AFTERSALES_PLATE_CONSUMERS
 from app.aftersales.consumers import VEHICLE_MERGED_CONSUMER as AFTERSALES_VEHICLE_MERGED_CONSUMER
 from app.aftersales.consumers import handle_booking_fact_message as project_order_bookings
 from app.aftersales.consumers import handle_contact_merged_message as move_workshop_orders_on_contact_merged
+from app.aftersales.consumers import handle_plate_fact_message as rename_workshop_cars_on_plate_fact
 from app.aftersales.consumers import handle_vehicle_merged_message as move_workshop_orders_on_vehicle_merged
 from app.aftersales.public import (
     SERVICE_ORDER_CONFIGURATION_ATTACHED_EVENT,
+    SERVICE_ORDER_PLATE_ANSWERED_EVENT,
     SERVICE_ORDER_VEHICLE_IDENTIFIED_EVENT,
     SERVICE_STAY_VEHICLE_IDENTIFIED_EVENT,
 )
@@ -117,6 +120,7 @@ from app.vehicle.consumers import (
     group_vehicle_consumers,
     handle_configuration_taken_message,
     handle_invoice_requested_message,
+    handle_order_plate_answered_message,
     handle_stay_arrived_message,
     handle_stay_departed_message,
     handle_stay_vehicle_identified_message,
@@ -339,6 +343,11 @@ def _aftersales(transport: InProcessTransport) -> None:
         consumer_name=AFTERSALES_VEHICLE_MERGED_CONSUMER,
         handler=move_workshop_orders_on_vehicle_merged,
     )
+    # KAN-942 — the workshop names its cars by their plate: a plate recorded or ended in the
+    # group's register renames the car on its orders and stays (`aftersales.order_labels`, nightly,
+    # stays the backstop).
+    for event_type, consumer_name in AFTERSALES_PLATE_CONSUMERS.items():
+        transport.register(event_type, consumer_name=consumer_name, handler=rename_workshop_cars_on_plate_fact)
 
 
 def _valuation(transport: InProcessTransport) -> None:
@@ -462,6 +471,13 @@ def _vehicle(transport: InProcessTransport) -> None:
         SERVICE_STAY_VEHICLE_IDENTIFIED_EVENT,
         consumer_name="vehicle.odometer_on_vin_entered",
         handler=handle_stay_vehicle_identified_message,
+    )
+    # KAN-942 (ADR-NEW-942) — a new car taken in on a plate another car carries: the register follows
+    # the desk's answer once the order is saved.
+    transport.register(
+        SERVICE_ORDER_PLATE_ANSWERED_EVENT,
+        consumer_name="vehicle.plate_on_order_answered",
+        handler=handle_order_plate_answered_message,
     )
     # KAN-270 — a host took a configuration: vehicle stamps it taken, so the
     # daily purge of configurations no host ever took keeps it for good.

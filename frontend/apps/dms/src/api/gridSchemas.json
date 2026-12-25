@@ -3721,6 +3721,20 @@
       },
       {
         "defaultVisible": false,
+        "field": "vehicleVin",
+        "labelKey": "serviceOrders.columns.vehicleVin",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals",
+          "isEmpty"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
         "field": "contactLabel",
         "labelKey": "serviceOrders.columns.contact",
         "operators": [

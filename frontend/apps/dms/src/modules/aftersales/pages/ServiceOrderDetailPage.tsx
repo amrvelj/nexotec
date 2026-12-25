@@ -79,7 +79,7 @@ function releasedByChange(before: ServiceOrderRead, after: ServiceOrderRead): { 
  * still runs and a position needs it (KAN-1258) —, «Rechnungsbereit» (D11, on the tab
  * «Verrechnung»), then «Fahrzeug übergeben» (D12) —
  * one alternative, «Fahrzeug ist da» (D14, KAN-813; «Antwort erfassen» while the arrival is the primary,
- * none once the handover is), and the
+ * none once the handover is; neither once the car was handed over, KAN-1333), and the
  * overflow carrying the order's row menu (ADR-061; «Antwort erfassen»,
  * «Fahrzeug ist da», «Auftrag stornieren»). «Gruppe hinzufügen» sits on the
  * positions tab, as the design draws it; «Position» on each job.
@@ -252,7 +252,8 @@ export function ServiceOrderDetailPage() {
   const step = dueStep(order)
   // KAN-817 (D12): once the order is ready for billing, the handover is the primary and there is
   // no alternative; before, «Fahrzeug ist da» — or «Antwort erfassen» while the arrival leads.
-  const alternative = step === 'handover' ? undefined : step === 'arrival' ? actions.answer : actions.arrival
+  // KAN-1333: after the handover no step is due, so neither stands there.
+  const alternative = step === null || step === 'handover' ? undefined : step === 'arrival' ? actions.answer : actions.arrival
 
   return (
     <Stack gap="lg">
@@ -278,7 +279,7 @@ export function ServiceOrderDetailPage() {
         }
         primaryAction={
           // Each step's handler named here, so the tab-switch guard follows every primary (ADR-061).
-          !canWrite
+          !canWrite || step === null
             ? undefined
             : step === 'addJob'
               ? { ...actions.addJob, onClick: addJob }
