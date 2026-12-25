@@ -5,6 +5,7 @@ reads the `paths` globs), exist in exactly one rule file, and stay out of the fi
 ticket reads.
 """
 
+import re
 from pathlib import Path
 
 import pytest
@@ -214,6 +215,11 @@ MOVED = [
             "tests/sales/test_kan1563_confirm_signing_and_delivery.py",
         ],
     ),
+    (
+        "tests-architecture.md",
+        "`test_kan1048_sqlite_lane_markers.py` finds a bare `DISABLE TRIGGER`",
+        ["tests/architecture/test_kan1048_sqlite_lane_markers.py"],
+    ),
 ]
 
 
@@ -241,7 +247,7 @@ def test_the_offer_workspace_ticket_no_longer_loads_the_moved_files() -> None:
     moved = {
         "valuation-trade-in-contract.md", "ui-i18n-kit.md", "ui-i18n-address.md", "sales-contract-screens.md",
         "migrations-models.md", "migrations-seeds.md", "ui-i18n-endonyms.md", "vehicle-configurator-paid-extras.md",
-        "ui-grid-toolbar.md", "sales-contracts.md",
+        "ui-grid-toolbar.md", "sales-contracts.md", "tests-architecture.md",
     }
     assert moved.isdisjoint(Path(rule.name).name for rule in loaded)
 
@@ -253,13 +259,24 @@ def test_a_governed_file_exists(governed: str) -> None:
     assert (Path(rule_budget.ROOT) / governed).is_file()
 
 
-@pytest.mark.parametrize(("source", "moved_to"), [
-    ("migrations.md", "migrations-models.md"),
-    ("migrations.md", "migrations-seeds.md"),
-    ("ui-i18n.md", "ui-i18n-endonyms.md"),
-    ("vehicle-configurator-hosts.md", "vehicle-configurator-paid-extras.md"),
-    ("ui-grid.md", "ui-grid-toolbar.md"),
-    ("sales.md", "sales-contracts.md"),
+def _passages(name: str) -> list[str]:
+    """The file's bullets and paragraphs as a session sees them: the maintainer note is stripped."""
+
+    text = re.sub(r"<!--.*?-->", "", (RULES / name).read_text(encoding="utf-8"), flags=re.DOTALL)
+    return re.split(r"\n(?=- |#)|\n\s*\n", text)
+
+
+@pytest.mark.parametrize(("source", "topic", "moved_to"), [
+    ("migrations.md", "**An index, an enum column or a lock**", "migrations-models.md"),
+    ("migrations.md", "**Rows a migration inserts are literals**", "migrations-seeds.md"),
+    ("ui-i18n.md", "the four language endonyms", "ui-i18n-endonyms.md"),
+    ("vehicle-configurator-hosts.md", "`ConfigurationPaidExtras`", "vehicle-configurator-paid-extras.md"),
+    ("ui-grid.md", "**The toolbar line**", "ui-grid-toolbar.md"),
+    ("sales.md", "The contract's own lifecycle", "sales-contracts.md"),
+    ("tests.md", "`DISABLE TRIGGER`", "tests-architecture.md"),
 ])
-def test_the_file_a_ruling_left_names_its_new_home(source: str, moved_to: str) -> None:
-    assert f"`{moved_to}`" in (RULES / source).read_text(encoding="utf-8")
+def test_the_file_a_ruling_left_names_its_new_home(source: str, topic: str, moved_to: str) -> None:
+    """In the passage the ruling left, not somewhere else in the file."""
+
+    [passage] = [p for p in _passages(source) if topic in p]
+    assert f"`{moved_to}`" in passage

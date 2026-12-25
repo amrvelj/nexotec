@@ -38,7 +38,8 @@ tests-frontend.md carry the detail (KAN-615). Last verified against main@e3ef324
   of `tests/postgres_only.py`) — CI's gating lane always runs Postgres. No other
   environment-based skip on a gating test. A test seeding a row an append-only trigger refuses
   writes it inside `tests/append_only_support.past_the_refusal` (the DDL runs only where the trigger
-  is; KAN-1170), never a bare `DISABLE TRIGGER` (`test_kan1048_sqlite_lane_markers.py`).
+  is; KAN-1170), never a bare `DISABLE TRIGGER` (`test_kan1048_sqlite_lane_markers.py`;
+  what it looks through: `tests-architecture.md`).
 - **Know what your fixture sets.** A fixture that quietly satisfies a precondition (a
   VAT-registered supplier, a primary contact already present) means the test never exercises
   the case it is named after.
