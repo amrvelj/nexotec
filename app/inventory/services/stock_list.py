@@ -18,6 +18,7 @@ from app.core.list_query import ListQuery, filter_clauses, run_list_query
 from app.core.updated_since import updated_since_clause
 from app.inventory.models.stock_item import StockItem
 from app.inventory.services.margin import GridMargin, grid_margin_expression, margin_percent_of
+from app.inventory.services.stock_car_facts import StockFacts
 from app.inventory.services.stock_grid import StockPlates, on_lot_for_at_least
 from app.inventory.services.stock_item import AGEING_AMBER_MAX_DAYS, swiss_days_between
 from app.vehicle.public import search_targets
@@ -69,6 +70,12 @@ def _listed(
     return stmt
 
 
+def _joined_facts(stmt: Select, facts: StockFacts) -> Select:
+    if facts.table is None:
+        return stmt
+    return stmt.outerjoin(facts.table, facts.table.c.stock_item_id == StockItem.id)
+
+
 def list_stock_items(
     db: Session,
     *,
@@ -80,6 +87,7 @@ def list_stock_items(
     plates: StockPlates | None = None,
     search_in: SearchIn = "all",
     margin: GridMargin | None = None,
+    facts: StockFacts | None = None,
 ) -> tuple[list[StockItem], str | None, int, bool]:
     """The Betrieb's stock grid: its own items not yet out of stock, the
     free-text search, and the grid's filters and sort over the column
@@ -99,7 +107,12 @@ def list_stock_items(
 
     KAN-1322: `margin` is the Betrieb's margin expression a request sorting or filtering by «Marge»
     was bound to (`stock_grid.stock_item_columns`); each row carries it as `grid_margin`, which the
-    next page's cursor reads."""
+    next page's cursor reads.
+
+    KAN-1321: `facts` are the Betrieb's cars' «Treibstoff», «Getriebe» and «PS», Vehicle's answer a
+    request sorting or filtering by one of them was bound to (`stock_car_facts.read_stock_facts`);
+    the list joins them by the item's id and each row carries them as `grid_*`, which the next
+    page's cursor reads."""
 
     stmt = _listed(db, tenant_id=tenant_id, group_id=group_id, q=q, search_in=search_in, updated_since=updated_since)
     if plates is not None:
@@ -108,6 +121,12 @@ def list_stock_items(
         stmt = stmt.options(with_expression(StockItem.grid_plate, plates.column))  # type: ignore[attr-defined]
     if margin is not None:
         stmt = stmt.options(with_expression(StockItem.grid_margin, margin.margin))  # type: ignore[attr-defined]
+    if facts is not None:
+        stmt = _joined_facts(stmt, facts).options(
+            with_expression(StockItem.grid_fuel_type, facts.fuel_type),  # type: ignore[attr-defined]
+            with_expression(StockItem.grid_transmission, facts.transmission),  # type: ignore[attr-defined]
+            with_expression(StockItem.grid_power_ps, facts.power_ps),  # type: ignore[attr-defined]
+        )
     return run_list_query(
         db,
         stmt,
@@ -152,6 +171,7 @@ def stock_figures(
     plates: StockPlates | None = None,
     search_in: SearchIn = "all",
     vat_rate: Decimal | None = None,
+    facts: StockFacts | None = None,
 ) -> StockFigures:
     """The list's own search and filters (`list_stock_items`), summed instead of paged. KAN-1322: the
     margin is summed at the Betrieb's `vat_rate` (none set: no margin)."""
@@ -159,6 +179,8 @@ def stock_figures(
     listed = _listed(db, tenant_id=tenant_id, group_id=group_id, q=q, search_in=search_in, updated_since=None)
     if plates is not None and plates.table is not None:
         listed = listed.outerjoin(plates.table, plates.table.c.vehicle_id == StockItem.vehicle_id)
+    if facts is not None:
+        listed = _joined_facts(listed, facts)
     conditions = [StockItem.tenant_id == tenant_id, *filter_clauses(query.filters)]
     rows = listed.where(*conditions).with_only_columns(StockItem.id).subquery()
     now = utcnow()
