@@ -11,7 +11,7 @@ import type { ConfigurationRead, StockItemRead } from '../../../../api/types'
 import { DetailsTab } from './DetailsTab'
 import { CarPurchaseInPlace } from './CarPurchaseInPlace'
 import { useStockConfigurationEditor } from './useStockConfigurationEditor'
-import { confirmConfiguration, pickSupplier, SUPPLIER, supplierSearchRoute } from '../../../../test/purchaseSupplier'
+import { confirmConfiguration, pickSupplier, SUPPLIER, supplierSearchRoute, fillTakeOver } from '../../../../test/purchaseSupplier'
 
 // KAN-510 (Anto, 2026-11-01: option B, then A) — a pipeline car is bought
 // with the VIN of its configuration. The car page's purchase prefills it; the
@@ -93,7 +93,7 @@ describe('CarPurchaseInPlace — the VIN comes from the configuration (KAN-510)'
   it('prefills the configuration\'s VIN', async () => {
     configurationBackend(configurationRead(RECORDED))
     renderWithProviders(
-      <CarPurchaseInPlace requiresVin configurationId="cfg-1" onClose={() => {}} onSubmit={async () => {}} />,
+      <CarPurchaseInPlace stockItemId="item-1" requiresVin configurationId="cfg-1" onClose={() => {}} onSubmit={async () => {}} />,
     )
 
     await waitFor(() => expect(vinField().value).toBe(CONFIGURED_VIN))
@@ -102,7 +102,7 @@ describe('CarPurchaseInPlace — the VIN comes from the configuration (KAN-510)'
   it('leaves the VIN to the user when the configuration has none (a factory order)', async () => {
     const { backend } = configurationBackend(configurationRead({ ...RECORDED, mode: 'build', vin: null }))
     renderWithProviders(
-      <CarPurchaseInPlace requiresVin configurationId="cfg-1" onClose={() => {}} onSubmit={async () => {}} />,
+      <CarPurchaseInPlace stockItemId="item-1" requiresVin configurationId="cfg-1" onClose={() => {}} onSubmit={async () => {}} />,
     )
 
     await waitFor(() => expect(backend.callsTo(/^\/configurations\/cfg-1$/, 'GET')).toHaveLength(1))
@@ -120,6 +120,7 @@ describe('CarPurchaseInPlace — the VIN comes from the configuration (KAN-510)'
     const onEditConfiguration = vi.fn()
     renderWithProviders(
       <CarPurchaseInPlace
+        stockItemId="item-1"
         requiresVin
         configurationId="cfg-1"
         onClose={() => {}}
@@ -132,6 +133,7 @@ describe('CarPurchaseInPlace — the VIN comes from the configuration (KAN-510)'
     await user.clear(vinField())
     await user.type(vinField(), CORRECTED_VIN)
     await pickSupplier()
+    fillTakeOver()
     await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
     await confirmConfiguration()
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') }))
@@ -151,11 +153,12 @@ describe('CarPurchaseInPlace — the VIN comes from the configuration (KAN-510)'
     configurationBackend(configurationRead(RECORDED))
     const refused = new ApiError(422, 'unprocessable_entity', 'refused', { field: 'vin', reason: 'configuration_vin_differs' })
     renderWithProviders(
-      <CarPurchaseInPlace requiresVin configurationId="cfg-1" onClose={() => {}} onSubmit={() => Promise.reject(refused)} />,
+      <CarPurchaseInPlace stockItemId="item-1" requiresVin configurationId="cfg-1" onClose={() => {}} onSubmit={() => Promise.reject(refused)} />,
     )
 
     await waitFor(() => expect(vinField().value).toBe(CONFIGURED_VIN))
     await pickSupplier()
+    fillTakeOver()
     await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
     await confirmConfiguration()
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') }))
@@ -194,6 +197,7 @@ describe('CarPurchaseInPlace — a VIN naming a merged record says the way out (
     const onEditConfiguration = vi.fn()
     renderWithProviders(
       <CarPurchaseInPlace
+        stockItemId="item-1"
         requiresVin
         configurationId="cfg-1"
         onClose={() => {}}
@@ -204,6 +208,7 @@ describe('CarPurchaseInPlace — a VIN naming a merged record says the way out (
 
     await waitFor(() => expect(vinField().value).toBe(CONFIGURED_VIN))
     await pickSupplier()
+    fillTakeOver()
     await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
     await confirmConfiguration()
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') }))
@@ -224,11 +229,12 @@ describe('CarPurchaseInPlace — a VIN naming a merged record says the way out (
     const user = userEvent.setup()
     installFakeBackend([supplierSearchRoute()])
     renderWithProviders(
-      <CarPurchaseInPlace requiresVin onClose={() => {}} onSubmit={() => Promise.reject(mergedRefusal())} />,
+      <CarPurchaseInPlace stockItemId="item-1" requiresVin onClose={() => {}} onSubmit={() => Promise.reject(mergedRefusal())} />,
     )
 
     await user.type(vinField(), 'WVWZZZ1KZAW005103')
     await pickSupplier()
+    fillTakeOver()
     await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') }))
 
@@ -379,7 +385,7 @@ describe('Stock detail — «Konfiguration bearbeiten» (KAN-510)', () => {
   function PurchaseWithConfigurator({ onRecordPurchase }: { onRecordPurchase: () => Promise<void> }) {
     const editConfiguration = useStockConfigurationEditor(PIPELINE_ITEM)
     return (
-      <CarPurchaseInPlace requiresVin configurationId="cfg-1" onEditConfiguration={editConfiguration} onClose={() => {}} onSubmit={onRecordPurchase} />
+      <CarPurchaseInPlace stockItemId="item-1" requiresVin configurationId="cfg-1" onEditConfiguration={editConfiguration} onClose={() => {}} onSubmit={onRecordPurchase} />
     )
   }
 
@@ -394,6 +400,7 @@ describe('Stock detail — «Konfiguration bearbeiten» (KAN-510)', () => {
     await user.clear(vinField())
     await user.type(vinField(), CORRECTED_VIN)
     await pickSupplier()
+    fillTakeOver()
     await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
     await confirmConfiguration()
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') }))

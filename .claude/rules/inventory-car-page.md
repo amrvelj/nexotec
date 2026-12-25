@@ -78,8 +78,7 @@ against d19b6a8 + PR 9a-2. The Stock list and the row menu stay in inventory-scr
   open point, the row menu (here or from the Stock list) and the Details tab's purchase card open `CarPurchaseInPlace`
   under the hero, in place of the open points, the price card (hidden, its draft kept) and the tabs; only where the menu
   offers «Einkauf erfassen». The board's three parts as the kit's `ProcessParts`: «Konfiguration» (PR 11, below), «Technische
-  Angaben» shown as «kommt bald» (the kit's `later` state: muted, focusable, `aria-disabled`, no action; PR 12),
-  «Einkauf» with today's fields, requests and refusals, its price
+  Angaben» (PR 12b, below), «Einkauf» with today's fields, requests and refusals, its price
   label the board's (`inventory-purchase.md`). The kit's process bar (a process page, `process-pages-use-the-process-bar`):
   «Abbrechen» (asks «Eingaben verwerfen?» once something was typed, ADR-401; «Später weitermachen» with the draft, PR 13),
   «Noch offen: VIN, Lieferant, Einkaufspreis.» in the board's words and order (red «Es fehlt noch: …» on an early press,
@@ -102,5 +101,15 @@ against d19b6a8 + PR 9a-2. The Stock list and the row menu stay in inventory-scr
   version and the VIN it was pressed on, so any save or another VIN takes it back (aa). It is a draft, never sent: the
   booking is audited, each configuration save by Vehicle. A car without a configuration says so, offers «Konfiguration
   zuordnen» where the row menu does, and books without it.
+- **«Technische Angaben» (KAN-1265 PR 12b, ADR-432; Anto, 25.12.2026, rulings bb, cc, ee, ii, jj):** the purchase's second
+  part (`PurchaseTechnicalPart`, state in `usePurchaseTechnical`), the board's fields: the km (the shared `MileageField`
+  with its confirmation off — a lower km is never asked, cc; «Kilometerstand heute» on a used car not traded in, else «bei
+  der Übernahme», as the board), starting empty with «Zuletzt erfasst: … km» under it (ii) and, typed lower, the amber «Weniger
+  als zuvor erfasst | als bei der Bewertung (… km). Wird so gebucht und markiert.» (jj) — both from `…/earlier-odometer`, the
+  booking's own comparison; the Typenschein-Nr. on a car with a configuration, prefilled from it, read-only where «Konfiguration
+  ändern» is not offered or disabled; «Anzahl Schlüssel» (2), «Reifen dabei» («Sommerreifen montiert»), «Zustand bei der
+  Übernahme (freiwillig)». «Noch offen» names «Kilometerstand» and «Anzahl Schlüssel» after the configuration's words; the
+  tile says the km or «Kilometer, Schlüssel». A changed Typenschein-Nr. is PATCHed first, keeping «Konfiguration stimmt».
+  Not yet (PR 12c): the purchase card's rows and later edit, the amber note at the car's km.
 - **Ruled, not built (ADR-380 (6), (8), (12)):** the rest of the one car page for every car (regrouped tabs,
   the price asked against a market value, which the stock read does not carry; KAN-1265's later PRs).
