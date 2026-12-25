@@ -51,3 +51,25 @@ test('/catalogue?tab=brands: a link\'s «Geändert» filter and sort, «Alle» k
   await expect(page.getByRole('button', { name: /^Alle, 5\b/ })).toBeVisible()
   await shot(page, 'kan1207-brands-filtered-1600')
 })
+
+// The search placeholder is whole on the line in every UI language at 1440 px (§ i18n: no ellipsis on a label).
+for (const language of ['de', 'fr', 'it', 'en'] as const) {
+  test(`/catalogue?tab=brands: the search placeholder is whole in ${language} at 1440 px`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await serve(page)
+    // Registered after the session's: answers first.
+    await page.route('**/v1/me/preferences/ui', (route) => route.fulfill({ json: { payload: { uiLanguage: language } } }))
+    await page.goto('/catalogue?tab=brands')
+    await expect(page.locator('html')).toHaveAttribute('lang', new RegExp(`^${language}`))
+    await expect(page.getByText('Volkswagen').first()).toBeVisible()
+    const input = page.locator('[data-grid-toolbar] input').first()
+    const fits = await input.evaluate((el: HTMLInputElement) => {
+      const style = getComputedStyle(el)
+      const canvas = document.createElement('canvas').getContext('2d')!
+      canvas.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+      const room = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+      return { text: el.placeholder, width: canvas.measureText(el.placeholder).width, room }
+    })
+    expect(fits.width, `«${fits.text}»`).toBeLessThanOrEqual(fits.room)
+  })
+}

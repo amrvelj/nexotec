@@ -10,6 +10,10 @@ paths:
   - "frontend/apps/dms/src/components/locations/**"
   - "frontend/apps/dms/src/pages/ReferenceDataPage*"
   - "frontend/apps/dms/src/utils/referenceData*"
+  - "frontend/apps/dms/src/modules/vehicle/components/MappingGapsQueue*"
+  - "frontend/apps/dms/src/modules/vehicle/components/mappingGapFilters*"
+  - "frontend/apps/dms/src/modules/vehicle/components/catalogue/BrandsAdmin*"
+  - "frontend/apps/dms/src/modules/vehicle/components/catalogue/brandFilters*"
   - "frontend/apps/dms/src/pages/StandardTextsPage*"
   - "frontend/apps/dms/src/components/standardTexts/**"
   - "frontend/apps/dms/src/components/translations/**"
@@ -26,7 +30,7 @@ Split from `ui-grid-filters.md` (the rule budget); the rest of filtering, views 
   inclusive, the grid's `valueOf` handing the day its cell shows in Europe/Zurich, a row without a date failing both
   (ADR-389, KAN-1106) — and any other date condition refused), and its filter function is registered in
   `BROWSER_FILTERS` of `grid-filters-are-applied.test.ts`, which runs every offered field × condition through it.
-- **A paged list that sorts in the browser over every page filters there too** (ADR-430; the UI strings, KAN-1207): while
+- **A paged list that sorts in the browser over every page filters there too** (ADR-430; the UI strings and the mapping-gap queue, KAN-1207): while
   a filter is set the remaining pages load, as for a sort, and its browser filter narrows the whole result, the authority
   for every field; what the endpoint narrows exactly (the area; «bearbeitet» only without a search, which it asks of the same row) is sent too, so it pages less. Registered as a
   browser filter, as above.
