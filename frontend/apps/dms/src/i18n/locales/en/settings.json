@@ -12,7 +12,7 @@
         "label": "Labour time in",
         "options": {
           "hours": "hours",
-          "work_units": "work units (AW)"
+          "work_units": "work units (WU)"
         }
       },
       "work_units_per_hour": {
@@ -67,7 +67,7 @@
     "parts": "Parts"
   },
   "units": {
-    "work_units_per_hour": "AW per hour",
+    "work_units_per_hour": "WU per hour",
     "minutes": "minutes",
     "days": "days",
     "months": "months",
