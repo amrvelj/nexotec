@@ -103,7 +103,7 @@ def _stock_buys_it(db_session, item):
     record_purchase(
         db_session, item=item,
         data=RecordPurchaseRequest(
-            supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="AMAG Import AG", business=True), supplier_is_vat_registered=True,
+            supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="AMAG Import AG", business=True), odometer_km=42_000, key_count=2, supplier_is_vat_registered=True,
             purchase_price=Decimal("44000.00"), purchase_date=dt.date(2026, 10, 1),
         ),
         actor_id=uuid.uuid4(),

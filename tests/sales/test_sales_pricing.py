@@ -61,7 +61,7 @@ def _priced_stock_item(db_session, tenant_id):
         item=item,
         data=RecordPurchaseRequest(
             supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="Auto AG", business=True),
-            supplier_is_vat_registered=True,
+            odometer_km=42_000, key_count=2, supplier_is_vat_registered=True,
             purchase_price=Decimal("42000.00"),
             purchase_date="2026-01-01", vin=unique_vin(),
         ),
@@ -120,7 +120,7 @@ def _priced_stock_item_with_landed_cost(db_session, tenant_id):
         item=item,
         data=RecordPurchaseRequest(
             supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="Privat, Hans Muster"),
-            supplier_is_vat_registered=False,
+            odometer_km=42_000, key_count=2, supplier_is_vat_registered=False,
             purchase_price=Decimal("30000.00"),
             purchase_date="2026-01-01", vin=unique_vin(),
             additional_costs=Decimal("800.00"),  # prep/transport
@@ -293,7 +293,7 @@ def _priced_stock_item_no_landed_cost_but_vat_free_supplier(db_session, tenant_i
         item=item,
         data=RecordPurchaseRequest(
             supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="Privat, Hans Muster"),
-            supplier_is_vat_registered=False,
+            odometer_km=42_000, key_count=2, supplier_is_vat_registered=False,
             purchase_price=Decimal("30000.00"),
             purchase_date="2026-01-01", vin=unique_vin(),
         ),

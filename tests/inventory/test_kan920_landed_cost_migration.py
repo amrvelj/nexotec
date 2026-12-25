@@ -103,7 +103,7 @@ def _item(db_session, tenant_id, *, price: str | None):
             db_session, item=item,
             data=RecordPurchaseRequest(
                 supplier_contact_id=supplier_contact(db_session, tenant_id=tenant_id),
-                supplier_is_vat_registered=False, purchase_price=Decimal(price), purchase_date=dt.date(2026, 3, 15),
+                odometer_km=42_000, key_count=2, supplier_is_vat_registered=False, purchase_price=Decimal(price), purchase_date=dt.date(2026, 3, 15),
             ),
             actor_id=uuid.uuid4(),
         )

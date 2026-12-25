@@ -64,7 +64,7 @@ def _book(session, tenant_id, item_id, contact_id) -> None:
         session,
         item=item,
         data=RecordPurchaseRequest(
-            supplier_contact_id=contact_id, supplier_is_vat_registered=False,
+            supplier_contact_id=contact_id, odometer_km=42_000, key_count=2, supplier_is_vat_registered=False,
             purchase_price=Decimal("9000.00"), purchase_date=dt.date(2026, 11, 20),
         ),
         actor_id=uuid.uuid4(),

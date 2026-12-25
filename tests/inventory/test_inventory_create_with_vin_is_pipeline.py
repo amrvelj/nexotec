@@ -77,9 +77,11 @@ def test_booking_its_purchase_puts_it_in_stock_under_the_vin_it_carries(client, 
     vehicle = db_session.scalar(select(VehicleMdm).where(VehicleMdm.vin == VIN))
     assert vehicle is not None
     assert body["vehicleId"] == str(vehicle.id)
+    # The car had no km: the take-over km the booking needs (KAN-1265 PR 12b) is a commercial change.
     assert _events(db_session, created["id"]) == [
         "inventory.stock_item.added",
         "inventory.pipeline_vehicle.vin_assigned",
+        "inventory.stock_item.commercial_changed",
         "inventory.stock_item.purchased",
     ]
 

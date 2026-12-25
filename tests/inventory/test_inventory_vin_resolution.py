@@ -92,7 +92,7 @@ def _dealership(client) -> uuid.UUID:
 
 def _book(client, db_session, headers, item: dict, **extra):
     body = {
-        "supplierContactId": supplier_for_item(db_session, item["id"]), "supplierIsVatRegistered": False,
+        "supplierContactId": supplier_for_item(db_session, item["id"]), "supplierIsVatRegistered": False, "odometerKm": 42_000, "keyCount": 2,
         "purchasePrice": "8000.00", "purchaseDate": "2026-10-30", **extra,
     }
     return client.post(

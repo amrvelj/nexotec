@@ -91,7 +91,7 @@ def _car(
                         business=vat_registered_supplier,
                         vat_registered=vat_registered_supplier,
                     ),
-                    supplier_is_vat_registered=vat_registered_supplier,
+                    odometer_km=42_000, key_count=2, supplier_is_vat_registered=vat_registered_supplier,
                     purchase_price=Decimal(purchase_price),
                     purchase_date=dt.date(2026, 12, 1),
                     additional_costs=Decimal(additional_costs) if additional_costs is not None else None,

@@ -20,6 +20,8 @@ from tests.token_support import dealer_group_of
 VIN = "WVWZZZ1KZAW004461"
 
 _PURCHASE = {
+    "odometerKm": 42_000,
+    "keyCount": 2,
     "supplierIsVatRegistered": False,
     "purchasePrice": "8000.00",
     "purchaseDate": "2026-10-30",

@@ -4766,6 +4766,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/inventory/stock-items/{stock_item_id}/earlier-odometer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Earlier Odometer
+         * @description KAN-1265 PR 12b: the km the purchase's take-over km is compared with, from the one place that works it
+         *     out (`odometer_mark.earlier_odometer`), so the form's hint and amber line say what the booking will mark.
+         *     Reads only; another Betrieb's car is 404.
+         */
+        get: operations["get_earlier_odometer_v1_inventory_stock_items__stock_item_id__earlier_odometer_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/inventory/stock-items/{stock_item_id}/equipment": {
         parameters: {
             query?: never;
@@ -13304,6 +13326,21 @@ export interface components {
             pageNumbers?: boolean | null;
         };
         /**
+         * EarlierOdometerRead
+         * @description KAN-1265 PR 12b (Anto, 25.12.2026, rulings ii, jj): the km known of the car before its booking, as the
+         *     booking will compare it (`services/odometer_mark.py`) — the purchase's hint «Zuletzt erfasst: … km» and its
+         *     amber line while a lower km is typed. Both null when none is known.
+         */
+        EarlierOdometerRead: {
+            /**
+             * Km
+             * @description The km known before: the trade-in's valuation's, else the one recorded.
+             */
+            km: number | null;
+            /** @description Where it came from; null with no km. */
+            source: components["schemas"]["EarlierOdometerSource"] | null;
+        };
+        /**
          * EarlierOdometerSource
          * @description KAN-1265 PR 12 (rulings cc, gg): where the km a booking went below came from — the trade-in's
          *     valuation, else what was recorded of the car before (its own km, else its configuration's).
@@ -19449,14 +19486,14 @@ export interface components {
             additionalCosts?: string | null;
             /**
              * Keycount
-             * @description KAN-1265 PR 12: «Anzahl Schlüssel» handed over (0 to 20).
+             * @description KAN-1265 PR 12: «Anzahl Schlüssel» handed over (0 to 20), required.
              */
-            keyCount?: number | null;
+            keyCount: number;
             /**
              * Odometerkm
-             * @description KAN-1265 PR 12: «Kilometerstand bei der Übernahme» — the car's km, set on it with the booking (its inline edit later). Below the trade-in's valuation's km, else the one recorded before (the car's km, else its configuration's), it is booked and marked, never refused, on every car: the read's `odometerBelowEarlier` and the audit `odometer_below_at_purchase` (rulings cc, hh). Left out: the car keeps its km.
+             * @description KAN-1265 PR 12: «Kilometerstand bei der Übernahme», required — the car's km, set on it with the booking (its inline edit later). Below the trade-in's valuation's km, else the one recorded before (the car's km, else its configuration's), it is booked and marked, never refused, on every car: the read's `odometerBelowEarlier` and the audit `odometer_below_at_purchase` (rulings cc, hh).
              */
-            odometerKm?: number | null;
+            odometerKm: number;
             /**
              * Purchasedate
              * Format: date
@@ -36525,6 +36562,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockItemRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_earlier_odometer_v1_inventory_stock_items__stock_item_id__earlier_odometer_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                stock_item_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EarlierOdometerRead"];
                 };
             };
             /** @description Validation Error */

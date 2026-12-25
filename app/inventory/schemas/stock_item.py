@@ -252,6 +252,15 @@ class StockItemTakeOverUpdate(CamelModel):
         return value
 
 
+class EarlierOdometerRead(CamelModel):
+    """KAN-1265 PR 12b (Anto, 25.12.2026, rulings ii, jj): the km known of the car before its booking, as the
+    booking will compare it (`services/odometer_mark.py`) — the purchase's hint «Zuletzt erfasst: … km» and its
+    amber line while a lower km is typed. Both null when none is known."""
+
+    km: int | None = Field(description="The km known before: the trade-in's valuation's, else the one recorded.")
+    source: EarlierOdometerSource | None = Field(description="Where it came from; null with no km.")
+
+
 class OdometerBelowEarlierRead(CamelModel):
     """KAN-1265 PR 12 (ruling cc): the higher km the booking went below, while the car's km is below it."""
 

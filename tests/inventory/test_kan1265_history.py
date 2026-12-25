@@ -122,7 +122,7 @@ def _buy(engine, item_id: uuid.UUID, *, actor_id: uuid.UUID, supplier: str = "Au
             item=item,
             data=RecordPurchaseRequest(
                 supplier_contact_id=contact_id,
-                supplier_is_vat_registered=False,
+                odometer_km=42_000, key_count=2, supplier_is_vat_registered=False,
                 purchase_price=Decimal("20000.00"),
                 purchase_date=dt.date(2026, 11, 2),
                 additional_costs=Decimal("650.00"),
@@ -524,7 +524,7 @@ def test_a_booking_against_the_contacts_vat_status_is_its_own_entry(client, engi
             session, item=item, actor_id=marco,
             data=RecordPurchaseRequest(
                 supplier_contact_id=supplier_contact(session, tenant_id=item.tenant_id, name="Peter Graf"),
-                supplier_is_vat_registered=True, purchase_price=Decimal("20000.00"), purchase_date=dt.date(2026, 11, 2),
+                odometer_km=42_000, key_count=2, supplier_is_vat_registered=True, purchase_price=Decimal("20000.00"), purchase_date=dt.date(2026, 11, 2),
             ),
         )
 
@@ -605,10 +605,10 @@ def test_a_row_its_writer_cannot_have_written_is_not_shown(client, engine):
 
     def seed(session):
         for action, after in (
-            ("supplier_vat_status_overridden", {"supplierIsVatRegistered": None}),
-            ("supplier_vat_status_overridden", {"supplierIsVatRegistered": "yes"}),
+            ("supplier_vat_status_overridden", {"odometerKm": 42_000, "keyCount": 2, "supplierIsVatRegistered": None}),
+            ("supplier_vat_status_overridden", {"odometerKm": 42_000, "keyCount": 2, "supplierIsVatRegistered": "yes"}),
             ("vehicle_merged", {"vin": None, "mergedVehicleId": str(uuid.uuid4())}),
-            ("supplier_vat_status_overridden", {"supplierIsVatRegistered": False}),
+            ("supplier_vat_status_overridden", {"odometerKm": 42_000, "keyCount": 2, "supplierIsVatRegistered": False}),
             ("vehicle_merged", {"vin": "WVWZZZ1KZAW000009"}),
         ):
             record_audit_event(session, entity_type="stock_item", entity_id=item_id, tenant_id=uuid.UUID(betrieb),
