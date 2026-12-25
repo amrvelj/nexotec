@@ -11,7 +11,7 @@ import { useCanWrite } from '../auth/useCanWrite'
 import { ExportsGrid } from '../components/dataExport/ExportsGrid'
 import { downloadExport } from '../components/dataExport/downloadExport'
 import { apiRefusalText } from '../utils/apiRefusal'
-import { allExports } from '../components/dataExport/allExports'
+import { fetchEveryPage } from '../api/fetchEveryPage'
 
 const dataExportsKey = (dealershipId: string) => ['data-exports', dealershipId] as const
 
@@ -40,8 +40,8 @@ export function DataExportPage() {
 
   const exports = useQuery({
     queryKey: dataExportsKey(dealershipId),
-    // Every page (KAN-1207): the list sorts, filters and counts in the browser, so it holds every export, the newest too.
-    queryFn: () => allExports(`/dealerships/${dealershipId}/exports`),
+    // Every page (KAN-1207; at most EVERY_PAGE_MAX_PAGES): the list sorts, filters and counts in the browser, so it holds every export, the newest too.
+    queryFn: () => fetchEveryPage<ExportRead>(`/dealerships/${dealershipId}/exports`),
     enabled: dealershipId !== '',
     retry: false,
     refetchInterval: (query) => (query.state.data?.items.some((item) => item.status === 'requested') ? POLL_MS : false),
