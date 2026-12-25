@@ -95,6 +95,12 @@ describe('OfferWorkspace — Continue waits for a leasing edit still in its debo
       { method: 'GET', match: /^\/sales\/offers\/o1$/, handler: () => current },
       { match: /^\/integrations\/capabilities\/packages$/, handler: () => ({ capabilityCode: 'packages', granted: true }) },
       { method: 'GET', match: /^\/sales\/offers\/o1\/line-items$/, handler: () => ({ items: [] }) },
+      {
+        method: 'POST',
+        match: /^\/sales\/offers\/o1\/documents$/,
+        handler: () => ({ __status: 201, body: { id: 'd1', version: 1, correspondenceLanguage: 'de' } }),
+      },
+      { method: 'GET', match: /^\/sales\/documents\/d1\/pdf$/, handler: () => ({}) },
       { match: /^\/contacts\/cust-1$/, handler: () => contact({ id: 'cust-1', firstName: 'Hans', lastName: 'Muster' }) },
     ])
     renderWorkspace()
@@ -117,5 +123,7 @@ describe('OfferWorkspace — Continue waits for a leasing edit still in its debo
     fireEvent.click(screen.getByRole('button', { name: i18n.t('offerWorkspace.continue') }))
     const dialog = await screen.findByRole('dialog')
     expect(dialog).toHaveTextContent(i18n.t('offerWorkspace.generate.title'))
+    // KAN-1331: the dialog builds at once; the test ends with its answer in.
+    expect(await screen.findByRole('button', { name: i18n.t('offerWorkspace.generate.confirm') })).toBeInTheDocument()
   })
 })

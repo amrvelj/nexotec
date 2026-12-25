@@ -17,8 +17,8 @@ Last verified against main@e3ef324 (2026-12-21). -->
 
 # Sales documents: rendering, wording, sending
 
-- **ADR-063** — build, then review the rendered document in the **contact's correspondence
-  language** with the seller-only margin panel beside it, never on it
+- **ADR-063** — build (at once when «Offerte generieren» opens, KAN-1331), then review the rendered
+  document in the **contact's correspondence language** with the seller-only margin panel beside it, never on it
   (`test_margin_never_in_rendered_document.py`). No contact language: the Betrieb's own default
   (Contacts FR-13), never a silent German.
 - **A cancelled deal prints no new document** (KAN-1034 the offer, `offer_cancelled`; KAN-1047 the

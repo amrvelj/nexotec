@@ -133,6 +133,8 @@ describe('a CHF amount is never typed into a bare NumberInput (KAN-168)', () => 
         'components/settings/SettingCell.tsx',
         'modules/sales/components/OfferAccessoriesAndOptions.tsx',
         'modules/sales/components/PriceBuildUp.tsx',
+        // KAN-1331: the final offer of a trade-in entered by hand.
+        'modules/sales/components/deal-workspace/DealWorkspaceContainers.tsx',
         'modules/vehicle/components/configurator/ColourWheelsTab.tsx',
         // KAN-1208: the spec field moved out of ConfiguratorOverlay.tsx (KAN-617's size limit).
         'modules/vehicle/components/configurator/ConfiguratorSpecFields.tsx',

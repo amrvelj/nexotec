@@ -25,7 +25,7 @@
   "do_not_contact": "Dieser Kontakt ist als «nicht kontaktieren» markiert. Der Vertrag kann nicht bestätigt werden.",
   "export_failed": "Dieser Export ist fehlgeschlagen – fordern Sie einen neuen an.",
   "export_requested": "Der Export wird noch erstellt.",
-  "messaging_not_connected": "Für diesen Kanal ist kein Anbieter verbunden. Verbinden Sie ihn unter Administration › Integrationen.",
+  "messaging_not_connected": "Für diesen Kanal ist kein Anbieter verbunden. Verbinden Sie ihn unter Verwaltung › Integrationen.",
   "missing_contact": "Der Vertrag hat noch keinen Kontakt. Wählen Sie zuerst den Käufer.",
   "no_mailbox_connected": "Es ist kein Postfach verbunden. Verbinden Sie Ihr eigenes unter «Mein Postfach», oder ein Manager verbindet das Postfach des Betriebs.",
   "outbox_drain_not_in_production": "In der Produktion stellt der Worker die Ereignisse selbst zu.",
