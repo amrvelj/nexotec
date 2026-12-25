@@ -142,7 +142,7 @@ describe('TranslationsPage (KAN-209)', () => {
     expect(await screen.findByText('kan209.gone')).toBeInTheDocument()
     expect(screen.getByText("1'234")).toBeInTheDocument()
     // KAN-516: both lists are the kit's grid; the area and the last change are columns, hidden by default
-    // (ADR-060). KAN-1207: the keys choose their columns under «Ansicht»; the log keeps its Columns panel.
+    // (ADR-060).
     // KAN-1207: both grids choose their columns under «Ansicht», each on its own toolbar line.
     expect(screen.queryByRole('button', { name: 'Spalten' })).toBeNull()
     expect(screen.getAllByRole('button', { name: 'Ansicht' })).toHaveLength(2)

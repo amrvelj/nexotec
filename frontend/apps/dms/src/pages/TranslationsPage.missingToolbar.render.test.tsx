@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { renderWithProviders } from '../test/renderWithProviders'
 import i18n from '../i18n'
-import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, type FakeBackend } from '../test/fakeBackend'
+import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, type FakeBackend } from '../test/fakeBackend'
 import { TranslationsPage } from './TranslationsPage'
 
 // KAN-1207 (UIR-04, ADR-377): the missing-key log on the toolbar line, below the UI strings on the same tab — «Alle»
@@ -36,7 +36,7 @@ function LocationProbe() {
   return <span data-testid="location">{useLocation().search}</span>
 }
 
-function serve(): FakeBackend {
+function serve(answer: () => unknown = () => ({ items: REPORTS })): FakeBackend {
   return installFakeBackend([
     {
       method: 'GET',
@@ -51,7 +51,7 @@ function serve(): FakeBackend {
     },
     { method: 'GET', match: /^\/platform\/ui-translations$/, handler: () => ({ items: [], nextCursor: null, total: 0, totalIsEstimate: false }) },
     { method: 'GET', match: /^\/platform\/ui-translations\/namespaces$/, handler: () => ({ items: [] }) },
-    { method: 'GET', match: MISSING, handler: () => ({ items: REPORTS }) },
+    { method: 'GET', match: MISSING, handler: answer },
   ])
 }
 
@@ -111,6 +111,24 @@ describe('Gemeldete fehlende Schlüssel on the toolbar line (KAN-1207)', () => {
     expect(await within(grid).findByText('kan209.often')).toBeInTheDocument()
     expect(within(grid).getByText('kan209.gone')).toBeInTheDocument()
     expect(within(grid).queryByText('kan209.rare')).toBeNull()
+  })
+
+  it('a failed read keeps its line and refresh and says so once, never that nothing was reported', async () => {
+    const user = userEvent.setup()
+    let fail = true
+    const backend = serve(() => (fail ? status(403, { code: 'forbidden', message: 'x' }) : { items: REPORTS }))
+    renderPage()
+    const grid = await log()
+    // The refusal's own words (apiRefusalText) on the grid's error line, with its retry.
+    expect(await screen.findByRole('button', { name: t('common.retry') })).toBeInTheDocument()
+    expect(logLine().querySelector('[data-view-tab="all"]')).not.toBeNull()
+    expect(screen.queryByText(t('translations.missing.empty'))).toBeNull()
+
+    fail = false
+    const before = backend.callsTo(MISSING, 'GET').length
+    await user.click(within(logLine()).getByRole('button', { name: t('common.refresh') }))
+    await waitFor(() => expect(backend.callsTo(MISSING, 'GET').length).toBeGreaterThan(before))
+    expect(await within(grid).findByText('kan209.gone')).toBeInTheDocument()
   })
 
   it('refresh on its line reads the log again', async () => {

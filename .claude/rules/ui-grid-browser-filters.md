@@ -30,3 +30,6 @@ Split from `ui-grid-filters.md` (the rule budget); the rest of filtering, views 
   a filter is set the remaining pages load, as for a sort, and its browser filter narrows the whole result, the authority
   for every field; what the endpoint narrows exactly (the area; «bearbeitet» only without a search, which it asks of the same row) is sent too, so it pages less. Registered as a
   browser filter, as above.
+- **A list read in one capped page** (the latest reports first, no cursor — the missing-key log, KAN-709) sorts and filters
+  that page in the browser, as above, and says so whenever the page is full (`translations.missing.latestOnly`): an
+  empty filtered result then holds for the page shown, not the whole log.
