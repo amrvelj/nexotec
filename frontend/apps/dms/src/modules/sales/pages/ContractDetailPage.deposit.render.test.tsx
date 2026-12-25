@@ -101,6 +101,12 @@ const fields = async () => within(await screen.findByTestId('deal-deposit'))
 const amountIn = (scope: ReturnType<typeof within>) => scope.getByLabelText(tr('contractDetail.deposit.amount')) as HTMLInputElement
 const dueDayIn = (scope: ReturnType<typeof within>) => scope.getByLabelText(tr('contractDetail.deposit.dueDate')) as HTMLInputElement
 const confirmButton = () => screen.getByRole('button', { name: tr('contractDetail.actions.confirm') })
+/** Why «Vertrag bestätigen» cannot be pressed: its tooltip. */
+const confirmReason = async () => {
+  expect(confirmButton()).toBeDisabled()
+  fireEvent.mouseEnter(confirmButton().parentElement!)
+  return (await screen.findByRole('tooltip')).textContent
+}
 const region = async () => within(await screen.findByRole('region', { name: tr('contractDetail.handover.title') }))
 
 // Date-only values read the same in a browser west of UTC.
@@ -222,7 +228,33 @@ describe('ContractDetailPage — the deposit of a pending contract (KAN-1376, H-
     const deposit = await fields()
     enterDate(dueDayIn(deposit), '2099-01-15')
     expect(await deposit.findByText(tr('apiRefusal.reasons.deposit_due_date_without_amount'))).toBeInTheDocument()
+    // «Vertrag bestätigen» says the same, not that it is being saved, until the day is taken out.
+    expect(await confirmReason()).toBe(tr('apiRefusal.reasons.deposit_due_date_without_amount'))
     expect(backend.callsTo(CONTRACT, 'PATCH')).toHaveLength(0)
+    enterDate(dueDayIn(deposit), '')
+    await waitFor(() => expect(confirmButton()).toBeEnabled())
+  })
+
+  it.each([
+    'contractDetail.deposit.amount',
+    'offerWorkspace.pricing.manualBasePrice',
+    'offerWorkspace.pricing.discountValue',
+    'offerWorkspace.leasing.termMonths',
+  ])('names a figure that is not saved, never a save under way (%s)', async (key) => {
+    const backend = backendThatSaves()
+    renderPage()
+    await fields()
+    await waitFor(() => expect(confirmButton()).toBeEnabled())
+    const field = screen.getByRole('textbox', { name: tr(key) })
+
+    fireEvent.change(field, { target: { value: '-5' } })
+    expect(await confirmReason()).toBe(tr('offerWorkspace.continueDisabled.heldFigure'))
+    expect(backend.callsTo(CONTRACT, 'PATCH')).toHaveLength(0)
+
+    // Corrected, it is on its way: only now is something being saved.
+    fireEvent.change(field, { target: { value: '5' } })
+    expect(await confirmReason()).toBe(tr('contractDetail.actions.confirmDisabledReasonSaving'))
+    await waitFor(() => expect(confirmButton()).toBeEnabled(), { timeout: 2000 })
   })
 
   it('is not shown where nothing is left to pay', async () => {

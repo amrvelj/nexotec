@@ -105,6 +105,11 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   const [leasingUnsaved, setLeasingUnsaved] = useState(false)
   // KAN-1376 — and a deposit or its due day.
   const [depositUnsaved, setDepositUnsaved] = useState(false)
+  // Unsaved, and no save will come: a figure or a deposit entry the seller must correct first, so
+  // «Vertrag bestätigen» says that instead of «wird noch gespeichert» (as the offer does, KAN-1208).
+  const [pricingHeld, setPricingHeld] = useState(false)
+  const [leasingHeld, setLeasingHeld] = useState(false)
+  const [depositHeld, setDepositHeld] = useState<string | null>(null)
   const editRef = useRef<HTMLDivElement>(null)
   const overlay = useOverlay()
   // KAN-928 — «Wieder öffnen» on a cancelled contract.
@@ -339,6 +344,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   // contract_priced_without_inputs) — say so instead of offering editors;
   // only its buyer can still be picked, when it has none (KAN-315).
   const pricedWithoutInputs = contract.vehicleSnapshotFrozenAt == null && contract.grossPrice != null
+  const heldReason = pricingHeld || leasingHeld ? t('offerWorkspace.continueDisabled.heldFigure') : depositHeld
   const isSaving = pricingUnsaved || leasingUnsaved || depositUnsaved || saves.pending > 0
   const confirmDisabledReason = !isPending
     ? t('contractDetail.actions.confirmDisabledReason')
@@ -350,11 +356,13 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
           ? t('apiRefusal.reasons.missing_address')
           : isEmpty
           ? t('contractDetail.actions.confirmDisabledReasonEmpty')
-          : isSaving
-            ? t('contractDetail.actions.confirmDisabledReasonSaving')
-            : tradeInUnsaved
-              ? t('offerWorkspace.tradeIn.unsaved')
-              : undefined
+          : heldReason
+            ? heldReason
+            : isSaving
+              ? t('contractDetail.actions.confirmDisabledReasonSaving')
+              : tradeInUnsaved
+                ? t('offerWorkspace.tradeIn.unsaved')
+                : undefined
 
   // KAN-523 — a confirmed contract's primary action is «Rechnung anfordern»
   // (ADR-061: one primary action); the server's gates are mirrored so the
@@ -595,12 +603,12 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
           {ownerSelect}
           <DealContactContainer ownerType="contract" deal={contract} patch={patchContract} onOpenContact={openContactOverlay} />
           <DealVehicleContainer {...containerProps} onOpenStockItem={openStockItemOverlay} />
-          <DealPricingContainer {...containerProps} onOpenStockItem={openStockItemOverlay} onUnsavedChange={setPricingUnsaved}>
-            <DealDepositFields deal={contract} patch={patchContract} onUnsavedChange={setDepositUnsaved} />
+          <DealPricingContainer {...containerProps} onOpenStockItem={openStockItemOverlay} onUnsavedChange={setPricingUnsaved} onHeldChange={setPricingHeld}>
+            <DealDepositFields deal={contract} patch={patchContract} onUnsavedChange={setDepositUnsaved} onHeldChange={setDepositHeld} />
           </DealPricingContainer>
           <DealTradeInContainer {...containerProps} onUnsavedChange={setTradeInUnsaved} />
           {/* KAN-943 — the offer's leasing figures, edited here while pending. */}
-          <DealLeasingContainer deal={contract} patch={patchContract} onUnsavedChange={setLeasingUnsaved} />
+          <DealLeasingContainer deal={contract} patch={patchContract} onUnsavedChange={setLeasingUnsaved} onHeldChange={setLeasingHeld} />
         </Stack>
       )}
 
