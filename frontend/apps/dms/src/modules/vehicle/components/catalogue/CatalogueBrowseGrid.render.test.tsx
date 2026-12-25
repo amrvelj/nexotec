@@ -82,10 +82,12 @@ describe('CatalogueBrowseGrid', () => {
     // The list price is hidden by default since KAN-917 (the brand tree delivers none): show it.
     await screen.findByText('Golf GTI')
     const user = userEvent.setup()
-    await user.click(screen.getByRole('button', { name: i18n.t('common.columnPanel.trigger') }))
+    await user.click(screen.getByRole('button', { name: i18n.t('common.gridToolbar.view') }))
     await user.click(screen.getByRole('checkbox', { name: i18n.t('catalogueBrowse.columns.basePrice') }))
     expect(await screen.findByText("CHF 42'500.00")).toBeInTheDocument()
-    expect(screen.getByText((_, el) => el?.tagName === 'SPAN' && /12'500/.test(el.textContent ?? ''))).toBeInTheDocument()
+    expect(screen.getAllByText((_, el) => el?.tagName === 'SPAN' && /12'500/.test(el.textContent ?? '')).length).toBeGreaterThan(0)
+    // The «Alle Varianten» tab counts it too, the same way (KAN-1207).
+    expect(document.querySelector('[data-view-tab="all"]')).toHaveAttribute('aria-label', expect.stringMatching(/12'500/))
   })
 })
 
@@ -314,6 +316,10 @@ describe('CatalogueBrowseGrid filters are sent as offered (KAN-458)', () => {
     return installFakeBackend(catalogueRoutes([{ method: 'GET', match: /\/reference-data\//, handler: () => ({ items: [], nextCursor: null }) }]))
   }
   const route = (predicates: object[]) => `${SCOPED}&filters=${encodeURIComponent(JSON.stringify(predicates))}`
+  // The page read carries the filters; «Alle Varianten» is counted by a read of the scope without them (KAN-1207).
+  const pageCall = (fake: ReturnType<typeof backend>) =>
+    fake.callsTo(/\/catalogue\/variants$/, 'GET').filter((c) => c.params.has('filter') || c.params.has('yearMin')).at(-1)!
+  const filterButton = (count: number) => screen.getByRole('button', { name: i18n.t('common.gridToolbar.filterWithCount', { count }) })
 
   it('«kW mindestens 110» and «Türen = 5» reach /catalogue/variants as the registry\'s filters, with the drill-down scope (KAN-461 PR-4d)', async () => {
     const fake = backend()
@@ -325,7 +331,7 @@ describe('CatalogueBrowseGrid filters are sent as offered (KAN-458)', () => {
     })
 
     await screen.findByText('Golf GTI')
-    const call = fake.callsTo(/\/catalogue\/variants$/, 'GET').at(-1)!
+    const call = pageCall(fake)
     expect(call.params.getAll('filter')).toEqual(['kw:atLeast:110', 'doors:equals:5'])
     expect(call.params.get('kwMin')).toBeNull()
     expect(call.params.get('brand')).toBe('Volkswagen')
@@ -339,7 +345,7 @@ describe('CatalogueBrowseGrid filters are sent as offered (KAN-458)', () => {
     })
 
     await screen.findByText('Golf GTI')
-    const call = fake.callsTo(/\/catalogue\/variants$/, 'GET').at(-1)!
+    const call = pageCall(fake)
     expect(call.params.get('yearMin')).toBe('2019')
     expect(call.params.get('yearMax')).toBe('2019')
   })
@@ -351,7 +357,7 @@ describe('CatalogueBrowseGrid filters are sent as offered (KAN-458)', () => {
     })
 
     await screen.findByText('Golf GTI')
-    expect(fake.callsTo(/\/catalogue\/variants$/, 'GET').at(-1)!.params.getAll('filter')).toEqual(['kw:atLeast:110'])
+    expect(pageCall(fake).params.getAll('filter')).toEqual(['kw:atLeast:110'])
   })
 
   it('a second filter on the same field is neither sent nor counted — one filter per field', async () => {
@@ -364,10 +370,9 @@ describe('CatalogueBrowseGrid filters are sent as offered (KAN-458)', () => {
     })
 
     await screen.findByText('Golf GTI')
-    const call = fake.callsTo(/\/catalogue\/variants$/, 'GET').at(-1)!
+    const call = pageCall(fake)
     expect(call.params.getAll('filter')).toEqual(['kw:atLeast:110'])
-    const viewControl = screen.getByRole('button', { name: new RegExp(i18n.t('catalogueBrowse.allVariantsView')) })
-    expect(viewControl.textContent).toMatch(/(^|\D)1(\D|$)/)
+    expect(filterButton(1)).toBeInTheDocument()
   })
 
   // KAN-475: a saved view this grid applies in full shows as applied — its
@@ -399,17 +404,17 @@ describe('CatalogueBrowseGrid filters are sent as offered (KAN-458)', () => {
     ])
     renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: SCOPED })
     await screen.findByText('Golf GTI')
-    const changedDot = () => screen.queryByRole('img', { name: i18n.t('common.viewsAndFilters.viewChanged') })
+    const tab = (id: string) => document.querySelector<HTMLElement>(`[data-view-tab="${id}"]`)
 
-    await user.click(screen.getByRole('button', { name: new RegExp(i18n.t('catalogueBrowse.allVariantsView')) }))
-    await user.click(await screen.findByText('Starke Diesel'))
-    await screen.findByRole('button', { name: /Starke Diesel/ })
-    expect(changedDot()).toBeNull()
+    await waitFor(() => expect(tab('v1')).toBeInTheDocument())
+    await user.click(tab('v1')!)
+    await waitFor(() => expect(tab('v1')).toHaveAttribute('aria-pressed', 'true'))
 
-    // The panel stays open after a view is applied; the next one is a click away.
-    await user.click(await screen.findByText('Ohne Diesel'))
-    await screen.findByRole('button', { name: /Ohne Diesel/ })
-    expect(changedDot()).not.toBeNull()
+    // ADR-102 on the line (ADR-404): an own view the grid narrowed is no tab's — neither its own nor «Alle».
+    await user.click(tab('v2')!)
+    await waitFor(() => expect(tab('v2')).toHaveAttribute('aria-pressed', 'false'))
+    expect(tab('all')).toHaveAttribute('aria-pressed', 'false')
+    expect(tab('v1')).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('a coded «ist» is sent as the registry\'s equals and counted as an active filter', async () => {
@@ -419,11 +424,10 @@ describe('CatalogueBrowseGrid filters are sent as offered (KAN-458)', () => {
     })
 
     await screen.findByText('Golf GTI')
-    const sent = fake.callsTo(/\/catalogue\/variants$/, 'GET').at(-1)!.params
+    const sent = pageCall(fake).params
     expect(sent.getAll('filter')).toEqual(['fuelType:equals:diesel'])
     expect(sent.get('fuelTypeNot')).toBeNull()
-    const viewControl = screen.getByRole('button', { name: new RegExp(i18n.t('catalogueBrowse.allVariantsView')) })
-    expect(viewControl.textContent).toMatch(/1/)
+    expect(filterButton(1)).toBeInTheDocument()
   })
 })
 
@@ -452,7 +456,7 @@ describe('CatalogueBrowseGrid is a live, bounded provider query (KAN-548)', () =
     await screen.findByText('Golf GTI')
     await waitFor(() => expect(fake.callsTo(/\/catalogue\/model-groups$/).length).toBe(1))
     expect(fake.callsTo(/\/catalogue\/facets$/)).toHaveLength(0)
-    await user.click(screen.getByRole('button', { name: new RegExp(i18n.t('catalogueBrowse.allVariantsView')) }))
+    await user.click(screen.getByRole('button', { name: i18n.t('common.gridToolbar.filter') }))
     await waitFor(() => expect(fake.callsTo(/\/catalogue\/facets$/).length).toBe(1))
     const variants = fake.callsTo(/\/catalogue\/variants$/, 'GET')
     expect(variants).toHaveLength(1)
@@ -509,7 +513,7 @@ describe('CatalogueBrowseGrid is a live, bounded provider query (KAN-548)', () =
 
     renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: SCOPED })
     await screen.findByText('Golf GTI')
-    const control = () => screen.getByRole('button', { name: new RegExp(i18n.t('catalogueBrowse.allVariantsView')) })
+    const control = () => screen.getByRole('button', { name: i18n.t('common.gridToolbar.filter') })
     control().focus()
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(fake.callsTo(/\/catalogue\/facets$/)).toHaveLength(0)
@@ -535,7 +539,7 @@ describe('CatalogueBrowseGrid is a live, bounded provider query (KAN-548)', () =
 
     renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: SCOPED })
     await screen.findByText('Golf GTI')
-    const control = () => screen.getByRole('button', { name: new RegExp(i18n.t('catalogueBrowse.allVariantsView')) })
+    const control = () => screen.getByRole('button', { name: i18n.t('common.gridToolbar.filter') })
     await user.click(control())
     await waitFor(() => expect(fake.callsTo(/\/catalogue\/facets$/).length).toBe(1))
     await user.keyboard('{Escape}')

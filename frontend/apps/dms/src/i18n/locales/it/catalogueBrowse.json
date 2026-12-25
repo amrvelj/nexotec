@@ -90,8 +90,8 @@
   },
   "emptyFilteredState": {
     "title": "Nessun risultato",
-    "description": "Nessuna variante corrisponde a questi filtri.",
-    "action": "Reimposta i filtri"
+    "description": "Nessuna variante corrisponde alla ricerca o ai filtri.",
+    "action": "Cancella ricerca e filtri"
   },
   "selection": {
     "count": "{{count, number}} selezionati",

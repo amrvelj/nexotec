@@ -24,7 +24,7 @@
     "generations": "Génération",
     "allGenerations": "Toutes"
   },
-  "searchPlaceholder": "Rechercher dans la désignation…",
+  "searchPlaceholder": "Chercher une désignation …",
   "labelsLoadError": {
     "title": "Libellés indisponibles",
     "body": "Les libellés des valeurs du catalogue n'ont pas pu être chargés. Les valeurs marquées ⚠ affichent leur code."
@@ -90,8 +90,8 @@
   },
   "emptyFilteredState": {
     "title": "Aucun résultat",
-    "description": "Aucune variante ne correspond à ces filtres.",
-    "action": "Réinitialiser les filtres"
+    "description": "Aucune variante ne correspond à la recherche ou aux filtres.",
+    "action": "Effacer la recherche et les filtres"
   },
   "selection": {
     "count": "{{count, number}} sélectionné(s)",

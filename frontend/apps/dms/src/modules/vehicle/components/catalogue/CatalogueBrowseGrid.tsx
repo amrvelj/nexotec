@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, Chip, Group, Select, Stack, Switch } from '@mantine/core'
+import { Alert, Button, Chip, Group, Select, Stack, Switch, Text } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { CircleAlert, Copy, Database, Plug, ShieldOff, Unplug } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { formatCurrencyChf, formatNumber } from '../../../../utils/format'
 import {
-  ActionBar,
-  ColumnConfigPanel,
   type ColumnRegistryEntry,
   DataGrid,
   defaultColumnLayout,
+  FilterEditor,
   type FilterPredicate,
   type GridColumnDef,
+  GridFilterPanel,
+  gridFilterChips,
+  GridToolbar,
+  type GridToolbarView,
   offeredPredicates,
   OverviewShellRegion,
   type SavedView,
@@ -20,11 +23,13 @@ import {
   type SortSpec,
   sortSpecFromQueryParam,
   sortSpecToQueryParam,
-  ViewsAndFilters,
+  toggleColumnVisibility,
 } from '@nexotec/ui-kit'
 import { useUiPreferencesContext } from '../../../../hooks/UiPreferencesContext'
 import { useGridPreferences } from '../../../../hooks/useGridPreferences'
-import { useColumnPanelLabels } from '../../../../hooks/useColumnPanelLabels'
+import { useGridToolbarLabels } from '../../../../hooks/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../../../../hooks/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../../hooks/useGridFilterLabels'
 import { useViewsAndFiltersLabels } from '../../../../hooks/useViewsAndFiltersLabels'
 import { useSavedViews } from '../../../../hooks/useSavedViews'
 import { api } from '../../../../api/client'
@@ -32,6 +37,7 @@ import {
   applyCatalogueFilters,
   buildCatalogueFilterFields,
   CATALOGUE_LABEL_LISTS,
+  FACET_LIST_CODE,
   catalogueFilterScope,
   readLegacyCataloguePredicates,
 } from '../../catalogueOptions'
@@ -48,7 +54,6 @@ import type {
   GridSchemaRead,
   ReferenceValueRead,
 } from '../../../../api/types'
-import { useActionBarLabels } from '../../../../hooks/useActionBarLabels'
 import { useDataGridLabels } from '../../../../hooks/useDataGridLabels'
 import { vehicleLabel } from '../../vehicleLabels'
 import { useSearchParamsPatch } from '../../../../shared/useSearchParamsPatch'
@@ -150,10 +155,20 @@ const REFUSED_OPERATION_KEYS: Record<CatalogueBrowseOperation, string> = {
   catalogueTree: 'catalogueBrowse.notInContract.operation.catalogueTree',
 }
 
+/** Mounted with the filter panel and each heading's filter editor: the user opened the filters, so the
+ * facets of this scope are asked for (ADR-112 (4)) — never before, never for a scope nobody filtered. */
+function FiltersShown({ onShown }: { onShown: () => void }) {
+  useEffect(() => {
+    onShown()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return null
+}
+
 /**
  * The catalogue results grid — the drill-down (vehicle kind → brand →
- * model group), the provider's facets, saved views, column config,
- * selection. **Live on the identAPI** (ADR-112, KAN-548): the brands, the
+ * model group), the provider's facets, the toolbar line (views,
+ * search, filters, «Ansicht»), selection. **Live on the identAPI** (ADR-112, KAN-548): the brands, the
  * model groups, each facet field and each page of variants are one provider
  * request each, made only once the user has chosen enough — a brand at least
  * — so nothing is fetched for a page nobody asked for. The provider's states
@@ -281,16 +296,16 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
   const model = modelParam ?? offeredGroups?.find((g) => g.key === modelGroupKey)?.model ?? null
   const scopeModel = brand ? modelParam : null
   // One request per facet field, only once a brand is chosen **and the user
-  // opened the views-and-filters control in this scope** (ADR-112 (4)): a
+  // opened a filter in this scope** — «Filter» or a heading's sign (ADR-112 (4)): a
   // scope change — kind, brand, model group — costs its page and its model
   // groups, never four facet requests nobody looked at; the facets come when
-  // the control is clicked open again.
+  // a filter is opened again.
   const facetsScope = `${vehicleKind}|${brand ?? ''}|${scopeModel ?? ''}|${modelGroupKey ?? ''}`
   const [facetsOpenedFor, setFacetsOpenedFor] = useState<string | null>(null)
   // The memory is cleared the moment the scope changes — during this very
   // render (React's derived-state pattern), so the query never sees "opened"
-  // for a scope the user has not clicked the control in. Coming back to a
-  // scope opened earlier costs nothing until the next click, even once the
+  // for a scope the user has not opened a filter in. Coming back to a
+  // scope opened earlier costs nothing until a filter is opened again, even once the
   // cached facets have gone stale.
   if (facetsOpenedFor !== null && facetsOpenedFor !== facetsScope) {
     setFacetsOpenedFor(null)
@@ -522,21 +537,177 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
     () => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry),
     [gridPrefs.columnLayout, columnRegistry],
   )
-  const columnPanelLabels = useColumnPanelLabels()
-  const viewsAndFiltersLabels = useViewsAndFiltersLabels()
-  const actionBarLabels = useActionBarLabels()
+  const conditionLabels = useViewsAndFiltersLabels().filters
+  const toolbarLabels = useGridToolbarLabels()
+  const editorLabels = useFilterEditorLabels()
+  const filterPanelLabels = useGridFilterPanelLabels()
+  const headingFilterLabels = useHeadingFilterLabels()
+  const sortedBy = useGridSortedByLabel()
 
   const isFiltered = debouncedQuery.length > 0 || predicates.length > 0 || modelGroupKey !== null || model !== null
-  const currentViewName =
-    (appliedViewId && savedViews.views.find((v) => v.id === appliedViewId)?.name) ||
-    t('catalogueBrowse.allVariantsView')
+  const narrowed = debouncedQuery.length > 0 || predicates.length > 0
+
+  // KAN-1207 (UIR-04; ADR-377 (1)): the toolbar line. One standard view, «Alle Varianten», counted over the
+  // drill-down's scope without the search and the filters: the total of the last page read with nothing narrowing
+  // it, kept per scope. No read of its own — a page read stores every row it returns as master data, and a row only
+  // counted is never shown (ADR-112 (4); «a shown row is stored once»). A link that opens narrowed shows no count
+  // until a page of the whole scope has been read.
+  const countScope = `${facetsScope}|${mode}|${currentOnly}`
+  const [scopeCounts, setScopeCounts] = useState<Record<string, { total: number; totalIsEstimate: boolean }>>({})
+  useEffect(() => {
+    if (narrowed || !firstPage || firstPage.state !== 'ok' || firstPage.total === null || firstPage.total === undefined) return
+    const total = firstPage.total
+    setScopeCounts((counts) =>
+      counts[countScope]?.total === total && counts[countScope]?.totalIsEstimate === firstPage.totalIsEstimate
+        ? counts
+        : { ...counts, [countScope]: { total, totalIsEstimate: firstPage.totalIsEstimate ?? false } },
+    )
+  }, [narrowed, firstPage, countScope])
+  const allCount = scopeCounts[countScope] ?? null
+
+  /** A field's one filter (ADR-102) replaced, or dropped with `null`: the view is now the user's own. */
+  const setFieldFilter = (fieldId: string, next: FilterPredicate | null) => {
+    setPredicates([...predicates.filter((p) => p.fieldId !== fieldId), ...(next ? [next] : [])])
+    setAppliedViewId(null)
+  }
 
   const applyView = (view: SavedView) => {
     setAppliedViewId(view.id)
     if (view.snapshot.sort) setSort(view.snapshot.sort)
     if (view.snapshot.columnLayout) gridPrefs.setColumnLayout(view.snapshot.columnLayout)
-    if (view.snapshot.filters) setPredicates(view.snapshot.filters)
+    setPredicates(view.snapshot.filters ?? [])
   }
+  // ADR-102: an own view whose filters the grid narrowed is no tab's (KAN-475: judged against the scope, not the
+  // facets, which may still be loading).
+  const appliedView = savedViews.views.find((v) => v.id === appliedViewId)
+  const ownViewId =
+    appliedView && narrowPredicates(appliedView.snapshot.filters ?? []).length === (appliedView.snapshot.filters ?? []).length
+      ? appliedView.id
+      : null
+  const toolbarViews: GridToolbarView[] = [
+    {
+      id: 'all',
+      label: t('catalogueBrowse.allVariantsView'),
+      count: allCount?.total ?? null,
+      countIsEstimate: allCount?.totalIsEstimate ?? false,
+    },
+    ...savedViews.views.map((own) => ({ id: own.id, label: own.name, own: true, isDefault: own.isDefault })),
+  ]
+  const selectView = (id: string) => {
+    if (id === 'all') {
+      setAppliedViewId(null)
+      setPredicates([])
+      return
+    }
+    const own = savedViews.views.find((v) => v.id === id)
+    if (own) applyView(own)
+  }
+  const clearSearchAndFilters = () => {
+    setQuery('')
+    setPredicates([])
+    setAppliedViewId(null)
+  }
+
+  // ADR-112 (4): opening the filters — «Filter» or a heading's sign — asks for this scope's facets, once.
+  const filtersShown = () => setFacetsOpenedFor(facetsScope)
+  // The coded fields come with the facets: until they arrive their headings still offer the filter, which then
+  // asks for them; a coded field the facets left without a value offers none.
+  const facetsPending = brand !== null && facetsQuery.data === undefined && !facetsQuery.isError
+  const headingFilterIds = useMemo(() => {
+    const ids = new Set(filterFields.map((f) => f.id))
+    if (facetsPending) for (const field of Object.keys(FACET_LIST_CODE)) ids.add(field)
+    return ids
+  }, [filterFields, facetsPending])
+
+  /** The one filter editor (ADR-377 (2)) for a field, as a heading's sign and «Filter» open it. */
+  const renderEditor = (fieldId: string, nav: { onClose: () => void; onBack?: () => void }) => {
+    const field = filterFields.find((f) => f.id === fieldId)
+    if (!field) {
+      if (!(fieldId in FACET_LIST_CODE) || !facetsPending) return null
+      return (
+        <>
+          <FiltersShown onShown={filtersShown} />
+          <Text size="sm" c="dimmed" p="sm">
+            {t('common.loading')}
+          </Text>
+        </>
+      )
+    }
+    const shown = !columnLayout.hidden.includes(fieldId) && servedColumns.some((c) => c.id === fieldId)
+    const entry = columnRegistry.find((e) => e.id === fieldId)
+    return (
+      <>
+        <FiltersShown onShown={filtersShown} />
+        <FilterEditor
+          field={field}
+          predicate={predicates.find((p) => p.fieldId === fieldId)}
+          onChange={(next) => setFieldFilter(fieldId, next)}
+          sort={
+            shown && sortableFields.has(fieldId)
+              ? { direction: sort[0]?.field === fieldId ? sort[0].direction : null, onSort: (direction) => setSort([{ field: fieldId, direction }]) }
+              : undefined
+          }
+          onHide={
+            shown && entry && !entry.locked
+              ? () => {
+                  gridPrefs.setColumnLayout(toggleColumnVisibility(columnLayout, fieldId, false, false))
+                  nav.onClose()
+                }
+              : undefined
+          }
+          onClose={nav.onClose}
+          onBack={nav.onBack}
+          labels={editorLabels}
+        />
+      </>
+    )
+  }
+
+  const toolbar = (
+    <GridToolbar
+      views={toolbarViews}
+      activeViewId={appliedViewId ? ownViewId : predicates.length === 0 ? 'all' : null}
+      onSelectView={selectView}
+      ownViews={{
+        onSave: (name) =>
+          setAppliedViewId(savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates })),
+        onSetDefault: savedViews.setDefaultView,
+        onDelete: (id) => {
+          savedViews.deleteView(id)
+          if (appliedViewId === id) setAppliedViewId(null)
+        },
+      }}
+      search={{ value: query, onChange: setQuery, placeholder: t('catalogueBrowse.searchPlaceholder') }}
+      filter={{
+        count: predicates.length,
+        chips: gridFilterChips(predicates, filterFields, conditionLabels, (fieldId) => setFieldFilter(fieldId, null)),
+        onClearAll: () => {
+          setPredicates([])
+          setAppliedViewId(null)
+        },
+        panel: (close, fieldId) => (
+          <>
+            <FiltersShown onShown={filtersShown} />
+            <GridFilterPanel
+              fields={filterFields}
+              predicates={predicates}
+              onClose={close}
+              initialFieldId={fieldId}
+              renderEditor={(id, nav) => renderEditor(id, nav)}
+              labels={filterPanelLabels}
+            />
+          </>
+        ),
+      }}
+      density={density}
+      onDensityChange={setDensity}
+      columns={{ registry: columnRegistry, layout: columnLayout, onLayoutChange: gridPrefs.setColumnLayout }}
+      onRefresh={() => void variantsQuery.refetch()}
+      refreshing={variantsQuery.isRefetching}
+      selection={{ count: selectedIds.size, onClear: () => setSelectedIds(new Set()) }}
+      labels={toolbarLabels}
+    />
+  )
 
   // KAN-917: until the lists arrive the kind offers no option, so the field
   // stays empty rather than showing the raw key (`labelFor`'s stand-in); a
@@ -659,73 +830,21 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
       <OverviewShellRegion
         header={<div />}
         actionBar={
-          <>
-            <ActionBar
-              labels={actionBarLabels}
-              searchValue={query}
-              onSearchChange={setQuery}
-              selection={{ count: selectedIds.size, onClear: () => setSelectedIds(new Set()) }}
-              searchPlaceholder={t('catalogueBrowse.searchPlaceholder')}
-              density={density}
-              onDensityChange={setDensity}
-              onRefresh={() => variantsQuery.refetch()}
-              refreshing={variantsQuery.isRefetching}
-              filterSlot={
-                <div onClickCapture={() => setFacetsOpenedFor(facetsScope)}>
-                  <ViewsAndFilters
-                  labels={viewsAndFiltersLabels}
-                  currentViewName={currentViewName}
-                  views={savedViews.views}
-                  onApplyView={applyView}
-                  onSaveCurrentAsView={(name) =>
-                    setAppliedViewId(savedViews.saveView(name, {
-                      sort,
-                      columnLayout: gridPrefs.columnLayout ?? undefined,
-                      filters: predicates,
-                    }))
-                  }
-                  onDeleteView={savedViews.deleteView}
-                  onSetDefaultView={savedViews.setDefaultView}
-                  fields={filterFields}
-                  narrowPredicates={narrowPredicates}
-                  predicates={predicates}
-                  onPredicatesChange={(next) => {
-                    setPredicates(next)
-                    setAppliedViewId(null)
-                  }}
-                  onResetFilters={() => {
-                    setPredicates([])
-                    setAppliedViewId(null)
-                  }}
-                />
-                </div>
-              }
-              columnsSlot={
-                <ColumnConfigPanel
-                  registry={columnRegistry}
-                  layout={columnLayout}
-                  onLayoutChange={gridPrefs.setColumnLayout}
-                  labels={columnPanelLabels}
-                />
-              }
+          selectedIds.size > 0 ? (
+            <SelectionBar
+              count={selectedIds.size}
+              onClear={() => setSelectedIds(new Set())}
+              countLabel={(n) => t('catalogueBrowse.selection.count', { count: n })}
+              clearLabel={t('catalogueBrowse.selection.clear')}
+              actions={[
+                {
+                  label: t('catalogueBrowse.selection.copyIds'),
+                  icon: <Copy size={14} />,
+                  onClick: () => navigator.clipboard.writeText([...selectedIds].join(', ')),
+                },
+              ]}
             />
-
-            {selectedIds.size > 0 && (
-              <SelectionBar
-                count={selectedIds.size}
-                onClear={() => setSelectedIds(new Set())}
-                countLabel={(n) => t('catalogueBrowse.selection.count', { count: n })}
-                clearLabel={t('catalogueBrowse.selection.clear')}
-                actions={[
-                  {
-                    label: t('catalogueBrowse.selection.copyIds'),
-                    icon: <Copy size={14} />,
-                    onClick: () => navigator.clipboard.writeText([...selectedIds].join(', ')),
-                  },
-                ]}
-              />
-            )}
-          </>
+          ) : null
         }
       >
         <div onWheelCapture={armNextPage} onScrollCapture={armNextPage} onKeyDownCapture={armNextPage} onTouchMoveCapture={armNextPage}>
@@ -756,7 +875,14 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
           }}
           columnLayout={columnLayout}
           onColumnLayoutChange={gridPrefs.setColumnLayout}
-          labels={dataGridLabels}
+          labels={{ ...dataGridLabels, sortedBy }}
+          toolbar={toolbar}
+          headingFilters={{
+            columnIds: headingFilterIds,
+            filteredIds: new Set(predicates.map((p) => p.fieldId)),
+            renderEditor: (columnId, onClose) => renderEditor(columnId, { onClose }),
+            labels: headingFilterLabels,
+          }}
           emptyState={
             providerEmptyState ??
             (scoped
@@ -781,6 +907,11 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
               icon: <Database size={24} />,
               title: t('catalogueBrowse.emptyFilteredState.title'),
               description: t('catalogueBrowse.emptyFilteredState.description'),
+              action: narrowed ? (
+                <Button variant="default" onClick={clearSearchAndFilters}>
+                  {t('catalogueBrowse.emptyFilteredState.action')}
+                </Button>
+              ) : undefined,
             }
           }
         />

@@ -90,11 +90,6 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const exactly = (text: string) => new RegExp(`^${escape(text)}$`, 'i')
 const headerTexts = () => screen.getAllByRole('columnheader').map((th) => th.textContent ?? '')
 
-async function openPanel(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: i18n.t('common.columnPanel.trigger') }))
-  return screen.findByRole('list')
-}
-
 describe('Grids with no saved layout show their default subset (KAN-361)', () => {
   it('Stock: a defaultVisible: false column (VIN) is not on screen, and the Columns panel shows it', async () => {
     const user = userEvent.setup()
@@ -119,7 +114,7 @@ describe('Grids with no saved layout show their default subset (KAN-361)', () =>
     expect(within(row()).getAllByText('WVWZZZ1KZ00000001')).toHaveLength(2)
   })
 
-  it('Catalogue: a defaultVisible: false column (drivetrain) is not on screen, and the Columns panel shows it', async () => {
+  it('Catalogue: a defaultVisible: false column (drivetrain) is not on screen, and «Ansicht» shows it', async () => {
     const user = userEvent.setup()
     installFakeBackend(CATALOGUE_ROUTES)
     renderWithProviders(<CatalogueBrowsePage />, { route: '/catalogue?brand=Volkswagen' })
@@ -128,7 +123,9 @@ describe('Grids with no saved layout show their default subset (KAN-361)', () =>
     const drivetrain = i18n.t('catalogueBrowse.columns.drivetrain')
     expect(headerTexts().some((text) => text.startsWith(drivetrain))).toBe(false)
 
-    const list = await openPanel(user)
+    // KAN-1207: the catalogue grid's column chooser is in the toolbar line's «Ansicht».
+    await user.click(screen.getByRole('button', { name: i18n.t('common.gridToolbar.view') }))
+    const list = await screen.findByRole('list')
     const box = within(list).getByRole('checkbox', { name: exactly(drivetrain) })
     expect(box).not.toBeChecked()
     await user.click(box)
