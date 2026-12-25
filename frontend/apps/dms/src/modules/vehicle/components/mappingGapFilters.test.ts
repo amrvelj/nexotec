@@ -36,11 +36,11 @@ describe('filterMappingGaps', () => {
 })
 
 describe('searchMappingGaps', () => {
-  it('ignores case, over the provider, its code, the code group and the vehicle kind', () => {
+  it('ignores case, over the provider, its code and the code group — not the vehicle kind', () => {
     const rows = [gap({ id: 'a', providerCode: 'XZ' }), gap({ id: 'b', providerCode: 'q7', codeGroup: 'colour_area' }), gap({ id: 'c', providerCode: 'k', vehicleKind: 'motorcycle' })]
     expect(searchMappingGaps(rows, 'xz').map((g) => g.id)).toEqual(['a'])
     expect(searchMappingGaps(rows, 'COLOUR').map((g) => g.id)).toEqual(['b'])
-    expect(searchMappingGaps(rows, 'motor').map((g) => g.id)).toEqual(['c'])
+    expect(searchMappingGaps(rows, 'motor').map((g) => g.id)).toEqual([])
     expect(searchMappingGaps(rows, '  ').map((g) => g.id)).toEqual(['a', 'b', 'c'])
   })
 })

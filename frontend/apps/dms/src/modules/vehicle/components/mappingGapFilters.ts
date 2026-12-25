@@ -57,12 +57,12 @@ export function filterMappingGaps(
   return filterRowsInBrowser(rows, predicates, valueOf, locale)
 }
 
-/** The search over the codes, case ignored: the provider and its code, as before, and now the code group and the
- * vehicle kind too. */
+/** The search, case ignored, over what its placeholder names: the provider and the codes — its own, as before, and
+ * now the code group too. */
 export function searchMappingGaps(rows: readonly MappingGapRead[], query: string): readonly MappingGapRead[] {
   const needle = query.trim().toLocaleLowerCase()
   if (!needle) return rows
   return rows.filter((gap) =>
-    [gap.provider, gap.providerCode, gap.codeGroup, gap.vehicleKind].some((value) => value.toLocaleLowerCase().includes(needle)),
+    [gap.provider, gap.providerCode, gap.codeGroup].some((value) => value.toLocaleLowerCase().includes(needle)),
   )
 }

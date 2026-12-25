@@ -367,7 +367,8 @@ export function MappingGapsQueue({ paramPrefix = '' }: MappingGapsQueueProps) {
         onLoadMore={() => void fetchNextPage()}
         error={isError ? t('mappingGaps.loadError') : null}
         onRetry={() => refetch()}
-        total={wholeResult && !completing ? rows.length : null}
+        // A count only for a whole result: none while pages remain or after one failed to load.
+        total={wholeResult && !completing && !isError ? rows.length : null}
         totalIsEstimate={false}
         isFiltered={debouncedQuery.trim().length > 0 || predicates.length > 0}
         labels={{ ...dataGridLabels, sortedBy }}

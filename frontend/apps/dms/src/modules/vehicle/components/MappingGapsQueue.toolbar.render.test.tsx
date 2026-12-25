@@ -13,11 +13,15 @@ import { CatalogueBrowsePage } from '../pages/CatalogueBrowsePage'
 // search (`gapsq`), «Filter» on every column, «Ansicht» and refresh. The endpoint is paged and sorts nothing, so the
 // queue sorts and filters in the browser over every page (ADR-430): while one is set, the remaining pages load.
 
+// jsdom has no layout: every row is drawn — or, where a test sets `virtualWindow.rows`, only that many, as a short
+// screen would, so the grid does not ask for the next page by itself (it asks within 10 rows of the end).
+const virtualWindow = vi.hoisted(() => ({ rows: Number.POSITIVE_INFINITY }))
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count, estimateSize }: { count: number; estimateSize: () => number }) => {
     const size = estimateSize()
     return {
-      getVirtualItems: () => Array.from({ length: count }, (_, index) => ({ index, key: index, start: index * size, size })),
+      getVirtualItems: () =>
+        Array.from({ length: Math.min(count, virtualWindow.rows) }, (_, index) => ({ index, key: index, start: index * size, size })),
       getTotalSize: () => count * size,
       measure: () => {},
     }
@@ -32,9 +36,10 @@ const gap = (id: string, providerCode: string, occurrences: number, lastSeenAt: 
     id, provider: 'auto_i_dat', vehicleKind: 'car', codeGroup: 'fuel_type', providerCode, occurrences,
     firstSeenAt: '2026-01-02T12:00:00Z', lastSeenAt, resolved: false, resolvedAt: null, resolvedValueCode: null,
   }) as MappingGapRead
-// Two pages: the second only reached by scrolling, or by a search, filter or sort (ADR-430).
-const FIRST = [gap('g-1', 'B2', 40, '2026-11-02T12:00:00Z'), gap('g-2', 'A1', 3, '2026-10-01T12:00:00Z')]
-const SECOND = [gap('g-3', 'C3', 900, '2026-12-01T12:00:00Z')]
+// Two pages: the second only reached by scrolling, or by a search, filter or sort (ADR-430). The first holds twelve,
+// so with one row drawn the grid does not ask for more by itself; «A0» (sorting first) and «C3» are on the second.
+const FIRST = [gap('g-1', 'B2', 40, '2026-11-02T12:00:00Z'), ...Array.from({ length: 11 }, (_, i) => gap(`g-1${i}`, `D${i + 10}`, 3, '2026-10-01T12:00:00Z'))]
+const SECOND = [gap('g-3', 'C3', 900, '2026-12-01T12:00:00Z'), gap('g-4', 'A0', 1, '2026-09-01T12:00:00Z')]
 
 function LocationProbe() {
   return <span data-testid="location">{useLocation().search}</span>
@@ -83,6 +88,7 @@ const secondPageReads = (backend: FakeBackend) => backend.callsTo(GAPS, 'GET').f
 afterEach(() => {
   cleanup()
   window.localStorage.clear()
+  virtualWindow.rows = Number.POSITIVE_INFINITY
 })
 
 describe('Katalog › Zuordnungslücken on the toolbar line (KAN-1207)', () => {
@@ -104,28 +110,35 @@ describe('Katalog › Zuordnungslücken on the toolbar line (KAN-1207)', () => {
     const grid = screen.getByRole('table')
     expect(within(grid).queryByText('B2')).toBeNull()
     expect(secondPageReads(backend)).toBe(1)
-    await waitFor(() => expect(all()).toHaveAttribute('aria-label', t('common.gridToolbar.viewWithCount', { label: t('mappingGaps.views.all'), shown: '3' })))
+    await waitFor(() => expect(all()).toHaveAttribute('aria-label', t('common.gridToolbar.viewWithCount', { label: t('mappingGaps.views.all'), shown: '14' })))
   })
 
   it('a heading sorts over every page in the browser, the sort in the URL under its own key', async () => {
     const user = userEvent.setup()
-    serve()
+    virtualWindow.rows = 1
+    const backend = serve()
     renderTab()
     await screen.findByText('B2')
+    expect(secondPageReads(backend)).toBe(0)
     const grid = screen.getByRole('table')
     await user.click(within(grid).getByRole('columnheader', { name: t('mappingGaps.columns.providerCode') }))
-    await waitFor(() => expect(codes(grid)).toEqual(['A1', 'B2', 'C3']))
+    // «A0» is on the second page: the sort read it before ordering.
+    await waitFor(() => expect(codes(grid)).toEqual(['A0']))
+    expect(secondPageReads(backend)).toBe(1)
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('gapsSort=providerCode%3Aasc'))
   })
 
   it('the search finds a gap on a page not yet loaded, case ignored', async () => {
     const user = userEvent.setup()
-    serve()
+    virtualWindow.rows = 1
+    const backend = serve()
     renderTab()
     await screen.findByText('B2')
+    expect(secondPageReads(backend)).toBe(0)
     await user.type(document.querySelector<HTMLInputElement>('[data-grid-toolbar] input')!, 'c3')
     expect(await screen.findByText('C3')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByText('B2')).toBeNull())
+    expect(secondPageReads(backend)).toBe(1)
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('gapsq=c3'))
   })
 
@@ -133,10 +146,14 @@ describe('Katalog › Zuordnungslücken on the toolbar line (KAN-1207)', () => {
     const user = userEvent.setup()
     serve()
     const filters = JSON.stringify([{ id: 'p', fieldId: 'providerCode', type: 'text', condition: 'equals', value: 'ZZ' }])
-    renderTab(`/catalogue?tab=mapping-gaps&gapsq=a&gapsFilters=${encodeURIComponent(filters)}`)
+    renderTab(`/catalogue?tab=mapping-gaps&gapsq=b2&gapsFilters=${encodeURIComponent(filters)}`)
     await user.click(await screen.findByRole('button', { name: t('mappingGaps.emptyFilteredState.action') }))
-    expect(await screen.findByText('B2')).toBeInTheDocument()
-    expect(screen.getByText('C3')).toBeInTheDocument()
+    // «C3» matches neither the search nor the filter: both are gone.
+    expect(await screen.findByText('C3')).toBeInTheDocument()
+    expect(screen.getByText('B2')).toBeInTheDocument()
+    expect(document.querySelector<HTMLInputElement>('[data-grid-toolbar] input')).toHaveValue('')
     await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('gapsFilters='))
+    await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('gapsq='))
+    expect(all()).toHaveAttribute('aria-pressed', 'true')
   })
 })
