@@ -1,8 +1,8 @@
 """KAN-1265 PR 12a: «Technische Angaben» — what the purchase records of the car's take-over (Anto,
 25.12.2026, rulings bb–dd). Over HTTP, on Postgres.
 
-- The booking takes `odometerKm`, `keyCount`, `tyres` and `takeOverCondition` (optional until the
-  part on screen ships, PR 12b). The km becomes the car's (and so the record's reading, through
+- The booking takes `odometerKm`, `keyCount`, `tyres` and `takeOverCondition`; the km and the keys are
+  required since PR 12b (ruling bb). The km becomes the car's (and so the record's reading, through
   `vin_assigned`), and a changed km is `commercial_changed` (ADR-115).
 - A km below the one known before — the trade-in's valuation's, else the one recorded of the car (its
   km, else its configuration's), on every car (ruling hh) — is booked and marked, never refused: the read's `odometerBelowEarlier` (while the km stays below) and its own

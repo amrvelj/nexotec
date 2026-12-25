@@ -427,7 +427,15 @@ export function CarPurchaseInPlace({
       const saved = await technical.saveTypeApproval()
       if (saved != null && confirmed) setConfirmedOn(`${saved.id}:${saved.version}:${spelled(vin) ?? ''}`)
     } catch (err) {
-      setError(apiRefusalText(t, err, 'stockDetail.purchase.technical.typeApprovalFailed'))
+      // Someone saved the configuration meanwhile (or this save's answer was lost): it is read again, so the
+      // retry sends its version. Its new version takes «Konfiguration stimmt» back (ruling aa); the
+      // Typenschein-Nr. typed stays, to be saved with the next press.
+      if (err instanceof ApiError && err.status === 409) {
+        void configurationQuery.refetch()
+        setError(t('stockDetail.purchase.technical.typeApprovalStale'))
+      } else {
+        setError(apiRefusalText(t, err, 'stockDetail.purchase.technical.typeApprovalFailed'))
+      }
       setSubmitting(false)
       return
     }

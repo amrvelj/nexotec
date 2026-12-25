@@ -57,7 +57,8 @@ def _stock_item(db_session, tenant_id, *, condition=StockItemCondition.NEW, with
     item = create_stock_item(
         db_session,
         tenant_id=tenant_id,
-        data=StockItemCreate(vehicle_label="VW Golf GTI", condition=condition),
+        # The km the booking below takes over (KAN-1265 PR 12b): the same, so the booking changes nothing commercial.
+        data=StockItemCreate(vehicle_label="VW Golf GTI", condition=condition, odometer_km=42_000),
         actor_id=uuid.uuid4(),
     )
     options = [OptionInput(code="LED", label="LED-Scheinwerfer", price=Decimal("800.00"))] if with_option else []
@@ -69,7 +70,13 @@ def _stock_item(db_session, tenant_id, *, condition=StockItemCondition.NEW, with
         db_session,
         item=item,
         data=RecordPurchaseRequest(
-            supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="Auto AG", business=True), odometer_km=42_000, key_count=2, supplier_is_vat_registered=True, purchase_price=Decimal("30000.00"), purchase_date="2026-01-01", vin=unique_vin()
+            supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="Auto AG", business=True),
+            odometer_km=42_000,
+            key_count=2,
+            supplier_is_vat_registered=True,
+            purchase_price=Decimal("30000.00"),
+            purchase_date="2026-01-01",
+            vin=unique_vin(),
         ),
         actor_id=uuid.uuid4(),
     )

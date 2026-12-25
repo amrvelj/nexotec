@@ -53,7 +53,7 @@ Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@e3
   exkl. MWST» from a VAT seller («Einkaufspreis laut Rechnung, ohne MWST» on a used car), «Einkaufspreis (Verkäufer ohne
   MWST)» otherwise; a trade-in's «Eintauschpreis» / «Eintauschpreis exkl. MWST».
 - **«Technische Angaben» (KAN-1265 PR 12a, ADR-432; Anto, 25.12.2026, rulings bb–ee, gg, hh):** the booking takes
-  `odometerKm`, `keyCount` (0–20), `tyres` (`TakeOverTyres`: the board's three) and `takeOverCondition` (free text,
+  `odometerKm` (0–9'999'999, the SPA's one mileage bound), `keyCount` (0–20), `tyres` (`TakeOverTyres`: the board's three) and `takeOverCondition` (free text,
   blank is none); the km and the keys are required (bb; since PR 12b, every test and `scripts/seed_test_betrieb_samples.py` send them). The
   km becomes the car's, set before promotion so `vin_assigned` hands it to Vehicle, and a changed km is
   `commercial_changed` and restates the website listing. Below the km known before (`services/odometer_mark.py`) —

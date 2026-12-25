@@ -102,6 +102,7 @@
       "configuration": "conferma della configurazione",
       "odometerKm": "chilometraggio",
       "odometerKmInvalid": "chilometraggio solo in cifre",
+      "odometerKmTooHigh": "chilometraggio al massimo 9'999'999 km",
       "keyCount": "numero di chiavi"
     },
     "configuration": {
@@ -153,6 +154,7 @@
     },
     "invalid": {
       "odometerKm": "Chilometraggio solo in chilometri interi"
-    }
+    },
+    "typeApprovalStale": "Nel frattempo la configurazione è stata modificata. Verificarla e premere di nuovo «La configurazione è corretta». Il n. di omologazione viene salvato con l’acquisto."
   }
 }

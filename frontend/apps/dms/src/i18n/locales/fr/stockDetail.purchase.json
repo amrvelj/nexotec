@@ -102,6 +102,7 @@
       "configuration": "confirmation de la configuration",
       "odometerKm": "kilométrage",
       "odometerKmInvalid": "kilométrage en chiffres uniquement",
+      "odometerKmTooHigh": "kilométrage de 9'999'999 km au plus",
       "keyCount": "nombre de clés"
     },
     "configuration": {
@@ -153,6 +154,7 @@
     },
     "invalid": {
       "odometerKm": "Kilométrage en kilomètres entiers uniquement"
-    }
+    },
+    "typeApprovalStale": "La configuration a été modifiée entre-temps. Veuillez la vérifier et appuyer à nouveau sur «La configuration est correcte». Le n° de réception par type est enregistré avec l’achat."
   }
 }

@@ -89,7 +89,9 @@ def _sold(db_session, dealership: Dealership) -> StockItem:
         item=item,
         data=RecordPurchaseRequest(
             supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="Hans Muster"),
-            odometer_km=42_000, key_count=2, supplier_is_vat_registered=False,
+            odometer_km=42_000,
+            key_count=2,
+            supplier_is_vat_registered=False,
             purchase_price=Decimal("20000.00"),
             purchase_date=dt.date(2026, 8, 1),
         ),

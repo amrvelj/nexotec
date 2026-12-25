@@ -6,8 +6,8 @@ import type { ConfigurationRead, EarlierOdometerRead, TakeOverTyres } from '../.
 import { parseMileage } from '../../../../shared/mileage'
 import { formatKilometres } from '../../../../utils/format'
 
-/** The booking's bounds (`RecordPurchaseRequest`): the take-over km and the keys handed over. */
-export const TAKE_OVER_MAX_KM = 2_000_000
+/** The booking's bound on the keys handed over (`RecordPurchaseRequest`); its km's is the shared
+ * `MAX_MILEAGE_KM`, which `parseMileage` holds. */
 export const MAX_KEYS = 20
 export const TYRES: TakeOverTyres[] = ['summer_mounted', 'summer_and_winter', 'winter_mounted']
 
@@ -19,7 +19,7 @@ export interface PurchaseTechnicalFacts {
   takeOverCondition?: string
 }
 
-export type PurchaseTechnicalOpen = 'odometerKm' | 'odometerKmInvalid' | 'keyCount'
+export type PurchaseTechnicalOpen = 'odometerKm' | 'odometerKmInvalid' | 'odometerKmTooHigh' | 'keyCount'
 
 /**
  * KAN-1265 PR 12b (ADR-432; Anto, 25.12.2026, rulings bb, ee, ii, jj): the state of the purchase's
@@ -55,7 +55,7 @@ export function usePurchaseTechnical({
   const earlier = earlierQuery.data?.km != null ? earlierQuery.data : null
 
   const parsed = parseMileage(km)
-  const odometerKm = parsed.kind === 'km' && parsed.km <= TAKE_OVER_MAX_KM ? parsed.km : null
+  const odometerKm = parsed.kind === 'km' ? parsed.km : null
   const keys = keyCount !== '' && Number.isInteger(keyCount) && keyCount >= 0 && keyCount <= MAX_KEYS ? keyCount : null
   const below = odometerKm !== null && earlier?.km != null && odometerKm < earlier.km
 
@@ -73,7 +73,9 @@ export function usePurchaseTechnical({
     keyCount: keys === null ? t('stockDetail.purchase.technical.missing.keyCount') : undefined,
   }
   const open: PurchaseTechnicalOpen[] = [
-    ...(problems.odometerKm === undefined ? [] : [parsed.kind === 'empty' ? ('odometerKm' as const) : ('odometerKmInvalid' as const)]),
+    ...(problems.odometerKm === undefined
+      ? []
+      : [parsed.kind === 'empty' ? ('odometerKm' as const) : parsed.kind === 'tooHigh' ? ('odometerKmTooHigh' as const) : ('odometerKmInvalid' as const)]),
     ...(problems.keyCount === undefined ? [] : ['keyCount' as const]),
   ]
 

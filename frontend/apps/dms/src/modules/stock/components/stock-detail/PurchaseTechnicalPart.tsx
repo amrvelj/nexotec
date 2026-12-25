@@ -3,9 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { semantic } from '@nexotec/ui-kit'
 import type { TakeOverTyres } from '../../../../api/types'
 import { MileageField } from '../../../../shared/MileageField'
-import { parseMileage } from '../../../../shared/mileage'
 import { formatKilometres } from '../../../../utils/format'
-import { MAX_KEYS, TAKE_OVER_MAX_KM, TYRES, type PurchaseTechnical } from './usePurchaseTechnical'
+import { MAX_KEYS, TYRES, type PurchaseTechnical } from './usePurchaseTechnical'
 
 /**
  * The part on screen, the board's «Technische Angaben»: «Was sich erst am Fahrzeug selbst ablesen
@@ -32,7 +31,6 @@ export function PurchaseTechnicalPart({
   const { t } = useTranslation()
   const { earlier, below } = technical
   const kmLabel = t(kmToday ? 'stockDetail.purchase.technical.kmToday' : 'stockDetail.purchase.technical.kmTakeOver')
-  const tooHigh = technical.odometerKm === null && parseMileage(technical.km).kind === 'km'
   return (
     <Paper
       withBorder
@@ -63,7 +61,7 @@ export function PurchaseTechnicalPart({
               confirmed={false}
               onConfirmedChange={() => undefined}
               confirmMissing={false}
-              error={tooHigh ? t('common.mileage.tooHigh', { limit: formatKilometres(TAKE_OVER_MAX_KM) }) : errors.odometerKm}
+              error={errors.odometerKm}
               required
             />
             {earlier?.km != null && !below && (

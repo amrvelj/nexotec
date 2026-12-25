@@ -61,6 +61,8 @@ describe('CarPurchaseInPlace — «Technische Angaben» (KAN-1265 PR 12b)', () =
 
     fireEvent.change(kmField(), { target: { value: '12.5' } })
     expect(document.body).toHaveTextContent(t('stockDetail.purchase.inPlace.open.odometerKmInvalid'))
+    fireEvent.change(kmField(), { target: { value: "12'000'000" } })
+    expect(document.body).toHaveTextContent(t('stockDetail.purchase.inPlace.open.odometerKmTooHigh'))
     fireEvent.change(kmField(), { target: { value: "42'000" } })
     fireEvent.change(keysField(), { target: { value: '' } })
     // Pressed once already: the bar says it red, «Es fehlt noch: …».
@@ -188,6 +190,81 @@ describe('CarPurchaseInPlace — the Typenschein-Nr. is the configuration\'s (ru
     expect(patch.headers.get('If-Match')).toBe('3')
     // Never in the booking (rule 12).
     expect(onSubmit.mock.calls[0][0]).not.toHaveProperty('typeApprovalNumber')
+  })
+
+  it('a booking refused after the save keeps «Konfiguration stimmt»; the retry saves nothing again and sends the same', async () => {
+    let current = configurationRead({ typeApprovalNumber: '1VA123', version: 3 })
+    const backend = installFakeBackend([
+      supplierSearchRoute(),
+      { method: 'GET', match: /^\/configurations\/cfg-1$/, handler: () => current },
+      {
+        method: 'PATCH',
+        match: /^\/configurations\/cfg-1$/,
+        handler: ({ body }) => (current = { ...current, ...(body as object), version: current.version + 1 }),
+      },
+    ])
+    const onSubmit = vi.fn().mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce(undefined)
+    renderWithProviders(
+      <CarPurchaseInPlace stockItemId="item-1" configurationId="cfg-1" onEditConfiguration={() => {}} onClose={() => {}} onSubmit={onSubmit} />,
+    )
+    await vi.waitFor(() => expect(textbox('stockDetail.purchase.technical.typeApproval').value).toBe('1VA123'))
+    await confirmConfiguration()
+    fireEvent.change(textbox('stockDetail.purchase.technical.typeApproval'), { target: { value: '1VB456' } })
+    fillTakeOver()
+    await fillPurchase()
+    fireEvent.click(submitButton())
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+
+    // The save moved the configuration to version 4; the tick pressed on version 3 holds.
+    const confirm = screen.getByRole('button', { name: t('stockDetail.purchase.inPlace.configuration.confirm') })
+    expect(confirm).toHaveAttribute('aria-pressed', 'true')
+    expect(textbox('stockDetail.purchase.technical.typeApproval').value).toBe('1VB456')
+    fireEvent.click(submitButton())
+    await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2))
+    expect(backend.callsTo(/^\/configurations\/cfg-1$/, 'PATCH')).toHaveLength(1)
+    expect(onSubmit.mock.calls[1][0]).toEqual(onSubmit.mock.calls[0][0])
+  })
+
+  it('a save refused as stale re-reads the configuration, takes the tick back and saves with its new version', async () => {
+    let current = configurationRead({ typeApprovalNumber: null, version: 3 })
+    let refuse = true
+    const backend = installFakeBackend([
+      supplierSearchRoute(),
+      { method: 'GET', match: /^\/configurations\/cfg-1$/, handler: () => current },
+      {
+        method: 'PATCH',
+        match: /^\/configurations\/cfg-1$/,
+        handler: ({ body }) => {
+          if (refuse) {
+            refuse = false
+            current = { ...current, version: 5 } // someone saved it meanwhile
+            return status(409, { error: { code: 'conflict', message: 'stale', details: {} } })
+          }
+          return (current = { ...current, ...(body as object), version: current.version + 1 })
+        },
+      },
+    ])
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    renderWithProviders(
+      <CarPurchaseInPlace stockItemId="item-1" configurationId="cfg-1" onEditConfiguration={() => {}} onClose={() => {}} onSubmit={onSubmit} />,
+    )
+    await confirmConfiguration()
+    fireEvent.change(textbox('stockDetail.purchase.technical.typeApproval'), { target: { value: '1VB456' } })
+    fillTakeOver()
+    await fillPurchase()
+    fireEvent.click(submitButton())
+
+    expect(await screen.findByText(t('stockDetail.purchase.technical.typeApprovalStale'))).toBeInTheDocument()
+    expect(onSubmit).not.toHaveBeenCalled()
+    const confirm = () => screen.getByRole('button', { name: t('stockDetail.purchase.inPlace.configuration.confirm') })
+    await vi.waitFor(() => expect(confirm()).toHaveAttribute('aria-pressed', 'false'))
+    expect(textbox('stockDetail.purchase.technical.typeApproval').value).toBe('1VB456')
+
+    fireEvent.click(confirm())
+    fireEvent.click(submitButton())
+    await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    const patches = backend.callsTo(/^\/configurations\/cfg-1$/, 'PATCH')
+    expect(patches.map((call) => call.headers.get('If-Match'))).toEqual(['3', '5'])
   })
 
   it('saves nothing when it stands as the configuration has it', async () => {

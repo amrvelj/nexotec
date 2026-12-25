@@ -101,6 +101,7 @@
       "configuration": "Konfiguration bestätigen",
       "odometerKm": "Kilometerstand",
       "odometerKmInvalid": "Kilometerstand nur in Ziffern",
+      "odometerKmTooHigh": "Kilometerstand höchstens 9'999'999 km",
       "keyCount": "Anzahl Schlüssel"
     },
     "configuration": {
@@ -152,6 +153,7 @@
     },
     "invalid": {
       "odometerKm": "Kilometerstand nur in ganzen Kilometern"
-    }
+    },
+    "typeApprovalStale": "Die Konfiguration wurde inzwischen geändert. Bitte prüfen und «Konfiguration stimmt» erneut drücken. Die Typenschein-Nr. wird mit dem Einkauf gespeichert."
   }
 }

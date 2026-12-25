@@ -71,10 +71,11 @@ class RecordPurchaseRequest(CamelModel):
     )
 
     # KAN-1265 PR 12 «Technische Angaben» (Anto, 25.12.2026, rulings bb–dd): the km and the keys are needed
-    # to book, on every car (ruling bb; required since PR 12b, which sends them — ADR-432 (5)).
+    # to book, on every car (ruling bb; required since PR 12b, which sends them — ADR-432, addendum (6)).
     odometer_km: int = Field(
         ge=0,
-        le=2_000_000,
+        # The SPA's one mileage bound (`shared/mileage.ts::MAX_MILEAGE_KM`, the workshop's `stays.MAX_MILEAGE`).
+        le=9_999_999,
         description=(
             "KAN-1265 PR 12: «Kilometerstand bei der Übernahme», required — the car's km, set on it with the "
             "booking (its inline edit later). Below the trade-in's valuation's km, else the one recorded before "

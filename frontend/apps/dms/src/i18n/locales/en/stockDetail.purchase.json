@@ -101,6 +101,7 @@
       "configuration": "confirmation of the configuration",
       "odometerKm": "mileage",
       "odometerKmInvalid": "mileage in digits only",
+      "odometerKmTooHigh": "mileage of at most 9'999'999 km",
       "keyCount": "number of keys"
     },
     "configuration": {
@@ -152,6 +153,7 @@
     },
     "invalid": {
       "odometerKm": "Mileage in whole kilometres only"
-    }
+    },
+    "typeApprovalStale": "The configuration was changed meanwhile. Please check it and press «Configuration is correct» again. The type approval number is saved with the purchase."
   }
 }
