@@ -38,6 +38,10 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
   const [buildError, setBuildError] = useState<string | null>(null)
   const [document, setDocument] = useState<SalesDocumentRead | null>(null)
   const [pdfUrl, setPdfUrl] = useState<string | null>(null)
+  // KAN-1331 — the document was built, its PDF could not be read. `previewRead` counts the
+  // readings: «Erneut versuchen» reads again and never builds (each build is another version).
+  const [previewFailed, setPreviewFailed] = useState(false)
+  const [previewRead, setPreviewRead] = useState(0)
   const [finalizing, setFinalizing] = useState(false)
   const [finalizeError, setFinalizeError] = useState<string | null>(null)
   // KAN-266 — a build or confirm retried after a lost response keeps its
@@ -87,6 +91,7 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
   }, [opened, documentKey, finalizeKey])
 
   useEffect(() => {
+    setPreviewFailed(false)
     if (!document) return
     let cancelled = false
     let objectUrl: string | null = null
@@ -100,12 +105,14 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
         objectUrl = url
         setPdfUrl(url)
       })
-      .catch(() => undefined)
+      .catch(() => {
+        if (!cancelled) setPreviewFailed(true)
+      })
     return () => {
       cancelled = true
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-  }, [document])
+  }, [document, previewRead])
 
   const confirm = async () => {
     setFinalizing(true)
@@ -166,7 +173,12 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
 
         {document && (
           <Stack gap="sm">
-            {!pdfUrl ? (
+            {previewFailed ? (
+              <Stack gap="sm" align="flex-start">
+                <Alert color="red">{t('salesDocuments.previewError')}</Alert>
+                <Button onClick={() => setPreviewRead((count) => count + 1)}>{t('common.retry')}</Button>
+              </Stack>
+            ) : !pdfUrl ? (
               <Loader size="sm" />
             ) : (
               <DocumentPreview
@@ -183,9 +195,12 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
               <Button variant="default" onClick={() => void build()}>
                 {t('offerWorkspace.generate.regenerate')}
               </Button>
-              <Button loading={finalizing} onClick={() => void confirm()}>
-                {t('offerWorkspace.generate.confirm')}
-              </Button>
+              {/* ADR-063: only a document that is on screen can be confirmed. */}
+              {pdfUrl && (
+                <Button loading={finalizing} onClick={() => void confirm()}>
+                  {t('offerWorkspace.generate.confirm')}
+                </Button>
+              )}
             </Group>
           </Stack>
         )}

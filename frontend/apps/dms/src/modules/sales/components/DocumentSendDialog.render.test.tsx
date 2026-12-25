@@ -165,8 +165,9 @@ describe('DocumentSendDialog — the one send dialog on an offer (KAN-217 PR-6)'
   })
 })
 
-// KAN-1331 — the text named the two screens a channel is connected on as plain words (in German
-// «Administration», which the menu calls «Verwaltung»).
+// KAN-1331 — the text named the screens a channel is connected on as plain words (in German
+// «Administration», which the menu calls «Verwaltung»), and sent a manager to «Integrationen» for the
+// Betrieb's mailbox, which is connected under «Mails an Kontakte» (KAN-787).
 describe('DocumentSendDialog — nothing connected names the screens as links (KAN-1331)', () => {
   const NOTHING = [WHATSAPP]
   afterEach(async () => {
@@ -174,18 +175,19 @@ describe('DocumentSendDialog — nothing connected names the screens as links (K
   })
 
   it.each([
-    ['de', 'Mein Postfach', 'Verwaltung › Integrationen'],
-    ['fr', 'Ma boîte', 'Administration › Intégrations'],
-    ['it', 'La mia casella', 'Amministrazione › Integrazioni'],
-    ['en', 'My mailbox', 'Administration › Integrations'],
-  ])('in %s', async (language, mailbox, integrations) => {
+    ['de', 'Mein Postfach', 'Verwaltung › Mails an Kontakte', 'Verwaltung › Integrationen'],
+    ['fr', 'Ma boîte', 'Administration › E-mails aux contacts', 'Administration › Intégrations'],
+    ['it', 'La mia casella', 'Amministrazione › E-mail ai contatti', 'Amministrazione › Integrazioni'],
+    ['en', 'My mailbox', 'Administration › Mail to contacts', 'Administration › Integrations'],
+  ])('in %s', async (language, mailbox, businessMailbox, integrations) => {
     await i18n.changeLanguage(language)
     install({ channels: NOTHING })
     const { dialog } = await openDialog()
 
     expect(await within(dialog).findByRole('link', { name: integrations })).toHaveAttribute('href', '/administration/integrations')
     expect(within(dialog).getByRole('link', { name: mailbox })).toHaveAttribute('href', '/account/mailbox')
-    expect(dialog).not.toHaveTextContent(/<\/?(mailbox|integrations)>/)
+    expect(within(dialog).getByRole('link', { name: businessMailbox })).toHaveAttribute('href', '/administration/mail')
+    expect(dialog).not.toHaveTextContent(/<\/?(mailbox|businessMailbox|integrations)>/)
   })
 
   it('a seller without the Verwaltung reads the same words, only their own mailbox linked', async () => {
@@ -193,7 +195,9 @@ describe('DocumentSendDialog — nothing connected names the screens as links (K
     const { dialog } = await openDialog()
 
     expect(within(dialog).getByRole('link', { name: 'Mein Postfach' })).toBeInTheDocument()
+    expect(within(dialog).queryByRole('link', { name: 'Verwaltung › Mails an Kontakte' })).toBeNull()
     expect(within(dialog).queryByRole('link', { name: 'Verwaltung › Integrationen' })).toBeNull()
+    expect(dialog).toHaveTextContent('unter Verwaltung › Mails an Kontakte und')
     expect(dialog).toHaveTextContent('unter Verwaltung › Integrationen.')
   })
 })

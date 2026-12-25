@@ -110,6 +110,9 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   // KAN-928 — «Wieder öffnen» on a cancelled contract.
   const canWriteContracts = useCanWrite('sales_contracts')
   const contractLifecycle = useContractLifecycle()
+  // KAN-1331 — the trade-in form, open and changed, holds signing as well (KAN-288). Only its own
+  // «Speichern» saves it, so the seller is told what to do, not that it is being saved.
+  const [tradeInUnsaved, setTradeInUnsaved] = useState(false)
 
   const contractQuery = useQuery({
     queryKey: ['sales-contract', id],
@@ -244,6 +247,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   }
 
   const confirm = async (body?: ConfirmContractBody) => {
+    if (tradeInUnsaved) return
     const contract = contractQuery.data
     if (!contract || pricingUnsaved || leasingUnsaved || depositUnsaved || saves.pending > 0) return
     setConfirmError(null)
@@ -341,7 +345,9 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
           ? t('contractDetail.actions.confirmDisabledReasonEmpty')
           : isSaving
             ? t('contractDetail.actions.confirmDisabledReasonSaving')
-            : undefined
+            : tradeInUnsaved
+              ? t('offerWorkspace.tradeIn.unsaved')
+              : undefined
 
   // KAN-523 — a confirmed contract's primary action is «Rechnung anfordern»
   // (ADR-061: one primary action); the server's gates are mirrored so the
@@ -491,7 +497,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
           onClick: runPrimaryAction,
           disabled: isConfirmed
             ? requestInvoiceDisabledReason !== undefined
-            : !isPending || hasNoBuyer || buyerDoNotContact || buyerMissingAddress || isEmpty || isSaving,
+            : !isPending || hasNoBuyer || buyerDoNotContact || buyerMissingAddress || isEmpty || isSaving || tradeInUnsaved,
           disabledReason: isConfirmed ? requestInvoiceDisabledReason : confirmDisabledReason,
         }}
         overflowActions={overflowActions}
@@ -585,7 +591,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
           <DealPricingContainer {...containerProps} onOpenStockItem={openStockItemOverlay} onUnsavedChange={setPricingUnsaved}>
             <DealDepositFields deal={contract} patch={patchContract} onUnsavedChange={setDepositUnsaved} />
           </DealPricingContainer>
-          <DealTradeInContainer {...containerProps} />
+          <DealTradeInContainer {...containerProps} onUnsavedChange={setTradeInUnsaved} />
           {/* KAN-943 — the offer's leasing figures, edited here while pending. */}
           <DealLeasingContainer deal={contract} patch={patchContract} onUnsavedChange={setLeasingUnsaved} />
         </Stack>

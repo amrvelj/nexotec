@@ -19,7 +19,7 @@
     "channels": "Canal",
     "text": "Texte",
     "textFixed": "WhatsApp envoie le modèle approuvé tel quel ; le texte ne peut pas être modifié ici.",
-    "noChannel": "Aucun canal n’est connecté. Connectez votre boîte sous « <mailbox>Ma boîte</mailbox> », ou un manager connecte celle de l’entreprise ou un fournisseur SMS ou WhatsApp sous <integrations>Administration › Intégrations</integrations>.",
+    "noChannel": "Aucun canal n’est connecté. Connectez votre boîte sous « <mailbox>Ma boîte</mailbox> ». Un manager connecte la boîte de l’entreprise sous <businessMailbox>Administration › E-mails aux contacts</businessMailbox> et un fournisseur SMS ou WhatsApp sous <integrations>Administration › Intégrations</integrations>.",
     "chooseChannel": "Choisissez un canal.",
     "textMissing": "Saisissez le texte du message.",
     "submit": "Envoyer",
