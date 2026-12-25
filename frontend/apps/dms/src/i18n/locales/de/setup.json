@@ -11,27 +11,27 @@
   "items": {
     "branding": {
       "title": "Logo und Markenfarbe",
-      "description": "Das Hauptlogo ist hochgeladen und die Markenfarbe gesetzt."
+      "description": "Laden Sie Ihr Logo hoch und wählen Sie Ihre Markenfarbe. Das Logo steht im Kopf Ihrer Offerten und Verträge; ohne Logo erscheint dort nur der Anfangsbuchstabe Ihres Betriebs in der Markenfarbe."
     },
     "vat_and_rounding": {
       "title": "MWST und Rundung",
-      "description": "MWST-Satz (und bei MWST-Pflicht die MWST-Nummer) sowie die Bargeldrundung."
+      "description": "Erfassen Sie den MWST-Satz, die MWST-Nummer (wenn Ihr Betrieb MWST-pflichtig ist) und die Bargeldrundung. Ohne diese Angaben lässt sich keine Rechnung stellen."
     },
     "bank_account": {
       "title": "Bankkonto",
-      "description": "Ein geprüftes IBAN- oder QR-IBAN-Konto ist als Standardkonto gewählt."
+      "description": "Erfassen Sie ein Konto mit IBAN oder QR-IBAN und wählen Sie es als Standardkonto. Auf dieses Konto gehen die Zahlungen für Ihre Rechnungen ein."
     },
     "number_ranges": {
       "title": "Nummernkreise bestätigt",
-      "description": "Sie haben die Nummernkreise geprüft und bestätigt. Sie frieren bei der Aktivierung ein."
+      "description": "Prüfen Sie, wie Ihre Offerten, Verträge und Rechnungen nummeriert werden, und bestätigen Sie die Nummernkreise. Spätestens ab der Aktivierung kann nur noch der Nexotec-Support sie ändern."
     },
     "location_opening_hours": {
       "title": "Standort mit Öffnungszeiten",
-      "description": "Mindestens ein aktiver Standort hat Öffnungszeiten."
+      "description": "Erfassen Sie bei mindestens einem aktiven Standort die Öffnungszeiten. Ohne sie lassen sich keine Fahrzeuge auf Marktplätzen veröffentlichen."
     },
     "users": {
       "title": "Benutzer eingeladen",
-      "description": "Mindestens ein Geschäftsführer ist aktiv – in einem Einpersonenbetrieb genügen Sie selbst."
+      "description": "Laden Sie die Personen ein, die mit Nexotec arbeiten, damit jede ihren eigenen Zugang hat. Der Punkt ist erledigt, sobald ein Geschäftsführer aktiv ist – in einem Einpersonenbetrieb genügen Sie selbst."
     },
     "publishing_profile": {
       "title": "Veröffentlichungsprofil",
@@ -39,11 +39,15 @@
     },
     "labour_rates": {
       "title": "Arbeitskategorie mit Stundenansatz",
-      "description": "Mindestens eine aktive Arbeitskategorie hat einen Stundenansatz an einem aktiven Standort – auch einer, der erst später beginnt."
+      "description": "Erfassen Sie mindestens eine Arbeitskategorie, zum Beispiel Mechanik, und ihren Stundenansatz an einem aktiven Standort – er darf auch erst später beginnen. Ohne Stundenansatz hat die Arbeit auf einem Werkstattauftrag keinen Preis."
     },
     "parts_article_groups": {
       "title": "Artikelgruppe",
-      "description": "Mindestens eine Artikelgruppe ist erfasst – ohne sie lässt sich kein Artikel erfassen."
+      "description": "Erfassen Sie mindestens eine Artikelgruppe, zum Beispiel Verschleissteile. Jeder Artikel gehört zu einer Gruppe – ohne sie lässt sich kein Artikel erfassen."
+    },
+    "planner_resources": {
+      "title": "Personen und Arbeitsplätze im Planer",
+      "description": "Erfassen Sie an einem aktiven Standort mindestens eine Person und einen Arbeitsplatz, zum Beispiel eine Hebebühne. Ohne sie lässt sich kein Werkstattauftrag einplanen."
     }
   },
   "blocks": {
@@ -136,6 +140,24 @@
   },
   "settingItem": {
     "description": "Die Einstellung hat einen Wert für den Betrieb. Ein Wert eines Standorts gilt dort, erfüllt diesen Punkt aber nicht."
+  },
+  "settingItems": {
+    "labour_rates": {
+      "rates_entered": {
+        "title": "Stundenansätze netto oder inkl. MWST",
+        "description": "Legen Sie fest, ob Sie Ihre Stundenansätze netto oder inkl. MWST eingeben. Ohne diese Angabe lässt sich kein Stundenansatz erfassen. Der Wert muss für den ganzen Betrieb gesetzt sein; ein eigener Wert eines Standorts genügt nicht."
+      }
+    },
+    "planning": {
+      "grid_minutes": {
+        "title": "Raster des Planers",
+        "description": "Legen Sie fest, in welchen Schritten der Planer einteilt, zum Beispiel alle 15 Minuten. Ohne Raster lassen sich weder Arbeit noch Termine planen. Der Wert muss für den ganzen Betrieb gesetzt sein; ein eigener Wert eines Standorts genügt nicht."
+      },
+      "slot_minutes": {
+        "title": "Dauer eines Annahme- oder Abholtermins",
+        "description": "Legen Sie fest, wie viel Zeit der Planer für die Annahme oder die Abholung eines Fahrzeugs freihält – ein Vielfaches des Rasters. Ohne diese Dauer lässt sich kein solcher Termin planen. Der Wert muss für den ganzen Betrieb gesetzt sein; ein eigener Wert eines Standorts genügt nicht."
+      }
+    }
   },
   "canWait": "Kann warten",
   "reminders": {

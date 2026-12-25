@@ -138,7 +138,7 @@ def test_the_page_composes_number_ranges_integrations_and_nexotec(client, db_ses
     sources = {item.source for item in page.items}
     assert sources == {"number_ranges", "integration", "nexotec"}
     keys = {item.key for item in page.items}
-    assert "number_range.offer" in keys
+    assert "number_range.healthy" in keys
     assert f"integration.connection.{connection.id}" in keys
     assert "nexotec.platform" in keys
     assert page.state == StatusState.OK  # all green
@@ -150,8 +150,49 @@ def test_the_integration_contribution_is_registered_by_the_composition_root():
     assert "integration" in {provider.source for provider in status_providers()}
 
 
+def _range_items(db_session, dealership_id) -> list[tuple[str, str]]:
+    return [
+        (item.key, item.message_key.rsplit(".", 1)[1])
+        for item in status_page.derive(db_session, dealership_id, now=NOW).items
+        if item.source == "number_ranges"
+    ]
+
+
+def test_healthy_number_ranges_are_one_item(client, db_session):
+    """KAN-1336: twelve lines «0 % belegt» told a manager nothing."""
+
+    dealership_id, _ = _active(client, db_session)
+    assert _range_items(db_session, dealership_id) == [("number_range.healthy", "allHealthy")]
+
+
+def test_only_a_range_that_needs_attention_has_an_item_of_its_own(client, db_session):
+    dealership_id, _ = _active(client, db_session)
+    _range(db_session, dealership_id, last_value=900_000)
+    year = number_range_service.swiss_year()
+    _range(db_session, dealership_id, NumberRangeDocumentType.ORDER_CONFIRMATION, last_value=99_999, last_year=year)
+    # What needs attention first, then one line for the rest.
+    assert _range_items(db_session, dealership_id) == [
+        ("number_range.offer", "nearlyExhausted"),
+        ("number_range.order_confirmation", "exhausted"),
+        ("number_range.healthy", "othersHealthy"),
+    ]
+    healthy = _items(db_session, dealership_id)["number_range.healthy"]
+    assert (healthy.state, healthy.params) == (StatusState.OK, {})
+
+
+def test_no_healthy_range_no_healthy_item(client, db_session, monkeypatch):
+    dealership_id, _ = _active(client, db_session)
+    row = _range(db_session, dealership_id, last_value=999_999)
+    monkeypatch.setattr(number_range_service, "list_ranges", lambda db, **_: [row])
+    assert _range_items(db_session, dealership_id) == [("number_range.offer", "exhausted")]
+    monkeypatch.setattr(number_range_service, "list_ranges", lambda db, **_: [])
+    assert _range_items(db_session, dealership_id) == []
+
+
 def test_number_ranges_follow_the_held_modules(client, db_session):
     workshop = s.pending_dealership(client, db_session, modules=(ModuleCode.AFTERSALES,))
+    _range(db_session, workshop, last_value=999_999)
+    _range(db_session, workshop, NumberRangeDocumentType.SERVICE_ORDER, last_value=99_999)
     keys = set(_items(db_session, workshop))
     assert "number_range.offer" not in keys
     assert "number_range.service_order" in keys
@@ -160,7 +201,7 @@ def test_number_ranges_follow_the_held_modules(client, db_session):
 def test_a_number_range_warns_at_ninety_percent_and_blocks_when_full(client, db_session):
     dealership_id, _ = _active(client, db_session)  # offer: O-{counter:6}, capacity 999'999
     _range(db_session, dealership_id, last_value=899_999)
-    assert _items(db_session, dealership_id)["number_range.offer"].state == StatusState.OK
+    assert "number_range.offer" not in _items(db_session, dealership_id)
     _range(db_session, dealership_id, last_value=900_000)
     item = _items(db_session, dealership_id)["number_range.offer"]
     assert (item.state, item.params["percent"]) == (StatusState.WARNING, 90)
@@ -174,7 +215,7 @@ def test_a_yearly_range_full_last_year_is_green_again(client, db_session):
     dealership_id, _ = _active(client, db_session)  # order confirmation: AB-{year}-{counter:5}, yearly
     year = number_range_service.swiss_year()
     _range(db_session, dealership_id, NumberRangeDocumentType.ORDER_CONFIRMATION, last_value=99_999, last_year=year - 1)
-    assert _items(db_session, dealership_id)["number_range.order_confirmation"].state == StatusState.OK
+    assert "number_range.order_confirmation" not in _items(db_session, dealership_id)
     _range(db_session, dealership_id, NumberRangeDocumentType.ORDER_CONFIRMATION, last_value=99_999, last_year=year)
     assert _items(db_session, dealership_id)["number_range.order_confirmation"].state == StatusState.BLOCKED
 
@@ -560,6 +601,38 @@ def test_two_concurrent_runs_for_one_betrieb_notify_once(engine, client, db_sess
     assert errors == []
     db_session.expire_all()
     assert len(_degraded_notifications(db_session)) == 1
+
+
+def test_a_number_range_is_announced_once_and_again_after_it_recovered(client, db_session):
+    """KAN-1336: a healthy range has no item of its own, so its recovery drops its row; the line
+    for the healthy ranges, whichever way it reads, is never announced."""
+
+    dealership_id, _ = _active(client, db_session)
+    _range(db_session, dealership_id, last_value=900_000)
+    assert status_notifications.run(db_session).notified == 1
+    assert status_notifications.run(db_session).notified == 0
+    assert [row.item_key for row in db_session.scalars(select(StatusItemState))] == ["number_range.offer"]
+
+    _range(db_session, dealership_id, last_value=5)  # the pattern widened, or the new year
+    recovered = status_notifications.run(db_session)
+    assert (recovered.cleared, recovered.notified) == (1, 0)
+    assert db_session.scalars(select(StatusItemState)).all() == []
+    _range(db_session, dealership_id, last_value=900_000)
+    assert status_notifications.run(db_session).notified == 1
+
+
+def test_an_ok_row_an_earlier_release_kept_for_a_range_goes_silently(client, db_session):
+    dealership_id, _ = _active(client, db_session)
+    db_session.add(
+        StatusItemState(
+            dealership_id=dealership_id, item_key="number_range.offer", source="number_ranges",
+            state=StatusState.OK, changed_at=NOW,
+        )
+    )
+    db_session.commit()
+    run = status_notifications.run(db_session)
+    assert (run.degraded, run.cleared, run.notified) == (0, 0, 0)
+    assert _degraded_notifications(db_session) == []
 
 
 def test_an_item_that_is_gone_drops_its_state(client, db_session):

@@ -57,8 +57,8 @@ platform-notifications.md) by KAN-751, 2026-11-18, for platform's `administratio
   derived checklist (`administration/services/setup_checklist.py`, no stored ticks) that activation
   waits for is done — only what a document needs: `vat_and_rounding`, `bank_account`, `number_ranges`,
   `labour_rates` (with Aftersales; ADR-380 (10), KAN-1267, `requiredForActivation`) — and the manager
-  accepted the current ToS and DPA (D-A-34). Every other item (logo, opening hours, users, article
-  groups, the settings-store items) is a reminder: «Kann warten» on the checklist, listed with its link
+  accepted the current ToS and DPA (D-A-34). Each item's text says what to do and why (KAN-1336). Every other item
+  (logo, opening hours, users, article groups, the planner's people and workplaces, the settings-store items) is a reminder: «Kann warten» on the checklist, listed with its link
   above «Betrieb aktivieren» and after activation; `POST /v1/dealerships/{id}/activation`
   freezes the ranges, sets `active` + `activated_at` and publishes `platform.dealership.activated`.
   Until then `session_guard` 404s every non-administration route. After activation a missing item
@@ -108,7 +108,8 @@ platform-notifications.md) by KAN-751, 2026-11-18, for platform's `administratio
 
 ## Status page (D-A-38) — built (KAN-223)
 `GET /v1/dealerships/{id}/status`, derived on read (`administration/services/status_page.py`;
-every role reads, 404 cross-tenant): number ranges (warning 90 %, blocked 100 %), Nexotec's
+every role reads, 404 cross-tenant): number ranges (warning 90 %, blocked 100 %: an item each; the healthy ones
+one ok item, `number_range.healthy`, ADR-NEW-1336), Nexotec's
 `platform_status_incident` (staff, `/platform/status`) and contributions through
 `app/core/status.py`, registered in `app/status_registry.py` (integration's connections; Google
 Business Profile, KAN-776: one item for a Betrieb with a live binding, blocked while Nexotec's client

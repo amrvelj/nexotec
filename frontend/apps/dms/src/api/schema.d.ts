@@ -20500,7 +20500,7 @@ export interface components {
             link: string;
             /**
              * Refusesitsuse
-             * @description KAN-1267: an item whose absence makes its own area refuse the work that needs it, though `blocks` names no action — the checklist says so instead of «blocks nothing». Any kind of item: a setting whose «not set» refuses what reads it (the planner's grid and slot, P7), a platform item (labour_rates: a rate-priced position is refused without a rate) or an item another module contributes (parts_article_groups: the article dialog refuses without a group).
+             * @description KAN-1267: an item whose absence makes its own area refuse the work that needs it, though `blocks` names no action — the checklist says so instead of «blocks nothing». Any kind of item: a setting whose «not set» refuses what reads it (the planner's grid and slot, P7), a platform item (labour_rates: a rate-priced position is refused without a rate) or an item another module contributes (parts_article_groups: the article dialog refuses without a group; planner_resources: the planner plans no work without a workplace).
              * @default false
              */
             refusesItsUse?: boolean;
@@ -20891,7 +20891,7 @@ export interface components {
             incident?: components["schemas"]["StatusIncidentRead"] | null;
             /**
              * Key
-             * @description Stable per Betrieb: `integration.connection.<id>`, `number_range.offer`, …
+             * @description Stable per Betrieb: `integration.connection.<id>`, `number_range.healthy`, …
              */
             key: string;
             /**
