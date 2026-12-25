@@ -9,20 +9,11 @@
     "aiPrompts": "Prompt IA"
   },
   "search": {
-    "label": "Cerca",
     "placeholder": "Chiave o testo"
   },
-  "namespace": {
-    "label": "Ambito",
-    "all": "Tutti gli ambiti"
-  },
-  "editedOnly": "Solo modificati",
-  "count_one": "{{count, number}} chiave",
-  "count_other": "{{count, number}} chiavi",
-  "count_many": "{{count, number}} chiavi",
-  "countEstimate": "Più di {{count, number}} chiavi",
   "columns": {
     "key": "Chiave",
+    "edited": "Modificato",
     "namespace": "Area",
     "updatedAt": "Ultima modifica"
   },
@@ -40,6 +31,10 @@
   "open": "Modifica",
   "view": "Visualizza",
   "empty": "Nessuna chiave trovata.",
+  "emptyFiltered": "Nessuna chiave corrisponde ai filtri.",
+  "views": {
+    "all": "Tutte"
+  },
   "noSeed": "Non è ancora stato importato alcun testo dell'interfaccia. L'importazione si avvia con scripts/import_ui_translation_bundles.py --commit.",
   "loadError": "Non è stato possibile caricare le traduzioni.",
   "editor": {

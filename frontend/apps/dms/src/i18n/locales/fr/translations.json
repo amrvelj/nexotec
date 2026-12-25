@@ -9,20 +9,11 @@
     "aiPrompts": "Prompts IA"
   },
   "search": {
-    "label": "Rechercher",
     "placeholder": "Clé ou texte"
   },
-  "namespace": {
-    "label": "Domaine",
-    "all": "Tous les domaines"
-  },
-  "editedOnly": "Modifiés uniquement",
-  "count_one": "{{count, number}} clé",
-  "count_other": "{{count, number}} clés",
-  "count_many": "{{count, number}} clés",
-  "countEstimate": "Plus de {{count, number}} clés",
   "columns": {
     "key": "Clé",
+    "edited": "Modifié",
     "namespace": "Domaine",
     "updatedAt": "Dernière modification"
   },
@@ -40,6 +31,10 @@
   "open": "Modifier",
   "view": "Afficher",
   "empty": "Aucune clé trouvée.",
+  "emptyFiltered": "Aucune clé ne correspond aux filtres.",
+  "views": {
+    "all": "Toutes"
+  },
   "noSeed": "Aucun texte de l'interface n'a encore été importé. L'import se lance avec scripts/import_ui_translation_bundles.py --commit.",
   "loadError": "Les traductions n'ont pas pu être chargées.",
   "editor": {

@@ -95,12 +95,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   `MAX_FILTER_DAYS` (the builder refuses another and holds Save back; a link or view drops it).
   `src/architecture/grid-filters-are-applied.test.ts` checks each grid's mapper against its
   endpoint; a new filterable grid adds its mapper there.
-- **A short list read whole filters where it sorts, in the browser** (ADR-338, KAN-1070; T14 «Lieferanten»): its
-  fields name their conditions, the kit's `filterRowsInBrowser` applies them (text as the browser sort compares, a row
-  without a value kept only by an exclusion, a date only «ab» / «bis» a calendar day — `onOrAfter` / `onOrBefore`,
-  inclusive, the grid's `valueOf` handing the day its cell shows in Europe/Zurich, a row without a date failing both
-  (ADR-389, KAN-1106) — and any other date condition refused), and its filter function is registered in
-  `BROWSER_FILTERS` of `grid-filters-are-applied.test.ts`, which runs every offered field × condition through it.
+- **Browser filters** (a short list read whole, ADR-338; a paged list sorted over every page, ADR-430): `ui-grid-browser-filters.md`.
 - A number filter's saved text is formatted by its `FilterFieldDef.numberFormat` (`grouped`, `chf`,
   `ungrouped` for a year), never guessed from the label; a `chf` field's value is entered through
   `ChfInput` and stored as a plain number.

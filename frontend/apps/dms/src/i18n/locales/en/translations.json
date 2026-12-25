@@ -9,19 +9,11 @@
     "aiPrompts": "AI prompts"
   },
   "search": {
-    "label": "Search",
     "placeholder": "Key or text"
   },
-  "namespace": {
-    "label": "Area",
-    "all": "All areas"
-  },
-  "editedOnly": "Edited only",
-  "count_one": "{{count, number}} key",
-  "count_other": "{{count, number}} keys",
-  "countEstimate": "More than {{count, number}} keys",
   "columns": {
     "key": "Key",
+    "edited": "Edited",
     "namespace": "Area",
     "updatedAt": "Last changed"
   },
@@ -39,6 +31,10 @@
   "open": "Edit",
   "view": "View",
   "empty": "No keys found.",
+  "emptyFiltered": "No keys match the filters.",
+  "views": {
+    "all": "All"
+  },
   "noSeed": "No UI strings have been imported yet. The import runs with scripts/import_ui_translation_bundles.py --commit.",
   "loadError": "The translations could not be loaded.",
   "editor": {
