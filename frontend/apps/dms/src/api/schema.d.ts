@@ -18942,6 +18942,11 @@ export interface components {
             /** Firstregistrationdate */
             firstRegistrationDate: string | null;
             /**
+             * Fueltype
+             * @description KAN-1321: «Treibstoff», the canonical `fuel_type` reference code (ADR-044) of the car's configuration, else of its vehicle record's catalogue variant; read from Vehicle on every read, never stored here.
+             */
+            fuelType?: string | null;
+            /**
              * Id
              * Format: uuid
              */
@@ -19020,6 +19025,11 @@ export interface components {
              */
             plate?: string | null;
             /**
+             * Powerps
+             * @description KAN-1321: «PS», the power of the whole car — the system power where the car has one, else the engine's (Anto, 24.12.2026) — read as `fuelType` is.
+             */
+            powerPs?: number | null;
+            /**
              * Previousownercount
              * @description KAN-1263 «Vorbesitzer»: how many holders the car had before, 0 to 99. Null when not recorded.
              */
@@ -19075,6 +19085,11 @@ export interface components {
              * @description KAN-536: the VIN the contract holds for a trade-in, kept on its pipeline item. «Einkauf buchen» prefills it, and the booking refuses another (422 `trade_in_vin_differs`) unless the item's configuration carries a VIN, which then decides (`configuration_vin_differs`). Null on every other item. It is not the item's `vin`, which stays empty until the purchase is booked.
              */
             tradeInVin?: string | null;
+            /**
+             * Transmission
+             * @description KAN-1321: «Getriebe», the canonical `transmission` reference code, read as `fuelType` is.
+             */
+            transmission?: string | null;
             /**
              * Updatedat
              * Format: date-time
@@ -21538,6 +21553,11 @@ export interface components {
             /** Firstregistrationdate */
             firstRegistrationDate: string | null;
             /**
+             * Fueltype
+             * @description KAN-1321: «Treibstoff», the canonical `fuel_type` reference code (ADR-044) of the car's configuration, else of its vehicle record's catalogue variant; read from Vehicle on every read, never stored here.
+             */
+            fuelType?: string | null;
+            /**
              * Id
              * Format: uuid
              */
@@ -21611,6 +21631,11 @@ export interface components {
              */
             plate?: string | null;
             /**
+             * Powerps
+             * @description KAN-1321: «PS», the power of the whole car — the system power where the car has one, else the engine's (Anto, 24.12.2026) — read as `fuelType` is.
+             */
+            powerPs?: number | null;
+            /**
              * Previousownercount
              * @description KAN-1263 «Vorbesitzer»: how many holders the car had before, 0 to 99. Null when not recorded.
              */
@@ -21666,6 +21691,11 @@ export interface components {
              * @description KAN-536: the VIN the contract holds for a trade-in, kept on its pipeline item. «Einkauf buchen» prefills it, and the booking refuses another (422 `trade_in_vin_differs`) unless the item's configuration carries a VIN, which then decides (`configuration_vin_differs`). Null on every other item. It is not the item's `vin`, which stays empty until the purchase is booked.
              */
             tradeInVin?: string | null;
+            /**
+             * Transmission
+             * @description KAN-1321: «Getriebe», the canonical `transmission` reference code, read as `fuelType` is.
+             */
+            transmission?: string | null;
             /**
              * Updatedat
              * Format: date-time

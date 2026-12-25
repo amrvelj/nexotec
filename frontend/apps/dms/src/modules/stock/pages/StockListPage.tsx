@@ -56,6 +56,8 @@ import { buildStockRowMenu, stockOpenState, type StockOpenAction } from '../comp
 import { AddToPipelineButton } from '../components/AddToPipelineButton'
 import { useStockKeyFiguresFold } from '../components/useStockKeyFiguresFold'
 import { useCustomerView } from '../components/useCustomerView'
+import { useCarFactValues } from '../columns/useCarFactValues'
+import { carFactColumns } from '../columns/carFactColumns'
 import { formatMarginPercent } from '../components/stock-detail/carMargin'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { ScopeSwitchMenu, type StockScope } from '../components/ScopeSwitchMenu'
@@ -97,6 +99,7 @@ export function StockListPage() {
   const rowMenuLinkLabels = useRowMenuLinkLabels()
   const toolbarLabels = useGridToolbarLabels()
   const editorLabels = useFilterEditorLabels()
+  const carFacts = useCarFactValues()
   const filterPanelLabels = useGridFilterPanelLabels()
   const headingFilterLabels = useHeadingFilterLabels()
   const conditionLabels = useViewsAndFiltersLabels().filters
@@ -297,6 +300,8 @@ export function StockListPage() {
         cell: ({ row }) => (row.original.odometerKm != null ? formatKilometres(row.original.odometerKm) : '—'),
         meta: { width: 104, align: 'right', columnLabel: t('stockList.columns.odometerKm') },
       },
+      // KAN-1321 (Anto, 22.12.2026, KAN-1205): Treibstoff, Getriebe and PS after «Kilometerstand».
+      ...carFactColumns(t, carFacts),
       // KAN-461: the persisted fields the grid did not offer before.
       {
         id: 'exteriorColour',
@@ -570,7 +575,7 @@ export function StockListPage() {
         meta: { align: 'right' },
       },
     ]
-  }, [t, locale])
+  }, [t, locale, carFacts])
 
   // KAN-1205: «Kundenansicht»'s own fixed set, its price named for the customer and «auf Anfrage»
   // where the car has none yet.
@@ -703,6 +708,8 @@ export function StockListPage() {
         }
         onClose={nav.onClose}
         onBack={nav.onBack}
+        // KAN-1321: «Treibstoff» and «Getriebe» tick the reference list's values (codes on the wire).
+        values={fieldId === 'fuelType' || fieldId === 'transmission' ? carFacts.values[fieldId] : undefined}
         labels={editorLabels}
       />
     )

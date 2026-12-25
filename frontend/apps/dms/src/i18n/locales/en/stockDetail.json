@@ -142,7 +142,14 @@
         "later": "coming soon",
         "open": "open",
         "done": "done",
-        "purchaseOpen": "Supplier, price, date"
+        "purchaseOpen": "Supplier, price, date",
+        "configurationOpen": "check, VIN",
+        "configurationCheck": "check",
+        "configurationVin": "VIN",
+        "configurationNone": "no configuration",
+        "configurationConfirmed": "confirmed",
+        "configurationChanged_one": "{{count, number}} change, confirmed",
+        "configurationChanged_other": "{{count, number}} changes, confirmed"
       },
       "book": "Book purchase",
       "stillOpen": "Still open: {{fields}}.",
@@ -155,7 +162,35 @@
         "purchasePrice": "purchase price",
         "purchasePriceInvalid": "purchase price above zero",
         "additionalCosts": "additional costs as an amount",
-        "purchaseDate": "purchase date"
+        "purchaseDate": "purchase date",
+        "configuration": "confirmation of the configuration"
+      },
+      "configuration": {
+        "title": "Check the configuration",
+        "none": "No configuration is assigned to this vehicle. It can be bought without one.",
+        "retry": "Reload",
+        "loadError": "The configuration could not be loaded.",
+        "intro": {
+          "orderedFrom": "This is how the car was ordered from {{supplier}}. If the importer changed anything, adjust it here. Otherwise just confirm.",
+          "ordered": "This is how the car was ordered. If the importer changed anything, adjust it here. Otherwise just confirm.",
+          "tradeIn": "This is the car as it stands in the valuation. Do the colour and the VIN match the vehicle?",
+          "used": "This is the car as it was recorded. Do the colour and the VIN match the vehicle?"
+        },
+        "exteriorColour": "Exterior colour",
+        "change": {
+          "open": "Change configuration",
+          "colour": "exterior colour {{from}} → {{to}}",
+          "added": "{{option}} added",
+          "removed": "{{option}} removed",
+          "vin": "VIN changed"
+        },
+        "changeNote": {
+          "ordered": "Changed from the order: {{changes}}. This is recorded with name and time.",
+          "tradeIn": "Changed from the valuation: {{changes}}. This is recorded with name and time.",
+          "used": "Changed from the intake: {{changes}}. This is recorded with name and time."
+        },
+        "confirm": "Configuration is correct",
+        "missing": "Please confirm the configuration."
       }
     }
   },
