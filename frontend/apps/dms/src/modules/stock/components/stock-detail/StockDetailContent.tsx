@@ -32,6 +32,7 @@ import { OffersContractsTab, toContactDealRows } from '../../../contact'
 import type { LedgerCategory, LedgerEntryPage, SalesContractRead, SalesOfferRead, StockItemRead } from '../../../../api/types'
 import { useAuth } from '../../../../auth/AuthContext'
 import { useCanWrite } from '../../../../auth/useCanWrite'
+import { useReadsScreen } from '../../../../auth/useReadsScreen'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { formatDate } from '../../../../utils/format'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
@@ -95,11 +96,14 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   // session carries it, never `user.isDealerManager` (the home Betrieb's).
   const { user: sessionUser, isActiveDealershipManager } = useAuth()
   const canReloadCatalogueDetails = isActiveDealershipManager || (sessionUser?.accessRoles ?? []).includes('platform_admin')
-  const salesEntitled = useAuth().entitlements.includes('sales')
+  // KAN-872: another module's readings only for a user who reads that module in this Betrieb.
+  const readsSales = useReadsScreen('/sales')
+  const readsValuations = useReadsScreen('/valuations')
   const requestedTab = embedded ? embeddedTab : (searchParams.get('tab') ?? DEFAULT_TAB)
-  // KAN-927, as Contact 360 (KAN-377): a pasted ?tab=offersContracts on a
-  // Betrieb without sales opens the default tab, not an empty pane.
-  const activeTab = requestedTab === 'offersContracts' && !salesEntitled ? DEFAULT_TAB : requestedTab
+  // KAN-927, as Contact 360 (KAN-377): a pasted address of a tab the user does
+  // not have opens the default tab, not an empty pane.
+  const closedTab = (requestedTab === 'offersContracts' && !readsSales) || (requestedTab === 'evaluation' && !readsValuations)
+  const activeTab = closedTab ? DEFAULT_TAB : requestedTab
 
   const setActiveTab = (tab: string) => {
     if (embedded) {
@@ -334,19 +338,18 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   }, [openAction, menuReady])
 
   // KAN-927 (FR-I-10, FR-S-14) — «Offerten & Verträge»: the Betrieb's offers
-  // and contracts on this car, the same grid Contact 360 shows. Only with the
-  // Betrieb's `sales` module (the tab is not shown otherwise); a role that may
-  // not read sales is refused with a 403, final, so not retried.
+  // and contracts on this car, the same grid Contact 360 shows. Only for a user
+  // who reads Verkauf (the tab is not shown otherwise).
   const offersQuery = useQuery({
     queryKey: ['stock-item', id, 'offers'],
     // KAN-953: every page, so no deal is cut off.
     queryFn: () => fetchEveryPage<SalesOfferRead>(`/sales/offers?stockItemId=${id}`),
-    enabled: Boolean(id) && salesEntitled,
+    enabled: Boolean(id) && readsSales,
   })
   const contractsQuery = useQuery({
     queryKey: ['stock-item', id, 'contracts'],
     queryFn: () => fetchEveryPage<SalesContractRead>(`/sales/contracts?stockItemId=${id}`),
-    enabled: Boolean(id) && salesEntitled,
+    enabled: Boolean(id) && readsSales,
   })
   const dealCount =
     offersQuery.data && contractsQuery.data ? toContactDealRows(offersQuery.data.items, contractsQuery.data.items).length : undefined
@@ -356,8 +359,9 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
     { id: 'details', label: t('stockDetail.tabs.details') },
     { id: 'publishing', label: t('stockDetail.tabs.publishing') },
     { id: 'wagenbuch', label: t('stockDetail.tabs.wagenbuch'), count: ledgerEntries.length },
-    { id: 'evaluation', label: t('stockDetail.tabs.evaluation') },
-    ...(salesEntitled ? [{ id: 'offersContracts', label: t('stockDetail.tabs.offersContracts'), count: dealCount }] : []),
+    // The car's valuations are read under Bewertungen's own row (KAN-927 PR-2).
+    ...(readsValuations ? [{ id: 'evaluation', label: t('stockDetail.tabs.evaluation') }] : []),
+    ...(readsSales ? [{ id: 'offersContracts', label: t('stockDetail.tabs.offersContracts'), count: dealCount }] : []),
   ]
 
   // KAN-1265 PR 9a-2 (ruling f): the order card's line on cost basis and margin, for a reader shown them.
@@ -475,7 +479,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
           canPublish={canPublish}
           onReload={reload}
           createOffer={
-            !embedded && salesEntitled && rowMenu.alternative
+            !embedded && readsSales && rowMenu.alternative
               ? { label: rowMenu.alternative.label, onClick: rowMenu.alternative.onClick, loading: creating !== null }
               : undefined
           }
@@ -547,7 +551,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
           firstRegistrationDate={item.firstRegistrationDate}
         />
       )}
-      {activeTab === 'offersContracts' && salesEntitled && !purchasing && (
+      {activeTab === 'offersContracts' && readsSales && !purchasing && (
         <OffersContractsTab
           offers={offersQuery.data?.items ?? []}
           contracts={contractsQuery.data?.items ?? []}

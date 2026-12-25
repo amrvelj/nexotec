@@ -4,7 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { renderWithProviders } from '../test/renderWithProviders'
-import { ALL_ENTITLEMENTS, installFakeBackend } from '../test/fakeBackend'
+import { ALL_ENTITLEMENTS, ALL_READABLE_MODULES, installFakeBackend } from '../test/fakeBackend'
 import type { UserRead } from '../api/types'
 import { DmsShell } from './DmsShell'
 
@@ -64,6 +64,7 @@ function renderShell(who: Who, { route = '/', wide = true } = {}) {
         activeDealership: { id: 'd-1', legalName: 'Garage Nord AG' },
         memberships: [{ id: 'd-1', legalName: 'Garage Nord AG' }],
         entitlements: ALL_ENTITLEMENTS,
+        readableModules: ALL_READABLE_MODULES,
         isActiveDealershipManager: session.manager,
       }),
     },

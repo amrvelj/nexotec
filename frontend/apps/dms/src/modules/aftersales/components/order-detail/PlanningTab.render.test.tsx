@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
-import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, type FakeRoute } from '../../../../test/fakeBackend'
+import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, ALL_READABLE_MODULES, installFakeBackend, status, type FakeRequest, type FakeRoute } from '../../../../test/fakeBackend'
 import type { ResourceRead, ServiceOrderRead } from '../../../../api/types'
 import { ServiceOrderDetailPage } from '../../pages/ServiceOrderDetailPage'
 import { HISTORY, JOB_ID, ORDER_ID, order, planning, plannedOnTwoPeople } from '../../test/serviceOrderFixtures'
@@ -31,6 +31,7 @@ const me: FakeRoute = {
     activeDealership: { id: 'dealership-1', legalName: 'Garage Muster AG', status: 'active' },
     memberships: [{ id: 'dealership-1', legalName: 'Garage Muster AG' }],
     entitlements: ALL_ENTITLEMENTS,
+    readableModules: ALL_READABLE_MODULES,
     writableCapabilities: ALL_GATED_CAPABILITIES,
   }),
 }
@@ -94,6 +95,23 @@ describe('the order in the planner (KAN-812, PL3)', () => {
     expect(booking).toHaveTextContent('Lift 1, Marco Bianchi, Lena Hofstetter')
     expect(within(booking).getByText(t('serviceOrder.planning.booked'))).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: new RegExp(t('serviceOrder.tabs.planning')) })).toHaveTextContent('1')
+  })
+
+  // KAN-872: the planner is a screen of its own — parts and the auditor read the order without it.
+  it('leads to the planner only a user who reads it', async () => {
+    install(order({ planning: plannedOnTwoPeople() }))
+    renderPage()
+    expect(await screen.findByRole('link', { name: t('serviceOrder.planning.openPlanner') })).toHaveAttribute('href', expect.stringMatching(/^\/planner/))
+    cleanup()
+
+    const session = me.handler({} as FakeRequest) as { readableModules: { module: string }[] }
+    const readableModules = session.readableModules.map((read) =>
+      read.module === 'workshop' ? { ...read, unreadableCapabilities: ['planner', 'planner_resources', 'service_packages'] } : read,
+    )
+    install(order({ planning: plannedOnTwoPeople() }), [{ ...me, handler: () => ({ ...session, readableModules }) }])
+    renderPage()
+    expect(await screen.findByTestId(`planning-job-${JOB_ID}`)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: t('serviceOrder.planning.openPlanner') })).not.toBeInTheDocument()
   })
 
   // KAN-1274: one hour read «Verkauft 1.00 h · geplant 0.00 h» here and «1 h» on «Positionen».

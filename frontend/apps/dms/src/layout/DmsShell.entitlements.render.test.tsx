@@ -4,7 +4,8 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../i18n'
 import { renderWithProviders } from '../test/renderWithProviders'
-import { ALL_ENTITLEMENTS, installFakeBackend } from '../test/fakeBackend'
+import { ALL_ENTITLEMENTS, installFakeBackend, readableModulesOf } from '../test/fakeBackend'
+import type { ReadableModule } from '../api/types'
 import { DmsShell } from './DmsShell'
 
 // KAN-198 (D-A-04, D-A-10): a Betrieb without the `sales` entitlement — a
@@ -23,7 +24,7 @@ const USER = {
   createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
 }
 
-function renderShell(entitlements: string[]) {
+function renderShell(entitlements: string[], readableModules: ReadableModule[] = readableModulesOf(entitlements)) {
   Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1920 })
   installFakeBackend([
     {
@@ -39,6 +40,7 @@ function renderShell(entitlements: string[]) {
         activeDealership: { id: 'd-1', legalName: 'Garage Nord AG' },
         memberships: [{ id: 'd-1', legalName: 'Garage Nord AG' }],
         entitlements,
+        readableModules,
         isActiveDealershipManager: true,
       }),
     },
@@ -110,5 +112,45 @@ describe('DmsShell navigation follows the module entitlements (KAN-198)', () => 
       expect(await within(nav).findByRole('link', { name: t(shown) })).toBeInTheDocument()
     }
     expect(await administrationMenus(nav)).toEqual(['/administration/business', '/administration/sales', '/administration/workshop'])
+  })
+})
+
+// KAN-872 (ADR-348, ADR-320 amended): within the licence, an entry follows what the Betrieb lets
+// the user's roles read — the session's `readableModules`.
+describe('DmsShell navigation follows the reading rights (KAN-872)', () => {
+  const ENTRIES = ['/stock', '/sales', '/valuations', '/planner', '/aftersales', '/parts']
+  const read = (module: ReadableModule['module'], unreadableCapabilities: string[] = []): ReadableModule => ({
+    module, withPrices: true, unreadableCapabilities,
+  })
+
+  async function moduleEntries(readableModules: ReadableModule[], entitlements: string[] = ALL_ENTITLEMENTS) {
+    renderShell(entitlements, readableModules)
+    const nav = await screen.findByRole('navigation', { name: t('shell.sidebar.mainNavigation') })
+    await within(nav).findByRole('link', { name: t('shell.nav.contacts') })
+    const hrefs = within(nav).getAllByRole('link').map((link) => link.getAttribute('href'))
+    // Contacts and vehicles are every role's, in every Betrieb.
+    expect(hrefs).toEqual(expect.arrayContaining(['/contacts', '/vehicles']))
+    return ENTRIES.filter((entry) => hrefs.includes(entry))
+  }
+
+  it('leaves out every entry of a module closed to the role', async () => {
+    expect(await moduleEntries([read('stock'), read('workshop'), read('contacts'), read('vehicles')])).toEqual([
+      '/stock', '/planner', '/aftersales', '/parts',
+    ])
+  })
+
+  it('a role that reads only its own (the technician by default) is offered no module', async () => {
+    expect(await moduleEntries([read('contacts'), read('vehicles')])).toEqual([])
+  })
+
+  it('a role reading part of the workshop (parts, the auditor by default) is offered no planner', async () => {
+    const partly = read('workshop', ['planner', 'planner_resources', 'service_packages'])
+    expect(await moduleEntries([partly, read('contacts'), read('vehicles')])).toEqual(['/aftersales', '/parts'])
+  })
+
+  it('the licence comes first: a right to read a module the Betrieb does not hold offers nothing', async () => {
+    expect(await moduleEntries([read('stock'), read('sales'), read('workshop')], ['aftersales'])).toEqual([
+      '/planner', '/aftersales', '/parts',
+    ])
   })
 })

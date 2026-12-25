@@ -18,6 +18,7 @@ import ns_onboarding from './de/onboarding.json'
 import ns_partsAdmin from './de/partsAdmin.json'
 import ns_plannerResources from './de/plannerResources.json'
 import ns_publishing from './de/publishing.json'
+import ns_readAccess from './de/readAccess.json'
 import ns_referenceData from './de/referenceData.json'
 import ns_serviceCatalogue from './de/serviceCatalogue.json'
 import ns_standardTexts from './de/standardTexts.json'
@@ -40,6 +41,7 @@ const bundle = {
   partsAdmin: ns_partsAdmin,
   plannerResources: ns_plannerResources,
   publishing: ns_publishing,
+  readAccess: ns_readAccess,
   referenceData: ns_referenceData,
   serviceCatalogue: ns_serviceCatalogue,
   standardTexts: ns_standardTexts,

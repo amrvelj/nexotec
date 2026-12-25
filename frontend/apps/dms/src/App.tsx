@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom
 import { AuthProvider } from './auth/AuthContext'
 import { ProtectedRoute, STATUS_PATH } from './components/ProtectedRoute'
 import { RequireEntitlement } from './components/RequireEntitlement'
+import { RequireModuleRead } from './components/RequireModuleRead'
 import { RequireBetriebsAdmin } from './components/RequireBetriebsAdmin'
 import { MovedAddress } from './components/MovedAddress'
 import { DmsShell } from './layout/DmsShell'
@@ -66,6 +67,7 @@ const StatusPage = lazyPage(() => import('./pages/StatusPage'), 'StatusPage', ['
 const PlatformStatusPage = lazyPage(() => import('./pages/PlatformStatusPage'), 'PlatformStatusPage', [])
 const SupportSessionLogPage = lazyPage(() => import('./pages/SupportSessionLogPage'), 'SupportSessionLogPage', [])
 const PlatformUsersPage = lazyPage(() => import('./pages/PlatformUsersPage'), 'PlatformUsersPage', ['admin'])
+const ReadAccessPage = lazyPage(() => import('./pages/ReadAccessPage'), 'ReadAccessPage', ['admin'])
 const ContactGroupsPage = lazyPage(() => import('./pages/ContactGroupsPage'), 'ContactGroupsPage', [])
 const SettingsIndexPage = lazyPage(() => import('./pages/SettingsIndexPage'), 'SettingsIndexPage', [])
 const SettingsAreaPage = lazyPage(() => import('./pages/SettingsAreaPage'), 'SettingsAreaPage', [])
@@ -175,6 +177,8 @@ export default function App() {
                   <Route path="locations/:locationId" element={<LocationDetailPage />} />
                   {/* KAN-200: manager-only at the API. */}
                   <Route path="users" element={<UsersListPage />} />
+                  {/* KAN-872 (ADR-348): what each role may read here; manager-only at the API. */}
+                  <Route path="read-access" element={<ReadAccessPage />} />
                   <Route path="contact-groups" element={<ContactGroupsPage />} />
                   {/* KAN-208: any role reads; writes per category. */}
                   <Route path="texts" element={<StandardTextsPage />} />
@@ -256,36 +260,50 @@ export default function App() {
               {/* KAN-198 (D-A-04, D-A-10): stock, sales and valuations belong to the
                   `sales` entitlement — a workshop without it never reaches them. */}
               <Route element={<RequireEntitlement module="sales" />}>
-                <Route path="/stock" element={<StockListPage />} />
-                <Route path="/stock/:id" element={<StockDetailPage />} />
-                <Route path="/sales" element={<SalesListPage />} />
-                <Route path="/sales/offers/new" element={<OfferCreateRedirectPage />} />
-                <Route path="/sales/offers/:id" element={<OfferDetailPage />} />
-                <Route path="/sales/contracts/:id" element={<ContractDetailPage />} />
-                <Route path="/valuations" element={<ValuationsListPage />} />
-                <Route path="/valuations/new" element={<ValuationCreatePage />} />
-                <Route path="/valuations/:id" element={<ValuationDetailPage />} />
+                {/* KAN-872 (ADR-348): within the licence, the Betrieb's reading rights per role. */}
+                <Route element={<RequireModuleRead screen="/stock" />}>
+                  <Route path="/stock" element={<StockListPage />} />
+                  <Route path="/stock/:id" element={<StockDetailPage />} />
+                </Route>
+                <Route element={<RequireModuleRead screen="/sales" />}>
+                  <Route path="/sales" element={<SalesListPage />} />
+                  <Route path="/sales/offers/new" element={<OfferCreateRedirectPage />} />
+                  <Route path="/sales/offers/:id" element={<OfferDetailPage />} />
+                  <Route path="/sales/contracts/:id" element={<ContractDetailPage />} />
+                </Route>
+                <Route element={<RequireModuleRead screen="/valuations" />}>
+                  <Route path="/valuations" element={<ValuationsListPage />} />
+                  <Route path="/valuations/new" element={<ValuationCreatePage />} />
+                  <Route path="/valuations/:id" element={<ValuationDetailPage />} />
+                </Route>
               </Route>
               {/* KAN-809, KAN-810: the planner and the workshop orders are Aftersales' — a Betrieb
                   without the module never reaches them. */}
               <Route element={<RequireEntitlement module="aftersales" />}>
-                <Route path="/planner" element={<PlannerDayPage />} />
-                <Route path="/aftersales" element={<ServiceOrdersListPage />} />
-                <Route path="/aftersales/orders/:id" element={<ServiceOrderDetailPage />} />
-                {/* KAN-963: «Teile» — Aftersales' area (ADR-258; the switch «Parts» only adds shelf
-                    work): one layout with a tab per screen that has shipped (decision 185), and
-                    the article's page (T3) and the supplier's (T15) outside it. */}
-                <Route path="/parts" element={<PartsLayout />}>
-                  <Route index element={<PartsIndexRedirect />} />
-                  <Route path="articles" element={<ArticlesListPage />} />
-                  <Route path="suppliers" element={<SuppliersListPage />} />
-                  <Route path="without-order" element={<WithoutOrderListPage />} />
+                <Route element={<RequireModuleRead screen="/planner" />}>
+                  <Route path="/planner" element={<PlannerDayPage />} />
                 </Route>
-                <Route path="/parts/articles/:id" element={<ArticleDetailPage />} />
-                <Route path="/parts/suppliers/:contactId" element={<SupplierDetailPage />} />
+                <Route element={<RequireModuleRead screen="/aftersales" />}>
+                  <Route path="/aftersales" element={<ServiceOrdersListPage />} />
+                  <Route path="/aftersales/orders/:id" element={<ServiceOrderDetailPage />} />
+                </Route>
+                <Route element={<RequireModuleRead screen="/parts" />}>
+                  {/* KAN-963: «Teile» — Aftersales' area (ADR-258; the switch «Parts» only adds shelf
+                      work): one layout with a tab per screen that has shipped (decision 185), and
+                      the article's page (T3) and the supplier's (T15) outside it. */}
+                  <Route path="/parts" element={<PartsLayout />}>
+                    <Route index element={<PartsIndexRedirect />} />
+                    <Route path="articles" element={<ArticlesListPage />} />
+                    <Route path="suppliers" element={<SuppliersListPage />} />
+                    <Route path="without-order" element={<WithoutOrderListPage />} />
+                  </Route>
+                  <Route path="/parts/articles/:id" element={<ArticleDetailPage />} />
+                  <Route path="/parts/suppliers/:contactId" element={<SupplierDetailPage />} />
+                </Route>
               </Route>
             </Route>
-            {/* KAN-814 part 4b: the technician's phone, P1 and P2 — Aftersales' (404 without it). */}
+            {/* KAN-814 part 4b: the technician's phone, P1 and P2 — Aftersales' (404 without it). His own
+                work, not a reading of the workshop: no reading right closes it (KAN-872). */}
             <Route element={<PhoneLayout />}>
               <Route element={<RequireEntitlement module="aftersales" />}>
                 <Route path="/workshop" element={<WorkshopMyDayPage />} />

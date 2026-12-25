@@ -14,8 +14,8 @@ import {
   type DetailTab,
 } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
-import { useAuth } from '../../../auth/AuthContext'
 import { useCanWrite } from '../../../auth/useCanWrite'
+import { useReadsScreen } from '../../../auth/useReadsScreen'
 import { holdsNowOrLater } from '../../../shared/partyPeriod'
 import { buildVehicleRowMenu, readVehicleOpenAction, type VehicleOpenAction } from '../components/vehicleRowMenu'
 import { IdentityTab } from '../components/vehicle-detail/IdentityTab'
@@ -69,9 +69,9 @@ export function VehicleDetailPage() {
   const [recordingPlate, setRecordingPlate] = useState(false)
   const [endingPlate, setEndingPlate] = useState<VehiclePlateRead | null>(null)
   const navigate = useNavigate()
-  const { entitlements } = useAuth()
-  // KAN-198 / D-A-04: valuations are a Sales-module surface.
-  const salesEntitled = entitlements.includes('sales')
+  // KAN-198 (D-A-04), KAN-872: valuations and the stock car only for a user who reads them.
+  const readsValuations = useReadsScreen('/valuations')
+  const readsStock = useReadsScreen('/stock')
 
   const setActiveTab = (tab: string) => {
     patchSearchParams({ tab: tab === DEFAULT_TAB ? null : tab })
@@ -300,7 +300,7 @@ export function VehicleDetailPage() {
     onRecordAccessory: startRecordingAccessory,
     onRecordPlate: startRecordingPlate,
     onCopyVin: () => void navigator.clipboard.writeText(vehicle?.vin ?? ''),
-    onRequestValuation: salesEntitled && id ? () => navigate(`/valuations/new?vehicle=${id}`) : undefined,
+    onRequestValuation: readsValuations && id ? () => navigate(`/valuations/new?vehicle=${id}`) : undefined,
     onMerge: canMerge ? () => setMerging(true) : undefined,
   })
 
@@ -365,7 +365,7 @@ export function VehicleDetailPage() {
           // KAN-667: the stock car opens at its «VIN korrigieren» (KAN-557), as
           // the Stock list's row menu opens it (router state, never the URL).
           onCorrectVinInStock={
-            salesEntitled && heldInStock && canCorrectVin
+            readsStock && heldInStock && canCorrectVin
               ? () => navigate(`/stock/${heldInStock.id}`, { state: stockOpenState('correctVin') })
               : undefined
           }

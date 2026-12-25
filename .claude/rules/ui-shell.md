@@ -70,12 +70,12 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   `PrimaryActionButton` on a list page's New button only (Anto 2026-12-15, option 1;
   `architecture/admin-list-primary-answers-n.test.ts`; `edit-shortcut-marks.test.ts`) — a detail header's filled
   action is not marked: a single key never fires a business step. `⌘K` is the global search's.
-- A module's sidebar entry follows the Betrieb's entitlement alone, never the rights matrix; a refused screen says so
-  (ADR-320, KAN-1078).
+- A module's sidebar entry follows the entitlement and the session's `readableModules`; a closed screen says so
+  (KAN-872, `platform-read-access.md`).
 - **Global search (⌘K) covers every kind** (KAN-922, ADR-255): `layout/DmsShell.tsx::buildGlobalSearch` asks
-  each context's own list read in parallel — contacts, `/vehicle-mdm/search`, and with `sales`
+  each context's own list read in parallel — contacts, `/vehicle-mdm/search`, and, where the session reads the module,
   `/inventory/stock-items`, `/sales/deals`, `/valuations` — one group per kind, each item opening its record. For
-  those three sales kinds a 403 (the role, KAN-869) or 404 (the module) drops the group; any other failure, and any
+  those three a 403 or 404 (closed since) drops the group; any other failure, and any
   failure of contacts or vehicles, fails the search. No search endpoint or
   projection joins contexts; a new kind is one more branch there. Stock's search, own and group view (KAN-941: a sister's car
   by its vehicle record; a sister's pipeline car stays private), finds a whole VIN (KAN-1263), a Stammnummer (as `683.535.588` too) and a
@@ -92,7 +92,7 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
 - **Every screen but the sign-in loads on demand:** a new route's page goes into `App.tsx` through
   `lazyPage(() => import('./pages/X'), 'X')` — a module's page `import('./modules/<module>/pages/X')`
   (ADR-161) — never a static import. `LoginPage`, `ProtectedRoute`,
-  `RequireEntitlement`, `RequireBetriebsAdmin`, `MovedAddress` (KAN-910), `AuthProvider`, `DmsShell`, `PhoneLayout`, `PhoneStart` and `RouteSuspense` stay eager, and
+  `RequireEntitlement`, `RequireModuleRead`, `RequireBetriebsAdmin`, `MovedAddress`, `AuthProvider`, `DmsShell`, `PhoneLayout`, `PhoneStart` and `RouteSuspense` stay eager, and
   `src/architecture/lazy-routes.test.ts` checks that none of them but the two phone ones (not yet in its
   `EAGER_MODULES`), nor `App.tsx` beyond
   `LoginPage`, imports a page statically. `RouteSuspense` shows the loading state on a hard load

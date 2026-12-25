@@ -84,6 +84,7 @@
       "partsAdmin",
       "business",
       "usersAdmin",
+      "readAccess",
       "integrationsList",
       "publishing",
       "mail",

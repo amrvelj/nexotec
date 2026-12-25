@@ -1,15 +1,22 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MantineProvider } from '@mantine/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
+import { AuthProvider } from '../../../../auth/AuthContext'
 import { testTheme } from '../../../../test/testTheme'
 import i18n from '../../../../i18n'
+import { installFakeBackend } from '../../../../test/fakeBackend'
 import { TranslatedOverlayProvider } from '../../../../test/TranslatedOverlayProvider'
 import { DetailsTab } from './DetailsTab'
 import type { StockItemRead } from '../../../../api/types'
+
+// KAN-872: the tab asks the session whether the trade-in's valuation may be read.
+beforeEach(() => {
+  installFakeBackend([])
+})
 
 // KAN-920 (Anto, 2026-12-03, Q1) — any price was saved (an Effektivpreis of
 // CHF 5'490'055'900 among them), a reserved car's price changed with no
@@ -39,11 +46,13 @@ function renderTab(item: StockItemRead, onSaveField = vi.fn().mockResolvedValue(
   render(
     <MantineProvider theme={testTheme} env="test">
       <QueryClientProvider client={new QueryClient()}>
-        <TranslatedOverlayProvider>
-          <MemoryRouter>
-            <DetailsTab item={item} locale="de-CH" onSaveField={onSaveField} onReload={vi.fn()} />
-          </MemoryRouter>
-        </TranslatedOverlayProvider>
+        <AuthProvider>
+          <TranslatedOverlayProvider>
+            <MemoryRouter>
+              <DetailsTab item={item} locale="de-CH" onSaveField={onSaveField} onReload={vi.fn()} />
+            </MemoryRouter>
+          </TranslatedOverlayProvider>
+        </AuthProvider>
       </QueryClientProvider>
     </MantineProvider>,
   )

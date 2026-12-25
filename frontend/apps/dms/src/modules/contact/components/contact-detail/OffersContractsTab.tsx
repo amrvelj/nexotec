@@ -28,6 +28,7 @@ import {
   type DealRowMenuTarget,
 } from '../../../sales'
 import { useCanWrite } from '../../../../auth/useCanWrite'
+import { MARGIN_FIGURE_MODULES, useReadsWithPrices } from '../../../../auth/useReadsWithPrices'
 import type { SalesContractRead, SalesOfferRead } from '../../../../api/types'
 import { useDataGridLabels } from '../../../../hooks/useDataGridLabels'
 import { useRowMenuLinkLabels } from '../../../../hooks/useRowMenuLinkLabels'
@@ -119,11 +120,13 @@ export function toContactDealRows(
   return rows.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0))
 }
 
-/** The deal grid's columns, each sorting in the browser by what its cell shows (KAN-1106). */
+/** The deal grid's columns, each sorting in the browser by what its cell shows (KAN-1106). KAN-872:
+ * the margin has none for a user from whom the server withholds it. */
 function useDealColumns(locale: string): GridColumnDef<ContactDealRow>[] {
   const { t } = useTranslation()
-  return useMemo(
-    () => [
+  const marginShown = useReadsWithPrices(...MARGIN_FIGURE_MODULES)
+  return useMemo(() => {
+    const columns: GridColumnDef<ContactDealRow>[] = [
       {
         id: 'number',
         header: t('salesList.columns.number'),
@@ -178,9 +181,9 @@ function useDealColumns(locale: string): GridColumnDef<ContactDealRow>[] {
         cell: ({ row }) => formatDate(row.original.updatedAt, locale),
         meta: { align: 'right', sortField: 'updatedAt', sortValue: (row) => row.updatedAt },
       },
-    ],
-    [t, locale],
-  )
+    ]
+    return marginShown ? columns : columns.filter((column) => column.id !== 'margin')
+  }, [t, locale, marginShown])
 }
 
 export interface OffersContractsTabProps {
@@ -224,7 +227,11 @@ export function OffersContractsTab(props: OffersContractsTabProps) {
 function FilterableDealsGrid({ rows, locale, ...props }: OffersContractsTabProps & { rows: ContactDealRow[] }) {
   const { t } = useTranslation()
   const viewsAndFiltersLabels = useViewsAndFiltersLabels()
-  const filterFields = useMemo(() => buildContactDealFilterFields(t), [t])
+  const marginShown = useReadsWithPrices(...MARGIN_FIGURE_MODULES)
+  const filterFields = useMemo(
+    () => buildContactDealFilterFields(t).filter((field) => marginShown || field.id !== 'margin'),
+    [t, marginShown],
+  )
   const grid = useBrowserTabGrid(
     { gridKey: 'contact.deals', filtersParam: 'dealsFilters', sortParam: 'dealsSort' },
     filterFields,

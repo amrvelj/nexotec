@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { OverviewCard, Picker, SalesStatusBadge, useOverlay, type PickerRow } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../../api/client'
+import { useReadsScreen } from '../../../../auth/useReadsScreen'
 import { ContactCreateDialog, ContactPickerDialog } from '../../../contact'
 import { OfferAccessoriesAndOptions } from '../OfferAccessoriesAndOptions'
 import { PriceBuildUp } from '../PriceBuildUp'
@@ -247,6 +248,8 @@ export function DealVehicleContainer<D extends SalesPricedDealRead>({
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const overlay = useOverlay()
+  // KAN-872: the search reads Lager; without that right the configurator is the way in.
+  const readsStock = useReadsScreen('/stock')
   const [vehicleMode, setVehicleMode] = useState<'idle' | 'search'>('idle')
   const [vehicleQuery, setVehicleQuery] = useState('')
   const [debouncedVehicleQuery] = useDebouncedValue(vehicleQuery, 250)
@@ -367,11 +370,13 @@ export function DealVehicleContainer<D extends SalesPricedDealRead>({
       ) : (
         <LockedWhile readOnly={readOnly}>
           <Stack gap="xs">
-            <Text size="sm" c="dimmed">{t('offerWorkspace.vehicle.emptyHint')}</Text>
+            {readsStock && <Text size="sm" c="dimmed">{t('offerWorkspace.vehicle.emptyHint')}</Text>}
             <Group gap="xs">
-              <Button variant="default" size="xs" onClick={() => setVehicleMode('search')}>
-                {t('offerWorkspace.vehicle.search')}
-              </Button>
+              {readsStock && (
+                <Button variant="default" size="xs" onClick={() => setVehicleMode('search')}>
+                  {t('offerWorkspace.vehicle.search')}
+                </Button>
+              )}
               <Button variant="subtle" size="xs" onClick={() => openConfigurator()}>
                 {t('offerWorkspace.vehicle.configure')}
               </Button>
@@ -405,6 +410,7 @@ export function DealPricingContainer<D extends SalesPricedDealRead>({
   readOnly?: boolean
 }) {
   const { t } = useTranslation()
+  const readsStock = useReadsScreen('/stock')
   const pricingStatus = (deal.containers ?? []).find((c) => c.id === 'pricing')?.status
   return (
     <OverviewCard
@@ -415,7 +421,7 @@ export function DealPricingContainer<D extends SalesPricedDealRead>({
         <Alert color="orange" title={t('offerWorkspace.pricing.noPriceTitle')} py="xs" mb="xs">
           <Stack gap={4}>
             <Text size="sm">{t('offerWorkspace.pricing.noPriceBody')}</Text>
-            {deal.stockItemId && onOpenStockItem && (
+            {deal.stockItemId && onOpenStockItem && readsStock && (
               <UnstyledButton onClick={onOpenStockItem}>
                 <Text size="sm" fw={600} c="purple">{t('offerWorkspace.pricing.noPriceLink')}</Text>
               </UnstyledButton>
@@ -474,11 +480,13 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
   const valuationKey = useIdempotencyKey()
 
   // KAN-101 — the trade-in figure is marked manual where it is (ADR-048).
+  // KAN-872: a user who does not read Bewertungen is asked none, and offered none to make.
+  const readsValuations = useReadsScreen('/valuations')
   const tradeInValuationId = deal.tradeInValuationId ?? null
   const tradeInValuationQuery = useQuery({
     queryKey: ['valuation', tradeInValuationId],
     queryFn: () => api.get<ValuationRead>(`/valuations/${tradeInValuationId}`),
-    enabled: tradeInValuationId != null,
+    enabled: readsValuations && tradeInValuationId != null,
   })
 
   // KAN-1260: the valuation stays in its own contact's name when the offer's customer is another
@@ -519,7 +527,9 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
 
   const takeValuationContact = async (updated: D, attached?: ValuationRead) => {
     if (ownerType !== 'offer' || updated.contactId || !updated.tradeInValuationId) return
-    // A valuation that cannot be read brings no contact: the trade-in stands, the contact stays open.
+    // A valuation that cannot be read brings no contact: the trade-in stands, the contact stays
+    // open (KAN-872: without the right to read Bewertungen none is asked for).
+    if (!attached && !readsValuations) return
     const valuation = attached ?? (await api.get<ValuationRead>(`/valuations/${updated.tradeInValuationId}`).catch(() => null))
     if (!valuation?.contactId) return
     try {
@@ -686,9 +696,11 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
               suggested here) — the two ways in say what they do. */}
           {tradeInError && <Alert color="red" py="xs">{tradeInError}</Alert>}
           <Group gap="xs">
-            <Button variant="default" size="xs" onClick={openTradeInConfigurator}>
-              {t('offerWorkspace.tradeIn.valueWithConfigurator')}
-            </Button>
+            {readsValuations && (
+              <Button variant="default" size="xs" onClick={openTradeInConfigurator}>
+                {t('offerWorkspace.tradeIn.valueWithConfigurator')}
+              </Button>
+            )}
             <Button
               variant="subtle"
               size="xs"

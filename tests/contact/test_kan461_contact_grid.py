@@ -153,7 +153,7 @@ def test_the_grid_schema_serves_the_registry(client):
     assert list(fields) == list(SPECS)
     assert fields["creditLimit"] == {
         "field": "creditLimit", "type": "money", "operators": [op for op in OPERATORS_BY_TYPE["money"] if ("money", op) not in NOT_YET_SERVED], "sortable": True,
-        "labelKey": "contactsList.columns.creditLimit", "defaultVisible": False, "options": None,
+        "labelKey": "contactsList.columns.creditLimit", "defaultVisible": False, "options": None, "withheld": False,
     }
     assert fields["language"]["options"] == [
         {"value": code.value, "labelKey": f"contactEnums.language.{code.value}"} for code in Language

@@ -91,6 +91,7 @@ export const onDemandTexts: TextSource = {
     providerCaptions: 'sales',
     publishing: 'admin',
     publishingValidation: 'core',
+    readAccess: 'admin',
     recovery: 'account',
     referenceData: 'admin',
     salesDocuments: 'sales',

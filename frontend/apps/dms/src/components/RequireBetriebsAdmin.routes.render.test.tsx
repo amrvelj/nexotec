@@ -26,7 +26,7 @@ const APP_SOURCE = readFileSync(join(__dirname, '..', 'App.tsx'), 'utf8')
 /** The pages inside the menus of Verwaltung (KAN-910 PR-2, ADR-266): children of a menu's
  *  layout route, so their paths are relative to it. */
 const PAGES_IN_MENUS = [
-  'company', 'locations', 'locations/:locationId', 'users', 'contact-groups', 'texts',
+  'company', 'locations', 'locations/:locationId', 'users', 'read-access', 'contact-groups', 'texts',
   'publishing',
   'labour-rates', 'service-catalogue', 'planner-resources', 'article-groups', 'parts',
 ]
