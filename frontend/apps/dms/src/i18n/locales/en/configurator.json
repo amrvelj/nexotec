@@ -82,6 +82,11 @@
     "energyLabelPdf": "Energy label (PDF)",
     "energyLabelPdfGearbox": "Energy label {{gearbox}}: {{category}} (PDF)"
   },
+  "unmapped": {
+    "withCode": "Unknown (code {{code}})",
+    "withoutCode": "Unknown",
+    "hint": "Sent by the provider, will be mapped by Nexotec"
+  },
   "options": {
     "noCatalogueVariant": "Catalogue options are not available for a manual configuration.",
     "empty": "This variant has no options in the catalogue mirror.",

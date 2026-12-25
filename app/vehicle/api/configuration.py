@@ -39,11 +39,13 @@ from app.vehicle.schemas.configuration import (
 )
 from app.vehicle.schemas.localised import ProviderTextsRead, provider_texts
 from app.vehicle.schemas.spec_block import VehicleSpecBlockRead
+from app.vehicle.schemas.unmapped_code import UnmappedCodeRead
 from app.vehicle.services import configuration as configuration_service
 from app.vehicle.services import configuration_host
 from app.vehicle.services.catalogue_entitlements import stored_tyre_specs
 from app.vehicle.services.energy_rating import energy_labels_for_configuration, energy_rating_for_configuration
 from app.vehicle.services.record_writer_fence import car_identity_kept_by_host, held_by_another_host
+from app.vehicle.services.unmapped_codes import unmapped_codes_of_configuration
 
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
 # unlicensed module is 404 for everyone (router-level, so every route).
@@ -171,6 +173,13 @@ def _catalogue_tyre_specs(db: Session, config) -> list[ConfigurationTyreSpecRead
     ]
 
 
+def _unmapped_codes(db: Session, config) -> list[UnmappedCodeRead]:
+    return [
+        UnmappedCodeRead.model_validate(unmapped, from_attributes=True)
+        for unmapped in unmapped_codes_of_configuration(db, config)
+    ]
+
+
 def _read(config, db: Session | None = None) -> ConfigurationRead:
     row = {c.name: getattr(config, c.name) for c in config.__table__.columns}
     return ConfigurationRead.model_validate(
@@ -180,6 +189,7 @@ def _read(config, db: Session | None = None) -> ConfigurationRead:
             "energy_rating": _energy_rating(db, config) if db is not None else None,
             "energy_labels": _energy_labels(db, config) if db is not None else [],
             "catalogue_tyre_specs": _catalogue_tyre_specs(db, config) if db is not None else [],
+            "unmapped_codes": _unmapped_codes(db, config) if db is not None else [],
             "options": [
                 ConfigurationOptionRead(
                     id=o.id,

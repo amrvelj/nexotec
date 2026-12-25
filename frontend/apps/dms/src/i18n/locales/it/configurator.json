@@ -82,6 +82,11 @@
     "energyLabelPdf": "Etichetta energetica (PDF)",
     "energyLabelPdfGearbox": "Etichetta energetica {{gearbox}}: {{category}} (PDF)"
   },
+  "unmapped": {
+    "withCode": "Sconosciuto (codice {{code}})",
+    "withoutCode": "Sconosciuto",
+    "hint": "Trasmesso dal fornitore, sarà associato da Nexotec"
+  },
   "options": {
     "noCatalogueVariant": "Le opzioni di catalogo non sono disponibili per una configurazione manuale.",
     "empty": "Questa variante non ha opzioni nello specchio del catalogo.",

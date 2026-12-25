@@ -114,7 +114,8 @@ Which host offers which mode, and how a host reads and copies a configuration: `
   are never empty by an advisor's hand (Anto): locked on a provider configuration (422
   `coded_field_locked`; the same value is accepted); a manual configuration needs all five (422
   `coded_fields_required`) and cannot clear one. They and the spec-block reference fields take only
-  an active value of their reference list.
+  an active value of their reference list. An empty one whose code Nexotec has not mapped says so
+  (`unmappedCodes`, `vehicle-catalogue.md`), except where the advisor set or cleared it and under PresentMode.
 - Every other nullable field clears with an explicit `null` on PATCH; an absent field is left alone.
   The configure phase's VIN field, emptied, saves `vin: null`, which drops the vehicle link.
   `catalogueVariantId`, `catalogueMatchStatus` and `spec: null` still mean "leave alone".

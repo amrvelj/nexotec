@@ -10321,6 +10321,8 @@ export interface components {
             transmission: string | null;
             /** Typeapprovalnumbers */
             typeApprovalNumbers: string[];
+            /** Unmappedcodes */
+            unmappedCodes?: components["schemas"]["UnmappedCodeRead"][];
             /**
              * Updatedat
              * Format: date-time
@@ -10982,6 +10984,8 @@ export interface components {
             transmission: string | null;
             /** Typeapprovalnumber */
             typeApprovalNumber: string | null;
+            /** Unmappedcodes */
+            unmappedCodes?: components["schemas"]["UnmappedCodeRead"][];
             /**
              * Updatedat
              * Format: date-time
@@ -22361,6 +22365,19 @@ export interface components {
             net: string;
             /** Vatrate */
             vatRate: string;
+        };
+        /** UnmappedCodeRead */
+        UnmappedCodeRead: {
+            /**
+             * Code
+             * @description The code number; null when the provider sent a word, which is never returned (ADR-044).
+             */
+            code: string | null;
+            /**
+             * Field
+             * @description The empty coded field, by its API name (`fuelType`; a spec-block field without `spec.`).
+             */
+            field: string;
         };
         /** UnpublishRequest */
         UnpublishRequest: {
