@@ -123,6 +123,19 @@ test('/platform/users: a short support-session log leaves no empty box under its
   expect(log.scrollsInside).toBe(false)
 })
 
+test('/platform/users: the staff grid leaves no empty box above the log\'s heading', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await platformLog(page, ENTRIES)
+  // The staff grid's card (one member) and the log's heading: only the page's gap between them, never a box's rest.
+  const gap = await page.locator('.dg-scroll').first().evaluate((scroller) => {
+    const card = scroller.parentElement!
+    const heading = [...document.querySelectorAll('h4')].find((h) => h.getBoundingClientRect().top > card.getBoundingClientRect().top)!
+    return heading.getBoundingClientRect().top - card.getBoundingClientRect().bottom
+  })
+  expect(gap).toBeGreaterThanOrEqual(0)
+  expect(gap).toBeLessThanOrEqual(48)
+})
+
 test('/platform/users: a long support-session log scrolls inside its card and overruns nothing', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   const many = Array.from({ length: 40 }, (_, i) =>

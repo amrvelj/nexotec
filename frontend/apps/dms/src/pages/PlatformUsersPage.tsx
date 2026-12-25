@@ -258,33 +258,32 @@ export function PlatformUsersPage() {
       )}
       {!forbidden && (
         <>
-          <div style={{ height: 320 }}>
-            <DataGrid<PlatformStaffEntry>
-              ariaLabel={t('supportSessions.staff.ariaLabel')}
-              columns={columns}
-              rows={rows}
-              getRowId={(row) => row.id}
-              sort={sort}
-              onSortChange={setSort}
-              density={density}
-              loading={staff.isLoading}
-              fetchingNextPage={false}
-              hasNextPage={false}
-              onLoadMore={() => {}}
-              total={rows.length}
-              totalIsEstimate={false}
-              isFiltered={false}
-              labels={labels}
-              emptyState={{
-                icon: <ShieldUser size={24} />,
-                title: t('supportSessions.staff.empty.title'),
-                description: t('supportSessions.staff.empty.description'),
-              }}
-              rowActions={rowMenu}
-              columnLayout={columnLayout}
-              onColumnLayoutChange={gridPrefs.setColumnLayout}
-            />
-          </div>
+          {/* KAN-1583: no fixed box — the staff grid's card sizes to its rows, as the log's below. */}
+          <DataGrid<PlatformStaffEntry>
+            ariaLabel={t('supportSessions.staff.ariaLabel')}
+            columns={columns}
+            rows={rows}
+            getRowId={(row) => row.id}
+            sort={sort}
+            onSortChange={setSort}
+            density={density}
+            loading={staff.isLoading}
+            fetchingNextPage={false}
+            hasNextPage={false}
+            onLoadMore={() => {}}
+            total={rows.length}
+            totalIsEstimate={false}
+            isFiltered={false}
+            labels={labels}
+            emptyState={{
+              icon: <ShieldUser size={24} />,
+              title: t('supportSessions.staff.empty.title'),
+              description: t('supportSessions.staff.empty.description'),
+            }}
+            rowActions={rowMenu}
+            columnLayout={columnLayout}
+            onColumnLayoutChange={gridPrefs.setColumnLayout}
+          />
           <Group justify="space-between">
             <Title order={4}>
               {picked ? t('supportSessions.staff.sessionsOf', { name: fullName(picked) }) : t('supportSessions.log.platformTitle')}
