@@ -36,6 +36,10 @@ export const NO_INTAKE_FACTS: IntakeFactsTyped = {
   internalNote: '',
 }
 
+/** Whether the user entered anything in the step: a preselected «Standort» is no entry. */
+export const hasIntakeFacts = (typed: IntakeFactsTyped): boolean =>
+  (Object.keys(NO_INTAKE_FACTS) as (keyof IntakeFactsTyped)[]).some((key) => typed[key] !== NO_INTAKE_FACTS[key])
+
 /** What «Ins Lager aufnehmen» sends beside the configuration. */
 export interface IntakeFacts {
   locationId: string | null

@@ -231,6 +231,8 @@ describe('Stock list — add to pipeline (FR-C-13)', () => {
     await user.type(within(overlay).getByRole('textbox', { name: (n) => n.startsWith(i18n.t('configurator.find.idLabel')) }), 'WVWZZZ1KZAW000001')
     await user.click(within(overlay).getByRole('button', { name: i18n.t('configurator.find.manual') }))
     await user.click(await within(overlay).findByRole('button', { name: i18n.t('configurator.configure.back') }))
+    // KAN-1296: a typed VIN is an entry, so Back asks before it forgets it.
+    await user.click(await screen.findByRole('button', { name: i18n.t('common.discardQuestion.discard') }))
     await user.click(await within(overlay).findByRole('button', { name: i18n.t('configurator.find.manual') }))
     await pickCodedFields()
     await user.click(await within(overlay).findByRole('button', { name: next() }))

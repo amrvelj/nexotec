@@ -181,6 +181,15 @@ export function draftFromRead(c: ConfigurationRead): Draft {
   }
 }
 
+/** A draft as text, so «differs from what was opened» is one comparison (its options are a Map, its
+ * overridden fields a Set). */
+export const draftText = (draft: Draft | null): string =>
+  draft === null
+    ? ''
+    : JSON.stringify(draft, (_key, value: unknown) =>
+        value instanceof Map ? [...value.entries()] : value instanceof Set ? [...value].sort() : value,
+      )
+
 export function withObserved(draft: Draft, start: IdentifiedStart): Draft {
   const o = start.observed
   return {
