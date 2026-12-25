@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
+import { useAuth } from '../../../../auth/AuthContext'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
-import { installFakeBackend } from '../../../../test/fakeBackend'
+import { installFakeBackend, readerSession, type FakeRoute } from '../../../../test/fakeBackend'
 import { CODED_REFERENCE_ROUTES, configurationRead } from '../../../vehicle/test/configuratorFixtures'
 import { DetailsTab } from './DetailsTab'
 import type { StockItemRead } from '../../../../api/types'
@@ -37,8 +38,14 @@ const PIPELINE_TRADE_IN: StockItemRead = {
   createdAt: NOW, updatedAt: NOW, version: 1, configurationId: 'cfg-1', tradeInVin: TRADE_IN_VIN,
 }
 
-function renderTab(item: StockItemRead) {
+/** Says when the session is there: before, no other module is read for anyone. */
+function SessionReady() {
+  return useAuth().loading ? null : <div>session ready</div>
+}
+
+function renderTab(item: StockItemRead, extra: FakeRoute[] = []) {
   const backend = installFakeBackend([
+    ...extra,
     {
       method: 'GET',
       match: /^\/valuations\/v-1$/,
@@ -53,7 +60,10 @@ function renderTab(item: StockItemRead) {
     },
   ])
   renderWithProviders(
-    <DetailsTab item={item} locale="de-CH" onSaveField={async () => {}} onReload={() => {}} />,
+    <>
+      <SessionReady />
+      <DetailsTab item={item} locale="de-CH" onSaveField={async () => {}} onReload={() => {}} />
+    </>,
   )
   return backend
 }
@@ -105,5 +115,13 @@ describe('DetailsTab — a trade-in pipeline item before its purchase (KAN-1065)
     renderTab({ ...PIPELINE_TRADE_IN, configurationId: null })
     await waitFor(() => expect(specValue(i18n.t('stockDetail.spec.firstRegistrationDate'))).toHaveTextContent('03.05.2017'))
     expect(specValue(i18n.t('stockDetail.spec.odometerKm'))).toHaveTextContent(/88.000 km/)
+  })
+
+  it('KAN-872: a user who does not read Bewertungen is asked no valuation, and is told neither', async () => {
+    const backend = renderTab({ ...PIPELINE_TRADE_IN, configurationId: null }, [readerSession({ valuations: null })])
+    await screen.findByText('session ready')
+    expect(specValue(i18n.t('stockDetail.spec.firstRegistrationDate'))).not.toHaveTextContent('03.05.2017')
+    expect(specValue(i18n.t('stockDetail.spec.odometerKm'))).not.toHaveTextContent(/88.000 km/)
+    expect(backend.callsTo(/^\/valuations/)).toHaveLength(0)
   })
 })

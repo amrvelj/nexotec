@@ -24,8 +24,8 @@ budget; the backend rules stay in contact.md, vehicle parties in contact-vehicle
 # Contact screens
 
 - **One row menu** (ADR-061): list and detail render their actions from `contactRowMenu`. The
-  detail's primary is «Neue Offerte», its alternative «Fahrzeug verknüpfen»; without the sales
-  module — or for a role that may not write `sales_offers` (KAN-884, ADR-104) — «Fahrzeug
+  detail's primary is «Neue Offerte», its alternative «Fahrzeug verknüpfen»; for a user who does not
+  read Verkauf (`useReadsScreen`) or may not write `sales_offers` (KAN-884, ADR-104), «Fahrzeug
   verknüpfen» is the primary and there is no alternative (KAN-377); «Neuer Vertrag» likewise needs
   `sales_contracts`, on the list's row menu and the empty Offerten tab too. **No
   «Bearbeiten»**: every field is edited inline (Anto, KAN-468). The list's row menu opens the

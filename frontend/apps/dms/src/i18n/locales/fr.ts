@@ -61,6 +61,7 @@ import ns_plannerResources from './fr/plannerResources.json'
 import ns_providerCaptions from './fr/providerCaptions.json'
 import ns_publishing from './fr/publishing.json'
 import ns_publishingValidation from './fr/publishingValidation.json'
+import ns_readAccess from './fr/readAccess.json'
 import ns_recovery from './fr/recovery.json'
 import ns_referenceData from './fr/referenceData.json'
 import ns_salesDocuments from './fr/salesDocuments.json'
@@ -146,6 +147,7 @@ const bundle = {
   providerCaptions: ns_providerCaptions,
   publishing: ns_publishing,
   publishingValidation: ns_publishingValidation,
+  readAccess: ns_readAccess,
   recovery: ns_recovery,
   referenceData: ns_referenceData,
   salesDocuments: ns_salesDocuments,

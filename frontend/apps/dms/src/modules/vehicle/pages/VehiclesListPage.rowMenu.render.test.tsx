@@ -5,7 +5,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { installFakeBackend, type FakeRoute } from '../../../test/fakeBackend'
+import { installFakeBackend, readableModulesOf, readerSession, type FakeRoute } from '../../../test/fakeBackend'
 import type { VehicleListItem, VehicleSearchResult } from '../../../api/types'
 import { VehicleDetailPage } from './VehicleDetailPage'
 import { VehiclesListPage } from './VehiclesListPage'
@@ -50,12 +50,14 @@ const session = (entitlements: string[]): FakeRoute => ({
     activeDealership: { id: 'd-1', legalName: 'Garage Nord AG' },
     memberships: [{ id: 'd-1', legalName: 'Garage Nord AG' }],
     entitlements,
+    readableModules: readableModulesOf(entitlements),
   }),
 })
 
-function install(entitlements?: string[]) {
+function install(entitlements?: string[], signedIn?: FakeRoute) {
   return installFakeBackend([
     ...(entitlements ? [session(entitlements)] : []),
+    ...(signedIn ? [signedIn] : []),
     { match: /^\/vehicle-mdm\/search$/, handler: () => searchPage },
     { match: new RegExp(`^/vehicle-mdm/${ID}$`), handler: () => vehicle },
     { match: new RegExp(`^/vehicle-mdm/${ID}/plates$`), handler: () => [] },
@@ -248,9 +250,12 @@ describe('Vehicles list — the row menu is Vehicle 360\'s (KAN-503)', () => {
     expect(await screen.findByTestId('location')).toHaveTextContent(`/valuations/new?vehicle=${ID}`)
   })
 
-  it('a Betrieb without sales has no valuation entry, as on the detail', async () => {
+  it.each([
+    ['a Betrieb without sales', () => install(['aftersales', 'parts'])],
+    ['a role that does not read Bewertungen (KAN-872)', () => install(undefined, readerSession({ valuations: null }))],
+  ])('%s has no valuation entry, as on the detail', async (_who, signIn) => {
     const user = userEvent.setup()
-    install(['aftersales', 'parts'])
+    signIn()
     render()
 
     const menu = await openRowMenu(user)

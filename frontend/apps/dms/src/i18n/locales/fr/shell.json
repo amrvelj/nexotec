@@ -20,6 +20,7 @@
     "referenceData": "Données de référence",
     "catalogue": "Catalogue",
     "users": "Utilisateurs",
+    "readAccess": "Droits de lecture",
     "accountRecovery": "Récupération de compte",
     "business": "Entreprise",
     "translations": "Traductions",
@@ -43,7 +44,13 @@
     "contactMail": "E-mails aux contacts",
     "supportSessions": "Sessions de support",
     "platformUsers": "Utilisateurs de la plateforme",
-    "workshop": "Atelier"
+    "workshop": "Atelier",
+    "addressAndContact": "Adresse et contact",
+    "administrationMenu": "Administration : {{menu}}"
+  },
+  "menuSubtitles": {
+    "business": "Ce qui change au quotidien : adresse et contact, sites, utilisateurs et leurs droits de lecture, groupes de contacts et textes standard.",
+    "sales": "Ce qui se configure pour la vente : la publication des véhicules sur le site web de l'entreprise."
   },
   "signOut": "Se déconnecter",
   "environmentNotice": {
@@ -91,6 +98,10 @@
     "title": "Cette page est réservée à l'administrateur de l'entreprise",
     "body": "L'administration de l'entreprise est configurée par son administrateur. Si vous avez besoin d'une modification ici, adressez-vous à l'administrateur de votre entreprise.",
     "toDashboard": "Vers le tableau de bord"
+  },
+  "moduleRefusal": {
+    "title": "Pas d'accès à « {{module}} »",
+    "body": "Votre rôle ne peut pas lire ce module dans cette entreprise. Si vous avez besoin de cet accès, adressez-vous à l'administrateur de votre entreprise."
   },
   "shortcuts": {
     "title": "Raccourcis clavier",

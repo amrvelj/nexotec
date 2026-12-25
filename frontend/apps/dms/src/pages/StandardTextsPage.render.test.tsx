@@ -118,7 +118,7 @@ function titlesShown(table: HTMLElement): string[] {
 describe('StandardTextsPage (KAN-208)', () => {
   it('lists the library by category with the templates labelled for review', async () => {
     installFakeBackend(routes())
-    renderWithProviders(<StandardTextsPage />, { route: '/administration/texts' })
+    renderWithProviders(<StandardTextsPage />, { route: '/administration/business/texts' })
 
     const table = await loadedTable()
     expect(within(table).getByText('Einleitung der Offerte')).toBeInTheDocument()
@@ -144,7 +144,7 @@ describe('StandardTextsPage (KAN-208)', () => {
       }),
     )
     const user = userEvent.setup()
-    renderWithProviders(<StandardTextsPage />, { route: '/administration/texts' })
+    renderWithProviders(<StandardTextsPage />, { route: '/administration/business/texts' })
     const dialog = await openEditor(user, 'Einleitung der Offerte')
 
     expect(dialog.getByRole('tab', { name: 'Deutsch' })).toBeInTheDocument()
@@ -195,7 +195,7 @@ describe('StandardTextsPage (KAN-208)', () => {
       }),
     )
     const user = userEvent.setup()
-    renderWithProviders(<StandardTextsPage />, { route: '/administration/texts' })
+    renderWithProviders(<StandardTextsPage />, { route: '/administration/business/texts' })
     const dialog = await openEditor(user, 'Gültigkeit der Offerte')
 
     const preview = dialog.getByRole('region', { name: 'Vorschau' })
@@ -212,7 +212,7 @@ describe('StandardTextsPage (KAN-208)', () => {
       }),
     )
     const user = userEvent.setup()
-    renderWithProviders(<StandardTextsPage />, { route: '/administration/texts' })
+    renderWithProviders(<StandardTextsPage />, { route: '/administration/business/texts' })
 
     const table = await loadedTable()
     expect(within(table).getByText('Angepasst')).toBeInTheDocument()
@@ -235,7 +235,7 @@ describe('StandardTextsPage (KAN-208)', () => {
     const own = row({ id: 'own-de', dealershipId: 'dealership-1', source: 'dealer', overriddenFromId: 'seed-intro-de', body: 'Grüezi.', version: 3 })
     const backend = installFakeBackend(routes({ items: [...SEEDS, own] }))
     const user = userEvent.setup()
-    renderWithProviders(<StandardTextsPage />, { route: '/administration/texts' })
+    renderWithProviders(<StandardTextsPage />, { route: '/administration/business/texts' })
     const dialog = await openEditor(user, 'Einleitung der Offerte')
     const save = dialog.getByRole('button', { name: 'Speichern' })
 
@@ -275,7 +275,7 @@ describe('StandardTextsPage (KAN-208)', () => {
       }),
     )
     const user = userEvent.setup()
-    renderWithProviders(<StandardTextsPage />, { route: '/administration/texts' })
+    renderWithProviders(<StandardTextsPage />, { route: '/administration/business/texts' })
     const dialog = await openEditor(user, 'Einleitung der Offerte')
     const save = dialog.getByRole('button', { name: 'Speichern' })
 
@@ -292,7 +292,7 @@ describe('StandardTextsPage (KAN-208)', () => {
   it('offers writes only in the categories the user may write (FR-A-28)', async () => {
     installFakeBackend(routes({ writable: ['email'] }))
     const user = userEvent.setup()
-    renderWithProviders(<StandardTextsPage />, { route: '/administration/texts' })
+    renderWithProviders(<StandardTextsPage />, { route: '/administration/business/texts' })
 
     const table = await loadedTable()
     expect(screen.getByText('Sie können die Texte dieser Kategorie lesen, aber nicht ändern.')).toBeInTheDocument()
@@ -311,7 +311,7 @@ describe('StandardTextsPage (KAN-208)', () => {
   it('sorts the library in the browser, the sort in the URL, without asking the API again (KAN-516)', async () => {
     const backend = installFakeBackend(routes())
     const user = userEvent.setup()
-    renderWithProviders(<StandardTextsPage />, { route: '/administration/texts?category=document' })
+    renderWithProviders(<StandardTextsPage />, { route: '/administration/business/texts?category=document' })
 
     const table = await loadedTable()
     // No sort: the library's own order (use, then position: footer before intro).
@@ -331,7 +331,7 @@ describe('StandardTextsPage (KAN-208)', () => {
   it('reads a pasted sort from the URL and keeps it across the category tabs', async () => {
     installFakeBackend(routes())
     const user = userEvent.setup()
-    renderWithProviders(<StandardTextsPage />, { route: '/administration/texts?sort=title:asc' })
+    renderWithProviders(<StandardTextsPage />, { route: '/administration/business/texts?sort=title:asc' })
 
     const table = await loadedTable()
     expect(titlesShown(table)).toEqual(['Einleitung der Offerte', 'Gültigkeit der Offerte'])
@@ -345,7 +345,7 @@ describe('StandardTextsPage (KAN-208)', () => {
   it('offers its stored fields as columns under «Ansicht», the code and last change hidden by default (ADR-060)', async () => {
     installFakeBackend(routes())
     const user = userEvent.setup()
-    renderWithProviders(<StandardTextsPage />, { route: '/administration/texts' })
+    renderWithProviders(<StandardTextsPage />, { route: '/administration/business/texts' })
 
     const table = await loadedTable()
     const headings = within(table).getAllByRole('columnheader').map((h) => h.textContent)

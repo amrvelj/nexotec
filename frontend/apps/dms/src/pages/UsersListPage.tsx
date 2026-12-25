@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, Button, Group, Stack, Title } from '@mantine/core'
+import { Alert, Button, Group, Stack } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ShieldCheck, UserCog, UserPlus } from 'lucide-react'
@@ -22,7 +22,6 @@ import {
   sortSpecFromQueryParam,
   sortSpecToQueryParam,
   toggleColumnVisibility,
-  useSetBreadcrumb,
   PrimaryActionButton,
 } from '@nexotec/ui-kit'
 import { api, ApiError } from '../api/client'
@@ -55,6 +54,7 @@ import {
   userStatusLabel,
   userStatusTone,
 } from '../userOptions'
+import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 import { formatDateOnly, formatDateTime, todayLocalIsoDate } from '../utils/format'
 import { useDataGridLabels } from '../hooks/useDataGridLabels'
 import { sortableFieldsOf } from '../shared/gridSchema'
@@ -93,9 +93,8 @@ export function UsersListPage() {
   const { t, i18n } = useTranslation()
   const dataGridLabels = useDataGridLabels()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
-  useSetBreadcrumb([t('shell.nav.administration'), t('shell.nav.users')])
-  const { user: me, activeDealership } = useAuth()
-  const dealershipId = activeDealership?.id ?? ''
+  const { user: me } = useAuth()
+  const { dealershipId } = useAdministeredDealership()
   const { density, setDensity } = useUiPreferencesContext()
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: DEFAULT_SORT })
   const savedViews = useSavedViews(GRID_KEY)
@@ -622,8 +621,7 @@ export function UsersListPage() {
 
   return (
     <Stack gap="md">
-      <Group justify="space-between">
-        <Title order={2}>{t('usersAdmin.title')}</Title>
+      <Group justify="flex-end">
         <PrimaryActionButton leftSection={<UserPlus size={16} />} onClick={() => setFormUser(null)} disabled={forbidden}>
           {t('usersAdmin.invite')}
         </PrimaryActionButton>

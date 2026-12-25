@@ -29,6 +29,9 @@ const EAGER_MODULES = [
   // elements of App.tsx, so they load with it and must not import a page.
   'components/RequireBetriebsAdmin.tsx',
   'components/MovedAddress.tsx',
+  // KAN-872: the reading guard, and the refusal page it shares with the one above.
+  'components/RequireModuleRead.tsx',
+  'components/ScreenRefusal.tsx',
   'auth/AuthContext.tsx',
   'layout/DmsShell.tsx',
   'layout/RouteSuspense.tsx',

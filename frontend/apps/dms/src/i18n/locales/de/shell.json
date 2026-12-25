@@ -20,6 +20,7 @@
     "referenceData": "Referenzdaten",
     "catalogue": "Katalog",
     "users": "Benutzer",
+    "readAccess": "Leserechte",
     "accountRecovery": "Kontowiederherstellung",
     "business": "Betrieb",
     "translations": "Übersetzungen",
@@ -43,7 +44,13 @@
     "contactMail": "Mails an Kontakte",
     "supportSessions": "Support-Sitzungen",
     "platformUsers": "Plattform-Benutzer",
-    "workshop": "Werkstatt"
+    "workshop": "Werkstatt",
+    "addressAndContact": "Adresse und Kontakt",
+    "administrationMenu": "Verwaltung: {{menu}}"
+  },
+  "menuSubtitles": {
+    "business": "Was sich im Alltag ändert: Adresse und Kontakt, Standorte, Benutzer und ihre Leserechte, Kontaktgruppen und Standardtexte.",
+    "sales": "Was für den Verkauf eingerichtet wird: die Veröffentlichung der Fahrzeuge auf der Website des Betriebs."
   },
   "signOut": "Abmelden",
   "environmentNotice": {
@@ -91,6 +98,10 @@
     "title": "Diese Seite gehört dem Betriebs-Admin",
     "body": "Die Verwaltung des Betriebs richtet der Betriebs-Admin ein. Brauchen Sie hier eine Änderung, wenden Sie sich an den Betriebs-Admin Ihres Betriebs.",
     "toDashboard": "Zum Dashboard"
+  },
+  "moduleRefusal": {
+    "title": "Kein Zugriff auf «{{module}}»",
+    "body": "Ihre Rolle darf dieses Modul in diesem Betrieb nicht lesen. Brauchen Sie den Zugriff, wenden Sie sich an den Betriebs-Admin Ihres Betriebs."
   },
   "shortcuts": {
     "title": "Tastenkürzel",

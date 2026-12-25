@@ -17,6 +17,7 @@ import { businessRefusalText } from '../../businessOptions'
 import { useContactGroups } from '../../hooks/useContactGroups'
 import { useFieldHint } from '../../hooks/useFieldHint'
 import { SectionCard } from './SectionCard'
+import { useAdministeredDealership } from '../../shared/useAdministeredDealership'
 import { useMissingFields } from '../../shared/useMissingFields'
 
 const ALL_SUBSETS: ConfigurationCopySubset[] = [
@@ -311,6 +312,7 @@ function ItemLabel({ item }: { item: ConfigurationCopyItem }) {
 
 /** KAN-466: a copied contact group by its label in the UI language. */
 function ContactGroupLabel({ code }: { code: string }) {
-  const { label } = useContactGroups()
+  const { dealershipId } = useAdministeredDealership()
+  const { label } = useContactGroups(dealershipId)
   return <Text fz="sm">{label(code)}</Text>
 }

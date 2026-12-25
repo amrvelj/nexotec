@@ -5,7 +5,7 @@ import { cleanup, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { installFakeBackend, type FakeRoute } from '../../../test/fakeBackend'
+import { installFakeBackend, readableModulesOf, readerSession, type FakeRoute } from '../../../test/fakeBackend'
 import { VehicleDetailPage } from './VehicleDetailPage'
 
 // KAN-468 (Anto, 2026-10-26; FR-V-16 amended, ADR-061): Vehicle 360 has no
@@ -29,12 +29,14 @@ const session = (entitlements: string[]): FakeRoute => ({
     activeDealership: { id: 'd-1', legalName: 'Garage Nord AG' },
     memberships: [{ id: 'd-1', legalName: 'Garage Nord AG' }],
     entitlements,
+    readableModules: readableModulesOf(entitlements),
   }),
 })
 
-function install(entitlements?: string[]) {
+function install(entitlements?: string[], signedIn?: FakeRoute) {
   return installFakeBackend([
     ...(entitlements ? [session(entitlements)] : []),
+    ...(signedIn ? [signedIn] : []),
     { match: new RegExp(`^/vehicle-mdm/${ID}$`), handler: () => vehicle },
     { match: new RegExp(`^/vehicle-mdm/${ID}/plates$`), handler: () => [] },
     { match: new RegExp(`^/vehicle-mdm/${ID}/party-roles$`), handler: () => [] },
@@ -141,9 +143,12 @@ describe('Vehicle 360 header (KAN-468)', () => {
     expect(await screen.findByTestId('location')).toHaveTextContent(`/valuations/new?vehicle=${ID}`)
   })
 
-  it('a Betrieb without sales: «Allocate to contact» is the primary and there is no valuation', async () => {
+  it.each([
+    ['a Betrieb without sales', () => install(['aftersales', 'parts'])],
+    ['a role that does not read Bewertungen (KAN-872)', () => install(undefined, readerSession({ valuations: null }))],
+  ])('%s: «Allocate to contact» is the primary and there is no valuation', async (_who, signIn) => {
     const user = userEvent.setup()
-    install(['aftersales', 'parts'])
+    signIn()
     render()
 
     await headerPrimary()

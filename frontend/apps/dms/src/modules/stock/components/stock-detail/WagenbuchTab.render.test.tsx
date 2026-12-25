@@ -3,9 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router-dom'
+import { useAuth } from '../../../../auth/AuthContext'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
-import { ALL_ENTITLEMENTS, installFakeBackend } from '../../../../test/fakeBackend'
+import { installFakeBackend, readerSession } from '../../../../test/fakeBackend'
 import type { LedgerEntryRead } from '../../../../api/types'
 import { WagenbuchTab } from './WagenbuchTab'
 
@@ -26,9 +27,10 @@ afterEach(() => {
   window.localStorage.clear()
 })
 
-// KAN-872 PR-3 (ADR-370): a role reading Bestand «ohne Preise» gets the Wagenbuch's entries with
-// their amounts null. The rows stay (what was booked, when); the amounts and the result read «—»,
-// never CHF 0 — a result of zero would be a figure the reader was never given.
+// KAN-872 (ADR-370): a role reading Lager «ohne Preise» gets the Wagenbuch's entries with their
+// amounts null. The rows stay (what was booked, when), without the amount's column and the result.
+// A session read before the setting changed still draws both: «—», never CHF 0 — a result of zero
+// would be a figure the reader was never given.
 
 const ENTRY: LedgerEntryRead = {
   id: 'l-1',
@@ -42,24 +44,23 @@ const ENTRY: LedgerEntryRead = {
   createdAt: '2026-12-01T08:00:00Z',
 }
 
+/** Says when the session is there: before, no figure is drawn for anyone. */
+function SessionProbe() {
+  return useAuth().loading ? null : <div>session ready</div>
+}
+
 function LocationProbe() {
   const location = useLocation()
   return <div data-testid="location-search">{location.search}</div>
 }
 
-function renderTab(entries: LedgerEntryRead[], route = '/stock/st-1?tab=wagenbuch') {
+async function renderTab(
+  entries: LedgerEntryRead[],
+  route = '/stock/st-1?tab=wagenbuch',
+  session = readerSession({}, { writableCapabilities: [] }),
+) {
   installFakeBackend([
-    {
-      method: 'GET',
-      match: /\/auth\/me$/,
-      handler: () => ({
-        user: { id: 'u-1', firstName: 'Mia', lastName: 'Muster', email: 'mia@example.ch', accessRoles: ['sales'], isDealerManager: false },
-        activeDealership: { id: 'dealership-1', legalName: 'Test Motors AG' },
-        memberships: [{ id: 'dealership-1', legalName: 'Test Motors AG' }],
-        entitlements: ALL_ENTITLEMENTS,
-        writableCapabilities: [],
-      }),
-    },
+    session,
   ])
   renderWithProviders(
     <>
@@ -68,18 +69,37 @@ function renderTab(entries: LedgerEntryRead[], route = '/stock/st-1?tab=wagenbuc
     </>,
     { route },
   )
+  // Drawn before the session is there, the tab names no amount: wait for the session's column.
+  await screen.findByRole('columnheader', { name: i18n.t('stockDetail.wagenbuch.columns.amount') })
 }
 
 describe('WagenbuchTab — the amounts withheld (KAN-872 PR-3)', () => {
-  it('shows the amounts and the result when they are given', () => {
-    renderTab([ENTRY])
+  it('shows the amounts and the result when they are given', async () => {
+    await renderTab([ENTRY])
     const table = screen.getByRole('table', { name: i18n.t('stockDetail.tabs.wagenbuch') })
     expect(within(table).getByText(/480\.00/)).toBeInTheDocument()
     expect(screen.getByText(i18n.t('stockDetail.wagenbuch.result')).parentElement?.textContent).toMatch(/480\.00/)
   })
 
-  it('reads «—» for every withheld amount and for the result, never CHF 0', () => {
-    renderTab([{ ...ENTRY, amount: null }, { ...ENTRY, id: 'l-2', category: 'reparatur', amount: null }])
+  it('draws neither the amounts nor the result for a reader without prices, and keeps the rows', async () => {
+    installFakeBackend([readerSession({ stock: false })])
+    renderWithProviders(
+      <>
+        <SessionProbe />
+        <WagenbuchTab entries={[{ ...ENTRY, amount: null }]} locale="de-CH" onRecordCost={async () => {}} />
+      </>,
+      { route: '/stock/st-1?wagenbuchSort=amount:desc' },
+    )
+    expect(await screen.findByText('01.12.2026')).toBeInTheDocument()
+    await screen.findByText('session ready')
+    const headings = screen.getAllByRole('columnheader').map((h) => h.textContent)
+    expect(headings).not.toContain(i18n.t('stockDetail.wagenbuch.columns.amount'))
+    expect(headings).toContain(i18n.t('stockDetail.wagenbuch.columns.category'))
+    expect(screen.queryByText(i18n.t('stockDetail.wagenbuch.result'))).not.toBeInTheDocument()
+  })
+
+  it('reads «—» for every withheld amount and for the result, never CHF 0', async () => {
+    await renderTab([{ ...ENTRY, amount: null }, { ...ENTRY, id: 'l-2', category: 'reparatur', amount: null }])
     const rows = bodyRows()
     expect(rows).toHaveLength(2)
     for (const row of rows) expect(row.textContent).toContain('—')
@@ -111,15 +131,15 @@ const firstCells = () => bodyRows().map((row) => within(row).getAllByRole('cell'
 const amounts = () => bodyRows().map((row) => row.textContent ?? '')
 
 describe('WagenbuchTab — every column sorts in the browser (KAN-947)', () => {
-  it('every header sorts', () => {
-    renderTab(LEDGER)
+  it('every header sorts', async () => {
+    await renderTab(LEDGER)
     for (const column of ['occurredAt', 'category', 'amount', 'source']) {
       expect(header(`stockDetail.wagenbuch.columns.${column}`).hasAttribute('aria-sort')).toBe(true)
     }
   })
 
   it('a click on the date sorts ascending, then descending, and writes wagenbuchSort to the URL', async () => {
-    renderTab(LEDGER)
+    await renderTab(LEDGER)
     await userEvent.click(header('stockDetail.wagenbuch.columns.occurredAt'))
     expect(firstCells()).toEqual(['10.11.2026', '20.11.2026', '01.12.2026', '10.12.2026'])
     expect(screen.getByTestId('location-search').textContent).toContain('wagenbuchSort=occurredAt%3Aasc')
@@ -131,8 +151,8 @@ describe('WagenbuchTab — every column sorts in the browser (KAN-947)', () => {
     expect(screen.getByTestId('location-search').textContent).toContain('wagenbuchSort=occurredAt%3Adesc')
   })
 
-  it('a link with the key opens sorted: the amount by its effect on the result', () => {
-    renderTab(LEDGER, '/stock/st-1?tab=wagenbuch&wagenbuchSort=amount:asc')
+  it('a link with the key opens sorted: the amount by its effect on the result', async () => {
+    await renderTab(LEDGER, '/stock/st-1?tab=wagenbuch&wagenbuchSort=amount:asc')
     const order = amounts()
     // −24'500, −1'200, −480, +27'900
     expect(order[0]).toMatch(/24.500\.00/)
@@ -143,7 +163,7 @@ describe('WagenbuchTab — every column sorts in the browser (KAN-947)', () => {
   })
 
   it('the category sorts by the label the cell shows', async () => {
-    renderTab(LEDGER, '/stock/st-1?wagenbuchSort=category:asc')
+    await renderTab(LEDGER, '/stock/st-1?wagenbuchSort=category:asc')
     const labels = bodyRows().map((row) => within(row).getAllByRole('cell')[1]?.textContent ?? '')
     expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b, 'de-CH')))
     expect(new Set(labels).size).toBe(4)
@@ -156,11 +176,11 @@ describe('WagenbuchTab — every column sorts in the browser (KAN-947)', () => {
     const before = i18n.language
     await i18n.changeLanguage('en')
     try {
-      renderTab(LEDGER, '/stock/st-1?wagenbuchSort=category:asc')
+      await renderTab(LEDGER, '/stock/st-1?wagenbuchSort=category:asc')
       const labels = bodyRows().map((row) => within(row).getAllByRole('cell')[1]?.textContent ?? '')
       expect(labels).toEqual(['Acquisition cost', 'Reconditioning', 'Repair', 'Sale proceeds'])
       cleanup()
-      renderTab(LEDGER, '/stock/st-1?wagenbuchSort=category:desc')
+      await renderTab(LEDGER, '/stock/st-1?wagenbuchSort=category:desc')
       const descending = bodyRows().map((row) => within(row).getAllByRole('cell')[1]?.textContent ?? '')
       expect(descending).toEqual(['Sale proceeds', 'Repair', 'Reconditioning', 'Acquisition cost'])
     } finally {
@@ -168,8 +188,8 @@ describe('WagenbuchTab — every column sorts in the browser (KAN-947)', () => {
     }
   })
 
-  it('the source sorts by its label, automatic and manual entries together', () => {
-    renderTab(LEDGER, '/stock/st-1?wagenbuchSort=source:desc')
+  it('the source sorts by its label, automatic and manual entries together', async () => {
+    await renderTab(LEDGER, '/stock/st-1?wagenbuchSort=source:desc')
     const sources = bodyRows().map((row) => within(row).getAllByRole('cell')[3]?.textContent ?? '')
     const auto = i18n.t('stockDetail.wagenbuch.auto')
     const manual = i18n.t('stockDetail.wagenbuch.manual')
@@ -177,11 +197,11 @@ describe('WagenbuchTab — every column sorts in the browser (KAN-947)', () => {
     expect(sources).toEqual([expected[0], expected[0], expected[1], expected[1]])
   })
 
-  it('a withheld amount sorts last in either direction', () => {
-    renderTab([{ ...ENTRY, amount: null }, PURCHASE], '/stock/st-1?wagenbuchSort=amount:desc')
+  it('a withheld amount sorts last in either direction', async () => {
+    await renderTab([{ ...ENTRY, amount: null }, PURCHASE], '/stock/st-1?wagenbuchSort=amount:desc')
     expect(amounts()[1]).toContain('—')
     cleanup()
-    renderTab([{ ...ENTRY, amount: null }, PURCHASE], '/stock/st-1?wagenbuchSort=amount:asc')
+    await renderTab([{ ...ENTRY, amount: null }, PURCHASE], '/stock/st-1?wagenbuchSort=amount:asc')
     expect(amounts()[1]).toContain('—')
   })
 })

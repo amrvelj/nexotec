@@ -17,6 +17,8 @@ export const GATED_CAPABILITIES = [
   'contacts',
   'data_export',
   'dealership_settings',
+  // KAN-872: «Leserechte» — the Betriebs-Admin sets what each role may read.
+  'dealership_users',
   'document_templates',
   'integration_connections',
   'labour_rates',

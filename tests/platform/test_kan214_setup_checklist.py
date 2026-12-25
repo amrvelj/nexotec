@@ -108,7 +108,7 @@ def contributed_item():
             code="publishing_profile",
             applies_to_modules=frozenset({ModuleCode.SALES.value}),
             blocks=setup_checklist.BlockedAction.MARKETPLACE_PUBLISHING.value,
-            link="/administration/publishing",
+            link="/administration/sales/publishing",
             is_complete=lambda db, dealership_id: state["complete"],
         )
     )
@@ -195,7 +195,7 @@ def test_require_item_for_names_the_item_and_its_link(client, db_session):
     assert refused.value.details == {
         "reason": "setup_checklist_item_missing",
         "item": "vat_and_rounding",
-        "link": "/administration/business",
+        "link": "/administration/business/company",
         "action": "invoice_issue",
     }
     s.complete_vat(db_session, dealership_id)

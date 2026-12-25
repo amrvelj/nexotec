@@ -70,6 +70,10 @@ export type LoginResponse = Schemas['LoginResponse']
 // KAN-872 (ADR-348): a module the session reads, and whether «mit Preisen».
 export type ReadModule = Schemas['ReadModule']
 export type ReadableModule = Schemas['ReadableModule']
+// … and the Betrieb's setting behind it, one cell per role and module (Verwaltung › Leserechte).
+export type ReadAccessRead = Schemas['ReadAccessRead']
+export type ReadAccessCellRead = Schemas['ReadAccessCellRead']
+export type ReadAccessCellWrite = Schemas['ReadAccessCellWrite']
 // KAN-196 — the identity front door and My account › Security
 export type LoginRequest = Schemas['LoginRequest']
 export type LoginStepResponse = Schemas['LoginStepResponse']

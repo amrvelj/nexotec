@@ -5,7 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { ALL_GATED_CAPABILITIES, installFakeBackend, type FakeRoute } from '../../../test/fakeBackend'
+import { ALL_GATED_CAPABILITIES, installFakeBackend, readableModulesOf, type FakeRoute } from '../../../test/fakeBackend'
 import { contact } from '../../../test/fixtures'
 import type { SalesOfferRead } from '../../../api/types'
 import { buildDealRowActions } from '../components/dealRowMenu'
@@ -49,6 +49,7 @@ const session: FakeRoute = {
     activeDealership: { id: 'd-1', legalName: 'Garage Nord AG' },
     memberships: [{ id: 'd-1', legalName: 'Garage Nord AG' }],
     entitlements: ['sales'],
+    readableModules: readableModulesOf(['sales']),
     writableCapabilities: ALL_GATED_CAPABILITIES,
   }),
 }

@@ -7,7 +7,7 @@ import type { FilterPredicate } from '@nexotec/ui-kit'
 import i18n, { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { formatDateOnly } from '../../../../utils/format'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
-import { installFakeBackend } from '../../../../test/fakeBackend'
+import { installFakeBackend, readerSession, type FakeRoute } from '../../../../test/fakeBackend'
 import { contact } from '../../../../test/fixtures'
 import { SavedViewUrlProbe, applySavedView, expectViewInUrl, seedSavedView } from '../../../../test/savedViewUrl'
 import { ContactDetailPage } from '../../pages/ContactDetailPage'
@@ -82,8 +82,9 @@ const HISTORY = [
 const actionText = (action: string) => t(`contactDetail.history.actions.${action}`)
 const day = (iso: string) => formatDateOnly(iso, toSwissLocale(i18n.language as SupportedLanguage))
 
-function install() {
+function install(extra: FakeRoute[] = []) {
   installFakeBackend([
+    ...extra,
     { match: /^\/contacts\/c1$/, handler: () => contact({ id: 'c1' }) },
     { match: /^\/contacts\/c1\/phones$/, handler: () => ({ items: [] }) },
     { match: /^\/contacts\/c1\/emails$/, handler: () => ({ items: [] }) },
@@ -225,6 +226,25 @@ describe('Contact 360 «Offerten & Verträge» — views and filters (KAN-1106)'
     await applySavedView(userEvent.setup(), t('contactDetail.offersContracts.allView'), 'Nur Verträge')
     await expectViewInUrl('number:asc', [CONTRACTS], { sort: 'dealsSort', filters: 'dealsFilters' })
     await waitFor(() => expect(screen.queryByText('O-000001')).not.toBeInTheDocument())
+  })
+
+  // KAN-872 (MARGIN_FIGURE, the looser setting): the margin is Lager's and Verkauf's.
+  it.each([
+    ['both read without prices', { stock: false, sales: false } as const, false],
+    ['one of them read with prices', { sales: false } as const, true],
+  ])('the margin column and its filter field with %s', async (_what, changed, shown) => {
+    const margin: FilterPredicate = { id: 'm1', fieldId: 'margin', type: 'number', condition: 'atLeast', value: 999999 }
+    install([readerSession(changed)])
+    renderDetail(`tab=offersContracts&dealsFilters=${inUrl([margin])}`)
+    if (shown) {
+      expect(await screen.findByRole('columnheader', { name: t('salesList.columns.margin') })).toBeInTheDocument()
+      expect(screen.queryByText('O-000001')).not.toBeInTheDocument()
+    } else {
+      // A filter on the withheld figure, kept in a link, applies to nothing: the rows stay.
+      expect(await screen.findByText('O-000001')).toBeInTheDocument()
+      expect(screen.queryByRole('columnheader', { name: t('salesList.columns.margin') })).not.toBeInTheDocument()
+      expect(screen.getByRole('columnheader', { name: t('salesList.columns.grossPrice') })).toBeInTheDocument()
+    }
   })
 
   it('without the opt-in (Stock\'s detail, KAN-927) the grid has no control and sorts on no header', async () => {

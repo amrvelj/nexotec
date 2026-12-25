@@ -130,7 +130,7 @@ describe('LocationsListPage — every column sorts in the browser (KAN-947)', ()
   it('every header sorts: ascending, descending, then the API order again', async () => {
     const user = userEvent.setup()
     install()
-    renderWithProviders(<LocationsListPage />, { route: '/administration/locations' })
+    renderWithProviders(<LocationsListPage />, { route: '/administration/business/locations' })
     const table = await screen.findByRole('table')
     await within(table).findByText('Aarau')
     await within(table).findByText('Kalender C') // the calendar labels have landed
@@ -159,7 +159,7 @@ describe('LocationsListPage — every column sorts in the browser (KAN-947)', ()
     // Aarau has no Kürzel: it would sort first ascending and last descending if empty were
     // not kept last, so both directions prove it.
     install([CHUR, location({ ...AARAU, code: null }), BERN])
-    renderWithProviders(<LocationsListPage />, { route: '/administration/locations?sort=code:desc' })
+    renderWithProviders(<LocationsListPage />, { route: '/administration/business/locations?sort=code:desc' })
     const table = await screen.findByRole('table')
     await within(table).findByText('Aarau')
 
@@ -182,7 +182,7 @@ describe('LocationsListPage — the row menu (FR-UI-05, KAN-947)', () => {
       user,
       screen.getByRole('button', { name: i18n.t('common.rowActionsLabel') }),
       [i18n.t('locations.actions.open')],
-      `/administration/locations/${CHUR.id}`,
+      `/administration/business/locations/${CHUR.id}`,
     )
   })
 })

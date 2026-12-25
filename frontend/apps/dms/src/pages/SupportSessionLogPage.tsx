@@ -1,8 +1,8 @@
 import { Stack, Text, Title } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { useSetBreadcrumb } from '@nexotec/ui-kit'
-import { useAuth } from '../auth/AuthContext'
 import { SupportSessionLogGrid } from '../components/supportSessions/SupportSessionLogGrid'
+import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 
 /**
  * KAN-221 PR-6 — Dealer Administration › Support sessions (FR-A-15; the
@@ -14,8 +14,7 @@ import { SupportSessionLogGrid } from '../components/supportSessions/SupportSess
 export function SupportSessionLogPage() {
   const { t } = useTranslation()
   useSetBreadcrumb([t('shell.nav.administration'), t('supportSessions.log.title')])
-  const { activeDealership } = useAuth()
-  const dealershipId = activeDealership?.id ?? ''
+  const { dealershipId } = useAdministeredDealership()
   return (
     <Stack gap="md">
       <Title order={2}>{t('supportSessions.log.title')}</Title>

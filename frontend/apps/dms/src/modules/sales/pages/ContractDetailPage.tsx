@@ -33,6 +33,8 @@ import { DealLeasingContainer } from '../components/deal-workspace/DealLeasingCo
 import { InventoryNumberLink } from '../components/deal-workspace/InventoryNumberLink'
 import { buildDealTakeOverAction, buildReopenContractAction, useContractLifecycle } from '../components/dealRowMenu'
 import { useCanWrite } from '../../../auth/useCanWrite'
+import { useReadsScreen } from '../../../auth/useReadsScreen'
+import { MARGIN_FIGURE_MODULES, useReadsWithPrices } from '../../../auth/useReadsWithPrices'
 import { useAuth } from '../../../auth/AuthContext'
 import { ContactDetailContent } from '../../contact'
 import { StockDetailContent } from '../../stock'
@@ -110,11 +112,13 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   })
 
   // KAN-101 — the trade-in figure is marked manual where it is (ADR-048).
+  const readsValuations = useReadsScreen('/valuations')
+  const marginShown = useReadsWithPrices(...MARGIN_FIGURE_MODULES)
   const tradeInValuationId = contractQuery.data?.tradeInValuationId ?? null
   const tradeInValuationQuery = useQuery({
     queryKey: ['valuation', tradeInValuationId],
     queryFn: () => api.get<ValuationRead>(`/valuations/${tradeInValuationId}`),
-    enabled: tradeInValuationId != null,
+    enabled: readsValuations && tradeInValuationId != null,
   })
 
   useSetBreadcrumb(embedded ? null : [{ label: t('shell.nav.sales'), href: '/sales' }, contractQuery.data?.contractNumber ?? t('contractDetail.breadcrumbFallback')])
@@ -501,10 +505,15 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
             negative: contract.tradeInValue != null,
           },
           { label: t('contractDetail.stats.payable'), value: contract.payable != null ? formatCurrencyChf(Number(contract.payable)) : '—' },
-          {
-            label: t('contractDetail.stats.margin'),
-            value: contract.margin != null ? formatCurrencyChf(Number(contract.margin)) : '—',
-          },
+          // KAN-872: no tile for a user from whom the server withholds the margin.
+          ...(marginShown
+            ? [
+                {
+                  label: t('contractDetail.stats.margin'),
+                  value: contract.margin != null ? formatCurrencyChf(Number(contract.margin)) : '—',
+                },
+              ]
+            : []),
         ]}
       />
 

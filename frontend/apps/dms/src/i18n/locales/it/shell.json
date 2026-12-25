@@ -20,6 +20,7 @@
     "referenceData": "Dati di riferimento",
     "catalogue": "Catalogo",
     "users": "Utenti",
+    "readAccess": "Diritti di lettura",
     "accountRecovery": "Recupero account",
     "business": "Azienda",
     "translations": "Traduzioni",
@@ -43,7 +44,13 @@
     "contactMail": "E-mail ai contatti",
     "supportSessions": "Sessioni di supporto",
     "platformUsers": "Utenti della piattaforma",
-    "workshop": "Officina"
+    "workshop": "Officina",
+    "addressAndContact": "Indirizzo e contatto",
+    "administrationMenu": "Amministrazione: {{menu}}"
+  },
+  "menuSubtitles": {
+    "business": "Ciò che cambia nella quotidianità: indirizzo e contatto, sedi, utenti e i loro diritti di lettura, gruppi di contatti e testi standard.",
+    "sales": "Ciò che si configura per la vendita: la pubblicazione dei veicoli sul sito web dell'azienda."
   },
   "signOut": "Disconnetti",
   "environmentNotice": {
@@ -91,6 +98,10 @@
     "title": "Questa pagina è riservata all'amministratore dell'azienda",
     "body": "L'amministrazione dell'azienda viene configurata dal suo amministratore. Se le serve una modifica qui, si rivolga all'amministratore della sua azienda.",
     "toDashboard": "Alla dashboard"
+  },
+  "moduleRefusal": {
+    "title": "Nessun accesso a «{{module}}»",
+    "body": "Il suo ruolo non può leggere questo modulo in questa azienda. Se le serve l'accesso, si rivolga all'amministratore della sua azienda."
   },
   "shortcuts": {
     "title": "Scorciatoie da tastiera",

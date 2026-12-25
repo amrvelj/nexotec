@@ -11,6 +11,7 @@ import type {
   ServiceOrderJobRead,
   ServiceOrderRead,
 } from '../../../../api/types'
+import { useReadsScreen } from '../../../../auth/useReadsScreen'
 import { wallClock, zurichDateTime, zurichToday } from '../../../planning'
 import type { AppointmentKind } from './AppointmentDialog'
 import { jobTitle } from '../../jobTitle'
@@ -101,6 +102,7 @@ export function PlanningTab({
   onBook: (job: ServiceOrderJobRead) => void
 }) {
   const { t } = useTranslation()
+  const readsPlanner = useReadsScreen('/planner')
   const planning = order.planning
   const dash = '—'
   // KAN-1274: hours as «Positionen» writes a labour quantity («1 h», «0.75 h», «0 h»), through the
@@ -148,9 +150,12 @@ export function PlanningTab({
                 </Button>
               </>
             )}
-            <Button component={Link} to={plannerHref} variant="subtle" size="xs" leftSection={<ExternalLink size={14} />}>
-              {t('serviceOrder.planning.openPlanner')}
-            </Button>
+            {/* KAN-872: parts and the auditor read the orders by default, not the planner. */}
+            {readsPlanner && (
+              <Button component={Link} to={plannerHref} variant="subtle" size="xs" leftSection={<ExternalLink size={14} />}>
+                {t('serviceOrder.planning.openPlanner')}
+              </Button>
+            )}
           </Group>
         </Group>
       </Paper>

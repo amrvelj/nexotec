@@ -40,17 +40,17 @@ export interface ContactRowMenuHandlers {
    * "New contract" is wired on both surfaces (list row menu and 360
    * header/overflow), the same as "New offer".
    *
-   * KAN-377 (D-A-04): both are passed only when the active Betrieb holds the
-   * `sales` entitlement. A workshop's API answers 404 on `/sales/*`, so the
-   * two actions are left out rather than offered and refused — presentation
-   * only, the 404 stays the boundary.
+   * KAN-377 (D-A-04), KAN-872: both are passed only when the user reads
+   * Verkauf in the active Betrieb. The API answers 404 (not licensed) or 403
+   * (closed to the role) on `/sales/*`, so the two actions are left out rather
+   * than offered and refused — presentation only, the API stays the boundary.
    */
   onNewOffer?: () => void
   onNewContract?: () => void
 }
 
 export interface ContactRowMenu {
-  /** "New offer"; for a Betrieb without sales (KAN-377), "Link vehicle"
+  /** "New offer"; for a user without Verkauf (KAN-377), "Link vehicle"
    * where the surface offers it, else none (KAN-468). */
   primary?: DetailHeaderAction
   /** "Link vehicle" beside a "New offer" primary, else none. */

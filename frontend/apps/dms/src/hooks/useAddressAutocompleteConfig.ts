@@ -12,11 +12,13 @@ export const addressAutocompleteConfigKey = (dealershipId: string) => ['dealersh
  * answer arrives and off on any failure (no key is a silent off, as ADR-101
  * asks) — a form never waits for it, the
  * search field simply appears once the read lands. One cache entry per
- * Betrieb, shared by every address form on screen.
+ * Betrieb, shared by every address form on screen. The setting itself names
+ * the Betrieb it belongs to (KAN-910 criterion 18); a form asks for the
+ * active one.
  */
-export function useAddressAutocompleteConfig(): { enabled: boolean; browserKey: string | null; loaded: boolean } {
+export function useAddressAutocompleteConfig(ofDealershipId?: string): { enabled: boolean; browserKey: string | null; loaded: boolean } {
   const { activeDealership } = useAuth()
-  const dealershipId = activeDealership?.id ?? ''
+  const dealershipId = ofDealershipId ?? activeDealership?.id ?? ''
   const query = useQuery({
     queryKey: addressAutocompleteConfigKey(dealershipId),
     queryFn: () => api.get<AddressAutocompleteConfigRead>(`/dealerships/${dealershipId}/address-autocomplete`),

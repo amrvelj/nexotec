@@ -5,9 +5,9 @@ import { useTranslation } from 'react-i18next'
 import { KeyValueRow, slate, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { BusinessMailboxRead, LinkStartRead, MailboxRead, MailProviderCode } from '../api/types'
-import { useAuth } from '../auth/AuthContext'
 import { useCanWrite } from '../auth/useCanWrite'
 import { useIdempotencyKey } from '../hooks/useIdempotencyKey'
+import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 import { apiRefusalText } from '../utils/apiRefusal'
 import { useMissingFields } from '../shared/useMissingFields'
 import { businessMailboxKey, MAIL_PROVIDERS, mailNavigation } from './mail/mailLink'
@@ -29,8 +29,7 @@ const STATUS_COLOR: Record<MailboxRead['status'], string> = { active: 'green', e
 export function MailAdministrationPage() {
   const { t } = useTranslation()
   useSetBreadcrumb([t('shell.nav.administration'), t('mail.title')])
-  const { activeDealership } = useAuth()
-  const dealershipId = activeDealership?.id ?? ''
+  const { dealershipId } = useAdministeredDealership()
   const canWrite = useCanWrite('sending_identities')
   const mailbox = useQuery({
     queryKey: businessMailboxKey(dealershipId),

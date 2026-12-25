@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom
 import { AuthProvider } from './auth/AuthContext'
 import { ProtectedRoute, STATUS_PATH } from './components/ProtectedRoute'
 import { RequireEntitlement } from './components/RequireEntitlement'
+import { RequireModuleRead } from './components/RequireModuleRead'
 import { RequireBetriebsAdmin } from './components/RequireBetriebsAdmin'
 import { MovedAddress } from './components/MovedAddress'
 import { DmsShell } from './layout/DmsShell'
@@ -55,8 +56,7 @@ const LabourRatesPage = lazyPage(() => import('./pages/LabourRatesPage'), 'Labou
 const PlannerResourcesPage = lazyPage(() => import('./pages/PlannerResourcesPage'), 'PlannerResourcesPage', ['admin'])
 const PlannerDayPage = lazyPage(() => import('./modules/planning/pages/PlannerDayPage'), 'PlannerDayPage', ['workshop'])
 const ServicePackagesPage = lazyPage(() => import('./pages/ServicePackagesPage'), 'ServicePackagesPage', ['admin'])
-const WorkshopLayout = lazyPage(() => import('./pages/workshop/WorkshopLayout'), 'WorkshopLayout', ['admin'])
-const OldWorkshopAddress = lazyPage(() => import('./pages/workshop/OldWorkshopAddress'), 'OldWorkshopAddress', ['admin'])
+const AdministrationMenuLayout = lazyPage(() => import('./pages/administration/AdministrationMenuLayout'), 'AdministrationMenuLayout', [])
 const ArticleGroupsPage = lazyPage(() => import('./pages/workshop/ArticleGroupsPage'), 'ArticleGroupsPage', ['admin'])
 const PartsSettingsPage = lazyPage(() => import('./pages/workshop/PartsSettingsPage'), 'PartsSettingsPage', ['admin'])
 const SetupChecklistPage = lazyPage(() => import('./pages/SetupChecklistPage'), 'SetupChecklistPage', [])
@@ -67,6 +67,7 @@ const StatusPage = lazyPage(() => import('./pages/StatusPage'), 'StatusPage', ['
 const PlatformStatusPage = lazyPage(() => import('./pages/PlatformStatusPage'), 'PlatformStatusPage', [])
 const SupportSessionLogPage = lazyPage(() => import('./pages/SupportSessionLogPage'), 'SupportSessionLogPage', [])
 const PlatformUsersPage = lazyPage(() => import('./pages/PlatformUsersPage'), 'PlatformUsersPage', ['admin'])
+const ReadAccessPage = lazyPage(() => import('./pages/ReadAccessPage'), 'ReadAccessPage', ['admin'])
 const ContactGroupsPage = lazyPage(() => import('./pages/ContactGroupsPage'), 'ContactGroupsPage', [])
 const SettingsIndexPage = lazyPage(() => import('./pages/SettingsIndexPage'), 'SettingsIndexPage', [])
 const SettingsAreaPage = lazyPage(() => import('./pages/SettingsAreaPage'), 'SettingsAreaPage', [])
@@ -166,27 +167,33 @@ export default function App() {
                   anyone else opening one of its addresses sees the refusal page, not the screen.
                   Presentation only: every endpoint keeps its own matrix row (FR-A-59). */}
               <Route element={<RequireBetriebsAdmin />}>
-                {/* KAN-200 — Dealer Administration › Users (manager-only at the API). */}
-                <Route path="/administration/users" element={<UsersListPage />} />
-                {/* KAN-203 — Dealer Administration › Business: the Betrieb's master data. */}
-                <Route path="/administration/business" element={<BusinessPage />} />
-                <Route path="/administration/locations" element={<LocationsListPage />} />
-                <Route path="/administration/locations/:locationId" element={<LocationDetailPage />} />
-                <Route path="/administration/branding" element={<BrandingPage />} />
-                <Route path="/administration/publishing" element={<PublishingPage />} />
-                <Route path="/administration/letterhead" element={<LetterheadPage />} />
-                {/* KAN-208 — Dealer Administration › Standard texts (any role reads; writes per category). */}
-                <Route path="/administration/texts" element={<StandardTextsPage />} />
+                {/* KAN-910 (Dealer Administration, revision 1.3): a menu of Verwaltung is one layout,
+                    one address per tab (ADR-266; the table: shared/administrationMenus.ts). */}
+                <Route path="/administration/business" element={<AdministrationMenuLayout />}>
+                  <Route index element={<MovedAddress to="/administration/business/company" />} />
+                  {/* KAN-203: the Betrieb's master data. */}
+                  <Route path="company" element={<BusinessPage />} />
+                  <Route path="locations" element={<LocationsListPage />} />
+                  <Route path="locations/:locationId" element={<LocationDetailPage />} />
+                  {/* KAN-200: manager-only at the API. */}
+                  <Route path="users" element={<UsersListPage />} />
+                  {/* KAN-872 (ADR-348): what each role may read here; manager-only at the API. */}
+                  <Route path="read-access" element={<ReadAccessPage />} />
+                  <Route path="contact-groups" element={<ContactGroupsPage />} />
+                  {/* KAN-208: any role reads; writes per category. */}
+                  <Route path="texts" element={<StandardTextsPage />} />
+                </Route>
+                <Route path="/administration/sales" element={<AdministrationMenuLayout />}>
+                  <Route index element={<MovedAddress to="/administration/sales/publishing" />} />
+                  <Route path="publishing" element={<PublishingPage />} />
+                </Route>
                 {/* KAN-227 — Dealer Administration › AI texts: the AI connection in use and the prompts. */}
                 <Route path="/administration/ai" element={<AiAdministrationPage />} />
                 {/* KAN-215: the Betrieb's shared mailbox. */}
                 <Route path="/administration/mail" element={<MailAdministrationPage />} />
                 <Route path="/administration/number-ranges" element={<NumberRangesPage />} />
-                {/* KAN-963 (ruling 197; Dealer Administration, revision 1.3): Verwaltung › Werkstatt —
-                    one layout, one address per tab (ADR-266). The three screens that were entries of
-                    their own keep their content; their old addresses redirect for good (FR-A-57). */}
-                <Route path="/administration/workshop" element={<WorkshopLayout />}>
-                  <Route index element={<OldWorkshopAddress />} />
+                <Route path="/administration/workshop" element={<AdministrationMenuLayout />}>
+                  <Route index element={<MovedAddress to="/administration/workshop/labour-rates" />} />
                   {/* KAN-806: embeds the settings rows of O16, O18 and O19; the area itself is
                       /administration/settings/labour_rates (KAN-805 criterion 6). */}
                   <Route path="labour-rates" element={<LabourRatesPage />} />
@@ -198,12 +205,20 @@ export default function App() {
                   <Route path="article-groups" element={<ArticleGroupsPage />} />
                   <Route path="parts" element={<PartsSettingsPage />} />
                 </Route>
-                <Route path="/administration/labour-rates" element={<OldWorkshopAddress />} />
-                <Route path="/administration/planner-resources" element={<OldWorkshopAddress />} />
-                <Route path="/administration/service-catalogue" element={<OldWorkshopAddress />} />
+                {/* The addresses these screens had as entries of their own redirect for good (FR-A-57). */}
+                <Route path="/administration/locations" element={<MovedAddress to="/administration/business/locations" />} />
+                <Route path="/administration/locations/:locationId" element={<MovedAddress to="/administration/business/locations/:locationId" />} />
+                <Route path="/administration/users" element={<MovedAddress to="/administration/business/users" />} />
+                <Route path="/administration/contact-groups" element={<MovedAddress to="/administration/business/contact-groups" />} />
+                <Route path="/administration/texts" element={<MovedAddress to="/administration/business/texts" />} />
+                <Route path="/administration/publishing" element={<MovedAddress to="/administration/sales/publishing" />} />
+                <Route path="/administration/labour-rates" element={<MovedAddress to="/administration/workshop/labour-rates" />} />
+                <Route path="/administration/planner-resources" element={<MovedAddress to="/administration/workshop/planner-resources" />} />
+                <Route path="/administration/service-catalogue" element={<MovedAddress to="/administration/workshop/service-catalogue" />} />
+                <Route path="/administration/branding" element={<BrandingPage />} />
+                <Route path="/administration/letterhead" element={<LetterheadPage />} />
                 {/* KAN-214 — the setup checklist and «Betrieb aktivieren» (D-A-21, FR-A-34). */}
                 <Route path="/administration/setup" element={<SetupChecklistPage />} />
-                <Route path="/administration/contact-groups" element={<ContactGroupsPage />} />
                 <Route path="/administration/settings" element={<SettingsIndexPage />} />
                 <Route path="/administration/settings/:area" element={<SettingsAreaPage />} />
                 <Route path="/administration/export" element={<DataExportPage />} />
@@ -245,36 +260,50 @@ export default function App() {
               {/* KAN-198 (D-A-04, D-A-10): stock, sales and valuations belong to the
                   `sales` entitlement — a workshop without it never reaches them. */}
               <Route element={<RequireEntitlement module="sales" />}>
-                <Route path="/stock" element={<StockListPage />} />
-                <Route path="/stock/:id" element={<StockDetailPage />} />
-                <Route path="/sales" element={<SalesListPage />} />
-                <Route path="/sales/offers/new" element={<OfferCreateRedirectPage />} />
-                <Route path="/sales/offers/:id" element={<OfferDetailPage />} />
-                <Route path="/sales/contracts/:id" element={<ContractDetailPage />} />
-                <Route path="/valuations" element={<ValuationsListPage />} />
-                <Route path="/valuations/new" element={<ValuationCreatePage />} />
-                <Route path="/valuations/:id" element={<ValuationDetailPage />} />
+                {/* KAN-872 (ADR-348): within the licence, the Betrieb's reading rights per role. */}
+                <Route element={<RequireModuleRead screen="/stock" />}>
+                  <Route path="/stock" element={<StockListPage />} />
+                  <Route path="/stock/:id" element={<StockDetailPage />} />
+                </Route>
+                <Route element={<RequireModuleRead screen="/sales" />}>
+                  <Route path="/sales" element={<SalesListPage />} />
+                  <Route path="/sales/offers/new" element={<OfferCreateRedirectPage />} />
+                  <Route path="/sales/offers/:id" element={<OfferDetailPage />} />
+                  <Route path="/sales/contracts/:id" element={<ContractDetailPage />} />
+                </Route>
+                <Route element={<RequireModuleRead screen="/valuations" />}>
+                  <Route path="/valuations" element={<ValuationsListPage />} />
+                  <Route path="/valuations/new" element={<ValuationCreatePage />} />
+                  <Route path="/valuations/:id" element={<ValuationDetailPage />} />
+                </Route>
               </Route>
               {/* KAN-809, KAN-810: the planner and the workshop orders are Aftersales' — a Betrieb
                   without the module never reaches them. */}
               <Route element={<RequireEntitlement module="aftersales" />}>
-                <Route path="/planner" element={<PlannerDayPage />} />
-                <Route path="/aftersales" element={<ServiceOrdersListPage />} />
-                <Route path="/aftersales/orders/:id" element={<ServiceOrderDetailPage />} />
-                {/* KAN-963: «Teile» — Aftersales' area (ADR-258; the switch «Parts» only adds shelf
-                    work): one layout with a tab per screen that has shipped (decision 185), and
-                    the article's page (T3) and the supplier's (T15) outside it. */}
-                <Route path="/parts" element={<PartsLayout />}>
-                  <Route index element={<PartsIndexRedirect />} />
-                  <Route path="articles" element={<ArticlesListPage />} />
-                  <Route path="suppliers" element={<SuppliersListPage />} />
-                  <Route path="without-order" element={<WithoutOrderListPage />} />
+                <Route element={<RequireModuleRead screen="/planner" />}>
+                  <Route path="/planner" element={<PlannerDayPage />} />
                 </Route>
-                <Route path="/parts/articles/:id" element={<ArticleDetailPage />} />
-                <Route path="/parts/suppliers/:contactId" element={<SupplierDetailPage />} />
+                <Route element={<RequireModuleRead screen="/aftersales" />}>
+                  <Route path="/aftersales" element={<ServiceOrdersListPage />} />
+                  <Route path="/aftersales/orders/:id" element={<ServiceOrderDetailPage />} />
+                </Route>
+                <Route element={<RequireModuleRead screen="/parts" />}>
+                  {/* KAN-963: «Teile» — Aftersales' area (ADR-258; the switch «Parts» only adds shelf
+                      work): one layout with a tab per screen that has shipped (decision 185), and
+                      the article's page (T3) and the supplier's (T15) outside it. */}
+                  <Route path="/parts" element={<PartsLayout />}>
+                    <Route index element={<PartsIndexRedirect />} />
+                    <Route path="articles" element={<ArticlesListPage />} />
+                    <Route path="suppliers" element={<SuppliersListPage />} />
+                    <Route path="without-order" element={<WithoutOrderListPage />} />
+                  </Route>
+                  <Route path="/parts/articles/:id" element={<ArticleDetailPage />} />
+                  <Route path="/parts/suppliers/:contactId" element={<SupplierDetailPage />} />
+                </Route>
               </Route>
             </Route>
-            {/* KAN-814 part 4b: the technician's phone, P1 and P2 — Aftersales' (404 without it). */}
+            {/* KAN-814 part 4b: the technician's phone, P1 and P2 — Aftersales' (404 without it). His own
+                work, not a reading of the workshop: no reading right closes it (KAN-872). */}
             <Route element={<PhoneLayout />}>
               <Route element={<RequireEntitlement module="aftersales" />}>
                 <Route path="/workshop" element={<WorkshopMyDayPage />} />

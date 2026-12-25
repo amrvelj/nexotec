@@ -14,11 +14,13 @@ export const contactGroupsKey = (dealershipId: string) => ['contact-groups', dea
  * whether Nexotec keeps it active and whether this Betrieb has it on.
  * `label(code)` names any code a contact carries — switched off, withdrawn
  * or a sister Betrieb's included; `offered` are the codes a picker offers.
+ * A Verwaltung screen names the Betrieb it administers (KAN-910 criterion 18,
+ * `useAdministeredDealership`); without one it is the active Betrieb.
  */
-export function useContactGroups() {
+export function useContactGroups(administeredDealershipId?: string) {
   const { i18n, t } = useTranslation()
   const { activeDealership } = useAuth()
-  const dealershipId = activeDealership?.id ?? ''
+  const dealershipId = administeredDealershipId ?? activeDealership?.id ?? ''
   const query = useQuery({
     queryKey: contactGroupsKey(dealershipId),
     queryFn: () => api.get<ContactGroupList>(`/dealerships/${dealershipId}/contact-groups`),

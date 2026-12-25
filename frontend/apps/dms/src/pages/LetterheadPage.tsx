@@ -5,11 +5,11 @@ import { useTranslation } from 'react-i18next'
 import { useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { BrandingRead, DocumentTemplateRead, DocumentTemplateUpdate, LocationList } from '../api/types'
-import { useAuth } from '../auth/AuthContext'
 import { useCanWrite } from '../auth/useCanWrite'
 import { LetterheadPreview, type PreviewDocument } from '../components/letterhead/LetterheadPreview'
 import { LocationLetterheadSection } from '../components/letterhead/LocationLetterheadSection'
 import { TemplateLayoutSection } from '../components/letterhead/TemplateLayoutSection'
+import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 import { apiRefusalText } from '../utils/apiRefusal'
 
 const documentTemplateKey = (dealershipId: string) => ['document-template', dealershipId] as const
@@ -31,8 +31,7 @@ const brandingKey = (dealershipId: string) => ['branding', dealershipId] as cons
 export function LetterheadPage() {
   const { t } = useTranslation()
   useSetBreadcrumb([t('shell.nav.administration'), t('letterhead.title')])
-  const { activeDealership } = useAuth()
-  const dealershipId = activeDealership?.id ?? ''
+  const { dealershipId } = useAdministeredDealership()
   const queryClient = useQueryClient()
   const canWrite = useCanWrite('document_templates')
   const [document, setDocument] = useState<PreviewDocument>('offer')

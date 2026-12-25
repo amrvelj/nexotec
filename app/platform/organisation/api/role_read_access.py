@@ -1,5 +1,5 @@
 """What each role may read — Dealer Administration, per role and module, «darf lesen» and «mit
-Preisen» (KAN-872, ADR-348). The screen is PR-4; this is its API.
+Preisen» (KAN-872, ADR-348), the API of the screen «Leserechte».
 
 Nested under /dealerships/{dealership_id}: tenant from the token (`require_tenant_match`,
 404-not-403 on another Betrieb's path id; the platform tenant 404s). The dealer manager reads and
@@ -48,6 +48,7 @@ def _read(cell: service.ReadAccessCell) -> ReadAccessCellRead:
         is_partial=cell.is_partial,
         always_readable=cell.always_readable,
         is_fixed=cell.is_fixed,
+        without_prices_available=service.takes_without_prices(cell.role, cell.module),
     )
 
 

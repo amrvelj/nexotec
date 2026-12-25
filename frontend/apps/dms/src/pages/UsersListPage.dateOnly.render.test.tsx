@@ -72,7 +72,7 @@ describe('UsersListPage — validity dates keep their day west of Greenwich (KAN
       'dms.preferences.grid.administration.users.list',
       JSON.stringify({ schemaVersion: 1, sort: [], columnLayout: { order: ['name', 'validFrom', 'validTo'], hidden: [], widths: {}, pinnedLeft: [] } }),
     )
-    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })
     const grid = within(await screen.findByRole('table'))
     await grid.findByText('Anna Keller')
     expect(grid.getByText('01.11.2026')).toBeInTheDocument()

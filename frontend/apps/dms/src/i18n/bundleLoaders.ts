@@ -91,6 +91,7 @@ export const onDemandTexts: TextSource = {
     providerCaptions: 'sales',
     publishing: 'admin',
     publishingValidation: 'core',
+    readAccess: 'admin',
     recovery: 'account',
     referenceData: 'admin',
     salesDocuments: 'sales',
@@ -123,6 +124,6 @@ export const onDemandTexts: TextSource = {
     vehicleDetail: 'core',
     vehiclesList: 'core',
     workshop: 'workshop',
-    workshopAdmin: 'admin',
+    workshopAdmin: 'core',
   },
 }

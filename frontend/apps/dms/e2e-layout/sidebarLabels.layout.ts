@@ -13,7 +13,7 @@ for (const language of ['de', 'fr', 'it', 'en'] as const) {
     await serveStaffSession(page)
     // Registered after the session's: answers first.
     await page.route('**/v1/me/preferences/ui', (route) => route.fulfill({ json: { payload: { uiLanguage: language } } }))
-    await page.goto('/administration/users')
+    await page.goto('/administration/business/users')
     await expect(page.locator('html')).toHaveAttribute('lang', new RegExp(`^${language}`))
     const nexotec = page.locator('[data-nav-group-heading="nexotec"] button[aria-expanded]')
     if ((await nexotec.getAttribute('aria-expanded')) === 'false') await nexotec.click()

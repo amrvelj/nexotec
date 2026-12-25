@@ -5,7 +5,7 @@ import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { ALL_ENTITLEMENTS, installFakeBackend, status, type FakeRoute } from '../../../test/fakeBackend'
+import { ALL_ENTITLEMENTS, installFakeBackend, readableModulesOf, readerSession, status, type FakeRoute } from '../../../test/fakeBackend'
 import type { StockItemRead } from '../../../api/types'
 import { StockDetailPage } from './StockDetailPage'
 
@@ -41,15 +41,16 @@ function session(entitlements: string[]): FakeRoute {
       activeDealership: { id: 'dealership-1', legalName: 'Test Motors AG' },
       memberships: [{ id: 'dealership-1', legalName: 'Test Motors AG' }],
       entitlements,
+      readableModules: readableModulesOf(entitlements),
       writableCapabilities: [],
     }),
   }
 }
 
-function install({ entitlements = ALL_ENTITLEMENTS, offers = [OFFER, CONTRACTED_OFFER], contracts = [CONTRACT], refuse = false } = {}) {
+function install({ entitlements = ALL_ENTITLEMENTS, offers = [OFFER, CONTRACTED_OFFER], contracts = [CONTRACT], refuse = false, signedIn = session(entitlements) } = {}) {
   const page = (items: unknown[]) => ({ items, nextCursor: null, total: items.length, totalIsEstimate: false })
   return installFakeBackend([
-    session(entitlements),
+    signedIn,
     { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}$`), handler: () => ITEM },
     { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/ledger-entries$`), handler: () => ({ items: [] }) },
     {
@@ -109,7 +110,7 @@ describe('StockDetailPage — «Offerten & Verträge» (KAN-927)', () => {
     expect(screen.getByText(i18n.t('stockDetail.offersContracts.emptyState.description'))).toBeInTheDocument()
   })
 
-  it('a role that may not read sales is told so, not «failed to load»', async () => {
+  it('a role closed out since the session was read is told so, not «failed to load»', async () => {
     const user = userEvent.setup()
     install({ refuse: true })
     renderPage()
@@ -124,9 +125,30 @@ describe('StockDetailPage — «Offerten & Verträge» (KAN-927)', () => {
     // A pasted link to the tab opens the default tab instead (as Contact 360, KAN-377).
     renderPage(`/stock/${ID}?tab=offersContracts`)
 
-    await screen.findByRole('tab', { name: new RegExp(i18n.t('stockDetail.tabs.evaluation')) })
+    await screen.findByRole('tab', { name: new RegExp(i18n.t('stockDetail.tabs.wagenbuch')) })
     expect(screen.queryByRole('tab', { name: tabName() })).not.toBeInTheDocument()
     expect(screen.getByRole('tab', { name: new RegExp(i18n.t('stockDetail.tabs.details')) }).getAttribute('aria-selected')).toBe('true')
     await waitFor(() => expect(backend.callsTo(/^\/sales\//, 'GET')).toHaveLength(0))
+  })
+
+  // KAN-872: the car page reads Verkauf and Bewertungen each only for a user who reads that module.
+  it('without a right to read Verkauf the tab is not shown and Sales is asked nothing; the valuations stay', async () => {
+    const backend = install({ signedIn: readerSession({ sales: null }) })
+    renderPage(`/stock/${ID}?tab=offersContracts`)
+
+    await screen.findByRole('tab', { name: new RegExp(i18n.t('stockDetail.tabs.evaluation')) })
+    expect(screen.queryByRole('tab', { name: tabName() })).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: new RegExp(i18n.t('stockDetail.tabs.details')) }).getAttribute('aria-selected')).toBe('true')
+    expect(backend.callsTo(/^\/sales\//, 'GET')).toHaveLength(0)
+  })
+
+  it('without a right to read Bewertungen a pasted link to «Bewertung» opens the default tab and asks for none', async () => {
+    const backend = install({ signedIn: readerSession({ valuations: null }) })
+    renderPage(`/stock/${ID}?tab=evaluation`)
+
+    await screen.findByRole('tab', { name: tabName() })
+    expect(screen.queryByRole('tab', { name: new RegExp(i18n.t('stockDetail.tabs.evaluation')) })).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: new RegExp(i18n.t('stockDetail.tabs.details')) }).getAttribute('aria-selected')).toBe('true')
+    expect(backend.callsTo(/valuations/, 'GET')).toHaveLength(0)
   })
 })

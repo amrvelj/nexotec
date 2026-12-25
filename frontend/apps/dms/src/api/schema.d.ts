@@ -13623,6 +13623,8 @@ export interface components {
              * @enum {string}
              */
             type: "text" | "enum" | "number" | "money" | "date" | "datetime" | "boolean";
+            /** Withheld */
+            withheld: boolean;
         };
         /** GridFieldOption */
         GridFieldOption: {
@@ -15279,7 +15281,7 @@ export interface components {
             mfaEnrolmentRequired?: boolean;
             /**
              * Readablemodules
-             * @description The modules of the sidebar this user reads in the active dealership — the Betrieb's setting per role (KAN-872), Kontakte and Fahrzeuge always — each with whether prices are shown. The SPA hides what is not listed; the API's own gates stay the authority.
+             * @description The modules of the sidebar this user reads in the active dealership — the Betrieb's setting per role (KAN-872), Kontakte and Fahrzeuge always, never a module the dealership does not hold — each with whether prices are shown. The SPA hides what is not listed; the API's own gates stay the authority.
              */
             readableModules?: components["schemas"]["ReadableModule"][];
             user: components["schemas"]["UserRead"];
@@ -19343,6 +19345,11 @@ export interface components {
              * @description «mit Preisen»: the module's private figures are shown. Without it they arrive as null (purchase price, cost, margin, commission, discount granted, valuations; ADR-370).
              */
             withPrices: boolean;
+            /**
+             * Withoutpricesavailable
+             * @description Whether «darf lesen, ohne Preise» can be stored for this cell: only for a role that writes nothing in the module (else 422 read_without_prices_writer), never for a fixed or always readable one.
+             */
+            withoutPricesAvailable: boolean;
         };
         /** ReadAccessCellWrite */
         ReadAccessCellWrite: {
@@ -19375,6 +19382,11 @@ export interface components {
          */
         ReadableModule: {
             module: components["schemas"]["ReadModule"];
+            /**
+             * Unreadablecapabilities
+             * @description The module's permission-matrix rows this user may not read although the module is readable: a default that covers part of it (parts and the auditor read Werkstatt's orders, not its planner), or the purchase-price row of a module read without prices. The SPA hides the screens behind them.
+             */
+            unreadableCapabilities?: string[];
             /** Withprices */
             withPrices: boolean;
         };
