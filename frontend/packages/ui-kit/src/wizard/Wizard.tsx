@@ -1,7 +1,8 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Check } from "lucide-react";
-import { Button, Group } from "@mantine/core";
+import { Button, Group, Tooltip } from "@mantine/core";
 import { purple, radius, semantic, slate, spacing, typography, white } from "../tokens";
+import { VISUALLY_HIDDEN } from "../components/FieldHint";
 import { focusRefusedEntry } from "../components/refusedEntry";
 import { submitShortcut } from "../components/submitShortcut";
 import { StickyActionFooter, type ProcessNotReady } from "../components/StickyActionFooter";
@@ -48,6 +49,120 @@ const FIRST_FIELD = [
   "textarea:not([disabled])",
   "button:not([disabled])",
 ].join(", ");
+
+// The step line's fixed widths beside the names, in px; the drawing below takes the two gaps from
+// their tokens. e2e-layout/wizardStepLine.layout.ts holds the sum against the real drawing.
+const CIRCLE = 24;
+const NAME_GAP = 8; // --sp-sm, circle to name
+const LINE_MARGIN = 14; // --sp-md, each side of a joining line
+
+/** Whether every step's name fits on one line in the width the step line has. Measured on the names
+ * themselves, which stay in the page in both forms, so it holds in every language and comes back
+ * when there is room. A line not laid out (hidden, jsdom: width 0) counts as fitting. */
+function useNamesFit(lineRef: RefObject<HTMLOListElement | null>, steps: WizardStep[]): boolean {
+  const [fit, setFit] = useState(true);
+  const labels = steps.map((step) => step.label).join("\n");
+  useLayoutEffect(() => {
+    const line = lineRef.current;
+    if (!line) return;
+    const names = Array.from(line.querySelectorAll<HTMLElement>("[data-step-name]"));
+    const fixed = names.length * (CIRCLE + NAME_GAP) + (names.length - 1) * 2 * LINE_MARGIN;
+    const measure = () => {
+      const available = line.getBoundingClientRect().width;
+      const needed = names.reduce((sum, name) => sum + name.getBoundingClientRect().width, fixed);
+      setFit(available === 0 || needed <= available);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    // The names too: they change width when the app's font arrives after the first paint.
+    const observer = new ResizeObserver(measure);
+    observer.observe(line);
+    names.forEach((name) => observer.observe(name));
+    return () => observer.disconnect();
+  }, [lineRef, labels]);
+  return fit;
+}
+
+/**
+ * The numbered step header (KAN-1290; Anto, 25.12.2026). When all names fit on one line, each
+ * stands beside its circle. When they do not, the line holds the circles alone and the current
+ * step's full name stands under them, never cut; every circle then names its step in a tooltip.
+ * Assistive technology reads every name in both forms, and which step is the current one.
+ */
+function StepLine({ steps, activeIndex }: Pick<WizardProps, "steps" | "activeIndex">) {
+  const lineRef = useRef<HTMLOListElement>(null);
+  const namesFit = useNamesFit(lineRef, steps);
+  const nameStyle = { fontSize: typography.bodyStrong.size, fontWeight: typography.bodyStrong.weight };
+
+  return (
+    <div>
+      <ol ref={lineRef} data-step-line style={{ display: "flex", alignItems: "center", listStyle: "none", margin: 0, padding: 0 }}>
+        {steps.map((step, index) => {
+          const isCompleted = index < activeIndex;
+          const isActive = index === activeIndex;
+          const circleColor = isCompleted || isActive ? purple[6] : "transparent";
+          const circleBorder = isCompleted || isActive ? purple[6] : slate[3];
+          const textColor = isCompleted || isActive ? slate[9] : slate[4];
+
+          return (
+            <li
+              key={step.id}
+              aria-current={isActive ? "step" : undefined}
+              style={{ display: "flex", alignItems: "center", flex: index < steps.length - 1 ? 1 : undefined }}
+            >
+              <div style={{ position: "relative", display: "flex", alignItems: "center", gap: spacing.sm, flexShrink: 0 }}>
+                <Tooltip label={step.label} disabled={namesFit} withArrow events={{ hover: true, focus: false, touch: true }}>
+                  <div
+                    aria-hidden="true"
+                    data-step-circle
+                    style={{
+                      width: CIRCLE,
+                      height: CIRCLE,
+                      borderRadius: radius.full,
+                      border: `1.5px solid ${circleBorder}`,
+                      backgroundColor: circleColor,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexShrink: 0,
+                      fontSize: 12,
+                      fontWeight: 700,
+                      color: isCompleted || isActive ? white : slate[4],
+                    }}
+                  >
+                    {isCompleted ? <Check size={14} /> : index + 1}
+                  </div>
+                </Tooltip>
+                <span style={namesFit ? { display: "flex" } : VISUALLY_HIDDEN}>
+                  <span data-step-name style={{ ...nameStyle, display: "inline-block", color: textColor, whiteSpace: "nowrap" }}>
+                    {step.label}
+                  </span>
+                </span>
+              </div>
+              {index < steps.length - 1 && (
+                <div
+                  aria-hidden="true"
+                  style={{
+                    flex: 1,
+                    height: 1.5,
+                    backgroundColor: isCompleted ? purple[6] : slate[2],
+                    margin: `0 ${namesFit ? spacing.md : spacing.xs}`,
+                  }}
+                />
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {!namesFit && (
+        // Already read from the line above, where the step is marked as the current one.
+        <div aria-hidden="true" data-current-step-name style={{ ...nameStyle, marginTop: spacing.sm, color: slate[9], overflowWrap: "anywhere" }}>
+          {steps[activeIndex]?.label}
+        </div>
+      )}
+    </div>
+  );
+}
 
 /**
  * § UI/UX Core Principles — "Multi-step forms show a numbered step header.
@@ -99,50 +214,7 @@ export function Wizard({
     // As a process the wizard fills its column, so the bar sits at the window's bottom (ADR-378).
     <div style={{ display: "flex", flexDirection: "column", gap: spacing.xl, ...(process ? { flex: "1 1 auto" } : {}) }} onKeyDown={onKeyDown}>
       {/* KAN-1308: a form of one page has no step line. */}
-      {steps.length > 1 && <div style={{ display: "flex", alignItems: "center" }}>
-        {steps.map((step, index) => {
-          const isCompleted = index < activeIndex;
-          const isActive = index === activeIndex;
-          const circleColor = isCompleted || isActive ? purple[6] : "transparent";
-          const circleBorder = isCompleted || isActive ? purple[6] : slate[3];
-          const textColor = isCompleted || isActive ? slate[9] : slate[4];
-
-          return (
-            <div key={step.id} style={{ display: "flex", alignItems: "center", flex: index < steps.length - 1 ? 1 : undefined }}>
-              <div style={{ display: "flex", alignItems: "center", gap: spacing.sm, flexShrink: 0 }}>
-                <div
-                  aria-hidden="true"
-                  style={{
-                    width: 24,
-                    height: 24,
-                    borderRadius: radius.full,
-                    border: `1.5px solid ${circleBorder}`,
-                    backgroundColor: circleColor,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    flexShrink: 0,
-                    fontSize: 12,
-                    fontWeight: 700,
-                    color: isCompleted || isActive ? white : slate[4],
-                  }}
-                >
-                  {isCompleted ? <Check size={14} /> : index + 1}
-                </div>
-                <span style={{ fontSize: typography.bodyStrong.size, fontWeight: typography.bodyStrong.weight, color: textColor, whiteSpace: "nowrap" }}>
-                  {step.label}
-                </span>
-              </div>
-              {index < steps.length - 1 && (
-                <div
-                  aria-hidden="true"
-                  style={{ flex: 1, height: 1.5, backgroundColor: isCompleted ? purple[6] : slate[2], margin: `0 ${spacing.md}` }}
-                />
-              )}
-            </div>
-          );
-        })}
-      </div>}
+      {steps.length > 1 && <StepLine steps={steps} activeIndex={activeIndex} />}
 
       <div ref={contentRef}>{children}</div>
 
