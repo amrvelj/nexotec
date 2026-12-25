@@ -508,6 +508,10 @@ ships it (moved here from the rule files by KAN-615; the script's docstring is t
   object store as its primary branding asset (KAN-205); on production once the real object store exists.
 - `scripts/backfill_stock_item_location_labels.py` — the location's name beside a stock item's
   location id, on items written before KAN-739 (the nightly `inventory.location_labels` run once).
+- `scripts/repair_mapped_mapping_gaps.py --provider auto_i_dat` — closes every open mapping gap whose key a
+  seed has mapped since through `catalogue_admin.resolve_gap`, filling the variants and provider configurations
+  it left NULL (KAN-930/KAN-1309: fuel codes 5–8, 11, 14 and gearbox code 2, `20e812c01588`); on a database with
+  the demo provider, `scripts/seed_demo_provider_code_map.py` after it.
 - `scripts/restate_module_entitlements.py --module aftersales` — restates
   `platform.module_entitlement.granted` for every Betrieb that holds Aftersales, so a consumer that
   arrived after a Betrieb got the module still acts on it: the planner's starting sets (KAN-808,

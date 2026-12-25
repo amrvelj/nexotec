@@ -107,13 +107,16 @@ export function ReferenceDataPage() {
 
   const [query, setQuery] = useState(() => deriveReferenceView(searchParams).query)
   const [debouncedQuery] = useDebouncedValue(query, 200)
+  // KAN-1589: a cleared box applies at once — a list switch clears it, and the new list must never be narrowed,
+  // for the debounce's 200 ms, by the old list's search that the box and the URL no longer hold.
+  const appliedQuery = query ? debouncedQuery : ''
 
   const updateUrl = patchSearchParams
 
   useEffect(() => {
-    updateUrl({ q: debouncedQuery || null })
+    updateUrl({ q: appliedQuery || null })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedQuery])
+  }, [appliedQuery])
 
   const queryKey = useMemo(() => ['reference-data', list] as const, [list])
   const { data, isLoading, isError, error, refetch, isRefetching } = useQuery({
@@ -139,9 +142,9 @@ export function ReferenceDataPage() {
     setAppliedViewId(null)
   }
   const visibleRows = useMemo(() => {
-    const found = debouncedQuery ? rows.filter((r) => referenceRowMatchesQuery(r, debouncedQuery)) : rows
+    const found = appliedQuery ? rows.filter((r) => referenceRowMatchesQuery(r, appliedQuery)) : rows
     return filterReferenceValues(found, predicates, filterFields, locale)
-  }, [rows, debouncedQuery, predicates, filterFields, locale])
+  }, [rows, appliedQuery, predicates, filterFields, locale])
 
   const { mutateAsync: patchLabelAsync } = useMutation({
     mutationFn: (args: { row: ReferenceValueRead; field: LanguageField; value: string }) =>
@@ -395,7 +398,14 @@ export function ReferenceDataPage() {
               aria-label={t('referenceData.list.pickLabel')}
               data={listOptions}
               value={list}
-              onChange={(value) => value && updateUrl({ list: value, q: null })}
+              onChange={(value) => {
+                if (!value) return
+                // KAN-1589: a search is typed for one list's values, so a switch clears it in the box
+                // and in the URL together (ADR-056: the URL holds what the list shows). The filters stay:
+                // «Sprache fehlt» is useful on every list.
+                setQuery('')
+                updateUrl({ list: value, q: null })
+              }}
               searchable
               w={260}
             />
@@ -433,7 +443,7 @@ export function ReferenceDataPage() {
             onLoadMore={() => {}}
             total={gridRows.length}
             totalIsEstimate={false}
-            isFiltered={Boolean(debouncedQuery) || predicates.length > 0}
+            isFiltered={Boolean(appliedQuery) || predicates.length > 0}
             labels={{ ...labels, sortedBy }}
             toolbar={toolbar}
             headingFilters={{
