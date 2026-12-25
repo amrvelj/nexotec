@@ -869,14 +869,14 @@ def move_order_bookings_to_vehicle(
     reference_id: uuid.UUID,
     to_vehicle_id: uuid.UUID,
     vehicle_label: str | None,
-    from_vehicle_id: uuid.UUID | None = None,
+    from_vehicle_ids: Collection[uuid.UUID] | None = None,
 ) -> int:
     """KAN-862 (ADR-242 T3): a workshop order's car got its VIN — every booking of the order that
     carries the car the order left (before the VIN: the configuration, an opaque car here) now
     carries the car's record, so the same-car rule sees one car. KAN-939: only bookings carrying
-    `from_vehicle_id` move, so a later writer that re-identifies an order (a VIN correction, say)
-    moves the bookings of the car it names and no others (ADR-242 T16: the order may name a copy of
-    its configuration by then, its bookings still the original). A fact published before KAN-939
+    one of `from_vehicle_ids` move, so a later writer that re-identifies an order (KAN-935: a VIN
+    correction) moves the bookings of the cars it names and no others (ADR-242 T16: the order may name
+    a copy of its configuration by then, its bookings still the original). A fact published before KAN-939
     names no «from»; it moves every booking of the order on another car, as before. A reference,
     not a change of the booking: no version, no fact, no history (as a label refresh). Under the
     Betrieb's booking lock, as every booking write. Flushes only (a consumer's harness commits).
@@ -885,8 +885,8 @@ def move_order_bookings_to_vehicle(
     lock_bookings(db, dealership_id)
     now = utcnow()
     on_car = (
-        Booking.vehicle_id == from_vehicle_id
-        if from_vehicle_id is not None
+        Booking.vehicle_id.in_(from_vehicle_ids)
+        if from_vehicle_ids is not None
         else Booking.vehicle_id.is_not(None)
     )
     rows = list(

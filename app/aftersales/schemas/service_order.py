@@ -9,7 +9,7 @@ import uuid
 from decimal import Decimal
 from typing import Annotated
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from app.aftersales.models.order_planning import NoShowEnd, NoShowMenuRefusal, OrderBookingKind, OrderBookingStatus
 from app.aftersales.models.service_order import (
@@ -628,6 +628,49 @@ class VinEntry(CamelModel):
     shown_order_ids: list[uuid.UUID] | None = Field(default=None, max_length=200)
 
 
+class VinCorrectionOrderRead(CamelModel):
+    """KAN-935: another order «VIN korrigieren» reaches. `alwaysFollows`: it names the car the VIN was
+    entered on. The others name the car that VIN really belongs to and are held by the same stay;
+    `proposed` ones were opened for the car in the house since. The ticked ids are what `alsoOrderIds`
+    sends; an unticked order is the other car's and is told apart from this one."""
+
+    id: uuid.UUID
+    order_number: str
+    state: ServiceOrderState
+    contact_label: str
+    order_date: dt.date
+    always_follows: bool
+    proposed: bool
+
+
+class VinCorrectionRead(CamelModel):
+    """KAN-935: what the dialog «VIN korrigieren» opens with. `vin` is null and `orders` empty where no
+    VIN was entered on the order (its car has none yet, or was chosen among the vehicles)."""
+
+    vin: str | None = None
+    orders: list[VinCorrectionOrderRead]
+
+
+class VinCorrectionCreate(CamelModel):
+    """KAN-935 (ruling 234) «VIN korrigieren»: the car's right VIN (or a pre-1981 car's chassis number),
+    normalised and checked by Vehicle, and the reason, audited on every order that follows.
+    `alsoOrderIds` and `shownOrderIds` as in `VinEntry`, against `GET …/vin-correction`; `alsoOrderIds`
+    absent: the proposed ones follow."""
+
+    new_vin: str = Field(max_length=32)
+    reason: str = Field(min_length=1, max_length=500)
+    also_order_ids: list[uuid.UUID] | None = Field(default=None, max_length=200)
+    shown_order_ids: list[uuid.UUID] | None = Field(default=None, max_length=200)
+
+    @field_validator("reason")
+    @classmethod
+    def _reason_not_blank(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("reason must not be blank")
+        return stripped
+
+
 class CarBeforeVinOptionsRead(CamelModel):
     """KAN-862 (Anto, 2026-12-03): whether D2 may offer a typed car before its VIN — only where the
     Betrieb has no vehicle-data (auto-i-dat) connection; with one, the car is identified."""
@@ -800,6 +843,9 @@ class ServiceOrderRead(ServiceOrderSummary):
     # order read, never stored here.
     vehicle_plate: str | None = None
     contact_phone: str | None = None
+    # KAN-950: the car's Stammnummer, shown beside its VIN — the vehicle record's, read likewise;
+    # null when the record has none and for a car before its VIN (no record yet).
+    vehicle_stammnummer: str | None = None
     # KAN-812: the order in the planner (PL3), worked out on read.
     planning: OrderPlanningRead
     # KAN-815 (D10, check 34): every quality check, newest first; a later pass never hides an earlier fail.

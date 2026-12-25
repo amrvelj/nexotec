@@ -23,7 +23,7 @@
   composition root, `app/consumer_registry.py`; planning names no context above it) ->
   `planning.order_bookings_on_vehicle_identified` (`handle_order_vehicle_identified_message`,
   KAN-862, ADR-242 T3): the order's bookings that carry the car the order left (`fromCarId`,
-  KAN-939) move to the car's record, with its label
+  KAN-939; a corrected VIN's `formerCarIds`, KAN-935) move to the car's record, with its label
   (`services/bookings.py::move_order_bookings_to_vehicle`). Idempotent by `eventId` and by itself:
   a booking already on the record is not touched.
 
@@ -73,12 +73,15 @@ def handle_order_vehicle_identified_message(db: Session, message: OutboxMessage)
         raise ValueError(f"{message.event_type} message {message.id} has no tenant_id.")
     if not payload.get("vehicleId"):
         raise ValueError(f"{message.event_type} message {message.id} names no vehicleId.")
+    # KAN-939: the car the order left; KAN-935, a corrected VIN: every car it named before, so the
+    # bookings follow also when the fact that put them on the wrong car comes after this one. Both are
+    # absent on a fact published before KAN-939.
+    left = payload.get("formerCarIds") or ([payload["fromCarId"]] if payload.get("fromCarId") else None)
     move_order_bookings_to_vehicle(
         db,
         dealership_id=message.tenant_id,
         reference_id=message.aggregate_id,
         to_vehicle_id=uuid.UUID(payload["vehicleId"]),
         vehicle_label=payload.get("vehicleLabel"),
-        # KAN-939: the car the order left; absent on a fact published before it.
-        from_vehicle_id=uuid.UUID(payload["fromCarId"]) if payload.get("fromCarId") else None,
+        from_vehicle_ids=[uuid.UUID(car_id) for car_id in left] if left else None,
     )

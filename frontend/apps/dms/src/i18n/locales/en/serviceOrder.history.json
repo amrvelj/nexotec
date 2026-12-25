@@ -43,6 +43,7 @@
     "service_stay_payment_corrected": "Payment corrected",
     "service_order_car_left": "Car left (recorded)",
     "service_order_vin_entered": "VIN entered",
+    "service_order_vin_corrected": "VIN corrected",
     "service_order_left_stay": "Left the stay",
     "service_order_addition_opened": "Addition opened",
     "service_order_change_asked": "Change asked as an addition",
@@ -80,6 +81,8 @@
   },
   "vin": {
     "enteredOn": "VIN entered on order {{order}}",
-    "toldApart": "Another car than on order {{order}}, where the VIN was entered"
+    "toldApart": "Another car than on order {{order}}, where the VIN was entered",
+    "correctedOn": "VIN corrected on order {{order}}",
+    "toldApartOnCorrection": "Another car than on order {{order}}, where the VIN was corrected"
   }
 }

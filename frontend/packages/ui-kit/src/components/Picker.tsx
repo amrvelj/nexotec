@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Plus, Search } from "lucide-react";
-import { purple, radius, slate, spacing } from "../tokens";
+import { purple, radius, semantic, slate, spacing } from "../tokens";
 
 export interface PickerRow {
   id: string;
@@ -41,6 +41,9 @@ interface PickerBaseProps {
    * «no matches» before any search ran (KAN-920). Translated by the caller;
    * omitted by a picker over a fixed list, whose empty list is the answer. */
   promptLabel?: string;
+  /** The form says a pick is missing (KAN-950): the search field turns red and
+   * reads as invalid. The sentence saying what is missing is the caller's. */
+  error?: boolean;
   autoFocus?: boolean;
 }
 
@@ -68,6 +71,7 @@ export function Picker({
   createLabel,
   emptyLabel,
   promptLabel,
+  error = false,
   autoFocus = true,
 }: PickerProps) {
   const prompting = promptLabel != null && query.trim() === "" && rows.length === 0;
@@ -115,6 +119,7 @@ export function Picker({
           value={query}
           placeholder={placeholder}
           aria-label={inputLabel}
+          aria-invalid={error || undefined}
           onChange={(e) => onQueryChange(e.target.value)}
           onKeyDown={onKeyDown}
           style={{
@@ -122,7 +127,9 @@ export function Picker({
             boxSizing: "border-box",
             padding: `${spacing.sm} ${spacing.sm} ${spacing.sm} 34px`,
             borderRadius: radius.sm,
-            border: `1px solid ${slate[2]}`,
+            // The full red, as a Mantine field's error border: `destructive.border` is the pale
+            // edge of a red surface and does not stand out on white.
+            border: `1px solid ${error ? semantic.destructive.text : slate[2]}`,
             fontSize: 14,
           }}
         />

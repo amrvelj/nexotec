@@ -19,7 +19,7 @@ type Snapshot = Record<string, unknown> | null
 
 // Every action the order's service writes to its audit trail
 // (app/aftersales/services/service_order.py, positions.py, answers.py, stays.py, appointment.py, clocks.py,
-// clock_corrections.py, quality_checks.py, billing.py, departure.py, vin_arrival.py); another reads as `otherAction`.
+// clock_corrections.py, quality_checks.py, billing.py, departure.py, vin_arrival.py, vin_correction.py); another reads as `otherAction`.
 const KNOWN_ACTIONS = new Set([
   'service_order_created',
   'service_order_cancelled',
@@ -75,6 +75,8 @@ const KNOWN_ACTIONS = new Set([
   // KAN-862 (vin_arrival.py): the VIN entered; an order joined or left a stay when it was entered on another.
   'service_order_vin_entered',
   'service_order_left_stay',
+  // KAN-935 (vin_correction.py): the VIN corrected.
+  'service_order_vin_corrected',
 ])
 
 /** KAN-816: the time to bill chosen or reopened (its choice and minutes), the cost ceiling and the
@@ -164,7 +166,11 @@ function planningLines(t: Translate, entry: ServiceOrderHistoryEntryRead): strin
   }
   // KAN-862: the other order the VIN was entered on, as data (`vinEnteredOn`, `toldApartFrom`).
   if (typeof after.vinEnteredOn === 'string') lines.push(t('serviceOrder.history.vin.enteredOn', { order: after.vinEnteredOn }))
-  if (typeof after.toldApartFrom === 'string') lines.push(t('serviceOrder.history.vin.toldApart', { order: after.toldApartFrom }))
+  // KAN-935: the one its VIN was corrected on (`vinCorrectedOn`, beside `toldApartFrom` too).
+  const corrected = typeof after.vinCorrectedOn === 'string'
+  if (typeof after.toldApartFrom === 'string') {
+    lines.push(t(`serviceOrder.history.vin.${corrected ? 'toldApartOnCorrection' : 'toldApart'}`, { order: after.toldApartFrom }))
+  } else if (corrected) lines.push(t('serviceOrder.history.vin.correctedOn', { order: after.vinCorrectedOn }))
   if (entry.action === 'service_order_quality_checked') {
     const result = t(after.passed === true ? 'serviceOrder.qualityCheck.passed' : 'serviceOrder.qualityCheck.failed')
     lines.push(typeof after.note === 'string' && after.note !== '' ? `${result}: ${after.note}` : result)
@@ -181,7 +187,7 @@ function planningLines(t: Translate, entry: ServiceOrderHistoryEntryRead): strin
 }
 
 // The fields a change shows as before → after, in this order; ids and copies of them stay out.
-const SHOWN_FIELDS = ['contactLabel', 'invoiceRecipientLabel', 'driverLabel', 'advisorLabel', 'state', 'name', 'answerState', 'text', 'time', 'unitPrice', 'rateSource'] as const
+const SHOWN_FIELDS = ['contactLabel', 'invoiceRecipientLabel', 'driverLabel', 'vehicleLabel', 'advisorLabel', 'state', 'name', 'answerState', 'text', 'time', 'unitPrice', 'rateSource'] as const
 
 function value(t: Translate, field: (typeof SHOWN_FIELDS)[number], snapshot: Snapshot): string {
   const raw = snapshot?.[field]

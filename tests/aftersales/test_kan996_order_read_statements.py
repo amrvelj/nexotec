@@ -27,7 +27,8 @@ from tests.aftersales.service_order_support import (
 # KAN-872: the Betrieb's read setting, asked once by the module gate (ADR-348).
 # KAN-1334 adds two to the order's read on every road: the car's plate (vehicle's register, or a car
 # before its VIN its configuration's) and the customer's phone to call (contact's phones) — each once.
-CEILING = 23
+# KAN-950 adds one to the order's read on every road: the Stammnummer of the car's record.
+CEILING = 24
 
 
 def _order(client, db, *, jobs: int, positions: int):

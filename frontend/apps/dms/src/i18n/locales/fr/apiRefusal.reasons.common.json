@@ -31,5 +31,7 @@
   "outbox_drain_not_in_production": "En production, le worker distribue lui-même les événements.",
   "own_mailbox_in_error": "Votre propre boîte ne peut pas envoyer pour le moment. Reconnectez-la sous « Ma boîte ».",
   "setup_checklist_item_missing": "Un point de la mise en service manque : « {{item}} ». Réglez-le dans Administration › Mise en service.",
-  "field_withheld": "Ce champ est affiché sans prix ; il ne permet ni de trier ni de filtrer."
+  "field_withheld": "Ce champ est affiché sans prix ; il ne permet ni de trier ni de filtrer.",
+  "vin_already_in_stock": "Ce VIN est déjà en stock sous {{stockNumber}}.",
+  "vin_unchanged": "C'est déjà le VIN de ce véhicule."
 }

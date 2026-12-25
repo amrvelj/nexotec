@@ -1,0 +1,21 @@
+{
+  "open": "Correggi il VIN",
+  "title": "Correggi il VIN",
+  "submit": "Correggi il VIN",
+  "carNotHere": "Il VIN si corregge finché il veicolo è in officina.",
+  "body": "L'ordine, la permanenza, gli appuntamenti nel planner e i chilometraggi passano al veicolo con il nuovo VIN. Il veicolo con il VIN attuale conserva ciò che gli appartiene.",
+  "current": "VIN attuale:",
+  "newVin": "Nuovo VIN",
+  "missing": "Indichi il nuovo VIN.",
+  "reason": "Motivo",
+  "reasonMissing": "Indichi un motivo.",
+  "failed": "Non è stato possibile correggere il VIN.",
+  "orders": {
+    "loading": "Caricamento degli ordini",
+    "loadError": "Non è stato possibile caricare gli altri ordini di questo veicolo.",
+    "follow": "Questi ordini seguono",
+    "choose": "Altri ordini nella stessa permanenza",
+    "chooseHint": "Spunti ciò che appartiene al veicolo in officina. Un ordine non spuntato appartiene al veicolo con il VIN attuale.",
+    "apart": "Resta al veicolo con il VIN attuale e viene separato da questo ordine."
+  }
+}

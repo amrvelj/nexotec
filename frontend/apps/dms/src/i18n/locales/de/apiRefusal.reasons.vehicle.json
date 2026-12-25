@@ -41,7 +41,9 @@
   "configuration_build_not_permitted": "Ihre Rolle erfasst nur Konfigurationen eines Gebrauchtwagens, wie er ist (Modus «Erfassen»).",
   "configuration_held_by_another_host": "Diese Konfiguration gehört zu einem Lagerfahrzeug, einem Geschäft oder einer Bewertung; Ihre Rolle ändert sie nicht.",
   "configuration_vin_through_workshop": "Dieses Fahrzeug steht ohne VIN in der Werkstatt; die VIN wird am Werkstattauftrag eingetragen.",
-  "configuration_plate_required": "Ein Fahrzeug ohne VIN wird in der Werkstatt über sein Kontrollschild geführt; das Schild kann nicht geleert werden.",
+  "configuration_vin_corrected_in_workshop": "Die VIN dieses Fahrzeugs wurde auf einem Werkstattauftrag eingetragen. Korrigiert wird sie dort mit «VIN korrigieren», solange das Fahrzeug im Haus und keiner seiner Aufträge rechnungsbereit ist.",
+  "configuration_vin_correction_unfinished": "Auf diesem Fahrzeug wurde schon die VIN {{vin}} eingetragen, ohne dass seine Aufträge gefolgt sind. Geben Sie zuerst diese VIN nochmals ein.",
+  "configuration_plate_required": "Die Werkstatt führt dieses Fahrzeug über sein Kontrollschild; das Schild kann nicht geleert werden.",
   "vin_invalid": "Eine VIN hat 17 Buchstaben und Ziffern, ohne I, O und Q; ein Fahrzeug mit erster Inverkehrsetzung vor 1981 kann eine Fahrgestellnummer aus 1 bis 17 Buchstaben und Ziffern haben.",
   "no_best_match": "Für diesen Typenschein und Neupreis wurde keine Übereinstimmung gefunden."
 }

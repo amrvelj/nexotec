@@ -469,6 +469,9 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
               inputLabel={t('serviceOrders.create.searchLabel')}
               placeholder={t('serviceOrders.create.searchPlaceholder')}
               emptyLabel={q ? t('serviceOrders.create.noMatches') : t('serviceOrders.create.typeToSearch')}
+              // KAN-950: shown only while car and ordering party are both missing; what is missing is
+              // said once, in the alert below.
+              error={missing}
               onCreateNew={() => setVehicleCreateOpen(true)}
               createLabel={t('serviceOrders.create.createVehicle')}
             />

@@ -92,6 +92,7 @@ from app.platform.public import (
 )
 from app.vehicle.public import (
     configuration_has_record,
+    configuration_names_another_record,
     configuration_reference_check,
     configuration_untaken,
     vehicle_is_merged,
@@ -209,10 +210,32 @@ def _vin_entered_but_not_followed(model: type[ServiceOrder] | type[ServiceStay])
     )
 
 
+def _vin_corrected_but_not_followed(model: type[ServiceOrder] | type[ServiceStay]) -> StateCheck:
+    """KAN-935 (ruling 234): the row names one car's record and its configuration, untouched for the
+    outbox grace or longer, is linked to another — «VIN korrigieren» ran its Vehicle half, the
+    workshop's failed, and Vehicle's could not be taken back. Entering the corrected VIN again
+    finishes it. Monitors, never repairs."""
+
+    return StateCheck(
+        label=f"{model.__tablename__} names another car than its configuration",
+        source_model=model,
+        source_row_id_column=model.id,
+        where=lambda: model.vehicle_id.is_not(None)
+        & configuration_names_another_record(
+            model.vehicle_configuration_id,
+            model.vehicle_id,
+            correlate=model,
+            unchanged_since=utcnow() - _OUTBOX_LAG_GRACE,
+        ),
+    )
+
+
 CHECKS: list[ReferenceCheck | StateCheck] = [
     _names_an_untaken_configuration(),
     _vin_entered_but_not_followed(ServiceOrder),
     _vin_entered_but_not_followed(ServiceStay),
+    _vin_corrected_but_not_followed(ServiceOrder),
+    _vin_corrected_but_not_followed(ServiceStay),
     *(
         dealership_reference_check(
             label=f"{model.__tablename__}.tenant_id -> dealership.id",

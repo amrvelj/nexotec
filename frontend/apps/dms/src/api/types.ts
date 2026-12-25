@@ -680,6 +680,10 @@ export type ArrivalCreate = Schemas['ArrivalCreate']
 // KAN-862 PR-3b — «VIN eintragen»: the entry and the car's other orders before its VIN
 export type VinEntry = Schemas['VinEntry']
 export type VinOtherOrderRead = Schemas['VinOtherOrderRead']
+// KAN-935 — «VIN korrigieren»: the VIN the car carries, the orders the correction reaches, and the correction
+export type VinCorrectionCreate = Schemas['VinCorrectionCreate']
+export type VinCorrectionOrderRead = Schemas['VinCorrectionOrderRead']
+export type VinCorrectionRead = Schemas['VinCorrectionRead']
 export type HandoverCreate = Schemas['HandoverCreate']
 // KAN-1005 — the payment recorded at the handover (ruling 210, check 52)
 export type PaymentMethod = Schemas['PaymentMethod']

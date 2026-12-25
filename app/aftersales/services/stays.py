@@ -91,6 +91,9 @@ def stay_payload(stay: ServiceStay) -> dict:
         "departureKind": stay.departure_kind.value if stay.departure_kind else None,
         "departureMileage": stay.departure_mileage,
         "departedBy": str(stay.departed_by) if stay.departed_by else None,
+        # KAN-935: the record the car's VIN was typed for wrongly — set on `vehicle_identified` when the
+        # VIN is corrected, so Vehicle moves the stay's mileages off it.
+        "correctedFromVehicleId": None,
     }
 
 
