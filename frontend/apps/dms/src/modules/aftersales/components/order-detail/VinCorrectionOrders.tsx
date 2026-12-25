@@ -5,8 +5,9 @@ import { VinOrderLine, VinOrdersLoadError } from './VinOtherOrders'
 
 /**
  * KAN-935: the other orders «VIN korrigieren» reaches. Those naming the car the VIN was entered on move
- * with it, said without a choice; a further order of the same stay is ticked by the desk — unticked, it is
- * the car's with the current VIN and the two are told apart. Nothing is shown when there is no other order.
+ * with it, said without a choice; a further order with the current VIN, of this stay or of an earlier visit,
+ * is ticked by the desk — unticked, it is the car's with that VIN and the two are told apart. Nothing is
+ * shown when there is no other order.
  */
 export function VinCorrectionOrders({
   orders,

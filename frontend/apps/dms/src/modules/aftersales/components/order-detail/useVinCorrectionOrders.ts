@@ -5,8 +5,9 @@ import type { ServiceOrderRead, VinCorrectionRead } from '../../../../api/types'
 
 /**
  * KAN-935: what «VIN korrigieren» reaches — the VIN the car carries now and the other orders. An order
- * that names the car the VIN was entered on always follows; of the further ones its stay holds, the desk
- * says which are this car's, starting from the server's proposal. `following` and `shown` are what the
+ * that names the car the VIN was entered on always follows; of the further ones its stays held, the desk
+ * says which are this car's, starting from the server's proposal — orders naming one other typed car
+ * (`vehicleConfigurationId`) together, as the server takes them. `following` and `shown` are what the
  * dialog sends (`alsoOrderIds`, `shownOrderIds`: the server refuses any other list, ADR-242 T22) and are
  * null until the list is there and while a read failed — read as `useVinOtherOrders` reads its own.
  */
@@ -36,8 +37,12 @@ export function useVinCorrectionOrders(order: ServiceOrderRead, enabled: boolean
   const toggle = (id: string) =>
     setTurned((before) => {
       const next = new Set(before)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
+      const car = listed?.orders.find((o) => o.id === id)?.vehicleConfigurationId
+      const together = car ? listed.orders.filter((o) => o.vehicleConfigurationId === car).map((o) => o.id) : [id]
+      for (const each of together) {
+        if (next.has(each)) next.delete(each)
+        else next.add(each)
+      }
       return next
     })
   const reread = () => {

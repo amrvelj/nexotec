@@ -91,12 +91,13 @@ export function VinCorrectionDialog({
         ...idempotency.headers([path, body]),
       })
       idempotency.renew()
-      // Both records, the configuration and the orders that followed changed too: read again where shown.
+      // Both records, the configurations and the orders that followed changed too: read again where shown.
       for (const vehicleId of [order.vehicleId, updated.vehicleId]) {
         if (vehicleId) void queryClient.invalidateQueries({ queryKey: ['vehicle-mdm', vehicleId] })
       }
-      if (order.vehicleConfigurationId) {
-        void queryClient.invalidateQueries({ queryKey: ['configuration', order.vehicleConfigurationId] })
+      const typedCars = [order, ...(orders.query.data?.orders ?? [])].map((each) => each.vehicleConfigurationId)
+      for (const configurationId of new Set(typedCars)) {
+        if (configurationId) void queryClient.invalidateQueries({ queryKey: ['configuration', configurationId] })
       }
       for (const id of orders.shown) void queryClient.invalidateQueries({ queryKey: ['service-order', id] })
       onSaved(updated)

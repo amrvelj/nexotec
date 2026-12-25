@@ -24346,9 +24346,11 @@ export interface components {
         /**
          * VinCorrectionOrderRead
          * @description KAN-935: another order «VIN korrigieren» reaches. `alwaysFollows`: it names the car the VIN was
-         *     entered on. The others name the car that VIN really belongs to and are held by the same stay;
-         *     `proposed` ones were opened for the car in the house since. The ticked ids are what `alsoOrderIds`
-         *     sends; an unticked order is the other car's and is told apart from this one.
+         *     entered on. The others name the car that VIN really belongs to, and are held by the running stay or
+         *     by a past visit of this car; `proposed` ones were opened for this car since. The ticked ids are what
+         *     `alsoOrderIds` sends; an unticked order is the other car's and is told apart from this one. Orders
+         *     with the same `vehicleConfigurationId` name one car: ticked together or not at all (409
+         *     `service_order_vin_correction_orders_together`).
          */
         VinCorrectionOrderRead: {
             /** Alwaysfollows */
@@ -24370,6 +24372,8 @@ export interface components {
             /** Proposed */
             proposed: boolean;
             state: components["schemas"]["ServiceOrderState"];
+            /** Vehicleconfigurationid */
+            vehicleConfigurationId?: string | null;
         };
         /**
          * VinCorrectionRead

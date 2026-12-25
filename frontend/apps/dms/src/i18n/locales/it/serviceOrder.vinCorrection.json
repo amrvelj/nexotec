@@ -14,7 +14,7 @@
     "loading": "Caricamento degli ordini",
     "loadError": "Non è stato possibile caricare gli altri ordini di questo veicolo.",
     "follow": "Questi ordini seguono",
-    "choose": "Altri ordini nella stessa permanenza",
+    "choose": "Altri ordini con il VIN attuale",
     "chooseHint": "Spunti ciò che appartiene al veicolo con il nuovo VIN. Un ordine non spuntato appartiene al veicolo con il VIN attuale.",
     "apart": "Resta al veicolo con il VIN attuale e viene separato da questo ordine."
   }

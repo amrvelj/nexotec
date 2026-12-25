@@ -604,6 +604,7 @@ const REASON_KEYS: Record<string, string> = {
       'service_order_vin_correction_no_vin',
       'service_order_vin_not_entered_here',
       'service_order_vin_correction_car_not_here',
+      'service_order_vin_correction_orders_together',
       'service_order_vin_correction_ready_for_billing',
       // KAN-814 — the technician's clock and «done» on a position.
       'service_order_clock_car_not_here',

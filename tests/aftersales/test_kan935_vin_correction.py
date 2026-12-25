@@ -24,7 +24,11 @@ from app.core.outbox_model import OutboxMessage
 from app.core.reconciliation import StateCheck, find_rows_in_state
 from app.planning.consumers import handle_order_vehicle_identified_message
 from app.planning.models.booking import Booking
-from app.vehicle.consumers import handle_stay_arrived_message, handle_stay_vehicle_identified_message
+from app.vehicle.consumers import (
+    handle_stay_arrived_message,
+    handle_stay_departed_message,
+    handle_stay_vehicle_identified_message,
+)
 from app.vehicle.models.configuration import VehicleConfiguration
 from app.vehicle.models.vehicle_history import VehicleOdometerReading
 from app.vehicle.models.vehicle_mdm import VehicleMdm
@@ -91,6 +95,7 @@ def _facts(db_session, *aggregate_ids) -> list[OutboxMessage]:
 
 _STAY_HANDLERS = {
     "aftersales.service_stay.arrived": handle_stay_arrived_message,
+    "aftersales.service_stay.departed": handle_stay_departed_message,
     "aftersales.service_stay.vehicle_identified": handle_stay_vehicle_identified_message,
 }
 
@@ -634,63 +639,29 @@ def test_halves_that_came_apart_are_reported_and_the_same_vin_finishes_them(clie
     assert _came_apart(db_session) == set()
 
 
-def test_a_past_visit_left_with_the_other_car_is_no_alarm(client, db_session, betrieb):
-    """A past stay that also held an order that does not move stays as it was (`_move_stays`): that is
-    how the correction ends it, not a half that came apart, and nobody could finish it."""
-
-    order = _wrongly_entered(client, db_session, betrieb)
-    second = _order_for(client, db_session, betrieb, order["vehicleId"])
-    past_id = uuid.UUID(order["stay"]["id"])
-
-    def state(value: ServiceOrderState, *rows: dict) -> None:
-        db_session.execute(update(ServiceOrder).where(ServiceOrder.id.in_([uuid.UUID(row["id"]) for row in rows]))
-                           .values(state=value))
-        db_session.commit()
-
-    state(ServiceOrderState.READY_FOR_BILLING, order, second)
-    _ok(client.post(
-        f"/v1/service-orders/{order['id']}/handover",
-        json={"takenBy": "other", "takenByName": "Lisa", "keyHandedOver": True, "mileage": 42_100},
-        headers=headers(betrieb, if_match=_read(client, betrieb, order)["version"]),
-    ), 201)
-    state(ServiceOrderState.ACCEPTED, order)  # «Rechnungsbereit» taken back, and the car returns on it
-    order = _arrive(client, betrieb, _read(client, betrieb, order))
-
-    corrected = _ok(_correct(client, betrieb, order, unique_vin()))
-
-    db_session.execute(
-        update(VehicleConfiguration).where(VehicleConfiguration.id == uuid.UUID(order["vehicleConfigurationId"]))
-        .values(updated_at=utcnow() - dt.timedelta(hours=2))
-    )
-    db_session.commit()
-    past = db_session.get(ServiceStay, past_id, populate_existing=True)
-    assert past.departed_at is not None
-    assert str(past.vehicle_id) == order["vehicleId"] != corrected["vehicleId"]
-    assert _came_apart(db_session) == set()
+def _entry_lock_is_free(engine, order: dict) -> bool:
+    digest = hashlib.sha256(f"aftersales.vin_entry:{order['vehicleConfigurationId']}".encode()).digest()
+    with engine.connect() as other:
+        got = other.execute(
+            text("SELECT pg_try_advisory_xact_lock(:k)"), {"k": int.from_bytes(digest[:8], "big", signed=True)}
+        ).scalar_one()
+        other.rollback()
+    return bool(got)
 
 
 def test_the_correction_holds_the_entrys_lock_while_vehicle_works(client, db_session, betrieb, engine, monkeypatch):
     """KAN-938: one entry or correction per car at a time."""
 
     order = _wrongly_entered(client, db_session, betrieb)
-    digest = hashlib.sha256(f"aftersales.vin_entry:{order['vehicleConfigurationId']}".encode()).digest()
-    key = int.from_bytes(digest[:8], "big", signed=True)
-
-    def free() -> bool:
-        with engine.connect() as other:
-            got = other.execute(text("SELECT pg_try_advisory_xact_lock(:k)"), {"k": key}).scalar_one()
-            other.rollback()
-        return bool(got)
-
     seen: list[bool] = []
     real, real_stays = vin_correction.correct_record_configuration_vin, vin_correction._move_stays
 
     def watched(db, **kwargs):
-        seen.append(free())
+        seen.append(_entry_lock_is_free(engine, order))
         return real(db, **kwargs)
 
     def watched_stays(db, **kwargs):
-        seen.append(free())
+        seen.append(_entry_lock_is_free(engine, order))
         return real_stays(db, **kwargs)
 
     monkeypatch.setattr(vin_correction, "correct_record_configuration_vin", watched)
@@ -698,7 +669,7 @@ def test_the_correction_holds_the_entrys_lock_while_vehicle_works(client, db_ses
     _directly(db_session, betrieb, order, unique_vin())
 
     assert seen == [False, False]
-    assert free() is True
+    assert _entry_lock_is_free(engine, order)
 
 
 def test_a_version_that_moved_while_vehicle_worked_is_refused_and_taken_back(
