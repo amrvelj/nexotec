@@ -18133,7 +18133,7 @@ export interface components {
         };
         /**
          * PlateSource
-         * @description Where an assignment of the register comes from (KAN-942, ADR-NEW-942).
+         * @description Where an assignment of the register comes from (KAN-942).
          * @enum {string}
          */
         PlateSource: "register" | "workshop_before_vin";

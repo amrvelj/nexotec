@@ -40,12 +40,14 @@ from app.vehicle.models.vehicle_mdm import VehicleMdm
 
 
 class PlateSource(enum.StrEnum):
-    """Where an assignment of the register comes from (KAN-942, ADR-NEW-942)."""
+    """Where an assignment of the register comes from (KAN-942)."""
 
-    # Recorded on purpose: Vehicle 360's «Kontrollschild erfassen», Sales' «Rechnung anfordern».
+    # Recorded on a car that has its record: Vehicle 360's «Kontrollschild erfassen», Sales' «Rechnung
+    # anfordern», and the workshop's «Neuer Auftrag» («Nein, neues Fahrzeug» or «Wechselschild»,
+    # `services/order_plate.py`; ADR-NEW-942), where the desk named both cars before it answered.
     REGISTER = "register"
     # «Werkstatt, vor der VIN» (Anto, 2026-12-15): the plate the workshop's desk typed for a car
-    # before its VIN, recorded unverified when the VIN gave the car its record.
+    # before its VIN, recorded unverified when the VIN gave the car its record. Nothing else takes it.
     WORKSHOP_BEFORE_VIN = "workshop_before_vin"
 
 

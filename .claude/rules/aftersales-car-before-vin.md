@@ -89,15 +89,15 @@ Last verified against main@e3ef324 (2026-12-21). -->
   earlier entry wrote the VIN and did not finish: no order can be told apart then), `…_car_changed`, `service_order_frozen`;
   reconciliation reports a row still before its VIN whose configuration has had its record for the outbox grace.
 - **Its plate enters the register with the VIN** (ADR-NEW-942; `vehicle/services/workshop_plate.py`), in Vehicle's half,
-  source `workshop_before_vin`. On another car of the group: 409 `plate_current_on_other_vehicle` before anything is
-  written; the desk answers (`PlateQuestion`): «Ja, dieses Fahrzeug» = that car's VIN, «Nein, neues Fahrzeug» =
+  source `workshop_before_vin` (typed, unverified; nothing else takes it); it stays there when the workshop's half is
+  refused. On another car of the group: 409 `plate_current_on_other_vehicle` before anything is written; the desk answers (`PlateQuestion`): «Ja, dieses Fahrzeug» = that car's VIN, «Nein, neues Fahrzeug» =
   `plateMoveFrom`, «Wechselschild» = `plateWechselschildWith`. No Swiss plate: not recorded, the VIN goes in.
 - **The same question in D2, before the order is saved** (ADR-NEW-942; `useKnownCars`, `GET /service-orders/known-cars?plate=`):
   at the car the search found by its plate and under «Kontrollschild». `POST /service-orders` with `plateMoveFrom` /
   `plateWechselschildWith`; a car before its VIN whose plate is on another car is 409 without an answer. The order states it
   (`aftersales.service_order.plate_answered`, `plateAnswer`: assignments, never the plate) and `vehicle.plate_on_order_answered`
-  writes the register: a car with its record takes the plate, one before its VIN ends the other's, and a Wechselschild waits
-  on the configuration (`plate_shared_with_id`) for the VIN, which then asks nothing.
+  writes the register: a car with its record takes the plate (source `register`), one before its VIN ends the other's, and a
+  Wechselschild waits on the configuration (`plate_shared_with_id`) for the VIN, which then asks nothing.
 - **The screens** (PR-3b): D3 «Übersicht» offers «VIN eintragen» beside «VIN fehlt» (`VinEntryDialog`), and D14 «Fahrzeug
   ist da» an optional VIN field (`ArrivalDialog`); both list the car's other orders before its VIN, each ticked
   (`GET /service-orders/{id}/vin/other-orders` = `vin_arrival.other_orders_before_vin`, the very list `alsoOrderIds` is

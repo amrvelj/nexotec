@@ -173,7 +173,8 @@ class VehiclePlateRead(CamelModel):
     is_interchangeable: bool
     plate_group_id: uuid.UUID | None
     # KAN-942: `workshop_before_vin` is «Werkstatt, vor der VIN», typed by the workshop's desk and
-    # recorded unverified when the VIN gave the car its record; `register` was recorded on purpose.
+    # recorded unverified when the VIN gave the car its record; `register` was recorded
+    # on a car with its record, «Neuer Auftrag»'s answer included.
     source: PlateSource
     # KAN-467: «beenden» takes If-Match on the assignment.
     version: int

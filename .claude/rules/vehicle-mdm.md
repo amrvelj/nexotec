@@ -82,9 +82,10 @@ the invariants. Last verified against main@e3ef324 (2026-12-21). -->
   (`is_chassis_number`). `scripts/repair_configuration_vins.py` (dry run unless `--commit`) cleans
   VINs stored before the rule, once per environment; a pre-1981 car's number stored in another
   spelling is normalised when that gives the one spelling, else kept and listed for a hand correction
-  (KAN-748). A valuation's stored VIN is never edited.
+  (Anto, KAN-748 option A). A valuation's stored VIN is never edited.
 - **A licence plate is never an identifier** — Wechselschild, reassignment, cantonal changes.
-  `vehicle_plate` is a child table with validity dates; an ambiguous lookup shows a picker, never guesses.
+  `vehicle_plate` is a child table with validity dates and a `plate_group_id`; an ambiguous lookup
+  shows a picker, never guesses.
 - Vehicle identity is global; everything licensed about it is not (`vehicle-gateway.md`).
 - **The shared identity lookup carries master data for every dealer** (ADR-043, ADR-112, ADR-075):
   `GET /v1/vehicle-mdm/lookup` answers `catalogueVariantId`, `listPrice` and `specification` for a
@@ -105,12 +106,11 @@ the invariants. Last verified against main@e3ef324 (2026-12-21). -->
   lock. Rows are never deleted — «beenden» ends one under If-Match.
 - A sold car's plate is entered at Sales' «Rechnung anfordern», checked by
   `vehicle.public.check_plate_handover` and recorded by the consumer
-  `vehicle.plate_on_invoice_requested`; a refusal there is raised: retried, then dead-lettered.
-- `source` (ADR-NEW-942): `register`, or `workshop_before_vin` (typed by the workshop, unverified,
-  recorded with the VIN). It and «Neuer Auftrag» (`order_plate.py`): `aftersales-car-before-vin.md`.
-- Audit rows of a plate write and its facts `vehicle.vehicle_plate.recorded` / `.ended` carry validity,
-  **never the plate value**. Every write
-  service in `app/vehicle/services` has a production caller
+  `vehicle.plate_on_invoice_requested`; a refusal there is raised: retried, then dead-lettered. The
+  incumbent-DMS import (FR-V-08) is not built.
+- `source` (`register`, `workshop_before_vin`) and «Neuer Auftrag»: `aftersales-car-before-vin.md`.
+- Audit rows of a plate write carry validity and plate group, its facts `vehicle.vehicle_plate.recorded` /
+  `.ended` car and validity: **never the plate value**. Every write service in `app/vehicle/services` has a production caller
   (`test_vehicle_write_services_have_a_caller.py`).
 
 ## A bought stock car's record learns the car (KAN-949)
@@ -132,7 +132,7 @@ the invariants. Last verified against main@e3ef324 (2026-12-21). -->
   caller's group (`test_the_plate_table_is_read_only_in_plate_py`; its named exceptions, the FR-V-12
   merge's re-pointing and reconciliation, hand out no plate); the plate routes read through it
   (`test_plate_lookup_is_not_enumerable.py::test_every_plate_read_route_reads_through_plate_py`).
-  The Vehicles grid shows each car's current plate (KAN-1168): `plate.current_plate_column`, a correlated expression,
+  The Vehicles grid shows each car's current plate (Anto, 2026-12-15, KAN-1168): `plate.current_plate_column`, a correlated expression,
   and its filter's `current_plate_candidates` - never the register listed alone.
   Other contexts read a car's current plate through `vehicle.public.current_plates` (plain values,
   the caller's group): the workshop for every order's car and its name (`car_names.py`), the billing package (`current_plate_for_billing_package`), and

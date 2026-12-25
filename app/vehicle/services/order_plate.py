@@ -15,6 +15,10 @@ neues Fahrzeug» or «Wechselschild». The last two change the register, which i
 | has its record | the plate moves to it, source `register` | the pair is formed |
 | before its VIN | the other car's assignment ends; the VIN records the plate here | kept on the configuration (`plate_shared_with_id`) until the VIN |
 
+`register` on purpose: «Werkstatt, vor der VIN» marks a plate typed for a car nobody had identified yet;
+here the car has its record and the desk answered about both cars. The assignment names its Betrieb, and
+its audit row who answered.
+
 No plate value travels in the fact (ADR-039): the assignments name it.
 """
 

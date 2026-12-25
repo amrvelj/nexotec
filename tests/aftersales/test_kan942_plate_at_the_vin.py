@@ -9,11 +9,12 @@ import datetime as dt
 import uuid
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.aftersales.consumers import PLATE_CONSUMERS, handle_plate_fact_message
 from app.aftersales.models.service_order import ServiceOrder
 from app.aftersales.models.service_stay import ServiceStay
+from app.aftersales.services import vin_arrival
 from app.aftersales.services.order_references import refresh_order_labels
 from app.core.consumer import consume_once
 from app.core.outbox_model import OutboxMessage
@@ -133,6 +134,58 @@ def test_no_a_new_car_takes_the_plate_and_the_other_car_is_renamed(client, db_se
     assert (entered["vehicleLabel"], entered["vehiclePlate"]) == (f"{PLATE} · Volkswagen Golf", PLATE)
     _deliver_plate_facts(db_session)
     assert _read(client, betrieb, known)["vehicleLabel"] == known_vin  # the car lost its plate
+
+
+@pytest.mark.parametrize("told_apart", [False, True])
+def test_an_order_changed_meanwhile_leaves_the_plate_moved_and_the_vin_again_asks_nothing(
+    client, db_session, betrieb, monkeypatch, told_apart
+):
+    """The register's half stands on its own (ADR-NEW-942): the desk said which car carries the plate, and
+    that holds although the workshop's half was refused — with the VIN on a copy, discarded again, too."""
+
+    order = _before_vin(client, db_session, betrieb)
+    also = {}
+    if told_apart:
+        contact = make_contact(db_session, betrieb)
+        body = {"vehicleConfigurationId": order["vehicleConfigurationId"]}
+        _ok(create_order(client, betrieb, contact.id, None, **body), 201)
+        also = {"alsoOrderIds": []}
+    held = _held(db_session, betrieb)
+    vin = unique_vin()
+    real = vin_arrival.assign_vin_to_record_configuration
+
+    def meanwhile(db, **kwargs):
+        assigned = real(db, **kwargs)
+        # Another desk saves the order between the two halves.
+        db.execute(
+            update(ServiceOrder).where(ServiceOrder.id == uuid.UUID(order["id"])).values(version=ServiceOrder.version + 1)
+        )
+        db.commit()
+        return assigned
+
+    monkeypatch.setattr(vin_arrival, "assign_vin_to_record_configuration", meanwhile)
+    refused = _post(client, betrieb, order, "vin", vin=vin, **also,
+                    plateMoveFrom=[{"plateId": str(held.id), "version": held.version}])
+    monkeypatch.undo()
+
+    assert refused.status_code == 409, refused.text
+    order = _read(client, betrieb, order)
+    assert order["vinMissing"] is True
+    db_session.expire_all()
+    record = db_session.scalars(select(VehicleMdm).where(VehicleMdm.vin == vin)).one()
+    yesterday = swiss_today() - dt.timedelta(days=1)
+
+    def register():
+        db_session.expire_all()
+        rows = db_session.scalars(select(VehiclePlate).where(VehiclePlate.group_id == betrieb.group_id))
+        return {(row.vehicle_id, row.valid_to) for row in rows}
+
+    assert register() == {(held.vehicle_id, yesterday), (record.id, None)}
+
+    entered = _ok(_post(client, betrieb, order, "vin", vin=vin, **also))
+
+    assert (entered["vehicleId"], entered["vehiclePlate"]) == (str(record.id), PLATE)
+    assert register() == {(held.vehicle_id, yesterday), (record.id, None)}
 
 
 def test_a_wechselschild_names_both_cars(client, db_session, betrieb):

@@ -9,7 +9,9 @@ Aftersales service function, `enter_vin`, in two halves (ADR-047, rule 12):
    car's record, links the configuration to it and records the car's plate in the group's register
    (KAN-942). It is idempotent: a retry writes nothing and
    answers the same record, so no compensation is needed — a second half that failed is simply
-   run again.
+   run again. The plate it moved stays moved, on purpose (ADR-NEW-942): the desk said which car
+   carries it, and that holds whatever became of the order. Entered again, the VIN finds the plate
+   on its record and asks nothing.
 2. **Aftersales' half**, one transaction: the order, and the other orders of this Betrieb naming
    that configuration and no record **that the desk confirmed** (Anto, 2026-12-03: «the desk sees
    and confirms»; `also_order_ids`, None = all), take the record (`vehicle_id`; the configuration
