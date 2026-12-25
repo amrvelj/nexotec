@@ -2,8 +2,9 @@
 register per dealer group, and a plate current on another car of the group
 moves once the user confirms). The rules that need their own tests, not a
 code review: one spelling, the group's register only, the move, the
-Wechselschild of at most two, ending without deleting, no plate value in an
-audit row, and two concurrent recordings never both winning.
+Wechselschild of at most two, ending without deleting, the plate with its
+canton in the audit row of every write (KAN-1169), and two concurrent
+recordings never both winning.
 """
 
 import datetime as dt
@@ -249,20 +250,76 @@ def test_resolve_plate_defaults_to_valid_today_and_historical_is_explicit(db_ses
     assert resolve_plate(db_session, group_id=GROUP, plate="nonsense", canton="AG", include_historical=True) == []
 
 
-def test_no_audit_row_of_a_plate_write_carries_the_plate_value(db_session):
-    """Audit rows of a plate write carry validity and plate group, never the
-    plate value (vehicle-mdm.md). ADR-361 lifted ADR-085's not-enumerable rule;
-    this rule of the write audit was not part of that ruling and stands."""
+# --- the write audit carries the plate (Anto, 2026-12-24, KAN-1169) ---------------------------
 
+
+def _audit_rows(db_session, row: VehiclePlate, action: str) -> list[AuditEvent]:
+    return list(
+        db_session.scalars(
+            select(AuditEvent).where(
+                AuditEvent.entity_type == PLATE_ENTITY_TYPE, AuditEvent.entity_id == row.id, AuditEvent.action == action
+            )
+        )
+    )
+
+
+def test_a_recorded_plate_is_audited_with_the_plate_and_its_canton(db_session):
+    car = _vehicle(db_session, "ZAR94000007123456")
+    row = _record(db_session, car, "ZH 284611", valid_from=dt.date(2024, 3, 1))
+
+    [event] = _audit_rows(db_session, row, "plate_recorded")
+
+    assert event.before is None
+    assert event.after == {
+        "plate": "ZH 284611", "canton": "ZH", "vehicleId": str(car.id), "validFrom": "2024-03-01", "validTo": None,
+        "isInterchangeable": False, "plateGroupId": None,
+    }
+
+
+def test_a_moved_plate_is_audited_with_the_plate_on_both_cars(db_session):
     old_car = _vehicle(db_session, "ZAR94000007123456")
     new_car = _vehicle(db_session, "WVWZZZ1JZXW000001")
     held = _record(db_session, old_car, "ZH 284611", valid_from=dt.date(2024, 3, 1))
-    _record(db_session, new_car, "ZH 284611", move_from=[PlateVersionRef(held.id, held.version)])
+    moved = _record(db_session, new_car, "ZH 284611", move_from=[PlateVersionRef(held.id, held.version)])
 
-    rows = db_session.scalars(select(AuditEvent).where(AuditEvent.entity_type == PLATE_ENTITY_TYPE)).all()
-    assert {r.action for r in rows} == {"plate_recorded", "plate_ended"}
-    for row in rows:
-        assert "284611" not in repr((row.before, row.after, row.reason))
+    [ended] = _audit_rows(db_session, held, "plate_ended")
+    [recorded] = _audit_rows(db_session, moved, "plate_recorded")
+
+    for side in (ended.before, ended.after, recorded.after):
+        assert (side["plate"], side["canton"]) == ("ZH 284611", "ZH")
+    # Beside the validity, as before: the old car's assignment ends the day before the new one starts.
+    assert (ended.before["validTo"], ended.after["validTo"]) == (None, (TODAY - dt.timedelta(days=1)).isoformat())
+    assert (ended.after["vehicleId"], recorded.after["vehicleId"]) == (str(old_car.id), str(new_car.id))
+
+
+def test_an_ended_plate_is_audited_with_the_plate_and_its_canton(db_session):
+    car = _vehicle(db_session, "ZAR94000007123456")
+    row = _record(db_session, car, "GE 41277", valid_from=dt.date(2024, 3, 1))
+    end_plate(db_session, row=row, valid_to=TODAY, expected_version=1, actor_id=None, tenant_id=TENANT_ID)
+    db_session.commit()
+
+    [event] = _audit_rows(db_session, row, "plate_ended")
+
+    for side in (event.before, event.after):
+        assert (side["plate"], side["canton"]) == ("GE 41277", "GE")
+    assert (event.before["validTo"], event.after["validTo"]) == (None, TODAY.isoformat())
+
+
+def test_a_wechselschild_is_audited_with_the_plate_on_both_cars(db_session):
+    car_a = _vehicle(db_session, "ZAR94000007123456")
+    car_b = _vehicle(db_session, "WVWZZZ1JZXW000001")
+    first = _record(db_session, car_a, "TG 41277", valid_from=dt.date(2024, 1, 1))
+    second = _record(db_session, car_b, "TG 41277", wechselschild_with=PlateVersionRef(first.id, first.version))
+    db_session.refresh(first)
+
+    [grouped] = _audit_rows(db_session, first, "plate_wechselschild_formed")
+    [recorded] = _audit_rows(db_session, second, "plate_recorded")
+
+    for side in (grouped.before, grouped.after, recorded.after):
+        assert (side["plate"], side["canton"]) == ("TG 41277", "TG")
+    # Beside the plate group, as before: both cars' rows name the one Wechselschild.
+    assert grouped.before["plateGroupId"] is None
+    assert grouped.after["plateGroupId"] == recorded.after["plateGroupId"] == str(first.plate_group_id)
 
 
 @pytest.mark.skipif(not os.environ.get("DMS_TEST_DATABASE_URL"), reason="advisory locks are Postgres-only")

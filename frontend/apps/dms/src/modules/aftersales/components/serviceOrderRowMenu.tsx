@@ -7,7 +7,8 @@ type Translate = (key: string, options?: Record<string, unknown>) => string
 
 interface RowMenuOrder {
   state: ServiceOrderState
-  workshopStatus?: WorkshopStatus
+  /** None: a cancelled order whose car never came (KAN-950). */
+  workshopStatus?: WorkshopStatus | null
   /** KAN-812: why «Nicht erschienen» cannot be marked now (the server's, on the list and the order page), or null. */
   noShowRefusal?: NoShowMenuRefusal | null
   /** KAN-817 (check 41): a cancelled order whose car is still here — «Fahrzeug geht: festhalten». */
@@ -101,7 +102,7 @@ export function buildServiceOrderRowMenu(t: Translate, order: RowMenuOrder, hand
     })
   }
   if (handlers.onArrive) {
-    const here = order.workshopStatus !== undefined && CAR_HERE.has(order.workshopStatus)
+    const here = !!order.workshopStatus && CAR_HERE.has(order.workshopStatus)
     const reason = !open ? t('serviceOrder.actions.frozen') : here ? t('serviceOrder.arrival.alreadyHere') : undefined
     edit.push({
       label: t('serviceOrder.arrival.title'),
@@ -125,7 +126,7 @@ export function buildServiceOrderRowMenu(t: Translate, order: RowMenuOrder, hand
   if (handlers.onHandOver && order.state !== 'cancelled') {
     // KAN-817 (check 39): the car of an order ready for billing, while it is here; the server
     // also waits for every other order of its stay and says which.
-    const here = order.workshopStatus !== undefined && CAR_HERE.has(order.workshopStatus)
+    const here = !!order.workshopStatus && CAR_HERE.has(order.workshopStatus)
     const reason =
       order.workshopStatus === 'handed_over'
         ? t('serviceOrder.handover.alreadyLeft')

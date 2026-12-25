@@ -45,7 +45,7 @@ from sqlalchemy.orm import Session
 from app.aftersales.models.order_planning import ServiceOrderWorkFollow, WorkFollowResult
 from app.aftersales.models.service_clock import ServiceOrderClock
 from app.aftersales.models.service_order import PositionKind, ServiceOrder, ServiceOrderJob, ServiceOrderPosition
-from app.aftersales.services import order_bookings
+from app.aftersales.services import order_bookings, workshop_status
 from app.aftersales.services.appointment import reference_of
 from app.aftersales.services.order_money import position_hours
 from app.aftersales.services.service_order import live_planner_car_id
@@ -143,12 +143,9 @@ def decide(
 
 
 def _project(session: Session, order: ServiceOrder, records: Sequence[BookingRecord | None]) -> None:
-    for record in records:
-        if record is None:
-            continue
-        state = order_bookings.state_of_record(record)
-        if state is not None and state.order_id == order.id:
-            order_bookings.apply(session, order, state)
+    workshop_status.apply_bookings(
+        session, order, [order_bookings.state_of_record(record) for record in records if record is not None]
+    )
 
 
 def _stamp(

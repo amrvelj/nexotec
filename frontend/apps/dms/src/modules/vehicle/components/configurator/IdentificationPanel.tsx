@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Alert, Button, Group, Select, Stack, Table, Text, TextInput } from '@mantine/core'
 import { AlertTriangle, Info, ScanSearch } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { useQueryClient } from '@tanstack/react-query'
 import { ChfInput, Picker, type PickerRow } from '@nexotec/ui-kit'
 import { useFieldHint } from '../../../../hooks/useFieldHint'
 import { api, ApiError } from '../../../../api/client'
@@ -11,6 +12,7 @@ import { vehicleLabel } from '../../vehicleLabels'
 import { isMalformedVin, normalisedVin } from '../../../../utils/vin'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import type { ConfiguratorMode } from '../../configurationOptions'
+import { PLATE_LOOKUPS_KEY, PlateLookupList } from './PlateLookupList'
 import type {
   BestMatchProposalRead,
   CatalogueVariantRead,
@@ -109,6 +111,8 @@ export function IdentificationPanel({
 }: IdentificationPanelProps) {
   const { t, i18n } = useTranslation()
   const hint = useFieldHint()
+  const queryClient = useQueryClient()
+  const field = useRef<HTMLInputElement>(null)
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const [query, setQuery] = useState(initialQuery)
   const [result, setResult] = useState<IdentificationRead | null>(null)
@@ -140,6 +144,8 @@ export function IdentificationPanel({
       setResult(found)
       setCarried(carry)
       setCarriedMethod(method)
+      // KAN-1169: a plate just asked about is the newest line of the Betrieb's lookups.
+      if (found.kind === 'kontrollschild') void queryClient.invalidateQueries({ queryKey: PLATE_LOOKUPS_KEY })
     } catch (err) {
       setResult(null)
       const unrecognised = err instanceof ApiError && err.details?.reason === 'unrecognised_identifier'
@@ -194,6 +200,12 @@ export function IdentificationPanel({
     setQuery(value)
     setAsked(null)
     onQueryChange?.(value)
+  }
+
+  /** A value picked instead of typed: it stands in the field and is looked up as if typed. */
+  const typeAndLookUp = (value: string) => {
+    typeQuery(value)
+    lookUp(value.trim())
   }
 
   const observed: ObservedIdentityRead | null = result
@@ -279,6 +291,7 @@ export function IdentificationPanel({
     <Stack gap="sm">
       <Group align="flex-end" gap="xs">
         <TextInput {...hint(labels?.label ?? t('configurator.find.idLabel'), labels?.hint ?? t('configurator.find.idHint'))}
+          ref={field}
           placeholder={labels?.placeholder}
           // KAN-351 — a 17-character input that is no VIN by the API's rule
           // is not kept as the car's VIN (ConfiguratorOverlay, KAN-338); the
@@ -310,12 +323,21 @@ export function IdentificationPanel({
         </Button>
       </Group>
 
+      {/* KAN-1169: the Betrieb's own plate lookups stand under the empty field and give way to
+          whatever is typed or picked. The picked line leaves with them, so the focus goes to the
+          field its plate now stands in. */}
+      {query.trim() === '' && (
+        <PlateLookupList
+          onPick={(plate) => {
+            field.current?.focus()
+            typeAndLookUp(plate)
+          }}
+        />
+      )}
+
       {underInput?.({
         query,
-        identify: (value) => {
-          typeQuery(value)
-          lookUp(value.trim())
-        },
+        identify: typeAndLookUp,
         answered: !refused && (loading || asked !== null || result !== null),
       })}
 

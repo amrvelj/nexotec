@@ -8102,6 +8102,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/vehicle-identification/plate-lookups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Plate Lookups
+         * @description KAN-1169 — the active Betrieb's own plate lookups: one line per plate
+         *     and car, newest first, as far back as the answers are kept (30 days).
+         *     Never another Betrieb's, the group's others included. Looking a listed
+         *     plate up again is answered from the kept answer.
+         */
+        get: operations["list_plate_lookups_v1_vehicle_identification_plate_lookups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/vehicle-mdm": {
         parameters: {
             query?: never;
@@ -8515,8 +8538,8 @@ export interface paths {
          *     group's car(s) the plate is on (KAN-1129: named plainly, no plate-read
          *     limit); the same POST with `moveFrom` or `wechselschildWith` (each
          *     other assignment at the version the refusal showed) is the user's
-         *     confirmation. Audited without
-         *     the plate value; an `Idempotency-Key` makes a retry answer the first
+         *     confirmation. Audited with
+         *     the plate (KAN-1169); an `Idempotency-Key` makes a retry answer the first
          *     recording.
          */
         post: operations["record_plate_v1_vehicle_mdm__vehicle_id__plates_post"];
@@ -18047,6 +18070,31 @@ export interface components {
             /** Resourceid */
             resourceId?: string | null;
         };
+        /** PlateLookupPage */
+        PlateLookupPage: {
+            /** Items */
+            items: components["schemas"]["PlateLookupRead"][];
+            /** Nextcursor */
+            nextCursor: string | null;
+        };
+        /**
+         * PlateLookupRead
+         * @description A line of the Betrieb's own plate lookups (KAN-1169): the plate, the
+         *     car it answered and when the provider answered.
+         */
+        PlateLookupRead: {
+            /** Brandname */
+            brandName: string;
+            /**
+             * Lookedupat
+             * Format: date-time
+             */
+            lookedUpAt: string;
+            /** Modeldescription */
+            modelDescription: string;
+            /** Plate */
+            plate: string;
+        };
         /**
          * PlateMoveAnswer
          * @description One other car's plate assignment the user confirmed moving the plate
@@ -20150,8 +20198,7 @@ export interface components {
              * @default false
              */
             workWithoutAnswer?: boolean;
-            /** @default planned */
-            workshopStatus?: components["schemas"]["WorkshopStatus"];
+            workshopStatus?: components["schemas"]["WorkshopStatus"] | null;
         };
         /**
          * ServiceOrderState
@@ -20242,8 +20289,7 @@ export interface components {
             vinMissing?: boolean;
             /** Waitingforanswer */
             waitingForAnswer: boolean;
-            /** @default planned */
-            workshopStatus?: components["schemas"]["WorkshopStatus"];
+            workshopStatus?: components["schemas"]["WorkshopStatus"] | null;
         };
         /** ServicePackageList */
         ServicePackageList: {
@@ -24266,7 +24312,7 @@ export interface components {
          * @description Criterion 5, section 3.9: worked out, never set.
          * @enum {string}
          */
-        WorkshopStatus: "planned" | "car_here" | "in_work" | "work_done" | "checked" | "ready_for_pickup" | "handed_over";
+        WorkshopStatus: "not_planned" | "planned" | "car_here" | "in_work" | "work_done" | "checked" | "ready_for_pickup" | "handed_over";
     };
     responses: never;
     parameters: never;
@@ -44049,6 +44095,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BestMatchProposalRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_plate_lookups_v1_vehicle_identification_plate_lookups_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlateLookupPage"];
                 };
             };
             /** @description Validation Error */

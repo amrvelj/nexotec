@@ -208,6 +208,11 @@
       "typenschein": "Approvazione del tipo",
       "werkscode": "Codice di fabbrica"
     },
+    "plateLookups": {
+      "title": "Ultime targhe cercate",
+      "showAll": "Mostra tutte",
+      "allFailed": "Non è stato possibile caricare le altre ricerche."
+    },
     "existingVehicle": {
       "title": "Veicolo già noto — {{number}}",
       "reuse": "Riprendi la sua configurazione",

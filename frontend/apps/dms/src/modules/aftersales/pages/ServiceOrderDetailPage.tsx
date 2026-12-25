@@ -257,7 +257,7 @@ export function ServiceOrderDetailPage() {
         badges={
           <>
             <OrderStateBadge state={order.state} />
-            <WorkshopStatusBadge status={order.workshopStatus ?? 'planned'} />
+            {order.workshopStatus && <WorkshopStatusBadge status={order.workshopStatus} />}
             {/* KAN-862 (ADR-242): the order names no vehicle record yet — no work done or billed before the VIN. */}
             {order.vinMissing && <Badge tone="warning">{t('serviceOrders.vinMissing.badge')}</Badge>}
             {/* KAN-812, criterion 5: worked out by the server from the bookings, the times and the stay. */}

@@ -208,6 +208,11 @@
       "typenschein": "Réception par type",
       "werkscode": "Code usine"
     },
+    "plateLookups": {
+      "title": "Dernières plaques recherchées",
+      "showAll": "Tout afficher",
+      "allFailed": "Les autres recherches n'ont pas pu être chargées."
+    },
     "existingVehicle": {
       "title": "Véhicule déjà connu — {{number}}",
       "reuse": "Reprendre sa configuration",

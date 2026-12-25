@@ -52,6 +52,21 @@ class PlateRecordRead(CamelModel):
     vin: str | None
 
 
+class PlateLookupRead(CamelModel):
+    """A line of the Betrieb's own plate lookups (KAN-1169): the plate, the
+    car it answered and when the provider answered."""
+
+    plate: str
+    brand_name: str
+    model_description: str
+    looked_up_at: dt.datetime
+
+
+class PlateLookupPage(CamelModel):
+    items: list[PlateLookupRead]
+    next_cursor: str | None
+
+
 class ExistingVehicleRead(CamelModel):
     vehicle_id: uuid.UUID
     vehicle_number: str

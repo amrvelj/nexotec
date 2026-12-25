@@ -38,7 +38,9 @@ LARGE = (3, 3)
 # KAN-1334 adds two to the order's read on every road: the car's plate (vehicle's register, or a car
 # before its VIN its configuration's) and the customer's phone to call (contact's phones) — each once.
 # KAN-950 adds one to the order's read on every road: the Stammnummer of the car's record.
-ANSWERS_SELECT_CEILING = 26
+# KAN-950 adds one more on this road, whose car has not come: whether a live drop-off or work plans the
+# order (`order_bookings.is_planned`), asked once with the workshop status; never once the car came.
+ANSWERS_SELECT_CEILING = 27
 # KAN-1072: the same write when the answers decline — the above and the order's bookings in the
 # planner (`planning.public.bookings_of_reference`), read once for every declined job. Before, each
 # declined job read them twice, and the clocked jobs were asked twice: 25 SELECTs at one job, 29 at three.
@@ -63,7 +65,9 @@ WRITES_PER_ANSWERED_JOB = 5
 # KAN-1334 adds two to the order's read on every road: the car's plate (vehicle's register, or a car
 # before its VIN its configuration's) and the customer's phone to call (contact's phones) — each once.
 # KAN-950 adds one to the order's read on every road: the Stammnummer of the car's record.
-POSITION_SELECT_CEILING = 42
+# KAN-950 adds one more on this road, whose car has not come: whether a live drop-off or work plans the
+# order (`order_bookings.is_planned`), asked once with the workshop status; never once the car came.
+POSITION_SELECT_CEILING = 43
 # The statements of `GET …/billing` after KAN-1039 (all SELECTs): the session guard (2), the order,
 # its rows once (jobs, positions, answers, checks, stays), the billing step, the clocks and the
 # chosen times of its labour by time, the cash rounding, the running clock, the payment terms

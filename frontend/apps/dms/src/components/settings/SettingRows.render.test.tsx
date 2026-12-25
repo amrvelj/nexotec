@@ -114,6 +114,27 @@ describe('SettingRows (KAN-805)', () => {
     expect(await rowLabels()).toEqual(['Eins', 'Zwei', 'Drei'])
   })
 
+  // KAN-1294: a setting may carry an explanation (`settings.keys.<key>.hint`), as the kit's info
+  // icon beside its name; every other setting's name stays bare.
+  it('explains a setting that has a hint by the info icon beside its name, and no other', async () => {
+    i18n.addResource('de', 'translation', 'settings.keys.testarea.explained.label', 'Erklärt')
+    i18n.addResource('de', 'translation', 'settings.keys.testarea.explained.hint', 'Warum es diese Einstellung gibt.')
+    const data = area(null)
+    data.settings.push({ declaration: declaration('testarea.explained'), dealership: slot(), locations: [] })
+    render(data, ['testarea.explained', 'testarea.one'])
+    const table = within(await screen.findByRole('table', { name: 'Einstellungen' }))
+    const [explained, bare] = table.getAllByRole('row').slice(1).map((row) => row.querySelector('td')!)
+    expect(within(explained).getByText('Erklärt')).toBeInTheDocument()
+    const icon = within(explained).getByRole('img', { name: i18n.t('common.fieldHintIcon') })
+    // The sentence is in the cell for a screen reader, never as a visible line.
+    expect(within(explained).getByText('Warum es diese Einstellung gibt.')).toHaveStyle({ position: 'absolute', width: '1px' })
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    await userEvent.hover(icon)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Warum es diese Einstellung gibt.')
+    expect(bare.textContent).toBe('Eins')
+    expect(within(bare).queryByRole('img')).toBeNull()
+  })
+
   it('a deactivated location whose value was cleared gets no column', async () => {
     render(area(slot({ locationId: 'loc-old', version: 2 })))
     const table = within(await screen.findByRole('table', { name: 'Einstellungen' }))
