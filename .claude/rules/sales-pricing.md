@@ -47,6 +47,8 @@ for the pricing and document files. Last verified against main@e3ef324 (2026-12-
   Anto, 15.12.2026; ADR-NEW-1067): `services/deal_margin.py` re-reads the cost on Stock's `purchased`, `storno` and
   `cost_changed`, never the price, audited, no version bump. `request_invoice` reads it once more under the row lock and
   sets `margin_fixed_at`; nothing moves it after. The offer of a signed contract stands as signed (ADR-041).
+  A contract signed with a figure before KAN-1327's formula keeps it (Anto, 24.12.2026): migration `7d3b9e1f4a60` fixed it
+  at its signature.
 - **The VAT line is computed on the full gross price, never on `payable`** (ADR-098): the trade-in
   pays part of the price, it does not reduce it (CHF 36,000 with a CHF 10,000 trade-in at 8.1 %
   prints CHF 2,697.50). A tax advisor confirmed it on 2026-11-03 (KAN-436). Generated documents

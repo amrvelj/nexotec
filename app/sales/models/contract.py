@@ -157,7 +157,9 @@ class SalesContract(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, Timestam
     cost_basis: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
     margin: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
     # KAN-1067 (Anto, 2026-12-15, option 1; ADR-NEW-1067): when the two figures
-    # above were fixed — the moment the invoice was requested. Null while they
+    # above were fixed — the moment the invoice was requested; the signature for
+    # a contract signed with a figure before KAN-1327's formula (migration
+    # 7d3b9e1f4a60; Anto, 2026-12-24: it keeps that figure). Null while they
     # still follow the car's cost; nothing changes them once it is set.
     margin_fixed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 

@@ -3,6 +3,7 @@ car's purchase and is fixed at «Rechnung anfordern».
 
 - A car bought after signing gives the confirmed contract its cost and margin; the price stays.
 - Nebenkosten booked later count until the invoice is requested, and never after it.
+- A contract signed with a figure before KAN-1327's formula keeps it (Anto, 24.12.2026; ADR-041).
 - Stock states `inventory.stock_item.cost_changed` (no amount, ADR-029); Sales re-reads the cost
   through `inventory.public` on that fact, on a purchase and on a storno. An open offer and a
   pending contract follow the same way, without an edit.
@@ -501,32 +502,76 @@ def test_the_backfill_fills_a_signed_contracts_missing_margin_once(db_session, e
     assert script.backfill(db_session, commit=True).refreshed == []
 
 
-@NEEDS_ITS_OWN_CONNECTION
-def test_the_migration_fixes_a_requested_contract_since_its_request_and_no_other(db_session, engine):
+def _run_migration(engine) -> int:
     (path,) = (Path(__file__).resolve().parents[2] / "alembic" / "versions" / "sales").glob("7d3b9e1f4a60_*.py")
     spec = importlib.util.spec_from_file_location("kan1067_margin_fixed_at", path)
     assert spec is not None and spec.loader is not None
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
+    with engine.begin() as conn:
+        return conn.execute(migration._BACKFILL).rowcount
 
+
+@NEEDS_ITS_OWN_CONNECTION
+def test_the_migration_fixes_what_was_requested_or_signed_with_a_figure_and_no_other(db_session, engine):
     dealership = _dealership(db_session)
-    contracts = []
-    for _ in range(2):
+
+    def bought_car() -> StockItem:
         item = _car(db_session, dealership)
-        contracts.append(_signed(db_session, engine, dealership, item))
         _buy(db_session, item)
+        return item
+
+    requested, with_figure = (_signed(db_session, engine, dealership, bought_car()) for _ in range(2))
+    pending = _pending(db_session, dealership, bought_car())
+    without_figure = _signed(db_session, engine, dealership, _car(db_session, dealership))
     _deliver(db_session, engine)
-    requested, waiting = contracts
     _request_invoice(db_session, engine, dealership, requested)
     db_session.get(SalesContract, requested.id).margin_fixed_at = None  # as before the migration
     db_session.commit()
+    assert pending.cost_basis is not None and without_figure.cost_basis is None
 
-    for written in (1, 0):
-        with engine.begin() as conn:
-            assert conn.execute(migration._BACKFILL).rowcount == written
+    assert [_run_migration(engine), _run_migration(engine)] == [2, 0]
     db_session.expire_all()
     assert requested.margin_fixed_at == requested.invoice_requested_at is not None
-    assert waiting.margin_fixed_at is None
+    assert with_figure.margin_fixed_at == with_figure.signed_at is not None
+    assert (pending.margin_fixed_at, without_figure.margin_fixed_at) == (None, None), "they follow the cost"
+
+
+@NEEDS_ITS_OWN_CONNECTION
+def test_a_contract_signed_with_a_figure_before_the_new_formula_keeps_it(db_session, engine):
+    """Anto, 24.12.2026 (KAN-1327): confirmed contracts keep their stored figure (ADR-041). No
+    Nebenkosten, storno, new purchase or invoice request rewrites it by the new formula."""
+
+    dealership = _dealership(db_session)
+    item = _car(db_session, dealership)
+    _buy(db_session, item)
+    contract = _signed(db_session, engine, dealership, item)
+    _deliver(db_session, engine)
+    old = (Decimal("19889.00"), Decimal("8011.00"))  # less the fiktiver Vorsteuerabzug, before KAN-1327
+    contract.cost_basis, contract.margin = old
+    db_session.get(SalesDeal, contract.offer_id).margin = old[1]
+    db_session.commit()
+    _run_migration(engine)
+    db_session.expire_all()
+    audited = len(_refreshes(db_session, contract))
+
+    _book(db_session, item, "350.00")
+    _deliver(db_session, engine)
+    assert _figures(db_session, contract) == old
+    storno_purchase(
+        db_session, item=db_session.get(StockItem, item.id), data=PurchaseStornoRequest(reason="Doppelt gebucht"),
+        actor_id=None,
+    )
+    _deliver(db_session, engine)
+    _buy(db_session, item, "22000.00")
+    _deliver(db_session, engine)
+    assert _figures(db_session, contract) == old
+
+    _request_invoice(db_session, engine, dealership, contract)
+    assert _figures(db_session, contract) == old
+    assert contract.margin_fixed_at == contract.signed_at != contract.invoice_requested_at
+    assert db_session.get(SalesDeal, contract.offer_id).margin == old[1]
+    assert len(_refreshes(db_session, contract)) == audited
 
 
 def test_a_deal_moved_from_a_stock_car_to_a_manual_one_lets_the_stock_car_go(db_session, engine):

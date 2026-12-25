@@ -5,8 +5,12 @@ Nebenkosten) until the invoice is requested, and is fixed from then on. This col
 
 Every contract whose invoice was already requested is fixed since then: its figure stands, whatever
 is booked on the car later. One whose margin was never known stays empty here; it is filled with the
-cost of that moment by `scripts/backfill_open_deal_margins.py`. The UPDATE reads no row into Python,
-so it renders offline too.
+cost of that moment by `scripts/backfill_open_deal_margins.py`.
+
+A contract signed before this migration that has a figure is fixed since its signature: confirmed
+contracts keep their stored figure (Anto, 24.12.2026, KAN-1327; ADR-041), which the formula before
+KAN-1327 worked out, so no later cost may rewrite it by the new one. A signed contract without a
+figure is left to follow its car's cost. The UPDATE reads no row into Python, so it renders offline too.
 
 Downgrade drops the column.
 
@@ -30,8 +34,9 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 _BACKFILL = sa.text(
-    "UPDATE sales_contract SET margin_fixed_at = invoice_requested_at "
-    "WHERE invoice_requested_at IS NOT NULL AND margin_fixed_at IS NULL"
+    "UPDATE sales_contract SET margin_fixed_at = COALESCE(invoice_requested_at, signed_at, updated_at) "
+    "WHERE margin_fixed_at IS NULL AND (invoice_requested_at IS NOT NULL "
+    "OR (status IN ('confirmed', 'invoiced') AND cost_basis IS NOT NULL))"
 )
 
 

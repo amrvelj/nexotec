@@ -486,7 +486,7 @@ ships it (moved here from the rule files by KAN-615; the script's docstring is t
 - `scripts/backfill_vehicle_changed_flags.py` — flags deals frozen before a stock car changed (ADR-115).
 - `scripts/backfill_open_deal_margins.py` — cost basis and margin of open offers and pending contracts
   by the one formula (KAN-1327), and of signed contracts that have none (KAN-1067); a confirmed
-  contract keeps the figure it has.
+  contract keeps the figure it has (fixed at its signature by migration `7d3b9e1f4a60`).
 - `scripts/backfill_inventory_sales_contract_projection.py` — fills Stock's contract projection
   (ADR-145); run it once the old worker has stopped.
 - `scripts/backfill_sales_stock_item_labels.py` — the stock number on deals written before it.

@@ -13,6 +13,9 @@ ADR-NEW-1327; KAN-1067, Anto, 15.12.2026, option 1; ADR-NEW-1067).
 - **Fixed at «Rechnung anfordern»** (`fix_margin`): the cost is read once more
   under the contract's row lock, then `margin_fixed_at` is set and nothing moves
   the figure again, so commission rests on one figure.
+- **Fixed already: a contract signed with a figure before KAN-1327's formula.** Confirmed contracts
+  keep their stored figure (Anto, 24.12.2026; ADR-041): migration 7d3b9e1f4a60 set its
+  `margin_fixed_at` to the signature, so no cost, storno or invoice request rewrites it.
 - **Never the price** (ADR-041, ADR-115): the margin is internal, on no customer
   document, so a refresh is no change of the deal. It bumps no version — no user
   edited the deal, and an open screen's next save must not meet a 409 for it — and
@@ -186,8 +189,11 @@ def refresh_freed_offer(db: Session, *, tenant_id: uuid.UUID, offer_id: uuid.UUI
 def fix_margin(db: Session, *, contract: SalesContract, at: dt.datetime, actor_id: uuid.UUID | None) -> None:
     """«Rechnung anfordern»: the cost as Stock has it now — also what no event has delivered yet —
     then the margin is fixed. In the request's transaction, under the contract's row lock. No gate
-    (ADR-052: that one reads Sales' replica alone): a car Stock no longer has keeps the figure."""
+    (ADR-052: that one reads Sales' replica alone): a car Stock no longer has keeps the figure. One
+    fixed since its signature stays as it is, its moment too."""
 
+    if contract.margin_fixed_at is not None:
+        return
     refresh_deal_margin(db, deal=contract, reason="sales.contract.invoice_requested", actor_id=actor_id)
     contract.margin_fixed_at = at
 

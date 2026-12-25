@@ -14,7 +14,9 @@ margin on every screen.
 - **The VAT of a purchase** is taken at the Betrieb's one `vat_rate`; the rate the supplier charged is
   not stored, and ADR-287's rate per date (KAN-1011) is not built. Only a VAT-charging supplier's car
   needs it: with no rate set such a car has no cost basis and no margin — never a guessed rate, never
-  a basis without its VAT.
+  a basis without its VAT. A known limit until KAN-1011: a changed `vat_rate` moves such a car's figure
+  here at once and states no fact, so its open deals and followed contracts take it at their next edit
+  or cost fact, or at «Rechnung anfordern» (Sales' `deal_margin.py`).
 - **The Stock grid's «Marge»** (KAN-1322) sorts, filters and sums the same figure in SQL
   (`grid_margin_expression`): each step of `cost_basis` and `margin_at` as a column expression,
   rounded where they round (Postgres' `round` on numeric is half away from zero, as `to_rappen`),
