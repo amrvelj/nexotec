@@ -23,6 +23,9 @@ from app.inventory.models.stock_item import StockItem, StockItemCondition
 from app.inventory.schemas.stock_item import StockItemCreate
 from app.inventory.services.stock_item import create_stock_item
 from app.sales.models.contract import ContractStatus, SalesContract
+from app.sales.models.deal import SalesDeal
+from app.sales.models.document import SalesDocument
+from app.sales.models.version import SalesContractVersion, VersionKind
 from app.sales.schemas.offer import OfferUpdate
 from app.sales.services.contract import confirm_contract, create_contract
 from app.sales.services.offer import create_offer, update_offer
@@ -94,6 +97,33 @@ def _confirmed_events(db_session, contract) -> list[OutboxMessage]:
     )
 
 
+def _pipeline_item(db_session, contract, role: str) -> StockItem:
+    return db_session.scalars(select(StockItem).where(StockItem.pipeline_ref == f"contract:{contract.id}:{role}")).one()
+
+
+def _signed_version(db_session, contract) -> SalesContractVersion:
+    return db_session.scalars(
+        select(SalesContractVersion).where(
+            SalesContractVersion.contract_id == contract.id, SalesContractVersion.kind == VersionKind.CONFIRMED
+        )
+    ).one()
+
+
+def _assert_signed_as(db_session, contract, name: str) -> None:
+    """Every place the signing writes the ordered car's name into."""
+
+    db_session.refresh(contract)
+    assert (contract.vehicle_label, contract.configuration_label) == (name, name)
+    assert contract.vehicle_snapshot["vehicleLabel"] == name
+    # The history compares the signed version with the contract: a frozen contract shows no change.
+    assert _signed_version(db_session, contract).vehicle_snapshot["vehicleLabel"] == name
+    assert db_session.scalars(select(SalesDeal).where(SalesDeal.contract_id == contract.id)).one().vehicle_label == name
+    newest = db_session.scalars(
+        select(SalesDocument).where(SalesDocument.owner_id == contract.id).order_by(SalesDocument.version.desc())
+    ).first()
+    assert name in [row["value"] for row in newest.content_definition["blocks"][0]["rows"]]
+
+
 # --- «Vertrag bestätigen» ----------------------------------------------------------------------------
 
 
@@ -116,8 +146,13 @@ def test_a_contract_on_a_configured_car_without_a_model_is_not_signed_until_it_n
     contract = _confirm(db_session, engine, contract, group_id)
     assert contract.status == ContractStatus.CONFIRMED
     _stock_consumes_the_confirmation(db_session, contract)
-    item = db_session.scalars(select(StockItem).where(StockItem.pipeline_ref == f"contract:{contract.id}:manual")).one()
+    item = _pipeline_item(db_session, contract, "manual")
     assert item.configuration_id == configuration.id
+    # And it names the car: in stock, on the contract and on its paper, not «Audi» as when it was
+    # attached. The names were completed in the configurator, never sent to the contract again.
+    assert (item.vehicle_label, item.configuration_label) == ("Audi A4", "Audi A4")
+    _assert_signed_as(db_session, contract, "Audi A4")
+    assert contract.gross_price == Decimal("52000.00")
 
 
 def test_a_trade_in_whose_configuration_names_no_model_holds_the_signing_too(db_session, engine):
@@ -145,7 +180,16 @@ def test_a_trade_in_whose_configuration_names_no_model_holds_the_signing_too(db_
     assert _confirmed_events(db_session, contract) == []
 
     _name_the_model(db_session, db_session.get(VehicleConfiguration, trade_in.id))
-    assert _confirm(db_session, engine, contract, group_id).status == ContractStatus.CONFIRMED
+    contract = _confirm(db_session, engine, contract, group_id)
+    assert contract.status == ContractStatus.CONFIRMED
+    # The trade-in enters stock as «Audi A4», not as the «Audi» the contract took from the valuation.
+    _stock_consumes_the_confirmation(db_session, contract)
+    item = _pipeline_item(db_session, contract, "trade_in")
+    assert (item.vehicle_label, item.configuration_label) == ("Audi A4", "Audi A4")
+    db_session.refresh(contract)
+    assert contract.trade_in_label == "Audi A4"
+    assert _signed_version(db_session, contract).trade_in["label"] == "Audi A4"
+    _assert_signed_as(db_session, contract, "Audi A6")
 
 
 # --- «Konfiguration bearbeiten» ----------------------------------------------------------------------

@@ -35,16 +35,20 @@ from app.sales.services.contact_attach_lock import lock_contact_for_attach
 from app.sales.services.contract_compensation import ConfirmationIds, compensate_confirmation
 from app.sales.services.contract_completeness import (
     is_priced_without_inputs,
+    name_cars_as_configured,
     require_brand_and_model_for_stock,
     require_complete,
 )
 from app.sales.services.contract_deposit import require_valid_deposit
-from app.sales.services.contract_document import signing_writes_document, write_document_at_creation
+from app.sales.services.contract_document import (
+    require_printable,
+    write_document_at_creation,
+    write_document_at_signing,
+)
 from app.sales.services.contract_events import confirmed_event_payload, contract_envelope, stock_item_named
 from app.sales.services.contract_handover import handover_of, write_handover
 from app.sales.services.deal_editing import apply_vehicle_and_pricing_changes, financing_of
 from app.sales.services.deal_projection import upsert_deal_projection
-from app.sales.services.document import write_contract_document
 from app.sales.services.invoice_handover import HandoverPlate, handover_payload, swiss_today
 from app.sales.services.numbering import allocate_contract_number
 from app.sales.services.offer import apply_contact_change, refuse_unattachable_contact, resolve_contact_label
@@ -505,10 +509,10 @@ def confirm_contract(
     # the contract is for, so that is named first when both are true.
     # KAN-67: the one definition, shared with contract document generation.
     require_complete(contract, action="confirmed")
-    require_brand_and_model_for_stock(db, contract)  # KAN-955
+    cars_for_stock = require_brand_and_model_for_stock(db, contract)  # KAN-955
     # KAN-1376 (HO-02, H-1): the deposit's limit and its due day, again, before anything is reserved.
     require_valid_deposit(contract)
-    writes_document = signing_writes_document(db, contract)  # KAN-955: 422 for one that cannot be printed
+    require_printable(db, contract)  # KAN-955: 422 for a document that cannot be printed
 
     # Plain values for the compensating actions: after db.rollback() the
     # contract's attributes are expired, and reloading them could itself fail
@@ -588,6 +592,7 @@ def confirm_contract(
         contract.reservation_id = reservation_id
         contract.updated_by = actor_id
         contract.version += 1
+        name_cars_as_configured(contract, cars_for_stock)  # KAN-955: the names the gate judged
         db.flush()
         if delivery_date is not None:
             # KAN-1563 (Anto, 24.12.2026, A): «Vertrag bestätigen» may name the agreed delivery day;
@@ -602,10 +607,9 @@ def confirm_contract(
                 delivery_tentative=False,
                 actor_id=actor_id,
             )
-        if writes_document:
-            # KAN-955 (Anto, 2026-12-11): no contract is confirmed without its document. After the
-            # handover, so the paper names the day agreed at the signing.
-            write_contract_document(db, contract=contract, actor_id=actor_id)
+        # KAN-955: the signed contract's document says what was signed. After the handover, so it
+        # is judged, and printed, with the day agreed at the signing.
+        write_document_at_signing(db, contract=contract, actor_id=actor_id)
         # FR-S-13 (KAN-928 PR-3): signing freezes the contract and writes its final version.
         record_contract_version(db, contract=contract, actor_id=actor_id, kind=VersionKind.CONFIRMED)
 

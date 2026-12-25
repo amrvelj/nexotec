@@ -265,7 +265,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       })
       confirmKey.renew()
       queryClient.setQueryData(['sales-contract', id], updated)
-      // KAN-955: the signing writes the contract's document when it had none.
+      // KAN-955: the signing writes the contract's document when it had none, or one that says something else.
       void queryClient.invalidateQueries({ queryKey: ['sales-documents', 'contract', id] })
     } catch (err) {
       setConfirmError(confirmRefusalMessage(err))
