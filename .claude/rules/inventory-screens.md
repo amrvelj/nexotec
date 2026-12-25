@@ -58,7 +58,10 @@ paths:
   stock row shows it, unsorted like the Betrieb; the stock detail header shows it as a badge (KAN-1129 PR-4c).
 - **The Stock list on the new grid (KAN-1205, UIR-02; Anto, 22.12.2026):** columns in his order (car, availability,
   money; Lagernr. and Fahrzeug frozen), the automatic ones Marge (KAN-1322), Karosserie, Listenpreis, Einkaufsdatum,
-  Einkaufspreis, Kontrollschild; tabs Alle, Einkauf offen, Ohne Preis, Lange an Lager (from day 121; `stockViews.ts`) with counts; the key
+  Einkaufspreis, Kontrollschild; «Treibstoff», «Getriebe», «PS» after «Kilometerstand» in the default set (KAN-1321: Vehicle's
+  facts, never stored — each fact the configuration's, else the record's catalogue variant's; «PS» the system power, else the engine's,
+  Anto 24.12.2026; each read asks `vehicle.public.stock_list_facts`, a sort or filter binds them per request,
+  `services/stock_car_facts.py`; the two codes filter by ticking the reference list's values); tabs Alle, Einkauf offen, Ohne Preis, Lange an Lager (from day 121; `stockViews.ts`) with counts; the key
   figures and totals from `GET …/stock-items/figures` (the list's search and filters; «Lagerwert» a `STOCK_FIGURE`, «Marge»
   with its percent a `MARGIN_FIGURE`),
   folded from «Ansicht» per user (`list:stock.keyFigures`). «Kundenansicht» (header button, session only, not in

@@ -8,7 +8,7 @@ import i18n from '../../../i18n'
 import { ApiError } from '../../../api/client'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, installFakeBackend, type FakeRoute } from '../../../test/fakeBackend'
-import { pickSupplier, SUPPLIER, supplierSearchRoute } from '../../../test/purchaseSupplier'
+import { confirmConfiguration, pickSupplier, SUPPLIER, supplierSearchRoute } from '../../../test/purchaseSupplier'
 import { contact } from '../../../test/fixtures'
 import { CODED_REFERENCE_ROUTES, PICKED_CODED_VALUES, configurationRead } from '../../vehicle/test/configuratorFixtures'
 import { OverlayContent, useOverlay } from '@nexotec/ui-kit'
@@ -132,7 +132,7 @@ afterEach(async () => {
 })
 
 describe('StockDetailPage — «Einkauf erfassen» on the car page (KAN-1265 PR 10)', () => {
-  it('opens in place of the open points and the tabs, the hero kept, with three tiles of which two are not usable yet', async () => {
+  it('opens in place of the open points and the tabs, the hero kept, with three tiles of which one is not usable yet', async () => {
     const user = userEvent.setup()
     install(PIPELINE)
     renderPage()
@@ -145,11 +145,11 @@ describe('StockDetailPage — «Einkauf erfassen» on the car page (KAN-1265 PR 
 
     const tiles = within(screen.getByRole('navigation', { name: t('stockDetail.purchase.inPlace.partsLabel') })).getAllByRole('button')
     expect(tiles.map((tile) => tile.getAttribute('aria-label'))).toEqual([
-      `${t('stockDetail.purchase.inPlace.part.configuration')}: ${t('stockDetail.purchase.inPlace.part.later')}`,
+      `${t('stockDetail.purchase.inPlace.part.configuration')}: ${t('stockDetail.purchase.inPlace.part.open')}`,
       `${t('stockDetail.purchase.inPlace.part.technical')}: ${t('stockDetail.purchase.inPlace.part.later')}`,
       `${t('stockDetail.purchase.inPlace.part.purchase')}: ${t('stockDetail.purchase.inPlace.part.open')}`,
     ])
-    expect(tiles.map((tile) => tile.getAttribute('aria-disabled'))).toEqual(['true', 'true', null])
+    expect(tiles.map((tile) => tile.getAttribute('aria-disabled'))).toEqual([null, 'true', null])
   })
 
   it('says what is still open, says it red on an early press and sends nothing, then books and goes back to the page', async () => {
@@ -276,6 +276,7 @@ describe('StockDetailPage — «Einkauf erfassen» on the car page (KAN-1265 PR 
       await waitFor(() => expect(textbox('stockDetail.purchase.fields.vin').value).toBe(VIN))
       await pickSupplier()
       await user.type(textbox('stockDetail.purchase.fields.purchasePrice'), '18000')
+      await confirmConfiguration()
       await user.click(bookButton())
       return screen.findByRole('alert')
     }
@@ -448,5 +449,122 @@ describe('StockDetailPage — «Einkauf erfassen» on the car page (KAN-1265 PR 
     await user.click(within(bar()).getByRole('button', { name: t('common.cancel') }))
     await waitFor(() => expect(purchase()).toBeNull())
     expect(screen.getByRole('tab', { name: (n) => n.startsWith(t('stockDetail.tabs.wagenbuch')) })).toHaveAttribute('aria-selected', 'true')
+  })
+})
+
+// KAN-1265 PR 11 (Anto, 25.12.2026, rulings y, z, aa): the part «Konfiguration prüfen» — the configuration
+// read-only with «Konfiguration ändern» (today's configurator), the VIN, and «Konfiguration stimmt», which a
+// car with a configuration needs before it is booked; a car without one offers «Konfiguration zuordnen».
+describe('StockDetailPage — the purchase\'s part «Konfiguration prüfen» (KAN-1265 PR 11)', () => {
+  const ORDERED: StockItemRead = {
+    ...PIPELINE,
+    condition: 'new',
+    configurationId: 'cfg-1',
+    orderedFromLabel: 'AMAG Import AG',
+    listPrice: '45000.00',
+  }
+  const factoryOrder: FakeRoute = {
+    method: 'GET',
+    match: /^\/configurations\/cfg-1$/,
+    handler: () =>
+      configurationRead({
+        ...PICKED_CODED_VALUES,
+        vin: null,
+        exteriorColour: 'Mondsteingrau',
+        priceLines: [
+          { kind: 'exterior_colour', code: 'MG', label: 'Mondsteingrau', price: '850.00' },
+          { kind: 'option', code: 'PAN', label: 'Panoramadach', price: '1200.00' },
+        ],
+      }),
+  }
+  const part = () => document.querySelector('[data-purchase-part="configuration"]') as HTMLElement
+  const confirmButton = () => within(part()).getByRole('button', { name: t('stockDetail.purchase.inPlace.configuration.confirm') })
+  const tile = (key: string) =>
+    within(screen.getByRole('navigation', { name: t('stockDetail.purchase.inPlace.partsLabel') })).getByRole('button', {
+      name: (n) => n.startsWith(t(`stockDetail.purchase.inPlace.part.${key}`)),
+    })
+
+  it('shows the configuration as ordered, asks for «Konfiguration stimmt» before booking, then books', async () => {
+    const user = userEvent.setup()
+    const { posts } = install(ORDERED, [factoryOrder, ...CODED_REFERENCE_ROUTES])
+    renderPage()
+    await openFromOpenPoint(user)
+
+    await within(part()).findByTestId('purchase-configuration')
+    expect(part()).toHaveTextContent(t('stockDetail.purchase.inPlace.configuration.intro.orderedFrom', { supplier: 'AMAG Import AG' }))
+    expect(part()).toHaveTextContent('Mondsteingrau')
+    expect(part()).toHaveTextContent('Panoramadach')
+    expect(part()).toHaveTextContent(t('configurator.summary.listPriceInclVat', { price: "CHF 45'000.00" }))
+    expect(within(part()).getByRole('button', { name: t('stockDetail.purchase.inPlace.configuration.change.open') })).toBeEnabled()
+    expect(tile('configuration')).toHaveAttribute('aria-label', `${t('stockDetail.purchase.inPlace.part.configuration')}: ${t('stockDetail.purchase.inPlace.part.open')}`)
+    expect(bar()).toHaveTextContent(words('vin', 'configuration', 'supplier', 'purchasePrice'))
+
+    await user.type(textbox('stockDetail.purchase.fields.vin'), VIN)
+    await pickSupplier()
+    await user.type(textbox('stockDetail.purchase.fields.purchasePrice'), '18000')
+    expect(bar()).toHaveTextContent(t('stockDetail.purchase.inPlace.stillOpen', { fields: words('configuration') }))
+    await user.click(bookButton())
+    // Said at the toggle, which takes the focus; nothing is sent.
+    expect(within(part()).getByText(t('stockDetail.purchase.inPlace.configuration.missing'))).toBeInTheDocument()
+    expect(confirmButton()).toHaveFocus()
+    expect(posts).toHaveLength(0)
+
+    await user.click(confirmButton())
+    expect(confirmButton()).toHaveAttribute('aria-pressed', 'true')
+    expect(tile('configuration')).toHaveAttribute(
+      'aria-label',
+      `${t('stockDetail.purchase.inPlace.part.configuration')}: ${t('stockDetail.purchase.inPlace.part.configurationConfirmed')}, ${t('stockDetail.purchase.inPlace.part.done')}`,
+    )
+    // Another VIN takes it back.
+    await user.type(textbox('stockDetail.purchase.fields.vin'), '{backspace}1')
+    expect(confirmButton()).toHaveAttribute('aria-pressed', 'false')
+    await user.click(confirmButton())
+    expect(bar()).toHaveTextContent(t('stockDetail.purchase.inPlace.ready'))
+
+    await user.click(bookButton())
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect(posts[0].body).toMatchObject({ vin: `${VIN.slice(0, -1)}1`, supplierContactId: SUPPLIER.id })
+  })
+
+  it('the tile goes to the part, and «Konfiguration ändern» opens the configurator over the purchase', async () => {
+    const user = userEvent.setup()
+    install(ORDERED, [factoryOrder, ...CODED_REFERENCE_ROUTES])
+    renderPage()
+    await openFromOpenPoint(user)
+    await within(part()).findByTestId('purchase-configuration')
+
+    await user.click(tile('configuration'))
+    expect(part()).toHaveFocus()
+    await user.click(within(part()).getByRole('button', { name: t('stockDetail.purchase.inPlace.configuration.change.open') }))
+    expect(await screen.findByRole('button', { name: t('configurator.save') })).toBeInTheDocument()
+    expect(purchase()).not.toBeNull()
+  })
+
+  it('on a car its contract reserves, «Konfiguration ändern» is shown disabled with the reason, and the tick still asked', async () => {
+    const user = userEvent.setup()
+    install({ ...ORDERED, pipelineRef: 'contract:k-1:manual', reservationState: 'reserved' }, [factoryOrder, ...CODED_REFERENCE_ROUTES])
+    renderPage()
+    await openFromOpenPoint(user)
+    await within(part()).findByTestId('purchase-configuration')
+
+    expect(within(part()).getByRole('button', { name: t('stockDetail.purchase.inPlace.configuration.change.open') })).toBeDisabled()
+    expect(part()).toHaveTextContent(t('stockDetail.configuration.reservedByContract'))
+    expect(bar()).toHaveTextContent(words('vin', 'configuration', 'supplier', 'purchasePrice'))
+  })
+
+  it('a car without a configuration offers «Konfiguration zuordnen» and needs no tick', async () => {
+    const user = userEvent.setup()
+    install(PIPELINE)
+    renderPage()
+    await openFromOpenPoint(user)
+
+    expect(part()).toHaveTextContent(t('stockDetail.purchase.inPlace.configuration.none'))
+    expect(within(part()).getByRole('button', { name: t('stockDetail.configuration.attach') })).toBeInTheDocument()
+    expect(within(part()).queryByRole('button', { name: t('stockDetail.purchase.inPlace.configuration.confirm') })).toBeNull()
+    await user.type(textbox('stockDetail.purchase.fields.vin'), VIN)
+    expect(tile('configuration')).toHaveAttribute(
+      'aria-label',
+      `${t('stockDetail.purchase.inPlace.part.configuration')}: ${t('stockDetail.purchase.inPlace.part.configurationNone')}, ${t('stockDetail.purchase.inPlace.part.done')}`,
+    )
   })
 })

@@ -71,6 +71,8 @@ from app.vehicle.services.record_writer_fence import (
 )
 from app.vehicle.services.stock_holding import CONSUMERS as STOCK_HOLDING_CONSUMERS
 from app.vehicle.services.stock_holding import apply_backfilled_holding
+from app.vehicle.services.stock_list_facts import CarListFacts, StockListFacts
+from app.vehicle.services.stock_list_facts import stock_list_facts as _stock_list_facts
 from app.vehicle.services.stock_purchase_record import (
     StockPurchaseLearned,
     backfill_from_stock_purchase,
@@ -473,6 +475,20 @@ def current_plates(db: Session, *, group_id: uuid.UUID, vehicle_ids: Iterable[uu
     return _current_plates(db, group_id=group_id, vehicle_ids=vehicle_ids)
 
 
+def stock_list_facts(
+    db: Session,
+    *,
+    tenant_id: uuid.UUID,
+    configuration_ids: Iterable[uuid.UUID],
+    vehicle_ids: Iterable[uuid.UUID],
+) -> StockListFacts:
+    """KAN-1321: «Treibstoff», «Getriebe» and «PS» of the cars on Stock's list — from each
+    configuration named (the caller's Betrieb's only), and from each vehicle record's catalogue
+    variant for an item without one. Plain values (rule 3); a read."""
+
+    return _stock_list_facts(db, tenant_id=tenant_id, configuration_ids=configuration_ids, vehicle_ids=vehicle_ids)
+
+
 def current_plate_for_billing_package(db: Session, *, group_id: uuid.UUID, vehicle_id: uuid.UUID) -> str | None:
     """KAN-964 (ADR-278 (4), ADR-327): the current plate of the one car a workshop order of the
     caller's Betrieb names, read when «Rechnungsbereit» makes the order's package — also after
@@ -705,6 +721,7 @@ __all__ = [
     "STOCK_HOLDING_CONSUMERS",
     "VEHICLE_MERGED_EVENT",
     "VIN_CORRECTED_EVENT",
+    "CarListFacts",
     "ConfigurationLabel",
     "ConfigurationListingFacts",
     "ConfigurationModeNotAllowedError",
@@ -718,6 +735,7 @@ __all__ = [
     "ProviderValuationInput",
     "ResolvedVehicleMdm",
     "SearchTargets",
+    "StockListFacts",
     "StockPurchaseLearned",
     "VehicleExporter",
     "VehicleListingFacts",
@@ -766,6 +784,7 @@ __all__ = [
     "search_targets",
     "spec_block_as_dict",
     "spec_block_field_names",
+    "stock_list_facts",
     "vehicle_grid_schema",
     "vehicle_is_merged",
     "vehicle_reference_check",

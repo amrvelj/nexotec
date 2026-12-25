@@ -56,11 +56,7 @@ KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last ve
   «Offerte erstellen» creates an offer and then sets the same car.
 - **«Vertrag erstellen» from an offer** (KAN-921, `dealRowMenu.tsx`): a sent offer's primary
   and row (KAN-944: contracted → «Vertrag öffnen», cancelled → «Offerte kopieren»).
-- **«Rechnung anfordern»** is the contract page's primary action on a confirmed contract
-  (`RequestInvoiceDialog`: the plate and canton, or «ohne Kontrollschild»; a plate current on
-  another car asks before it moves). Once requested it stays visible but disabled, naming the day, and the header
-  carries «Rechnung angefordert am … von …» (KAN-1176: `invoiceRequestedByLabel`, the name as it stood; the day alone
-  on a contract requested before).
+- **The contract page** («Rechnung anfordern», «Vertrag bestätigen»): `sales-contract-screens.md`.
 - **A draft's car and buyer change and come off** (KAN-948): the vehicle and contact cards carry
   «ändern» and «entfernen» while the deal is editable (`LockedWhile`); `contactId: null` clears the
   buyer, `vehicleSource: null` on the offer or contract PATCH takes the car off with its snapshot,

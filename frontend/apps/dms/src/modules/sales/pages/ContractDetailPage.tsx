@@ -27,6 +27,7 @@ import { SalesDocumentsSection } from '../components/SalesDocumentsSection'
 import { SalesVersionsSection } from '../components/SalesVersionsSection'
 import { RequestInvoiceDialog, type RequestInvoiceBody } from '../components/contract-detail/RequestInvoiceDialog'
 import { HandoverSection } from '../components/contract-detail/HandoverSection'
+import { ConfirmContractDialog, type ConfirmContractBody } from '../components/contract-detail/ConfirmContractDialog'
 import { DealOwnerSelect } from '../components/deal-workspace/DealOwnerSelect'
 import { DealLeasingContainer } from '../components/deal-workspace/DealLeasingContainer'
 import { InventoryNumberLink } from '../components/deal-workspace/InventoryNumberLink'
@@ -78,6 +79,8 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   const currentUserId = useAuth().user?.id ?? null
   const queryClient = useQueryClient()
   const [confirmError, setConfirmError] = useState<string | null>(null)
+  // KAN-1563: «Vertrag bestätigen» asks once, in a dialog, before it signs.
+  const [confirmDialogOpen, setConfirmDialogOpen] = useState(false)
   const [cancelError, setCancelError] = useState<string | null>(null)
   // A failed cancel keeps its reason: the next prompt offers it again, and
   // sent unchanged it is the same request under the same key.
@@ -229,15 +232,16 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
     )
   }
 
-  const confirm = async () => {
+  const confirm = async (body?: ConfirmContractBody) => {
     const contract = contractQuery.data
     if (!contract || pricingUnsaved || leasingUnsaved || saves.pending > 0) return
     setConfirmError(null)
     try {
       const path = `/sales/contracts/${id}/confirm`
-      const updated = await api.post<SalesContractRead>(path, undefined, {
+      const updated = await api.post<SalesContractRead>(path, body, {
         'If-Match': String(contract.version),
-        ...confirmKey.headers([path]),
+        // KAN-1563: the body is part of the request, so of its key (a changed delivery day is a new request).
+        ...confirmKey.headers([path, body]),
       })
       confirmKey.renew()
       queryClient.setQueryData(['sales-contract', id], updated)
@@ -351,7 +355,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       setInvoiceDialogOpen(true)
       return
     }
-    void confirm()
+    setConfirmDialogOpen(true)
   }
 
   const containerProps = {
@@ -504,6 +508,12 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
         ]}
       />
 
+      {/* KAN-1563: the day the contract was signed — the day «Vertrag bestätigen» was pressed. */}
+      {contract.signedAt && (
+        <Text size="sm" c="dimmed" data-testid="contract-signed-at">
+          {t('contractDetail.signedAt', { date: formatDate(contract.signedAt, toSwissLocale(i18n.language as SupportedLanguage)) })}
+        </Text>
+      )}
       {contract.financing && <Text size="sm" c="dimmed">{t('contractDetail.financing')}: {t(`salesEnums.financing.${contract.financing}`)}</Text>}
 
       {/* KAN-315 (Anto, 2026-10-12) — its price stays as it stands, but one
@@ -574,6 +584,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       <SalesDocumentsSection ownerType="contract" ownerId={id} contractCancelled={contract.status === 'cancelled'} />
       <SalesVersionsSection ownerType="contract" ownerId={id} current={contract} />
 
+      <ConfirmContractDialog opened={confirmDialogOpen} onClose={() => setConfirmDialogOpen(false)} onConfirm={confirm} />
       <RequestInvoiceDialog opened={invoiceDialogOpen} onClose={() => setInvoiceDialogOpen(false)} onRequest={requestInvoice} />
     </div>
   )

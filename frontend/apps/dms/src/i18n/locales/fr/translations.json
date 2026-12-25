@@ -58,7 +58,11 @@
     "title": "Clés manquantes signalées",
     "subtitle": "Clés qu'un navigateur n'a trouvées ni ici ni dans les textes livrés et qu'il a affichées comme marque d'avertissement.",
     "empty": "Aucune clé manquante signalée.",
-    "latestOnly": "Seules les {{limit}} clés signalées le plus récemment sont affichées ; un tri n'ordonne que celles-ci.",
+    "emptyFiltered": "Aucune clé signalée ne correspond aux filtres.",
+    "views": {
+      "all": "Toutes"
+    },
+    "latestOnly": "Seules les {{limit}} clés signalées le plus récemment sont affichées ; un tri ou un filtre ne porte que sur celles-ci.",
     "columns": {
       "key": "Clé",
       "language": "Langue",
@@ -71,16 +75,8 @@
   "seeds": {
     "subtitle": "Les modèles que Nexotec livre à chaque entreprise. Une modification n'écrase jamais l'adaptation d'une entreprise ; l'entreprise voit que le modèle a changé.",
     "search": {
-      "label": "Rechercher",
       "placeholder": "Code, titre ou texte"
     },
-    "category": {
-      "label": "Catégorie",
-      "all": "Toutes les catégories"
-    },
-    "count_one": "{{count, number}} modèle",
-    "count_other": "{{count, number}} modèles",
-    "count_many": "{{count, number}} modèles",
     "columns": {
       "code": "Code",
       "target": "Utilisation",
@@ -91,6 +87,10 @@
     "fieldTitle": "Titre",
     "fieldBody": "Texte",
     "empty": "Aucun modèle trouvé.",
+    "emptyFiltered": "Aucun modèle ne correspond aux filtres.",
+    "views": {
+      "all": "Tous"
+    },
     "loadError": "Les modèles n'ont pas pu être chargés.",
     "gridLabel": "Modèles de textes standard"
   },

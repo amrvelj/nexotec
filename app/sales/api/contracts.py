@@ -28,6 +28,7 @@ from app.sales.models.contract import SalesContract
 from app.sales.models.contract_handover import SalesContractHandover
 from app.sales.schemas.contract import (
     ContractCancelRequest,
+    ContractConfirmRequest,
     ContractCreate,
     ContractHandoverRead,
     ContractHandoverUpdate,
@@ -310,6 +311,7 @@ def dismiss_contract_vehicle_change(
 @router.post("/sales/contracts/{contract_id}/confirm", response_model=ContractRead)
 def confirm_contract(
     contract_id: uuid.UUID,
+    body: ContractConfirmRequest | None = None,
     if_match: int = Depends(require_if_match),
     principal: Principal = Depends(require_write("sales_contracts")),
     db: Session = Depends(get_db),
@@ -318,7 +320,12 @@ def confirm_contract(
     contract = contract_service.get_contract_or_404(db, principal.tenant_id, contract_id, for_update=True)
     check_version(contract.version, if_match, entity_name="SalesContract")
     contract = contract_service.confirm_contract(
-        db, contract=contract, group_id=principal.group_id, actor_id=principal.user_id, session_factory=session_factory
+        db,
+        contract=contract,
+        group_id=principal.group_id,
+        actor_id=principal.user_id,
+        session_factory=session_factory,
+        delivery_date=body.delivery_date if body is not None else None,
     )
     return _contract_read(contract)
 

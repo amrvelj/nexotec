@@ -33,6 +33,10 @@ _STRINGS: dict[SwissLanguage, DocumentStrings] = {
         "vehicle.heading": "Fahrzeug",
         # KAN-206: the signature lines' labels (Q2 A).
         "signature.buyer": "Käufer",
+        "signature.placeAndDate": "Ort, Datum",
+        "handover.date": "Übergabe am",
+        "handover.dateTime": "{date}, {time} Uhr",
+        "handover.tentative": "{value} (voraussichtlich)",
         "signature.seller": "Verkäufer",
         "priceBuildUp.basePrice": "Grundpreis",
         "priceBuildUp.optionsTotal": "Optionen total",
@@ -60,6 +64,10 @@ _STRINGS: dict[SwissLanguage, DocumentStrings] = {
         "vehicle.heading": "Véhicule",
         # KAN-206: the signature lines' labels (Q2 A).
         "signature.buyer": "Acheteur",
+        "signature.placeAndDate": "Lieu, date",
+        "handover.date": "Remise le",
+        "handover.dateTime": "{date}, {time}",
+        "handover.tentative": "{value} (provisoire)",
         "signature.seller": "Vendeur",
         "priceBuildUp.basePrice": "Prix de base",
         "priceBuildUp.optionsTotal": "Total des options",
@@ -85,6 +93,10 @@ _STRINGS: dict[SwissLanguage, DocumentStrings] = {
         "vehicle.heading": "Veicolo",
         # KAN-206: the signature lines' labels (Q2 A).
         "signature.buyer": "Acquirente",
+        "signature.placeAndDate": "Luogo, data",
+        "handover.date": "Consegna il",
+        "handover.dateTime": "{date}, ore {time}",
+        "handover.tentative": "{value} (provvisoria)",
         "signature.seller": "Venditore",
         "priceBuildUp.basePrice": "Prezzo base",
         "priceBuildUp.optionsTotal": "Totale opzioni",
@@ -110,6 +122,10 @@ _STRINGS: dict[SwissLanguage, DocumentStrings] = {
         "vehicle.heading": "Vehicle",
         # KAN-206: the signature lines' labels (Q2 A).
         "signature.buyer": "Buyer",
+        "signature.placeAndDate": "Place, date",
+        "handover.date": "Handover on",
+        "handover.dateTime": "{date}, {time}",
+        "handover.tentative": "{value} (provisional)",
         "signature.seller": "Seller",
         "priceBuildUp.basePrice": "Base price",
         "priceBuildUp.optionsTotal": "Options total",

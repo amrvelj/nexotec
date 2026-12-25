@@ -25,9 +25,12 @@ from tests.sales.test_sales_documents import _bare_contract, _bare_offer, _make_
 
 
 def _signature(content) -> SignatureBlock:
+    """The signers' lines: the document's last block. A contract also prints a blank
+    «Ort, Datum» row above them (KAN-1563), which signs nobody."""
+
     blocks = [block for block in content.blocks if isinstance(block, SignatureBlock)]
-    assert len(blocks) == 1
-    return blocks[0]
+    assert blocks and content.blocks[-1] is blocks[-1]
+    return blocks[-1]
 
 
 def test_the_offer_ends_in_the_responsible_sellers_signature_line():
@@ -37,6 +40,7 @@ def test_the_offer_ends_in_the_responsible_sellers_signature_line():
     )
     signature = _signature(content)
     assert content.blocks[-1] is signature
+    assert [block for block in content.blocks if isinstance(block, SignatureBlock)] == [signature]
     assert signature.labels == ["Vera Verkauf"]
     assert signature.signer_user_ids == [seller_id]
 

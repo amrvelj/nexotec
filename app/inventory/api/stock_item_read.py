@@ -10,6 +10,7 @@ from app.inventory.schemas.stock_item import StockItemRead
 from app.inventory.services import stock_item as stock_item_service
 from app.inventory.services.margin import car_margins
 from app.inventory.services.sales_contract import contract_numbers
+from app.inventory.services.stock_car_facts import NO_FACTS, car_facts_for_items
 from app.vehicle.public import current_plates
 
 
@@ -24,6 +25,8 @@ def stock_item_reads(db: Session, items: list[StockItem], *, group_id: uuid.UUID
     plain values; rule 2) — never stored on the item.
     KAN-1265 PR 4 (ADR-254, ADR-291): so are each car's cost basis and margin (`services/margin.py`:
     one query for the page's landed costs, one read of the Betrieb).
+    KAN-1321: so are each car's «Treibstoff», «Getriebe» and «PS», Vehicle's answer for the page's
+    cars (`services/stock_car_facts.py`, one call, plain values) — never stored on the item.
     """
 
     numbers = (
@@ -37,6 +40,7 @@ def stock_item_reads(db: Session, items: list[StockItem], *, group_id: uuid.UUID
     )
     plates = current_plates(db, group_id=group_id, vehicle_ids=[i.vehicle_id for i in items if i.vehicle_id is not None])
     margins = car_margins(db, items)
+    facts = car_facts_for_items(db, items)
     return [
         StockItemRead.model_validate(item, from_attributes=True).model_copy(
             update={
@@ -48,6 +52,9 @@ def stock_item_reads(db: Session, items: list[StockItem], *, group_id: uuid.UUID
                 "cost_basis": margins[item.id].cost_basis,
                 "margin": margins[item.id].margin,
                 "margin_percent": margins[item.id].margin_percent,
+                "fuel_type": facts.get(item.id, NO_FACTS).fuel_type,
+                "transmission": facts.get(item.id, NO_FACTS).transmission,
+                "power_ps": facts.get(item.id, NO_FACTS).power_ps,
             }
         )
         for item in items
