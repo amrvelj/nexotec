@@ -101,10 +101,10 @@ Detail states, the open's locks, «Neu laden», the energy label, tyres, options
   motorcycles none (KAN-899). The seeded map (`7c4e9a2b6d13`, asserted by `tests/vehicle/test_provider_code_map_seed.py`)
   is the identAPI's live map — except option groups: the live API sends a word (Aussen, Innen,
   Kommunikation, Sicherheit, Pack), seeded by `fe2995ff3d36` (KAN-980, asserted in the same test file);
-  fuel codes 5–8, 11, 14 (5 → the canonical `gas`, cars and light commercials only) and gearbox code 2
-  (→ `automatic`, DSG included) by `20e812c01588` (KAN-930/KAN-1309, Anto 2026-12-24; asserted by
-  `test_kan1309_fuel_and_gearbox_codes.py`), whose stored gaps `scripts/resolve_mapped_mapping_gaps.py` closes;
-  that seed's numeric `Gruppe` rows are not what it sends. The spec block's reference fields are code-mapped too; `euronorm` has
+  that seed's (`7c4e9a2b6d13`) numeric `Gruppe` rows are not what it sends. Fuel codes 5–8, 11, 14 (5 → the
+  canonical `gas`, cars and light commercials only) and gearbox code 2 (→ `automatic`, DSG included) are
+  seeded by `20e812c01588` (KAN-930/KAN-1309, Anto 2026-12-24; `test_kan1309_fuel_and_gearbox_codes.py`); the
+  gaps stored before it are closed by `scripts/resolve_mapped_mapping_gaps.py --provider auto_i_dat`. The spec block's reference fields are code-mapped too; `euronorm` has
   no seeded rows yet — a gap on every lookup until mapped. `category` is the **size class**
   (`vehicle_class`: micro … luxury, seeded for passenger cars by `8e2b6c4f1a97`; Anto, KAN-587); the
   type-approval class (M1, N1 …) is `homologation_class`, its own list and spec field, which no
