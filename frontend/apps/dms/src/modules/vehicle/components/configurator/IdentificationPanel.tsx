@@ -130,6 +130,8 @@ export function IdentificationPanel({
   // KAN-1263: the whole identifier last looked up, so it is asked once — not again by the pause
   // after an Enter, nor on a re-render.
   const lastWhole = useRef<string | null>(null)
+  // KAN-1169 (review): only the newest lookup speaks — an earlier one that answers late changes nothing on screen.
+  const newestLookup = useRef(0)
 
   const identify = async (
     q: string,
@@ -137,21 +139,25 @@ export function IdentificationPanel({
     method: ConfigurationMatchMethod | null = null,
   ) => {
     lastWhole.current = wholeVinOrStammnummer(q) ?? lastWhole.current
+    newestLookup.current += 1
+    const mine = newestLookup.current
     setLoading(true)
     setError(null)
     try {
       const found = await api.get<IdentificationRead>(`/vehicle-identification?q=${encodeURIComponent(q)}`)
+      // KAN-1169: a plate just asked about is the newest line of the Betrieb's lookups.
+      if (found.kind === 'kontrollschild') void queryClient.invalidateQueries({ queryKey: PLATE_LOOKUPS_KEY })
+      if (mine !== newestLookup.current) return
       setResult(found)
       setCarried(carry)
       setCarriedMethod(method)
-      // KAN-1169: a plate just asked about is the newest line of the Betrieb's lookups.
-      if (found.kind === 'kontrollschild') void queryClient.invalidateQueries({ queryKey: PLATE_LOOKUPS_KEY })
     } catch (err) {
+      if (mine !== newestLookup.current) return
       setResult(null)
       const unrecognised = err instanceof ApiError && err.details?.reason === 'unrecognised_identifier'
       setError(unrecognised ? t('configurator.identify.unrecognised') : t('configurator.identify.error'))
     } finally {
-      setLoading(false)
+      if (mine === newestLookup.current) setLoading(false)
     }
   }
 
@@ -252,6 +258,8 @@ export function IdentificationPanel({
     // (one to confirm, several as the car's trims) without a billed lookup at
     // its Typenschein.
     if (record.variants.length > 0 && result) {
+      newestLookup.current += 1 // a lookup still running is no longer what the advisor chose
+      setLoading(false)
       setError(null)
       setResult({
         ...result,

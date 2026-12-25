@@ -3,7 +3,8 @@
 In the file: the Betrieb's configurations, dealer plates and their
 assignments, its stock holdings, the odometer readings and accessories it
 recorded, and the vehicle records all of these name. Never the Kontrollschild
-register: it is not listed or exported (ADR-039; `plate.register_export_table`).
+register: it is the dealer group's (ADR-039; `plate.register_export_table`), and
+the plates the Betrieb recorded are in its audit rows.
 
 Out of the file, with the reason in `schema.json`: Nexotec's canonical
 catalogue (the same for every Betrieb), the per-Betrieb provider catalogue

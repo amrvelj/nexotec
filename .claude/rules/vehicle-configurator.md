@@ -100,7 +100,8 @@ Which host offers which mode, and how a host reads and copies a configuration: `
   the whole truth about the plate; a `vrn` answer never fills it. Each row keeps the stored variant
   the answer named (`model_variant_id`, KAN-592) and the VIN (KAN-919, Anto): a hit reads as the live
   answer did, and picking a record offers its variants without a `vehiclecatalog` call. A row without one (older, or a variant no longer stored) answers from the
-  stored variants at its Typenschein and calls only when none are stored.
+  stored variants at its Typenschein and calls only when none are stored, each time, then without the note
+  `plate_cache_hit` («nicht erneut verrechnet»).
 - Every variant a rung returns is stored (master data, each upsert in a savepoint, a lost race
   re-read in a fresh savepoint up to four attempts — KAN-593); the stored rows are a cache of
   what was seen, never the source. `vehicle.plate_lookup.conflicted` names only records carrying

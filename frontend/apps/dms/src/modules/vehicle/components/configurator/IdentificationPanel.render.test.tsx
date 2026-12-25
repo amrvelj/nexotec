@@ -752,3 +752,103 @@ describe('IdentificationPanel — a whole identifier, for the host that asks for
     expect(await screen.findByRole('button', { name: `under:${VIN}:true` })).toBeInTheDocument()
   })
 })
+
+// KAN-1169 (review): a lookup still running when the next one starts may answer last. Only the newest one speaks:
+// its answer, its error and its loading state.
+describe('IdentificationPanel — a late answer to an earlier lookup is dropped (KAN-1169)', () => {
+  const RIGHT = 'Golf GTI richtig'
+  const LATE = 'Golf GTI verspätet'
+  const answer = (plate: string, variantName: string) =>
+    identification({
+      ...ONE_VARIANT, kind: 'kontrollschild', matchMethod: 'kontrollschild',
+      observed: { ...ONE_VARIANT.observed, licencePlate: plate }, variants: [{ ...GOLF_CANDIDATE, variantName }],
+    })
+
+  /** «BE 777» waits until the test answers it; every other lookup answers at once. */
+  function slowFirst(late: () => unknown, others: () => unknown = () => answer('ZH1002', RIGHT)) {
+    let answerLate = () => {}
+    const { onStart } = setup([
+      {
+        method: 'GET',
+        match: /^\/vehicle-identification\/plate-lookups$/,
+        handler: () => ({
+          items: [{ plate: 'ZH1002', brandName: 'Volkswagen', modelDescription: 'Golf 2', lookedUpAt: '2026-12-20T10:00:00Z' }],
+          nextCursor: null,
+        }),
+      },
+      {
+        method: 'GET',
+        match: /^\/vehicle-identification$/,
+        handler: async (req) => {
+          if (req.params.get('q') !== 'BE 777') return others()
+          await new Promise<void>((resolve) => { answerLate = resolve })
+          return late()
+        },
+      },
+    ])
+    return { onStart, answerLate: () => answerLate() }
+  }
+  const input = () => screen.getByLabelText(i18n.t('configurator.find.idLabel'), { exact: false })
+  const submit = () => screen.getByRole('button', { name: i18n.t('configurator.identify.submit') })
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 50))
+
+  it.each(['clicked in the list', 'typed'])('the second plate %s keeps its car when the first answers late', async (how) => {
+    const user = userEvent.setup()
+    const { onStart, answerLate } = slowFirst(() => answer('BE777', LATE))
+    await user.type(input(), 'BE 777{Enter}')
+    await user.clear(input())
+    if (how === 'typed') await user.type(input(), 'ZH 1002{Enter}')
+    else await user.click(await screen.findByRole('button', { name: /ZH 1002/ }))
+    await screen.findByText(new RegExp(RIGHT))
+    expect(submit()).not.toHaveAttribute('data-loading')
+
+    answerLate()
+    await settle()
+
+    expect(input()).toHaveValue('ZH 1002')
+    expect(screen.queryByText(new RegExp(LATE))).not.toBeInTheDocument()
+    await user.click(screen.getByText(new RegExp(RIGHT)))
+    await waitFor(() => expect(onStart).toHaveBeenCalledTimes(1))
+    expect(onStart.mock.calls[0][0].observed.licencePlate).toBe('ZH1002')
+  })
+
+  it('a late failure takes nothing off the screen and says nothing', async () => {
+    const user = userEvent.setup()
+    const { answerLate } = slowFirst(() => status(500, null))
+    await user.type(input(), 'BE 777{Enter}')
+    await user.clear(input())
+    await user.type(input(), 'ZH 1002{Enter}')
+    await screen.findByText(new RegExp(RIGHT))
+
+    answerLate()
+    await settle()
+
+    expect(screen.getByText(new RegExp(RIGHT))).toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('configurator.identify.error'))).not.toBeInTheDocument()
+  })
+
+  it('a record picked while a lookup runs is not replaced by it, and nothing stays loading', async () => {
+    const user = userEvent.setup()
+    const { answerLate } = slowFirst(
+      () => answer('BE777', LATE),
+      () => ({
+        ...WECHSELSCHILD,
+        plateRecords: WECHSELSCHILD.plateRecords.map((record) => ({ ...record, variants: [{ ...GOLF_CANDIDATE, variantName: RIGHT }] })),
+      }),
+    )
+    await user.type(input(), 'ZH 999999{Enter}')
+    await screen.findByTestId('plate-records-interchangeable')
+    await user.clear(input())
+    await user.type(input(), 'BE 777{Enter}')
+    expect(submit()).toHaveAttribute('data-loading', 'true')
+
+    await user.click(screen.getByText(/Golf GTI/))
+    await screen.findByText(new RegExp(RIGHT))
+    expect(submit()).not.toHaveAttribute('data-loading')
+
+    answerLate()
+    await settle()
+    expect(screen.getByText(new RegExp(RIGHT))).toBeInTheDocument()
+    expect(screen.queryByText(new RegExp(LATE))).not.toBeInTheDocument()
+  })
+})

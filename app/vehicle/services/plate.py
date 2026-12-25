@@ -519,10 +519,10 @@ def current_plate_candidates(
 
 
 def register_export_table() -> ExportedTable:
-    """KAN-218: the Kontrollschild register is never listed, browsed, paged
-    or exported (ADR-039), so it stays out of a Betrieb's export; it is the
-    dealer group's (KAN-467). Declared here, the one module that reads the
-    table; it reads no row."""
+    """KAN-218: the Kontrollschild register is the dealer group's (ADR-039,
+    KAN-467), so the table stays out of one Betrieb's export; the plates that
+    Betrieb recorded leave with its own audit rows (KAN-1169). Declared here,
+    the one module that reads the table; it reads no row."""
 
     table = table_of(VehiclePlate)
 
@@ -533,6 +533,9 @@ def register_export_table() -> ExportedTable:
         table=table,
         scope=recorded_by_the_betrieb,
         in_archive=False,
-        exclusion_reason="The plate register is never listed or exported (ADR-039).",
+        exclusion_reason=(
+            "The dealer group's shared plate register, not one business's record; "
+            "the plates this business recorded are in its audit log."
+        ),
         marks_write=False,
     )
