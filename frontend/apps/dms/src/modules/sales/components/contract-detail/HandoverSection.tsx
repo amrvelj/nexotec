@@ -10,7 +10,8 @@ import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { formatDateOnly } from '../../../../utils/format'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { DateField, TimeField } from '../../../../shared/DateField'
-import { HandoverDeposit } from './HandoverDeposit'
+import { useDealSaveQueue } from '../../../../shared/useSaveQueue'
+import { HandoverDeposit, type PutHandover } from './HandoverDeposit'
 import { HandoverRegistration } from './HandoverRegistration'
 
 export interface HandoverSectionProps {
@@ -18,6 +19,14 @@ export interface HandoverSectionProps {
   /** The signed-in user may write contracts; otherwise the region only shows. */
   canWrite: boolean
 }
+
+/** The handover as the save queue tells records apart: its contract names it, 0 before the first save. */
+type QueuedHandover = SalesContractHandoverRead & { id: string; version: number }
+const queuedHandover = (read: SalesContractHandoverRead): QueuedHandover => ({
+  ...read,
+  id: read.contractId,
+  version: read.version ?? 0,
+})
 
 interface Draft {
   date: string
@@ -53,6 +62,23 @@ export function HandoverSection({ contract, canWrite }: HandoverSectionProps) {
     queryFn: () => api.get<SalesContractHandoverRead>(`/sales/contracts/${contractId}/handover`),
   })
   const handover = handoverQuery.data
+  // The appointment and the deposit share the row's version: one queue, so that a second quick save
+  // goes out with the version the first one left, and only somebody else's change is refused.
+  const { save: queued } = useDealSaveQueue<QueuedHandover>(
+    () => {
+      const read = queryClient.getQueryData<SalesContractHandoverRead>(queryKey)
+      return read && queuedHandover(read)
+    },
+    (read) => queryClient.setQueryData(queryKey, read),
+  )
+  const put: PutHandover = (path, body) =>
+    queued(async (current) =>
+      queuedHandover(
+        await api.put<SalesContractHandoverRead>(`/sales/contracts/${contractId}/${path}`, body, {
+          'If-Match': String(current.version),
+        }),
+      ),
+    )
   const [draft, setDraft] = useState<Draft>(() => draftOf(handover))
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -86,16 +112,11 @@ export function HandoverSection({ contract, canWrite }: HandoverSectionProps) {
     setSaving(true)
     setError(null)
     try {
-      const updated = await api.put<SalesContractHandoverRead>(
-        `/sales/contracts/${contractId}/handover`,
-        {
-          deliveryDate: draft.date || null,
-          deliveryTime: draft.time || null,
-          deliveryTentative: draft.date ? draft.tentative : false,
-        },
-        { 'If-Match': String(handover.version) },
-      )
-      queryClient.setQueryData(queryKey, updated)
+      await put('handover', {
+        deliveryDate: draft.date || null,
+        deliveryTime: draft.time || null,
+        deliveryTentative: draft.date ? draft.tentative : false,
+      })
       setSaved(true)
     } catch (err) {
       setError(apiRefusalText(t, err, 'contractDetail.handover.saveFailed'))
@@ -189,7 +210,7 @@ export function HandoverSection({ contract, canWrite }: HandoverSectionProps) {
           </Button>
         </Group>
       )}
-      {handover && <HandoverDeposit contract={contract} handover={handover} queryKey={queryKey} canWrite={canWrite} />}
+      {handover && <HandoverDeposit contract={contract} handover={handover} queryKey={queryKey} put={put} canWrite={canWrite} />}
       <HandoverRegistration contractId={contractId} canWrite={canWrite} />
     </Card>
   )

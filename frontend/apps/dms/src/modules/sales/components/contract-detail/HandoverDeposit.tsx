@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Divider, Group, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { Badge, ChfInput, focusRefusedEntry } from '@nexotec/ui-kit'
-import { api, ApiError } from '../../../../api/client'
+import { ApiError } from '../../../../api/client'
 import type { SalesContractHandoverRead, SalesContractRead } from '../../../../api/types'
 import { asFigure } from '../../../../hooks/useDebouncedNumberField'
 import { useFieldHint } from '../../../../hooks/useFieldHint'
@@ -13,13 +13,18 @@ import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { formatCurrencyChf, formatDate, formatDateOnly } from '../../../../utils/format'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 
+/** One write of the handover: its path below the contract, and what it says. */
+export type PutHandover = (path: 'handover' | 'handover/deposit', body: object) => Promise<unknown>
+
 export interface HandoverDepositProps {
   /** The signed contract: its own deposit, frozen, and «Zu bezahlen», which limits what is asked for. */
   contract: SalesContractRead
   /** What is asked for now, read with the region. */
   handover: SalesContractHandoverRead
-  /** The region's query, which this block's save writes. */
+  /** The region's query, read again after a refused save. */
   queryKey: readonly unknown[]
+  /** Saves through the region's queue, which holds the handover's version. */
+  put: PutHandover
   canWrite: boolean
 }
 
@@ -29,7 +34,7 @@ export interface HandoverDepositProps {
  * (`PUT …/handover/deposit`, the handover's `If-Match`); the signed figure stays beside it. Nothing
  * waits for it, and no payment is recorded here (ADR-408 (3)).
  */
-export function HandoverDeposit({ contract, handover, queryKey, canWrite }: HandoverDepositProps) {
+export function HandoverDeposit({ contract, handover, queryKey, put, canWrite }: HandoverDepositProps) {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const hint = useFieldHint()
@@ -53,9 +58,9 @@ export function HandoverDeposit({ contract, handover, queryKey, canWrite }: Hand
   })
   const dirty = figure !== savedAmount || day !== savedDay
 
-  // Null for a reader «ohne Preise» too, who is told no more than the day (ADR-348).
+  // A reader «ohne Preise» gets no amount, and is told that one is agreed and until when (ADR-348).
   const hasPayable = contract.payable != null && Number(contract.payable) > 0
-  const isAgreed = handover.depositAmount != null || handover.depositDueDate != null || handover.depositAgreedAt != null
+  const isAgreed = handover.depositAgreed
   if (!hasPayable && !isAgreed) return null
 
   const save = async () => {
@@ -65,12 +70,7 @@ export function HandoverDeposit({ contract, handover, queryKey, canWrite }: Hand
     setSaving(true)
     setError(null)
     try {
-      const updated = await api.put<SalesContractHandoverRead>(
-        `/sales/contracts/${contract.id}/handover/deposit`,
-        { depositAmount: String(figure), depositDueDate: day || null },
-        { 'If-Match': String(handover.version) },
-      )
-      queryClient.setQueryData(queryKey, updated)
+      await put('handover/deposit', { depositAmount: String(figure), depositDueDate: day || null })
     } catch (err) {
       setError(apiRefusalText(t, err, 'contractDetail.deposit.saveFailed'))
       if (err instanceof ApiError && err.status === 409) void queryClient.invalidateQueries({ queryKey })

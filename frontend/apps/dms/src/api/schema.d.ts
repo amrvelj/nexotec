@@ -12475,6 +12475,11 @@ export interface components {
             deliveryTentative?: boolean;
             /** Deliverytime */
             deliveryTime?: string | null;
+            /**
+             * Depositagreed
+             * @default false
+             */
+            depositAgreed?: boolean;
             /** Depositagreedat */
             depositAgreedAt?: string | null;
             /** Depositagreedbylabel */

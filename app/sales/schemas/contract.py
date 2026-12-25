@@ -245,6 +245,8 @@ class ContractHandoverRead(CamelModel):
     delivery_time: str | None = None
     delivery_tentative: bool = False
     deposit_amount: Annotated[Decimal | None, SALES_FIGURE] = None
+    # Whether one is asked for at all, which a reader «ohne Preise» reads without its amount.
+    deposit_agreed: bool = False
     deposit_due_date: dt.date | None = None
     # «Anzahlung überfällig»: due before today in Switzerland, on a signed contract.
     deposit_overdue: bool = False

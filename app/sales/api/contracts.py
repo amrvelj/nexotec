@@ -162,6 +162,7 @@ def _handover_read(
     read = ContractHandoverRead(
         contract_id=contract.id,
         deposit_amount=deposit.amount,
+        deposit_agreed=deposit.amount is not None,
         deposit_due_date=deposit.due_date,
         deposit_overdue=contract.status in SIGNED_STATUSES
         and contract_deposit.is_overdue(deposit.due_date),

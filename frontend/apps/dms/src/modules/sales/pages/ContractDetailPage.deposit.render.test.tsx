@@ -5,7 +5,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { installFakeBackend, status, type FakeRequest, type FakeRoute } from '../../../test/fakeBackend'
+import { installFakeBackend, readerSession, status, type FakeRequest, type FakeRoute } from '../../../test/fakeBackend'
 import { contact } from '../../../test/fixtures'
 import { enterDate } from '../../../test/enterDate'
 import type { ContactRead, SalesContractHandoverRead, SalesContractRead } from '../../../api/types'
@@ -62,7 +62,7 @@ const SIGNED = { ...PENDING, status: 'confirmed', signedAt: '2026-12-09T09:00:00
 
 const HANDOVER: SalesContractHandoverRead = {
   contractId: 'k1', deliveryDate: null, deliveryTime: null, deliveryTentative: false, version: 2, updatedAt: null,
-  depositAmount: null, depositDueDate: null, depositOverdue: false, depositAgreedAt: null, depositAgreedByLabel: null,
+  depositAmount: null, depositDueDate: null, depositAgreed: false, depositOverdue: false, depositAgreedAt: null, depositAgreedByLabel: null,
 }
 
 // A buyer with a domicile address: «Vertrag bestätigen» is enabled for it (D-20).
@@ -70,6 +70,9 @@ const ADDRESS = {
   id: 'a1', addressType: 'domicile', addressStreet: 'Bahnhofstrasse', addressLine2: null, addressHouseNumber: '1',
   addressPostalCode: '8001', addressLocality: 'Zürich', addressCountry: 'CH', isPrimary: true,
 } as unknown as NonNullable<ContactRead['address']>
+
+// A reader «ohne Preise» in Verkauf, who may write nothing.
+const READER = readerSession({ sales: false }, { writableCapabilities: [] })
 
 const tr = (key: string, params?: Record<string, unknown>) => i18n.t(key, params ?? {})
 const CONTRACT = /^\/sales\/contracts\/k1$/
@@ -289,7 +292,7 @@ describe('ContractDetailPage — the deposit of a pending contract (KAN-1376, H-
 describe('ContractDetailPage — the deposit in the region «Übergabe» (KAN-1376, H-1b, H-4)', () => {
   it('shows the signed amount and its due day, and marks a day that has passed', async () => {
     const signed = { ...SIGNED, depositAmount: '3000.00', depositDueDate: '2026-12-15' } as SalesContractRead
-    installFakeBackend(routes(() => signed, () => ({ ...HANDOVER, depositAmount: '3000.00', depositDueDate: '2026-12-15', depositOverdue: true })))
+    installFakeBackend(routes(() => signed, () => ({ ...HANDOVER, depositAgreed: true, depositAmount: '3000.00', depositDueDate: '2026-12-15', depositOverdue: true })))
     renderPage()
     const shown = within(await (await region()).findByTestId('handover-deposit'))
     expect(shown.getByText(/^Anzahlung CHF\s3'000\.00, zahlbar bis 15\.12\.2026$/)).toBeInTheDocument()
@@ -303,7 +306,7 @@ describe('ContractDetailPage — the deposit in the region «Übergabe» (KAN-13
     const signed = { ...SIGNED, depositAmount: '3000.00', depositDueDate: null } as SalesContractRead
     installFakeBackend(
       routes(() => signed, () => ({
-        ...HANDOVER, depositAmount: '5000.00', depositDueDate: '2099-01-15',
+        ...HANDOVER, depositAgreed: true, depositAmount: '5000.00', depositDueDate: '2099-01-15',
         depositAgreedAt: '2026-12-20T12:00:00Z', depositAgreedByLabel: 'Sara Seller',
       })),
     )
@@ -326,7 +329,7 @@ describe('ContractDetailPage — the deposit in the region «Übergabe» (KAN-13
         handler: (req) => {
           puts.push(req)
           handover = {
-            ...HANDOVER, version: 3, depositAmount: '4000.00', depositDueDate: '2099-01-15',
+            ...HANDOVER, version: 3, depositAgreed: true, depositAmount: '4000.00', depositDueDate: '2099-01-15',
             depositAgreedAt: '2026-12-20T12:00:00Z', depositAgreedByLabel: 'Sara Seller',
           }
           return handover
@@ -366,7 +369,7 @@ describe('ContractDetailPage — the deposit in the region «Übergabe» (KAN-13
   it('sends nothing without an amount or without a change, and says so', async () => {
     const user = userEvent.setup()
     const signed = { ...SIGNED, depositAmount: '3000.00' } as SalesContractRead
-    const backend = installFakeBackend(routes(() => signed, () => ({ ...HANDOVER, depositAmount: '3000.00' })))
+    const backend = installFakeBackend(routes(() => signed, () => ({ ...HANDOVER, depositAgreed: true, depositAmount: '3000.00' })))
     renderPage()
     const form = within(await (await region()).findByTestId('handover-deposit'))
     await user.click(form.getByRole('button', { name: tr('contractDetail.deposit.agree') }))
@@ -382,7 +385,7 @@ describe('ContractDetailPage — the deposit in the region «Übergabe» (KAN-13
     const signed = { ...SIGNED, depositAmount: '3000.00' } as SalesContractRead
     installFakeBackend([
       { method: 'PUT', match: DEPOSIT, handler: () => refusal({ reason: 'deposit_below_signed', signedAmount: '3000.00' }) },
-      ...routes(() => signed, () => ({ ...HANDOVER, depositAmount: '3000.00' })),
+      ...routes(() => signed, () => ({ ...HANDOVER, depositAgreed: true, depositAmount: '3000.00' })),
     ])
     renderPage()
     const form = within(await (await region()).findByTestId('handover-deposit'))
@@ -400,14 +403,63 @@ describe('ContractDetailPage — the deposit in the region «Übergabe» (KAN-13
     expect(screen.queryByTestId('handover-deposit')).toBeNull()
   })
 
+  // The server sends a reader «ohne Preise» «Zu bezahlen» and the price, and withholds the amount.
   it('without prices: the due day and the mark, never an amount', async () => {
-    const withheld = { ...SIGNED, payable: null, grossPrice: null, depositAmount: null, depositDueDate: '2026-12-15' } as SalesContractRead
-    installFakeBackend(routes(() => withheld, () => ({ ...HANDOVER, depositDueDate: '2026-12-15', depositOverdue: true })))
+    const withheld = { ...SIGNED, depositAmount: null, depositDueDate: '2026-12-15' } as SalesContractRead
+    installFakeBackend([
+      READER,
+      ...routes(() => withheld, () => ({ ...HANDOVER, depositAgreed: true, depositDueDate: '2026-12-15', depositOverdue: true })),
+    ])
     renderPage()
     const shown = within(await (await region()).findByTestId('handover-deposit'))
     expect(shown.getByText('Anzahlung vereinbart, zahlbar bis 15.12.2026')).toBeInTheDocument()
     expect(shown.getByText(tr('contractDetail.deposit.overdue'))).toBeInTheDocument()
     expect(shown.queryByText(/CHF/)).toBeNull()
     expect(shown.queryByRole('button', { name: tr('contractDetail.deposit.agree') })).toBeNull()
+  })
+
+  it('without prices: a deposit without a due day is agreed all the same, and without one it says so', async () => {
+    let handover: SalesContractHandoverRead = { ...HANDOVER, depositAgreed: true }
+    installFakeBackend([READER, ...routes(() => SIGNED, () => handover)])
+    renderPage()
+    const shown = within(await (await region()).findByTestId('handover-deposit'))
+    expect(shown.getByText('Anzahlung vereinbart')).toBeInTheDocument()
+    expect(shown.queryByText(tr('contractDetail.deposit.none'))).toBeNull()
+
+    cleanup()
+    handover = HANDOVER
+    renderPage()
+    expect(await (await region()).findByText(tr('contractDetail.deposit.none'))).toBeInTheDocument()
+  })
+
+  it('an appointment and a deposit saved one right after the other both land', async () => {
+    const user = userEvent.setup()
+    let stored = { ...HANDOVER, version: 2 }
+    const sent: (string | null)[] = []
+    // As the server does: each save needs the version the last one left.
+    const save = (change: (body: Record<string, unknown>) => Partial<SalesContractHandoverRead>) => async (request: FakeRequest) => {
+      const ifMatch = request.headers.get('If-Match')
+      sent.push(ifMatch)
+      await new Promise((resolve) => setTimeout(resolve, 60))
+      if (ifMatch !== String(stored.version)) return status(409, { error: { code: 'conflict', message: 'english', details: {} } })
+      stored = { ...stored, ...change(request.body as Record<string, unknown>), version: stored.version + 1 }
+      return stored
+    }
+    installFakeBackend([
+      { method: 'PUT', match: DEPOSIT, handler: save((body) => ({ depositAmount: String(body.depositAmount), depositAgreed: true })) },
+      { method: 'PUT', match: /^\/sales\/contracts\/k1\/handover$/, handler: save((body) => ({ deliveryDate: String(body.deliveryDate) })) },
+      ...routes(() => SIGNED, () => stored),
+    ])
+    renderPage()
+    const section = await region()
+    const form = within(await section.findByTestId('handover-deposit'))
+    await user.type(amountIn(form), '5000')
+    enterDate(section.getByLabelText(tr('contractDetail.handover.date')), '2027-01-15')
+    fireEvent.click(section.getByRole('button', { name: tr('common.save') }))
+    fireEvent.click(form.getByRole('button', { name: tr('contractDetail.deposit.agree') }))
+    await waitFor(() => expect(stored.version).toBe(4))
+    expect(sent).toEqual(['2', '3'])
+    expect(stored).toMatchObject({ deliveryDate: '2027-01-15', depositAmount: '5000' })
+    expect(section.queryByText(tr('apiRefusal.staleVersion'))).toBeNull()
   })
 })

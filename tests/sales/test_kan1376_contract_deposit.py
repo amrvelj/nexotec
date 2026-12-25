@@ -478,6 +478,21 @@ def test_a_role_reading_sales_without_prices_never_sees_the_amount(client, db_se
     assert client.get("/v1/sales/deals?filter=depositOverdue:is:false", headers=reader).status_code == 200
 
 
+def test_a_role_without_prices_reads_that_a_deposit_is_agreed_though_it_has_no_due_day(
+    client, db_session, engine
+):
+    betrieb = _betrieb(client, engine)
+    manager = _manager(engine, betrieb)
+    reader = _role_headers(engine, betrieb, AccessRole.AUDITOR)
+    agreed, _headers_of_agreed = _signed(client, db_session, betrieb, manager, depositAmount="5000.00")
+    without, _headers_of_without = _signed(client, db_session, betrieb, manager)
+    assert _set(client, betrieb, manager, "auditor", "sales", may_read=True, with_prices=False).status_code == 200
+
+    read = _handover(client, agreed, reader)
+    assert (read["depositAgreed"], read["depositAmount"], read["depositDueDate"]) == (True, None, None)
+    assert _handover(client, without, reader)["depositAgreed"] is False
+
+
 # --- the overdue mark --------------------------------------------------------------------------
 
 
