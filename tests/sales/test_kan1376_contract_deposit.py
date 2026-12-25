@@ -31,6 +31,7 @@ from tests.postgres_only import POSTGRES_SQL
 from tests.sales.test_sales_idempotency import (
     _confirmable_contract,
     _dealership,
+    _invoiceable_contract,
     _with_address,
     app_sessions_on_the_test_engine,  # noqa: F401 - used by name
 )
@@ -543,16 +544,30 @@ def test_the_view_uebergaben_marks_a_deposit_past_its_due_day(client, db_session
     assert filtered("depositOverdue:is:true") == {late_invoiced}
 
 
-def test_nothing_waits_for_the_deposit(client, db_session, monkeypatch):
-    """H-4: the overdue contract is handed over and cancelled as any other."""
+def test_nothing_waits_for_the_deposit(client, db_session, engine, monkeypatch):
+    """H-4: with its deposit overdue, a contract's appointment is set, its invoice requested and it is
+    cancelled as any other."""
 
-    contract_id, headers = _signed(client, db_session, depositAmount="5000.00", depositDueDate=FUTURE)
+    dealership_id, group_id = _dealership(db_session).id, uuid.uuid4()
+    headers = _headers(dealership_id, group_id)
+    bought = _invoiceable_contract(db_session, engine, dealership_id, group_id).id  # its car: no invoice before
+    assert _agree(client, bought, headers, 0, depositAmount="5000.00", depositDueDate=FUTURE).status_code == 200
+    given_up, its_headers = _signed(client, db_session, depositAmount="5000.00", depositDueDate=FUTURE)
+
     monkeypatch.setattr("app.sales.models.deal._swiss_today", lambda: dt.date(2032, 1, 1))
-    assert _deal(client, contract_id, headers)["depositOverdue"] is True
+    monkeypatch.setattr("app.sales.services.contract_deposit.swiss_today", lambda: dt.date(2032, 1, 1))
+    for contract_id, seller in ((bought, headers), (given_up, its_headers)):
+        assert _deal(client, contract_id, seller)["depositOverdue"] is True
+        assert _handover(client, contract_id, seller)["depositOverdue"] is True
+
     day = client.put(
-        f"/v1/sales/contracts/{contract_id}/handover", headers={**headers, "If-Match": "0"}, json={"deliveryDate": "2032-01-02"}
+        f"/v1/sales/contracts/{bought}/handover", headers={**headers, "If-Match": "1"}, json={"deliveryDate": "2032-01-02"}
     )
     assert day.status_code == 200, day.text
+    invoice = _call(client, "POST", "/request-invoice", bought, headers)
+    assert invoice.status_code == 200, invoice.text
+    cancelled = _call(client, "POST", "/cancel", given_up, its_headers, json={"reason": "Kunde zurückgetreten"})
+    assert (cancelled.status_code, cancelled.json().get("status")) == (200, "cancelled"), cancelled.text
 
 
 # --- the nightly check -------------------------------------------------------------------------

@@ -5,6 +5,7 @@ import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { installFakeBackend, status, type FakeHandler } from '../../../../test/fakeBackend'
+import { createQueryClient } from '../../../../api/queryClient'
 import { BrandField } from './BrandField'
 
 // KAN-948 (Anto, 2026-12-25): «Marke» typed by hand stays a text field, proposes the catalogue's
@@ -128,6 +129,25 @@ describe('BrandField — the catalogue’s spelling once the field is left (KAN-
     expect(field()).toHaveValue(typed)
     expect(field()).not.toBeInvalid()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('a copied make stays untouched too where the list is still in the browser from another field', async () => {
+    const queryClient = createQueryClient()
+    installFakeBackend([{ method: 'GET', match: /^\/catalogue\/brands$/, handler: () => LIST }])
+    const user = userEvent.setup()
+    const field = () => screen.getByRole('textbox', { name: 'Marke' })
+    const first = renderWithProviders(<Host initial="Studebaker" />, { queryClient })
+    await user.click(field())
+    await waitFor(() => expect(queryClient.getQueryData(['catalogue-brands', 'stored'])).toBeDefined())
+    first.unmount()
+
+    renderWithProviders(<Host initial="Volkswagen" />, { queryClient })
+    await screen.findByRole('textbox', { name: 'Marke' })
+    expect(field()).toHaveValue('Volkswagen')
+
+    await user.click(field())
+    await user.tab()
+    expect(field()).toHaveValue('VW')
   })
 
   it('a make given by a configuration stays as it is, until it is typed over', async () => {

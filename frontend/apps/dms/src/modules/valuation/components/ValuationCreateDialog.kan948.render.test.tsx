@@ -29,6 +29,7 @@ function setup(props: Partial<ValuationCreateDialogProps> = {}, brands: object =
   return {
     user,
     field,
+    posted: () => backend.callsTo(/^\/valuations$/, 'POST'),
     /** The body of the one valuation sent. */
     sent: async () => {
       await waitFor(() => expect(backend.callsTo(/^\/valuations$/, 'POST')).toHaveLength(1))
@@ -74,6 +75,45 @@ describe('ValuationCreateDialog — «Wert nach Abzügen» (KAN-948)', () => {
     await user.clear(field('valuationCreate.providerValue'))
     expect(line()[1]).toBe('—')
     expect(screen.queryByText(HINT)).not.toBeInTheDocument()
+  })
+
+  // A «-» or «.» alone is the beginning of a figure, and the input takes it out when it is left.
+  it.each(['-', '.'])('a lone «%s» is no figure: not in the Rohwert, a deduction, the offer or the days', async (sign) => {
+    const { user, field, fill, submit, sent, posted } = setup()
+    await fill('Studebaker')
+    await user.type(field('valuationCreate.providerValue'), sign)
+    expect(line()[1]).toBe('—')
+    await user.tab()
+    expect(field('valuationCreate.providerValue')).toHaveValue('')
+    expect(line()[1]).toBe('—')
+    expect(screen.queryByText(HINT)).not.toBeInTheDocument()
+
+    await user.type(field('valuationCreate.deductionLabel'), 'Bremsen vorne')
+    await user.type(field('valuationCreate.deductionAmount'), sign)
+    await user.click(screen.getByRole('button', { name: i18n.t('valuationCreate.addDeduction') }))
+    expect(screen.getByText(i18n.t('valuationCreate.deductionMissing.amount'))).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: i18n.t('common.remove') })).not.toBeInTheDocument()
+
+    await user.clear(field('valuationCreate.finalOffer'))
+    await user.type(field('valuationCreate.finalOffer'), sign)
+    await submit()
+    expect(screen.getByText(i18n.t('valuationCreate.missing.finalOffer'))).toBeInTheDocument()
+    expect(posted()).toHaveLength(0)
+
+    await user.type(field('valuationCreate.finalOffer'), '17000')
+    await user.tripleClick(screen.getByRole('textbox', { name: i18n.t('valuationCreate.validForDays') }))
+    await user.keyboard(sign)
+    await submit()
+    expect(await sent()).toMatchObject({ providerValue: null, finalOffer: '17000', deductions: [], validForDays: 30 })
+  })
+
+  it('a figure typed over another one keeps its decimal point', async () => {
+    const { user, field } = setup()
+    const amount = field('valuationCreate.providerValue')
+    await user.type(amount, '1000')
+    amount.setSelectionRange(0, amount.value.length)
+    await user.keyboard('.5')
+    expect(line()[1]).toBe('CHF 0.50')
   })
 })
 

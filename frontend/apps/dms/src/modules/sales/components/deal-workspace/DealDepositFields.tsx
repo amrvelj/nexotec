@@ -14,6 +14,8 @@ interface DealDepositFieldsProps {
   patch: (patch: Record<string, unknown>) => Promise<void>
   /** Told while an amount or a day is not saved yet, so «Vertrag bestätigen» waits (KAN-288). */
   onUnsavedChange: (unsaved: boolean) => void
+  /** Told why an entry here is not saved until the seller changes it, or null. */
+  onHeldChange: (reason: string | null) => void
 }
 
 /**
@@ -26,7 +28,7 @@ export function DealDepositFields(props: DealDepositFieldsProps) {
   return payable != null && Number(payable) > 0 ? <DepositFields {...props} /> : null
 }
 
-function DepositFields({ deal, patch, onUnsavedChange }: DealDepositFieldsProps) {
+function DepositFields({ deal, patch, onUnsavedChange, onHeldChange }: DealDepositFieldsProps) {
   const { t } = useTranslation()
   const hint = useFieldHint()
   // The field hands its day over once it is left or picked (`onlyWhenLeft`), and it is saved then. Null
@@ -66,6 +68,12 @@ function DepositFields({ deal, patch, onUnsavedChange }: DealDepositFieldsProps)
     onUnsavedChange(unsaved)
   }, [unsaved, onUnsavedChange])
   useEffect(() => () => onUnsavedChange(false), [onUnsavedChange])
+  const dayWithoutAmount = dayUnsaved && dayDraft !== '' && !hasAmount ? t('apiRefusal.reasons.deposit_due_date_without_amount') : null
+  const held = amountInvalid !== null ? t('offerWorkspace.continueDisabled.heldFigure') : dayWithoutAmount
+  useEffect(() => {
+    onHeldChange(held)
+  }, [held, onHeldChange])
+  useEffect(() => () => onHeldChange(null), [onHeldChange])
 
   return (
     <Group grow align="flex-start" mt="md" data-testid="deal-deposit">
@@ -79,7 +87,7 @@ function DepositFields({ deal, patch, onUnsavedChange }: DealDepositFieldsProps)
       <DateField
         label={t('contractDetail.deposit.dueDate')}
         value={dayDraft ?? savedDay}
-        error={dayUnsaved && dayDraft !== '' && !hasAmount ? t('apiRefusal.reasons.deposit_due_date_without_amount') : undefined}
+        error={dayWithoutAmount ?? undefined}
         onChange={takeDay}
         onlyWhenLeft
       />

@@ -16,7 +16,8 @@ type Send = () => Promise<void>
 /**
  * KAN-1378 (HO-04): a signed contract's registration («Einlösung») and its two writes, each under
  * the `If-Match` of what it changes: the registration's own version, or the one point's. Saves
- * leave one after the other, so an answer never puts back a point ticked meanwhile.
+ * leave one after the other, so an answer never puts back a point ticked meanwhile. Mounted per
+ * contract (`key`): what is remembered here is this contract's.
  */
 export function useContractRegistration(contractId: string) {
   const queryClient = useQueryClient()
@@ -24,6 +25,10 @@ export function useContractRegistration(contractId: string) {
   const path = `/sales/contracts/${contractId}/registration`
   const query = useQuery({ queryKey, queryFn: () => api.get<SalesContractRegistrationRead>(path) })
   const last = useRef<Promise<unknown>>(Promise.resolve())
+  // Which version our own save made of which: a control pressed while another's save was on its way
+  // still names the one before it. Our own answers only, never the cache, which a refusal refills:
+  // a save by somebody else is refused as ever.
+  const savedAs = useRef(new Map<number, number>())
 
   const send = (request: () => Promise<SalesContractRegistrationRead>): Promise<void> => {
     const sent = last.current.then(request).then(
@@ -40,10 +45,19 @@ export function useContractRegistration(contractId: string) {
     return sent
   }
 
+  const edit = (version: number, change: SalesContractRegistrationUpdate) =>
+    send(async () => {
+      let current = version
+      while (savedAs.current.has(current)) current = savedAs.current.get(current)!
+      const updated = await api.patch<SalesContractRegistrationRead>(path, change, { 'If-Match': String(current) })
+      const now = updated.version ?? 0
+      if (now > current) savedAs.current.set(current, now)
+      return updated
+    })
+
   return {
     query,
-    edit: (version: number, change: SalesContractRegistrationUpdate) =>
-      send(() => api.patch<SalesContractRegistrationRead>(path, change, { 'If-Match': String(version) })),
+    edit,
     savePoint: (code: SalesContractRegistrationPointRead['code'], version: number, body: SalesContractRegistrationPointUpdate) =>
       send(() => api.put<SalesContractRegistrationRead>(`${path}/points/${code}`, body, { 'If-Match': String(version) })),
   }
