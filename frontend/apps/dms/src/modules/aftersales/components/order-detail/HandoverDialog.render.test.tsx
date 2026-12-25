@@ -10,6 +10,7 @@ import type { BillingRead, ServiceOrderRead, StayPaymentRead, StayRead } from '.
 import { ServiceOrderDetailPage } from '../../pages/ServiceOrderDetailPage'
 import { buildServiceOrderRowMenu } from '../serviceOrderRowMenu'
 import { HISTORY, ORDER_ID, order } from '../../test/serviceOrderFixtures'
+import { orderHeader } from '../../test/orderPage'
 
 // KAN-817 (AS1-14): D12 «Fahrzeug übergeben» — who takes the car, the key, the mileage, the
 // Kreditsperre's tick «Zahlung erhalten» (check 38), sent under If-Match; the refusals of the one
@@ -335,10 +336,11 @@ describe('D12 «Fahrzeug übergeben» (KAN-817)', () => {
     ).toBeInTheDocument()
   })
 
-  it('an order not ready for billing offers no handover in the header; one ready whose car left says so', async () => {
+  it('an order whose car left offers no handover, and nothing else, in the header (KAN-1266)', async () => {
     install(ready({ workshopStatus: 'handed_over', stay: { ...STAY, departedAt: '2026-11-27T10:00:00Z' } }))
     renderPage()
-    expect(await screen.findByRole('button', { name: t('serviceOrder.handover.title') })).toBeDisabled()
+    const buttons = (await orderHeader()).getAllByRole('button')
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([t('common.moreActions')])
   })
 
   it('a company as the order\'s contact is never offered as who takes the car; the driver is chosen first (criterion 3)', async () => {
@@ -434,7 +436,9 @@ describe('«Fahrzeug geht: festhalten» (KAN-817, check 41)', () => {
     renderPage()
     const banner = await screen.findByTestId('car-still-here')
     expect(banner).toHaveTextContent(t('serviceOrder.carLeaves.bannerTitle'))
-    await user.click(within(banner).getByRole('button', { name: t('serviceOrder.carLeaves.action') }))
+    // KAN-1266: the step is the header's one button; the banner only says why.
+    expect(within(banner).queryByRole('button')).not.toBeInTheDocument()
+    await user.click((await orderHeader()).getByRole('button', { name: t('serviceOrder.carLeaves.action') }))
     const dialog = await screen.findByRole('dialog')
     const who = within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.carLeaves.who')) })
     expect(who).toHaveValue(order().contact.label)

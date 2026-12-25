@@ -66,6 +66,7 @@
     "workshop": [
       "serviceOrder",
       "serviceOrderBilling",
+      "serviceOrderPage",
       "serviceOrders",
       "workshop",
       "planner"

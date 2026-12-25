@@ -22,7 +22,7 @@
 // house, until the Betrieb's next reset (KAN-962).
 
 import { expect, signIn, step, test } from '../support/drive'
-import { orderHeader } from '../support/orderHeader'
+import { openSection, orderHeader } from '../support/orderHeader'
 import { runVin } from '../support/records'
 
 // The seed's package (scripts/seed_test_betrieb_setup.py, SERVICE_PACKAGES): one labour position of
@@ -140,12 +140,12 @@ test('Zwei Personen: der Techniker und der Serviceberater am selben Auftrag, die
   await step(page, testInfo, 'Am Schalter: beide Uhren haben ein Ende; er will kontrollieren, hat aber selbst daran gearbeitet, das sagt der Dialog', async () => {
     await page.goto(orderPath)
     await expect(badges.getByText('Arbeit erledigt', { exact: true })).toBeVisible()
-    await main.getByRole('tab', { name: 'Arbeit & Zeit' }).click()
+    await openSection(main, 'Arbeit & Zeit')
     await expect(main.getByText(/^Erledigt: Claude Werkstatt, \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$/)).toBeVisible()
     // Check 28: both clocks on the work have their end, the technician's and his own.
     await expect(main.getByText(/^Claude Werkstatt · \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}–\d{2}:\d{2} · \d+ min$/)).toBeVisible()
     await expect(main.getByText(/^Claude Geschäftsführer · \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}–\d{2}:\d{2} · \d+ min$/)).toBeVisible()
-    // KAN-1272: the step is about the «Arbeit & Zeit» tab just opened, so the drive presses the tab's
+    // KAN-1272: the step is about the section «Arbeit & Zeit», so the drive presses the section's
     // own «Qualitätskontrolle» (the header's filled button has the same name since KAN-1173).
     await main.getByTestId('quality-check-open').click()
     const dialog = page.getByRole('dialog', { name: 'Qualitätskontrolle' })
@@ -166,10 +166,11 @@ test('Zwei Personen: der Techniker und der Serviceberater am selben Auftrag, die
     await dialog.getByRole('button', { name: 'Kontrolle speichern' }).click()
     await expect(dialog).toBeHidden()
     await expect(badges.getByText('Kontrolliert', { exact: true })).toBeVisible()
-    await expect(main.getByText('Bestanden', { exact: true })).toBeVisible()
-    await expect(main.getByText('Selbstkontrolle', { exact: true })).toBeVisible()
-    await expect(main.getByText(SELF_CHECK_REASON, { exact: true })).toBeVisible()
-    await expect(main.getByText('Claude Geschäftsführer', { exact: true })).toBeVisible()
+    const work = await openSection(main, 'Arbeit & Zeit')
+    await expect(work.getByText('Bestanden', { exact: true })).toBeVisible()
+    await expect(work.getByText('Selbstkontrolle', { exact: true })).toBeVisible()
+    await expect(work.getByText(SELF_CHECK_REASON, { exact: true })).toBeVisible()
+    await expect(work.getByText('Claude Geschäftsführer', { exact: true })).toBeVisible()
   })
 
   await step(colleague, testInfo, 'Die Verkäuferin meldet sich an und öffnet «Aufträge»: sie sieht keinen Auftrag und kann keinen anlegen', async () => {

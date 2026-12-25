@@ -83,7 +83,9 @@ export const TEXT_POSITION: ServiceOrderPositionRead = {
 export function order(overrides: Partial<ServiceOrderRead> = {}): ServiceOrderRead {
   const built = buildOrder(overrides)
   // KAN-1136: as the server works it out — a live group not stopped — unless a test says otherwise.
-  return { ...built, hasAnswerableJob: overrides.hasAnswerableJob ?? built.jobs.some((job) => !job.stopped) }
+  // KAN-1266: its labour is open, so no check is due yet; a frozen order takes none.
+  const qualityCheckRefusal = built.state === 'draft' || built.state === 'accepted' ? 'service_order_check_work_not_done' : 'service_order_frozen'
+  return { qualityCheckRefusal, ...built, hasAnswerableJob: overrides.hasAnswerableJob ?? built.jobs.some((job) => !job.stopped) }
 }
 
 function buildOrder(overrides: Partial<ServiceOrderRead>): ServiceOrderRead {

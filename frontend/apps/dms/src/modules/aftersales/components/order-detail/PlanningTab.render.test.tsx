@@ -9,6 +9,7 @@ import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, t
 import type { ResourceRead, ServiceOrderRead } from '../../../../api/types'
 import { ServiceOrderDetailPage } from '../../pages/ServiceOrderDetailPage'
 import { HISTORY, JOB_ID, ORDER_ID, order, planning, plannedOnTwoPeople } from '../../test/serviceOrderFixtures'
+import { openSection } from '../../test/orderPage'
 
 // KAN-812 (AS1-09): PL3, the planning tab — the drop-off and pick-up with their slots, «fertig
 // laut Plan», per job hours sold, hours planned and people; «Einplanen» with the order's car and
@@ -93,7 +94,6 @@ describe('the order in the planner (KAN-812, PL3)', () => {
     expect(booking).toHaveTextContent('01.12.2026 08:00–10:00')
     expect(booking).toHaveTextContent('Lift 1, Marco Bianchi, Lena Hofstetter')
     expect(within(booking).getByText(t('serviceOrder.planning.booked'))).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: new RegExp(t('serviceOrder.tabs.planning')) })).toHaveTextContent('1')
   })
 
   // KAN-1274: one hour read «Verkauft 1.00 h · geplant 0.00 h» here and «1 h» on «Positionen».
@@ -240,7 +240,7 @@ describe('the order in the planner (KAN-812, PL3)', () => {
     expect(screen.getByText(t('serviceOrder.planning.released'))).toBeInTheDocument()
   })
 
-  it('check 20: deleting a job counts what the server released and what it kept; the kept work stays on the tab', async () => {
+  it('check 20: deleting a job counts what the server released and what it kept; the kept work stays in «Planung»', async () => {
     const before = plannedOnTwoPeople()
     before.jobs[0].bookings.push({ ...before.jobs[0].bookings[0], bookingId: 'booking-0', started: true, startsAt: '2026-11-27T07:00:00Z', endsAt: '2026-11-27T09:00:00Z' })
     const after = planning({
@@ -262,8 +262,7 @@ describe('the order in the planner (KAN-812, PL3)', () => {
     const notice = await screen.findByTestId('release-notice')
     expect(notice).toHaveTextContent(t('serviceOrder.planning.releasedCount', { count: 1 }))
     expect(notice).toHaveTextContent(t('serviceOrder.planning.keptCount', { count: 1 }))
-    await user.click(screen.getByRole('tab', { name: new RegExp(t('serviceOrder.tabs.planning')) }))
-    expect(await screen.findByTestId('planning-detached')).toHaveTextContent(t('serviceOrder.planning.started'))
+    expect(await (await openSection(user, 'planning')).findByTestId('planning-detached')).toHaveTextContent(t('serviceOrder.planning.started'))
   })
 
   it('the history says what an entry did in the planner', async () => {

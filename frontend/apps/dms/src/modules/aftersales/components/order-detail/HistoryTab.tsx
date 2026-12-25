@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
-import { Loader, Paper, Stack, Text } from '@mantine/core'
+import { Loader, Stack, Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
-import { History } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { slate } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
@@ -269,7 +268,7 @@ function Entry({ entry, locale }: { entry: ServiceOrderHistoryEntryRead; locale:
 }
 
 /**
- * D3 «Verlauf» (KAN-810 criterion 6): the order's history is the platform's
+ * D3 «Verlauf» (KAN-810 criterion 6), shown over the order page (KAN-1266): the order's history is the platform's
  * audit trail (`GET …/history`), newest first — what happened, to which job
  * or position, who and when, and what changed (before → after) in the user's
  * language, as the contact's history tab renders its audit events.
@@ -288,27 +287,21 @@ export function HistoryTab({ orderId, version }: { orderId: string; version: num
   )
 
   return (
-    <Paper withBorder radius="md" p="lg">
-      <Stack gap="xs">
-        <Text fw={600} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <History size={18} />
-          {t('serviceOrder.history.title')}
+    <Stack gap="xs">
+      {history.isLoading && <Loader size="sm" />}
+      {history.isError && (
+        <Text size="sm" c="red">
+          {apiRefusalText(t, history.error, 'serviceOrder.history.loadError')}
         </Text>
-        {history.isLoading && <Loader size="sm" />}
-        {history.isError && (
-          <Text size="sm" c="red">
-            {apiRefusalText(t, history.error, 'serviceOrder.history.loadError')}
-          </Text>
-        )}
-        {history.isSuccess && entries.length === 0 && (
-          <Text size="sm" c="dimmed">
-            {t('serviceOrder.history.empty')}
-          </Text>
-        )}
-        {entries.map((entry) => (
-          <Entry key={entry.id} entry={entry} locale={locale} />
-        ))}
-      </Stack>
-    </Paper>
+      )}
+      {history.isSuccess && entries.length === 0 && (
+        <Text size="sm" c="dimmed">
+          {t('serviceOrder.history.empty')}
+        </Text>
+      )}
+      {entries.map((entry) => (
+        <Entry key={entry.id} entry={entry} locale={locale} />
+      ))}
+    </Stack>
   )
 }

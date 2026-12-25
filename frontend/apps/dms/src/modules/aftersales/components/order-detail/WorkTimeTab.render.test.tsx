@@ -129,7 +129,8 @@ describe('D3 «Arbeit & Zeit» (KAN-814 part 4c)', () => {
     // A stopped clock is corrected; a running one is not (table 3.5: «Stopped») — shown disabled, with why.
     expect(within(dragan).getByRole('button', { name: t('workshop.myTimes.correct') })).toBeEnabled()
     expect(within(noah).getByRole('button', { name: t('workshop.myTimes.correct') })).toBeDisabled()
-    expect(document.body.textContent ?? '').not.toMatch(/CHF/)
+    // The section shows no price; the positions above it do (KAN-1266).
+    expect(screen.getByRole('region', { name: t('serviceOrder.tabs.work') }).textContent ?? '').not.toMatch(/CHF/)
   })
 
   it('D21 asks for a reason beside its field, then sends the correction with the shown times (check 31)', async () => {

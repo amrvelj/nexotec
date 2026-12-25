@@ -16,7 +16,7 @@
 
 import type { Locator, Page } from '@playwright/test'
 import { expect, signIn, step, test } from '../support/drive'
-import { orderHeader } from '../support/orderHeader'
+import { openSection, orderHeader } from '../support/orderHeader'
 import { runVin } from '../support/records'
 
 // The seed's package (scripts/seed_test_betrieb_setup.py, SERVICE_PACKAGES): one labour position of
@@ -98,7 +98,7 @@ test('Was abgelehnt wird: der Schalter versucht, was nicht geht', async ({ page 
     await dialog.getByRole('button', { name: 'Auftrag anlegen' }).click()
     await expect(dialog).toBeHidden()
     await addPackage(page, main)
-    await main.getByRole('tab', { name: 'Verrechnung' }).click()
+    await openSection(main, 'Verrechnung')
     // Check 35: each reason in words.
     await expect(stops.getByRole('listitem')).toHaveText(['Keine Gruppe ist angenommen.', 'Das Fahrzeug ist nicht angenommen.'])
     // Check 39: no handover before «Rechnungsbereit».
@@ -119,7 +119,7 @@ test('Was abgelehnt wird: der Schalter versucht, was nicht geht', async ({ page 
     await expect(arrival).toBeHidden()
     await expect(badges.getByText('Fahrzeug ist da', { exact: true })).toBeVisible()
     // Check 23: a car that is here is not received a second time.
-    await expect(orderHeader(main).button('Fahrzeug ist da')).toBeDisabled()
+    await expect(orderHeader(main).button('Fahrzeug ist da')).toHaveCount(0)
     // Check 35: the reasons resolved are gone, the one left stays.
     await expect(stops.getByText('Die Arbeit ist nicht fertig.')).toBeVisible()
     await expect(stops.getByText('Keine Gruppe ist angenommen.')).toHaveCount(0)
@@ -127,15 +127,15 @@ test('Was abgelehnt wird: der Schalter versucht, was nicht geht', async ({ page 
   })
 
   await step(page, testInfo, 'Die Arbeit ist erledigt; bei der Kontrolle quietscht die Bremse: «Nicht bestanden» geht nicht ohne Bemerkung', async () => {
-    await main.getByRole('tab', { name: 'Arbeit & Zeit' }).click()
-    await main.getByRole('button', { name: 'Erledigt für …' }).click()
+    const work = await openSection(main, 'Arbeit & Zeit')
+    await work.getByRole('button', { name: 'Erledigt für …' }).click()
     const doneFor = page.getByRole('dialog', { name: 'Erledigt für einen Techniker' })
     await choose(page, doneFor.getByLabel('Techniker'), 'Claude Werkstatt')
     await doneFor.getByLabel('Grund').fill(DONE_FOR_REASON)
     await doneFor.getByRole('button', { name: 'Als erledigt erfassen' }).click()
     await expect(doneFor).toBeHidden()
     await expect(badges.getByText('Arbeit erledigt', { exact: true })).toBeVisible()
-    // KAN-1272: since KAN-1173 the header's filled button and the «Arbeit & Zeit» tab both read
+    // KAN-1272: since KAN-1173 the header's filled button and the section «Arbeit & Zeit» both read
     // «Qualitätskontrolle»; the step is the order's main action, so the drive presses the header's.
     const mainButton = orderHeader(main).dueStep
     await expect(mainButton).toHaveText('Qualitätskontrolle')
@@ -160,7 +160,7 @@ test('Was abgelehnt wird: der Schalter versucht, was nicht geht', async ({ page 
     await expect(badges.getByText('In Arbeit', { exact: true })).toBeVisible()
     await expect(badges.getByText('Kontrolle nicht bestanden', { exact: true })).toBeVisible()
     await expect(badges.getByText('Kontrolliert', { exact: true })).toHaveCount(0)
-    await main.getByRole('tab', { name: 'Verrechnung' }).click()
+    await openSection(main, 'Verrechnung')
     await expect(stops.getByText('Die Qualitätskontrolle ist offen.')).toBeVisible()
     // Check 39 again, where a person would try it: the car is here, the order is not ready for billing.
     await expect(main.getByRole('button', { name: 'Fahrzeug übergeben' })).toHaveCount(0)

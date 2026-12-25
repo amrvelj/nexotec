@@ -16,7 +16,7 @@ paths:
 https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74 (version 0.6), rulings 179, 185, 186; decisions 72, 74, 81.
 Last verified against main@e3ef324 (2026-12-21). -->
 
-# Aftersales: «Rechnungsbereit» (KAN-816, ADR-246; D11 on the tab «Verrechnung»)
+# Aftersales: «Rechnungsbereit» (KAN-816, ADR-246; D11 in the section «Verrechnung»)
 
 - **One review** (`services/billing.py::_review`, read through `facts_of`): every stop and every warning at once,
   used by `GET /service-orders/{id}/billing` and by `POST …/ready-for-billing` (If-Match; 409

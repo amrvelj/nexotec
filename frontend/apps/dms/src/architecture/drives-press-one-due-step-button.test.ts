@@ -8,15 +8,15 @@ import { fileURLToPath } from 'node:url'
 import type { DueStep } from '../modules/aftersales/serviceOrderDueStep'
 
 // KAN-1272, KAN-1277 (drives red after KAN-1173): the workshop order header's filled button is the
-// step that is due, and a tab keeps its own button of the same name — «Qualitätskontrolle» on
-// «Arbeit & Zeit», «Rechnungsbereit» on «Verrechnung», «Gruppe hinzufügen» on «Positionen»,
-// «Fahrzeug ist da» on «Annahme». A drive that looks for such a name in the whole page finds two
-// buttons once the tab is open, and Playwright's strict mode stops it. KAN-1272 fixed one name and
-// the drives stopped at the next one, so this guard covers every name the header's due step can
-// carry, not one name.
+// step that is due, and a section (KAN-1266, a former tab) keeps its own button of the same name —
+// «Qualitätskontrolle» in «Arbeit & Zeit», «Rechnungsbereit» in «Verrechnung», «Gruppe hinzufügen»
+// in «Positionen», «Fahrzeug ist da» in «Annahme». A drive that looks for such a name in the whole
+// page finds two buttons once the section is open, and Playwright's strict mode stops it. KAN-1272
+// fixed one name and the drives stopped at the next one, so this guard covers every name the
+// header's due step can carry, not one name.
 //
 // A drive presses one on purpose: the header's (`e2e-drives/support/orderHeader.ts`, the filled
-// button with its text asserted, or a header button by name), the tab's by its test id, or a
+// button with its text asserted, or a header button by name), the section's by its test id, or a
 // dialog's (a dialog's buttons are scoped to the dialog, and a dialog carries the same names, so
 // the guard cannot refuse every receiver as KAN-1272's did). Refused: `getByRole('button', { name })`
 // on a whole page — `page` or any other window the drives' `test` provides (read from
@@ -44,6 +44,7 @@ const DUE_STEP_LABEL_KEYS: Record<DueStep, string> = {
   qualityCheck: 'serviceOrder.qualityCheck.title',
   readyForBilling: 'serviceOrderBilling.confirm.button',
   handover: 'serviceOrder.handover.title',
+  carLeaves: 'serviceOrder.carLeaves.action',
 }
 
 /** The German text of an i18n key: its first segment names the namespace file, the rest the path in it. */
@@ -134,7 +135,7 @@ describe('drives press one due-step button on purpose (KAN-1272, KAN-1277)', () 
   it('names the labels the order header gives its due steps', () => {
     const page = readFileSync(PAGE, 'utf8')
     for (const key of Object.values(DUE_STEP_LABEL_KEYS)) expect(page).toContain(`label: t('${key}')`)
-    expect(LABELS).toEqual(['Gruppe hinzufügen', 'Antwort erfassen', 'Fahrzeug ist da', 'Qualitätskontrolle', 'Rechnungsbereit', 'Fahrzeug übergeben'])
+    expect(LABELS).toEqual(['Gruppe hinzufügen', 'Antwort erfassen', 'Fahrzeug ist da', 'Qualitätskontrolle', 'Rechnungsbereit', 'Fahrzeug übergeben', 'Fahrzeug geht: festhalten'])
   })
 
   it('no drive looks for one of them by its name in the whole page', () => {

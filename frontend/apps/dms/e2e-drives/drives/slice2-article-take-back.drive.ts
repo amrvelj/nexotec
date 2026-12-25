@@ -27,7 +27,7 @@
 
 import type { Locator, Page } from '@playwright/test'
 import { expect, signIn, step, test } from '../support/drive'
-import { orderHeader } from '../support/orderHeader'
+import { openSection, orderHeader } from '../support/orderHeader'
 import { runVin } from '../support/records'
 
 // The seed's package (scripts/seed_test_betrieb_setup.py, SERVICE_PACKAGES): one labour position of
@@ -176,7 +176,7 @@ test('Ein Artikel am Auftrag, und «Rechnungsbereit» zurückgenommen', async ({
   })
 
   await step(page, testInfo, 'Er verrechnet die offerierte Stunde und setzt «Rechnungsbereit»: Version 1 des Pakets hält die Wischerblätter', async () => {
-    await main.getByRole('tab', { name: 'Verrechnung' }).click()
+    await openSection(main, 'Verrechnung')
     await main.getByLabel('Zeit zum Verrechnen wählen').click()
     await page.getByRole('option', { name: 'Offerierte Zeit (1 h 00 min)' }).click()
     await main.getByRole('button', { name: 'Übernehmen' }).click()
@@ -224,7 +224,6 @@ test('Ein Artikel am Auftrag, und «Rechnungsbereit» zurückgenommen', async ({
   })
 
   await step(page, testInfo, 'Er setzt ein weiteres Wischerblatt auf die angenommene Gruppe: es kommt in die «Ergänzung 1», die Bremsen bleiben angenommen', async () => {
-    await main.getByRole('tab', { name: /^Positionen/ }).click()
     const position = await openArticleDialog(page, jobCard(main, PACKAGE), articleNumber)
     await position.getByRole('textbox', { name: /^Menge/ }).fill('1')
     await position.getByRole('button', { name: 'Speichern' }).click()
@@ -242,14 +241,13 @@ test('Ein Artikel am Auftrag, und «Rechnungsbereit» zurückgenommen', async ({
   await step(page, testInfo, 'Laura Muster sagt ja zur Ergänzung; er kontrolliert das Fahrzeug noch einmal', async () => {
     await answer(page, main, ADDITION, 'Angenommen')
     await expect(jobCard(main, ADDITION).getByText('Angenommen', { exact: true })).toBeVisible()
-    await main.getByRole('tab', { name: 'Verrechnung' }).click()
+    await openSection(main, 'Verrechnung')
     const stop = main.getByRole('alert', { name: 'Das verhindert «Rechnungsbereit»' })
     await expect(stop.getByText('Die Qualitätskontrolle ist offen.')).toBeVisible()
-    await main.getByRole('tab', { name: 'Arbeit & Zeit' }).click()
     await passQualityCheck(page, main)
     await expect(badges.getByText('Kontrolliert', { exact: true })).toBeVisible()
-    await main.getByRole('tab', { name: 'Verrechnung' }).click()
-    // KAN-1365: the step ends on the loaded tab, so its picture shows it (an empty tab hid the stop too).
+    await openSection(main, 'Verrechnung')
+    // KAN-1365: the step ends on the loaded section, so its picture shows it (an empty one hid the stop too).
     await expect(main.getByTestId('billing-tab')).toBeVisible()
     await expect(stop).toBeHidden()
   })
@@ -278,8 +276,7 @@ test('Ein Artikel am Auftrag, und «Rechnungsbereit» zurückgenommen', async ({
   })
 
   await step(page, testInfo, 'Unter «Teile» stehen beide Artikelzeilen des Auftrags, mit Menge und Preis', async () => {
-    await main.getByRole('tab', { name: /^Teile/ }).click()
-    const lines = main.getByRole('row', { name: new RegExp(articleNumber) })
+    const lines = (await openSection(main, 'Teile')).getByRole('row', { name: new RegExp(articleNumber) })
     await expect(lines).toHaveCount(2)
     await expect(lines.filter({ hasText: '2 Stück' }).getByText(`CHF ${TWO_NET}`, { exact: true })).toBeVisible()
     await expect(lines.filter({ hasText: '1 Stück' }).getByText(`CHF ${LIST_PRICE}`, { exact: true }).first()).toBeVisible()
@@ -320,8 +317,8 @@ async function answer(page: Page, main: Locator, group: string, choice: string):
 }
 
 async function markDoneForTechnician(page: Page, main: Locator): Promise<void> {
-  await main.getByRole('tab', { name: 'Arbeit & Zeit' }).click()
-  await main.getByRole('button', { name: 'Erledigt für …' }).click()
+  const work = await openSection(main, 'Arbeit & Zeit')
+  await work.getByRole('button', { name: 'Erledigt für …' }).click()
   const dialog = page.getByRole('dialog', { name: 'Erledigt für einen Techniker' })
   await expect(dialog.getByText(`Position «${LABOUR}»`, { exact: false })).toBeVisible()
   await choose(page, dialog.getByLabel('Techniker'), 'Claude Werkstatt')
@@ -331,7 +328,7 @@ async function markDoneForTechnician(page: Page, main: Locator): Promise<void> {
 }
 
 async function passQualityCheck(page: Page, main: Locator): Promise<void> {
-  // KAN-1272: the header's filled button and the «Arbeit & Zeit» tab both read «Qualitätskontrolle»
+  // KAN-1272: the header's filled button and the section «Arbeit & Zeit» both read «Qualitätskontrolle»
   // since KAN-1173; the check is the order's main action here, so the drive presses the header's.
   const mainButton = orderHeader(main).dueStep
   await expect(mainButton).toHaveText('Qualitätskontrolle')

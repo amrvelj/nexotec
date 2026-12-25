@@ -9,6 +9,7 @@ import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, t
 import type { ServiceOrderRead } from '../../../api/types'
 import { ServiceOrderDetailPage } from './ServiceOrderDetailPage'
 import { HISTORY, LABOUR_BY_TIME, ORDER_ID, TEXT_POSITION, order } from '../test/serviceOrderFixtures'
+import { orderHeader } from '../test/orderPage'
 
 // KAN-810 criteria 2–6 (D3, D16): the order page — the header with one primary and the row menu in
 // its overflow, the positions with net and gross per line, the total per payer in two parts with
@@ -341,7 +342,6 @@ describe('the workshop order page (KAN-810, D3)', () => {
     expect(await screen.findByText(t('serviceOrder.actions.frozen'))).toBeInTheDocument()
     await user.unhover(change.parentElement as HTMLElement)
 
-    await user.click(screen.getByRole('tab', { name: (n) => n.startsWith(t('serviceOrder.tabs.positions')) }))
     const rename = (await screen.findAllByRole('button', { name: t('serviceOrder.jobs.rename') }))[0]
     expect(rename).toBeDisabled()
     await user.hover(rename.parentElement as HTMLElement)
@@ -524,9 +524,12 @@ describe('cancelling the order (KAN-810 criterion 5, D16)', () => {
   it('a role that may not write orders sees neither the primary nor the cancel entry (ADR-104)', async () => {
     install({ writable: ALL_GATED_CAPABILITIES.filter((capability) => capability !== 'service_orders') })
     renderPage()
-    await screen.findByText('WA-2026-0406')
+    // KAN-1266: «Verlauf», which every reader may open, is the one entry of «⋯».
+    const buttons = (await orderHeader()).getAllByRole('button')
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([t('common.moreActions')])
+    await userEvent.click(buttons[0])
+    expect((await screen.findAllByRole('menuitem')).map((entry) => entry.textContent)).toEqual([t('serviceOrder.history.title')])
     expect(screen.queryByRole('button', { name: t('serviceOrder.actions.addJob') })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: t('common.moreActions') })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: t('serviceOrder.jobs.addPosition') })).not.toBeInTheDocument()
   })
 })
