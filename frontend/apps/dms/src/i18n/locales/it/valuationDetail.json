@@ -37,9 +37,11 @@
   "valueCard": {
     "title": "Valutazione",
     "providerValue": "Valore lordo",
-    "netValue": "Valore netto",
+    "deductions": "Detrazioni",
+    "noDeductions": "nessuna",
+    "afterDeductions": "Valore dopo le detrazioni",
     "finalOffer": "Offerta di permuta",
-    "finalOfferHint": "L’offerta di permuta può differire dal valore netto — è la trattativa."
+    "finalOfferHint": "L’offerta di permuta può differire dal valore dopo le detrazioni — è la trattativa."
   },
   "vehicleCard": {
     "title": "Veicolo",

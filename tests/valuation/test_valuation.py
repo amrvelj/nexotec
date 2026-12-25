@@ -129,7 +129,7 @@ def test_deductions_are_stored_as_child_rows(db_session):
 
 
 def test_final_offer_may_differ_from_provider_value_minus_deductions(db_session):
-    """Confirmed live: "Das Eintauschangebot darf vom Nettowert abweichen
+    """Confirmed live: "Das Eintauschangebot darf vom Wert nach Abzügen abweichen
     — das ist die Verhandlung.\""""
 
     tenant_id = uuid.uuid4()

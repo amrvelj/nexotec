@@ -406,7 +406,8 @@ export interface paths {
         /**
          * List Brands
          * @description Every brand the provider lists for a vehicle kind, with its model
-         *     names — live, one request, not stored (ADR-112).
+         *     names — from the shared brand list (KAN-892): one request when it is
+         *     absent or older than 30 days, none with `storedOnly`.
          */
         get: operations["list_brands_v1_catalogue_brands_get"];
         put?: never;
@@ -10052,7 +10053,7 @@ export interface components {
          *     or the probe recorded the licence option behind it as not granted; the
          *     answer's `refusal` says which query and, only in the second case, which
          *     option (KAN-767); `unavailable` — the provider could not be reached or
-         *     failed and nothing is stored.
+         *     failed (or was not to be asked, `storedOnly`) and nothing is stored.
          * @enum {string}
          */
         CatalogueBrowseState: "ok" | "notConfigured" | "notInContract" | "unavailable";
@@ -25037,6 +25038,8 @@ export interface operations {
         parameters: {
             query?: {
                 vehicleKind?: string;
+                /** @description Only the list already stored, however old: the provider is never asked, and with nothing stored the answer is `unavailable` (KAN-948). */
+                storedOnly?: boolean;
             };
             header?: {
                 authorization?: string | null;

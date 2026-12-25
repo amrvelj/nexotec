@@ -298,12 +298,15 @@ def _in_production(mode: CatalogueBrowseMode, current_only: bool | None = None) 
     return mode == CatalogueBrowseMode.BUILD
 
 
-def list_brands(db: Session, *, tenant_id: uuid.UUID, actor_id: uuid.UUID | None, vehicle_kind: str) -> BrandsResult:
+def list_brands(
+    db: Session, *, tenant_id: uuid.UUID, actor_id: uuid.UUID | None, vehicle_kind: str, stored_only: bool = False
+) -> BrandsResult:
     """`GET /vehiclecatalog/brand/{type}`, every brand of the kind with its
     model names — **from the shared brand-list cache** (KAN-892;
     `catalogue_tree.ensure_brand_list`): zero provider requests while it is
     fresh, one when it is absent or older than 30 days, and a failed
-    re-fetch serves the old list. The Betrieb's own connection and licence
+    re-fetch serves the old list. `stored_only` (KAN-948) reads what is stored
+    and never asks: `unavailable` with nothing stored. The Betrieb's own connection and licence
     option are checked first, every time: the cache is no way around them."""
 
     operation = CatalogueBrowseOperation.BRANDS
@@ -312,10 +315,15 @@ def list_brands(db: Session, *, tenant_id: uuid.UUID, actor_id: uuid.UUID | None
         return BrandsResult(state=provider.state, items=[], refusal=provider.refusal(operation))
     assert provider.provider_code is not None and provider.connection is not None
     kind_code = _vehicle_kind_code(db, provider_code=provider.provider_code, vehicle_kind=vehicle_kind)
-    outcome = catalogue_tree.ensure_brand_list(
-        db, connection=provider.connection, provider_code=provider.provider_code, actor_id=actor_id,
-        vehicle_kind_code=kind_code,
-    )
+    if stored_only:
+        outcome = catalogue_tree.stored_brand_list(
+            db, provider_code=provider.provider_code, vehicle_kind_code=kind_code
+        )
+    else:
+        outcome = catalogue_tree.ensure_brand_list(
+            db, connection=provider.connection, provider_code=provider.provider_code, actor_id=actor_id,
+            vehicle_kind_code=kind_code,
+        )
     refusal = BrowseRefusal(operation) if outcome.refused else None
     return BrandsResult(
         state=outcome.state, items=sort_by_text(db, outcome.items, key=lambda b: b.name), refusal=refusal

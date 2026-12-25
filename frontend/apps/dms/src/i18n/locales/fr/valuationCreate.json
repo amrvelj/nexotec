@@ -23,8 +23,9 @@
   "deductionLabel": "Désignation",
   "deductionAmount": "Montant",
   "addDeduction": "Ajouter",
+  "afterDeductions": "Valeur après déductions",
   "finalOffer": "Offre de reprise",
-  "finalOfferHint": "Peut différer de la valeur nette — c’est la négociation.",
+  "finalOfferHint": "Peut différer de la valeur après déductions — c’est la négociation.",
   "note": "Note",
   "noProviderCapability": "L'évaluation auto-i-dat n'est pas disponible pour cette entreprise — saisir la valeur de reprise manuellement ci-dessous.",
   "configurator": {

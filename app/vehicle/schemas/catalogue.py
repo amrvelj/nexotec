@@ -78,7 +78,7 @@ class CatalogueBrowseState(str, enum.Enum):
     or the probe recorded the licence option behind it as not granted; the
     answer's `refusal` says which query and, only in the second case, which
     option (KAN-767); `unavailable` — the provider could not be reached or
-    failed and nothing is stored."""
+    failed (or was not to be asked, `storedOnly`) and nothing is stored."""
 
     OK = "ok"
     NOT_CONFIGURED = "notConfigured"
