@@ -22,8 +22,7 @@ _SNAPSHOT_FIGURES = PrivateFigureKeys(
 )
 _PRICING_FIGURES = PrivateFigureKeys(
     {
-        "discountValue": SALES_FIGURE,
-        "discountAmount": SALES_FIGURE,
+        # The discount stands on the customer's offer: not withheld (Anto, 24.12.2026, Q3 A).
         "costBasis": MARGIN_FIGURE,
         "margin": MARGIN_FIGURE,
     }

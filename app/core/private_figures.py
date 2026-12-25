@@ -2,12 +2,13 @@
 (KAN-872 PR-3; ADR-348, ADR-370; the Dealer Administration PRD, «Read access per role»).
 
 A private figure — purchase price, cost, margin, commission, discount granted, a valuation —
-is marked once, in its response schema, with the modules whose «ohne Preise» hides it:
+is marked once, in its response schema, with the modules it belongs to; it is hidden only from
+a reader who has every one of them «ohne Preise» or closed (the looser setting decides):
 
     purchase_price: Annotated[Decimal | None, PrivateFigure("stock")]
 
 The mark adds a serializer to the field. While a request is answered for a principal who reads
-one of those modules without prices (or not at all), the field is serialised as `null` — the
+none of those modules with prices, the field is serialised as `null` — the
 key stays, never a hidden column. The set of such modules is put on the request's context by the
 module read gate (`app.core.permissions.require_module_read`), the one place every route of a
 module passes; outside a request (a document, an event, a stored copy) nothing is set and the
@@ -83,7 +84,8 @@ def _is_optional(source: Any) -> bool:
 
 @dataclasses.dataclass(frozen=True)
 class PrivateFigure:
-    """The mark: the module names (`ReadModule` values) whose «ohne Preise» hides the field."""
+    """The mark: the module names (`ReadModule` values) the figure belongs to; it is hidden while
+    every one of them is withheld."""
 
     modules: frozenset[str]
 
@@ -93,8 +95,12 @@ class PrivateFigure:
         object.__setattr__(self, "modules", frozenset(str(getattr(m, "value", m)) for m in modules))
 
     def hidden(self) -> bool:
+        """Withheld only when every module the mark names is withheld: the looser setting decides
+        (Anto, 24.12.2026) — a figure the reader sees with prices in one of its modules is shown
+        everywhere it appears."""
+
         withheld = _WITHHELD.get()
-        return withheld is not None and not withheld.isdisjoint(self.modules)
+        return withheld is not None and self.modules <= withheld
 
     def __get_pydantic_core_schema__(self, source: Any, handler: GetCoreSchemaHandler) -> core_schema.CoreSchema:
         if not _is_optional(source):

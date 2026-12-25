@@ -5,11 +5,14 @@ reads a module «ohne Preise» gets its private figures as null — never a hidd
   figure, or declared public here with its reason; every route that answers a marked figure
   passes a module read gate (the one place that sets what the request withholds); a marked field
   is nullable in the contract.
+- The looser setting decides (Anto, 24.12.2026, Q2): a figure is withheld only when every module
+  its mark names is «ohne Preise» or closed for the reader; read with prices in one, it is shown
+  everywhere.
 - Through the API: Bestand, Verkauf and Bewertungen «ohne Preise» return the purchase price, the
-  Wagenbuch figures, the discount and the valuation as null, the public prices as they are; «mit
-  Preisen», the manager and a module read with prices see them. «Darf lesen, ohne Preise» is
-  stored now for a role that writes no row of the module; a writer is refused until Anto rules
-  what it may do with a figure it is not shown (the review of 2026-12-15, F2).
+  Wagenbuch figures, the margin and the valuation as null, the customer's prices — the discount
+  included (Q3 A) — as they are; «mit Preisen», the manager and a module read with prices see them.
+  «Darf lesen, ohne Preise» is stored only for a role that writes no row of the module (Q1 A), and
+  a person whose only open reading of a module is «ohne Preise» writes nothing there (403).
 - The versions' untyped blocks withhold their figures by key; every untyped block on a module's
   route is keyed or declared.
 - A copy that is stored keeps the figure whoever's request writes it.
@@ -54,7 +57,7 @@ from tests.private_figure_walk import carries_decimal, figure_fields
 from tests.stock_support import create_in_stock_item
 from tests.vin_support import unique_vin
 
-S, I, F, T = AccessRole.SALES, AccessRole.INVENTORY, AccessRole.FINANCE, AccessRole.TECHNICIAN
+S, I, F, T, AU = AccessRole.SALES, AccessRole.INVENTORY, AccessRole.FINANCE, AccessRole.TECHNICIAN, AccessRole.AUDITOR
 STOCK, SALES, VALUATIONS, WORKSHOP = ReadModule.STOCK, ReadModule.SALES, ReadModule.VALUATIONS, ReadModule.WORKSHOP
 
 # A field name that names a private figure (the PRD's table: purchase price, landed cost, Wagenbuch
@@ -70,11 +73,17 @@ PUBLIC = {
     "BillingRead.cost_ceiling": "the customer's own «Kostendach», on the order the customer signs",
     "ServiceOrderRead.cost_ceiling": "the customer's own «Kostendach», on the order the customer signs",
     "ServiceOrderSummary.cost_ceiling": "the customer's own «Kostendach», on the order the customer signs",
-    # The customer's credit for the trade-in, printed on the offer: on attach it is the valuation's
-    # final offer, and with the two totals the discount can be worked out. Whether these customer
-    # figures stay for a reader of Verkauf «ohne Preise» is Anto's question on KAN-872 (Q3).
-    "OfferRead.trade_in_value": "the customer's trade-in credit on the offer (PRD: customer prices stay; KAN-872 Q3)",
-    "ContractRead.trade_in_value": "the customer's trade-in credit on the contract (PRD: customer prices stay; KAN-872 Q3)",
+    # What stands on the customer's offer stays visible in Verkauf «ohne Preise» (Anto, 24.12.2026,
+    # KAN-872 Q3 A): the trade-in credit, the totals and the discount granted; that the discount can
+    # be worked out from them is accepted. Hidden are margin, cost basis, commission and valuations.
+    "OfferRead.trade_in_value": "the customer's trade-in credit on the offer (KAN-872 Q3 A)",
+    "ContractRead.trade_in_value": "the customer's trade-in credit on the contract (KAN-872 Q3 A)",
+    "OfferRead.discount_value": "the discount granted, on the customer's offer (KAN-872 Q3 A)",
+    "OfferRead.discount_amount": "the discount granted, on the customer's offer (KAN-872 Q3 A)",
+    "ContractRead.discount_value": "the discount granted, on the customer's contract (KAN-872 Q3 A)",
+    "ContractRead.discount_amount": "the discount granted, on the customer's contract (KAN-872 Q3 A)",
+    "LineItemRead.discount_value": "an accessory's discount, on the customer's offer (KAN-872 Q3 A)",
+    "LineItemRead.discount_resolved_amount": "an accessory's discount, on the customer's offer (KAN-872 Q3 A)",
     "OfferRead.total_before_discount": "a price the customer sees on the offer (PRD: those stay)",
     "ContractRead.total_before_discount": "a price the customer sees on the contract (PRD: those stay)",
     "EffectiveProfileRead.financing_residual_value_chf": "the financing example the website publishes",
@@ -122,7 +131,6 @@ def test_every_figure_reachable_from_a_route_is_marked_or_declared_public():
         "StockItemRead.purchase_price",
         "LedgerEntryRead.amount",
         "OfferRead.margin",
-        "OfferRead.discount_amount",
         "ContractRead.trade_in_purchase_price",
         "DealRead.margin",
         "ValuationRead.final_offer",
@@ -216,6 +224,15 @@ def test_a_keyed_block_withholds_only_its_keys():
     version = _Version(pricing={"margin": "3000.00", "discountAmount": "500.00", "grossPrice": "29500.00"})
     assert version.model_dump(mode="json")["pricing"]["margin"] == "3000.00"
     token = withholding({"sales"})
+    try:  # the margin is Bestand's too: read there with prices, it stays (the looser setting decides)
+        assert version.model_dump(mode="json")["pricing"] == {
+            "margin": "3000.00",
+            "discountAmount": None,
+            "grossPrice": "29500.00",
+        }
+    finally:
+        reset_withheld(token)
+    token = withholding({"sales", "stock"})
     try:
         assert version.model_dump(mode="json")["pricing"] == {
             "margin": None,
@@ -280,7 +297,10 @@ class _Answer(BaseModel):
     lines: list[_Answer] = []
 
 
-def test_a_figure_is_withheld_when_any_module_it_names_is_withheld_and_only_then():
+def test_a_figure_is_withheld_only_when_every_module_it_names_is_withheld():
+    """Anto, 24.12.2026 (Q2): the looser setting decides. A figure appearing in several modules is
+    shown as soon as the reader reads one of them with prices, and then everywhere."""
+
     answer = _Answer(
         purchase_price=Decimal("20000.00"),
         margin=Decimal("3000.00"),
@@ -291,21 +311,29 @@ def test_a_figure_is_withheld_when_any_module_it_names_is_withheld_and_only_then
     )
     nested = _Answer(purchase_price=Decimal("1.00"), lines=[answer])
 
+    def seen(*modules: str) -> dict:
+        token = withholding(set(modules))
+        try:
+            return nested.model_dump(mode="json")["lines"][0]
+        finally:
+            reset_withheld(token)
+
     assert answer.model_dump(mode="json")["purchase_price"] == "20000.00"  # outside a request: as it is
-    token = withholding({"sales"})
-    try:
-        dumped = nested.model_dump(mode="json")
-    finally:
-        reset_withheld(token)
-    line = dumped["lines"][0]
+    line = seen("sales")
     assert (line["purchase_price"], line["margin"], line["discount"], line["valuation"]) == (
         "20000.00",
+        "3000.00",  # Bestand read with prices: the margin stays
         None,
-        None,
-        None,
+        "18000.00",  # Bestand and Bewertungen read with prices: the valuation stays
     )
     assert line["cost"] == {"unit_cost": "4.00"} and line["list_price"] == "25000.00"
     assert set(line) == set(answer.model_dump()), "the keys stay: no hidden column"
+    line = seen("sales", "stock")
+    assert (line["purchase_price"], line["margin"], line["valuation"]) == (None, None, "18000.00")
+    line = seen("sales", "stock", "valuations")
+    assert line["valuation"] is None and line["list_price"] == "25000.00"
+    line = seen("valuations")
+    assert line["valuation"] == "18000.00"  # Bewertungen «ohne Preise» alone hides no valuation
 
     token = withholding({"workshop"})
     try:
@@ -326,10 +354,13 @@ def test_what_a_principal_withholds_is_every_module_it_does_not_read_with_prices
     )
     assert modules_without_prices(roles=frozenset({AccessRole.PLATFORM_ADMIN}), is_dealer_manager=False) == frozenset()
     # The defaults withhold nothing a role reads today: a seller reads Bestand, Verkauf and
-    # Bewertungen with prices; finance reads Werkstatt without (no purchase price today).
+    # Bewertungen with prices; finance reads every module with prices (Anto, 24.12.2026), whatever
+    # is stored for it.
     assert modules_without_prices(roles=frozenset({S}), is_dealer_manager=False) == {WORKSHOP}
-    assert WORKSHOP in modules_without_prices(roles=frozenset({F}), is_dealer_manager=False)
-    assert STOCK not in modules_without_prices(roles=frozenset({F}), is_dealer_manager=False)
+    assert modules_without_prices(roles=frozenset({F}), is_dealer_manager=False) == frozenset()
+    assert modules_without_prices(
+        roles=frozenset({F}), is_dealer_manager=False, settings={(F, WORKSHOP): closed, (F, STOCK): without}
+    ) == frozenset()
     assert {STOCK, SALES, VALUATIONS, WORKSHOP} <= modules_without_prices(roles=frozenset({T}), is_dealer_manager=False)
     settings = {(S, STOCK): without, (S, VALUATIONS): closed}
     assert modules_without_prices(roles=frozenset({S}), is_dealer_manager=False, settings=settings) == {
@@ -376,19 +407,21 @@ def test_bestand_ohne_preise_returns_the_purchase_price_the_wagenbuch_and_the_va
     dealership_id = _betrieb(client, engine)
     manager = _manager(engine, dealership_id)
     item_id = _stock_car(engine, dealership_id)
-    seller = _headers(engine, dealership_id, F)  # finance: reads Bestand, writes none of it
+    seller = _headers(engine, dealership_id, AU)  # the auditor: reads Bestand, writes none of it
 
     before = client.get(f"/v1/inventory/stock-items/{item_id}", headers=seller).json()
     assert (before["purchasePrice"], before["valuationRefAmount"]) == ("19500.00", "18800.00")
 
-    stored = _set(client, dealership_id, manager, "finance", "stock", may_read=True, with_prices=False)
+    stored = _set(client, dealership_id, manager, "auditor", "stock", may_read=True, with_prices=False)
     assert stored.status_code == 200, stored.text  # stored now for a role that writes no row of it
 
     item = client.get(f"/v1/inventory/stock-items/{item_id}", headers=seller)
     assert item.status_code == 200, item.text
     body = item.json()
-    assert body["purchasePrice"] is None and body["valuationRefAmount"] is None
-    assert body["notionalInputTaxAmount"] is None
+    assert body["purchasePrice"] is None and body["notionalInputTaxAmount"] is None
+    # The valuation is Verkauf's and Bewertungen's too, both read with prices: the looser setting
+    # decides (Q2), so it stays on the stock car.
+    assert body["valuationRefAmount"] == "18800.00"
     assert body["listPrice"] == "24900.00"  # the public price stays
     listed = client.get("/v1/inventory/stock-items?limit=50", headers=seller).json()["items"]
     assert [i["purchasePrice"] for i in listed if i["id"] == item_id] == [None]
@@ -409,15 +442,21 @@ def test_bestand_ohne_preise_returns_the_purchase_price_the_wagenbuch_and_the_va
             == "450.00"
         )
 
+    # Every module that names the valuation «ohne Preise»: withheld on the stock car too.
+    for module in ("sales", "valuations"):
+        assert _set(client, dealership_id, manager, "auditor", module, may_read=True, with_prices=False).status_code == 200
+    assert client.get(f"/v1/inventory/stock-items/{item_id}", headers=seller).json()["valuationRefAmount"] is None
+
     # Back «mit Preisen»: shown again.
-    _set(client, dealership_id, manager, "finance", "stock", may_read=True, with_prices=True)
-    assert client.get(f"/v1/inventory/stock-items/{item_id}", headers=seller).json()["purchasePrice"] == "19500.00"
+    _set(client, dealership_id, manager, "auditor", "stock", may_read=True, with_prices=True)
+    back = client.get(f"/v1/inventory/stock-items/{item_id}", headers=seller).json()
+    assert (back["purchasePrice"], back["valuationRefAmount"]) == ("19500.00", "18800.00")
 
 
 def test_bewertungen_ohne_preise_returns_every_valuation_figure_as_null(client, engine):
     dealership_id = _betrieb(client, engine)
     manager = _manager(engine, dealership_id)
-    seller = _headers(engine, dealership_id, F)  # finance: reads Bewertungen, writes none of it
+    seller = _headers(engine, dealership_id, AU)  # the auditor: reads Bewertungen, writes none of it
     created = client.post(
         "/v1/valuations",
         json={
@@ -433,9 +472,14 @@ def test_bewertungen_ohne_preise_returns_every_valuation_figure_as_null(client, 
     valuation_id = created.json()["id"]
 
     assert (
-        _set(client, dealership_id, manager, "finance", "valuations", may_read=True, with_prices=False).status_code
+        _set(client, dealership_id, manager, "auditor", "valuations", may_read=True, with_prices=False).status_code
         == 200
     )
+    # Bewertungen «ohne Preise» alone: the valuation is Bestand's and Verkauf's too, read with
+    # prices, so it stays (the looser setting decides, Q2).
+    assert client.get(f"/v1/valuations/{valuation_id}", headers=seller).json()["finalOffer"] == "12000.00"
+    for module in ("stock", "sales"):
+        assert _set(client, dealership_id, manager, "auditor", module, may_read=True, with_prices=False).status_code == 200
     read = client.get(f"/v1/valuations/{valuation_id}", headers=seller)
     assert read.status_code == 200, read.text
     assert read.json()["finalOffer"] is None
@@ -445,7 +489,9 @@ def test_bewertungen_ohne_preise_returns_every_valuation_figure_as_null(client, 
     assert client.get(f"/v1/valuations/{valuation_id}", headers=manager).json()["finalOffer"] == "12000.00"
 
 
-def test_verkauf_ohne_preise_returns_the_discount_as_null_and_the_customers_prices_as_they_are(client, engine):
+def test_verkauf_ohne_preise_returns_the_margin_as_null_and_the_customers_prices_and_discount_as_they_are(
+    client, engine
+):
     from tests.identity_support import create_dealership, create_user
     from tests.platform.test_user_deactivation import _as, _offer_for
 
@@ -467,20 +513,17 @@ def test_verkauf_ohne_preise_returns_the_discount_as_null_and_the_customers_pric
     assert patched.json()["discountAmount"] == "1500.00"
 
     manager = _manager(engine, dealership_id)
-    reader = _headers(engine, dealership_id, I)
-    assert (
-        _set(client, dealership_id, manager, "inventory", "sales", may_read=True, with_prices=False).status_code == 200
-    )
+    reader = _headers(engine, dealership_id, AU)
+    assert _set(client, dealership_id, manager, "auditor", "sales", may_read=True, with_prices=False).status_code == 200
+    # The margin is Bestand's too (Q2): withheld only with Bestand «ohne Preise» as well.
+    assert _set(client, dealership_id, manager, "auditor", "stock", may_read=True, with_prices=False).status_code == 200
 
     body = client.get(f"/v1/sales/offers/{offer['id']}", headers=reader)
     assert body.status_code == 200, body.text
     read = body.json()
-    assert (read["discountValue"], read["discountAmount"], read["margin"], read["costBasis"]) == (
-        None,
-        None,
-        None,
-        None,
-    )
+    assert (read["margin"], read["costBasis"]) == (None, None)
+    # What stands on the customer's offer stays (Q3 A): the price, the totals and the discount.
+    assert (read["discountValue"], read["discountAmount"]) == ("1500.00", "1500.00")
     assert read["grossPrice"] == patched.json()["grossPrice"] and read["grossPrice"] is not None
     assert read["discountType"] == "amount"
     # The seller reads Verkauf with prices (the setting is the inventory role's).
@@ -493,21 +536,18 @@ def test_verkauf_ohne_preise_returns_the_discount_as_null_and_the_customers_pric
     versions = client.get(f"/v1/sales/offers/{offer['id']}/versions", headers=reader)
     assert versions.status_code == 200, versions.text
     pricing = versions.json()["items"][0]["pricing"]
-    assert (pricing["discountValue"], pricing["discountAmount"], pricing["margin"], pricing["costBasis"]) == (
-        None,
-        None,
-        None,
-        None,
-    )
+    assert (pricing["margin"], pricing["costBasis"]) == (None, None)
+    assert pricing["discountAmount"] == "1500.00"
     assert pricing["grossPrice"] == read["grossPrice"]
     seen = client.get(f"/v1/sales/offers/{offer['id']}/versions", headers=_as(seller)).json()["items"][0]["pricing"]
     assert seen["discountAmount"] == "1500.00"
 
 
-def test_a_role_that_writes_the_module_cannot_be_set_to_read_it_without_prices_yet(client, engine):
+def test_a_role_that_writes_the_module_cannot_be_set_to_read_it_without_prices(client, engine):
     """The review of 2026-12-15 (F2): a writer gets the figures as null and would send them back on
-    its next save, erasing them. Until Anto rules what such a writer may do, the cell is refused for
-    a role that writes a row of the module; «mit Preisen» and «no read» stay as they were."""
+    its next save, erasing them. Anto, 24.12.2026 (Q1 A): who works in a module reads it with
+    prices — the cell is refused for a role that writes a row of the module; «mit Preisen» and «no
+    read» stay as they were."""
 
     dealership_id = _betrieb(client, engine)
     manager = _manager(engine, dealership_id)
@@ -605,10 +645,10 @@ def test_a_withheld_figure_neither_sorts_nor_filters_and_the_cursor_never_carrie
     dealership_id = _betrieb(client, engine)
     manager = _manager(engine, dealership_id)
     _stock_car(engine, dealership_id)
-    reader = _headers(engine, dealership_id, F)
-    assert _set(client, dealership_id, manager, "finance", "stock", may_read=True, with_prices=False).status_code == 200
+    reader = _headers(engine, dealership_id, AU)
+    assert _set(client, dealership_id, manager, "auditor", "stock", may_read=True, with_prices=False).status_code == 200
 
-    for query in ("filter=purchasePrice:atLeast:19500", "sort=purchasePrice:asc&limit=1", "filter=valuationRefAmount:atLeast:1",
+    for query in ("filter=purchasePrice:atLeast:19500", "sort=purchasePrice:asc&limit=1",
                   "sort=notionalInputTaxAmount:desc"):
         refused = client.get(f"/v1/inventory/stock-items?{query}", headers=reader)
         assert refused.status_code == 422, (query, refused.text)
@@ -620,22 +660,26 @@ def test_a_withheld_figure_neither_sorts_nor_filters_and_the_cursor_never_carrie
     assert fields["listPrice"]["sortable"] is True and fields["listPrice"]["operators"]
     manager_fields = client.get("/v1/inventory/stock-items/grid-schema", headers=manager).json()["fields"]
     assert next(f for f in manager_fields if f["field"] == "purchasePrice")["sortable"] is True
+    # The valuation is Verkauf's and Bewertungen's too, read with prices: it sorts and filters (Q2).
+    assert client.get("/v1/inventory/stock-items?filter=valuationRefAmount:atLeast:1", headers=reader).status_code == 200
     # Its public neighbours still sort and filter.
     assert client.get("/v1/inventory/stock-items?sort=listPrice:asc&filter=listPrice:atLeast:1", headers=reader).status_code == 200
     # With prices — the manager, or the cell back — they sort and filter as before.
     assert client.get("/v1/inventory/stock-items?filter=purchasePrice:atLeast:19500", headers=manager).json()["items"]
-    _set(client, dealership_id, manager, "finance", "stock", may_read=True, with_prices=True)
+    _set(client, dealership_id, manager, "auditor", "stock", may_read=True, with_prices=True)
     assert client.get("/v1/inventory/stock-items?sort=purchasePrice:asc&limit=1", headers=reader).status_code == 200
 
-    # Bewertungen: the same for the final offer.
-    assert _set(client, dealership_id, manager, "finance", "valuations", may_read=True, with_prices=False).status_code == 200
+    # Bewertungen: the same for the final offer, once every module naming it is «ohne Preise».
+    for module in ("stock", "sales", "valuations"):
+        assert _set(client, dealership_id, manager, "auditor", module, may_read=True, with_prices=False).status_code == 200
+    assert client.get("/v1/inventory/stock-items?filter=valuationRefAmount:atLeast:1", headers=reader).status_code == 422
     for query in ("sort=finalOffer:asc&limit=1", "filter=finalOffer:atLeast:12500", "filter=providerValue:atMost:1"):
         refused = client.get(f"/v1/valuations?{query}", headers=reader)
         assert refused.status_code == 422, (query, refused.text)
         assert refused.json()["error"]["details"]["reason"] == "field_withheld", query
 
-    # Verkauf (KAN-461 PR-4c): the deal's margin, on the Sales list and in its schema.
-    assert _set(client, dealership_id, manager, "finance", "sales", may_read=True, with_prices=False).status_code == 200
+    # Verkauf (KAN-461 PR-4c): the deal's margin (Bestand and Verkauf «ohne Preise»), on the Sales
+    # list and in its schema.
     for query in ("sort=margin:asc&limit=1", "filter=margin:atLeast:1", "filter=margin:lessThan:0"):
         refused = client.get(f"/v1/sales/deals?{query}", headers=reader)
         assert refused.status_code == 422, (query, refused.text)

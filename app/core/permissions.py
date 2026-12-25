@@ -265,9 +265,10 @@ class ReadModule(str, enum.Enum):
 
 
 # The marks of the private figures (KAN-872 PR-3, ADR-370; the PRD's table «Read access per role»):
-# a figure is withheld when the reader has any module it names «ohne Preise» or closed. A valuation
-# is named by Bestand, Verkauf and Bewertungen alike; the margin and its cost basis by Bestand and
-# Verkauf; the rest by its own module.
+# a figure is withheld only when the reader has every module it names «ohne Preise» or closed — the
+# looser setting decides (Anto, 24.12.2026, Q2): a figure the reader sees with prices in one of its
+# modules is shown everywhere. A valuation is named by Bestand, Verkauf and Bewertungen alike; the
+# margin and its cost basis by Bestand and Verkauf; the rest by its own module.
 STOCK_FIGURE = PrivateFigure(ReadModule.STOCK)
 SALES_FIGURE = PrivateFigure(ReadModule.SALES)
 WORKSHOP_FIGURE = PrivateFigure(ReadModule.WORKSHOP)
@@ -331,6 +332,20 @@ class ReadSetting:
     with_prices: bool
 
 
+# Finanzen reads every figure (Anto, 24.12.2026: «Vor allem Finanzen, die müssen Zugriff auf alle
+# Zahlen haben»): its cell is fixed at «darf lesen, mit Preisen» in every module, Werkstatt in full
+# (its parts and their purchase prices included). Nothing is stored for it — neither «ohne Preise»
+# nor a closed module can be, since both would take figures away (422 `finance_reads_every_figure`).
+FIXED_READ_ROLES: frozenset[AccessRole] = frozenset({AccessRole.FINANCE})
+_FULL_READ = ReadSetting(may_read=True, with_prices=True)
+
+
+def fixed_read_setting(role: AccessRole) -> ReadSetting | None:
+    """The cell no Betrieb can change for this role, or None for a role the Betrieb sets."""
+
+    return _FULL_READ if role in FIXED_READ_ROLES else None
+
+
 # The Betrieb's stored cells, by (role, module); a cell not stored is the default.
 ReadSettings = Mapping[tuple[AccessRole, ReadModule], ReadSetting]
 _NO_SETTINGS: ReadSettings = MappingProxyType({})
@@ -348,6 +363,9 @@ def default_read_setting(role: AccessRole, module: ReadModule) -> ReadSetting:
 
     if module in ALWAYS_READABLE_MODULES:
         return ReadSetting(may_read=True, with_prices=True)
+    fixed = fixed_read_setting(role)
+    if fixed is not None:
+        return fixed
 
     def matrix_reads(row: str) -> bool:
         return _matrix_reads(role, row)
@@ -367,7 +385,7 @@ def default_is_partial(role: AccessRole, module: ReadModule) -> bool:
     opens every row — so the default is reported as partial, never as the same state as a stored
     «darf lesen» (ADR-349). Worked out from the matrix, never listed."""
 
-    if module in ALWAYS_READABLE_MODULES:
+    if module in ALWAYS_READABLE_MODULES or role in FIXED_READ_ROLES:
         return False
     rows = READ_MODULE_ROWS[module]
     reads = [_matrix_reads(role, r) for r in rows]
@@ -377,7 +395,7 @@ def default_is_partial(role: AccessRole, module: ReadModule) -> bool:
 def effective_read_setting(role: AccessRole, module: ReadModule, settings: ReadSettings) -> ReadSetting:
     if module in ALWAYS_READABLE_MODULES:
         return ReadSetting(may_read=True, with_prices=True)
-    return settings.get((role, module)) or default_read_setting(role, module)
+    return fixed_read_setting(role) or settings.get((role, module)) or default_read_setting(role, module)
 
 
 def _sees_everything(roles: frozenset[AccessRole], is_dealer_manager: bool) -> bool:
@@ -411,7 +429,9 @@ def reads_module(
 
 def _role_reads_row(role: AccessRole, capability: str, cap: Capability, settings: ReadSettings) -> bool:
     module = _MODULE_OF_ROW.get(capability)
-    stored = settings.get((role, module)) if module is not None else None
+    # A fixed cell reads as a stored «darf lesen, mit Preisen»: every row of the module with a
+    # reader opens to the role (Finanzen reads Werkstatt in full).
+    stored = (fixed_read_setting(role) or settings.get((role, module))) if module is not None else None
     if stored is None:
         return cap.read_roles is None or role in cap.read_roles
     if not stored.may_read or (capability in PRICE_ROWS and not stored.with_prices):
@@ -606,29 +626,56 @@ def writable_capabilities(
     server's gates stay the authority; a standard-text delegation (FR-A-28)
     opens a category beyond what this list says. A row of a module the Betrieb's
     setting closes to these roles is left out (KAN-872): `require_module_read`
-    refuses every route of it, writes included. By default every writer of such
-    a row reads its module, so without stored cells the list is the matrix's."""
+    refuses every route of it, writes included; so is a row of a module they read
+    only «ohne Preise» (`require_write` refuses it). By default every writer of
+    such a row reads its module with prices, so without stored cells the list is
+    the matrix's."""
 
     readable = readable_modules(roles=roles, is_dealer_manager=is_dealer_manager, settings=settings)
     return sorted(
         name
         for name in CAPABILITY_MATRIX
         if may_write(name, roles=roles, is_dealer_manager=is_dealer_manager)
-        and (name not in _MODULE_OF_ROW or _MODULE_OF_ROW[name] in readable)
+        and (name not in _MODULE_OF_ROW or readable.get(_MODULE_OF_ROW[name], False))
     )
 
 
 def require_write(capability: str):
-    """Dependency factory: `Depends(require_write("contacts"))`."""
+    """Dependency factory: `Depends(require_write("contacts"))`.
+
+    A row of a module the Betrieb sets reading for is written only by who reads that module with
+    prices (KAN-872, ADR-370 as amended 2026-12-25): a person whose only open reading of the module
+    is «ohne Preise» receives its private figures as null and would send them back on a save,
+    erasing the real ones — so every write of the module answers 403 for them. A single role that
+    writes the module can never be set «ohne Preise» (422 `read_without_prices_writer`); this closes
+    the case of two roles, a reader «ohne Preise» beside a writer whose cell is closed."""
 
     CAPABILITY_MATRIX[capability]  # an unknown row fails at import, as before
+    module = _MODULE_OF_ROW.get(capability)
 
-    def _check(principal: Principal = Depends(get_current_principal)) -> Principal:
-        if may_write(capability, roles=principal.roles, is_dealer_manager=principal.is_dealer_manager):
-            return principal
-        raise ForbiddenError(f"Not permitted to write '{capability}'.")
+    if module is None:
 
-    return _check
+        def _check(principal: Principal = Depends(get_current_principal)) -> Principal:
+            if may_write(capability, roles=principal.roles, is_dealer_manager=principal.is_dealer_manager):
+                return principal
+            raise ForbiddenError(f"Not permitted to write '{capability}'.")
+
+        return _check
+
+    def _check_module(
+        principal: Principal = Depends(get_current_principal),
+        settings: ReadSettings = Depends(principal_read_settings),
+    ) -> Principal:
+        if not may_write(capability, roles=principal.roles, is_dealer_manager=principal.is_dealer_manager):
+            raise ForbiddenError(f"Not permitted to write '{capability}'.")
+        readable = readable_modules(roles=principal.roles, is_dealer_manager=principal.is_dealer_manager, settings=settings)
+        if not readable.get(module, False):
+            raise ForbiddenError(
+                f"Not permitted to write '{capability}': the module '{module.value}' is read without prices."
+            )
+        return principal
+
+    return _check_module
 
 
 # --- Banking details (KAN-203, ADR-100) ------------------------------------------------------
