@@ -805,6 +805,8 @@ class OrderPlanningRead(CamelModel):
 
     drop_off: AppointmentSlotRead
     pick_up: AppointmentSlotRead
+    # The progress line's «Eingeplant» (KAN-1266, KAN-950): `order_bookings.was_planned`.
+    planned: bool
     # «Fertig laut Plan»: the latest end of the order's booked work.
     planned_finish_at: dt.datetime | None
     # «Verspätet»: the drop-off time passed, the car is not here, no no-show marked.

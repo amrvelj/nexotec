@@ -16634,6 +16634,8 @@ export interface components {
             pickUpAtRisk: boolean;
             /** Pickupoverdue */
             pickUpOverdue: boolean;
+            /** Planned */
+            planned: boolean;
             /** Plannedfinishat */
             plannedFinishAt: string | null;
             /** Replancount */

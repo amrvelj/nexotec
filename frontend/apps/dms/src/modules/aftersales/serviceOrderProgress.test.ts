@@ -39,21 +39,15 @@ describe('orderProgress (KAN-1266)', () => {
     expect(current(read)).toBe('planned')
   })
 
-  it('«Eingeplant» is reached with the first booking of work, and not by one that was released', () => {
+  // KAN-950: one rule, the server's (`order_bookings`, tests/aftersales/test_kan950_not_planned.py).
+  it('«Eingeplant» is what the server says, never read off the bookings here', () => {
     const planned = plannedOnTwoPeople()
-    const read = order({ qualityCheckRefusal: WORK_OPEN, planning: planned })
+    const read = order({ qualityCheckRefusal: WORK_OPEN, planning: planned, workshopStatus: 'planned' })
     expect(reached(read)).toEqual(['promised', 'planned'])
     expect(current(read)).toBe('arrived')
-    const released = planning({ jobs: planned.jobs.map((job) => ({ ...job, bookings: job.bookings.map((b) => ({ ...b, status: 'released' as const })) })) })
-    expect(reached(order({ qualityCheckRefusal: WORK_OPEN, planning: released }))).toEqual(['promised'])
-  })
-
-  it('a booked «Annahme» counts as «Eingeplant»; its time without a booking, or an «Abholung» alone, does not', () => {
-    const slot = { at: '2026-12-01T06:30:00Z', bookingId: 'slot-1', reserved: true, resources: [] }
-    const withPlan = (overrides: Parameters<typeof planning>[0]) => order({ qualityCheckRefusal: WORK_OPEN, planning: planning(overrides) })
-    expect(reached(withPlan({ dropOff: slot }))).toEqual(['promised', 'planned'])
-    expect(reached(withPlan({ dropOff: { ...slot, reserved: false } }))).toEqual(['promised'])
-    expect(reached(withPlan({ pickUp: slot }))).toEqual(['promised'])
+    const notPlanned = order({ qualityCheckRefusal: WORK_OPEN, planning: { ...planned, planned: false }, workshopStatus: 'not_planned' })
+    expect(reached(notPlanned)).toEqual(['promised'])
+    expect(current(notPlanned)).toBe('planned')
   })
 
   it('each step shows its own truth: the car is here though nobody accepted and nothing is planned', () => {
@@ -115,6 +109,12 @@ describe('orderProgress (KAN-1266)', () => {
     expect(progress.ended).toBe('cancelled')
     expect(current(read)).toBeUndefined()
     expect(reached(read)).toEqual(['promised', 'arrived'])
+  })
+
+  it('a cancelled order whose car never came has no workshop status (KAN-950): only what was reached before', () => {
+    const read = order({ state: 'cancelled', qualityCheckRefusal: 'service_order_frozen', workshopStatus: null })
+    expect(orderProgress(read).ended).toBe('cancelled')
+    expect(reached(read)).toEqual(['promised'])
   })
 
   it('a no-show has no current step either', () => {

@@ -131,6 +131,42 @@ def test_a_walk_in_is_here_without_ever_being_planned(client, db_session, betrie
     assert order["workshopStatus"] == "car_here"
 
 
+# --- KAN-1266: the progress line's step «Eingeplant» (`planning.planned`) reads the same rule ------
+
+
+def _arrive(client, betrieb, order: dict) -> dict:
+    return _ok(client.post(f"/v1/service-orders/{order['id']}/arrival", json={"mileage": 50_000},
+                           headers=headers(betrieb, if_match=order["version"])), 201)
+
+
+def test_kan1266_the_step_eingeplant_says_what_the_status_says_before_the_car_came(client, db_session, betrieb, planner):
+    fresh = new_order(client, db_session, betrieb)
+    assert (fresh["workshopStatus"], fresh["planning"]["planned"]) == ("not_planned", False)
+    picked_up = _ok(_set(client, betrieb, fresh, "pick_up", at(1, 17), [planner.max]))
+    assert (picked_up["workshopStatus"], picked_up["planning"]["planned"]) == ("not_planned", False)
+    booked = _ok(_set(client, betrieb, picked_up, "drop_off", at(1, 8), [planner.max]))
+    assert (booked["workshopStatus"], booked["planning"]["planned"]) == ("planned", True)
+
+
+def test_kan1266_a_walk_in_nobody_planned_is_not_eingeplant_a_planned_car_stays_so(client, db_session, betrieb, planner):
+    walk_in = _arrive(client, betrieb, new_order(client, db_session, betrieb))
+    assert (walk_in["workshopStatus"], walk_in["planning"]["planned"]) == ("car_here", False)
+
+    order, job = _booked_work(client, db_session, betrieb, planner)
+    order = _ok(add_position(client, betrieb, order, job["id"], **labour_by_time(betrieb, "1")), 201)
+    order = _arrive(client, betrieb, order)
+    assert order["planning"]["planned"]
+    # Done before its time: the planner releases the work to come. The order was planned all the same.
+    _ok(client.post(
+        f"/v1/service-orders/{order['id']}/positions/{_job(order)['positions'][0]['id']}/done-for",
+        json={"userId": str(_user_of(db_session, planner.lea)), "reason": "Am Platz erledigt"},
+        headers=headers(betrieb, if_match=order["version"]),
+    ))
+    done = _get(client, betrieb, order)
+    assert {b["status"] for b in done["planning"]["jobs"][0]["bookings"]} == {"released"}
+    assert done["planning"]["planned"]
+
+
 # --- it falls back when the last live booking is released -----------------------------------------
 
 

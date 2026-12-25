@@ -11,8 +11,8 @@ export interface OrderProgress {
   ended: 'cancelled' | 'noShow' | null
 }
 
-const WORK_DONE: ReadonlySet<WorkshopStatus> = new Set(['work_done', 'checked', 'ready_for_pickup'])
-const CHECKED: ReadonlySet<WorkshopStatus> = new Set(['checked', 'ready_for_pickup'])
+const WORK_DONE: ReadonlySet<WorkshopStatus | null> = new Set(['work_done', 'checked', 'ready_for_pickup'])
+const CHECKED: ReadonlySet<WorkshopStatus | null> = new Set(['checked', 'ready_for_pickup'])
 
 /**
  * KAN-1266 (Anto, 22. and 23.12.2026): which steps of its road an order has reached, from the
@@ -20,8 +20,9 @@ const CHECKED: ReadonlySet<WorkshopStatus> = new Set(['checked', 'ready_for_pick
  * tells its own truth: it is reached when it really happened, even if an earlier one is open.
  *
  * - «Zugesagt»: the first accepted group.
- * - «Eingeplant»: a booking that stands, of the «Annahme» or of work. An «Abholung» alone does not
- *   count (Anto, 25.12.2026), a released booking no longer stands, nor does a time without a booking.
+ * - «Eingeplant»: the server's (`planning.planned`), the one rule of the status «Nicht eingeplant»
+ *   (KAN-950: a booked «Annahme» or work; an «Abholung» alone does not count). Once the car came the
+ *   status no longer says it; a walk-in nobody planned stays open here.
  * - «Fahrzeug ist da»: the car was received (any stay, as the server's billing review reads it).
  * - «In Arbeit»: the work is done; «Kontrolliert»: its check passed or no position needs one. Both
  *   are the server's (`qualityCheckRefusal`, the workshop status); a failed check opens «In Arbeit»
@@ -31,14 +32,14 @@ const CHECKED: ReadonlySet<WorkshopStatus> = new Set(['checked', 'ready_for_pick
  */
 export function orderProgress(order: ServiceOrderRead): OrderProgress {
   const ready = order.state === 'ready_for_billing'
-  const status = order.workshopStatus ?? 'planned'
+  // None: a cancelled order whose car never came (KAN-950).
+  const status = order.workshopStatus ?? null
   const refusal = order.qualityCheckRefusal ?? null
   const checkSettled = refusal === 'service_order_check_passed_holds' || refusal === 'service_order_check_not_needed'
   const left = status === 'handed_over'
-  const bookings = [...order.planning.jobs.flatMap((job) => job.bookings), ...(order.planning.detachedBookings ?? [])]
   const reached: Record<ProgressStepId, boolean> = {
     promised: order.jobs.some((job) => job.answerState === 'accepted'),
-    planned: order.planning.dropOff.reserved || bookings.some((booking) => booking.kind === 'work' && booking.status === 'booked'),
+    planned: order.planning.planned,
     arrived: Boolean(order.stay),
     work: ready || checkSettled || refusal === null || WORK_DONE.has(status),
     checked: ready || checkSettled || CHECKED.has(status),
