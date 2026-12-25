@@ -22,7 +22,10 @@
     "createdAt": "Created",
     "deliveryDate": "Handover on",
     "deliveryTime": "Handover time",
-    "deliveryTentative": "Handover provisional"
+    "deliveryTentative": "Handover provisional",
+    "depositAmount": "Deposit",
+    "depositDueDate": "Deposit payable by",
+    "depositOverdue": "Deposit overdue"
   },
   "views": {
     "all": "All",

@@ -49,6 +49,7 @@ from app.core.validators import (
 )
 from app.sales.models.contract import SalesContract
 from app.sales.services.configuration_reference import SLOT_TRADE_IN, publish_configuration_attached
+from app.sales.services.contract_deposit import require_deposit_within_payable
 from app.sales.services.priced_deal import DealT, PricedDeal, has_trade_in, lock_editable, project, require_editable
 from app.sales.services.valuation_carry import SessionFactory, commit_carrying
 from app.valuation.public import ValuationSummary, list_valid_valuations_for_vehicle, list_valid_valuations_for_vin
@@ -419,8 +420,11 @@ def _valuation_vehicle_label(valuation: ValuationSummary) -> str | None:
 
 
 def _recompute_payable(deal: PricedDeal) -> None:
+    """Refuses a trade-in that leaves a contract's deposit above «Zu bezahlen» (KAN-1376), before
+    the caller commits anything."""
+
     if deal.gross_price is None:
         deal.payable = None
-        return
-    trade_in = deal.trade_in_value or Decimal(0)
-    deal.payable = deal.gross_price - trade_in
+    else:
+        deal.payable = deal.gross_price - (deal.trade_in_value or Decimal(0))
+    require_deposit_within_payable(deal)

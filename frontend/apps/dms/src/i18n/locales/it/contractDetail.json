@@ -90,6 +90,24 @@
     "saved": "Salvato.",
     "loadFailed": "Non è stato possibile caricare la data di consegna."
   },
+  "deposit": {
+    "amount": "Acconto",
+    "amountHint": "Importo che l'acquirente versa al garage prima della consegna. L'acconto del leasing si trova sotto «Leasing».",
+    "dueDate": "Pagabile entro il",
+    "none": "Nessun acconto concordato.",
+    "summary": "Acconto {{amount}}",
+    "summaryDue": "Acconto {{amount}}, pagabile entro il {{date}}",
+    "withheld": "Acconto concordato",
+    "withheldDue": "Acconto concordato, pagabile entro il {{date}}",
+    "agreedAfter": "concordato dopo la firma del contratto il {{date}}",
+    "agreedAfterBy": "concordato dopo la firma del contratto il {{date}} da {{name}}",
+    "signed": "Nel contratto firmato: {{amount}}",
+    "signedDue": "Nel contratto firmato: {{amount}}, pagabile entro il {{date}}",
+    "overdue": "Acconto scaduto",
+    "agree": "Concorda acconto",
+    "amountMissing": "Inserisca un importo superiore a zero.",
+    "saveFailed": "Non è stato possibile salvare l'acconto."
+  },
   "confirmDialog": {
     "title": "Confermare il contratto?",
     "what": "Con la conferma il contratto è considerato firmato dall’acquirente: viene congelato e il veicolo gli viene riservato. In seguito non può più essere modificato.",

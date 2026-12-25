@@ -3874,6 +3874,57 @@
       },
       {
         "defaultVisible": false,
+        "field": "depositAmount",
+        "labelKey": "salesList.columns.depositAmount",
+        "operators": [
+          "equals",
+          "greaterThan",
+          "lessThan",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "money"
+      },
+      {
+        "defaultVisible": false,
+        "field": "depositDueDate",
+        "labelKey": "salesList.columns.depositDueDate",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "date"
+      },
+      {
+        "defaultVisible": false,
+        "field": "depositOverdue",
+        "labelKey": "salesList.columns.depositOverdue",
+        "operators": [
+          "is"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "boolean"
+      },
+      {
+        "defaultVisible": false,
         "field": "createdAt",
         "labelKey": "salesList.columns.createdAt",
         "operators": [

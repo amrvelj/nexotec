@@ -6455,6 +6455,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sales/contracts/{contract_id}/handover/deposit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Agree Contract Deposit
+         * @description KAN-1376 (HO-02, H-1b): the deposit asked for after signing, beside the signed figures.
+         *     `If-Match` is the handover's version, as for «Übergabe am»; the contract does not move. 422
+         *     `deposit_above_payable`, `deposit_below_signed` or `deposit_due_date_past`; 409
+         *     `contract_not_signed`.
+         */
+        put: operations["agree_contract_deposit_v1_sales_contracts__contract_id__handover_deposit_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sales/contracts/{contract_id}/line-items": {
         parameters: {
             query?: never;
@@ -12347,9 +12370,26 @@ export interface components {
             vehicleLabel?: string | null;
         };
         /**
+         * ContractDepositAgreementUpdate
+         * @description KAN-1376 (HO-02, H-1b): the whole amount asked for from now on, never above «Zu bezahlen»
+         *     nor below what was signed, and its due day; without a day it has none.
+         */
+        ContractDepositAgreementUpdate: {
+            /**
+             * Depositamount
+             * Format: decimal
+             */
+            depositAmount: string;
+            /** Depositduedate */
+            depositDueDate?: string | null;
+        };
+        /**
          * ContractHandoverRead
          * @description KAN-1375 (HO-01): the contract's agreed handover (ADR-408 (1)). `version` is the
          *     handover row's own, sent back as `If-Match`; 0 while the contract has none.
+         *
+         *     KAN-1376 (HO-02): with the deposit asked for now — the signed one, or the latest agreed after
+         *     signing (`depositAgreedAt` and by whom, the name as it stood; both null for the signed one).
          */
         ContractHandoverRead: {
             /**
@@ -12366,6 +12406,19 @@ export interface components {
             deliveryTentative?: boolean;
             /** Deliverytime */
             deliveryTime?: string | null;
+            /** Depositagreedat */
+            depositAgreedAt?: string | null;
+            /** Depositagreedbylabel */
+            depositAgreedByLabel?: string | null;
+            /** Depositamount */
+            depositAmount?: string | null;
+            /** Depositduedate */
+            depositDueDate?: string | null;
+            /**
+             * Depositoverdue
+             * @default false
+             */
+            depositOverdue?: boolean;
             /** Updatedat */
             updatedAt?: string | null;
             /**
@@ -12453,6 +12506,10 @@ export interface components {
             createdAt: string;
             /** Deliverydate */
             deliveryDate: string | null;
+            /** Depositamount */
+            depositAmount?: string | null;
+            /** Depositduedate */
+            depositDueDate?: string | null;
             /** Discountamount */
             discountAmount?: string | null;
             /** Discounttype */
@@ -12573,12 +12630,19 @@ export interface components {
          *
          *     KAN-943: the three leasing figures, with the offer's own bounds
          *     (LeasingFiguresUpdate); `financing` follows the term.
+         *
+         *     KAN-1376 (HO-02): the agreed deposit and its due day
+         *     (services/contract_deposit.py); a null amount takes the day with it.
          */
         ContractUpdate: {
             /** Configurationid */
             configurationId?: string | null;
             /** Contactid */
             contactId?: string | null;
+            /** Depositamount */
+            depositAmount?: string | null;
+            /** Depositduedate */
+            depositDueDate?: string | null;
             /** Discounttype */
             discountType?: ("percent" | "amount") | null;
             /** Discountvalue */
@@ -12743,6 +12807,15 @@ export interface components {
             deliveryTentative?: boolean;
             /** Deliverytime */
             deliveryTime?: string | null;
+            /** Depositamount */
+            depositAmount?: string | null;
+            /** Depositduedate */
+            depositDueDate?: string | null;
+            /**
+             * Depositoverdue
+             * @default false
+             */
+            depositOverdue?: boolean;
             /** Documentscount */
             documentsCount: number;
             /** Entitytype */
@@ -40570,6 +40643,46 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ContractHandoverUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractHandoverRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    agree_contract_deposit_v1_sales_contracts__contract_id__handover_deposit_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                contract_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractDepositAgreementUpdate"];
             };
         };
         responses: {

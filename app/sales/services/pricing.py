@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.core.money import to_rappen
 from app.sales.models.line_item import LineItemKind, SalesLineItem
+from app.sales.services.contract_deposit import require_deposit_within_payable
 from app.sales.services.priced_deal import PricedDeal, line_item_owner_clause
 
 
@@ -132,6 +133,8 @@ def apply_build_up(db: Session, *, deal: PricedDeal) -> None:
     """Materializes build_up()'s result onto the offer's or contract's own
     columns — what the grid and this row itself display. Does not commit;
     the caller (update_offer, update_contract, …) owns the transaction.
+    Refuses a price that leaves a contract's deposit above «Zu bezahlen»
+    (KAN-1376).
     """
 
     result = build_up(db, deal=deal)
@@ -148,3 +151,4 @@ def apply_build_up(db: Session, *, deal: PricedDeal) -> None:
     # pricing change (a new discount) keeps payable in sync without the
     # trade-in container needing to be touched again.
     deal.payable = deal.gross_price - (deal.trade_in_value or Decimal(0))
+    require_deposit_within_payable(deal)

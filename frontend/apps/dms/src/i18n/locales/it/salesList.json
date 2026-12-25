@@ -22,7 +22,10 @@
     "createdAt": "Creato",
     "deliveryDate": "Consegna il",
     "deliveryTime": "Ora di consegna",
-    "deliveryTentative": "Consegna provvisoria"
+    "deliveryTentative": "Consegna provvisoria",
+    "depositAmount": "Acconto",
+    "depositDueDate": "Acconto pagabile entro il",
+    "depositOverdue": "Acconto scaduto"
   },
   "views": {
     "all": "Tutti",

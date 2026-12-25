@@ -3,6 +3,7 @@ paths:
   - "frontend/apps/dms/src/modules/sales/pages/ContractDetailPage*"
   - "frontend/apps/dms/src/modules/sales/components/contract-detail/**"
   - "frontend/apps/dms/src/modules/sales/test/confirmContract.ts"
+  - "frontend/apps/dms/src/modules/sales/components/deal-workspace/DealDepositFields.tsx"
 ---
 <!-- Maintainer note. PRD-Sales v2 (FR-S-11), ADR-061, ADR-408. Split out of sales-screens.md by KAN-1563
 (2026-12-25): the rules only the contract page's own files need; sales-screens.md loads beside this file
@@ -18,3 +19,8 @@ for them. Last verified against main@6df7f04 (2026-12-25). -->
 - **«Vertrag bestätigen» asks once** (`ConfirmContractDialog`; KAN-1563, Anto 24.12.2026, A; FR-S-11):
   what it does (signed, frozen, the car reserved), «Unterzeichnet am: heute» shown and never
   editable, the delivery day optional (it fills «Übergabe»). A signed contract shows «Unterzeichnet am».
+- **The deposit** (KAN-1376): while pending «Anzahlung» and «Zahlbar bis» close the Preisaufbau
+  (`DealDepositFields`), only where something is left to pay, the hint telling it from the leasing's;
+  signed, the region «Übergabe» (`HandoverDeposit`) shows it, «Anzahlung überfällig» once its day has
+  passed, and sets or raises it («nach Vertragsabschluss vereinbart am … von …»). Any edit can be
+  refused over it: `depositRefusalText`.

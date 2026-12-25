@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Group, Stack, Text, TextInput, UnstyledButton } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
@@ -16,6 +16,7 @@ import { asFigure, numberFieldError } from '../../../../hooks/useDebouncedNumber
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { LockedWhile } from './LockedWhile'
 import { InventoryNumberLink } from './InventoryNumberLink'
+import { depositRefusalText } from '../../depositRefusal'
 import { TradeInRemovalDialog } from './TradeInRemovalDialog'
 import type { DealSaveQueue } from '../../../../shared/useSaveQueue'
 import { contactName } from '../../../../shared/displayNames'
@@ -275,7 +276,7 @@ export function DealVehicleContainer<D extends SalesPricedDealRead>({
             try {
               await patch({ configurationId: configuration.id })
             } catch (err) {
-              throw new HostCommitError(liveContractRefusal(t, err) ?? t('offerWorkspace.vehicle.attachError'))
+              throw new HostCommitError(liveContractRefusal(t, err) ?? depositRefusalText(t, err) ?? t('offerWorkspace.vehicle.attachError'))
             }
             await queryClient.invalidateQueries({ queryKey: ['configuration', configuration.id] })
             overlay.pop()
@@ -396,7 +397,8 @@ export function DealVehicleContainer<D extends SalesPricedDealRead>({
  * option and accessory lines. Needs a vehicle first (FR-S-05). `readOnly`
  * disables every write in it — the build-up's inputs by their own prop, the
  * line items under a disabled fieldset — while «Lagerbestand öffnen», which
- * only opens the car, stays outside it and live (KAN-501). */
+ * only opens the car, stays outside it and live (KAN-501). `children`: the
+ * host's own last fields (a contract's deposit, KAN-1376). */
 export function DealPricingContainer<D extends SalesPricedDealRead>({
   ownerType,
   deal,
@@ -406,11 +408,13 @@ export function DealPricingContainer<D extends SalesPricedDealRead>({
   onUnsavedChange,
   onHeldChange,
   readOnly = false,
+  children,
 }: DealContainerProps<D> & {
   onOpenStockItem?: () => void
   onUnsavedChange?: (unsaved: boolean) => void
   onHeldChange?: (held: boolean) => void
   readOnly?: boolean
+  children?: ReactNode
 }) {
   const { t } = useTranslation()
   const readsStock = useReadsScreen('/stock')
@@ -447,6 +451,7 @@ export function DealPricingContainer<D extends SalesPricedDealRead>({
       <LockedWhile readOnly={readOnly}>
         <OfferAccessoriesAndOptions ownerType={ownerType} deal={deal} save={save} />
       </LockedWhile>
+      {children}
     </OverviewCard>
   )
 }

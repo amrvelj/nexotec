@@ -26,5 +26,9 @@
   "trade_in_valuation_expired": "La valutazione della permuta di questo contratto è scaduta, quindi il contratto non può essere confermato. Lo annulli e crei un nuovo contratto da un'offerta con una valutazione aggiornata.",
   "contract_not_cancelled": "Questo contratto non è annullato – solo un contratto annullato può essere riaperto.",
   "contract_signed_before_cancel": "Questo contratto è stato firmato e poi annullato – resta chiuso. Crei un nuovo contratto.",
-  "contract_not_signed": "Il contratto non è firmato. Inserisca la data di consegna dopo la firma."
+  "contract_not_signed": "Il contratto non è firmato. La data di consegna e un acconto si concordano sotto «Consegna» dopo la firma.",
+  "deposit_above_payable": "L'acconto ({{depositAmount}}) è superiore a «Da pagare» ({{payable}}). Adegui l'acconto.",
+  "deposit_below_signed": "Il contratto firmato prevede un acconto di {{signedAmount}}. Dopo la firma non è più possibile concordare un importo inferiore.",
+  "deposit_due_date_past": "«Pagabile entro il» ({{date}}) è nel passato. Scelga oggi o un giorno successivo.",
+  "deposit_due_date_without_amount": "«Pagabile entro il» richiede un importo. Inserisca l'acconto."
 }

@@ -43,10 +43,11 @@ import datetime as dt
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import DECIMAL, Boolean, Date, Index, Integer, String, case, type_coerce
+from sqlalchemy import DECIMAL, Boolean, Date, Index, Integer, String, and_, bindparam, case, type_coerce
 from sqlalchemy.orm import Mapped, column_property, mapped_column
 
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin
+from app.core.relative_dates import today_in_session_zone
 from app.core.text_collation import IDENTIFIER_TEXT, text_sort_index_key
 from app.core.types import GUID, UTCDateTime
 from app.db import Base
@@ -120,6 +121,10 @@ class SalesDeal(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
     delivery_date: Mapped[dt.date | None] = mapped_column(Date(), nullable=True)
     delivery_time: Mapped[str | None] = mapped_column(String(5), nullable=True, info=IDENTIFIER_TEXT)
     delivery_tentative: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    # KAN-1376 (HO-02, H-1, H-4): the deposit asked for now — the latest one agreed after signing,
+    # else the contract's own; null on an offer's row. The amount is entity-private, as `margin`.
+    deposit_amount: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
+    deposit_due_date: Mapped[dt.date | None] = mapped_column(Date(), nullable=True)
 
 
 # KAN-740 (ADR-190): the deal list's sort by responsible seller runs under the text sort collation;
@@ -149,4 +154,34 @@ SalesDeal.grid_status_rank = column_property(  # type: ignore[attr-defined]
         Integer(),
     ).label("grid_status_rank"),
     deferred=True,
+)
+
+
+def _swiss_today() -> dt.date:
+    """Today in Switzerland: the day «Anzahlung überfällig» is judged on."""
+
+    return today_in_session_zone()[0]
+
+
+# KAN-1376 (HO-02, H-4): «Anzahlung überfällig» — a signed contract whose deposit was due before
+# today. Worked out on read, never stored: a stored mark would be wrong the next morning. The day
+# is bound when the statement runs, so the mapped expression never keeps the day it was built on.
+SalesDeal.deposit_overdue = column_property(  # type: ignore[attr-defined]
+    type_coerce(
+        case(
+            (
+                and_(
+                    SalesDeal.entity_type == "contract",
+                    SalesDeal.status.in_(("confirmed", "invoiced")),
+                    SalesDeal.deposit_due_date < bindparam(
+                        "sales_deal_today", callable_=lambda: _swiss_today(), type_=Date()
+                    ),
+                ),
+                True,
+            ),
+            else_=False,
+        ),
+        Boolean(),
+    ).label("deposit_overdue"),
+    deferred=False,
 )

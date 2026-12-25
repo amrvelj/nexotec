@@ -50,6 +50,10 @@ export const REASON_PARAMS: Record<string, (details: Details, t: TFunction) => R
   // KAN-214 (FR-A-26): the checklist item that blocks the action, by its name.
   setup_checklist_item_missing: (d, t) => ({ item: checklistItemTitle(t, String(d.item ?? '')) }),
   credit_block: (d) => ({ reason: String(d.creditBlockReason ?? '—') }),
+  // KAN-1376: the deposit and what limits it; nothing to pay (no price yet) limits it to CHF 0.
+  deposit_above_payable: (d) => ({ depositAmount: chfText(d.depositAmount), payable: chfText(d.payable ?? '0') }),
+  deposit_below_signed: (d) => ({ signedAmount: chfText(d.signedAmount) }),
+  deposit_due_date_past: (d) => ({ date: isoDayText(d.dueDate) }),
   // KAN-810: a blocked contact's reason, named on the refusal (Contacts FR-21).
   service_order_contact_blocked: (d) => ({ reason: String(d.blockedReason ?? '—') }),
   // KAN-813: a text's limit, as the API names it.

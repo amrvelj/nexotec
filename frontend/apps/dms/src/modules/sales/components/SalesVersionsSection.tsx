@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Button, Group, Loader, Modal, Stack, Table, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../../api/client'
-import { formatCurrencyChf, formatDateTime, formatNumber } from '../../../utils/format'
+import { formatCurrencyChf, formatDateOnly, formatDateTime, formatNumber } from '../../../utils/format'
 import type { SalesDocumentOwnerType, SalesVersionPage, SalesVersionRead } from '../../../api/types'
 
 /** What the current offer or contract says now, for the side-by-side view (the same keys a version keeps). */
@@ -24,6 +24,9 @@ export interface SalesVersionCurrent {
   leasingDownPayment?: string | null
   leasingTermMonths?: number | null
   leasingKmPerYear?: number | null
+  /** A contract's own, never an offer's (KAN-1376). */
+  depositAmount?: string | null
+  depositDueDate?: string | null
 }
 
 export interface SalesVersionsSectionProps {
@@ -41,6 +44,7 @@ const count = (value: unknown) => (value == null || value === '' ? '—' : forma
 /** A discount as it was entered: a percentage, or an amount in CHF. */
 const discount = (type: unknown, value: unknown) =>
   value == null || value === '' ? '—' : type === 'percent' ? `${formatNumber(Number(value))} %` : money(value)
+const day = (value: unknown) => (value == null || value === '' ? '—' : formatDateOnly(String(value)))
 const text = (value: unknown) => (value == null || value === '' ? '—' : String(value))
 
 /** The vehicle as a version recorded it: the snapshot's label, else its make and model. */
@@ -87,6 +91,12 @@ export function SalesVersionsSection({ ownerType, ownerId, current }: SalesVersi
       { key: 'leasingDownPayment', label: t('salesDocuments.versions.fields.leasingDownPayment'), then: money(pricing.leasingDownPayment), now: money(current.leasingDownPayment) },
       { key: 'leasingTermMonths', label: t('salesDocuments.versions.fields.leasingTermMonths'), then: count(pricing.leasingTermMonths), now: count(current.leasingTermMonths) },
       { key: 'leasingKmPerYear', label: t('salesDocuments.versions.fields.leasingKmPerYear'), then: count(pricing.leasingKmPerYear), now: count(current.leasingKmPerYear) },
+      ...(ownerType === 'contract'
+        ? [
+            { key: 'depositAmount', label: t('salesDocuments.versions.fields.depositAmount'), then: money(pricing.depositAmount), now: money(current.depositAmount) },
+            { key: 'depositDueDate', label: t('salesDocuments.versions.fields.depositDueDate'), then: day(pricing.depositDueDate), now: day(current.depositDueDate) },
+          ]
+        : []),
     ]
   }
 

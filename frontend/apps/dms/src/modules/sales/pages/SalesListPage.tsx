@@ -62,7 +62,8 @@ const HANDOVER_VIEW_SORT: SortSpec[] = [
   { field: 'deliveryDate', direction: 'asc' },
   { field: 'deliveryTime', direction: 'asc' },
 ]
-const HANDOVER_COLUMNS = ['deliveryDate', 'deliveryTime', 'deliveryTentative']
+// KAN-1376 (H-4): and the mark of a deposit past its due day.
+const HANDOVER_COLUMNS = ['deliveryDate', 'deliveryTime', 'deliveryTentative', 'depositOverdue']
 const HANDOVER_GRID_KEY = 'sales.deals.handovers'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'updatedAt', direction: 'desc' }]
 
@@ -322,6 +323,25 @@ export function SalesListPage() {
           ) : null,
         meta: { sortField: 'deliveryTentative' },
       },
+      // KAN-1376 (HO-02): the deposit asked for now, and whether its due day has passed.
+      {
+        id: 'depositAmount',
+        header: t('salesList.columns.depositAmount'),
+        cell: ({ row }) => (row.original.depositAmount != null ? formatCurrencyChf(row.original.depositAmount) : '—'),
+        meta: { sortField: 'depositAmount', align: 'right' },
+      },
+      {
+        id: 'depositDueDate',
+        header: t('salesList.columns.depositDueDate'),
+        cell: ({ row }) => (row.original.depositDueDate ? formatDateOnly(row.original.depositDueDate, locale) : '—'),
+        meta: { sortField: 'depositDueDate', align: 'right' },
+      },
+      {
+        id: 'depositOverdue',
+        header: t('salesList.columns.depositOverdue'),
+        cell: ({ row }) => (row.original.depositOverdue ? <KitBadge tone="warning">{t('contractDetail.deposit.overdue')}</KitBadge> : null),
+        meta: { sortField: 'depositOverdue' },
+      },
       {
         id: 'createdAt',
         header: t('salesList.columns.createdAt'),
@@ -335,7 +355,7 @@ export function SalesListPage() {
   // Each column's header sorts only when the served schema sorts its field, and shows by default as the schema says; the rest is one click away (ADR-060).
   const servedColumns: GridColumnDef<SalesDealRead>[] = useMemo(() => {
     const served = new Map((gridSchema?.fields ?? []).map((f) => [f.field, f]))
-    // In the view «Übergaben» its three columns show by default, beside the car.
+    // In the view «Übergaben» its own columns show by default, beside the car.
     const ordered = handovers
       ? (() => {
           const rest = columns.filter((c) => !HANDOVER_COLUMNS.includes(String(c.id)))

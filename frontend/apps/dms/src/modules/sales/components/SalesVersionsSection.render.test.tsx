@@ -100,4 +100,21 @@ describe('SalesVersionsSection (FR-S-13)', () => {
     expect(screen.getByTestId('compare-grossPrice').dataset.differs).toBe('false')
     expect(screen.getByText(t('salesDocuments.versions.linesNote'))).toBeInTheDocument()
   })
+
+  it('compares the deposit and its due day (KAN-1376)', async () => {
+    const user = userEvent.setup()
+    const agreed = { ...version(1, '34000.00'), pricing: { ...version(1, '34000.00').pricing, depositAmount: '3000.00', depositDueDate: '2027-01-15' } }
+    installFakeBackend([{ method: 'GET', match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [agreed] }) }])
+    renderWithProviders(
+      <SalesVersionsSection ownerType="contract" ownerId="k1" current={{ ...CURRENT, depositAmount: '5000.00', depositDueDate: '2027-01-15' }} />,
+    )
+    await user.click(await screen.findByRole('button', { name: t('salesDocuments.versions.compare') }))
+    const amount = await screen.findByTestId('compare-depositAmount')
+    expect(amount).toHaveTextContent(formatCurrencyChf(3000))
+    expect(amount).toHaveTextContent(formatCurrencyChf(5000))
+    expect(amount.dataset.differs).toBe('true')
+    const due = screen.getByTestId('compare-depositDueDate')
+    expect(due).toHaveTextContent('15.01.2027')
+    expect(due.dataset.differs).toBe('false')
+  })
 })

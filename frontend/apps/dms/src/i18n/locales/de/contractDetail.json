@@ -90,6 +90,24 @@
     "saved": "Gespeichert.",
     "loadFailed": "Der Übergabetermin konnte nicht geladen werden."
   },
+  "deposit": {
+    "amount": "Anzahlung",
+    "amountHint": "Geld, das der Käufer vor der Übergabe an die Garage bezahlt. Die Anzahlung des Leasings steht unter «Leasing».",
+    "dueDate": "Zahlbar bis",
+    "none": "Keine Anzahlung vereinbart.",
+    "summary": "Anzahlung {{amount}}",
+    "summaryDue": "Anzahlung {{amount}}, zahlbar bis {{date}}",
+    "withheld": "Anzahlung vereinbart",
+    "withheldDue": "Anzahlung vereinbart, zahlbar bis {{date}}",
+    "agreedAfter": "nach Vertragsabschluss vereinbart am {{date}}",
+    "agreedAfterBy": "nach Vertragsabschluss vereinbart am {{date}} von {{name}}",
+    "signed": "Im unterzeichneten Vertrag: {{amount}}",
+    "signedDue": "Im unterzeichneten Vertrag: {{amount}}, zahlbar bis {{date}}",
+    "overdue": "Anzahlung überfällig",
+    "agree": "Anzahlung vereinbaren",
+    "amountMissing": "Geben Sie einen Betrag über null ein.",
+    "saveFailed": "Die Anzahlung konnte nicht gespeichert werden."
+  },
   "confirmDialog": {
     "title": "Vertrag bestätigen?",
     "what": "Mit der Bestätigung gilt der Vertrag als vom Käufer unterzeichnet: Er wird eingefroren und das Fahrzeug für ihn reserviert. Danach lässt er sich nicht mehr bearbeiten.",

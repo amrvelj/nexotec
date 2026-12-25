@@ -27,6 +27,8 @@ _PRICING_FIGURES = PrivateFigureKeys(
         # The discount stands on the customer's offer: not withheld (Anto, 24.12.2026, Q3 A).
         "costBasis": MARGIN_FIGURE,
         "margin": MARGIN_FIGURE,
+        # KAN-1376 (HO-02): the contract's deposit.
+        "depositAmount": SALES_FIGURE,
     }
 )
 _TRADE_IN_FIGURES = PrivateFigureKeys({"purchasePrice": SALES_FIGURE})

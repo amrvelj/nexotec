@@ -90,6 +90,24 @@
     "saved": "Enregistré.",
     "loadFailed": "La date de remise n'a pas pu être chargée."
   },
+  "deposit": {
+    "amount": "Acompte",
+    "amountHint": "Montant que l'acheteur verse au garage avant la remise. L'acompte du leasing se trouve sous «Leasing».",
+    "dueDate": "Payable jusqu'au",
+    "none": "Aucun acompte convenu.",
+    "summary": "Acompte {{amount}}",
+    "summaryDue": "Acompte {{amount}}, payable jusqu'au {{date}}",
+    "withheld": "Acompte convenu",
+    "withheldDue": "Acompte convenu, payable jusqu'au {{date}}",
+    "agreedAfter": "convenu après la signature du contrat le {{date}}",
+    "agreedAfterBy": "convenu après la signature du contrat le {{date}} par {{name}}",
+    "signed": "Dans le contrat signé : {{amount}}",
+    "signedDue": "Dans le contrat signé : {{amount}}, payable jusqu'au {{date}}",
+    "overdue": "Acompte en retard",
+    "agree": "Convenir de l'acompte",
+    "amountMissing": "Saisissez un montant supérieur à zéro.",
+    "saveFailed": "L'acompte n'a pas pu être enregistré."
+  },
   "confirmDialog": {
     "title": "Confirmer le contrat ?",
     "what": "Une fois confirmé, le contrat est considéré comme signé par l'acheteur : il est figé et le véhicule lui est réservé. Il ne peut plus être modifié ensuite.",

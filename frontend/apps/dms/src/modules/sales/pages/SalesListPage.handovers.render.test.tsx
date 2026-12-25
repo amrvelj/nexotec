@@ -103,4 +103,18 @@ describe('SalesListPage — the view «Übergaben» (KAN-1375)', () => {
     await waitFor(() => expect(screen.queryByRole('columnheader', { name: /Übergabe am/ })).toBeNull())
     expect(screen.getByRole('columnheader', { name: /Kontakt/ })).toBeInTheDocument()
   })
+
+  // KAN-1376 (H-4): a deposit past its due day is marked in the view, on that row only.
+  it('marks a deposit past its due day', async () => {
+    const signed = (id: string, number: string, depositOverdue: boolean) =>
+      deal({ id, entityType: 'contract', status: 'confirmed', number, contractId: id, contractNumber: number, depositOverdue })
+    installFakeBackend([{ match: /^\/sales\/deals$/, handler: () => page([signed('c-1', 'C-000001', true), signed('c-2', 'C-000002', false)]) }])
+    renderWithProviders(<SalesListPage />, { route: '/sales?view=handovers' })
+    const grid = within(await screen.findByRole('table'))
+    const row = async (number: string) => within((await grid.findByText(number)).closest('[role="row"]') as HTMLElement)
+    expect((await row('C-000001')).getByText('Anzahlung überfällig')).toBeInTheDocument()
+    expect((await row('C-000002')).queryByText('Anzahlung überfällig')).toBeNull()
+    // The amount and the day are columns the seller can add; the view adds the mark alone.
+    expect(screen.queryByRole('columnheader', { name: /zahlbar bis/ })).toBeNull()
+  })
 })

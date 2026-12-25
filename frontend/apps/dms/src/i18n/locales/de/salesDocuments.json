@@ -94,7 +94,9 @@
       "discount": "Rabatt (erfasst)",
       "leasingDownPayment": "Leasing: Anzahlung",
       "leasingTermMonths": "Leasing: Laufzeit (Monate)",
-      "leasingKmPerYear": "Leasing: km pro Jahr"
+      "leasingKmPerYear": "Leasing: km pro Jahr",
+      "depositAmount": "Anzahlung",
+      "depositDueDate": "Anzahlung zahlbar bis"
     },
     "linesNote": "Die einzelnen Optionen und das Zubehör stehen im Dokument der Version."
   }

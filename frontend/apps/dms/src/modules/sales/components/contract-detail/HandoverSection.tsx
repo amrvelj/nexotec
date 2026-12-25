@@ -5,13 +5,14 @@ import { CalendarClock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../../api/client'
-import type { SalesContractHandoverRead } from '../../../../api/types'
+import type { SalesContractHandoverRead, SalesContractRead } from '../../../../api/types'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { formatDateOnly } from '../../../../utils/format'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
+import { HandoverDeposit } from './HandoverDeposit'
 
 export interface HandoverSectionProps {
-  contractId: string
+  contract: SalesContractRead
   /** The signed-in user may write contracts; otherwise the region only shows. */
   canWrite: boolean
 }
@@ -35,9 +36,11 @@ function draftOf(handover: SalesContractHandoverRead | undefined): Draft {
  * of its own, not a stage of the progress line. «Übergabe am», an optional time and the mark
  * «voraussichtlich», saved through the handover's own row (`PUT …/handover`, its own
  * `If-Match`, ADR-408 (1)), so the contract's version and «Rechnung anfordern» are untouched.
- * The later parts of the slice (deposit, registration, protocol) are added to this region.
+ * The deposit is its own block below (KAN-1376, `HandoverDeposit`), under the same `If-Match`; the
+ * later parts of the slice (registration, protocol) are added to this region.
  */
-export function HandoverSection({ contractId, canWrite }: HandoverSectionProps) {
+export function HandoverSection({ contract, canWrite }: HandoverSectionProps) {
+  const contractId = contract.id
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const queryClient = useQueryClient()
@@ -53,11 +56,12 @@ export function HandoverSection({ contractId, canWrite }: HandoverSectionProps) 
   const [error, setError] = useState<string | null>(null)
   const [noChanges, setNoChanges] = useState(false)
   const [pressedBlocked, setPressedBlocked] = useState(false)
-  useEffect(() => {
-    setDraft(draftOf(handover))
-  }, [handover])
-
   const original = draftOf(handover)
+  // Taken over when the appointment itself changed: a deposit saved below keeps one being typed.
+  useEffect(() => {
+    setDraft({ date: original.date, time: original.time, tentative: original.tentative })
+  }, [original.date, original.time, original.tentative])
+
   const dirty = draft.date !== original.date || draft.time !== original.time || draft.tentative !== original.tentative
   // A time or «voraussichtlich» needs a day (the server says so too): said beside the field.
   const needsDay = draft.date === '' && (draft.time !== '' || draft.tentative)
@@ -183,6 +187,7 @@ export function HandoverSection({ contractId, canWrite }: HandoverSectionProps) 
           </Button>
         </Group>
       )}
+      {handover && <HandoverDeposit contract={contract} handover={handover} queryKey={queryKey} canWrite={canWrite} />}
     </Card>
   )
 }

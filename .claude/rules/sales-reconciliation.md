@@ -32,8 +32,9 @@ Last verified against main@e3ef324 (2026-12-21). Reconciliation reports; it neve
   `contact.merged` → `sales.contact_merged` (an attach waits on it).
 - **The deal row:** a row whose number, status, buyer, locality, car, stock number, seller,
   vehicle-changed flag, document count, contract signature (`contract_signed_at`, KAN-928) or agreed
-  handover (day, «HH:MM», «voraussichtlich»; KAN-1375) differs from its live entity, or whose shape is
-  wrong; a handover row naming no contract of its Betrieb.
+  handover (day, «HH:MM», «voraussichtlich»; KAN-1375) or deposit (the latest agreed after signing, else
+  the contract's; KAN-1376) differs from its live entity, or whose shape is wrong; a handover or
+  deposit agreement naming no contract of its Betrieb.
 - **The configuration:** a row naming a configuration vehicle has not stamped as taken, an hour
   after the row last changed (a lost `configuration_attached`, KAN-633).
 - **The stock price:** an open deal on a stock car whose price changed after the freeze, without
