@@ -21,6 +21,11 @@ function Duration({ children }: { children?: ReactNode }) {
   return <span style={{ fontFamily: typography.mono.family, whiteSpace: 'nowrap' }}>{children}</span>
 }
 
+const timePath = (orderId: string, positionId: string) => `/service-orders/${orderId}/positions/${positionId}/time-to-bill`
+
+/** The most minutes the server takes (`billing.py`, `_MAX_TYPED_MINUTES`: below 100'000). */
+const MAX_MINUTES = 99_999.99
+
 /** Takes one choice: a time already chosen is opened first, as the server asks (`service_order_time_to_bill_chosen`). */
 async function choose(
   orderId: string,
@@ -29,7 +34,7 @@ async function choose(
   version: number,
   accept: (read: BillingRead) => void,
 ): Promise<BillingRead> {
-  const path = `/service-orders/${orderId}/positions/${time.positionId}/time-to-bill`
+  const path = timePath(orderId, time.positionId)
   let current = version
   if (time.chosen) {
     const opened = await api.delete<BillingRead>(path, { 'If-Match': String(current) })
@@ -47,6 +52,7 @@ function TimeRow({
   draft,
   busy,
   onChoose,
+  onReopen,
   onDraft,
 }: {
   time: TimeToBillRead
@@ -56,16 +62,24 @@ function TimeRow({
   draft: TypedTimes[string] | undefined
   busy: string | null
   onChoose: (body: TimeToBillChoose) => void
+  onReopen: () => void
   onDraft: (draft: TypedTimes[string] | null) => void
 }) {
   const { t } = useTranslation()
   const chosen = time.chosen?.choice ?? null
+  const submitting = busy !== null
   const shown = (minutes: string) => formatBillMinutes(t, minutes)
+  /** The choice made names the minutes it was made with, which are billed; the server works out
+   * today's proposal anew at each read (another billing step, say). */
+  const minutesOf = (choice: TimeToBillChoice, proposal: string) => shown(time.chosen?.choice === choice ? time.chosen.minutes : proposal)
   const options: { choice: TimeToBillChoice; label: string }[] = [
-    { choice: 'offered', label: t('serviceOrderClosing.times.offered', { time: shown(time.offeredMinutes) }) },
-    { choice: 'counted', label: t('serviceOrderClosing.times.counted', { time: shown(time.proposalCountedMinutes) }) },
+    { choice: 'offered', label: t('serviceOrderClosing.times.offered', { time: minutesOf('offered', time.offeredMinutes) }) },
+    { choice: 'counted', label: t('serviceOrderClosing.times.counted', { time: minutesOf('counted', time.proposalCountedMinutes) }) },
     ...(time.proposalCountedBeforeFailMinutes != null
-      ? [{ choice: 'counted_before_fail' as const, label: t('serviceOrderClosing.times.beforeFail', { time: shown(time.proposalCountedBeforeFailMinutes) }) }]
+      ? [{
+          choice: 'counted_before_fail' as const,
+          label: t('serviceOrderClosing.times.beforeFail', { time: minutesOf('counted_before_fail', time.proposalCountedBeforeFailMinutes) }),
+        }]
       : []),
     {
       choice: 'typed',
@@ -81,8 +95,9 @@ function TimeRow({
       if (!draft) onDraft({ minutes: chosen === 'typed' && time.chosen ? decimal(time.chosen.minutes) : '' })
       return
     }
-    onDraft(null)
-    if (choice !== chosen) onChoose({ choice })
+    // What is typed stays until the other choice is saved (`onChoose`).
+    if (choice === chosen) onDraft(null)
+    else onChoose({ choice })
   }
   const take = () => {
     if (!draft) return
@@ -124,12 +139,18 @@ function TimeRow({
                 radius="xl"
                 variant={picked === choice ? 'light' : 'default'}
                 aria-pressed={picked === choice}
+                disabled={submitting}
                 loading={busy === `${time.positionId}:${choice}`}
                 onClick={() => pick(choice)}
               >
                 {label}
               </Button>
             ))}
+            {time.chosen && (
+              <Button size="xs" variant="subtle" disabled={submitting} loading={busy === `${time.positionId}:reopen`} onClick={onReopen}>
+                {t('serviceOrderClosing.times.reopen')}
+              </Button>
+            )}
           </Group>
         ) : (
           <Text size="sm">{options.find((option) => option.choice === chosen)?.label ?? t('serviceOrderBilling.time.notChosen')}</Text>
@@ -149,13 +170,16 @@ function TimeRow({
               value={draft.minutes}
               onChange={(value) => onDraft({ minutes: typeof value === 'number' ? value : '' })}
               min={0}
+              max={MAX_MINUTES}
+              clampBehavior="strict"
+              allowNegative={false}
               decimalScale={2}
               size="xs"
               w={140}
               error={draft.asked ? t('serviceOrderBilling.time.typedMissing') : undefined}
               data-testid={`billing-time-typed-${time.positionId}`}
             />
-            <Button type="submit" size="xs" variant="outline" loading={busy === `${time.positionId}:typed`}>
+            <Button type="submit" size="xs" variant="outline" disabled={submitting} loading={busy === `${time.positionId}:typed`}>
               {t('serviceOrderBilling.time.take')}
             </Button>
           </Group>
@@ -173,7 +197,9 @@ function TimeRow({
 /**
  * KAN-1266 — «Zeit zu verrechnen» (KAN-816, table 3.3): per labour position by time the offered time,
  * the counted one as the server proposes it, or another one typed in minutes. Nothing is chosen for
- * the user; a press is saved at once, «Andere» once it is taken. More counted than offered is a hint.
+ * the user; a press is saved at once, «Andere» once it is taken; the other presses wait for it,
+ * disabled. «Wahl öffnen» sets a choice aside, which unlocks the position's time (decisions 68, 73).
+ * More counted than offered is a hint.
  */
 export function TimesCard({
   number,
@@ -192,28 +218,35 @@ export function TimesCard({
 }) {
   const { t } = useTranslation()
   const { times, stepMinutes } = billing.billing
+  const submitting = billing.busy !== null
   const clocks = useOrderClocks(orderId)
   const above = positionsAboveOffered(billing.billing)
   const draftOf = (positionId: string, draft: TypedTimes[string] | null) =>
     onTyped(({ [positionId]: _was, ...rest }) => (draft ? { ...rest, [positionId]: draft } : rest))
   const all = (choice: 'offered' | 'counted') => {
     const open = times.filter((time) => time.chosen?.choice !== choice)
-    onTyped({})
-    if (open.length === 0) return
-    void billing.write(
-      'times',
-      async (version, accept) => {
-        let read = billing.billing
-        let current = version
-        for (const time of open) {
-          read = await choose(orderId, time, { choice }, current, accept)
-          accept(read)
-          current = read.version
-        }
-        return read
-      },
-      `all:${choice}`,
-    )
+    if (open.length === 0) {
+      onTyped({})
+      return
+    }
+    void billing
+      .write(
+        'times',
+        async (version, accept) => {
+          let read = billing.billing
+          let current = version
+          for (const time of open) {
+            read = await choose(orderId, time, { choice }, current, accept)
+            accept(read)
+            current = read.version
+          }
+          return read
+        },
+        `all:${choice}`,
+      )
+      .then((done) => {
+        if (done) onTyped({})
+      })
   }
   const open = times.some((time) => !time.chosen || typed[time.positionId])
   const error = billing.errorAt('times')
@@ -227,7 +260,7 @@ export function TimesCard({
         editable && times.length > 0 ? (
           <Group gap="xs">
             {(['offered', 'counted'] as const).map((choice) => (
-              <Button key={choice} size="xs" variant="subtle" loading={billing.busy === `all:${choice}`} onClick={() => all(choice)}>
+              <Button key={choice} size="xs" variant="subtle" disabled={submitting} loading={billing.busy === `all:${choice}`} onClick={() => all(choice)}>
                 {t(choice === 'offered' ? 'serviceOrderClosing.times.allOffered' : 'serviceOrderClosing.times.allCounted')}
               </Button>
             ))}
@@ -261,6 +294,13 @@ export function TimesCard({
               .then((done) => {
                 if (done) draftOf(time.positionId, null)
               })
+          }
+          onReopen={() =>
+            void billing.write(
+              'times',
+              (version) => api.delete<BillingRead>(timePath(orderId, time.positionId), { 'If-Match': String(version) }),
+              `${time.positionId}:reopen`,
+            )
           }
         />
       ))}

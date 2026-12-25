@@ -18,7 +18,8 @@ export type DueStep = 'addJob' | 'answer' | 'arrival' | 'closing' | 'handover' |
  *    stays the server's and counts waiting groups only. Before it, an open order without a group
  *    that can take one leads with «Gruppe hinzufügen» — the server's `hasAnswerableJob`, which
  *    the row menu reads too (KAN-950, KAN-1136; D8 lists the groups not stopped, and a group
- *    without a position can take an answer, check 150);
+ *    without a position can take an answer, check 150) — unless a group is accepted: one stopped
+ *    with its hours billed takes no answer any more, but is billed, so the road goes on;
  * 2. «Fahrzeug ist da» before the car was received — the order has no stay yet. A car that came
  *    and left (an order taken back from «Rechnungsbereit» after the handover, KAN-964) was
  *    received: the server's review counts any stay (`_car_not_received`), so the road goes on;
@@ -34,11 +35,17 @@ export type DueStep = 'addJob' | 'answer' | 'arrival' | 'closing' | 'handover' |
 export function dueStep(order: ServiceOrderRead): DueStep | null {
   if (order.state === 'cancelled') return order.carStillHere ? 'carLeaves' : null
   if (order.state === 'ready_for_billing') return carIsHere(order) ? 'handover' : null
-  if (!order.hasAnswerableJob) return 'addJob'
+  if (!order.hasAnswerableJob && !hasAcceptedJob(order)) return 'addJob'
   if (answerOpen(order)) return 'answer'
   if (!order.stay) return 'arrival'
   if (workRuns(order)) return null
   return 'closing'
+}
+
+/** A stop «hours billed» keeps the group accepted: it counts here too, as in the server's
+ *  «Keine Gruppe ist angenommen» (`billing.py`, `answers.py`). */
+function hasAcceptedJob(order: ServiceOrderRead): boolean {
+  return order.jobs.some((job) => job.answerState === 'accepted')
 }
 
 /**
@@ -50,9 +57,7 @@ export function dueStep(order: ServiceOrderRead): DueStep | null {
  */
 export function answerOpen(order: ServiceOrderRead): boolean {
   if (order.waitingForAnswer) return true
-  // Accepted counts stopped groups too: a stop «hours billed» keeps the group accepted, and the
-  // server's hold counts every live group (`billing.py`, `answers.py`).
-  if (order.jobs.some((job) => job.answerState === 'accepted')) return false
+  if (hasAcceptedJob(order)) return false
   return order.jobs.some((job) => !job.stopped && job.answerState === 'draft')
 }
 

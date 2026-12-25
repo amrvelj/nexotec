@@ -54,6 +54,10 @@ export function QualityCheckCard({
   const failed = order.qualityCheckFailed === true
   const checks = order.qualityChecks ?? []
   const needed = countedLabour(order).filter((position) => position.checkNeeded)
+  // A position opened again after a passed check: the review holds nothing for the check yet, and
+  // once the work is done again a new one is asked.
+  const workOpen = refusal === 'service_order_check_work_not_done'
+  const checkAhead = open || (workOpen && needed.length > 0)
   const missing = {
     result: draft.result === null,
     note: draft.result === 'failed' && draft.note.trim() === '',
@@ -88,7 +92,7 @@ export function QualityCheckCard({
   }
 
   return (
-    <ClosingCard part="check" number={number} title={t('serviceOrder.qualityCheck.title')} state={failed ? 'failed' : open ? 'open' : 'done'}>
+    <ClosingCard part="check" number={number} title={t('serviceOrder.qualityCheck.title')} state={failed ? 'failed' : checkAhead ? 'open' : 'done'}>
       {needed.length > 0 && (
         <Text size="sm" data-testid="quality-check-needed">
           {t('serviceOrderClosing.check.needed', {
@@ -110,7 +114,7 @@ export function QualityCheckCard({
       )}
       {!due && !failed && (
         <Text size="sm" c="dimmed" data-testid="quality-check-refusal">
-          {t(`serviceOrder.qualityCheck.refusal.${open || refusal !== 'service_order_check_work_not_done' ? refusal : 'service_order_check_not_needed'}`)}
+          {t(`serviceOrder.qualityCheck.refusal.${workOpen && !checkAhead ? 'service_order_check_not_needed' : refusal}`)}
         </Text>
       )}
       {due && canWrite && (

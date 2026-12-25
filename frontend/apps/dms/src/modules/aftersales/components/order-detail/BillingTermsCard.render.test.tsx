@@ -78,6 +78,31 @@ describe('the cost ceiling and the payment terms in «Übersicht» (KAN-1266)', 
     await waitFor(async () => expect(await ceiling()).toHaveValue('CHF 800.00'))
   })
 
+  it('a typed cost ceiling stays when something else on the page moves the order\'s version, and is sent under the new one', async () => {
+    let version = 3
+    // The new version's billing shows on screen by the recipient's own terms, which moved too.
+    const read = () => billing({ version, paymentTerms: { ...billing().paymentTerms, contactCode: version === 3 ? 'net_60' : 'net_30' } })
+    const backend = renderOverview(read, [
+      { method: 'POST', match: /\/jobs$/, handler: () => order({ version: (version = 4) }) },
+      { method: 'PATCH', match: /\/billing-terms$/, handler: () => billing({ version: (version = 5), costCeiling: '1500.00' }) },
+    ], () => order({ version }))
+    const user = userEvent.setup()
+    const field = await ceiling()
+    await user.clear(field)
+    await user.type(field, '1500')
+
+    await user.click(screen.getByTestId('jobs-add'))
+    await user.type(await screen.findByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.jobs.dialog.name')) }), 'Bremsen{Enter}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(await screen.findByText(t('serviceOrderBilling.terms.fromRecipient', { terms: t('serviceOrderBilling.terms.codes.net_30') }))).toBeInTheDocument()
+    expect(await ceiling()).toHaveValue("CHF 1'500.00")
+    await user.click(save())
+    await waitFor(() => expect(backend.callsTo(/billing-terms$/, 'PATCH')).toHaveLength(1))
+    const [call] = backend.callsTo(/billing-terms$/, 'PATCH')
+    expect(call.body).toEqual({ costCeiling: '1500.00' })
+    expect(call.headers.get('If-Match')).toBe('4')
+  })
+
   it('an order\'s own terms are sent, and a refusal is said in the card', async () => {
     const backend = renderOverview(() => billing(), [
       {

@@ -190,6 +190,27 @@ describe('D10 the quality check (KAN-815)', () => {
     expect(screen.queryByTestId('quality-check-save')).not.toBeInTheDocument()
   })
 
+  // A position opened again after a passed check: the pass still counts for the billing's review (no
+  // stop for the check) while the work is open, and once it is done a new check is asked.
+  it('a check that must be repeated is open and says the work is not done, never «Keine Position verlangt eine Prüfung»', async () => {
+    const [job] = order().jobs
+    const jobs = [{ ...job, positions: [{ ...LABOUR_BY_TIME, checkNeeded: true, state: 'open' as const }] }]
+    install(order({ workshopStatus: 'car_here', qualityChecks: [PASS], qualityCheckRefusal: 'service_order_check_work_not_done', jobs }), [], false)
+    renderPage()
+    const { region, getByTestId } = await card()
+    expect(getByTestId('quality-check-needed')).toHaveTextContent('Prüfung nötig: Jahresservice nach Herstellervorgabe.')
+    expect(getByTestId('quality-check-refusal')).toHaveTextContent(t('serviceOrder.qualityCheck.refusal.service_order_check_work_not_done'))
+    expect(region).toHaveAttribute('data-state', 'open')
+  })
+
+  it('no position needs a check: the card says so and is done, also while the work is open', async () => {
+    install(order({ qualityCheckRefusal: 'service_order_check_work_not_done' }), [], false)
+    renderPage()
+    const { region, getByTestId } = await card()
+    expect(getByTestId('quality-check-refusal')).toHaveTextContent(t('serviceOrder.qualityCheck.refusal.service_order_check_not_needed'))
+    expect(region).toHaveAttribute('data-state', 'done')
+  })
+
   it('KAN-880: while a pass holds, no further check is offered and the card says why', async () => {
     install(order({ workshopStatus: 'checked', qualityChecks: [PASS], qualityCheckRefusal: 'service_order_check_passed_holds' }))
     renderPage()

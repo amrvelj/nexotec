@@ -16,6 +16,9 @@ const HERE: StayRead = {
 const LEFT: StayRead = { ...HERE, departedAt: '2026-11-27T17:00:00Z' }
 const WORK_OPEN = 'service_order_check_work_not_done' as const
 const PASSED = 'service_order_check_passed_holds' as const
+/** A group the customer stopped: accepted while its hours are billed, else declined (`answers.py`). */
+const stoppedJobs = (hoursBilled: boolean): ServiceOrderRead['jobs'] =>
+  order().jobs.map((job) => ({ ...job, stopped: true, hoursBilled, answerState: hoursBilled ? 'accepted' : 'declined' }))
 const textOnly = (): ServiceOrderRead['jobs'] => order().jobs.map((job) => ({ ...job, positions: [TEXT_POSITION] }))
 
 describe('dueStep (KAN-1173)', () => {
@@ -99,9 +102,15 @@ describe('dueStep: no button (KAN-1266)', () => {
     expect(dueStep(order({ stay: HERE, qualityCheckRefusal: WORK_OPEN, workshopStatus: 'car_here', jobs: textOnly() }))).toBe('closing')
   })
 
-  it('labour on a stopped group no longer counts: the road goes on', () => {
-    const jobs = order().jobs.map((job) => ({ ...job, stopped: true }))
-    expect(dueStep(order({ stay: HERE, qualityCheckRefusal: WORK_OPEN, workshopStatus: 'car_here', jobs, hasAnswerableJob: true }))).toBe('closing')
+  // As the server sends it (`answerable_order_ids`): with its only group stopped, none can take an answer.
+  it('the only group stopped with its hours billed: only «Abschluss» is left, no new group', () => {
+    const stopped = order({ stay: HERE, qualityCheckRefusal: WORK_OPEN, workshopStatus: 'car_here', jobs: stoppedJobs(true) })
+    expect(stopped.hasAnswerableJob).toBe(false)
+    expect(dueStep(stopped)).toBe('closing')
+  })
+
+  it('the only group stopped and nothing billed: «Gruppe hinzufügen»', () => {
+    expect(dueStep(order({ stay: HERE, qualityCheckRefusal: WORK_OPEN, workshopStatus: 'car_here', jobs: stoppedJobs(false) }))).toBe('addJob')
   })
 
   it('a clock that runs is work, whatever the positions say', () => {

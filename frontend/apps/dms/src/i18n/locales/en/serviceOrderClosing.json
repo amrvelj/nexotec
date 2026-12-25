@@ -44,6 +44,7 @@
     "beforeFail": "Before the check {{time}}",
     "typed": "Other",
     "typedChosen": "Other: {{time}}",
+    "reopen": "Reopen the choice",
     "wasOffered": "offered <duration>{{time}}</duration>",
     "wasCounted": "counted <duration>{{time}}</duration>",
     "above": "Counted is more than offered.",

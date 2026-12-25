@@ -109,7 +109,8 @@ function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onO
           ? { words: t('serviceOrderClosing.bar.open', { points: words }), pressedWords: t('serviceOrderClosing.bar.missing', { points: words }) }
           : null,
       readyWords: t('serviceOrderClosing.bar.ready'),
-      loading: review.busy === 'ready' || review.settling,
+      // Any change of the page: `write` takes one at a time, and a confirmation meanwhile would be dropped.
+      loading: review.busy !== null || review.settling,
       onClick: () => setConfirmOpen(true),
       // Pressed too early: to the first open point, and the review is asked again — what is open may
       // have been settled elsewhere (a technician who has just finished).

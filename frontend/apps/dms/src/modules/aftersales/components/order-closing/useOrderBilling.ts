@@ -28,8 +28,10 @@ export function useOrderBilling(order: ServiceOrderRead, reloadOrder: () => Prom
   const billing = query.data
   const { refetch } = query
 
-  /** `part` names the place on the page that shows the refusal; `run` may take several steps and
-   * hands each answer to `accept`, so a later refusal never leaves an old version on screen. */
+  /** One change at a time: until it is over (`busy`) another is not sent, so the page's other
+   * actions wait, disabled. `part` names the place on the page that shows the refusal; `run` may take
+   * several steps and hands each answer to `accept`, so a later refusal never leaves an old version
+   * on screen. */
   const write = async (
     part: string,
     run: (version: number, accept: (read: BillingRead) => void) => Promise<BillingRead>,

@@ -99,7 +99,14 @@ export function BillingTermsCard({ order, editable, reloadOrder }: { order: Serv
           <RefusalAlert error={error} fallbackKey="serviceOrder.saveError" onReload={() => void billing.reload()} onDismiss={billing.clearError} />
         )}
         {read ? (
-          <TermsForm key={read.version} orderId={order.id} read={read} billing={billing} editable={editable} />
+          // Anew only when the saved values changed: any other change of the order keeps what is typed.
+          <TermsForm
+            key={`${read.costCeiling ?? ''}|${read.paymentTerms.orderCode ?? ''}`}
+            orderId={order.id}
+            read={read}
+            billing={billing}
+            editable={editable}
+          />
         ) : (
           billing.loadError === null && <Loader size="sm" />
         )}

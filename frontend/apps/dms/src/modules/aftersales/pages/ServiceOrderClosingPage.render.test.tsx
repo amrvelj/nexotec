@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
@@ -239,6 +239,156 @@ describe('«Abschluss» (KAN-1266): D11 «Rechnungsbereit» (KAN-816)', () => {
     expect(backend.callsTo(/time-to-bill$/, 'PUT')[0].body).toEqual({ choice: 'typed', minutes: '50' })
   })
 
+  /** Two positions, the choices made kept by their position; `hold` answers a PUT late. */
+  const twoPositions = (hold: () => Promise<unknown>) => {
+    const [first] = billing().times
+    let version = 7
+    const chosen = new Map<string, NonNullable<BillingRead['times'][number]['chosen']>>()
+    const now = () =>
+      billing({ version, times: [first, { ...first, positionId: 'pos-2', text: 'Scheiben' }].map((time) => ({ ...time, chosen: chosen.get(time.positionId) ?? null })) })
+    const put: FakeRoute = {
+      method: 'PUT', match: /\/time-to-bill$/,
+      handler: async (request) => {
+        await hold()
+        const body = request.body as { choice: 'offered' | 'counted' | 'typed'; minutes?: string }
+        chosen.set(request.pathname.split('/').at(-2)!, { choice: body.choice, minutes: body.minutes ?? '90.00', chosenAt: '2026-12-01T10:00:00Z', chosenBy: 'user-1' })
+        version += 1
+        return now()
+      },
+    }
+    return { now, put }
+  }
+  const typedField = () => screen.getByRole('textbox', { name: t('serviceOrderBilling.time.typedLabel') })
+
+  it('«Wahl öffnen» sets a chosen time aside: one DELETE under If-Match, no new choice, and no pill is pressed', async () => {
+    let current = billing({ times: chosenTimes() })
+    const backend = renderPage(() => current, [
+      { method: 'DELETE', match: /\/positions\/pos-1\/time-to-bill$/, handler: () => (current = billing({ version: 8, stops: [NOT_CHOSEN] })) },
+    ])
+    const user = userEvent.setup()
+    await user.click((await timeGroup()).getByRole('button', { name: 'Wahl öffnen' }))
+
+    await waitFor(() => expect(backend.callsTo(/time-to-bill$/, 'DELETE')).toHaveLength(1))
+    expect(backend.callsTo(/time-to-bill$/, 'DELETE')[0].headers.get('If-Match')).toBe('7')
+    expect(await (await bar()).findByText('Noch offen: Zeit zu verrechnen bei einer Arbeit.')).toBeInTheDocument()
+    for (const pill of (await timeGroup()).getAllByRole('button')) expect(pill).toHaveAttribute('aria-pressed', 'false')
+    // Nothing is chosen any more, so there is nothing to open.
+    expect(screen.queryByRole('button', { name: 'Wahl öffnen' })).not.toBeInTheDocument()
+    expect(backend.callsTo(/time-to-bill$/, 'PUT')).toHaveLength(0)
+  })
+
+  // The billing step changed after the choice: 45 min were chosen and are billed, not today's proposal.
+  it.each([
+    ['counted', 'Angerechnet 45 min', 'Angerechnet 37 min'],
+    ['counted_before_fail', 'Vor der Kontrolle 45 min', 'Vor der Kontrolle 15 min'],
+    ['offered', 'Angeboten 45 min', 'Angeboten 1 h 30 min'],
+  ] as const)('the pressed pill (%s) names the minutes that were chosen, for a reader too', async (choice, chosen, today) => {
+    const times = [{
+      ...billing().times[0], proposalCountedMinutes: '37.00', countedBeforeFailMinutes: '5.00', proposalCountedBeforeFailMinutes: '15.00',
+      chosen: { choice, minutes: '45.00', chosenAt: '2026-12-01T10:00:00Z', chosenBy: 'user-1' },
+    }]
+    renderPage(billing({ times }))
+    const pills = await timeGroup()
+    expect(pills.getByRole('button', { name: chosen })).toHaveAttribute('aria-pressed', 'true')
+    expect(pills.queryByRole('button', { name: today })).not.toBeInTheDocument()
+    cleanup()
+
+    renderPage(billing({ times }), [], doneOrder(), false)
+    const row = within(await screen.findByTestId('billing-time-pos-1'))
+    expect(row.getByText(chosen)).toBeInTheDocument()
+    expect(row.queryByText(today)).not.toBeInTheDocument()
+    expect(row.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('while one choice is saved every other one waits, disabled, and what was typed elsewhere is taken afterwards', async () => {
+    const answers: (() => void)[] = []
+    const { now, put } = twoPositions(() => new Promise<void>((resolve) => answers.push(resolve)))
+    const backend = renderPage(now, [put])
+    const user = userEvent.setup()
+    await user.click((await timeGroup('Scheiben')).getByRole('button', { name: 'Andere' }))
+    await user.type(typedField(), '50')
+    await user.click((await timeGroup()).getByRole('button', { name: 'Angeboten 1 h 30 min' }))
+    await waitFor(() => expect(answers).toHaveLength(1))
+
+    for (const pill of (await timeGroup('Scheiben')).getAllByRole('button')) expect(pill).toBeDisabled()
+    for (const key of ['serviceOrderBilling.time.take', 'serviceOrderClosing.times.allOffered', 'serviceOrderClosing.times.allCounted']) {
+      expect(screen.getByRole('button', { name: t(key) })).toBeDisabled()
+    }
+    // Enter in the field is no way round it.
+    await user.type(typedField(), '{Enter}')
+    answers[0]()
+
+    await waitFor(async () => expect((await timeGroup('Scheiben')).getByRole('button', { name: 'Angeboten 1 h 30 min' })).toBeEnabled())
+    expect(typedField()).toHaveValue('50')
+    await user.click(screen.getByRole('button', { name: t('serviceOrderBilling.time.take') }))
+    await waitFor(() => expect(answers).toHaveLength(2))
+    answers[1]()
+    expect(await (await bar()).findByText('Alles erledigt.')).toBeInTheDocument()
+    expect(backend.callsTo(/time-to-bill$/, 'PUT').map((call) => [call.pathname.split('/').at(-2), call.body, call.headers.get('If-Match')])).toEqual([
+      ['pos-1', { choice: 'offered' }, '7'],
+      ['pos-2', { choice: 'typed', minutes: '50' }, '8'],
+    ])
+  })
+
+  it.each(['Angeboten 1 h 30 min', 'Alle: angeboten'])('a typed value survives a choice that was not saved (%s)', async (button) => {
+    renderPage(billing({ stops: [NOT_CHOSEN] }), [{ method: 'PUT', match: /\/time-to-bill$/, handler: () => status(500, {}) }])
+    const user = userEvent.setup()
+    await user.click((await timeGroup()).getByRole('button', { name: 'Andere' }))
+    await user.type(typedField(), '50')
+    await user.click(screen.getByRole('button', { name: button }))
+    expect(await within(await card('serviceOrderClosing.times.title')).findByRole('alert')).toBeInTheDocument()
+    expect(typedField()).toHaveValue('50')
+  })
+
+  it('«Rechnungsbereit» waits until the order is read again after a choice, so no confirmation is swallowed', async () => {
+    let current = billing({ stops: [NOT_CHOSEN] })
+    let shown = doneOrder()
+    let hold = false
+    const answers: (() => void)[] = []
+    renderPage(
+      () => current,
+      [
+        {
+          method: 'PUT', match: /\/time-to-bill$/,
+          handler: () => {
+            hold = true
+            shown = doneOrder({ version: 8 })
+            return (current = billing({ version: 8, times: chosenTimes() }))
+          },
+        },
+        { method: 'GET', match: ORDER_PATH, handler: () => (hold ? new Promise((resolve) => answers.push(() => resolve(shown))) : shown) },
+      ],
+    )
+    await userEvent.setup().click((await timeGroup()).getByRole('button', { name: 'Angeboten 1 h 30 min' }))
+    await waitFor(() => expect(answers.length).toBeGreaterThan(0))
+    expect(await (await bar()).findByText('Alles erledigt.')).toBeInTheDocument()
+    expect(await readyButton()).toBeDisabled()
+    expect(await readyButton()).toHaveAttribute('data-loading', 'true')
+    hold = false
+    for (const answer of answers) answer()
+    await waitFor(async () => expect(await readyButton()).toBeEnabled())
+  })
+
+  it('«Andere» takes no minutes the server refuses: no minus sign, nothing from 100\'000 up', async () => {
+    const typed = { choice: 'typed' as const, minutes: '60.00', chosenAt: '2026-12-01T10:00:00Z', chosenBy: 'user-1' }
+    const backend = renderPage(billing({ times: [{ ...billing().times[0], chosen: typed }] }), [
+      { method: 'DELETE', match: /\/time-to-bill$/, handler: () => billing({ version: 8 }) },
+      { method: 'PUT', match: /\/time-to-bill$/, handler: () => billing({ version: 9, times: chosenTimes() }) },
+    ])
+    const user = userEvent.setup()
+    await user.click((await timeGroup()).getByRole('button', { name: 'Andere: 1 h 00 min' }))
+    const field = typedField()
+    await user.clear(field)
+    await user.type(field, '123456')
+    expect(field).toHaveValue('12345')
+    await user.clear(field)
+    await user.type(field, '-5')
+    expect(field).toHaveValue('5')
+    await user.type(field, '{Enter}')
+    await waitFor(() => expect(backend.callsTo(/time-to-bill$/, 'PUT')).toHaveLength(1))
+    expect(backend.callsTo(/time-to-bill$/, 'PUT')[0].body).toEqual({ choice: 'typed', minutes: '5' })
+  })
+
   it('«Alle: angerechnet» takes the counted time of every position still open, one after the other', async () => {
     const [first] = billing().times
     const second = { ...first, positionId: 'pos-2', text: 'Scheiben' }
@@ -381,7 +531,8 @@ describe('«Abschluss» (KAN-1266): D11 «Rechnungsbereit» (KAN-816)', () => {
     const user = userEvent.setup()
     await user.click(await readyButton())
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: t('serviceOrderBilling.confirm.submit') }))
-    expect(await screen.findByText(t('apiRefusal.reasons.service_order_not_ready_for_billing'))).toBeInTheDocument()
+    // Pinned as written: it names this page, not the former tab.
+    expect(await screen.findByText('Der Auftrag ist noch nicht rechnungsbereit. Was fehlt, steht auf der Seite «Abschluss».')).toBeInTheDocument()
     expect(await (await bar()).findByText('Noch offen: laufende Stempeluhr.')).toBeInTheDocument()
   })
 
