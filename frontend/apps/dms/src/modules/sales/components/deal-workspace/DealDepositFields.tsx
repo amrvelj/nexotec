@@ -29,7 +29,7 @@ export function DealDepositFields(props: DealDepositFieldsProps) {
 function DepositFields({ deal, patch, onUnsavedChange }: DealDepositFieldsProps) {
   const { t } = useTranslation()
   const hint = useFieldHint()
-  // The field hands its day over once it is left or picked (KAN-1045), and it is saved then. Null
+  // The field hands its day over once it is left or picked (`onlyWhenLeft`), and it is saved then. Null
   // while none waits — the field shows the saved day, also again after a refusal.
   const savedDay = deal.depositDueDate ?? ''
   const [dayDraft, setDayDraft] = useState<string | null>(null)
@@ -81,6 +81,7 @@ function DepositFields({ deal, patch, onUnsavedChange }: DealDepositFieldsProps)
         value={dayDraft ?? savedDay}
         error={dayUnsaved && dayDraft !== '' && !hasAmount ? t('apiRefusal.reasons.deposit_due_date_without_amount') : undefined}
         onChange={takeDay}
+        onlyWhenLeft
       />
     </Group>
   )

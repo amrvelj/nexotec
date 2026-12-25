@@ -16,6 +16,8 @@ export interface TimeInputProps extends Omit<TextInputProps, "value" | "defaultV
   onBlur?: () => void;
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
   labels: TimeInputLabels;
+  /** As the `DateInput`'s: told while typing, whenever the text reads as a time. */
+  onReadable?: (value: string) => void;
   ref?: Ref<HTMLInputElement>;
 }
 
@@ -25,8 +27,8 @@ const showTime = (value: string) => value;
  * KAN-1045 — a time of day, always read and typed as HH:mm in 24 hours. A native `type="time"`
  * (and the `TimeInput` of `@mantine/dates`, which is one) follows the browser: «08:08 PM».
  */
-export function TimeInput({ value, onChange, onBlur, onKeyDown, labels, error, ...input }: TimeInputProps) {
-  const entry = useTypedEntry({ value: (value ?? "").slice(0, 5), onChange, read: readTypedTime, show: showTime, invalid: labels.invalid });
+export function TimeInput({ value, onChange, onBlur, onKeyDown, labels, onReadable, error, ...input }: TimeInputProps) {
+  const entry = useTypedEntry({ value: (value ?? "").slice(0, 5), onChange, read: readTypedTime, show: showTime, invalid: labels.invalid, onReadable });
   return (
     <TextInput
       inputMode="decimal"

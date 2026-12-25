@@ -47,8 +47,8 @@ export interface TypedEntryOptions {
 
 /**
  * What the date and the time field share (KAN-1045): the text is the user's until Enter or leaving
- * the field; then it is read. A value goes to the caller once; a text that cannot be read stays
- * where it is, refused, and nothing goes out.
+ * the field; then it is read. A value goes to the caller once, while typing when the caller asks for
+ * it (`onReadable`); a text that cannot be read stays where it is, refused, and nothing goes out.
  */
 export function useTypedEntry({ value, onChange, read, show, invalid, onReadable }: TypedEntryOptions) {
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -116,11 +116,13 @@ export function useTypedEntry({ value, onChange, read, show, invalid, onReadable
     commit,
     set,
     enter,
-    /** For the input: its text, its error, and the mark `focusRefusedEntry` looks for. */
+    /** For the input: its text, its error, and the marks `focusRefusedEntry` and `hasOpenEntry`
+     * look for. */
     field: (error: ReactNode) => ({
       value: shown?.text ?? show(value),
       error: refused ? <span role="alert">{invalid}</span> : error,
       "data-refused-entry": refused || undefined,
+      "data-open-entry": (shown !== null && read(shown.text) !== value) || undefined,
     }),
   };
 }

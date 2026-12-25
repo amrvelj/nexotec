@@ -57,9 +57,11 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
 - **A submit is disabled only while its request is in flight** (UI/UX Specification, Forms; KAN-847): an incomplete form, an unticked confirmation or an unchanged value is submitted and says what is wrong beside the field (`shared/useMissingFields`), sending nothing; `architecture/submit-disabled-only-in-flight.test.ts` refuses `submitDisabled`/`nextDisabled`, a dialog's `<Button disabled>` and every request button's (`loading=`, `type="submit"`, or an `onClick` reaching `api.*`, `.mutate`/`.mutateAsync` or `fetch(` through the file's own functions — KAN-873; app and kit) bound to anything else (reasoned exceptions listed there; a permission or a refusal already on screen is one). Pages too (KAN-868, Anto 29.11.2026): a save with nothing changed says `common.noChanges` («Keine Änderungen»), an upload without a file `common.fileMissing`, the wizard's «Weiter» what its step still needs; the app's `components/business/SectionCard` takes `saveBlocked`/`saveBlockedReason`, never a disable.
 - **A date or a time is `DateField` or `TimeField`** (`shared/DateField.tsx`; KAN-1045), never a native `type="date"`, `time` or
   `datetime-local` input, which the browser draws in its own language (`architecture/no-native-date-field.test.ts`, no exceptions).
-  Typed and shown as dd.MM.yyyy and HH:mm, `YYYY-MM-DD` and `HH:mm` in and out; the value goes out on Enter or leaving the field.
-  A text it cannot read stays there, refused, while the form still holds the value from before: `FormDialog`, `Wizard`, `SectionCard` and
-  the submit shortcut go back to the field; any other save asks `if (focusRefusedEntry(formRef.current)) return` first.
+  Typed and shown as dd.MM.yyyy and HH:mm, `YYYY-MM-DD` and `HH:mm` in and out; the form has the value while it is typed, as soon as it
+  reads as one: heard of only on leaving, a message that goes moves the button from under its press (`e2e-layout/bookWorkFirstClick.layout.ts`).
+  A field whose `onChange` saves to the server takes `onlyWhenLeft`. A text it cannot read stays there, refused, while the form holds the
+  last value it got: `FormDialog`, `Wizard`, `SectionCard` and the submit shortcut go back to the field; any other save asks
+  `if (focusRefusedEntry(formRef.current)) return` first, and `useDiscardQuestion`'s `form` counts that text as typed.
 - **A field's hint is an info icon beside the label** (Anto: "we want less text"): in the app
   `const hint = useFieldHint()` then `{...hint(t('label'), t('labelHint'))}` on any Mantine input,
   never a `description` line. The hint shows in a tooltip on hover and keyboard focus and reaches

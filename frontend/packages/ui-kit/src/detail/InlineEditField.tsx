@@ -130,6 +130,7 @@ export function InlineEditField({
 
   const startEdit = () => {
     if (disabled) return;
+    committingRef.current = false; // an Esc before left it set, so its own blur saves nothing
     setDraft(editValue ?? value);
     setError(null);
     setEditing(true);

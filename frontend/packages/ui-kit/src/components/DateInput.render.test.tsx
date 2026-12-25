@@ -7,6 +7,7 @@ import { MantineProvider, Modal } from "@mantine/core";
 import { DateInput, type DateInputProps } from "./DateInput";
 import { TimeInput } from "./TimeInput";
 import { FormDialog } from "./FormDialog";
+import { hasOpenEntry } from "./refusedEntry";
 import { FoldableSection } from "../detail/FoldableSection";
 import { InlineEditField } from "../detail/InlineEditField";
 import { OverlayProvider, useOverlay } from "../shell/Overlay";
@@ -165,6 +166,33 @@ describe("DateInput: typing", () => {
     fireEvent.blur(input());
     expect(screen.queryByText("Obligatoire")).toBeNull();
     expect(screen.getByRole("alert")).toHaveTextContent(labels.invalid);
+  });
+});
+
+describe("hasOpenEntry: a text the form does not have", () => {
+  it.each([
+    ["half typed", "16.04", true],
+    ["a day the field has not handed on yet", "16.04.2022", true],
+    ["a day there is not", "31.02.2022", true],
+    ["emptied", "", true],
+    ["the same day in other words", "15.3.2021", false],
+  ])("%s («%s»)", (_, typed, open) => {
+    wrap(<Field start="2021-03-15" />);
+    expect(hasOpenEntry(document.body)).toBe(false);
+    fireEvent.change(input(), { target: { value: typed } });
+    expect(hasOpenEntry(document.body)).toBe(open);
+  });
+
+  it("is over once the day is handed on, and not while the text is refused", async () => {
+    const user = userEvent.setup();
+    wrap(<Field />);
+    await user.type(input(), "31.02.2022{Enter}");
+    expect(screen.getByRole("alert")).toBeVisible();
+    expect(hasOpenEntry(document.body)).toBe(true);
+    await user.clear(input());
+    await user.type(input(), "28.02.2022{Enter}");
+    expect(hasOpenEntry(document.body)).toBe(false);
+    expect(hasOpenEntry(null)).toBe(false);
   });
 });
 
@@ -554,6 +582,26 @@ describe("TimeInput", () => {
     expect(onChange).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent(FR_TIME_INPUT_LABELS.invalid);
     expect(time()).toHaveValue(typed);
+  });
+
+  it("tells `onReadable` each time the text reads as a time, while it is typed", async () => {
+    const user = userEvent.setup();
+    const onReadable = vi.fn();
+    function Form() {
+      const [value, setValue] = useState("07:00");
+      const take = (next: string) => {
+        onReadable(next);
+        setValue(next);
+      };
+      return <TimeInput label="Heure" labels={FR_TIME_INPUT_LABELS} value={value} onChange={setValue} onReadable={take} />;
+    }
+    wrap(<Form />);
+    await user.clear(time());
+    await user.type(time(), "16:0");
+    expect(onReadable.mock.calls).toEqual([[""]]);
+    await user.type(time(), "0");
+    expect(onReadable.mock.calls).toEqual([[""], ["16:00"]]);
+    expect(time()).toHaveValue("16:00");
   });
 
   it("can be emptied", () => {
