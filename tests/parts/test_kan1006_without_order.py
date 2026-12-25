@@ -115,19 +115,25 @@ def test_checks_152_and_153_the_technician_reads_no_list_and_without_purchase_pr
     desk = client.get(_url(g), headers=_headers(client, db_session, g, AccessRole.AFTERSALES))
     assert desk.status_code == 200 and desk.json()["items"][0]["cost"] is not None
 
-    # Every role that reads the list also holds «see purchase prices» today (the matrix rows
-    # `parts` and `parts_purchase_prices` name the same roles; «read without prices» is not yet
-    # offered, KAN-872). So a role off the matrix reads nothing — Finance — until the Betrieb's
-    # read setting opens the workshop «mit Preisen», and then it sees the cost.
+    # Every role that reads the list by default also holds «see purchase prices» (the matrix rows
+    # `parts` and `parts_purchase_prices` name the same roles; Finanzen reads Werkstatt in full
+    # since KAN-872, Anto 24.12.2026). A role off the matrix reads nothing — Sales — until the
+    # Betrieb's read setting opens the workshop: «ohne Preise» shows no cost, «mit Preisen» the cost.
     finance = _headers(client, db_session, g, AccessRole.FINANCE)
-    assert client.get(_url(g), headers=finance).status_code == 403
-    setting = client.put(
-        f"/v1/dealerships/{g.dealership_id}/read-access/finance/workshop",
-        json={"mayRead": True, "withPrices": True},
-        headers=_headers(client, db_session, g, manager=True),
-    )
-    assert setting.status_code == 200, setting.text
     assert client.get(_url(g), headers=finance).json()["items"][0]["cost"] == {"unitValue": "12.5000", "value": "25.0000000"}
+    seller = _headers(client, db_session, g, AccessRole.SALES)
+    assert client.get(_url(g), headers=seller).status_code == 403
+    for with_prices in (False, True):
+        setting = client.put(
+            f"/v1/dealerships/{g.dealership_id}/read-access/sales/workshop",
+            json={"mayRead": True, "withPrices": with_prices},
+            headers=_headers(client, db_session, g, manager=True),
+        )
+        assert setting.status_code == 200, setting.text
+        listed = client.get(_url(g), headers=seller)
+        assert listed.status_code == 200, listed.text
+        cost = listed.json()["items"][0]["cost"]
+        assert cost == ({"unitValue": "12.5000", "value": "25.0000000"} if with_prices else None), with_prices
 
 
 def test_check_153_the_cost_block_is_left_out_for_a_reader_without_purchase_prices(client, db_session, g, monkeypatch):

@@ -162,5 +162,6 @@
   "use_offboarding_procedure": "A business is offboarded through «Offboard a business», not through this change.",
   "user_last_manager_of_sister": "A user of this business is the last manager of another business. Give that business another manager first.",
   "vat_rate_out_of_range": "The VAT rate is from 0 to below 100 % with at most two decimals, e.g. 8.10.",
-  "read_without_prices_writer": "«May read, without prices» is not yet available for a role that works in this module itself."
+  "read_without_prices_writer": "«May read, without prices» is not available for a role that works in this module itself.",
+  "finance_reads_every_figure": "The role «Finance» reads every module with prices; this setting cannot be changed."
 }

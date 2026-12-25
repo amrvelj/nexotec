@@ -135,7 +135,7 @@ export function ValuationDetailContent({ valuationId: id, embedded = false }: Va
   })
 
   const deductionsTotal = (valuation.deductions ?? []).reduce((sum, d) => sum + Number(d.amount), 0)
-  // KAN-872 PR-3: a role reading Bewertungen «ohne Preise» gets every figure as null.
+  // KAN-872 PR-3: a role reading Bewertungen, Bestand and Verkauf «ohne Preise» gets every figure as null.
   const deductionWithheld = (valuation.deductions ?? []).some((d) => d.amount == null)
 
   return (

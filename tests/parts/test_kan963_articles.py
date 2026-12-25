@@ -550,7 +550,8 @@ def test_the_role_parts_changes_articles_as_the_manager_does(client, db_session,
     assert a.change(client, shop, article, {"name": "Bremsbeläge"}, headers=store)["version"] == 2
 
 
-@pytest.mark.parametrize("roles", [{AccessRole.TECHNICIAN}, {AccessRole.SALES}, {AccessRole.FINANCE}, {AccessRole.INVENTORY}])
+# Finanzen is not among them: it reads Werkstatt in full, with prices (KAN-872, Anto 24.12.2026).
+@pytest.mark.parametrize("roles", [{AccessRole.TECHNICIAN}, {AccessRole.SALES}, {AccessRole.INVENTORY}])
 def test_the_technician_and_the_other_roles_read_no_article(client, db_session, shop, roles):
     article = a.create(client, shop)
     other = p.headers(client, db_session, shop.dealership_id, roles=frozenset(roles))

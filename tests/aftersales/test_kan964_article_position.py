@@ -60,6 +60,16 @@ def _boss(betrieb: Betrieb) -> dict[str, str]:
     return headers(betrieb, manager=True)
 
 
+def _without_purchase_prices(client, betrieb: Betrieb) -> dict[str, str]:
+    """A reader of Werkstatt without «see purchase prices»: no default role is one since Finanzen
+    reads every figure (KAN-872, Anto 24.12.2026), so the auditor (who writes nothing) is stored
+    «darf lesen, ohne Preise»."""
+
+    _ok(client.put(f"/v1/dealerships/{betrieb.id}/read-access/auditor/workshop",
+                   json={"mayRead": True, "withPrices": False}, headers=_boss(betrieb)))
+    return headers(betrieb, AccessRole.AUDITOR)
+
+
 def _parts(betrieb: Betrieb, path: str) -> str:
     return f"/v1/dealerships/{betrieb.id}/parts/{path}"
 
@@ -343,15 +353,15 @@ def test_check_153_without_see_purchase_prices_the_order_shows_no_cost_and_no_pr
     article = _article(client, betrieb, unit=piece, group=group, purchasePrice="10.00")
     order, job_id = _job_order(client, db_session, betrieb)
     order = _ok(_add_article(client, betrieb, order, job_id, article), 201)
-    finance = headers(betrieb, AccessRole.FINANCE)
+    reader = _without_purchase_prices(client, betrieb)
 
-    read = _ok(client.get(f"/v1/service-orders/{order['id']}", headers=finance))
+    read = _ok(client.get(f"/v1/service-orders/{order['id']}", headers=reader))
     assert _line(read)["cost"] is None and _line(order)["cost"] is not None
-    found = _ok(client.get(f"/v1/service-orders/{order['id']}/articles", params={"q": "WB"}, headers=finance))
+    found = _ok(client.get(f"/v1/service-orders/{order['id']}/articles", params={"q": "WB"}, headers=reader))
     assert [(a["proposal"], a["purchasePrice"]) for a in found] == [(None, None)]
     order = _arrive(client, betrieb, _accept(client, betrieb, order, job_id))
     _ok(_ready(client, betrieb, order["id"]), 201)
-    (line,) = _billing(client, betrieb, order["id"], request_headers=finance)["package"]["lines"]
+    (line,) = _billing(client, betrieb, order["id"], request_headers=reader)["package"]["lines"]
     assert (line["unitCost"], line["cost"], line["costMissing"]) == (None, None, None)
 
 
@@ -420,15 +430,18 @@ def test_check_153_the_betriebs_read_setting_with_prices_shows_the_cost_and_with
     article = _article(client, betrieb, unit=piece, group=group, purchasePrice="10.00")
     order, job_id = _job_order(client, db_session, betrieb)
     order = _ok(_add_article(client, betrieb, order, job_id, article), 201)
-    finance = headers(betrieb, AccessRole.FINANCE)
+    reader = headers(betrieb, AccessRole.AUDITOR)
 
     def cost_seen(with_prices: bool):
-        _ok(client.put(f"/v1/dealerships/{betrieb.id}/read-access/finance/workshop",
+        _ok(client.put(f"/v1/dealerships/{betrieb.id}/read-access/auditor/workshop",
                        json={"mayRead": True, "withPrices": with_prices}, headers=_boss(betrieb)))
-        return _line(_ok(client.get(f"/v1/service-orders/{order['id']}", headers=finance)))["cost"]
+        return _line(_ok(client.get(f"/v1/service-orders/{order['id']}", headers=reader)))["cost"]
 
-    assert _line(_ok(client.get(f"/v1/service-orders/{order['id']}", headers=finance)))["cost"] is None
+    assert cost_seen(False) is None
     assert cost_seen(True) == {"unitCost": "10.0000", "lineCost": "20.00", "missing": False}
+    # Finanzen reads Werkstatt with prices whatever is stored (KAN-872, Anto 24.12.2026).
+    finance = headers(betrieb, AccessRole.FINANCE)
+    assert _line(_ok(client.get(f"/v1/service-orders/{order['id']}", headers=finance)))["cost"] is not None
 
 
 def test_check_153_the_orders_history_shows_no_cost_without_see_purchase_prices(client, db_session, betrieb, piece, group):
@@ -455,7 +468,7 @@ def test_check_153_the_orders_history_shows_no_cost_without_see_purchase_prices(
         return found
 
     assert "unitCost" in cost_keys(_boss(betrieb))
-    assert cost_keys(headers(betrieb, AccessRole.FINANCE)) == set()
+    assert cost_keys(_without_purchase_prices(client, betrieb)) == set()
 
 
 def test_check_152_the_technician_reads_neither_the_order_nor_its_article_search(

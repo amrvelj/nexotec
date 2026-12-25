@@ -26,8 +26,8 @@ valuation is valuation-trade-in.md and valuation-trade-in-contract.md. Last veri
 - **A standalone application**: creatable with no contact, no offer and no vehicle in the
   register; it carries a **validity period**. Licensed with `sales` (router-level gate, 404), then the Betrieb's
   read setting for Bewertungen (`require_module_read(ReadModule.VALUATIONS)`, 403 for a role it
-  closes; ADR-348); a role reading Bewertungen, Lager or Verkauf «ohne Preise» gets the valuation's
-  figures as null (`VALUATION_FIGURE`; ADR-370, `platform-read-access.md`).
+  closes; ADR-348); a role reading Bewertungen, Lager and Verkauf all «ohne Preise» gets the valuation's
+  figures as null (one of them with prices shows them: the looser setting decides) (`VALUATION_FIGURE`; ADR-370, `platform-read-access.md`).
 - The configuration label is a three-column copy refreshed nightly by `valuation.configuration_labels`
   (`services/configuration_label.py`), the Betrieb's own valuations only, no version bump (ADR-304).
 - **A vehicle carries a LIST of valuations** (ADR-048 as amended, ADR-066): the newest is current;
