@@ -6,6 +6,7 @@ import { dueStep } from './serviceOrderDueStep'
 // KAN-1173 (Anto, 2026-12-19, option A): the earliest open step of the road is the filled button.
 // KAN-1266 (Anto, 22. and 24.12.2026): none while the work runs, none on a cancelled order except
 // «Fahrzeug geht: festhalten» while its car is still here, none once the car left.
+// The quality check and «Rechnungsbereit» are one step of the order page: «Abschluss», their own page.
 
 const HERE: StayRead = {
   id: 'stay-1', arrivedAt: '2026-11-27T07:30:00Z', arrivedBy: 'user-1', arrivedByLabel: 'Sandra Keller', arrivalChannel: 'desk',
@@ -50,15 +51,15 @@ describe('dueStep (KAN-1173)', () => {
   it('a draft added beside an accepted group does not hold the road (the server holds no billing for it)', () => {
     const base = order({ waitingForAnswer: false, stay: HERE, qualityCheckRefusal: PASSED })
     const added = { ...base.jobs[0], id: 'job-added', answerState: 'draft' as const }
-    expect(dueStep({ ...base, jobs: [...base.jobs, added] })).toBe('readyForBilling')
-    expect(dueStep({ ...base, qualityCheckRefusal: null, jobs: [...base.jobs, added] })).toBe('qualityCheck')
+    expect(dueStep({ ...base, jobs: [...base.jobs, added] })).toBe('closing')
+    expect(dueStep({ ...base, qualityCheckRefusal: null, jobs: [...base.jobs, added] })).toBe('closing')
   })
 
   it('a draft beside a group stopped «hours billed» (still accepted) does not hold the road either', () => {
     const base = order({ waitingForAnswer: false, stay: HERE, qualityCheckRefusal: PASSED })
     const stoppedAccepted = { ...base.jobs[0], stopped: true }
     const added = { ...base.jobs[0], id: 'job-added', answerState: 'draft' as const, stopped: false }
-    expect(dueStep({ ...base, jobs: [stoppedAccepted, added] })).toBe('readyForBilling')
+    expect(dueStep({ ...base, jobs: [stoppedAccepted, added] })).toBe('closing')
   })
 
   it('every answer in, the car not here: «Fahrzeug ist da»', () => {
@@ -66,17 +67,17 @@ describe('dueStep (KAN-1173)', () => {
   })
 
   it('a car that came and left was received: no second arrival, the road goes on (KAN-964 take-back)', () => {
-    expect(dueStep(order({ waitingForAnswer: false, stay: LEFT, qualityCheckRefusal: PASSED }))).toBe('readyForBilling')
+    expect(dueStep(order({ waitingForAnswer: false, stay: LEFT, qualityCheckRefusal: PASSED }))).toBe('closing')
   })
 
-  it('the car is here and a check is due (no refusal): «Qualitätskontrolle»', () => {
-    expect(dueStep(order({ stay: HERE, qualityCheckRefusal: null }))).toBe('qualityCheck')
+  it('the car is here and a check is due (no refusal): «Abschluss», which holds the check', () => {
+    expect(dueStep(order({ stay: HERE, qualityCheckRefusal: null }))).toBe('closing')
   })
 
   it.each([PASSED, 'service_order_check_not_needed'] as const)(
-    'the work is done and no check is due (%s): «Rechnungsbereit» (KAN-847: never held back)',
+    'the work is done and no check is due (%s): «Abschluss», which ends in «Rechnungsbereit» (KAN-847: never held back)',
     (refusal) => {
-      expect(dueStep(order({ stay: HERE, qualityCheckRefusal: refusal }))).toBe('readyForBilling')
+      expect(dueStep(order({ stay: HERE, qualityCheckRefusal: refusal }))).toBe('closing')
     },
   )
 
@@ -94,13 +95,13 @@ describe('dueStep: no button (KAN-1266)', () => {
     expect(dueStep(order({ stay: HERE, qualityCheckRefusal: WORK_OPEN, qualityCheckFailed: true, workshopStatus: 'in_work' }))).toBeNull()
   })
 
-  it('an order without labour has no work that runs: the road goes on to «Rechnungsbereit»', () => {
-    expect(dueStep(order({ stay: HERE, qualityCheckRefusal: WORK_OPEN, workshopStatus: 'car_here', jobs: textOnly() }))).toBe('readyForBilling')
+  it('an order without labour has no work that runs: the road goes on to «Abschluss»', () => {
+    expect(dueStep(order({ stay: HERE, qualityCheckRefusal: WORK_OPEN, workshopStatus: 'car_here', jobs: textOnly() }))).toBe('closing')
   })
 
   it('labour on a stopped group no longer counts: the road goes on', () => {
     const jobs = order().jobs.map((job) => ({ ...job, stopped: true }))
-    expect(dueStep(order({ stay: HERE, qualityCheckRefusal: WORK_OPEN, workshopStatus: 'car_here', jobs, hasAnswerableJob: true }))).toBe('readyForBilling')
+    expect(dueStep(order({ stay: HERE, qualityCheckRefusal: WORK_OPEN, workshopStatus: 'car_here', jobs, hasAnswerableJob: true }))).toBe('closing')
   })
 
   it('a clock that runs is work, whatever the positions say', () => {

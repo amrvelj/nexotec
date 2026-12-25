@@ -22,7 +22,7 @@
 // house, until the Betrieb's next reset (KAN-962).
 
 import { expect, signIn, step, test } from '../support/drive'
-import { openSection, orderHeader } from '../support/orderHeader'
+import { closingPage, openClosing, openSection, orderHeader } from '../support/orderHeader'
 import { runVin } from '../support/records'
 
 // The seed's package (scripts/seed_test_betrieb_setup.py, SERVICE_PACKAGES): one labour position of
@@ -137,7 +137,7 @@ test('Zwei Personen: der Techniker und der Serviceberater am selben Auftrag, die
     await expect(page.getByRole('button', { name: /^Stopp/ })).toHaveCount(0)
   })
 
-  await step(page, testInfo, 'Am Schalter: beide Uhren haben ein Ende; er will kontrollieren, hat aber selbst daran gearbeitet, das sagt der Dialog', async () => {
+  await step(page, testInfo, 'Am Schalter: beide Uhren haben ein Ende; er will kontrollieren, hat aber selbst daran gearbeitet, das sagt die Karte', async () => {
     await page.goto(orderPath)
     await expect(badges.getByText('Arbeit erledigt', { exact: true })).toBeVisible()
     await openSection(main, 'Arbeit & Zeit')
@@ -145,32 +145,30 @@ test('Zwei Personen: der Techniker und der Serviceberater am selben Auftrag, die
     // Check 28: both clocks on the work have their end, the technician's and his own.
     await expect(main.getByText(/^Claude Werkstatt · \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}–\d{2}:\d{2} · \d+ min$/)).toBeVisible()
     await expect(main.getByText(/^Claude Geschäftsführer · \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}–\d{2}:\d{2} · \d+ min$/)).toBeVisible()
-    // KAN-1272: the step is about the section «Arbeit & Zeit», so the drive presses the section's
-    // own «Qualitätskontrolle» (the header's filled button has the same name since KAN-1173).
-    await main.getByTestId('quality-check-open').click()
-    const dialog = page.getByRole('dialog', { name: 'Qualitätskontrolle' })
-    await expect(dialog.getByText('Sie haben an diesem Auftrag gearbeitet. Mit einem Grund kontrollieren Sie ihn selbst; die Kontrolle wird als «Selbstkontrolle» angezeigt, mit Grund, Name und Zeit.')).toBeVisible()
+    // KAN-1266: the check is a card of the page «Abschluss», the step that is due.
+    const check = (await openClosing(main)).card('Qualitätskontrolle')
+    await check.getByRole('button', { name: 'Bestanden', exact: true }).click()
+    await expect(check.getByText('Sie haben an diesem Auftrag gearbeitet. Mit einem Grund kontrollieren Sie ihn selbst; die Kontrolle wird als «Selbstkontrolle» angezeigt, mit Grund, Name und Zeit.')).toBeVisible()
   })
 
   await step(page, testInfo, 'Ohne Grund wird die Kontrolle nicht gespeichert', async () => {
-    const dialog = page.getByRole('dialog', { name: 'Qualitätskontrolle' })
-    await dialog.getByRole('button', { name: 'Kontrolle speichern' }).click()
-    await expect(dialog.getByText('Sie haben an diesem Auftrag gearbeitet: Sagen Sie, warum Sie ihn selbst kontrollieren.')).toBeVisible()
-    await expect(dialog).toBeVisible()
-    await expect(main.getByText('Noch keine Qualitätskontrolle.')).toBeVisible()
+    const check = (await closingPage(main)).card('Qualitätskontrolle')
+    await check.getByRole('button', { name: 'Kontrolle speichern' }).click()
+    await expect(check.getByText('Sie haben an diesem Auftrag gearbeitet: Sagen Sie, warum Sie ihn selbst kontrollieren.')).toBeVisible()
+    await expect(check.getByTestId('quality-check-entry')).toHaveCount(0)
   })
 
   await step(page, testInfo, 'Mit dem Grund ist sie gespeichert und als «Selbstkontrolle» gezeigt', async () => {
-    const dialog = page.getByRole('dialog', { name: 'Qualitätskontrolle' })
-    await dialog.getByLabel('Grund der Selbstkontrolle').fill(SELF_CHECK_REASON)
-    await dialog.getByRole('button', { name: 'Kontrolle speichern' }).click()
-    await expect(dialog).toBeHidden()
-    await expect(badges.getByText('Kontrolliert', { exact: true })).toBeVisible()
-    const work = await openSection(main, 'Arbeit & Zeit')
-    await expect(work.getByText('Bestanden', { exact: true })).toBeVisible()
-    await expect(work.getByText('Selbstkontrolle', { exact: true })).toBeVisible()
-    await expect(work.getByText(SELF_CHECK_REASON, { exact: true })).toBeVisible()
-    await expect(work.getByText('Claude Geschäftsführer', { exact: true })).toBeVisible()
+    const closing = await closingPage(main)
+    const check = closing.card('Qualitätskontrolle')
+    await check.getByLabel('Grund der Selbstkontrolle').fill(SELF_CHECK_REASON)
+    await check.getByRole('button', { name: 'Kontrolle speichern' }).click()
+    await expect(closing.badge('Kontrolliert')).toBeVisible()
+    const saved = check.getByTestId('quality-check-entry')
+    await expect(saved.getByText('Bestanden', { exact: true })).toBeVisible()
+    await expect(saved.getByText('Selbstkontrolle', { exact: true })).toBeVisible()
+    await expect(saved.getByText(SELF_CHECK_REASON, { exact: true })).toBeVisible()
+    await expect(saved.getByText('Claude Geschäftsführer', { exact: true })).toBeVisible()
   })
 
   await step(colleague, testInfo, 'Die Verkäuferin meldet sich an und öffnet «Aufträge»: sie sieht keinen Auftrag und kann keinen anlegen', async () => {

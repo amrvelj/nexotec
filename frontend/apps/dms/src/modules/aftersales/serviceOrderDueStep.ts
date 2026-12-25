@@ -1,7 +1,7 @@
 import type { ServiceOrderRead } from '../../api/types'
 
 /** The step of slice 1's road an order is at: what the order page's one filled button runs. */
-export type DueStep = 'addJob' | 'answer' | 'arrival' | 'qualityCheck' | 'readyForBilling' | 'handover' | 'carLeaves'
+export type DueStep = 'addJob' | 'answer' | 'arrival' | 'closing' | 'handover' | 'carLeaves'
 
 /**
  * KAN-1173 (Anto, 2026-12-19, option A): the order page's filled button is the step that is due,
@@ -23,9 +23,9 @@ export type DueStep = 'addJob' | 'answer' | 'arrival' | 'qualityCheck' | 'readyF
  *    and left (an order taken back from «Rechnungsbereit» after the handover, KAN-964) was
  *    received: the server's review counts any stay (`_car_not_received`), so the road goes on;
  * 3. none while the work runs (`workRuns`): the workshop's turn;
- * 4. «Qualitätskontrolle» when a check is due (the server's `qualityCheckRefusal` is none);
- * 5. «Rechnungsbereit» — never held back by a stop (KAN-847): the server says what holds it;
- * 6. «Fahrzeug übergeben» once the order is ready for billing (KAN-817), none once the car left.
+ * 4. «Abschluss» once the work is done: the page with the quality check, the time to bill and
+ *    «Rechnungsbereit» (KAN-1266) — never held back by a stop (KAN-847): that page says what holds it;
+ * 5. «Fahrzeug übergeben» once the order is ready for billing (KAN-817), none once the car left.
  *
  * A cancelled order has none, except «Fahrzeug geht: festhalten» while its car is still here. The
  * step that loses stays where it is (section, outlined button, overflow); the rules of each step
@@ -38,7 +38,7 @@ export function dueStep(order: ServiceOrderRead): DueStep | null {
   if (answerOpen(order)) return 'answer'
   if (!order.stay) return 'arrival'
   if (workRuns(order)) return null
-  return (order.qualityCheckRefusal ?? null) === null ? 'qualityCheck' : 'readyForBilling'
+  return 'closing'
 }
 
 /**

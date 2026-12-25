@@ -156,8 +156,8 @@ describe('a CHF amount is never typed into a bare NumberInput (KAN-168)', () => 
         'modules/aftersales/components/order-detail/ArticleLineFields.tsx',
         // KAN-963: an article's purchase price, list price and price set by hand (T4).
         'modules/parts/components/ArticleDialog.tsx',
-        // KAN-816: the order's cost ceiling «Kostendach» (D11).
-        'modules/aftersales/components/order-detail/BillingTab.tsx',
+        // KAN-816: the order's cost ceiling «Kostendach», in «Übersicht» (KAN-1266).
+        'modules/aftersales/components/order-detail/BillingTermsCard.tsx',
       ].sort(),
     )
   })

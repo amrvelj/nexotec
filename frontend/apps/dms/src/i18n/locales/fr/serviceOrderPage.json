@@ -33,8 +33,6 @@
     "noWork": "Aucun travail accepté",
     "work_one": "{{done, number}} travail terminé sur {{count, number}}",
     "work_other": "{{done, number}} travaux terminés sur {{count, number}}",
-    "work_many": "{{done, number}} travaux terminés sur {{count, number}}",
-    "ready": "Prêt à facturer depuis le {{when}}",
-    "notReady": "Pas encore prêt à facturer"
+    "work_many": "{{done, number}} travaux terminés sur {{count, number}}"
   }
 }

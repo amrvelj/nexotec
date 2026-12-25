@@ -106,9 +106,10 @@ reads that folder too.
   criterion 6); the drives of tickets merged before the robot existed are written by KAN-1010 (PR-5).
 - A workshop order is one page (KAN-1266): a drive opens a section, a former tab, with `openSection`.
   The header's filled button is the step that is due (KAN-1173), and a section keeps
-  its own button of the same name. So a drive presses a step's button through `support/orderHeader.ts`
+  its own button of the same name. «Abschluss» (time to bill, quality check, «Rechnungsbereit») is a
+  page of its own: `openClosing`, `backToOrder`. So a drive presses a step's button through `support/orderHeader.ts`
   (the filled one, its text asserted, or a header button by name) or the section's by its test id
-  (`jobs-add`, `quality-check-open`, `billing-confirm`), never by the name alone in a whole page.
+  (`jobs-add`), never by the name alone in a whole page.
   `src/architecture/drives-press-one-due-step-button.test.ts` refuses a literal name the due step can
   carry, on `main` or any window the drives' `test` provides (KAN-1272, KAN-1277); its comment says
   what it cannot see.

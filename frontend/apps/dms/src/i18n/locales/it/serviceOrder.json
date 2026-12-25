@@ -49,7 +49,6 @@
     "reception": "Accettazione",
     "planning": "Pianificazione",
     "work": "Lavoro e tempo",
-    "billing": "Fatturazione",
     "parts": "Ricambi"
   },
   "actions": {
@@ -386,7 +385,6 @@
     "failed": "Non superato",
     "note": "Osservazione",
     "noteMissing": "Per «Non superato» serve un'osservazione: che cosa non va?",
-    "none": "Ancora nessun controllo qualità.",
     "selfCheck": "Autocontrollo",
     "selfCheckReason": "Motivo dell'autocontrollo",
     "selfCheckReasonMissing": "Ha lavorato su questo ordine: indichi perché lo controlla personalmente.",

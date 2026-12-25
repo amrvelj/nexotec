@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, type FakeRoute } from '../../../test/fakeBackend'
+import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, type FakeRoute } from '../../../test/fakeBackend'
 import type { BillingRead, ServiceOrderRead, StayRead } from '../../../api/types'
 import { ServiceOrderDetailPage } from './ServiceOrderDetailPage'
 import { HISTORY, LABOUR_BY_TIME, ORDER_ID, order } from '../test/serviceOrderFixtures'
@@ -43,14 +43,13 @@ function install(current: ServiceOrderRead, billing?: BillingRead | (() => unkno
   ])
 }
 
-// KAN-1173: the header's «Rechnungsbereit» tests run under StrictMode too, as the dev build does
-// (`main.tsx`): its double mount must not drop the press.
-function renderPage(strictMode = false) {
+function renderPage() {
   renderWithProviders(
     <Routes>
       <Route path="/aftersales/orders/:id" element={<ServiceOrderDetailPage />} />
+      <Route path="/aftersales/orders/:id/closing" element={<p>the page «Abschluss»</p>} />
     </Routes>,
-    { route: `/aftersales/orders/${ORDER_ID}`, strictMode },
+    { route: `/aftersales/orders/${ORDER_ID}` },
   )
 }
 
@@ -177,8 +176,9 @@ describe('KAN-1266: the header\'s button and the page\'s one filled button, per 
     ['the car is here, the work not begun', order({ stay: HERE, workshopStatus: 'car_here' }), null, []],
     ['the work runs', order({ stay: HERE, workshopStatus: 'in_work' }), null, []],
     ['a failed check', order({ stay: HERE, workshopStatus: 'in_work', qualityCheckFailed: true }), null, []],
-    ['the work is done, a check is due', order({ stay: HERE, workshopStatus: 'work_done', qualityCheckRefusal: null }), 'serviceOrder.qualityCheck.title', []],
-    ['the check passed', order({ stay: HERE, workshopStatus: 'checked', qualityCheckRefusal: 'service_order_check_passed_holds' }), 'serviceOrderBilling.confirm.button', []],
+    ['the work is done, a check is due', order({ stay: HERE, workshopStatus: 'work_done', qualityCheckRefusal: null }), 'serviceOrderClosing.title', []],
+    ['the work is done, no check needed', order({ stay: HERE, workshopStatus: 'work_done', qualityCheckRefusal: 'service_order_check_not_needed' }), 'serviceOrderClosing.title', []],
+    ['the check passed', order({ stay: HERE, workshopStatus: 'checked', qualityCheckRefusal: 'service_order_check_passed_holds' }), 'serviceOrderClosing.title', []],
     ['ready for billing', order({ state: 'ready_for_billing', stay: HERE, workshopStatus: 'ready_for_pickup' }), 'serviceOrder.handover.title', []],
     ['handed over', order({ state: 'ready_for_billing', stay: LEFT, workshopStatus: 'handed_over' }), null, []],
     ['cancelled', order({ state: 'cancelled' }), null, []],
@@ -191,7 +191,7 @@ describe('KAN-1266: the header\'s button and the page\'s one filled button, per 
     await loaded()
     // Every section open, so every step button the page can show is on screen.
     for (const fold of screen.queryAllByRole('button', { expanded: false }).filter((b) => b.closest('section'))) await userEvent.setup().click(fold)
-    expect(await screen.findByTestId('billing-tab')).toBeInTheDocument()
+    expect(await screen.findByTestId('billing-cost-ceiling')).toBeInTheDocument()
     expect(await screen.findByTestId('work-time-tab')).toBeInTheDocument()
 
     expect(filled().map((b) => b.textContent)).toEqual(due ? [t(due)] : [])
@@ -199,11 +199,21 @@ describe('KAN-1266: the header\'s button and the page\'s one filled button, per 
     for (const button of headerButtons()) expect(button).toBeEnabled()
   })
 
-  it('«Qualitätskontrolle» opens D10', async () => {
-    install(order({ stay: HERE, qualityCheckRefusal: null }))
+  it('«Abschluss» opens its own page, which has the quality check and «Rechnungsbereit»', async () => {
+    install(order({ stay: HERE, workshopStatus: 'work_done', qualityCheckRefusal: null }))
     renderPage()
-    await press(t('serviceOrder.qualityCheck.title'))
-    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    await press(t('serviceOrderClosing.title'))
+    expect(await screen.findByText('the page «Abschluss»')).toBeInTheDocument()
+  })
+
+  it('«Abschluss» is an entry of «⋯» in every state, a finished order included', async () => {
+    const user = userEvent.setup()
+    install(order({ state: 'ready_for_billing', stay: LEFT, workshopStatus: 'handed_over' }))
+    renderPage()
+    await loaded()
+    await user.click(screen.getByRole('button', { name: t('common.moreActions') }))
+    await user.click(await screen.findByRole('menuitem', { name: t('serviceOrderClosing.title') }))
+    expect(await screen.findByText('the page «Abschluss»')).toBeInTheDocument()
   })
 
   it('«Fahrzeug geht: festhalten» opens its dialog on a cancelled order whose car is still here', async () => {
@@ -211,42 +221,6 @@ describe('KAN-1266: the header\'s button and the page\'s one filled button, per 
     renderPage()
     await press(t('serviceOrder.carLeaves.action'))
     expect(await screen.findByRole('dialog')).toHaveTextContent(t('serviceOrder.carLeaves.intro'))
-  })
-})
-
-describe('KAN-1173: the header\'s «Rechnungsbereit» runs the button of the section «Verrechnung»', () => {
-  const passed = () => order({ stay: HERE, qualityCheckRefusal: 'service_order_check_passed_holds' })
-
-  it('asks to confirm, once: with the question closed, none opens by itself', async () => {
-    const user = userEvent.setup()
-    install(passed(), BILLING)
-    renderPage(true)
-
-    await press(t('serviceOrderBilling.confirm.button'))
-    expect(await screen.findByText(t('serviceOrderBilling.confirm.title'))).toBeInTheDocument()
-    await user.click(await screen.findByRole('button', { name: t('common.cancel') }))
-    await waitFor(() => expect(screen.queryByText(t('serviceOrderBilling.confirm.title'))).not.toBeInTheDocument())
-    expect(screen.getByTestId('billing-tab')).toBeInTheDocument()
-  })
-
-  it('with a stop open it is sent at once, as the section\'s button is (KAN-847)', async () => {
-    const backend = install(
-      order({ stay: HERE, qualityCheckRefusal: 'service_order_check_not_needed' }),
-      { ...BILLING, stops: [{ reason: 'service_order_billing_time_not_chosen', message: 'x', jobIds: [], positionIds: [] }] },
-      [
-        {
-          method: 'POST',
-          match: /\/ready-for-billing$/,
-          handler: () => status(409, { error: { code: 'conflict', message: 'x', details: { reason: 'service_order_not_ready_for_billing', stops: [] } } }),
-        },
-      ],
-    )
-    renderPage(true)
-
-    await press(t('serviceOrderBilling.confirm.button'))
-    expect(await screen.findByText(t('apiRefusal.reasons.service_order_not_ready_for_billing'))).toBeInTheDocument()
-    expect(backend.callsTo(/\/ready-for-billing$/, 'POST')).toHaveLength(1)
-    expect(screen.queryByText(t('serviceOrderBilling.confirm.title'))).not.toBeInTheDocument()
   })
 })
 

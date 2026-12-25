@@ -30,8 +30,6 @@
     "left": "Left on {{when}}",
     "noWork": "No work accepted yet",
     "work_one": "{{done, number}} of {{count, number}} labour position done",
-    "work_other": "{{done, number}} of {{count, number}} labour positions done",
-    "ready": "Ready for billing since {{when}}",
-    "notReady": "Not ready for billing yet"
+    "work_other": "{{done, number}} of {{count, number}} labour positions done"
   }
 }

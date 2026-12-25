@@ -49,7 +49,7 @@ import { OrderStateBadge } from '../components/OrderStateBadge'
 import { WorkshopStatusBadge } from '../components/WorkshopStatusBadge'
 import { ServiceOrderCreateDialog } from '../components/ServiceOrderCreateDialog'
 import { buildServiceOrderRowMenu } from '../components/serviceOrderRowMenu'
-import { applyServiceOrderFilters, buildServiceOrderFilterFields, serviceOrderHref } from '../serviceOrderOptions'
+import { applyServiceOrderFilters, buildServiceOrderFilterFields, serviceOrderClosingHref, serviceOrderHref } from '../serviceOrderOptions'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { parseFiltersParam } from '../../../shared/filtersParam'
 import { useOpenOnCreateRequest } from '../../../shared/createRequest'
@@ -561,6 +561,7 @@ export function ServiceOrdersListPage() {
           buildServiceOrderRowMenu(t, row, {
             onOpen: () => navigate(serviceOrderHref(row.id)),
             onHistory: () => navigate(`${serviceOrderHref(row.id)}?tab=history`),
+            onClosing: () => navigate(serviceOrderClosingHref(row.id)),
             // D8 opens on the order page, which holds the jobs it asks about (KAN-811).
             onRecordAnswer: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=answer`) : undefined,
             onArrive: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=arrival`) : undefined,

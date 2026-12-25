@@ -1,5 +1,4 @@
 {
-  "tab": "Facturation",
   "stops": {
     "title": "Ce qui empêche «Prêt à facturer»"
   },
@@ -22,25 +21,10 @@
     "service_order_billing_recipient_without_address": "Le destinataire de la facture n'a pas d'adresse : le paquet indique «aucune adresse»."
   },
   "time": {
-    "title": "Temps à facturer",
-    "step": "La proposition est arrondie au palier supérieur de {{minutes, number}} minutes.",
-    "noStep": "La proposition est exacte (aucun palier d'arrondi défini).",
-    "position": "Position",
-    "offered": "Offert",
-    "counted": "Imputé",
-    "toBill": "À facturer",
     "beforeFail": "avant le contrôle non réussi : <duration>{{time}}</duration>",
-    "choiceLabel": "Choisir le temps à facturer",
     "typedLabel": "Minutes",
     "take": "Reprendre",
-    "reopen": "Rouvrir le choix",
     "notChosen": "Non choisi",
-    "choices": {
-      "counted": "Temps imputé ({{time}})",
-      "counted_before_fail": "Imputé avant le contrôle ({{time}})",
-      "offered": "Temps offert ({{time}})",
-      "typed": "Saisir un temps"
-    },
     "chosen": {
       "counted": "Imputé",
       "counted_before_fail": "Avant le contrôle",
@@ -50,7 +34,6 @@
     "typedMissing": "Saisissez les minutes."
   },
   "totals": {
-    "title": "À facturer",
     "none": "Rien à facturer pour l'instant."
   },
   "package": {
@@ -90,8 +73,7 @@
     "body": "Le paquet de {{total}} est créé. Ensuite, plus rien ne peut être modifié sur l'ordre."
   },
   "ready": {
-    "title": "Prêt à facturer",
-    "body": "Depuis le {{when}}. Le paquet est enregistré et ne change plus."
+    "title": "Prêt à facturer"
   },
   "loadError": "La facturation n'a pas pu être chargée.",
   "history": {
@@ -106,7 +88,6 @@
   },
   "takeBack": {
     "button": "Annuler «Prêt à facturer»",
-    "title": "Annuler «Prêt à facturer»",
     "body": "L'ordre redevient accepté et peut être modifié. La version {{version}} du paquet est conservée et marquée comme annulée ; le prochain «Prêt à facturer» crée la version suivante. Une remise déjà faite est conservée.",
     "reason": "Motif",
     "reasonMissing": "Pourquoi «Prêt à facturer» est-il annulé ?",
@@ -115,7 +96,6 @@
   },
   "versions": {
     "title": "Versions du paquet",
-    "current": "Version {{version}}.",
     "version": "Version {{version}}",
     "made": "{{when}}, {{by}}, {{total}}",
     "takenBackBadge": "Annulée",

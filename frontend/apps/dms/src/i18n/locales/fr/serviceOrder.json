@@ -49,7 +49,6 @@
     "reception": "Réception",
     "planning": "Planification",
     "work": "Travail & temps",
-    "billing": "Facturation",
     "parts": "Pièces"
   },
   "actions": {
@@ -386,7 +385,6 @@
     "failed": "Non réussi",
     "note": "Remarque",
     "noteMissing": "Une remarque est nécessaire pour « Non réussi » : qu'est-ce qui ne va pas ?",
-    "none": "Aucun contrôle qualité pour l'instant.",
     "selfCheck": "Autocontrôle",
     "selfCheckReason": "Motif de l'autocontrôle",
     "selfCheckReasonMissing": "Vous avez travaillé sur cet ordre : indiquez pourquoi vous le contrôlez vous-même.",

@@ -524,11 +524,11 @@ describe('cancelling the order (KAN-810 criterion 5, D16)', () => {
   it('a role that may not write orders sees neither the primary nor the cancel entry (ADR-104)', async () => {
     install({ writable: ALL_GATED_CAPABILITIES.filter((capability) => capability !== 'service_orders') })
     renderPage()
-    // KAN-1266: «Verlauf», which every reader may open, is the one entry of «⋯».
+    // KAN-1266: «Verlauf» and «Abschluss», which every reader may open (without its actions), are «⋯».
     const buttons = (await orderHeader()).getAllByRole('button')
     expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([t('common.moreActions')])
     await userEvent.click(buttons[0])
-    expect((await screen.findAllByRole('menuitem')).map((entry) => entry.textContent)).toEqual([t('serviceOrder.history.title')])
+    expect((await screen.findAllByRole('menuitem')).map((entry) => entry.textContent)).toEqual([t('serviceOrder.history.title'), t('serviceOrderClosing.title')])
     expect(screen.queryByRole('button', { name: t('serviceOrder.actions.addJob') })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: t('serviceOrder.jobs.addPosition') })).not.toBeInTheDocument()
   })

@@ -30,8 +30,6 @@
     "left": "Gegangen am {{when}}",
     "noWork": "Noch keine Arbeit zugesagt",
     "work_one": "{{done, number}} von {{count, number}} Arbeit erledigt",
-    "work_other": "{{done, number}} von {{count, number}} Arbeiten erledigt",
-    "ready": "Rechnungsbereit seit {{when}}",
-    "notReady": "Noch nicht rechnungsbereit"
+    "work_other": "{{done, number}} von {{count, number}} Arbeiten erledigt"
   }
 }

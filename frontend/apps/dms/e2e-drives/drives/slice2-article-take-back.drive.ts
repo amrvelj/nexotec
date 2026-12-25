@@ -27,7 +27,7 @@
 
 import type { Locator, Page } from '@playwright/test'
 import { expect, signIn, step, test } from '../support/drive'
-import { openSection, orderHeader } from '../support/orderHeader'
+import { backToOrder, closingPage, openClosing, openSection, orderHeader, passCheck } from '../support/orderHeader'
 import { runVin } from '../support/records'
 
 // The seed's package (scripts/seed_test_betrieb_setup.py, SERVICE_PACKAGES): one labour position of
@@ -171,19 +171,16 @@ test('Ein Artikel am Auftrag, und «Rechnungsbereit» zurückgenommen', async ({
   await step(page, testInfo, 'Am Schalter: die Arbeit ist für den Techniker erledigt, die Kontrolle bestanden', async () => {
     await markDoneForTechnician(page, main)
     await expect(badges.getByText('Arbeit erledigt', { exact: true })).toBeVisible()
-    await passQualityCheck(page, main)
-    await expect(badges.getByText('Kontrolliert', { exact: true })).toBeVisible()
+    await passCheck(await openClosing(main))
   })
 
   await step(page, testInfo, 'Er verrechnet die offerierte Stunde und setzt «Rechnungsbereit»: Version 1 des Pakets hält die Wischerblätter', async () => {
-    await openSection(main, 'Verrechnung')
-    await main.getByLabel('Zeit zum Verrechnen wählen').click()
-    await page.getByRole('option', { name: 'Offerierte Zeit (1 h 00 min)' }).click()
-    await main.getByRole('button', { name: 'Übernehmen' }).click()
-    await expect(main.getByRole('alert', { name: 'Das verhindert «Rechnungsbereit»' })).toBeHidden()
+    const closing = await closingPage(main)
+    await closing.card('Zeit zu verrechnen').getByRole('button', { name: 'Angeboten 1 h 00 min' }).click()
+    await expect(closing.bar.getByText('Alles erledigt.')).toBeVisible()
     await setReadyForBilling(page, main)
-    await expect(main.getByRole('alert', { name: 'Rechnungsbereit' }).getByText(/Version 1\./)).toBeVisible()
-    await expect(badges.getByText('Rechnungsbereit', { exact: true })).toBeVisible()
+    await expect(main.getByTestId('billing-ready')).toHaveText(/Version 1 gespeichert/)
+    await expect(closing.badge('Rechnungsbereit')).toBeVisible()
     // The package holds the article line with its quantity and amount (KAN-1364 writes «· 2 Stück»).
     // One job only: the line names none (KAN-1571).
     const line = packageLine(main, articleName)
@@ -198,22 +195,22 @@ test('Ein Artikel am Auftrag, und «Rechnungsbereit» zurückgenommen', async ({
 
   await step(page, testInfo, 'Bei der Abholung will Laura Muster ein drittes Wischerblatt: ohne Grund lässt sich «Rechnungsbereit» nicht zurücknehmen', async () => {
     await main.getByRole('button', { name: 'Rechnungsbereit zurücknehmen' }).click()
-    const dialog = page.getByRole('dialog', { name: 'Rechnungsbereit zurücknehmen' })
-    await expect(dialog.getByText(/Version 1 des Pakets bleibt erhalten und wird als zurückgenommen markiert/)).toBeVisible()
-    await dialog.getByRole('button', { name: 'Zurücknehmen' }).click()
-    await expect(dialog.getByText('Warum wird «Rechnungsbereit» zurückgenommen?')).toBeVisible()
-    await expect(dialog).toBeVisible()
-    await expect(badges.getByText('Rechnungsbereit', { exact: true })).toBeVisible()
+    const form = main.getByTestId('billing-take-back-form')
+    await expect(form.getByText(/Version 1 des Pakets bleibt erhalten und wird als zurückgenommen markiert/)).toBeVisible()
+    await form.getByRole('button', { name: 'Zurücknehmen' }).click()
+    await expect(form.getByText('Warum wird «Rechnungsbereit» zurückgenommen?')).toBeVisible()
+    await expect((await closingPage(main)).badge('Rechnungsbereit')).toBeVisible()
   })
 
   await step(page, testInfo, 'Mit dem Grund ist «Rechnungsbereit» zurückgenommen: der Auftrag ist wieder angenommen, Version 1 bleibt und sagt, wer, wann und warum', async () => {
-    const dialog = page.getByRole('dialog', { name: 'Rechnungsbereit zurücknehmen' })
-    await dialog.getByLabel('Grund').fill(TAKE_BACK_REASON)
-    await dialog.getByRole('button', { name: 'Zurücknehmen' }).click()
-    await expect(dialog).toBeHidden()
+    const form = main.getByTestId('billing-take-back-form')
+    await form.getByLabel('Grund').fill(TAKE_BACK_REASON)
+    await form.getByRole('button', { name: 'Zurücknehmen' }).click()
+    await expect(form).toBeHidden()
     // Slice 1's check 53: the order returns to «Angenommen»; the version stays, marked taken back.
-    await expect(badges.getByText('Angenommen', { exact: true })).toBeVisible()
-    await expect(badges.getByText('Rechnungsbereit', { exact: true })).toHaveCount(0)
+    const { badge } = await closingPage(main)
+    await expect(badge('Angenommen')).toBeVisible()
+    await expect(badge('Rechnungsbereit')).toHaveCount(0)
     const first = main.getByTestId('billing-version').first()
     await expect(first.getByText('Version 1', { exact: true })).toBeVisible()
     await expect(first.getByText('Zurückgenommen', { exact: true })).toBeVisible()
@@ -224,6 +221,7 @@ test('Ein Artikel am Auftrag, und «Rechnungsbereit» zurückgenommen', async ({
   })
 
   await step(page, testInfo, 'Er setzt ein weiteres Wischerblatt auf die angenommene Gruppe: es kommt in die «Ergänzung 1», die Bremsen bleiben angenommen', async () => {
+    await backToOrder(main)
     const position = await openArticleDialog(page, jobCard(main, PACKAGE), articleNumber)
     await position.getByRole('textbox', { name: /^Menge/ }).fill('1')
     await position.getByRole('button', { name: 'Speichern' }).click()
@@ -241,21 +239,16 @@ test('Ein Artikel am Auftrag, und «Rechnungsbereit» zurückgenommen', async ({
   await step(page, testInfo, 'Laura Muster sagt ja zur Ergänzung; er kontrolliert das Fahrzeug noch einmal', async () => {
     await answer(page, main, ADDITION, 'Angenommen')
     await expect(jobCard(main, ADDITION).getByText('Angenommen', { exact: true })).toBeVisible()
-    await openSection(main, 'Verrechnung')
-    const stop = main.getByRole('alert', { name: 'Das verhindert «Rechnungsbereit»' })
-    await expect(stop.getByText('Die Qualitätskontrolle ist offen.')).toBeVisible()
-    await passQualityCheck(page, main)
-    await expect(badges.getByText('Kontrolliert', { exact: true })).toBeVisible()
-    await openSection(main, 'Verrechnung')
-    // KAN-1365: the step ends on the loaded section, so its picture shows it (an empty one hid the stop too).
-    await expect(main.getByTestId('billing-tab')).toBeVisible()
-    await expect(stop).toBeHidden()
+    const closing = await openClosing(main)
+    await expect(closing.bar.getByText('Noch offen: Qualitätskontrolle.')).toBeVisible()
+    await passCheck(closing)
+    await expect(closing.bar.getByText('Alles erledigt.')).toBeVisible()
   })
 
   await step(page, testInfo, 'Er setzt wieder «Rechnungsbereit»: Version 2 gilt, Version 1 bleibt als zurückgenommen sichtbar', async () => {
     await setReadyForBilling(page, main)
-    await expect(main.getByRole('alert', { name: 'Rechnungsbereit' }).getByText(/Version 2\./)).toBeVisible()
-    await expect(badges.getByText('Rechnungsbereit', { exact: true })).toBeVisible()
+    await expect(main.getByTestId('billing-ready')).toHaveText(/Version 2 gespeichert/)
+    await expect((await closingPage(main)).badge('Rechnungsbereit')).toBeVisible()
     const versions = main.getByTestId('billing-version')
     await expect(versions).toHaveCount(2)
     await expect(versions.nth(0).getByText('Zurückgenommen', { exact: true })).toBeVisible()
@@ -276,6 +269,7 @@ test('Ein Artikel am Auftrag, und «Rechnungsbereit» zurückgenommen', async ({
   })
 
   await step(page, testInfo, 'Unter «Teile» stehen beide Artikelzeilen des Auftrags, mit Menge und Preis', async () => {
+    await backToOrder(main)
     const lines = (await openSection(main, 'Teile')).getByRole('row', { name: new RegExp(articleNumber) })
     await expect(lines).toHaveCount(2)
     await expect(lines.filter({ hasText: '2 Stück' }).getByText(`CHF ${TWO_NET}`, { exact: true })).toBeVisible()
@@ -327,22 +321,10 @@ async function markDoneForTechnician(page: Page, main: Locator): Promise<void> {
   await expect(dialog).toBeHidden()
 }
 
-async function passQualityCheck(page: Page, main: Locator): Promise<void> {
-  // KAN-1272: the header's filled button and the section «Arbeit & Zeit» both read «Qualitätskontrolle»
-  // since KAN-1173; the check is the order's main action here, so the drive presses the header's.
-  const mainButton = orderHeader(main).dueStep
-  await expect(mainButton).toHaveText('Qualitätskontrolle')
-  await mainButton.click()
-  const dialog = page.getByRole('dialog', { name: 'Qualitätskontrolle' })
-  await expect(dialog.getByRole('radio', { name: 'Bestanden', exact: true })).toBeChecked()
-  await dialog.getByRole('button', { name: 'Kontrolle speichern' }).click()
-  await expect(dialog).toBeHidden()
-}
-
 async function setReadyForBilling(page: Page, main: Locator): Promise<void> {
-  // KAN-1277: the step is the order's main action, and «Verrechnung» names it too.
-  await expect(orderHeader(main).dueStep).toHaveText('Rechnungsbereit')
-  await orderHeader(main).dueStep.click()
+  const { mainButton } = await closingPage(main)
+  await expect(mainButton).toHaveText('Rechnungsbereit')
+  await mainButton.click()
   const confirm = page.getByRole('dialog', { name: 'Rechnungsbereit bestätigen' })
   await confirm.getByRole('button', { name: 'Rechnungsbereit' }).click()
   await expect(confirm).toBeHidden()

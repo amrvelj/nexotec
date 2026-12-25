@@ -51,12 +51,13 @@ function renderPage(search = '') {
   renderWithProviders(
     <Routes>
       <Route path="/aftersales/orders/:id" element={<ServiceOrderDetailPage />} />
+      <Route path="/aftersales/orders/:id/closing" element={<p>the page «Abschluss»</p>} />
     </Routes>,
     { route: `/aftersales/orders/${ORDER_ID}${search}` },
   )
 }
 
-const SECTIONS = ['positions', 'parts', 'overview', 'planning', 'reception', 'work', 'billing']
+const SECTIONS = ['positions', 'parts', 'overview', 'planning', 'reception', 'work']
 const title = (id: string) => t(`serviceOrder.tabs.${id}`)
 const section = (id: string) => screen.findByRole('region', { name: title(id) })
 /** The fold button of a section, null on one that does not fold. */
@@ -76,12 +77,11 @@ describe('the order page\'s sections (KAN-1266)', () => {
     expect(await fold('work')).toBeNull()
     expect(await screen.findByTestId('work-time-tab')).toBeVisible()
 
-    for (const id of ['parts', 'overview', 'planning', 'reception', 'billing']) expect(await fold(id), id).toHaveAttribute('aria-expanded', 'false')
+    for (const id of ['parts', 'overview', 'planning', 'reception']) expect(await fold(id), id).toHaveAttribute('aria-expanded', 'false')
     expect(await section('parts')).toHaveTextContent(t('serviceOrderPage.sections.noParts'))
     expect(await section('overview')).toHaveTextContent('Rechnung an Reto Wyss')
     expect(await section('planning')).toHaveTextContent('1 Planeintrag · Annahme 01.12.2026 07:30')
     expect(await section('reception')).toHaveTextContent('Da seit 27.11.2026 08:30')
-    expect(await section('billing')).toHaveTextContent('Noch nicht rechnungsbereit')
     // A folded section reads nothing of its own.
     expect(backend.callsTo(/\/billing$/, 'GET')).toHaveLength(0)
   })
@@ -139,6 +139,12 @@ describe('the addresses of the former tabs (KAN-1266, criterion 3)', () => {
     await waitFor(() => expect(scrolledTo).toEqual([id]))
     const toggle = await fold(id)
     if (toggle) expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('?tab=billing, the former tab «Verrechnung», opens the page «Abschluss»', async () => {
+    install(order({ stay: HERE, workshopStatus: 'work_done' }))
+    renderPage('?tab=billing')
+    expect(await screen.findByText('the page «Abschluss»')).toBeInTheDocument()
   })
 
   it('a word that names no section opens the page at its top', async () => {

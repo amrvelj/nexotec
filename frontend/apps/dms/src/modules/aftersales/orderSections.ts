@@ -4,8 +4,9 @@ import { partLines } from './components/order-detail/PartsTab'
 import { countedLabour, dueStep, workRuns, type DueStep } from './serviceOrderDueStep'
 
 /** The sections of the order page, in the order the tabs had (KAN-1266). The names are the `?tab=`
- *  of the former tabs, so an old link opens the page at its section. */
-export const ORDER_SECTIONS = ['positions', 'parts', 'overview', 'planning', 'reception', 'work', 'billing'] as const
+ *  of the former tabs, so an old link opens the page at its section. The former tab «Verrechnung»
+ *  is the page «Abschluss» (`serviceOrderClosingHref`). */
+export const ORDER_SECTIONS = ['positions', 'parts', 'overview', 'planning', 'reception', 'work'] as const
 export type OrderSectionId = (typeof ORDER_SECTIONS)[number]
 
 export function isOrderSection(value: string | null): value is OrderSectionId {
@@ -16,8 +17,7 @@ const SECTION_OF: Record<DueStep, OrderSectionId> = {
   addJob: 'positions',
   answer: 'positions',
   arrival: 'reception',
-  qualityCheck: 'work',
-  readyForBilling: 'billing',
+  closing: 'work',
   handover: 'reception',
   carLeaves: 'reception',
 }
@@ -73,9 +73,5 @@ export function sectionState(t: Translate, order: ServiceOrderRead, section: Ord
         order.qualityCheckFailed ? t('serviceOrders.qualityCheck.failed') : null,
       )
     }
-    case 'billing':
-      return order.readyForBillingAt
-        ? t('serviceOrderPage.sections.ready', { when: clockDateTime(order.readyForBillingAt) })
-        : t('serviceOrderPage.sections.notReady')
   }
 }

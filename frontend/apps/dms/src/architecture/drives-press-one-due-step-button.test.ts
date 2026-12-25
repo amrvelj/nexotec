@@ -9,8 +9,7 @@ import type { DueStep } from '../modules/aftersales/serviceOrderDueStep'
 
 // KAN-1272, KAN-1277 (drives red after KAN-1173): the workshop order header's filled button is the
 // step that is due, and a section (KAN-1266, a former tab) keeps its own button of the same name —
-// «Qualitätskontrolle» in «Arbeit & Zeit», «Rechnungsbereit» in «Verrechnung», «Gruppe hinzufügen»
-// in «Positionen», «Fahrzeug ist da» in «Annahme». A drive that looks for such a name in the whole
+// «Gruppe hinzufügen» in «Positionen», «Fahrzeug ist da» in «Annahme». A drive that looks for such a name in the whole
 // page finds two buttons once the section is open, and Playwright's strict mode stops it. KAN-1272
 // fixed one name and the drives stopped at the next one, so this guard covers every name the
 // header's due step can carry, not one name.
@@ -41,8 +40,7 @@ const DUE_STEP_LABEL_KEYS: Record<DueStep, string> = {
   addJob: 'serviceOrder.actions.addJob',
   answer: 'serviceOrder.actions.recordAnswer',
   arrival: 'serviceOrder.arrival.title',
-  qualityCheck: 'serviceOrder.qualityCheck.title',
-  readyForBilling: 'serviceOrderBilling.confirm.button',
+  closing: 'serviceOrderClosing.title',
   handover: 'serviceOrder.handover.title',
   carLeaves: 'serviceOrder.carLeaves.action',
 }
@@ -135,7 +133,7 @@ describe('drives press one due-step button on purpose (KAN-1272, KAN-1277)', () 
   it('names the labels the order header gives its due steps', () => {
     const page = readFileSync(PAGE, 'utf8')
     for (const key of Object.values(DUE_STEP_LABEL_KEYS)) expect(page).toContain(`label: t('${key}')`)
-    expect(LABELS).toEqual(['Gruppe hinzufügen', 'Antwort erfassen', 'Fahrzeug ist da', 'Qualitätskontrolle', 'Rechnungsbereit', 'Fahrzeug übergeben', 'Fahrzeug geht: festhalten'])
+    expect(LABELS).toEqual(['Gruppe hinzufügen', 'Antwort erfassen', 'Fahrzeug ist da', 'Abschluss', 'Fahrzeug übergeben', 'Fahrzeug geht: festhalten'])
   })
 
   it('no drive looks for one of them by its name in the whole page', () => {
@@ -145,27 +143,27 @@ describe('drives press one due-step button on purpose (KAN-1272, KAN-1277)', () 
 
   it('refuses every form of the ambiguous locator, and only that', () => {
     const refused = [
-      `main.getByRole('button', { name: 'Qualitätskontrolle' })`,
-      `main.getByRole("button", { name: "Rechnungsbereit", exact: true })`,
+      `main.getByRole('button', { name: 'Abschluss' })`,
+      `main.getByRole("button", { name: "Abschluss", exact: true })`,
       'page.getByRole(`button`, { name: `Fahrzeug ist da` })',
       `page.getByRole('main').getByRole('button', { name: 'Gruppe hinzufügen' }).first()`,
-      `main.getByRole('button', { name: /^Rechnungs/ })`,
+      `main.getByRole('button', { name: /^Abschl/ })`,
       `main.getByRole('button', { name: 'antwort' })`,
       `main.getByRole('button', { name: 'Fahrzeug' })`,
-      `colleague.getByRole('button', { name: 'Qualitätskontrolle' })`,
-      `phone.getByRole('button', { name: 'Rechnungsbereit' })`,
+      `colleague.getByRole('button', { name: 'Abschluss' })`,
+      `phone.getByRole('button', { name: 'Fahrzeug übergeben' })`,
       `page.locator('main').getByRole('button', { name: 'Fahrzeug übergeben' })`,
       `colleague.getByRole('main', {}).getByRole('button', { name: 'Antwort erfassen' })`,
-      `const desk = colleague.getByRole('main')\nawait desk.getByRole('button', { name: 'Rechnungsbereit' }).click()`,
+      `const desk = colleague.getByRole('main')\nawait desk.getByRole('button', { name: 'Abschluss' }).click()`,
       `main.getByRole('button', { name: '  Fahrzeug  ist da ', exact: true })`,
     ]
     for (const source of refused) expect(ambiguousPresses(source), source).toHaveLength(1)
     const allowed = [
       `orderHeader(main).button('Fahrzeug ist da')`,
-      `main.getByTestId('billing-confirm')`,
-      `confirm.getByRole('button', { name: 'Rechnungsbereit' })`,
+      `main.getByTestId('jobs-add')`,
+      `handover.getByRole('button', { name: 'Fahrzeug übergeben' })`,
       `arrival.getByRole('button', { name: 'Fahrzeug ist da' })`,
-      `main.getByRole('button', { name: 'Rechnungsbereit zurücknehmen' })`,
+      `main.getByRole('button', { name: 'Fahrzeug ist da rückgängig machen' })`,
       `main.getByRole('button', { name: 'Fahrzeug', exact: true })`,
       `main.getByRole('button', { name: 'Übernehmen' })`,
       `expect(main.getByRole('button', { name: 'Fahrzeug übergeben' })).toHaveCount(0)`,

@@ -9,6 +9,7 @@ import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { formatDateOnly, formatStammnummer } from '../../../../utils/format'
 import { clockDateTime } from '../../phone/workshopTime'
 import { ContactChooseDialog } from '../ContactChooseDialog'
+import { BillingTermsCard } from './BillingTermsCard'
 import { RefusalAlert } from './RefusalAlert'
 import { VinCorrectionDialog } from './VinCorrectionDialog'
 import { VinEntryDialog } from './VinEntryDialog'
@@ -38,9 +39,9 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
  * D3 «Übersicht» (KAN-810): the parties — ordering party, invoice recipient
  * and driver, each changeable by contact search (`PATCH`, If-Match; table 3.1:
  * refused once the order is frozen, a «Gesperrt» contact refused with its
- * reason) — the vehicle with its Stammnummer beside the VIN (KAN-950), or
- * «VIN eintragen» while its VIN is missing (KAN-862), or «VIN korrigieren»
- * where it was entered on this order (KAN-935) — and the order's location,
+ * reason) — the cost ceiling and the payment terms (KAN-1266), the vehicle
+ * with its Stammnummer beside the VIN (KAN-950), or «VIN eintragen» while
+ * its VIN is missing (KAN-862), or «VIN korrigieren» where it was entered on this order (KAN-935) — and the order's location,
  * date and creation.
  */
 export function OverviewTab({
@@ -54,7 +55,7 @@ export function OverviewTab({
   canWrite: boolean
   frozen: boolean
   onOrder: (order: ServiceOrderRead) => void
-  onReload: () => void
+  onReload: () => Promise<unknown>
 }) {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
@@ -115,9 +116,9 @@ export function OverviewTab({
   return (
     <Stack gap="md">
       {error !== null && (
-        <RefusalAlert error={error} fallbackKey="serviceOrder.saveError" onReload={onReload} onDismiss={() => setError(null)} />
+        <RefusalAlert error={error} fallbackKey="serviceOrder.saveError" onReload={() => void onReload()} onDismiss={() => setError(null)} />
       )}
-      <SimpleGrid cols={{ base: 1, md: 3 }} spacing="md">
+      <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
         <OverviewCard title={t('serviceOrder.overview.parties')}>
           <Row label={roleLabel.contact}>
             <Text size="sm" fw={500} data-testid="party-contact">
@@ -147,6 +148,8 @@ export function OverviewTab({
             )}
           </Row>
         </OverviewCard>
+        {/* KAN-1266: beside the invoice recipient. */}
+        <BillingTermsCard order={order} editable={editable} reloadOrder={onReload} />
         <OverviewCard title={t('serviceOrder.overview.vehicleCard')}>
           <Row label={t('serviceOrder.overview.vehicle')}>
             <Group gap={6} wrap="nowrap">
