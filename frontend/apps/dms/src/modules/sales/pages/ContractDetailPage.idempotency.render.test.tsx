@@ -5,6 +5,7 @@ import { Route, Routes } from 'react-router-dom'
 import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
+import { confirmInDialog } from '../test/confirmContract'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, status } from '../../../test/fakeBackend'
 import type { SalesContractRead } from '../../../api/types'
@@ -86,8 +87,10 @@ describe('ContractDetailPage — one Idempotency-Key per submission (KAN-266)', 
 
     const confirm = await screen.findByRole('button', { name: i18n.t('contractDetail.actions.confirm') })
     await user.click(confirm)
+    await confirmInDialog(user)
     expect(await screen.findByText(i18n.t('contractDetail.errors.confirmRefused.generic'))).toBeInTheDocument()
     await user.click(confirm)
+    await confirmInDialog(user)
     await waitFor(() => expect(backend.callsTo(/\/confirm$/, 'POST')).toHaveLength(2))
 
     const [first, retry] = backend.callsTo(/\/confirm$/, 'POST')
@@ -122,10 +125,12 @@ describe('ContractDetailPage — one Idempotency-Key per submission (KAN-266)', 
     renderWithProviders(<Host />)
 
     await user.click(await screen.findByRole('button', { name: i18n.t('contractDetail.actions.confirm') }))
+    await confirmInDialog(user)
     await screen.findByText(i18n.t('contractDetail.errors.confirmRefused.generic'))
     await user.click(screen.getByRole('button', { name: 'next contract' }))
     await waitFor(() => expect(backend.callsTo(/^\/sales\/contracts\/k2$/, 'GET').length).toBeGreaterThan(0))
     await user.click(await screen.findByRole('button', { name: i18n.t('contractDetail.actions.confirm') }))
+    await confirmInDialog(user)
     await waitFor(() => expect(backend.callsTo(/k2\/confirm$/, 'POST')).toHaveLength(1))
 
     const [k1] = backend.callsTo(/k1\/confirm$/, 'POST')

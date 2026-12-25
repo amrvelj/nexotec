@@ -4,6 +4,7 @@ import { Route, Routes } from 'react-router-dom'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
+import { confirmInDialog } from '../test/confirmContract'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, status, type FakeRoute } from '../../../test/fakeBackend'
 import { CODED_REFERENCE_ROUTES, configurationRead, pickCodedFields } from '../../vehicle/test/configuratorFixtures'
@@ -432,6 +433,7 @@ describe('ContractDetailPage — a pending contract can be completed (KAN-67)', 
     await waitFor(() => expect(backend.callsTo(/^\/sales\/contracts\/k1$/, 'PATCH')).toHaveLength(1), { timeout: 2000 })
     await waitFor(() => expect(screen.getByRole('button', { name: i18n.t('contractDetail.actions.confirm') })).toBeEnabled())
     fireEvent.click(screen.getByRole('button', { name: i18n.t('contractDetail.actions.confirm') }))
+    await confirmInDialog()
 
     await waitFor(() => expect(backend.callsTo(/\/confirm$/, 'POST')).toHaveLength(1))
     expect(backend.callsTo(/^\/sales\/contracts\/k1$/, 'PATCH')[0].body).toMatchObject({ discountValue: '1000' })

@@ -7,6 +7,7 @@ import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, status } from '../../../test/fakeBackend'
 import type { SalesContractRead } from '../../../api/types'
+import { confirmInDialog } from '../test/confirmContract'
 import { ContractDetailPage } from './ContractDetailPage'
 
 // KAN-55 (D-20): confirming a contract is refused when the contact has no
@@ -69,6 +70,7 @@ describe('ContractDetailPage — the confirm refusal is surfaced and localised (
     renderPage()
 
     await user.click(await screen.findByRole('button', { name: i18n.t('contractDetail.actions.confirm') }))
+    await confirmInDialog(user)
 
     expect(await screen.findByText(i18n.t('apiRefusal.reasons.missing_address'))).toBeInTheDocument()
   })
@@ -79,6 +81,7 @@ describe('ContractDetailPage — the confirm refusal is surfaced and localised (
     renderPage()
 
     await user.click(await screen.findByRole('button', { name: i18n.t('contractDetail.actions.confirm') }))
+    await confirmInDialog(user)
 
     expect(
       await screen.findByText(i18n.t('apiRefusal.reasons.credit_block', { reason: 'Zahlungsverzug' })),
@@ -92,6 +95,7 @@ describe('ContractDetailPage — the confirm refusal is surfaced and localised (
     renderPage()
 
     await user.click(await screen.findByRole('button', { name: i18n.t('contractDetail.actions.confirm') }))
+    await confirmInDialog(user)
     // KAN-334: the type badge reads French, never the German kit default.
     expect(screen.getAllByText('Contrat').length).toBeGreaterThan(0)
     expect(screen.queryByText('Vertrag')).not.toBeInTheDocument()
@@ -108,6 +112,7 @@ describe('ContractDetailPage — the confirm refusal is surfaced and localised (
     renderPage()
 
     await user.click(await screen.findByRole('button', { name: i18n.t('contractDetail.actions.confirm') }))
+    await confirmInDialog(user)
 
     expect(await screen.findByText(i18n.t('contractDetail.errors.confirmRefused.missingVehicle'))).toBeInTheDocument()
   })
@@ -118,6 +123,7 @@ describe('ContractDetailPage — the confirm refusal is surfaced and localised (
     renderPage()
 
     await user.click(await screen.findByRole('button', { name: i18n.t('contractDetail.actions.confirm') }))
+    await confirmInDialog(user)
 
     expect(await screen.findByText(i18n.t('contractDetail.errors.confirmRefused.missingPrice'))).toBeInTheDocument()
   })
@@ -128,6 +134,7 @@ describe('ContractDetailPage — the confirm refusal is surfaced and localised (
     renderPage()
 
     await user.click(await screen.findByRole('button', { name: i18n.t('contractDetail.actions.confirm') }))
+    await confirmInDialog(user)
 
     expect(
       await screen.findByText(i18n.t('apiRefusal.reasons.trade_in_valuation_expired')),
@@ -140,6 +147,7 @@ describe('ContractDetailPage — the confirm refusal is surfaced and localised (
     renderPage()
 
     await user.click(await screen.findByRole('button', { name: i18n.t('contractDetail.actions.confirm') }))
+    await confirmInDialog(user)
 
     expect(await screen.findByText(i18n.t('contractDetail.errors.confirmRefused.vehicleLeftStock'))).toBeInTheDocument()
   })
@@ -166,6 +174,7 @@ describe('ContractDetailPage — the confirm refusal is surfaced and localised (
     renderPage()
 
     await user.click(await screen.findByRole('button', { name: i18n.t('contractDetail.actions.confirm') }))
+    await confirmInDialog(user)
 
     expect(await screen.findByText(i18n.t('contractDetail.errors.confirmRefused.staleVersion'))).toBeInTheDocument()
     expect(screen.queryByText(/SalesContract has been modified/)).not.toBeInTheDocument()
@@ -324,6 +333,7 @@ describe('ContractDetailPage — the buyer is picked in the contract (KAN-307)',
     renderPage()
 
     await user.click(await screen.findByRole('button', { name: i18n.t('contractDetail.actions.confirm') }))
+    await confirmInDialog(user)
 
     expect(await screen.findByText(i18n.t('apiRefusal.reasons.missing_contact'))).toBeInTheDocument()
   })

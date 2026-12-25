@@ -74,6 +74,10 @@ pending/frozen contract, do-not-contact) stays in sales.md, which loads beside t
   `contract_reopen.py`): offer locked first; refused when signed, its offer cancelled or
   contracted again, its buyer do-not-contact or merged. Every `sales.contract.*` fact carries
   `reopenCount` (`contract_events.py`); the deal row's `contract_signed_at` disables it early.
+- **Signing is today** (KAN-1563, Anto, A): `signed_at` is the server's stamp, no field sets it. The
+  confirm body's optional `deliveryDate` fills the handover row in the signing's own transaction
+  (`contract_handover.write_handover`); the Kaufvertrag prints that day and a blank «Ort, Datum» line
+  above each signature.
 - A contract needs a vehicle and a price before confirmation and before its document
   (`services/contract_completeness.py`, one rule). **CHF 0.00 is a price**; only an empty one is
   `missing_price`.

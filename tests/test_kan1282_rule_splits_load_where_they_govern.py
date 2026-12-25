@@ -64,6 +64,16 @@ MOVED = [
             "frontend/apps/dms/src/i18n/italianShortForm.test.ts",
         ],
     ),
+    # KAN-1563: the contract page's own rules out of sales-screens.md (the scenario's file).
+    (
+        "sales-contract-screens.md",
+        "**«Rechnung anfordern»** is the contract page's primary action on a confirmed contract",
+        [
+            "frontend/apps/dms/src/modules/sales/pages/ContractDetailPage.tsx",
+            "frontend/apps/dms/src/modules/sales/components/contract-detail/RequestInvoiceDialog.tsx",
+            "frontend/apps/dms/src/modules/sales/components/contract-detail/ConfirmContractDialog.tsx",
+        ],
+    ),
     # KAN-1303: browse and the catalogue grid out of vehicle-catalogue.md, which sat at its byte budget.
     (
         "vehicle-catalogue-browse.md",
@@ -111,6 +121,6 @@ def test_a_moved_ruling_lives_in_exactly_one_rule_file(name: str, sentence: str,
 def test_the_offer_workspace_ticket_no_longer_loads_the_moved_files() -> None:
     tree = rule_budget.Tree(None)
     _, loaded = rule_budget.scenario_totals(tree)["full-stack sales ticket"]
-    assert {"valuation-trade-in-contract.md", "ui-i18n-kit.md", "ui-i18n-address.md"}.isdisjoint(
+    assert {"valuation-trade-in-contract.md", "ui-i18n-kit.md", "ui-i18n-address.md", "sales-contract-screens.md"}.isdisjoint(
         Path(rule.name).name for rule in loaded
     )

@@ -213,6 +213,15 @@ class ContractPage(CamelModel):
     total_is_estimate: bool
 
 
+class ContractConfirmRequest(CamelModel):
+    """KAN-1563 (Anto, 24.12.2026, A): «Vertrag bestätigen» signs on today's date, never another
+    (`signedAt` is stamped by the server); it may name the agreed delivery day, which fills the
+    handover («Übergabe», ADR-408 (1)). The body and its one field are optional: a confirmation
+    without a body is what it always was."""
+
+    delivery_date: dt.date | None = None
+
+
 class ContractHandoverRead(CamelModel):
     """KAN-1375 (HO-01): the contract's agreed handover (ADR-408 (1)). `version` is the
     handover row's own, sent back as `If-Match`; 0 while the contract has none."""
