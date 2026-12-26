@@ -471,6 +471,7 @@ def end_plate(
         action=ACTION_PLATE_ENDED, actor_id=actor_id, before=before, after=_audit_after(row), reason=reason,
     )
     _publish_fact(db, row, PLATE_ENDED_EVENT, tenant_id=tenant_id)
+    db.flush()
     list_values.refresh_list_rows(db, [row.vehicle_id])  # KAN-1112
     return row
 
@@ -502,6 +503,7 @@ def correct_assignment(
     list_values.lock_cars(db, [left, vehicle_id])  # KAN-1112: before the assignment is written, as a merge does
     row.vehicle_id, row.valid_to = vehicle_id, valid_to
     row.version += 1
+    db.flush()
     list_values.refresh_list_rows(db, [left, vehicle_id])  # KAN-1112
     record_audit_event(
         db, entity_type=PLATE_ENTITY_TYPE, entity_id=row.id, tenant_id=tenant_id,

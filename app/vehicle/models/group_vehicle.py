@@ -32,7 +32,7 @@ from sqlalchemy.orm import Mapped, mapped_column, query_expression
 
 from app.core.base import PrimaryKeyMixin, utcnow
 from app.core.enum_type import StoredEnum
-from app.core.text_collation import IDENTIFIER_TEXT
+from app.core.text_collation import IDENTIFIER_TEXT, is_plain_text_column, text_sort_index_key
 from app.core.types import GUID, UTCDateTime
 from app.db import Base
 from app.vehicle.models.vehicle_mdm import CatalogueMatchStatus, VehicleIdentifierKind, VehicleMdm, VehicleStatus
@@ -70,6 +70,11 @@ class GroupVehicle(PrimaryKeyMixin, Base):
         UniqueConstraint("group_id", "vehicle_id", name="uq_vehicle_group_vehicle_group_id_vehicle_id"),
         # The merge's question: which groups know this record?
         Index("ix_vehicle_group_vehicle_vehicle_id", "vehicle_id"),
+        # Every request's question: is a row of the group out of date? Nearly none is ever due.
+        Index(
+            "ix_vehicle_group_vehicle_refresh_due_on", "group_id", "refresh_due_on",
+            postgresql_where=text("refresh_due_on IS NOT NULL"),
+        ),
     )
 
     group_id: Mapped[uuid.UUID] = mapped_column(
@@ -126,6 +131,40 @@ class GroupVehicle(PrimaryKeyMixin, Base):
         "1900-01-01: never worked out. Null: they hold until somebody writes.",
     )
 
+
+# The values an index serves the list's sort by (ADR-NEW-1112): a pair each, (group, value, car) as the list
+# orders them, no value last in both directions. The descending one is its own index: the ascending one read
+# backwards puts no value first. On Postgres only: SQLite knows no NULLS LAST in an index.
+# `scripts/measure_vehicle_list_query_performance.py` asked for each.
+INDEXED_SORTS = (
+    "vehicle_number",
+    "vin",
+    "stammnummer",
+    "type_approval_number",
+    "identifier_kind",
+    "catalogue_match_status",
+    "vehicle_status",
+    "first_registration_date",
+    "created_at",
+    "updated_at",
+    "grid_make",
+    "grid_model",
+    "grid_variant",
+    "grid_mileage",
+    "grid_plate",
+    "grid_ausstattung_codes_sort",
+    "grid_extras_sort",
+    "grid_eigenschaften_sort",
+    "grid_provider_ausstattung_sort",
+)
+for _name in INDEXED_SORTS:
+    _attribute, _table = getattr(GroupVehicle, _name), GroupVehicle.__table__
+    _column = _table.c[_name]
+    _key: Any = text_sort_index_key(_column) if is_plain_text_column(_attribute) else _column
+    for _direction, _ordered in (("asc", _key), ("desc", _key.desc().nulls_last())):
+        Index(
+            f"ix_vehicle_group_vehicle_{_name}_{_direction}", _table.c.group_id, _ordered, _table.c.vehicle_id
+        ).ddl_if(dialect="postgresql")
 
 # Every column of the row that is a value of the car: what a refresh writes and a check compares.
 LIST_VALUES: tuple[str, ...] = tuple(

@@ -33,6 +33,7 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import ColumnElement
+from sqlalchemy.sql.elements import UnaryExpression
 from sqlalchemy.sql.visitors import InternalTraversal
 from sqlalchemy.types import Text, TypeDecorator
 
@@ -191,7 +192,16 @@ def sort_by_text(db: Session, items: Iterable[_Item], key: Callable[[_Item], str
 
 
 def _is_text_sort_index(index: Any) -> bool:
-    return any(isinstance(expression, TextSortKey) for expression in getattr(index, "expressions", ()))
+    return any(isinstance(undirected(expression), TextSortKey) for expression in getattr(index, "expressions", ()))
+
+
+def undirected(expression: Any) -> Any:
+    """An index's expression without its direction (`text_sort_index_key(column).desc().nulls_last()`, the
+    index a descending sort needs of its own: read backwards, the ascending one puts NULLs first)."""
+
+    while isinstance(expression, UnaryExpression):
+        expression = expression.element
+    return expression
 
 
 def autogenerate_include_object(metadata: Any) -> Any:

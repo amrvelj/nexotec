@@ -186,12 +186,14 @@ def _one_brand(_session_factory, _scope: uuid.UUID, others: Sequence[uuid.UUID])
 
 @contextlib.contextmanager
 def _five_facts_pending(session_factory, scope: uuid.UUID, others: Sequence[uuid.UUID]) -> Iterator[uuid.UUID]:
-    """Five cars of the other group's are named by facts of the measured one's no consumer has seen."""
+    """Five cars of the other group's are named by facts of the measured one's no consumer has seen;
+    they count as delivered after."""
 
-    from sqlalchemy import delete, select
+    from sqlalchemy import select, update
 
+    from app.core.base import utcnow
     from app.core.outbox import OutboxEvent, publish
-    from app.core.outbox_model import OutboxMessage
+    from app.core.outbox_model import OutboxMessage, OutboxStatus
     from app.vehicle.models.group_vehicle import GroupVehicle
     from app.vehicle.services.group_vehicle import PARTY_LINKED
 
@@ -204,7 +206,11 @@ def _five_facts_pending(session_factory, scope: uuid.UUID, others: Sequence[uuid
         db.commit()
     yield scope
     with session_factory() as db:
-        db.execute(delete(OutboxMessage).where(OutboxMessage.event_type == PARTY_LINKED))
+        db.execute(
+            update(OutboxMessage)
+            .where(OutboxMessage.event_type == PARTY_LINKED)
+            .values(status=OutboxStatus.PUBLISHED, published_at=utcnow())
+        )
         db.commit()
 
 

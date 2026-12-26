@@ -110,6 +110,7 @@ def main(grid: "Grid", doc: str) -> int:
         help="comma-separated registry fields to time (default: every field) — one column's cases at full size",
     )
     parser.add_argument("--all", action="store_true", help="print every case, not the slowest 15")
+    parser.add_argument("--no-situations", action="store_true", help="the ordinary state alone, not a grid's other ones")
     parser.add_argument("--reuse", metavar="NAME", help="time a database an earlier --keep run left; it is kept")
     args = parser.parse_args()
     args.items = grid.items if args.items is None else args.items
@@ -216,7 +217,7 @@ def _measure(grid: "Grid", args, url: str) -> int:
     print(f"Load before: {_load()}")
     ordinary = Situation("", lambda _sessions, measured, _others: contextlib.nullcontext(measured))
     with TestClient(app) as client:
-        for situation in (ordinary, *grid.situations):
+        for situation in (ordinary, *(() if args.no_situations else grid.situations)):
             with situation.during(session_factory, scope, others) as reads:
                 token = create_access_token(
                     user_id=uuid.uuid4(), tenant_id=uuid.uuid4() if grid.scoped_by_group else reads,
