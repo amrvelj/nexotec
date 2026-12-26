@@ -1,6 +1,7 @@
-"""FR-V-14 shared identity lookup endpoint (WP-5 PR-6, ADR-043). No
-tenant/group scoping at all — any authenticated principal may resolve a
-vehicle already identified in vehicle-mdm. The response model
+"""FR-V-14 shared identity lookup endpoint (WP-5 PR-6, ADR-043 as amended).
+Any authenticated principal may resolve a vehicle already identified in
+vehicle-mdm by its full VIN or Stammnummer; a vehicle number (KAN-1672) and
+a plate resolve only within the caller's group, else 404. The response model
 (SharedVehicleIdentity) is the actual enforcement of the licence boundary
 — see tests/architecture/test_shared_identity_lookup_response_shape.py.
 """
@@ -24,10 +25,10 @@ def lookup_shared_identity(
     vehicle_number: str | None = None,
     plate: str | None = None,
     canton: str | None = None,
-    principal: Principal = Depends(get_current_principal),  # authenticated only — deliberately no tenant scope
+    principal: Principal = Depends(get_current_principal),  # authenticated only: a VIN or Stammnummer finds any car
     db: Session = Depends(get_db),
 ):
-    # The current plate in the answer is read in the caller's group's register (KAN-467).
+    # The token's group bounds a vehicle number (KAN-1672), a plate and the answer's current plate (KAN-467).
     result = resolve_shared_identity(
         db,
         group_id=principal.group_id,

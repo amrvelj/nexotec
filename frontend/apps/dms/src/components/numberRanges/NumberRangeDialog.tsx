@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Alert, Checkbox, NumberInput, Stack, Text, TextInput, Textarea } from '@mantine/core'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { api } from '../../api/client'
@@ -7,6 +8,7 @@ import type { NumberRangePreviewRead, NumberRangeRead } from '../../api/types'
 import { useFieldHint } from '../../hooks/useFieldHint'
 import { apiRefusalText } from '../../utils/apiRefusal'
 import { useMissingFields } from '../../shared/useMissingFields'
+import { numberPatternParts } from './numberPatternParts'
 
 export interface NumberRangeChange {
   pattern: string
@@ -17,10 +19,35 @@ export interface NumberRangeChange {
 
 const PREVIEW_DELAY_MS = 300
 
+/** An example number and the settings it was made from: the words beside it are read from these,
+ * never from the fields, which may be ahead of the server's answer (KAN-1674). */
+interface Example {
+  nextNumber: string
+  pattern: string
+  startValue: number
+  yearlyReset: boolean
+}
+
+/** KAN-1674 — the rule behind an example number in words: what the number is built of, and whether
+ * it starts again every year. */
+function ruleInWords(t: TFunction, { pattern, startValue, yearlyReset }: Example): string | null {
+  const parts = numberPatternParts(pattern)?.map((part) => {
+    if (part.kind === 'literal') return t('numberRanges.rule.literal', { text: part.text })
+    if (part.kind === 'counter') return t('numberRanges.rule.counter', { count: part.digits })
+    return part.kind === 'year' ? t('numberRanges.rule.year') : t('numberRanges.rule.location')
+  })
+  if (!parts) return null
+  const inOrder = parts.reduce((before, next) => t('numberRanges.rule.then', { before, next }))
+  return yearlyReset
+    ? t('numberRanges.rule.yearly', { parts: inOrder, start: startValue })
+    : t('numberRanges.rule.running', { parts: inOrder })
+}
+
 /**
  * KAN-207 — edit one number range: pattern, start value, yearly reset, with
  * the next number as a live example from the server (the same rules a save
- * applies, so a pattern the save would refuse says why before the save).
+ * applies, so a pattern the save would refuse says why before the save), and
+ * its rule in words (KAN-1674).
  * A frozen range (A-RULE-3) reaches this dialog only for platform staff, who
  * must give a reason; the dialog says the range is frozen before anything.
  */
@@ -41,12 +68,16 @@ export function NumberRangeDialog({
   const [startValue, setStartValue] = useState<number>(1)
   const [yearlyReset, setYearlyReset] = useState(false)
   const [reason, setReason] = useState('')
-  const [example, setExample] = useState<string | null>(null)
+  const [example, setExample] = useState<Example | null>(null)
   const [previewError, setPreviewError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
   const frozen = range?.frozenAt != null
+  // An emptied pattern (never the first render, before the range's own is in the field) says so
+  // at once, and nothing else is said about it: there is no example to show.
+  const emptied = pattern.trim() === '' && (example !== null || previewError !== null)
+  const words = example && ruleInWords(t, example)
   // KAN-847: the submit says what is missing or wrong and sends nothing. A pattern the server's
   // preview refuses already says why below; it holds the save back too.
   const missing = useMissingFields({
@@ -63,7 +94,7 @@ export function NumberRangeDialog({
     setStartValue(range.startValue)
     setYearlyReset(range.yearlyReset)
     setReason('')
-    setExample(range.nextNumber)
+    setExample(range)
     setPreviewError(null)
     setError(null)
     resetMissing()
@@ -72,17 +103,16 @@ export function NumberRangeDialog({
   useEffect(() => {
     if (!range || pattern.trim() === '') return
     let cancelled = false
+    const settings = { pattern: pattern.trim(), startValue, yearlyReset }
     const timer = setTimeout(() => {
       api
         .post<NumberRangePreviewRead>(`/dealerships/${dealershipId}/number-range-previews`, {
           documentType: range.documentType,
-          pattern: pattern.trim(),
-          startValue,
-          yearlyReset,
+          ...settings,
         }, undefined, { readOnly: true }) // KAN-1037: the preview writes nothing (rolled back)
         .then((preview) => {
           if (cancelled) return
-          setExample(preview.nextNumber)
+          setExample({ ...settings, nextNumber: preview.nextNumber })
           setPreviewError(null)
         })
         .catch((err: unknown) => {
@@ -134,7 +164,7 @@ export function NumberRangeDialog({
           {...hint(t('numberRanges.pattern'), t('numberRanges.patternHint'))}
           value={pattern}
           onChange={(e) => setPattern(e.currentTarget.value)}
-          error={missing.error('pattern')}
+          error={emptied ? t('numberRanges.missing.pattern') : missing.error('pattern')}
           required
         />
         <NumberInput
@@ -163,14 +193,22 @@ export function NumberRangeDialog({
           />
         )}
         <div aria-live="polite">
-          {previewError ? (
+          {previewError && !emptied && (
             <Text size="sm" c="red">
               {previewError}
             </Text>
-          ) : (
-            <Text size="sm">
-              {t('numberRanges.example')}: <strong>{example ?? '—'}</strong>
-            </Text>
+          )}
+          {!previewError && !emptied && (
+            <>
+              <Text size="sm">
+                {t('numberRanges.example')}: <strong>{example?.nextNumber ?? '—'}</strong>
+              </Text>
+              {words && (
+                <Text size="sm" data-testid="number-rule">
+                  {words}
+                </Text>
+              )}
+            </>
           )}
         </div>
       </Stack>

@@ -6,8 +6,9 @@ import datetime as dt
 import uuid
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, or_, select
-from sqlalchemy.orm import Session, load_only
+from sqlalchemy import ColumnElement, and_, case, false, func, or_, select
+from sqlalchemy.orm import Session, load_only, with_expression
+from sqlalchemy.sql.base import ExecutableOption
 
 from app.contact.models.contact import (
     AddressType,
@@ -20,6 +21,7 @@ from app.contact.models.contact import (
     ContactRole,
     ContactType,
     Language,
+    is_shown_domicile,
 )
 from app.contact.schemas.contact import (
     CalendarPeriod,
@@ -39,7 +41,7 @@ from app.core.validators import normalise_phone
 
 def _search_predicate(group_id: uuid.UUID, q: str):
     """The FR-01 "one search box" predicate, shared by list and duplicate
-    check. Group-wide since WP-3 PR-2 (ADR-014) — search operates across
+    check; the list adds the town (`_town_predicate`, KAN-1676). Group-wide since WP-3 PR-2 (ADR-014) — search operates across
     every dealership in the group, not just one.
 
     Covers company_name and contact_number, which the pre-Phase-B version
@@ -94,6 +96,63 @@ def _search_predicate(group_id: uuid.UUID, q: str):
     return or_(*conditions)
 
 
+# The most words a typed town is read as («La Tour de Peilz»): bounds the split points of a long search.
+_MAX_TOWN_WORDS = 4
+
+
+def _without_commas(value: Any) -> Any:
+    """A stored text as `_town_predicate` reads the typed one: each comma a space, «Müller, Söhne» «Müller Söhne»."""
+    return func.replace(func.replace(value, ",", " "), "  ", " ")
+
+
+def _town_predicate(group_id: uuid.UUID, q: str) -> ColumnElement[bool]:
+    """KAN-1676: a contact by its town, and by name and town together in either
+    order. The list's alone: the duplicate check would report everybody from
+    one town.
+
+    The town is what the column «Ort» shows, `grid_address_locality`: the
+    usable domicile address (ADR-067), never the frozen mirror on `contact`.
+    A name or a town may have several words, so each split point is tried,
+    with one part against the names and the other against the town.
+
+    One subquery that does not depend on the outer row: asked of every
+    contact, the column made the search three to seven times slower at
+    200'000 contacts.
+    """
+
+    words = q.replace(",", " ").split()
+    if not words:
+        return false()
+    town = _without_commas(ContactAddress.address_locality)
+    company = _without_commas(Contact.company_name)
+    # «Hans Meier Hans» holds the first name, the last name and the whole name in either order.
+    person = _without_commas(func.concat_ws(" ", Contact.first_name, Contact.last_name, Contact.first_name))
+
+    def _name_and_town(name_words: list[str], town_words: list[str]) -> ColumnElement[bool]:
+        name = " ".join(name_words)
+        return and_(
+            town.icontains(" ".join(town_words), autoescape=True),
+            or_(person.icontains(name, autoescape=True), company.icontains(name, autoescape=True)),
+        )
+
+    matches: list[ColumnElement[bool]] = [town.icontains(" ".join(words), autoescape=True)]
+    for size in range(1, min(len(words) - 1, _MAX_TOWN_WORDS) + 1):
+        matches += [_name_and_town(words[:-size], words[-size:]), _name_and_town(words[size:], words[:size])]
+    found = (
+        select(Contact.id)
+        .join(ContactAddress, ContactAddress.contact_id == Contact.id)
+        .where(
+            ContactAddress.group_id == group_id,
+            # Implied by `matches`: it spares most addresses the trial of every split point.
+            or_(*(ContactAddress.address_locality.icontains(word, autoescape=True) for word in {words[0], words[-1]})),
+            or_(*matches),
+            is_shown_domicile(),
+        )
+        .correlate(None)
+    )
+    return Contact.id.in_(found)
+
+
 def _start_of_day_days_ago(days: int, now: dt.datetime | None = None) -> dt.datetime:
     """KAN-474's boundary, now `app.core.relative_dates` (KAN-461)."""
     return start_of_day_days_ago(days, now)
@@ -144,6 +203,7 @@ def list_contacts(
     contact_group_not: str | None = None,
     role: ContactRole | None = None,
     role_not: ContactRole | None = None,
+    town_hits_last: bool = False,
 ) -> tuple[list[Contact], str | None, int, bool]:
     """`advisor_user_id` narrows to one advisor's contacts; `unassigned` to
     those with none — the queue FR-A-37 names, which a leaver's hand-over
@@ -177,7 +237,11 @@ def list_contacts(
     column registry (`services/contact_grid.py`), ANDed with the parameters
     above, which keep working unchanged for one release (Anto, 2026-11-20).
     A merged contact stays hidden unless `include_merged`, the legacy
-    `lifecycle_status`, or a `lifecycleStatus` predicate names merged."""
+    `lifecycle_status`, or a `lifecycleStatus` predicate names merged.
+
+    `town_hits_last` (KAN-1676; the request named no sort) puts the hits by
+    town after all others: ⌘K and the pickers show the first 5 to 10 only, and
+    the people of Frick would push a Mr Frick out."""
 
     scope = Contact.group_id == group_id
     stmt = select(Contact).where(scope, *filter_clauses(query.filters))
@@ -186,8 +250,16 @@ def list_contacts(
     if unassigned:
         # FR-A-37's queue is the contacts nobody advises; a supplier has no advisor to give.
         stmt = stmt.where(Contact.advisor_id.is_(None), holds_role(ContactRole.CUSTOMER))
+    sort_fields = query.sort_fields
+    loaded: list[ExecutableOption] = []
     if q:
-        stmt = stmt.where(_search_predicate(group_id, q))
+        without_town = _search_predicate(group_id, q)
+        stmt = stmt.where(or_(without_town, _town_predicate(group_id, q)))
+        if town_hits_last:
+            rank = case((without_town, 0), else_=1).label("grid_search_rank")
+            sort_fields = [SortField(api_name="searchRank", column=rank, direction="asc", nullable=False), *sort_fields]
+            # Carried in the row, so the next cursor holds the value the row was ordered by.
+            loaded = [with_expression(Contact.grid_search_rank, rank)]
     if lifecycle_status is not None:
         stmt = stmt.where(Contact.lifecycle_status == lifecycle_status)
         if lifecycle_status in CUSTOMER_LIFECYCLE_STATUSES:
@@ -268,11 +340,11 @@ def list_contacts(
     # see count_capped for why this can never turn into a full table scan.
     total, total_is_estimate = count_capped(db, stmt, threshold=get_settings().count_exact_threshold)
     params = SortPageParams(
-        limit=query.limit, cursor=decode_cursor_for_sort(query.cursor, query.sort_fields), sort_fields=query.sort_fields
+        limit=query.limit, cursor=decode_cursor_for_sort(query.cursor, sort_fields), sort_fields=sort_fields
     )
     stmt = paginate_query_sorted(stmt, model=Contact, params=params)
     try:
-        rows = list(db.scalars(stmt).all())
+        rows = list(db.scalars(stmt.options(*loaded)).all())
     except LookupError:
         # A stored column value that no longer matches any current Python
         # enum member (KAN-60: a legacy preferred_channel value a rename
@@ -291,7 +363,7 @@ def list_contacts(
         rows = []
         for contact_id in ids:
             try:
-                contact = db.get(Contact, contact_id)
+                contact = db.scalar(select(Contact).options(*loaded).where(Contact.id == contact_id))
             except LookupError:
                 db.rollback()
                 logger.error(

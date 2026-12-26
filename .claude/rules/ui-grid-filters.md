@@ -14,6 +14,7 @@ paths:
   - "frontend/apps/dms/src/shared/gridDefaults.ts"
   - "frontend/apps/dms/src/api/gridSchemas.json"
   - "frontend/apps/dms/src/hooks/useViewsAndFiltersLabels*"
+  - "frontend/apps/dms/src/modules/contact/components/contact-detail/useBrowserTabGrid*"
   - "frontend/apps/dms/src/hooks/useSavedViews.ts"
   - "frontend/apps/dms/src/hooks/*ersistedPreference*"
   - "frontend/apps/dms/src/hooks/useSortInUrl*"
@@ -77,7 +78,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   parameter is read by `src/shared/filtersParam.ts::parseFiltersParam` alone (KAN-1241; malformed →
   no filters, a non-predicate entry dropped; `architecture/filters-param-has-one-reader.test.ts`);
   a grid sharing its page's URL with another keeps its own keys (`sessionSort`, `connectionsQ`,
-  `wagenbuchSort`; KAN-1240, KAN-1244, KAN-947). Every screen writes its URL through
+  `wagenbuchSort`, `wagenbuchFilters`; KAN-1240, KAN-1244, KAN-947, KAN-1207). Every screen writes its URL through
   `shared/useSearchParamsPatch` (KAN-1110), so two writes in one handler compose;
   `architecture/url-writes-compose.test.ts` refuses the router's setter (its two exceptions are named there).
 - Saving a view applies it: a grid keeping an applied view id sets it from `useSavedViews().saveView`'s returned id

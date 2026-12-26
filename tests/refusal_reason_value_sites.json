@@ -335,6 +335,7 @@
     "app/platform/documents/services/standard_text.py::_refuse::reason": {
       "kind": "refusal",
       "values": [
+        "standard_text_always_on",
         "standard_text_category_mismatch",
         "standard_text_code_target_mismatch",
         "standard_text_code_unknown",

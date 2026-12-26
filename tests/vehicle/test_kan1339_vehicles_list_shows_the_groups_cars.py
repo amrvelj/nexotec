@@ -1,6 +1,6 @@
 """KAN-1339 (Anto, 2026-12-22, option A; KAN-1112, 2026-12-15; ADR-043 as amended): the list «Fahrzeuge»
 shows only the cars the Betrieb or its group has dealt with. Any other car is still found by its full
-VIN, and then shows what ADR-043 allows. Browsing the platform's cars ends; looking one up does not.
+VIN or its Stammnummer, and then shows what ADR-043 allows. Browsing the platform's cars ends; looking one up does not.
 """
 
 import datetime as dt
@@ -130,18 +130,18 @@ def test_a_plate_of_the_groups_register_still_finds_its_car(client, db_session, 
     assert _search(client, ours, q="ZH 133901")["resolved"]["id"] == str(our_car.id)
 
 
-def test_a_whole_vehicle_number_still_finds_any_car_in_the_search_box_and_the_lookup(client, garages):
-    """ADR-043 and FR-V-14 name the vehicle number among the lookup's identifiers, and «looking a car up
-    stays as it is» (Anto, 2026-12-22). Part of a number is no lookup: it filters the group's list."""
+def test_a_stammnummer_still_finds_any_car_in_the_search_box_and_the_lookup(client, db_session, garages):
+    """Like the full VIN (ADR-043). A vehicle number no longer does (KAN-1672,
+    `test_kan1672_vehicle_number_finds_the_groups_cars.py`); part of one filters the group's list."""
 
     ours, _theirs, _our_car, their_car = garages
+    their_car.stammnummer = "683535588"
+    db_session.commit()
 
-    found = _search(client, ours, q=their_car.vehicle_number.lower())
+    found = _search(client, ours, q="683.535.588")
     assert found["resolved"]["id"] == str(their_car.id)
     assert found["filtered"]["items"] == []
-    looked_up = client.get(
-        "/v1/vehicle-mdm/lookup", params={"vehicle_number": their_car.vehicle_number}, headers=_headers(ours)
-    )
+    looked_up = client.get("/v1/vehicle-mdm/lookup", params={"stammnummer": "683535588"}, headers=_headers(ours))
     assert (looked_up.status_code, looked_up.json()["vin"]) == (200, THEIRS_VIN)
     assert _listed(client, ours, q="F-") == [OURS_VIN]
     # Looking it up touched nothing: it is still not one of our cars.

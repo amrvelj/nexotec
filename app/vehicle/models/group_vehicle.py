@@ -1,8 +1,9 @@
 """Which vehicle-mdm records a dealer group knows (KAN-1339, ADR-043 as amended).
 
-Vehicle identity is global (ADR-043): any dealer may look a car up. The list
-«Fahrzeuge» is not a lookup: it shows only the cars the caller's group has
-dealt with (Anto, 2026-12-15 and 2026-12-22). `vehicle_group_vehicle` says
+Vehicle identity is global (ADR-043): any dealer may look a car up by its full
+VIN or Stammnummer. The list «Fahrzeuge» is not a lookup: it shows only the
+cars the caller's group has dealt with (Anto, 2026-12-15 and 2026-12-22), and
+a vehicle number finds only those (KAN-1672). `vehicle_group_vehicle` says
 which those are: one row per dealer group and record, written by Vehicle
 alone, from the facts the other contexts publish, in the transaction of
 Vehicle's own writes, and by the daily fill

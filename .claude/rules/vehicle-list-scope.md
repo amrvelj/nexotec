@@ -3,6 +3,7 @@ paths:
   - "app/vehicle/services/group_vehicle.py"
   - "app/vehicle/services/search.py"
   - "app/vehicle/services/lookup.py"
+  - "app/vehicle/api/lookup.py"
   - "app/vehicle/models/group_vehicle.py"
   - "app/vehicle/consumers.py"
   - "app/group_vehicle_fill.py"
@@ -11,18 +12,23 @@ paths:
   - "app/aftersales/services/configuration_reference.py"
   - "frontend/apps/dms/src/modules/vehicle/pages/VehiclesListPage*"
   - "tests/**/test_kan1339_*.py"
+  - "tests/vehicle/test_kan1672_*.py"
   - "tests/group_vehicle_*.py"
 ---
 <!-- Maintainer note. KAN-1339 (Anto, 2026-12-22, option A), KAN-1112 (Anto, 2026-12-15, option 1);
-ADR-043 as amended. -->
+KAN-1672 (Anto); ADR-043 as amended 2026-12-26. -->
 
 # Which cars the list «Fahrzeuge» shows (KAN-1339, ADR-043 as amended)
 
 - **Lookup yes, list no** (ADR-043 as amended): the list, its count, its filters and free text show only the
-  cars the Betrieb or its dealer group has dealt with. Any other car is found by its full VIN, its
-  Stammnummer or its whole vehicle number, in the search box as in `/vehicle-mdm/lookup`, and then shows
-  what ADR-043 allows. A Kontrollschild resolves in the group's register (KAN-467). Narrowing a lookup is
-  Anto's to rule («looking a car up stays as it is», 2026-12-22), and then on both routes.
+  cars the Betrieb or its dealer group has dealt with. Any other car is found by its full VIN or its
+  Stammnummer, in the search box as in `/vehicle-mdm/lookup`, and then shows what ADR-043 allows. A
+  Kontrollschild resolves in the group's register (KAN-467). Narrowing a lookup is Anto's to rule, and
+  then on both routes.
+- **A whole vehicle number finds only a car the group knows** (KAN-1672), on both routes, through
+  `group_vehicle.known_vehicle_by_number` (the list's rule, never a second one). Another car's number
+  answers exactly like one that does not exist: the lookup's 404, the search's empty page. A merged-away
+  number finds its record when the group knows the car it was merged into.
 - «Dealt with» is `vehicle_group_vehicle` (group, record), Vehicle's own table, only ever added to: a sold
   car stays. Written in the same transaction by Vehicle's own writes (create, plate, mileage, accessory,
   configuration link) and by seven idempotent consumers of the other contexts' facts

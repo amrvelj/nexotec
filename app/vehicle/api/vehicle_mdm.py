@@ -89,9 +89,10 @@ def search_vehicles(
 
     KAN-1339 (Anto, 2026-12-22): `filtered` holds only the cars the caller's
     dealer group has dealt with; it never browses the platform's cars. Any
-    other car is found by its full VIN, its Stammnummer or its whole vehicle
-    number (F-000123), as `resolved` (ADR-043); a plate resolves in the
-    group's register.
+    other car is found by its full VIN or its Stammnummer, as `resolved`
+    (ADR-043). A whole vehicle number (F-000123) resolves only a car the
+    group knows (KAN-1672), any other answers like a number that does not
+    exist; a plate resolves in the group's register.
 
     The Vehicles screen keeps its grid where it was under a hit (FR-V-06,
     "resolves above the grid") by reading the unfiltered page itself.
