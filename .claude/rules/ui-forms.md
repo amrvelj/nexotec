@@ -1,6 +1,7 @@
 ---
 paths:
   - "frontend/packages/ui-kit/src/components/FormDialog*"
+  - "frontend/packages/ui-kit/src/components/holdWhileSending.tsx"
   - "frontend/packages/ui-kit/src/components/FieldHint*"
   - "frontend/packages/ui-kit/src/components/Picker.tsx"
   - "frontend/packages/ui-kit/src/components/RepeatableRowGroup*"
@@ -103,6 +104,9 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
   `focus.ring` token (`ui-kit/src/focusRing.css`, a zero-specificity `:where(...)` rule).
 - **Never the browser's own box** (KAN-1330, ADR-438): no `window.prompt`, `confirm` or `alert`; a question is a
   `FormDialog`, a message stands on the page (`architecture/no-browser-dialogs.test.ts`, app and kit).
+- **A dialog that is sending is held** (KAN-1688, ADR-NEW-1688): while `submitting` (`sending` on `SendMessageDialog`) neither Escape, ✕,
+  a click beside it nor «Abbrechen» closes it, so a refusal is always seen. After 30 s without an answer it says so
+  (`common.overlay.noAnswer`) and lets go; the request goes on. The kit's `useHoldWhileSending`; a `FormDialog` that sends passes `submitting`.
 - **⌘↵ / Ctrl+↵ submits a form dialog** (KAN-1130): the kit's `submitShortcut`; `FormDialog` and `Wizard` use it, a
   form on a bare Mantine `Modal` puts it on its content and presses its own submit path, never while in flight
   (`architecture/form-dialogs-answer-the-submit-key.test.ts`). `SearchPicker` picks a hit with ↑/↓ and Enter without

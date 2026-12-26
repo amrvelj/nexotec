@@ -26,6 +26,7 @@ export * from "./components/KeyFigureLine";
 export * from "./components/Picker";
 export * from "./components/SearchPicker";
 export * from "./components/FormDialog";
+export { DialogNoAnswerMessage } from "./components/holdWhileSending";
 export * from "./components/submitShortcut";
 export * from "./components/refusedEntry";
 export * from "./components/DateInput";

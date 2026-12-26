@@ -193,7 +193,8 @@
     "sortedBy": "ordinato per {{column}} {{arrow}}"
   },
   "overlay": {
-    "close": "Chiudi"
+    "close": "Chiudi",
+    "noAnswer": "Ancora nessuna risposta dal server. Può attendere o chiudere questa finestra. In tal caso, prima di riprovare, verifichi che i dati inseriti siano arrivati."
   },
   "fieldHintIcon": "Indicazione",
   "inlineEdit": {

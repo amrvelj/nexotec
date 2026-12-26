@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
 import { Drawer, MantineProvider, Modal } from '@mantine/core'
+import { FormDialog } from '@nexotec/ui-kit'
 import i18n from '../i18n'
 import { testTheme } from '../test/testTheme'
 import { OverlayCloseLabel } from './OverlayCloseLabel'
@@ -58,6 +59,26 @@ describe('every dialog names its close button (KAN-946)', () => {
       await act(async () => {
         await i18n.changeLanguage('de')
       })
+    }
+  })
+})
+
+describe('a dialog whose request nobody answers (KAN-1688)', () => {
+  it('is held with its close button still named, then says so in the UI language and can be closed', () => {
+    vi.useFakeTimers()
+    try {
+      mount(
+        <FormDialog opened onClose={() => {}} title="Übergabe" onSubmit={() => {}} submitLabel="Speichern" cancelLabel="Abbrechen" submitting>
+          x
+        </FormDialog>,
+      )
+      expect(screen.getByRole('button', { name: 'Schliessen' })).toBeDisabled()
+      act(() => void vi.advanceTimersByTime(30_000))
+      expect(screen.getByRole('alert')).toHaveTextContent('Noch keine Antwort vom Server.')
+      expect(screen.getByRole('button', { name: 'Schliessen' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Abbrechen' })).toBeEnabled()
+    } finally {
+      vi.useRealTimers()
     }
   })
 })
