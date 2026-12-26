@@ -109,7 +109,7 @@ pending/frozen contract, do-not-contact) stays in sales.md, which loads beside t
   anything is reserved.
 - **What signing puts into stock names brand and model** (Anto, KAN-955): the ordered car and a configured trade-in,
   by their configurations as they stand (422 `configuration_needs_brand_and_model`, `trade_in_needs_brand_and_model`).
-  The signing copies those names onto the contract, so stock, event and document carry them.
+  It renames nothing: the contract keeps its names; Stock takes the configuration's (`inventory.md`).
 
 ## Confirmation and invoicing
 - **Purchase gate at invoicing, not at confirmation** (ADR-052, K-12, FR-I-12): `request_invoice` refuses a

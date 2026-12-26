@@ -85,7 +85,8 @@ have their own inventory-*.md. Last verified against main@e3ef324 (2026-12-21). 
   (K-12); invoicing does. For a trade-in the event (and the storno) carries the contract's contact
   and signature, which the contact context uses (`contact-vehicle-party.md`).
 - **A configured car is named by its configuration** (ADR-117 (2)): on an item with one,
-  `vehicle_label` **is** the configuration's label — at create, at «Konfiguration zuordnen» (audited)
+  `vehicle_label` **is** the configuration's label — at create (a signed contract's cars too, never the
+  event's name; KAN-955), at «Konfiguration zuordnen» (audited)
   and by the nightly `inventory.configuration_labels`, which counts a row current only when both
   `configuration_label` and `vehicle_label` match. A PATCH may resend the name unchanged, never
   another (422); an item without one keeps its own editable text. On staging (no worker)

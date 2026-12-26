@@ -7,19 +7,15 @@ Mirrors the offer side's own completeness gate (compute_containers:
 pricing can never be "complete" without a vehicle first), so the vehicle is
 named before the price when both are missing.
 
-KAN-955 adds what only signing asks: the cars it puts into stock name their brand and model, and
-the signed contract calls them by those names.
+KAN-955 adds what only signing asks: the cars it puts into stock name their brand and model.
 """
-
-import dataclasses
 
 from sqlalchemy.orm import Session
 
-from app.core.base import utcnow
 from app.core.errors import ConflictError, UnprocessableEntityError
 from app.sales.models.contract import SalesContract
 from app.sales.models.offer import SalesOffer
-from app.vehicle.public import HostConfiguration, get_configuration_for_host
+from app.vehicle.public import get_configuration_for_host
 
 
 def has_vehicle(deal: SalesOffer | SalesContract) -> bool:
@@ -78,30 +74,22 @@ def require_complete(contract: SalesContract, *, action: str) -> None:
         )
 
 
-@dataclasses.dataclass(frozen=True)
-class CarsForStock:
-    """The configurations of the cars a signing puts into stock, as the gate below read them; None
-    for a car without one, or no such car."""
-
-    ordered: HostConfiguration | None = None
-    trade_in: HostConfiguration | None = None
-
-
-def require_brand_and_model_for_stock(db: Session, contract: SalesContract) -> CarsForStock:
+def require_brand_and_model_for_stock(db: Session, contract: SalesContract) -> None:
     """KAN-955 (Anto, 2026-12-15): a stock car needs at least brand and model. Signing puts two cars
     into the pipeline, each named by its configuration: the one ordered for the contract (Path B) and
     a trade-in taken in through a valuation. Stock's consumer cannot refuse a fact, so the signing
     does, by the configurations as they stand now: 422, with a reason of its own for each car. An
     offer and a pending contract hold such a configuration freely; neither is a car in stock. A car
-    without a configuration is free text and has no brand or model to judge. Returns what it judged,
-    for `name_cars_as_configured`."""
+    without a configuration is free text and has no brand or model to judge.
 
-    ordered = trade_in = None
+    It judges only. A configuration can have become another car since the contract took it (the
+    contract refused the change, or was reopened after its offer moved on), so the contract is signed
+    under the names, prices and specification it has (ADR-041, ADR-347), never the configuration's."""
+
     if contract.vehicle_source == "manual" and contract.configuration_id is not None:
-        ordered = get_configuration_for_host(
+        get_configuration_for_host(
             db, tenant_id=contract.tenant_id, configuration_id=contract.configuration_id
-        )
-        ordered.require_brand_and_model()
+        ).require_brand_and_model()
     if contract.trade_in_configuration_id is not None:
         trade_in = get_configuration_for_host(
             db, tenant_id=contract.tenant_id, configuration_id=contract.trade_in_configuration_id
@@ -112,23 +100,3 @@ def require_brand_and_model_for_stock(db: Session, contract: SalesContract) -> C
                 "its configuration needs at least brand and model.",
                 details={"reason": "trade_in_needs_brand_and_model", "fields": trade_in.missing_names},
             )
-    return CarsForStock(ordered=ordered, trade_in=trade_in)
-
-
-def name_cars_as_configured(contract: SalesContract, cars: CarsForStock) -> None:
-    """The contract's own copies of the names (rule 2), as the gate just read them. A configuration
-    completed in the configurator changes its name without the contract being told, and Stock names
-    both cars by the contract's copy: judged as «Audi A4», they would enter as «Audi». In the
-    signing's transaction, before its document, its version and its event are built. Names only:
-    price, options and the frozen specification stay as the seller last took them (ADR-041)."""
-
-    now = utcnow()
-    if cars.ordered is not None:
-        contract.vehicle_label = contract.configuration_label = cars.ordered.label
-        contract.configuration_label_refreshed_at = now
-        if contract.vehicle_snapshot is not None:
-            # The name the signed version keeps, which the history compares with the contract's.
-            contract.vehicle_snapshot = {**contract.vehicle_snapshot, "vehicleLabel": cars.ordered.label}
-    if cars.trade_in is not None:
-        contract.trade_in_label = cars.trade_in.label
-        contract.trade_in_configuration_label_refreshed_at = now

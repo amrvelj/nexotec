@@ -11,7 +11,8 @@
   "errors": {
     "missingVehicle": "Senza veicolo non è possibile generare un documento di contratto. Registri prima un veicolo.",
     "missingPrice": "Senza prezzo non è possibile generare un documento di contratto. Completi prima la composizione del prezzo.",
-    "generic": "Non è stato possibile generare il documento."
+    "generic": "Non è stato possibile generare il documento.",
+    "listFailed": "Non è stato possibile caricare l’elenco dei documenti. Finché non è caricato, nessun documento viene inviato."
   },
   "send": {
     "action": "Invia",

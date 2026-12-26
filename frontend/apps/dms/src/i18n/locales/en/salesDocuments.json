@@ -11,7 +11,8 @@
   "errors": {
     "missingVehicle": "A contract document cannot be generated without a vehicle. Add a vehicle first.",
     "missingPrice": "A contract document cannot be generated without a price. Complete the price build-up first.",
-    "generic": "The document could not be generated."
+    "generic": "The document could not be generated.",
+    "listFailed": "The list of documents could not be loaded. Until it is, no document is sent."
   },
   "send": {
     "action": "Send",

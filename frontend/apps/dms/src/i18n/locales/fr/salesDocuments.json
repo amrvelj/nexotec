@@ -11,7 +11,8 @@
   "errors": {
     "missingVehicle": "Impossible de générer un document de contrat sans véhicule. Veuillez d'abord saisir un véhicule.",
     "missingPrice": "Impossible de générer un document de contrat sans prix. Veuillez d'abord compléter la composition du prix.",
-    "generic": "Le document n'a pas pu être généré."
+    "generic": "Le document n'a pas pu être généré.",
+    "listFailed": "La liste des documents n’a pas pu être chargée. Aucun document n’est envoyé tant qu’elle n’est pas chargée."
   },
   "send": {
     "action": "Envoyer",

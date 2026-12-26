@@ -38,6 +38,10 @@ The manual configuration's item is created reserved for the contract
 (KAN-158, PRD-Stock K-12): the contact has ordered that car. The
 trade-in's is not — the dealership is buying it, nobody has ordered it.
 
+Either car with a `configurationId` enters stock under that configuration's
+name as it stands then (ADR-117 (2), KAN-955), not under the event's
+`vehicleLabel`; without one, the event's label is its name.
+
 `vehicleSource == "manual"` and a non-empty `tradeIn` are independent —
 a contract can carry either, both, or neither (a manual configuration
 paid for partly by a trade-in is the ordinary case, not an edge case).
@@ -82,6 +86,7 @@ from app.inventory.services.valuation import apply_valuation_ref
 from app.valuation.public import get_valuation_or_404
 from app.vehicle.public import (
     find_vehicle_mdm_by_chassis_number,
+    get_configuration_labels,
     resolve_vehicle_mdm_by_chassis_number,
     resolve_vehicle_mdm_by_vin,
 )
@@ -111,6 +116,15 @@ def _normalised_vin(value: str, *, chassis_number_allowed: bool = False) -> str:
         ) from None
 
 
+def _configuration_label(db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.UUID, otherwise: str) -> str:
+    """What the configuration calls the car now (ADR-117 (2)): the contract's name for it is a copy
+    the seller last took, and signing does not renew it (KAN-955). `otherwise`, that copy, stands
+    for a configuration that names nothing in this Betrieb."""
+
+    found = get_configuration_labels(db, {configuration_id: tenant_id}).get(configuration_id)
+    return found.label if found is not None else otherwise
+
+
 def _create_pipeline_item_idempotent(
     db: Session,
     *,
@@ -121,7 +135,7 @@ def _create_pipeline_item_idempotent(
     origin: dict[str, str],
     configuration_id: str | None = None,
 ) -> tuple[StockItem, bool]:
-    """Returns the item and whether this call created it.
+    """Returns the item and whether this call created it. An item already there keeps its name.
 
     Defense-in-depth against a genuine duplicate emission (a different
     message id, same business event) — the outbox harness's ProcessedEvent
@@ -136,6 +150,7 @@ def _create_pipeline_item_idempotent(
     if existing is not None:
         return existing, False
 
+    held = uuid.UUID(configuration_id) if configuration_id else None
     try:
         # No commit here — this must land in the SAME transaction as the
         # outbox consumer harness's ProcessedEvent row (app.core.consumer's
@@ -144,17 +159,16 @@ def _create_pipeline_item_idempotent(
         item = _build_and_flush_stock_item(
             db,
             tenant_id=tenant_id,
-            data=StockItemCreate(
-                vehicle_label=vehicle_label,
-                condition=condition,
-                configuration_id=uuid.UUID(configuration_id) if configuration_id else None,
-            ),
+            data=StockItemCreate(vehicle_label=vehicle_label, condition=condition, configuration_id=held),
             actor_id=None,
             pipeline_ref=pipeline_ref,
             origin=origin,
-            # C-F (KAN-10): the contract's vehicle label is the
-            # configuration's label at the time it was attached.
-            configuration_label=vehicle_label if configuration_id else None,
+            # A configured car takes this as its `vehicle_label` too.
+            configuration_label=(
+                _configuration_label(db, tenant_id=tenant_id, configuration_id=held, otherwise=vehicle_label)
+                if held is not None
+                else None
+            ),
         )
         return item, True
     except IntegrityError as exc:
@@ -167,8 +181,8 @@ def _create_pipeline_item_idempotent(
             # between (none is known; defence in depth) — the same 409 as create
             # and attach.
             holder = (
-                configuration_holder(db, tenant_id=tenant_id, configuration_id=uuid.UUID(configuration_id))
-                if configuration_id and CONFIGURATION_INDEX in str(exc.orig)
+                configuration_holder(db, tenant_id=tenant_id, configuration_id=held)
+                if held is not None and CONFIGURATION_INDEX in str(exc.orig)
                 else None
             )
             if holder is not None:

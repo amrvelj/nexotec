@@ -4,14 +4,21 @@ with a configuration is named by that configuration — `stock_item.vehicle_labe
 configuration's label at create, at «Konfiguration zuordnen» and by the
 nightly `inventory.configuration_labels` refresh, exactly as
 `configuration_label` is (KAN-534). The client's text is no longer read for
-such a car; an item without a configuration keeps its own. On Postgres."""
+such a car; an item without a configuration keeps its own. A car a signed
+contract puts into the pipeline is a create too (KAN-955): the contract's
+name for it is not read either. On Postgres."""
 
 import datetime as dt
 import uuid
 
+import pytest
+from sqlalchemy import select
+
 from app.core.audit_model import AuditEvent
+from app.core.outbox_model import OutboxMessage
 from app.inventory.models.stock_item import StockItem
 from app.inventory.public import refresh_configuration_labels
+from app.inventory.services.pipeline import handle_sales_contract_confirmed
 from app.vehicle.models.configuration import ConfigurationMode
 from app.vehicle.services import configuration as configuration_service
 from tests.configuration_test_support import stock_configuration_id
@@ -185,3 +192,105 @@ def test_the_refresh_leaves_another_betriebs_configuration_alone(client, db_sess
     refresh_configuration_labels(db_session)
 
     assert _row(db_session, item["id"]).vehicle_label == "Kept"
+
+
+# --- a car a signed contract puts into the pipeline (KAN-955) ------------------------------------------
+
+ORDERED, TRADE_IN = "manual", "trade_in"
+_PAYLOAD_KEY = {ORDERED: "manualConfiguration", TRADE_IN: "tradeIn"}
+
+
+def _consume(db_session, tenant_id, role: str, *, called: str, configuration_id: str | None, contract_id=None) -> StockItem:
+    """The confirmation of a contract that calls its car `called`, consumed; the pipeline car."""
+
+    contract_id = contract_id or uuid.uuid4()
+    car = {"vehicleLabel": called, **({"configurationId": configuration_id} if configuration_id else {})}
+    handle_sales_contract_confirmed(
+        db_session, tenant_id=tenant_id,
+        payload={"contractId": str(contract_id), "vehicleSource": "manual", _PAYLOAD_KEY[role]: car},
+    )
+    db_session.commit()
+    return db_session.scalars(select(StockItem).where(StockItem.pipeline_ref == f"contract:{contract_id}:{role}")).one()
+
+
+def _names(item: StockItem) -> tuple[str, str | None]:
+    return item.vehicle_label, item.configuration_label
+
+
+def _added(db_session, item: StockItem) -> list[OutboxMessage]:
+    return list(
+        db_session.scalars(
+            select(OutboxMessage).where(
+                OutboxMessage.event_type == "inventory.stock_item.added", OutboxMessage.aggregate_id == item.id
+            )
+        )
+    )
+
+
+@pytest.mark.parametrize("role", [ORDERED, TRADE_IN])
+def test_a_contracts_car_enters_stock_under_its_configurations_name(db_session, role):
+    headers = _headers(uuid.uuid4())
+    configuration_id = stock_configuration_id(db_session, headers)
+
+    item = _consume(db_session, _tenant_of(headers), role, called="Škoda", configuration_id=configuration_id)
+
+    assert _names(item) == (CONFIGURATION_LABEL, CONFIGURATION_LABEL)
+    [added] = _added(db_session, item)
+    assert added.payload["vehicleLabel"] == CONFIGURATION_LABEL
+    # The nightly refresh finds nothing to correct.
+    assert refresh_configuration_labels(db_session) == 0
+
+
+@pytest.mark.parametrize("role", [ORDERED, TRADE_IN])
+def test_a_contracts_car_without_a_configuration_keeps_the_contracts_name(db_session, role):
+    item = _consume(db_session, uuid.uuid4(), role, called="VW Golf 8 GTI", configuration_id=None)
+
+    assert _names(item) == ("VW Golf 8 GTI", None)
+
+
+def test_a_contracts_car_keeps_the_contracts_name_when_its_configuration_names_nothing_here(db_session):
+    """Another Betrieb's configuration: its name does not cross over."""
+
+    foreign = stock_configuration_id(db_session, _headers(uuid.uuid4()))
+
+    item = _consume(db_session, uuid.uuid4(), ORDERED, called="VW Golf 8 GTI", configuration_id=foreign)
+
+    assert _names(item) == ("VW Golf 8 GTI",) * 2
+
+
+@pytest.mark.parametrize("role", [ORDERED, TRADE_IN])
+def test_a_car_that_gets_a_copy_of_its_configuration_is_named_by_the_copy(db_session, role):
+    """KAN-513: another car of the Betrieb holds the configuration, so this one takes a copy of it."""
+
+    headers = _headers(uuid.uuid4())
+    configuration_id = stock_configuration_id(db_session, headers)
+    _consume(db_session, _tenant_of(headers), TRADE_IN, called="Škoda", configuration_id=configuration_id)
+    _rename_configuration(db_session, headers, configuration_id)
+
+    item = _consume(db_session, _tenant_of(headers), role, called="Škoda", configuration_id=configuration_id)
+
+    assert item.configuration_id not in (None, uuid.UUID(configuration_id))
+    assert _names(item) == ("Škoda Superb Combi",) * 2
+
+
+@pytest.mark.parametrize("role", [ORDERED, TRADE_IN])
+def test_a_confirmation_delivered_again_renames_nothing(db_session, role):
+    """The car is there: the second delivery neither makes another nor names it anew. A configuration
+    edited in between reaches it by the nightly refresh, as it does any configured car."""
+
+    headers = _headers(uuid.uuid4())
+    tenant_id = _tenant_of(headers)
+    configuration_id = stock_configuration_id(db_session, headers)
+    contract_id = uuid.uuid4()
+    first = _consume(
+        db_session, tenant_id, role, called="Škoda", configuration_id=configuration_id, contract_id=contract_id
+    )
+    _rename_configuration(db_session, headers, configuration_id)
+
+    again = _consume(
+        db_session, tenant_id, role, called="Škoda", configuration_id=configuration_id, contract_id=contract_id
+    )
+
+    assert (again.id, str(again.configuration_id)) == (first.id, configuration_id)
+    assert _names(again) == (CONFIGURATION_LABEL,) * 2
+    assert len(_added(db_session, again)) == 1
