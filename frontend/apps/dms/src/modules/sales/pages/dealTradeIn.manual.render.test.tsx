@@ -266,7 +266,7 @@ describe('a trade-in typed and not saved holds the page (KAN-1331, ADR-063)', ()
 
     await waitFor(() => expect(confirm()).toBeDisabled())
     await user.hover(confirm().parentElement as HTMLElement)
-    expect(await screen.findByText(text('unsaved'))).toBeInTheDocument()
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(text('unsaved'))
 
     await user.click(press(i18n.t(way)))
     await waitFor(() => expect(confirm()).toBeEnabled())

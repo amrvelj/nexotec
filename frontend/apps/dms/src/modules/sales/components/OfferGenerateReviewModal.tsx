@@ -60,7 +60,7 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
   // after it is refused by the If-Match, never sent out in a price nobody saw on the document.
   const reviewed = useRef(offer.version)
   // Holds the focus while the dialog has nothing to press (KAN-946): marked for the opening, and
-  // taken again by a button that goes with what it started.
+  // taken again by a button that goes with what it started. No ring: there is nothing to press on it.
   const content = useRef<HTMLDivElement>(null)
   const keepFocus = () => content.current?.focus()
 
@@ -177,7 +177,7 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
 
   return (
     <Modal opened={opened} onClose={onClose} title={t('offerWorkspace.generate.title')} size={1280}>
-      <Stack gap="md" ref={content} tabIndex={-1} data-autofocus>
+      <Stack gap="md" ref={content} tabIndex={-1} data-autofocus style={{ outline: 'none' }}>
         {!document && !buildError && (
           <Group gap="sm" role="status">
             <Loader size="sm" />

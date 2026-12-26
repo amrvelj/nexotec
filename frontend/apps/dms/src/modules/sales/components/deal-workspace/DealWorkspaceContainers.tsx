@@ -128,9 +128,10 @@ export function DealContactContainer<D extends SalesPricedDealRead>({
   // survivor unknown or unreadable.
   const [mergedSurvivor, setMergedSurvivor] = useState<ContactRead | null | undefined>(undefined)
   useEffect(() => setMergedSurvivor(undefined), [deal.contactId])
+  const { card, moveFocus } = useCardFocus(deal.contactId ? 'contact' : 'empty')
   const choose = (contactId: string) => {
     setMergedSurvivor(undefined)
-    patch({ contactId }).catch(async (err: unknown) => {
+    patch({ contactId }).then(deal.contactId ? undefined : moveFocus).catch(async (err: unknown) => {
       if (!(err instanceof ApiError) || err.details?.reason !== 'contact_merged') return reportedByHost()
       const survivorId = err.details.mergedIntoContactId
       let survivor: ContactRead | null = null
@@ -167,7 +168,7 @@ export function DealContactContainer<D extends SalesPricedDealRead>({
   return (
     <OverviewCard title={t('offerContainers.contact')} badge={<RequirementBadge requirement={requirementOf(deal, 'contact', 'required')} />}>
       {deal.contactId ? (
-        <Stack gap={4}>
+        <Stack gap={4} ref={card}>
           <UnstyledButton onClick={onOpenContact}>
             <Text fw={600} c="purple">{deal.contactLabel}</Text>
           </UnstyledButton>
@@ -178,7 +179,7 @@ export function DealContactContainer<D extends SalesPricedDealRead>({
               <Button variant="default" size="xs" onClick={() => setPickerOpen(true)}>
                 {t('offerWorkspace.contact.change')}
               </Button>
-              <Button variant="subtle" size="xs" onClick={() => void patch({ contactId: null }).catch(reportedByHost)}>
+              <Button variant="subtle" size="xs" onClick={() => void patch({ contactId: null }).then(moveFocus).catch(reportedByHost)}>
                 {t('offerWorkspace.contact.remove')}
               </Button>
             </Group>
@@ -196,7 +197,7 @@ export function DealContactContainer<D extends SalesPricedDealRead>({
           {mergedNotice}
         </Stack>
       ) : (
-        <Stack gap="xs">
+        <Stack gap="xs" ref={card}>
           <Text size="sm" c="dimmed">
             {ownerType === 'contract' ? t('offerWorkspace.contact.emptyHintContract') : t('offerWorkspace.contact.emptyHint')}
           </Text>
@@ -496,7 +497,7 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
   // What the card says about the last save: a figure not taken, a car changed meanwhile.
   const [tradeInNotice, setTradeInNotice] = useState<string | null>(null)
   const openedTradeIn = useOpenedTradeIn<D>(ownerType, deal.id, save)
-  const { card, moveFocus } = useCardFocus(tradeInMode, removal.opened)
+  const { card, moveFocus } = useCardFocus(removal.opened ? 'question' : tradeInMode ? 'form' : 'card', tradeInMode, tradeInSaving)
   const offerFigure = asFigure(tradeInOffer)
   const unsaved =
     tradeInMode &&
