@@ -65,6 +65,10 @@ function install(current: ServiceOrderRead, extra: FakeRoute[] = []) {
   ])
 }
 
+const TOO_NEW_FOR_A_CHASSIS_NUMBER = status(422, {
+  error: { code: 'unprocessable_entity', message: 'x', details: { reason: 'chassis_number_requires_pre_1981_registration' } },
+})
+
 function renderPage(search = '') {
   renderWithProviders(
     <Routes>
@@ -225,6 +229,27 @@ describe('«VIN eintragen» on the overview (KAN-862 PR-3b)', () => {
     expect(within(dialog).queryByTestId('vin-other-order-apart')).toBeNull()
   })
 
+  it('says only what stands in the field now: a refusal goes with the VIN it was about, and with the next try (KAN-935)', async () => {
+    const backend = install(BEFORE_VIN, [{ method: 'POST', match: /\/vin$/, handler: () => TOO_NEW_FOR_A_CHASSIS_NUMBER }])
+    const user = userEvent.setup()
+    renderPage('?tab=overview')
+
+    await user.click(await screen.findByRole('button', { name: t('serviceOrder.vin.enter') }))
+    const dialog = await screen.findByRole('dialog')
+    await within(dialog).findByTestId('vin-other-orders')
+    const vin = vinField(dialog, 'serviceOrder.vin.field')
+    const submit = () => user.click(within(dialog).getByRole('button', { name: t('serviceOrder.vin.submit') }))
+    await user.type(vin, 'WPRBTSTVEN')
+    await submit()
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(t('common.chassisNumberNeedsPre1981'))
+    await user.clear(vin)
+    expect(within(dialog).queryByRole('alert')).toBeNull()
+    await submit()
+    expect(await within(dialog).findByText(t('serviceOrder.vin.missing'))).toBeInTheDocument()
+    expect(within(dialog).queryByRole('alert')).toBeNull()
+    expect(backend.callsTo(/\/vin$/, 'POST')).toHaveLength(1)
+  })
+
   it('offers no «VIN eintragen» for a car that has its VIN', async () => {
     install(order({ vinMissing: false }))
     renderPage('?tab=overview')
@@ -277,6 +302,42 @@ describe('the VIN in «Fahrzeug ist da» (KAN-862 PR-3b)', () => {
     await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.arrival.submit') }))
 
     expect(await within(dialog).findByText(t('apiRefusal.reasons.service_order_vin_car_here'))).toBeInTheDocument()
+  })
+
+  it('says only what stands in the fields now: a refusal goes with the next text of the field, and with the next try (KAN-935)', async () => {
+    const backend = install(BEFORE_VIN, [{ method: 'POST', match: /\/arrival$/, handler: () => TOO_NEW_FOR_A_CHASSIS_NUMBER }])
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click((await orderHeader()).getByRole('button', { name: t('serviceOrder.arrival.title') }))
+    const dialog = await screen.findByRole('dialog')
+    const mileage = within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.arrival.mileage')) })
+    const vin = vinField(dialog, 'serviceOrder.vin.arrivalField')
+    const submit = () => user.click(within(dialog).getByRole('button', { name: t('serviceOrder.arrival.submit') }))
+    const refused = async (times: number) => {
+      await submit()
+      await waitFor(() => expect(backend.callsTo(/\/arrival$/, 'POST')).toHaveLength(times))
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(t('common.chassisNumberNeedsPre1981'))
+    }
+    await user.type(mileage, '51000')
+    await user.type(vin, 'WPRBTSTVEN')
+    await within(dialog).findByTestId('vin-other-orders')
+
+    await refused(1)
+    await user.clear(vin)
+    expect(within(dialog).queryByRole('alert')).toBeNull()
+    await user.type(vin, 'WVW-1')
+    await submit()
+    expect(await within(dialog).findByText(t('serviceOrder.vin.invalid'))).toBeInTheDocument()
+    expect(within(dialog).queryByRole('alert')).toBeNull()
+
+    // The mileage says what is wrong with it while it is typed.
+    await user.clear(vin)
+    await user.type(vin, 'WPRBTSTVEN')
+    await refused(2)
+    await user.type(mileage, '-')
+    expect(within(dialog).getByText(t('common.mileage.invalid'))).toBeInTheDocument()
+    expect(within(dialog).queryByRole('alert')).toBeNull()
   })
 
   it('asks no VIN for a car that has its VIN', async () => {

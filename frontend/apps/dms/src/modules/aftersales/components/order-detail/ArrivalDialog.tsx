@@ -57,6 +57,8 @@ export function ArrivalDialog({
   const mileageCheck = useMileageCheck(mileage, (text) => {
     setMileage(text)
     setMissing(false)
+    // The field says at once what is wrong with this text; the server's refusal was about the former one.
+    setError(null)
   }, last)
   const resetMileageCheck = mileageCheck.reset
 
@@ -75,6 +77,7 @@ export function ArrivalDialog({
   }, [opened, resetMileageCheck])
 
   const submit = async () => {
+    setError(null)
     // A mirror of the server's «a mileage is required»: said at the field, never a held-back button.
     if (mileageCheck.empty) {
       setMissing(true)
@@ -93,7 +96,6 @@ export function ArrivalDialog({
       if (others.ticked === null || others.shown === null) return // the car's other orders are not there yet: nothing is sent unseen
     }
     setSubmitting(true)
-    setError(null)
     try {
       const body: ArrivalCreate = { mileage: km }
       if (keyTag.trim()) body.keyTag = keyTag.trim()
@@ -162,6 +164,8 @@ export function ArrivalDialog({
           onChange={(e) => {
             setVin(e.currentTarget.value)
             setVinError(null)
+            // The server's refusal was about the VIN that stood here.
+            setError(null)
           }}
           maxLength={40}
           error={vinError ?? undefined}
