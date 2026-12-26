@@ -43,7 +43,7 @@ export function usePurchaseDraftSave(stockItemId: string, knownVersion: number) 
   const queryClient = useQueryClient()
   // The version a stale press was answered with: the next press sends it (and so keeps this form).
   const [answered, setAnswered] = useState<number | null>(null)
-  return async (draft: PurchaseDraftWrite): Promise<void> => {
+  const save = async (draft: PurchaseDraftWrite): Promise<void> => {
     try {
       const saved = await api.put<PurchaseDraftRead>(`/inventory/stock-items/${stockItemId}/purchase-draft`, draft, {
         'If-Match': String(answered ?? knownVersion),
@@ -57,6 +57,8 @@ export function usePurchaseDraftSave(stockItemId: string, knownVersion: number) 
       throw err
     }
   }
+  // Each opening starts from the draft it read: a version answered to an earlier opening is dropped.
+  return { save, reset: () => setAnswered(null) }
 }
 
 /**

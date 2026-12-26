@@ -30,7 +30,7 @@ const ITEM: StockItemRead = {
 }
 const STARTED = '2026-12-20T15:30:00Z'
 const DRAFT: PurchaseDraftRead = {
-  version: 3, startedAt: STARTED, startedBy: 'u-2', startedByLabel: 'Peter Keller', updatedAt: STARTED,
+  version: 3, startedAt: STARTED, startedBy: 'u-2', startedByLabel: 'Peter Keller', updatedAt: STARTED, updatedBy: 'u-2',
   supplierContactId: SUPPLIER.id, supplierLabel: 'Hans Muster', supplierIsVatRegistered: true,
   purchasePrice: '18500.00', additionalCosts: '450.00', purchaseDate: '2026-12-20', purchaseInvoiceRef: 'R-77',
   vin: 'WVWZZZ1KZAW0', odometerKm: 61000, keyCount: 1, tyres: 'summer_and_winter', takeOverCondition: 'Delle links',
@@ -107,11 +107,16 @@ function install(item: StockItemRead, opts: { draft?: PurchaseDraftRead | null; 
     { method: 'GET', match: /^\/sales\/contracts$/, handler: () => page },
   ]
   installFakeBackend(routes)
-  return { calls }
+  // A colleague's «Später weitermachen» on another screen: the car and the draft as they then read.
+  const colleagueSaves = () => {
+    draft = DRAFT
+    current = WITH_DRAFT
+  }
+  return { calls, colleagueSaves }
 }
 
 function renderPage() {
-  renderWithProviders(
+  return renderWithProviders(
     <Routes>
       <Route path="/stock/:id" element={<StockDetailPage />} />
     </Routes>,
@@ -243,6 +248,23 @@ describe('StockDetailPage — the purchase draft «Später weitermachen» (KAN-1
     await waitFor(() => expect(purchase()).toBeNull())
     expect(calls.map((c) => c.ifMatch)).toEqual(['3', '5'])
     expect(calls[1].body).toMatchObject({ purchaseInvoiceRef: 'R-78', purchasePrice: '18500', additionalCosts: '450' })
+  })
+
+  it('a colleague\'s draft read meanwhile neither closes the open purchase nor replaces what was typed', async () => {
+    const user = userEvent.setup()
+    const { calls, colleagueSaves } = install(ITEM)
+    const { queryClient } = renderPage()
+    await openFrom(user, 'stockDetail.purchase.recordButton')
+    fireEvent.change(textbox('stockDetail.purchase.fields.purchaseInvoiceRef'), { target: { value: 'R-90' } })
+
+    colleagueSaves()
+    await queryClient.refetchQueries({ queryKey: ['stock-item', ID], exact: true })
+    // The open point (behind the purchase) now names the colleague's draft; the purchase is untouched.
+    await waitFor(() => expect(queryClient.getQueryData<StockItemRead>(['stock-item', ID])?.purchaseDraft).not.toBeNull())
+    expect(purchase()).not.toBeNull()
+    expect(textbox('stockDetail.purchase.fields.purchaseInvoiceRef').value).toBe('R-90')
+    expect(screen.queryByText(t('stockDetail.purchase.draft.started', { name: 'Peter Keller', date: '20.12.2026' }))).toBeNull()
+    expect(calls).toHaveLength(0)
   })
 
   it('«Entwurf verwerfen» on the open point asks first, then removes the draft', async () => {

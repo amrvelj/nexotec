@@ -31,7 +31,7 @@ import { PublishingTab } from './PublishingTab'
 import { WagenbuchTab } from './WagenbuchTab'
 import { StockPresentMode } from './StockPresentMode'
 import { OffersContractsTab, toContactDealRows } from '../../../contact'
-import type { LedgerCategory, LedgerEntryPage, SalesContractRead, SalesOfferRead, StockItemRead } from '../../../../api/types'
+import type { LedgerCategory, LedgerEntryPage, PurchaseDraftRead, SalesContractRead, SalesOfferRead, StockItemRead } from '../../../../api/types'
 import { useAuth } from '../../../../auth/AuthContext'
 import { useCanWrite } from '../../../../auth/useCanWrite'
 import { useReadsScreen } from '../../../../auth/useReadsScreen'
@@ -196,6 +196,8 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
       // KAN-1265 PR 13b: the draft is read afresh for each opening (a colleague may have saved it), never
       // from an earlier one's cache: the purchase waits for that read and starts from it.
       queryClient.removeQueries({ queryKey: purchaseDraftKey(id), exact: true })
+      setOpenedOn(undefined)
+      saveDraft.reset()
     }
     setPurchaseOpen(true)
   }
@@ -208,6 +210,14 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   const draftVersion = draftQuery.data !== undefined ? (draftQuery.data?.version ?? 0) : (draftSummary?.version ?? 0)
   const saveDraft = usePurchaseDraftSave(id, draftVersion)
   const draftDiscard = usePurchaseDraftDiscard(id)
+  // What this opening started from, latched once read: the draft, or null for none. A later read of the car
+  // (a colleague's save, a refetch on focus) or of the draft (failed in the background) never unmounts the
+  // open purchase or replaces what was typed (ruling uu, ADR-401); undefined while still being read.
+  const [openedOn, setOpenedOn] = useState<PurchaseDraftRead | null | undefined>(undefined)
+  if (purchaseOpen && openedOn === undefined && itemQuery.data != null) {
+    if (draftSummary == null) setOpenedOn(null)
+    else if (draftQuery.isSuccess) setOpenedOn(draftQuery.data ?? null)
+  }
   const purchaseGone = itemQuery.data != null && (purchaseBooked(itemQuery.data) || itemQuery.data.leftStockAt != null)
   useEffect(() => {
     if (purchaseGone) setPurchaseOpen(false)
@@ -445,18 +455,18 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
       {/* KAN-1265 PR 10: the purchase in place, under the hero. Hidden, not unmounted, while
           presenting: what was typed survives the customer's view. */}
       {/* KAN-1265 PR 13b: a draft named by the car is read before the purchase opens on it. */}
-      {purchasing && draftSummary != null && draftQuery.isPending && (
+      {purchasing && openedOn === undefined && draftQuery.isPending && (
         <Group justify="center" p="lg" data-purchase-draft-loading="">
           <Loader size="sm" />
         </Group>
       )}
-      {purchasing && draftSummary != null && draftQuery.isError && (
+      {purchasing && openedOn === undefined && draftQuery.isError && (
         <Alert color="red">
           <Stack gap="xs" align="flex-start">
             <span>{t('stockDetail.purchase.draft.loadFailed')}</span>
             <Group gap="xs">
               <Button variant="default" size="xs" onClick={() => void draftQuery.refetch()}>
-                {t('stockDetail.purchase.inPlace.configuration.retry')}
+                {t('common.retry')}
               </Button>
               <Button variant="subtle" size="xs" onClick={() => setPurchaseOpen(false)}>
                 {t('common.cancel')}
@@ -465,7 +475,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
           </Stack>
         </Alert>
       )}
-      {purchasing && (draftSummary == null || draftQuery.isSuccess) && (
+      {purchasing && openedOn !== undefined && (
         <div hidden={presenting}>
           <CarPurchaseInPlace
             stockItemId={item.id}
@@ -488,9 +498,9 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
             used={item.condition === 'used'}
             tradeIn={isTradeInStockItem(item)}
             onSubmit={recordPurchase}
-            draft={draftSummary != null ? (draftQuery.data ?? null) : null}
-            onSaveDraft={saveDraft}
-            onDiscardDraft={() => draftDiscard.ask(draftVersion, () => setPurchaseOpen(false))}
+            draft={openedOn}
+            onSaveDraft={saveDraft.save}
+            onDiscardDraft={(close) => draftDiscard.ask(draftVersion, close)}
             locale={locale}
           />
         </div>

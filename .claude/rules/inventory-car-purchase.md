@@ -75,11 +75,12 @@ over its budget). The rest of the car page stays there; the booking itself is in
   deleted: its counter goes on, so a stale If-Match never matches the next draft. Exported; reconciled (a held one on a car
   bought or out of stock, its Betrieb, `started_by`, the supplier, actors). The stock read's `purchaseDraft` (version, who
   began it and when, the name as it stood: rr), not the group read.
-- **The draft on screen (KAN-1265 PR 13b; Anto, 26.12.2026, rulings ss, tt, uu):** «Später weitermachen» (left of «Abbrechen»)
-  saves the whole form — only on that press, never automatically (uu) — and closes; unchanged since it opened, it closes unsaved.
+- **The draft on screen (KAN-1265 PR 13b; Anto, 26.12.2026, rulings ss, tt, uu):** «Später weitermachen» (left of «Abbrechen»,
+  subtle as the offer's) saves the form, not «Konfiguration stimmt» (aa) — only on that press, never automatically (uu) — and closes;
+  unchanged since it opened, it closes unsaved; a refused date is focused first.
   A typed Typenschein-Nr. is saved to the configuration first, as at booking. A car whose read names `purchaseDraft` opens the
-  purchase on it, read afresh each opening (`usePurchaseDraft.tsx`), the form starting from its fields (its VIN kept over the
+  purchase on it, read afresh each opening and latched (a later read never unmounts it: `StockDetailContent`'s `openedOn`), the form starting from its fields (its VIN kept over the
   known one) and its header saying «Einkauf begonnen von {Name}, {Datum}.» with «Entwurf verwerfen»; leaving it unchanged asks
-  nothing. A stale save (a colleague's meanwhile) is said, and the next press sends the version answered. The open point says
+  nothing. A stale save (a colleague's meanwhile) is said; the next press replaces theirs (Anto, 26.12.2026, vv). The open point says
   the same line above «Einkauf weiter erfassen», with «Entwurf verwerfen» for a role that may book (tt); both ask «Einkaufsentwurf
   verwerfen?» first (the kit's `DiscardQuestion`). The row menu keeps «Einkauf erfassen».

@@ -172,6 +172,6 @@
     "stale": "Someone changed this draft meanwhile. Press «Continue later» again to replace it with your entries.",
     "saveFailed": "The draft could not be saved. Your entries are still here.",
     "discardFailed": "The draft could not be discarded.",
-    "loadFailed": "The purchase started could not be loaded."
+    "loadFailed": "The purchase in progress could not be loaded."
   }
 }

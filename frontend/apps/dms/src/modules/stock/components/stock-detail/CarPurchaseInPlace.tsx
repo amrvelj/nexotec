@@ -102,7 +102,8 @@ interface CarPurchaseInPlaceProps {
    * the purchase then closes. Absent: no draft is offered (a role that may not book never opens it). */
   onSaveDraft?: (draft: PurchaseDraftWrite) => Promise<void>
   /** «Entwurf verwerfen» in a resumed purchase (ruling tt): the page asks first and closes the purchase. */
-  onDiscardDraft?: () => void
+  /** «Entwurf verwerfen» in the resumed purchase: asks, discards, then calls `close` (the focus handed back). */
+  onDiscardDraft?: (close: () => void) => void
   /** The page's language, for the date the draft was begun. */
   locale?: string
 }
@@ -533,6 +534,8 @@ export function CarPurchaseInPlace({
   // role: the draft needs none (the booking gives it).
   const saveForLater = async () => {
     if (!onSaveDraft) return
+    // A date the kit could not read is said at its field, as at booking: never saved as empty unasked.
+    if (focusRefusedEntry(purchaseRef.current)) return
     if (!typed && !hasOpenEntry(purchaseRef.current)) {
       close()
       return
@@ -637,7 +640,7 @@ export function CarPurchaseInPlace({
             {draftStartedLine(t, draft, locale)}
           </Text>
           {onDiscardDraft && (
-            <Button variant="subtle" color="red" size="xs" onClick={onDiscardDraft} disabled={submitting}>
+            <Button variant="subtle" color="red" size="xs" onClick={() => onDiscardDraft(close)} disabled={submitting}>
               {t('stockDetail.purchase.draft.discard')}
             </Button>
           )}
@@ -796,7 +799,8 @@ export function CarPurchaseInPlace({
           // verwerfen?» when something was typed and leaves a draft already held as it was.
           <Group gap="xs">
             {onSaveDraft && (
-              <Button variant="default" onClick={() => void saveForLater()} disabled={submitting}>
+              // Drawn as the offer workspace draws its «Später weitermachen» (one process bar, ADR-378).
+              <Button variant="subtle" onClick={() => void saveForLater()} disabled={submitting}>
                 {t('stockDetail.purchase.draft.later')}
               </Button>
             )}
