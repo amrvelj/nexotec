@@ -111,7 +111,7 @@
     },
     "emptyFiltered": {
       "title": "Nessun risultato",
-      "description": "Nessuna registrazione corrisponde ai filtri.",
+      "description": "Nessun movimento corrisponde ai filtri.",
       "action": "Reimposta i filtri"
     }
   },

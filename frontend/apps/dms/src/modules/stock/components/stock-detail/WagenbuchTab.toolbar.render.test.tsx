@@ -94,6 +94,30 @@ describe('the Wagenbuch on the toolbar line (KAN-1207)', () => {
     expect(within(table()).queryByText(t('stockEnums.ledgerCategory.aufbereitung'))).toBeNull()
   })
 
+  it('«Betrag» is money: its editor takes francs in the kit\'s ChfInput (ui-formats.md)', async () => {
+    render()
+    await userEvent.click(screen.getByRole('button', { name: t('common.gridFilter.headingOpen', { column: t('stockDetail.wagenbuch.columns.amount') }) }))
+    const editor = await screen.findByRole('dialog')
+    const [input] = within(editor).getAllByRole('textbox')
+    await userEvent.type(input, '1250')
+    // The kit's ChfInput groups and prefixes as you type; a bare NumberInput would read «1'250».
+    expect(input).toHaveValue("CHF 1'250")
+  })
+
+  it('withheld amounts (KAN-872): no «Betrag» filter, and a link\'s «Betrag» predicate is dropped (ADR-102)', () => {
+    const filters = JSON.stringify([{ id: 'p', fieldId: 'amount', type: 'number', condition: 'atLeast', value: 0 }])
+    installFakeBackend([])
+    renderWithProviders(
+      <WagenbuchTab entries={ENTRIES.map((e) => ({ ...e, amount: null }))} locale="de-CH" onRecordCost={async () => {}} canRecordCost={false} />,
+      { route: `/stock/st-1?tab=wagenbuch&wagenbuchFilters=${encodeURIComponent(filters)}` },
+    )
+    expect(screen.queryByRole('button', { name: t('common.gridFilter.headingOpen', { column: t('stockDetail.wagenbuch.columns.amount') }) })).toBeNull()
+    expect(screen.getByRole('button', { name: t('common.gridFilter.headingOpen', { column: t('stockDetail.wagenbuch.columns.category') }) })).toBeInTheDocument()
+    // The predicate is neither applied nor shown: every entry stays, «Alle» is current.
+    expect(within(table()).getAllByRole('row')).toHaveLength(ENTRIES.length + 1)
+    expect(all()).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('a filter that leaves no entry says so; «Filter zurücksetzen» clears it', async () => {
     const filters = JSON.stringify([{ id: 'p', fieldId: 'category', type: 'select', condition: 'is', value: 'garantie' }])
     render(`/stock/st-1?tab=wagenbuch&wagenbuchFilters=${encodeURIComponent(filters)}`)

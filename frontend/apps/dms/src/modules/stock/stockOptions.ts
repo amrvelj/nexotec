@@ -34,11 +34,14 @@ const HAND_BOOKABLE_LEDGER_CATEGORIES: LedgerCategory[] = [
 ]
 
 /** Every category an entry may carry, in the bundles' order: costs, then revenues (KAN-1207: the Wagenbuch's
- * «Kategorie» filter offers them all, the automatic ones included). */
-export const LEDGER_CATEGORIES: LedgerCategory[] = [
-  'einstandspreis', 'landed_cost', 'aufbereitung', 'reparatur', 'gutachten', 'standkosten', 'werbung', 'garantie',
-  'abwertung', 'promotion', 'sonstige_kosten', 'verkaufserloes', 'kickback', 'zusatzerloes', 'foerderung', 'sonstige_ertraege',
-]
+ * «Kategorie» filter offers them all, the automatic ones included). A record over the schema's type, so a category
+ * the backend adds fails `tsc` until it is listed here. */
+const LEDGER_CATEGORY_SET: Record<LedgerCategory, true> = {
+  einstandspreis: true, landed_cost: true, aufbereitung: true, reparatur: true, gutachten: true, standkosten: true,
+  werbung: true, garantie: true, abwertung: true, promotion: true, sonstige_kosten: true, verkaufserloes: true,
+  kickback: true, zusatzerloes: true, foerderung: true, sonstige_ertraege: true,
+}
+export const LEDGER_CATEGORIES = Object.keys(LEDGER_CATEGORY_SET) as LedgerCategory[]
 
 export function translatedLedgerCategoryLabel(t: Translate, category: LedgerCategory): string {
   return t(`stockEnums.ledgerCategory.${category}`)

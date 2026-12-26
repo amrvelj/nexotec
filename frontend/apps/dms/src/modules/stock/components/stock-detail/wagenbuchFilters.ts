@@ -15,8 +15,10 @@ export function effectOnResult(entry: LedgerEntryRead): number {
 
 /** KAN-1207 (UIR-04): every column of the Wagenbuch filters (Anto, 2026-10-26), keyed by its column id, with only the
  * conditions `filterWagenbuch` applies — the date «ab» / «bis» a day (ADR-389), the category and the source as a choice
- * of what their cells show, the amount as the signed effect the cell shows, in francs. */
-export function buildWagenbuchFilterFields(t: Translate): FilterFieldDef[] {
+ * of what their cells show, the amount as the signed effect the cell shows, in francs (`ChfInput`, `ui-formats.md`).
+ * A reader whose amounts are withheld (KAN-872) is not offered «Betrag»: a withheld figure neither sorts nor filters
+ * (ADR-370), as on the server's grids; a stored «Betrag» predicate is then dropped (ADR-102). */
+export function buildWagenbuchFilterFields(t: Translate, { amountsShown = true }: { amountsShown?: boolean } = {}): FilterFieldDef[] {
   const label = (id: string) => t(`stockDetail.wagenbuch.columns.${id}`)
   return [
     { id: 'occurredAt', label: label('occurredAt'), type: 'date', conditions: ['onOrAfter', 'onOrBefore'] },
@@ -24,7 +26,9 @@ export function buildWagenbuchFilterFields(t: Translate): FilterFieldDef[] {
       id: 'category', label: label('category'), type: 'select', conditions: ['is', 'isNot'],
       options: LEDGER_CATEGORIES.map((value) => ({ value, label: translatedLedgerCategoryLabel(t, value) })),
     },
-    { id: 'amount', label: label('amount'), type: 'number', numberFormat: 'grouped', conditions: ['equals', 'atLeast', 'atMost'] },
+    ...(amountsShown
+      ? [{ id: 'amount', label: label('amount'), type: 'number', numberFormat: 'chf', conditions: ['equals', 'atLeast', 'atMost'] } satisfies FilterFieldDef]
+      : []),
     {
       id: 'source', label: label('source'), type: 'select', conditions: ['is', 'isNot'],
       options: [

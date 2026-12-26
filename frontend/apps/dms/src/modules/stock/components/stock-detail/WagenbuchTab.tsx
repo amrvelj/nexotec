@@ -145,7 +145,9 @@ export function WagenbuchTab({ entries, locale, onRecordCost, leftStockDate = nu
   )
 
   // KAN-1207: every column filters, in the browser as the entries sort (ADR-338); the filters are in the URL.
-  const filterFields = useMemo(() => buildWagenbuchFilterFields(t), [t])
+  // KAN-872 PR-3: a role reading Bestand «ohne Preise» gets the entries without their amounts (null): no «Betrag» filter.
+  const amountsShown = !entries.some((e) => e.amount == null)
+  const filterFields = useMemo(() => buildWagenbuchFilterFields(t, { amountsShown }), [t, amountsShown])
   const filtersParam = searchParams.get(WAGENBUCH_FILTERS_PARAM)
   // A predicate from the URL or a saved view that this grid does not apply is neither applied nor shown (ADR-102).
   const predicates = useMemo(() => offeredPredicates(parseFiltersParam(filtersParam), filterFields), [filtersParam, filterFields])
