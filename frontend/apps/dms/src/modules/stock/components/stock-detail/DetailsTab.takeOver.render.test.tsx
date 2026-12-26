@@ -1,16 +1,23 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MantineProvider } from '@mantine/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
+import { AuthProvider } from '../../../../auth/AuthContext'
+import { installFakeBackend } from '../../../../test/fakeBackend'
 import { testTheme } from '../../../../test/testTheme'
 import i18n from '../../../../i18n'
 import { TranslatedOverlayProvider } from '../../../../test/TranslatedOverlayProvider'
 import { DetailsTab } from './DetailsTab'
 import type { TakeOverPatch } from './TakeOverFactRows'
 import type { StockItemRead } from '../../../../api/types'
+
+// KAN-872: the tab asks the session whether the trade-in's valuation may be read.
+beforeEach(() => {
+  installFakeBackend([])
+})
 
 // KAN-1265 PR 12c (Anto, 25./26.12.2026, rulings dd, ll, mm): a bought car's «Einkauf» card shows the take-over
 // facts the booking recorded, each changed in place on its own; the «Kilometerstand» says, in amber, that the
@@ -40,16 +47,18 @@ function renderTab({
     <MemoryRouter>
       <MantineProvider theme={testTheme} env="test">
         <QueryClientProvider client={new QueryClient()}>
-          <TranslatedOverlayProvider>
-            <DetailsTab
-              item={item}
-              locale="de-CH"
-              onSaveField={vi.fn(async () => {})}
-              onSaveTakeOver={onSaveTakeOver ?? undefined}
-              onReload={vi.fn()}
-              canRecordPurchase={canRecordPurchase}
-            />
-          </TranslatedOverlayProvider>
+          <AuthProvider>
+            <TranslatedOverlayProvider>
+              <DetailsTab
+                item={item}
+                locale="de-CH"
+                onSaveField={vi.fn(async () => {})}
+                onSaveTakeOver={onSaveTakeOver ?? undefined}
+                onReload={vi.fn()}
+                canRecordPurchase={canRecordPurchase}
+              />
+            </TranslatedOverlayProvider>
+          </AuthProvider>
         </QueryClientProvider>
       </MantineProvider>
     </MemoryRouter>,
