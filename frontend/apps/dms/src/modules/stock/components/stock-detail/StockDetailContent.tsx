@@ -13,6 +13,7 @@ import { fetchEveryPage } from '../../../../api/fetchEveryPage'
 import { isRefused } from '../../../../shared/refusal'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { DetailsTab, type DetailsTabAction } from './DetailsTab'
+import type { TakeOverPatch } from './TakeOverFactRows'
 import { CarHero } from './CarHero'
 import { CarBadges } from './CarBadges'
 import { CarOpenPoints } from './CarOpenPoints'
@@ -132,6 +133,16 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
     const item = itemQuery.data
     if (!item) return
     const updated = await api.patch<StockItemRead>(`/inventory/stock-items/${id}`, patch, {
+      'If-Match': String(item.version),
+    })
+    stockItemWritten(queryClient, updated)
+  }
+
+  // KAN-1265 PR 12c (ruling ll): one take-over fact of a bought car, changed in its «Einkauf» card.
+  const saveTakeOver = async (patch: TakeOverPatch) => {
+    const item = itemQuery.data
+    if (!item) return
+    const updated = await api.patch<StockItemRead>(`/inventory/stock-items/${id}/take-over`, patch, {
       'If-Match': String(item.version),
     })
     stockItemWritten(queryClient, updated)
@@ -485,6 +496,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
             item={item}
             locale={locale}
             onSaveField={saveField}
+            onSaveTakeOver={saveTakeOver}
             onReload={reload}
             canEditStockItem={canWriteStockItems}
             canRecordPurchase={canBookPurchase}
