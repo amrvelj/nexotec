@@ -171,6 +171,7 @@ CHECKS = [
         source_model=MessageDelivery,
         source_row_id_column=MessageDelivery.id,
         source_fk_column=MessageDelivery.author_user_id,
+        nullable=True,  # «automatisch»: a message no user sent (KAN-1547)
     ),
     # KAN-795: the secure link an SMS or WhatsApp message carried names
     # platform's row (nothing purges a link). The delivery's `contact_id` is

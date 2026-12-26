@@ -52,10 +52,13 @@ export interface SalesDocumentsSectionProps {
 /**
  * KAN-217 PR-8: the delivery chip follows the providers' reports — «Gesendet»
  * until one arrives, then «Zugestellt», on WhatsApp «Gelesen» (Anto,
- * 2026-12-11, Q1 option 2), or «Nicht zugestellt».
+ * 2026-12-11, Q1 option 2), or «Nicht zugestellt». KAN-1547: «Ausgang
+ * unbekannt» when the provider did not answer the send — the message may have
+ * gone, and nothing sends it again by itself (ADR-458).
  */
 const DELIVERY_TONES: Record<string, BadgeTone> = {
   sent: 'informational',
+  unknown: 'warning',
   delivered: 'success',
   read: 'success',
   undelivered: 'destructive',
@@ -85,7 +88,7 @@ export function SalesDocumentsSection({
   // KAN-217 PR-6 — the one send dialog, for the version shown.
   const canSend = useCanWrite('contact_send_dialog')
   const [sendOpen, setSendOpen] = useState(false)
-  const [sendNotice, setSendNotice] = useState<{ tone: 'success' | 'failed'; text: string } | null>(null)
+  const [sendNotice, setSendNotice] = useState<{ tone: 'success' | 'unknown' | 'failed'; text: string } | null>(null)
 
   const blockedByContract = ownerType === 'offer' && liveContractNumber != null
   const blockedByCancellation = ownerType === 'offer' && offerCancelled && !blockedByContract
@@ -230,7 +233,7 @@ export function SalesDocumentsSection({
 
       {sendNotice && (
         <Alert
-          color={sendNotice.tone === 'success' ? 'green' : 'red'}
+          color={sendNotice.tone === 'success' ? 'green' : sendNotice.tone === 'unknown' ? 'yellow' : 'red'}
           py="xs"
           withCloseButton
           closeButtonLabel={t('common.dismiss')}
@@ -250,7 +253,9 @@ export function SalesDocumentsSection({
             setSendNotice(
               delivery.status === 'sent'
                 ? { tone: 'success', text: t('salesDocuments.send.success', { channel: t(`salesDocuments.send.channel.${delivery.channel}`) }) }
-                : { tone: 'failed', text: t('salesDocuments.send.failedResult') },
+                : delivery.status === 'unknown'
+                  ? { tone: 'unknown', text: t('salesDocuments.send.unknownResult') }
+                  : { tone: 'failed', text: t('salesDocuments.send.failedResult') },
             )
             void queryClient.invalidateQueries({ queryKey: ['sales-documents', ownerType, ownerId] })
           }}
