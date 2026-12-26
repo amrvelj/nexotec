@@ -1,6 +1,7 @@
 ---
 paths:
   - "app/inventory/services/stock_item.py"
+  - "app/inventory/services/stock_vin_correction.py"
   - "app/inventory/api/stock_items.py"
   - "app/inventory/reconciliation.py"
   - "app/vehicle/services/vin_correction.py"
