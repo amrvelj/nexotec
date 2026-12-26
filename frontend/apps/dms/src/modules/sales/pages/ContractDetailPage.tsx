@@ -54,7 +54,8 @@ import { VehicleChangedBanner } from '../components/deal-workspace/InventoryChan
 export function ContractDetailPage() {
   const { id } = useParams<{ id: string }>()
   if (!id) return null
-  return <ContractDetailContent contractId={id} />
+  // A contract shown before comes from the cache, without the loader: what was typed at one never goes to the next.
+  return <ContractDetailContent key={id} contractId={id} />
 }
 
 export interface ContractDetailContentProps {

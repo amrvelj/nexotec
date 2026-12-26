@@ -133,7 +133,7 @@ local path.
   seed exits 1 after the first manager and MFA steps have run (KAN-1061).
 - **A demo viewer** (a colleague, a reviewer — never a prospective customer
   or another third party while the identAPI test access is connected) is
-  invited by a manager from Dealer Administration › Users › «Benutzer
+  invited by a manager from Verwaltung › Betrieb › Benutzer › «Benutzer
   einladen», with the roles they need and no manager flag. They set their
   own password from the mail and must enrol a second factor before any
   screen opens. **Remove them** with the row menu's «Deaktivieren» on the

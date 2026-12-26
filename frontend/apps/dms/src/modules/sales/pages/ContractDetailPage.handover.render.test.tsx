@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { Route, Routes } from 'react-router-dom'
+import { Link, Route, Routes } from 'react-router-dom'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
+import { createQueryClient } from '../../../api/queryClient'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, status, type FakeRequest } from '../../../test/fakeBackend'
 import type { SalesContractHandoverRead, SalesContractRead } from '../../../api/types'
@@ -176,5 +177,48 @@ describe('ContractDetailPage — the region «Übergabe» (KAN-1375)', () => {
     expect(await within(region).findByText(i18n.t('contractDetail.handover.loadFailed'), {}, { timeout: 5000 })).toBeTruthy()
     expect(within(region).queryByText(i18n.t('contractDetail.handover.noDate'))).toBeNull()
     expect(within(region).queryByRole('button', { name: i18n.t('common.save') })).toBeNull()
+  })
+})
+
+// The app keeps a contract it has shown for a while, so the page goes from one contract to the next
+// without its loader: the search of the top bar, or the browser's «Zurück».
+describe('ContractDetailPage — from one signed contract to the next', () => {
+  it('leaves the day and the deposit typed at the one before behind', async () => {
+    const user = userEvent.setup()
+    const payable = { ...CONFIRMED, payable: '32000.00' }
+    installFakeBackend([
+      { match: /^\/sales\/contracts\/k1$/, handler: () => payable },
+      { match: /^\/sales\/contracts\/k2$/, handler: () => ({ ...payable, id: 'k2', contractNumber: 'C-000002' }) },
+      { match: /^\/sales\/contracts\/k[12]\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/contracts\/k[12]\/versions$/, handler: () => ({ items: [] }) },
+      { match: /^\/sales\/contracts\/k1\/handover$/, handler: () => ({ ...EMPTY, depositAgreed: false }) },
+      { match: /^\/sales\/contracts\/k2\/handover$/, handler: () => ({ ...EMPTY, contractId: 'k2', depositAgreed: false }) },
+    ])
+    renderWithProviders(
+      <>
+        <Link to="/sales/contracts/k1">first</Link>
+        <Link to="/sales/contracts/k2">second</Link>
+        <Routes>
+          <Route path="/sales/contracts/:id" element={<ContractDetailPage />} />
+        </Routes>
+      </>,
+      { route: '/sales/contracts/k1', queryClient: createQueryClient() },
+    )
+    const day = () => screen.findByLabelText(i18n.t('contractDetail.handover.date'))
+    const deposit = () => screen.findByLabelText(i18n.t('contractDetail.deposit.amount'))
+    const open = async (link: string, number: string) => {
+      await user.click(screen.getByRole('link', { name: link }))
+      expect((await screen.findAllByText(new RegExp(number))).length).toBeGreaterThan(0)
+    }
+
+    await open('second', 'C-000002')
+    await day()
+    await open('first', 'C-000001')
+    await user.type(await day(), '15.01.2031')
+    await user.type(await deposit(), '5000')
+    await open('second', 'C-000002')
+
+    expect(await day()).toHaveValue('')
+    expect(await deposit()).toHaveValue('')
   })
 })
