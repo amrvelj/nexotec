@@ -545,6 +545,8 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
           onRecordCost={recordCost}
           leftStockDate={leftStockDate}
           canRecordCost={canBookPurchase}
+          onRefresh={() => void ledgerQuery.refetch()}
+          refreshing={ledgerQuery.isRefetching}
         />
       )}
       {activeTab === 'evaluation' && !purchasing && (
