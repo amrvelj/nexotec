@@ -273,7 +273,9 @@
     "openInParts": "Ouvrir dans Pièces",
     "sectionLoadError": "Les données pièces du fournisseur n'ont pas pu être chargées.",
     "sectionLoadErrorHint": "Réessayez ou ouvrez le fournisseur sous Pièces › Fournisseurs.",
-    "allArticlesView": "Tous les articles"
+    "views": {
+      "all": "Tous"
+    }
   },
   "withoutOrder": {
     "title": "Pièces sans ordre",

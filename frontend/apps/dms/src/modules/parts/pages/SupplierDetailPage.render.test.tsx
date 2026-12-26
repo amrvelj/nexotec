@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import type { FilterPredicate } from '@nexotec/ui-kit'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { SavedViewUrlProbe, applySavedView, expectViewInUrl, seedSavedView } from '../../../test/savedViewUrl'
+import { SavedViewUrlProbe, expectViewInUrl, seedSavedView } from '../../../test/savedViewUrl'
 import { ALL_ENTITLEMENTS, installFakeBackend, status } from '../../../test/fakeBackend'
 import { SupplierDetailPage } from './SupplierDetailPage'
 import gridSchemas from '../../../api/gridSchemas.json'
@@ -54,7 +54,11 @@ function install(read: Record<string, unknown>, writable = ['parts_articles'], p
     {
       method: 'GET',
       match: ARTICLES,
-      handler: () => ({ items: [summary(), summary({ id: 'article-2', number: 'BB-V-1182', name: 'Bremsbeläge vorne' })], nextCursor: null, total: 2, totalIsEstimate: false }),
+      // A search narrows the read (the server's); the unnarrowed read holds both of his articles.
+      handler: (req) =>
+        req.params.get('q')
+          ? { items: [summary({ id: 'article-2', number: 'BB-V-1182', name: 'Bremsbeläge vorne' })], nextCursor: null, total: 1, totalIsEstimate: false }
+          : { items: [summary(), summary({ id: 'article-2', number: 'BB-V-1182', name: 'Bremsbeläge vorne' })], nextCursor: null, total: 2, totalIsEstimate: false },
     },
     {
       method: 'GET',
@@ -248,19 +252,20 @@ describe('the supplier (KAN-963, T15)', () => {
     expect(screen.queryByText(/CHF/)).toBeNull()
   })
 
-  it('«Artikel» has the Columns panel and the server\'s search, the search in the URL', async () => {
+  it('«Artikel» is on the toolbar line — «Ansicht» with the columns, the server\'s search, the search in the URL (KAN-1207)', async () => {
     const user = userEvent.setup()
     const backend = install(supplier())
     renderPage('/parts/suppliers/contact-9?tab=articles')
     await screen.findByText('Bremsbeläge vorne')
-    expect(screen.getByRole('button', { name: new RegExp(i18n.t('common.columnPanel.trigger')) })).toBeTruthy()
+    expect(screen.getByRole('button', { name: i18n.t('common.gridToolbar.view') })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: new RegExp(i18n.t('common.columnPanel.trigger')) })).toBeNull()
     await user.type(screen.getByPlaceholderText(t('parts.articles.searchPlaceholder')), 'brems')
     await waitFor(() => expect(backend.callsTo(ARTICLES, 'GET').some((call) => call.params.get('q') === 'brems')).toBe(true))
     expect(backend.callsTo(ARTICLES, 'GET').filter((call) => call.params.get('q') === 'brems').every((call) => call.params.get('supplierContactId') === 'contact-9')).toBe(true)
     await waitFor(() => expect(screen.getByTestId('where').textContent).toContain('articlesQ=brems'))
   })
 
-  it('«Artikel» sends T2\'s filters from the URL and offers them in the one control (KAN-1070)', async () => {
+  it('«Artikel» sends T2\'s filters from the URL; «Filter» counts them, «Alle» is no longer current (KAN-1070, KAN-1207)', async () => {
     const backend = install(supplier())
     const filters = encodeURIComponent(JSON.stringify([{ id: 'f1', fieldId: 'name', type: 'text', condition: 'contains', value: 'brems' }]))
     renderPage(`/parts/suppliers/contact-9?tab=articles&articlesFilters=${filters}`)
@@ -270,8 +275,21 @@ describe('the supplier (KAN-963, T15)', () => {
     )
     const filtered = backend.callsTo(ARTICLES, 'GET').filter((call) => call.params.getAll('filter').length > 0)
     expect(filtered.every((call) => call.params.get('supplierContactId') === 'contact-9')).toBe(true)
-    // The one control, named after the current view (ADR-058).
-    expect(screen.getByRole('button', { name: new RegExp(t('parts.supplier.allArticlesView')) })).toBeTruthy()
+    expect(screen.getByRole('button', { name: t('common.gridToolbar.filterWithCount', { count: 1 }) })).toBeTruthy()
+    expect(document.querySelector('[data-view-tab="all"]')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('«Alle» counts his articles, whatever the search: the count of the last unnarrowed read stays (KAN-1207)', async () => {
+    const user = userEvent.setup()
+    install(supplier())
+    renderPage('/parts/suppliers/contact-9?tab=articles')
+    await screen.findByText('Bremsbeläge vorne')
+    const all = () => document.querySelector('[data-view-tab="all"]')
+    await waitFor(() => expect(all()).toHaveAttribute('aria-label', t('common.gridToolbar.viewWithCount', { label: t('parts.supplier.views.all'), shown: '2' })))
+    await user.type(screen.getByPlaceholderText(t('parts.articles.searchPlaceholder')), 'brems')
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toContain('articlesQ=brems'))
+    await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(2))
+    expect(all()).toHaveAttribute('aria-label', t('common.gridToolbar.viewWithCount', { label: t('parts.supplier.views.all'), shown: '2' }))
   })
 
   it('«Artikel» neither sends nor shows a filter the schema does not offer (ADR-102)', async () => {
@@ -305,7 +323,8 @@ describe('the supplier’s articles — applying a saved view (KAN-1107)', () =>
       { route: '/parts/suppliers/contact-9?tab=articles&articlesSort=number:asc' },
     )
 
-    await applySavedView(userEvent.setup(), t('parts.supplier.allArticlesView'), 'Seine Lagerartikel')
+    // An own view is a tab on the toolbar line (KAN-1284): a click applies it.
+    await userEvent.setup().click(await screen.findByRole('button', { name: /^Seine Lagerartikel/ }))
     await expectViewInUrl('name:desc', [predicate], { sort: 'articlesSort', filters: 'articlesFilters' })
   })
 })

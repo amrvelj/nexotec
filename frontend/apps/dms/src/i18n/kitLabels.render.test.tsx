@@ -118,38 +118,28 @@ describe('kit components speak the UI language on the app\'s screens (KAN-364)',
     expect(englishOnScreen()).toEqual([])
   })
 
-  // KAN-1205/KAN-1207: on a supplier's articles tab, which keeps the old views-and-filters control until
-  // the record-tab grids' UIR-04 PR (every list page before it is on the toolbar line).
-  it('French UI: a supplier\'s articles tab\'s views-and-filters panel and its filter builder show their labels in French', async () => {
+  // KAN-1207: a supplier's articles tab, the last grid that kept the old views-and-filters control, is on the
+  // toolbar line: its tab, «Filtre», the one filter editor, the chip and «Affichage» in French.
+  it('French UI: a supplier\'s articles tab on the toolbar line, its filter and its editor show their labels in French', async () => {
     await i18n.changeLanguage('fr')
     const user = userEvent.setup()
     installFakeBackend([{ method: 'GET', match: ARTICLES_PATH, handler: () => SUPPLIER_ARTICLES }])
     renderWithProviders(<SupplierArticlesGrid contactId="contact-9" />, { route: '/parts/suppliers/contact-9?tab=articles' })
     await screen.findByText('OL-5W30-LL')
 
-    await user.click(screen.getByRole('button', { name: /Tous les articles/ }))
-    expect(await screen.findByText('Vues')).toBeInTheDocument()
-    expect(screen.getByText('Gérer les filtres')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Enregistrer la vue actuelle sous…' })).toBeInTheDocument()
-
+    expect(document.querySelector('[data-view-tab="all"]')?.textContent).toMatch(/^Tous/)
+    expect(screen.getByRole('button', { name: /Enregistrer la vue/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Actualiser' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Modifier la densité des lignes' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Enregistrer la vue actuelle sous…' }))
-    expect(screen.getByRole('button', { name: 'Enregistrer la vue' })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Nouveau filtre…' }))
-    await user.selectOptions(screen.getAllByRole('combobox')[0], 'kind')
-    expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Annuler' })).toBeInTheDocument()
-    expect(screen.getAllByRole('option', { name: 'est' }).length).toBeGreaterThan(0)
-    // KAN-476: «n'est pas», where the endpoint applies it, is named in French.
-    expect(screen.getAllByRole('option', { name: "n'est pas" }).length).toBeGreaterThan(0)
-    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
-    expect(await screen.findByRole('button', { name: 'Modifier le filtre' })).toBeInTheDocument()
-    // KAN-415: the saved filter is French text, not "… is …".
-    expect(screen.getByText(/^Type : /)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Supprimer le filtre' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Réinitialiser' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Filtre' }))
+    const fields = await screen.findByRole('group', { name: 'Filtrer par' })
+    await user.click(within(fields).getAllByRole('button')[0])
+    const editor = await screen.findByRole('dialog')
+    expect(within(editor).getByRole('button', { name: 'Fermer' })).toBeInTheDocument()
+
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: 'Affichage' }))
+    expect(await screen.findByRole('group', { name: 'Hauteur des lignes' })).toBeInTheDocument()
 
     expect(englishOnScreen()).toEqual([])
   })

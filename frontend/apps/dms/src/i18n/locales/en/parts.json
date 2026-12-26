@@ -272,7 +272,9 @@
     "openInParts": "Open in Parts",
     "sectionLoadError": "The supplier's parts data could not be loaded.",
     "sectionLoadErrorHint": "Try again, or open the supplier under Parts › Suppliers.",
-    "allArticlesView": "All articles"
+    "views": {
+      "all": "All"
+    }
   },
   "withoutOrder": {
     "title": "Parts without an order",

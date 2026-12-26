@@ -18,6 +18,11 @@ import ts from 'typescript'
 // `useMemo(() => …)`. The compiler parses the file, so comments, scopes and
 // other kinds of binding (`let`, destructuring, parameters) are seen as they
 // are.
+//
+// KAN-1207 (UIR-04): the column choice moved from the Columns panel into the
+// toolbar line's «Ansicht» (`GridToolbar`'s `columns={{ registry, layout, … }}`).
+// A file that hands the toolbar a column choice is held to the same rule: its
+// `layout` and every DataGrid's `columnLayout` resolve to that fallback.
 
 const SRC_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SKIP_DIR_NAMES = new Set(['node_modules', 'dist', 'build', '.git'])
@@ -68,14 +73,34 @@ function isDefaultFallback(initializer: ts.Expression): boolean {
 function fallsBackToDefault(expression: ts.Expression, checker: ts.TypeChecker): boolean {
   const value = unwrap(expression)
   if (!ts.isIdentifier(value)) return false
-  const declaration = checker.getSymbolAtLocation(value)?.valueDeclaration
+  return declaredAsFallback(checker.getSymbolAtLocation(value)?.valueDeclaration)
+}
+
+/** A `const` whose value is `… ?? defaultColumnLayout(…)`. */
+function declaredAsFallback(declaration: ts.Declaration | undefined): boolean {
   if (!declaration || !ts.isVariableDeclaration(declaration) || !ts.isIdentifier(declaration.name)) return false
   const isConst = (ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const) !== 0
   return isConst && declaration.initializer !== undefined && isDefaultFallback(declaration.initializer)
 }
 
+/** A file may render a column choice: the Columns panel, or the toolbar line handed `columns={{ … }}`. The parse
+ * decides; a toolbar without a column choice adds no problem. */
+const COLUMN_CHOICE = /<ColumnConfigPanel\b|<GridToolbar\b[\s\S]*?\bcolumns=\{\{/
+
+/** The `layout` property of `GridToolbar`'s `columns={{ … }}` object, as an expression. */
+function toolbarLayout(node: ts.JsxSelfClosingElement | ts.JsxOpeningElement): { found: boolean; expression?: ts.Expression; shorthand?: ts.ShorthandPropertyAssignment } {
+  const attribute = node.attributes.properties.find((p): p is ts.JsxAttribute => ts.isJsxAttribute(p) && p.name.getText() === 'columns')
+  const value = attribute?.initializer && ts.isJsxExpression(attribute.initializer) ? attribute.initializer.expression : undefined
+  if (!value || !ts.isObjectLiteralExpression(unwrap(value))) return { found: false }
+  for (const property of (unwrap(value) as ts.ObjectLiteralExpression).properties) {
+    if (ts.isPropertyAssignment(property) && property.name.getText() === 'layout') return { found: true, expression: property.initializer }
+    if (ts.isShorthandPropertyAssignment(property) && property.name.getText() === 'layout') return { found: true, expression: property.name, shorthand: property }
+  }
+  return { found: true }
+}
+
 function problems(text: string, fileName = 'probe.tsx'): string[] {
-  if (!/<ColumnConfigPanel\b/.test(text)) return []
+  if (!COLUMN_CHOICE.test(text)) return []
   const { file, checker } = checkerFor(fileName, text)
   const wanted: Record<string, string> = { ColumnConfigPanel: 'layout', DataGrid: 'columnLayout' }
   const seen: Record<string, number> = { ColumnConfigPanel: 0, DataGrid: 0 }
@@ -84,6 +109,17 @@ function problems(text: string, fileName = 'probe.tsx'): string[] {
   const visit = (node: ts.Node) => {
     if (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) {
       const tag = node.tagName.getText()
+      if (tag === 'GridToolbar') {
+        const { found, expression, shorthand } = toolbarLayout(node)
+        const line = file.getLineAndCharacterOfPosition(node.getStart()).line + 1
+        // `{ layout }` names the variable through the shorthand's value symbol, not the property's.
+        const resolves = shorthand
+          ? declaredAsFallback(checker.getShorthandAssignmentValueSymbol(shorthand)?.valueDeclaration)
+          : expression !== undefined && fallsBackToDefault(expression, checker)
+        if (found && !expression) out.push(`${line}: <GridToolbar> columns={{…}} gets no layout`)
+        else if (found && expression && !resolves)
+          out.push(`${line}: <GridToolbar> columns.layout={${expression.getText()}} does not resolve to a const … ?? defaultColumnLayout(…)`)
+      }
       const prop = wanted[tag]
       if (prop) {
         seen[tag] += 1
@@ -101,18 +137,18 @@ function problems(text: string, fileName = 'probe.tsx'): string[] {
     ts.forEachChild(node, visit)
   }
   visit(file)
-  if (seen.DataGrid === 0) out.push('renders ColumnConfigPanel but no DataGrid')
+  if (seen.DataGrid === 0) out.push('renders a column choice but no DataGrid')
   return out
 }
 
 describe('a grid with a Columns panel shows its default subset to a user with no saved layout (KAN-361)', () => {
-  it('every file in apps/dms/src that renders ColumnConfigPanel gives it and DataGrid the defaultColumnLayout fallback', () => {
+  it('every file in apps/dms/src that renders a column choice gives it and DataGrid the defaultColumnLayout fallback', () => {
     const files = collectFiles(SRC_ROOT)
-    const withPanel = files.filter((file) => /<ColumnConfigPanel\b/.test(readFileSync(file, 'utf-8')))
-    // An empty walk would pass vacuously: the grid still with a panel today (a supplier's articles)
-    // (KAN-1207 moves each list's column choice to GridToolbar's «Ansicht»; the
-    // floor falls with each one until the panel leaves the kit).
-    expect(withPanel.length).toBeGreaterThanOrEqual(1)
+    const withPanel = files.filter((file) => COLUMN_CHOICE.test(readFileSync(file, 'utf-8')))
+    // An empty walk would pass vacuously. KAN-1207 moved every list's column choice into the toolbar line's
+    // «Ansicht»: the Stock list, Contacts, Sales, the vehicle register, the parts lists and the Verwaltung lists
+    // among them — well over twenty files.
+    expect(withPanel.length).toBeGreaterThanOrEqual(20)
 
     const offenders = withPanel.flatMap((file) =>
       problems(readFileSync(file, 'utf-8'), file).map((problem) => `${file.slice(SRC_ROOT.length + 1)}:${problem}`)
@@ -156,6 +192,19 @@ describe('a grid with a Columns panel shows its default subset to a user with no
     // No layout on the grid at all, or no grid.
     expect(problems(`export function G() {\n${memo}  return (<>${panel('columnLayout')}<DataGrid rows={rows} /></>)\n}\n`)).toHaveLength(1)
     expect(problems(`export function G() {\n${memo}  return ${panel('columnLayout')}\n}\n`)).toHaveLength(1)
+    // KAN-1207: the toolbar line's column choice is held to the same rule.
+    const toolbar = (layout: string) => `<GridToolbar views={v} columns={{ registry: r, layout: ${layout}, onLayoutChange: f }} labels={l} />`
+    const withToolbar = (body: string, toolbarLayoutText: string, gridLayout: string) =>
+      `export function G() {\n${body}  return (<>${toolbar(toolbarLayoutText)}${grid(gridLayout)}</>)\n}\n`
+    expect(problems(withToolbar(memo, 'columnLayout', 'columnLayout'))).toEqual([])
+    expect(problems(withToolbar(memo, 'gridPrefs.columnLayout', 'columnLayout'))).toHaveLength(1)
+    expect(problems(withToolbar(memo, 'columnLayout', 'gridPrefs.columnLayout ?? undefined'))).toHaveLength(1)
+    expect(problems(withToolbar('const columnLayout = gridPrefs.columnLayout ?? undefined\n', 'columnLayout', 'columnLayout'))).toHaveLength(2)
+    // The shorthand `layout` names a const of its own.
+    expect(problems(`export function G() {\nconst layout = useMemo(() => p ?? defaultColumnLayout(r), [x])\n  return (<><GridToolbar columns={{ registry: r, layout }} />${grid('layout')}</>)\n}\n`)).toEqual([])
+    expect(problems(`export function G() {\n${memo}  return (<><GridToolbar columns={{ registry: r }} />${grid('columnLayout')}</>)\n}\n`)).toHaveLength(1)
+    // A toolbar without a column choice is not this rule's business.
+    expect(problems('export const G = () => <><GridToolbar views={v} /><DataGrid columnLayout={gridPrefs.columnLayout ?? undefined} /></>')).toEqual([])
     // A file without a Columns panel is not this rule's business.
     expect(problems('export const G = () => <DataGrid columnLayout={gridPrefs.columnLayout ?? undefined} />')).toEqual([])
   })

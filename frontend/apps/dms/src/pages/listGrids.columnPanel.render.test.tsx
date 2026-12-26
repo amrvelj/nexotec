@@ -158,9 +158,9 @@ describe('Grids with no saved layout show their default subset (KAN-361)', () =>
 })
 
 describe('The Columns panel speaks the UI language (KAN-362)', () => {
-  // On a supplier's articles tab, which keeps the old action bar's «Colonnes» until the record-tab grids'
-  // UIR-04 PR (the lists on the toolbar line have their chooser in «Affichage», French in kitLabels.render.test.tsx).
-  it('French UI: trigger, search, reset, pin and move controls are French', async () => {
+  // KAN-1207: the last grid with the old action bar's «Colonnes», a supplier's articles tab, is on the toolbar line
+  // too; its column chooser is the same one, inside «Affichage».
+  it('French UI: «Affichage», search, reset, pin and move controls are French', async () => {
     await i18n.changeLanguage('fr')
     const user = userEvent.setup()
     installFakeBackend([{ method: 'GET', match: ARTICLES_PATH, handler: () => SUPPLIER_ARTICLES }])
@@ -168,8 +168,8 @@ describe('The Columns panel speaks the UI language (KAN-362)', () => {
     await screen.findByText('OL-5W30-LL')
 
     // Hardcoded expectations, not i18n.t(): a key missing on both sides must fail here.
-    expect(screen.queryByRole('button', { name: 'Columns' })).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Colonnes' }))
+    expect(screen.queryByRole('button', { name: /^(Columns|View)$/ })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Affichage' }))
     expect(screen.getByPlaceholderText('Rechercher une colonne…')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Rétablir par défaut/ })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Épingler la colonne' }).length).toBeGreaterThan(0)
