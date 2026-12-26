@@ -9,7 +9,7 @@ import uuid
 import pytest
 from sqlalchemy import update
 
-from app.contact.models.contact import Contact
+from app.contact.models.contact import Contact, ContactAddress
 from app.core.auth import AccessRole
 from app.core.base import utcnow
 from tests.contact.test_contact import (
@@ -61,6 +61,8 @@ def register(client) -> str:
     _person(client, dealer_id, "Vreni", "Good", "Bad Ragaz")
     _person(client, dealer_id, "Ohne", "Adresse")
     _company(client, dealer_id, "Muster Garage AG", "Winterthur")
+    _company(client, dealer_id, "Müller, Söhne & Co", "Biel/Bienne")
+    _company(client, dealer_id, "Huber,Partner AG", "Wil, SG")
     return dealer_id
 
 
@@ -83,6 +85,13 @@ def register(client) -> str:
         ("Bad Ragaz", {"Vreni Good"}),
         ("Good Bad Ragaz", {"Vreni Good"}),
         ("Bad Ragaz Good", {"Vreni Good"}),
+        # A comma counts neither in what is typed nor in what is stored.
+        ("Müller, Söhne & Co Biel", {"Müller, Söhne & Co"}),
+        ("Biel Müller, Söhne & Co", {"Müller, Söhne & Co"}),
+        ("Müller, Söhne & Co, Biel/Bienne", {"Müller, Söhne & Co"}),
+        ("Müller Söhne Biel", {"Müller, Söhne & Co"}),
+        ("Huber,Partner AG Wil, SG", {"Huber,Partner AG"}),
+        ("Wil, SG", {"Huber,Partner AG"}),
         # Both parts must be the same contact's.
         ("Huber Chur", set()),
         ("Meier Bern", set()),
@@ -125,6 +134,45 @@ def test_the_town_searched_is_the_one_the_column_ort_shows(client, db_session):
     assert finding() == shown() == {"Thun"}
     change("Thun", {"doNotUse": True, "doNotUseReason": "Post kommt zurück"})
     assert finding() == shown() == {"Biel"}
+    # An older row with no primary flagged: the oldest usable address is the one shown.
+    assert client.post(addresses, json=_address("Aarau"), headers=manager).status_code == 201
+    db_session.execute(update(ContactAddress).where(ContactAddress.contact_id == uuid.UUID(moved["id"])).values(is_primary=False))
+    db_session.commit()
+    assert finding() == shown() == {"Biel"}
+
+
+def test_a_short_list_names_who_is_called_so_before_who_lives_there(client):
+    """⌘K and the pickers show the first 5 to 10 hits and name no sort: residents changed later never push
+    a name hit out. A sort the request names is kept as it is."""
+
+    dealer_id = _create_dealer(client)
+    zora = _person(client, dealer_id, "Zora", "Frick", "Chur")["id"]
+    _person(client, dealer_id, "Max", "Frick", "Chur")
+    residents = [_person(client, dealer_id, f"Resident {n}", "Aebi", "Frick")["id"] for n in range(6)]
+
+    short = _get(client, dealer_id, "/v1/contacts", q="Frick", limit=5)
+    assert [c["lastName"] for c in short] == ["Frick", "Frick", "Aebi", "Aebi", "Aebi"]
+    assert [c["id"] for c in short[1:]] == [zora, *residents[:2:-1]]
+    sorted_by_change = _get(client, dealer_id, "/v1/contacts", q="Frick", limit=5, sort="updatedAt:desc")
+    assert [c["id"] for c in sorted_by_change] == residents[:0:-1]
+
+
+@pytest.mark.parametrize("limit", [1, 3])
+def test_the_ranked_hits_page_without_a_gap_or_a_repeat(client, limit):
+    dealer_id = _create_dealer(client)
+    named = [_person(client, dealer_id, "Zora", "Frick", "Chur")["id"] for _ in range(2)]
+    residents = [_person(client, dealer_id, "Rita", "Aebi", "Frick")["id"] for _ in range(3)]
+    headers = _bearer(_token(AccessRole.SALES, tenant_id=uuid.UUID(dealer_id)))
+    seen: list[str] = []
+    cursor: dict[str, str] = {}
+    while True:
+        page = client.get("/v1/contacts", params={"q": "Frick", "limit": limit, **cursor}, headers=headers)
+        assert page.status_code == 200, page.text
+        seen += [c["id"] for c in page.json()["items"]]
+        if page.json()["nextCursor"] is None:
+            break
+        cursor = {"cursor": page.json()["nextCursor"]}
+    assert seen == [*named[::-1], *residents[::-1]]
 
 
 @pytest.mark.parametrize("typed", ["Winterthur", "Meier Winterthur", "Winterthur Meier"])

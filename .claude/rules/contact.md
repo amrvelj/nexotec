@@ -65,7 +65,8 @@ sales files belong to other rules. Last verified against main@e3ef324 (2026-12-2
   for 7 days (`app/core/reconciliation_gauges.py`, KAN-1163).
 - **The search box also reads the town** (KAN-1676): `GET /contacts?q=`, so ⌘K and the pickers too, finds a contact by the
   locality its column «Ort» shows (the usable domicile address, never the frozen mirror), and by name and town in either
-  order. The duplicate check never does: it would report everybody from one town.
+  order. The duplicate check never does: it would report everybody from one town. A request that names no `sort` (⌘K, the
+  pickers) gets the hits by town last, or a town's residents would push out who is called like it.
 - Sharing a contact between sister dealerships shares it between separate legal entities. The
   evidence record exists (`LegalBasis`, ADR-030, append-only; `enable_group_read` refuses without
   one); whether a real group may share data is the open legal question — raise it, never decide it.
