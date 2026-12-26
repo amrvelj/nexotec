@@ -35,6 +35,7 @@ def upgrade() -> None:
             comment="Owned by the platform context (Dealership.id). No DB-level FK.",
         ),
         sa.Column("stock_item_id", app.core.types.GUID(), nullable=False),
+        sa.Column("removed_at", app.core.types.UTCDateTime(timezone=True), nullable=True),
         sa.Column("started_at", app.core.types.UTCDateTime(timezone=True), nullable=False),
         sa.Column(
             "started_by",

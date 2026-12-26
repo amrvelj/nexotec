@@ -28,6 +28,7 @@ from sqlalchemy import select
 from app.core.auth import AccessRole, create_access_token
 from app.inventory.models.stock_item import StockItem, StockItemCondition
 from app.inventory.models.stock_item_publishing import StockItemMedia
+from app.inventory.models.stock_item_purchase_draft import StockItemPurchaseDraft
 from app.inventory.schemas.stock_item import StockItemCreate
 from app.main import app
 from app.platform.organisation.models.dealership import DealerGroup, Dealership, FranchiseType
@@ -98,6 +99,9 @@ _CASES: dict[tuple[str, str], Callable[[dict], dict | None]] = {
     ("POST", "/v1/inventory/stock-items/{stock_item_id}/purchase/storno"): lambda ids: {"reason": "Fehlbuchung"},
     ("PATCH", "/v1/inventory/stock-items/{stock_item_id}/order"): lambda ids: {"orderDate": "2026-11-03"},
     ("PATCH", "/v1/inventory/stock-items/{stock_item_id}/take-over"): lambda ids: {"keyCount": 1},
+    # KAN-1265 PR 13a: a sister Betrieb's writer neither starts nor discards the car's purchase draft.
+    ("PUT", "/v1/inventory/stock-items/{stock_item_id}/purchase-draft"): lambda ids: {"keyCount": 1},
+    ("DELETE", "/v1/inventory/stock-items/{stock_item_id}/purchase-draft"): lambda ids: None,
     ("PATCH", "/v1/inventory/stock-items/{stock_item_id}/purchase/notional-input-tax"): lambda ids: {
         "applicable": False,
         "reason": "Händler ist Margenbesteuerer",
@@ -236,3 +240,4 @@ def test_a_sister_betriebs_write_to_the_home_betriebs_records_is_404_everywhere(
     assert after.reservation_state.value == "reserved"
     media_after = list(db_session.scalars(select(StockItemMedia.id).where(StockItemMedia.stock_item_id == item.id)))
     assert media_after == media_before
+    assert db_session.scalar(select(StockItemPurchaseDraft.id).where(StockItemPurchaseDraft.stock_item_id == item.id)) is None

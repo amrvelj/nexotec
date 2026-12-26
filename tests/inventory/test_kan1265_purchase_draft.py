@@ -7,6 +7,7 @@ Over HTTP, on Postgres.
   car's version never moves; a save that changes nothing steps nothing; a half-typed VIN is kept.
 - Only a car not yet bought takes one; the booking removes it in its transaction, a refused booking keeps it (pp).
 - `DELETE` («Entwurf verwerfen») is the one trace in the «Verlauf» (qq); a save leaves none.
+- A removed draft's row keeps the car's counter (ADR-456): a stale `If-Match` never matches the next draft.
 - The stock read names who began it and when (rr), on the list too.
 """
 
@@ -247,8 +248,73 @@ def test_discarding_is_the_one_trace_in_the_verlauf_and_a_save_leaves_none(clien
     assert _read(client, headers, item_id)["purchaseDraft"] is None
     again = _discard(client, headers, item_id, version=3)
     assert again.status_code == 404
-    # A new draft starts afresh.
-    assert _save(client, headers, item_id, {}, version=0).json()["version"] == 1
+    # A new draft starts empty, by whoever begins it, its version counting on past the discarded one's.
+    anna = _headers(engine, betrieb, user_id=_user(engine, betrieb, "Anna", "Meier"))
+    fresh = _save(client, anna, item_id, {}, version=0)
+    assert fresh.status_code == 200, fresh.text
+    assert (fresh.json()["version"], fresh.json()["keyCount"], fresh.json()["startedByLabel"]) == (5, None, "Anna Meier")
+
+
+def test_a_stale_if_match_from_a_removed_draft_never_matches_the_next_one(client, engine):
+    """ADR-456: were the next draft to restart at version 1, a colleague still holding the discarded
+    draft's version 1 would overwrite it whole, or discard it — the lost update If-Match prevents."""
+
+    betrieb = _garage(client, engine)
+    headers = _headers(engine, betrieb)
+    item_id = _car(engine, betrieb, actor_id=None)
+    stale = _save(client, headers, item_id, {"keyCount": 1}, version=0).json()["version"]
+    assert _discard(client, headers, item_id, version=stale).status_code == 204
+    current = _save(client, headers, item_id, {"keyCount": 2, "odometerKm": 61_000}, version=0).json()
+
+    assert current["version"] != stale
+    overwrite = _save(client, headers, item_id, {"keyCount": 9}, version=stale)
+    assert overwrite.status_code == 409, overwrite.text
+    assert _discard(client, headers, item_id, version=stale).status_code == 409
+    kept = client.get(_url(item_id), headers=headers).json()
+    assert (kept["version"], kept["keyCount"], kept["odometerKm"]) == (current["version"], 2, 61_000)
+
+    # The same after a booking and its storno: the booking's removal steps the counter too.
+    assert _book(client, engine, headers, betrieb, item_id).status_code == 200
+    _storno(engine, item_id, actor_id=None)
+    assert _save(client, headers, item_id, {"keyCount": 1}, version=current["version"]).status_code == 409
+    after_storno = _save(client, headers, item_id, {"keyCount": 1}, version=0)
+    assert after_storno.status_code == 200 and after_storno.json()["version"] > current["version"] + 1
+
+
+def test_leaving_stock_removes_a_draft_left_on_the_car(client, engine):
+    """pp's backstop: the invoice that takes the car out of stock removes a draft a write slipped onto it."""
+
+    from app.core.base import utcnow
+    from app.inventory.models.stock_item_purchase_draft import StockItemPurchaseDraft
+    from app.inventory.services.invoicing_gate import apply_finance_invoice_issued
+
+    betrieb = _garage(client, engine)
+    headers = _headers(engine, betrieb)
+    item_id = _car(engine, betrieb, actor_id=None)
+    assert _save(client, headers, item_id, {"keyCount": 2, "purchasePrice": "18000.00"}, version=0).status_code == 200
+    assert _book(client, engine, headers, betrieb, item_id).status_code == 200
+
+    def slip_a_draft_back(session):
+        draft = session.query(StockItemPurchaseDraft).filter_by(stock_item_id=item_id).one()
+        draft.removed_at, draft.key_count = None, 2
+        session.commit()
+
+    def invoice(session):
+        apply_finance_invoice_issued(session, tenant_id=uuid.UUID(betrieb), stock_item_id=item_id, invoice_ref="R-1")
+        session.commit()
+
+    _in_session(engine, slip_a_draft_back)
+    assert client.get(_url(item_id), headers=headers).status_code == 200
+    _in_session(engine, invoice)
+
+    assert _read(client, headers, item_id)["leftStockAt"] is not None
+    assert client.get(_url(item_id), headers=headers).status_code == 404
+
+    def row(session):
+        draft = session.query(StockItemPurchaseDraft).filter_by(stock_item_id=item_id).one()
+        return draft.removed_at is not None and draft.removed_at <= utcnow(), draft.key_count, draft.purchase_price
+
+    assert _in_session(engine, row) == (True, None, None)
 
 
 def test_its_prices_follow_the_price_rights_and_a_reader_may_not_write_it(client, engine):
@@ -297,7 +363,9 @@ def test_the_stock_list_names_each_cars_draft(client, engine):
     assert drafts[str(with_draft)]["startedByLabel"] == "Peter Keller"
 
 
-def test_reconciliation_reports_a_draft_on_a_bought_car_and_a_starter_naming_no_user(client, engine):
+def test_reconciliation_reports_a_draft_on_a_bought_car_a_starter_or_supplier_naming_no_one_and_a_tenant_mismatch(
+    client, engine
+):
     """Rule 10: the booking removes the draft, so one left on a bought car is a write that slipped past it."""
 
     from app.core.reconciliation import StateCheck, find_orphans, find_rows_in_state
@@ -338,3 +406,30 @@ def test_reconciliation_reports_a_draft_on_a_bought_car_and_a_starter_naming_no_
     _in_session(engine, slip_past_the_booking)
     _, found, _ = _in_session(engine, state)
     assert found["stock_item_purchase_draft on a car bought or out of stock"] == [(draft_id, draft_id)]
+
+    # A removed draft's emptied row (ADR-456) on the bought car is no finding.
+    def remove_it(session):
+        from app.core.base import utcnow
+
+        session.get(StockItemPurchaseDraft, draft_id).removed_at = utcnow()
+        session.commit()
+
+    _in_session(engine, remove_it)
+    _, found, _ = _in_session(engine, state)
+    assert "stock_item_purchase_draft on a car bought or out of stock" not in found
+
+    # A supplier no contact holds, and a draft whose Betrieb is not its car's.
+    vanished = uuid.uuid4()
+
+    def corrupt(session):
+        draft = session.get(StockItemPurchaseDraft, draft_id)
+        draft.supplier_contact_id, draft.tenant_id = vanished, uuid.uuid4()
+        session.commit()
+
+    def suppliers(session):
+        return find_orphans(session, check_named("stock_item_purchase_draft.supplier_contact_id -> contact.id"))
+
+    _in_session(engine, corrupt)
+    _, found, _ = _in_session(engine, state)
+    assert found["stock_item_purchase_draft.tenant_id differs from its stock_item's"] == [(draft_id, draft_id)]
+    assert (draft_id, vanished) in _in_session(engine, suppliers)

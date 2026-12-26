@@ -15,9 +15,13 @@ Rules held here:
   refusals; no supplier role is needed until the booking): the draft never names, nor reads back the
   name of, a contact outside the group. Everything else is kept as typed — the booking judges it.
 - **It lives until booked or discarded** (pp): the booking removes it in its own transaction
-  (`drop`, from `services/purchase.py::record_purchase`); a refused booking keeps it. «Entwurf
-  verwerfen» (`DELETE`) removes it and is audited `purchase_draft_discarded` — the one trace in the
-  «Verlauf» (qq). A save is not audited: the row says who began it and who saved last.
+  (`drop`, from `services/purchase.py::record_purchase`; leaving stock too, from
+  `services/invoicing_gate.py`); a refused booking keeps it. «Entwurf verwerfen» (`DELETE`) removes
+  it and is audited `purchase_draft_discarded` — the one trace in the «Verlauf» (qq). A save is not
+  audited: the row says who began it and who saved last.
+- **Removed means emptied, never deleted** (ADR-456): the row keeps the car's draft counter — its
+  fields cleared, `removed_at` set, the version stepped on — and the next draft takes it, counting on.
+  So an `If-Match` a colleague still holds from a removed draft never matches a new one.
 - No outbox event: no other context reads it.
 
 Locks: every caller holds the car's row lock first (`get_stock_item_for_update_or_404`), so a save, a
@@ -28,30 +32,40 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.contact.public import resolve_live_contact_id, supplier_contact
 from app.core.base import utcnow
 from app.core.concurrency import check_version
-from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
+from app.core.errors import ConflictError, NotFoundError
 from app.inventory.models.stock_item import StockItem
 from app.inventory.models.stock_item_purchase_draft import StockItemPurchaseDraft
 from app.inventory.schemas.purchase import PurchaseDraftRead, PurchaseDraftWrite
 from app.inventory.services.stock_item_audit import StockItemAuditAction, record_stock_item_audit
+from app.inventory.services.supplier_contact import supplier_contact_or_422
 from app.platform.public import get_dealership_or_404, get_user_display_labels
 
 # The draft's fields, as the write schema and the row name them.
 _FIELDS: tuple[str, ...] = tuple(PurchaseDraftWrite.model_fields)
 
 
-def draft_of(db: Session, item: StockItem, *, for_update: bool = False) -> StockItemPurchaseDraft | None:
+def _row_of(db: Session, item: StockItem, *, for_update: bool = False) -> StockItemPurchaseDraft | None:
+    """The car's draft row, held or removed."""
+
     stmt = select(StockItemPurchaseDraft).where(
         StockItemPurchaseDraft.tenant_id == item.tenant_id, StockItemPurchaseDraft.stock_item_id == item.id
     )
     if for_update:
         stmt = stmt.with_for_update()
     return db.scalar(stmt)
+
+
+def draft_of(db: Session, item: StockItem, *, for_update: bool = False) -> StockItemPurchaseDraft | None:
+    """The draft the car holds, none once removed."""
+
+    row = _row_of(db, item, for_update=for_update)
+    return row if row is not None and row.removed_at is None else None
 
 
 def drafts_for_items(db: Session, items: list[StockItem]) -> dict[uuid.UUID, StockItemPurchaseDraft]:
@@ -63,6 +77,7 @@ def drafts_for_items(db: Session, items: list[StockItem]) -> dict[uuid.UUID, Sto
         select(StockItemPurchaseDraft).where(
             StockItemPurchaseDraft.tenant_id == items[0].tenant_id,
             StockItemPurchaseDraft.stock_item_id.in_([item.id for item in items]),
+            StockItemPurchaseDraft.removed_at.is_(None),
         )
     )
     return {row.stock_item_id: row for row in rows}
@@ -82,22 +97,16 @@ def _refuse_bought(item: StockItem) -> None:
 
 
 def _refuse_supplier(db: Session, *, item: StockItem, contact_id: uuid.UUID) -> None:
-    """The booking's two refusals of a contact (`purchase.py::supplier_contact_or_422`, which imports this
-    module, so it is not called from here), without the role: another group's contact is one that does not
+    """The booking's refusals of a contact, without the role: another group's contact is one that does not
     exist (rule 7)."""
 
-    group_id = get_dealership_or_404(db, item.tenant_id).dealer_group_id
-    contact = supplier_contact(db, group_id=group_id, contact_id=contact_id)
-    if contact is None:
-        raise UnprocessableEntityError(
-            "The supplier is not a contact of this business.",
-            details={"reason": "supplier_contact_unknown", "field": "supplierContactId"},
-        )
-    if contact.merged:
-        raise UnprocessableEntityError(
-            "The supplier was merged into another contact — pick that one.",
-            details={"reason": "supplier_contact_merged", "field": "supplierContactId"},
-        )
+    supplier_contact_or_422(
+        db,
+        dealership=get_dealership_or_404(db, item.tenant_id),
+        contact_id=contact_id,
+        role_required=False,
+        field="supplierContactId",
+    )
 
 
 def _actor_label(db: Session, actor_id: uuid.UUID | None) -> str | None:
@@ -113,25 +122,24 @@ def save_draft(
     """`item` is locked by the caller. `if_match` is the draft's version, 0 while the car has none."""
 
     _refuse_bought(item)
-    draft = draft_of(db, item, for_update=True)
-    check_version(draft.version if draft is not None else 0, if_match, entity_name="StockItemPurchaseDraft")
+    draft = _row_of(db, item, for_update=True)
+    held = draft is not None and draft.removed_at is None
+    check_version(draft.version if draft is not None and held else 0, if_match, entity_name="StockItemPurchaseDraft")
     if data.supplier_contact_id is not None:
         _refuse_supplier(db, item=item, contact_id=data.supplier_contact_id)
     values: dict[str, Any] = {name: getattr(data, name) for name in _FIELDS}
     if draft is None:
-        draft = StockItemPurchaseDraft(
-            tenant_id=item.tenant_id,
-            stock_item_id=item.id,
-            started_at=utcnow(),
-            started_by=actor_id,
-            started_by_label=_actor_label(db, actor_id),
-            created_by=actor_id,
-            version=0,
-        )
+        draft = StockItemPurchaseDraft(tenant_id=item.tenant_id, stock_item_id=item.id, created_by=actor_id, version=0)
         db.add(draft)
-    elif all(getattr(draft, name) == value for name, value in values.items()):
+    elif held and all(getattr(draft, name) == value for name, value in values.items()):
         db.commit()
         return draft
+    if not held:
+        # A new draft: on a new row, or on a removed draft's, its version counting on (ADR-456).
+        draft.removed_at = None
+        draft.started_at = utcnow()
+        draft.started_by = actor_id
+        draft.started_by_label = _actor_label(db, actor_id)
     for name, value in values.items():
         setattr(draft, name, value)
     draft.updated_by = actor_id
@@ -153,8 +161,8 @@ def discard_draft(db: Session, *, item: StockItem, if_match: int, actor_id: uuid
         "startedAt": draft.started_at.isoformat(),
         "startedBy": str(draft.started_by) if draft.started_by is not None else None,
     }
-    db.delete(draft)
-    db.flush()
+    _empty(draft)
+    draft.updated_by = actor_id
     record_stock_item_audit(
         db,
         item_id=item.id,
@@ -166,14 +174,30 @@ def discard_draft(db: Session, *, item: StockItem, if_match: int, actor_id: uuid
     db.commit()
 
 
+def _empty(draft: StockItemPurchaseDraft) -> None:
+    """Removes the draft, keeping its row and counter (ADR-456)."""
+
+    for name in _FIELDS:
+        setattr(draft, name, None)
+    draft.removed_at = utcnow()
+    draft.version += 1
+
+
 def drop(db: Session, item: StockItem) -> None:
-    """The booking took the draft's place (pp): removed in the booking's transaction, never committed
-    here, not audited (`purchase_booked` is the record)."""
+    """The booking (or leaving stock) took the draft's place (pp): removed in the caller's transaction,
+    never committed here, not audited (`purchase_booked` is the record)."""
 
     db.execute(
-        delete(StockItemPurchaseDraft).where(
-            StockItemPurchaseDraft.tenant_id == item.tenant_id, StockItemPurchaseDraft.stock_item_id == item.id
+        update(StockItemPurchaseDraft)
+        .where(
+            StockItemPurchaseDraft.tenant_id == item.tenant_id,
+            StockItemPurchaseDraft.stock_item_id == item.id,
+            StockItemPurchaseDraft.removed_at.is_(None),
         )
+        .values(
+            {**dict.fromkeys(_FIELDS), "removed_at": utcnow(), "version": StockItemPurchaseDraft.version + 1},
+        )
+        .execution_options(synchronize_session="fetch")
     )
 
 

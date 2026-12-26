@@ -161,17 +161,38 @@ def _order_names_a_merged_contact() -> StateCheck:
 
 def _draft_on_a_bought_car() -> StateCheck:
     """KAN-1265 PR 13a (ruling pp; rule 10): a purchase draft on a car whose purchase is booked or that left
-    stock. The booking removes the draft in its own transaction and leaving stock does too, so one left
-    there is a write that slipped past them, reported, never removed here."""
+    stock. The booking removes the draft in its own transaction and leaving stock does too, so one held
+    there is a write that slipped past them, reported, never removed here. A removed draft's emptied row
+    (ADR-456) is no finding."""
 
     return StateCheck(
         label="stock_item_purchase_draft on a car bought or out of stock",
         source_model=StockItemPurchaseDraft,
         source_row_id_column=StockItemPurchaseDraft.id,
+        where=lambda: and_(
+            StockItemPurchaseDraft.removed_at.is_(None),
+            select(StockItem.id)
+            .where(
+                StockItem.id == StockItemPurchaseDraft.stock_item_id,
+                or_(StockItem.purchase_price.is_not(None), StockItem.left_stock_at.is_not(None)),
+            )
+            .exists(),
+        ),
+    )
+
+
+def _draft_of_another_betrieb() -> StateCheck:
+    """KAN-1265 PR 13a (rule 10): a purchase draft whose `tenant_id` is not its car's. Every write takes the
+    tenant from the car it locks, so a mismatch is a write that slipped past that, reported here."""
+
+    return StateCheck(
+        label="stock_item_purchase_draft.tenant_id differs from its stock_item's",
+        source_model=StockItemPurchaseDraft,
+        source_row_id_column=StockItemPurchaseDraft.id,
         where=lambda: select(StockItem.id)
         .where(
             StockItem.id == StockItemPurchaseDraft.stock_item_id,
-            or_(StockItem.purchase_price.is_not(None), StockItem.left_stock_at.is_not(None)),
+            StockItem.tenant_id != StockItemPurchaseDraft.tenant_id,
         )
         .exists(),
     )
@@ -298,6 +319,7 @@ CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
     _names_a_merged_vehicle(),
     _order_names_a_merged_contact(),
     _draft_on_a_bought_car(),
+    _draft_of_another_betrieb(),
     _two_live_items_name_one_record(),
     _vin_differs_from_its_configuration(),
     _projection_differs_from_its_contract(),
@@ -401,6 +423,14 @@ CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
         source_row_id_column=StockItem.id,
         source_fk_column=StockItem.ordered_from_contact_id,
         nullable=True,  # null until the dealer enters the order's supplier
+    ),
+    # KAN-1265 PR 13a — the supplier a purchase draft names (emptied once the draft is removed).
+    contact_reference_check(
+        label="stock_item_purchase_draft.supplier_contact_id -> contact.id",
+        source_model=StockItemPurchaseDraft,
+        source_row_id_column=StockItemPurchaseDraft.id,
+        source_fk_column=StockItemPurchaseDraft.supplier_contact_id,
+        nullable=True,  # null until a supplier is picked
     ),
     StateCheck(
         # A valuation is never edited after creation (ADR-066), so a copied

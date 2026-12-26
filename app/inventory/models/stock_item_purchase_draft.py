@@ -6,13 +6,18 @@ It belongs to the car, not to the user who typed it (oo): anyone of the Betrieb 
 purchase continues it, on any device. At most one row per car
 (`uq_stock_item_purchase_draft_stock_item_id`); none until the first save.
 
+A draft is removed by emptying its row, never by deleting it (ADR-456): `removed_at` is set, the fields
+are cleared and the version steps on. The next draft of the car takes the same row, its version counting
+on, so an `If-Match` a colleague still holds from a removed draft never matches a new one (a lost update
+otherwise: a draft restarting at version 1 would take a stale version 1 as current).
+
 A row of its own beside the stock item, with its own `version` and `If-Match` (0 while none exists;
 the precedent of `sales_contract_handover`, KAN-1375): saving a draft never steps the car's version,
 so it never makes a colleague's price or field edit stale.
 
 Every field is the form's state as typed, all nullable: a half-typed VIN or a price the booking would
 refuse is kept, and the booking judges them (its own refusals, `services/purchase.py`). The booking
-removes the row in its own transaction (pp); «Entwurf verwerfen» removes it and is audited (qq); a
+removes the draft in its own transaction (pp); «Entwurf verwerfen» removes it and is audited (qq); a
 save is not audited (qq: the row says who started it and who saved last).
 
 `started_by_label` is the name as it stood (ADR-386's pattern, as `stock_item.not_for_listing_by_label`):
@@ -44,7 +49,10 @@ class StockItemPurchaseDraft(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin,
     )
     stock_item_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("stock_item.id"), nullable=False)
 
-    # Who began it (rr: «Einkauf begonnen von {Name}, {Datum}.»): set by the first save, never changed.
+    # Set while no draft is held: the row of a removed draft, its fields cleared (ADR-456).
+    removed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+    # Who began it (rr: «Einkauf begonnen von {Name}, {Datum}.»): set by the draft's first save.
     started_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
     started_by: Mapped[uuid.UUID | None] = mapped_column(
         GUID(), nullable=True, comment="Owned by the platform context (User.id). No DB-level FK."

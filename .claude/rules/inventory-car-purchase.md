@@ -63,12 +63,14 @@ over its budget). The rest of the car page stays there; the booking itself is in
   read-only without `stock_acquisition`. Under «Kilometerstand»
   the amber «Weniger als zuvor erfasst | als bei der Bewertung (… km).» while the read carries `odometerBelowEarlier` — the
   server's mark, gone once the km is raised to it (mm); no «Stimmt so». Present mode shows none of it (nn).
-- **The purchase draft (KAN-1265 PR 13a, ADR-374's sequence; Anto, 26.12.2026, rulings oo, pp, qq, rr):** `stock_item_purchase_draft`,
-  one row per car not yet bought, its own `version` (the car's never moves; the handover's pattern, KAN-1375); the car's, not the
-  user's — any `stock_acquisition` writer continues it, its prices `STOCK_FIGURE`s (oo). `PUT …/purchase-draft` saves the whole
-  form (a field left out empty; If-Match the draft's, 0 while none; no change, no version), kept as typed — a half-typed VIN, a
-  price at zero; the booking judges them — but a supplier only of the group (`supplier_contact_unknown`/`_merged`, no role), read
-  back as Contact names it now; 409 `purchase_draft_purchase_booked`, `purchase_draft_left_stock`. `GET` (404 when none),
-  `DELETE` «Entwurf verwerfen» audited `purchase_draft_discarded`, the one Verlauf trace (qq; a save is not audited). The booking
-  and leaving stock drop it in their transaction, a refused booking keeps it (pp); reconciliation reports one on a bought car and
-  `started_by`. The stock read's `purchaseDraft` (version, who began it and when, the name as it stood: rr), not the group read.
+- **The purchase draft (KAN-1265 PR 13a, ADR-456; Anto, 26.12.2026, rulings oo, pp, qq, rr):** `stock_item_purchase_draft`,
+  one row per car, its own `version` (the car's never moves; the handover's pattern, KAN-1375); the car's, not the user's —
+  any `stock_acquisition` writer continues it, its prices `STOCK_FIGURE`s (oo). `PUT …/purchase-draft` saves the whole form
+  (a field left out empty; If-Match the draft's, 0 while none held; no change, no version), kept as typed — a half-typed VIN,
+  a price at zero; the booking judges them — but a supplier only of the group (`supplier_contact.py`, no role), read back as
+  Contact names it now; 409 `purchase_draft_purchase_booked`, `purchase_draft_left_stock`. `GET` (404 when none), `DELETE`
+  «Entwurf verwerfen» audited `purchase_draft_discarded`, the one Verlauf trace (qq; a save is not). The booking and leaving
+  stock remove it in their transaction, a refused booking keeps it (pp). Removed = the row emptied (`removed_at`), never
+  deleted: its counter goes on, so a stale If-Match never matches the next draft. Exported; reconciled (a held one on a car
+  bought or out of stock, its Betrieb, `started_by`, the supplier, actors). The stock read's `purchaseDraft` (version, who
+  began it and when, the name as it stood: rr), not the group read.

@@ -7,7 +7,7 @@ from pydantic import Field, field_validator
 
 from app.core.permissions import STOCK_FIGURE
 from app.core.schemas import CamelModel
-from app.core.validators import DecimalStr, NormalisedVinOrChassisNumber
+from app.core.validators import DecimalStr, NormalisedVinOrChassisNumber, normalise_vin
 from app.inventory.models.stock_item import TakeOverTyres
 
 
@@ -161,7 +161,8 @@ class PurchaseDraftWrite(CamelModel):
     @classmethod
     def _vin_as_typed(cls, value: object) -> object:
         if isinstance(value, str):
-            return "".join(value.split()).upper() or None
+            # The one spelling rule (KAN-244), the rest kept as typed: the booking judges it.
+            return normalise_vin(value) or None
         return value
 
     @field_validator("purchase_invoice_ref", "take_over_condition")
