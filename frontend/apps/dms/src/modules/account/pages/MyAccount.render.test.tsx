@@ -76,7 +76,8 @@ describe('My account (KAN-201)', () => {
   it('saves only what changed in the profile, with If-Match, and keeps the e-mail read-only', async () => {
     const user = userEvent.setup()
     const backend = renderAccount('/account/profile', [
-      { method: 'GET', match: /\/me$/, handler: () => ME },
+      // Not `/auth/me`: the save reads the session again, and that answer is the harness's own session.
+      { method: 'GET', match: /^\/me$/, handler: () => ME },
       { method: 'PATCH', match: /\/me$/, handler: (req) => ({ ...ME, ...(req.body as object), version: 5 }) },
     ])
 

@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useLayoutEffect } from 'react'
 import { Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import i18n from '../i18n'
 import { createQueryClient } from '../api/queryClient'
@@ -181,7 +182,7 @@ function installApi(list: ListUnderTest, start: Betrieb) {
 }
 
 function SessionControls({ back }: { back: string }) {
-  const { user, activeDealership, switchDealership, logout, refresh } = useAuth()
+  const { user, activeDealership, login, switchDealership, logout, refresh } = useAuth()
   const { pathname } = useLocation()
   return (
     <div>
@@ -191,10 +192,28 @@ function SessionControls({ back }: { back: string }) {
       <button onClick={() => void switchDealership('sued')}>to sued</button>
       <button onClick={() => void logout()}>sign out</button>
       <button onClick={() => void refresh()}>read the session again</button>
+      <button onClick={() => void login('x@example.ch', 'x')}>another signs in over it</button>
       <Link to="/elsewhere">leave</Link>
       <Link to={back}>open the list</Link>
     </div>
   )
+}
+
+/** What stood on the screen each time a session was drawn, and in the task after it: what the browser may paint, which
+ * `waitFor` never sees. */
+const drawn: { session: string | null; text: string | null; headings: (string | undefined)[] }[] = []
+function Drawn() {
+  useAuth()
+  useLayoutEffect(() => {
+    const note = () => {
+      const session = document.querySelector('[aria-label="session"]')?.textContent ?? null
+      const found = [...document.querySelectorAll('[role="columnheader"]')].map((h) => h.textContent?.trim())
+      drawn.push({ session, text: document.body.textContent, headings: found })
+    }
+    note()
+    setTimeout(note, 0)
+  })
+  return null
 }
 
 /** Stands in for the login screen: another user signs in and lands on the list. */
@@ -210,6 +229,7 @@ function open(list: ListUnderTest, route: string) {
   renderWithProviders(
     <>
       <SessionControls back={route} />
+      <Drawn />
       <Routes>
         <Route path="/login" element={<SignIn to={list.route} />} />
         <Route path="/stock" element={page(<StockListPage />)} />
@@ -231,6 +251,7 @@ const sorts = (calls: { params: URLSearchParams }[]) => calls.map((c) => c.param
 
 afterEach(() => {
   cleanup()
+  drawn.length = 0
   window.localStorage.clear()
   window.sessionStorage.clear()
 })
@@ -294,6 +315,24 @@ describe.each(LISTS)('%s after the session changed', (_, list) => {
     // Asked once each, and only for what the second Betrieb shows.
     expect(api.schemaCalls()).toHaveLength(2)
     expect(sorts(api.listCalls(before))).toBe(to === 'nord' ? `${list.withheld[0]}:desc` : '')
+  })
+
+  it.each([
+    ['the Betrieb changes', 'to sued', 'user-1 sued'],
+    ['another user signs in over a live session', 'another signs in over it', 'user-2 sued'],
+  ])('%s: the new session is never drawn with a row or a price column of the one before', async (_, button, session) => {
+    installApi(list, 'nord')
+    open(list, list.route)
+    await screen.findByText(nord.text)
+    await waitFor(() => expect(headings()).toContain(i18n.t(list.heading)))
+
+    await press(button)
+    await screen.findByText(sued.text)
+
+    const under = drawn.filter((each) => each.session === session)
+    expect(under.length).toBeGreaterThan(0)
+    expect(under.filter((each) => each.text?.includes(nord.text))).toEqual([])
+    expect(under.filter((each) => each.headings.includes(i18n.t(list.heading)))).toEqual([])
   })
 
   it('another user signs in after a sign-out, on a slow server: not one row of the first', async () => {

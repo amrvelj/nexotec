@@ -59,29 +59,38 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 
 /**
  * KAN-1613, KAN-872: every loaded answer — rows, figures, a list's column registry — belongs to one
- * person in one Betrieb, and few query keys name either. So when the holder changes, however it
- * changes (switch, sign-out, a 401, another sign-in), nothing loaded before stays, and an answer
- * still in flight for the last one is cancelled. A refused switch changes no holder, so nothing.
+ * person in one Betrieb, and few query keys name either. So whoever changes the session says who
+ * holds it next, before the new session is set: nothing loaded for the last holder is ever drawn
+ * under the next, and an answer still in flight is cancelled. The same holder keeps everything (a
+ * session read again), and a refused switch never gets here.
  *
- * On a change of Betrieb or user the screens stay mounted: the answers go first, and only once the
- * screens have rendered without them do they ask again. `resetQueries` does both at once and would
- * ask with what the old answers led to, such as a sort by a figure the new Betrieb withholds.
+ * On a change of Betrieb or user the screens stay mounted, and only once they have rendered without
+ * the old answers do they ask again. `resetQueries` would ask at once, with what the old answers led
+ * to, such as a sort by a figure the new Betrieb withholds.
  */
-function useCacheOfOneHolder(holder: string | null) {
+function useHolderOfTheCache() {
   const queryClient = useQueryClient()
-  const last = useRef(holder)
+  const last = useRef<string | null>(null)
+  const [emptied, setEmptied] = useState(0)
   useLayoutEffect(() => {
-    const before = last.current
-    last.current = holder
-    if (before === null || before === holder) return
-    if (holder === null) {
-      queryClient.clear()
-      return
-    }
-    notifyManager.batch(() => queryClient.getQueryCache().getAll().forEach((query) => query.reset()))
+    if (emptied === 0) return
     // Behind the observers' own notices in the same queue. A screen that asked by itself meanwhile is not asked twice.
     notifyManager.schedule(() => void queryClient.refetchQueries({ type: 'active' }, { cancelRefetch: false }))
-  }, [holder, queryClient])
+  }, [emptied, queryClient])
+  return useCallback(
+    (holder: string | null) => {
+      const before = last.current
+      last.current = holder
+      if (before === null || before === holder) return
+      if (holder === null) {
+        queryClient.clear()
+        return
+      }
+      notifyManager.batch(() => queryClient.getQueryCache().getAll().forEach((query) => query.reset()))
+      setEmptied((times) => times + 1)
+    },
+    [queryClient],
+  )
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -98,7 +107,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [legalPromptDismissed, setLegalPromptDismissed] = useState(false)
   const [loading, setLoading] = useState(true)
 
+  const holdCacheFor = useHolderOfTheCache()
+
   const applySession = useCallback((res: LoginResponse) => {
+    holdCacheFor(`${res.user.id}/${res.activeDealership.id}`)
     setUser(res.user)
     setActiveDealership(res.activeDealership)
     setMemberships(res.memberships)
@@ -109,9 +121,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMayDeliverEventsOnDemand(res.mayDeliverEventsOnDemand ?? false)
     setMfaEnrolmentRequired(res.mfaEnrolmentRequired ?? false)
     setLegalAcceptanceDue(res.legalAcceptanceDue ?? null)
-  }, [])
+  }, [holdCacheFor])
 
   const clearSession = useCallback(() => {
+    holdCacheFor(null)
     setUser(null)
     setActiveDealership(null)
     setMemberships([])
@@ -123,9 +136,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMfaEnrolmentRequired(false)
     setLegalAcceptanceDue(null)
     setLegalPromptDismissed(false)
-  }, [])
-
-  useCacheOfOneHolder(user ? `${user.id}/${activeDealership?.id}` : null)
+  }, [holdCacheFor])
 
   // KAN-237 — a 401 from any API call ends the client session; with no
   // user, ProtectedRoute routes to the login screen. See api/client.ts for
