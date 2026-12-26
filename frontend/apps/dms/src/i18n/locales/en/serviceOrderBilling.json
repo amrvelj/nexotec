@@ -1,5 +1,4 @@
 {
-  "tab": "Billing",
   "stops": {
     "title": "What stops «Ready for billing»"
   },
@@ -22,25 +21,10 @@
     "service_order_billing_recipient_without_address": "The invoice recipient has no address: the package records «no address»."
   },
   "time": {
-    "title": "Time to bill",
-    "step": "The proposal is rounded up to {{minutes, number}} minutes.",
-    "noStep": "The proposal is exact (no rounding step set).",
-    "position": "Position",
-    "offered": "Offered",
-    "counted": "Counted",
-    "toBill": "To bill",
     "beforeFail": "before the failed check: <duration>{{time}}</duration>",
-    "choiceLabel": "Choose the time to bill",
     "typedLabel": "Minutes",
     "take": "Apply",
-    "reopen": "Reopen the choice",
     "notChosen": "Not chosen",
-    "choices": {
-      "counted": "Counted time ({{time}})",
-      "counted_before_fail": "Counted before the check ({{time}})",
-      "offered": "Offered time ({{time}})",
-      "typed": "Type a time"
-    },
     "chosen": {
       "counted": "Counted",
       "counted_before_fail": "Before the check",
@@ -50,7 +34,6 @@
     "typedMissing": "Type the minutes."
   },
   "totals": {
-    "title": "To bill",
     "none": "Nothing to bill yet."
   },
   "package": {
@@ -90,8 +73,7 @@
     "body": "The package of {{total}} is made. Afterwards nothing on the order can be changed."
   },
   "ready": {
-    "title": "Ready for billing",
-    "body": "Since {{when}}. The package is stored and does not change any more."
+    "title": "Ready for billing"
   },
   "loadError": "The billing could not be loaded.",
   "history": {
@@ -106,7 +88,6 @@
   },
   "takeBack": {
     "button": "Take «Ready for billing» back",
-    "title": "Take «Ready for billing» back",
     "body": "The order is accepted again and can be changed. Version {{version}} of the package stays and is marked as taken back; the next «Ready for billing» makes the next version. A handover that happened stays.",
     "reason": "Reason",
     "reasonMissing": "Why is «Ready for billing» taken back?",
@@ -115,7 +96,6 @@
   },
   "versions": {
     "title": "Versions of the package",
-    "current": "Version {{version}}.",
     "version": "Version {{version}}",
     "made": "{{when}}, {{by}}, {{total}}",
     "takenBackBadge": "Taken back",

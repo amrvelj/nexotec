@@ -60,10 +60,11 @@ import { isCarFactField, useCarFactValues } from '../columns/useCarFactValues'
 import { carFactColumns } from '../columns/carFactColumns'
 import { formatMarginPercent } from '../components/stock-detail/carMargin'
 import { useCanWrite } from '../../../auth/useCanWrite'
+import { MARGIN_FIGURE_MODULES, useReadsWithPrices } from '../../../auth/useReadsWithPrices'
 import { ScopeSwitchMenu, type StockScope } from '../components/ScopeSwitchMenu'
 import type { GridSchemaRead, StockFiguresRead, StockItemPage, StockItemRead } from '../../../api/types'
 import { defaultVisibilityOf } from '../../../shared/gridDefaults'
-import { sortableFieldsOf } from '../../../shared/gridSchema'
+import { shownColumns, sortableFieldsOf, withheldFieldsOf } from '../../../shared/gridSchema'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
 import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
@@ -131,6 +132,10 @@ export function StockListPage() {
     staleTime: Infinity,
   })
   const sortableFields = useMemo(() => sortableFieldsOf(gridSchema), [gridSchema])
+  const withheld = useMemo(() => withheldFieldsOf(gridSchema), [gridSchema])
+  // Until the schema answers: the figures shown by default that this session is known not to read.
+  const marginShown = useReadsWithPrices(...MARGIN_FIGURE_MODULES)
+  const stockPricesShown = useReadsWithPrices('stock')
 
   const storedSort = searchParams.get('sort') ? sortSpecFromQueryParam(searchParams.get('sort')) : gridPrefs.sort
   // KAN-458: a predicate from the URL or a saved view that this grid does
@@ -143,8 +148,8 @@ export function StockListPage() {
   const offered = offeredPredicates(storedFilters, filterFields)
   // «Kundenansicht» hides the internal views and filters: it lists every car for sale.
   const predicates = customerView ? [] : offered
-  // …and sorts only by what it shows.
-  const sort = customerView ? storedSort.filter((s) => CUSTOMER_COLUMNS.includes(s.field)) : storedSort
+  // …and sorts only by what it shows; a stored sort by a figure since withheld (KAN-872) is not sent.
+  const sort = storedSort.filter((s) => (customerView ? CUSTOMER_COLUMNS.includes(s.field) : !withheld.has(s.field)))
 
   const setSort = (next: SortSpec[]) => {
     // «Kundenansicht» sorts in the URL only: the seller's own stored sort is theirs (KAN-1205 review).
@@ -266,7 +271,7 @@ export function StockListPage() {
   // facts, then availability, then money.
   const columns: GridColumnDef<StockItemRead>[] = useMemo(() => {
     const yesNo = (value: boolean | null | undefined) => (value == null ? '—' : value ? t('common.yes') : t('common.no'))
-    return [
+    return shownColumns<GridColumnDef<StockItemRead>>([
       {
         id: 'stockNumber',
         header: t('stockList.columns.stockNumber'),
@@ -359,7 +364,7 @@ export function StockListPage() {
       // KAN-1205 (Anto, 22.12.2026): shown by themselves as the window allows, in this order; the
       // user's own on/off lies on top.
       // KAN-1322: «Marge» first — the server's margin (the read's `margin`, KAN-1327), never worked out
-      // here; «—» while it is not known or withheld (MARGIN_FIGURE, ADR-370).
+      // here; «—» while it is not known. KAN-872: a withheld figure has no column (`shownColumns`).
       {
         id: 'margin',
         header: t('stockList.columns.margin'),
@@ -575,8 +580,8 @@ export function StockListPage() {
         cell: ({ row }) => formatDate(row.original.createdAt, locale),
         meta: { align: 'right' },
       },
-    ]
-  }, [t, locale, carFacts])
+    ], gridSchema, [...(marginShown ? [] : ['margin']), ...(stockPricesShown ? [] : ['purchasePrice'])])
+  }, [t, locale, carFacts, gridSchema, marginShown, stockPricesShown])
 
   // KAN-1205: «Kundenansicht»'s own fixed set, its price named for the customer and «auf Anfrage»
   // where the car has none yet.
@@ -716,9 +721,8 @@ export function StockListPage() {
     )
   }
 
-  // KAN-1205 (answer 4 «A»): five figures, six with KAN-1322's «Marge»; «Lagerwert» is «–» for a role reading
-  // Bestand without prices.
-  // KAN-1322: «Marge» with its percent, «–» while no car has one or it is withheld.
+  // KAN-1205 (answer 4 «A»): five figures, six with KAN-1322's «Marge» and its percent, «–» while no car has
+  // one. KAN-872: «Lagerwert» and «Marge» go with their columns for a role reading without prices.
   const money = (value: string | null | undefined) => (value != null ? formatCurrencyChf(Number(value)) : '–')
   const marginSum =
     figures?.margin != null && figures.marginPercent != null
@@ -729,9 +733,9 @@ export function StockListPage() {
       label={t('stockList.figures.label')}
       figures={[
         { label: t('stockList.figures.vehicles'), value: formatNumber(figures.vehicles) },
-        { label: t('stockList.figures.stockValue'), value: money(figures.stockValue) },
+        ...(withheld.has('purchasePrice') ? [] : [{ label: t('stockList.figures.stockValue'), value: money(figures.stockValue) }]),
         { label: t('stockList.figures.prices'), value: money(figures.prices) },
-        { label: t('stockList.figures.margin'), value: marginSum ?? '–' },
+        ...(withheld.has('margin') ? [] : [{ label: t('stockList.figures.margin'), value: marginSum ?? '–' }]),
         { label: t('stockList.figures.averageDays'), value: figures.averageDaysInStock != null ? formatNumber(figures.averageDaysInStock) : '–' },
         { label: t('stockList.figures.overRed'), value: formatNumber(figures.overRedDays) },
       ]}

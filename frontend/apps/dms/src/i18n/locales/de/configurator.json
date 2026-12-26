@@ -82,6 +82,11 @@
     "energyLabelPdf": "Energieetikette (PDF)",
     "energyLabelPdfGearbox": "Energieetikette {{gearbox}}: {{category}} (PDF)"
   },
+  "unmapped": {
+    "withCode": "Unbekannt (Code {{code}})",
+    "withoutCode": "Unbekannt",
+    "hint": "Vom Anbieter geliefert, wird von Nexotec zugeordnet"
+  },
   "options": {
     "noCatalogueVariant": "Katalogoptionen sind für eine manuelle Konfiguration nicht verfügbar.",
     "empty": "Für diese Variante sind keine Optionen im Katalogspiegel vorhanden.",
@@ -207,6 +212,11 @@
       "stammnummer": "Stammnummer",
       "typenschein": "Typenschein",
       "werkscode": "Werkscode"
+    },
+    "plateLookups": {
+      "title": "Zuletzt abgefragte Kontrollschilder",
+      "showAll": "Alle anzeigen",
+      "allFailed": "Die weiteren Abfragen konnten nicht geladen werden."
     },
     "existingVehicle": {
       "title": "Fahrzeug bereits bekannt — {{number}}",

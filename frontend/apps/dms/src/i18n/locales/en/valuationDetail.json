@@ -37,9 +37,11 @@
   "valueCard": {
     "title": "Valuation",
     "providerValue": "Raw value",
-    "netValue": "Net value",
+    "deductions": "Deductions",
+    "noDeductions": "none",
+    "afterDeductions": "Value after deductions",
     "finalOffer": "Trade-in offer",
-    "finalOfferHint": "The trade-in offer may differ from the net value — that's the negotiation."
+    "finalOfferHint": "The trade-in offer may differ from the value after deductions — that's the negotiation."
   },
   "vehicleCard": {
     "title": "Vehicle",

@@ -73,7 +73,7 @@ afterEach(() => window.localStorage.clear())
 describe('the users list on the toolbar line (KAN-1207)', () => {
   it('«Alle» and each status are tabs with their own counts, read without the search or filters; the old controls are gone', async () => {
     const backend = serve()
-    renderWithProviders(<UsersListPage />, { route: '/administration/users?q=Kel' })
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users?q=Kel' })
     await screen.findByText('Anna Keller')
 
     for (const [id, count] of Object.entries(COUNTS)) {
@@ -94,7 +94,7 @@ describe('the users list on the toolbar line (KAN-1207)', () => {
         <LocationProbe />
         <UsersListPage />
       </>,
-      { route: '/administration/users' },
+      { route: '/administration/business/users' },
     )
     await screen.findByText('Anna Keller')
 
@@ -113,7 +113,7 @@ describe('the users list on the toolbar line (KAN-1207)', () => {
   it('the «Name» heading filters its schema field (lastName), sent and counted on «Filter»', async () => {
     const user = userEvent.setup()
     const backend = serve()
-    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })
     await screen.findByText('Anna Keller')
 
     await user.click(screen.getByRole('button', { name: t('common.gridFilter.headingOpen', { column: t('usersAdmin.columns.name') }) }))
@@ -128,7 +128,7 @@ describe('the users list on the toolbar line (KAN-1207)', () => {
     seedSavedView(GRID_KEY, { id: 'v-1', name: 'Alt', snapshot: { filters: [{ id: 'p', fieldId: 'retired', type: 'text', condition: 'equals', value: 'x' }] } })
     const user = userEvent.setup()
     const backend = serve()
-    renderWithProviders(<UsersListPage />, { route: '/administration/users?status=invited' })
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users?status=invited' })
     await screen.findByText('Beat Frei')
 
     await user.click(screen.getByRole('button', { name: t('common.viewsAndFilters.confirmSaveView') }))
@@ -150,7 +150,7 @@ describe('the users list on the toolbar line (KAN-1207)', () => {
   it('the «Funktion» heading (column jobTitle, field role) sorts by its field and hides its own column', async () => {
     const user = userEvent.setup()
     const backend = serve()
-    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })
     await screen.findByText('Anna Keller')
     const jobTitle = t('usersAdmin.columns.jobTitle')
 
@@ -170,7 +170,7 @@ describe('the users list on the toolbar line (KAN-1207)', () => {
 
   it('a status the list does not know is no tab: «Alle» is current and nothing is sent for it', async () => {
     const backend = serve()
-    renderWithProviders(<UsersListPage />, { route: '/administration/users?status=retired' })
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users?status=retired' })
     await screen.findByText('Anna Keller')
     expect(tab('all')).toHaveAttribute('aria-pressed', 'true')
     expect(listCalls(backend).every((c) => c.params.get('status') === null)).toBe(true)
@@ -182,7 +182,7 @@ describe('the users list on the toolbar line (KAN-1207)', () => {
     })
     const user = userEvent.setup()
     const backend = serve()
-    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })
     await screen.findByText('Anna Keller')
 
     await user.click(screen.getByRole('button', { name: /^Niemand/ }))
@@ -197,7 +197,7 @@ describe('the users list on the toolbar line (KAN-1207)', () => {
   it('refresh reads the tabs\' counts again with the rows', async () => {
     const user = userEvent.setup()
     const backend = serve()
-    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })
     await screen.findByText('Anna Keller')
     await waitFor(() => expect(countReads(backend).length).toBe(5))
 

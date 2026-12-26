@@ -6,7 +6,6 @@ import { MapPin } from 'lucide-react'
 import { Badge, DetailHeader, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api, ApiError } from '../api/client'
 import type { LocationList, LocationRead } from '../api/types'
-import { useAuth } from '../auth/AuthContext'
 import { useCanWrite } from '../auth/useCanWrite'
 import { HolidaysClosuresSection } from '../components/locations/HolidaysClosuresSection'
 import { DeactivateLocationDialog } from '../components/locations/LocationDialogs'
@@ -14,6 +13,7 @@ import { locationKey, locationsKey } from '../components/locations/locationOptio
 import { AddressSection, ContactsSection, MasterDataSection, OverridesSection } from '../components/locations/LocationSections'
 import { OpeningHoursSection } from '../components/locations/OpeningHoursSection'
 import { useLocationRowMenu } from '../components/locations/useLocationRowMenu'
+import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 
 /**
  * Dealer Administration › Locations › one location (KAN-204): the identity
@@ -26,8 +26,7 @@ import { useLocationRowMenu } from '../components/locations/useLocationRowMenu'
 export function LocationDetailPage() {
   const { t } = useTranslation()
   const { locationId = '' } = useParams()
-  const { activeDealership } = useAuth()
-  const dealershipId = activeDealership?.id ?? ''
+  const { dealershipId } = useAdministeredDealership()
   const canWrite = useCanWrite('locations')
 
   const location = useQuery({
@@ -44,7 +43,14 @@ export function LocationDetailPage() {
   })
   const activeCount = (all.data?.items ?? []).filter((l) => l.isActive).length
   const menu = useLocationRowMenu(dealershipId, activeCount)
-  useSetBreadcrumb([t('shell.nav.administration'), { label: t('locations.title'), href: '/administration/locations' }, location.data?.name ?? ''])
+  // A page beneath a tab names itself: the menu's layout leaves its breadcrumb alone (KAN-910 criterion 16).
+  useSetBreadcrumb([
+    t('shell.nav.administration'),
+    t('shell.nav.business'),
+    { label: t('shell.nav.locations'), href: '/administration/business/locations' },
+    // No name while it loads or where this Betrieb has no such location: the trail ends with the tab.
+    ...(location.data ? [location.data.name] : []),
+  ])
 
   if (location.isError) {
     const notFound = location.error instanceof ApiError && location.error.status === 404

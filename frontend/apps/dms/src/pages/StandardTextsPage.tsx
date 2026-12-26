@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Alert, Group, Stack, Text, Title } from '@mantine/core'
+import { Alert, Group, Stack, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Eye, Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -19,14 +19,12 @@ import {
   toggleColumnVisibility,
   defaultColumnLayout,
   sortRowsInBrowser,
-  useSetBreadcrumb,
   type GridColumnDef,
   type RowMenuGroups,
   PrimaryActionButton,
 } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { StandardTextCategory, StandardTextList, StandardTextRegistryRead } from '../api/types'
-import { useAuth } from '../auth/AuthContext'
 import { StandardTextEditor } from '../components/standardTexts/StandardTextEditor'
 import { TEXT_LANGUAGES, effective, entryKind, entryTitle, groupTexts, seedChanged, type TextEntry } from '../components/standardTexts/standardTextModel'
 import { buildStandardTextFilterFields, filterStandardTexts, languageCount, lastChanged } from '../components/standardTexts/standardTextFilters'
@@ -42,6 +40,7 @@ import { useSortInUrl } from '../hooks/useSortInUrl'
 import { useUiPreferencesContext } from '../hooks/UiPreferencesContext'
 import { SUPPORTED_LANGUAGES, toSwissLocale, type SupportedLanguage } from '../i18n'
 import { TEXT_CATEGORY_VALUES } from '../userOptions'
+import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 import { columnRegistryOf } from '../utils/columnRegistry'
 import { formatDateTime } from '../utils/format'
 import { useSearchParamsPatch } from '../shared/useSearchParamsPatch'
@@ -72,9 +71,7 @@ const GRID_KEY = 'administration.standardTexts.list'
  */
 export function StandardTextsPage() {
   const { t, i18n } = useTranslation()
-  useSetBreadcrumb([t('shell.nav.administration'), t('standardTexts.title')])
-  const { activeDealership } = useAuth()
-  const dealershipId = activeDealership?.id ?? ''
+  const { dealershipId } = useAdministeredDealership()
   const queryClient = useQueryClient()
   const { density, setDensity } = useUiPreferencesContext()
   const labels = useDataGridLabels()
@@ -340,12 +337,9 @@ export function StandardTextsPage() {
   return (
     <Stack gap="md">
       <Group justify="space-between" align="flex-start">
-        <div>
-          <Title order={2}>{t('standardTexts.title')}</Title>
-          <Text c="dimmed" fz="sm">
-            {t('standardTexts.subtitle')}
-          </Text>
-        </div>
+        <Text c="dimmed" fz="sm">
+          {t('standardTexts.subtitle')}
+        </Text>
         {categoryWritable && targets.length > 0 && <PrimaryActionButton onClick={() => setEditing({ code: null })}>{t('standardTexts.newText')}</PrimaryActionButton>}
       </Group>
       <Alert color="yellow" variant="light">

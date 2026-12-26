@@ -1,0 +1,22 @@
+{
+  "open": "Corriger le VIN",
+  "title": "Corriger le VIN",
+  "submit": "Corriger le VIN",
+  "carNotHere": "Le VIN se corrige tant que le véhicule est à l'atelier.",
+  "body": "L'ordre, le séjour, les rendez-vous du planning, les kilométrages et la plaque enregistrée avec le VIN actuel passent au véhicule portant le nouveau VIN. Le véhicule portant le VIN actuel garde ce qui lui appartient.",
+  "current": "VIN actuel :",
+  "newVin": "Nouveau VIN",
+  "missing": "Veuillez indiquer le nouveau VIN.",
+  "reason": "Motif",
+  "reasonMissing": "Veuillez indiquer un motif.",
+  "failed": "Le VIN n'a pas pu être corrigé.",
+  "refusedFor": "Cela concerne le véhicule de l'ordre {{orderNumbers}}. Non coché, l'ordre reste au véhicule portant le VIN actuel.",
+  "orders": {
+    "loading": "Chargement des ordres",
+    "loadError": "Les autres ordres de ce véhicule n'ont pas pu être chargés.",
+    "follow": "Ces ordres suivent",
+    "choose": "Autres ordres avec le VIN actuel",
+    "chooseHint": "Cochez ce qui appartient au véhicule portant le nouveau VIN. Un ordre non coché appartient au véhicule portant le VIN actuel.",
+    "apart": "Reste au véhicule portant le VIN actuel et est séparé de cet ordre."
+  }
+}

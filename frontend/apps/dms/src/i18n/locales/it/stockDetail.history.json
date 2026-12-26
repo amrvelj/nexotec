@@ -117,5 +117,8 @@
       "removed": "Pneumatici forniti rimossi"
     },
     "condition": "Stato alla presa in carico modificato"
+  },
+  "purchaseDraft": {
+    "discarded": "Bozza d'acquisto scartata"
   }
 }

@@ -78,6 +78,8 @@ function renderWorkspace() {
 describe('OfferWorkspace — Continue waits for a price edit still in its debounce (KAN-327)', () => {
   it('a discount typed just before Continue is saved first; Generate opens on the offer that has it', async () => {
     let current = offerAt(1)
+    // KAN-1331: the dialog builds at once, so what is on the offer at that moment is what is printed.
+    const builtWithDiscount: unknown[] = []
     const backend = installFakeBackend([
       {
         method: 'PATCH',
@@ -90,6 +92,15 @@ describe('OfferWorkspace — Continue waits for a price edit still in its deboun
       { method: 'GET', match: /^\/sales\/offers\/o1$/, handler: () => current },
       { match: /^\/integrations\/capabilities\/packages$/, handler: () => ({ capabilityCode: 'packages', granted: true }) },
       { method: 'GET', match: /^\/sales\/offers\/o1\/line-items$/, handler: () => ({ items: [] }) },
+      {
+        method: 'POST',
+        match: /^\/sales\/offers\/o1\/documents$/,
+        handler: () => {
+          builtWithDiscount.push(current.discountValue)
+          return { __status: 201, body: { id: 'd1', version: 1, correspondenceLanguage: 'de' } }
+        },
+      },
+      { method: 'GET', match: /^\/sales\/documents\/d1\/pdf$/, handler: () => ({}) },
       { match: /^\/contacts\/cust-1$/, handler: () => contact({ id: 'cust-1', firstName: 'Hans', lastName: 'Muster' }) },
     ])
     renderWorkspace()
@@ -104,6 +115,7 @@ describe('OfferWorkspace — Continue waits for a price edit still in its deboun
     fireEvent.click(continueButton)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(backend.callsTo(/^\/sales\/offers\/o1$/, 'PATCH')).toHaveLength(0)
+    expect(builtWithDiscount).toEqual([])
 
     await waitFor(() => expect(backend.callsTo(/^\/sales\/offers\/o1$/, 'PATCH')).toHaveLength(1), { timeout: 2000 })
     expect(backend.callsTo(/^\/sales\/offers\/o1$/, 'PATCH')[0].body).toMatchObject({ discountType: 'amount', discountValue: '1000' })
@@ -114,6 +126,7 @@ describe('OfferWorkspace — Continue waits for a price edit still in its deboun
     fireEvent.click(screen.getByRole('button', { name: i18n.t('offerWorkspace.continue') }))
     const dialog = await screen.findByRole('dialog')
     expect(dialog).toHaveTextContent(i18n.t('offerWorkspace.generate.title'))
-    expect(backend.callsTo(/\/documents$/, 'POST')).toHaveLength(0)
+    await waitFor(() => expect(builtWithDiscount).toEqual(['1000']))
+    expect(await screen.findByRole('button', { name: i18n.t('offerWorkspace.generate.confirm') })).toBeInTheDocument()
   })
 })

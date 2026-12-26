@@ -1,0 +1,22 @@
+/* ProgressLine's one rule inline styles cannot express: a step's form follows its own width. All
+   steps are equally wide, so they change form together. The longest single word so far
+   («Rechnungsbereit», 103 px) stands beside its dot from 157 px with 8 px to the frame; in a
+   narrower step the name stands under the dot. */
+.progress-step {
+  container-type: inline-size;
+}
+
+.progress-step-body {
+  align-items: center;
+  gap: var(--sp-sm);
+  padding: var(--sp-sm) var(--sp-md);
+}
+
+@container (width < 155px) {
+  .progress-step-body {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--sp-xs);
+    padding: var(--sp-sm);
+  }
+}

@@ -28,7 +28,7 @@ to prevent.
 import dataclasses
 import enum
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from types import MappingProxyType
 
 from fastapi import Depends, Request
@@ -318,6 +318,14 @@ READ_MODULE_ROWS: dict[ReadModule, frozenset[str]] = {
     ),
 }
 _MODULE_OF_ROW: dict[str, ReadModule] = {row: module for module, rows in READ_MODULE_ROWS.items() for row in rows}
+# The licence each of those modules needs (PR-4): what its routers' `require_entitlement` names, held
+# to them by `test_module_routers_carry_read_gate.py`. Kontakte and Fahrzeuge belong to no licence.
+READ_MODULE_ENTITLEMENT: dict[ReadModule, ModuleCode] = {
+    ReadModule.STOCK: ModuleCode.SALES,
+    ReadModule.SALES: ModuleCode.SALES,
+    ReadModule.VALUATIONS: ModuleCode.SALES,
+    ReadModule.WORKSHOP: ModuleCode.AFTERSALES,
+}
 # A row that is itself a price: a stored setting opens it only «mit Preisen» (Q2 B — the purchase
 # price and cost of parts are private figures). Hiding money fields inside a response is PR-3's.
 PRICE_ROWS: frozenset[str] = frozenset({"parts_purchase_prices"})
@@ -476,6 +484,38 @@ def may_read(
         capability=capability,
         settings=settings,
     )
+
+
+@dataclasses.dataclass(frozen=True)
+class SessionModule:
+    """A module as the session reads it: with prices or not, and the rows of it this user may not
+    read all the same (a partial default, or the price row of a module «ohne Preise»)."""
+
+    module: ReadModule
+    with_prices: bool
+    unreadable_rows: tuple[str, ...]
+
+
+def session_modules(
+    *, roles: frozenset[AccessRole], is_dealer_manager: bool, settings: ReadSettings, entitlements: Collection[str]
+) -> list[SessionModule]:
+    """The session's `readableModules` (KAN-872 PR-4): what `readable_modules` gives these roles,
+    without a module the Betrieb is not licensed for — its routes answer 404 to everyone, the
+    manager included, so no menu may offer it. The gates themselves ask the licence on their own."""
+
+    out: list[SessionModule] = []
+    readable = readable_modules(roles=roles, is_dealer_manager=is_dealer_manager, settings=settings)
+    for module, with_prices in readable.items():
+        licence = READ_MODULE_ENTITLEMENT.get(module)
+        if licence is not None and licence.value not in entitlements:
+            continue
+        unreadable = tuple(
+            row
+            for row in sorted(READ_MODULE_ROWS.get(module, frozenset()))
+            if not may_read(row, roles=roles, is_dealer_manager=is_dealer_manager, settings=settings)
+        )
+        out.append(SessionModule(module=module, with_prices=with_prices, unreadable_rows=unreadable))
+    return out
 
 
 # Reads a Betrieb's stored cells. Registered by platform at import time

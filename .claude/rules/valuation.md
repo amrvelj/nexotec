@@ -101,4 +101,7 @@ valuation is valuation-trade-in.md and valuation-trade-in-contract.md. Last veri
   and merged refused as on the offer — and at creation, by the same function (`services/valuation.py::attachable_contact`,
   under the contact's lock; KAN-1557), said at the create dialog's contact.
   `ValuationCreateDialog` marks VIN, make and model required; its submit is never held back — it says
-  what is missing and sends nothing (KAN-847).
+  what is missing and sends nothing (KAN-847). Its «Marke» is the vehicle module's `BrandField` (`vehicle-catalogue-browse.md`).
+- **«Wert nach Abzügen»**, never «Nettowert» (Anto, KAN-948; `valueAfterDeductions.ts`): the detail's card always reads
+  Rohwert, each deduction (none: «Abzüge keine»), the value after deductions, the offer; the dialog shows it above the
+  offer and never copies it there. No figure (a lone «-» is none): «—», and the hint naming it is left out.

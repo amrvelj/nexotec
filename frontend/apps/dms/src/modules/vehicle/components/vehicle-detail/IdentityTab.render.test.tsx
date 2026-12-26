@@ -120,7 +120,7 @@ describe('IdentityTab party rows show the holder, never the contact id (KAN-140)
 
 // KAN-333 — the first registration date is date-only: it showed raw ISO
 // (`2021-04-01`); now dd.MM.yyyy, the recorded day even west of Greenwich,
-// while the editor still opens on the ISO value the API takes.
+// and the editor opens on the same day, written the same way (KAN-1045).
 describe('IdentityTab first registration date (KAN-333)', () => {
   let tz: string | undefined
   beforeAll(() => {
@@ -155,7 +155,7 @@ describe('IdentityTab first registration date (KAN-333)', () => {
     expect(screen.queryByText('31.03.2021')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByText('01.04.2021'))
-    expect(screen.getByDisplayValue('2021-04-01')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('01.04.2021')).toBeInTheDocument()
   })
 })
 

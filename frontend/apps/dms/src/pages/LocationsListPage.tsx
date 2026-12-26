@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Alert, Group, Stack, Text, Title } from '@mantine/core'
+import { Alert, Group, Stack, Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
@@ -17,7 +17,6 @@ import {
   type SavedView,
   toggleColumnVisibility,
   defaultColumnLayout,
-  useSetBreadcrumb,
   type ColumnRegistryEntry,
   type GridColumnDef,
   PrimaryActionButton,
@@ -25,7 +24,6 @@ import {
 } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { HolidayCalendarList, LocationList, LocationRead } from '../api/types'
-import { useAuth } from '../auth/AuthContext'
 import { useCanWrite } from '../auth/useCanWrite'
 import { LocationCreateDialog, DeactivateLocationDialog } from '../components/locations/LocationDialogs'
 import { addressLine, buildLocationFilterFields, filterLocations, geoText, holidayCalendarsKey, labelIn, locationsKey } from '../components/locations/locationOptions'
@@ -43,6 +41,7 @@ import { useGridPreferences } from '../hooks/useGridPreferences'
 import { useSortInUrl } from '../hooks/useSortInUrl'
 import { useUiPreferencesContext } from '../hooks/UiPreferencesContext'
 import { toSwissLocale, type SupportedLanguage } from '../i18n'
+import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 import { formatDateOnly, formatDateTime } from '../utils/format'
 
 const GRID_KEY = 'administration.locations.list'
@@ -64,10 +63,8 @@ const letterheadLine = (location: LocationRead) => location.letterheadAddressOve
  */
 export function LocationsListPage() {
   const { t, i18n } = useTranslation()
-  useSetBreadcrumb([t('shell.nav.administration'), t('locations.title')])
   const navigate = useNavigate()
-  const { activeDealership } = useAuth()
-  const dealershipId = activeDealership?.id ?? ''
+  const { dealershipId } = useAdministeredDealership()
   const canWrite = useCanWrite('locations')
   const { density, setDensity } = useUiPreferencesContext()
   const labels = useDataGridLabels()
@@ -329,12 +326,9 @@ export function LocationsListPage() {
   return (
     <Stack gap="md">
       <Group justify="space-between" align="flex-start">
-        <div>
-          <Title order={2}>{t('locations.title')}</Title>
-          <Text c="dimmed" fz="sm">
-            {t('locations.subtitle')}
-          </Text>
-        </div>
+        <Text c="dimmed" fz="sm">
+          {t('locations.subtitle')}
+        </Text>
         <Group gap="sm">
           {canWrite && (
             <PrimaryActionButton onClick={() => setCreating(true)}>{t('locations.new')}</PrimaryActionButton>
@@ -358,7 +352,7 @@ export function LocationsListPage() {
         sort={sort}
         onSortChange={setSort}
         density={density}
-        rowHref={(row) => `/administration/locations/${row.id}`}
+        rowHref={(row) => `/administration/business/locations/${row.id}`}
         rowMenuLinkLabels={rowMenuLinkLabels}
         linkComponent={Link}
         loading={locations.isLoading}
@@ -387,7 +381,7 @@ export function LocationsListPage() {
         dealershipId={dealershipId}
         onCreated={(created) => {
           setCreating(false)
-          navigate(`/administration/locations/${created.id}`)
+          navigate(`/administration/business/locations/${created.id}`)
         }}
       />
       <DeactivateLocationDialog location={menu.pending} onCancel={menu.cancel} onConfirm={menu.confirm} saving={menu.saving} error={menu.error} />

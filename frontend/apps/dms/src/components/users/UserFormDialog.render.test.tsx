@@ -93,7 +93,7 @@ describe('UserFormDialog (KAN-200)', () => {
     await user.type(dialog.getByLabelText(/^Mobile/), '+41791112233')
     await user.click(dialog.getByLabelText('Aftersales'))
     await user.click(dialog.getByLabelText('Dokumente'))
-    await user.type(dialog.getByLabelText(/^Zugang bis/), '2027-03-31')
+    await user.type(dialog.getByLabelText(/^Zugang bis/), '31.03.2027')
     await user.click(dialog.getByRole('button', { name: 'Einladung senden' }))
 
     await waitFor(() => expect(saved).not.toBeNull())

@@ -24,6 +24,7 @@ import { api } from '../../../api/client'
 import type { PartsWithoutOrderList, PartWithoutOrderRead } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
 import { useCanWrite } from '../../../auth/useCanWrite'
+import { useReadsWithPrices } from '../../../auth/useReadsWithPrices'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
 import { useGridPreferences } from '../../../hooks/useGridPreferences'
 import { useSavedViews } from '../../../hooks/useSavedViews'
@@ -65,6 +66,7 @@ export function WithoutOrderListPage() {
   const { activeDealership } = useAuth()
   const dealershipId = activeDealership?.id ?? ''
   const canWriteOff = useCanWrite('parts')
+  const withCost = useReadsWithPrices('workshop')
   const labels = useDataGridLabels()
   const conditionLabels = useFilterConditionLabels()
   const toolbarLabels = useGridToolbarLabels()
@@ -122,7 +124,7 @@ export function WithoutOrderListPage() {
       if (amount === null) return t('parts.withoutOrder.costUnknown')
       return figure === 'unitValue' ? formatUnitPrice(amount) : formatCurrencyChf(Number(amount))
     }
-    return [
+    const all: GridColumnDef<PartWithoutOrderRead>[] = [
       {
         id: 'articleNumber',
         header: t('parts.withoutOrder.columns.article'),
@@ -194,7 +196,9 @@ export function WithoutOrderListPage() {
         meta: { align: 'right', sortField: 'value', sortValue: (row) => Number(row.cost?.value ?? -1) },
       },
     ]
-  }, [t, locale])
+    // KAN-872: a user reading Werkstatt «ohne Preise» gets no cost; the two cost columns go with it.
+    return withCost ? all : all.filter((column) => column.id !== 'unitValue' && column.id !== 'value')
+  }, [t, locale, withCost])
   const columnRegistry = useMemo(() => columnRegistryOf(columns), [columns])
   const columnLayout = useMemo(() => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry), [gridPrefs.columnLayout, columnRegistry])
   const rows = useMemo(() => {

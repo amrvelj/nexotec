@@ -44,6 +44,8 @@ const PROCESS_PAGES: Record<string, string> = {
   'pages/OnboardingPage.tsx': 'staff onboard a Betrieb in five steps, ending in «Betrieb aufnehmen» (UIR-05 PR 5)',
   'modules/stock/components/stock-detail/CarPurchaseInPlace.tsx':
     "the car page's «Einkauf erfassen», its parts in place of the tabs, ending in «Einkauf buchen» (KAN-1265 PR 10)",
+  'modules/aftersales/pages/ServiceOrderClosingPage.tsx':
+    'the workshop order\'s «Abschluss»: time, quality check, ending in «Rechnungsbereit» (KAN-1266)',
 }
 
 function productionTsx(dir: string): string[] {

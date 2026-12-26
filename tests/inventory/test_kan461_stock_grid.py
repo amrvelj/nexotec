@@ -80,7 +80,7 @@ def test_the_grid_schema_serves_the_registry(client):
         "field": "listPrice", "type": "money",
         # KAN-1204: what is applied but not yet served is left out (`NOT_YET_SERVED`: a text's set).
         "operators": [op for op in OPERATORS_BY_TYPE["money"] if ("money", op) not in NOT_YET_SERVED], "sortable": True,
-        "labelKey": "stockList.columns.listPrice", "defaultVisible": False, "options": None,
+        "labelKey": "stockList.columns.listPrice", "defaultVisible": False, "options": None, "withheld": False,
     }
     assert fields["condition"]["options"] == [
         {"value": code.value, "labelKey": f"stockEnums.condition.{code.value}"} for code in StockItemCondition

@@ -5,7 +5,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { installFakeBackend, status } from '../../../test/fakeBackend'
+import { installFakeBackend, readerSession, status, type FakeRoute } from '../../../test/fakeBackend'
 import type { SalesContractRead } from '../../../api/types'
 import { confirmInDialog } from '../test/confirmContract'
 import { ContractDetailPage } from './ContractDetailPage'
@@ -61,6 +61,27 @@ function renderPage() {
 
 afterEach(async () => {
   await i18n.changeLanguage('de')
+})
+
+// KAN-872 (MARGIN_FIGURE, the looser setting): the margin is Lager's and Verkauf's.
+describe('ContractDetailPage — the margin tile follows the reading rights (KAN-872)', () => {
+  it.each<[string, FakeRoute, boolean]>([
+    ['with prices', readerSession({}), true],
+    ['with Verkauf without prices and Lager with them', readerSession({ sales: false }), true],
+    ['with both without prices', readerSession({ sales: false, stock: false }), false],
+    ['with Verkauf without prices and Lager closed', readerSession({ sales: false, stock: null }), false],
+  ])('a reader %s', async (_who, signedIn, shown) => {
+    installFakeBackend([
+      signedIn,
+      { match: /^\/sales\/contracts\/k1$/, handler: () => ({ ...CONTRACT, margin: shown ? '4309.07' : null }) },
+      { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
+    ])
+    renderPage()
+    expect(await screen.findByText(i18n.t('contractDetail.stats.payable'))).toBeInTheDocument()
+    if (shown) expect(await screen.findByText(i18n.t('contractDetail.stats.margin'))).toBeInTheDocument()
+    else expect(screen.queryByText(i18n.t('contractDetail.stats.margin'))).not.toBeInTheDocument()
+  })
 })
 
 describe('ContractDetailPage — the confirm refusal is surfaced and localised (KAN-55)', () => {

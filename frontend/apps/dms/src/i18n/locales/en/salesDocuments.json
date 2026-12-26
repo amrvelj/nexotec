@@ -11,7 +11,8 @@
   "errors": {
     "missingVehicle": "A contract document cannot be generated without a vehicle. Add a vehicle first.",
     "missingPrice": "A contract document cannot be generated without a price. Complete the price build-up first.",
-    "generic": "The document could not be generated."
+    "generic": "The document could not be generated.",
+    "listFailed": "The list of documents could not be loaded. Until it is, no document is sent."
   },
   "send": {
     "action": "Send",
@@ -19,7 +20,7 @@
     "channels": "Channel",
     "text": "Text",
     "textFixed": "WhatsApp sends the approved template as it is; its text cannot be changed here.",
-    "noChannel": "No channel is connected. Connect your own mailbox under «My mailbox», or a manager connects the business's mailbox or an SMS or WhatsApp provider under Administration › Integrations.",
+    "noChannel": "No channel is connected. Connect your own mailbox under «<mailbox>My mailbox</mailbox>». A manager connects the business's mailbox under <businessMailbox>Administration › Mail to contacts</businessMailbox> and an SMS or WhatsApp provider under <integrations>Administration › Integrations</integrations>.",
     "chooseChannel": "Choose a channel.",
     "textMissing": "Enter the message text.",
     "submit": "Send",
@@ -37,10 +38,10 @@
     "blocked": {
       "own_mailbox_in_error": "Your own mailbox cannot send right now. Reconnect it under «My mailbox».",
       "business_mailbox_in_error": "The business's mailbox cannot send right now. A manager reconnects it.",
-      "whatsapp_template_not_approved": "This WhatsApp text is not approved as a template by the provider. Check it in Administration under Standard texts.",
+      "whatsapp_template_not_approved": "This WhatsApp text is not approved as a template by the provider. Check it under Administration › Business › Standard texts.",
       "message_text_missing": "There is no standard text for this channel. Write a text or create a standard text.",
       "generic": "The document cannot be sent on this channel.",
-      "message_text_missing_fixed": "There is no standard text for this channel. Create it in Administration under Standard texts and have the provider approve it as a template."
+      "message_text_missing_fixed": "There is no standard text for this channel. Create it under Administration › Business › Standard texts and have the provider approve it as a template."
     },
     "refusal": {
       "contact_merged": "This contact was merged into another.",
@@ -97,7 +98,9 @@
       "discount": "Discount (as entered)",
       "leasingDownPayment": "Leasing: down payment",
       "leasingTermMonths": "Leasing: term (months)",
-      "leasingKmPerYear": "Leasing: km per year"
+      "leasingKmPerYear": "Leasing: km per year",
+      "depositAmount": "Deposit",
+      "depositDueDate": "Deposit payable by"
     },
     "linesNote": "The individual options and accessories are in the version's document."
   }

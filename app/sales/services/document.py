@@ -55,6 +55,7 @@ dealer_settings.vat_rate — never a second source of truth, never a net
 price, never a rate breakdown across multiple lines.
 """
 
+import dataclasses
 import datetime as dt
 import re
 import uuid
@@ -366,6 +367,7 @@ def build_contract_content(
     footer: str | None = None,
     handover: SalesContractHandover | None = None,
     terms: FrozenTerms | None = None,
+    at: dt.datetime | None = None,
 ) -> ContentDefinition:
     """See build_offer_content's own docstring — same explicit-language,
     explicit-rate posture. `footer` is the contract's footer standard text,
@@ -374,11 +376,12 @@ def build_contract_content(
     caller: its day prints under the price when one is set (KAN-1563).
     `terms` are the contract's legal texts, already rendered or signed
     (`contract_terms.terms_of`); a place without a text prints nothing.
+    `at` is the moment it is printed, now unless given: its day is in the head.
     """
 
     return ContentDefinition(
         title=t(language, "contract.title", number=contract.contract_number),
-        metadata=[KeyValueRow(label=t(language, "date"), value=printed_day())],
+        metadata=[KeyValueRow(label=t(language, "date"), value=printed_day(at))],
         addressee=Addressee(lines=[contract.contact_label or "—", *address]),
         footer_text=footer,
         blocks=[
@@ -625,10 +628,13 @@ def offer_standard_texts(db: Session, *, offer: SalesOffer, language: SwissLangu
     return intro, footer
 
 
-def contract_footer(db: Session, *, contract: SalesContract, language: SwissLanguage) -> str | None:
+def contract_footer(
+    db: Session, *, contract: SalesContract, language: SwissLanguage, at: dt.datetime | None = None
+) -> str | None:
     """The contract's footer (`contract` / `footer`), through platform's
     resolver — the footer the contract printed from the document template
-    before KAN-208 is the Betrieb's default footer text since then."""
+    before KAN-208 is the Betrieb's default footer text since then. `at` is
+    the moment the document is printed, now unless given."""
 
     rendered = render_standard_text(
         db,
@@ -637,7 +643,7 @@ def contract_footer(db: Session, *, contract: SalesContract, language: SwissLang
         applies_to=StandardTextAppliesTo.CONTRACT,
         slot=StandardTextSlot.FOOTER,
         language=language,
-        values=contract_text_values(contract),
+        values=contract_text_values(contract, at=at),
     )
     return rendered.text if rendered is not None else None
 
@@ -716,23 +722,71 @@ def generate_contract_document(db: Session, *, contract: SalesContract, actor_id
     # KAN-67 — a contract with no vehicle or no price is refused by reason,
     # never rendered as an empty document; the same rule confirmation uses.
     require_complete(contract, action="printed")
+    document = write_contract_document(db, contract=contract, actor_id=actor_id)
+    upsert_deal_projection(db, contract=contract)  # the grid's document count (KAN-408)
+    db.commit()
+    db.refresh(document)
+    return document
+
+
+@dataclasses.dataclass(frozen=True)
+class ContractPrint:
+    """What stands on a contract's document: its content, the language it is in, and the location
+    whose letterhead it prints under (KAN-717; None is the seat). Two that are equal print the
+    same: an amount is compared as a number, never as its text. `terms` are the legal texts by
+    place, for the version beside the document (KAN-1329); their words are compared in `content`."""
+
+    language: SwissLanguage
+    content: ContentDefinition
+    location_id: uuid.UUID | None
+    terms: FrozenTerms = dataclasses.field(default_factory=dict, compare=False)
+
+    @classmethod
+    def of(cls, document: SalesDocument) -> "ContractPrint":
+        return cls(
+            language=SwissLanguage(document.correspondence_language),
+            content=ContentDefinition.model_validate(document.content_definition),
+            location_id=document.location_id,
+        )
+
+
+def print_contract(db: Session, contract: SalesContract, *, at: dt.datetime) -> ContractPrint:
+    """What the contract's document would say now if it were printed at `at` (its head and
+    `{{document.date}}` name that day). Reads only. Refused here: a standard text's token nobody
+    can fill (422, A-RULE-4), a legal text the Betrieb no longer has (409, `contract_terms`)."""
+
     language = document_language(db, tenant_id=contract.tenant_id, contact_language=contract.contact_language)
     dealership = get_dealership_or_404(db, contract.tenant_id)
-    if contract.status == ContractStatus.PENDING:
-        bring_car_facts_up_to_date(db, deal=contract)  # KAN-1329; a signed contract stays as signed
-    footer = contract_footer(db, contract=contract, language=language)
-    terms = terms_of(db, contract)
-    content = build_contract_content(
-        contract,
+    footer = contract_footer(db, contract=contract, language=language, at=at)
+    terms = terms_of(db, contract, at=at)
+    return ContractPrint(
         language=language,
-        vat_rate=dealership.vat_rate,
-        accessory_lines=_accessory_lines(db, deal=contract),
-        equipment=_equipment(db, deal=contract, language=language),
-        address=_buyer_address(db, deal=contract, group_id=dealership.dealer_group_id, language=language),
-        footer=footer,
-        handover=handover_of(db, contract),
+        content=build_contract_content(
+            contract,
+            language=language,
+            vat_rate=dealership.vat_rate,
+            accessory_lines=_accessory_lines(db, deal=contract),
+            equipment=_equipment(db, deal=contract, language=language),
+            address=_buyer_address(db, deal=contract, group_id=dealership.dealer_group_id, language=language),
+            footer=footer,
+            handover=handover_of(db, contract),
+            terms=terms,
+            at=at,
+        ),
+        location_id=_print_location(db, tenant_id=contract.tenant_id, seller_id=contract.owner_user_id),
         terms=terms,
     )
+
+
+def write_contract_document(db: Session, *, contract: SalesContract, actor_id: uuid.UUID | None) -> SalesDocument:
+    """The contract's next document and the version beside it, in the caller's transaction: the
+    caller projects the deal row and commits. `generate_contract_document` is the button's door,
+    `contract_document.py` the creation's and the confirmation's (KAN-955)."""
+
+    if contract.status == ContractStatus.PENDING:
+        bring_car_facts_up_to_date(db, deal=contract)  # KAN-1329; a signed contract stays as signed
+    now = utcnow()
+    printed = print_contract(db, contract, at=now)
     document = SalesDocument(
         tenant_id=contract.tenant_id,
         owner_type=DocumentOwnerType.CONTRACT,
@@ -740,21 +794,20 @@ def generate_contract_document(db: Session, *, contract: SalesContract, actor_id
         version=_next_version(
             db, tenant_id=contract.tenant_id, owner_type=DocumentOwnerType.CONTRACT, owner_id=contract.id
         ),
-        correspondence_language=language.value,
-        content_definition=content.model_dump(mode="json"),
-        rendered_at=utcnow(),
+        correspondence_language=printed.language.value,
+        content_definition=printed.content.model_dump(mode="json"),
+        rendered_at=now,
         rendered_by=actor_id,
-        location_id=_print_location(db, tenant_id=contract.tenant_id, seller_id=contract.owner_user_id),
+        location_id=printed.location_id,
     )
     db.add(document)
     db.flush()
     # FR-S-13 (KAN-928 PR-3): a version is written on generation, in the document's transaction.
     record_contract_version(
-        db, contract=contract, actor_id=actor_id, kind=VersionKind.GENERATED, document_id=document.id, terms=terms
+        db, contract=contract, actor_id=actor_id, kind=VersionKind.GENERATED, document_id=document.id,
+        terms=printed.terms,
     )
-    upsert_deal_projection(db, contract=contract)  # the grid's document count (KAN-408)
-    db.commit()
-    db.refresh(document)
+    db.flush()  # the signing counts its own version after this one
     return document
 
 

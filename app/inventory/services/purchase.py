@@ -14,7 +14,6 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
-from app.contact.public import SupplierContact, supplier_contact
 from app.core.base import utcnow
 from app.core.config import get_settings
 from app.core.errors import ConflictError, UnprocessableEntityError
@@ -26,7 +25,7 @@ from app.inventory.schemas.purchase import (
     PurchaseStornoRequest,
     RecordPurchaseRequest,
 )
-from app.inventory.services import commercial_change, website_listing
+from app.inventory.services import commercial_change, purchase_draft, website_listing
 from app.inventory.services.ledger import post_purchase_entries, reverse_purchase_entries
 from app.inventory.services.odometer_mark import earlier_odometer
 from app.inventory.services.pipeline import promote_and_flush
@@ -44,8 +43,9 @@ from app.inventory.services.stock_item import (
 )
 from app.inventory.services.stock_item_audit import StockItemAuditAction, record_stock_item_audit
 from app.inventory.services.stock_item_events import stock_item_event
+from app.inventory.services.supplier_contact import supplier_contact_or_422
 from app.inventory.services.supplier_lock import lock_supplier_contact
-from app.platform.public import DealershipSummary, get_dealership_or_404
+from app.platform.public import get_dealership_or_404
 from app.vehicle.public import get_configuration_for_host
 
 
@@ -306,6 +306,8 @@ def record_purchase(
     # The website's snapshot carries the km too (a car not yet bought may be listed, KAN-1264).
     website_listing.restate_if_listed(db, item)
     mark_purchased_if_ready(db, item)
+    # KAN-1265 PR 13a (ruling pp): the booking takes the draft's place, in its own transaction.
+    purchase_draft.drop(db, item)
     db.commit()
     db.refresh(item)
     return item
@@ -316,39 +318,6 @@ def blank_is_none(text: str | None) -> str | None:
 
     stripped = text.strip() if text is not None else ""
     return stripped or None
-
-
-def supplier_contact_or_422(
-    db: Session, *, dealership: DealershipSummary, contact_id: uuid.UUID, role_required: bool, field: str
-) -> SupplierContact:
-    """KAN-465: the contact a booking names as its supplier, read through
-    contact.public (contacts are group-scoped, ADR-014). Another group's
-    contact is refused as one that does not exist (rule 7); `field` is the
-    request field the 422 names.
-
-    KAN-1262 (ADR-380 (4); Anto, 2026-12-10): for the booking
-    (`role_required`) only a business must hold the supplier role. A private
-    seller stays a plain contact, with any role or none (KAN-1280), and is
-    booked as he is, under the same three-column pattern. KAN-1265 PR 9a: the
-    order's «Bestellt bei» needs no role at all (`services/stock_order.py`)."""
-
-    contact = supplier_contact(db, group_id=dealership.dealer_group_id, contact_id=contact_id)
-    if contact is None:
-        raise UnprocessableEntityError(
-            "The supplier is not a contact of this business.",
-            details={"reason": "supplier_contact_unknown", "field": field},
-        )
-    if contact.merged:
-        raise UnprocessableEntityError(
-            "The supplier was merged into another contact — book with that one.",
-            details={"reason": "supplier_contact_merged", "field": field},
-        )
-    if role_required and contact.is_business and not contact.holds_supplier_role:
-        raise UnprocessableEntityError(
-            "The supplier is a business without the supplier role — give it the role first.",
-            details={"reason": "supplier_role_missing", "field": "supplierContactId"},
-        )
-    return contact
 
 
 def _start_of_swiss_day(day: dt.date) -> dt.datetime:

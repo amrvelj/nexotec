@@ -4,6 +4,7 @@ import { Alert, Button, Group } from '@mantine/core'
 import { CalendarX, Car, ExternalLink, FileText, Plus, Warehouse } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge, DataGrid, DG_CELL_LINK_CLASS, GridFilterPanel, offeredPredicates, sortRowsInBrowser, type FilterPredicate, type GridColumnDef } from '@nexotec/ui-kit'
+import { useReadsScreen } from '../../../../auth/useReadsScreen'
 import { useUiPreferencesContext } from '../../../../hooks/UiPreferencesContext'
 import { formatDate } from '../../../../utils/format'
 import { VIN_LENGTH } from '../../../../utils/vin'
@@ -90,6 +91,7 @@ export function VehiclesTab({
     }
   }
 
+  const readsStock = useReadsScreen('/stock')
   const hasVehicleMergeCopy = vehicles.some((row) => row.mergedIntoVehicleId)
   const columns: GridColumnDef<ContactVehicleRead>[] = useMemo(
     () => [
@@ -119,16 +121,27 @@ export function VehiclesTab({
               >
                 <FileText size={14} />
               </Link>
-              {stockItem && (
-                <Link
-                  className={DG_CELL_LINK_CLASS}
-                  to={`/stock/${stockItem.id}`}
-                  title={t('contactDetail.vehicles.inStockTitle', { stockNumber: stockItem.stockNumber })}
-                  style={{ display: 'inline-flex', color: 'inherit' }}
-                >
-                  <Warehouse size={14} />
-                </Link>
-              )}
+              {/* KAN-872: a user who does not read Lager sees that the car stands there, without the link. */}
+              {stockItem &&
+                (readsStock ? (
+                  <Link
+                    className={DG_CELL_LINK_CLASS}
+                    to={`/stock/${stockItem.id}`}
+                    title={t('contactDetail.vehicles.inStockTitle', { stockNumber: stockItem.stockNumber })}
+                    style={{ display: 'inline-flex', color: 'inherit' }}
+                  >
+                    <Warehouse size={14} />
+                  </Link>
+                ) : (
+                  <span
+                    role="img"
+                    aria-label={t('contactDetail.vehicles.inStockTitle', { stockNumber: stockItem.stockNumber })}
+                    title={t('contactDetail.vehicles.inStockTitle', { stockNumber: stockItem.stockNumber })}
+                    style={{ display: 'inline-flex' }}
+                  >
+                    <Warehouse size={14} aria-hidden />
+                  </span>
+                ))}
             </span>
           )
         },
@@ -247,7 +260,7 @@ export function VehiclesTab({
         },
       },
     ],
-    [t, locale, hasVehicleMergeCopy]
+    [t, locale, hasVehicleMergeCopy, readsStock]
   )
   const { sort, predicates } = grid
   const sortableIds = useMemo(() => new Set(columns.map((c) => c.id as string)), [columns])

@@ -127,7 +127,7 @@ def test_the_grid_schema_serves_the_registry(client):
     assert set(fields) == set(SPECS)
     assert fields["mileage"] == {
         "field": "mileage", "type": "number", "operators": [op for op in OPERATORS_BY_TYPE["number"] if ("number", op) not in NOT_YET_SERVED], "sortable": True,
-        "labelKey": "vehiclesList.columns.mileage", "defaultVisible": True, "options": None,
+        "labelKey": "vehiclesList.columns.mileage", "defaultVisible": True, "options": None, "withheld": False,
     }
     assert fields["vehicleStatus"]["options"] == [
         {"value": code.value, "labelKey": f"vehiclesList.status.{code.value}"} for code in VehicleStatus

@@ -18,12 +18,15 @@ function asksClockedConfirm(error: unknown): boolean {
 export function RefusalAlert({
   error,
   fallbackKey,
+  note,
   onReload,
   onDismiss,
   onConfirmClocked,
 }: {
   error: unknown
   fallbackKey: string
+  /** What the sentence is about, where it does not say so itself. */
+  note?: string
   onReload: () => void
   onDismiss?: () => void
   onConfirmClocked?: () => void
@@ -39,6 +42,7 @@ export function RefusalAlert({
     >
       <Stack gap="xs" align="flex-start">
         <span>{apiRefusalText(t, error, fallbackKey)}</span>
+        {note && <span>{note}</span>}
         {onConfirmClocked && asksClockedConfirm(error) && (
           <Button size="xs" color="orange" onClick={onConfirmClocked}>
             {t('serviceOrder.answer.changeAnyway')}

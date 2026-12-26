@@ -1,5 +1,4 @@
 {
-  "tab": "Fatturazione",
   "stops": {
     "title": "Cosa impedisce «Pronto per la fatturazione»"
   },
@@ -22,25 +21,10 @@
     "service_order_billing_recipient_without_address": "Il destinatario della fattura non ha un indirizzo: il pacchetto riporta «nessun indirizzo»."
   },
   "time": {
-    "title": "Tempo da fatturare",
-    "step": "La proposta è arrotondata per eccesso a {{minutes, number}} minuti.",
-    "noStep": "La proposta è esatta (nessun passo di arrotondamento impostato).",
-    "position": "Posizione",
-    "offered": "Offerto",
-    "counted": "Computato",
-    "toBill": "Da fatturare",
     "beforeFail": "prima del controllo non superato: <duration>{{time}}</duration>",
-    "choiceLabel": "Scegli il tempo da fatturare",
     "typedLabel": "Minuti",
     "take": "Applica",
-    "reopen": "Riapri la scelta",
     "notChosen": "Non scelto",
-    "choices": {
-      "counted": "Tempo computato ({{time}})",
-      "counted_before_fail": "Computato prima del controllo ({{time}})",
-      "offered": "Tempo offerto ({{time}})",
-      "typed": "Inserisci un tempo"
-    },
     "chosen": {
       "counted": "Computato",
       "counted_before_fail": "Prima del controllo",
@@ -50,7 +34,6 @@
     "typedMissing": "Inserisca i minuti."
   },
   "totals": {
-    "title": "Da fatturare",
     "none": "Ancora nulla da fatturare."
   },
   "package": {
@@ -90,8 +73,7 @@
     "body": "Viene creato il pacchetto di {{total}}. Dopo, nulla dell'ordine può più essere modificato."
   },
   "ready": {
-    "title": "Pronto per la fatturazione",
-    "body": "Dal {{when}}. Il pacchetto è salvato e non cambia più."
+    "title": "Pronto per la fatturazione"
   },
   "loadError": "Non è stato possibile caricare la fatturazione.",
   "history": {
@@ -106,7 +88,6 @@
   },
   "takeBack": {
     "button": "Annulla «Pronto per la fatturazione»",
-    "title": "Annulla «Pronto per la fatturazione»",
     "body": "L'ordine torna accettato e può essere modificato. La versione {{version}} del pacchetto resta e viene segnata come annullata; il prossimo «Pronto per la fatturazione» crea la versione successiva. Una consegna già fatta resta.",
     "reason": "Motivo",
     "reasonMissing": "Perché viene annullato «Pronto per la fatturazione»?",
@@ -115,7 +96,6 @@
   },
   "versions": {
     "title": "Versioni del pacchetto",
-    "current": "Versione {{version}}.",
     "version": "Versione {{version}}",
     "made": "{{when}}, {{by}}, {{total}}",
     "takenBackBadge": "Annullata",

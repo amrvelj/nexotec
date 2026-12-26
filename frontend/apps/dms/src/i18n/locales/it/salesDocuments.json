@@ -11,7 +11,8 @@
   "errors": {
     "missingVehicle": "Senza veicolo non è possibile generare un documento di contratto. Registri prima un veicolo.",
     "missingPrice": "Senza prezzo non è possibile generare un documento di contratto. Completi prima la composizione del prezzo.",
-    "generic": "Non è stato possibile generare il documento."
+    "generic": "Non è stato possibile generare il documento.",
+    "listFailed": "Non è stato possibile caricare l’elenco dei documenti. Finché non è caricato, nessun documento viene inviato."
   },
   "send": {
     "action": "Invia",
@@ -19,7 +20,7 @@
     "channels": "Canale",
     "text": "Testo",
     "textFixed": "WhatsApp invia il modello approvato così com’è; il testo non può essere modificato qui.",
-    "noChannel": "Nessun canale è collegato. Colleghi la sua casella in «La mia casella», oppure un manager collega quella dell’azienda o un fornitore SMS o WhatsApp in Amministrazione › Integrazioni.",
+    "noChannel": "Nessun canale è collegato. Colleghi la sua casella in «<mailbox>La mia casella</mailbox>». Un manager collega la casella dell’azienda in <businessMailbox>Amministrazione › E-mail ai contatti</businessMailbox> e un fornitore SMS o WhatsApp in <integrations>Amministrazione › Integrazioni</integrations>.",
     "chooseChannel": "Scelga un canale.",
     "textMissing": "Inserisca il testo del messaggio.",
     "submit": "Invia",
@@ -37,10 +38,10 @@
     "blocked": {
       "own_mailbox_in_error": "La sua casella al momento non può inviare. La ricolleghi in «La mia casella».",
       "business_mailbox_in_error": "La casella dell’azienda al momento non può inviare. Un manager la ricollega.",
-      "whatsapp_template_not_approved": "Questo testo WhatsApp non è approvato come modello dal fornitore. Lo verifichi nell’amministrazione, in Testi standard.",
+      "whatsapp_template_not_approved": "Questo testo WhatsApp non è approvato come modello dal fornitore. Lo verifichi in Amministrazione › Azienda › Testi standard.",
       "message_text_missing": "Per questo canale non c’è un testo standard. Scriva un testo o crei un testo standard.",
       "generic": "Il documento non può essere inviato su questo canale.",
-      "message_text_missing_fixed": "Per questo canale non c’è un testo standard. Lo crei nell’amministrazione, in Testi standard, e lo faccia approvare come modello dal fornitore."
+      "message_text_missing_fixed": "Per questo canale non c’è un testo standard. Lo crei in Amministrazione › Azienda › Testi standard e lo faccia approvare come modello dal fornitore."
     },
     "refusal": {
       "contact_merged": "Questo contatto è stato unito a un altro.",
@@ -97,7 +98,9 @@
       "discount": "Sconto (inserito)",
       "leasingDownPayment": "Leasing: anticipo",
       "leasingTermMonths": "Leasing: durata (mesi)",
-      "leasingKmPerYear": "Leasing: km all'anno"
+      "leasingKmPerYear": "Leasing: km all'anno",
+      "depositAmount": "Acconto",
+      "depositDueDate": "Acconto pagabile entro il"
     },
     "linesNote": "Le singole opzioni e gli accessori sono nel documento della versione."
   }

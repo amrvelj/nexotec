@@ -17,6 +17,7 @@ import { useRecordForm } from '../business/useRecordForm'
 import { calendarOptions, closuresKey, holidayCalendarsKey, holidayDatesKey, holidayLabel } from './locationOptions'
 import type { SectionProps } from './LocationSections'
 import { useLocationPatch } from './useLocationPatch'
+import { DateField } from '../../shared/DateField'
 
 /**
  * The site's closed days: the cantonal holidays of the calendar it picks
@@ -231,8 +232,8 @@ function ClosureDialog({
     >
       <Stack gap="sm">
         <SimpleGrid cols={2}>
-          <TextInput label={t('locations.holidays.startsOn')} type="date" value={startsOn} onChange={(e) => setStartsOn(e.currentTarget.value)} error={missing.error('startsOn')} required />
-          <TextInput label={t('locations.holidays.endsOn')} type="date" value={endsOn} onChange={(e) => setEndsOn(e.currentTarget.value)} error={missing.error('endsOn')} required />
+          <DateField label={t('locations.holidays.startsOn')} value={startsOn} onChange={setStartsOn} error={missing.error('startsOn')} required />
+          <DateField label={t('locations.holidays.endsOn')} value={endsOn} onChange={setEndsOn} error={missing.error('endsOn')} required />
         </SimpleGrid>
         <TextInput label={t('locations.holidays.reason')} value={reason} onChange={(e) => setReason(e.currentTarget.value)} maxLength={200} error={missing.error('reason')} required />
         {error && (

@@ -107,8 +107,8 @@ def test_the_vin_records_the_typed_plate_with_its_source_audited_and_stated(db_s
     assert (audit.action, audit.tenant_id) == ("plate_recorded", dealership.id)
     [fact] = db_session.scalars(select(OutboxMessage).where(OutboxMessage.aggregate_id == row.id)).all()
     assert (fact.event_type, fact.payload["vehicleId"]) == (public.PLATE_RECORDED_EVENT, str(assigned.vehicle_id))
-    assert "942001" not in str(fact.payload)  # neither the fact nor the audit row carries the plate (ADR-039)
-    assert "942001" not in str(audit.after)
+    assert "942001" not in str(fact.payload)  # the fact never carries the plate (ADR-039)
+    assert (audit.after["plate"], audit.after["canton"]) == (PLATE, "ZH")  # KAN-1169: the audit row does
 
 
 @pytest.mark.parametrize("typed", ["M-AB 1234", "942001"])

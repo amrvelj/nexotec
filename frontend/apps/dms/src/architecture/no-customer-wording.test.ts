@@ -67,6 +67,10 @@ const ALLOWED_STRINGS: Record<string, [string, Language[]]> = {
   'stockList:customerView.start': ['«Kundenansicht»: the buyer looking at the screen', ALL],
   'stockList:customerView.end': ['«Kundenansicht»: the buyer looking at the screen', ALL],
   'stockList:customerView.notice': ['«Kundenansicht»: the buyer looking at the screen', ALL],
+  // KAN-1378 (H-6; Anto, 22.12.2026): his words for a car the buyer registers himself — the person at
+  // the road traffic office, not the contact register.
+  'contractDetail:registration.mode.buyer': ['«Kunde löst selbst ein», the ruled choice', ALL],
+  'contractDetail:registration.point.buyer_papers_given': ['«dem Kunden mitgegeben», the ruled point', ALL],
   // OAuth vocabulary («Client-ID», «client secret»), French uses the same word.
   'integrationEnums:configKey.clientId': ['OAuth client', ['fr']],
   'integrationEnums:secretSlot.client_secret': ['OAuth client', ['fr']],

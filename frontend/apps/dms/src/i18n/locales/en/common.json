@@ -137,6 +137,23 @@
     "emptyValue": "(empty)",
     "invalidRange": "The first value must be less than or equal to the second."
   },
+  "dateInput": {
+    "placeholder": "DD.MM.YYYY",
+    "invalid": "This date does not exist or is incomplete. Example: 31.12.2026.",
+    "openCalendar": "Open calendar",
+    "calendar": "Calendar",
+    "calendarUnavailable": "The calendar cannot be loaded right now. You can type the date.",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "previousYear": "Previous year",
+    "nextYear": "Next year",
+    "previousDecade": "Previous decade",
+    "nextDecade": "Next decade"
+  },
+  "timeInput": {
+    "placeholder": "HH:MM",
+    "invalid": "This time does not exist or is incomplete. Example: 08:30."
+  },
   "filterEditor": {
     "close": "Close",
     "back": "All fields",

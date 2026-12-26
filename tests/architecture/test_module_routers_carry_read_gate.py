@@ -11,7 +11,7 @@ not a read of the workshop (ADR-348; KAN-869 is his default).
 
 from __future__ import annotations
 
-from app.core.permissions import ReadModule
+from app.core.permissions import READ_MODULE_ENTITLEMENT, ReadModule
 from tests.route_walk import api_routes
 
 _MODULE_OF_PACKAGE = {
@@ -72,6 +72,22 @@ def test_every_route_of_a_module_carries_its_read_gate_after_the_entitlement_gat
     checked, problems = _problems(api_routes(app.routes))
     assert checked > 150  # the walk reaches the modules' routes; it is not vacuous
     assert problems == []
+
+
+def test_the_sessions_licence_of_a_module_is_its_routers():
+    """PR-4: the session's `readableModules` leaves out a module the Betrieb does not hold
+    (`READ_MODULE_ENTITLEMENT`). That map names the licence every route of the module asks (the
+    shelf routes ask PARTS on top)."""
+
+    from app.main import app
+
+    asked: dict[ReadModule, set] = {}
+    for _path, route in api_routes(app.routes):
+        gates = _order(route)
+        licences = {module for kind, module in gates if kind == "require_entitlement"}
+        for module in (module for kind, module in gates if kind == "require_module_read"):
+            asked[module] = asked.get(module, licences) & licences
+    assert asked == {module: {licence} for module, licence in READ_MODULE_ENTITLEMENT.items()}
 
 
 def test_the_guard_sees_a_router_without_the_gate():

@@ -11,7 +11,8 @@
   "errors": {
     "missingVehicle": "Impossible de générer un document de contrat sans véhicule. Veuillez d'abord saisir un véhicule.",
     "missingPrice": "Impossible de générer un document de contrat sans prix. Veuillez d'abord compléter la composition du prix.",
-    "generic": "Le document n'a pas pu être généré."
+    "generic": "Le document n'a pas pu être généré.",
+    "listFailed": "La liste des documents n’a pas pu être chargée. Aucun document n’est envoyé tant qu’elle n’est pas chargée."
   },
   "send": {
     "action": "Envoyer",
@@ -19,7 +20,7 @@
     "channels": "Canal",
     "text": "Texte",
     "textFixed": "WhatsApp envoie le modèle approuvé tel quel ; le texte ne peut pas être modifié ici.",
-    "noChannel": "Aucun canal n’est connecté. Connectez votre boîte sous « Ma boîte », ou un manager connecte celle de l’entreprise ou un fournisseur SMS ou WhatsApp sous Administration › Intégrations.",
+    "noChannel": "Aucun canal n’est connecté. Connectez votre boîte sous « <mailbox>Ma boîte</mailbox> ». Un manager connecte la boîte de l’entreprise sous <businessMailbox>Administration › E-mails aux contacts</businessMailbox> et un fournisseur SMS ou WhatsApp sous <integrations>Administration › Intégrations</integrations>.",
     "chooseChannel": "Choisissez un canal.",
     "textMissing": "Saisissez le texte du message.",
     "submit": "Envoyer",
@@ -37,10 +38,10 @@
     "blocked": {
       "own_mailbox_in_error": "Votre boîte ne peut pas envoyer pour le moment. Reconnectez-la sous « Ma boîte ».",
       "business_mailbox_in_error": "La boîte de l’entreprise ne peut pas envoyer pour le moment. Un manager la reconnecte.",
-      "whatsapp_template_not_approved": "Ce texte WhatsApp n’est pas approuvé comme modèle par le fournisseur. Vérifiez-le dans l’administration, sous Textes standard.",
+      "whatsapp_template_not_approved": "Ce texte WhatsApp n’est pas approuvé comme modèle par le fournisseur. Vérifiez-le sous Administration › Entreprise › Textes standard.",
       "message_text_missing": "Il n’y a pas de texte standard pour ce canal. Rédigez un texte ou créez un texte standard.",
       "generic": "Le document ne peut pas être envoyé sur ce canal.",
-      "message_text_missing_fixed": "Il n’y a pas de texte standard pour ce canal. Créez-le dans l’administration, sous Textes standard, et faites-le approuver comme modèle par le fournisseur."
+      "message_text_missing_fixed": "Il n’y a pas de texte standard pour ce canal. Créez-le sous Administration › Entreprise › Textes standard et faites-le approuver comme modèle par le fournisseur."
     },
     "refusal": {
       "contact_merged": "Ce contact a été fusionné avec un autre.",
@@ -97,7 +98,9 @@
       "discount": "Rabais (saisi)",
       "leasingDownPayment": "Leasing : acompte",
       "leasingTermMonths": "Leasing : durée (mois)",
-      "leasingKmPerYear": "Leasing : km par an"
+      "leasingKmPerYear": "Leasing : km par an",
+      "depositAmount": "Acompte",
+      "depositDueDate": "Acompte payable jusqu'au"
     },
     "linesNote": "Les options et accessoires détaillés figurent dans le document de la version."
   }

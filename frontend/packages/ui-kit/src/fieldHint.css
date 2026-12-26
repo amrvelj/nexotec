@@ -1,0 +1,10 @@
+/* A field's hint is visually hidden after its input (KAN-443, FieldHint.tsx), so it takes no room
+   (KAN-1378): Mantine leaves a gap below an input that a description follows, and the hinted field
+   stood 5 px higher than its neighbours in a row aligned at the bottom. An error below an input keeps
+   its gap. A descendant, not a child: DateInput wraps its input for the calendar. Imported once, with
+   the kit's Mantine theme (theme.ts). */
+
+.mantine-InputWrapper-root:has(> .mantine-InputWrapper-description > [data-field-hint-text]):not(:has(> .mantine-InputWrapper-error))
+  .mantine-Input-wrapper:not(:has(~ .mantine-InputWrapper-error)) {
+  margin-bottom: 0;
+}

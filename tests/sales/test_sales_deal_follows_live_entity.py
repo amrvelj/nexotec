@@ -88,7 +88,8 @@ def _offer_with_buyer_and_contract(client):
     )
     assert patched.status_code == 200, patched.text
     offer = patched.json()
-    # One document on the offer before the contract: the contract's row counts it with its own.
+    # One document on the offer before the contract: the contract's row counts it with its own,
+    # the first of which is written with the contract (KAN-955).
     document = client.post(f"/v1/sales/offers/{offer['id']}/documents", headers=_as(seller))
     assert document.status_code == 201, document.text
     contract = client.post("/v1/sales/contracts", json={"offerId": offer["id"]}, headers=_as(seller))
@@ -108,7 +109,7 @@ def test_an_offer_with_a_live_contract_refuses_every_edit_and_its_deal_row_stays
     assert edited.status_code == 200, edited.text
     printed = client.post(f"/v1/sales/contracts/{contract['id']}/documents", headers=_as(seller))
     assert printed.status_code == 201, printed.text
-    assert _deal(client, seller, offer["id"])["documentsCount"] == 2  # generating a document re-projects
+    assert _deal(client, seller, offer["id"])["documentsCount"] == 3  # generating a document re-projects
 
     _refused_as_contracted(_patch_offer(client, seller, offer["id"], {"contactId": carla["id"]}), contract)
     current = client.get(f"/v1/sales/offers/{offer['id']}", headers=_as(seller)).json()
@@ -133,7 +134,7 @@ def test_an_offer_with_a_live_contract_refuses_every_edit_and_its_deal_row_stays
     assert deal["entityType"] == "contract" and deal["contractId"] == contract["id"]
     assert deal["contactId"] == beat["id"]
     assert deal["vehicleLabel"] == "Cupra Born"
-    assert deal["documentsCount"] == 2  # the offer's and the contract's
+    assert deal["documentsCount"] == 3  # the offer's and the contract's two
     offer_now = client.get(f"/v1/sales/offers/{offer['id']}", headers=_as(seller)).json()
     assert offer_now["contactId"] != carla["id"] and offer_now["version"] == current["version"]
 
@@ -153,7 +154,7 @@ def test_the_offer_side_of_the_projection_reprojects_the_live_contract(client, d
     _refused_as_contracted(refused, contract)
     printed = client.post(f"/v1/sales/contracts/{contract['id']}/documents", headers=_as(seller))
     assert printed.status_code == 201, printed.text
-    assert _deal(client, seller, offer["id"])["documentsCount"] == 2  # the offer's first and the contract's
+    assert _deal(client, seller, offer["id"])["documentsCount"] == 3  # the offer's first and the contract's two
 
     row = db_session.get(SalesOffer, uuid.UUID(offer["id"]))
     row.contact_label = "Somebody Else"
@@ -166,7 +167,7 @@ def test_the_offer_side_of_the_projection_reprojects_the_live_contract(client, d
     assert deal.contact_id == uuid.UUID(beat["id"])
     assert deal.contact_label != "Somebody Else"
     assert deal.vehicle_label == "Škoda Octavia"
-    assert deal.documents_count == 2
+    assert deal.documents_count == 3
 
 
 def test_a_cancelled_contract_makes_its_offer_editable_again(client):
@@ -354,7 +355,7 @@ def test_the_backfill_reprojects_a_row_left_in_a_cancelled_contracts_shape(clien
     db_session.expire_all()
     row = db_session.get(SalesDeal, uuid.UUID(freed["id"]))
     assert (row.entity_type, row.number, row.contract_id) == ("offer", freed["offerNumber"], None)
-    assert db_session.get(SalesDeal, uuid.UUID(counted_wrong["id"])).documents_count == 1
+    assert db_session.get(SalesDeal, uuid.UUID(counted_wrong["id"])).documents_count == 2
     assert reproject(db_session, commit=True) == ([], [])
 
 

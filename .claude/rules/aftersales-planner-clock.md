@@ -25,7 +25,9 @@ Last verified against main@e3ef324 (2026-12-21). -->
   `service_order_booking` (`services/order_bookings.py`, one writer, a newer `version` wins) is fed by the
   order's own calls and by the consumers `aftersales.order_bookings_on_{booked,moved,released,
   marked_for_replanning}` (`services/planner_follow.py`): a slot moved on the planner page moves the
-  order's time — an open order's only (history `service_order_slot_followed`, no actor). Keys: the request's
+  order's time — an open order's only (history `service_order_slot_followed`, no actor). Outside the order's
+  own write a booking goes through `workshop_status.apply_bookings`: without a live drop-off or work the order is
+  `not_planned`, a pick-up alone does not count; cancelled before the car came, it has no status (KAN-950). Keys: the request's
   intent (order version, the slot's version, a digest); a replay that answers a slot released or moved back
   by an earlier compensation books or moves again under a key of its own, and each undo is keyed by the
   booking and version it undoes. **Releases** (`services/booking_releases.py`):

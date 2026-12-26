@@ -78,6 +78,7 @@ function renderList(route = '/aftersales') {
     <Routes>
       <Route path="/aftersales" element={<ServiceOrdersListPage />} />
       <Route path="/aftersales/orders/:id" element={<OrderStandIn />} />
+      <Route path="/aftersales/orders/:id/closing" element={<p>the page «Abschluss»</p>} />
     </Routes>,
     { route },
   )
@@ -292,6 +293,17 @@ describe('the workshop order list (KAN-810, D1)', () => {
     await user.click(menuButton)
     await user.click(await screen.findByRole('menuitem', { name: new RegExp(i18n.t('serviceOrder.actions.open')) }))
     expect(await screen.findByText('order page order-1')).toBeInTheDocument()
+  })
+
+  it('«Abschluss» of a row opens the order\'s closing page (KAN-1266)', async () => {
+    const user = userEvent.setup()
+    install()
+    renderList()
+    await screen.findByText('WA-2026-0406')
+    const [menuButton] = screen.getAllByRole('button', { name: i18n.t('common.rowActionsLabel') })
+    await user.click(menuButton)
+    await user.click(await screen.findByRole('menuitem', { name: i18n.t('serviceOrderClosing.title') }))
+    expect(await screen.findByText('the page «Abschluss»')).toBeInTheDocument()
   })
 
   it('a row menu ends its navigate group in «In neuem Tab öffnen» and «Link kopieren» (FR-UI-05, KAN-947)', async () => {

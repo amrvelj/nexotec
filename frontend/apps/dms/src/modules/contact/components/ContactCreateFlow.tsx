@@ -60,6 +60,7 @@ import type {
 import { fieldFormatText, refusalText } from '../../../utils/fieldRefusal'
 import { ApiError } from '../../../api/client'
 import { refusedBodyKey } from '../../../utils/apiRefusal'
+import { DateField } from '../../../shared/DateField'
 
 interface FormValues {
   language: Language
@@ -510,7 +511,7 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
                 {/* FR-17 — free text, rendered after the salutation in the letter opening. */}
                 <TextInput label={f('title')} {...form.getInputProps('title')} />
                 <Group grow>
-                  <TextInput label={t('contactCreate.fields.birthDate')} type="date" {...form.getInputProps('birthDate')} />
+                  <DateField label={t('contactCreate.fields.birthDate')} {...form.getInputProps('birthDate')} value={form.values.birthDate} />
                   {/* KAN-32 — chosen from the `country` reference list, not typed. */}
                   <Select
                     label={t('contactCreate.fields.nationality')}
@@ -558,8 +559,8 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
               />
             )}
             <Group grow>
-              <TextInput label={f('contactSince')} type="date" {...form.getInputProps('contactSince')} />
-              <TextInput label={f('nextFollowUp')} type="date" {...form.getInputProps('nextFollowUp')} />
+              <DateField label={f('contactSince')} {...form.getInputProps('contactSince')} value={form.values.contactSince} />
+              <DateField label={f('nextFollowUp')} {...form.getInputProps('nextFollowUp')} value={form.values.nextFollowUp} />
             </Group>
             <TextInput label={f('website')} placeholder="https://" {...form.getInputProps('website')} />
             <Checkbox label={f('newsletter')} {...form.getInputProps('newsletter', { type: 'checkbox' })} />

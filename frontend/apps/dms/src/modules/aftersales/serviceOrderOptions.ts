@@ -7,6 +7,8 @@ type Translate = (key: string, options?: Record<string, unknown>) => string
 
 /** The order page's route (App.tsx). */
 export const serviceOrderHref = (id: string) => `/aftersales/orders/${id}`
+/** KAN-1266: «Abschluss», the order's own page for what is left before «Rechnungsbereit». */
+export const serviceOrderClosingHref = (id: string) => `${serviceOrderHref(id)}/closing`
 
 /** Table 3.1's states, in the order an order passes them (KAN-810). */
 export const SERVICE_ORDER_STATES: ServiceOrderState[] = ['draft', 'accepted', 'ready_for_billing', 'cancelled']

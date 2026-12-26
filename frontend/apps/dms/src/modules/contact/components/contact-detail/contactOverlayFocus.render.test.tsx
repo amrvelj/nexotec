@@ -1,0 +1,59 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest'
+import { useQuery } from '@tanstack/react-query'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useOverlay } from '@nexotec/ui-kit'
+import { api } from '../../../../api/client'
+import i18n from '../../../../i18n'
+import { renderWithProviders } from '../../../../test/renderWithProviders'
+import { installFakeBackend } from '../../../../test/fakeBackend'
+import { contact } from '../../../../test/fixtures'
+import type { ContactRead } from '../../../../api/types'
+import { ContactDetailContent } from './ContactDetailContent'
+
+// KAN-1331 — a contact opened as an overlay from an offer had its focus in «Rollen», the first
+// input on the screen, past every field above it. It opens on the first field, whether the contact
+// was already read (the offer's contact card reads it) or is still loading.
+
+function install(overrides: Partial<ContactRead>) {
+  const list = () => ({ items: [], nextCursor: null })
+  installFakeBackend([
+    { match: /^\/contacts\/c1\/(phones|emails|vehicles|external-ids|audit-log)$/, handler: list },
+    { match: /^\/sales\/(offers|contracts)$/, handler: list },
+    { match: /^\/contacts\/advisor-options$/, handler: () => ({ items: [] }) },
+    { match: /^\/contacts\/c1$/, handler: () => contact({ id: 'c1', ...overrides }) },
+  ])
+}
+
+function Host({ read }: { read: boolean }) {
+  const overlay = useOverlay()
+  const query = useQuery({ queryKey: ['contact', 'c1'], queryFn: () => api.get<ContactRead>('/contacts/c1'), enabled: read })
+  return (
+    <button type="button" onClick={() => overlay.push({ key: 'contact', content: <ContactDetailContent contactId="c1" embedded /> })}>
+      {read && !query.data ? 'reading' : 'open'}
+    </button>
+  )
+}
+
+const field = (key: string) =>
+  i18n.t('common.editField', { field: i18n.t(`contactDetail.overview.fields.${key}`) })
+
+describe('a contact opened as an overlay (KAN-1331)', () => {
+  it.each([
+    ['an individual already read', true, { contactType: 'individual' as const }, 'salutation'],
+    ['an individual still loading', false, { contactType: 'individual' as const }, 'salutation'],
+    ['a business already read', true, { contactType: 'business' as const, companyName: 'Garage Muster AG' }, 'companyName'],
+  ])('%s opens on its first field, not in «Rollen»', async (_label, read, overrides, first) => {
+    install(overrides)
+    const user = userEvent.setup()
+    renderWithProviders(<Host read={read} />)
+    await user.click(await screen.findByRole('button', { name: 'open' }))
+
+    const layer = await screen.findByRole('dialog')
+    const firstField = await within(layer).findByRole('button', { name: field(first) })
+    await waitFor(() => expect(firstField).toHaveFocus())
+    // The roles' input stands further down, on the same screen.
+    expect(within(layer).getByRole('textbox', { name: i18n.t('contactDetail.overview.fields.roles') })).not.toHaveFocus()
+  })
+})

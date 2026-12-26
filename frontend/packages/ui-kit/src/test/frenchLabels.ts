@@ -2,6 +2,8 @@
 // labels in French, so a string that leaks past them — a forgotten default, a
 // hardcoded aria-label — shows up as English text the tests then refuse.
 import type { RepeatableRowGroupLabels } from '../components/RepeatableRowGroup'
+import type { DateInputLabels } from '../components/DateInput'
+import type { TimeInputLabels } from '../components/TimeInput'
 import type { FilterConditionLabels } from '../datagrid/filterPredicate'
 import type { DataGridLabels, HeadingFilters } from '../datagrid/DataGrid'
 import type { GridToolbarLabels } from '../datagrid/GridToolbar'
@@ -64,6 +66,26 @@ export const FR_CONDITION_LABELS: FilterConditionLabels = {
   booleanFalse: (field) => `${field} : non`,
   selectedCount: (count) => `${count} sélectionnées`,
   emptyValue: '(vide)',
+}
+
+export const FR_DATE_INPUT_LABELS: DateInputLabels = {
+  language: 'fr',
+  placeholder: 'JJ.MM.AAAA',
+  invalid: 'Cette date n’existe pas ou est incomplète. Exemple : 31.12.2026.',
+  openCalendar: 'Ouvrir le calendrier',
+  calendar: 'Calendrier',
+  calendarUnavailable: 'Le calendrier ne peut pas être affiché pour le moment. Vous pouvez saisir la date.',
+  previousMonth: 'Mois précédent',
+  nextMonth: 'Mois suivant',
+  previousYear: 'Année précédente',
+  nextYear: 'Année suivante',
+  previousDecade: 'Décennie précédente',
+  nextDecade: 'Décennie suivante',
+}
+
+export const FR_TIME_INPUT_LABELS: TimeInputLabels = {
+  placeholder: 'HH:MM',
+  invalid: 'Cette heure n’existe pas ou est incomplète. Exemple : 08:30.',
 }
 
 export const FR_REPEATABLE_ROW_LABELS: RepeatableRowGroupLabels = {

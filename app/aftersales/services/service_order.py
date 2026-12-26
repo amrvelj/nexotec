@@ -553,6 +553,8 @@ def _event_payload(order: ServiceOrder, billing_package: dict | None = None) -> 
         "billingPackage": billing_package,
         # KAN-939: the car the order named before it took its record — set on `vehicle_identified` only.
         "fromCarId": None,
+        # KAN-935: every car the order named before — set when a VIN is corrected only.
+        "formerCarIds": None,
         # KAN-942: the desk's answer about the plate — set on `plate_answered` only.
         "plateAnswer": None,
     }
@@ -565,15 +567,20 @@ def publish_order_fact(
     billing_package: dict | None = None,
     *,
     from_car_id: uuid.UUID | None = None,
+    former_car_ids: Iterable[uuid.UUID] | None = None,
 ) -> None:
     """`from_car_id` (KAN-939) is given only with `…service_order.vehicle_identified`: the car the
     order named before it took its record (`planner_car_id` then, the id its planner bookings carry),
-    so Planning moves those bookings and no others. `fromCarId` is part of the order's one payload
-    shape (ADR-202), null on every other fact, as `billingPackage` is."""
+    so Planning moves those bookings and no others. `former_car_ids` (KAN-935) comes with it when a VIN
+    is corrected: every car the order named before, so the bookings follow also when an earlier fact of
+    the order is delivered after this one. Both are part of the order's one payload shape (ADR-202),
+    null on every other fact, as `billingPackage` is."""
 
     payload = _event_payload(order, billing_package)
     if from_car_id is not None:
         payload["fromCarId"] = str(from_car_id)
+    if former_car_ids is not None:
+        payload["formerCarIds"] = sorted(str(car_id) for car_id in former_car_ids)
     _publish(db, order, event_type, payload)
 
 

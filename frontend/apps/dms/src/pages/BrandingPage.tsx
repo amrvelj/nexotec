@@ -4,11 +4,11 @@ import { useTranslation } from 'react-i18next'
 import { useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { BrandingRead } from '../api/types'
-import { useAuth } from '../auth/AuthContext'
 import { BrandColorsSection } from '../components/branding/BrandColorsSection'
 import { BrandingPreview } from '../components/branding/BrandingPreview'
 import { LogoPlacementSection } from '../components/branding/LogoPlacementSection'
 import { LogoSection } from '../components/branding/LogoSection'
+import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 
 const brandingKey = (dealershipId: string) => ['branding', dealershipId] as const
 
@@ -25,8 +25,7 @@ const brandingKey = (dealershipId: string) => ['branding', dealershipId] as cons
 export function BrandingPage() {
   const { t } = useTranslation()
   useSetBreadcrumb([t('shell.nav.administration'), t('branding.title')])
-  const { activeDealership } = useAuth()
-  const dealershipId = activeDealership?.id ?? ''
+  const { dealershipId } = useAdministeredDealership()
   const queryClient = useQueryClient()
 
   const branding = useQuery({

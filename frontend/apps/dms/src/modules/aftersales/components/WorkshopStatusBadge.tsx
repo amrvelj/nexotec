@@ -3,6 +3,7 @@ import { Badge, type BadgeTone } from '@nexotec/ui-kit'
 import type { WorkshopStatus } from '../../../api/types'
 
 const TONE: Record<WorkshopStatus, BadgeTone> = {
+  not_planned: 'slate',
   planned: 'slate',
   car_here: 'informational',
   in_work: 'purple',
@@ -12,11 +13,13 @@ const TONE: Record<WorkshopStatus, BadgeTone> = {
   handed_over: 'slate',
 }
 
-/** KAN-813 — the order's workshop status (section 3.9): worked out by the server, never set here. */
+/** KAN-813 — the order's workshop status (section 3.9): worked out by the server, never set here. An order
+ * may have none (KAN-950: cancelled, its car never came); the caller then shows no badge. A tab opened
+ * before a deploy may read a status its version does not know: grey, never a page that breaks. */
 export function WorkshopStatusBadge({ status }: { status: WorkshopStatus }) {
   const { t } = useTranslation()
   return (
-    <Badge tone={TONE[status]} dot>
+    <Badge tone={TONE[status] ?? 'slate'} dot>
       {t(`serviceOrder.workshopStatus.${status}`)}
     </Badge>
   )

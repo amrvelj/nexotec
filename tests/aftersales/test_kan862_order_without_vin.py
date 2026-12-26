@@ -558,6 +558,28 @@ def test_kan916_no_vin_is_typed_on_a_car_the_workshop_holds_whoever_writes(clien
     assert _order_before_vin(client, db_session, betrieb, configuration_id)["vinMissing"] is True
 
 
+def test_kan935_once_the_vin_is_in_the_fence_names_the_correction(client, db_session, betrieb):
+    """The refusal said the VIN «is entered on the workshop order» for a car that has one already, a door
+    that refuses it. It names «VIN korrigieren» now (Anto, 2026-12-10, ruling 234)."""
+
+    configuration_id = make_car_before_vin(db_session, betrieb, plate=PLATE)
+    order = _order_before_vin(client, db_session, betrieb, configuration_id)
+    vin = unique_vin()
+    _ok(client.post(f"/v1/service-orders/{order['id']}/vin", json={"vin": vin},
+                    headers=headers(betrieb, if_match=order["version"])))
+
+    for typed in (unique_vin(), None):
+        response = _patch_configuration(client, db_session, betrieb, configuration_id, {"vin": typed}, manager=True)
+        assert response.status_code == 409, response.text
+        assert _reason(response) == "configuration_vin_corrected_in_workshop"
+        assert "without its VIN" not in response.json()["error"]["message"]
+    emptied = _patch_configuration(client, db_session, betrieb, configuration_id, {"licencePlate": None})
+    assert _reason(emptied) == "configuration_plate_required"
+    assert "without its VIN" not in emptied.json()["error"]["message"]
+    db_session.expire_all()
+    assert db_session.get(VehicleConfiguration, configuration_id).vin == vin
+
+
 def test_kan916_the_plate_of_a_car_the_workshop_holds_may_change_and_other_fields_stay_open(client, db_session, betrieb):
     configuration_id = make_car_before_vin(db_session, betrieb, plate=PLATE)
     _order_before_vin(client, db_session, betrieb, configuration_id)

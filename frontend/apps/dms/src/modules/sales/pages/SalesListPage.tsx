@@ -46,8 +46,9 @@ import {
 } from '../salesOptions'
 import { formatDate, formatDateOnly, formatDateTime, formatCurrencyChf } from '../../../utils/format'
 import type { GridSchemaRead, SalesDealPage, SalesDealRead } from '../../../api/types'
+import { MARGIN_FIGURE_MODULES, useReadsWithPrices } from '../../../auth/useReadsWithPrices'
 import { defaultVisibilityOf } from '../../../shared/gridDefaults'
-import { sortableFieldsOf } from '../../../shared/gridSchema'
+import { shownColumns, sortableFieldsOf } from '../../../shared/gridSchema'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
 import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
@@ -63,7 +64,10 @@ const HANDOVER_VIEW_SORT: SortSpec[] = [
   { field: 'deliveryDate', direction: 'asc' },
   { field: 'deliveryTime', direction: 'asc' },
 ]
-const HANDOVER_COLUMNS = ['deliveryDate', 'deliveryTime', 'deliveryTentative']
+// The view's columns, in its default order. KAN-1376 (H-4), KAN-1378 (H-9): the marks of an overdue deposit
+// and of open papers stand before the customer, so they are seen without scrolling at 1440 px; the kind,
+// the same on every row here, comes after. A heading keeps the width it needs, so the order is what gives.
+const HANDOVER_COLUMNS = ['number', 'deliveryDate', 'deliveryTime', 'depositOverdue', 'papersOpen', 'contactLabel', 'vehicleLabel', 'deliveryTentative']
 const HANDOVER_GRID_KEY = 'sales.deals.handovers'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'updatedAt', direction: 'desc' }]
 
@@ -91,8 +95,8 @@ export function SalesListPage() {
   const savedViews = useSavedViews(GRID_KEY)
   const [searchParams, patchSearchParams] = useSearchParamsPatch()
   // The tab (ADR-056: in the URL). KAN-1375 (HO-01, H-11): the view «Übergaben» — the signed
-  // contracts, by the agreed handover day and time, undated last, with the handover's columns shown
-  // beside the car. It keeps a layout and sort of its own (ADR-414 (4)), so opening it never
+  // contracts, by the agreed handover day and time, undated last, with the handover's columns
+  // first. It keeps a layout and sort of its own (ADR-414 (4)), so opening it never
   // changes the list's.
   const view: SalesViewId = salesViewFromUrl(searchParams)
   // «Meine» (Anto, 24.12.2026, answer C): the signed-in user as the responsible seller.
@@ -323,6 +327,32 @@ export function SalesListPage() {
           ) : null,
         meta: { sortField: 'deliveryTentative' },
       },
+      // KAN-1376 (HO-02): the deposit asked for now, and whether its due day has passed.
+      {
+        id: 'depositAmount',
+        header: t('salesList.columns.depositAmount'),
+        cell: ({ row }) => (row.original.depositAmount != null ? formatCurrencyChf(row.original.depositAmount) : '—'),
+        meta: { sortField: 'depositAmount', align: 'right' },
+      },
+      {
+        id: 'depositDueDate',
+        header: t('salesList.columns.depositDueDate'),
+        cell: ({ row }) => (row.original.depositDueDate ? formatDateOnly(row.original.depositDueDate, locale) : '—'),
+        meta: { sortField: 'depositDueDate', align: 'right' },
+      },
+      {
+        id: 'depositOverdue',
+        header: t('salesList.columns.depositOverdue'),
+        cell: ({ row }) => (row.original.depositOverdue ? <KitBadge tone="warning">{t('contractDetail.deposit.overdue')}</KitBadge> : null),
+        meta: { sortField: 'depositOverdue' },
+      },
+      // KAN-1378 (HO-04): a point of the signed contract's registration («Einlösung») is still open.
+      {
+        id: 'papersOpen',
+        header: t('salesList.columns.papersOpen'),
+        cell: ({ row }) => (row.original.papersOpen ? <KitBadge tone="warning">{t('contractDetail.registration.papersOpen')}</KitBadge> : null),
+        meta: { sortField: 'papersOpen' },
+      },
       {
         id: 'createdAt',
         header: t('salesList.columns.createdAt'),
@@ -333,21 +363,21 @@ export function SalesListPage() {
     [t, locale]
   )
 
-  // Each column's header sorts only when the served schema sorts its field (a withheld margin does
-  // not, ADR-370), and shows by default as the schema says, its bundled copy until the served one
-  // answers (KAN-946); the rest is one click away (ADR-060).
+  // Each column's header sorts only when the served schema sorts its field, and shows by default as
+  // the schema says, its bundled copy until the served one answers (KAN-946); the rest is one click
+  // away (ADR-060).
+  const marginShown = useReadsWithPrices(...MARGIN_FIGURE_MODULES)
   const servedColumns: GridColumnDef<SalesDealRead>[] = useMemo(() => {
     const defaults = defaultVisibilityOf(gridSchema, '/v1/sales/deals')
-    // In the view «Übergaben» its three columns show by default, beside the car.
+    // In the view «Übergaben» its own columns come first and show by default (a user's saved layout wins).
     const ordered = handovers
-      ? (() => {
-          const rest = columns.filter((c) => !HANDOVER_COLUMNS.includes(String(c.id)))
-          const own = columns.filter((c) => HANDOVER_COLUMNS.includes(String(c.id)))
-          const at = rest.findIndex((c) => c.id === 'vehicleLabel') + 1 || rest.length
-          return [...rest.slice(0, at), ...own, ...rest.slice(at)]
-        })()
+      ? [
+          ...HANDOVER_COLUMNS.flatMap((id) => columns.filter((c) => c.id === id)),
+          ...columns.filter((c) => !HANDOVER_COLUMNS.includes(String(c.id))),
+        ]
       : columns
-    return ordered.map((c) => {
+    // KAN-872: a withheld margin has no column.
+    return shownColumns(ordered, gridSchema, marginShown ? [] : ['margin']).map((c) => {
       const field = c.meta?.sortField
       return {
         ...c,
@@ -361,7 +391,7 @@ export function SalesListPage() {
         },
       }
     })
-  }, [columns, gridSchema, sortableFields, handovers])
+  }, [columns, gridSchema, sortableFields, handovers, marginShown])
   const columnRegistry: ColumnRegistryEntry[] = useMemo(
     () =>
       servedColumns.map((c) => ({

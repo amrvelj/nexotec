@@ -61,6 +61,12 @@ class ReadAccessCellRead(CamelModel):
             "(Anto, 24.12.2026). A PUT of another state is refused (422 finance_reads_every_figure)."
         ),
     )
+    without_prices_available: bool = Field(
+        description=(
+            "Whether «darf lesen, ohne Preise» can be stored for this cell: only for a role that writes nothing in "
+            "the module (else 422 read_without_prices_writer), never for a fixed or always readable one."
+        ),
+    )
 
 
 class ReadAccessRead(CamelModel):

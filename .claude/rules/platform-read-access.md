@@ -4,8 +4,12 @@ paths:
   - "tests/platform/test_kan872_*.py"
   - "app/core/private_figures.py"
   - "tests/architecture/test_module_routers_carry_read_gate.py"
+  - "frontend/apps/dms/src/auth/*Reads*.ts"
+  - "frontend/apps/dms/src/auth/moduleScreens.ts"
+  - "frontend/apps/dms/src/components/RequireModuleRead.tsx"
+  - "frontend/apps/dms/src/pages/ReadAccessPage.tsx"
 ---
-<!-- Maintainer note. KAN-872 PR-2, PR-3, PR-3b; ADR-348, ADR-349, ADR-370. Split out of platform-permissions.md (KAN-872,
+<!-- Maintainer note. KAN-872 PR-2 to PR-4; ADR-348, ADR-349, ADR-370. Split out of platform-permissions.md (KAN-872,
 2026-12-11). Last verified against main@baa16f5 (2026-12-25). -->
 
 # What each role may read (KAN-872, ADR-348, ADR-349, ADR-370)
@@ -28,7 +32,8 @@ paths:
   purchase price; the order history leaves the cost out).
 - API `GET/PUT/DELETE /v1/dealerships/{id}/read-access[/{role}/{module}]`, matrix row
   `dealership_users`; PUT carries the cell's whole state, DELETE puts it back to the default; both
-  audited, no If-Match. Copied from a sister Betrieb (`role_read_access` subset, stored cells only).
+  audited, no If-Match. A cell says `withoutPricesAvailable`: the screen «Leserechte» (`ReadAccessPage.tsx`, beside
+  Benutzer) keeps no role table. Copied from a sister Betrieb (`role_read_access` subset, stored cells only).
 - **«Ohne Preise» withholds the private figures** (PR-3, ADR-370): a figure is marked once in its
   response schema, `Annotated[X | None, STOCK_FIGURE]` (`SALES_`, `WORKSHOP_`, `MARGIN_`,
   `VALUATION_FIGURE`, declared in `app/core/permissions.py` over `app/core/private_figures.py::PrivateFigure`), an untyped block by key
@@ -51,8 +56,12 @@ paths:
   `writableCapabilities` leaves the row out. The audit log (`audit_logs`) is outside the setting.
 - **A withheld figure neither sorts nor filters:** a grid column carries its field's mark
   (`ColumnSpec(figure=…)`), and `app/core/list_query.py` refuses it while withheld (422
-  `field_withheld`) — a sort, a bracketing filter and the cursor's sorted value would give it back.
-- The session's `readableModules` (module + price flag) sits beside `writableCapabilities`, which
-  drops a closed module's rows. It does not yet ask the entitlements (PR-4). The SPA reads it through
-  `auth/useReadsWithPrices.ts` (presentation only: whether a private figure's row is drawn; first user the car page's
-  cost basis and margin, KAN-1265).
+  `field_withheld`) — a sort, a bracketing filter and the cursor's sorted value would give it back. The served
+  schema says `withheld`, and the grid leaves the column out (`shared/gridSchema.ts::shownColumns`).
+- The session's `readableModules` (`session_modules`) sits beside `writableCapabilities`, which drops a closed
+  module's rows. It leaves out a module the Betrieb does not hold (`READ_MODULE_ENTITLEMENT`) and names the rows a
+  partial default does not read (`unreadableCapabilities`).
+- **The SPA follows it, presentation only:** `auth/moduleScreens.ts` maps each module screen to its module, row and
+  licence, for the sidebar, the guard `RequireModuleRead` (a closed screen says so; never around `/workshop`), the
+  global search, and `useReadsScreen` before a page reads, links or acts in another module — a new one asks it.
+  `useReadsWithPrices` decides whether a private figure's row, column or total is drawn where no schema is served.

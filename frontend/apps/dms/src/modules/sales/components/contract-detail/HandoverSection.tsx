@@ -1,20 +1,32 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Button, Card, Checkbox, Group, Loader, Stack, Text, TextInput } from '@mantine/core'
+import { Alert, Button, Card, Checkbox, Group, Loader, Stack, Text } from '@mantine/core'
 import { CalendarClock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge } from '@nexotec/ui-kit'
+import { Badge, focusRefusedEntry } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../../api/client'
-import type { SalesContractHandoverRead } from '../../../../api/types'
+import type { SalesContractHandoverRead, SalesContractRead } from '../../../../api/types'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { formatDateOnly } from '../../../../utils/format'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
+import { DateField, TimeField } from '../../../../shared/DateField'
+import { useDealSaveQueue } from '../../../../shared/useSaveQueue'
+import { HandoverDeposit, type PutHandover } from './HandoverDeposit'
+import { HandoverRegistration } from './HandoverRegistration'
 
 export interface HandoverSectionProps {
-  contractId: string
+  contract: SalesContractRead
   /** The signed-in user may write contracts; otherwise the region only shows. */
   canWrite: boolean
 }
+
+/** The handover as the save queue tells records apart: its contract names it, 0 before the first save. */
+type QueuedHandover = SalesContractHandoverRead & { id: string; version: number }
+const queuedHandover = (read: SalesContractHandoverRead): QueuedHandover => ({
+  ...read,
+  id: read.contractId,
+  version: read.version ?? 0,
+})
 
 interface Draft {
   date: string
@@ -35,9 +47,12 @@ function draftOf(handover: SalesContractHandoverRead | undefined): Draft {
  * of its own, not a stage of the progress line. «Übergabe am», an optional time and the mark
  * «voraussichtlich», saved through the handover's own row (`PUT …/handover`, its own
  * `If-Match`, ADR-408 (1)), so the contract's version and «Rechnung anfordern» are untouched.
- * The later parts of the slice (deposit, registration, protocol) are added to this region.
+ * The deposit is its own block below (KAN-1376, `HandoverDeposit`), under the same `If-Match`, then
+ * the registration (KAN-1378, `HandoverRegistration`), under versions of its own; the later parts of
+ * the slice (protocol) are added to this region.
  */
-export function HandoverSection({ contractId, canWrite }: HandoverSectionProps) {
+export function HandoverSection({ contract, canWrite }: HandoverSectionProps) {
+  const contractId = contract.id
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const queryClient = useQueryClient()
@@ -47,17 +62,37 @@ export function HandoverSection({ contractId, canWrite }: HandoverSectionProps) 
     queryFn: () => api.get<SalesContractHandoverRead>(`/sales/contracts/${contractId}/handover`),
   })
   const handover = handoverQuery.data
+  // The appointment and the deposit share the row's version: one queue, so that a second quick save
+  // goes out with the version the first one left, and only somebody else's change is refused.
+  const { save: queued } = useDealSaveQueue<QueuedHandover>(
+    () => {
+      const read = queryClient.getQueryData<SalesContractHandoverRead>(queryKey)
+      return read && queuedHandover(read)
+    },
+    (read) => queryClient.setQueryData(queryKey, read),
+  )
+  const put: PutHandover = (path, body) =>
+    queued(async (current) =>
+      queuedHandover(
+        await api.put<SalesContractHandoverRead>(`/sales/contracts/${contractId}/${path}`, body, {
+          'If-Match': String(current.version),
+        }),
+      ),
+    )
   const [draft, setDraft] = useState<Draft>(() => draftOf(handover))
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [noChanges, setNoChanges] = useState(false)
   const [pressedBlocked, setPressedBlocked] = useState(false)
-  useEffect(() => {
-    setDraft(draftOf(handover))
-  }, [handover])
-
+  // This appointment's fields only: the deposit and the registration below have a save of their own.
+  const fieldsRef = useRef<HTMLDivElement>(null)
   const original = draftOf(handover)
+  // Taken over when the appointment itself changed: a deposit saved below keeps one being typed.
+  useEffect(() => {
+    setDraft({ date: original.date, time: original.time, tentative: original.tentative })
+  }, [original.date, original.time, original.tentative])
+
   const dirty = draft.date !== original.date || draft.time !== original.time || draft.tentative !== original.tentative
   // A time or «voraussichtlich» needs a day (the server says so too): said beside the field.
   const needsDay = draft.date === '' && (draft.time !== '' || draft.tentative)
@@ -65,6 +100,7 @@ export function HandoverSection({ contractId, canWrite }: HandoverSectionProps) 
   // KAN-868 (UI/UX Specification, Forms): Save is disabled only while in flight — with nothing
   // changed it says «Keine Änderungen», with a time but no day it says why; neither sends.
   const press = () => {
+    if (focusRefusedEntry(fieldsRef.current)) return
     setNoChanges(!dirty)
     setPressedBlocked(dirty && needsDay)
     if (!dirty || needsDay) return
@@ -76,16 +112,11 @@ export function HandoverSection({ contractId, canWrite }: HandoverSectionProps) 
     setSaving(true)
     setError(null)
     try {
-      const updated = await api.put<SalesContractHandoverRead>(
-        `/sales/contracts/${contractId}/handover`,
-        {
-          deliveryDate: draft.date || null,
-          deliveryTime: draft.time || null,
-          deliveryTentative: draft.date ? draft.tentative : false,
-        },
-        { 'If-Match': String(handover.version) },
-      )
-      queryClient.setQueryData(queryKey, updated)
+      await put('handover', {
+        deliveryDate: draft.date || null,
+        deliveryTime: draft.time || null,
+        deliveryTentative: draft.date ? draft.tentative : false,
+      })
       setSaved(true)
     } catch (err) {
       setError(apiRefusalText(t, err, 'contractDetail.handover.saveFailed'))
@@ -125,24 +156,20 @@ export function HandoverSection({ contractId, canWrite }: HandoverSectionProps) 
             )}
           </Group>
           {canWrite && (
-            <Group align="flex-end" gap="md">
-              <TextInput
-                type="date"
+            <Group ref={fieldsRef} align="flex-end" gap="md">
+              <DateField
                 label={t('contractDetail.handover.date')}
                 value={draft.date}
                 error={needsDay && pressedBlocked ? t('contractDetail.handover.needsDate') : undefined}
-                onChange={(e) => {
-                  const date = e.currentTarget.value
+                onChange={(date) => {
                   setSaved(false)
                   setDraft((d) => ({ ...d, date }))
                 }}
               />
-              <TextInput
-                type="time"
+              <TimeField
                 label={t('contractDetail.handover.time')}
                 value={draft.time}
-                onChange={(e) => {
-                  const time = e.currentTarget.value
+                onChange={(time) => {
                   setSaved(false)
                   setDraft((d) => ({ ...d, time }))
                 }}
@@ -183,6 +210,8 @@ export function HandoverSection({ contractId, canWrite }: HandoverSectionProps) 
           </Button>
         </Group>
       )}
+      {handover && <HandoverDeposit contract={contract} handover={handover} queryKey={queryKey} put={put} canWrite={canWrite} />}
+      <HandoverRegistration key={contractId} contractId={contractId} canWrite={canWrite} />
     </Card>
   )
 }

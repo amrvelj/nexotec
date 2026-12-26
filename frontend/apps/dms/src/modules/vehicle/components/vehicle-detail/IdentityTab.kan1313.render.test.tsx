@@ -7,6 +7,7 @@ import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../../test/fakeBackend'
 import { IdentityTab } from './IdentityTab'
 import type { VehicleMdmRead } from '../../../../api/types'
+import { typedDay } from '../../../../test/enterDate'
 
 // KAN-1313 — a Stammnummer typed as the Fahrzeugausweis prints it was refused
 // with the general «Einige Angaben sind ungültig»; the server now takes the
@@ -86,8 +87,9 @@ describe('vehicle page identity fields (KAN-1313, KAN-1314)', () => {
 
     openEditor(field)
     const input = screen.getByLabelText(field) as HTMLInputElement
-    expect(input.type).toBe('date')
-    fireEvent.change(input, { target: { value: '2021-03-15' } })
+    expect(input).toHaveAttribute('placeholder', i18n.t('common.dateInput.placeholder'))
+    fireEvent.change(input, { target: { value: typedDay('2021-03-15') } })
+    expect(saved).toEqual([])
     fireEvent.keyDown(input, { key: 'Enter' })
 
     await waitFor(() => expect(saved).toEqual([{ firstRegistrationDate: '2021-03-15' }]))

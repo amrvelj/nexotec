@@ -405,7 +405,7 @@ def test_a_stock_car_adds_its_configurations_options_once(db_session):
 
 def test_the_day_is_the_swiss_one_written_the_swiss_way(monkeypatch):
     monkeypatch.setattr(
-        document_basics, "today_in_session_zone", lambda: (dt.date(2026, 12, 22), relative_dates.today_in_session_zone()[1])
+        document_basics, "today_in_session_zone", lambda at=None: (dt.date(2026, 12, 22), relative_dates.today_in_session_zone()[1])
     )
     for content in (
         build_offer_content(_bare_offer(), language=DE, vat_rate=None),

@@ -37,7 +37,7 @@ Split out of `aftersales.md` for its byte budget; the clock itself: `aftersales-
   the clock; old and new times, the person, who, `byDesk`) in its own transaction; platform's
   `…_on_workshop_clock_corrected` raises `assignment.workshop_clock_corrected` for the clock's person when somebody else
   corrected it. «Unchanged» and «longer» are judged to the millisecond, as the shown times are.
-- The phone's «Korrigieren» is P2's (part 4b) and the desk's is D21 on D3 «Arbeit & Zeit» (part 4c,
+- The phone's «Korrigieren» is P2's (part 4b) and the desk's is D21 on D3 «Arbeit & Zeit» and «Abschluss» (part 4c,
   `order-detail/WorkTimeTab.tsx`): one `components/CorrectClockDialog.tsx`. At the desk the reason is required and
   each time has its date (a clock of any day; the tab names each clock's day); on the phone times only, today's.
   An unchanged date and time go back as the exact instant, a changed one is read on its date in Zurich. A stopped

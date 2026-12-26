@@ -5,6 +5,8 @@ paths:
   - "frontend/apps/dms/src/main.tsx"
   - "frontend/apps/dms/src/layout/**"
   - "frontend/apps/dms/src/pages/workshop/**"
+  - "frontend/apps/dms/src/pages/administration/**"
+  - "frontend/apps/dms/src/shared/administrationMenus*"
   - "frontend/apps/dms/src/shared/useAdministeredDealership*"
   - "frontend/apps/dms/src/shared/PhoneStart*"
   - "frontend/apps/dms/src/shared/documentTitle*"
@@ -68,20 +70,9 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   `PrimaryActionButton` on a list page's New button only (Anto 2026-12-15, option 1;
   `architecture/admin-list-primary-answers-n.test.ts`; `edit-shortcut-marks.test.ts`) — a detail header's filled
   action is not marked: a single key never fires a business step. `⌘K` is the global search's.
-- A module's sidebar entry follows the Betrieb's entitlement alone, never the rights matrix; a refused screen says so
-  (ADR-320, KAN-1078).
-- **Global search (⌘K) covers every kind** (KAN-922, ADR-255): `layout/DmsShell.tsx::buildGlobalSearch` asks
-  each context's own list read in parallel — contacts, `/vehicle-mdm/search`, and with `sales`
-  `/inventory/stock-items`, `/sales/deals`, `/valuations`, with `aftersales` `/service-orders` and Parts' articles — one group
-  per kind, each item opening its record. For all but contacts and vehicles a 403 (the role, KAN-869) or 404 (the module)
-  drops the group; any other failure fails the search. No search endpoint or
-  projection joins contexts; a new kind is one more branch there. Stock's search, own and group view (KAN-941: a sister's car
-  by its vehicle record; a sister's pipeline car stays private), finds a whole VIN (KAN-1263), a Stammnummer (as `683.535.588` too) and a
-  Kontrollschild through `vehicle.public.search_targets` (ids only); naming a plate's car
-  is a plain read in the caller's group (ADR-361).
-  A valuation is found by its car's make or model too, a contract by its offer's number. Only ⌘K sends `draftByNumber`
-  (ADR-445): a draft is found by its whole number, never on the grid. The article whose number is typed is a read
-  of its own, shown first.
+- A module's sidebar entry follows the entitlement and the session's `readableModules`; a closed screen says so
+  (KAN-872, `platform-read-access.md`).
+- **Global search (⌘K) covers every kind the session reads:** `ui-shell-search.md`.
 - **ADR-084 — one environment-notice slot.** `AppShell`'s optional `notice` strip (ui-kit
   `shell/EnvironmentNotice.tsx`, between the top bar and the content, `role="status"`, no dismiss)
   is the only place for a persistent deployment-level notice — D-A-05's support-access banner
@@ -92,7 +83,7 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
 - **Every screen but the sign-in loads on demand:** a new route's page goes into `App.tsx` through
   `lazyPage(() => import('./pages/X'), 'X')` — a module's page `import('./modules/<module>/pages/X')`
   (ADR-161) — never a static import. `LoginPage`, `ProtectedRoute`,
-  `RequireEntitlement`, `RequireBetriebsAdmin`, `MovedAddress` (KAN-910), `AuthProvider`, `DmsShell`, `PhoneLayout`, `PhoneStart` and `RouteSuspense` stay eager, and
+  `RequireEntitlement`, `RequireModuleRead`, `RequireBetriebsAdmin`, `MovedAddress`, `AuthProvider`, `DmsShell`, `PhoneLayout`, `PhoneStart` and `RouteSuspense` stay eager, and
   `src/architecture/lazy-routes.test.ts` checks that none of them but the two phone ones (not yet in its
   `EAGER_MODULES`), nor `App.tsx` beyond
   `LoginPage`, imports a page statically. `RouteSuspense` shows the loading state on a hard load
@@ -111,16 +102,17 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   phone-width screen (`shared/PhoneStart.tsx`, `(max-width: 767px)`) the start page opens `/workshop` for a session
   that may write `workshop_clock` in a Betrieb with Aftersales — by capability and width, never a role table; nothing
   else redirects, and no menu entry leads there.
-- **A Verwaltung menu with several screens is one layout route with link tabs** (ADR-266; Dealer
-  Administration, revision 1.3; first built for «Werkstatt», KAN-963): `/administration/workshop`
-  (`pages/workshop/WorkshopLayout.tsx`) owns the one title, the subtitle and the breadcrumb
-  group › menu › tab; each tab is a page with its own address (`workshopTabs.ts`) shown through
-  the kit's `LinkTabs` — a `<nav>` of links, the open one `aria-current="page"`, never
-  `role="tab"` (`DetailTabs` stays the bar that switches a panel; one look, `detail/tabStyles`).
-  A tab's page carries no page title and no `useSetBreadcrumb` of its own and reads the Betrieb
-  from `shared/useAdministeredDealership`. The sidebar has one entry per menu, no sub-entries; an
-  address a screen had before redirects for good with query and anchor (`OldWorkshopAddress`);
-  `architecture/workshop-menu-routes.test.ts` reads `App.tsx` for all of it.
+- **A Verwaltung menu is one layout route with link tabs** (ADR-266; Dealer Administration, revision 1.3;
+  KAN-963, KAN-910 PR-2): `shared/administrationMenus.ts` names the menus (five at most, FR-A-60), their
+  tabs and a tab's module, for the sidebar, its entitlement filter and the page.
+  `pages/administration/AdministrationMenuLayout.tsx` owns the one title, the subtitle and the breadcrumb
+  group › menu › tab; each tab is a page with its own address, shown through the kit's `LinkTabs` — a
+  `<nav>` of links, the open one `aria-current="page"`, never `role="tab"` (`DetailTabs` stays the bar
+  that switches a panel; one look, `detail/tabStyles`); one tab alone is a section heading, no bar.
+  A tab's page carries no page title and no `useSetBreadcrumb` (a page beneath a tab sets its own); every
+  Verwaltung screen reads the Betrieb from `shared/useAdministeredDealership`. One sidebar entry per menu,
+  no sub-entries, the group in its `accessibleName`; an address a screen had before redirects for good
+  (`MovedAddress`). `architecture/administration-menu-routes.test.ts` reads `App.tsx` for all of it.
 - **A module area with several screens** (KAN-963, «Teile», decision 185) is a layout route too
   (`modules/parts/pages/PartsLayout.tsx`): the tab bar first, each tab's page carrying its own title
   (as T2 draws it), a tab appearing when its screen ships; an entity page (T3) sits outside the layout.

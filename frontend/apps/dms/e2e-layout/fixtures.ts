@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs'
 
 import { test as base, type Page } from '@playwright/test'
 
-import type { ReferenceValueBatch, UserRead } from '../src/api/types'
+import type { DealershipMembershipSummary, LoginResponse, ReferenceValueBatch, UserRead } from '../src/api/types'
 
 // KAN-986: the API as a staff session sees it, answered in the page — the
 // layout lane needs the shell, not the data. A staff user (`platform_admin`)
 // sees both collapsible groups, «Verwaltung» and «Nexotec» (KAN-910).
-const DEALERSHIP = { id: 'dealership-1', legalName: 'Garage Muster AG', status: 'active' }
+const DEALERSHIP: DealershipMembershipSummary = { id: 'dealership-1', legalName: 'Garage Muster AG', status: 'active' }
 
 // KAN-1102: typed as the API's `UserRead`, so `role` must be a UserRole code
 // (a job title). `platform_admin` is an access role: as `role` it left the
@@ -31,6 +31,26 @@ const STAFF_USER: UserRead = {
   version: 1,
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
+}
+
+// The whole session: `Required`, because the API types some session fields as optional and the app reads a missing one
+// as «nothing» — without `readableModules` every module screen of this lane says «Kein Zugriff» (KAN-872). The next
+// new session field fails `tsc -b` here instead.
+const STAFF_SESSION: Required<LoginResponse> = {
+  user: STAFF_USER,
+  activeDealership: DEALERSHIP,
+  memberships: [DEALERSHIP],
+  entitlements: ['sales', 'aftersales', 'parts', 'finance', 'reporting'],
+  writableCapabilities: [],
+  // What the server gives platform staff: every module, with prices.
+  readableModules: (['stock', 'sales', 'valuations', 'workshop', 'contacts', 'vehicles'] as const).map((module) => ({
+    module,
+    withPrices: true,
+  })),
+  isActiveDealershipManager: false,
+  mayDeliverEventsOnDemand: false,
+  mfaEnrolmentRequired: false,
+  legalAcceptanceDue: null,
 }
 
 // The served list-query schemas (`…/grid-schema`), as generated from the backend: a grid on
@@ -68,16 +88,7 @@ function answer(method: string, path: string, search: URLSearchParams, writableC
     const schema = gridSchema(path)
     if (schema) return schema
   }
-  if (path === '/auth/me') {
-    return {
-      user: STAFF_USER,
-      activeDealership: DEALERSHIP,
-      memberships: [DEALERSHIP],
-      entitlements: ['sales', 'aftersales', 'parts', 'finance', 'reporting'],
-      writableCapabilities: [...writableCapabilities],
-      isActiveDealershipManager: false,
-    }
-  }
+  if (path === '/auth/me') return { ...STAFF_SESSION, writableCapabilities }
   if (path.startsWith('/me/preferences/')) return { payload: {} }
   if (path === '/me/notifications/unread-count') return { count: 0 }
   if (path === '/me/support-session') return { session: null }

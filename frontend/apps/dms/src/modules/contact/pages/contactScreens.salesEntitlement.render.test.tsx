@@ -7,7 +7,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { ALL_GATED_CAPABILITIES, installFakeBackend, status, type FakeRoute } from '../../../test/fakeBackend'
+import { ALL_GATED_CAPABILITIES, installFakeBackend, readableModulesOf, readerSession, status, type FakeRoute } from '../../../test/fakeBackend'
 import { contact, contactPage } from '../../../test/fixtures'
 import { ContactDetailPage } from './ContactDetailPage'
 import { ContactsListPage } from './ContactsListPage'
@@ -46,15 +46,23 @@ const session = (entitlements: string[]): FakeRoute => ({
     activeDealership: { id: 'd-1', legalName: 'Garage Nord AG' },
     memberships: [{ id: 'd-1', legalName: 'Garage Nord AG' }],
     entitlements,
+    readableModules: readableModulesOf(entitlements),
     // Everything a screen may ask about: this file is about the entitlement,
     // not the role (KAN-464 PR-2 gates the merge of a contact on one).
     writableCapabilities: ALL_GATED_CAPABILITIES,
   }),
 })
 
-function installDetail(entitlements: string[]) {
+/** The two ways a user is without Verkauf: the Betrieb does not hold it (KAN-377), or it is closed
+ * to his roles there (KAN-872). */
+const WITHOUT_SALES: [string, FakeRoute][] = [
+  ['the Betrieb does not hold it', session(WORKSHOP_ENTITLEMENTS)],
+  ['it is closed to the role', readerSession({ sales: null })],
+]
+
+function installDetail(signedIn: FakeRoute) {
   return installFakeBackend([
-    session(entitlements),
+    signedIn,
     { match: /^\/contacts\/c1$/, handler: () => contact({ id: 'c1', contactNumber: 'K-1001', lastName: 'Aebi' }) },
     { match: /^\/contacts\/c1\/phones$/, handler: () => ({ items: [] }) },
     { match: /^\/contacts\/c1\/emails$/, handler: () => ({ items: [] }) },
@@ -79,10 +87,10 @@ const newContract = () => new RegExp(i18n.t('contactRowMenu.newContract'))
 // KAN-468 removed «Edit» and its key; the label it had, in DE and EN.
 const EDIT = /Bearbeiten|\bEdit\b/
 
-describe('Contact detail for a Betrieb without sales (KAN-377)', () => {
-  it('issues no /sales/* request and shows neither the tab nor a sales action', async () => {
+describe('Contact detail without Verkauf (KAN-377, KAN-872)', () => {
+  it.each(WITHOUT_SALES)('issues no /sales/* request and shows neither the tab nor a sales action: %s', async (_why, signedIn) => {
     const user = userEvent.setup()
-    const backend = installDetail(WORKSHOP_ENTITLEMENTS)
+    const backend = installDetail(signedIn)
     renderDetail()
 
     // The header has rendered, with "Link vehicle" as its primary (KAN-468).
@@ -100,8 +108,8 @@ describe('Contact detail for a Betrieb without sales (KAN-377)', () => {
     expect(backend.calls.filter((call) => call.pathname.includes('/sales/'))).toEqual([])
   })
 
-  it('a pasted ?tab=offersContracts opens the default tab and still calls no sales endpoint', async () => {
-    const backend = installDetail(WORKSHOP_ENTITLEMENTS)
+  it.each(WITHOUT_SALES)('a pasted ?tab=offersContracts opens the default tab and still calls no sales endpoint: %s', async (_why, signedIn) => {
+    const backend = installDetail(signedIn)
     renderDetail('/contacts/c1?tab=offersContracts')
 
     expect(await screen.findByRole('button', { name: i18n.t('contactRowMenu.linkVehicle') })).toBeInTheDocument()
@@ -116,7 +124,7 @@ describe('Contact detail for a Betrieb without sales (KAN-377)', () => {
 
   it('a Betrieb with sales still reads the deals and offers both actions', async () => {
     const user = userEvent.setup()
-    const backend = installDetail(['sales'])
+    const backend = installDetail(session(['sales']))
     renderDetail()
 
     expect(await screen.findByRole('tab', { name: new RegExp(offersTab()) })).toBeInTheDocument()
@@ -128,6 +136,7 @@ describe('Contact detail for a Betrieb without sales (KAN-377)', () => {
   })
 })
 
+// A module closed since the session was read: the API's 403 says so, not a failed load.
 describe('Contact detail for a role that may not read sales (KAN-869)', () => {
   it('says the offers and contracts are not visible to the role, not that they failed to load', async () => {
     const user = userEvent.setup()
@@ -159,7 +168,7 @@ describe('Contact detail for a role that may not read sales (KAN-869)', () => {
 describe('Contact detail header (KAN-468; FR-22 amended, ADR-061)', () => {
   it('has no «Edit»: «New offer» is the primary, «Link vehicle» the alternative', async () => {
     const user = userEvent.setup()
-    installDetail(['sales'])
+    installDetail(session(['sales']))
     renderDetail()
 
     const primary = await screen.findByRole('button', { name: newOffer() })
@@ -176,11 +185,11 @@ describe('Contact detail header (KAN-468; FR-22 amended, ADR-061)', () => {
   })
 })
 
-describe('Contacts list row menu for a Betrieb without sales (KAN-377)', () => {
-  it('offers neither "New offer" nor "New contract"', async () => {
+describe('Contacts list row menu without Verkauf (KAN-377, KAN-872)', () => {
+  it.each(WITHOUT_SALES)('offers neither "New offer" nor "New contract": %s', async (_why, signedIn) => {
     const user = userEvent.setup()
     const backend = installFakeBackend([
-      session(WORKSHOP_ENTITLEMENTS),
+      signedIn,
       { method: 'GET', match: /^\/contacts$/, handler: () => contactPage([contact({ id: 'c1', lastName: 'Aebi' })]) },
     ])
     renderWithProviders(<ContactsListPage />, { route: '/contacts' })
@@ -208,6 +217,7 @@ describe('A role that may not write offers or contracts (KAN-884, ADR-104)', () 
       activeDealership: { id: 'd-1', legalName: 'Garage Nord AG' },
       memberships: [{ id: 'd-1', legalName: 'Garage Nord AG' }],
       entitlements: ['sales', 'aftersales'],
+      readableModules: readableModulesOf(['sales', 'aftersales']),
       writableCapabilities: withoutDealWrites,
     }),
   }

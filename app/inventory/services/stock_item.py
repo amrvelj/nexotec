@@ -155,8 +155,10 @@ def get_stock_item_for_update_or_404(db: Session, tenant_id: uuid.UUID, stock_it
     If-Match against the item loads it this way, so two saves sent with the
     same version run one after the other and the second is refused as
     stale; unlocked, both passed the check and the later one overwrote the
-    first. The item is the only row these routes lock — the reservation
-    writers take the same single row — so no lock order can cross. FOR NO
+    first. The item is the first row these routes lock — the reservation
+    writers take the same single row; the purchase draft's routes and the
+    booking lock the car's draft row after it (KAN-1265 PR 13a) — so no lock
+    order can cross. FOR NO
     KEY UPDATE: it conflicts with every other writer of the row but not with
     the child rows (options, ledger, media) others insert against it. A
     function of its own, not a flag on the read above, so a read stays a
@@ -532,6 +534,7 @@ def create_stock_item(
         # finds. 404 for another tenant's configuration.
         configuration = get_configuration_for_host(db, tenant_id=tenant_id, configuration_id=data.configuration_id)
         configuration.require_mode(host="stock pipeline", allowed=(CONFIGURATION_MODE_BUILD, CONFIGURATION_MODE_RECORD))
+        configuration.require_brand_and_model()  # KAN-955
         # KAN-463: the configuration is the car's technical data, so one
         # that names another car is refused, as on «Konfiguration zuordnen».
         if configuration_vin_differs(configuration.vin, data.vin):
@@ -667,7 +670,8 @@ def attach_configuration(
     modes, as on the pipeline intake (FR-C-13); 404 for another tenant's
     configuration. Refused when the item already has one (409
     `configuration_already_linked`: a configuration is replaced by editing
-    it, never by linking another) and when both carry a VIN and they differ
+    it, never by linking another), when it names no brand or model (KAN-955),
+    when both carry a VIN and they differ
     (422 `configuration_vin_differs`: it would describe another car), and
     when another stock item holds it (409 `configuration_held_by_stock_item`,
     KAN-509). Allowed on an item that has left stock too: its record keeps the car's
@@ -680,6 +684,7 @@ def attach_configuration(
         )
     configuration = get_configuration_for_host(db, tenant_id=item.tenant_id, configuration_id=configuration_id)
     configuration.require_mode(host="stock pipeline", allowed=(CONFIGURATION_MODE_BUILD, CONFIGURATION_MODE_RECORD))
+    configuration.require_brand_and_model()  # KAN-955
     if configuration_vin_differs(configuration.vin, item.vin):
         raise configuration_vin_differs_error()
     _lock_configuration(db, tenant_id=item.tenant_id, configuration_id=configuration.id)

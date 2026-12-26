@@ -21,10 +21,10 @@ function render(initial: Props) {
 
 describe('useNavGroupsOpen when the visible groups change on the same page (KAN-910)', () => {
   it('opens «Verwaltung» when it appears while the page lies inside it — a switch to a Betrieb with the flag', () => {
-    // Betrieb A, no flag: the refusal page at /administration/users, no group.
-    const hook = render({ groups: [], inside: [], page: '/administration/users' })
+    // Betrieb A, no flag: the refusal page at /administration/business/users, no group.
+    const hook = render({ groups: [], inside: [], page: '/administration/business/users' })
     // Betrieb B, the flag: the group appears, the page inside it, no navigation.
-    hook.rerender({ groups: ['administration'], inside: ['administration'], page: '/administration/users' })
+    hook.rerender({ groups: ['administration'], inside: ['administration'], page: '/administration/business/users' })
     expect(hook.result.current.isOpen('administration')).toBe(true)
   })
 

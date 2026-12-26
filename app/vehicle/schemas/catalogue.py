@@ -7,6 +7,7 @@ from pydantic import Field
 
 from app.core.schemas import CamelModel
 from app.vehicle.schemas.spec_block import VehicleSpecBlockRead
+from app.vehicle.schemas.unmapped_code import UnmappedCodeRead
 
 
 class BrandCreate(CamelModel):
@@ -77,7 +78,7 @@ class CatalogueBrowseState(str, enum.Enum):
     or the probe recorded the licence option behind it as not granted; the
     answer's `refusal` says which query and, only in the second case, which
     option (KAN-767); `unavailable` — the provider could not be reached or
-    failed and nothing is stored."""
+    failed (or was not to be asked, `storedOnly`) and nothing is stored."""
 
     OK = "ok"
     NOT_CONFIGURED = "notConfigured"
@@ -173,6 +174,9 @@ class CatalogueVariantRead(CamelModel):
     type_approval_numbers: list[str]
     current_price: CatalogueVariantPrice | None
     spec: VehicleSpecBlockRead
+    # KAN-1604 — additive: the coded fields above and in `spec` that are null
+    # because the provider's code is not mapped yet, never those it did not send.
+    unmapped_codes: list[UnmappedCodeRead] = Field(default_factory=list)
     updated_at: dt.datetime
 
 

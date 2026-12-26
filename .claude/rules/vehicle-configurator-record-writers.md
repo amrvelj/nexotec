@@ -7,6 +7,7 @@ paths:
   - "app/aftersales/services/car_before_vin.py"
   - "app/aftersales/services/vin_arrival.py"
   - "tests/vehicle/test_kan862_*.py"
+  - "tests/vehicle/test_kan935_*.py"
   - "tests/vehicle/test_configuration*.py"
   - "frontend/apps/dms/src/modules/vehicle/components/configurator/?onfiguratorOverlay*"
 ---
@@ -37,3 +38,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   is Aftersales' «the VIN arrives» (`aftersales-car-before-vin.md`). `find_record_for_configuration_vin` is its read: the
   record it would link, or None, with the same refusals (`vin_names_merged_vehicle` and `chassis_number_requires_make`
   included; only a configuration already linked follows a merge to the survivor, as the retry does) and no write (ADR-242 T20).
+- **A wrong VIN is corrected** (KAN-935, ruling 234) by `correct_record_configuration_vin` (`services/configuration_vin_correction.py`)
+  only: compare-and-set on the record the host's orders point to, own session, idempotent; refuses a car in this Betrieb's
+  stock (409 `vin_already_in_stock`) and a third VIN (409 `configuration_vin_correction_unfinished`). Its undo is
+  `revert_record_configuration_vin_correction`. Caller: Aftersales' «VIN korrigieren».

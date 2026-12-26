@@ -206,4 +206,27 @@ describe('ConfiguratorOverlay — the record mode mileage is the shared mileage 
     expect(screen.queryByTestId('mileage-below-last')).not.toBeInTheDocument()
     expect(ctx.backend.callsTo(/^\/vehicle-mdm\/veh-1\/odometer-readings$/)).toHaveLength(0)
   })
+
+  it('a first registration that cannot be read keeps the tab and saves nothing (KAN-1045)', async () => {
+    const user = userEvent.setup()
+    const ctx = install()
+    renderOverlay()
+    const day = await screen.findByLabelText(t('configurator.summary.firstRegistration'))
+    await user.clear(day)
+    await user.type(day, '31.02.2021')
+    await user.click(screen.getByRole('button', { name: t('configurator.save') }))
+    expect(screen.getByText(t('common.dateInput.invalid'))).toBeInTheDocument()
+    expect(day).toHaveFocus()
+    expect(ctx.saved()).toHaveLength(0)
+    // Another tab would take the field, and the refusal with it, off the screen.
+    await user.click(screen.getByRole('tab', { name: t('configurator.sections.summary') }))
+    expect(day).toHaveValue('31.02.2021')
+    expect(day).toHaveFocus()
+
+    await user.clear(day)
+    await user.type(day, '15.03.2021')
+    await user.click(screen.getByRole('button', { name: t('configurator.save') }))
+    await waitFor(() => expect(ctx.saved()).toHaveLength(1))
+    expect(ctx.saved()[0]).toMatchObject({ firstRegistrationDate: '2021-03-15' })
+  })
 })

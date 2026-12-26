@@ -61,8 +61,9 @@ def _item(db_session, tenant_id, label="Cupra Formentor"):
     )
 
 
-def _betrieb(db_session, tenant_id):
-    """The Betrieb behind `tenant_id`: signing reads its standard texts and language (KAN-1329)."""
+def _betrieb(db_session, tenant_id) -> None:
+    """The Betrieb behind `tenant_id`: signing reads its standard texts and language (KAN-1329) and
+    writes the contract's document (KAN-955)."""
 
     if db_session.get(Dealership, tenant_id) is not None:
         return

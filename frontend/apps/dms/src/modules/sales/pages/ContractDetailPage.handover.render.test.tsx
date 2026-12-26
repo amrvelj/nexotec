@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { Route, Routes } from 'react-router-dom'
+import { Link, Route, Routes } from 'react-router-dom'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
+import { createQueryClient } from '../../../api/queryClient'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, status, type FakeRequest } from '../../../test/fakeBackend'
 import type { SalesContractHandoverRead, SalesContractRead } from '../../../api/types'
@@ -80,7 +81,7 @@ describe('ContractDetailPage — the region «Übergabe» (KAN-1375)', () => {
 
     const region = await screen.findByRole('region', { name: i18n.t('contractDetail.handover.title') })
     expect(await within(region).findByText(i18n.t('contractDetail.handover.noDate'))).toBeTruthy()
-    await user.type(within(region).getByLabelText(i18n.t('contractDetail.handover.date')), '2027-01-15')
+    await user.type(within(region).getByLabelText(i18n.t('contractDetail.handover.date')), '15.01.2027')
     await user.type(within(region).getByLabelText(i18n.t('contractDetail.handover.time')), '09:30')
     await user.click(within(region).getByLabelText(i18n.t('contractDetail.handover.tentative')))
     await user.click(within(region).getByRole('button', { name: i18n.t('common.save') }))
@@ -107,6 +108,40 @@ describe('ContractDetailPage — the region «Übergabe» (KAN-1375)', () => {
     expect(puts).toHaveLength(0)
   })
 
+  it('an unreadable day or time is refused at the field and nothing is sent; an emptied one is sent as none (KAN-1045)', async () => {
+    const user = userEvent.setup()
+    const puts: FakeRequest[] = []
+    install(CONFIRMED, { ...EMPTY, deliveryDate: '2027-01-15', deliveryTime: '09:30', version: 2 }, (req) => {
+      puts.push(req)
+      return { ...EMPTY, deliveryDate: '2027-01-15', version: 3 }
+    })
+    renderPage()
+
+    const region = await screen.findByRole('region', { name: i18n.t('contractDetail.handover.title') })
+    const date = await within(region).findByLabelText(i18n.t('contractDetail.handover.date'))
+    const time = within(region).getByLabelText(i18n.t('contractDetail.handover.time'))
+    const save = within(region).getByRole('button', { name: i18n.t('common.save') })
+    await user.clear(date)
+    await user.type(date, '31.02.2027')
+    await user.click(save)
+    expect(within(region).getByText(i18n.t('common.dateInput.invalid'))).toHaveAttribute('role', 'alert')
+    expect(date).toHaveFocus()
+    expect(date).toHaveValue('31.02.2027')
+
+    await user.clear(date)
+    await user.type(date, '15.01.2027')
+    await user.clear(time)
+    await user.type(time, '25:00')
+    await user.click(save)
+    expect(within(region).getByText(i18n.t('common.timeInput.invalid'))).toHaveAttribute('role', 'alert')
+    expect(puts).toHaveLength(0)
+
+    await user.clear(time)
+    await user.click(save)
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].body).toEqual({ deliveryDate: '2027-01-15', deliveryTime: null, deliveryTentative: false })
+  })
+
   it('says a stale save in the UI language', async () => {
     const user = userEvent.setup()
     install(CONFIRMED, { ...EMPTY, deliveryDate: '2027-01-15', version: 2 }, () =>
@@ -118,7 +153,7 @@ describe('ContractDetailPage — the region «Übergabe» (KAN-1375)', () => {
     expect(await within(region).findByText('Übergabe am 15.01.2027')).toBeTruthy()
     const date = within(region).getByLabelText(i18n.t('contractDetail.handover.date'))
     await user.clear(date)
-    await user.type(date, '2027-01-20')
+    await user.type(date, '20.01.2027')
     await user.click(within(region).getByRole('button', { name: i18n.t('common.save') }))
     expect(await within(region).findByText(i18n.t('apiRefusal.staleVersion'))).toBeTruthy()
   })
@@ -142,5 +177,48 @@ describe('ContractDetailPage — the region «Übergabe» (KAN-1375)', () => {
     expect(await within(region).findByText(i18n.t('contractDetail.handover.loadFailed'), {}, { timeout: 5000 })).toBeTruthy()
     expect(within(region).queryByText(i18n.t('contractDetail.handover.noDate'))).toBeNull()
     expect(within(region).queryByRole('button', { name: i18n.t('common.save') })).toBeNull()
+  })
+})
+
+// The app keeps a contract it has shown for a while, so the page goes from one contract to the next
+// without its loader: the search of the top bar, or the browser's «Zurück».
+describe('ContractDetailPage — from one signed contract to the next', () => {
+  it('leaves the day and the deposit typed at the one before behind', async () => {
+    const user = userEvent.setup()
+    const payable = { ...CONFIRMED, payable: '32000.00' }
+    installFakeBackend([
+      { match: /^\/sales\/contracts\/k1$/, handler: () => payable },
+      { match: /^\/sales\/contracts\/k2$/, handler: () => ({ ...payable, id: 'k2', contractNumber: 'C-000002' }) },
+      { match: /^\/sales\/contracts\/k[12]\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/contracts\/k[12]\/versions$/, handler: () => ({ items: [] }) },
+      { match: /^\/sales\/contracts\/k1\/handover$/, handler: () => ({ ...EMPTY, depositAgreed: false }) },
+      { match: /^\/sales\/contracts\/k2\/handover$/, handler: () => ({ ...EMPTY, contractId: 'k2', depositAgreed: false }) },
+    ])
+    renderWithProviders(
+      <>
+        <Link to="/sales/contracts/k1">first</Link>
+        <Link to="/sales/contracts/k2">second</Link>
+        <Routes>
+          <Route path="/sales/contracts/:id" element={<ContractDetailPage />} />
+        </Routes>
+      </>,
+      { route: '/sales/contracts/k1', queryClient: createQueryClient() },
+    )
+    const day = () => screen.findByLabelText(i18n.t('contractDetail.handover.date'))
+    const deposit = () => screen.findByLabelText(i18n.t('contractDetail.deposit.amount'))
+    const open = async (link: string, number: string) => {
+      await user.click(screen.getByRole('link', { name: link }))
+      expect((await screen.findAllByText(new RegExp(number))).length).toBeGreaterThan(0)
+    }
+
+    await open('second', 'C-000002')
+    await day()
+    await open('first', 'C-000001')
+    await user.type(await day(), '15.01.2031')
+    await user.type(await deposit(), '5000')
+    await open('second', 'C-000002')
+
+    expect(await day()).toHaveValue('')
+    expect(await deposit()).toHaveValue('')
   })
 })

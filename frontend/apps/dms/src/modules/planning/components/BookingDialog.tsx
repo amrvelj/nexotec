@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Button, Group, List, MultiSelect, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
+import { Alert, Button, Group, List, MultiSelect, Select, SimpleGrid, Stack, Text } from '@mantine/core'
 import { CircleAlert, RotateCcw, TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
@@ -10,6 +10,7 @@ import { apiRefusalText, isStaleVersion } from '../../../utils/apiRefusal'
 import { wallClock, zurichDateTime, zurichInstant } from '../plannerTime'
 import { bookedJobTitle } from '../bookedJob'
 import { unconfirmedWarnings, warningText } from '../warningText'
+import { DateField, TimeField } from '../../../shared/DateField'
 
 export interface PlannerOption {
   value: string
@@ -204,10 +205,10 @@ export function BookingDialog({ booking, planningPath, dealershipId, people, wor
           </Alert>
         )}
         <SimpleGrid cols={2} spacing="sm">
-          <TextInput type="date" label={`${t('planner.fields.from')} – ${t('planner.fields.date')}`} value={fromDate} onChange={(e) => changed(setFromDate)(e.currentTarget.value)} required />
-          <TextInput type="time" label={`${t('planner.fields.from')} – ${t('planner.fields.time')}`} value={fromTime} onChange={(e) => changed(setFromTime)(e.currentTarget.value)} required />
-          <TextInput type="date" label={`${t('planner.fields.to')} – ${t('planner.fields.date')}`} value={shownToDate} onChange={(e) => changed(setToDate)(e.currentTarget.value)} required={!isSlot} readOnly={isSlot} />
-          <TextInput type="time" label={`${t('planner.fields.to')} – ${t('planner.fields.time')}`} value={shownToTime} onChange={(e) => changed(setToTime)(e.currentTarget.value)} required={!isSlot} readOnly={isSlot} />
+          <DateField label={`${t('planner.fields.from')} – ${t('planner.fields.date')}`} value={fromDate} onChange={changed(setFromDate)} required />
+          <TimeField label={`${t('planner.fields.from')} – ${t('planner.fields.time')}`} value={fromTime} onChange={changed(setFromTime)} required />
+          <DateField label={`${t('planner.fields.to')} – ${t('planner.fields.date')}`} value={shownToDate} onChange={changed(setToDate)} required={!isSlot} readOnly={isSlot} />
+          <TimeField label={`${t('planner.fields.to')} – ${t('planner.fields.time')}`} value={shownToTime} onChange={changed(setToTime)} required={!isSlot} readOnly={isSlot} />
         </SimpleGrid>
         {isSlot && (
           <Text size="xs" c="dimmed">

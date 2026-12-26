@@ -81,7 +81,7 @@ export function buildContactListColumns({ t, locale, countryLabel, contactGroupL
   const phoneOf = (row: ContactRead) => row.phoneMobile ?? row.phoneLandline ?? row.phoneWork ?? null
 
   return [
-    // Anto's default set (KAN-1206, 22.12.2026, answer 2 «A»), in his order.
+    // Anto's default set (KAN-1206, 22.12.2026, answer 2 «A»), in his order (KAN-1237).
     {
       id: 'contactNumber',
       header: t('contactsList.columns.contactNumber'),
@@ -155,8 +155,10 @@ export function buildContactListColumns({ t, locale, countryLabel, contactGroupL
       },
       meta: { width: 180, exportValue: (row) => phoneOf(row) ?? '' },
     },
-    text('email', t('contactsList.columns.email'), (row) => row.email, { width: 232 }),
+    // «Ort» before «E-Mail» (Anto, 25.12.2026, KAN-1237): the seven need more than the grid has at
+    // 1440 px, and the place, unlike an e-mail address, is what the desk tells namesakes apart by.
     text('addressLocality', t('contactsList.columns.addressLocality'), (row) => row.address?.addressLocality, { width: 128 }),
+    text('email', t('contactsList.columns.email'), (row) => row.email, { width: 232 }),
 
     // Shown by themselves as the width allows (ADR-377 (6)), in Anto's order; else one click away.
     {

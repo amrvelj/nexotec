@@ -1,0 +1,79 @@
+{
+  "title": "Chiusura",
+  "heading": "Chiusura: {{car}}",
+  "backToOrder": "Torna all'ordine",
+  "intro": "Ciò che manca ancora prima di «Pronto per la fatturazione», in una sola pagina. Ogni punto si può sbrigare qui.",
+  "doInOrder": "Sbriga nell'ordine",
+  "changeInOrder": "Modifica nell'ordine",
+  "toOrder": "All'ordine",
+  "state": {
+    "open": "aperto",
+    "done": "fatto",
+    "failed": "non superato"
+  },
+  "bar": {
+    "open": "Ancora aperto: {{points}}.",
+    "missing": "Manca ancora: {{points}}.",
+    "ready": "Tutto fatto."
+  },
+  "stops": {
+    "service_order_billing_vin_missing": "VIN da inserire",
+    "service_order_billing_no_job_accepted": "nessun gruppo accettato",
+    "service_order_billing_job_waits_for_answer": "risposta per un gruppo",
+    "service_order_billing_stopped_hours_not_decided": "ore del gruppo interrotto",
+    "service_order_billing_clock_running": "timbratura in corso",
+    "service_order_billing_car_not_received": "accettazione del veicolo",
+    "service_order_billing_work_not_done": "lavoro non terminato"
+  },
+  "open": {
+    "times_one": "tempo da fatturare per un lavoro",
+    "times_other": "tempo da fatturare per {{count, number}} lavori",
+    "times_many": "tempo da fatturare per {{count, number}} lavori",
+    "check": "controllo qualità",
+    "checkUnsaved": "salvare il controllo",
+    "checkFailed": "controllo non superato (rilavorazione)"
+  },
+  "times": {
+    "title": "Tempo da fatturare",
+    "allOffered": "Tutti: offerto",
+    "allCounted": "Tutti: computato",
+    "step": "Il tempo computato è arrotondato per eccesso a {{minutes, number}} minuti. Superare il tempo offerto è solo un'indicazione.",
+    "noStep": "Il tempo computato è ripreso esattamente. Superare il tempo offerto è solo un'indicazione.",
+    "group": "Tempo per «{{position}}»",
+    "offered": "Offerto {{time}}",
+    "counted": "Computato {{time}}",
+    "beforeFail": "Prima del controllo {{time}}",
+    "typed": "Altro",
+    "typedChosen": "Altro: {{time}}",
+    "reopen": "Riapri la scelta",
+    "wasOffered": "offerto <duration>{{time}}</duration>",
+    "wasCounted": "computato <duration>{{time}}</duration>",
+    "above": "Il tempo computato supera quello offerto.",
+    "none": "Nessun lavoro a tempo: non c'è alcun tempo da scegliere."
+  },
+  "check": {
+    "needed": "Controllo necessario: {{positions}}.",
+    "position": "{{position}} ({{who}})",
+    "checker": "Lei controlla come {{name}}.",
+    "result": "Risultato",
+    "resultGroup": "Risultato del controllo",
+    "resultMissing": "Scelga «Superato» o «Non superato».",
+    "failNote": "Che cosa non è in ordine?",
+    "rework": "Non superato: il lavoro torna in officina. Dopo la rilavorazione serve un nuovo controllo."
+  },
+  "invoiceTo": {
+    "title": "Fattura a",
+    "noCostCeiling": "nessun tetto dei costi",
+    "costCeiling": "tetto dei costi {{amount}}"
+  },
+  "totals": {
+    "title": "Totale per pagatore: {{name}}",
+    "preview": "Anteprima con il tempo offerto, finché il tempo non è scelto.",
+    "chosen": "Con il tempo scelto."
+  },
+  "ready": {
+    "saved": "Versione {{version}} salvata: {{when}}, {{by}}.",
+    "takenBack": "«Pronto per la fatturazione» annullato: {{reason}}. La versione {{version}} resta nella cronologia; la prossima sarà la versione {{next}}.",
+    "handedOver": "Consegnato a {{name}}"
+  }
+}

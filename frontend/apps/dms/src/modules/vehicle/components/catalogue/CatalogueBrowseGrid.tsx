@@ -56,6 +56,8 @@ import type {
 } from '../../../../api/types'
 import { useDataGridLabels } from '../../../../hooks/useDataGridLabels'
 import { vehicleLabel } from '../../vehicleLabels'
+import { unmappedCodeText } from '../../unmappedCodes'
+import { UnmappedCodeValue } from '../UnmappedCodeValue'
 import { useSearchParamsPatch } from '../../../../shared/useSearchParamsPatch'
 import { defaultVisibilityOf } from '../../../../shared/gridDefaults'
 import { sortableFieldsOf } from '../../../../shared/gridSchema'
@@ -414,23 +416,23 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
       {
         id: 'fuelType',
         header: t('catalogueBrowse.columns.fuelType'),
-        cell: ({ row }) => codeLabel(labelFor, 'fuel_type', row.original.fuelType),
+        cell: ({ row }) => codedCell(labelFor, 'fuel_type', row.original, 'fuelType'),
       },
       {
         id: 'bodyStyle',
         header: t('catalogueBrowse.columns.bodyStyle'),
-        cell: ({ row }) => codeLabel(labelFor, 'body_style', row.original.bodyStyle),
+        cell: ({ row }) => codedCell(labelFor, 'body_style', row.original, 'bodyStyle'),
       },
       {
         id: 'drivetrain',
         header: t('catalogueBrowse.columns.drivetrain'),
-        cell: ({ row }) => codeLabel(labelFor, 'drivetrain', row.original.drivetrain),
+        cell: ({ row }) => codedCell(labelFor, 'drivetrain', row.original, 'drivetrain'),
         meta: { defaultVisible: false },
       },
       {
         id: 'transmission',
         header: t('catalogueBrowse.columns.transmission'),
-        cell: ({ row }) => codeLabel(labelFor, 'transmission', row.original.transmission),
+        cell: ({ row }) => codedCell(labelFor, 'transmission', row.original, 'transmission'),
       },
       {
         id: 'ps',
@@ -511,15 +513,25 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
     [t, labelFor],
   )
 
+  // KAN-1604: a column holding «Unbekannt (Code 11)» starts wide enough for it in the user's language,
+  // since the number is its point; about two more characters are its hint icon.
+  const unmappedFitChars = useMemo(() => {
+    const longest = new Map<string, number>()
+    for (const unmapped of rows.flatMap((row) => row.unmappedCodes ?? [])) {
+      longest.set(unmapped.field, Math.max(longest.get(unmapped.field) ?? 0, unmappedCodeText(t, unmapped).length + 2))
+    }
+    return longest
+  }, [rows, t])
+
   // The registry's default columns (the variant stays, locked), its bundled copy's until the served
   // one answers (KAN-946); the cells are this grid's own.
   const servedColumns: GridColumnDef<CatalogueVariantRead>[] = useMemo(() => {
     const defaults = defaultVisibilityOf(gridSchema, '/v1/catalogue/variants')
-    return columns.map((c) => ({
-      ...c,
-      meta: { ...c.meta, defaultVisible: Boolean(c.meta?.locked) || (defaults.get(String(c.id)) ?? c.meta?.defaultVisible ?? true) },
-    }))
-  }, [columns, gridSchema])
+    return columns.map((c) => {
+      const defaultVisible = Boolean(c.meta?.locked) || (defaults.get(String(c.id)) ?? c.meta?.defaultVisible ?? true)
+      return { ...c, meta: { ...c.meta, defaultVisible, fitChars: unmappedFitChars.get(String(c.id)) } }
+    })
+  }, [columns, gridSchema, unmappedFitChars])
 
   const columnRegistry: ColumnRegistryEntry[] = useMemo(
     () =>
@@ -923,12 +935,15 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
   )
 }
 
-function codeLabel(
+function codedCell(
   labelFor: (l: string, v: string) => string,
   listCode: string,
-  valueCode: string | null | undefined,
-): string {
-  return valueCode ? labelFor(listCode, valueCode) : '—'
+  variant: CatalogueVariantRead,
+  field: 'fuelType' | 'bodyStyle' | 'drivetrain' | 'transmission',
+) {
+  const valueCode = variant[field]
+  // KAN-1604: a code Nexotec has not mapped is told apart from a value the provider did not send.
+  return valueCode ? labelFor(listCode, valueCode) : <UnmappedCodeValue codes={variant.unmappedCodes} field={field} absent="—" />
 }
 
 function formatChf(amount: string): string {

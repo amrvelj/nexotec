@@ -32,7 +32,7 @@ from app.core.errors import ForbiddenError, NotFoundError, UnauthorizedError
 from app.core.idempotent_route import IdempotentRoute
 from app.core.impersonation import refuse_under_impersonation
 from app.core.own_session import own_bind
-from app.core.permissions import ModuleCode, readable_modules, writable_capabilities
+from app.core.permissions import ModuleCode, session_modules, writable_capabilities
 from app.db import get_db
 from app.platform.identity.models.auth_event import AuthEventKind
 from app.platform.identity.models.auth_session import AuthSession
@@ -262,10 +262,12 @@ def _login_response(
             roles=roles, is_dealer_manager=is_manager_here, settings=read_settings
         ),
         readable_modules=[
-            ReadableModule(module=module, with_prices=with_prices)
-            for module, with_prices in readable_modules(
-                roles=roles, is_dealer_manager=is_manager_here, settings=read_settings
-            ).items()
+            ReadableModule(
+                module=entry.module, with_prices=entry.with_prices, unreadable_capabilities=list(entry.unreadable_rows)
+            )
+            for entry in session_modules(
+                roles=roles, is_dealer_manager=is_manager_here, settings=read_settings, entitlements=entitlements
+            )
         ],
         legal_acceptance_due=_legal_acceptance_due(
             db, user=user, dealership=active_dealership, is_manager=is_manager_here

@@ -91,6 +91,9 @@ def stay_payload(stay: ServiceStay) -> dict:
         "departureKind": stay.departure_kind.value if stay.departure_kind else None,
         "departureMileage": stay.departure_mileage,
         "departedBy": str(stay.departed_by) if stay.departed_by else None,
+        # KAN-935: the record the car's VIN was typed for wrongly — set on `vehicle_identified` when the
+        # VIN is corrected, so Vehicle moves the stay's mileages off it.
+        "correctedFromVehicleId": None,
     }
 
 
@@ -223,6 +226,10 @@ def receive_car(
         "parkingPlace": parking_place,
         "remark": remark,
         "channel": ArrivalChannel.DESK.value,
+        # KAN-935: a record may be another car's (a VIN typed wrong), and the arrival is written on every
+        # order it holds: whose car came is told by the order it was received on. Before the VIN, every
+        # order held names the car's one configuration.
+        **({"receivedOnOrderId": str(order_id)} if car.vehicle_id is not None else {}),
     }
     # Every open order of the car at this Betrieb is held by the stay (decision 61, check 40).
     for held_order in held:

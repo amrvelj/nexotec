@@ -47,8 +47,9 @@ import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { formatCurrencyChf, formatDate, formatDateOnly, formatDateTime, formatKilometres } from '../../../utils/format'
 import { applyValuationFilters, buildValuationFilterFields, translatedValuationStatusLabel } from '../valuationOptions'
 import type { GridSchemaRead, ValuationPage, ValuationRead } from '../../../api/types'
+import { useReadsWithPrices } from '../../../auth/useReadsWithPrices'
 import { defaultVisibilityOf } from '../../../shared/gridDefaults'
-import { sortableFieldsOf } from '../../../shared/gridSchema'
+import { shownColumns, sortableFieldsOf } from '../../../shared/gridSchema'
 import { formatPlate } from '../../../shared/plate'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
@@ -183,8 +184,10 @@ export function ValuationsListPage() {
     combine: (results) => results.map((result) => (result.data ? { total: result.data.total, totalIsEstimate: result.data.totalIsEstimate } : null)),
   })
 
+  // KAN-872: a figure withheld from the user has no column.
+  const valuesShown = useReadsWithPrices('valuations')
   const columns: GridColumnDef<ValuationRead>[] = useMemo(
-    () => [
+    () => shownColumns<GridColumnDef<ValuationRead>>([
       {
         id: 'valuationNumber',
         header: t('valuationsList.columns.number'),
@@ -307,8 +310,8 @@ export function ValuationsListPage() {
         cell: ({ row }) => formatDateTime(row.original.updatedAt, locale),
         meta: { align: 'right' },
       },
-    ],
-    [t, locale]
+    ], gridSchema, valuesShown ? [] : ['finalOffer']),
+    [t, locale, gridSchema, valuesShown]
   )
 
   // Default visibility is the registry's (its bundled copy until the served one answers, KAN-946) —

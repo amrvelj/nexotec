@@ -37,6 +37,11 @@ from app.vehicle.services.configuration_vin_arrival import (
 from app.vehicle.services.configuration_vin_arrival import (
     find_record_for_configuration_vin as _find_record_for_configuration_vin,
 )
+from app.vehicle.services.configuration_vin_correction import (
+    ConfigurationVinCorrected,
+    correct_record_configuration_vin,
+    revert_record_configuration_vin_correction,
+)
 from app.vehicle.services.data_export import VehicleExporter
 from app.vehicle.services.document_car_facts import CarEquipment, DocumentCarFacts
 from app.vehicle.services.document_car_facts import document_car_facts as _document_car_facts
@@ -70,6 +75,7 @@ from app.vehicle.services.plate_lookup_cache import purge_expired_plate_lookups
 from app.vehicle.services.reconciliation_targets import (
     configuration_exists,
     configuration_has_record,
+    configuration_names_another_record,
     configuration_reference_check,
     configuration_untaken,
     configuration_vin_distinct_from,
@@ -82,6 +88,7 @@ from app.vehicle.services.record_writer_fence import held_by_another_host as con
 from app.vehicle.services.record_writer_fence import (
     register_hosts_fencing_record_writers,
     register_hosts_keeping_car_identity,
+    register_hosts_naming_stock_cars,
 )
 from app.vehicle.services.stock_holding import CONSUMERS as STOCK_HOLDING_CONSUMERS
 from app.vehicle.services.stock_holding import apply_backfilled_holding
@@ -247,6 +254,28 @@ def get_vehicle_listing_facts(
         )
         for v in _vehicles_with_catalogue(db, vehicle_ids)
     }
+
+
+def stammnummern(db: Session, *, vehicle_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """KAN-950 — the Stammnummer (nine digits, as stored) of each vehicle record named, shown beside
+    the VIN; a record without one and an id naming nothing are absent. Master data, the same for
+    every dealer (ADR-013). One query per 500 ids. A read. Not a field of `VehicleSummary`, whose
+    shape is an event payload (ADR-119)."""
+
+    from sqlalchemy import select
+
+    from app.vehicle.models.vehicle_mdm import VehicleMdm
+
+    ids = list(dict.fromkeys(vehicle_ids))
+    found: dict[uuid.UUID, str] = {}
+    for start in range(0, len(ids), _SUMMARY_BATCH):
+        rows = db.execute(
+            select(VehicleMdm.id, VehicleMdm.stammnummer).where(
+                VehicleMdm.id.in_(ids[start : start + _SUMMARY_BATCH]), VehicleMdm.stammnummer.is_not(None)
+            )
+        )
+        found.update({vehicle_id: stammnummer for vehicle_id, stammnummer in rows})
+    return found
 
 
 def create_or_get_vehicle_mdm(
@@ -813,6 +842,7 @@ __all__ = [
     "ConfigurationModeNotAllowedError",
     "ConfigurationPriceLine",
     "ConfigurationVinAssigned",
+    "ConfigurationVinCorrected",
     "CorrectedVehicleVin",
     "DocumentCarFacts",
     "HostConfiguration",
@@ -840,10 +870,12 @@ __all__ = [
     "configuration_exists",
     "configuration_has_record",
     "configuration_held_by_another_host",
+    "configuration_names_another_record",
     "configuration_reference_check",
     "configuration_untaken",
     "configuration_vin_distinct_from",
     "copy_configuration_for_host",
+    "correct_record_configuration_vin",
     "correct_vehicle_vin",
     "count_unapplied_stock_purchase_facts",
     "create_or_get_vehicle_mdm",
@@ -875,13 +907,16 @@ __all__ = [
     "record_group_vehicle_fill",
     "register_hosts_fencing_record_writers",
     "register_hosts_keeping_car_identity",
+    "register_hosts_naming_stock_cars",
     "resolve_merged_vehicle_id",
     "resolve_vehicle_mdm_by_chassis_number",
     "resolve_vehicle_mdm_by_vin",
+    "revert_record_configuration_vin_correction",
     "run_daily_plate_lookup_purge",
     "search_targets",
     "spec_block_as_dict",
     "spec_block_field_names",
+    "stammnummern",
     "stock_list_facts",
     "vehicle_grid_schema",
     "vehicle_is_merged",

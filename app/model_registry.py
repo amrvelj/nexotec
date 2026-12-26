@@ -70,6 +70,7 @@ from app.inventory.models.stock_item import StockItem, StockNumberSequence
 from app.inventory.models.stock_item_ledger import StockItemLedger
 from app.inventory.models.stock_item_option import StockItemOption
 from app.inventory.models.stock_item_publishing import StockItemMedia, StockItemPublishing
+from app.inventory.models.stock_item_purchase_draft import StockItemPurchaseDraft
 from app.inventory.models.website_listing import StockItemWebsiteListing
 from app.parts.models.article import Article as PartsArticle
 from app.parts.models.article import ArticleAlternative as PartsArticleAlternative
@@ -139,7 +140,9 @@ from app.platform.reference.models.reference_data import ReferenceList, Referenc
 from app.platform.reference.models.ui_translation import MissingTranslation, UiTranslation, UiTranslationRevision
 from app.reporting.models.public_stock_listing import PublicStockListing
 from app.sales.models.contract import SalesContract
+from app.sales.models.contract_deposit_agreement import SalesContractDepositAgreement
 from app.sales.models.contract_handover import SalesContractHandover
+from app.sales.models.contract_registration import SalesContractRegistration, SalesContractRegistrationPoint
 from app.sales.models.deal import SalesDeal, SalesNumberSequence
 from app.sales.models.document import SalesDocument
 from app.sales.models.line_item import SalesLineItem
@@ -308,7 +311,10 @@ __all__ = [
     "ResourceQualification",
     "RoleReadAccess",
     "SalesContract",
+    "SalesContractDepositAgreement",
     "SalesContractHandover",
+    "SalesContractRegistration",
+    "SalesContractRegistrationPoint",
     "SalesContractVersion",
     "SalesDeal",
     "SalesDocument",
@@ -354,6 +360,7 @@ __all__ = [
     "StockItemMedia",
     "StockItemOption",
     "StockItemPublishing",
+    "StockItemPurchaseDraft",
     "StockItemWebsiteListing",
     "StockNumberSequence",
     "SupportSession",

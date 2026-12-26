@@ -535,11 +535,12 @@ def test_generate_contract_document_twice_under_one_key_makes_one_document(clien
     dealership = _dealership(db_session)
     token = _token(dealership.id)
     contract = _confirmable_contract(db_session, dealership.id, uuid.uuid4())
+    assert _count(db_session, SalesDocument, SalesDocument.owner_id == contract.id) == 1  # the creation's (KAN-955)
 
     _, document = _twice(client, f"/v1/sales/contracts/{contract.id}/documents", token, None)
 
-    assert document["version"] == 1
-    assert _count(db_session, SalesDocument, SalesDocument.owner_id == contract.id) == 1
+    assert document["version"] == 2
+    assert _count(db_session, SalesDocument, SalesDocument.owner_id == contract.id) == 2
 
 
 def test_generate_contract_document_with_a_reused_key_on_another_contract_is_a_409(client, db_session):
@@ -553,4 +554,4 @@ def test_generate_contract_document_with_a_reused_key_on_another_contract_is_a_4
     response = client.post(f"/v1/sales/contracts/{other.id}/documents", headers=_headers(token, key))
 
     _assert_key_conflict(response, key)
-    assert _count(db_session, SalesDocument, SalesDocument.owner_id == other.id) == 0
+    assert _count(db_session, SalesDocument, SalesDocument.owner_id == other.id) == 1  # only the creation's (KAN-955)

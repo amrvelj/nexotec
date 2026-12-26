@@ -241,6 +241,10 @@ class GridField(CamelModel):
     sortable: bool
     label_key: str
     default_visible: bool
+    # KAN-872 PR-4: the column's figure is withheld from this session («ohne Preise») — the grid
+    # leaves the column out instead of drawing empty cells. The server's word, so no screen keeps a
+    # list of price columns of its own.
+    withheld: bool
     options: list[GridFieldOption] | None = None
 
 
@@ -272,6 +276,7 @@ def grid_schema(registry: Registry) -> GridSchemaRead:
                 sortable=spec.sortable and not _withheld(spec),
                 label_key=spec.label_key,
                 default_visible=spec.default_visible,
+                withheld=_withheld(spec),
                 options=(
                     [GridFieldOption(value=code, label_key=f"{spec.enum_label_prefix}.{code}") for code in spec.enum_codes]
                     if spec.value_type == "enum"

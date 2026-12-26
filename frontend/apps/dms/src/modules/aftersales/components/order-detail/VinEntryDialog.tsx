@@ -54,6 +54,7 @@ export function VinEntryDialog({
   }, [opened, resetPlate])
 
   const submit = async () => {
+    setError(null)
     if (vin.trim() === '') {
       setFieldError(t('serviceOrder.vin.missing'))
       return
@@ -67,7 +68,6 @@ export function VinEntryDialog({
     const answered = plate.request(value)
     if (answered === null) return // the question about the plate is not answered yet
     setSubmitting(true)
-    setError(null)
     try {
       const body: VinEntry = {
         vin: answered.vin,
@@ -110,6 +110,8 @@ export function VinEntryDialog({
           onChange={(e) => {
             setVin(e.currentTarget.value)
             setFieldError(null)
+            // The server's refusal was about the VIN that stood here.
+            setError(null)
             plate.reset()
           }}
           maxLength={40}

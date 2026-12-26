@@ -8,6 +8,7 @@ import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../../test/fakeBackend'
 import { CODED_REFERENCE_ROUTES, catalogueVariant, configurationRead } from '../../test/configuratorFixtures'
 import type { ConfigurationRead } from '../../../../api/types'
+import type { ConfiguratorMode } from '../../configurationOptions'
 import { ConfiguratorOverlay } from './ConfiguratorOverlay'
 
 // KAN-1286 (Anto, 21.12.2026) — leaving the configurator with something typed asks «Eingaben
@@ -89,10 +90,12 @@ function install() {
 function Host({
   existing,
   hostEntries,
+  mode,
   onClose,
 }: {
   existing?: ConfigurationRead
   hostEntries?: { typed: boolean; discard: () => void }
+  mode: ConfiguratorMode
   onClose: () => void
 }) {
   const overlay = useOverlay()
@@ -104,7 +107,7 @@ function Host({
           key: 'cfg',
           content: (
             <ConfiguratorOverlay
-              allowedModes={['build']}
+              allowedModes={[mode]}
               existing={existing}
               hostEntries={hostEntries}
               onCommitted={() => {}}
@@ -122,11 +125,15 @@ function Host({
   )
 }
 
-async function open(existing?: ConfigurationRead, hostEntries?: { typed: boolean; discard: () => void }) {
+async function open(
+  existing?: ConfigurationRead,
+  hostEntries?: { typed: boolean; discard: () => void },
+  mode: ConfiguratorMode = 'build',
+) {
   const user = userEvent.setup()
   install()
   const onClose = vi.fn()
-  renderWithProviders(<Host existing={existing} hostEntries={hostEntries} onClose={onClose} />)
+  renderWithProviders(<Host existing={existing} hostEntries={hostEntries} mode={mode} onClose={onClose} />)
   await user.click(screen.getByRole('button', { name: 'open configurator' }))
   return { user, onClose }
 }
@@ -287,6 +294,51 @@ describe('ConfiguratorOverlay — «Eingaben verwerfen?» (KAN-1286)', () => {
     expect(question()).toBeNull()
     expect(onClose).toHaveBeenCalledTimes(1)
   })
+
+  // KAN-1045: a date still in its field, or one the field refuses, is typed too.
+  describe('a date the configurator does not hold yet', () => {
+    const firstRegistration = () => screen.findByLabelText(i18n.t('configurator.summary.firstRegistration'))
+    const openUsedCar = async () => {
+      const opened = await open(configurationRead({ mode: 'record', firstRegistrationDate: '2021-03-15' }))
+      return { ...opened, field: await firstRegistration() }
+    }
+
+    it.each([
+      ['a whole date', '16.04.2022'],
+      ['a half-typed date', '16.04'],
+    ])('%s: Escape asks, and «Weiter bearbeiten» keeps it', async (_, typed) => {
+      const { user, field } = await openUsedCar()
+      await user.clear(field)
+      await user.type(field, typed)
+      await user.keyboard('{Escape}')
+      expect(await screen.findByRole('dialog', { name: i18n.t('common.discardQuestion.title') })).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: i18n.t('common.discardQuestion.keep') }))
+      await waitFor(() => expect(question()).toBeNull())
+      expect(field).toHaveValue(typed)
+      expect(configuratorOpen()).toBe(true)
+    })
+
+    it.each([
+      ['«Abbrechen»', cancel],
+      ['the close button', closeButton],
+    ])('a refused date: %s asks, and «Verwerfen» closes', async (_, wayOut) => {
+      const { user, onClose, field } = await openUsedCar()
+      await user.type(field, '{Backspace}')
+      await user.click(wayOut())
+      expect(field).toHaveAccessibleDescription(i18n.t('common.dateInput.invalid'))
+      await user.click(await screen.findByRole('button', { name: i18n.t('common.discardQuestion.discard') }))
+      await waitFor(() => expect(configuratorOpen()).toBe(false))
+      expect(onClose).toHaveBeenCalledTimes(1)
+    })
+
+    it('the same date in other words is no change: Escape closes at once', async () => {
+      const { user, field } = await openUsedCar()
+      await user.clear(field)
+      await user.type(field, '15.3.2021{Escape}')
+      expect(question()).toBeNull()
+      expect(configuratorOpen()).toBe(false)
+    })
+  })
 })
 
 // KAN-1296 (Anto, 24.12.2026) — «Zurück zur Auswahl» throws the draft away as the way out does, so
@@ -339,6 +391,24 @@ describe('ConfiguratorOverlay — «Zurück zur Auswahl» asks before it discard
     await user.click(discard())
     expect(await idField()).toHaveValue('')
     expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('a date still in its field asks too, half typed or refused (KAN-1045)', async () => {
+    const { user } = await open(undefined, undefined, 'record')
+    await user.click(await manual())
+    await configuring()
+    const field = await screen.findByLabelText(i18n.t('configurator.summary.firstRegistration'))
+    await user.type(field, '16.04')
+    await user.click(back())
+    expect(await askedQuestion()).toBeInTheDocument()
+    await user.click(keep())
+    await waitFor(() => expect(question()).toBeNull())
+    expect(field).toHaveValue('16.04')
+
+    await user.click(back())
+    await askedQuestion()
+    await user.click(discard())
+    expect(await idField()).toHaveValue('')
   })
 
   it('nothing typed: goes back at once', async () => {

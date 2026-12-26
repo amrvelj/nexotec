@@ -203,7 +203,7 @@ describe('DmsShell — a 401 from any API call ends the client session (KAN-237)
     renderWithProviders(
       <Routes>
         {/* The login screen itself has its own render test
-            (pages/LoginPage.render.test.tsx); this stands in for its route. */}
+            (modules/account/components/LoginPage.render.test.tsx); this stands in for its route. */}
         <Route path="/login" element={<p>login screen</p>} />
         <Route
           path="/contacts"

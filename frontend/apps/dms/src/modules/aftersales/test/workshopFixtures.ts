@@ -1,5 +1,5 @@
 import type { ClockRead, MyDayRead, WorkshopJobCardRead, WorkshopJobRead, WorkshopPositionRead } from '../../../api/types'
-import { ALL_ENTITLEMENTS } from '../../../test/fakeBackend'
+import { ALL_ENTITLEMENTS, ALL_READABLE_MODULES } from '../../../test/fakeBackend'
 import { zurichInstant, zurichToday } from '../../planning'
 
 // KAN-814 part 4b — the technician's phone: Lea Meier, a technician, on today's Zurich day.
@@ -24,6 +24,7 @@ export const technicianSession = {
   activeDealership: { id: 'dealership-1', legalName: 'Garage Muster AG', status: 'active' },
   memberships: [{ id: 'dealership-1', legalName: 'Garage Muster AG' }],
   entitlements: ALL_ENTITLEMENTS,
+  readableModules: ALL_READABLE_MODULES,
   writableCapabilities: ['workshop_clock'],
 }
 

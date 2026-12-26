@@ -38,6 +38,11 @@ The manual configuration's item is created reserved for the contract
 (KAN-158, PRD-Stock K-12): the contact has ordered that car. The
 trade-in's is not — the dealership is buying it, nobody has ordered it.
 
+Either car with a `configurationId` enters stock under that configuration's
+name as it stands then (ADR-117 (2), KAN-955), not under the event's
+`vehicleLabel`, and with its colour and body (KAN-1310); without one, the
+event's label is its name.
+
 `vehicleSource == "manual"` and a non-empty `tradeIn` are independent —
 a contract can carry either, both, or neither (a manual configuration
 paid for partly by a trade-in is the ordinary case, not an edge case).
@@ -58,13 +63,14 @@ from app.core.outbox import OutboxEvent, publish
 from app.core.validators import NormalisedVin, NormalisedVinOrChassisNumber, is_chassis_number
 from app.inventory.models.stock_item import LifecycleStatus, StockItem, StockItemCondition
 from app.inventory.schemas.stock_item import StockItemCreate
-from app.inventory.services.configuration_facts import ConfigurationFacts, read_configuration_facts
+from app.inventory.services.configuration_facts import ConfigurationFacts
 from app.inventory.services.configuration_holding import (
     configuration_holder,
     discard_copies,
     publish_reassigned,
     settle_ordered_configuration,
 )
+from app.inventory.services.configuration_label import take_configuration
 from app.inventory.services.reservation import contract_is_cancelled, lock_contract, reserve_and_flush
 from app.inventory.services.sales_contract import reopen_count_of
 from app.inventory.services.stock_item import (
@@ -83,6 +89,7 @@ from app.inventory.services.valuation import apply_valuation_ref
 from app.valuation.public import get_valuation_or_404
 from app.vehicle.public import (
     find_vehicle_mdm_by_chassis_number,
+    get_configuration_labels,
     resolve_vehicle_mdm_by_chassis_number,
     resolve_vehicle_mdm_by_vin,
 )
@@ -122,7 +129,7 @@ def _create_pipeline_item_idempotent(
     origin: dict[str, str],
     configuration_id: str | None = None,
 ) -> tuple[StockItem, bool]:
-    """Returns the item and whether this call created it.
+    """Returns the item and whether this call created it. An item already there keeps its name.
 
     Defense-in-depth against a genuine duplicate emission (a different
     message id, same business event) — the outbox harness's ProcessedEvent
@@ -137,12 +144,13 @@ def _create_pipeline_item_idempotent(
     if existing is not None:
         return existing, False
 
-    # KAN-1310: read from its owner, never sent by Sales — the contract names the car by its label only.
-    facts = (
-        read_configuration_facts(db, tenant_id=tenant_id, configuration_id=uuid.UUID(configuration_id))
-        if configuration_id
-        else ConfigurationFacts()
-    )
+    held = uuid.UUID(configuration_id) if configuration_id else None
+    # Read from its owner, never taken from Sales: the name the configuration gives the car now
+    # (ADR-117 (2); the contract's is a copy the seller last took, and signing does not renew it,
+    # KAN-955), its colour and its body (KAN-1310). `vehicle_label` stands for a configuration that
+    # names nothing in this Betrieb.
+    configured = get_configuration_labels(db, {held: tenant_id}).get(held) if held is not None else None
+    name = configured.label if configured is not None else vehicle_label
     try:
         # No commit here — this must land in the SAME transaction as the
         # outbox consumer harness's ProcessedEvent row (app.core.consumer's
@@ -151,18 +159,13 @@ def _create_pipeline_item_idempotent(
         item = _build_and_flush_stock_item(
             db,
             tenant_id=tenant_id,
-            data=StockItemCreate(
-                vehicle_label=vehicle_label,
-                condition=condition,
-                configuration_id=uuid.UUID(configuration_id) if configuration_id else None,
-            ),
+            data=StockItemCreate(vehicle_label=vehicle_label, condition=condition, configuration_id=held),
             actor_id=None,
             pipeline_ref=pipeline_ref,
             origin=origin,
-            # C-F (KAN-10): the contract's vehicle label is the
-            # configuration's label at the time it was attached.
-            configuration_label=vehicle_label if configuration_id else None,
-            configuration_facts=facts,
+            # A configured car takes this as its `vehicle_label` too.
+            configuration_label=name if held is not None else None,
+            configuration_facts=ConfigurationFacts.of_label(configured) if configured is not None else ConfigurationFacts(),
         )
         return item, True
     except IntegrityError as exc:
@@ -175,8 +178,8 @@ def _create_pipeline_item_idempotent(
             # between (none is known; defence in depth) — the same 409 as create
             # and attach.
             holder = (
-                configuration_holder(db, tenant_id=tenant_id, configuration_id=uuid.UUID(configuration_id))
-                if configuration_id and CONFIGURATION_INDEX in str(exc.orig)
+                configuration_holder(db, tenant_id=tenant_id, configuration_id=held)
+                if held is not None and CONFIGURATION_INDEX in str(exc.orig)
                 else None
             )
             if holder is not None:
@@ -247,6 +250,8 @@ def _handle_sales_contract_confirmed(
             if reused.reserved_by_contract_id != uuid.UUID(contract_id) and not contract_is_cancelled(
                 db, tenant_id=tenant_id, contract_id=uuid.UUID(contract_id), reopen_count=reopen_count
             ):
+                # KAN-955: the offer may have gone on to another model under this configuration since.
+                take_configuration(db, item=reused)
                 reserve_and_flush(db, item=reused, contract_id=uuid.UUID(contract_id))
                 publish_reassigned(db, item=reused, contract_id=uuid.UUID(contract_id))
         else:

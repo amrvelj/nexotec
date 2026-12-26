@@ -1,4 +1,4 @@
-"""«Rechnungsbereit» (KAN-816; D11 on the tab «Verrechnung»; section 3.7).
+"""«Rechnungsbereit» (KAN-816; D11 on the page «Abschluss», KAN-1266; section 3.7).
 
 The desk's row `service_orders` (the role `aftersales`, the manager; a technician has none of
 it, ruling 180, check 42). Every write takes the order's If-Match and moves its version (the
@@ -139,6 +139,8 @@ def _read(db: Session, principal: Principal, order_id: uuid.UUID) -> BillingRead
             code=terms.code, days=terms.days, source=terms.source, locked=terms.locked,
             contact_code=terms.contact_code, order_code=terms.order_code,
         ),
+        invoice_recipient_address=None if facts.address is None
+        else BillingAddressRead.model_validate(facts.address.as_dict()),
         package=None if package is None else _package_read(db, principal, package),
         package_versions=[
             BillingPackageVersionRead(

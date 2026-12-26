@@ -8,6 +8,7 @@ import { api } from '../api/client'
 import type { ActivationRead, CurrentLegalDocuments, LegalDocumentRead, SetupChecklistRead } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { LegalDocumentsToAccept } from '../components/setup/LegalDocumentsToAccept'
+import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 import { apiRefusalText } from '../utils/apiRefusal'
 import { useMissingFields } from '../shared/useMissingFields'
 import { checklistItemDescription, checklistItemTitle } from '../utils/checklistItem'
@@ -33,8 +34,7 @@ export const setupChecklistKey = (dealershipId: string) => ['setup-checklist', d
 export function SetupChecklistPage() {
   const { t, i18n } = useTranslation()
   useSetBreadcrumb([t('shell.nav.administration'), t('setup.title')])
-  const { activeDealership } = useAuth()
-  const dealershipId = activeDealership?.id ?? ''
+  const { dealershipId } = useAdministeredDealership()
   const [activating, setActivating] = useState(false)
 
   const checklist = useQuery({

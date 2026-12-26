@@ -136,7 +136,8 @@ describe('OfferWorkspace — the trade-in sends no contactId (KAN-562)', () => {
     await saveTradeIn('WVWZZZ1KZAO331338')
 
     await waitFor(() => expect(body).toBeDefined())
-    expect(body).toEqual({ vin: 'WVWZZZ1KZAO331338', plate: null, canton: null, vehicleLabel: 'VW Golf' })
+    // finalOffer: the seller typed none (KAN-1331).
+    expect(body).toEqual({ vin: 'WVWZZZ1KZAO331338', plate: null, canton: null, vehicleLabel: 'VW Golf', finalOffer: null })
     expect(body).not.toHaveProperty('contactId')
   })
 })

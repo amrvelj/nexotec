@@ -5,10 +5,11 @@ import { useTranslation } from 'react-i18next'
 import { Badge } from '@nexotec/ui-kit'
 import type { AreaSettingRead, AreaSettingsRead, SettingSlotRead } from '../../api/types'
 import { useCanWrite } from '../../auth/useCanWrite'
+import { useFieldHint } from '../../hooks/useFieldHint'
 import { SettingCell } from './SettingCell'
 import { SettingHistory, type HistoryScope } from './SettingHistory'
 import { multipleRuleViolation, numberRuleAt } from './numberRules'
-import { settingLabel } from './settingValue'
+import { settingHint, settingLabel } from './settingValue'
 import { useRefreshSettings, writeSetting } from './useSettings'
 
 export interface SettingRowsProps {
@@ -40,9 +41,11 @@ const neverWritten = (locationId: string): SettingSlotRead => ({
  * setting of an area; a topic screen renders the ones it holds, so both show
  * and change the same value and the same history. The history opens under
  * its row. The manager writes; every role reads (`dealership_settings`).
+ * A setting with a `hint` text carries the info icon beside its name (KAN-1294).
  */
 export function SettingRows({ dealershipId, data, keys, onReload }: SettingRowsProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const hint = useFieldHint()
   const canWrite = useCanWrite('dealership_settings')
   const refresh = useRefreshSettings(dealershipId)
   const [openHistory, setOpenHistory] = useState<string | null>(null)
@@ -112,6 +115,7 @@ export function SettingRows({ dealershipId, data, keys, onReload }: SettingRowsP
           {settings.map((setting) => {
             const { declaration } = setting
             const label = settingLabel(t, declaration.key)
+            const name = hint(label, settingHint(i18n, declaration.key))
             const historyOpen = openHistory === declaration.key
             const scopes: HistoryScope[] = [
               { locationId: null, name: t('settings.columns.dealership'), slot: setting.dealership, writable: true },
@@ -129,8 +133,10 @@ export function SettingRows({ dealershipId, data, keys, onReload }: SettingRowsP
                   <Table.Td>
                     <Stack gap={2} align="flex-start">
                       <Text size="sm" fw={500}>
-                        {label}
+                        {name.label}
                       </Text>
+                      {/* The hint for a screen reader: no input here takes it as its description. */}
+                      {name.description}
                       {declaration.checklistItem && <Badge tone="purple">{t('settings.checklistItem')}</Badge>}
                     </Stack>
                   </Table.Td>

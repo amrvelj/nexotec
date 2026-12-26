@@ -29,6 +29,7 @@ import { useMissingFields } from '../../shared/useMissingFields'
 import { RefusalAlert } from './RefusalAlert'
 import { entryName, useRefusal } from './refusal'
 import { WEEKDAYS, formToWeek, weekToForm, type WorkingDayForm, type WorkingWeekForm } from './workingHours'
+import { TimeField } from '../../shared/DateField'
 
 const LANGUAGES = ['de', 'fr', 'it', 'en'] as const
 
@@ -521,12 +522,11 @@ export function WorkingHoursDialog({
           const time = (field: 'startsAt' | 'endsAt' | 'secondStartsAt' | 'secondEndsAt', label: string) => (
             <Table.Td>
               {canWrite ? (
-                <TextInput
-                  type="time"
+                <TimeField
                   size="xs"
                   aria-label={`${dayName} ${label}`}
                   value={day[field]}
-                  onChange={(event) => setDay(weekday, { [field]: event.currentTarget.value })}
+                  onChange={(value) => setDay(weekday, { [field]: value })}
                 />
               ) : (
                 <Text fz="sm">{day[field] || '–'}</Text>

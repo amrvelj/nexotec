@@ -137,6 +137,23 @@
     "emptyValue": "(leer)",
     "invalidRange": "Der erste Wert muss kleiner oder gleich dem zweiten sein."
   },
+  "dateInput": {
+    "placeholder": "TT.MM.JJJJ",
+    "invalid": "Dieses Datum gibt es nicht, oder es ist unvollständig. Beispiel: 31.12.2026.",
+    "openCalendar": "Kalender öffnen",
+    "calendar": "Kalender",
+    "calendarUnavailable": "Der Kalender kann gerade nicht geladen werden. Das Datum lässt sich eintippen.",
+    "previousMonth": "Voriger Monat",
+    "nextMonth": "Nächster Monat",
+    "previousYear": "Voriges Jahr",
+    "nextYear": "Nächstes Jahr",
+    "previousDecade": "Voriges Jahrzehnt",
+    "nextDecade": "Nächstes Jahrzehnt"
+  },
+  "timeInput": {
+    "placeholder": "HH:MM",
+    "invalid": "Diese Uhrzeit gibt es nicht, oder sie ist unvollständig. Beispiel: 08:30."
+  },
   "filterEditor": {
     "close": "Schliessen",
     "back": "Alle Felder",

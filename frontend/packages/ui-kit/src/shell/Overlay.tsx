@@ -96,7 +96,11 @@ export function OverlayProvider({
 }) {
   const [stack, setStack] = useState<OverlayEntry[]>([]);
 
+  // KAN-1331: what had the focus when a layer opened, by layer key; it gets it back on closing.
+  const openers = useRef(new Map<string, HTMLElement>());
   const push = useCallback((entry: OverlayEntry) => {
+    const opener = document.activeElement;
+    if (opener instanceof HTMLElement && opener !== document.body) openers.current.set(entry.key, opener);
     setStack((current) => pushEntry(current, entry));
   }, []);
 
@@ -169,6 +173,10 @@ export function OverlayProvider({
         if (!open.has(key)) byKey.delete(key);
       }),
     );
+    // The focus went with the closed layer: back to what opened it (the lowest of several closed at once).
+    const closed = Array.from(openers.current).filter(([key]) => !open.has(key));
+    closed.forEach(([key]) => openers.current.delete(key));
+    if (closed.length > 0 && document.activeElement === document.body) closed[0][1].focus({ preventScroll: true });
     const layer = topLayerRef.current;
     if (topKey === null || !layer || focusedLayers.current.has(topKey)) return;
     focusedLayers.current.add(topKey);

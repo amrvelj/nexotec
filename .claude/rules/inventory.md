@@ -38,10 +38,11 @@ have their own inventory-*.md. Last verified against main@e3ef324 (2026-12-21). 
   with it included — stored, checked, and **nothing written to vehicle-mdm** (a car not yet bought
   has no record). A test needing a car in stock unbought uses `tests/stock_support.py`.
 - **Every stock vehicle a user adds enters through the configurator** (Anto, KAN-463; FR-C-13): the create
-  endpoint requires `configurationId` (the FR-I-02/02b consumers build their own create);
+  endpoint requires `configurationId` (the FR-I-02/02b consumers build their own create), and the
+  configuration names **brand and model**, the variant optional (Anto, KAN-955; 422
+  `configuration_needs_brand_and_model`, at «Konfiguration zuordnen» and on emptying them later too);
   `src/architecture/stock-intake-is-the-configurator.test.ts` lets only the configurator intake name
-  the create path. An older item without one is repaired with «Konfiguration zuordnen» (no list
-  marker). A configuration never writes vehicle-mdm (ADR-070).
+  the create path. An older item without one is repaired with «Konfiguration zuordnen». A configuration never writes vehicle-mdm (ADR-070).
 - **One configuration, one stock item** (FR-C-11): create and attach refuse a configuration another
   item of the Betrieb holds (409 `configuration_held_by_stock_item`), under a per-(tenant,
   configuration) advisory lock; a partial unique index backs it for every writer. A second contract
@@ -82,15 +83,15 @@ have their own inventory-*.md. Last verified against main@e3ef324 (2026-12-21). 
   again); Sales never asks on the invoicing path (`sales-contracts.md`). Reservation needs no purchase
   (K-12); invoicing does. For a trade-in the event (and the storno) carries the contract's contact
   and signature, which the contact context uses (`contact-vehicle-party.md`).
-- **A configured car is named by its configuration** (ADR-117 (2)): on an item with one,
-  `vehicle_label` **is** the configuration's label, `exterior_colour` its colour and `body_style` its
-  canonical code (ADR-439, `services/configuration_facts.py`) — at every create, at «Konfiguration
-  zuordnen» (audited), by the consumer of `configuration.updated` (`inventory.configuration_on_updated`)
-  and by the nightly `inventory.configuration_labels`, the backstop. A PATCH may resend a value, never
-  another (422 `…_follows_configuration`); an item without one keeps its own editable text, and so does a
-  colour or body the configuration does not name. On staging (no worker) a stale copy waits for the drain.
-  Open offers learn a new label or colour through ADR-115 (`events-stock-sales.md`), a published listing a
-  new body through `listing_changed`; a first colour the nightly job fills in is no change of the car.
+- **A configured car is named by its configuration** (ADR-117 (2)): its `vehicle_label` **is** the
+  configuration's label, `exterior_colour` its colour, `body_style` its canonical code (ADR-439,
+  `services/configuration_facts.py`) — at every create (never the signed event's name; KAN-955), a second
+  contract's reuse, «Konfiguration zuordnen» (audited), `configuration.updated` (`inventory.configuration_on_updated`)
+  and nightly (`inventory.configuration_labels`, the backstop). A PATCH may resend a value, never another
+  (422 `…_follows_configuration`); a car without one, or a colour or body it does not name, keeps its own
+  editable text. On staging (no worker) a stale copy waits for the drain. Open offers learn a new label or colour
+  through ADR-115 (`events-stock-sales.md`), a published listing a new body through `listing_changed`; a first
+  colour filled in at night or at a reuse is no change of the car.
 - **ADR-074** — a trade-in's `valuationRef` is written by Stock's own consumer
   (`valuation-trade-in.md`).
 - **Fiktiver Vorsteuerabzug** (Art. 28a MWSTG) is recorded at purchase booking
@@ -103,13 +104,13 @@ have their own inventory-*.md. Last verified against main@e3ef324 (2026-12-21). 
   through `inventory.public`, Sales: the sale price incl. MWST − the cost basis, in percent of that price. The cost basis is
   what was paid incl. VAT: the purchase price (from a VAT-charging supplier with its VAT at the Betrieb's `vat_rate`; no rate:
   no cost basis) + every `landed_cost` line as booked; the fiktiver Vorsteuerabzug never lowers it. Its SQL twin
-  (`grid_margin_expression`, KAN-1322) serves the grid's «Marge», bound per request to that rate like the plate.
-- **Prices** (Anto, 2026-12-03, KAN-920): the server refuses only a price at or below zero (422
+  (`grid_margin_expression`, KAN-1322) serves the grid's «Marge», bound per request to that rate.
+- **Prices** (Anto, KAN-920): the server refuses only a price at or below zero (422
   `price_not_positive`, naming the field). Plausibility — more than 3× or less than ⅓ of the list or
   purchase price, with neither outside CHF 500 – 1'000'000 — and a reserved car's price change are
   asked on screen (`pricePlausibility.ts`, `usePriceConfirmation`), never refused.
-  **There is no `vatTreatment`** (ADR-057; `test_no_vat_treatment_field.py`, and by name on the
-  stock-item schemas in `test_inventory_purchase.py`).
+  **There is no `vatTreatment`** (ADR-057; `test_no_vat_treatment_field.py`,
+  `test_inventory_purchase.py`).
 
 ## Reservations, the sweep, numbers
 - A manual configuration's pipeline item is created reserved for its contract; a stock car's
@@ -119,14 +120,13 @@ have their own inventory-*.md. Last verified against main@e3ef324 (2026-12-21). 
   reservation whose contract is cancelled (per life, KAN-928), missing or pending (confirmed and invoiced keep it);
   a pending contract's reservation from the last hour waits (a confirmation commits the reservation
   before the contract). Statuses are Stock's contract projection's — a contract with a fact not
-  yet applied keeps its car (`events-stock-sales.md`). One commit per orphan; a failed release logs
+  yet applied keeps its car (`events-stock-sales.md`). A failed release logs
   ERROR, retried next night.
 - **The ageing alert** (FR-I-14, ADR-440): the nightly `inventory.ageing_alerts` (`services/ageing_alert.py`) states
   `inventory.stock_item.ageing_threshold_crossed` once per threshold of the Betrieb (`ageing_alert_thresholds`, default
   30/60/90; `get_ageing_alert_thresholds`); platform tells the managers. Reserved cars wait (KAN-1671). `ageing_checked_days` is its
-  memory, no change of the car. The colour cue stays fixed (0–60/61–120/121+) and never reads the thresholds.
-- **Marketplaces and the website** (AutoScout24, the feed, what a listing names, the website, which car may be
-  listed): `inventory-publishing.md`.
+  memory, no change of the car. The colour cue stays fixed (0–60/61–120/121+).
+- **Marketplaces and the website** (which car may be listed): `inventory-publishing.md`.
 - **Every persisted `stock_item` field is a grid column or excluded with its reason**
   (`services/stock_grid.py`, ADR-179; `test_kan461_stock_grid.py` fails on a new one). «Standort» is a three-column copy of platform's location
   (`services/location_labels.py`, KAN-739).

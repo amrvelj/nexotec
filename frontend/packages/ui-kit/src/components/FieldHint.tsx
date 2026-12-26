@@ -11,7 +11,7 @@ import { radius, slate, spacing } from "../tokens";
  * stays the input's own `description` (so Mantine wires
  * `aria-describedby`), only visually hidden; the theme renders every
  * input's description after the input, so a hidden hint never moves the
- * input (`inputWrapperOrder`, theme.ts). The icon is named by the caller's
+ * input (`inputWrapperOrder`, theme.ts; fieldHint.css). The icon is named by the caller's
  * translated label — the kit ships no string — and never activates the
  * control whose label it sits in.
  */
@@ -95,7 +95,7 @@ export function fieldHint(
   return {
     label: <FieldLabel label={label} hint={hint} labels={labels} />,
     description: (
-      <span id={descriptionId} style={VISUALLY_HIDDEN}>
+      <span id={descriptionId} style={VISUALLY_HIDDEN} data-field-hint-text="">
         {hint}
       </span>
     ),

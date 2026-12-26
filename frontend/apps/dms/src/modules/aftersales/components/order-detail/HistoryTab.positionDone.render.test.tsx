@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, type FakeRoute } from '../../../../test/fakeBackend'
@@ -74,7 +74,8 @@ describe('D3 «Verlauf»: a position done or opened again (KAN-1252)', () => {
     expect(screen.getByText(headline('service_order_position_done', 'Öl wechseln'))).toBeInTheDocument()
     expect(screen.getByText(headline('service_order_position_reopened', 'Öl wechseln'))).toBeInTheDocument()
     expect(screen.getByText(t('serviceOrder.history.clock.ended', { people: 'Claude Werkstatt' }))).toBeInTheDocument()
-    expect(screen.queryByText(t('serviceOrder.history.fields.text'))).not.toBeInTheDocument()
+    // «Bezeichnung» heads a column of the positions behind the dialog too (KAN-1266).
+    expect(within(screen.getByRole('dialog')).queryByText(t('serviceOrder.history.fields.text'))).not.toBeInTheDocument()
   })
 
   it('a real change of the description still shows it before → after', async () => {
@@ -82,6 +83,6 @@ describe('D3 «Verlauf»: a position done or opened again (KAN-1252)', () => {
       items: [entry('h-1', 'service_order_position_changed', { positionId: 'p', text: 'Bremsen' }, { positionId: 'p', text: 'Bremsen vorne' })],
     })
 
-    expect(await screen.findByText(t('serviceOrder.history.fields.text'))).toBeInTheDocument()
+    expect(await within(await screen.findByRole('dialog')).findByText(t('serviceOrder.history.fields.text'))).toBeInTheDocument()
   })
 })

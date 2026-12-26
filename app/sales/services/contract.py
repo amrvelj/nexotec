@@ -24,7 +24,6 @@ from app.core.sorting import build_page_for_sort
 from app.core.updated_since import updated_since_clause
 from app.db import SessionLocal
 from app.inventory.public import release, reserve_for_contract
-from app.platform.public import get_user_display_labels
 from app.sales.models.contract import ContractStatus, FinancingKind, SalesContract
 from app.sales.models.line_item import SalesLineItem
 from app.sales.models.offer import OfferStatus, SalesOffer
@@ -38,7 +37,17 @@ from app.sales.services.configuration_reference import (
 )
 from app.sales.services.contact_attach_lock import lock_contact_for_attach
 from app.sales.services.contract_compensation import ConfirmationIds, compensate_confirmation
-from app.sales.services.contract_completeness import is_priced_without_inputs, require_complete
+from app.sales.services.contract_completeness import (
+    is_priced_without_inputs,
+    require_brand_and_model_for_stock,
+    require_complete,
+)
+from app.sales.services.contract_deposit import require_valid_deposit
+from app.sales.services.contract_document import (
+    require_printable,
+    write_document_at_creation,
+    write_document_at_signing,
+)
 from app.sales.services.contract_events import confirmed_payload, contract_envelope, stock_item_named
 from app.sales.services.contract_handover import handover_of, write_handover
 from app.sales.services.deal_editing import apply_vehicle_and_pricing_changes, financing_of
@@ -50,7 +59,7 @@ from app.sales.services.offer import apply_contact_change, refuse_unattachable_c
 from app.sales.services.priced_deal import require_editable, require_pending
 from app.sales.services.pricing import apply_margin
 from app.sales.services.valuation_carry import commit_carrying, record_signed_after_commit, release_after_cancel
-from app.sales.services.versions import record_contract_version
+from app.sales.services.versions import actor_label, record_contract_version
 from app.valuation.public import consume_valuation_for_contract
 
 _EVENT_PRODUCER = "sales"
@@ -284,6 +293,7 @@ def create_contract(
     # KAN-270: a contract from an offer holds the offer's configurations too.
     publish_held_configurations(db, deal=contract)
     publish_trade_in_vehicle_linked(db, deal=contract)  # KAN-1339
+    write_document_at_creation(db, contract=contract, actor_id=actor_id)  # KAN-955
     upsert_deal_projection(db, contract=contract)
     # KAN-631: a contract from an offer carries the offer's trade-in
     # valuation — valuation records it before this commit.
@@ -500,8 +510,11 @@ def confirm_contract(
     # the contract is for, so that is named first when both are true.
     # KAN-67: the one definition, shared with contract document generation.
     require_complete(contract, action="confirmed")
-    # KAN-1329: the words that are signed; a text that cannot print refuses before any call below.
-    terms = contract_terms.terms_of(db, contract)
+    require_brand_and_model_for_stock(db, contract)  # KAN-955
+    # KAN-1376 (HO-02, H-1): the deposit's limit and its due day, again, before anything is reserved.
+    require_valid_deposit(contract)
+    # KAN-955, KAN-1329: a document or a legal text that cannot print refuses before any call below.
+    require_printable(db, contract)
 
     # Plain values for the compensating actions: after db.rollback() the
     # contract's attributes are expired, and reloading them could itself fail
@@ -579,14 +592,6 @@ def confirm_contract(
         # KAN-1329: what is signed names the car as it is known now (a VIN that arrived since the
         # freeze); snapshot keys only, no price.
         bring_car_facts_up_to_date(db, deal=contract)
-        contract.status = ContractStatus.CONFIRMED
-        contract.signed_at = utcnow()
-        contract.reservation_id = reservation_id
-        contract.updated_by = actor_id
-        contract.version += 1
-        db.flush()
-        # FR-S-13 (KAN-928 PR-3): signing freezes the contract and writes its final version.
-        record_contract_version(db, contract=contract, actor_id=actor_id, kind=VersionKind.CONFIRMED, terms=terms)
         if delivery_date is not None:
             # KAN-1563 (Anto, 24.12.2026, A): «Vertrag bestätigen» may name the agreed delivery day;
             # it fills the handover row beside the contract (ADR-408 (1)) in the signing's own
@@ -600,6 +605,18 @@ def confirm_contract(
                 delivery_tentative=False,
                 actor_id=actor_id,
             )
+        # KAN-955: the signed contract's document says what was signed. After the handover, so it
+        # is judged, and printed, with the day agreed at the signing; before the status, because
+        # its legal texts are rendered while it is pending (KAN-1329: the words that are signed).
+        terms = write_document_at_signing(db, contract=contract, actor_id=actor_id)
+        contract.status = ContractStatus.CONFIRMED
+        contract.signed_at = utcnow()
+        contract.reservation_id = reservation_id
+        contract.updated_by = actor_id
+        contract.version += 1
+        db.flush()
+        # FR-S-13 (KAN-928 PR-3): signing freezes the contract and writes its final version.
+        record_contract_version(db, contract=contract, actor_id=actor_id, kind=VersionKind.CONFIRMED, terms=terms)
 
         publish(
             db,
@@ -641,16 +658,6 @@ def confirm_contract(
         )
     db.refresh(contract)
     return contract
-
-
-def _requester_label(db: Session, actor_id: uuid.UUID | None) -> str | None:
-    """The requester's «First Last» through platform's door (KAN-1176), None for a system
-    request or an id naming nobody."""
-
-    if actor_id is None:
-        return None
-    found = get_user_display_labels(db, [actor_id]).get(actor_id)
-    return found.label if found is not None else None
 
 
 def request_invoice(
@@ -757,7 +764,7 @@ def request_invoice(
     fix_margin(db, contract=contract, at=contract.invoice_requested_at, actor_id=actor_id)
     # KAN-1176: who asked, by the name as it stood — shown in the contract's header.
     contract.invoice_requested_by = actor_id
-    contract.invoice_requested_by_label = _requester_label(db, actor_id)
+    contract.invoice_requested_by_label = actor_label(db, actor_id)
     contract.updated_by = actor_id
     contract.version += 1
     publish(

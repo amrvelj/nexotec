@@ -1,10 +1,13 @@
 import datetime as dt
 import uuid
+from decimal import Decimal
+from typing import Annotated
 
 from pydantic import Field, field_validator
 
+from app.core.permissions import STOCK_FIGURE
 from app.core.schemas import CamelModel
-from app.core.validators import DecimalStr, NormalisedVinOrChassisNumber
+from app.core.validators import DecimalStr, NormalisedVinOrChassisNumber, normalise_vin
 from app.inventory.models.stock_item import TakeOverTyres
 
 
@@ -127,3 +130,70 @@ class PurchaseStornoRequest(CamelModel):
         if not stripped:
             raise ValueError("reason must not be blank")
         return stripped
+
+
+# KAN-1265 PR 13a (Anto, 26.12.2026, rulings oo, pp): the purchase a dealer left with «Später weitermachen».
+# Every field is the form's state as typed and may be empty; the bounds are the booking's where a column needs
+# them, and the booking judges the rest (a half-typed VIN, a price at zero) when it is pressed.
+class PurchaseDraftWrite(CamelModel):
+    """The whole draft, as the form holds it: a field left out is empty (a PUT replaces the draft)."""
+
+    supplier_contact_id: uuid.UUID | None = Field(
+        default=None,
+        description="The supplier picked so far: a contact of the group (no supplier role needed until the booking).",
+    )
+    supplier_is_vat_registered: bool | None = None
+    purchase_price: DecimalStr | None = Field(default=None, max_digits=12, decimal_places=2)
+    purchase_date: dt.date | None = None
+    purchase_invoice_ref: str | None = Field(default=None, max_length=120)
+    additional_costs: DecimalStr | None = Field(default=None, max_digits=12, decimal_places=2)
+    vin: str | None = Field(
+        default=None,
+        max_length=17,
+        description="The VIN as typed so far, spaces dropped and upper-cased; a half-typed one is kept.",
+    )
+    odometer_km: int | None = Field(default=None, ge=0, le=9_999_999)
+    key_count: int | None = Field(default=None, ge=0, le=20)
+    tyres: TakeOverTyres | None = None
+    take_over_condition: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("vin", mode="before")
+    @classmethod
+    def _vin_as_typed(cls, value: object) -> object:
+        if isinstance(value, str):
+            # The one spelling rule (KAN-244), the rest kept as typed: the booking judges it.
+            return normalise_vin(value) or None
+        return value
+
+    @field_validator("purchase_invoice_ref", "take_over_condition")
+    @classmethod
+    def _blank_is_none(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return value if value.strip() else None
+
+
+class PurchaseDraftRead(CamelModel):
+    """`GET …/purchase-draft`: the draft as saved. Its prices follow the price rights as a booked price does
+    (ruling oo): null for a reader of Bestand «ohne Preise» (`STOCK_FIGURE`)."""
+
+    version: int = Field(description="The draft's own version: its `If-Match`, never the car's.")
+    started_at: dt.datetime
+    started_by: uuid.UUID | None
+    started_by_label: str | None = Field(description="Who began it, the name as it stood then (never refreshed).")
+    updated_at: dt.datetime
+    updated_by: uuid.UUID | None
+    supplier_contact_id: uuid.UUID | None = Field(
+        description="The supplier picked; a contact merged since reads as the one it was merged into."
+    )
+    supplier_label: str | None = Field(description="The supplier's name as Contact gives it now.")
+    supplier_is_vat_registered: bool | None
+    purchase_price: Annotated[Decimal | None, STOCK_FIGURE]
+    purchase_date: dt.date | None
+    purchase_invoice_ref: str | None
+    additional_costs: Annotated[Decimal | None, STOCK_FIGURE]
+    vin: str | None
+    odometer_km: int | None
+    key_count: int | None
+    tyres: TakeOverTyres | None
+    take_over_condition: str | None

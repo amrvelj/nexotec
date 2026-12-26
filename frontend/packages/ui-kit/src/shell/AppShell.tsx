@@ -139,6 +139,9 @@ export function AppShell({
           <main
             style={{
               flex: 1,
+              // KAN-1376: the scroll area holds its absolutely positioned content too — a field's visually
+              // hidden hint else belongs to the document and makes the whole shell scroll.
+              position: "relative",
               overflowY: "auto",
               padding: `${spacing.xl} ${spacing.xl} ${MAIN_FOOT}px`,
               // KAN-1293: a process bar in here sticks to the window's bottom, not to this foot's inner edge.

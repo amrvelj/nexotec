@@ -9,6 +9,7 @@ import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, t
 import type { ServiceOrderRead } from '../../../api/types'
 import { ServiceOrderDetailPage } from './ServiceOrderDetailPage'
 import { HISTORY, LABOUR_BY_TIME, ORDER_ID, TEXT_POSITION, order } from '../test/serviceOrderFixtures'
+import { orderHeader } from '../test/orderPage'
 
 // KAN-810 criteria 2–6 (D3, D16): the order page — the header with one primary and the row menu in
 // its overflow, the positions with net and gross per line, the total per payer in two parts with
@@ -289,6 +290,36 @@ describe('the workshop order page (KAN-810, D3)', () => {
     expect(screen.queryByText(i18n.t('serviceOrders.vinMissing.badge'))).not.toBeInTheDocument()
   })
 
+  it('KAN-950: the overview shows the car’s Stammnummer beside its VIN, written as on the Fahrzeugausweis', async () => {
+    install({ current: order({ vehicleStammnummer: '900911001' }) })
+    renderPage('?tab=overview')
+
+    const stammnummer = await screen.findByTestId('overview-stammnummer')
+    expect(stammnummer).toHaveTextContent('900.911.001')
+    const label = screen.getByText(t('serviceOrder.overview.stammnummer'))
+    // The row right after the car's, whose name carries the VIN.
+    const car = screen.getByRole('link', { name: 'Mercedes-Benz GLC · W1KBMRB80MN6DTN3X' })
+    expect(label.parentElement?.previousElementSibling).toContainElement(car)
+  })
+
+  it('KAN-950: a record without a Stammnummer reads «Nicht angegeben»', async () => {
+    install({ current: order({ vehicleStammnummer: null }) })
+    renderPage('?tab=overview')
+
+    expect(await screen.findByTestId('overview-stammnummer')).toHaveTextContent(t('common.notSet'))
+  })
+
+  it('KAN-950: a car before its VIN has no record, so no Stammnummer row says anything about it', async () => {
+    install({
+      current: order({ vehicleId: null, vehicleConfigurationId: 'configuration-1', vinMissing: true, vehicleLabel: 'ZH 862 001 · Volkswagen Golf' }),
+    })
+    renderPage('?tab=overview')
+
+    expect(await screen.findByText(t('serviceOrder.overview.orderCard'))).toBeInTheDocument()
+    expect(screen.queryByTestId('overview-stammnummer')).not.toBeInTheDocument()
+    expect(screen.queryByText(t('serviceOrder.overview.stammnummer'))).not.toBeInTheDocument()
+  })
+
   it('a frozen order shows the party changes disabled (ADR-061/104: a state disables, only a role hides)', async () => {
     install({ current: order({ version: 4, state: 'cancelled' }) })
     renderPage('?tab=overview')
@@ -311,7 +342,6 @@ describe('the workshop order page (KAN-810, D3)', () => {
     expect(await screen.findByText(t('serviceOrder.actions.frozen'))).toBeInTheDocument()
     await user.unhover(change.parentElement as HTMLElement)
 
-    await user.click(screen.getByRole('tab', { name: (n) => n.startsWith(t('serviceOrder.tabs.positions')) }))
     const rename = (await screen.findAllByRole('button', { name: t('serviceOrder.jobs.rename') }))[0]
     expect(rename).toBeDisabled()
     await user.hover(rename.parentElement as HTMLElement)
@@ -494,9 +524,12 @@ describe('cancelling the order (KAN-810 criterion 5, D16)', () => {
   it('a role that may not write orders sees neither the primary nor the cancel entry (ADR-104)', async () => {
     install({ writable: ALL_GATED_CAPABILITIES.filter((capability) => capability !== 'service_orders') })
     renderPage()
-    await screen.findByText('WA-2026-0406')
+    // KAN-1266: «Verlauf» and «Abschluss», which every reader may open (without its actions), are «⋯».
+    const buttons = (await orderHeader()).getAllByRole('button')
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([t('common.moreActions')])
+    await userEvent.click(buttons[0])
+    expect((await screen.findAllByRole('menuitem')).map((entry) => entry.textContent)).toEqual([t('serviceOrder.history.title'), t('serviceOrderClosing.title')])
     expect(screen.queryByRole('button', { name: t('serviceOrder.actions.addJob') })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: t('common.moreActions') })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: t('serviceOrder.jobs.addPosition') })).not.toBeInTheDocument()
   })
 })

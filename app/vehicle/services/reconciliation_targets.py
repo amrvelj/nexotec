@@ -19,6 +19,8 @@ Their `reconciliation.py` asks:
   given Betrieb when one is given.
 - `configuration_untaken` — an EXISTS: the configuration is one no host has
   taken yet (`first_taken_at` null).
+- `configuration_names_another_record` — an EXISTS: the configuration is linked
+  to another live record than the one the source row names (KAN-935).
 - `configuration_vin_distinct_from` — an EXISTS: the configuration carries a
   VIN, and another one.
 
@@ -36,7 +38,7 @@ from collections.abc import Callable
 from typing import Any
 
 from sqlalchemy import ColumnElement, Exists, Select, select
-from sqlalchemy.orm import DeclarativeBase, InstrumentedAttribute
+from sqlalchemy.orm import DeclarativeBase, InstrumentedAttribute, aliased
 
 from app.core.reconciliation import ReferenceCheck
 from app.vehicle.models.configuration import VehicleConfiguration
@@ -175,6 +177,35 @@ def configuration_has_record(
     if unchanged_since is not None:
         query = query.where(VehicleConfiguration.updated_at < unchanged_since)
     return _exists(query, correlate)
+
+
+def configuration_names_another_record(
+    configuration_id: _Column,
+    vehicle_id: _Column,
+    *,
+    correlate: type[DeclarativeBase] | None = None,
+    unchanged_since: dt.datetime,
+) -> Exists:
+    """KAN-935: the configuration `configuration_id` names is linked to another vehicle-mdm record
+    than `vehicle_id`, and was not written since `unchanged_since` — a VIN correction whose two
+    halves came apart. Only between two live records: a merged one is followed by the merge's own
+    consumers, and their checks report it."""
+
+    named = aliased(VehicleMdm)
+    linked = aliased(VehicleMdm)
+    return _exists(
+        select(VehicleConfiguration.id)
+        .join(linked, linked.id == VehicleConfiguration.vehicle_id)
+        .join(named, named.id == vehicle_id)
+        .where(
+            VehicleConfiguration.id == configuration_id,
+            linked.id != named.id,
+            linked.merged_into_vehicle_id.is_(None),
+            named.merged_into_vehicle_id.is_(None),
+            VehicleConfiguration.updated_at < unchanged_since,
+        ),
+        correlate,
+    )
 
 
 def configuration_vin_distinct_from(

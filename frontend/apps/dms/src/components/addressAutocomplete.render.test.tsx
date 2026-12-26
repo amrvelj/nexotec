@@ -290,7 +290,7 @@ describe('address autocomplete — the detail screen and the Business screen (KA
       { method: 'GET', match: /\/dealerships\/dealership-1\/bank-accounts$/, handler: () => status(404) },
       { method: 'GET', match: /\/reference-data\//, handler: () => ({ items: [], nextCursor: null }) },
     ])
-    renderWithProviders(<BusinessPage />, { route: '/administration/business' })
+    renderWithProviders(<BusinessPage />, { route: '/administration/business/company' })
     const user = userEvent.setup()
 
     const addresses = within(await screen.findByRole('region', { name: 'Adressen' }))

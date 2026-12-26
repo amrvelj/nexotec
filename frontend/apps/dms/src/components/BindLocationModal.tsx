@@ -4,9 +4,9 @@ import { FormDialog } from '@nexotec/ui-kit'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
-import { useAuth } from '../auth/AuthContext'
 import { useFieldHint } from '../hooks/useFieldHint'
 import type { IntegrationConnectionRead, LocationList } from '../api/types'
+import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 import { apiRefusalText } from '../utils/apiRefusal'
 import { locationsKey } from './locations/locationOptions'
 
@@ -31,8 +31,7 @@ export function BindLocationModal({
 }) {
   const { t } = useTranslation()
   const hint = useFieldHint()
-  const { activeDealership } = useAuth()
-  const dealershipId = activeDealership?.id ?? ''
+  const { dealershipId } = useAdministeredDealership()
   const [value, setValue] = useState<string>(WHOLE_BUSINESS)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)

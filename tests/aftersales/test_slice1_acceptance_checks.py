@@ -93,7 +93,7 @@ CHECKS: dict[int, list[str]] = {
          A + "test_kan1103_self_check.py::test_check_33_somebody_who_clocked_is_refused_without_a_reason",
          A + "test_kan1103_self_check.py::test_check_33_a_self_check_passed_with_a_reason_is_kept_and_shown",
          A + "test_kan1103_self_check.py::test_check_33_a_self_check_not_passed_needs_its_note_as_well",
-         F + "components/order-detail/WorkTab.render.test.tsx::the dialog asks the person who clocked for the reason"],
+         F + "components/order-closing/QualityCheckCard.render.test.tsx::the card asks the person who clocked for the reason"],
     34: [A + "test_kan815_quality_check.py::test_check_34_a_failed_check_needs_a_note",
          A + "test_kan815_quality_check.py::test_check_34_a_fail_is_back_in_work_marked_and_still_listed_after_a_later_pass"],
     # One test per reason of section 3.7. The eighth, «VIN fehlt» (ruling 185), is KAN-862's.
@@ -150,7 +150,7 @@ CHECKS: dict[int, list[str]] = {
          A + "test_kan964_take_back.py::test_check_53_always_with_a_reason_and_only_from_ready_for_billing",
          A + "test_kan964_take_back.py::test_check_53_a_technician_cannot_take_it_back",
          A + "test_kan964_take_back.py::test_check_53_once_finance_invoiced_the_version_it_is_refused_naming_the_credit_note",
-         F + "components/order-detail/BillingTab.render.test.tsx::KAN-964: «Rechnungsbereit zurücknehmen» asks for the reason"],
+         F + "pages/ServiceOrderClosingPage.render.test.tsx::KAN-964: «Rechnungsbereit zurücknehmen» asks for the reason"],
     52: [A + "test_kan1005_handover_payment.py::test_check_52_the_handover_records_amount_method_who_and_when",
          A + "test_kan1005_handover_payment.py::test_a_wrong_entry_is_corrected_by_a_new_entry_with_a_reason",
          A + "test_kan1005_handover_payment.py::test_the_database_refuses_a_change_of_a_payment",
@@ -162,7 +162,7 @@ CHECKS: dict[int, list[str]] = {
          A + "test_kan964_complete_package.py::test_d4_the_package_keeps_the_plate_and_its_read_goes_into_no_audit_log",
          A + "test_kan964_complete_package.py::test_d4_after_the_car_left_a_new_version_still_keeps_the_plate",
          A + "test_kan964_take_back.py::test_check_54_a_version_and_its_withdrawal_cannot_be_changed_in_the_database",
-         F + "components/order-detail/BillingTab.render.test.tsx::KAN-964 criterion 7: a version shows the date"],
+         F + "pages/ServiceOrderClosingPage.render.test.tsx::KAN-964 criterion 7: a version shows the date"],
 }
 
 # KAN-1010 criterion 7: the checks a recorded test drive (frontend/apps/dms/e2e-drives/, ADR-367) also
@@ -222,8 +222,8 @@ DRIVES: dict[int, list[str]] = {
     38: [HANDOVER_PAYMENT],
     # No handover is offered before «Rechnungsbereit» (not: a second order of the stay holding it back).
     39: [REFUSALS],
-    # A role without workshop orders - the seller - sees no order in «Aufträge» and no «Neuer Auftrag», and
-    # the order's own address says her role does not allow it and shows nothing of the order (not: the
+    # A role without workshop orders - the seller - has no «Aufträge» in her sidebar; the list's address and
+    # the order's own say «Kein Zugriff» and show nothing of an order (KAN-872; not: the
     # API's refusal of her writes, which stays in its test; not: a Betrieb without the module, which the test
     # Betrieb cannot show - it is one Betrieb with every module; not: the technician's refusals at the desk).
     42: [TWO_PEOPLE],
@@ -264,7 +264,7 @@ SCREENS: dict[str, list[str]] = {
     "PL3 the planning tab of D3": ["PL3 Die Planung am Auftrag", "PL3 Die Annahme festlegen: gestern früh, mit einem Slot im Planer"],
     "D3 reception": ["D3 Annahme"],
     "D3 work and time": ["D3 Arbeit & Zeit"],
-    "D3 billing": ["D3 Verrechnung"],
+    "D3 billing": ["D3 Verrechnung: die Seite «Abschluss»"],
     "D3 history": ["D3 Verlauf"],
     "D8 record answer": ["D8 Antwort erfassen"],
     "D10 quality check": ["D10 Qualitätskontrolle"],

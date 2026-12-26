@@ -5,7 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
-import { ALL_ENTITLEMENTS, installFakeBackend, status, type FakeRoute } from '../../../../test/fakeBackend'
+import { ALL_ENTITLEMENTS, installFakeBackend, readableModulesOf, readerSession, status, type FakeRoute } from '../../../../test/fakeBackend'
 import { contact } from '../../../../test/fixtures'
 import type { ContactRead } from '../../../../api/types'
 import { ContactDetailPage } from '../../pages/ContactDetailPage'
@@ -67,6 +67,7 @@ function session(entitlements: string[]): FakeRoute {
       activeDealership: { id: 'dealership-1', legalName: 'Garage Muster AG', status: 'active' },
       memberships: [{ id: 'dealership-1', legalName: 'Garage Muster AG' }],
       entitlements,
+      readableModules: readableModulesOf(entitlements),
       writableCapabilities: [],
     }),
   }
@@ -167,11 +168,14 @@ describe('the Parts section on a supplier contact (KAN-963, section 3.2)', () =>
     expect(backend.callsTo(SUPPLIER, 'GET')).toHaveLength(0)
   })
 
-  it('a Betrieb without Aftersales has no Parts, so no section and no request (ADR-258)', async () => {
+  it.each([
+    ['a Betrieb without Aftersales has no Parts (ADR-258)', session(ALL_ENTITLEMENTS.filter((code) => code !== 'aftersales' && code !== 'parts'))],
+    ['a role that does not read Werkstatt does not read Parts (KAN-872)', readerSession({ workshop: null })],
+  ])('%s, so no section and no request', async (_who, signedIn) => {
     const backend = installFakeBackend([
       ...contactRoutes(SUPPLIER_BUSINESS),
       { method: 'GET', match: SUPPLIER, handler: () => partsData },
-      session(ALL_ENTITLEMENTS.filter((code) => code !== 'aftersales' && code !== 'parts')),
+      signedIn,
     ])
     renderDetail()
     await overviewShown()

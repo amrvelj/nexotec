@@ -13,6 +13,7 @@ paths:
   - "tests/architecture/test_catalogue_browse_asks_the_provider_at_most_once.py"
   - "frontend/apps/dms/src/modules/vehicle/**/*atalogue*"
   - "frontend/apps/dms/src/modules/vehicle/**/*atalogue*/**"
+  - "frontend/apps/dms/src/modules/vehicle/brandNames*"
   - "frontend/apps/dms/src/i18n/locales/*/catalogueBrowse.json"
 ---
 <!-- Maintainer note (stripped before Claude sees it). Split out of vehicle-catalogue.md by KAN-1303 (that file sat at
@@ -41,6 +42,9 @@ The master data, single lookups and codes: `vehicle-catalogue.md`; details on op
 - **«Baujahr bis»** in the catalogue grid (KAN-1257, Anto 2026-12-21; ADR-391): a version with no end of its own ends
   with its generation (KAN-989) in the cell, the filter and the sort (`catalogue_tree.end_year`, stored as `vehicle-catalogue.md` says). «Laufend» (no end of its own nor its generation's) ends in every
   year from this year on: a condition keeps it when one of those years meets it; it sorts as the latest end.
+- **A form field never asks the provider** (KAN-948): `GET /catalogue/brands?storedOnly=true` reads the stored list, however
+  old; nothing stored → `unavailable`. `BrandField`, a make typed by hand, proposes from it and once left spells a full name
+  as the catalogue does, second names included (`brandNames.ts`, a fixed list); the server rewrites nothing.
 - A query without a brand or model group, a key that is no name, or an unknown kind or filter value
   is the user's 422 **before the gateway** — no breaker charge, no call-log row.
 - Filters on the tree's raw codes: a canonical code via `ProviderCodeMap` (unmapped = 422; an unknown

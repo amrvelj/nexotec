@@ -64,7 +64,8 @@ Last verified against main@e3ef324 (2026-12-21). -->
   Fahrzeug übernehmen» / «Nein, ein anderes»); taken, the order names that configuration and joins its stay.
 - **The configurator keeps that car's identity** (KAN-916): whoever writes, `PATCH /configurations/{id}` on a configuration
   a workshop order or stay names refuses an empty plate (422 `configuration_plate_required`) and any VIN (409
-  `configuration_vin_through_workshop`: the VIN arrives through the workshop, PR-3) — `HOSTS_KEEPING_CAR_IDENTITY` in
+  `configuration_vin_through_workshop`; once the car has its VIN `configuration_vin_corrected_in_workshop`, which names
+  «VIN korrigieren») — `HOSTS_KEEPING_CAR_IDENTITY` in
   `app/configuration_host_registry.py`, `record_writer_fence.car_identity_kept_by_host`.
 - **The VIN arrives** (`services/vin_arrival.py::enter_vin`; criteria 3, 4): `POST /service-orders/{id}/vin` (If-Match),
   or `vin` on «Fahrzeug ist da» (`enter_vin_on_arrival`: what the desk typed, a car already here and — through Vehicle's
@@ -104,6 +105,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   judged against; `useVinOtherOrders`, `VinOtherOrdersChecklist`; ticked afresh on every opening and on a re-read after
   that 409 or a failed read, never refetched on focus or reconnect; an unticked order stays unticked while listed), and always send the ticked ids and the list shown (`shownOrderIds`): any other list of the car's orders now is
   409 `…_vin_orders_changed`, so no order is told apart or taken along unseen (ADR-242 T22). That 409 reads the list again.
+- **«VIN korrigieren»** (KAN-935, ruling 234): `aftersales-vin-correction.md`.
 - **The road end to end** (criterion 6, PR-4): `tests/cross_context/test_kan862_the_road.py` — typed car by plate and
   model, order, booking, «Fahrzeug ist da», «Fertig», clock and «Rechnungsbereit» refused, «VIN eintragen», the plate in the
   register with the search and the name by it, the clock started — every fact delivered by the worker's own registry (`register_handlers` + `poll_once`), none retried or dead.
