@@ -129,7 +129,7 @@ A-RULE-3). Last verified against main@e3ef324 (2026-12-21). -->
 
 ## Number ranges (D-A-17, A-RULE-3, ADR-109) — built
 - **Gapless per legal entity**, one sequence across all its sites; `{location_code}` is a label.
-  One `number_range` row per Betrieb per document type (the PRD's eleven, and «Abschreibung»
+  One `number_range` row per Betrieb per document type (ten of the PRD's, KAN-1675, and «Abschreibung»
   of a part, `parts_write_off`, from slice 2 section 5 — KAN-1006 PR-2, a range of the module
   Aftersales; contact numbers stay per group, not here), seeded unfrozen at `create_dealership` (`services/number_range.py::SEEDS`).
 - Pattern: literals `A–Z a–z 0–9 - / . _`, `{year}` (Swiss year), `{location_code}`, exactly one
@@ -146,7 +146,7 @@ A-RULE-3). Last verified against main@e3ef324 (2026-12-21). -->
 - The screen shows the ranges of the modules the Betrieb holds, the next number and the current value
   read-only, and states the freeze first. **Every numbered record draws from its range**
   (`number_range.py::IN_USE`, test-held): offers, contracts and stock numbers (KAN-1335), workshop and
-  parts orders, part write-offs. The other six: `inUse` false,
+  parts orders, part write-offs. The other five: `inUse` false,
   «Noch nicht in Gebrauch», editable until activation.
 - **Taking over a module's own counter** (ADR-443): the module locks it first, passes it as
   `continue_after` and keeps it in step, so a rolling deploy repeats no number;
