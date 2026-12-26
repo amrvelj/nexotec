@@ -44,6 +44,8 @@ dealer_settings.vat_rate — never a second source of truth, never a net
 price, never a rate breakdown across multiple lines.
 """
 
+import dataclasses
+import datetime as dt
 import re
 import uuid
 from collections.abc import Sequence
@@ -268,17 +270,19 @@ def build_contract_content(
     vat_rate: Decimal | None,
     footer: str | None = None,
     handover: SalesContractHandover | None = None,
+    dated: dt.date | None = None,
 ) -> ContentDefinition:
     """See build_offer_content's own docstring — same explicit-language,
     explicit-rate posture. `footer` is the contract's footer standard text,
     already rendered (KAN-208, `contract_footer`); None prints none.
     `handover` is the contract's agreed handover (KAN-1375), read by the
     caller: its day prints under the price when one is set (KAN-1563).
+    `dated` is the day in the document's head, today unless given.
     """
 
     return ContentDefinition(
         title=t(language, "contract.title", number=contract.contract_number),
-        metadata=[KeyValueRow(label=t(language, "date"), value=utcnow().date().isoformat())],
+        metadata=[KeyValueRow(label=t(language, "date"), value=(dated or utcnow().date()).isoformat())],
         addressee=Addressee(lines=[contract.contact_label or "—"]),
         footer_text=footer,
         blocks=[
@@ -432,11 +436,11 @@ def offer_standard_texts(db: Session, *, offer: SalesOffer, language: SwissLangu
     return intro, footer
 
 
-def contract_footer(db: Session, *, contract: SalesContract, language: SwissLanguage) -> str | None:
+def contract_footer(db: Session, *, contract: SalesContract, language: SwissLanguage, dated: dt.date) -> str | None:
     """The contract's footer (`contract` / `footer`), through platform's
     resolver — the footer the contract printed from the document template
     before KAN-208 is the Betrieb's default footer text since then. The same
-    facts the offer supplies, the contract's own."""
+    facts the offer supplies, the contract's own; `dated` is the document's day."""
 
     rendered = render_standard_text(
         db,
@@ -447,7 +451,7 @@ def contract_footer(db: Session, *, contract: SalesContract, language: SwissLang
         language=language,
         values={
             Placeholder.DOCUMENT_NUMBER.value: contract.contract_number,
-            Placeholder.DOCUMENT_DATE.value: format_date_ch(utcnow().date()),
+            Placeholder.DOCUMENT_DATE.value: format_date_ch(dated),
             Placeholder.VEHICLE_MAKE_MODEL.value: contract.vehicle_label,
             Placeholder.USER_FULL_NAME.value: contract.owner_label,
         },
@@ -530,19 +534,43 @@ def generate_contract_document(db: Session, *, contract: SalesContract, actor_id
     return document
 
 
-def contract_document_content(db: Session, contract: SalesContract) -> tuple[SwissLanguage, ContentDefinition]:
-    """What the contract's document would say now, and in which language. Reads only; a standard
-    text's token nobody can fill is a 422 here (A-RULE-4)."""
+@dataclasses.dataclass(frozen=True)
+class ContractPrint:
+    """What stands on a contract's document: its content, the language it is in, and the location
+    whose letterhead it prints under (KAN-717; None is the seat). Two that are equal print the
+    same: an amount is compared as a number, never as its text."""
+
+    language: SwissLanguage
+    content: ContentDefinition
+    location_id: uuid.UUID | None
+
+    @classmethod
+    def of(cls, document: SalesDocument) -> "ContractPrint":
+        return cls(
+            language=SwissLanguage(document.correspondence_language),
+            content=ContentDefinition.model_validate(document.content_definition),
+            location_id=document.location_id,
+        )
+
+
+def print_contract(db: Session, contract: SalesContract, *, dated: dt.date) -> ContractPrint:
+    """What the contract's document would say now, dated `dated` (its head and `{{document.date}}`
+    name the day it is printed). Reads only; a standard text's token nobody can fill is a 422 here
+    (A-RULE-4)."""
 
     language = _document_language(db, tenant_id=contract.tenant_id, contact_language=contract.contact_language)
     dealership = get_dealership_or_404(db, contract.tenant_id)
-    footer = contract_footer(db, contract=contract, language=language)
-    return language, build_contract_content(
-        contract,
+    return ContractPrint(
         language=language,
-        vat_rate=dealership.vat_rate,
-        footer=footer,
-        handover=handover_of(db, contract),
+        content=build_contract_content(
+            contract,
+            language=language,
+            vat_rate=dealership.vat_rate,
+            footer=contract_footer(db, contract=contract, language=language, dated=dated),
+            handover=handover_of(db, contract),
+            dated=dated,
+        ),
+        location_id=_print_location(db, tenant_id=contract.tenant_id, seller_id=contract.owner_user_id),
     )
 
 
@@ -551,7 +579,8 @@ def write_contract_document(db: Session, *, contract: SalesContract, actor_id: u
     caller projects the deal row and commits. `generate_contract_document` is the button's door,
     `contract_document.py` the creation's and the confirmation's (KAN-955)."""
 
-    language, content = contract_document_content(db, contract)
+    now = utcnow()
+    printed = print_contract(db, contract, dated=now.date())
     document = SalesDocument(
         tenant_id=contract.tenant_id,
         owner_type=DocumentOwnerType.CONTRACT,
@@ -559,11 +588,11 @@ def write_contract_document(db: Session, *, contract: SalesContract, actor_id: u
         version=_next_version(
             db, tenant_id=contract.tenant_id, owner_type=DocumentOwnerType.CONTRACT, owner_id=contract.id
         ),
-        correspondence_language=language.value,
-        content_definition=content.model_dump(mode="json"),
-        rendered_at=utcnow(),
+        correspondence_language=printed.language.value,
+        content_definition=printed.content.model_dump(mode="json"),
+        rendered_at=now,
         rendered_by=actor_id,
-        location_id=_print_location(db, tenant_id=contract.tenant_id, seller_id=contract.owner_user_id),
+        location_id=printed.location_id,
     )
     db.add(document)
     db.flush()

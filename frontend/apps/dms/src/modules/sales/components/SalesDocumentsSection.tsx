@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Group, Loader, Stack, Text, UnstyledButton } from '@mantine/core'
 import { FileText, Send } from 'lucide-react'
@@ -92,10 +92,15 @@ export function SalesDocumentsSection({
   const documents = documentsQuery.data?.items ?? []
   const newest = documents[0] ?? null
 
+  // The newest version is shown until the user opens an older one. A newer one that arrives while
+  // the newest is shown takes its place (KAN-955: the signing prints a contract that changed), so
+  // «Senden» never sends the outdated one unasked; an older one the user opened stays open.
+  const newestShown = useRef<string | null>(null)
   useEffect(() => {
-    if (selectedId == null && newest != null) setSelectedId(newest.id)
-    // Only auto-select once a list is loaded and nothing is picked yet —
-    // never overrides a selection the user already made.
+    if (newest == null) return
+    const before = newestShown.current
+    newestShown.current = newest.id
+    setSelectedId((shown) => (shown == null || shown === before ? newest.id : shown))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [newest?.id])
 

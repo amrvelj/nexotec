@@ -101,11 +101,15 @@ pending/frozen contract, do-not-contact) stays in sales.md, which loads beside t
   (`services/contract_completeness.py`, one rule). **CHF 0.00 is a price**; only an empty one is
   `missing_price`.
 - **Creating a contract writes its document** (Anto, KAN-955; `contract_document.py`), in the creating transaction,
-  once it has a buyer, a car and an entered price; else the signing writes it, in its own. An existing one is
-  kept, whatever changed since (open with Anto). A standard text nobody can fill leaves the new contract
-  without one and refuses the signing (422) before anything is reserved.
+  once it has a buyer, a car and an entered price. **The signed contract's document says what was signed**: a
+  new version is written at signing, when what is printed has changed (KAN-955), in the signing's transaction,
+  before its version row. Compared is the whole print with the newest document, dated as that one: its content
+  (the confirm body's delivery day included), language and letterhead location. After signing none is written by itself.
+  A standard text nobody can fill leaves the new contract without one and refuses the signing (422) before
+  anything is reserved.
 - **What signing puts into stock names brand and model** (Anto, KAN-955): the ordered car and a configured trade-in,
   by their configurations as they stand (422 `configuration_needs_brand_and_model`, `trade_in_needs_brand_and_model`).
+  The signing copies those names onto the contract, so stock, event and document carry them.
 
 ## Confirmation and invoicing
 - **Purchase gate at invoicing, not at confirmation** (ADR-052, K-12, FR-I-12): `request_invoice` refuses a

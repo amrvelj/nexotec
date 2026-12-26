@@ -5,6 +5,7 @@ confirmed contract without one cannot arise and «Bestätigen» needs no gate of
   car and a price — what the offer it was made from usually brings.
 - **At confirmation**, in the signing's own transaction, when none exists yet: a contract started
   from a contact, or from an offer that was not complete, is completed first and signed later.
+  When one exists and the contract changed since: `test_kan955_document_says_what_was_signed.py`.
 
 A document the Betrieb's standard text cannot fill (A-RULE-4) never stops a contract from being
 created; it holds the signing, before anything is reserved."""
@@ -179,7 +180,7 @@ def test_a_contract_completed_later_gets_its_document_with_the_signature(db_sess
     assert _deal(db_session, contract).documents_count == 1
 
 
-def test_a_contract_that_has_a_document_gets_no_second_one_at_confirmation(db_session, engine):
+def test_an_unchanged_contract_that_has_a_document_gets_no_second_one_at_confirmation(db_session, engine):
     dealership, group_id = _dealership(db_session), uuid.uuid4()
     contract = create_contract(
         db_session, tenant_id=dealership.id, offer=_offer(db_session, dealership.id, group_id), actor_id=ACTOR

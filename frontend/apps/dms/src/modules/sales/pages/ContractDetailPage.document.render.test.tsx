@@ -10,9 +10,10 @@ import type { SalesContractRead } from '../../../api/types'
 import { confirmInDialog } from '../test/confirmContract'
 import { ContractDetailPage } from './ContractDetailPage'
 
-// KAN-955 (Anto, 11.12.2026): «Vertrag bestätigen» writes the contract's document when it has none,
-// so the page shows it at once; and (Anto, 15.12.2026) a car it would take into stock without brand
-// or model is refused in the user's language, naming which car and where to complete it.
+// KAN-955 (Anto, 11.12.2026): «Vertrag bestätigen» writes the contract's document when it has none
+// or its newest one says something else, so the page shows it at once; and (Anto, 15.12.2026) a car
+// it would take into stock without brand or model is refused in the user's language, naming which car
+// and where to complete it.
 
 const CONTRACT = {
   id: 'k1', contractNumber: 'C-000002', offerNumber: null, status: 'pending', version: 3,
@@ -25,12 +26,14 @@ const DOCUMENT = {
   renderedAt: '2026-12-25T10:00:00Z', renderedBy: 'u-1', lastDelivery: null,
 }
 
-function install(confirm: () => unknown) {
+const SIGNED_DOCUMENT = { ...DOCUMENT, id: 'd2', version: 2, renderedAt: '2026-12-26T10:00:00Z' }
+
+function install(confirm: () => unknown, { before = [], after = [DOCUMENT] }: { before?: unknown[]; after?: unknown[] } = {}) {
   let signed = false
   return installFakeBackend([
     { method: 'GET', match: /^\/sales\/contracts\/k1$/, handler: () => CONTRACT },
-    { method: 'GET', match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: signed ? [DOCUMENT] : [], nextCursor: null }) },
-    { method: 'GET', match: /^\/sales\/documents\/d1\/pdf$/, handler: () => ({}) },
+    { method: 'GET', match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: signed ? after : before, nextCursor: null }) },
+    { method: 'GET', match: /^\/sales\/documents\/d[123]\/pdf$/, handler: () => ({}) },
     { method: 'GET', match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
     {
       method: 'GET',
@@ -48,7 +51,7 @@ function install(confirm: () => unknown) {
   ])
 }
 
-async function confirmContract() {
+async function confirmContract(first?: (user: ReturnType<typeof userEvent.setup>) => Promise<void>) {
   const user = userEvent.setup()
   renderWithProviders(
     <Routes>
@@ -56,6 +59,7 @@ async function confirmContract() {
     </Routes>,
     { route: '/sales/contracts/k1' },
   )
+  await first?.(user)
   await user.click(await screen.findByRole('button', { name: i18n.t('contractDetail.actions.confirm') }))
   await confirmInDialog(user)
 }
@@ -75,6 +79,33 @@ describe('ContractDetailPage: the document written at the signing (KAN-955)', ()
 
     await waitFor(() => expect(backend.callsTo(/\/k1\/documents$/, 'GET').length).toBeGreaterThan(1))
     expect((await screen.findAllByText(i18n.t('salesDocuments.version', { version: 1 }))).length).toBeGreaterThan(0)
+  })
+
+  // The contract changed after its document was printed (its price, or the delivery day the dialog
+  // names): the signing printed it again, and «Senden» sends the version that is shown.
+  it('turns from the outdated document to the one that says what was signed', async () => {
+    const backend = install(() => ({ ...CONTRACT, status: 'confirmed', version: 4, signedAt: '2026-12-26T10:00:00Z' }), {
+      before: [DOCUMENT],
+      after: [SIGNED_DOCUMENT, DOCUMENT],
+    })
+    await confirmContract()
+
+    await waitFor(() => expect(backend.callsTo(/\/documents\/d2\/pdf$/, 'GET').length).toBeGreaterThan(0))
+    expect(backend.callsTo(/\/documents\/d1\/pdf$/, 'GET').length).toBeGreaterThan(0)
+  })
+
+  it('leaves an older version the user opened open', async () => {
+    const backend = install(() => ({ ...CONTRACT, status: 'confirmed', version: 4, signedAt: '2026-12-27T10:00:00Z' }), {
+      before: [SIGNED_DOCUMENT, DOCUMENT],
+      after: [{ ...SIGNED_DOCUMENT, id: 'd3', version: 3 }, SIGNED_DOCUMENT, DOCUMENT],
+    })
+    await confirmContract(async (user) => {
+      await user.click(await screen.findByRole('button', { name: new RegExp(`^${i18n.t('salesDocuments.version', { version: 1 })}`) }))
+      await waitFor(() => expect(backend.callsTo(/\/documents\/d1\/pdf$/, 'GET').length).toBeGreaterThan(0))
+    })
+
+    expect(await screen.findByText(i18n.t('salesDocuments.version', { version: 3 }))).toBeInTheDocument()
+    expect(backend.callsTo(/\/documents\/d3\/pdf$/, 'GET')).toHaveLength(0)
   })
 
   it.each([
