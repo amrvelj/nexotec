@@ -160,3 +160,37 @@ for (const language of LANGUAGES) {
     }
   })
 }
+
+// The last step of the same screen: everything typed can be read before the Betrieb is created.
+for (const language of LANGUAGES) {
+  test(`at 420 px the review's entries stand inside the card, whole (${language})`, async ({ page }) => {
+    await page.setViewportSize({ width: 420, height: 800 })
+    await openOnboarding(page, language)
+    const { next } = onboardingTexts(language).actions
+    for (const step of [0, 1, 2, 3]) {
+      await fillStep(page)
+      if (step === 1) await page.locator('main input[required]').first().fill('Prüfgarage Verwaltung Aktiengesellschaft')
+      if (step === 3) {
+        await page.locator('main input[type="email"]').fill('paul.pruefer@testgarage-verwaltung.staging.example')
+        // The main role, a field of several values, carries no `required` of its own.
+        await page.locator('main .mantine-MultiSelect-input').click()
+        await page.getByRole('option').first().click()
+        await page.keyboard.press('Escape')
+      }
+      await page.getByRole('button', { name: next, exact: true }).click()
+    }
+    await expect(page.getByRole('table')).toContainText('paul.pruefer@')
+    const outside = await page.getByRole('table').evaluate((table) => {
+      const card = table.closest('.mantine-Paper-root')!.getBoundingClientRect()
+      return [...table.querySelectorAll('th, td')]
+        .filter((cell) => {
+          const text = document.createRange()
+          text.selectNodeContents(cell)
+          return cell.getBoundingClientRect().right > card.right || text.getBoundingClientRect().right > cell.getBoundingClientRect().right
+        })
+        .map((cell) => cell.textContent)
+    })
+    if (process.env.LANE_SHOTS) await page.screenshot({ path: `${process.env.LANE_SHOTS}/onboarding-${language}.png`, fullPage: true })
+    expect(outside).toEqual([])
+  })
+}
