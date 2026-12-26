@@ -20,6 +20,7 @@ paths:
   - "frontend/apps/dms/src/pages/StandardTextsPage*"
   - "frontend/apps/dms/src/pages/ReferenceDataPage*"
   - "frontend/apps/dms/src/pages/AccountRecoveryPage.tsx"
+  - "frontend/apps/dms/src/pages/PlatformUsersPage.tsx"
   - "frontend/apps/dms/src/pages/IntegrationPlatformView.tsx"
   - "frontend/apps/dms/src/components/translations/UiStringsPanel*"
   - "frontend/apps/dms/src/components/translations/MissingTranslationsCard*"

@@ -7,14 +7,31 @@ import {
   Badge,
   DataGrid,
   defaultColumnLayout,
+  FilterEditor,
+  type FilterPredicate,
+  GridFilterPanel,
+  gridFilterChips,
+  GridToolbar,
+  type GridToolbarView,
+  offeredPredicates,
+  type SavedView,
   sortRowsInBrowser,
+  toggleColumnVisibility,
   useSetBreadcrumb,
   type GridColumnDef,
   type RowMenuGroups,
   submitShortcut,
 } from '@nexotec/ui-kit'
 import { api, ApiError } from '../api/client'
-import type { PlatformStaffEntry, PlatformStaffPage, PlatformStaffRevoked } from '../api/types'
+import { fetchEveryPage } from '../api/fetchEveryPage'
+import type { PlatformStaffEntry, PlatformStaffRevoked } from '../api/types'
+import { buildStaffFilterFields, filterStaff, staffFullName, staffHomeSortValue, staffStatusRank } from '../components/supportSessions/staffFilters'
+import { useGridToolbarLabels } from '../hooks/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../hooks/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../hooks/useGridFilterLabels'
+import { useViewsAndFiltersLabels } from '../hooks/useViewsAndFiltersLabels'
+import { useSavedViews } from '../hooks/useSavedViews'
+import { parseFiltersParam } from '../shared/filtersParam'
 import { useAuth } from '../auth/AuthContext'
 import { SupportSessionLogGrid } from '../components/supportSessions/SupportSessionLogGrid'
 import { useDataGridLabels } from '../hooks/useDataGridLabels'
@@ -28,22 +45,11 @@ import { columnRegistryOf } from '../utils/columnRegistry'
 import { useSearchParamsPatch } from '../shared/useSearchParamsPatch'
 
 const STAFF_KEY = ['platform', 'staff'] as const
+const GRID_KEY = 'platformStaff'
+/** The staff list's filters in the URL — its own key: the support-session log below keeps `sessionFilters`. */
+const STAFF_FILTERS_PARAM = 'staffFilters'
 
-/** Every holder, page by page — a short list (a handful of staff). */
-async function allStaff(): Promise<PlatformStaffEntry[]> {
-  const items: PlatformStaffEntry[] = []
-  let cursor: string | null = null
-  do {
-    const page: PlatformStaffPage = await api.get<PlatformStaffPage>(
-      `/platform/staff?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
-    )
-    items.push(...page.items)
-    cursor = page.nextCursor ?? null
-  } while (cursor)
-  return items
-}
-
-const fullName = (entry: PlatformStaffEntry) => `${entry.firstName} ${entry.lastName}`.trim()
+const fullName = staffFullName
 
 /**
  * KAN-221 PR-6 — Platform Administration › Platform users (FR-A-15, D-A-05;
@@ -52,6 +58,10 @@ const fullName = (entry: PlatformStaffEntry) => `${entry.firstName} ${entry.last
  * e-mail) and «Zugang entziehen» (with a reason); below, the support-session
  * log of every Betrieb, or of the staff member picked. Staff-only at the API,
  * grant and revoke with a second factor; its entry is in the «Nexotec» group, platform staff's only (KAN-910, D-A-45).
+ *
+ * KAN-1207 (UIR-04): the staff list is read whole and sorts and filters in the browser (ADR-158, ADR-338), so every
+ * column does both; it is on the toolbar line: «Alle» and the user's own views, «Filter», «Ansicht», refresh (no
+ * search: the endpoint does not search, ADR-418). The log below keeps its own toolbar and URL keys.
  */
 export function PlatformUsersPage() {
   const { t, i18n } = useTranslation()
@@ -59,11 +69,19 @@ export function PlatformUsersPage() {
   useSetBreadcrumb([t('shell.nav.administration'), t('supportSessions.staff.title')])
   const { user } = useAuth()
   const labels = useDataGridLabels()
-  const { density } = useUiPreferencesContext()
+  const toolbarLabels = useGridToolbarLabels()
+  const conditionLabels = useViewsAndFiltersLabels().filters
+  const editorLabels = useFilterEditorLabels()
+  const filterPanelLabels = useGridFilterPanelLabels()
+  const headingFilterLabels = useHeadingFilterLabels()
+  const sortedBy = useGridSortedByLabel()
+  const savedViews = useSavedViews(GRID_KEY)
+  const [appliedViewId, setAppliedViewId] = useState<string | null>(null)
+  const { density, setDensity } = useUiPreferencesContext()
   const queryClient = useQueryClient()
   const [searchParams, patchSearchParams] = useSearchParamsPatch()
   const staffUserId = searchParams.get('staffUserId') ?? ''
-  const gridPrefs = useGridPreferences('platformStaff', { sort: [{ field: 'name', direction: 'asc' }] })
+  const gridPrefs = useGridPreferences(GRID_KEY, { sort: [{ field: 'name', direction: 'asc' }] })
   const [sort, setSort] = useSortInUrl(gridPrefs, 'platformStaffSort')
   const [granting, setGranting] = useState(false)
   const [draft, setDraft] = useState({ firstName: '', lastName: '', email: '' })
@@ -72,7 +90,12 @@ export function PlatformUsersPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const staff = useQuery({ queryKey: STAFF_KEY, queryFn: allStaff, retry: false })
+  // Every holder, page by page (at most EVERY_PAGE_MAX_PAGES) — a short list (a handful of staff).
+  const staff = useQuery({
+    queryKey: STAFF_KEY,
+    queryFn: async () => (await fetchEveryPage<PlatformStaffEntry>('/platform/staff')).items,
+    retry: false,
+  })
   const forbidden = staff.error instanceof ApiError && staff.error.status === 403
   const refresh = () => void queryClient.invalidateQueries({ queryKey: STAFF_KEY })
 
@@ -131,7 +154,7 @@ export function PlatformUsersPage() {
             {t(`usersAdmin.status.${row.original.status}`)}
           </Badge>
         ),
-        meta: { width: 150, sortField: 'status', sortValue: (row) => t(`usersAdmin.status.${row.status}`) },
+        meta: { width: 150, sortField: 'status', sortValue: (row) => staffStatusRank(row.status) },
       },
       {
         id: 'home',
@@ -142,7 +165,8 @@ export function PlatformUsersPage() {
           ) : (
             <Badge tone="warning">{t('supportSessions.staff.home.legacy', { name: row.original.homeDealershipName })}</Badge>
           ),
-        meta: { width: 260, sortField: 'home', sortValue: (row) => (row.inPlatformTenant ? '' : row.homeDealershipName) },
+        // Wide enough for «Im Betrieb … – noch zu verschieben» with a Betrieb's name; a longer one ends in «…» (KAN-1207).
+        meta: { width: 340, sortField: 'home', sortValue: staffHomeSortValue },
       },
       {
         id: 'mfa',
@@ -152,7 +176,8 @@ export function PlatformUsersPage() {
             {t(row.original.mfaEnrolled ? 'supportSessions.staff.mfa.yes' : 'supportSessions.staff.mfa.no')}
           </Badge>
         ),
-        meta: { width: 150, sortField: 'mfa', sortValue: (row) => row.mfaEnrolled },
+        // The last two join as the width allows (ADR-377 (6)): the second factor first, then the running session.
+        meta: { auto: 1, width: 150, sortField: 'mfa', sortValue: (row) => row.mfaEnrolled },
       },
       {
         id: 'session',
@@ -165,14 +190,121 @@ export function PlatformUsersPage() {
           ) : (
             '—'
           ),
-        meta: { width: 170, sortField: 'session', sortValue: (row) => row.runningSupportSessionId !== null },
+        meta: { auto: 2, width: 170, sortField: 'session', sortValue: (row) => row.runningSupportSessionId !== null },
       },
     ],
     [t],
   )
   const columnRegistry = useMemo(() => columnRegistryOf(columns), [columns])
   const columnLayout = useMemo(() => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry), [gridPrefs.columnLayout, columnRegistry])
-  const rows = useMemo(() => sortRowsInBrowser(staff.data ?? [], sort, columns, locale), [staff.data, sort, columns, locale])
+  const allRows = useMemo(() => staff.data ?? [], [staff.data])
+
+  // KAN-1207: every column filters, in the browser as the list sorts (ADR-338); the filters are in the URL.
+  const filterFields = useMemo(() => buildStaffFilterFields(t), [t])
+  const filtersParam = searchParams.get(STAFF_FILTERS_PARAM)
+  // A predicate from the URL or a saved view that this grid does not apply is neither applied nor shown (ADR-102).
+  const predicates = useMemo(() => offeredPredicates(parseFiltersParam(filtersParam), filterFields), [filtersParam, filterFields])
+  const setPredicates = (next: FilterPredicate[]) => patchSearchParams({ [STAFF_FILTERS_PARAM]: next.length > 0 ? JSON.stringify(next) : null })
+  /** A field's one filter (ADR-102) replaced, or dropped with `null`: the view is now the user's own. */
+  const setFieldFilter = (fieldId: string, next: FilterPredicate | null) => {
+    setPredicates([...predicates.filter((p) => p.fieldId !== fieldId), ...(next ? [next] : [])])
+    setAppliedViewId(null)
+  }
+  const filtered = useMemo(() => filterStaff(allRows, predicates, filterFields, t, locale), [allRows, predicates, filterFields, t, locale])
+  const rows = useMemo(() => sortRowsInBrowser(filtered, sort, columns, locale), [filtered, sort, columns, locale])
+
+  // The toolbar line (ADR-377 (1)): one standard view, «Alle», with every holder; the user's own views follow
+  // (KAN-1284), one the grid narrowed no tab's (ADR-102).
+  const applyView = (view: SavedView) => {
+    setAppliedViewId(view.id)
+    if (view.snapshot.sort) setSort(view.snapshot.sort)
+    if (view.snapshot.columnLayout) gridPrefs.setColumnLayout(view.snapshot.columnLayout)
+    setPredicates(view.snapshot.filters ?? [])
+  }
+  const appliedView = savedViews.views.find((v) => v.id === appliedViewId)
+  const ownViewId =
+    appliedView && offeredPredicates(appliedView.snapshot.filters ?? [], filterFields).length === (appliedView.snapshot.filters ?? []).length
+      ? appliedView.id
+      : null
+  const toolbarViews: GridToolbarView[] = [
+    { id: 'all', label: t('supportSessions.staff.views.all'), count: staff.data ? allRows.length : null },
+    ...savedViews.views.map((own) => ({ id: own.id, label: own.name, own: true, isDefault: own.isDefault })),
+  ]
+  const selectView = (id: string) => {
+    if (id === 'all') {
+      setAppliedViewId(null)
+      setPredicates([])
+      return
+    }
+    const own = savedViews.views.find((v) => v.id === id)
+    if (own) applyView(own)
+  }
+  const clearFilters = () => {
+    setPredicates([])
+    setAppliedViewId(null)
+  }
+  /** The one filter editor (ADR-377 (2)) for a field, as a heading's sign and «Filter» open it. */
+  const renderEditor = (fieldId: string, nav: { onClose: () => void; onBack?: () => void }) => {
+    const field = filterFields.find((f) => f.id === fieldId)
+    if (!field) return null
+    const isShown = !columnLayout.hidden.includes(fieldId) && columns.some((c) => c.id === fieldId)
+    const entry = columnRegistry.find((e) => e.id === fieldId)
+    return (
+      <FilterEditor
+        field={field}
+        predicate={predicates.find((p) => p.fieldId === fieldId)}
+        onChange={(next) => setFieldFilter(fieldId, next)}
+        sort={isShown ? { direction: sort[0]?.field === fieldId ? sort[0].direction : null, onSort: (direction) => setSort([{ field: fieldId, direction }]) } : undefined}
+        onHide={
+          isShown && entry && !entry.locked
+            ? () => {
+                gridPrefs.setColumnLayout(toggleColumnVisibility(columnLayout, fieldId, false, Boolean(entry.auto)))
+                nav.onClose()
+              }
+            : undefined
+        }
+        onClose={nav.onClose}
+        onBack={nav.onBack}
+        labels={editorLabels}
+      />
+    )
+  }
+  const toolbar = (
+    <GridToolbar
+      views={toolbarViews}
+      activeViewId={appliedViewId ? ownViewId : predicates.length === 0 ? 'all' : null}
+      onSelectView={selectView}
+      ownViews={{
+        onSave: (name) => setAppliedViewId(savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates })),
+        onSetDefault: savedViews.setDefaultView,
+        onDelete: (id) => {
+          savedViews.deleteView(id)
+          if (appliedViewId === id) setAppliedViewId(null)
+        },
+      }}
+      filter={{
+        count: predicates.length,
+        chips: gridFilterChips(predicates, filterFields, conditionLabels, (fieldId) => setFieldFilter(fieldId, null)),
+        onClearAll: clearFilters,
+        panel: (close, fieldId) => (
+          <GridFilterPanel
+            fields={filterFields}
+            predicates={predicates}
+            onClose={close}
+            initialFieldId={fieldId}
+            renderEditor={(id, nav) => renderEditor(id, nav)}
+            labels={filterPanelLabels}
+          />
+        ),
+      }}
+      density={density}
+      onDensityChange={setDensity}
+      columns={{ registry: columnRegistry, layout: columnLayout, onLayoutChange: gridPrefs.setColumnLayout }}
+      onRefresh={() => void staff.refetch()}
+      refreshing={staff.isRefetching}
+      labels={toolbarLabels}
+    />
+  )
   const picked = (staff.data ?? []).find((entry) => entry.id === staffUserId)
 
   const pick = (id: string | null) => {
@@ -267,18 +399,35 @@ export function PlatformUsersPage() {
             sort={sort}
             onSortChange={setSort}
             density={density}
-            loading={staff.isLoading}
+            loading={staff.isPending}
             fetchingNextPage={false}
             hasNextPage={false}
             onLoadMore={() => {}}
             total={rows.length}
             totalIsEstimate={false}
-            isFiltered={false}
-            labels={labels}
+            isFiltered={predicates.length > 0}
+            labels={{ ...labels, sortedBy }}
+            toolbar={toolbar}
+            headingFilters={{
+              columnIds: new Set(filterFields.map((f) => f.id)),
+              filteredIds: new Set(predicates.map((p) => p.fieldId)),
+              renderEditor: (columnId, onClose) => renderEditor(columnId, { onClose }),
+              labels: headingFilterLabels,
+            }}
             emptyState={{
               icon: <ShieldUser size={24} />,
               title: t('supportSessions.staff.empty.title'),
               description: t('supportSessions.staff.empty.description'),
+            }}
+            emptyFilteredState={{
+              icon: <ShieldUser size={24} />,
+              title: t('supportSessions.staff.emptyFiltered.title'),
+              description: t('supportSessions.staff.emptyFiltered.description'),
+              action: (
+                <Button variant="default" onClick={clearFilters}>
+                  {t('supportSessions.staff.emptyFiltered.action')}
+                </Button>
+              ),
             }}
             rowActions={rowMenu}
             columnLayout={columnLayout}

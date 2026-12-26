@@ -108,6 +108,17 @@
       }
     },
     "sessionsOf": "Support-Sitzungen von {{name}}",
-    "showAll": "Alle anzeigen"
+    "showAll": "Alle anzeigen",
+    "views": {
+      "all": "Alle"
+    },
+    "filters": {
+      "sessionNone": "Keine"
+    },
+    "emptyFiltered": {
+      "title": "Keine Treffer",
+      "description": "Kein Plattform-Benutzer passt zu den Filtern.",
+      "action": "Filter zurücksetzen"
+    }
   }
 }
