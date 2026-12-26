@@ -20,12 +20,13 @@ for them. Last verified against main@6df7f04 (2026-12-25). -->
   what it does (signed, frozen, the car reserved), «Unterzeichnet am: heute» shown and never
   editable, the delivery day optional (it fills «Übergabe»). A signed contract shows «Unterzeichnet am»,
   and the document the signing wrote, selected in place of the one before it (KAN-955). Disabled, it says «wird gespeichert» only while something is:
-  an entry no save will come for (a held figure, a due day without an amount; `onHeldChange`) is named instead.
+  an entry no save will come for (a held or refused figure, a due day without an amount; `onHeldChange`) is named instead.
 - **The deposit** (KAN-1376): while pending «Anzahlung» and «Zahlbar bis» close the Preisaufbau
   (`DealDepositFields`), only where something is left to pay, the hint telling it from the leasing's;
   signed, the region «Übergabe» (`HandoverDeposit`) shows it, «Anzahlung überfällig» once its day has
-  passed, and sets or raises it («nach Vertragsabschluss vereinbart am … von …»). Any edit can be
-  refused over it: `depositRefusalText`.
+  passed, and sets or raises it («nach Vertragsabschluss vereinbart am … von …»). Refused
+  over itself it stays typed, the reason beside its field; another edit refused over it says so above
+  (`depositRefusalText`).
 - **«Einlösung»** (KAN-1378; `HandoverRegistration`, below the deposit): who registers, the points, the
   keeper and the remark, each control saving on its own through `useContractRegistration` (one save after the
   other; the next takes the version our own last one returned, never one read from the cache). A car without

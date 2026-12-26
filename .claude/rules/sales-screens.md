@@ -20,9 +20,10 @@ KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last ve
 
 - **Both deal workspaces send their saves through `shared/useSaveQueue.ts`**: one after the
   other, each with the version the previous one returned, a refused save said and never retried.
-  The trade-in form and removal refuse one changed since they opened (`useOpenedTradeIn`).
-- **Nothing is signed or generated over an unsaved figure** (ADR-063): «Vertrag bestätigen» stays
-  disabled while a price, leasing or trade-in edit is unsaved or a deal save is in flight; «Offerte
+  The trade-in form and removal refuse one changed since they opened; unchanged, a stale save is
+  sent once more (`useOpenedTradeIn`).
+- **Nothing is signed or generated over an unsaved figure** (ADR-063): «Vertrag bestätigen» and
+  its page's «Dokument erzeugen» are disabled while a deal edit is unsaved or in flight; «Offerte
   generieren» waits for the same: pale, never disabled, it says why.
 - **The offer workspace is a process** (ADR-378, KAN-1208): on the kit's process bar, «Später
   weitermachen» leaves (back, else to the Sales list) once a pending edit is saved; a refused save,

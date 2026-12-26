@@ -26,6 +26,9 @@ export interface SalesDocumentsSectionProps {
    * document, «Dokument erzeugen» disabled with its reason; the earlier
    * versions stay listed and can be opened. */
   contractCancelled?: boolean
+  /** KAN-955 — what is typed on the deal and not saved: a document printed now would not say it
+   * (ADR-063), so «Dokument erzeugen» waits for it, as the signing does. */
+  unsavedReason?: string
 }
 
 /**
@@ -58,6 +61,7 @@ export function SalesDocumentsSection({
   liveContractNumber = null,
   offerCancelled = false,
   contractCancelled = false,
+  unsavedReason,
 }: SalesDocumentsSectionProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -78,9 +82,9 @@ export function SalesDocumentsSection({
   const blockedByContract = ownerType === 'offer' && liveContractNumber != null
   const blockedByCancellation = ownerType === 'offer' && offerCancelled && !blockedByContract
   const blockedByContractCancellation = ownerType === 'contract' && contractCancelled
-  // The deal refuses a new document — an offer's live contract, or a
-  // cancellation of either — and the section says which beneath the button (ADR-061).
-  const documentRefused = blockedByContract || blockedByCancellation || blockedByContractCancellation
+  // The deal refuses a new document — an offer's live contract, a cancellation of
+  // either, or a figure not saved yet — and the section says which beneath the button (ADR-061).
+  const documentRefused = blockedByContract || blockedByCancellation || blockedByContractCancellation || unsavedReason != null
 
   const basePath = ownerType === 'offer' ? `/sales/offers/${ownerId}` : `/sales/contracts/${ownerId}`
 
@@ -258,6 +262,11 @@ export function SalesDocumentsSection({
       {blockedByContractCancellation && (
         <Text size="sm" c="dimmed">
           {t('salesDocuments.contractCancelled')}
+        </Text>
+      )}
+      {unsavedReason != null && (
+        <Text size="sm" c="dimmed">
+          {unsavedReason}
         </Text>
       )}
 

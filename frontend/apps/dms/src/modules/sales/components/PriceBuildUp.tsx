@@ -174,7 +174,7 @@ export function PriceBuildUp({ deal, onDiscountChange, onManualBasePriceChange, 
       </Group>
       {deal.discountAmount != null &&
         Number(deal.discountAmount) > 0 &&
-        row(t('offerWorkspace.pricing.discountAmount'), `− ${formatCurrencyChf(Number(deal.discountAmount))}`, { negative: true })}
+        row(t('offerWorkspace.pricing.discount'), `− ${formatCurrencyChf(Number(deal.discountAmount))}`, { negative: true })}
 
       {row(t('offerWorkspace.pricing.grossPrice'), deal.grossPrice != null ? formatCurrencyChf(Number(deal.grossPrice)) : '—', { bold: true })}
 

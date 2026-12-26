@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { cleanup, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
@@ -128,5 +128,65 @@ describe('ContractDetailPage: the document written at the signing (KAN-955)', ()
 
     expect(await screen.findByText(/user\.full_name/)).toBeInTheDocument()
     expect(screen.queryByText(i18n.t('contractDetail.errors.confirmRefused.generic'))).not.toBeInTheDocument()
+  })
+})
+
+// The same rule as signing (ADR-063): a document printed now would not say what is typed.
+describe('ContractDetailPage: «Dokument erzeugen» on a pending contract waits for what is typed (KAN-955)', () => {
+  const generate = () => screen.getByRole('button', { name: i18n.t('salesDocuments.generate') })
+  const TRADE_IN = { tradeInLabel: 'Opel Corsa', tradeInVin: 'WVWZZZ1KZAW133100', tradeInValue: '6500.00' }
+
+  async function open() {
+    let current = { ...CONTRACT, ...TRADE_IN, vehicleSnapshotFrozenAt: '2026-12-01T08:00:00Z', manualBasePrice: '32000.00', containers: [] }
+    const backend = installFakeBackend([
+      {
+        method: 'PATCH',
+        match: /^\/sales\/contracts\/k1$/,
+        handler: (req) => (current = { ...current, ...(req.body as object), version: current.version + 1 }),
+      },
+      { method: 'GET', match: /^\/sales\/contracts\/k1$/, handler: () => current },
+      { method: 'GET', match: /^\/sales\/contracts\/k1\/(documents|versions|line-items)$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/integrations\/capabilities\//, handler: () => ({ capabilityCode: 'x', granted: false }) },
+    ])
+    renderWithProviders(
+      <Routes>
+        <Route path="/sales/contracts/:id" element={<ContractDetailPage />} />
+      </Routes>,
+      { route: '/sales/contracts/k1' },
+    )
+    await screen.findByTestId('contract-edit')
+    expect(generate()).toBeEnabled()
+    return backend
+  }
+  /** The sentence stands under the button, and a press prints nothing. */
+  const waitsFor = (backend: Awaited<ReturnType<typeof open>>, key: string) => {
+    expect(generate()).toBeDisabled()
+    expect(screen.getByText(i18n.t(key))).toBeInTheDocument()
+    fireEvent.click(generate())
+    expect(backend.callsTo(/\/documents$/, 'POST')).toHaveLength(0)
+  }
+
+  it('a price: named while it cannot be saved, then until it is saved', async () => {
+    const backend = await open()
+    const price = screen.getByRole('textbox', { name: i18n.t('offerWorkspace.pricing.manualBasePrice') })
+    fireEvent.change(price, { target: { value: '-5' } })
+    waitsFor(backend, 'offerWorkspace.continueDisabled.heldFigure')
+    fireEvent.change(price, { target: { value: '31000' } })
+    waitsFor(backend, 'contractDetail.actions.confirmDisabledReasonSaving')
+
+    await waitFor(() => expect(generate()).toBeEnabled(), { timeout: 2000 })
+    expect(backend.callsTo(/\/k1$/, 'PATCH')).toHaveLength(1)
+    expect(screen.queryByText(i18n.t('contractDetail.actions.confirmDisabledReasonSaving'))).toBeNull()
+  })
+
+  it('a trade-in: until its form is saved or cancelled', async () => {
+    const user = userEvent.setup()
+    const backend = await open()
+    await user.click(screen.getByRole('button', { name: i18n.t('offerWorkspace.tradeIn.change') }))
+    fireEvent.change(screen.getByLabelText(i18n.t('offerWorkspace.tradeIn.value')), { target: { value: '7000' } })
+    waitsFor(backend, 'offerWorkspace.tradeIn.unsaved')
+
+    await user.click(screen.getByRole('button', { name: i18n.t('common.cancel') }))
+    expect(generate()).toBeEnabled()
   })
 })

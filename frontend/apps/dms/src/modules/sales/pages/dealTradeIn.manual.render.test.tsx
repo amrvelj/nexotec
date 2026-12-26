@@ -266,7 +266,7 @@ describe('a trade-in typed and not saved holds the page (KAN-1331, ADR-063)', ()
 
     await waitFor(() => expect(confirm()).toBeDisabled())
     await user.hover(confirm().parentElement as HTMLElement)
-    expect(await screen.findByText(text('unsaved'))).toBeInTheDocument()
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(text('unsaved'))
 
     await user.click(press(i18n.t(way)))
     await waitFor(() => expect(confirm()).toBeEnabled())
@@ -305,6 +305,32 @@ describe('a trade-in typed and not saved holds the page (KAN-1331, ADR-063)', ()
 
     expect(field('vinLabel')).toHaveFocus()
     expect(later()).not.toHaveAttribute('data-loading')
+    await user.click(press(i18n.t('common.cancel')))
+    await user.click(later())
+    expect(await screen.findByText('sales list')).toBeInTheDocument()
+  })
+
+  // Other parts missing come first in the bar, so the form itself says why the page stays.
+  it('«Später weitermachen» says at the form why it stays, also while other parts are missing', async () => {
+    install('offers', {
+      containers: [
+        { id: 'contact', requirement: 'required', status: 'not_started' },
+        { id: 'pricing', requirement: 'required', status: 'in_progress' },
+      ],
+    })
+    const user = userEvent.setup()
+    await user.click(await button(text('add')))
+    fill('vinLabel', VIN)
+    expect(screen.queryByText(text('unsaved'))).toBeNull()
+    await user.click(later())
+
+    expect(field('vinLabel')).toHaveFocus()
+    const card = field('vinLabel').closest<HTMLElement>('[data-offer-part="trade_in"]')!
+    expect(within(card).getByRole('alert')).toHaveTextContent(text('unsaved'))
+    await user.click(press(i18n.t('common.cancel')))
+    await user.click(press(text('add')))
+    fill('vinLabel', VIN)
+    expect(screen.queryByText(text('unsaved'))).toBeNull()
     await user.click(press(i18n.t('common.cancel')))
     await user.click(later())
     expect(await screen.findByText('sales list')).toBeInTheDocument()
@@ -399,17 +425,64 @@ describe.each<Kind>(['offers', 'contracts'])('a colleague changes the trade-in m
     expect(backend.callsTo(/\/trade-in$/, 'DELETE').at(-1)!.headers.get('If-Match')).toBe('5')
   })
 
-  it('a change of anything else on the deal refuses nothing', async () => {
-    const backend = install(kind, CORSA)
+  // The server refuses the version, or the page has read the deal again: either way only a changed
+  // trade-in is a reason to refuse, and what was typed is stored beside the colleague's change.
+  it.each([
+    ['changed', CORSA, true],
+    ['changed', CORSA, false],
+    ['added', {}, true],
+    ['added', {}, false],
+  ])('a change of anything else on the deal refuses nothing: one %s (%o, page read it again: %s)', async (_, start, seen) => {
+    const backend = install(kind, start)
     const user = userEvent.setup()
-    await user.click(await button(text('change')))
-    backend.colleague({ grossPrice: '17000.00', payable: '10500.00' })
-    await backend.refetch()
+    await user.click(await button(text(start === CORSA ? 'change' : 'add')))
+    fill('vinLabel', VIN)
+    fill('labelLabel', 'Opel Corsa 1.2')
     fill('value', '7000')
+    backend.colleague({ grossPrice: '17000.00' })
+    if (seen) await backend.refetch()
     await user.click(press(i18n.t('common.save')))
 
     expect(await screen.findByText(valueLine("CHF 7'000.00"))).toBeInTheDocument()
-    expect(backend.callsTo(/\/trade-in$/, 'POST')[0].headers.get('If-Match')).toBe('5')
+    expect(screen.getByText('Opel Corsa 1.2')).toBeInTheDocument()
+    expect(screen.queryByText(staleText(kind))).toBeNull()
+    expect(backend.callsTo(/\/trade-in$/, 'POST').map((call) => call.headers.get('If-Match'))).toEqual(seen ? ['5'] : ['4', '5'])
+  })
+
+  it('a second refusal of the version is not sent again: the form keeps what was typed', async () => {
+    const backend = install(kind, CORSA, undefined, [
+      {
+        method: 'POST', match: /\/trade-in$/,
+        handler: () => {
+          const { version } = backend.colleague({ grossPrice: '17000.00' })
+          return status(409, { error: { code: 'conflict', message: 'stale', details: { currentVersion: version } } })
+        },
+      },
+    ])
+    const user = userEvent.setup()
+    await user.click(await button(text('change')))
+    fill('value', '7000')
+    await user.click(press(i18n.t('common.save')))
+
+    expect(await screen.findByText(i18n.t('apiRefusal.staleVersion'))).toBeInTheDocument()
+    expect(field('value').value).toContain("7'000")
+    expect(backend.callsTo(/\/trade-in$/, 'POST')).toHaveLength(2)
+  })
+
+  it('the fields and «Abbrechen» wait while the form is being saved, so nothing typed then is lost', async () => {
+    let release = () => {}
+    const held = new Promise<void>((resolve) => { release = resolve })
+    const saved = { ...EMPTY, ...PAGES[kind].row, ...CORSA, tradeInValue: '7000.00', version: 5 }
+    install(kind, CORSA, undefined, [{ method: 'POST', match: /\/trade-in$/, handler: () => held.then(() => saved) }])
+    const user = userEvent.setup()
+    await user.click(await button(text('change')))
+    fill('value', '7000')
+    await user.click(press(i18n.t('common.save')))
+
+    for (const key of ['vinLabel', 'labelLabel', 'value']) expect(field(key)).toBeDisabled()
+    expect(press(i18n.t('common.cancel'))).toBeDisabled()
+    release()
+    expect(await screen.findByText(valueLine("CHF 7'000.00"))).toBeInTheDocument()
   })
 
   it('a car valued meanwhile is not changed here: the card shows the valuation and says why', async () => {

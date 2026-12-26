@@ -11,3 +11,8 @@ export function depositRefusalText(t: TFunction, err: unknown): string | null {
     ? apiRefusalText(t, err, 'contractDetail.errors.editRefused.generic')
     : null
 }
+
+/** Whether a deposit is refused over its amount; any other `deposit_*` reason is over its due day. */
+export function isOverDepositAmount(err: unknown): boolean {
+  return err instanceof ApiError && err.details?.reason === 'deposit_above_payable'
+}

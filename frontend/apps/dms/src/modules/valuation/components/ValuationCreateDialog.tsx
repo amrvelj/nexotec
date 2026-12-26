@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Alert, Button, Group, Modal, NumberInput, Stack, Text, TextInput, Textarea, UnstyledButton } from '@mantine/core'
+import { Alert, Box, Button, Group, Modal, NumberInput, Stack, Text, TextInput, Textarea, UnstyledButton } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
@@ -360,6 +360,8 @@ export function ValuationCreateDialog({
         submitLabel={t('valuationCreate.submit')}
         cancelLabel={t('common.cancel')}
         submitting={submitting}
+        // Three fields to a row, each showing its whole value and label.
+        size="lg"
       >
         <Stack gap="md">
           {/* Confirmed live, verbatim. */}
@@ -370,7 +372,8 @@ export function ValuationCreateDialog({
           <Stack gap="xs" ref={vehicleRef}>
             <Text size="sm" fw={600}>{t('valuationCreate.vehicleSection')}</Text>
             {configuration && <ConfigurationSummaryCard configuration={configuration} />}
-            <Group grow>
+            {/* A VIN is the widest value, «Première mise en circulation» the widest label. */}
+            <Box style={{ display: 'grid', gridTemplateColumns: '1.6fr 1.5fr 1fr', gap: 'var(--mantine-spacing-md)' }}>
               <TextInput
                 {...(vinFromConfiguration
                   ? hint(t('valuationCreate.vin'), t('valuationCreate.vinFromConfigurationHint'))
@@ -394,8 +397,8 @@ export function ValuationCreateDialog({
                 error={quoteMissing.error('firstRegistration')}
               />
               <MileageField label={t('valuationCreate.mileage')} {...mileageCheck.field} error={quoteMissing.error('mileage')} />
-            </Group>
-            <Group grow>
+            </Box>
+            <Group grow align="flex-start">
               <BrandField
                 label={t('valuationCreate.make')}
                 required
@@ -466,7 +469,12 @@ export function ValuationCreateDialog({
               value={providerValueEntry}
               onChange={setProviderValue}
             />
-            <NumberInput label={t('valuationCreate.validForDays')} value={validForDays} onChange={(v) => setValidForDays(amountOf(v) === '' ? 30 : Number(v))} />
+            <NumberInput
+              label={t('valuationCreate.validForDays')}
+              value={validForDays}
+              allowNegative={false}
+              onChange={(v) => setValidForDays(amountOf(v) === '' ? 30 : Number(v))}
+            />
           </Group>
 
           <Stack gap="xs">

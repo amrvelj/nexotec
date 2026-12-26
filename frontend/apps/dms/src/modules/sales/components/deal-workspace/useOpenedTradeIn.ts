@@ -30,9 +30,11 @@ const shown = (deal: SalesPricedDealRead): string =>
  * KAN-1331 — the trade-in form and its removal question show the deal as it was when they opened,
  * while the save queue sends the version the deal has when they are sent: a refetch in between let
  * them overwrite a colleague's change under a current If-Match (KAN-442's hazard). `open` keeps
- * the trade-in shown; `save` sends only while it is still the deal's. Otherwise, and when the
- * server refuses the version, it throws `TradeInChangedError` with the deal read again. A deal
- * that cannot be read again leaves the server's refusal, which asks for a reload.
+ * the trade-in shown; `save` sends only while it is still the deal's, else it throws
+ * `TradeInChangedError` with the deal as it now is. When the server refuses the version the deal is
+ * read again: with the same trade-in the save is sent once more, since it overwrites nothing. A
+ * second refusal, or a deal that cannot be read again, leaves the server's own, and the form keeps
+ * what was typed.
  */
 export function useOpenedTradeIn<D extends SalesPricedDealRead>(
   ownerType: SalesDealOwnerType,
@@ -46,11 +48,13 @@ export function useOpenedTradeIn<D extends SalesPricedDealRead>(
       opened.current = shown(deal)
     },
     save: async (send: (current: D) => Promise<D>): Promise<D | undefined> => {
-      try {
-        return await save((current) => {
+      const attempt = () =>
+        save((current) => {
           if (shown(current) !== opened.current) throw new TradeInChangedError(current)
           return send(current)
         })
+      try {
+        return await attempt()
       } catch (err) {
         if (!isStaleVersion(err)) throw err
         const offer = ownerType === 'offer'
@@ -61,6 +65,7 @@ export function useOpenedTradeIn<D extends SalesPricedDealRead>(
         const now = queryClient.setQueryData<D>([offer ? 'sales-offer' : 'sales-contract', dealId], (cached) =>
           cached && cached.version > read.version ? cached : read,
         )
+        if (shown(now ?? read) === opened.current) return attempt()
         throw new TradeInChangedError(now ?? read)
       }
     },

@@ -128,9 +128,10 @@ export function DealContactContainer<D extends SalesPricedDealRead>({
   // survivor unknown or unreadable.
   const [mergedSurvivor, setMergedSurvivor] = useState<ContactRead | null | undefined>(undefined)
   useEffect(() => setMergedSurvivor(undefined), [deal.contactId])
+  const { card, moveFocus } = useCardFocus(deal.contactId ? 'contact' : 'empty')
   const choose = (contactId: string) => {
     setMergedSurvivor(undefined)
-    patch({ contactId }).catch(async (err: unknown) => {
+    patch({ contactId }).then(deal.contactId ? undefined : moveFocus).catch(async (err: unknown) => {
       if (!(err instanceof ApiError) || err.details?.reason !== 'contact_merged') return reportedByHost()
       const survivorId = err.details.mergedIntoContactId
       let survivor: ContactRead | null = null
@@ -167,7 +168,7 @@ export function DealContactContainer<D extends SalesPricedDealRead>({
   return (
     <OverviewCard title={t('offerContainers.contact')} badge={<RequirementBadge requirement={requirementOf(deal, 'contact', 'required')} />}>
       {deal.contactId ? (
-        <Stack gap={4}>
+        <Stack gap={4} ref={card}>
           <UnstyledButton onClick={onOpenContact}>
             <Text fw={600} c="purple">{deal.contactLabel}</Text>
           </UnstyledButton>
@@ -178,7 +179,7 @@ export function DealContactContainer<D extends SalesPricedDealRead>({
               <Button variant="default" size="xs" onClick={() => setPickerOpen(true)}>
                 {t('offerWorkspace.contact.change')}
               </Button>
-              <Button variant="subtle" size="xs" onClick={() => void patch({ contactId: null }).catch(reportedByHost)}>
+              <Button variant="subtle" size="xs" onClick={() => void patch({ contactId: null }).then(moveFocus).catch(reportedByHost)}>
                 {t('offerWorkspace.contact.remove')}
               </Button>
             </Group>
@@ -196,7 +197,7 @@ export function DealContactContainer<D extends SalesPricedDealRead>({
           {mergedNotice}
         </Stack>
       ) : (
-        <Stack gap="xs">
+        <Stack gap="xs" ref={card}>
           <Text size="sm" c="dimmed">
             {ownerType === 'contract' ? t('offerWorkspace.contact.emptyHintContract') : t('offerWorkspace.contact.emptyHint')}
           </Text>
@@ -469,14 +470,16 @@ const isEnteredByHand = (deal: SalesPricedDealRead) => !deal.tradeInValuationId 
  * KAN-1331: one entered by hand keeps the seller's final offer and is changed in the form it was
  * entered in; a valued one shows its valuation's figure. Either is taken off again, asked first.
  * `onUnsavedChange`: the form saves only on «Speichern», so the host is told while it holds
- * something the deal does not (ADR-063). */
+ * something the deal does not (ADR-063); `askToSave`: it kept the user here for it, and the form
+ * says so. */
 export function DealTradeInContainer<D extends SalesPricedDealRead>({
   ownerType,
   deal,
   patch,
   save,
   onUnsavedChange,
-}: DealContainerProps<D> & { onUnsavedChange?: (unsaved: boolean) => void }) {
+  askToSave = false,
+}: DealContainerProps<D> & { onUnsavedChange?: (unsaved: boolean) => void; askToSave?: boolean }) {
   const { t } = useTranslation()
   const overlay = useOverlay()
   const basePath = `/sales/${routeSegment(ownerType)}/${deal.id}`
@@ -494,7 +497,7 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
   // What the card says about the last save: a figure not taken, a car changed meanwhile.
   const [tradeInNotice, setTradeInNotice] = useState<string | null>(null)
   const openedTradeIn = useOpenedTradeIn<D>(ownerType, deal.id, save)
-  const { card, moveFocus } = useCardFocus(tradeInMode, removal.opened)
+  const { card, moveFocus } = useCardFocus(removal.opened ? 'question' : tradeInMode ? 'form' : 'card', tradeInMode, tradeInSaving)
   const offerFigure = asFigure(tradeInOffer)
   const unsaved =
     tradeInMode &&
@@ -782,6 +785,8 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
             label={t('offerWorkspace.tradeIn.vinLabel')}
             placeholder={t('offerWorkspace.tradeIn.vinPlaceholder')}
             value={tradeInVin}
+            // What is typed while the form is being saved would go with it when it closes.
+            disabled={tradeInSaving}
             onChange={(e) => {
               setTradeInVin(e.currentTarget.value)
               setTradeInVinError(null)
@@ -791,16 +796,19 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
           <TextInput
             label={t('offerWorkspace.tradeIn.labelLabel')}
             value={tradeInLabel}
+            disabled={tradeInSaving}
             onChange={(e) => setTradeInLabel(e.currentTarget.value)}
             error={tradeInMissing.error('label')}
           />
           <ChfInput
             label={t('offerWorkspace.tradeIn.value')}
             value={tradeInOffer}
+            disabled={tradeInSaving}
             onChange={setTradeInOffer}
             error={tradeInMissing.error('offer')}
           />
           {tradeInError && <Alert color="red" py="xs">{tradeInError}</Alert>}
+          {askToSave && <Alert color="red" py="xs">{t('offerWorkspace.tradeIn.unsaved')}</Alert>}
           <Group gap="xs">
             <Button
               size="xs"
@@ -830,7 +838,7 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
             >
               {t('common.save')}
             </Button>
-            <Button variant="subtle" size="xs" onClick={closeTradeInForm}>
+            <Button variant="subtle" size="xs" disabled={tradeInSaving} onClick={closeTradeInForm}>
               {t('common.cancel')}
             </Button>
           </Group>

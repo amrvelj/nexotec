@@ -62,8 +62,10 @@ const HANDOVER_VIEW_SORT: SortSpec[] = [
   { field: 'deliveryDate', direction: 'asc' },
   { field: 'deliveryTime', direction: 'asc' },
 ]
-// KAN-1376 (H-4), KAN-1378 (H-9): and the marks of a deposit past its due day and of open papers.
-const HANDOVER_COLUMNS = ['deliveryDate', 'deliveryTime', 'deliveryTentative', 'depositOverdue', 'papersOpen']
+// The view's columns, in its default order. KAN-1376 (H-4), KAN-1378 (H-9): the marks of an overdue deposit
+// and of open papers stand before the customer, so they are seen without scrolling at 1440 px; the kind,
+// the same on every row here, comes after. A heading keeps the width it needs, so the order is what gives.
+const HANDOVER_COLUMNS = ['number', 'deliveryDate', 'deliveryTime', 'depositOverdue', 'papersOpen', 'contactLabel', 'vehicleLabel', 'deliveryTentative']
 const HANDOVER_GRID_KEY = 'sales.deals.handovers'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'updatedAt', direction: 'desc' }]
 
@@ -91,8 +93,8 @@ export function SalesListPage() {
   const savedViews = useSavedViews(GRID_KEY)
   const [searchParams, patchSearchParams] = useSearchParamsPatch()
   // The tab (ADR-056: in the URL). KAN-1375 (HO-01, H-11): the view «Übergaben» — the signed
-  // contracts, by the agreed handover day and time, undated last, with the handover's columns shown
-  // beside the car. It keeps a layout and sort of its own (ADR-414 (4)), so opening it never
+  // contracts, by the agreed handover day and time, undated last, with the handover's columns
+  // first. It keeps a layout and sort of its own (ADR-414 (4)), so opening it never
   // changes the list's.
   const view: SalesViewId = salesViewFromUrl(searchParams)
   // «Meine» (Anto, 24.12.2026, answer C): the signed-in user as the responsible seller.
@@ -362,14 +364,12 @@ export function SalesListPage() {
   // Each column's header sorts only when the served schema sorts its field, and shows by default as the schema says; the rest is one click away (ADR-060).
   const servedColumns: GridColumnDef<SalesDealRead>[] = useMemo(() => {
     const served = new Map((gridSchema?.fields ?? []).map((f) => [f.field, f]))
-    // In the view «Übergaben» its own columns show by default, beside the car.
+    // In the view «Übergaben» its own columns come first and show by default (a user's saved layout wins).
     const ordered = handovers
-      ? (() => {
-          const rest = columns.filter((c) => !HANDOVER_COLUMNS.includes(String(c.id)))
-          const own = columns.filter((c) => HANDOVER_COLUMNS.includes(String(c.id)))
-          const at = rest.findIndex((c) => c.id === 'vehicleLabel') + 1 || rest.length
-          return [...rest.slice(0, at), ...own, ...rest.slice(at)]
-        })()
+      ? [
+          ...HANDOVER_COLUMNS.flatMap((id) => columns.filter((c) => c.id === id)),
+          ...columns.filter((c) => !HANDOVER_COLUMNS.includes(String(c.id))),
+        ]
       : columns
     // KAN-872: a withheld margin has no column.
     return shownColumns(ordered, gridSchema).map((c) => {

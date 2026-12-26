@@ -53,6 +53,7 @@
     "discountPercent": "Pourcentage",
     "discountAmount": "Montant",
     "discountValue": "Valeur de la remise",
+    "discount": "Remise",
     "grossPrice": "Prix de vente",
     "internalOnly": "INTERNE UNIQUEMENT — PAS SUR LE DOCUMENT",
     "costBasis": "Prix de revient",
@@ -109,7 +110,8 @@
     "previewTitle": "Offre {{number}}",
     "regenerate": "Régénérer",
     "confirm": "Confirmer",
-    "finalizeError": "L’offre n’a pas pu être confirmée."
+    "finalizeError": "L’offre n’a pas pu être confirmée.",
+    "changedMeanwhile": "L’offre a été modifiée entre-temps. Régénérez le document et vérifiez-le avant de confirmer."
   },
   "lineItems": {
     "factoryOptionsTitle": "Options d’usine",

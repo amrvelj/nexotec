@@ -107,6 +107,18 @@ describe('ValuationCreateDialog — «Wert nach Abzügen» (KAN-948)', () => {
     expect(await sent()).toMatchObject({ providerValue: null, finalOffer: '17000', deductions: [], validForDays: 30 })
   })
 
+  it('«Gültig für (Tage)» takes no «-»: -5 typed over the 30 is 5 on screen and in the valuation', async () => {
+    const { user, fill, submit, sent } = setup()
+    await fill('Studebaker')
+    const days = screen.getByRole('textbox', { name: i18n.t('valuationCreate.validForDays') })
+    await user.tripleClick(days)
+    await user.keyboard('-5')
+    await user.tab()
+    expect(days).toHaveValue('5')
+    await submit()
+    expect(await sent()).toMatchObject({ validForDays: 5 })
+  })
+
   it('a figure typed over another one keeps its decimal point', async () => {
     const { user, field } = setup()
     const amount = field('valuationCreate.providerValue')

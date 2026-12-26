@@ -32,20 +32,22 @@ export interface RegistrationPointProps {
 /**
  * KAN-1378 (HO-04; H-7): one point of the registration — ticked, «entfällt» or taken back, saved on
  * its own with who and when. What a point carries (a date, the insurer, the kind of the plates) is
- * saved with the tick or by its own «Speichern».
+ * saved with the tick or by its own «Speichern». A tick or a choice shows what was pressed and is
+ * never disabled while it is being saved: the keyboard keeps its place, and a second press goes too.
  */
 export function RegistrationPoint({ point, paper, canWrite, blockedBy, onSave }: RegistrationPointProps) {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const hint = useFieldHint()
-  const { saving, error, run, dismiss } = useRegistrationSave()
+  const { saving, chosen, error, run, dismiss } = useRegistrationSave<SalesContractRegistrationPointUpdate>()
   const [noChanges, setNoChanges] = useState(false)
   const rowRef = useRef<HTMLDivElement>(null)
 
-  const { code, state } = point
+  const { code } = point
+  const { state, plateKind = null, previousDocumentReceived = false } = { ...point, ...chosen }
   const done = state === 'done'
   const isDayOfDone = DAY_OF_DONE.includes(code)
-  const savedDate = point.date ?? (isDayOfDone && !done ? todayLocalIsoDate() : '')
+  const savedDate = point.date ?? (isDayOfDone && point.state !== 'done' ? todayLocalIsoDate() : '')
   const savedInsurer = point.insurer ?? ''
   const [date, setDate] = useState(savedDate)
   const [insurer, setInsurer] = useState(savedInsurer)
@@ -60,21 +62,22 @@ export function RegistrationPoint({ point, paper, canWrite, blockedBy, onSave }:
 
   const save = async (change: SalesContractRegistrationPointUpdate) => {
     setNoChanges(false)
+    dismiss()
     // Every save carries the date, so one that cannot be read holds them all (KAN-1045).
     if (focusRefusedEntry(rowRef.current)) return
     const next = change.state ?? state
     if (next === 'done' && !missing.guard()) return
-    await run(() =>
-      onSave(code, point.version ?? 0, {
-        state,
-        ...(WITH_DATE.includes(code) ? { date: isDayOfDone && next !== 'done' ? null : date || null } : {}),
-        ...(code === 'insurance' ? { insurer: insurer.trim() || null } : {}),
-        ...(code === 'plates' ? { plateKind: point.plateKind ?? null, previousDocumentReceived: point.previousDocumentReceived ?? false } : {}),
-        ...change,
-      }),
-    )
+    const body: SalesContractRegistrationPointUpdate = {
+      state,
+      ...(WITH_DATE.includes(code) ? { date: isDayOfDone && next !== 'done' ? null : date || null } : {}),
+      ...(code === 'insurance' ? { insurer: insurer.trim() || null } : {}),
+      ...(code === 'plates' ? { plateKind, previousDocumentReceived } : {}),
+      ...change,
+    }
+    await run(() => onSave(code, point.version ?? 0, body), body)
   }
   const saveFields = () => {
+    dismiss()
     if (focusRefusedEntry(rowRef.current)) return
     if (date === savedDate && insurer.trim() === savedInsurer) return setNoChanges(true)
     void save({})
@@ -101,7 +104,7 @@ export function RegistrationPoint({ point, paper, canWrite, blockedBy, onSave }:
           <Checkbox
             label={label}
             checked={done}
-            disabled={!editable || saving}
+            disabled={!editable}
             aria-describedby={blockedBy}
             onChange={(e) => void save({ state: e.currentTarget.checked ? 'done' : 'open' })}
           />
@@ -181,20 +184,19 @@ export function RegistrationPoint({ point, paper, canWrite, blockedBy, onSave }:
         <Stack gap="xs" pl={32}>
           <Radio.Group
             label={t('contractDetail.registration.plateKind')}
-            value={point.plateKind ?? null}
+            value={plateKind}
             onChange={(value) => void save({ plateKind: value as PlateKind, previousDocumentReceived: false })}
           >
             <Group gap="md" mt={4}>
               {PLATE_KINDS.map((kind) => (
-                <Radio key={kind} value={kind} label={t(`contractDetail.registration.plate.${kind}`)} disabled={saving} />
+                <Radio key={kind} value={kind} label={t(`contractDetail.registration.plate.${kind}`)} />
               ))}
             </Group>
           </Radio.Group>
-          {point.plateKind === 'own' && (
+          {plateKind === 'own' && (
             <Checkbox
               label={t('contractDetail.registration.previousDocument')}
-              checked={point.previousDocumentReceived ?? false}
-              disabled={saving}
+              checked={previousDocumentReceived}
               onChange={(e) => void save({ previousDocumentReceived: e.currentTarget.checked })}
             />
           )}
