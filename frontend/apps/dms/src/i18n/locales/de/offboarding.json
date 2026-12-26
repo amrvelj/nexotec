@@ -25,7 +25,7 @@
   },
   "notYet": "Noch nicht möglich",
   "refusal": {
-    "export_not_acknowledged": "Die Geschäftsführung hat noch keinen Export bestätigt. Sie fordert ihn unter Verwaltung › Datenexport an und bestätigt den Erhalt.",
+    "export_not_acknowledged": "Die Geschäftsführung hat noch keinen Export bestätigt. Sie fordert ihn unter Verwaltung › Erweitert › Datenexport an und bestätigt den Erhalt.",
     "export_out_of_date": "Seit dem bestätigten Export wurden Daten geändert. Die Geschäftsführung erstellt einen neuen Export und bestätigt ihn.",
     "already_offboarded": "Dieser Betrieb ist bereits beendet."
   },

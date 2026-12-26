@@ -1,18 +1,19 @@
 import { useState } from 'react'
 import { Alert, Button, Group, Stack, Table, Text } from '@mantine/core'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Landmark, Pencil, Plus, Star, Trash2 } from 'lucide-react'
 import { Badge, FormDialog, RowMenu } from '@nexotec/ui-kit'
 import { useTranslation } from 'react-i18next'
-import { ApiError, api } from '../../api/client'
-import type { BankAccountList, BankAccountRead } from '../../api/types'
+import { api } from '../../api/client'
+import type { BankAccountRead } from '../../api/types'
 import { bankingWriteRefusalText, formatIban } from '../../businessOptions'
 import { BankAccountDialog } from './BankAccountDialog'
 import { SectionCard } from './SectionCard'
 import { bankAccountsKey } from './queryKeys'
+import { useBankAccounts } from './useBusinessRecords'
 
 /**
- * Business › Banking (KAN-203, D-A-27): the Betrieb's accounts as a
+ * Firmendaten › Banking (KAN-203, D-A-27): the Betrieb's accounts as a
  * collection, one of them the invoice account, chosen explicitly (Anto,
  * 2026-10-24). The API answers 404 to a role outside manager, finance and
  * the auditor (ADR-100) — for them the section is not here at all, as if the
@@ -21,11 +22,7 @@ import { bankAccountsKey } from './queryKeys'
 export function BankingSection({ dealershipId }: { dealershipId: string }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const accounts = useQuery({
-    queryKey: bankAccountsKey(dealershipId),
-    queryFn: () => api.get<BankAccountList>(`/dealerships/${dealershipId}/bank-accounts`),
-    retry: false,
-  })
+  const { accounts, shown } = useBankAccounts(dealershipId)
   const [dialog, setDialog] = useState<{ account: BankAccountRead | null } | null>(null)
   const [deleting, setDeleting] = useState<BankAccountRead | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -46,8 +43,7 @@ export function BankingSection({ dealershipId }: { dealershipId: string }) {
   })
 
   // ADR-100: a 404 means "not for this role" — nothing to show, not an error.
-  if (accounts.error instanceof ApiError && accounts.error.status === 404) return null
-  if (accounts.isLoading) return null
+  if (!shown) return null
 
   const rows = accounts.data?.items ?? []
   const hasDefault = rows.some((a) => a.isDefault)

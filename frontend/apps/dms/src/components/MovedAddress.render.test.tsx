@@ -4,11 +4,11 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
-import { ADMINISTRATION_MENUS, administrationTabPath } from '../shared/administrationMenus'
+import { ADMINISTRATION_MENUS, ADVANCED_MENU, administrationTabPath, ADVANCED_SECTIONS, advancedSectionPath } from '../shared/administrationMenus'
 import { MovedAddress } from './MovedAddress'
 
 // KAN-910 criterion 34 (FR-A-57): every Verwaltung address a screen had before it became a
-// tab of a menu leads on to the tab, for good, with its query string and anchor. The table is
+// tab of a menu or a section of «Erweitert» leads on to it, for good, with its query string and anchor. The table is
 // the contract — a stored notification, a bookmark — so it is written out here, and held to
 // what App.tsx routes: a redirect removed or pointed elsewhere fails.
 
@@ -22,6 +22,18 @@ const MOVED: Record<string, string> = {
   '/administration/labour-rates': '/administration/workshop/labour-rates',
   '/administration/planner-resources': '/administration/workshop/planner-resources',
   '/administration/service-catalogue': '/administration/workshop/service-catalogue',
+  // PR-3: the entries that became sections of «Erweitert». The list of setting areas is gone
+  // (criterion 28); an area's own address is the checklist's, `components/SettingsAreaAddress.tsx`.
+  '/administration/setup': '/administration/advanced/setup',
+  '/administration/number-ranges': '/administration/advanced/number-ranges',
+  '/administration/export': '/administration/advanced/export',
+  '/administration/support-sessions': '/administration/advanced/support-sessions',
+  '/administration/branding': '/administration/advanced/branding',
+  '/administration/letterhead': '/administration/advanced/letterhead',
+  '/administration/integrations': '/administration/advanced/integrations',
+  '/administration/mail': '/administration/advanced/mail',
+  '/administration/ai': '/administration/advanced/ai',
+  '/administration/settings': '/administration/advanced',
 }
 
 const APP_SOURCE = readFileSync(join(__dirname, '..', 'App.tsx'), 'utf8')
@@ -35,15 +47,19 @@ afterEach(() => {
   cleanup()
 })
 
-describe('the addresses that became tabs (KAN-910 criterion 34)', () => {
+describe('the addresses that became tabs and sections (KAN-910 criterion 34)', () => {
   it('App.tsx redirects exactly these', () => {
     const routed = [...APP_SOURCE.matchAll(/<Route path="(\/administration\/[^"]+)" element=\{<MovedAddress to="([^"]+)" \/>\} \/>/g)]
     expect(Object.fromEntries(routed.map(([, from, to]) => [from, to]))).toEqual(MOVED)
   })
 
-  it('each leads to a tab of a menu', () => {
-    const tabs = new Set(ADMINISTRATION_MENUS.flatMap((menu) => menu.tabs.map((tab) => administrationTabPath(menu, tab))))
-    expect(Object.values(MOVED).filter((to) => !tabs.has(to.replace('/:locationId', '')))).toEqual([])
+  it('each leads to a tab of a menu, to «Erweitert» or to a section of it', () => {
+    const pages = new Set([
+      ...ADMINISTRATION_MENUS.flatMap((menu) => menu.tabs.map((tab) => administrationTabPath(menu, tab))),
+      ADVANCED_MENU.path,
+      ...ADVANCED_SECTIONS.map(advancedSectionPath),
+    ])
+    expect(Object.values(MOVED).filter((to) => !pages.has(to.replace('/:locationId', '')))).toEqual([])
   })
 
   it.each(Object.entries(MOVED))('%s → %s, with query, anchor and the record it names', (from, to) => {

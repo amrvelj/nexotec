@@ -32,7 +32,6 @@
     "numberRanges": "Serie di numeri",
     "onboarding": "Integra un'azienda",
     "contactGroups": "Gruppi di contatti",
-    "settings": "Impostazioni",
     "dataExport": "Esportazione dei dati",
     "offboarding": "Chiudi l'azienda",
     "providers": "Fornitori",
@@ -46,7 +45,11 @@
     "platformUsers": "Utenti della piattaforma",
     "workshop": "Officina",
     "addressAndContact": "Indirizzo e contatto",
-    "administrationMenu": "Amministrazione: {{menu}}"
+    "administrationMenu": "Amministrazione: {{menu}}",
+    "advanced": "Avanzate",
+    "companyData": "Dati aziendali",
+    "security": "Sicurezza",
+    "baseValues": "Valori di base"
   },
   "menuSubtitles": {
     "business": "Ciò che cambia nella quotidianità: indirizzo e contatto, sedi, utenti e i loro diritti di lettura, gruppi di contatti e testi standard.",

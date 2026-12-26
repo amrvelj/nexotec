@@ -2,12 +2,14 @@ import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { Center, Loader } from '@mantine/core'
 import { useAuth } from '../auth/AuthContext'
+import { advancedSectionPath } from '../shared/administrationMenus'
 import { LEGAL_ACCEPTANCE_ROUTE, LegalAcceptancePrompt } from './setup/LegalAcceptancePrompt'
 
 export const ACCOUNT_SECURITY_PATH = '/account/security'
 // KAN-214 — the manager's first screen while the Betrieb is being set up,
-// and what everyone else sees then. Routes of lazy pages (App.tsx).
-export const SETUP_CHECKLIST_PATH = '/administration/setup'
+// and what everyone else sees then. Routes of lazy pages (App.tsx). Since KAN-910 the checklist is
+// a section of «Erweitert» (criterion 23).
+export const SETUP_CHECKLIST_PATH = advancedSectionPath({ id: 'setup' })
 export const SETUP_IN_PROGRESS_ROUTE = '/setup-in-progress'
 // KAN-910 (D-A-46): the status page, in the account menu for every user.
 export const STATUS_PATH = '/status'

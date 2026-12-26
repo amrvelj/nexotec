@@ -1,0 +1,54 @@
+{
+  "subtitle": "Ce que vous configurez une fois et ne changez ensuite que rarement.",
+  "openSections_one": "{{count, number}} rubrique est encore ouverte.",
+  "openSections_other": "{{count, number}} rubriques sont encore ouvertes.",
+  "openSections_many": "{{count, number}} rubriques sont encore ouvertes.",
+  "open": "Ouvert",
+  "openItems": "Ouvert : {{items}}.",
+  "moreOpen_one": "{{count, number}} autre point.",
+  "moreOpen_other": "{{count, number}} autres points.",
+  "moreOpen_many": "{{count, number}} autres points.",
+  "loadError": "Ce qui est encore ouvert n'a pas pu être chargé. Les rubriques restent accessibles.",
+  "onThisPage": "Sur cette page",
+  "groups": {
+    "business": "Entreprise",
+    "documents": "Documents",
+    "connections": "Connexions",
+    "workshop": "Atelier"
+  },
+  "setup": {
+    "active": "Entreprise active",
+    "pendingLine": "Ce dont votre entreprise a besoin avant de travailler.",
+    "progress": "{{done, number}} sur {{total, number}} réglés",
+    "continue": "Poursuivre la mise en service"
+  },
+  "lines": {
+    "setup": "La liste de contrôle avec laquelle votre entreprise a été activée.",
+    "company-data": "Raison sociale, IDE, TVA, comptes bancaires, autorisations et affiliations.",
+    "security": "Double authentification obligatoire pour tous les utilisateurs et durée d'une session.",
+    "number-ranges": "Numéros des offres, contrats, ordres et factures.",
+    "export": "Toutes les données et tous les documents de l'entreprise, à télécharger en une archive.",
+    "support-sessions": "Quand Nexotec a travaillé dans votre entreprise, et pourquoi.",
+    "branding": "Logo et couleur de marque pour les documents et les annonces.",
+    "letterhead": "En-tête, pied de page et structure de vos documents.",
+    "integrations": "Connexions à d'autres services : connecter, vérifier, voir les coûts.",
+    "mail": "Expéditeur et boîte pour les e-mails à vos contacts.",
+    "ai": "Consignes pour les textes que Nexotec rédige pour vous.",
+    "base-values": "Unité de temps, unités de travail par heure, net ou brut, pas de facturation, trame du planning."
+  },
+  "subtitles": {
+    "company-data": "Les données juridiques et commerciales de votre entreprise. Elles figurent sur les contrats, les factures et la QR-facture.",
+    "base-values": "Les valeurs avec lesquelles l'atelier et le planning calculent. Une modification s'applique immédiatement ; un site sans valeur propre reprend la valeur de l'entreprise."
+  },
+  "baseValues": {
+    "change": "Modifier les valeurs de base",
+    "ratesEntered": "Les taux sont saisis <b>{{value}}</b>",
+    "timeUnit": "Temps de travail en <b>{{value}}</b>",
+    "workUnits": "1 heure = <b>{{number}} unités de travail</b>",
+    "billingStep": "facturé par pas de <b>{{value}}</b>",
+    "grid": "Trame du planning : <b>{{value}}</b>",
+    "slot": "Créneau de dépôt ou de retrait : <b>{{value}}</b>",
+    "notSet": "{{setting}} : <b>non renseigné</b>",
+    "locationsDiffer": "certains sites ont leurs propres valeurs"
+  }
+}

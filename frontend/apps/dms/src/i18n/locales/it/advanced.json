@@ -1,0 +1,54 @@
+{
+  "subtitle": "Ciò che configura una volta e poi cambia di rado.",
+  "openSections_one": "{{count, number}} sezione è ancora aperta.",
+  "openSections_other": "{{count, number}} sezioni sono ancora aperte.",
+  "openSections_many": "{{count, number}} sezioni sono ancora aperte.",
+  "open": "Aperto",
+  "openItems": "Aperto: {{items}}.",
+  "moreOpen_one": "{{count, number}} altro punto.",
+  "moreOpen_other": "{{count, number}} altri punti.",
+  "moreOpen_many": "{{count, number}} altri punti.",
+  "loadError": "Non è stato possibile caricare ciò che è ancora aperto. Le sezioni si possono comunque aprire.",
+  "onThisPage": "In questa pagina",
+  "groups": {
+    "business": "Azienda",
+    "documents": "Documenti",
+    "connections": "Collegamenti",
+    "workshop": "Officina"
+  },
+  "setup": {
+    "active": "Azienda attiva",
+    "pendingLine": "Ciò di cui la sua azienda ha bisogno prima di lavorare.",
+    "progress": "{{done, number}} su {{total, number}} completati",
+    "continue": "Continua la configurazione"
+  },
+  "lines": {
+    "setup": "La lista di controllo con cui è stata attivata la sua azienda.",
+    "company-data": "Ragione sociale, IDI, IVA, conti bancari, autorizzazioni e affiliazioni.",
+    "security": "Obbligo del secondo fattore per tutti gli utenti e durata di una sessione.",
+    "number-ranges": "Numeri di offerte, contratti, ordini e fatture.",
+    "export": "Tutti i dati e i documenti dell'azienda in un pacchetto da scaricare.",
+    "support-sessions": "Quando Nexotec ha lavorato nella sua azienda, e perché.",
+    "branding": "Logo e colore del marchio per documenti e annunci.",
+    "letterhead": "Intestazione, piè di pagina e struttura dei suoi documenti.",
+    "integrations": "Collegamenti ad altri servizi: collegare, verificare, vedere i costi.",
+    "mail": "Mittente e casella per le e-mail ai suoi contatti.",
+    "ai": "Indicazioni per i testi che Nexotec redige per lei.",
+    "base-values": "Unità di tempo, unità di lavoro all'ora, netto o lordo, passo di fatturazione, griglia della pianificazione."
+  },
+  "subtitles": {
+    "company-data": "I dati giuridici e commerciali della sua azienda. Compaiono su contratti, fatture e QR-fattura.",
+    "base-values": "I valori con cui calcolano officina e pianificazione. Una modifica vale da subito; una sede senza valore proprio riprende il valore dell'azienda."
+  },
+  "baseValues": {
+    "change": "Modifica i valori di base",
+    "ratesEntered": "Le tariffe si inseriscono <b>{{value}}</b>",
+    "timeUnit": "Tempo di lavoro in <b>{{value}}</b>",
+    "workUnits": "1 ora = <b>{{number}} unità di lavoro</b>",
+    "billingStep": "fatturato a passi di <b>{{value}}</b>",
+    "grid": "Griglia della pianificazione: <b>{{value}}</b>",
+    "slot": "Fascia di consegna o di ritiro: <b>{{value}}</b>",
+    "notSet": "{{setting}}: <b>non impostato</b>",
+    "locationsDiffer": "alcune sedi hanno valori propri"
+  }
+}

@@ -74,22 +74,12 @@
     "months": "months",
     "hours": "hours"
   },
-  "title": "Settings",
-  "subtitle": "The settings of the areas this business uses. Each value applies to the business and can differ per location.",
-  "areaSubtitle": "A change applies from now on. A location without a value of its own takes the business's value.",
   "areaNotFound": "This area does not exist for this business.",
   "loadError": "The settings could not be loaded.",
   "readOnly": "Only management changes settings. You see the values and their history.",
   "saveError": "The setting could not be saved.",
   "tableLabel": "Settings",
-  "areasLabel": "Areas",
-  "empty": {
-    "title": "No settings yet",
-    "description": "As soon as an area this business uses brings settings, they appear here."
-  },
   "columns": {
-    "area": "Area",
-    "count": "Settings",
     "setting": "Setting",
     "dealership": "Business",
     "inactive": "(inactive)"

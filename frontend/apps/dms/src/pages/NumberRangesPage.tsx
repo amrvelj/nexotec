@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Alert, Button, Group, Paper, Skeleton, Stack, Table, Text, Title } from '@mantine/core'
+import { Alert, Button, Group, Paper, Skeleton, Stack, Table, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Badge, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { Badge } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { NumberRangeList, NumberRangeRead } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
@@ -16,7 +16,7 @@ import { formatDateTime } from '../utils/format'
 const numberRangesKey = (dealershipId: string) => ['number-ranges', dealershipId]
 
 /**
- * Dealer Administration › Number ranges (KAN-207; PRD "Number ranges", D-A-17,
+ * Verwaltung › Erweitert › Number ranges (KAN-207; PRD "Number ranges", D-A-17,
  * A-RULE-3; A-RULE-0: the one place a Betrieb's numbering is configured).
  * One row per document type of the modules the Betrieb holds: the pattern,
  * the next number as an example and the current value, read-only. The
@@ -37,7 +37,6 @@ const numberRangesKey = (dealershipId: string) => ['number-ranges', dealershipId
 export function NumberRangesPage() {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
-  useSetBreadcrumb([t('shell.nav.administration'), t('numberRanges.title')])
   const { isActiveDealershipManager } = useAuth()
   const { dealershipId } = useAdministeredDealership()
   const canWrite = useCanWrite('number_ranges')
@@ -79,12 +78,6 @@ export function NumberRangesPage() {
 
   return (
     <Stack gap="md">
-      <div>
-        <Title order={2}>{t('numberRanges.title')}</Title>
-        <Text c="dimmed" fz="sm">
-          {t('numberRanges.subtitle')}
-        </Text>
-      </div>
       <Alert color="yellow" variant="light">
         {t('numberRanges.freezeNotice')}
       </Alert>

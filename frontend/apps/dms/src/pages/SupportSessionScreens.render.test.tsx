@@ -100,7 +100,7 @@ describe('SupportSessionLogPage (manager)', () => {
         }),
       },
     ])
-    renderWithProviders(<SupportSessionLogPage />, { route: '/administration/support-sessions' })
+    renderWithProviders(<SupportSessionLogPage />, { route: '/administration/advanced/support-sessions' })
     const grid = await screen.findByRole('table', { name: i18n.t('supportSessions.log.ariaLabel') })
     expect(await within(grid).findByText(i18n.t('supportSessions.log.state.running'))).toBeInTheDocument()
     expect(within(grid).getByText(i18n.t('supportSessions.log.state.user'))).toBeInTheDocument()
@@ -114,7 +114,7 @@ describe('SupportSessionLogPage (manager)', () => {
       { method: 'GET', match: /\/dealerships\/[^/]+\/support-sessions\/grid-schema$/, handler: () => status(403, { error: { code: 'forbidden', message: 'no' } }) },
       { method: 'GET', match: /\/dealerships\/[^/]+\/support-sessions$/, handler: () => status(403, { error: { code: 'forbidden', message: 'no' } }) },
     ])
-    renderWithProviders(<SupportSessionLogPage />, { route: '/administration/support-sessions' })
+    renderWithProviders(<SupportSessionLogPage />, { route: '/administration/advanced/support-sessions' })
     expect(await screen.findByText(i18n.t('supportSessions.log.forbidden.title'))).toBeInTheDocument()
   })
 
@@ -123,7 +123,7 @@ describe('SupportSessionLogPage (manager)', () => {
       BETRIEB_SCHEMA,
       { method: 'GET', match: /\/dealerships\/[^/]+\/support-sessions$/, handler: () => ({ items: [entry()], nextCursor: null, total: 1, totalIsEstimate: false }) },
     ])
-    renderWithProviders(<SupportSessionLogPage />, { route: '/administration/support-sessions' })
+    renderWithProviders(<SupportSessionLogPage />, { route: '/administration/advanced/support-sessions' })
     const grid = await screen.findByRole('table', { name: i18n.t('supportSessions.log.ariaLabel') })
     await within(grid).findByText('Petra Support')
     for (const [column, field] of [
@@ -147,7 +147,7 @@ describe('SupportSessionLogPage (manager)', () => {
         <LocationProbe />
         <SupportSessionLogPage />
       </>,
-      { route: '/administration/support-sessions' },
+      { route: '/administration/advanced/support-sessions' },
     )
     const grid = await screen.findByRole('table', { name: i18n.t('supportSessions.log.ariaLabel') })
     await within(grid).findByText('Petra Support')
@@ -163,7 +163,7 @@ describe('SupportSessionLogPage (manager)', () => {
       BETRIEB_SCHEMA,
       { method: 'GET', match: /\/dealerships\/[^/]+\/support-sessions$/, handler: () => ({ items: [entry()], nextCursor: null, total: 1, totalIsEstimate: false }) },
     ])
-    renderWithProviders(<SupportSessionLogPage />, { route: '/administration/support-sessions?sessionSort=state:desc' })
+    renderWithProviders(<SupportSessionLogPage />, { route: '/administration/advanced/support-sessions?sessionSort=state:desc' })
     const grid = await screen.findByRole('table', { name: i18n.t('supportSessions.log.ariaLabel') })
     await within(grid).findByText('Petra Support')
     const calls = logReads(backend, /\/support-sessions$/)
@@ -181,7 +181,7 @@ describe('SupportSessionLogPage (manager)', () => {
       { method: 'GET', match: /\/dealerships\/[^/]+\/support-sessions$/, handler: () => ({ items: [entry()], nextCursor: null, total: 1, totalIsEstimate: false }) },
     ])
     const filters = JSON.stringify([{ id: 'p1', fieldId: 'state', type: 'select', condition: 'is', value: 'running' }])
-    renderWithProviders(<SupportSessionLogPage />, { route: `/administration/support-sessions?sessionFilters=${encodeURIComponent(filters)}` })
+    renderWithProviders(<SupportSessionLogPage />, { route: `/administration/advanced/support-sessions?sessionFilters=${encodeURIComponent(filters)}` })
     const grid = await screen.findByRole('table', { name: i18n.t('supportSessions.log.ariaLabel') })
     await within(grid).findByText('Petra Support')
     // The log waited for the schema, so the filter from the link went out with the first page.
@@ -196,7 +196,7 @@ describe('SupportSessionLogPage (manager)', () => {
       { method: 'GET', match: /\/dealerships\/[^/]+\/support-sessions$/, handler: () => ({ items: [entry()], nextCursor: null, total: 1, totalIsEstimate: false }) },
     ])
     const filters = JSON.stringify([{ id: 'p1', fieldId: 'dealershipName', type: 'text', condition: 'contains', value: 'Nord' }])
-    renderWithProviders(<SupportSessionLogPage />, { route: `/administration/support-sessions?sessionFilters=${encodeURIComponent(filters)}` })
+    renderWithProviders(<SupportSessionLogPage />, { route: `/administration/advanced/support-sessions?sessionFilters=${encodeURIComponent(filters)}` })
     const grid = await screen.findByRole('table', { name: i18n.t('supportSessions.log.ariaLabel') })
     await within(grid).findByText('Petra Support')
     expect(logReads(backend, /\/dealerships\/[^/]+\/support-sessions$/).at(-1)?.params.getAll('filter')).toEqual([])
@@ -211,7 +211,7 @@ describe('SupportSessionLogPage (manager)', () => {
       },
       { method: 'GET', match: /\/dealerships\/[^/]+\/support-sessions$/, handler: () => ({ items: [entry()], nextCursor: null, total: 1, totalIsEstimate: false }) },
     ])
-    renderWithProviders(<SupportSessionLogPage />, { route: '/administration/support-sessions' })
+    renderWithProviders(<SupportSessionLogPage />, { route: '/administration/advanced/support-sessions' })
     const grid = await screen.findByRole('table', { name: i18n.t('supportSessions.log.ariaLabel') })
     await within(grid).findByText('Petra Support')
     await userEvent.click(within(grid).getByText(i18n.t('supportSessions.log.columns.reason')))

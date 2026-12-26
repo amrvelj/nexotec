@@ -32,7 +32,6 @@
     "numberRanges": "Plages de numéros",
     "onboarding": "Intégrer une entreprise",
     "contactGroups": "Groupes de contacts",
-    "settings": "Réglages",
     "dataExport": "Export des données",
     "offboarding": "Clôturer l'entreprise",
     "providers": "Fournisseurs",
@@ -46,7 +45,11 @@
     "platformUsers": "Utilisateurs de la plateforme",
     "workshop": "Atelier",
     "addressAndContact": "Adresse et contact",
-    "administrationMenu": "Administration : {{menu}}"
+    "administrationMenu": "Administration : {{menu}}",
+    "advanced": "Avancé",
+    "companyData": "Données de l'entreprise",
+    "security": "Sécurité",
+    "baseValues": "Valeurs de base"
   },
   "menuSubtitles": {
     "business": "Ce qui change au quotidien : adresse et contact, sites, utilisateurs et leurs droits de lecture, groupes de contacts et textes standard.",

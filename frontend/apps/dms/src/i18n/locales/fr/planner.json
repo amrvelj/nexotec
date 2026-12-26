@@ -37,8 +37,8 @@
     "where": "Les personnes et les postes de travail se saisissent dans l’administration, sous « Ressources du planning ».",
     "open": "Ouvrir les ressources du planning"
   },
-  "gridNotSet": "La grille du planning n’est pas définie pour ce site. Le travail et les rendez-vous pourront être planifiés une fois qu’elle sera définie dans les paramètres du planning.",
-  "openSettings": "Ouvrir les paramètres",
+  "gridNotSet": "La grille du planning n’est pas définie pour ce site. Le travail et les rendez-vous pourront être planifiés une fois qu’elle sera définie dans les valeurs de base.",
+  "openSettings": "Ouvrir les valeurs de base",
   "loadError": "Le planning n’a pas pu être chargé.",
   "retry": "Réessayer",
   "noLocation": "L’entreprise n’a aucun site actif. Les sites se saisissent dans l’administration.",
@@ -92,7 +92,7 @@
     "endAfterStart": "La fin doit suivre le début.",
     "notBookable": "{{name}} (plus réservable)",
     "otherLocation": "{{name}} (autre site)",
-    "slotLength": "Un créneau de réception ou de restitution dure ce que fixent les paramètres du planning ; sa fin suit son début."
+    "slotLength": "Un créneau de réception ou de restitution dure ce que fixent les valeurs de base ; sa fin suit son début."
   },
   "warnings": {
     "outside_working_hours": "{{resource}} ne travaille pas à cette heure.",

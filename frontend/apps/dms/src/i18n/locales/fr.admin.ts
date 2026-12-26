@@ -2,6 +2,7 @@
 // ./fr/<namespace>.json; after adding or removing one of those files, run
 // `python3 scripts/split_locale_bundles.py index`.
 // The texts of the part `admin` (KAN-992, src/i18n/textParts.json), fetched as one file.
+import ns_advanced from './fr/advanced.json'
 import ns_aiPrompts from './fr/aiPrompts.json'
 import ns_branding from './fr/branding.json'
 import ns_business from './fr/business.json'
@@ -25,6 +26,7 @@ import ns_standardTexts from './fr/standardTexts.json'
 import ns_usersAdmin from './fr/usersAdmin.json'
 
 const bundle = {
+  advanced: ns_advanced,
   aiPrompts: ns_aiPrompts,
   branding: ns_branding,
   business: ns_business,

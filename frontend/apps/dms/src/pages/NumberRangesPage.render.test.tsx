@@ -58,7 +58,7 @@ afterEach(() => {
 describe('NumberRangesPage (KAN-207)', () => {
   it('lists each range with its next number and current value, and says the freeze before the first number', async () => {
     install()
-    renderWithProviders(<NumberRangesPage />, { route: '/administration/number-ranges' })
+    renderWithProviders(<NumberRangesPage />, { route: '/administration/advanced/number-ranges' })
 
     const table = await screen.findByRole('table', { name: i18n.t('numberRanges.title') })
     const offer = within(table).getByRole('row', { name: (n) => n.startsWith(i18n.t('numberRanges.documentType.offer')) })
@@ -96,7 +96,7 @@ describe('NumberRangesPage (KAN-207)', () => {
         }),
       },
     ])
-    renderWithProviders(<NumberRangesPage />, { route: '/administration/number-ranges' })
+    renderWithProviders(<NumberRangesPage />, { route: '/administration/advanced/number-ranges' })
     const table = await screen.findByRole('table', { name: i18n.t('numberRanges.title') })
     const row = (type: string) =>
       within(table).getByRole('row', { name: (n) => n.startsWith(i18n.t(`numberRanges.documentType.${type}`)) })
@@ -148,7 +148,7 @@ describe('NumberRangesPage (KAN-207)', () => {
         handler: (req: FakeRequest) => range({ ...(req.body as object), nextNumber: 'OF-00124', version: 3 }),
       },
     ])
-    renderWithProviders(<NumberRangesPage />, { route: '/administration/number-ranges' })
+    renderWithProviders(<NumberRangesPage />, { route: '/administration/advanced/number-ranges' })
 
     const table = await screen.findByRole('table', { name: i18n.t('numberRanges.title') })
     const offer = within(table).getByRole('row', { name: (n) => n.startsWith(i18n.t('numberRanges.documentType.offer')) })
@@ -181,7 +181,7 @@ describe('NumberRangesPage (KAN-207)', () => {
     const backend = install([
       { method: 'POST', match: /\/number-range-previews$/, handler: () => ({ nextNumber: 'O-000124' }) },
     ])
-    renderWithProviders(<NumberRangesPage />, { route: '/administration/number-ranges' })
+    renderWithProviders(<NumberRangesPage />, { route: '/administration/advanced/number-ranges' })
     const table = await screen.findByRole('table', { name: i18n.t('numberRanges.title') })
     const offer = within(table).getByRole('row', { name: (n) => n.startsWith(i18n.t('numberRanges.documentType.offer')) })
     await user.click(within(offer).getByRole('button', { name: i18n.t('numberRanges.edit') }))
@@ -203,7 +203,7 @@ describe('NumberRangesPage (KAN-207)', () => {
       ],
       true,
     )
-    renderWithProviders(<NumberRangesPage />, { route: '/administration/number-ranges' })
+    renderWithProviders(<NumberRangesPage />, { route: '/administration/advanced/number-ranges' })
 
     const table = await screen.findByRole('table', { name: i18n.t('numberRanges.title') })
     const invoice = within(table).getByRole('row', { name: (n) => n.startsWith(i18n.t('numberRanges.documentType.invoice')) })
@@ -239,7 +239,7 @@ describe('NumberRangesPage (KAN-207)', () => {
         }),
       },
     ])
-    renderWithProviders(<NumberRangesPage />, { route: '/administration/number-ranges' })
+    renderWithProviders(<NumberRangesPage />, { route: '/administration/advanced/number-ranges' })
 
     const table = await screen.findByRole('table', { name: i18n.t('numberRanges.title') })
     const offer = within(table).getByRole('row', { name: (n) => n.startsWith(i18n.t('numberRanges.documentType.offer')) })
@@ -265,7 +265,7 @@ describe('NumberRangesPage (KAN-207)', () => {
         handler: (req: FakeRequest) => range({ ...(req.body as object), version: 3 }),
       },
     ])
-    renderWithProviders(<NumberRangesPage />, { route: '/administration/number-ranges' })
+    renderWithProviders(<NumberRangesPage />, { route: '/administration/advanced/number-ranges' })
 
     const table = await screen.findByRole('table', { name: i18n.t('numberRanges.title') })
     const offer = within(table).getByRole('row', { name: (n) => n.startsWith(i18n.t('numberRanges.documentType.offer')) })
@@ -312,7 +312,7 @@ describe('NumberRangesPage (KAN-207)', () => {
         },
       },
     ])
-    renderWithProviders(<NumberRangesPage />, { route: '/administration/number-ranges' })
+    renderWithProviders(<NumberRangesPage />, { route: '/administration/advanced/number-ranges' })
 
     expect(await screen.findByText(i18n.t('numberRanges.confirm.notConfirmed'))).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: i18n.t('numberRanges.confirm.button') }))
@@ -324,7 +324,7 @@ describe('NumberRangesPage (KAN-207)', () => {
 
   it('a colleague is not offered the confirmation', async () => {
     install()
-    renderWithProviders(<NumberRangesPage />, { route: '/administration/number-ranges' })
+    renderWithProviders(<NumberRangesPage />, { route: '/administration/advanced/number-ranges' })
     await screen.findByRole('table', { name: i18n.t('numberRanges.title') })
     expect(screen.queryByRole('button', { name: i18n.t('numberRanges.confirm.button') })).not.toBeInTheDocument()
   })

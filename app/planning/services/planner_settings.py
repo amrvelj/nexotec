@@ -16,8 +16,8 @@
 Nexotec cannot choose either for the Betrieb, so «not set» refuses what
 needs it (409 `planning_setting_not_set`, naming the setting): no work or
 slot can be booked without O6, no slot without O7. Both are items of the
-Aftersales setup checklist, linked to the generic settings screen
-(/administration/settings/planning). Each may differ per location (ruling
+Aftersales setup checklist, linked by their area
+(/administration/settings/planning; the SPA opens «Grundwerte», KAN-910). Each may differ per location (ruling
 175: the location of the thing — here the location of the booked
 resources). A block reads neither, so a block stays always possible.
 

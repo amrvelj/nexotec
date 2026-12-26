@@ -53,16 +53,16 @@ const instructions = () => screen.getByRole('textbox', { name: (n) => n.startsWi
 describe('AiAdministrationPage (KAN-227)', () => {
   it('says no AI provider is connected and links the integrations', async () => {
     install(SEEDS)
-    renderWithProviders(<AiAdministrationPage />, { route: '/administration/ai' })
+    renderWithProviders(<AiAdministrationPage />, { route: '/administration/advanced/ai' })
     expect(await screen.findByText(i18n.t('aiPrompts.connection.none'))).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: i18n.t('aiPrompts.connection.manage') })).toHaveAttribute('href', '/administration/integrations')
+    expect(screen.getByRole('link', { name: i18n.t('aiPrompts.connection.manage') })).toHaveAttribute('href', '/administration/advanced/integrations')
     expect(screen.getByText(i18n.t('aiPrompts.status.default'))).toBeInTheDocument()
     expect(instructions()).toHaveValue('Vorgabe: sachlich.')
   })
 
   it('names the connection in use', async () => {
     install(SEEDS, { connectionId: 'c-1', displayName: 'Unser OpenAI', providerCode: 'openai', providerName: 'OpenAI', status: 'connected' })
-    renderWithProviders(<AiAdministrationPage />, { route: '/administration/ai' })
+    renderWithProviders(<AiAdministrationPage />, { route: '/administration/advanced/ai' })
     expect(await screen.findByText('Unser OpenAI')).toBeInTheDocument()
     expect(screen.getByText('OpenAI')).toBeInTheDocument()
   })
@@ -71,7 +71,7 @@ describe('AiAdministrationPage (KAN-227)', () => {
   it('saving an unchanged prompt says «Keine Änderungen» and sends nothing', async () => {
     const user = userEvent.setup()
     const backend = install(SEEDS)
-    renderWithProviders(<AiAdministrationPage />, { route: '/administration/ai' })
+    renderWithProviders(<AiAdministrationPage />, { route: '/administration/advanced/ai' })
     await screen.findByText(i18n.t('aiPrompts.status.default'))
     await user.click(screen.getByRole('button', { name: i18n.t('aiPrompts.actions.save') }))
     expect(screen.getByRole('status')).toHaveTextContent(i18n.t('common.noChanges'))
@@ -84,7 +84,7 @@ describe('AiAdministrationPage (KAN-227)', () => {
     const backend = install(SEEDS, null, [
       { method: 'POST', match: /^\/dealerships\/dealership-1\/ai-prompts$/, handler: (req) => ({ __status: 201, body: prompt({ ...(req.body as object), id: 'own-de', source: 'dealer' }) }) },
     ])
-    renderWithProviders(<AiAdministrationPage />, { route: '/administration/ai' })
+    renderWithProviders(<AiAdministrationPage />, { route: '/administration/advanced/ai' })
     await screen.findByText(i18n.t('aiPrompts.status.default'))
 
     await user.clear(instructions())
@@ -104,7 +104,7 @@ describe('AiAdministrationPage (KAN-227)', () => {
       { method: 'PATCH', match: /^\/dealerships\/dealership-1\/ai-prompts\/own-de$/, handler: () => ({ ...own, seedChanged: false, version: 4 }) },
       { method: 'DELETE', match: /^\/dealerships\/dealership-1\/ai-prompts\/own-de$/, handler: () => ({ __status: 204 }) },
     ])
-    renderWithProviders(<AiAdministrationPage />, { route: '/administration/ai' })
+    renderWithProviders(<AiAdministrationPage />, { route: '/administration/advanced/ai' })
 
     expect(await screen.findByText(i18n.t('aiPrompts.seedChanged.title'))).toBeInTheDocument()
     expect(screen.getByText(i18n.t('aiPrompts.status.adapted'))).toBeInTheDocument()

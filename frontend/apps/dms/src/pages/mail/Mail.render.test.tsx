@@ -62,7 +62,7 @@ describe('Administration › Mails an Kontakte (KAN-215)', () => {
         handler: () => status(201, { authorizeUrl: 'https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize?state=s' }),
       },
     ])
-    renderWithProviders(<MailAdministrationPage />, { route: '/administration/mail' })
+    renderWithProviders(<MailAdministrationPage />, { route: '/administration/advanced/mail' })
 
     expect(await screen.findByText(i18n.t('mail.business.none'))).toBeInTheDocument()
     // What the consent allows and how IT narrows it, in the dealer's words.
@@ -86,7 +86,7 @@ describe('Administration › Mails an Kontakte (KAN-215)', () => {
     const backend = installFakeBackend([
       { method: 'GET', match: /^\/dealerships\/dealership-1\/mail\/business-mailbox$/, handler: () => ({ mailbox: null, providers: PROVIDERS }) },
     ])
-    renderWithProviders(<MailAdministrationPage />, { route: '/administration/mail' })
+    renderWithProviders(<MailAdministrationPage />, { route: '/administration/advanced/mail' })
     await user.click(await screen.findByRole('button', { name: i18n.t('mail.business.connect') }))
     expect(screen.getByText(i18n.t('mail.business.missing.address'))).toBeInTheDocument()
     expect(backend.callsTo(/business-mailbox\/links$/, 'POST')).toHaveLength(0)
@@ -106,7 +106,7 @@ describe('Administration › Mails an Kontakte (KAN-215)', () => {
         },
       },
     ])
-    renderWithProviders(<MailAdministrationPage />, { route: '/administration/mail' })
+    renderWithProviders(<MailAdministrationPage />, { route: '/administration/advanced/mail' })
     expect(
       await screen.findByText(i18n.t('mail.business.connectedAs', { address: 'info@garage-muster.ch', provider: 'Microsoft 365' })),
     ).toBeInTheDocument()
@@ -124,7 +124,7 @@ describe('Administration › Mails an Kontakte (KAN-215)', () => {
       READ_ONLY_ME,
       { method: 'GET', match: /^\/dealerships\/dealership-1\/mail\/business-mailbox$/, handler: () => ({ mailbox: mailbox(), providers: PROVIDERS }) },
     ])
-    renderWithProviders(<MailAdministrationPage />, { route: '/administration/mail' })
+    renderWithProviders(<MailAdministrationPage />, { route: '/administration/advanced/mail' })
     expect(await screen.findByText(i18n.t('mail.business.readOnly'))).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: i18n.t('mail.business.disconnect') })).not.toBeInTheDocument()
   })
@@ -142,7 +142,7 @@ describe('My account › Mein Postfach (KAN-215)', () => {
     ])
     renderWithProviders(<AccountMailboxPage />, { route: '/account/mailbox' })
     expect(await screen.findByText(i18n.t('apiRefusal.reasons.no_mailbox_connected'))).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: i18n.t('mail.links.businessScreen') })).toHaveAttribute('href', '/administration/mail')
+    expect(screen.getByRole('link', { name: i18n.t('mail.links.businessScreen') })).toHaveAttribute('href', '/administration/advanced/mail')
     // KAN-868: a provider Nexotec has not set up is offered; the click says so and sends nothing.
     const user = userEvent.setup()
     expect(screen.queryByText(i18n.t('mail.business.providerNotConfigured'))).toBeNull()
@@ -216,7 +216,7 @@ describe('The provider callback (KAN-215)', () => {
     <Routes>
       <Route path="/mail-link/callback" element={<MailLinkCallbackPage />} />
       <Route path="/account/mailbox" element={<p>own mailbox screen</p>} />
-      <Route path="/administration/mail" element={<p>business mailbox screen</p>} />
+      <Route path="/administration/advanced/mail" element={<p>business mailbox screen</p>} />
     </Routes>
   )
 
@@ -272,7 +272,7 @@ describe('The provider callback (KAN-215)', () => {
       },
     ])
     renderWithProviders(routes, { route: '/mail-link/callback?state=abc&code=xyz' })
-    expect(await screen.findByRole('link', { name: i18n.t('mail.links.businessScreen') })).toHaveAttribute('href', '/administration/mail')
+    expect(await screen.findByRole('link', { name: i18n.t('mail.links.businessScreen') })).toHaveAttribute('href', '/administration/advanced/mail')
     expect(screen.getByRole('link', { name: i18n.t('mail.links.ownScreen') })).toHaveAttribute('href', '/account/mailbox')
   })
 })

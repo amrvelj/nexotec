@@ -2,13 +2,14 @@ import { Link } from 'react-router-dom'
 import { Alert, Button, Paper, Skeleton, Stack, Table, Text, Title } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { Badge, useSetBreadcrumb, type BadgeTone } from '@nexotec/ui-kit'
-import type { StatusItemRead, StatusState } from '../api/types'
+import type { StatusState } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { useMayAdministerBetrieb } from '../auth/administrationAccess'
 import { useStatusPage } from '../hooks/useStatusPage'
 import { toSwissLocale, type SupportedLanguage } from '../i18n'
 import { apiRefusalText } from '../utils/apiRefusal'
 import { formatDateTime } from '../utils/format'
+import { statusItemText } from '../utils/statusItemText'
 
 const STATE_TONE: Record<StatusState, BadgeTone> = {
   ok: 'success',
@@ -20,17 +21,6 @@ const SOURCE_ORDER = ['number_ranges', 'integration', 'google_business_profile',
 
 const LANGUAGES = ['de', 'fr', 'it', 'en'] as const
 type Language = (typeof LANGUAGES)[number]
-
-/** The item's sentence: its message key with its params, a number range's
- * document type in the UI language. */
-function useItemText() {
-  const { t } = useTranslation()
-  return (item: StatusItemRead) => {
-    const params: Record<string, string | number> = { ...item.params }
-    if (typeof params.documentType === 'string') params.documentType = t(`numberRanges.documentType.${params.documentType}`)
-    return t(item.messageKey, params)
-  }
-}
 
 /**
  * Status («Alles grün»; KAN-223, D-A-38, FR-A-43) at `/status` — since KAN-910
@@ -57,7 +47,6 @@ export function StatusPage() {
   // without the Betriebs-Admin flag; the text around it stays.
   const mayAdminister = useMayAdministerBetrieb()
   const status = useStatusPage(activeDealership?.id ?? '', true)
-  const itemText = useItemText()
   // An incident carries all four languages (the API refuses one without);
   // a UI language outside them reads English, the app's fallback — never German.
   const language: Language = (LANGUAGES as readonly string[]).includes(i18n.language) ? (i18n.language as Language) : 'en'
@@ -124,7 +113,7 @@ export function StatusPage() {
                               </Text>
                             </>
                           ) : (
-                            <Text>{itemText(item)}</Text>
+                            <Text>{statusItemText(t, item)}</Text>
                           )}
                         </Table.Td>
                         <Table.Td w={140}>

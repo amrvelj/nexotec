@@ -44,6 +44,7 @@ const declaration = (key: string, kind: string, extra: Record<string, unknown> =
 function settings({
   entered = null as string | null,
   perHour = null as string | null,
+  unit = null as string | null,
   locationEntered = null as string | null,
 } = {}) {
   return {
@@ -60,9 +61,11 @@ function settings({
       {
         declaration: declaration('labour_rates.time_unit', 'choice', {
           choices: ['hours', 'work_units'],
+          whenNotSet: 'acts_as',
+          actsAs: { choice: 'hours' },
           choiceRequires: [{ choice: 'work_units', key: 'labour_rates.work_units_per_hour' }],
         }),
-        dealership: slot(null),
+        dealership: slot(unit === null ? null : { choice: unit }, unit === null ? 0 : 1),
         locations: [],
       },
       {
@@ -102,6 +105,8 @@ function install(
   options: {
     entered?: string | null
     perHour?: string | null
+    unit?: string | null
+    billingStep?: string | null
     locationEntered?: string | null
     categories?: unknown[]
     extra?: FakeRoute[]
@@ -121,8 +126,25 @@ function install(
         settings({
           entered: options.entered ?? null,
           perHour: options.perHour ?? null,
+          unit: options.unit ?? null,
           locationEntered: options.locationEntered ?? null,
         }),
+    },
+    {
+      method: 'GET',
+      match: new RegExp(`${BASE.source}/setting-areas/aftersales$`),
+      handler: () => ({
+        area: 'aftersales',
+        showsLocations: false,
+        locations: [],
+        settings: [
+          {
+            declaration: declaration('aftersales.billing_step_minutes', 'number', { unit: 'minutes' }),
+            dealership: slot(options.billingStep ? { number: options.billingStep } : null, options.billingStep ? 1 : 0),
+            locations: [],
+          },
+        ],
+      }),
     },
     {
       method: 'GET',
@@ -145,6 +167,10 @@ function install(
 afterEach(() => {
   cleanup()
 })
+
+/** The line saying the Grundwerte, found by its link. */
+const hintLine = async () =>
+  (await screen.findByRole('link', { name: 'Grundwerte ändern' })).closest<HTMLElement>('[data-hint-line]')!
 
 const ratesTable = () => screen.findByRole('table', { name: i18n.t('labourRates.rates.title', { name: 'Mechanik' }) })
 
@@ -187,7 +213,7 @@ describe('LabourRatesPage (KAN-806)', () => {
     const add = await screen.findByRole('button', { name: i18n.t('labourRates.rates.add') })
     expect(add).toBeDisabled()
     expect(add).toHaveAccessibleDescription(
-      'Legen Sie zuerst oben fest, ob Stundenansätze netto oder inkl. MWST erfasst werden.',
+      'Legen Sie zuerst in den Grundwerten fest, ob Stundenansätze netto oder inkl. MWST erfasst werden.',
     )
   })
 
@@ -710,14 +736,42 @@ describe('LabourRatesPage (KAN-806)', () => {
     expect(backend.calls.some((call: RecordedCall) => call.method === 'POST')).toBe(false)
   })
 
-  it('embeds the settings rows of O16, O18 and O19 (KAN-805 criterion 6)', async () => {
-    install({ entered: null, perHour: null })
+  // KAN-910 criterion 27 (D-A-48): the rows are Erweitert › Grundwerte's; here one line says them.
+  it('shows the Grundwerte it depends on in one read-only line, with the way to change them', async () => {
+    install({ entered: 'net', perHour: '10', unit: 'work_units', billingStep: '15' })
     renderWithProviders(<LabourRatesPage />, { route: '/administration/workshop/labour-rates' })
-    const table = await screen.findByRole('table', { name: i18n.t('settings.tableLabel') })
-    for (const key of ['rates_entered', 'time_unit', 'work_units_per_hour']) {
-      expect(within(table).getByText(i18n.t(`settings.keys.labour_rates.${key}.label`))).toBeInTheDocument()
-    }
-    // «Not set» as a state of its own, from the shared rows.
-    expect(within(table).getAllByText(i18n.t('settings.notSet.label')).length).toBe(3)
+    const line = await hintLine()
+    await waitFor(() =>
+      expect(line).toHaveTextContent(
+        /^Ansätze werden netto erfasst · 1 Stunde = 10 Arbeitswerte · verrechnet in Schritten von 15 Minuten ?Grundwerte ändern$/,
+      ),
+    )
+    expect(within(line).getByRole('link', { name: 'Grundwerte ändern' })).toHaveAttribute('href', '/administration/advanced/base-values')
+    expect(screen.queryByRole('table', { name: i18n.t('settings.tableLabel') })).not.toBeInTheDocument()
+  })
+
+  it('the line says what is not set, and that a location has its own', async () => {
+    install({ entered: null, locationEntered: 'gross' })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/workshop/labour-rates' })
+    const line = await hintLine()
+    // Without a time unit the store acts as hours; the billing step has no such value.
+    await waitFor(() => expect(line).toHaveTextContent('Rundungsschritt der Zeit zum Verrechnen: nicht angegeben'))
+    expect(line).toHaveTextContent('Arbeitszeit in Stunden')
+    expect(line).not.toHaveTextContent('Arbeitswerte')
+    expect(line).toHaveTextContent('einzelne Standorte haben eigene Werte')
+  })
+
+  it('the line leaves out the billing step when its area cannot be read', async () => {
+    install({ entered: 'gross', extra: [{ method: 'GET', match: /\/setting-areas\/aftersales$/, handler: () => status(500) }] })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/workshop/labour-rates' })
+    const line = await hintLine()
+    expect(line).toHaveTextContent(/^Ansätze werden inkl\. MWST erfasst · Arbeitszeit in Stunden ?Grundwerte ändern$/)
+  })
+
+  it('leads from «net or gross not set» to the Grundwerte (criterion 26)', async () => {
+    install({ entered: null })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/workshop/labour-rates' })
+    await screen.findByText(i18n.t('labourRates.settings.enteredNotSet'))
+    expect(screen.getByRole('link', { name: 'Zu den Grundwerten' })).toHaveAttribute('href', '/administration/advanced/base-values')
   })
 })

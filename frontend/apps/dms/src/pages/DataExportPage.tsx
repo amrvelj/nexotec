@@ -1,9 +1,8 @@
 import { useState } from 'react'
-import { Alert, Button, Group, List, Stack, Text, Title } from '@mantine/core'
+import { Alert, Button, Group, List, Stack, Text } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FileArchive } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { ExportRead } from '../api/types'
 import { useCanWrite } from '../auth/useCanWrite'
@@ -19,7 +18,7 @@ const dataExportsKey = (dealershipId: string) => ['data-exports', dealershipId] 
 const POLL_MS = 5000
 
 /**
- * KAN-218 — Dealer Administration › Datenexport (D-A-31, FR-A-44; Anto,
+ * KAN-218 — Verwaltung › Erweitert › Datenexport (D-A-31, FR-A-44; Anto,
  * 2026-11-13). The manager requests a full export of the Betrieb at any time:
  * every record in open formats (CSV and JSON per entity, with a schema), every
  * issued document as PDF, the audit log and the uploaded files. The worker
@@ -30,7 +29,6 @@ const POLL_MS = 5000
  */
 export function DataExportPage() {
   const { t } = useTranslation()
-  useSetBreadcrumb([t('shell.nav.administration'), t('dataExport.title')])
   const { dealershipId } = useAdministeredDealership()
   const canWrite = useCanWrite('data_export')
   const queryClient = useQueryClient()
@@ -78,19 +76,13 @@ export function DataExportPage() {
 
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="flex-start">
-        <div>
-          <Title order={2}>{t('dataExport.title')}</Title>
-          <Text c="dimmed" fz="sm">
-            {t('dataExport.subtitle')}
-          </Text>
-        </div>
-        {canWrite && (
+      {canWrite && (
+        <Group justify="flex-end">
           <Button leftSection={<FileArchive size={16} />} onClick={() => request.mutate()} loading={request.isPending}>
             {t('dataExport.request')}
           </Button>
-        )}
-      </Group>
+        </Group>
+      )}
       <Alert color="blue" variant="light" title={t('dataExport.contents.title')}>
         <List size="sm" spacing={2}>
           <List.Item>{t('dataExport.contents.records')}</List.Item>

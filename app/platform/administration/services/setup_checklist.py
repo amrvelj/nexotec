@@ -37,8 +37,8 @@ never waits for them (KAN-1267).
 
 **A setting of the settings store** (KAN-805 PR-3, ADR-214) is an item when its
 declaration says so: its code is the setting's key (`aftersales.time_unit`),
-it applies with the setting's module, its link is the area's settings screen,
-and it is complete while the Betrieb's own value is in force
+it applies with the setting's module, its link names the setting's area — which
+screen shows it, the SPA says (KAN-910) —, and it is complete while the Betrieb's own value is in force
 (`setting_store.is_set_for_dealership`; a location's value overrides it, never
 stands in for it — a read without a location would still answer «not set»).
 It blocks the action its declaration names, or none: a setting declared after a Betrieb's activation only notifies
@@ -246,12 +246,12 @@ def _users_complete(db: Session, dealership: Dealership) -> bool:
 _ALL: frozenset[str] = frozenset()
 
 ITEMS: tuple[_ItemDefinition, ...] = (
-    _ItemDefinition(ChecklistItemCode.BRANDING.value, _ALL, None, "/administration/branding", _branding_complete),
+    _ItemDefinition(ChecklistItemCode.BRANDING.value, _ALL, None, "/administration/advanced/branding", _branding_complete),
     _ItemDefinition(
         ChecklistItemCode.VAT_AND_ROUNDING.value,
         _ALL,
         BlockedAction.INVOICE_ISSUE.value,
-        "/administration/business/company",
+        "/administration/advanced/company-data",
         _vat_complete,
         required_for_activation=True,
     ),
@@ -259,7 +259,7 @@ ITEMS: tuple[_ItemDefinition, ...] = (
         ChecklistItemCode.BANK_ACCOUNT.value,
         _ALL,
         BlockedAction.INVOICE_ISSUE.value,
-        "/administration/business/company",
+        "/administration/advanced/company-data",
         _bank_account_complete,
         required_for_activation=True,
     ),
@@ -267,7 +267,7 @@ ITEMS: tuple[_ItemDefinition, ...] = (
         ChecklistItemCode.NUMBER_RANGES.value,
         _ALL,
         BlockedAction.NUMBERED_DOCUMENT.value,
-        "/administration/number-ranges",
+        "/administration/advanced/number-ranges",
         _number_ranges_complete,
         required_for_activation=True,
     ),

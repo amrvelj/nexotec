@@ -109,7 +109,7 @@
     },
     "integrationExpiring": {
       "title": "Eine Integration läuft bald ab",
-      "body": "Der Zugang für {{provider}} läuft in {{days, number}} Tagen ab. Erneuern Sie ihn unter Verwaltung › Integrationen, damit die Verbindung nicht unterbricht."
+      "body": "Der Zugang für {{provider}} läuft in {{days, number}} Tagen ab. Erneuern Sie ihn unter Verwaltung › Erweitert › Integrationen, damit die Verbindung nicht unterbricht."
     },
     "checklistItemRegressed": {
       "title": "Ein Punkt der Einrichtung ist offen",

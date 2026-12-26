@@ -1,0 +1,52 @@
+{
+  "subtitle": "What you set up once and rarely change afterwards.",
+  "openSections_one": "{{count, number}} section is still open.",
+  "openSections_other": "{{count, number}} sections are still open.",
+  "open": "Open",
+  "openItems": "Open: {{items}}.",
+  "moreOpen_one": "{{count, number}} more item.",
+  "moreOpen_other": "{{count, number}} more items.",
+  "loadError": "What is still open could not be loaded. The sections can be opened all the same.",
+  "onThisPage": "On this page",
+  "groups": {
+    "business": "Business",
+    "documents": "Documents",
+    "connections": "Connections",
+    "workshop": "Workshop"
+  },
+  "setup": {
+    "active": "Business active",
+    "pendingLine": "What your business needs before it starts working.",
+    "progress": "{{done, number}} of {{total, number}} done",
+    "continue": "Continue setup"
+  },
+  "lines": {
+    "setup": "The checklist your business was activated with.",
+    "company-data": "Company name, UID, VAT, bank accounts, licences and memberships.",
+    "security": "Two-factor sign-in for every user, and how long a session lasts.",
+    "number-ranges": "Numbers for offers, contracts, orders and invoices.",
+    "export": "Download all of the business's data and documents as one package.",
+    "support-sessions": "When Nexotec worked in your business, and why.",
+    "branding": "Logo and brand colour for documents and listings.",
+    "letterhead": "Header, footer and layout of your documents.",
+    "integrations": "Connections to other services: connect, check, see the costs.",
+    "mail": "Sender and mailbox for mail to your contacts.",
+    "ai": "Instructions for the texts Nexotec drafts for you.",
+    "base-values": "Time unit, work units per hour, net or gross, billing step, the planner's grid."
+  },
+  "subtitles": {
+    "company-data": "The legal and commercial data of your business. They appear on contracts, invoices and the QR-bill.",
+    "base-values": "The values the workshop and the planner calculate with. A change applies from now on; a location without a value of its own takes the business's value."
+  },
+  "baseValues": {
+    "change": "Change base values",
+    "ratesEntered": "Rates are entered <b>{{value}}</b>",
+    "timeUnit": "Labour time in <b>{{value}}</b>",
+    "workUnits": "1 hour = <b>{{number}} work units</b>",
+    "billingStep": "billed in steps of <b>{{value}}</b>",
+    "grid": "Planner's grid: <b>{{value}}</b>",
+    "slot": "Drop-off or pick-up slot: <b>{{value}}</b>",
+    "notSet": "{{setting}}: <b>not set</b>",
+    "locationsDiffer": "some locations have values of their own"
+  }
+}

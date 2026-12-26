@@ -73,7 +73,7 @@ interface Props {
 }
 
 /**
- * KAN-218 — the exports of one Betrieb (Dealer Administration › Datenexport
+ * KAN-218 — the exports of one Betrieb (Verwaltung › Erweitert › Datenexport
  * and the platform's offboarding page): a short list, sorted in the browser
  * (ADR-158), the sort in the URL (ADR-056), one row menu per row (ADR-061).
  *

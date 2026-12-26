@@ -4,15 +4,22 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { ADMINISTRATION_MENUS, administrationTabPath } from '../shared/administrationMenus'
+import {
+  ADMINISTRATION_ENTRIES,
+  ADMINISTRATION_MENUS,
+  ADVANCED_MENU,
+  administrationTabPath,
+  ADVANCED_SECTIONS,
+} from '../shared/administrationMenus'
 
 // KAN-910 criteria 13 to 15, 19 and 36 (Dealer Administration, revision 1.3; ADR-266; FR-A-57,
 // FR-A-60). Every menu of «Verwaltung» is one layout route whose tabs are pages. The layout's
 // render test builds its own route table, so what `App.tsx` really routes is read here: every
 // tab of `shared/administrationMenus.ts` is a child route of its menu's layout, no tab's page
 // brings a page title or a breadcrumb of its own — the layout owns both — and nothing in the
-// app still links to an address a screen had before. The redirects themselves:
-// `components/MovedAddress.render.test.tsx`.
+// app still links to an address a screen had before. The last menu, «Erweitert» (PR-3, criteria
+// 21 and 24), is an overview whose sections are pages beneath it; the same is held for them.
+// The redirects themselves: `components/MovedAddress.render.test.tsx`.
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..')
 const app = readFileSync(join(SRC, 'App.tsx'), 'utf8')
@@ -65,14 +72,47 @@ describe('«Verwaltung» as a whole', () => {
   })
 
   // Criterion 19 (FR-A-60): a sixth menu for a dealer is a change of the specification first.
-  it('holds at most five menus', () => {
-    expect(ADMINISTRATION_MENUS.length).toBeLessThanOrEqual(5)
-    expect(ADMINISTRATION_MENUS.map((menu) => menu.id)).toEqual(['business', 'sales', 'workshop'])
+  it('holds at most five menus, «Erweitert» the last', () => {
+    expect(ADMINISTRATION_ENTRIES.length).toBeLessThanOrEqual(5)
+    expect(ADMINISTRATION_ENTRIES.map((menu) => menu.id)).toEqual(['business', 'sales', 'workshop', 'advanced'])
+  })
+})
+
+describe('«Erweitert» in App.tsx (criteria 21 and 24)', () => {
+  const start = app.indexOf(`<Route path="${ADVANCED_MENU.path}">`)
+  const rest = app.slice(start)
+  // Two levels: the overview at the menu's own address, and the section layout with the sections.
+  const layoutStart = rest.indexOf('<Route element={<AdvancedSectionLayout />}>')
+  const layout = rest.slice(layoutStart, rest.indexOf('</Route>', layoutStart))
+  const children = [...layout.matchAll(/<Route path="([^"]+)" element=\{<(\w+) \/>\} \/>/g)].map((m) => ({ path: m[1], page: m[2] }))
+
+  it("shows the overview at the menu's own address", () => {
+    expect(start).toBeGreaterThan(-1)
+    expect(layoutStart).toBeGreaterThan(-1)
+    expect(rest.slice(0, layoutStart)).toContain('<Route index element={<AdvancedPage />} />')
+  })
+
+  it('routes every section beneath the section layout, in the order of the cards, and nothing else', () => {
+    expect(children.map((child) => child.path)).toEqual(ADVANCED_SECTIONS.map((section) => section.id))
+  })
+
+  it("leaves the title, the way back and the breadcrumb to the layout: no section's page has its own", () => {
+    const offenders: string[] = []
+    for (const { page } of children) {
+      const source = readFileSync(join(SRC, pageFile(page)), 'utf8')
+      // «Integrationen» shares its file with the platform's «Anbieter»: read the one component.
+      const at = source.indexOf(`export function ${page}(`)
+      const next = source.indexOf('\nexport ', at + 1)
+      const component = source.slice(at, next === -1 ? undefined : next)
+      if (/useSetBreadcrumb\(/.test(component)) offenders.push(`${page}: useSetBreadcrumb`)
+      if (/<Title order=\{[12]\}/.test(component)) offenders.push(`${page}: a page title`)
+    }
+    expect(offenders).toEqual([])
   })
 })
 
 describe('the addresses the screens had before (FR-A-57)', () => {
-  const OLD = /['"`]\/administration\/(?:users|locations|contact-groups|texts|publishing|labour-rates|service-catalogue|planner-resources|business)(?=['"`/?#$])(?!\/(?:company|locations|users|contact-groups|texts))/
+  const OLD = /['"`]\/administration\/(?:users|locations|contact-groups|texts|publishing|labour-rates|service-catalogue|planner-resources|business|setup|branding|letterhead|support-sessions|ai|mail|number-ranges|settings|export|integrations)(?=['"`/?#$])(?!\/(?:company|locations|users|contact-groups|texts))/
 
   function sources(dir: string): string[] {
     return readdirSync(dir).flatMap((name) => {
@@ -84,8 +124,9 @@ describe('the addresses the screens had before (FR-A-57)', () => {
 
   it('are redirects only: no screen links to one', () => {
     expect(existsSync(join(SRC, 'shared', 'administrationMenus.ts'))).toBe(true)
-    // The two files that name them on purpose: the router's redirects, and the menu whose address is a menu's still.
-    const allowed = new Set(['App.tsx', 'shared/administrationMenus.ts'])
+    // The files that name them on purpose: the router's redirects, the menu whose address is a menu's
+    // still, and the map that answers the checklist's `/administration/settings/<area>` (criterion 29).
+    const allowed = new Set(['App.tsx', 'shared/administrationMenus.ts', 'shared/settingScreens.ts'])
     const offenders = sources(SRC)
       .map((path) => ({ rel: relative(SRC, path), text: readFileSync(path, 'utf8') }))
       .filter(({ rel }) => !allowed.has(rel))
@@ -108,9 +149,10 @@ describe.each(['de', 'fr', 'it', 'en'])('the ways the %s texts name', (language)
     return words
   }
 
-  it('lead to a tab of «Verwaltung» through its menu', () => {
-    const menus = ADMINISTRATION_MENUS.map((menu) => label(menu.labelKey))
-    const tabs = ADMINISTRATION_MENUS.flatMap((menu) => menu.tabs.map((tab) => label(tab.labelKey))).filter((words) => words && !menus.includes(words))
+  it('lead to a tab of «Verwaltung» through its menu, and to a section through «Erweitert»', () => {
+    const menus = ADMINISTRATION_ENTRIES.map((menu) => label(menu.labelKey))
+    const pages = [...ADMINISTRATION_MENUS.flatMap((menu) => menu.tabs), ...ADVANCED_SECTIONS]
+    const tabs = pages.map((page) => label(page.labelKey)).filter((words) => words && !menus.includes(words))
     expect(tabs.length).toBeGreaterThan(5)
     const offenders = readdirSync(locale).flatMap((file) =>
       readFileSync(join(locale, file), 'utf8')

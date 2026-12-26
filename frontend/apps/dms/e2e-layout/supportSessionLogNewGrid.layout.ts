@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { expect, type Page } from '@playwright/test'
 import { serveStaffSession, test } from './fixtures'
 
-// KAN-1207 (UIR-04): Verwaltung › Support-Sitzungen on the toolbar line in a real browser — one tab «Alle» with
+// KAN-1207 (UIR-04): Verwaltung › Erweitert › Support-Sitzungen on the toolbar line in a real browser — one tab «Alle» with
 // the whole log's count, «Filter», «Ansicht», refresh; no search box (the log's endpoint does not search), no
 // old views control. `KAN1207_SHOTS=<dir>` also writes the ticket's screenshots.
 
@@ -41,10 +41,10 @@ async function shot(page: Page, name: string) {
 }
 
 for (const width of [1440, 1600]) {
-  test(`/administration/support-sessions at ${width} px: one tab «Alle» with the log's count, no search box`, async ({ page }) => {
+  test(`/administration/advanced/support-sessions at ${width} px: one tab «Alle» with the log's count, no search box`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await serve(page)
-    await page.goto('/administration/support-sessions')
+    await page.goto('/administration/advanced/support-sessions')
     await expect(page.getByText('Beat Verkauf').first()).toBeVisible()
     await expect(page.getByRole('button', { name: /^Alle, 3\b/ })).toBeVisible()
     await expect(page.locator('[data-views-trigger-label]')).toHaveCount(0)
@@ -54,11 +54,11 @@ for (const width of [1440, 1600]) {
   })
 }
 
-test('/administration/support-sessions: a link\'s state filter narrows the log, «Alle» keeps counting the whole log', async ({ page }) => {
+test('/administration/advanced/support-sessions: a link\'s state filter narrows the log, «Alle» keeps counting the whole log', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 })
   await serve(page)
   const filters = JSON.stringify([{ id: 'p', fieldId: 'state', type: 'select', condition: 'is', value: 'running' }])
-  await page.goto(`/administration/support-sessions?sessionFilters=${encodeURIComponent(filters)}`)
+  await page.goto(`/administration/advanced/support-sessions?sessionFilters=${encodeURIComponent(filters)}`)
   await expect(page.getByText('Beat Verkauf').first()).toBeVisible()
   await expect(page.getByText('Anna Keller')).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Alle, 3\b/ })).toBeVisible()

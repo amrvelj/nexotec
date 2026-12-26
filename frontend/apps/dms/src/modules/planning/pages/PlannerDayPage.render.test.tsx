@@ -426,7 +426,7 @@ describe('PlannerDayPage (KAN-809)', () => {
 
     expect(await screen.findByText(i18n.t('planner.setup.nothing'))).toBeInTheDocument()
     expect(await screen.findByText(i18n.t('planner.gridNotSet'))).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: i18n.t('planner.openSettings') })).toHaveAttribute('href', '/administration/settings/planning')
+    expect(screen.getByRole('link', { name: i18n.t('planner.openSettings') })).toHaveAttribute('href', '/administration/advanced/base-values')
     expect(screen.queryByRole('group', { name: /Hauptsitz/ })).not.toBeInTheDocument()
   })
 
@@ -449,7 +449,7 @@ describe('PlannerDayPage (KAN-809)', () => {
     render()
 
     expect(await screen.findByRole('link', { name: i18n.t('planner.setup.open') })).toHaveAttribute('href', '/administration/workshop/planner-resources')
-    expect(screen.getByRole('link', { name: i18n.t('planner.openSettings') })).toHaveAttribute('href', '/administration/settings/planning')
+    expect(screen.getByRole('link', { name: i18n.t('planner.openSettings') })).toHaveAttribute('href', '/administration/advanced/base-values')
   })
 
   // KAN-950: «Ressource blockieren» was disabled without a word (E2E 2026-12-03).

@@ -61,7 +61,7 @@ async function openMenu(user: ReturnType<typeof userEvent.setup>) {
 describe('DataExportPage (KAN-218)', () => {
   it('lists the exports with their state and says what the export holds and for how long', async () => {
     install([exportRow(), exportRow({ id: 'exp-2', status: 'expired', byteSize: null, createdAt: '2026-10-01T08:00:00Z' })])
-    renderWithProviders(<DataExportPage />, { route: '/administration/export' })
+    renderWithProviders(<DataExportPage />, { route: '/administration/advanced/export' })
     expect(await screen.findByText(i18n.t('dataExport.status.ready'))).toBeInTheDocument()
     expect(screen.getByText(i18n.t('dataExport.status.expired'))).toBeInTheDocument()
     expect(screen.getByText('2.3 MB')).toBeInTheDocument()
@@ -72,7 +72,7 @@ describe('DataExportPage (KAN-218)', () => {
   it('the manager requests an export through the POST', async () => {
     const user = userEvent.setup()
     const backend = install([], [{ method: 'POST', match: /^\/dealerships\/dealership-1\/exports$/, handler: () => status(202, exportRow({ status: 'requested' })) }])
-    renderWithProviders(<DataExportPage />, { route: '/administration/export' })
+    renderWithProviders(<DataExportPage />, { route: '/administration/advanced/export' })
     await user.click(await screen.findByRole('button', { name: i18n.t('dataExport.request') }))
     expect(await screen.findByText(i18n.t('dataExport.requested'))).toBeInTheDocument()
     expect(backend.callsTo(/\/dealerships\/dealership-1\/exports$/, 'POST')).toHaveLength(1)
@@ -87,7 +87,7 @@ describe('DataExportPage (KAN-218)', () => {
         handler: () => exportRow({ acknowledgedAt: '2026-11-11T09:00:00Z', version: 3 }),
       },
     ])
-    renderWithProviders(<DataExportPage />, { route: '/administration/export' })
+    renderWithProviders(<DataExportPage />, { route: '/administration/advanced/export' })
     await screen.findByText(i18n.t('dataExport.status.ready'))
     const menu = await openMenu(user)
     await user.click(menu.getByText(i18n.t('dataExport.rowMenu.acknowledge')))
@@ -100,7 +100,7 @@ describe('DataExportPage (KAN-218)', () => {
   it('an export not ready yet offers no download, saying why', async () => {
     const user = userEvent.setup()
     install([exportRow({ status: 'requested', producedAt: null, byteSize: null, downloadExpiresAt: null })])
-    renderWithProviders(<DataExportPage />, { route: '/administration/export' })
+    renderWithProviders(<DataExportPage />, { route: '/administration/advanced/export' })
     await screen.findByText(i18n.t('dataExport.status.requested'))
     const menu = await openMenu(user)
     const item = menu.getByText(i18n.t('dataExport.rowMenu.download')).closest('button')
@@ -116,7 +116,7 @@ describe('DataExportPage (KAN-218)', () => {
         handler: () => status(409, { error: { code: 'conflict', message: 'English', details: { reason: 'dealership_offboarded' } } }),
       },
     ])
-    renderWithProviders(<DataExportPage />, { route: '/administration/export' })
+    renderWithProviders(<DataExportPage />, { route: '/administration/advanced/export' })
     await user.click(await screen.findByRole('button', { name: i18n.t('dataExport.request') }))
     expect(await screen.findByText(i18n.t('apiRefusal.reasons.dealership_offboarded'))).toBeInTheDocument()
   })
@@ -135,7 +135,7 @@ describe('DataExportPage (KAN-218)', () => {
         }),
       },
     ])
-    renderWithProviders(<DataExportPage />, { route: '/administration/export' })
+    renderWithProviders(<DataExportPage />, { route: '/administration/advanced/export' })
     expect(await screen.findByText(i18n.t('dataExport.readOnly'))).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('button', { name: i18n.t('dataExport.request') })).not.toBeInTheDocument())
   })

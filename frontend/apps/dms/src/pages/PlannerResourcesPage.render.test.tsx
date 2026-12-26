@@ -479,21 +479,16 @@ describe('PlannerResourcesPage (KAN-808)', () => {
     expect(calls(backend, 'GET', /\/person-candidates$/)).toEqual([])
   })
 
-  it('embeds the settings rows of O6 and O7 (KAN-805 criterion 6), with their rules hinted', async () => {
+  // KAN-910 criterion 27 (D-A-48): the rows are Erweitert › Grundwerte's; here one line says them.
+  it('shows the grid and the slot in one read-only line, with the way to change them', async () => {
     install()
     render()
-    const table = await screen.findByRole('table', { name: i18n.t('settings.tableLabel') })
-    for (const key of ['grid_minutes', 'slot_minutes']) {
-      expect(within(table).getByText(i18n.t(`settings.keys.planning.${key}.label`))).toBeInTheDocument()
-    }
-    // «Not set» as a state of its own in each of the three columns of both rows.
-    expect(within(table).getAllByText(i18n.t('settings.notSet.label')).length).toBeGreaterThanOrEqual(2)
-    expect(table).toHaveTextContent(
-      i18n.t('settings.rule.divides', { number: '60', values: '5, 6, 10, 12, 15, 20, 30, 60' }),
-    )
-    expect(table).toHaveTextContent(
-      i18n.t('settings.rule.multipleOfNotSet', { setting: i18n.t('settings.keys.planning.grid_minutes.label') }),
-    )
+    const change = await screen.findByRole('link', { name: 'Grundwerte ändern' })
+    expect(change).toHaveAttribute('href', '/administration/advanced/base-values')
+    const line = change.closest<HTMLElement>('[data-hint-line]')!
+    expect(line).toHaveTextContent(`${i18n.t('settings.keys.planning.grid_minutes.label')}: nicht angegeben`)
+    expect(line).toHaveTextContent(`${i18n.t('settings.keys.planning.slot_minutes.label')}: nicht angegeben`)
+    expect(screen.queryByRole('table', { name: i18n.t('settings.tableLabel') })).not.toBeInTheDocument()
   })
 
   // KAN-842 — the review follow-ups of KAN-808 PR-2.

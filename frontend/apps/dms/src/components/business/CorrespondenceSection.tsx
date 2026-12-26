@@ -18,7 +18,7 @@ interface Form {
 const toForm = (d: DealershipRead): Form => ({ language: d.defaultCorrespondenceLanguage })
 
 /**
- * Business › Correspondence (KAN-841; Anto, 2026-11-27, option A): the
+ * Adresse und Kontakt › Correspondence (KAN-841; Anto, 2026-11-27, option A): the
  * Betrieb's correspondence language, set here only. Documents, standard texts
  * and a contact without a language of their own follow it, and the planner's
  * starting-set entries that are still samples are renamed into it.

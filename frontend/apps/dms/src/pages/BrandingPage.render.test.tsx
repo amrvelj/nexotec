@@ -59,7 +59,7 @@ afterEach(() => {
 describe('BrandingPage (KAN-205)', () => {
   it('renders the logo variants, the colours and the placements beside the preview', async () => {
     const backend = installFakeBackend(routes())
-    renderWithProviders(<BrandingPage />, { route: '/administration/branding' })
+    renderWithProviders(<BrandingPage />, { route: '/administration/advanced/branding' })
 
     expect(await screen.findByRole('heading', { name: 'Logo' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Farben' })).toBeInTheDocument()
@@ -95,7 +95,7 @@ describe('BrandingPage (KAN-205)', () => {
     })
     const backend = installFakeBackend(routes([{ method: 'PATCH', match: /\/branding$/, handler: () => saved }]))
     const user = userEvent.setup()
-    renderWithProviders(<BrandingPage />, { route: '/administration/branding' })
+    renderWithProviders(<BrandingPage />, { route: '/administration/advanced/branding' })
     const colours = within(await screen.findByRole('region', { name: 'Farben' }))
 
     const input = colours.getByRole('textbox', { name: (n) => n.startsWith('Primärfarbe') })
@@ -128,7 +128,7 @@ describe('BrandingPage (KAN-205)', () => {
     // The picker offers SVG and PNG; a manager who switches it to "all files"
     // and picks a JPEG anyway is told why by the API.
     const user = userEvent.setup({ applyAccept: false })
-    const { container } = renderWithProviders(<BrandingPage />, { route: '/administration/branding' })
+    const { container } = renderWithProviders(<BrandingPage />, { route: '/administration/advanced/branding' })
     await screen.findByRole('group', { name: 'Hauptlogo' })
     const group = screen.getByRole('group', { name: 'Hauptlogo' })
     const fileInput = group.querySelector('input[type="file"]') as HTMLInputElement
@@ -150,7 +150,7 @@ describe('BrandingPage (KAN-205)', () => {
   it('says a missing file beside the field and uploads nothing', async () => {
     const backend = installFakeBackend(routes())
     const user = userEvent.setup()
-    renderWithProviders(<BrandingPage />, { route: '/administration/branding' })
+    renderWithProviders(<BrandingPage />, { route: '/administration/advanced/branding' })
     const group = within(await screen.findByRole('group', { name: 'Hauptlogo' }))
     await user.click(group.getByRole('button', { name: 'Hochladen' }))
     expect(group.getByText('Wählen Sie zuerst eine Datei.')).toBeInTheDocument()
@@ -171,7 +171,7 @@ describe('BrandingPage (KAN-205)', () => {
       ]),
     )
     const user = userEvent.setup()
-    renderWithProviders(<BrandingPage />, { route: '/administration/branding' })
+    renderWithProviders(<BrandingPage />, { route: '/administration/advanced/branding' })
     const group = await screen.findByRole('group', { name: 'Favicon' })
     await user.upload(group.querySelector('input[type="file"]') as HTMLInputElement, new File(['png'], 'icon.png', { type: 'image/png' }))
     await user.click(within(group).getByRole('button', { name: 'Hochladen' }))
@@ -199,7 +199,7 @@ describe('BrandingPage (KAN-205)', () => {
       ]),
     )
     const user = userEvent.setup()
-    renderWithProviders(<BrandingPage />, { route: '/administration/branding' })
+    renderWithProviders(<BrandingPage />, { route: '/administration/advanced/branding' })
     const group = await screen.findByRole('group', { name: 'Hauptlogo' })
     await user.upload(group.querySelector('input[type="file"]') as HTMLInputElement, new File(['png'], 'huge.png', { type: 'image/png' }))
     await user.click(within(group).getByRole('button', { name: 'Hochladen' }))
@@ -210,7 +210,7 @@ describe('BrandingPage (KAN-205)', () => {
   it('saves only the placement that changed', async () => {
     const backend = installFakeBackend(routes([{ method: 'PATCH', match: /\/branding$/, handler: () => branding({ version: 4 }) }]))
     const user = userEvent.setup()
-    renderWithProviders(<BrandingPage />, { route: '/administration/branding' })
+    renderWithProviders(<BrandingPage />, { route: '/administration/advanced/branding' })
     const placements = within(await screen.findByRole('region', { name: 'Wo das Logo erscheint' }))
     await user.click(placements.getByRole('switch', { name: 'Preisschild' }))
     await user.click(placements.getByRole('button', { name: 'Speichern' }))
@@ -234,7 +234,7 @@ describe('BrandingPage (KAN-205)', () => {
         },
       ]),
     )
-    renderWithProviders(<BrandingPage />, { route: '/administration/branding' })
+    renderWithProviders(<BrandingPage />, { route: '/administration/advanced/branding' })
     expect(await screen.findByRole('group', { name: 'Hauptlogo' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Hochladen' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull()

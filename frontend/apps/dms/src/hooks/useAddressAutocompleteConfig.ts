@@ -3,7 +3,7 @@ import { api } from '../api/client'
 import type { AddressAutocompleteConfigRead } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 
-/** The query key the Business screen invalidates when the switch is saved. */
+/** The query key Firmendaten invalidates when the switch is saved. */
 export const addressAutocompleteConfigKey = (dealershipId: string) => ['dealership', dealershipId, 'address-autocomplete'] as const
 
 /**
@@ -28,7 +28,7 @@ export function useAddressAutocompleteConfig(ofDealershipId?: string): { enabled
   })
   const data = query.data
   // `loaded`: the server answered — what it said is then a fact, not a
-  // default (the Business screen's "no key" note reads it; a failed read
+  // default (Firmendaten's "no key" note reads it; a failed read
   // says nothing).
   if (data?.enabled && data.browserKey) return { enabled: true, browserKey: data.browserKey, loaded: true }
   return { enabled: false, browserKey: null, loaded: query.isSuccess }

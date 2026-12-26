@@ -1,5 +1,4 @@
 {
-  "title": "Testi IA",
   "subtitle": "Quale fornitore IA della sua azienda propone testi e con quali istruzioni. Colleghi il suo fornitore in Integrazioni; le fattura direttamente.",
   "loadError": "Non è stato possibile caricare le impostazioni IA.",
   "saveError": "Non è stato possibile salvare il prompt.",

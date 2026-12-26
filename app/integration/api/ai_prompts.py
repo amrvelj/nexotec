@@ -1,5 +1,5 @@
 """The AI prompt library (KAN-227, D-A-33, FR-A-38) — the dealer side at
-`/administration/ai` and the seed side in Platform Administration ›
+`/administration/advanced/ai` and the seed side in Platform Administration ›
 Translations.
 
 Dealer routes nest under `/dealerships/{dealership_id}` like the standard

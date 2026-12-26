@@ -175,18 +175,18 @@ describe('DocumentSendDialog — nothing connected names the screens as links (K
   })
 
   it.each([
-    ['de', 'Mein Postfach', 'Verwaltung › Mails an Kontakte', 'Verwaltung › Integrationen'],
-    ['fr', 'Ma boîte', 'Administration › E-mails aux contacts', 'Administration › Intégrations'],
-    ['it', 'La mia casella', 'Amministrazione › E-mail ai contatti', 'Amministrazione › Integrazioni'],
-    ['en', 'My mailbox', 'Administration › Mail to contacts', 'Administration › Integrations'],
+    ['de', 'Mein Postfach', 'Verwaltung › Erweitert › Mails an Kontakte', 'Verwaltung › Erweitert › Integrationen'],
+    ['fr', 'Ma boîte', 'Administration › Avancé › E-mails aux contacts', 'Administration › Avancé › Intégrations'],
+    ['it', 'La mia casella', 'Amministrazione › Avanzate › E-mail ai contatti', 'Amministrazione › Avanzate › Integrazioni'],
+    ['en', 'My mailbox', 'Administration › Advanced › Mail to contacts', 'Administration › Advanced › Integrations'],
   ])('in %s', async (language, mailbox, businessMailbox, integrations) => {
     await i18n.changeLanguage(language)
     install({ channels: NOTHING })
     const { dialog } = await openDialog()
 
-    expect(await within(dialog).findByRole('link', { name: integrations })).toHaveAttribute('href', '/administration/integrations')
+    expect(await within(dialog).findByRole('link', { name: integrations })).toHaveAttribute('href', '/administration/advanced/integrations')
     expect(within(dialog).getByRole('link', { name: mailbox })).toHaveAttribute('href', '/account/mailbox')
-    expect(within(dialog).getByRole('link', { name: businessMailbox })).toHaveAttribute('href', '/administration/mail')
+    expect(within(dialog).getByRole('link', { name: businessMailbox })).toHaveAttribute('href', '/administration/advanced/mail')
     expect(dialog).not.toHaveTextContent(/<\/?(mailbox|businessMailbox|integrations)>/)
   })
 
@@ -195,10 +195,10 @@ describe('DocumentSendDialog — nothing connected names the screens as links (K
     const { dialog } = await openDialog()
 
     expect(within(dialog).getByRole('link', { name: 'Mein Postfach' })).toBeInTheDocument()
-    expect(within(dialog).queryByRole('link', { name: 'Verwaltung › Mails an Kontakte' })).toBeNull()
-    expect(within(dialog).queryByRole('link', { name: 'Verwaltung › Integrationen' })).toBeNull()
-    expect(dialog).toHaveTextContent('unter Verwaltung › Mails an Kontakte und')
-    expect(dialog).toHaveTextContent('unter Verwaltung › Integrationen.')
+    expect(within(dialog).queryByRole('link', { name: 'Verwaltung › Erweitert › Mails an Kontakte' })).toBeNull()
+    expect(within(dialog).queryByRole('link', { name: 'Verwaltung › Erweitert › Integrationen' })).toBeNull()
+    expect(dialog).toHaveTextContent('unter Verwaltung › Erweitert › Mails an Kontakte und')
+    expect(dialog).toHaveTextContent('unter Verwaltung › Erweitert › Integrationen.')
   })
 })
 

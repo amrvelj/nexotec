@@ -22,7 +22,7 @@ export interface SectionCardProps {
 }
 
 /**
- * One section of the Business screen (KAN-203): a card with its own Save,
+ * One section of the Betrieb's own screens (KAN-203): a card with its own Save,
  * its refusal said in the UI language beneath the fields, never a modal.
  * KAN-868 (UI/UX Specification, Forms; Anto, 29.11.2026): Save is disabled only
  * while its request is in flight — with nothing changed it says «Keine

@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { Alert, Grid, Skeleton, Stack, Text, Title } from '@mantine/core'
+import { Alert, Grid, Skeleton, Stack, Text } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { BrandingRead, DocumentTemplateRead, DocumentTemplateUpdate, LocationList } from '../api/types'
 import { useCanWrite } from '../auth/useCanWrite'
@@ -30,7 +29,6 @@ const brandingKey = (dealershipId: string) => ['branding', dealershipId] as cons
  */
 export function LetterheadPage() {
   const { t } = useTranslation()
-  useSetBreadcrumb([t('shell.nav.administration'), t('letterhead.title')])
   const { dealershipId } = useAdministeredDealership()
   const queryClient = useQueryClient()
   const canWrite = useCanWrite('document_templates')
@@ -70,12 +68,6 @@ export function LetterheadPage() {
 
   return (
     <Stack gap="md">
-      <div>
-        <Title order={2}>{t('letterhead.title')}</Title>
-        <Text c="dimmed" fz="sm">
-          {t('letterhead.subtitle')}
-        </Text>
-      </div>
       {template.isError && (
         <Alert color="red" role="alert">
           {t('letterhead.loadError')}

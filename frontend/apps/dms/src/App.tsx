@@ -5,6 +5,7 @@ import { RequireEntitlement } from './components/RequireEntitlement'
 import { RequireModuleRead } from './components/RequireModuleRead'
 import { RequireBetriebsAdmin } from './components/RequireBetriebsAdmin'
 import { MovedAddress } from './components/MovedAddress'
+import { SettingsAreaAddress } from './components/SettingsAreaAddress'
 import { DmsShell } from './layout/DmsShell'
 import { PhoneLayout } from './layout/PhoneLayout'
 import { PhoneStart } from './shared/PhoneStart'
@@ -40,7 +41,7 @@ const AccountRecoveryPage = lazyPage(() => import('./pages/AccountRecoveryPage')
 const TranslationsPage = lazyPage(() => import('./pages/TranslationsPage'), 'TranslationsPage', ['sales', 'admin'])
 const OnboardingPage = lazyPage(() => import('./pages/OnboardingPage'), 'OnboardingPage', ['admin'])
 const UsersListPage = lazyPage(() => import('./pages/UsersListPage'), 'UsersListPage', ['account', 'admin'])
-const BusinessPage = lazyPage(() => import('./pages/BusinessPage'), 'BusinessPage', ['admin'])
+const BusinessAddressPage = lazyPage(() => import('./pages/administration/BusinessAddressPage'), 'BusinessAddressPage', ['admin'])
 const LocationsListPage = lazyPage(() => import('./pages/LocationsListPage'), 'LocationsListPage', ['admin'])
 const LocationDetailPage = lazyPage(() => import('./pages/LocationDetailPage'), 'LocationDetailPage', ['admin'])
 const BrandingPage = lazyPage(() => import('./pages/BrandingPage'), 'BrandingPage', ['admin'])
@@ -56,6 +57,11 @@ const LabourRatesPage = lazyPage(() => import('./pages/LabourRatesPage'), 'Labou
 const PlannerResourcesPage = lazyPage(() => import('./pages/PlannerResourcesPage'), 'PlannerResourcesPage', ['admin'])
 const PlannerDayPage = lazyPage(() => import('./modules/planning/pages/PlannerDayPage'), 'PlannerDayPage', ['workshop'])
 const ServicePackagesPage = lazyPage(() => import('./pages/ServicePackagesPage'), 'ServicePackagesPage', ['admin'])
+const AdvancedPage = lazyPage(() => import('./pages/administration/AdvancedPage'), 'AdvancedPage', ['admin'])
+const AdvancedSectionLayout = lazyPage(() => import('./pages/administration/AdvancedSectionLayout'), 'AdvancedSectionLayout', ['admin'])
+const CompanyDataPage = lazyPage(() => import('./pages/administration/CompanyDataPage'), 'CompanyDataPage', ['admin'])
+const SecurityPage = lazyPage(() => import('./pages/administration/SecurityPage'), 'SecurityPage', ['admin'])
+const BaseValuesPage = lazyPage(() => import('./pages/administration/BaseValuesPage'), 'BaseValuesPage', [])
 const AdministrationMenuLayout = lazyPage(() => import('./pages/administration/AdministrationMenuLayout'), 'AdministrationMenuLayout', [])
 const ArticleGroupsPage = lazyPage(() => import('./pages/workshop/ArticleGroupsPage'), 'ArticleGroupsPage', ['admin'])
 const PartsSettingsPage = lazyPage(() => import('./pages/workshop/PartsSettingsPage'), 'PartsSettingsPage', ['admin'])
@@ -69,8 +75,6 @@ const SupportSessionLogPage = lazyPage(() => import('./pages/SupportSessionLogPa
 const PlatformUsersPage = lazyPage(() => import('./pages/PlatformUsersPage'), 'PlatformUsersPage', ['admin'])
 const ReadAccessPage = lazyPage(() => import('./pages/ReadAccessPage'), 'ReadAccessPage', ['admin'])
 const ContactGroupsPage = lazyPage(() => import('./pages/ContactGroupsPage'), 'ContactGroupsPage', [])
-const SettingsIndexPage = lazyPage(() => import('./pages/SettingsIndexPage'), 'SettingsIndexPage', [])
-const SettingsAreaPage = lazyPage(() => import('./pages/SettingsAreaPage'), 'SettingsAreaPage', [])
 const DataExportPage = lazyPage(() => import('./pages/DataExportPage'), 'DataExportPage', ['admin'])
 const PlatformOffboardingPage = lazyPage(() => import('./pages/PlatformOffboardingPage'), 'PlatformOffboardingPage', ['admin'])
 const AdministrationIntegrationsPage = lazyPage(() => import('./pages/IntegrationsPage'), 'AdministrationIntegrationsPage', ['admin'])
@@ -172,8 +176,8 @@ export default function App() {
                     one address per tab (ADR-266; the table: shared/administrationMenus.ts). */}
                 <Route path="/administration/business" element={<AdministrationMenuLayout />}>
                   <Route index element={<MovedAddress to="/administration/business/company" />} />
-                  {/* KAN-203: the Betrieb's master data. */}
-                  <Route path="company" element={<BusinessPage />} />
+                  {/* KAN-203: where the Betrieb is reached; its legal data are Erweitert › Firmendaten. */}
+                  <Route path="company" element={<BusinessAddressPage />} />
                   <Route path="locations" element={<LocationsListPage />} />
                   <Route path="locations/:locationId" element={<LocationDetailPage />} />
                   {/* KAN-200: manager-only at the API. */}
@@ -188,23 +192,38 @@ export default function App() {
                   <Route index element={<MovedAddress to="/administration/sales/publishing" />} />
                   <Route path="publishing" element={<PublishingPage />} />
                 </Route>
-                {/* KAN-227 — Dealer Administration › AI texts: the AI connection in use and the prompts. */}
-                <Route path="/administration/ai" element={<AiAdministrationPage />} />
-                {/* KAN-215: the Betrieb's shared mailbox. */}
-                <Route path="/administration/mail" element={<MailAdministrationPage />} />
-                <Route path="/administration/number-ranges" element={<NumberRangesPage />} />
                 <Route path="/administration/workshop" element={<AdministrationMenuLayout />}>
                   <Route index element={<MovedAddress to="/administration/workshop/labour-rates" />} />
-                  {/* KAN-806: embeds the settings rows of O16, O18 and O19; the area itself is
-                      /administration/settings/labour_rates (KAN-805 criterion 6). */}
                   <Route path="labour-rates" element={<LabourRatesPage />} />
                   <Route path="service-catalogue" element={<ServicePackagesPage />} />
-                  {/* KAN-808: embeds the settings rows of O6 and O7; the area itself is
-                      /administration/settings/planning (KAN-805 criterion 6). */}
                   <Route path="planner-resources" element={<PlannerResourcesPage />} />
                   {/* KAN-963: Parts' settings (slice 2, section 5; ruling 203). */}
                   <Route path="article-groups" element={<ArticleGroupsPage />} />
                   <Route path="parts" element={<PartsSettingsPage />} />
+                </Route>
+                {/* «Erweitert» (criteria 21 to 24): the overview and one page per section, in the
+                    order of its cards. */}
+                <Route path="/administration/advanced">
+                  <Route index element={<AdvancedPage />} />
+                  <Route element={<AdvancedSectionLayout />}>
+                    {/* KAN-214 — the setup checklist and «Betrieb aktivieren» (D-A-21, FR-A-34). */}
+                    <Route path="setup" element={<SetupChecklistPage />} />
+                    <Route path="company-data" element={<CompanyDataPage />} />
+                    <Route path="security" element={<SecurityPage />} />
+                    <Route path="number-ranges" element={<NumberRangesPage />} />
+                    <Route path="export" element={<DataExportPage />} />
+                    {/* KAN-221 PR-6 — the manager's log (FR-A-15). */}
+                    <Route path="support-sessions" element={<SupportSessionLogPage />} />
+                    <Route path="branding" element={<BrandingPage />} />
+                    <Route path="letterhead" element={<LetterheadPage />} />
+                    {/* KAN-222 (A-RULE-0): the dealer's integrations; the platform's view is /platform/providers. */}
+                    <Route path="integrations" element={<AdministrationIntegrationsPage />} />
+                    {/* KAN-215: the Betrieb's shared mailbox. */}
+                    <Route path="mail" element={<MailAdministrationPage />} />
+                    {/* KAN-227: the AI connection in use and the prompts. */}
+                    <Route path="ai" element={<AiAdministrationPage />} />
+                    <Route path="base-values" element={<BaseValuesPage />} />
+                  </Route>
                 </Route>
                 {/* The addresses these screens had as entries of their own redirect for good (FR-A-57). */}
                 <Route path="/administration/locations" element={<MovedAddress to="/administration/business/locations" />} />
@@ -216,18 +235,19 @@ export default function App() {
                 <Route path="/administration/labour-rates" element={<MovedAddress to="/administration/workshop/labour-rates" />} />
                 <Route path="/administration/planner-resources" element={<MovedAddress to="/administration/workshop/planner-resources" />} />
                 <Route path="/administration/service-catalogue" element={<MovedAddress to="/administration/workshop/service-catalogue" />} />
-                <Route path="/administration/branding" element={<BrandingPage />} />
-                <Route path="/administration/letterhead" element={<LetterheadPage />} />
-                {/* KAN-214 — the setup checklist and «Betrieb aktivieren» (D-A-21, FR-A-34). */}
-                <Route path="/administration/setup" element={<SetupChecklistPage />} />
-                <Route path="/administration/settings" element={<SettingsIndexPage />} />
-                <Route path="/administration/settings/:area" element={<SettingsAreaPage />} />
-                <Route path="/administration/export" element={<DataExportPage />} />
-                {/* KAN-221 PR-6 — Dealer Administration › Support sessions (the manager's log, FR-A-15). */}
-                <Route path="/administration/support-sessions" element={<SupportSessionLogPage />} />
-                {/* KAN-222: the dealer's integrations are a section of Dealer Administration
-                    (A-RULE-0), the platform's view is /platform/providers; the old path redirects. */}
-                <Route path="/administration/integrations" element={<AdministrationIntegrationsPage />} />
+                <Route path="/administration/setup" element={<MovedAddress to="/administration/advanced/setup" />} />
+                <Route path="/administration/number-ranges" element={<MovedAddress to="/administration/advanced/number-ranges" />} />
+                <Route path="/administration/export" element={<MovedAddress to="/administration/advanced/export" />} />
+                <Route path="/administration/support-sessions" element={<MovedAddress to="/administration/advanced/support-sessions" />} />
+                <Route path="/administration/branding" element={<MovedAddress to="/administration/advanced/branding" />} />
+                <Route path="/administration/letterhead" element={<MovedAddress to="/administration/advanced/letterhead" />} />
+                <Route path="/administration/integrations" element={<MovedAddress to="/administration/advanced/integrations" />} />
+                <Route path="/administration/mail" element={<MovedAddress to="/administration/advanced/mail" />} />
+                <Route path="/administration/ai" element={<MovedAddress to="/administration/advanced/ai" />} />
+                {/* The generic settings screen is gone (D-A-48): its area names the screen its values stand
+                    on, and the setup checklist's links keep that form (KAN-805 PR-3). */}
+                <Route path="/administration/settings" element={<MovedAddress to="/administration/advanced" />} />
+                <Route path="/administration/settings/:area" element={<SettingsAreaAddress />} />
               </Route>
               {/* KAN-215, KAN-776: where the provider sends the browser back — the redirect URIs
                   registered with Microsoft and Google, so their addresses never change. */}

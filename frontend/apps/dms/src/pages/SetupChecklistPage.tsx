@@ -3,20 +3,19 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Alert, Button, Group, Paper, Skeleton, Stack, Table, Text, Title } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Badge, FormDialog, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { Badge, FormDialog } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { ActivationRead, CurrentLegalDocuments, LegalDocumentRead, SetupChecklistRead } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { LegalDocumentsToAccept } from '../components/setup/LegalDocumentsToAccept'
+import { setupChecklistKey, useSetupChecklist } from '../hooks/useSetupChecklist'
 import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 import { apiRefusalText } from '../utils/apiRefusal'
 import { useMissingFields } from '../shared/useMissingFields'
 import { checklistItemDescription, checklistItemTitle } from '../utils/checklistItem'
 
-export const setupChecklistKey = (dealershipId: string) => ['setup-checklist', dealershipId]
-
 /**
- * Dealer Administration › Setup (KAN-214; D-A-21, FR-A-26, FR-A-34,
+ * Verwaltung › Erweitert › Einrichtung (KAN-214; D-A-21, FR-A-26, FR-A-34,
  * FR-A-39). The manager's first screen until «Betrieb aktivieren»: every
  * item that applies to the Betrieb's entitlements, derived from its own data
  * (never ticked here), what it blocks and a link to the screen that
@@ -32,29 +31,17 @@ export const setupChecklistKey = (dealershipId: string) => ['setup-checklist', d
  * what it blocks after activation, or that it blocks nothing.
  */
 export function SetupChecklistPage() {
-  const { t, i18n } = useTranslation()
-  useSetBreadcrumb([t('shell.nav.administration'), t('setup.title')])
+  const { t } = useTranslation()
   const { dealershipId } = useAdministeredDealership()
   const [activating, setActivating] = useState(false)
 
-  const checklist = useQuery({
-    queryKey: [...setupChecklistKey(dealershipId), i18n.language],
-    queryFn: () =>
-      api.get<SetupChecklistRead>(`/dealerships/${dealershipId}/setup-checklist`, { 'Accept-Language': i18n.language }),
-    enabled: dealershipId !== '',
-  })
+  const checklist = useSetupChecklist(dealershipId)
   const data = checklist.data
   const pending = data?.status === 'pending_onboarding'
   const reminders = (data?.items ?? []).filter((item) => !item.complete && !item.requiredForActivation)
 
   return (
     <Stack gap="md">
-      <div>
-        <Title order={2}>{t('setup.title')}</Title>
-        <Text c="dimmed" fz="sm">
-          {t('setup.subtitle')}
-        </Text>
-      </div>
       {checklist.isError && (
         <Alert color="red" role="alert">
           {apiRefusalText(t, checklist.error, 'setup.loadError')}

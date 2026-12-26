@@ -1,5 +1,7 @@
 {
-  "subtitle": "I dati anagrafici della sua azienda: identità giuridica, indirizzi, coordinate bancarie, impostazioni commerciali, autorizzazioni e affiliazioni. Compaiono su contratti, fatture e QR-fattura.",
+  "addressAndContactSubtitle": "Dove raggiungere la sua azienda, e la lingua in cui scrive ai suoi contatti.",
+  "companyDataElsewhere": "IDI, IVA, conti bancari e autorizzazioni si trovano in",
+  "companyDataLink": "Avanzate › Dati aziendali",
   "loadError": "I dati dell'azienda non sono stati caricati.",
   "saved": "Salvato.",
   "errors": {

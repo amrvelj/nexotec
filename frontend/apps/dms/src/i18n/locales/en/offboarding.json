@@ -25,7 +25,7 @@
   },
   "notYet": "Not possible yet",
   "refusal": {
-    "export_not_acknowledged": "The management has not confirmed an export yet. It requests one under Administration › Data export and confirms the receipt.",
+    "export_not_acknowledged": "The management has not confirmed an export yet. It requests one under Administration › Advanced › Data export and confirms the receipt.",
     "export_out_of_date": "Data changed after the confirmed export. The management produces a new export and confirms it.",
     "already_offboarded": "This business is offboarded already."
   },

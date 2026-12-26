@@ -63,7 +63,9 @@ describe('a Verwaltung screen administers one Betrieb, named by one hook (KAN-91
     expect(files).toEqual(
       expect.arrayContaining([
         'pages/administration/AdministrationMenuLayout.tsx',
-        'pages/BusinessPage.tsx',
+        'pages/administration/AdvancedPage.tsx',
+        'pages/administration/BusinessAddressPage.tsx',
+        'pages/administration/CompanyDataPage.tsx',
         'pages/businessProfile/BusinessProfileSection.tsx',
         'components/BindLocationModal.tsx',
         'components/business/CopyConfigurationSection.tsx',

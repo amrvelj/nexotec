@@ -84,9 +84,8 @@ const previewCalls = (backend: ReturnType<typeof installFakeBackend>) => backend
 describe('LetterheadPage (KAN-206)', () => {
   it('shows the saved layout beside the renderer’s preview of a sample offer', async () => {
     const backend = installFakeBackend(routes())
-    renderWithProviders(<LetterheadPage />, { route: '/administration/letterhead' })
+    renderWithProviders(<LetterheadPage />, { route: '/administration/advanced/letterhead' })
 
-    expect(await screen.findByRole('heading', { name: 'Briefkopf und Vorlage' })).toBeInTheDocument()
     const letterhead = within(await screen.findByRole('region', { name: 'Briefkopf' }))
     expect(letterhead.getByRole('radio', { name: 'Links', checked: true })).toBeInTheDocument()
     expect(letterhead.getByRole('radio', { name: 'M · 40 mm' })).toBeChecked()
@@ -114,7 +113,7 @@ describe('LetterheadPage (KAN-206)', () => {
       ]),
     )
     const user = userEvent.setup()
-    renderWithProviders(<LetterheadPage />, { route: '/administration/letterhead' })
+    renderWithProviders(<LetterheadPage />, { route: '/administration/advanced/letterhead' })
     const letterhead = within(await screen.findByRole('region', { name: 'Briefkopf' }))
     await waitFor(() => expect(previewCalls(backend)).toHaveLength(1))
 
@@ -132,16 +131,16 @@ describe('LetterheadPage (KAN-206)', () => {
     // two visits as the shell shares it — not the test's gcTime-0 client.
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const backend = installFakeBackend(routes())
-    const first = renderWithProviders(<LetterheadPage />, { route: '/administration/letterhead', queryClient })
+    const first = renderWithProviders(<LetterheadPage />, { route: '/administration/advanced/letterhead', queryClient })
     expect(await screen.findByTitle('Vorschau')).toHaveAttribute('src', 'blob:fake-1')
     await waitFor(() => expect(previewCalls(backend)).toHaveLength(1))
 
-    // The manager leaves for the Business screen (its e-mail, website or a
+    // The manager leaves for «Adresse und Kontakt» (its e-mail, website or a
     // location's address block change there; template and branding keep
     // their versions) and comes back.
     first.unmount()
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:fake-1')
-    renderWithProviders(<LetterheadPage />, { route: '/administration/letterhead', queryClient })
+    renderWithProviders(<LetterheadPage />, { route: '/administration/advanced/letterhead', queryClient })
 
     await waitFor(() => expect(previewCalls(backend)).toHaveLength(2))
     expect(await screen.findByTitle('Vorschau')).toHaveAttribute('src', 'blob:fake-2')
@@ -153,7 +152,7 @@ describe('LetterheadPage (KAN-206)', () => {
       routes([{ method: 'PATCH', match: /\/document-template$/, handler: (request) => template({ ...(request.body as object), version: 5 }) }]),
     )
     const user = userEvent.setup()
-    renderWithProviders(<LetterheadPage />, { route: '/administration/letterhead' })
+    renderWithProviders(<LetterheadPage />, { route: '/administration/advanced/letterhead' })
     const footer = within(await screen.findByRole('group', { name: 'Fusszeile' }))
 
     await user.click(footer.getByRole('button', { name: 'Kontakt nach rechts' }))
@@ -173,7 +172,7 @@ describe('LetterheadPage (KAN-206)', () => {
   it('previews the invoice for a location and shows that location’s letterhead', async () => {
     const backend = installFakeBackend(routes())
     const user = userEvent.setup()
-    renderWithProviders(<LetterheadPage />, { route: '/administration/letterhead' })
+    renderWithProviders(<LetterheadPage />, { route: '/administration/advanced/letterhead' })
     await screen.findByTitle('Vorschau')
 
     await user.click(screen.getByRole('radio', { name: 'Rechnung' }))
@@ -211,7 +210,7 @@ describe('LetterheadPage (KAN-206)', () => {
         },
       ]),
     )
-    renderWithProviders(<LetterheadPage />, { route: '/administration/letterhead' })
+    renderWithProviders(<LetterheadPage />, { route: '/administration/advanced/letterhead' })
     expect(await screen.findByText('Nur die Geschäftsleitung ändert die Vorlage.')).toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'Seitenzahlen («Seite 1 von 3»)' })).toBeDisabled()
     expect(screen.getByText(/steht nur der Geschäftsleitung zur Verfügung/)).toBeInTheDocument()

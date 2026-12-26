@@ -1,5 +1,7 @@
 {
-  "subtitle": "Die Stammdaten Ihres Betriebs: rechtliche Identität, Adressen, Bankverbindungen, kaufmännische Vorgaben, Bewilligungen und Mitgliedschaften. Sie erscheinen auf Verträgen, Rechnungen und der QR-Rechnung.",
+  "addressAndContactSubtitle": "Wo Ihr Betrieb zu erreichen ist, und die Sprache, in der er seinen Kontakten schreibt.",
+  "companyDataElsewhere": "UID, MWST, Bankkonten und Bewilligungen stehen unter",
+  "companyDataLink": "Erweitert › Firmendaten",
   "loadError": "Die Betriebsdaten konnten nicht geladen werden.",
   "saved": "Gespeichert.",
   "errors": {

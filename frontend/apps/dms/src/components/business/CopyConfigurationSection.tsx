@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { Alert, Button, Checkbox, Group, Select, Stack, Table, Text } from '@mantine/core'
 import { Badge, LanguageBadge, type BadgeTone } from '@nexotec/ui-kit'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Copy } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
@@ -17,6 +17,7 @@ import { businessRefusalText } from '../../businessOptions'
 import { useContactGroups } from '../../hooks/useContactGroups'
 import { useFieldHint } from '../../hooks/useFieldHint'
 import { SectionCard } from './SectionCard'
+import { useConfigurationCopySources } from './useBusinessRecords'
 import { useAdministeredDealership } from '../../shared/useAdministeredDealership'
 import { useMissingFields } from '../../shared/useMissingFields'
 
@@ -61,7 +62,7 @@ const KNOWN_REASONS = new Set([
 ])
 
 /**
- * Business › «Konfiguration übernehmen von …» (KAN-220; D-A-01, FR-A-01):
+ * Firmendaten › «Konfiguration übernehmen von …» (KAN-220; D-A-01, FR-A-01):
  * a one-shot copy from a sister Betrieb whose manager flag the user holds
  * too — standard texts, the document template's header notes and the
  * number-range patterns. Always a preview first (the server's dry run, the
@@ -72,14 +73,9 @@ const KNOWN_REASONS = new Set([
  * 404 — and only when there is a sister Betrieb to copy from.
  */
 export function CopyConfigurationSection({ dealershipId }: { dealershipId: string }) {
-  const { isActiveDealershipManager } = useAuth()
-  const sources = useQuery({
-    queryKey: ['dealership', dealershipId, 'copy-configuration-sources'],
-    queryFn: () => api.get<ConfigurationCopySourceList>(`/dealerships/${dealershipId}/copy-configuration/sources`),
-    enabled: dealershipId !== '' && isActiveDealershipManager,
-  })
-  if (!isActiveDealershipManager || !sources.data || sources.data.items.length === 0) return null
-  return <CopyConfigurationForm dealershipId={dealershipId} sources={sources.data} />
+  const sources = useConfigurationCopySources(dealershipId)
+  if (!sources) return null
+  return <CopyConfigurationForm dealershipId={dealershipId} sources={sources} />
 }
 
 function CopyConfigurationForm({ dealershipId, sources }: { dealershipId: string; sources: ConfigurationCopySourceList }) {

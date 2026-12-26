@@ -1,5 +1,4 @@
 {
-  "title": "Mail to contacts",
   "subtitle": "Offers, contracts and other mail to contacts leave only from a mailbox of your business – Microsoft 365 or Google Workspace. When a person has connected their own mailbox, their mail goes from there; otherwise from the business's mailbox. With none connected, the app cannot send mail to contacts.",
   "loadError": "The settings for mail to contacts could not be loaded.",
   "providers": {
@@ -57,7 +56,7 @@
   },
   "links": {
     "ownScreen": "My mailbox",
-    "businessScreen": "Administration › Mail to contacts"
+    "businessScreen": "Administration › Advanced › Mail to contacts"
   },
   "callback": {
     "working": "Connecting your mailbox …",

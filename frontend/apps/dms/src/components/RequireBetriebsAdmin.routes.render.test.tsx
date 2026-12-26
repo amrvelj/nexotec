@@ -9,6 +9,7 @@ import i18n from '../i18n'
 import App from '../App'
 import { testTheme } from '../test/testTheme'
 import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend } from '../test/fakeBackend'
+import { ADVANCED_MENU, ADVANCED_SECTIONS, advancedSectionPath } from '../shared/administrationMenus'
 
 // KAN-910 PR-1 (review finding 4): the guard and the moved address through the
 // real route table of App.tsx, not a table the test declares itself — so
@@ -23,12 +24,13 @@ const OUTSIDE_THE_GUARD = new Set([
 
 const APP_SOURCE = readFileSync(join(__dirname, '..', 'App.tsx'), 'utf8')
 
-/** The pages inside the menus of Verwaltung (KAN-910 PR-2, ADR-266): children of a menu's
- *  layout route, so their paths are relative to it. */
+/** The pages inside the menus of Verwaltung (KAN-910, ADR-266), the sections of «Erweitert»
+ *  among them: children of a menu's route, so their paths are relative to it. */
 const PAGES_IN_MENUS = [
   'company', 'locations', 'locations/:locationId', 'users', 'read-access', 'contact-groups', 'texts',
   'publishing',
   'labour-rates', 'service-catalogue', 'planner-resources', 'article-groups', 'parts',
+  ...ADVANCED_SECTIONS.map((section) => section.id),
 ]
 
 // An opening or self-closing <Route …> (an attribute may hold JSX in braces), or </Route>.
@@ -51,13 +53,13 @@ function guardedBlock(): string {
 const administrationPaths = (source: string) => [...source.matchAll(/path="(\/administration\/[^"]*)"/g)].map((m) => m[1])
 
 describe('App.tsx: every Verwaltung address sits under RequireBetriebsAdmin (KAN-910 criterion 9)', () => {
-  it('guards the twenty-three dealer addresses and nothing else', () => {
+  it('guards the dealer addresses and nothing else', () => {
     const guarded = administrationPaths(guardedBlock())
-    // KAN-910 PR-2: the three menus, the nine addresses that redirect to one of their tabs
-    // (components/MovedAddress.render.test.tsx) — `/administration/business` is a menu's own
-    // address still — and the eleven addresses that wait for the menu «Erweitert» (PR-3).
-    expect(guarded).toHaveLength(23)
-    expect(guarded).toEqual(expect.arrayContaining(['/administration/business', '/administration/sales', '/administration/workshop']))
+    // The four menus, and the twenty addresses that lead on: the nine that redirect to a tab,
+    // the nine that redirect to a section of «Erweitert», and the settings screen's two
+    // (components/MovedAddress.render.test.tsx).
+    expect(guarded).toHaveLength(24)
+    expect(guarded).toEqual(expect.arrayContaining(['/administration/business', '/administration/sales', '/administration/workshop', '/administration/advanced']))
     expect(guarded.filter((path) => OUTSIDE_THE_GUARD.has(path))).toEqual([])
     // Every other route of the block is an /administration/ address too — the pages inside
     // the menus, relative to their layout, are the only other paths: no module screen is
@@ -76,7 +78,7 @@ describe('App.tsx: every Verwaltung address sits under RequireBetriebsAdmin (KAN
   it('finds the guard\'s own closing tag: the block ends after the last guarded address', () => {
     const block = guardedBlock()
     expect(block.endsWith('</Route>')).toBe(true)
-    expect(block).toContain('path="/administration/integrations"')
+    expect(block).toContain('path="/administration/settings/:area"')
     expect(block).not.toContain('path="/mail-link/callback"')
   })
 })
@@ -122,7 +124,7 @@ afterEach(() => window.history.replaceState(null, '', '/'))
 describe('the real route table (KAN-910 criteria 8, 9, 34)', () => {
   it('refuses a Verwaltung screen to a user without the flag of the active Betrieb', async () => {
     signedIn(false)
-    renderApp('/administration/number-ranges')
+    renderApp('/administration/advanced/number-ranges')
     expect(await screen.findByTestId('administration-refusal')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: i18n.t('shell.administrationRefusal.toDashboard') })).toHaveAttribute('href', '/')
   })
@@ -135,8 +137,11 @@ describe('the real route table (KAN-910 criteria 8, 9, 34)', () => {
     '/administration/business/locations/loc-1',
     '/administration/sales/publishing',
     '/administration/workshop/parts',
+    '/administration/advanced',
+    '/administration/advanced/security',
     '/administration/users',
     '/administration/labour-rates',
+    '/administration/settings/planning',
   ])(
     'refuses %s to a user without the flag',
     async (path) => {
@@ -148,8 +153,8 @@ describe('the real route table (KAN-910 criteria 8, 9, 34)', () => {
 
   it('opens the same screen for the Betriebs-Admin', async () => {
     signedIn(true)
-    renderApp('/administration/number-ranges')
-    expect(await screen.findByRole('heading', { level: 2, name: i18n.t('numberRanges.title') })).toBeInTheDocument()
+    renderApp('/administration/advanced/number-ranges')
+    expect(await screen.findByRole('heading', { level: 2, name: 'Nummernkreise' })).toBeInTheDocument()
     expect(screen.queryByTestId('administration-refusal')).not.toBeInTheDocument()
   })
 
@@ -167,6 +172,35 @@ describe('the real route table (KAN-910 criteria 8, 9, 34)', () => {
     expect(await screen.findByText(i18n.t('contactGroups.subtitle'))).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(1)
     await waitFor(() => expect(document.title).toBe('Kontaktgruppen · Nexotec'))
+  })
+
+  // Criteria 21, 24 and 39: every section of «Erweitert» on the real app — its own title, once,
+  // the way back above it, and the browser's tab named by it.
+  it.each(ADVANCED_SECTIONS.map((section) => [section.id, section] as const))(
+    'opens Erweitert › %s with one title and the way back',
+    async (_id, section) => {
+      signedIn(true)
+      renderApp(advancedSectionPath(section))
+      const name = i18n.t(section.labelKey)
+      expect(await screen.findByRole('heading', { level: 2, name })).toBeInTheDocument()
+      const main = screen.getByRole('main')
+      expect(within(main).getByRole('link', { name: 'Erweitert' })).toHaveAttribute('href', ADVANCED_MENU.path)
+      expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(1)
+      await waitFor(() => expect(document.title).toBe(`${name} · Nexotec`))
+      expect(window.location.pathname).toBe(advancedSectionPath(section))
+    },
+  )
+
+  // Criterion 29: the checklist links a setting by its area; the SPA opens the screen showing it.
+  it.each([
+    ['labour_rates', 'Grundwerte', '/administration/advanced/base-values'],
+    ['parts', 'Werkstatt', '/administration/workshop/parts'],
+    ['of-a-later-release', 'Erweitert', '/administration/advanced'],
+  ])('opens the screen that shows the settings of the area %s', async (area, title, address) => {
+    signedIn(true)
+    renderApp(`/administration/settings/${area}?from=checklist#row`)
+    expect(await screen.findByRole('heading', { level: 2, name: title })).toBeInTheDocument()
+    expect(window.location.pathname + window.location.search + window.location.hash).toBe(`${address}?from=checklist#row`)
   })
 
   it('sends the old status address to /status with its query and anchor', async () => {

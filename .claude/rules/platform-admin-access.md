@@ -2,12 +2,20 @@
 paths:
   - "frontend/apps/dms/src/**/RequireBetriebsAdmin*"
   - "frontend/apps/dms/src/auth/administrationAccess.ts"
+  - "frontend/apps/dms/src/pages/administration/**"
+  - "frontend/apps/dms/src/components/administration/**"
+  - "frontend/apps/dms/src/shared/administrationMenus*"
+  - "frontend/apps/dms/src/shared/settingScreens*"
+  - "frontend/apps/dms/src/**/MovedAddress*"
+  - "frontend/apps/dms/src/architecture/administration-menu-routes*"
 ---
-<!-- Maintainer note. D-A-45, D-A-46 (Dealer Administration PRD Revision 1.3), FR-A-59, A-RULE-7.
-Split out of platform-admin.md by KAN-910 PR-1 (2026-12-05) to keep it within its budget.
-Last verified against main@e3ef324 (2026-12-21). -->
+<!-- Maintainer note. D-A-42 … D-A-58 (Dealer Administration PRD Revision 1.3), FR-A-56 … FR-A-60, A-RULE-7;
+ADR-266. Split out of platform-admin.md by KAN-910 PR-1 (2026-12-05) to keep it within its budget; the menus' layout
+came from ui-shell.md with KAN-910 part 3. Last verified against main@5e87174b (2026-12-26). -->
 
-# Who sees Verwaltung
+# Verwaltung: who sees it, and how its screens are built
+
+## Who sees it
 
 - **Built (KAN-910 PR-1).** The sidebar's
   «Verwaltung» group is shown only to the session holding the **active** Betrieb's Betriebs-Admin flag
@@ -26,3 +34,25 @@ Last verified against main@e3ef324 (2026-12-21). -->
   notice (KAN-1030) and the «no channel connected» text of Sales' send dialog (two,
   KAN-1331). A new such link follows the same rule, with a render test for each kind of user
   (`BETRIEBS_ADMIN_SESSION` in `test/fakeBackend.ts` is the admin's session; the default session holds no flag).
+
+## Its menus and addresses (KAN-910, FR-A-56 … FR-A-60)
+
+- **One table, `shared/administrationMenus.ts`, names every menu, tab and section** — for the sidebar, its entitlement
+  filter, the pages and their tests: Betrieb · Verkauf · Werkstatt · Erweitert. Five menus at most; a sixth is a
+  change of the specification first. A new setting's screen is a tab or a section of «Erweitert», never an entry.
+- **A menu with tabs is one layout route** (`pages/administration/AdministrationMenuLayout.tsx`, ADR-266): it owns the
+  one title, the subtitle and the breadcrumb group › menu › tab; each tab is a page with its own address, shown through
+  the kit's `LinkTabs` — a `<nav>` of links, the open one `aria-current="page"`, never `role="tab"` (`DetailTabs` stays
+  the bar that switches a panel; one look, `detail/tabStyles`); one tab alone is a section heading, no bar.
+- **«Erweitert»** (D-A-43) is an overview of cards under four headings (`AdvancedPage.tsx`), what is set up once; a
+  section is a page of its own under `AdvancedSectionLayout.tsx` («← Erweitert», title, subtitle, breadcrumb). A card's
+  «Offen» is derived (`useAdvancedOverview.ts`): the setup checklist's and the status page's items whose link leads to
+  that section — nothing is set by hand, and a section neither source knows never says it. Until activation
+  «Einrichtung» is the wide first card with its progress and the button.
+- **A screen inside a menu carries no page title and no `useSetBreadcrumb`** (a page beneath a tab sets its own) and
+  reads the Betrieb from `shared/useAdministeredDealership`.
+- One sidebar entry per menu, no sub-entries, the group in its `accessibleName`.
+- **An address is a contract.** One a screen had before redirects for good, with query and anchor (`MovedAddress`);
+  notifications, checklist and status links name the new one: `tests/test_backend_links_open_a_screen.py` fails on a
+  backend link that no route serves or that only redirects, `architecture/administration-menu-routes.test.ts` on an old
+  address in the SPA.

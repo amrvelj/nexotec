@@ -4,10 +4,11 @@ import { screen } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
 import { renderWithProviders } from '../test/renderWithProviders'
 import { installFakeBackend, type FakeRoute } from '../test/fakeBackend'
+import { AdvancedSectionLayout } from './administration/AdvancedSectionLayout'
 import { AdministrationIntegrationsPage, IntegrationsRedirect, PlatformProvidersPage } from './IntegrationsPage'
 
 // KAN-222 — the dealer's integrations are a section of Dealer Administration
-// (`/administration/integrations`, A-RULE-0); platform staff's grid lives at
+// (`/administration/advanced/integrations`, A-RULE-0); platform staff's grid lives at
 // `/platform/providers`; the old `/integrations` sends each to theirs.
 
 function me(accessRoles: string[]): FakeRoute {
@@ -43,14 +44,16 @@ function routes() {
   return (
     <Routes>
       <Route path="/integrations" element={<IntegrationsRedirect />} />
-      <Route path="/administration/integrations" element={<AdministrationIntegrationsPage />} />
+      <Route path="/administration/advanced" element={<AdvancedSectionLayout />}>
+        <Route path="integrations" element={<AdministrationIntegrationsPage />} />
+      </Route>
       <Route path="/platform/providers" element={<PlatformProvidersPage />} />
     </Routes>
   )
 }
 
 describe('integration routes (KAN-222)', () => {
-  it('sends a dealer from /integrations to Dealer Administration › Integrationen', async () => {
+  it('sends a dealer from /integrations to Verwaltung › Erweitert › Integrationen', async () => {
     const backend = install(['sales'])
     renderWithProviders(routes(), { route: '/integrations' })
     expect(await screen.findByRole('heading', { name: 'Integrationen' })).toBeInTheDocument()
@@ -65,7 +68,7 @@ describe('integration routes (KAN-222)', () => {
 
   it('sends platform staff on the dealer screen to the providers grid', async () => {
     install(['platform_admin'])
-    renderWithProviders(routes(), { route: '/administration/integrations' })
+    renderWithProviders(routes(), { route: '/administration/advanced/integrations' })
     expect(await screen.findByRole('heading', { name: 'Anbieter' })).toBeInTheDocument()
   })
 })

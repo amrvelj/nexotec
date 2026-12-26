@@ -8,7 +8,8 @@ paths:
   - "tests/setting_store_support.py"
   - "tests/architecture/test_setting_keys_declared_and_read.py"
   - "frontend/apps/dms/src/components/settings/**"
-  - "frontend/apps/dms/src/pages/Settings*Page*.tsx"
+  - "frontend/apps/dms/src/pages/administration/BaseValuesPage*"
+  - "frontend/apps/dms/src/shared/settingScreens*"
   - "app/platform/administration/services/setup_checklist*.py"
   - "app/platform/administration/services/configuration_copy.py"
   - "app/planning/services/planner_settings.py"
@@ -76,7 +77,7 @@ screen hint and check by KAN-808 PR-2; the check made the store's exactly (newly
   (`fitsDeclaration: false`) reads as not set, and a clear is checked too.
 - **Setup checklist** (`administration/services/setup_checklist.py`): a declaration with
   `checklist_item` is an item, code = its key (a contributed code never has a dot), applying with
-  its module, linked to `/administration/settings/<area>`, complete while **the Betrieb's own value**
+  its module, linked to `/administration/settings/<area>` (the API names the area, the SPA the screen), complete while **the Betrieb's own value**
   is in force (`setting_store.is_set_for_dealership`; a location's value overrides it, never stands
   in for it — a read without a location would answer «not set»; a value that no longer fits does
   not count; ADR-216). Activation never waits for a setting item: it is a reminder, «Kann warten» (ADR-380 (10),
@@ -87,10 +88,7 @@ screen hint and check by KAN-808 PR-2; the check made the store's exactly (newly
   In the guide it has words of its own, what to do and why (`setup.settingItems.<area>.<name>.title|description`,
   KAN-1336; `utils/checklistItem.ts`; `test_checklist_items_have_labels_and_screens.py` fails without them); a refusal
   names it by its label (`settings.keys.<area>.<name>.label`, `settingLabel`). `test_declared_settings_have_labels.py` fails on a declared setting
-  without its label in the four languages, on a shipped checklist setting while the SPA does not
-  serve `/administration/settings/:area`, and on a static `/administration/settings/<area>` route
-  that would hide an area from the generic screen (criterion 6; KAN-806's topic screen lives at its
-  own path and embeds the rows).
+  without its label in the four languages, and on a checklist setting whose area opens no screen.
 - **Copy from a sister Betrieb** (`administration/services/configuration_copy.py`, subset `settings`):
   the source's own value of each setting the target configures (module held, or none), written through
   the store (`setting_store.change_settings`: one key, or a `multiple_of` pair as one change, each in its own savepoint) as origin `copy` (history, restore); «not set» in the source keeps the target's
@@ -99,9 +97,12 @@ screen hint and check by KAN-808 PR-2; the check made the store's exactly (newly
   one change (KAN-839): the rules judge the state after both keys, each key keeps its own history and audit row,
   so source 10/40 lands whole on target 15/45; refused as a whole (a target location's own value), each key is
   tried alone.
-- **Screen** (`/administration/settings`, the areas; `/administration/settings/:area`; in «Verwaltung», shown to the
-  Betriebs-Admin and staff — KAN-910, D-A-45 — while the API's `dealership_settings` row stays the boundary): one row
-  component, `components/settings/SettingRows.tsx`, which a topic screen embeds with `keys`. A setting's
+- **No generic screen: each setting is on exactly one** (D-A-48, KAN-910). `shared/settingScreens.ts` says which:
+  Erweitert › Grundwerte (O6, O7, O16, O18, O19 and the billing step, three areas) or the «Werkstatt» tab «Teile»
+  (P1 to P7). A new setting needs its row there (`architecture/setting-screens.test.ts`); a screen that only depends
+  on one shows it read-only through `components/administration/BaseValuesLine.tsx`. `/administration/settings/:area`
+  redirects to the area's screen, an unknown area to «Erweitert».
+- **The rows** (`components/settings/SettingRows.tsx`, given their `keys`; the API's `dealership_settings` row is the boundary). A setting's
   optional explanation, `settings.keys.<key>.hint`, is the info icon beside its name (P7; KAN-1294). «Not set» is a slate badge (never empty, zero, «off» or the empty-field
   italic; ADR-220, Anto 2026-11-25), with what it acts as or refuses; a location without its own
   value shows the Betrieb's, readable, with a «vom Betrieb» badge; a stale value is removed by its

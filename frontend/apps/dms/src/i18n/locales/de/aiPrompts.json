@@ -1,5 +1,4 @@
 {
-  "title": "KI-Texte",
   "subtitle": "Welcher KI-Anbieter Ihres Betriebs Texte vorschlägt und mit welchen Anweisungen. Sie verbinden Ihren eigenen Anbieter unter Integrationen; die Kosten rechnet er mit Ihnen ab.",
   "loadError": "Die KI-Einstellungen konnten nicht geladen werden.",
   "saveError": "Der Prompt konnte nicht gespeichert werden.",

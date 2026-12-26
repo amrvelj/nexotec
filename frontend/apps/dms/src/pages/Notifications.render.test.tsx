@@ -97,7 +97,7 @@ describe('the inbox (KAN-216)', () => {
       titleKey: 'notifications.events.integrationExpiring.title',
       bodyKey: 'notifications.events.integrationExpiring.body',
       params: { days: 14, provider: 'AutoScout24' },
-      link: '/administration/integrations',
+      link: '/administration/advanced/integrations',
     })
     renderInbox([
       { method: 'GET', match: /\/me\/notifications$/, handler: () => ({ items: [regressed, expiring], nextCursor: null }) },

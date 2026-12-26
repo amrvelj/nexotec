@@ -14,10 +14,10 @@ import { SetupChecklistPage } from './SetupChecklistPage'
 
 const ITEMS = ['branding', 'vat_and_rounding', 'bank_account', 'number_ranges', 'location_opening_hours', 'users']
 const LINKS: Record<string, string> = {
-  branding: '/administration/branding',
-  vat_and_rounding: '/administration/business/company',
-  bank_account: '/administration/business/company',
-  number_ranges: '/administration/number-ranges',
+  branding: '/administration/advanced/branding',
+  vat_and_rounding: '/administration/advanced/company-data',
+  bank_account: '/administration/advanced/company-data',
+  number_ranges: '/administration/advanced/number-ranges',
   location_opening_hours: '/administration/business/locations',
   users: '/administration/business/users',
 }
@@ -81,12 +81,12 @@ afterEach(() => {
 describe('SetupChecklistPage (KAN-214)', () => {
   it('lists every item with its state and a link to the screen that completes it', async () => {
     install(checklist({}, ['bank_account', 'number_ranges']))
-    renderWithProviders(<SetupChecklistPage />, { route: '/administration/setup' })
+    renderWithProviders(<SetupChecklistPage />, { route: '/administration/advanced/setup' })
 
     const table = await screen.findByRole('table', { name: i18n.t('setup.itemsTitle') })
     const bank = within(table).getByRole('row', { name: (n) => n.startsWith(i18n.t('setup.items.bank_account.title')) })
     expect(within(bank).getByText(i18n.t('setup.missing'))).toBeInTheDocument()
-    expect(within(bank).getByRole('link', { name: i18n.t('setup.open') })).toHaveAttribute('href', '/administration/business/company')
+    expect(within(bank).getByRole('link', { name: i18n.t('setup.open') })).toHaveAttribute('href', '/administration/advanced/company-data')
     const branding = within(table).getByRole('row', { name: (n) => n.startsWith(i18n.t('setup.items.branding.title')) })
     expect(within(branding).getByText(i18n.t('setup.complete'))).toBeInTheDocument()
     expect(screen.getByText(i18n.t('setup.pendingNotice'))).toBeInTheDocument()
@@ -101,7 +101,7 @@ describe('SetupChecklistPage (KAN-214)', () => {
       { method: 'POST', match: /\/legal-acceptances$/, handler: () => status(201, { id: 'acc' }) },
       { method: 'POST', match: /\/activation$/, handler: () => ({ dealershipId: 'dealership-1', status: 'active', activatedAt: '2026-11-14T10:00:00Z', version: 8 }) },
     ])
-    renderWithProviders(<SetupChecklistPage />, { route: '/administration/setup' })
+    renderWithProviders(<SetupChecklistPage />, { route: '/administration/advanced/setup' })
 
     await user.click(await screen.findByRole('button', { name: i18n.t('setup.activate.button') }))
     const dialog = await screen.findByRole('dialog', { name: i18n.t('setup.activate.title') })
@@ -145,7 +145,7 @@ describe('SetupChecklistPage (KAN-214)', () => {
           status(409, { error: { code: 'conflict', message: 'x', details: { reason: 'setup_checklist_incomplete', missing: ['users'] } } }),
       },
     ])
-    renderWithProviders(<SetupChecklistPage />, { route: '/administration/setup' })
+    renderWithProviders(<SetupChecklistPage />, { route: '/administration/advanced/setup' })
     await user.click(await screen.findByRole('button', { name: i18n.t('setup.activate.button') }))
     const dialog = await screen.findByRole('dialog', { name: i18n.t('setup.activate.title') })
     for (const box of await within(dialog).findAllByRole('checkbox')) await user.click(box)
@@ -155,7 +155,7 @@ describe('SetupChecklistPage (KAN-214)', () => {
 
   it('production waits for the final texts: activation is not offered on a draft', async () => {
     install(checklist({ legalDocumentsFinal: false }))
-    renderWithProviders(<SetupChecklistPage />, { route: '/administration/setup' })
+    renderWithProviders(<SetupChecklistPage />, { route: '/administration/advanced/setup' })
     expect(await screen.findByText(i18n.t('setup.legal.notFinal'))).toBeInTheDocument()
     expect(screen.getByRole('button', { name: i18n.t('setup.activate.button') })).toBeDisabled()
   })
@@ -179,7 +179,7 @@ describe('SetupChecklistPage (KAN-214)', () => {
         ['location_opening_hours'],
       ),
     )
-    renderWithProviders(<SetupChecklistPage />, { route: '/administration/setup' })
+    renderWithProviders(<SetupChecklistPage />, { route: '/administration/advanced/setup' })
     expect(await screen.findByText(i18n.t('setup.blocks.marketplace_publishing'))).toBeInTheDocument()
     expect(screen.getByText(i18n.t('setup.activeNotice'))).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: i18n.t('setup.activate.button') })).not.toBeInTheDocument()
@@ -204,7 +204,7 @@ describe('SetupChecklistPage (KAN-214)', () => {
         codes,
       ),
     )
-    renderWithProviders(<SetupChecklistPage />, { route: '/administration/setup' })
+    renderWithProviders(<SetupChecklistPage />, { route: '/administration/advanced/setup' })
     const table = await screen.findByRole('table', { name: i18n.t('setup.itemsTitle') })
     const row = (title: string) => within(table).getByRole('row', { name: (n) => n.startsWith(title) })
     expect(within(row('Stundenansätze netto oder inkl. MWST')).getByText(/^Legen Sie fest, ob Sie Ihre Stundenansätze netto/)).toBeInTheDocument()
@@ -231,7 +231,7 @@ describe('SetupChecklistPage (KAN-214)', () => {
         ['testarea.wait_minutes'],
       ),
     )
-    renderWithProviders(<SetupChecklistPage />, { route: '/administration/setup' })
+    renderWithProviders(<SetupChecklistPage />, { route: '/administration/advanced/setup' })
     const table = await screen.findByRole('table', { name: i18n.t('setup.itemsTitle') })
     const row = within(table).getByRole('row', { name: (n) => n.startsWith('Wartezeit') })
     // What completes it: the Betrieb's own value (ADR-216), never values at the locations alone.
@@ -253,7 +253,7 @@ describe('SetupChecklistPage (KAN-214)', () => {
 describe('SetupChecklistPage — reminders that can wait (KAN-1267)', () => {
   it('offers «Betrieb aktivieren» with logo and opening hours open, each marked «Kann warten» and listed', async () => {
     install(checklist({}, ['branding', 'location_opening_hours']))
-    renderWithProviders(<SetupChecklistPage />, { route: '/administration/setup' })
+    renderWithProviders(<SetupChecklistPage />, { route: '/administration/advanced/setup' })
 
     const table = await screen.findByRole('table', { name: i18n.t('setup.itemsTitle') })
     for (const code of ['branding', 'location_opening_hours']) {
@@ -268,7 +268,7 @@ describe('SetupChecklistPage — reminders that can wait (KAN-1267)', () => {
     expect(within(reminders).getByText(i18n.t('setup.items.branding.title'))).toBeInTheDocument()
     expect(within(reminders).getByText(i18n.t('setup.items.location_opening_hours.title'))).toBeInTheDocument()
     expect(within(reminders).getAllByRole('link', { name: i18n.t('setup.open') }).map((a) => a.getAttribute('href'))).toEqual([
-      '/administration/branding',
+      '/administration/advanced/branding',
       '/administration/business/locations',
     ])
     expect(screen.getByRole('button', { name: i18n.t('setup.activate.button') })).toBeEnabled()
@@ -277,7 +277,7 @@ describe('SetupChecklistPage — reminders that can wait (KAN-1267)', () => {
 
   it('holds activation back while an item a document needs is open, whatever can wait', async () => {
     install(checklist({}, ['branding', 'bank_account']))
-    renderWithProviders(<SetupChecklistPage />, { route: '/administration/setup' })
+    renderWithProviders(<SetupChecklistPage />, { route: '/administration/advanced/setup' })
 
     const table = await screen.findByRole('table', { name: i18n.t('setup.itemsTitle') })
     const bank = within(table).getByRole('row', { name: (n) => n.startsWith(i18n.t('setup.items.bank_account.title')) })
@@ -304,7 +304,7 @@ describe('SetupChecklistPage — reminders that can wait (KAN-1267)', () => {
         ['planning.grid_minutes'],
       ),
     )
-    renderWithProviders(<SetupChecklistPage />, { route: '/administration/setup' })
+    renderWithProviders(<SetupChecklistPage />, { route: '/administration/advanced/setup' })
     const table = await screen.findByRole('table', { name: i18n.t('setup.itemsTitle') })
     const row = within(table).getByRole('row', { name: (n) => n.startsWith(i18n.t('setup.settingItems.planning.grid_minutes.title')) })
     expect(within(row).getByText(i18n.t('setup.blocks.ownUse'))).toBeInTheDocument()
@@ -313,11 +313,11 @@ describe('SetupChecklistPage — reminders that can wait (KAN-1267)', () => {
 
   it('an active Betrieb lists its open reminders with their links', async () => {
     install(checklist({ status: 'active', legalAcceptance: { documents: [], dueBy: null, held: false } }, ['branding']))
-    renderWithProviders(<SetupChecklistPage />, { route: '/administration/setup' })
+    renderWithProviders(<SetupChecklistPage />, { route: '/administration/advanced/setup' })
 
     const reminders = await screen.findByRole('region', { name: i18n.t('setup.reminders.title') })
     expect(within(reminders).getByText(i18n.t('setup.items.branding.title'))).toBeInTheDocument()
-    expect(within(reminders).getByRole('link', { name: i18n.t('setup.open') })).toHaveAttribute('href', '/administration/branding')
+    expect(within(reminders).getByRole('link', { name: i18n.t('setup.open') })).toHaveAttribute('href', '/administration/advanced/branding')
     expect(screen.getByText(i18n.t('setup.activeNotice'))).toBeInTheDocument()
   })
 })

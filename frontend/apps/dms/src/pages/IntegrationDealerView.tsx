@@ -28,7 +28,7 @@ import { apiRefusalText } from '../utils/apiRefusal'
 
 /**
  * WP-6 PR-7; KAN-222 moved it under Dealer Administration
- * (`/administration/integrations`, A-RULE-0). The dealer self-service view:
+ * (since KAN-910 `/administration/advanced/integrations`, A-RULE-0). The dealer self-service view:
  * cards by category, one per provider — only the categories with an
  * available provider (Anto, 2026-11-14, Q2 A: the provider list is the
  * catalogue, so a category appears when its first provider ships). Each card

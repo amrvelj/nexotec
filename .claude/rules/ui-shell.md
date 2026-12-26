@@ -102,17 +102,8 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   phone-width screen (`shared/PhoneStart.tsx`, `(max-width: 767px)`) the start page opens `/workshop` for a session
   that may write `workshop_clock` in a Betrieb with Aftersales — by capability and width, never a role table; nothing
   else redirects, and no menu entry leads there.
-- **A Verwaltung menu is one layout route with link tabs** (ADR-266; Dealer Administration, revision 1.3;
-  KAN-963, KAN-910 PR-2): `shared/administrationMenus.ts` names the menus (five at most, FR-A-60), their
-  tabs and a tab's module, for the sidebar, its entitlement filter and the page.
-  `pages/administration/AdministrationMenuLayout.tsx` owns the one title, the subtitle and the breadcrumb
-  group › menu › tab; each tab is a page with its own address, shown through the kit's `LinkTabs` — a
-  `<nav>` of links, the open one `aria-current="page"`, never `role="tab"` (`DetailTabs` stays the bar
-  that switches a panel; one look, `detail/tabStyles`); one tab alone is a section heading, no bar.
-  A tab's page carries no page title and no `useSetBreadcrumb` (a page beneath a tab sets its own); every
-  Verwaltung screen reads the Betrieb from `shared/useAdministeredDealership`. One sidebar entry per menu,
-  no sub-entries, the group in its `accessibleName`; an address a screen had before redirects for good
-  (`MovedAddress`). `architecture/administration-menu-routes.test.ts` reads `App.tsx` for all of it.
+- **The screens of «Verwaltung»** — menus with link tabs, «Erweitert», their one title and breadcrumb, moved
+  addresses: `platform-admin-access.md`.
 - **A module area with several screens** (KAN-963, «Teile», decision 185) is a layout route too
   (`modules/parts/pages/PartsLayout.tsx`): the tab bar first, each tab's page carrying its own title
   (as T2 draws it), a tab appearing when its screen ships; an entity page (T3) sits outside the layout.

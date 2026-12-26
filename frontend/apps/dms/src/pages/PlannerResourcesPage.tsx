@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Alert, Skeleton, Stack, Text, Title } from '@mantine/core'
+import { Alert, Skeleton, Stack, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
@@ -13,6 +13,7 @@ import type {
   WorkplaceTypeList,
 } from '../api/types'
 import { useCanWrite } from '../auth/useCanWrite'
+import { PlannerBaseValuesLine } from '../components/administration/BaseValuesLine'
 import {
   ConfirmDialog,
   ListEntryDialog,
@@ -25,13 +26,9 @@ import { PlannerListSection } from '../components/plannerResources/PlannerListSe
 import { ResourcesSection } from '../components/plannerResources/ResourcesSection'
 import { RefusalAlert } from '../components/plannerResources/RefusalAlert'
 import { entryName, useRefusal } from '../components/plannerResources/refusal'
-import { SettingRows } from '../components/settings/SettingRows'
 import { useSettingArea } from '../components/settings/useSettings'
 import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 import { apiRefusalText } from '../utils/apiRefusal'
-
-const GRID_MINUTES = 'planning.grid_minutes'
-const SLOT_MINUTES = 'planning.slot_minutes'
 
 const plannerKey = (dealershipId: string) => ['planner-resources', dealershipId]
 
@@ -45,8 +42,8 @@ const LIST_PATHS: Record<PlannerList, string> = {
  * Dealer Administration › Planner resources (KAN-808, S7 of Aftersales slice 1;
  * A-RULE-0: the planner's master data is configured here, nowhere else). The
  * planner's two settings — O6, the grid, and O7, the length of a drop-off or
- * pick-up slot — shown by the shared `SettingRows`, the same rows as the
- * generic `/administration/settings/planning` (KAN-805 criterion 6); then the
+ * pick-up slot — are Grundwerte: one read-only line here, changed on Erweitert
+ * › Grundwerte only (KAN-910 criterion 27, D-A-48); then the
  * three lists (workplace types, technician types, qualifications), and the
  * resources: people and workplaces per location, with their type,
  * qualifications and a person's working week.
@@ -96,7 +93,7 @@ export function PlannerResourcesPage() {
     queryFn: () => api.get<LocationList>(`${base}/locations`),
     enabled,
   })
-  // The settings area's shared query (KAN-805): SettingRows below writes and refreshes it.
+  // The same query the Grundwerte line reads: a failed read is said once, above.
   const settings = useSettingArea(dealershipId, 'planning')
 
   const { refusal, refuse, clear, reloadLabel } = useRefusal()
@@ -177,20 +174,7 @@ export function PlannerResourcesPage() {
         </Text>
       )}
 
-      {settings.data && (
-        <Stack gap="xs" component="section" aria-label={t('plannerResources.settings.title')}>
-          <Title order={4}>{t('plannerResources.settings.title')}</Title>
-          {/* KAN-805 criterion 6: the same rows as the generic settings screen
-              (/administration/settings/planning) — the same value, history and
-              per-location column, the grid's and the slot's rules hinted (KAN-808). */}
-          <SettingRows
-            dealershipId={dealershipId}
-            data={settings.data}
-            keys={[GRID_MINUTES, SLOT_MINUTES]}
-            onReload={() => void settings.refetch()}
-          />
-        </Stack>
-      )}
+      <PlannerBaseValuesLine dealershipId={dealershipId} />
 
       {(['workplaceTypes', 'technicianTypes', 'qualifications'] as const).map((list) => {
         const entries = lists[list]

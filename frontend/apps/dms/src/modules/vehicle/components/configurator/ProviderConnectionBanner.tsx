@@ -4,10 +4,10 @@ import { Plug } from 'lucide-react'
 import { Trans, useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { useMayAdministerBetrieb } from '../../../../auth/administrationAccess'
+import { advancedSectionPath } from '../../../../shared/administrationMenus'
 
-/** Dealer Administration › Integrationen (A-RULE-0) — spelled here, as
- * `ListingTextSuggestion` does, so the configurator's chunk does not pull in the page. */
-const INTEGRATIONS_PATH = '/administration/integrations'
+/** Verwaltung › Erweitert › Integrationen (A-RULE-0). */
+const INTEGRATIONS_PATH = advancedSectionPath({ id: 'integrations' })
 
 /** The `<integrations>` tag of the banner's text (never `<link>`: an HTML void tag, which
  * `Trans` would leave empty): it hands this the translated word as children. */

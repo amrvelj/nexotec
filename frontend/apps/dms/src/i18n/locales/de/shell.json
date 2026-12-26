@@ -32,7 +32,6 @@
     "numberRanges": "Nummernkreise",
     "onboarding": "Betrieb aufnehmen",
     "contactGroups": "Kontaktgruppen",
-    "settings": "Einstellungen",
     "dataExport": "Datenexport",
     "offboarding": "Betrieb beenden",
     "providers": "Anbieter",
@@ -46,7 +45,11 @@
     "platformUsers": "Plattform-Benutzer",
     "workshop": "Werkstatt",
     "addressAndContact": "Adresse und Kontakt",
-    "administrationMenu": "Verwaltung: {{menu}}"
+    "administrationMenu": "Verwaltung: {{menu}}",
+    "advanced": "Erweitert",
+    "companyData": "Firmendaten",
+    "security": "Sicherheit",
+    "baseValues": "Grundwerte"
   },
   "menuSubtitles": {
     "business": "Was sich im Alltag ändert: Adresse und Kontakt, Standorte, Benutzer und ihre Leserechte, Kontaktgruppen und Standardtexte.",

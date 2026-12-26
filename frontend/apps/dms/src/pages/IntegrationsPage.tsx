@@ -3,11 +3,12 @@ import { Stack, Title } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { useSetBreadcrumb } from '@nexotec/ui-kit'
 import { useAuth } from '../auth/AuthContext'
+import { advancedSectionPath } from '../shared/administrationMenus'
 import { IntegrationDealerView } from './IntegrationDealerView'
 import { IntegrationPlatformView } from './IntegrationPlatformView'
 
-/** The dealer's integrations are a section of Dealer Administration (KAN-222, A-RULE-0, FR-A-19). */
-export const ADMINISTRATION_INTEGRATIONS_PATH = '/administration/integrations'
+/** The dealer's integrations are a section of «Erweitert» (KAN-222, A-RULE-0, FR-A-19; KAN-910). */
+export const ADMINISTRATION_INTEGRATIONS_PATH = advancedSectionPath({ id: 'integrations' })
 /** Platform staff's view of every connection, unchanged in function (KAN-222). */
 export const PLATFORM_PROVIDERS_PATH = '/platform/providers'
 
@@ -17,7 +18,7 @@ function useIsPlatformAdmin(): boolean {
 }
 
 /**
- * `/administration/integrations` — Dealer Administration › Integrationen:
+ * `/administration/advanced/integrations` — Verwaltung › Erweitert › Integrationen:
  * the Betrieb's connections as cards by category. Manager-only at the API
  * (`integration_connections`, A-RULE-7); the entry is in Verwaltung, the
  * Betriebs-Admin's and platform staff's (KAN-910, D-A-45).
@@ -26,15 +27,8 @@ function useIsPlatformAdmin(): boolean {
  * platform view.
  */
 export function AdministrationIntegrationsPage() {
-  const { t } = useTranslation()
-  useSetBreadcrumb([t('shell.nav.administration'), t('integrationsList.title')])
   if (useIsPlatformAdmin()) return <Navigate to={PLATFORM_PROVIDERS_PATH} replace />
-  return (
-    <Stack gap="md">
-      <Title order={2}>{t('integrationsList.title')}</Title>
-      <IntegrationDealerView />
-    </Stack>
-  )
+  return <IntegrationDealerView />
 }
 
 /**

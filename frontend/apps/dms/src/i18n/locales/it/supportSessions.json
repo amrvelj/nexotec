@@ -6,7 +6,6 @@
     "endError": "Non è stato possibile terminare la sessione di supporto. Riprovi."
   },
   "log": {
-    "title": "Sessioni di supporto",
     "intro": "Ogni sessione in cui collaboratori di Nexotec hanno lavorato nell'account di una persona di questa azienda – in corso o terminata. Inizio e fine figurano anche nel registro delle modifiche dell'azienda.",
     "platformTitle": "Sessioni di supporto di tutte le aziende",
     "views": {
