@@ -120,6 +120,7 @@ const REASON_KEYS: Record<string, string> = {
       'mail_provider_platform_only',
       'mailbox_already_connected',
       'mailbox_not_in_tenant',
+      'no_business_mailbox_connected',
       'no_mailbox_connected',
       'no_recipient',
       'not_a_business_account',
