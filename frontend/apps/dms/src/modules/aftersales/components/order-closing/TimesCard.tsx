@@ -146,11 +146,18 @@ function TimeRow({
                 {label}
               </Button>
             ))}
-            {time.chosen && (
-              <Button size="xs" variant="subtle" disabled={submitting} loading={busy === `${time.positionId}:reopen`} onClick={onReopen}>
-                {t('serviceOrderClosing.times.reopen')}
-              </Button>
-            )}
+            {/* Its place is kept while nothing is chosen: the pills never move under the press that chooses
+                (`e2e-layout/closingTimes.layout.ts`). */}
+            <Button
+              size="xs"
+              variant="subtle"
+              disabled={submitting}
+              loading={busy === `${time.positionId}:reopen`}
+              style={time.chosen ? undefined : { visibility: 'hidden' }}
+              onClick={onReopen}
+            >
+              {t('serviceOrderClosing.times.reopen')}
+            </Button>
           </Group>
         ) : (
           <Text size="sm">{options.find((option) => option.choice === chosen)?.label ?? t('serviceOrderBilling.time.notChosen')}</Text>

@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend } from '../../../test/fakeBackend'
-import type { ServiceOrderRead, StayRead } from '../../../api/types'
+import type { OrderPlanningRead, ServiceOrderRead, StayRead } from '../../../api/types'
 import { ServiceOrderDetailPage } from './ServiceOrderDetailPage'
 import { HISTORY, ORDER_ID, order, plannedOnTwoPeople, planning } from '../test/serviceOrderFixtures'
 
@@ -105,8 +105,44 @@ describe('the order page\'s sections (KAN-1266)', () => {
 
     expect(await section('overview')).toHaveTextContent('Rechnung an Reto Wyss · VIN fehlt')
     expect(await section('work')).toHaveTextContent('0 von 1 Arbeit erledigt · Kontrolle nicht bestanden')
-    expect(await section('planning')).toHaveTextContent('Noch keine Arbeit eingeplant')
+    expect(await section('planning')).toHaveTextContent('Keine Arbeit eingeplant')
     expect(await section('reception')).toHaveTextContent('Das Fahrzeug ist noch nicht da')
+  })
+
+  // «Noch keine Arbeit eingeplant» stood beside the ticked step «Eingeplant» once the work was done
+  // before its time: that gives its booking back to the planner.
+  it.each([
+    ['of a group', (row: OrderPlanningRead): OrderPlanningRead => row],
+    ['of a group deleted since', (row: OrderPlanningRead): OrderPlanningRead => ({ ...row, jobs: [], detachedBookings: row.jobs[0].bookings })],
+  ])('«Planung» once the booked work %s was given back: none any more, never «not yet»', async (_whose, as) => {
+    const plan = plannedOnTwoPeople()
+    const [job] = plan.jobs
+    const released = as({ ...plan, jobs: [{ ...job, bookings: job.bookings.map((booking) => ({ ...booking, status: 'released' as const })) }] })
+    install(order({ stay: HERE, workshopStatus: 'work_done', qualityCheckRefusal: 'service_order_check_not_needed', planning: released }))
+    renderPage()
+
+    expect(await section('planning')).toHaveTextContent('Keine Arbeit mehr eingeplant')
+    const step = within(await screen.findByRole('list', { name: t('serviceOrderPage.progress.label') })).getByText('Eingeplant').closest('li')
+    expect(step).toHaveAttribute('data-step-state', 'done')
+  })
+
+  it('counts the started work of a group deleted since, which the planner keeps', async () => {
+    const plan = plannedOnTwoPeople()
+    install(order({ stay: HERE, workshopStatus: 'in_work', planning: { ...plan, jobs: [], detachedBookings: plan.jobs[0].bookings } }))
+    renderPage()
+    expect(await section('planning')).toHaveTextContent('1 Planeintrag')
+  })
+
+  it('a cancelled order whose car never came: none was received, folded and open, never «not yet»', async () => {
+    const user = userEvent.setup()
+    install(order({ state: 'cancelled', workshopStatus: null }))
+    renderPage()
+
+    const reception = await section('reception')
+    expect(reception).toHaveTextContent('Kein Fahrzeug angenommen')
+    await user.click((await fold('reception')) as HTMLElement)
+    expect(within(reception).getByText('Es wurde kein Fahrzeug angenommen.')).toBeVisible()
+    expect(reception).not.toHaveTextContent('noch nicht da')
   })
 
   it('«Planung» offers «Einplanen» per group as today, outlined (criterion 4)', async () => {

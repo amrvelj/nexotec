@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { isValidIsoDay } from "../datagrid/filterPredicate";
 
@@ -32,6 +32,8 @@ interface Draft {
   /** The value the text was typed over: another value from outside replaces the text. */
   over: string;
   refused: boolean;
+  /** Refused by a mouse press beside the field: its sentence waits until the button is let go. */
+  waits?: boolean;
 }
 
 export interface TypedEntryOptions {
@@ -49,6 +51,9 @@ export interface TypedEntryOptions {
  * What the date and the time field share (KAN-1045): the text is the user's until Enter or leaving
  * the field; then it is read. A value goes to the caller once, while typing when the caller asks for
  * it (`onReadable`); a text that cannot be read stays where it is, refused, and nothing goes out.
+ * The press on a form's button that leaves the field refuses the text too: the sentence, a new line
+ * above that button, comes once the press is over, or it moves the button and the browser sends no
+ * click (`e2e-layout/bookWorkFirstClick.layout.ts`).
  */
 export function useTypedEntry({ value, onChange, read, show, invalid, onReadable }: TypedEntryOptions) {
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -59,6 +64,33 @@ export function useTypedEntry({ value, onChange, read, show, invalid, onReadable
     setDraft(next);
   };
   const shown = draft !== null && draft.over === value ? draft : null;
+
+  const pressed = useRef(false);
+  const typing = shown !== null;
+  useEffect(() => {
+    if (!typing) return;
+    let after: number | undefined;
+    const press = (event: MouseEvent) => {
+      pressed.current = event.button === 0;
+    };
+    const release = () => {
+      // The click follows the release in the same task, so the sentence comes after it.
+      after = window.setTimeout(() => {
+        pressed.current = false;
+        if (latest.current?.waits) update({ ...latest.current, waits: false });
+      });
+    };
+    // A press that becomes a drag ends without a `mouseup`.
+    const ends = ["mouseup", "dragend"] as const;
+    window.addEventListener("mousedown", press, true);
+    for (const end of ends) window.addEventListener(end, release, true);
+    return () => {
+      window.clearTimeout(after);
+      pressed.current = false;
+      window.removeEventListener("mousedown", press, true);
+      for (const end of ends) window.removeEventListener(end, release, true);
+    };
+  }, [typing]);
 
   const type = (text: string) => {
     const readable = onReadable ? read(text) : null;
@@ -72,7 +104,8 @@ export function useTypedEntry({ value, onChange, read, show, invalid, onReadable
     if (typed === null || typed.over !== value) return true;
     const next = read(typed.text);
     if (next === null) {
-      update({ ...typed, refused: true });
+      // Refused before: its sentence stands already and stays, also under this press.
+      if (!typed.refused) update({ ...typed, refused: true, waits: pressed.current });
       return false;
     }
     update(null);
@@ -120,7 +153,7 @@ export function useTypedEntry({ value, onChange, read, show, invalid, onReadable
      * look for. */
     field: (error: ReactNode) => ({
       value: shown?.text ?? show(value),
-      error: refused ? <span role="alert">{invalid}</span> : error,
+      error: refused && !shown?.waits ? <span role="alert">{invalid}</span> : error,
       "data-refused-entry": refused || undefined,
       "data-open-entry": (shown !== null && read(shown.text) !== value) || undefined,
     }),

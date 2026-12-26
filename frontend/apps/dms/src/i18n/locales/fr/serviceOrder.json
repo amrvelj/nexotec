@@ -255,6 +255,7 @@
   "reception": {
     "title": "Réception",
     "notHere": "Le véhicule n'est pas encore là.",
+    "notReceived": "Aucun véhicule n’a été réceptionné.",
     "received": "Réceptionné",
     "channel": {
       "desk": "au guichet"

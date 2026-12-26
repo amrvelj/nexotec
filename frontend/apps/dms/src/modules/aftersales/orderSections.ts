@@ -50,17 +50,22 @@ export function sectionState(t: Translate, order: ServiceOrderRead, section: Ord
       )
     case 'planning': {
       const { planning } = order
-      const count = planning.jobs.reduce((n, job) => n + job.bookings.filter((booking) => booking.status === 'booked').length, 0)
+      // Every booking the section shows. Work done before its time, a decline or a cancellation gives
+      // one back: such work was planned, as the progress line's ticked «Eingeplant» says.
+      const bookings = [...planning.jobs.flatMap((job) => job.bookings), ...(planning.detachedBookings ?? [])]
+      const count = bookings.filter((booking) => booking.status === 'booked').length
       return line(
         planning.noShow ? t('serviceOrder.noShow.badge') : null,
-        count === 0 ? t('serviceOrderPage.sections.notPlanned') : t('serviceOrderPage.sections.planned', { count }),
+        count > 0
+          ? t('serviceOrderPage.sections.planned', { count })
+          : t(bookings.length > 0 ? 'serviceOrderPage.sections.plannedNoMore' : 'serviceOrderPage.sections.notPlanned'),
         order.dropOffAt ? t('serviceOrderPage.sections.dropOff', { when: clockDateTime(order.dropOffAt) }) : null,
         planning.replanCount > 0 ? t('serviceOrder.planning.replan') : null,
       )
     }
     case 'reception': {
       const { stay } = order
-      if (!stay) return t('serviceOrderPage.sections.notHere')
+      if (!stay) return t(order.state === 'cancelled' ? 'serviceOrderPage.sections.notReceived' : 'serviceOrderPage.sections.notHere')
       return stay.departedAt
         ? t('serviceOrderPage.sections.left', { when: clockDateTime(stay.departedAt) })
         : t('serviceOrderPage.sections.here', { when: clockDateTime(stay.arrivedAt) })

@@ -81,10 +81,10 @@ export function VinCorrectionDialog({
     const reasonProblem = reason.trim() === '' ? t('serviceOrder.vinCorrection.reasonMissing') : null
     setVinError(vinProblem)
     setReasonError(reasonProblem)
+    setError(null)
     if (vinProblem || reasonProblem || newVin === null) return
     if (orders.following === null || orders.shown === null) return // the list is not there yet: nothing is sent unseen
     setSubmitting(true)
-    setError(null)
     try {
       const path = `/service-orders/${order.id}/vin-correction`
       const body: VinCorrectionCreate = {
@@ -149,6 +149,8 @@ export function VinCorrectionDialog({
           onChange={(e) => {
             setVin(e.currentTarget.value)
             setVinError(null)
+            // The server's refusal was about the VIN that stood here.
+            setError(null)
           }}
           maxLength={40}
           required

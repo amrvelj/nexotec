@@ -368,6 +368,51 @@ describe("a refused entry is never sent as the old value or as empty", () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
+  // The browser sends a click only where the press and the release meet the same button: the sentence
+  // is a new line above it (`e2e-layout/bookWorkFirstClick.layout.ts` shows it in a real browser).
+  it("FormDialog: the sentence waits while the button is pressed, and comes with the focus once it is let go", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    wrap(
+      <FormDialog opened onClose={() => {}} title="Commande" onSubmit={onSubmit} submitLabel="Enregistrer" cancelLabel="Annuler">
+        <Field start="2026-01-01" />
+      </FormDialog>,
+    );
+    const save = screen.getByRole("button", { name: "Enregistrer" });
+    await user.clear(input());
+    await user.type(input(), "31.02.2026");
+    await user.pointer({ keys: "[MouseLeft>]", target: save });
+    expect(input()).not.toHaveFocus();
+    expect(input()).toHaveAttribute("data-refused-entry");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await user.pointer({ keys: "[/MouseLeft]", target: save });
+    expect(await screen.findByRole("alert")).toHaveTextContent(labels.invalid);
+    expect(input()).toHaveFocus();
+
+    // It stands now: the next press takes it away as little as it moves the button.
+    await user.pointer({ keys: "[MouseLeft>]", target: save });
+    expect(input()).not.toHaveFocus();
+    expect(screen.getByRole("alert")).toHaveTextContent(labels.invalid);
+    await user.pointer({ keys: "[/MouseLeft]", target: save });
+    expect(input()).toHaveFocus();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("a press that becomes a drag still brings the sentence; the keyboard brings it at once", async () => {
+    const user = userEvent.setup();
+    wrap(<><Field /><button type="button">Texte</button></>);
+    await user.type(input(), "31.02.2026");
+    await user.pointer({ keys: "[MouseLeft>]", target: screen.getByRole("button", { name: "Texte" }) });
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.dragEnd(screen.getByRole("button", { name: "Texte" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(labels.invalid);
+
+    await user.type(input(), "0");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await user.tab();
+    expect(screen.getByRole("alert")).toHaveTextContent(labels.invalid);
+  });
+
   it("FormDialog: a refused date in a section folded since is unfolded again", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
