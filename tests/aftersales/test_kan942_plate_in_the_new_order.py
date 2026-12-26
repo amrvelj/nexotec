@@ -20,7 +20,7 @@ from app.vehicle.consumers import handle_order_plate_answered_message
 from app.vehicle.models.configuration import VehicleConfiguration
 from app.vehicle.models.plate import PlateSource, VehiclePlate
 from app.vehicle.models.vehicle_mdm import VehicleMdm
-from app.vehicle.services.plate import swiss_today
+from app.vehicle.services.plate import end_plate, swiss_today
 from tests.aftersales.service_order_support import (
     create_order,
     headers,
@@ -319,6 +319,66 @@ def test_a_plate_that_became_free_between_the_answer_and_the_save_still_goes_to_
     assert (plate.is_interchangeable, plate.plate_group_id) == (False, None)
     assert order["vehicleLabel"] == (f"{PLATE} · {vin}" if ended else vin)
     assert db_session.get(VehiclePlate, held.id).valid_to == today - ended * A_DAY
+
+
+def _end(db_session, betrieb, row: VehiclePlate, day: dt.date) -> None:
+    """«Beenden» on the other car, as the screen does it: the assignment's version rises."""
+
+    end_plate(
+        db_session, row=row, valid_to=day, expected_version=row.version, actor_id=None, tenant_id=betrieb.id
+    )
+    db_session.commit()
+
+
+@pytest.mark.parametrize("answer", ["move", "wechselschild"])
+@pytest.mark.parametrize("ended", [2, 1])
+def test_a_plate_ended_on_the_other_car_before_the_fact_arrives_is_the_new_cars_alone(
+    client, db_session, betrieb, contact, held, ended, answer
+):
+    """The order is saved and the other car's assignment ends before the worker applies the answer:
+    nothing left to end or to join, so the plate is the new car's, not a dead letter."""
+
+    vehicle_id = make_vehicle(db_session)
+    body = {"plateMoveFrom": [_ref(held)]} if answer == "move" else {"plateWechselschildWith": _ref(held)}
+    _ok(create_order(client, betrieb, contact.id, vehicle_id, **body), 201)
+    last_day = swiss_today() - ended * A_DAY
+    _end(db_session, betrieb, held, last_day)
+
+    assert _deliver(db_session) == 1
+
+    [plate] = _plates_of(db_session, vehicle_id)
+    assert (plate.plate, plate.valid_from, plate.valid_to) == (PLATE, swiss_today(), None)
+    assert (plate.is_interchangeable, plate.plate_group_id) == (False, None)
+    assert db_session.get(VehiclePlate, held.id).valid_to == last_day
+
+
+@pytest.mark.parametrize("answer", ["move", "wechselschild"])
+@pytest.mark.parametrize("late", [0, 1], ids=["the_same_day", "a_day_later"])
+def test_an_answer_holds_for_the_orders_day_when_the_other_car_loses_the_plate_that_day(
+    client, db_session, betrieb, contact, held, late, answer
+):
+    """The other car still carries the plate on the order's day, its last: both answers do what they
+    say, also when the worker applies them a day later."""
+
+    vehicle_id = make_vehicle(db_session)
+    body = {"plateMoveFrom": [_ref(held)]} if answer == "move" else {"plateWechselschildWith": _ref(held)}
+    _ok(create_order(client, betrieb, contact.id, vehicle_id, **body), 201)
+    day = swiss_today() - late * A_DAY
+    message = db_session.scalar(select(OutboxMessage).where(OutboxMessage.event_type == EVENT))
+    message.payload = {**message.payload, "orderDate": day.isoformat()}
+    _end(db_session, betrieb, held, day)
+
+    assert _deliver(db_session) == 1
+
+    [plate] = _plates_of(db_session, vehicle_id)
+    other = db_session.get(VehiclePlate, held.id)
+    assert (plate.plate, plate.valid_from, plate.valid_to) == (PLATE, day, None)
+    if answer == "move":
+        assert (other.valid_to, plate.plate_group_id) == (day - A_DAY, None)
+    else:
+        assert other.valid_to == day
+        assert plate.plate_group_id is not None
+        assert plate.plate_group_id == other.plate_group_id
 
 
 def test_a_wechselschild_before_the_vin_with_a_plate_that_ended_meanwhile_is_the_new_cars_alone(

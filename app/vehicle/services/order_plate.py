@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from sqlalchemy import select
@@ -82,13 +83,15 @@ class OrderPlate:
     plate: str | None = None
 
 
-def _asked_about(db: Session, *, group_id: uuid.UUID, typed: str | None) -> list[VehiclePlate]:
+def _asked_about(
+    db: Session, *, group_id: uuid.UUID, typed: str | None, day: dt.date | None = None
+) -> list[VehiclePlate]:
     spelled = typed_kontrollschild(typed)
     if spelled is None:
         return []
     canton, plate = spelled
-    today = swiss_today()
-    rows = resolve_plate(db, group_id=group_id, plate=plate, canton=canton)
+    today = day or swiss_today()
+    rows = resolve_plate(db, group_id=group_id, plate=plate, canton=canton, as_of=today)
     return sorted((row for row in rows if not leaves_on(row, today)), key=lambda row: (row.valid_from, row.id))
 
 
@@ -142,6 +145,25 @@ def _answered_ids(answer: PlateAnswer) -> list[uuid.UUID]:
     return [ref.plate_id for ref in (*answer.move_from, *joined)]
 
 
+def _alone_when_free(answer: PlateAnswer, *, carried: bool) -> PlateAnswer:
+    """A pair needs the other car: when its assignment ended meanwhile, the plate is this car's alone."""
+
+    if carried or answer.move_from or answer.wechselschild_with is None:
+        return answer
+    return PlateAnswer(move_from=(answer.wechselschild_with,))
+
+
+def _at_its_version(answer: PlateAnswer, rows: Sequence[VehiclePlate]) -> PlateAnswer:
+    """The same answer about the same assignments, each at the version it has now."""
+
+    now = {row.id: PlateVersionRef(row.id, row.version) for row in rows}
+    joined = answer.wechselschild_with
+    return PlateAnswer(
+        move_from=tuple(now.get(ref.plate_id, ref) for ref in answer.move_from),
+        wechselschild_with=now.get(joined.plate_id, joined) if joined is not None else None,
+    )
+
+
 def check_order_plate(
     db: Session,
     *,
@@ -168,9 +190,7 @@ def check_order_plate(
     else:
         return OrderPlate(answer=answer)
     carried = bool(_asked_about(db, group_id=group_id, typed=typed))
-    if not carried and not answer.move_from and answer.wechselschild_with is not None:
-        # A pair needs the other car, and its assignment ended meanwhile: the plate is this car's alone.
-        answer = PlateAnswer(move_from=(answer.wechselschild_with,))
+    answer = _alone_when_free(answer, carried=carried)
     starts = check_workshop_plate(
         db, vehicle_id=vehicle_id, group_id=group_id, typed=typed, answer=answer, shared_with_id=shared_with_id
     )
@@ -204,6 +224,15 @@ def apply_order_plate_answer(
     if not rows:
         return
     if vehicle_id is not None:
+        # Read again under the plate's lock: the other car's assignment may have changed or ended since the
+        # order was saved, which was when the version the desk saw was checked.
+        lock_plate(db, group_id=group_id, plate=rows[0].plate, canton=rows[0].canton)
+        for row in rows:
+            db.refresh(row)
+        answer = _alone_when_free(
+            _at_its_version(answer, rows),
+            carried=bool(_asked_about(db, group_id=group_id, typed=rows[0].plate, day=day)),
+        )
         record_workshop_plate(
             db,
             vehicle_id=vehicle_id,
