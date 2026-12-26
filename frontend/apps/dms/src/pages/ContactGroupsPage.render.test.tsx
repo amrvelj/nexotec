@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../i18n'
 import { renderWithProviders } from '../test/renderWithProviders'
@@ -107,10 +107,59 @@ describe('ContactGroupsPage (KAN-466)', () => {
 
     fleet.focus()
     answers.forEach((answer) => answer())
-    await waitFor(() => expect(fleet).toBeChecked())
-    await waitFor(() => expect(within(row('Privat')).getByRole('switch')).not.toBeChecked())
+    await waitFor(() => expect(fleet).not.toHaveAttribute('aria-busy'))
+    await waitFor(() => expect(within(row('Privat')).getByRole('switch')).not.toHaveAttribute('aria-busy'))
+    expect(fleet).toBeChecked()
+    expect(within(row('Privat')).getByRole('switch')).not.toBeChecked()
     expect(fleet).toBeEnabled()
     expect(fleet).toHaveFocus()
+  })
+
+  // On a slow network a pressed switch showed nothing until the answer came.
+  it('shows the wished state while the save is out, also when the list is read again meanwhile, and falls back on a refusal', async () => {
+    const user = userEvent.setup()
+    let answer = () => {}
+    let stored = false
+    let refuse = false
+    install([
+      { method: 'GET', match: /\/contact-groups$/, handler: () => ({ items: GROUPS.map((group) => (group.valueCode === 'fleet' ? { ...group, enabled: stored } : group)) }) },
+      {
+        method: 'PUT',
+        match: /\/contact-groups\/fleet$/,
+        handler: async (req: FakeRequest) => {
+          const { enabled } = req.body as { enabled: boolean }
+          if (!refuse) stored = enabled
+          await new Promise<void>((resolve) => { answer = resolve })
+          return refuse ? status(500, { error: { code: 'internal_error', message: 'x' } }) : contactGroup('fleet', 'Flotte', { enabled })
+        },
+      },
+    ])
+    const { queryClient } = renderWithProviders(<ContactGroupsPage />, { route: '/administration/business/contact-groups' })
+    await screen.findByRole('table', { name: i18n.t('contactGroups.title') })
+    const fleet = () => within(row('Flotte'))
+    const isOn = (on: boolean) => {
+      expect((fleet().getByRole('switch') as HTMLInputElement).checked).toBe(on)
+      expect(fleet().getByText(i18n.t(`contactGroups.status.${on ? 'on' : 'off'}`))).toBeInTheDocument()
+    }
+    isOn(false)
+    await user.click(fleet().getByRole('switch'))
+    isOn(true)
+    // The server has stored it, the answer is on its way: the list says «on» already.
+    await act(async () => {
+      await queryClient.refetchQueries()
+      await new Promise((resolve) => setTimeout(resolve, 0)) // the page hears of it a task later
+    })
+    isOn(true)
+    await act(async () => answer())
+    await waitFor(() => expect(fleet().getByRole('switch')).not.toHaveAttribute('aria-busy'))
+    isOn(true)
+
+    refuse = true
+    await user.click(fleet().getByRole('switch'))
+    isOn(false)
+    await act(async () => answer())
+    expect(await screen.findByText(i18n.t('contactGroups.saveError'))).toBeInTheDocument()
+    isOn(true)
   })
 
   it('says a refusal in the UI language', async () => {

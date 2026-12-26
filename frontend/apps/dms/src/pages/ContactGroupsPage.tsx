@@ -25,13 +25,14 @@ export function ContactGroupsPage() {
   const { query, items, label } = useContactGroups(dealershipId)
   const canWrite = useCanWrite('dealership_settings')
   const queryClient = useQueryClient()
-  // The groups whose save is out. Their switches are not disabled: a browser would take the focus off them.
-  const [saving, setSaving] = useState<readonly string[]>([])
+  // The groups whose save is out, each with the state asked for: the page shows that one until the answer, and a
+  // refusal falls back to the list's. Their switches are not disabled: a browser would take the focus off them.
+  const [saving, setSaving] = useState<Readonly<Record<string, boolean>>>({})
   const [error, setError] = useState<string | null>(null)
 
   const toggle = async (group: ContactGroupRead, enabled: boolean) => {
-    if (saving.includes(group.valueCode)) return
-    setSaving((codes) => [...codes, group.valueCode])
+    if (group.valueCode in saving) return
+    setSaving((asked) => ({ ...asked, [group.valueCode]: enabled }))
     setError(null)
     try {
       const updated = await api.put<ContactGroupRead>(
@@ -44,7 +45,7 @@ export function ContactGroupsPage() {
     } catch (err) {
       setError(apiRefusalText(t, err, 'contactGroups.saveError'))
     } finally {
-      setSaving((codes) => codes.filter((code) => code !== group.valueCode))
+      setSaving(({ [group.valueCode]: _answered, ...others }) => others)
     }
   }
 
@@ -83,33 +84,36 @@ export function ContactGroupsPage() {
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
-              {items.map((group) => (
-                <Table.Tr key={group.valueCode}>
-                  <Table.Td>{label(group.valueCode)}</Table.Td>
-                  <Table.Td>
-                    {!group.active ? (
-                      <Badge tone="slate">{t('contactGroups.status.inactive')}</Badge>
-                    ) : group.enabled ? (
-                      <Badge tone="success" dot>
-                        {t('contactGroups.status.on')}
-                      </Badge>
-                    ) : (
-                      <Badge tone="slate" dot>
-                        {t('contactGroups.status.off')}
-                      </Badge>
-                    )}
-                  </Table.Td>
-                  <Table.Td>
-                    <Switch
-                      checked={group.enabled}
-                      disabled={!canWrite || (!group.active && !group.enabled)}
-                      aria-busy={saving.includes(group.valueCode) || undefined}
-                      onChange={(event) => void toggle(group, event.currentTarget.checked)}
-                      aria-label={t('contactGroups.switchLabel', { group: label(group.valueCode) })}
-                    />
-                  </Table.Td>
-                </Table.Tr>
-              ))}
+              {items.map((group) => {
+                const enabled = saving[group.valueCode] ?? group.enabled
+                return (
+                  <Table.Tr key={group.valueCode}>
+                    <Table.Td>{label(group.valueCode)}</Table.Td>
+                    <Table.Td>
+                      {!group.active ? (
+                        <Badge tone="slate">{t('contactGroups.status.inactive')}</Badge>
+                      ) : enabled ? (
+                        <Badge tone="success" dot>
+                          {t('contactGroups.status.on')}
+                        </Badge>
+                      ) : (
+                        <Badge tone="slate" dot>
+                          {t('contactGroups.status.off')}
+                        </Badge>
+                      )}
+                    </Table.Td>
+                    <Table.Td>
+                      <Switch
+                        checked={enabled}
+                        disabled={!canWrite || (!group.active && !group.enabled)}
+                        aria-busy={group.valueCode in saving || undefined}
+                        onChange={(event) => void toggle(group, event.currentTarget.checked)}
+                        aria-label={t('contactGroups.switchLabel', { group: label(group.valueCode) })}
+                      />
+                    </Table.Td>
+                  </Table.Tr>
+                )
+              })}
             </Table.Tbody>
           </Table>
         </Paper>
