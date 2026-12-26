@@ -8,7 +8,8 @@ import { api, ApiError } from '../../../../api/client'
 import type { ConfigurationRead, ContactPage, ContactRead } from '../../../../api/types'
 import { ContactCreateDialog } from '../../../contact'
 import { needsSupplierRole, sellerRolesForType, supplierLabel, supplierVatPrefill } from './supplierContact'
-import { todayLocalIsoDate } from '../../../../utils/format'
+import { formatKilometres, todayLocalIsoDate } from '../../../../utils/format'
+import { MAX_MILEAGE_KM } from '../../../../shared/mileage'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { normalisedVin, normalisedVinOrChassisNumber, vinRefusalKey } from '../../../../utils/vin'
 import { priceReference } from '../../pricePlausibility'
@@ -19,6 +20,8 @@ import { useDiscardQuestion } from '../../../../shared/useDiscardQuestion'
 import { purchasePriceLabelKey } from './purchasePriceLabel'
 import { PurchaseConfigurationPart, type PurchaseConfigurationOrigin } from './PurchaseConfigurationPart'
 import { purchaseConfigurationChanges } from './purchaseConfigurationChanges'
+import { PurchaseTechnicalPart } from './PurchaseTechnicalPart'
+import { usePurchaseTechnical, type PurchaseTechnicalFacts } from './usePurchaseTechnical'
 
 /** A ChfInput's value as a number, or '' while it holds none. Mantine hands
  * some values over as text (KAN-920: «0» came as a string and read as empty). */
@@ -28,7 +31,20 @@ function asAmount(value: string | number): number | '' {
   return value.trim() === '' || Number.isNaN(parsed) ? '' : parsed
 }
 
+/** What «Einkauf buchen» sends (`RecordPurchaseRequest`). */
+export type PurchaseBooking = PurchaseTechnicalFacts & {
+  supplierContactId: string
+  supplierIsVatRegistered: boolean
+  purchasePrice: string
+  purchaseDate: string
+  purchaseInvoiceRef?: string
+  vin?: string
+  additionalCosts?: string
+}
+
 interface CarPurchaseInPlaceProps {
+  /** The car: «Technische Angaben» reads the km known of it before (PR 12b). */
+  stockItemId: string
   /** Leaves the purchase: after a booking, or by «Abbrechen» (asked first when something was typed). */
   onClose: () => void
   /** Inside an overlay layer (the car page opened from a deal): the layer's close, so its ✕ and Escape ask
@@ -76,15 +92,7 @@ interface CarPurchaseInPlaceProps {
    * price is its «Eintauschpreis». */
   used?: boolean
   tradeIn?: boolean
-  onSubmit: (data: {
-    supplierContactId: string
-    supplierIsVatRegistered: boolean
-    purchasePrice: string
-    purchaseDate: string
-    purchaseInvoiceRef?: string
-    vin?: string
-    additionalCosts?: string
-  }) => Promise<void>
+  onSubmit: (data: PurchaseBooking) => Promise<void>
 }
 
 /**
@@ -92,8 +100,8 @@ interface CarPurchaseInPlaceProps {
  * the car's own page, no longer a dialog — the page shows it in place of its open points and tabs.
  * Three parts as tiles (the kit's `ProcessParts`): «Konfiguration» (`PurchaseConfigurationPart`, PR 11:
  * the configuration read-only with «Konfiguration ändern», the VIN, «Konfiguration stimmt»; rulings y, z,
- * aa), «Technische Angaben», shown but not usable yet («kommt bald», PR 12), and «Einkauf» with today's
- * fields. Its act sits in the kit's process bar: «Abbrechen» at
+ * aa), «Technische Angaben» (`PurchaseTechnicalPart`, PR 12b: the km, the Typenschein-Nr., the keys, the
+ * tyres and the take-over condition; rulings bb, cc, ee, ii, jj), and «Einkauf» with today's fields. Its act sits in the kit's process bar: «Abbrechen» at
  * the left (asks «Eingaben verwerfen?» when something was typed, ADR-401; «Später weitermachen»
  * once drafts exist, PR 13), what is still open in words, «Einkauf buchen» at the right. The price
  * field says the board's words (`purchasePriceLabel.ts`).
@@ -161,6 +169,7 @@ interface CarPurchaseInPlaceProps {
  * `landed_cost` line with the purchase (Anto, Q2; ADR-254).
  */
 export function CarPurchaseInPlace({
+  stockItemId,
   onClose,
   closeOverlay,
   opener = null,
@@ -246,6 +255,10 @@ export function CarPurchaseInPlace({
   const configurationVin = configuration?.vin ?? null
 
   const knownVin = configurationVin ?? (requiresVin ? tradeInVin : null)
+  const technical = usePurchaseTechnical({ stockItemId, configuration })
+  // Ruling ee: the Typenschein-Nr. is saved to the configuration, which only a role that may change the
+  // configuration, on a car no contract freezes, may do; else the part shows it read-only.
+  const typeApprovalEditable = onEditConfiguration != null && editConfigurationDisabledReason == null
 
   useEffect(() => {
     if (knownVin) setVin(knownVin)
@@ -296,6 +309,7 @@ export function CarPurchaseInPlace({
           ? t('stockDetail.purchase.invalid.vin')
           : undefined,
     configuration: configurationId != null && !confirmed ? t('stockDetail.purchase.inPlace.configuration.missing') : undefined,
+    ...technical.problems,
     supplier: supplier == null ? t('stockDetail.purchase.missing.supplier') : undefined,
     purchasePrice:
       purchasePrice === ''
@@ -313,22 +327,26 @@ export function CarPurchaseInPlace({
   const open = [
     p.vin === undefined ? null : !vin.trim() ? 'vin' : 'vinInvalid',
     p.configuration === undefined ? null : 'configuration',
+    ...technical.open,
     p.supplier === undefined ? null : 'supplier',
     p.purchasePrice === undefined ? null : purchasePrice === '' ? 'purchasePrice' : 'purchasePriceInvalid',
     p.additionalCosts === undefined ? null : 'additionalCosts',
     p.purchaseDate === undefined ? null : 'purchaseDate',
   ].filter((word): word is string => word !== null)
-  const openWords = open.map((word) => t(`stockDetail.purchase.inPlace.open.${word}`)).join(', ')
+  const openWords = open
+    .map((word) => t(`stockDetail.purchase.inPlace.open.${word}`, { limit: formatKilometres(MAX_MILEAGE_KM) }))
+    .join(', ')
   const goToFirstOpen = () => {
     missing.guard()
-    // «gültige VIN» is the VIN field, «Einkaufspreis als Betrag über null» the price field.
-    const field = open[0]?.replace(/Invalid$/, '')
+    // «gültige VIN» is the VIN field, «Einkaufspreis als Betrag über null» the price field, «Kilometerstand
+    // nur in Ziffern» the km.
+    const field = open[0]?.replace(/(Invalid|TooHigh)$/, '')
     const target = document.querySelector<HTMLElement>(`[data-purchase-field="${field}"]`)
     target?.scrollIntoView?.({ block: 'center' })
     ;(target?.querySelector<HTMLElement>('input, button') ?? target)?.focus()
   }
   // A tile: to its part, without saying anything is missing.
-  const goToPart = (id: 'configuration' | 'purchase') => () => {
+  const goToPart = (id: 'configuration' | 'technical' | 'purchase') => () => {
     const part = document.querySelector<HTMLElement>(`[data-purchase-part="${id}"]`)
     part?.scrollIntoView?.({ block: 'start' })
     part?.focus()
@@ -362,6 +380,7 @@ export function CarPurchaseInPlace({
     purchaseInvoiceRef.trim() !== '' ||
     purchaseDate !== today ||
     confirmedOn != null ||
+    technical.typed ||
     (requiresVin && vin.trim() !== (knownVin ?? ''))
   const discard = useDiscardQuestion(typed, closeOverlay)
 
@@ -405,7 +424,27 @@ export function CarPurchaseInPlace({
     }
     if (!contact) return
     try {
+      // Ruling ee: a typed or changed Typenschein-Nr. goes to the configuration first (Vehicle's write;
+      // rule 12: never in the booking). The save moves the configuration's version: a «Konfiguration
+      // stimmt» pressed on it is kept, for the same configuration and VIN.
+      const saved = await technical.saveTypeApproval()
+      if (saved != null && confirmed) setConfirmedOn(`${saved.id}:${saved.version}:${spelled(vin) ?? ''}`)
+    } catch (err) {
+      // Someone saved the configuration meanwhile (or this save's answer was lost): it is read again, so the
+      // retry sends its version. Its new version takes «Konfiguration stimmt» back (ruling aa); the
+      // Typenschein-Nr. typed stays, to be saved with the next press.
+      if (err instanceof ApiError && err.status === 409) {
+        void configurationQuery.refetch()
+        setError(t('stockDetail.purchase.technical.typeApprovalStale'))
+      } else {
+        setError(apiRefusalText(t, err, 'stockDetail.purchase.technical.typeApprovalFailed'))
+      }
+      setSubmitting(false)
+      return
+    }
+    try {
       await onSubmit({
+        ...technical.facts(),
         supplierContactId: contact.id,
         supplierIsVatRegistered,
         // A decimal string, never a JSON number: a number passes through a float (KAN-827).
@@ -449,11 +488,12 @@ export function CarPurchaseInPlace({
     }
   }
 
-  // The three parts of the board as tiles; «Technische Angaben» is not built yet (ruling x).
+  // The three parts of the board as tiles.
   const CONFIGURATION_PART = ['vin', 'vinInvalid', 'configuration']
+  const TECHNICAL_PART: string[] = ['odometerKm', 'odometerKmInvalid', 'odometerKmTooHigh', 'keyCount']
   const configurationDone = !open.some((word) => CONFIGURATION_PART.includes(word))
-  const purchaseDone = !open.some((word) => !CONFIGURATION_PART.includes(word))
-  const later = t('stockDetail.purchase.inPlace.part.later')
+  const technicalDone = !open.some((word) => TECHNICAL_PART.includes(word))
+  const purchaseDone = !open.some((word) => !CONFIGURATION_PART.includes(word) && !TECHNICAL_PART.includes(word))
   const stateLabel = (done: boolean) => t(done ? 'stockDetail.purchase.inPlace.part.done' : 'stockDetail.purchase.inPlace.part.open')
   const parts: ProcessPart[] = [
     {
@@ -477,7 +517,14 @@ export function CarPurchaseInPlace({
             : t('stockDetail.purchase.inPlace.part.configurationConfirmed'),
       onSelect: goToPart('configuration'),
     },
-    { id: 'technical', label: t('stockDetail.purchase.inPlace.part.technical'), state: 'later', stateLabel: later, detail: later },
+    {
+      id: 'technical',
+      label: t('stockDetail.purchase.inPlace.part.technical'),
+      state: technicalDone ? 'done' : 'open',
+      stateLabel: stateLabel(technicalDone),
+      detail: technical.detail,
+      onSelect: goToPart('technical'),
+    },
     {
       id: 'purchase',
       label: t('stockDetail.purchase.inPlace.part.purchase'),
@@ -524,6 +571,13 @@ export function CarPurchaseInPlace({
         onChange={configuration && onEditConfiguration ? () => onEditConfiguration(configuration) : undefined}
         changeDisabledReason={editConfigurationDisabledReason}
         onAttach={onAttachConfiguration}
+      />
+      <PurchaseTechnicalPart
+        technical={technical}
+        hasConfiguration={configurationId != null}
+        typeApprovalEditable={typeApprovalEditable}
+        kmToday={used && !tradeIn}
+        errors={{ odometerKm: missing.error('odometerKm'), keyCount: missing.error('keyCount') }}
       />
       <Paper withBorder radius="lg" p="lg" data-purchase-part="purchase" tabIndex={-1} role="group" aria-label={t('stockDetail.purchase.inPlace.part.purchase')}>
             <Stack gap="md">

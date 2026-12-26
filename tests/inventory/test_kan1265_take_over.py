@@ -1,8 +1,8 @@
 """KAN-1265 PR 12a: «Technische Angaben» — what the purchase records of the car's take-over (Anto,
 25.12.2026, rulings bb–dd). Over HTTP, on Postgres.
 
-- The booking takes `odometerKm`, `keyCount`, `tyres` and `takeOverCondition` (optional until the
-  part on screen ships, PR 12b). The km becomes the car's (and so the record's reading, through
+- The booking takes `odometerKm`, `keyCount`, `tyres` and `takeOverCondition`; the km and the keys are
+  required since PR 12b (ruling bb). The km becomes the car's (and so the record's reading, through
   `vin_assigned`), and a changed km is `commercial_changed` (ADR-115).
 - A km below the one known before — the trade-in's valuation's, else the one recorded of the car (its
   km, else its configuration's), on every car (ruling hh) — is booked and marked, never refused: the read's `odometerBelowEarlier` (while the km stays below) and its own
@@ -20,6 +20,8 @@ from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import pytest
+from pydantic import ValidationError
 from sqlalchemy import select
 
 from app.core.audit import list_audit_events
@@ -35,7 +37,7 @@ from app.valuation.models.valuation import ValuationSource
 from app.valuation.public import valuation_mileage
 from app.valuation.schemas.valuation import ValuationCreate
 from app.valuation.services.valuation import create_valuation
-from tests.inventory.test_kan1265_history import _buy, _garage, _headers, _history, _in_session, _storno
+from tests.inventory.test_kan1265_history import _garage, _headers, _history, _in_session, _storno
 from tests.stock_support import supplier_contact
 from tests.token_support import dealer_group_of
 from tests.vin_support import unique_vin
@@ -62,15 +64,21 @@ def _read(client, headers, item_id) -> dict:
     return response.json()
 
 
+_LEFT_OUT = object()
+
+
 def _book(client, engine, headers, betrieb: str, item_id, **take_over):
     contact_id = _in_session(engine, lambda s: supplier_contact(s, tenant_id=uuid.UUID(betrieb), name="Peter Graf"))
     body = {
         "supplierContactId": str(contact_id),
+        "odometerKm": 42_000,
+        "keyCount": 2,
         "supplierIsVatRegistered": False,
         "purchasePrice": "20000.00",
         "purchaseDate": "2026-12-20",
         **take_over,
     }
+    body = {key: value for key, value in body.items() if value is not _LEFT_OUT}
     version = _read(client, headers, item_id)["version"]
     return client.post(
         f"/v1/inventory/stock-items/{item_id}/purchase", json=body, headers={**headers, "If-Match": str(version)}
@@ -131,15 +139,33 @@ def test_the_booking_records_the_take_over_and_the_km_becomes_the_cars(client, e
     assert changed["changedFields"] == ["odometerKm"]
 
 
-def test_a_booking_that_leaves_the_km_out_keeps_the_cars_and_publishes_no_change(client, engine):
+@pytest.mark.parametrize("left_out", ["odometerKm", "keyCount"])
+def test_a_booking_without_the_km_or_the_keys_is_refused_and_writes_nothing(client, engine, left_out):
+    """Ruling bb (KAN-1265 PR 12b): the take-over km and the number of keys are needed to book, on every car."""
+
+    betrieb = _garage(client, engine)
+    headers = _headers(engine, betrieb)
+    item_id = _car(engine, betrieb, odometer_km=30_000)
+    version = _read(client, headers, item_id)["version"]
+
+    response = _book(client, engine, headers, betrieb, item_id, **{left_out: _LEFT_OUT})
+
+    assert response.status_code == 422, response.text
+    assert [e["loc"][-1] for e in response.json()["error"]["details"]["errors"]] == [left_out]
+    after = _read(client, headers, item_id)
+    assert (after["version"], after["lifecycleStatus"], after["odometerKm"]) == (version, "pipeline", 30_000)
+    assert _events(engine, item_id, "inventory.stock_item.commercial_changed") == []
+
+
+def test_a_booking_at_the_cars_own_km_publishes_no_change(client, engine):
     betrieb = _garage(client, engine)
     headers = _headers(engine, betrieb)
     item_id = _car(engine, betrieb, odometer_km=30_000)
 
-    response = _book(client, engine, headers, betrieb, item_id)
+    response = _book(client, engine, headers, betrieb, item_id, odometerKm=30_000)
 
     assert response.status_code == 200, response.text
-    assert (response.json()["odometerKm"], response.json()["keyCount"]) == (30_000, None)
+    assert response.json()["odometerBelowEarlier"] is None
     assert _events(engine, item_id, "inventory.stock_item.commercial_changed") == []
 
 
@@ -199,6 +225,44 @@ def test_a_trade_ins_valuation_km_is_the_one_compared(client, engine):
     assert _in_session(engine, lambda s: valuation_mileage(s, tenant_id=uuid.uuid4(), valuation_id=valuation_id)) is None
 
 
+def _earlier(client, headers, item_id):
+    return client.get(f"/v1/inventory/stock-items/{item_id}/earlier-odometer", headers=headers)
+
+
+def test_the_purchase_reads_the_km_the_booking_compares_with(client, engine):
+    """PR 12b (rulings ii, jj): the form's hint and amber line read the booking's own comparison, never a guess."""
+
+    betrieb = _garage(client, engine)
+    headers = _headers(engine, betrieb)
+    unknown, recorded, valued = _car(engine, betrieb), _car(engine, betrieb, odometer_km=30_000), _car(
+        engine, betrieb, odometer_km=30_000
+    )
+
+    def with_valuation(session):
+        valuation = create_valuation(
+            session,
+            tenant_id=uuid.UUID(betrieb),
+            group_id=dealer_group_of(betrieb),
+            data=ValuationCreate(
+                vin=unique_vin(), vehicle_make="Škoda", vehicle_model="Kodiaq", mileage=45_000,
+                source=ValuationSource.MANUAL, final_offer=Decimal("18000.00"),
+            ),
+            actor_id=uuid.uuid4(),
+        )
+        session.get(StockItem, valued).valuation_ref_id = valuation.id
+        session.commit()
+
+    _in_session(engine, with_valuation)
+
+    assert _earlier(client, headers, unknown).json() == {"km": None, "source": None}
+    assert _earlier(client, headers, recorded).json() == {"km": 30_000, "source": "recorded"}
+    assert _earlier(client, headers, valued).json() == {"km": 45_000, "source": "valuation"}
+    # Another Betrieb's car is not found (rule 7), and an unknown id neither.
+    other = _headers(engine, _garage(client, engine))
+    assert _earlier(client, other, recorded).status_code == 404
+    assert _earlier(client, headers, uuid.uuid4()).status_code == 404
+
+
 def test_keys_tyres_and_the_condition_change_later_each_audited(client, engine):
     betrieb = _garage(client, engine)
     headers = _headers(engine, betrieb)
@@ -253,15 +317,27 @@ def test_the_storno_clears_the_take_over_and_keeps_the_km(client, engine):
     )
 
 
-def test_the_services_booking_without_the_take_over_still_books(client, engine):
-    """The booking's callers that send none of the new fields (the consumers' tests, scripts) book as before."""
+def test_the_purchase_request_needs_the_km_and_the_keys():
+    """The service's own callers (the consumers' tests, the sample script) send them too: no default stands in."""
 
-    betrieb = _garage(client, engine)
-    item_id = _car(engine, betrieb, odometer_km=12_000)
-    _buy(engine, item_id, actor_id=uuid.uuid4())
-    item = _in_session(engine, lambda s: s.get(StockItem, item_id))
-    assert (item.odometer_km, item.key_count, item.odometer_earlier_km) == (12_000, None, None)
-    assert item.purchase_date == dt.date(2026, 11, 2)
+    body = {"supplierContactId": str(uuid.uuid4()), "supplierIsVatRegistered": False,
+            "purchasePrice": "1.00", "purchaseDate": "2026-12-20"}
+    with pytest.raises(ValidationError) as refused:
+        RecordPurchaseRequest.model_validate(body)
+    assert sorted(e["loc"][-1] for e in refused.value.errors()) == ["keyCount", "odometerKm"]
+    assert RecordPurchaseRequest.model_validate({**body, "odometerKm": 0, "keyCount": 0}).key_count == 0
+
+
+def test_the_km_takes_the_spas_one_mileage_bound():
+    """0 to 9'999'999 km, the bound the shared mileage field says («Höchstens …», `MAX_MILEAGE_KM`), so the field and
+    the booking never disagree (ADR-432, addendum (10)); the keys 0 to 20."""
+
+    body = {"supplierContactId": str(uuid.uuid4()), "supplierIsVatRegistered": False,
+            "purchasePrice": "1.00", "purchaseDate": "2026-12-20", "keyCount": 2}
+    assert RecordPurchaseRequest.model_validate({**body, "odometerKm": 9_999_999}).odometer_km == 9_999_999
+    for refused in ({"odometerKm": 10_000_000}, {"odometerKm": -1}, {"odometerKm": 0, "keyCount": 21}):
+        with pytest.raises(ValidationError):
+            RecordPurchaseRequest.model_validate({**body, **refused})
 
 
 def test_the_website_follows_the_booked_km(db_session):
@@ -279,7 +355,7 @@ def test_the_website_follows_the_booked_km(db_session):
         item=item,
         data=RecordPurchaseRequest(
             supplier_contact_id=contact, supplier_is_vat_registered=False, purchase_price=Decimal("15000.00"),
-            purchase_date=dt.date(2026, 12, 20), odometer_km=(before or 0) + 1_000,
+            purchase_date=dt.date(2026, 12, 20), odometer_km=(before or 0) + 1_000, key_count=2,
         ),
         actor_id=uuid.uuid4(),
     )

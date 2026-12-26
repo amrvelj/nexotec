@@ -121,6 +121,8 @@ def _buy(db, item, price: str = "21500.00", *, vat: bool = False, additional: st
                 db, tenant_id=item.tenant_id, name="Auto Grossist AG" if vat else "Hans Muster",
                 business=vat, vat_registered=vat,
             ),
+            odometer_km=42_000,
+            key_count=2,
             supplier_is_vat_registered=vat, purchase_price=Decimal(price), purchase_date=dt.date(2026, 12, 7),
             additional_costs=Decimal(additional) if additional else None,
         ),

@@ -75,6 +75,8 @@ def _headers(dealership: Dealership, roles: frozenset[AccessRole] = _ROLES) -> d
 _PURCHASE = {
     "supplierContactId": "00000000-0000-7000-8000-000000000926",
     "supplierIsVatRegistered": True,
+    "odometerKm": 42_000,
+    "keyCount": 2,
     "purchasePrice": "18000.00",
     "purchaseDate": "2026-10-01",
     "vin": "WVWZZZ1KZAW000926",
