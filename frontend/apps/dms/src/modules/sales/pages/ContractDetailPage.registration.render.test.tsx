@@ -83,8 +83,8 @@ function backend(start: SalesContractRegistrationRead, onPoint?: (req: FakeReque
     {
       method: 'PUT',
       match: POINT,
-      handler: (req) => {
-        const refused = onPoint?.(req)
+      handler: async (req) => {
+        const refused = await onPoint?.(req)
         if (refused) return refused
         const code = POINT.exec(req.pathname)![1] as Code
         const body = req.body as SalesContractRegistrationPointUpdate
@@ -350,6 +350,62 @@ describe('ContractDetailPage — the block «Einlösung» (KAN-1378)', () => {
     else expect(remark.queryByRole('alert')).toBeNull()
     expect(current.remark).toBe(refused ? null : 'Schilder im Tresor')
     expect(remark.getByRole('textbox')).toHaveValue('Schilder im Tresor')
+  })
+
+  // A tick and a choice stay in the seller's hands while they are saved: shown as pressed, never disabled.
+  it('sends a second press after the first, and shows the last one', async () => {
+    const user = userEvent.setup()
+    const waiting: (() => void)[] = []
+    const answerNext = async () => {
+      await waitFor(() => expect(waiting).toHaveLength(1))
+      waiting.shift()!()
+    }
+    const fake = backend(GARAGE, () => new Promise<void>((resolve) => waiting.push(resolve)))
+    renderPage()
+    const box = (await row('papers_in')).getByRole('checkbox')
+    await user.click(box)
+    expect(box).toBeChecked()
+    await user.click(box)
+    expect(box).not.toBeChecked()
+    await answerNext()
+    await answerNext()
+    await waitFor(() => expect(screen.getByTestId('registration-point-papers_in')).not.toHaveTextContent('Sara Seller'))
+    expect(box).not.toBeChecked()
+
+    const plates = await row('plates')
+    await user.click(plates.getByRole('radio', { name: 'Eigene des Käufers' }))
+    await user.click(plates.getByLabelText('Fahrzeugausweis des bisherigen Fahrzeugs erhalten'))
+    await user.click(plates.getByRole('checkbox', { name: 'Kontrollschilder' }))
+    for (let i = 0; i < 3; i += 1) await answerNext()
+    await waitFor(() => expect(plates.getByText('am 20.12.2026 von Sara Seller')).toBeInTheDocument())
+
+    expect(puts(fake)).toEqual([
+      ['papers_in', '0', { state: 'done' }],
+      ['papers_in', '1', { state: 'open' }],
+      ['plates', '0', { state: 'open', plateKind: 'own', previousDocumentReceived: false }],
+      ['plates', '1', { state: 'open', plateKind: 'own', previousDocumentReceived: true }],
+      ['plates', '2', { state: 'done', plateKind: 'own', previousDocumentReceived: true }],
+    ])
+    expect(screen.queryByText(/in der Zwischenzeit geändert/)).toBeNull()
+  })
+
+  it('says only what applies now: a refusal goes when the next press is held at the field', async () => {
+    const user = userEvent.setup()
+    const future = { reason: 'registration_day_future', code: 'new_registration_doc', date: '2099-01-01' }
+    const fake = backend(GARAGE, () => status(422, { error: { code: 'unprocessable_entity', message: 'english', details: future } }))
+    renderPage()
+    const doc = await row('new_registration_doc')
+    const day = doc.getByLabelText('Eingelöst am')
+    enterDate(day, '2099-01-01')
+    await user.click(doc.getByRole('checkbox'))
+    expect(await doc.findByRole('alert')).toHaveTextContent('Zukunft')
+    expect(day).toHaveValue('01.01.2099')
+
+    enterDate(day, '')
+    await user.click(doc.getByRole('checkbox'))
+    expect(await doc.findByText('Geben Sie das Datum ein.')).toBeInTheDocument()
+    expect(doc.queryByRole('alert')).toBeNull()
+    expect(puts(fake)).toHaveLength(1)
   })
 
   it('takes no point while the car has no vehicle record, and says why', async () => {

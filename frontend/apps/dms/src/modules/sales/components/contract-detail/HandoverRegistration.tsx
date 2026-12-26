@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Alert, Anchor, Button, Divider, Group, Loader, Radio, Stack, Text } from '@mantine/core'
 import { Plus } from 'lucide-react'
@@ -24,9 +24,17 @@ export function HandoverRegistration({ contractId, canWrite }: { contractId: str
   const { t } = useTranslation()
   const noteId = useId()
   const { query, edit, savePoint } = useContractRegistration(contractId)
-  const choice = useRegistrationSave()
+  const choice = useRegistrationSave<Mode>()
   const added = useRegistrationSave()
   const registration = query.data
+  // «MFK hinzufügen» goes with what it did: the focus goes on to the point it added.
+  const block = useRef<HTMLDivElement>(null)
+  const addsMfk = useRef(false)
+  const hasMfk = registration?.points.some((point) => point.code === 'mfk') ?? false
+  useEffect(() => {
+    if (hasMfk && addsMfk.current) block.current?.querySelector<HTMLElement>('[data-testid="registration-point-mfk"] input')?.focus()
+    addsMfk.current = false
+  }, [hasMfk])
 
   const title = (
     <Group gap="xs">
@@ -54,21 +62,21 @@ export function HandoverRegistration({ contractId, canWrite }: { contractId: str
 
   const { mode, points, vehicleKnown } = registration
   const change = (body: SalesContractRegistrationUpdate) => edit(registration.version ?? 0, body)
-  const canAddMfk = canWrite && vehicleKnown && mode === 'garage' && !points.some((point) => point.code === 'mfk')
+  const canAddMfk = canWrite && vehicleKnown && mode === 'garage' && !hasMfk
 
   return (
-    <Stack gap="md" mt="md" data-testid="handover-registration">
+    <Stack ref={block} gap="md" mt="md" data-testid="handover-registration">
       <Divider />
       {title}
       {canWrite ? (
         <Radio.Group
           label={t('contractDetail.registration.who')}
-          value={mode}
-          onChange={(value) => void choice.run(() => change({ mode: value as Mode }))}
+          value={choice.chosen ?? mode}
+          onChange={(value) => void choice.run(() => change({ mode: value as Mode }), value as Mode)}
         >
           <Group gap="md" mt={4}>
             {MODES.map((value) => (
-              <Radio key={value} value={value} label={t(`contractDetail.registration.mode.${value}`)} disabled={choice.saving} />
+              <Radio key={value} value={value} label={t(`contractDetail.registration.mode.${value}`)} />
             ))}
           </Group>
         </Radio.Group>
@@ -106,7 +114,13 @@ export function HandoverRegistration({ contractId, canWrite }: { contractId: str
                 size="xs"
                 leftSection={<Plus size={14} />}
                 loading={added.saving}
-                onClick={() => void added.run(() => savePoint('mfk', 0, { state: 'open' }))}
+                onClick={() =>
+                  void added
+                    .run(() => savePoint('mfk', 0, { state: 'open' }))
+                    .then((saved) => {
+                      addsMfk.current = saved
+                    })
+                }
               >
                 {t('contractDetail.registration.addMfk')}
               </Button>
@@ -131,6 +145,7 @@ function RegistrationKeeper({ registration, canWrite, onChange }: PartProps & { 
   const [picking, setPicking] = useState(false)
   const { saving, error, run, dismiss } = useRegistrationSave()
   const { keeperContactId, keeperLabel } = registration
+  const choose = useRef<HTMLButtonElement>(null)
   return (
     <Stack gap={4} data-testid="registration-keeper">
       <Text size="sm" fw={500}>
@@ -145,12 +160,21 @@ function RegistrationKeeper({ registration, canWrite, onChange }: PartProps & { 
           <Text c="dimmed">{t('contractDetail.registration.keeperIsBuyer')}</Text>
         )}
         {canWrite && (
-          <Button variant="default" size="xs" loading={saving} onClick={() => setPicking(true)}>
+          <Button ref={choose} variant="default" size="xs" onClick={() => setPicking(true)}>
             {t(keeperContactId ? 'contractDetail.registration.keeperChange' : 'contractDetail.registration.keeperChoose')}
           </Button>
         )}
         {canWrite && keeperContactId && (
-          <Button variant="subtle" size="xs" loading={saving} onClick={() => void run(() => onChange({ keeperContactId: null }))}>
+          <Button
+            variant="subtle"
+            size="xs"
+            loading={saving}
+            onClick={() => {
+              // This button goes with the keeper.
+              choose.current?.focus()
+              void run(() => onChange({ keeperContactId: null }))
+            }}
+          >
             {t('contractDetail.registration.keeperRemove')}
           </Button>
         )}
