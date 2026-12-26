@@ -179,7 +179,9 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
         api.patch<SalesContractRead>(`/sales/contracts/${id}`, patch, { 'If-Match': String(current.version) })
       )
     } catch (err) {
-      setEditError(editRefusalMessage(err))
+      // A deposit refused over itself is said beside its field (DealDepositFields), not up here.
+      const saidAtField = ('depositAmount' in patch || 'depositDueDate' in patch) && depositRefusalText(t, err) !== null
+      if (!saidAtField) setEditError(editRefusalMessage(err))
       void contractQuery.refetch()
       throw err
     }

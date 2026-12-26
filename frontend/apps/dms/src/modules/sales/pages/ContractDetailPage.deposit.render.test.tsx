@@ -282,25 +282,126 @@ describe('ContractDetailPage — the deposit of a pending contract (KAN-1376, H-
     ).toContain("5'000")
   })
 
-  it.each(['deposit_above_payable', 'deposit_due_date_past'])('says a refused edit (%s) and shows the saved figure again', async (reason) => {
-    installFakeBackend([
+  /** As the server judges a deposit: whole, whichever of the two figures was sent. */
+  function backendThatJudges(saved: Partial<SalesContractRead> = {}) {
+    let current = { ...PENDING, ...saved } as SalesContractRead
+    const backend = installFakeBackend([
       {
         method: 'PATCH',
         match: CONTRACT,
-        handler: () => refusal({ reason, depositAmount: '60000.00', payable: '52000.00', dueDate: '2020-01-15' }),
+        handler: (req) => {
+          const next = { ...current, ...(req.body as object), version: current.version + 1 } as SalesContractRead
+          next.payable = next.manualBasePrice ?? null
+          const { depositAmount, depositDueDate: dueDate, payable } = next
+          if (dueDate && !depositAmount) return refusal({ reason: 'deposit_due_date_without_amount' })
+          if (Number(depositAmount) > Number(payable)) return refusal({ reason: 'deposit_above_payable', depositAmount: depositAmount ?? null, payable })
+          if (dueDate && dueDate < '2026-12-01') return refusal({ reason: 'deposit_due_date_past', dueDate })
+          return (current = next)
+        },
       },
-      ...routes(() => PENDING),
+      ...routes(() => current),
     ])
+    return { saved: () => current, sent: () => backend.callsTo(CONTRACT, 'PATCH').map((call) => call.body) }
+  }
+  const TOO_HIGH = /^Die Anzahlung \(CHF\s60'000\.00\) ist höher als «Zu bezahlen» \(CHF\s52'000\.00\)/
+  const PAST = tr('apiRefusal.reasons.deposit_due_date_past', { date: '15.01.2020' })
+  /** The sentence stands at the field, not above the editors, where it was out of view. */
+  const saidAt = async (input: () => HTMLInputElement, said: string | RegExp) => {
+    await waitFor(() => expect(input()).toBeInvalid(), { timeout: 2000 })
+    const [error] = within(screen.getByTestId('contract-edit')).getAllByText(said)
+    expect(input().getAttribute('aria-describedby')?.split(' ')).toContain(error.id)
+    expect(within(screen.getByTestId('contract-edit')).getAllByText(said)).toHaveLength(1)
+    expect(screen.queryByText(/english/)).toBeNull()
+  }
+
+  it('says a refused amount at its field and keeps what was typed, until it is corrected', async () => {
+    const backend = backendThatJudges({ depositAmount: '3000.00' })
     renderPage()
     const deposit = await fields()
     fireEvent.change(amountIn(deposit), { target: { value: '60000' } })
-    const said =
-      reason === 'deposit_above_payable'
-        ? /Die Anzahlung \(CHF\s60'000\.00\) ist höher als «Zu bezahlen» \(CHF\s52'000\.00\)/
-        : /15\.01\.2020/
-    expect(await screen.findByText(said, {}, { timeout: 2000 })).toBeInTheDocument()
-    expect(screen.queryByText(/english/)).toBeNull()
-    await waitFor(() => expect(amountIn(deposit).value).toBe(''))
+    await saidAt(() => amountIn(deposit), TOO_HIGH)
+    expect(amountIn(deposit).value).toContain("60'000")
+    // Nothing is signed over it (ADR-063), and it is not sent again by itself.
+    expect(await confirmReason()).toMatch(TOO_HIGH)
+    expect(backend.sent()).toEqual([{ depositAmount: '60000' }])
+
+    fireEvent.change(amountIn(deposit), { target: { value: '6000' } })
+    expect(screen.queryByText(TOO_HIGH)).toBeNull()
+    await waitFor(() => expect(confirmButton()).toBeEnabled(), { timeout: 2000 })
+    expect(backend.sent()).toEqual([{ depositAmount: '60000' }, { depositAmount: '6000' }])
+  })
+
+  it('sends a refused amount again once the price it was above is corrected', async () => {
+    const backend = backendThatJudges()
+    renderPage()
+    const deposit = await fields()
+    fireEvent.change(amountIn(deposit), { target: { value: '60000' } })
+    await saidAt(() => amountIn(deposit), TOO_HIGH)
+
+    fireEvent.change(screen.getByRole('textbox', { name: tr('offerWorkspace.pricing.manualBasePrice') }), { target: { value: '70000' } })
+    await waitFor(() => expect(backend.saved().depositAmount).toBe('60000'), { timeout: 3000 })
+    await waitFor(() => expect(confirmButton()).toBeEnabled(), { timeout: 2000 })
+    expect(screen.queryByText(TOO_HIGH)).toBeNull()
+  })
+
+  it('says a refused due day at its field and keeps it; the amount entered with it is saved', async () => {
+    const backend = backendThatJudges()
+    renderPage()
+    const deposit = await fields()
+    fireEvent.change(amountIn(deposit), { target: { value: '3000' } })
+    enterDate(dueDayIn(deposit), '2020-01-15')
+    await saidAt(() => dueDayIn(deposit), PAST)
+    expect(dueDayIn(deposit)).toHaveValue('15.01.2020')
+    await waitFor(() => expect(backend.saved().depositAmount).toBe('3000'))
+    expect(await confirmReason()).toBe(PAST)
+
+    enterDate(dueDayIn(deposit), '2099-01-15')
+    await waitFor(() => expect(confirmButton()).toBeEnabled(), { timeout: 2000 })
+    expect(backend.saved()).toMatchObject({ depositAmount: '3000', depositDueDate: '2099-01-15' })
+    expect(screen.queryByText(PAST)).toBeNull()
+  })
+
+  it('keeps the due day entered with a refused amount, and sends it with the corrected one', async () => {
+    const backend = backendThatJudges()
+    renderPage()
+    const deposit = await fields()
+    fireEvent.change(amountIn(deposit), { target: { value: '60000' } })
+    enterDate(dueDayIn(deposit), '2099-01-15')
+    await saidAt(() => amountIn(deposit), TOO_HIGH)
+    expect(dueDayIn(deposit)).toHaveValue('15.01.2099')
+    expect(dueDayIn(deposit)).toBeValid()
+
+    fireEvent.change(amountIn(deposit), { target: { value: '6000' } })
+    await waitFor(() => expect(confirmButton()).toBeEnabled(), { timeout: 2000 })
+    expect(backend.sent().at(-1)).toEqual({ depositAmount: '6000', depositDueDate: '2099-01-15' })
+  })
+
+  it('an amount refused over the saved due day, passed since, stays typed until the day is new', async () => {
+    const backend = backendThatJudges({ depositAmount: '3000.00', depositDueDate: '2020-01-15' })
+    renderPage()
+    const deposit = await fields()
+    fireEvent.change(amountIn(deposit), { target: { value: '4000' } })
+    await saidAt(() => dueDayIn(deposit), PAST)
+    expect(amountIn(deposit).value).toContain("4'000")
+
+    enterDate(dueDayIn(deposit), '2099-01-15')
+    await waitFor(() => expect(confirmButton()).toBeEnabled(), { timeout: 2000 })
+    expect(backend.sent().at(-1)).toEqual({ depositAmount: '4000', depositDueDate: '2099-01-15' })
+    await waitFor(() => expect(amountIn(deposit).value).toContain("4'000"))
+  })
+
+  it('sends a due day that waited for a bad amount once the amount is the saved one again', async () => {
+    const backend = backendThatJudges({ depositAmount: '5000.00' })
+    renderPage()
+    const deposit = await fields()
+    await waitFor(() => expect(confirmButton()).toBeEnabled())
+    fireEvent.change(amountIn(deposit), { target: { value: '-5000' } })
+    enterDate(dueDayIn(deposit), '2099-01-15')
+    expect(backend.sent()).toEqual([])
+
+    fireEvent.change(amountIn(deposit), { target: { value: '5000' } })
+    await waitFor(() => expect(confirmButton()).toBeEnabled(), { timeout: 2000 })
+    expect(backend.sent()).toEqual([{ depositDueDate: '2099-01-15' }])
   })
 
   it('says a confirmation refused over the deposit', async () => {
