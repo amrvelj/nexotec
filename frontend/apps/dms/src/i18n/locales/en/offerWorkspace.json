@@ -118,7 +118,9 @@
     "error": "The change could not be saved.",
     "noPackagesCapability": "Shown as a flat list — package grouping is not available for this business.",
     "accessoryLabelMissing": "Enter a description.",
-    "accessoryPriceMissing": "Enter a price."
+    "accessoryPriceMissing": "Enter a price.",
+    "accessoryPriceNegative": "The price cannot be negative.",
+    "accessoryQuantityInvalid": "The quantity must be a whole number of at least 1."
   },
   "errors": {
     "saveRefused": {

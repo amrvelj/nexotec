@@ -62,9 +62,19 @@ export function OfferAccessoriesAndOptions<D extends SalesPricedDealRead>({
 
   const isUsed = deal.vehicleCondition === 'used'
   // KAN-873 — «Hinzufügen» without a label or a price says what is missing beside it and sends nothing.
+  // KAN-1620 — nor with a negative price or a quantity below 1: the server refuses both (422).
   const missingAccessory = useMissingFields({
     label: newLabel ? undefined : t('offerWorkspace.lineItems.accessoryLabelMissing'),
-    price: newPrice === '' ? t('offerWorkspace.lineItems.accessoryPriceMissing') : undefined,
+    price:
+      newPrice === ''
+        ? t('offerWorkspace.lineItems.accessoryPriceMissing')
+        : newPrice < 0
+          ? t('offerWorkspace.lineItems.accessoryPriceNegative')
+          : undefined,
+    quantity:
+      newQuantity !== '' && (newQuantity < 1 || !Number.isInteger(newQuantity))
+        ? t('offerWorkspace.lineItems.accessoryQuantityInvalid')
+        : undefined,
   })
 
   // WP-6 PR-5 — without the provider's `packages` capability, factory
@@ -172,7 +182,7 @@ export function OfferAccessoriesAndOptions<D extends SalesPricedDealRead>({
       code: newCode || newLabel.slice(0, 16).toUpperCase(),
       label: newLabel,
       unitPrice: String(newPrice),
-      quantity: Number(newQuantity || 1),
+      quantity: newQuantity === '' ? 1 : newQuantity,
       discountType: wantsDiscount ? 'amount' : null,
       discountValue: wantsDiscount ? String(newDiscount) : null,
       discountSuppressedReason: wantsDiscount && isUsed ? newReason || null : null,
@@ -260,6 +270,7 @@ export function OfferAccessoriesAndOptions<D extends SalesPricedDealRead>({
             label={t('offerWorkspace.lineItems.accessoryQuantity')}
             value={newQuantity}
             onChange={(v) => setNewQuantity(v === '' ? '' : Number(v))}
+            error={missingAccessory.error('quantity')}
             style={{ width: 80 }}
           />
           <ChfInput

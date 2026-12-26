@@ -118,7 +118,9 @@
     "error": "La modification n’a pas pu être enregistrée.",
     "noPackagesCapability": "Affichées en liste simple — le regroupement par forfaits n'est pas disponible pour cette entreprise.",
     "accessoryLabelMissing": "Saisissez une désignation.",
-    "accessoryPriceMissing": "Saisissez un prix."
+    "accessoryPriceMissing": "Saisissez un prix.",
+    "accessoryPriceNegative": "Le prix ne peut pas être négatif.",
+    "accessoryQuantityInvalid": "La quantité doit être un nombre entier d'au moins 1."
   },
   "errors": {
     "saveRefused": {

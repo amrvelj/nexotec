@@ -185,3 +185,36 @@ describe('OfferWorkspace — «Hinzufügen» says what the accessory still needs
     await waitFor(() => expect(backend.callsTo(/\/line-items$/, 'PUT')).toHaveLength(1))
   })
 })
+
+describe('OfferWorkspace — a negative price or a quantity below 1 is refused in the field (KAN-1620)', () => {
+  it('says why beside the field and sends nothing until both are fixed', async () => {
+    const user = userEvent.setup()
+    const backend = installBackend([
+      { method: 'PUT', match: /^\/sales\/offers\/o1\/line-items$/, handler: () => ({ items: [accessory('a1', 'Fussmatten', '120.00')] }) },
+    ])
+    renderWorkspace()
+
+    await user.type(await screen.findByLabelText(i18n.t('offerWorkspace.lineItems.accessoryLabel')), 'Fussmatten')
+    await user.type(screen.getByLabelText(i18n.t('offerWorkspace.lineItems.accessoryPrice')), '-5000')
+    const quantity = screen.getByLabelText(i18n.t('offerWorkspace.lineItems.accessoryQuantity'))
+    await user.clear(quantity)
+    await user.type(quantity, '0')
+    const add = screen.getByRole('button', { name: i18n.t('offerWorkspace.lineItems.add') })
+    await user.click(add)
+
+    expect(await screen.findByText(i18n.t('offerWorkspace.lineItems.accessoryPriceNegative'))).toBeInTheDocument()
+    expect(screen.getByText(i18n.t('offerWorkspace.lineItems.accessoryQuantityInvalid'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/line-items$/, 'PUT')).toHaveLength(0)
+
+    const price = screen.getByLabelText(i18n.t('offerWorkspace.lineItems.accessoryPrice'))
+    await user.clear(price)
+    await user.type(price, '120')
+    await user.clear(quantity)
+    await user.type(quantity, '2')
+    await user.click(add)
+    await waitFor(() => expect(backend.callsTo(/\/line-items$/, 'PUT')).toHaveLength(1))
+    expect((backend.callsTo(/\/line-items$/, 'PUT')[0].body as { accessories: unknown[] }).accessories).toEqual([
+      expect.objectContaining({ unitPrice: '120', quantity: 2 }),
+    ])
+  })
+})

@@ -118,7 +118,9 @@
     "error": "Änderung konnte nicht gespeichert werden.",
     "noPackagesCapability": "Als flache Liste angezeigt — die Paketgruppierung ist für diesen Betrieb nicht verfügbar.",
     "accessoryLabelMissing": "Geben Sie eine Bezeichnung ein.",
-    "accessoryPriceMissing": "Geben Sie einen Preis ein."
+    "accessoryPriceMissing": "Geben Sie einen Preis ein.",
+    "accessoryPriceNegative": "Der Preis darf nicht negativ sein.",
+    "accessoryQuantityInvalid": "Die Menge muss eine ganze Zahl ab 1 sein."
   },
   "errors": {
     "saveRefused": {

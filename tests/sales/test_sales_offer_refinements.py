@@ -447,3 +447,54 @@ def test_line_items_api_cross_tenant_get_is_404(client):
 
     response = client.get(f"/v1/sales/offers/{offer['id']}/line-items", headers=_bearer(other))
     assert response.status_code == 404, response.text
+
+
+# --- KAN-1620: an accessory line takes no negative price and no quantity below 1 ---
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        {"unitPrice": "-5000.00", "quantity": 1},
+        {"unitPrice": "150.00", "quantity": 0},
+        {"unitPrice": "150.00", "quantity": -1},
+    ],
+    ids=["negative-price", "zero-quantity", "negative-quantity"],
+)
+def test_an_offer_accessory_with_a_negative_price_or_a_quantity_below_one_is_422(client, db_session, line):
+    dealership = _make_dealership(db_session)
+    item = _stock_item(db_session, dealership.id, condition=StockItemCondition.NEW, with_option=False)
+    offer = _offer_with_vehicle(db_session, dealership.id, item, group_id=dealership.dealer_group_id)
+    token = create_access_token(
+        user_id=uuid.uuid4(), tenant_id=dealership.id, group_id=dealership.dealer_group_id,
+        roles=frozenset({AccessRole.SALES}),
+    )
+
+    response = client.put(
+        f"/v1/sales/offers/{offer.id}/line-items",
+        json={"accessories": [{"code": "MATS", "label": "Fussmatten", **line}]},
+        headers={**_bearer(token), "If-Match": str(offer.version)},
+    )
+
+    assert response.status_code == 422, response.text
+    db_session.expire_all()
+    assert db_session.query(SalesLineItem).filter_by(offer_id=offer.id, kind=LineItemKind.ACCESSORY).count() == 0
+
+
+def test_an_offer_accessory_at_price_zero_and_quantity_one_is_still_saved(client, db_session):
+    """The lower bounds are inclusive: a free accessory (CHF 0.00, one piece) stays allowed."""
+    dealership = _make_dealership(db_session)
+    item = _stock_item(db_session, dealership.id, condition=StockItemCondition.NEW, with_option=False)
+    offer = _offer_with_vehicle(db_session, dealership.id, item, group_id=dealership.dealer_group_id)
+    token = create_access_token(
+        user_id=uuid.uuid4(), tenant_id=dealership.id, group_id=dealership.dealer_group_id,
+        roles=frozenset({AccessRole.SALES}),
+    )
+
+    response = client.put(
+        f"/v1/sales/offers/{offer.id}/line-items",
+        json={"accessories": [{"code": "MATS", "label": "Fussmatten", "unitPrice": "0.00", "quantity": 1}]},
+        headers={**_bearer(token), "If-Match": str(offer.version)},
+    )
+
+    assert response.status_code == 200, response.text
