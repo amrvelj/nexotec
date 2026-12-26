@@ -74,7 +74,8 @@ Last verified against main@e3ef324 (2026-12-21). -->
 - **The phone's screens (KAN-814 part 4b; P1, P2).** `/workshop` (P1, `pages/WorkshopMyDayPage.tsx`) and
   `/workshop/jobs/:jobId` (P2, `pages/WorkshopJobPage.tsx`) under the kit's `PhoneShell` (`ui-shell.md`), behind the
   module switch; one Start/Stop per labour position (clocks are per position), «Fertig» asks first naming the
-  colleague (check 28), his clocks of today with «Korrigieren». The job's positions carry everybody's
+  colleague (check 28), his clocks of today with «Korrigieren». «Fertig» and «Wieder öffnen» take turns, one at a time
+  for all jobs of the order, whose one version they carry; Start and Stop never wait (KAN-1690, ADR-NEW-1690, `phone/useOrderChange.ts`). The job's positions carry everybody's
   `clockedMinutes`/`countedMinutes` («gestempelt», «angerechnet»). Reads refetch on focus and after his own actions,
   never on a timer, the search after a 400 ms pause. The workshop notifications
   link to `/workshop/jobs/{jobId}`. The desk's D3 «Arbeit & Zeit» (4c, `WorkTimeTab.tsx`): per labour position the
