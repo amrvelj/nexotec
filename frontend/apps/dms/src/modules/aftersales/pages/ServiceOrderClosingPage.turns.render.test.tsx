@@ -5,7 +5,9 @@ import userEvent from '@testing-library/user-event'
 import { status } from '../../../test/fakeBackend'
 import type { BillingRead } from '../../../api/types'
 import { LABOUR_BY_TIME, ORDER_ID, order } from '../test/serviceOrderFixtures'
-import { bar, billing, card, chosenTimes, CLOCK, doneOrder, NOT_CHOSEN, ORDER_PATH, readyButton, t, timeGroup } from '../test/closingPage'
+import {
+  bar, billing, card, chosenTimes, CLOCK, doneOrder, NOT_CHOSEN, ORDER_PATH, PACKAGE, readyButton, readyOrder, t, timeGroup, VERSIONS,
+} from '../test/closingPage'
 import { renderPage } from '../test/renderClosingPage'
 
 // KAN-1686: a quick hand on a slow connection. The user's own change moved the order's version; sent
@@ -192,6 +194,52 @@ describe('the page\'s changes take turns, each under the version the last one ma
       await waitFor(() => expect(backend.callsTo(/time-to-bill$/, 'PUT')).toHaveLength(1))
       expect(backend.callsTo(/time-to-bill$/, 'PUT')[0].headers.get('If-Match')).toBe('8')
     })
+  })
+
+  it('the handover waits for the review of the order\'s newest version; its dialog closed while it is being saved, taking back waits for it', async () => {
+    const reviews = gate()
+    const answer = gate()
+    let current = billing({ version: 9, readyForBilling: true, package: PACKAGE, packageVersions: VERSIONS })
+    let shown = readyOrder()
+    const backend = renderPage(
+      (() => (current.version === 9 ? current : reviews.through(() => current))) as () => BillingRead,
+      [{
+        method: 'POST', match: /\/handover$/,
+        handler: () =>
+          answer.through(() => {
+            current = { ...current, version: 11 }
+            return (shown = readyOrder({ version: 11 }))
+          }),
+      }],
+      () => shown,
+    )
+    const user = userEvent.setup()
+    await user.click(await screen.findByTestId('billing-take-back'))
+    const takeBack = within(screen.getByTestId('billing-take-back-form')).getByRole('button', { name: t('serviceOrderBilling.takeBack.submit') })
+    await user.click((await bar()).getByRole('button', { name: t('serviceOrder.handover.title') }))
+    const dialog = within(await screen.findByRole('dialog'))
+    await user.type(dialog.getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.handover.mileage')) }), '166500')
+    await user.click(dialog.getByRole('checkbox', { name: t('serviceOrder.handover.key') }))
+    const submit = dialog.getByRole('button', { name: t('serviceOrder.handover.submit') })
+    expect(submit).toBeEnabled()
+
+    // The order moves while the dialog is open: the handover waits for the review of that version.
+    current = { ...current, version: 10 }
+    shown = readyOrder({ version: 10 })
+    act(() => void backend.queryClient.setQueryData(['service-order', ORDER_ID], shown))
+    await waitFor(() => expect(submit).toBeDisabled())
+    act(() => reviews.release())
+    await waitFor(() => expect(submit).toBeEnabled())
+
+    await user.click(submit)
+    await waitFor(() => expect(answer.waiting).toHaveLength(1))
+    expect(backend.callsTo(/\/handover$/, 'POST')[0].headers.get('If-Match')).toBe('10')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(takeBack).toBeDisabled()
+    act(() => answer.release())
+    await waitFor(() => expect(takeBack).toBeEnabled())
+    expect(backend.callsTo(/\/handover$/, 'POST')).toHaveLength(1)
   })
 
   it('a corrected clock opens the chosen time again: the times wait until the page has read it', async () => {

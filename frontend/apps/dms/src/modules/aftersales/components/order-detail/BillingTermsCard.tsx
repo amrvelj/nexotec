@@ -20,8 +20,8 @@ function TermsForm({ orderId, read, billing, editable }: { orderId: string; read
       body.costCeiling = ceiling === '' ? null : ceiling.toFixed(2)
     }
     if ((terms || null) !== (read.paymentTerms.orderCode ?? null)) body.paymentTerms = (terms || null) as OrderPaymentTerms | null
-    // Nothing changed: nothing to send (the button is never held back for that, KAN-847; it waits only for
-    // another change of the order, KAN-1686).
+    // Nothing changed: nothing to send. The button is never held back for that (KAN-847), only while a change
+    // is being saved or the terms of the order's newest version are being read (KAN-1686).
     if (Object.keys(body).length === 0) return
     void billing.write('terms', (version) =>
       api.patch<BillingRead>(`/service-orders/${orderId}/billing-terms`, body, { 'If-Match': String(version) }),

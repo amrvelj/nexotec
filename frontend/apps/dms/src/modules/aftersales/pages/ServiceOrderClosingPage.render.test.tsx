@@ -6,7 +6,8 @@ import { status, type FakeRoute } from '../../../test/fakeBackend'
 import type { BillingRead, StayRead } from '../../../api/types'
 import { LABOUR_BY_TIME, ORDER_ID, order } from '../test/serviceOrderFixtures'
 import {
-  bar, billing, BILLING_PATH, card, chosenTimes, CLOCK, doneOrder, filled, HERE, NOT_CHOSEN, ORDER_PATH, readyButton, readyOrder, t, timeGroup,
+  bar, billing, BILLING_PATH, card, chosenTimes, CLOCK, doneOrder, filled, HERE, NOT_CHOSEN, ORDER_PATH, PACKAGE, readyButton, readyOrder, t,
+  timeGroup, VERSIONS,
 } from '../test/closingPage'
 import { renderPage } from '../test/renderClosingPage'
 import { formatBillMinutes } from '../components/order-detail/billingTime'
@@ -552,32 +553,6 @@ describe('«Abschluss» (KAN-1266): D11 «Rechnungsbereit» (KAN-816)', () => {
   })
 
   // KAN-964 (ruling 207, check 53): «Rechnungsbereit zurücknehmen» and the package's versions.
-  const PACKAGE = {
-    packageId: 'pkg-2', version: 2, payer: 'customer', madeAt: '2026-12-02T10:00:00Z', madeBy: 'user-1',
-    invoiceRecipientContactId: 'contact-1', invoiceRecipientLabel: 'Muster AG',
-    lines: [{ positionId: 'pos-1', kind: 'labour_time', text: 'Bremsen', minutes: '45.00', net: '112.50' }],
-    vatLines: [{ rate: '8.10', net: '112.50', vat: '9.11' }], net: '112.50', vat: '9.11', total: '121.61',
-    rounding: '-0.01', roundedTotal: '121.60', paymentTerms: null, paymentTermsDays: 30,
-    paymentTermsSource: 'dealership_default' as const,
-    contentsRecorded: true, workDate: '2026-12-01', invoiceRecipientAddressKind: 'billing' as const,
-    invoiceRecipientAddress: { kind: 'billing' as const, street: 'Buchhaltungsweg', houseNumber: '7', line2: null,
-      postalCode: '3011', locality: 'Bern', canton: 'BE', country: 'CH' },
-    vehicleId: 'vehicle-1', vehicleVin: 'WVWZZZ1KZAW000001', vehiclePlate: 'ZH 123456', vehiclePlateRecorded: true, vehicleMileage: 42000,
-  }
-  // Version 1 was made before KAN-964 criterion 7: its contents were not recorded.
-  const NOT_RECORDED = { workDate: null, invoiceRecipientLabel: 'Muster AG', invoiceRecipientAddressKind: null,
-    invoiceRecipientAddress: null, vehicleVin: null, vehiclePlate: null, vehiclePlateRecorded: false, vehicleMileage: null }
-  const RECORDED = { workDate: '2026-12-01', invoiceRecipientLabel: 'Muster AG', invoiceRecipientAddressKind: 'billing' as const,
-    invoiceRecipientAddress: PACKAGE.invoiceRecipientAddress, vehicleVin: 'WVWZZZ1KZAW000001', vehiclePlate: 'ZH 123456', vehiclePlateRecorded: true,
-    vehicleMileage: 42000 }
-  const VERSIONS = [
-    { packageId: 'pkg-1', version: 1, madeAt: '2026-12-01T10:00:00Z', madeByLabel: 'Sandra Keller', roundedTotal: '98.30',
-      invoiced: false, takenBack: { reason: 'Wischerblätter dazu', takenBackAt: '2026-12-01T15:00:00Z', takenBackByLabel: 'Sandra Keller' },
-      ...NOT_RECORDED },
-    { packageId: 'pkg-2', version: 2, madeAt: '2026-12-02T10:00:00Z', madeByLabel: 'Sandra Keller', roundedTotal: '121.60',
-      invoiced: false, takenBack: null, ...RECORDED },
-  ]
-
   it('KAN-964 criterion 7: a version shows the date of the work, the address it kept and the car', async () => {
     renderPage(billing({ version: 9, readyForBilling: true, package: PACKAGE, packageVersions: VERSIONS }), [], readyOrder())
 
