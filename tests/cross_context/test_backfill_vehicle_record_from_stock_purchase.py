@@ -58,8 +58,10 @@ def _deliver(engine, message: OutboxMessage) -> None:
 
 
 def _bought_before_kan949(client, db_session, engine, token: str, *, vin: str | None = None) -> tuple[dict, uuid.UUID]:
-    """Buys a configured car (48'500 km, first registration 02.09.2020) and delivers
-    its fact as one published before KAN-949: without `configurationId`/`odometerKm`."""
+    """Buys a car whose configuration says 48'500 km and first registration 02.09.2020, and delivers
+    its fact as one published before KAN-949: without `configurationId`/`odometerKm`. The car itself
+    keeps no km, as one booked before the take-over km was required (KAN-1265 PR 12b), so the
+    backfill takes the configuration's."""
 
     item = _configured_stock_car(client, db_session, token, vin=vin)
     bought = _purchase(client, token, item, vin=VIN)
@@ -69,6 +71,7 @@ def _bought_before_kan949(client, db_session, engine, token: str, *, vin: str | 
     flag_modified(message, "payload")
     stock_item = db_session.get(StockItem, uuid.UUID(item["id"]))
     stock_item.in_stock_at = BOUGHT_AT
+    stock_item.odometer_km = None
     db_session.commit()
     _deliver(engine, message)
     return item, uuid.UUID(bought.json()["vehicleId"])

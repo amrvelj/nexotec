@@ -53,8 +53,8 @@ Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@e3
   exkl. MWST» from a VAT seller («Einkaufspreis laut Rechnung, ohne MWST» on a used car), «Einkaufspreis (Verkäufer ohne
   MWST)» otherwise; a trade-in's «Eintauschpreis» / «Eintauschpreis exkl. MWST».
 - **«Technische Angaben» (KAN-1265 PR 12a, ADR-432; Anto, 25.12.2026, rulings bb–ee, gg, hh):** the booking takes
-  `odometerKm`, `keyCount` (0–20), `tyres` (`TakeOverTyres`: the board's three) and `takeOverCondition` (free text,
-  blank is none) — optional until the part on screen ships (PR 12b), which makes the km and the keys required (bb). The
+  `odometerKm` (0–9'999'999, the SPA's one mileage bound), `keyCount` (0–20), `tyres` (`TakeOverTyres`: the board's three) and `takeOverCondition` (free text,
+  blank is none); the km and the keys are required (bb; since PR 12b, every test and `scripts/seed_test_betrieb_samples.py` send them). The
   km becomes the car's, set before promotion so `vin_assigned` hands it to Vehicle, and a changed km is
   `commercial_changed` and restates the website listing. Below the km known before (`services/odometer_mark.py`) —
   the trade-in's valuation's (`valuation.public.valuation_mileage`), else the one recorded of the car (its km, else its
@@ -64,7 +64,9 @@ Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@e3
   `stock_acquisition`; 409 `take_over_needs_purchase`), one audit row per changed field (dd; `services/take_over.py`);
   internal: no event, not on the group read or the Stock list. The storno clears them and the mark; the km stays. The
   Typenschein-Nr. is the configuration's: the SPA saves it there by the configuration PATCH before the booking (ee),
-  never in the booking (rule 12).
+  never in the booking (rule 12); a refused save books nothing, a failed booking leaves it saved (a fact of the car).
+  `GET …/stock-items/{id}/earlier-odometer` (`EarlierOdometerRead`: `km`, `source`, both null when none) is the km the
+  booking compares with, for the form's hint and amber line (PR 12b, rulings ii, jj).
 - **«Einkauf stornieren» reverses it** (`stock_acquisition`, If-Match, a required reason), in one
   transaction: one negated counter-entry per purchase entry not yet reversed — its `einstandspreis`, its
   «Nebenkosten» `landed_cost` line (KAN-920), a hand-booked `einstandspreis` from before — each keyed
@@ -106,4 +108,4 @@ Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@e3
 - **The purchase starts on the car's own page (ADR-380 (5); Anto, 2026-12-10; built, KAN-1263):** never from a
   search page (the row menu opens the car and runs it there), and «Fahrzeug aufnehmen» ends on that page, never
   continuing into the purchase (`inventory-screens.md`). Since KAN-1265 PR 10 it is on that page, no dialog
-  (`CarPurchaseInPlace`; `inventory-car-page.md`). (ADR-380 (3), (4), (7): above, KAN-1261 and KAN-1262.)
+  (`CarPurchaseInPlace`; `inventory-car-purchase.md`). (ADR-380 (3), (4), (7): above, KAN-1261 and KAN-1262.)

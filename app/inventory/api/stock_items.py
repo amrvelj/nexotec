@@ -27,6 +27,7 @@ from app.inventory.models.stock_item import LifecycleStatus, StockItemCondition
 from app.inventory.schemas.purchase import NotionalInputTaxOverrideRequest, PurchaseStornoRequest, RecordPurchaseRequest
 from app.inventory.schemas.stock_history import StockItemHistoryRead
 from app.inventory.schemas.stock_item import (
+    EarlierOdometerRead,
     PurchaseStornoRead,
     StockFiguresRead,
     StockHoldingList,
@@ -42,8 +43,15 @@ from app.inventory.schemas.stock_item import (
     StockItemUpdate,
     StockItemVinCorrectionRequest,
 )
+from app.inventory.services import (
+    odometer_mark,
+    stock_holding,
+    stock_item_condition,
+    stock_list,
+    stock_order,
+    take_over,
+)
 from app.inventory.services import purchase as purchase_service
-from app.inventory.services import stock_holding, stock_item_condition, stock_list, stock_order, take_over
 from app.inventory.services import stock_item as stock_item_service
 from app.inventory.services.margin import GridMargin, betrieb_vat_rate, car_margin_at, grid_margin_expression
 from app.inventory.services.stock_car_facts import StockFacts, read_stock_facts
@@ -357,6 +365,21 @@ def get_stock_item_margin(
     return StockItemMarginRead(
         cost_basis=figures.cost_basis, margin=figures.margin, margin_percent=figures.margin_percent
     )
+
+
+@router.get("/inventory/stock-items/{stock_item_id}/earlier-odometer", response_model=EarlierOdometerRead)
+def get_earlier_odometer(
+    stock_item_id: uuid.UUID,
+    principal: Principal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    """KAN-1265 PR 12b: the km the purchase's take-over km is compared with, from the one place that works it
+    out (`odometer_mark.earlier_odometer`), so the form's hint and amber line say what the booking will mark.
+    Reads only; another Betrieb's car is 404."""
+
+    item = stock_item_service.get_stock_item_or_404(db, principal.tenant_id, stock_item_id)
+    earlier = odometer_mark.earlier_odometer(db, item)
+    return EarlierOdometerRead(km=earlier[0] if earlier else None, source=earlier[1] if earlier else None)
 
 
 @router.patch("/inventory/stock-items/{stock_item_id}", response_model=StockItemRead)

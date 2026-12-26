@@ -46,6 +46,8 @@ OTHER_VIN = "WVWZZZ1KZAW536002"
 CONFIGURED_VIN = "WVWZZZ1KZAW536003"
 
 _PURCHASE = {
+    "odometerKm": 42_000,
+    "keyCount": 2,
     "supplierIsVatRegistered": False,
     "purchasePrice": "8000.00",
     "purchaseDate": "2026-11-10",

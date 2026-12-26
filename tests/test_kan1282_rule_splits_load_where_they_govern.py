@@ -98,6 +98,35 @@ MOVED = [
             "frontend/apps/dms/src/modules/vehicle/catalogueOptions.ts",
         ],
     ),
+    # KAN-1265 PR 12b: the purchase on the car page out of inventory-car-page.md, which went over its byte budget.
+    (
+        "inventory-car-purchase.md",
+        "**«Einkauf erfassen» on the page (KAN-1265 PR 10, ADR-429",
+        [
+            "frontend/apps/dms/src/modules/stock/components/stock-detail/CarPurchaseInPlace.tsx",
+            "frontend/apps/dms/src/modules/stock/components/stock-detail/CarPurchaseInPlace.render.test.tsx",
+            "frontend/apps/dms/src/modules/stock/components/stock-detail/StockDetailContent.tsx",
+            "frontend/apps/dms/src/modules/stock/pages/StockDetailPage.purchaseInPlace.render.test.tsx",
+        ],
+    ),
+    (
+        "inventory-car-purchase.md",
+        "**«Konfiguration prüfen» (KAN-1265 PR 11",
+        [
+            "frontend/apps/dms/src/modules/stock/components/stock-detail/PurchaseConfigurationPart.tsx",
+            "frontend/apps/dms/src/modules/stock/components/stock-detail/purchaseConfigurationChanges.ts",
+        ],
+    ),
+    (
+        "inventory-car-purchase.md",
+        "**«Technische Angaben» (KAN-1265 PR 12b, ADR-432",
+        [
+            "frontend/apps/dms/src/modules/stock/components/stock-detail/PurchaseTechnicalPart.tsx",
+            "frontend/apps/dms/src/modules/stock/components/stock-detail/usePurchaseTechnical.ts",
+            "frontend/apps/dms/src/i18n/locales/de/stockDetail.purchase.json",
+            "tests/inventory/test_kan1265_take_over.py",
+        ],
+    ),
     # KAN-1601: what an offer-workspace ticket's column migration, number, car and grid do not need.
     (
         "migrations-models.md",

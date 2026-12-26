@@ -26,7 +26,7 @@ function InOverlay({ onClosed }: { onClosed: () => void }) {
   const push = () =>
     overlay.push({
       key: 'car',
-      content: <CarPurchaseInPlace onClose={() => {}} onSubmit={async () => {}} closeOverlay={overlay.pop} />,
+      content: <CarPurchaseInPlace stockItemId="s-1" onClose={() => {}} onSubmit={async () => {}} closeOverlay={overlay.pop} />,
       onClose: onClosed,
     })
   return (
@@ -69,7 +69,7 @@ describe('CarPurchaseInPlace — «Eingaben verwerfen?» and a date the page doe
   it('on the page, a refused date: «Abbrechen» asks, and «Verwerfen» closes', async () => {
     const user = userEvent.setup()
     const onClose = vi.fn()
-    renderWithProviders(<CarPurchaseInPlace onClose={onClose} onSubmit={async () => {}} />)
+    renderWithProviders(<CarPurchaseInPlace stockItemId="s-1" onClose={onClose} onSubmit={async () => {}} />)
     const field = await dateField()
     await user.type(field, '{Backspace}')
     await user.click(cancel())
@@ -82,7 +82,7 @@ describe('CarPurchaseInPlace — «Eingaben verwerfen?» and a date the page doe
   it('on the page, nothing typed: «Abbrechen» closes at once', async () => {
     const user = userEvent.setup()
     const onClose = vi.fn()
-    renderWithProviders(<CarPurchaseInPlace onClose={onClose} onSubmit={async () => {}} />)
+    renderWithProviders(<CarPurchaseInPlace stockItemId="s-1" onClose={onClose} onSubmit={async () => {}} />)
     await dateField()
     await user.click(cancel())
     expect(question()).toBeNull()

@@ -71,6 +71,8 @@ def test_record_purchase_from_private_individual_computes_notional_input_tax(db_
         item=item,
         data=RecordPurchaseRequest(
             supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="Hans Muster"),
+            odometer_km=42_000,
+            key_count=2,
             supplier_is_vat_registered=False,
             purchase_price=Decimal("20000.00"),
             purchase_date=dt.date(2026, 8, 1),
@@ -98,6 +100,8 @@ def test_record_purchase_from_vat_registered_business_has_no_notional_input_tax(
         item=item,
         data=RecordPurchaseRequest(
             supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="Auto Grossist AG", business=True),
+            odometer_km=42_000,
+            key_count=2,
             supplier_is_vat_registered=True,
             purchase_price=Decimal("20000.00"),
             purchase_date=dt.date(2026, 8, 1),
@@ -123,6 +127,8 @@ def test_record_purchase_with_no_configured_vat_rate_leaves_amount_uncomputed(db
         item=item,
         data=RecordPurchaseRequest(
             supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="Hans Muster"),
+            odometer_km=42_000,
+            key_count=2,
             supplier_is_vat_registered=False,
             purchase_price=Decimal("20000.00"),
             purchase_date=dt.date(2026, 8, 1),
@@ -151,6 +157,8 @@ def test_a_pipeline_item_is_bought_with_its_vin_and_is_invoiceable_at_once(db_se
         item=item,
         data=RecordPurchaseRequest(
             supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="Hans Muster"),
+            odometer_km=42_000,
+            key_count=2,
             supplier_is_vat_registered=False,
             purchase_price=Decimal("8000.00"),
             purchase_date=dt.date(2026, 8, 1),
@@ -180,6 +188,8 @@ def test_override_notional_input_tax_is_audited(db_session):
         item=item,
         data=RecordPurchaseRequest(
             supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="Hans Muster"),
+            odometer_km=42_000,
+            key_count=2,
             supplier_is_vat_registered=False,
             purchase_price=Decimal("20000.00"),
             purchase_date=dt.date(2026, 8, 1),
