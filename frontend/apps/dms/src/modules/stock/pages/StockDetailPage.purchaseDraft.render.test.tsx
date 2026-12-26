@@ -74,6 +74,11 @@ function install(item: StockItemRead, opts: { draft?: PurchaseDraftRead | null; 
       handler: (req) => {
         calls.push({ method: 'PUT', body: req.body, ifMatch: req.headers.get('If-Match') })
         if (opts.put) return opts.put(req)
+        // The server's If-Match: the held draft's version, 0 while none is held.
+        const held = draft?.version ?? 0
+        if (req.headers.get('If-Match') !== String(held)) {
+          return status(409, { error: { code: 'conflict', message: 'Version conflict', details: { currentVersion: held } } })
+        }
         draft = { ...DRAFT, ...(req.body as object), version: Number(req.headers.get('If-Match')) + 1, startedByLabel: 'Mia Muster', startedAt: NOW } as PurchaseDraftRead
         current = { ...current, purchaseDraft: { version: draft.version, startedAt: NOW, startedBy: 'u-1', startedByLabel: 'Mia Muster', updatedAt: NOW } }
         return draft
@@ -265,6 +270,26 @@ describe('StockDetailPage — the purchase draft «Später weitermachen» (KAN-1
     expect(textbox('stockDetail.purchase.fields.purchaseInvoiceRef').value).toBe('R-90')
     expect(screen.queryByText(t('stockDetail.purchase.draft.started', { name: 'Peter Keller', date: '20.12.2026' }))).toBeNull()
     expect(calls).toHaveLength(0)
+  })
+
+  it('a colleague\'s draft saved while this purchase was open on none is a stale save, said, never replaced unasked', async () => {
+    const user = userEvent.setup()
+    const { calls, colleagueSaves } = install(ITEM)
+    const { queryClient } = renderPage()
+    await openFrom(user, 'stockDetail.purchase.recordButton')
+    fireEvent.change(textbox('stockDetail.purchase.fields.purchaseInvoiceRef'), { target: { value: 'R-90' } })
+    colleagueSaves()
+    await queryClient.refetchQueries({ queryKey: ['stock-item', ID], exact: true })
+    await waitFor(() => expect(queryClient.getQueryData<StockItemRead>(['stock-item', ID])?.purchaseDraft).not.toBeNull())
+
+    await user.click(within(bar()).getByRole('button', { name: t('stockDetail.purchase.draft.later') }))
+    expect(await screen.findByText(t('stockDetail.purchase.draft.stale'))).toBeInTheDocument()
+    expect(purchase()).not.toBeNull()
+    // Ruling vv: warned, the next press replaces the colleague's draft with these entries.
+    await user.click(within(bar()).getByRole('button', { name: t('stockDetail.purchase.draft.later') }))
+    await waitFor(() => expect(purchase()).toBeNull())
+    expect(calls.map((c) => c.ifMatch)).toEqual(['0', '3'])
+    expect(calls[1].body).toMatchObject({ purchaseInvoiceRef: 'R-90' })
   })
 
   it('«Entwurf verwerfen» on the open point asks first, then removes the draft', async () => {

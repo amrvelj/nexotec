@@ -206,14 +206,16 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   // KAN-1265 PR 13b (ADR-456): a car whose read names a draft opens the purchase on it, read afresh; «Später
   // weitermachen» saves it, «Entwurf verwerfen» (the open point, the resumed purchase) removes it, asked first.
   const draftSummary = itemQuery.data?.purchaseDraft ?? null
-  const draftQuery = usePurchaseDraftRead(id, purchaseOpen && draftSummary != null)
-  const draftVersion = draftQuery.data !== undefined ? (draftQuery.data?.version ?? 0) : (draftSummary?.version ?? 0)
-  const saveDraft = usePurchaseDraftSave(id, draftVersion)
-  const draftDiscard = usePurchaseDraftDiscard(id)
   // What this opening started from, latched once read: the draft, or null for none. A later read of the car
-  // (a colleague's save, a refetch on focus) or of the draft (failed in the background) never unmounts the
-  // open purchase or replaces what was typed (ruling uu, ADR-401); undefined while still being read.
+  // (a colleague's save, a refetch on focus) never unmounts the open purchase or replaces what was typed
+  // (ruling uu, ADR-401); undefined while still being read. The draft is read only until then, and the save
+  // and the purchase's discard send the version this opening started on: a colleague's save meanwhile is a
+  // 409, said, and the next press replaces theirs (Anto, 26.12.2026, vv).
   const [openedOn, setOpenedOn] = useState<PurchaseDraftRead | null | undefined>(undefined)
+  const draftQuery = usePurchaseDraftRead(id, purchaseOpen && openedOn === undefined && draftSummary != null)
+  const openedVersion = openedOn?.version ?? 0
+  const saveDraft = usePurchaseDraftSave(id, openedVersion)
+  const draftDiscard = usePurchaseDraftDiscard(id)
   if (purchaseOpen && openedOn === undefined && itemQuery.data != null) {
     if (draftSummary == null) setOpenedOn(null)
     else if (draftQuery.isSuccess) setOpenedOn(draftQuery.data ?? null)
@@ -500,7 +502,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
             onSubmit={recordPurchase}
             draft={openedOn}
             onSaveDraft={saveDraft.save}
-            onDiscardDraft={(close) => draftDiscard.ask(draftVersion, close)}
+            onDiscardDraft={(close) => draftDiscard.ask(openedVersion, close)}
             locale={locale}
           />
         </div>

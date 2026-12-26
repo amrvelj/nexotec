@@ -101,7 +101,6 @@ interface CarPurchaseInPlaceProps {
   /** «Später weitermachen» (rulings ss, uu): saves the form as the car's draft (`PUT …/purchase-draft`);
    * the purchase then closes. Absent: no draft is offered (a role that may not book never opens it). */
   onSaveDraft?: (draft: PurchaseDraftWrite) => Promise<void>
-  /** «Entwurf verwerfen» in a resumed purchase (ruling tt): the page asks first and closes the purchase. */
   /** «Entwurf verwerfen» in the resumed purchase: asks, discards, then calls `close` (the focus handed back). */
   onDiscardDraft?: (close: () => void) => void
   /** The page's language, for the date the draft was begun. */

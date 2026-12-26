@@ -81,6 +81,6 @@ over its budget). The rest of the car page stays there; the booking itself is in
   A typed Typenschein-Nr. is saved to the configuration first, as at booking. A car whose read names `purchaseDraft` opens the
   purchase on it, read afresh each opening and latched (a later read never unmounts it: `StockDetailContent`'s `openedOn`), the form starting from its fields (its VIN kept over the
   known one) and its header saying «Einkauf begonnen von {Name}, {Datum}.» with «Entwurf verwerfen»; leaving it unchanged asks
-  nothing. A stale save (a colleague's meanwhile) is said; the next press replaces theirs (Anto, 26.12.2026, vv). The open point says
+  nothing. The save and that discard send the version the opening started on: a colleague's save meanwhile is said, and the next press replaces theirs (Anto, 26.12.2026, vv). The open point says
   the same line above «Einkauf weiter erfassen», with «Entwurf verwerfen» for a role that may book (tt); both ask «Einkaufsentwurf
   verwerfen?» first (the kit's `DiscardQuestion`). The row menu keeps «Einkauf erfassen».
