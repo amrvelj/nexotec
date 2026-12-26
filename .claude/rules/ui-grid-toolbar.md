@@ -25,8 +25,8 @@ Last verified against main@29d1b5e (2026-12-25). -->
 
 - **The toolbar line** (ADR-377 (1), ADR-396; kit `GridToolbar`, labels `useGridToolbarLabels`): `DataGrid`'s
   `toolbar` — view tabs with counts, search (`search`, left out where the endpoint does not search, ADR-418), «Filter» (the caller's panel), «Ansicht» (switches, row height
-  Kompakt/Luftig; `ColumnChooser`), export, refresh. The lists moved so far are on it (KAN-1205, KAN-1206, KAN-1207; `StockListPage` the pattern); the
-  others move in UIR-04 (KAN-1207); `ownViews` (KAN-1284): ★, «⋯», «+ Ansicht speichern» — an own view the grid narrowed is no
+  Kompakt/Luftig; `ColumnChooser`), export, refresh. Every list and every grid in a record's tab is on it (KAN-1205, KAN-1206,
+  KAN-1207; `StockListPage` the pattern; no app screen renders the old `ActionBar`, `ViewsAndFilters` or `ColumnConfigPanel`); `ownViews` (KAN-1284): ★, «⋯», «+ Ansicht speichern» — an own view the grid narrowed is no
   tab's (ADR-102 on the line, ADR-404); key figures: kit `KeyFigureLine`.
 - **Contact 360's four collection tabs** share `contact-detail/useBrowserTabGrid` (the line, «Alle» counting the tab, the
   heading editors); each tab draws its own `GridFilterPanel` and passes its `offeredPredicates` (the filter guard reads

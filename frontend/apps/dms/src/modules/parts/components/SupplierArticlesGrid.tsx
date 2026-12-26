@@ -1,29 +1,33 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Stack } from '@mantine/core'
+import { Button } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Cog } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import {
-  ActionBar,
-  ColumnConfigPanel,
   type ColumnRegistryEntry,
   DataGrid,
   defaultColumnLayout,
+  FilterEditor,
   type FilterPredicate,
+  GridFilterPanel,
+  gridFilterChips,
+  GridToolbar,
+  type GridToolbarView,
   offeredPredicates,
   type SavedView,
   type SortSpec,
   sortSpecToQueryParam,
-  ViewsAndFilters,
+  toggleColumnVisibility,
 } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import type { GridSchemaRead, PartsArticlePage, PartsArticleSummary } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
 import { useCanWrite } from '../../../auth/useCanWrite'
-import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
-import { useColumnPanelLabels } from '../../../hooks/useColumnPanelLabels'
+import { useGridToolbarLabels } from '../../../hooks/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../../../hooks/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../hooks/useGridFilterLabels'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
 import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
 import { useGridPreferences } from '../../../hooks/useGridPreferences'
@@ -36,6 +40,7 @@ import { sortableFieldsOf } from '../../../shared/gridSchema'
 import { applyArticleFilters, articleHref, buildArticleFilterFields } from '../partsOptions'
 import { articleChangesOnItsPage, articleColumnRegistry, useArticleColumns } from './articleColumns'
 import { buildArticleRowMenu } from './articleRowMenu'
+import { useSupplierArticleCount } from './useSupplierArticleCount'
 import { parseFiltersParam } from '../../../shared/filtersParam'
 
 const GRID_KEY = 'parts.supplier.articles'
@@ -47,8 +52,11 @@ const DEFAULT_SORT: SortSpec[] = [{ field: 'number', direction: 'asc' }]
  * columns and Columns panel, the server's search, sorted on the server over the served grid schema
  * (ADR-179), read page by page, search and sort in the URL (ADR-056), layout and density the
  * user's; each row opens its article, its row menu is T2's (ADR-061). Its filters are T2's, from the
- * same served schema and sent the same way (KAN-1070), with saved views in the one control
- * (ADR-058); the filters sit in the URL as `articlesFilters`, beside the tab's search and sort.
+ * same served schema and sent the same way (KAN-1070); the filters sit in the URL as `articlesFilters`, beside the
+ * tab's search and sort.
+ *
+ * KAN-1207 (UIR-04): on the toolbar line, as T2 — «Alle» with the supplier's articles, the user's own views, the
+ * search, «Filter» (and every filterable heading's editor), «Ansicht» (row height, columns), refresh.
  */
 export function SupplierArticlesGrid({ contactId }: { contactId: string }) {
   const { t } = useTranslation()
@@ -60,9 +68,12 @@ export function SupplierArticlesGrid({ contactId }: { contactId: string }) {
   const shelfModule = entitlements.includes('parts')
   const labels = useDataGridLabels()
   const rowMenuLinkLabels = useRowMenuLinkLabels()
-  const actionBarLabels = useActionBarLabels()
-  const columnPanelLabels = useColumnPanelLabels()
-  const viewsAndFiltersLabels = useViewsAndFiltersLabels()
+  const toolbarLabels = useGridToolbarLabels()
+  const conditionLabels = useViewsAndFiltersLabels().filters
+  const editorLabels = useFilterEditorLabels()
+  const filterPanelLabels = useGridFilterPanelLabels()
+  const headingFilterLabels = useHeadingFilterLabels()
+  const sortedBy = useGridSortedByLabel()
   const savedViews = useSavedViews(GRID_KEY)
   const [appliedViewId, setAppliedViewId] = useState<string | null>(null)
   const { density, setDensity } = useUiPreferencesContext()
@@ -92,13 +103,21 @@ export function SupplierArticlesGrid({ contactId }: { contactId: string }) {
   const filtersParam = searchParams.get('articlesFilters')
   const predicates = useMemo(() => offeredPredicates(parseFiltersParam(filtersParam), filterFields), [filtersParam, filterFields])
   const setPredicates = (next: FilterPredicate[]) => patchUrl({ articlesFilters: next.length > 0 ? JSON.stringify(next) : null })
+  /** A field's one filter (ADR-102) replaced, or dropped with `null`: the view is now the user's own. */
+  const setFieldFilter = (fieldId: string, next: FilterPredicate | null) => {
+    setPredicates([...predicates.filter((p) => p.fieldId !== fieldId), ...(next ? [next] : [])])
+    setAppliedViewId(null)
+  }
+  const clearFilters = () => {
+    setPredicates([])
+    setAppliedViewId(null)
+  }
   const applyView = (view: SavedView) => {
     setAppliedViewId(view.id)
     if (view.snapshot.sort) setSort(view.snapshot.sort)
     if (view.snapshot.columnLayout) gridPrefs.setColumnLayout(view.snapshot.columnLayout)
     setPredicates(view.snapshot.filters ?? [])
   }
-  const currentViewName = (appliedViewId && savedViews.views.find((v) => v.id === appliedViewId)?.name) || t('parts.supplier.allArticlesView')
   const columns = useArticleColumns()
   const columnRegistry: ColumnRegistryEntry[] = useMemo(() => articleColumnRegistry(columns, gridSchema), [columns, gridSchema])
   const columnLayout = useMemo(() => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry), [gridPrefs.columnLayout, columnRegistry])
@@ -119,77 +138,159 @@ export function SupplierArticlesGrid({ contactId }: { contactId: string }) {
     enabled: gridSchema !== undefined && contactId !== '',
   })
   const rows = useMemo(() => data?.pages.flatMap((page) => page.items) ?? [], [data])
+  const isFiltered = debouncedQuery !== '' || predicates.length > 0
+
+  // «Alle» counts the supplier's articles, whatever the search or the filters: the supplier page's own count read
+  // (one row), shared by its key — the record tab and «Alle» always say the same figure.
+  const countQuery = useSupplierArticleCount(dealershipId, contactId)
+  const allCount = countQuery.data
+
+  // ADR-102: an own view the grid narrowed is no tab's.
+  const appliedView = savedViews.views.find((v) => v.id === appliedViewId)
+  const ownViewId =
+    appliedView && offeredPredicates(appliedView.snapshot.filters ?? [], filterFields).length === (appliedView.snapshot.filters ?? []).length
+      ? appliedView.id
+      : null
+  const toolbarViews: GridToolbarView[] = [
+    { id: 'all', label: t('parts.supplier.views.all'), count: allCount?.total ?? null, countIsEstimate: allCount?.totalIsEstimate ?? false },
+    ...savedViews.views.map((own) => ({ id: own.id, label: own.name, own: true, isDefault: own.isDefault })),
+  ]
+  const selectView = (id: string) => {
+    if (id === 'all') {
+      clearFilters()
+      return
+    }
+    const own = savedViews.views.find((v) => v.id === id)
+    if (own) applyView(own)
+  }
+  /** The one filter editor (ADR-377 (2)) for a field, as a heading's sign and «Filter» open it. */
+  const renderEditor = (fieldId: string, nav: { onClose: () => void; onBack?: () => void }) => {
+    const field = filterFields.find((f) => f.id === fieldId)
+    if (!field) return null
+    const shown = !columnLayout.hidden.includes(fieldId) && columns.some((c) => c.id === fieldId)
+    const entry = columnRegistry.find((e) => e.id === fieldId)
+    return (
+      <FilterEditor
+        field={field}
+        predicate={predicates.find((p) => p.fieldId === fieldId)}
+        onChange={(next) => setFieldFilter(fieldId, next)}
+        sort={
+          shown && sortableFields.has(fieldId)
+            ? { direction: sort[0]?.field === fieldId ? sort[0].direction : null, onSort: (direction) => setSort([{ field: fieldId, direction }]) }
+            : undefined
+        }
+        onHide={
+          shown && entry && !entry.locked
+            ? () => {
+                gridPrefs.setColumnLayout(toggleColumnVisibility(columnLayout, fieldId, false, Boolean(entry.auto)))
+                nav.onClose()
+              }
+            : undefined
+        }
+        onClose={nav.onClose}
+        onBack={nav.onBack}
+        labels={editorLabels}
+      />
+    )
+  }
+  const toolbar = (
+    <GridToolbar
+      views={toolbarViews}
+      activeViewId={appliedViewId ? ownViewId : predicates.length === 0 ? 'all' : null}
+      onSelectView={selectView}
+      ownViews={{
+        onSave: (name) => setAppliedViewId(savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates })),
+        onSetDefault: savedViews.setDefaultView,
+        onDelete: (id) => {
+          savedViews.deleteView(id)
+          if (appliedViewId === id) setAppliedViewId(null)
+        },
+      }}
+      search={{ value: query, onChange: setQuery, placeholder: t('parts.articles.searchPlaceholder') }}
+      filter={{
+        count: predicates.length,
+        chips: gridFilterChips(predicates, filterFields, conditionLabels, (fieldId) => setFieldFilter(fieldId, null)),
+        onClearAll: clearFilters,
+        panel: (close, fieldId) => (
+          <GridFilterPanel
+            fields={filterFields}
+            predicates={predicates}
+            onClose={close}
+            initialFieldId={fieldId}
+            renderEditor={(id, nav) => renderEditor(id, nav)}
+            labels={filterPanelLabels}
+          />
+        ),
+      }}
+      density={density}
+      onDensityChange={setDensity}
+      columns={{ registry: columnRegistry, layout: columnLayout, onLayoutChange: gridPrefs.setColumnLayout }}
+      // A refresh reads «Alle»'s count again with the list (as T2's tab counts, KAN-1076).
+      onRefresh={() => {
+        void refetch()
+        void countQuery.refetch()
+      }}
+      refreshing={isRefetching}
+      labels={toolbarLabels}
+    />
+  )
 
   return (
-    <Stack gap="sm">
-      <ActionBar
-        labels={actionBarLabels}
-        searchValue={query}
-        onSearchChange={setQuery}
-        searchPlaceholder={t('parts.articles.searchPlaceholder')}
-        density={density}
-        onDensityChange={setDensity}
-        onRefresh={() => void refetch()}
-        refreshing={isRefetching}
-        filterSlot={
-          <ViewsAndFilters
-            labels={viewsAndFiltersLabels}
-            currentViewName={currentViewName}
-            views={savedViews.views}
-            onApplyView={applyView}
-            onSaveCurrentAsView={(name) => setAppliedViewId(savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates }))}
-            onDeleteView={savedViews.deleteView}
-            onSetDefaultView={savedViews.setDefaultView}
-            fields={filterFields}
-            narrowPredicates={(stored) => offeredPredicates(stored, filterFields)}
-            predicates={predicates}
-            onPredicatesChange={(next) => {
-              setPredicates(next)
-              setAppliedViewId(null)
+    <DataGrid<PartsArticleSummary>
+      ariaLabel={t('parts.supplier.tabs.articles')}
+      columns={columns}
+      rows={rows}
+      getRowId={(row) => row.id}
+      sort={sort}
+      onSortChange={setSort}
+      sortableFields={sortableFields}
+      density={density}
+      rowHref={(row) => articleHref(row.id)}
+      rowMenuLinkLabels={rowMenuLinkLabels}
+      linkComponent={Link}
+      rowActions={(row) =>
+        buildArticleRowMenu(t, row, {
+          onOpen: () => navigate(articleHref(row.id)),
+          ...articleChangesOnItsPage(navigate, row.id, { canWrite, shelfModule }),
+        })
+      }
+      loading={!schemaFailed && (isLoading || gridSchema === undefined)}
+      refetching={isRefetching && !isLoading}
+      fetchingNextPage={isFetchingNextPage}
+      hasNextPage={Boolean(hasNextPage)}
+      onLoadMore={() => fetchNextPage()}
+      error={isError || schemaFailed ? t('parts.supplier.articlesError') : null}
+      onRetry={() => (schemaFailed ? void refetchSchema() : void refetch())}
+      total={data?.pages[0]?.total ?? null}
+      totalIsEstimate={data?.pages[0]?.totalIsEstimate ?? false}
+      isFiltered={isFiltered}
+      columnLayout={columnLayout}
+      onColumnLayoutChange={gridPrefs.setColumnLayout}
+      labels={{ ...labels, sortedBy }}
+      toolbar={toolbar}
+      headingFilters={{
+        columnIds: new Set(filterFields.map((f) => f.id)),
+        filteredIds: new Set(predicates.map((p) => p.fieldId)),
+        renderEditor: (columnId, onClose) => renderEditor(columnId, { onClose }),
+        labels: headingFilterLabels,
+      }}
+      emptyState={{ icon: <Cog size={24} />, title: t('parts.supplier.noArticles'), description: t('parts.supplier.noArticlesHint') }}
+      emptyFilteredState={{
+        icon: <Cog size={24} />,
+        title: t('parts.articles.emptyFilteredState.title'),
+        description: t('parts.articles.emptyFilteredState.description'),
+        action: (
+          <Button
+            variant="default"
+            onClick={() => {
+              setQuery('')
+              clearFilters()
             }}
-            onResetFilters={() => {
-              setPredicates([])
-              setAppliedViewId(null)
-            }}
-          />
-        }
-        columnsSlot={
-          <ColumnConfigPanel registry={columnRegistry} layout={columnLayout} onLayoutChange={gridPrefs.setColumnLayout} labels={columnPanelLabels} />
-        }
-      />
-      <DataGrid<PartsArticleSummary>
-        ariaLabel={t('parts.supplier.tabs.articles')}
-        columns={columns}
-        rows={rows}
-        getRowId={(row) => row.id}
-        sort={sort}
-        onSortChange={setSort}
-        sortableFields={sortableFields}
-        density={density}
-        rowHref={(row) => articleHref(row.id)}
-        rowMenuLinkLabels={rowMenuLinkLabels}
-        linkComponent={Link}
-        rowActions={(row) =>
-          buildArticleRowMenu(t, row, {
-            onOpen: () => navigate(articleHref(row.id)),
-            ...articleChangesOnItsPage(navigate, row.id, { canWrite, shelfModule }),
-          })
-        }
-        loading={!schemaFailed && (isLoading || gridSchema === undefined)}
-        refetching={isRefetching && !isLoading}
-        fetchingNextPage={isFetchingNextPage}
-        hasNextPage={Boolean(hasNextPage)}
-        onLoadMore={() => fetchNextPage()}
-        error={isError || schemaFailed ? t('parts.supplier.articlesError') : null}
-        onRetry={() => (schemaFailed ? void refetchSchema() : void refetch())}
-        total={data?.pages[0]?.total ?? null}
-        totalIsEstimate={data?.pages[0]?.totalIsEstimate ?? false}
-        isFiltered={debouncedQuery !== '' || predicates.length > 0}
-        columnLayout={columnLayout}
-        onColumnLayoutChange={gridPrefs.setColumnLayout}
-        labels={labels}
-        emptyState={{ icon: <Cog size={24} />, title: t('parts.supplier.noArticles'), description: t('parts.supplier.noArticlesHint') }}
-      />
-    </Stack>
+          >
+            {t('parts.articles.emptyFilteredState.action')}
+          </Button>
+        ),
+      }}
+    />
   )
 }
