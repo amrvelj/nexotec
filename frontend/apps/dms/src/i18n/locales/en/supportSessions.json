@@ -108,6 +108,17 @@
       }
     },
     "sessionsOf": "Support sessions of {{name}}",
-    "showAll": "Show all"
+    "showAll": "Show all",
+    "views": {
+      "all": "All"
+    },
+    "filters": {
+      "sessionNone": "None"
+    },
+    "emptyFiltered": {
+      "title": "No results",
+      "description": "No platform user matches the filters.",
+      "action": "Clear filters"
+    }
   }
 }

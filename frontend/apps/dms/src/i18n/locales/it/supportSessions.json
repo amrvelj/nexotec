@@ -108,6 +108,17 @@
       }
     },
     "sessionsOf": "Sessioni di supporto di {{name}}",
-    "showAll": "Mostra tutte"
+    "showAll": "Mostra tutte",
+    "views": {
+      "all": "Tutti"
+    },
+    "filters": {
+      "sessionNone": "Nessuna"
+    },
+    "emptyFiltered": {
+      "title": "Nessun risultato",
+      "description": "Nessun utente della piattaforma corrisponde ai filtri.",
+      "action": "Reimposta i filtri"
+    }
   }
 }
