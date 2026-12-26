@@ -28,11 +28,16 @@ const DOCUMENT = {
 
 const SIGNED_DOCUMENT = { ...DOCUMENT, id: 'd2', version: 2, renderedAt: '2026-12-26T10:00:00Z' }
 
-function install(confirm: () => unknown, { before = [], after = [DOCUMENT] }: { before?: unknown[]; after?: unknown[] } = {}) {
+function install(
+  confirm: () => unknown,
+  { before = [], after = [DOCUMENT], readAgain }: { before?: unknown[]; after?: unknown[]; readAgain?: () => unknown } = {},
+) {
   let signed = false
+  const list = () => ({ items: signed ? after : before, nextCursor: null })
   return installFakeBackend([
     { method: 'GET', match: /^\/sales\/contracts\/k1$/, handler: () => CONTRACT },
-    { method: 'GET', match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: signed ? after : before, nextCursor: null }) },
+    // `readAgain` stands before a read after the signing: what it gives is the answer, the list otherwise.
+    { method: 'GET', match: /^\/sales\/contracts\/k1\/documents$/, handler: async () => (signed && (await readAgain?.())) || list() },
     { method: 'GET', match: /^\/sales\/documents\/d[123]\/pdf$/, handler: () => ({}) },
     { method: 'GET', match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
     {
@@ -106,6 +111,49 @@ describe('ContractDetailPage: the document written at the signing (KAN-955)', ()
 
     expect(await screen.findByText(i18n.t('salesDocuments.version', { version: 3 }))).toBeInTheDocument()
     expect(backend.callsTo(/\/documents\/d3\/pdf$/, 'GET')).toHaveLength(0)
+  })
+
+  // Until the list has been read again, version 1 is all the page knows, and the signing may have
+  // replaced it: nothing is sent from a list that is not current.
+  describe('«Senden» after the signing', () => {
+    const SIGNED = () => ({ ...CONTRACT, status: 'confirmed', version: 4, signedAt: '2026-12-26T10:00:00Z' })
+    const versions = { before: [DOCUMENT], after: [SIGNED_DOCUMENT, DOCUMENT] }
+    const send = () => screen.findByRole('button', { name: i18n.t('salesDocuments.send.action') })
+    const sendable = async () => {
+      expect(await send()).toBeEnabled()
+    }
+
+    it('waits for the list to be read again', async () => {
+      let answer = () => {}
+      const answered = new Promise<void>((resolve) => (answer = resolve))
+      const backend = install(SIGNED, { ...versions, readAgain: () => answered })
+      await confirmContract(sendable)
+
+      await waitFor(() => expect(backend.callsTo(/\/k1\/documents$/, 'GET').length).toBeGreaterThan(1))
+      expect(await send()).toBeDisabled()
+
+      answer()
+      await waitFor(async () => expect(await send()).toBeEnabled())
+      expect(backend.callsTo(/\/documents\/d2\/pdf$/, 'GET').length).toBeGreaterThan(0)
+    })
+
+    it('stays off when that read fails, says so, and comes back with the list', async () => {
+      let failing = true
+      const backend = install(SIGNED, {
+        ...versions,
+        readAgain: () => (failing ? status(500, { error: { code: 'internal', message: 'The API says it in English.' } }) : null),
+      })
+      await confirmContract(sendable)
+
+      const said = await screen.findByText(i18n.t('salesDocuments.errors.listFailed'))
+      expect(await send()).toBeDisabled()
+
+      failing = false
+      await userEvent.click(screen.getByRole('button', { name: i18n.t('common.retry') }))
+      await waitFor(async () => expect(await send()).toBeEnabled())
+      expect(said).not.toBeInTheDocument()
+      expect(backend.callsTo(/\/documents\/d2\/pdf$/, 'GET').length).toBeGreaterThan(0)
+    })
   })
 
   it.each([

@@ -11,7 +11,8 @@
   "errors": {
     "missingVehicle": "Ohne Fahrzeug kann kein Vertragsdokument erzeugt werden. Bitte zuerst ein Fahrzeug erfassen.",
     "missingPrice": "Ohne Preis kann kein Vertragsdokument erzeugt werden. Bitte zuerst den Preisaufbau vervollständigen.",
-    "generic": "Das Dokument konnte nicht erzeugt werden."
+    "generic": "Das Dokument konnte nicht erzeugt werden.",
+    "listFailed": "Die Liste der Dokumente konnte nicht geladen werden. Bis sie geladen ist, wird kein Dokument gesendet."
   },
   "send": {
     "action": "Senden",

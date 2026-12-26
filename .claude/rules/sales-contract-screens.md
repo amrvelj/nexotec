@@ -19,7 +19,9 @@ for them. Last verified against main@6df7f04 (2026-12-25). -->
 - **«Vertrag bestätigen» asks once** (`ConfirmContractDialog`; KAN-1563, Anto 24.12.2026, A; FR-S-11):
   what it does (signed, frozen, the car reserved), «Unterzeichnet am: heute» shown and never
   editable, the delivery day optional (it fills «Übergabe»). A signed contract shows «Unterzeichnet am»,
-  and the document the signing wrote, selected in place of the one before it (KAN-955). Disabled, it says «wird gespeichert» only while something is:
+  and the document the signing wrote, selected in place of the one before it (KAN-955);
+  «Senden» is off while the document list is read again or could not be. Disabled, «Vertrag bestätigen» says
+  «wird gespeichert» only while something is:
   an entry no save will come for (a held figure, a due day without an amount; `onHeldChange`) is named instead.
 - **The deposit** (KAN-1376): while pending «Anzahlung» and «Zahlbar bis» close the Preisaufbau
   (`DealDepositFields`), only where something is left to pay, the hint telling it from the leasing's;

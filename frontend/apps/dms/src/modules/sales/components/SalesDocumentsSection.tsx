@@ -90,6 +90,9 @@ export function SalesDocumentsSection({
   })
 
   const documents = documentsQuery.data?.items ?? []
+  // KAN-955 — while the list is read again (the signing may have printed a newer version), or after
+  // that read failed, the version shown may be outdated: «Senden» waits for the current list.
+  const listIsCurrent = documentsQuery.isSuccess && documentsQuery.fetchStatus === 'idle'
   const newest = documents[0] ?? null
 
   // The newest version is shown until the user opens an older one. A newer one that arrives while
@@ -196,7 +199,13 @@ export function SalesDocumentsSection({
         </Text>
         <Group gap="xs">
           {canSend && selected != null && (
-            <Button size="xs" variant="default" leftSection={<Send size={14} />} onClick={() => setSendOpen(true)}>
+            <Button
+              size="xs"
+              variant="default"
+              leftSection={<Send size={14} />}
+              disabled={!listIsCurrent}
+              onClick={() => setSendOpen(true)}
+            >
               {t('salesDocuments.send.action')}
             </Button>
           )}
@@ -269,7 +278,16 @@ export function SalesDocumentsSection({
 
       {documentsQuery.isLoading && <Loader size="sm" />}
 
-      {!documentsQuery.isLoading && documents.length === 0 && (
+      {documentsQuery.isError && (
+        <Alert color="red" py="xs">
+          {t('salesDocuments.errors.listFailed')}
+          <Button size="xs" variant="default" ml="sm" loading={documentsQuery.isFetching} onClick={() => void documentsQuery.refetch()}>
+            {t('common.retry')}
+          </Button>
+        </Alert>
+      )}
+
+      {documentsQuery.isSuccess && documents.length === 0 && (
         <Text size="sm" c="dimmed">
           {t('salesDocuments.empty')}
         </Text>
