@@ -24,9 +24,14 @@ const text = (key: string) => i18n.t(`offerWorkspace.generate.${key}`)
 describe('«Offerte generieren»: a colleague changes the offer while its document is reviewed', () => {
   it.each([true, false])('is refused until the document is built again (page read it again: %s)', async (seen) => {
     let offer = OFFER
+    // The changed offer takes its time to arrive: the refusal is said once it has.
+    const readOffer = async () => {
+      if (offer.version === 5) await new Promise((resolve) => setTimeout(resolve, 200))
+      return offer
+    }
     const printed: string[] = []
     const backend = installFakeBackend([
-      { method: 'GET', match: /^\/sales\/offers\/o1$/, handler: () => offer },
+      { method: 'GET', match: /^\/sales\/offers\/o1$/, handler: readOffer },
       { method: 'GET', match: /^\/sales\/offers\/o1\/line-items$/, handler: () => ({ items: [] }) },
       { match: /^\/integrations\/capabilities\//, handler: () => ({ capabilityCode: 'x', granted: false }) },
       { match: /^\/contacts\/cust-1$/, handler: () => contact({ id: 'cust-1' }) },
@@ -66,7 +71,6 @@ describe('«Offerte generieren»: a colleague changes the offer while its docume
     expect(versionsSent()).toEqual(['4'])
 
     // Built again it shows the price as it now is, and that one can be confirmed.
-    await waitFor(() => expect(queryClient.getQueryData(['sales-offer', 'o1'])).toMatchObject({ version: 5 }))
     await user.click(screen.getByRole('button', { name: text('regenerate') }))
     await user.click(await screen.findByRole('button', { name: text('confirm') }))
     await waitFor(() => expect(offer.status).toBe('open'))

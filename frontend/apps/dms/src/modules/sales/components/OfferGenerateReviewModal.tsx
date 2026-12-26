@@ -44,7 +44,7 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
   // readings: «Erneut versuchen» reads again and never builds (each build is another version).
   const [previewFailed, setPreviewFailed] = useState(false)
   const [previewRead, setPreviewRead] = useState(0)
-  const [finalizing, setFinalizing] = useState(false)
+  const [finalizePending, setFinalizePending] = useState(false)
   const [finalizeError, setFinalizeError] = useState<string | null>(null)
   // KAN-266 — a build or confirm retried after a lost response keeps its
   // key: the server replays the document it built (no second version) or
@@ -130,7 +130,9 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
   }, [document, previewRead])
 
   const confirm = async () => {
-    setFinalizing(true)
+    // A button that loads gives the focus up, and a refusal would leave it on the page behind.
+    keepFocus()
+    setFinalizePending(true)
     setFinalizeError(null)
     try {
       const path = `/sales/offers/${offer.id}/finalize`
@@ -142,14 +144,14 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
       onFinalized(finalized)
     } catch (err) {
       if (isStaleVersion(err)) {
-        // Read again, so that «Neu erzeugen» builds and confirms the offer as it now is.
-        void queryClient.invalidateQueries({ queryKey: ['sales-offer', offer.id] })
+        // Read again before it is said, so that «Neu erzeugen» builds and confirms the offer as it now is.
+        await queryClient.invalidateQueries({ queryKey: ['sales-offer', offer.id] })
         setFinalizeError(t('offerWorkspace.generate.changedMeanwhile'))
       } else {
         setFinalizeError(apiRefusalText(t, err, 'offerWorkspace.generate.finalizeError'))
       }
     } finally {
-      setFinalizing(false)
+      setFinalizePending(false)
     }
   }
 
@@ -220,12 +222,12 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
             )}
             {finalizeError && <Alert color="red">{finalizeError}</Alert>}
             <Group justify="space-between">
-              <Button variant="default" onClick={rebuild}>
+              <Button variant="default" disabled={finalizePending} onClick={rebuild}>
                 {t('offerWorkspace.generate.regenerate')}
               </Button>
               {/* ADR-063: only a document that is on screen can be confirmed. */}
               {pdfUrl && (
-                <Button loading={finalizing} onClick={() => void confirm()}>
+                <Button loading={finalizePending} onClick={() => void confirm()}>
                   {t('offerWorkspace.generate.confirm')}
                 </Button>
               )}

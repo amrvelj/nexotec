@@ -214,6 +214,17 @@ describe('OfferGenerateReviewModal — straight to the review (KAN-1331)', () =>
     expect(await confirmButton()).toBeInTheDocument()
   })
 
+  it('holds the focus in the dialog through a refused «Bestätigen»', async () => {
+    const user = userEvent.setup()
+    install({ failFirstFinalize: true })
+    renderWithProviders(<OfferGenerateReviewModal opened offer={OFFER} onClose={() => {}} onFinalized={() => {}} />)
+    await user.click(await confirmButton())
+    const said = await screen.findByText(i18n.t('offerWorkspace.generate.finalizeError'))
+    // Not on the button, which gave the focus up while it was loading.
+    expect(document.activeElement).not.toBe(document.body)
+    expect(document.activeElement).toContainElement(said)
+  })
+
   it('names the discount as the document does, not «Betrag»', async () => {
     install()
     const discounted = { ...OFFER, discountAmount: '500.00' } as SalesOfferRead
