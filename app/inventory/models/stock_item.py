@@ -432,7 +432,8 @@ class StockItem(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
     left_stock_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     # KAN-926 (FR-I-14, ADR-440): the Standtage at the last nightly ageing check — what makes
     # the ageing alert fire once per threshold (`services/ageing_alert.py`, the one writer). Null
-    # until the check has seen the car. Never shown: `daysInStock` is computed on read.
+    # until the check has seen the car, and never raised while the car is reserved (KAN-1671).
+    # Never shown: `daysInStock` is computed on read.
     ageing_checked_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     # KAN-1265 PR 6 (Anto, 22.12.2026): «Nicht inserieren» — one choice per car covering every

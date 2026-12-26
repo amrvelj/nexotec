@@ -49,6 +49,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    and_,
     case,
     false,
     func,
@@ -58,7 +59,7 @@ from sqlalchemy import (
     text,
     type_coerce,
 )
-from sqlalchemy.orm import Mapped, column_property, mapped_column, validates
+from sqlalchemy.orm import Mapped, aliased, column_property, mapped_column, query_expression, validates
 
 from app.core.base import PrimaryKeyMixin, TimestampMixin, VersionedMixin, utcnow
 from app.core.blind_index import uid_search_key
@@ -469,6 +470,10 @@ class Contact(PrimaryKeyMixin, VersionedMixin, TimestampMixin, Base):
     # export and FR-14 anonymisation once those are built.
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    # KAN-1676: 0 for a hit of the contact search, 1 for one by its town alone, loaded by a search that
+    # names no sort (`with_expression`, `services/contact_search.py`). No column of the table; else NULL.
+    grid_search_rank: Mapped[int | None] = query_expression()
+
     # Provenance — the dealership that CREATED the record, not the owner
     # (the GROUP owns the contact, ADR-014; group_id above is the tenancy
     # key). Reporting and provenance only: never scopes a read, never gates
@@ -782,32 +787,64 @@ class ContactRoleAssignment(PrimaryKeyMixin, TimestampMixin, Base):
 # `tests/contact/test_kan461_contact_grid.py` holds the two to the same rows.
 
 
-def _usable_channel_value(model: type, value_column: Any, type_column: Any, type_value: Any) -> Any:
+# The rule's two halves, each written once: which row is usable, and which usable row comes first
+# (the flagged primary, else the oldest). (column, whether the higher value comes first).
+_FIRST_OF_TYPE = (("is_primary", True), ("created_at", False), ("id", False))
+
+
+def _usable_of_type(row: Any, type_column: str, type_value: Any) -> Any:
+    return and_(getattr(row, type_column) == type_value, row.valid_to.is_(None), row.do_not_use.is_(False))
+
+
+def _usable_channel_value(model: Any, value_column: Any, type_column: str, type_value: Any) -> Any:
+    order = [getattr(model, name).desc() if high else getattr(model, name).asc() for name, high in _FIRST_OF_TYPE]
     return (
         select(value_column)
-        .where(
-            model.contact_id == Contact.id,  # type: ignore[attr-defined]
-            type_column == type_value,
-            model.valid_to.is_(None),  # type: ignore[attr-defined]
-            model.do_not_use.is_(False),  # type: ignore[attr-defined]
-        )
-        .order_by(model.is_primary.desc(), model.created_at.asc(), model.id.asc())  # type: ignore[attr-defined]
+        .where(model.contact_id == Contact.id, _usable_of_type(model, type_column, type_value))
+        .order_by(*order)
         .limit(1)
         .correlate_except(model)
         .scalar_subquery()
     )
 
 
+def _comes_before(other: Any, row: Any) -> Any:
+    """Whether `other` stands before `row` in the order of `_FIRST_OF_TYPE`."""
+
+    cases: list[Any] = []
+    tied: list[Any] = []
+    for name, high in _FIRST_OF_TYPE:
+        theirs, own = getattr(other, name), getattr(row, name)
+        cases.append(and_(*tied, theirs > own if high else theirs < own))
+        tied.append(theirs == own)
+    return or_(*cases)
+
+
 def _phone(phone_type: PhoneType) -> Any:
-    return _usable_channel_value(ContactPhone, ContactPhone.phone_e164, ContactPhone.phone_type, phone_type)
+    return _usable_channel_value(ContactPhone, ContactPhone.phone_e164, "phone_type", phone_type)
 
 
 def _email(email_type: EmailType) -> Any:
-    return _usable_channel_value(ContactEmail, ContactEmail.email_address, ContactEmail.email_type, email_type)
+    return _usable_channel_value(ContactEmail, ContactEmail.email_address, "email_type", email_type)
 
 
 def _domicile(value_column: Any) -> Any:
-    return _usable_channel_value(ContactAddress, value_column, ContactAddress.address_type, AddressType.DOMICILE)
+    return _usable_channel_value(ContactAddress, value_column, "address_type", AddressType.DOMICILE)
+
+
+def is_shown_domicile() -> Any:
+    """Whether this `ContactAddress` is the one `_domicile` picks: the same rule asked of an address, not of
+    a contact. Usable, and no usable one comes before it. The contact search asks it of a whole town at once
+    (KAN-1676): Postgres answers in one pass, where the column is worked out once for each resident."""
+
+    other = aliased(ContactAddress)
+    earlier = select(other.id).where(
+        other.contact_id == ContactAddress.contact_id,
+        _usable_of_type(other, "address_type", AddressType.DOMICILE),
+        _comes_before(other, ContactAddress),
+    )
+    shown = _usable_of_type(ContactAddress, "address_type", AddressType.DOMICILE)
+    return and_(shown, ~earlier.correlate(ContactAddress).exists())
 
 
 _PHONE_MOBILE = _phone(PhoneType.MOBILE)

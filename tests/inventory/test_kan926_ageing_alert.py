@@ -285,7 +285,7 @@ def test_the_job_logs_its_counts(db_session, caplog):
     with caplog.at_level(logging.INFO, logger="app.inventory.daily_jobs"):
         run_daily_ageing_alerts(db_session)
 
-    assert "inventory.ageing_alerts: checked=2 stated=1" in caplog.messages
+    assert "inventory.ageing_alerts: checked=2 stated=1 reserved=0" in caplog.messages
 
 
 # --- platform's answer -----------------------------------------------------------------------

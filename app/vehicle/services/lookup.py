@@ -1,13 +1,14 @@
-"""FR-V-14 shared identity lookup (WP-5 PR-6, ADR-043). Any authenticated
-tenant may resolve a vehicle already identified in vehicle-mdm by VIN,
-Stammnummer, plate or vehicle number — without a provider call, and
-without any tenant/group scoping at all. This is a genuinely global read,
-a third scoping pattern beyond app.core.tenancy's tenant-scoped
-get_or_404 and group-scoped get_group_read_or_404.
+"""FR-V-14 shared identity lookup (WP-5 PR-6, ADR-043 as amended), without a
+provider call. By full VIN or Stammnummer any authenticated tenant resolves
+any vehicle already identified in vehicle-mdm: a genuinely global read, a
+third scoping pattern beyond app.core.tenancy's tenant-scoped get_or_404 and
+group-scoped get_group_read_or_404. A vehicle number resolves only a car the
+caller's group knows (KAN-1672), a plate only in that group's register
+(KAN-467); any other answers as if it did not exist.
 
 KAN-279: the answer carries the vehicle's current plate, read in the
-caller's group's register only (KAN-467) — a plain read, neither limited
-nor audited (KAN-1129, superseding ADR-085).
+caller's group's register only — a plain read, neither limited nor audited
+(KAN-1129, superseding ADR-085).
 """
 
 import uuid
@@ -21,6 +22,7 @@ from app.vehicle.schemas.catalogue import CatalogueVariantPrice
 from app.vehicle.schemas.lookup import SharedVehicleIdentity
 from app.vehicle.schemas.spec_block import VehicleSpecBlockRead
 from app.vehicle.services import plate as plate_service
+from app.vehicle.services.group_vehicle import known_vehicle_by_number
 from app.vehicle.services.plate import resolve_plate
 
 
@@ -35,7 +37,8 @@ def resolve_shared_identity(
     canton: str | None = None,
 ) -> SharedVehicleIdentity | None:
     """A plate resolves, and the answer's current plate is read, in the
-    caller's group's register only (`group_id`, from the token; KAN-467)."""
+    caller's group's register only (`group_id`, from the token; KAN-467); a
+    vehicle number finds only a car that group knows (KAN-1672)."""
 
     vehicle: VehicleMdm | None = None
 
@@ -53,7 +56,7 @@ def resolve_shared_identity(
     elif stammnummer:
         vehicle = db.scalar(select(VehicleMdm).where(VehicleMdm.stammnummer == stammnummer))
     elif vehicle_number:
-        vehicle = db.scalar(select(VehicleMdm).where(VehicleMdm.vehicle_number == vehicle_number))
+        vehicle = known_vehicle_by_number(db, vehicle_number, group_id=group_id)
     elif plate and canton:
         rows = resolve_plate(db, group_id=group_id, plate=plate, canton=canton)
         candidate_ids = {row.vehicle_id for row in rows}
