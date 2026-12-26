@@ -1,5 +1,5 @@
 """KAN-1322 (Anto, 22.12.2026, KAN-1205): «Marge» is a Stock grid column — the read's `margin`
-(ADR-291, `services/margin.py`), sorted and filtered server-side by the same figure worked out in
+(KAN-1327, `services/margin.py`), sorted and filtered server-side by the same figure worked out in
 SQL, a private figure (`MARGIN_FIGURE`) a role reading Bestand or Verkauf «ohne Preise» can neither
 see, sort nor filter (ADR-370) — and the key figures sum it, with its percent. Over HTTP, on Postgres.
 """
@@ -10,7 +10,7 @@ from decimal import Decimal
 from fractions import Fraction
 
 from app.core.auth import AccessRole
-from app.core.money import included_vat, round_to
+from app.core.money import round_to
 from tests.inventory.test_kan1265_cost_basis_margin import _book_landed_cost, _car, _set_vat_rate
 from tests.platform.test_kan872_role_read_access import _betrieb, _headers, _manager, _set
 
@@ -32,13 +32,13 @@ def _margins(client, headers, **params) -> list[tuple[str, str | None]]:
 
 def _stock(client, engine):
     """A Betrieb at 8.1 % with cars whose margins differ in every part of the sum: a private
-    seller's car (notional credit), a VAT-registered supplier's with landed costs, one sold below
+    seller's car, a VAT-registered supplier's with landed costs, one sold below
     its cost basis, odd Rappen prices, and two cars without a margin (not bought; no price)."""
 
     dealership_id = _betrieb(client, engine)
     _set_vat_rate(engine, dealership_id, Decimal("8.10"))
     cars = {
-        "private": _car(engine, dealership_id),  # margin 4,625.34 (ADR-291's example)
+        "private": _car(engine, dealership_id),  # margin 5,000.00
         "landed": _car(engine, dealership_id, vat_registered_supplier=True, additional_costs="300.00"),
         "below": _car(engine, dealership_id, vat_registered_supplier=True, sale_price="20000.00"),
         "odd": _car(engine, dealership_id, purchase_price="12345.67", sale_price="17777.77"),
@@ -63,12 +63,12 @@ def test_marge_is_a_money_column_of_the_schema_hidden_by_default(client, engine)
 
 def test_the_grids_margin_is_exactly_the_reads_margin(client, engine):
     """Every car found by «Marge ist gleich» its own read's margin: the SQL figure is the Python
-    one to the Rappen, landed costs, notional credit and the VAT's rounding included."""
+    one to the Rappen, landed costs and the rounded VAT of the purchase included."""
 
     dealership_id, cars = _stock(client, engine)
     headers = _headers(engine, dealership_id, I)
     read = dict(_margins(client, headers, limit=50))
-    assert read[cars["private"]] == "4625.34"
+    assert read[cars["private"]] == "5000.00"
     assert read[cars["unbought"]] is None and read[cars["unpriced"]] is None
     for name in ("private", "landed", "below", "odd", "odd2"):
         found = _margins(client, headers, filter=f"margin:equals:{read[cars[name]]}")
@@ -105,10 +105,10 @@ def test_marge_filters_by_its_bounds(client, engine):
     headers = _headers(engine, dealership_id, I)
     below_zero = {car for car, _ in _margins(client, headers, filter="margin:lessThan:0")}
     assert below_zero == {cars["below"]}
-    at_least = {car for car, _ in _margins(client, headers, filter="margin:atLeast:4625.34")}
+    at_least = {car for car, _ in _margins(client, headers, filter="margin:atLeast:5000.00")}
     assert cars["private"] in at_least and cars["below"] not in at_least
     assert not at_least & {cars["unbought"], cars["unpriced"]}
-    assert {car for car, _ in _margins(client, headers, filter="margin:greaterThan:4625.34")} == at_least - {
+    assert {car for car, _ in _margins(client, headers, filter="margin:greaterThan:5000.00")} == at_least - {
         cars["private"]
     }
 
@@ -117,8 +117,8 @@ PRICES = {"private": "25000.00", "landed": "25000.00", "below": "20000.00", "odd
 
 
 def test_the_key_figures_sum_the_margin_and_give_its_percent(client, engine):
-    """The sum of the margins the rows show, and its percent of the same cars' prices without VAT
-    (each car's as the margin takes it), to one decimal; the list's filters hold."""
+    """The sum of the margins the rows show, and its percent of the same cars' sale prices
+    (incl. MWST), to one decimal; the list's filters hold."""
 
     dealership_id, cars = _stock(client, engine)
     headers = _headers(engine, dealership_id, I)
@@ -126,26 +126,30 @@ def test_the_key_figures_sum_the_margin_and_give_its_percent(client, engine):
 
     def expected(names):
         total = sum(Decimal(read[cars[n]]) for n in names)
-        without_vat = sum(Decimal(PRICES[n]) - included_vat(Decimal(PRICES[n]), Decimal("8.10")) for n in names)
-        return str(total), str(round_to(Fraction(total) / Fraction(without_vat) * 100, Decimal("0.1")).quantize(Decimal("0.1")))
+        prices = sum(Decimal(PRICES[n]) for n in names)
+        return str(total), str(round_to(Fraction(total) / Fraction(prices) * 100, Decimal("0.1")).quantize(Decimal("0.1")))
 
     figures = client.get(FIGURES, headers=headers).json()
     assert (figures["margin"], figures["marginPercent"]) == expected(PRICES)
 
     narrowed = client.get(FIGURES, headers=headers, params={"filter": "margin:lessThan:0"}).json()
-    assert (narrowed["margin"], narrowed["marginPercent"]) == expected(["below"]) == ("-1498.61", "-8.1")
+    assert (narrowed["margin"], narrowed["marginPercent"]) == expected(["below"]) == ("-1620.00", "-8.1")
 
 
-def test_without_a_vat_rate_there_is_no_margin_to_sort_filter_or_sum(client, engine):
+def test_without_a_vat_rate_a_vat_charging_suppliers_car_has_no_margin_to_sort_filter_or_sum(client, engine):
+    """Its price is kept without the VAT, and no rate is guessed; a private seller's car needs none."""
+
     dealership_id = _betrieb(client, engine)
     _set_vat_rate(engine, dealership_id, None)
-    first, second = _car(engine, dealership_id), _car(engine, dealership_id, sale_price="30000.00")
+    private = _car(engine, dealership_id)
+    business = _car(engine, dealership_id, vat_registered_supplier=True, sale_price="30000.00")
     headers = _headers(engine, dealership_id, I)
 
-    assert {car for car, _ in _margins(client, headers, sort="margin:desc")} == {first, second}
-    assert _margins(client, headers, filter="margin:atLeast:0") == []
+    assert _margins(client, headers, sort="margin:desc") == [(private, "5000.00"), (business, None)]
+    assert _margins(client, headers, filter="margin:atLeast:0") == [(private, "5000.00")]
     figures = client.get(FIGURES, headers=headers).json()
-    assert figures["margin"] is None and figures["marginPercent"] is None
+    # The percent is of the counted car's price alone.
+    assert (figures["margin"], figures["marginPercent"]) == ("5000.00", "20.0")
 
 
 def test_marge_is_withheld_from_a_reader_of_bestand_and_verkauf_ohne_preise(client, engine):

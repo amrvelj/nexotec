@@ -78,15 +78,17 @@ from app.aftersales.models.service_stay import ServiceOrderStay, ServiceStay
 from app.aftersales.models.stay_payment import ServiceStayPayment
 from app.contact.public import contact_exists, contact_in_group, contact_is_merged, contact_reference_check
 from app.core.base import utcnow
-from app.core.reconciliation import ReconciliationRun, ReferenceCheck, StateCheck, run_reconciliation
+from app.core.reconciliation import ReconciliationRun, ReferenceCheck, RowsCheck, StateCheck, run_reconciliation
 from app.parts.public import article_not_of_dealership
 from app.planning.public import booking_reference_check, booking_starts_elsewhere
 from app.platform.public import (
+    NumberRangeDocumentType,
     actor_reference_checks,
     dealership_group_of,
     dealership_reference_check,
     labour_rate_category_reference_check,
     location_reference_check,
+    number_known_to_range_check,
     user_is_deactivated,
     user_reference_check,
 )
@@ -209,7 +211,7 @@ def _vin_entered_but_not_followed(model: type[ServiceOrder] | type[ServiceStay])
     )
 
 
-CHECKS: list[ReferenceCheck | StateCheck] = [
+CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
     _names_an_untaken_configuration(),
     _vin_entered_but_not_followed(ServiceOrder),
     _vin_entered_but_not_followed(ServiceStay),
@@ -503,6 +505,15 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_row_id_column=ServiceOrderPosition.id,
         source_fk_column=ServiceOrderPosition.done_by,
         nullable=True,
+    ),
+    # --- every number is one the business's number range has handed out (KAN-1335) ---
+    number_known_to_range_check(
+        label="service_order.order_number is not a number the business's range has handed out",
+        source_model=ServiceOrder,
+        source_row_id_column=ServiceOrder.id,
+        tenant_column=ServiceOrder.tenant_id,
+        number_column=ServiceOrder.order_number,
+        document_type=NumberRangeDocumentType.SERVICE_ORDER,
     ),
 ]
 

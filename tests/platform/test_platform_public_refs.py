@@ -142,6 +142,11 @@ def test_the_dealership_exists_builders_behave(db_session):
     group_of = public.dealership_group_of(DemoWidget.tenant_id, correlate=DemoWidget)
     rows = dict(db_session.execute(select(DemoWidget.id, group_of)).all())
     assert rows == {in_dealership.id: group.id, in_another_group.id: group.id, in_no_dealership.id: None}
+    dealership.vat_rate = Decimal("8.10")
+    db_session.flush()
+    rate_of = public.dealership_vat_rate_of(DemoWidget.tenant_id, correlate=DemoWidget)
+    rates = dict(db_session.execute(select(DemoWidget.id, rate_of)).all())
+    assert (rates[in_dealership.id], rates[in_no_dealership.id]) == (Decimal("8.10"), None)
     # Uncorrelated, the builders still compile on their own.
     assert db_session.scalar(select(public.dealership_exists(dealership.id))) is True
     assert db_session.scalar(select(public.dealership_exists(uuid.uuid4()))) is False

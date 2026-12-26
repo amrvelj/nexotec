@@ -35,12 +35,15 @@ from app.sales.schemas.contract import (
     ContractInvoiceRequest,
     ContractPage,
     ContractRead,
+    ContractTermChoiceRead,
+    ContractTermRead,
+    ContractTermsRead,
     ContractUpdate,
 )
 from app.sales.schemas.line_item import LineItemPage, LineItemRead, LineItemsReplaceRequest
 from app.sales.schemas.offer import AttachValuationRequest, TradeInRequest
 from app.sales.services import contract as contract_service
-from app.sales.services import contract_handover, contract_reopen, vehicle_change
+from app.sales.services import contract_handover, contract_reopen, contract_terms, vehicle_change
 from app.sales.services import line_items as line_items_service
 from app.sales.services import offer as offer_service
 from app.sales.services import trade_in as trade_in_service
@@ -202,6 +205,32 @@ def set_contract_handover(
         actor_id=principal.user_id,
     )
     return _handover_read(contract, handover)
+
+
+@router.get("/sales/contracts/{contract_id}/terms", response_model=ContractTermsRead)
+def get_contract_terms(
+    contract_id: uuid.UUID,
+    principal: Principal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    """KAN-1329 (FR-S-15): the contract's legal texts — while it is pending the Betrieb's lists
+    and what would print now, afterwards the words it was signed with."""
+
+    contract = contract_service.get_contract_or_404(db, principal.tenant_id, contract_id)
+    return ContractTermsRead(
+        contract_id=contract.id,
+        terms=[
+            ContractTermRead(
+                slot=term.slot,
+                code=term.code,
+                text=term.text,
+                chosen_code=term.chosen_code,
+                chosen_unavailable=term.chosen_unavailable,
+                choices=[ContractTermChoiceRead.model_validate(c, from_attributes=True) for c in term.choices],
+            )
+            for term in contract_terms.read_terms(db, contract=contract)
+        ],
+    )
 
 
 @router.post("/sales/contracts/{contract_id}/trade-in", response_model=ContractRead)

@@ -234,12 +234,15 @@
     "notFittingRegistration": "non corrisponde alla 1ª immatricolazione {{year}}",
     "notes": {
       "vin_decode_not_entitled": "Interrogazione VIN non compresa nel contratto – identifichi il veicolo tramite targa, numero di matricola o approvazione del tipo.",
+      "vin_decode_refused": "Richiesta rifiutata dal fornitore – identifichi il veicolo tramite targa, numero di matricola o approvazione del tipo.",
       "no_provider_connection": "Nessun fornitore di dati veicolo collegato — sfogli il catalogo o configuri manualmente.",
       "plate_lookup_not_entitled": "La ricerca per targa non è abilitata per questo account.",
+      "plate_lookup_refused": "Richiesta rifiutata dal fornitore – identifichi il veicolo tramite numero di matricola o approvazione del tipo.",
       "plate_lookup_failed": "La ricerca per targa presso il fornitore non è riuscita. Riprovi più tardi.",
       "plate_cache_hit": "Da una ricerca precedente (non fatturata di nuovo).",
       "plate_not_found": "Nessun veicolo è registrato per questa targa.",
       "provider_not_entitled": "L'identificazione dei veicoli non è attivata per questo conto — cerchi nel catalogo o configuri manualmente.",
+      "provider_refused": "Richiesta rifiutata dal fornitore – cerchi nel catalogo o configuri manualmente.",
       "provider_unavailable": "Il fornitore di dati veicolo non è raggiungibile. I veicoli noti vengono comunque trovati; riprovi più tardi."
     }
   },

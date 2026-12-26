@@ -132,7 +132,7 @@ def _existing_vehicle_result(
 class _ProviderAnswer:
     """One rung's provider call: `value` when the call was made and answered,
     else `None` with the note that says why (no connection, not entitled,
-    unavailable)."""
+    refused, unavailable)."""
 
     value: Any
     provider_code: str | None
@@ -152,12 +152,15 @@ def _ask_provider(
     purpose: str,
     call,
     not_entitled_note: IdentificationNote = IdentificationNote.PROVIDER_NOT_ENTITLED,
+    refused_note: IdentificationNote = IdentificationNote.PROVIDER_REFUSED,
     failed_note: IdentificationNote = IdentificationNote.PROVIDER_UNAVAILABLE,
 ) -> _ProviderAnswer:
     """One identAPI operation on the tenant's connection. A rung that cannot
-    be asked (no connection, the option not granted) or that fails (a
-    transport error, a timeout, a refused call) falls through with a note,
-    never an error — the counter keeps working on what we hold."""
+    be asked (no connection, the option not granted), that the provider
+    refuses (its 403) or that fails (a transport error, a timeout) falls
+    through with a note, never an error — the counter keeps working on what we
+    hold. `not_entitled_note` is said only when nothing was sent,
+    `refused_note` only of a request that was (KAN-933)."""
 
     found = find_enabled_vehicle_data_connection(db, tenant_id=tenant_id)
     if found is None:
@@ -170,7 +173,7 @@ def _ask_provider(
         with call_capability(db, connection=connection, capability=label, actor_id=actor_id, purpose=purpose) as adapter:
             value = call(adapter)
     except ProviderNotEntitledError:
-        return _ProviderAnswer(None, provider_code, [not_entitled_note])
+        return _ProviderAnswer(None, provider_code, [refused_note])
     except (ProviderGatewayError, KeyError):
         logger.warning("%s lookup failed", label, exc_info=True)
         return _ProviderAnswer(None, provider_code, [failed_note])

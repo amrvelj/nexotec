@@ -57,6 +57,7 @@ from app.platform.documents.models.standard_text import (
     StandardTextSlot,
     StandardTextSource,
 )
+from app.platform.documents.services.contract_text_seed import CONTRACT_SEED_TEXTS
 from app.platform.documents.services.message_text_seed import MESSAGE_SEED_TEXTS
 from app.platform.documents.services.standard_text_placeholders import (
     Placeholder,
@@ -170,7 +171,7 @@ def _rank(row: StandardText) -> int:
     return _SCOPE_RANK["location" if row.location_id is not None else "dealership"]
 
 
-def _effective_rows(rows: Iterable[StandardText]) -> list[StandardText]:
+def effective_rows(rows: Iterable[StandardText]) -> list[StandardText]:
     """One language's rows → the row each code resolves to (or none)."""
 
     by_code: dict[str, dict[int, StandardText]] = {}
@@ -190,6 +191,14 @@ def _effective_rows(rows: Iterable[StandardText]) -> list[StandardText]:
         elif seed is not None and seed.active:
             effective.append(seed)
     return effective
+
+
+def default_row(rows: Iterable[StandardText]) -> StandardText | None:
+    """Of one language's effective rows, the one a slot prints unless a user
+    picked another: narrowest scope, then `sort_order`, then `code`."""
+
+    defaults = (row for row in rows if row.is_default)
+    return min(defaults, key=lambda row: (_rank(row), row.sort_order, row.code), default=None)
 
 
 def resolve_text(
@@ -226,16 +235,14 @@ def resolve_text(
         query = query.where(StandardText.code == code)
     rows = list(db.scalars(query).all())
     for wanted in chain:
-        effective = _effective_rows(row for row in rows if row.language == wanted)
+        effective = effective_rows(row for row in rows if row.language == wanted)
         if code is not None:
             if effective:
                 return effective[0]
             continue
-        defaults = sorted(
-            (row for row in effective if row.is_default), key=lambda row: (_rank(row), row.sort_order, row.code)
-        )
-        if defaults:
-            return defaults[0]
+        default = default_row(effective)
+        if default is not None:
+            return default
     return None
 
 
@@ -796,10 +803,11 @@ def update_platform_seed(
 
 
 # Every edition of the seed library Nexotec ships, in the order they shipped:
-# KAN-208's starter set (`standard_text_seed.py`, migration `ec4559d84ad3`)
-# and KAN-217's message texts (`message_text_seed.py`, migration
-# `a4d9e6c3b7f2`). Each edition is frozen with its migration (ADR-133).
-SHIPPED_SEED_TEXTS: tuple[SeedText, ...] = SEED_TEXTS + MESSAGE_SEED_TEXTS
+# KAN-208's starter set (`standard_text_seed.py`, migration `ec4559d84ad3`),
+# KAN-217's message texts (`message_text_seed.py`, migration `a4d9e6c3b7f2`)
+# and KAN-1329's contract texts (`contract_text_seed.py`, migration
+# `e7b3a91d5c28`). Each edition is frozen with its migration (ADR-133).
+SHIPPED_SEED_TEXTS: tuple[SeedText, ...] = SEED_TEXTS + MESSAGE_SEED_TEXTS + CONTRACT_SEED_TEXTS
 SHIPPED_SEED_CODES: tuple[str, ...] = tuple(seed.code for seed in SHIPPED_SEED_TEXTS)
 
 
@@ -862,8 +870,8 @@ def revert_platform_seed(
 
 
 def seed_rows() -> list[dict[str, Any]]:
-    """The shipped library as plain row dicts — what the KAN-208 and KAN-217
-    migrations insert and `install_platform_seeds` adds (enum values, not
+    """The shipped library as plain row dicts — what the KAN-208, KAN-217 and
+    KAN-1329 migrations insert and `install_platform_seeds` adds (enum values, not
     members)."""
 
     now = utcnow()

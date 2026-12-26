@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import {
   Alert,
   Button,
@@ -139,6 +139,9 @@ export function LabourRatesPage() {
 
   const loading = categories.isLoading || settings.isLoading
   const activeCategories = (categories.data?.items ?? []).filter((category) => category.isActive)
+  // Only once the categories are read: while they load or failed, the page says that instead.
+  const needsCategory = canWrite && categories.data !== undefined && activeCategories.length === 0
+  const agreementReasonId = useId()
 
   return (
     <Stack gap="md">
@@ -206,6 +209,7 @@ export function LabourRatesPage() {
               category={category}
               canWrite={canWrite}
               canEnterRates={anyEntered}
+              needsEntered={settings.data !== undefined && !anyEntered}
               locationName={locationName}
               candidates={candidates.data?.items ?? []}
               onEdit={() => setCategoryDialog({ category })}
@@ -241,11 +245,22 @@ export function LabourRatesPage() {
               </Text>
             </div>
             {canWrite && (
-              <Button size="xs" disabled={activeCategories.length === 0} onClick={() => setAgreementOpen(true)}>
+              <Button
+                size="xs"
+                disabled={activeCategories.length === 0}
+                aria-describedby={needsCategory ? agreementReasonId : undefined}
+                onClick={() => setAgreementOpen(true)}
+              >
                 {t('labourRates.agreements.add')}
               </Button>
             )}
           </Group>
+          {/* KAN-1336: a button that cannot be pressed says why. */}
+          {needsCategory && (
+            <Text id={agreementReasonId} c="dimmed" fz="sm">
+              {t('labourRates.agreements.needsCategory')}
+            </Text>
+          )}
           {agreementRows.length === 0 ? (
             <Text c="dimmed" fz="sm">
               {t('labourRates.agreements.empty')}
@@ -381,6 +396,7 @@ function CategoryCard({
   category,
   canWrite,
   canEnterRates,
+  needsEntered,
   locationName,
   candidates,
   onEdit,
@@ -394,6 +410,8 @@ function CategoryCard({
   canWrite: boolean
   /** O16 is set for the Betrieb or at a location: a rate can be entered somewhere. */
   canEnterRates: boolean
+  /** The settings are read and O16 is set nowhere: what a rate waits for. */
+  needsEntered: boolean
   locationName: (id: string) => string
   candidates: LabourCategoryCandidateList['items']
   onEdit: () => void
@@ -404,6 +422,7 @@ function CategoryCard({
   onRemoveMember: (userId: string) => void
 }) {
   const { t } = useTranslation()
+  const rateReasonId = useId()
   const memberIds = new Set(category.members.map((member) => member.userId))
   const free = candidates.filter((candidate) => !memberIds.has(candidate.userId))
   return (
@@ -465,9 +484,23 @@ function CategoryCard({
         </Table>
       )}
       {canWrite && category.isActive && (
-        <Button size="xs" variant="light" mt="xs" disabled={!canEnterRates} onClick={onAddRate}>
-          {t('labourRates.rates.add')}
-        </Button>
+        <Group gap="xs" mt="xs">
+          <Button
+            size="xs"
+            variant="light"
+            disabled={!canEnterRates}
+            aria-describedby={needsEntered ? rateReasonId : undefined}
+            onClick={onAddRate}
+          >
+            {t('labourRates.rates.add')}
+          </Button>
+          {/* KAN-1336: a button that cannot be pressed says why. */}
+          {needsEntered && (
+            <Text id={rateReasonId} c="dimmed" fz="sm">
+              {t('labourRates.rates.needsEntered')}
+            </Text>
+          )}
+        </Group>
       )}
       <Group gap="xs" mt="sm" align="center">
         <Text fz="sm" fw={500}>

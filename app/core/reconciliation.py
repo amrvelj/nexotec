@@ -6,7 +6,7 @@ app.sales.reconciliation) describing its outbound cross-context
 references; this module runs them, persists every finding, and raises if
 any are found. It never deletes or repairs anything — detection only.
 
-Read-only by construction: every check is a SELECT. Nothing in this module
+Read-only by construction: every check only reads. Nothing in this module
 issues an UPDATE or DELETE against the tables it inspects.
 """
 
@@ -61,6 +61,19 @@ class StateCheck:
     where: Callable[[], ColumnElement[bool]]
 
 
+@dataclasses.dataclass(frozen=True)
+class RowsCheck:
+    """A question about a row that SQL cannot ask, answered by a function
+    (KAN-1335: whether a document's number follows its number range's pattern,
+    whose placeholders only Python reads). `find` reads and returns the ids of
+    the rows it reports; the finding is recorded against the row itself, as a
+    StateCheck's is. It never writes."""
+
+    label: str
+    source_model: type[DeclarativeBase]
+    find: Callable[[Session], Sequence[uuid.UUID]]
+
+
 def find_rows_in_state(db: Session, check: StateCheck) -> list[tuple[uuid.UUID, uuid.UUID]]:
     """Read-only: (row id, row id) for every source row matching `where`."""
 
@@ -108,7 +121,7 @@ class ReconciliationAlarm(Exception):
 
 
 def run_reconciliation(
-    db: Session, *, context: str, checks: Sequence[ReferenceCheck | StateCheck]
+    db: Session, *, context: str, checks: Sequence[ReferenceCheck | StateCheck | RowsCheck]
 ) -> ReconciliationRun:
     """Runs every check for one context, persists a ReconciliationRun plus
     one ReconciliationOrphan per finding, commits, then raises
@@ -124,6 +137,9 @@ def run_reconciliation(
     for check in checks:
         if isinstance(check, StateCheck):
             findings = find_rows_in_state(db, check)
+            target_table = check.source_model.__tablename__
+        elif isinstance(check, RowsCheck):
+            findings = [(row_id, row_id) for row_id in check.find(db)]
             target_table = check.source_model.__tablename__
         else:
             findings = find_orphans(db, check)

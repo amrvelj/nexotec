@@ -42,6 +42,10 @@ which contracts carry which trade-in valuation, pending or signed — plain
 data. Valuation itself no longer asks Sales (ADR-131): Sales tells it, through
 `valuation.public`'s carry calls.
 
+`last_contract_counters` (KAN-1335) is the number ranges' take-over of Sales'
+own contract counter (scripts/continue_contract_and_stock_number_ranges.py):
+a SELECT only.
+
 `register_message_types` (KAN-217) registers Sales' three contact message
 types (offer, order confirmation, sales contract) with platform's send-dialog
 registry; the composition root `app/message_type_registry.py` calls it at
@@ -50,11 +54,16 @@ start-up. Writes nothing.
 
 from app.sales.message_types import register_message_types
 from app.sales.models.contract import ContractStatus
-from app.sales.services.configuration_reference import referenced_configuration_ids
+from app.sales.services.configuration_reference import (
+    referenced_configuration_ids,
+    vehicles_named_by_contracts,
+    vehicles_named_by_offers,
+)
 from app.sales.services.contact_label import oldest_contact_label_age_seconds, refresh_contact_labels
 from app.sales.services.contract_status import ContractFacts, list_contract_facts
 from app.sales.services.data_export import SalesExporter
 from app.sales.services.deal_grid import deal_grid_schema
+from app.sales.services.numbering import last_contract_counters
 from app.sales.services.owner_label import oldest_owner_label_age_seconds, refresh_owner_labels
 from app.sales.services.ownership import SalesOwnershipProvider
 from app.sales.services.reconciliation_targets import (
@@ -63,6 +72,8 @@ from app.sales.services.reconciliation_targets import (
     contract_changed_since,
     contract_differs_from_projection,
     contract_reference_check,
+    contract_trade_in_vehicle_check,
+    offer_trade_in_vehicle_check,
     signed_contract_carries_valuation,
     uncarried_contract_carries_valuation,
     unprojected_contract_check,
@@ -82,9 +93,12 @@ __all__ = [
     "contract_changed_since",
     "contract_differs_from_projection",
     "contract_reference_check",
+    "contract_trade_in_vehicle_check",
     "deal_grid_schema",
     "get_trade_in_seller",
+    "last_contract_counters",
     "list_contract_facts",
+    "offer_trade_in_vehicle_check",
     "oldest_contact_label_age_seconds",
     "oldest_owner_label_age_seconds",
     "referenced_configuration_ids",
@@ -95,4 +109,6 @@ __all__ = [
     "trade_in_valuation_carries",
     "uncarried_contract_carries_valuation",
     "unprojected_contract_check",
+    "vehicles_named_by_contracts",
+    "vehicles_named_by_offers",
 ]

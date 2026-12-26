@@ -42,6 +42,9 @@ KAN-814: `person_of_user`, a read — Aftersales' clock takes the counted-time
 factor of the technician's type when a clock starts (ruling 46). Part 2b: the
 two writes that never refuse, `follow_work_start` (decision 43) and
 `end_work_of_job` (decision 85), `services/work_follow.py`.
+
+KAN-1336: `planner_resources_checklist_item`, planning's item on the setup
+checklist, registered by the composition root `app/checklist_registry.py`.
 """
 
 from __future__ import annotations
@@ -90,6 +93,7 @@ from app.planning.services.person_records import PersonRecord
 from app.planning.services.person_records import person_of_user as _person_of_user
 from app.planning.services.planner_settings import register_settings as _register_settings
 from app.planning.services.reconciliation_targets import booking_reference_check, booking_starts_elsewhere
+from app.planning.services.setup_checklist import planner_resources_checklist_item
 from app.planning.services.work_follow import (
     NotPlannedBecause,
     WorkEndOutcome,
@@ -339,6 +343,7 @@ __all__ = [
     "oldest_location_label_age_seconds",
     "oldest_person_label_age_seconds",
     "person_of_user",
+    "planner_resources_checklist_item",
     "refresh_location_labels",
     "refresh_person_labels",
     "register_settings",

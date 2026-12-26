@@ -455,7 +455,8 @@ def _identify_plate(
     answer = _ask_provider(
         db, tenant_id=tenant_id, actor_id=actor_id, label=_PLATE_CALL_LABEL, purpose="identify_plate",
         call=lambda adapter: adapter.identify_by_plate(plate),
-        not_entitled_note=IdentificationNote.PLATE_LOOKUP_NOT_ENTITLED, failed_note=IdentificationNote.PLATE_LOOKUP_FAILED,
+        not_entitled_note=IdentificationNote.PLATE_LOOKUP_NOT_ENTITLED,
+        refused_note=IdentificationNote.PLATE_LOOKUP_REFUSED, failed_note=IdentificationNote.PLATE_LOOKUP_FAILED,
     )
     vehicles: list[BuiltVehicleData] = list(answer.value) if answer.answered else []
     if not vehicles:

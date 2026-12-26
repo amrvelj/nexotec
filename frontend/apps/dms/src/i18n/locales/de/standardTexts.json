@@ -34,7 +34,11 @@
     "body": "Text",
     "footer": "Fusszeile",
     "terms": "Bedingungen",
-    "closing": "Schluss"
+    "closing": "Schluss",
+    "warranty": "Garantie",
+    "payment": "Zahlung",
+    "title_retention": "Eigentumsvorbehalt",
+    "general_terms": "Allgemeine Geschäftsbedingungen (AGB)"
   },
   "language": {
     "de": "Deutsch",

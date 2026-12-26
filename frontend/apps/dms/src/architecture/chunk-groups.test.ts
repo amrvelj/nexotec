@@ -297,6 +297,13 @@ describe('the chunks of a production build', () => {
     })
   })
 
+  it('the bundled grid schemas are in no start-up file, and in one file only (KAN-946)', () => {
+    // 61 kB that only a screen with a grid reads (shared/gridDefaults.ts).
+    const holders = chunks.filter((chunk) => chunk.moduleIds.some((id) => /[\\/]api[\\/]gridSchemas\.json$/.test(id)))
+    expect(holders).toHaveLength(1)
+    expect(startUpChunks().has(holders[0])).toBe(false)
+  })
+
   it('no start-up file holds a screen that loads on demand', () => {
     // KAN-233: the sign-in is the one page of the first download (lazy-routes.test.ts).
     const startUp = chunks.filter((chunk) => chunk.isEntry || ['vendor', 'shared'].includes(chunk.name))

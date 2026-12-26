@@ -78,7 +78,8 @@
     "placeholder": "Cerca…",
     "recents": "Recenti",
     "noResults": "Nessun risultato",
-    "error": "Ricerca non riuscita — riprovi."
+    "error": "Ricerca non riuscita — riprovi.",
+    "serviceOrders": "Ordini d'officina"
   },
   "switchDealershipError": {
     "notAMember": "Cambio rifiutato: non è più associato a questa azienda. Rimane nell’azienda attuale.",
@@ -101,7 +102,7 @@
     "sidebar": "Comprimi o espandi la barra laterale",
     "primary": "Crea una nuova voce («Nuovo …» dell'elenco)",
     "edit": "Modifica la riga o la scheda selezionata",
-    "escape": "Svuota prima la ricerca, poi la selezione della griglia, poi chiudi la finestra",
+    "escape": "Chiudi prima un menu o un elenco aperto (anche «Filtro» e «Visualizzazione»), poi svuota la ricerca, poi la selezione della griglia, poi chiudi la finestra",
     "open": "Apri la riga selezionata",
     "newTab": "Apri la riga selezionata in una nuova scheda",
     "submit": "Invia il modulo della finestra di dialogo",

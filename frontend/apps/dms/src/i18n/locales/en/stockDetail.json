@@ -457,7 +457,6 @@
     "marginLater": "The margin shows once the purchase is booked.",
     "margin": "Margin {{amount}} ({{percent}} %)",
     "marginPending": "Cost basis {{costBasis}}, the margin is being worked out",
-    "costBasisOnly": "Cost basis {{costBasis}}.",
     "loss": "Below the cost basis: this sale makes a loss of {{loss}}. You can still save.",
     "compare": {
       "costBasis": "For comparison: cost basis {{price}}.",

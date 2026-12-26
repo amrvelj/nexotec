@@ -1524,6 +1524,28 @@ def test_contact_is_findable_by_contact_number(client):
     assert [c["id"] for c in items] == [created["id"]]
 
 
+@pytest.mark.parametrize("typed", ["Regula Ärni", "regula ärni", "Ärni Regula", "Ärni, Regula", "Regula", "Ärni"])
+def test_a_person_is_findable_by_the_whole_name_in_either_order(client, typed):
+    """KAN-1332: the search looked in the first name and in the last name apart, so «Regula Ärni», the
+    name as every screen writes it, found nobody."""
+
+    dealer_id = _create_dealer(client)
+    created = _create_contact(client, dealer_id, firstName="Regula", lastName="Ärni")
+    _create_contact(client, dealer_id, firstName="Beat", lastName="Meier")
+    token = _token(AccessRole.SALES, tenant_id=uuid.UUID(dealer_id))
+    items = client.get("/v1/contacts", params={"q": typed}, headers=_bearer(token)).json()["items"]
+    assert [c["id"] for c in items] == [created["id"]]
+
+
+@pytest.mark.parametrize("typed", [",", "Regula Meier", "Beat Ärni"])
+def test_a_comma_alone_or_two_peoples_names_find_nobody(client, typed):
+    dealer_id = _create_dealer(client)
+    _create_contact(client, dealer_id, firstName="Regula", lastName="Ärni")
+    _create_contact(client, dealer_id, firstName="Beat", lastName="Meier")
+    token = _token(AccessRole.SALES, tenant_id=uuid.UUID(dealer_id))
+    assert client.get("/v1/contacts", params={"q": typed}, headers=_bearer(token)).json()["items"] == []
+
+
 @pytest.mark.parametrize("typed", ["0791234567", "079 123 45 67", "+41791234567", "0041791234567"])
 def test_phone_search_normalises_national_and_international_formats(client, typed):
     """FR-01. A counter clerk types what the contact says; the number is

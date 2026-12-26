@@ -10,6 +10,7 @@ import uuid
 
 from app.core.auth import create_access_token
 from app.vehicle.services.vehicle_mdm import create_vehicle_mdm
+from tests.group_vehicle_support import known_to_group
 from tests.plate_support import seed_plate
 from tests.token_support import dealer_group_of
 
@@ -43,11 +44,12 @@ def _plate(db_session, vehicle_id, plate, *, valid_to=None, wechselschild_with=N
 
 def _seed(db_session):
     """The target car plus three unrelated ones — what the old code put
-    in `filtered` next to every resolved match."""
+    in `filtered` next to every resolved match. The caller's group knows them all (KAN-1339)."""
 
     target = create_vehicle_mdm(db_session, vin=TARGET_VIN, catalogue_variant_id=None)
     for vin in UNRELATED_VINS:
         create_vehicle_mdm(db_session, vin=vin, catalogue_variant_id=None)
+    known_to_group(db_session, dealer_group_of(str(TENANT_ID)))
     return target
 
 

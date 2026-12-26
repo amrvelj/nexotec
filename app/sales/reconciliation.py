@@ -59,20 +59,24 @@ from sqlalchemy.orm import InstrumentedAttribute, Session
 from app.contact.public import contact_exists, contact_in_group, contact_is_merged, contact_reference_check
 from app.core.base import utcnow
 from app.core.outbox_model import OutboxMessage
-from app.core.reconciliation import ReconciliationRun, ReferenceCheck, StateCheck, run_reconciliation
+from app.core.reconciliation import ReconciliationRun, ReferenceCheck, RowsCheck, StateCheck, run_reconciliation
 from app.inventory.public import (
     purchased_stock_item_check,
+    stock_item_cost_known,
     stock_item_exists,
     stock_item_prices_moved,
     stock_item_reference_check,
     stock_item_reservation_exists,
 )
 from app.platform.public import (
+    NumberRangeDocumentType,
     actor_reference_checks,
     dealership_exists,
     dealership_group_of,
     dealership_reference_check,
+    dealership_vat_rate_of,
     location_reference_check,
+    number_known_to_range_check,
     user_is_deactivated,
     user_reference_check,
 )
@@ -84,6 +88,7 @@ from app.sales.models.line_item import SalesLineItem
 from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.models.stock_item_purchase import SalesStockItemPurchase
 from app.sales.models.version import SalesContractVersion, SalesOfferVersion
+from app.sales.services.deal_margin import cost_following_clause
 from app.sales.services.ownership import offer_is_open
 from app.valuation.public import (
     valuation_exists,
@@ -423,7 +428,7 @@ def _stock_price_moved_unflagged(deal: _Deal, is_open: Callable[[], ColumnElemen
     )
 
 
-CHECKS: list[ReferenceCheck | StateCheck] = [
+CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
     # --- sales_offer (KAN-145) ---
     dealership_reference_check(
         label="sales_offer.tenant_id -> dealership.id",
@@ -702,6 +707,24 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         .exists(),
     ),
     StateCheck(
+        # KAN-1067 — a contract that still follows its car's cost has none, although
+        # Stock knows it for over an hour: the purchase was not consumed (or was before
+        # KAN-1067: `scripts/backfill_open_deal_margins.py`). A Nebenkosten whose event is
+        # lost is caught by «Rechnung anfordern», which reads the cost once more.
+        label="contract without a margin although Stock knows what its car cost",
+        source_model=SalesContract,
+        source_row_id_column=SalesContract.id,
+        where=lambda: cost_following_clause(SalesContract)
+        & SalesContract.cost_basis.is_(None)
+        & SalesContract.gross_price.is_not(None)
+        & stock_item_cost_known(
+            SalesContract.stock_item_id,
+            tenant_id=SalesContract.tenant_id,
+            vat_rate=dealership_vat_rate_of(SalesContract.tenant_id, correlate=SalesContract),
+            changed_before=utcnow() - _OUTBOX_LAG_GRACE,
+        ).correlate(SalesContract),
+    ),
+    StateCheck(
         # KAN-146 — «Einkauf stornieren» refuses a car whose invoice a contract
         # requested, but the two can race: request_invoice reads Sales' replica,
         # which a storno clears only when its event is consumed, and the
@@ -769,6 +792,23 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
     *deal_row_checks(),
     # --- a contact merge Sales never followed (KAN-581) ---
     *(_names_a_merged_contact(model) for model in (SalesOffer, SalesContract, SalesDeal)),
+    # --- every number is one the business's number range has handed out (KAN-1335) ---
+    number_known_to_range_check(
+        label="sales_offer.offer_number is not a number the business's range has handed out",
+        source_model=SalesOffer,
+        source_row_id_column=SalesOffer.id,
+        tenant_column=SalesOffer.tenant_id,
+        number_column=SalesOffer.offer_number,
+        document_type=NumberRangeDocumentType.OFFER,
+    ),
+    number_known_to_range_check(
+        label="sales_contract.contract_number is not a number the business's range has handed out",
+        source_model=SalesContract,
+        source_row_id_column=SalesContract.id,
+        tenant_column=SalesContract.tenant_id,
+        number_column=SalesContract.contract_number,
+        document_type=NumberRangeDocumentType.SALES_CONTRACT,
+    ),
 ]
 
 

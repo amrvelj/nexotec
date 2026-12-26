@@ -8,6 +8,7 @@
   "configuration_vin_differs": "Die VIN der Konfiguration ist nicht die VIN dieses Fahrzeugs. Die Konfiguration beschreibt ein anderes Fahrzeug.",
   "cursor_invalid": "Ungültige Seite.",
   "not_entitled": "Abfrage vom Anbieter abgelehnt.",
+  "provider_refused": "Abfrage vom Anbieter abgelehnt.",
   "provider_unavailable": "Der Anbieter ist derzeit nicht verfügbar. Bitte später erneut versuchen.",
   "provider_not_configured": "Die Verbindung zu auto-i-dat ist nicht vollständig eingerichtet — in der Betriebsverwaltung unter Integrationen prüfen.",
   "vehicle_merged": "Das Fahrzeug wurde im Fahrzeugstamm mit einem anderen zusammengeführt. Bitte neu laden.",

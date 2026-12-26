@@ -4,7 +4,7 @@
   "empty": "Noch kein Dokument erzeugt.",
   "previewError": "Vorschau konnte nicht geladen werden.",
   "download": "Herunterladen",
-  "version": "Version {{version}}",
+  "documentNumber": "Dokument {{n}}",
   "liveContract": "Zu dieser Offerte gibt es den Vertrag {{contractNumber}} – Dokumente werden im Vertrag erzeugt.",
   "offerCancelled": "Diese Offerte ist storniert – es werden keine Dokumente mehr erzeugt. Die bisherigen bleiben hier aufgeführt.",
   "contractCancelled": "Dieser Vertrag ist storniert – es werden keine Dokumente mehr erzeugt. Die bisherigen bleiben hier aufgeführt.",
@@ -80,6 +80,7 @@
     "current": "Aktuell",
     "changed": "geändert",
     "signed": "unterzeichnet",
+    "noDocument": "ohne eigenes Dokument",
     "unknownUser": "Unbekannt",
     "fields": {
       "vehicle": "Fahrzeug",

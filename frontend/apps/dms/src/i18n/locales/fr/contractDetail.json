@@ -39,6 +39,15 @@
     "requestInvoiceDisabledLegacy": "Vente reprise de l'ancien système — déjà facturée là-bas.",
     "reopen": "Rouvrir"
   },
+  "missing": {
+    "title": "Encore à régler avant la confirmation",
+    "buyer": "Acheteur",
+    "doNotContact": "L’acheteur est marqué « ne pas contacter »",
+    "address": "Adresse de domicile de l'acheteur",
+    "vehicle": "Véhicule",
+    "price": "Prix",
+    "terms": "Textes du contrat"
+  },
   "requestInvoice": {
     "title": "Demander la facture",
     "hint": "Avec quelle plaque le véhicule est-il remis ? Elle est enregistrée sur le véhicule et retrouvée par la recherche.",
@@ -63,7 +72,17 @@
     "margin": "Marge"
   },
   "financing": "Financement",
-  "cancelReasonPrompt": "Motif de l'annulation :",
+  "cancelDialog": {
+    "title": "Annuler le contrat {{contractNumber}} ?",
+    "whatPending": "Le contrat est annulé. Il peut ensuite être rouvert.",
+    "whatSigned": "Le contrat signé est annulé. Il ne peut plus être rouvert ensuite.",
+    "whatReservation": "La réservation du véhicule est levée.",
+    "whatValuationFreed": "L'évaluation du véhicule de reprise redevient disponible.",
+    "whatValuationUsed": "L'évaluation du véhicule de reprise reste utilisée.",
+    "reason": "Motif",
+    "reasonRequired": "Veuillez indiquer un motif.",
+    "submit": "Annuler le contrat"
+  },
   "edit": {
     "title": "Compléter le contrat",
     "hint": "Tant que le contrat n'est pas confirmé, le contact, le véhicule, la composition du prix et la reprise peuvent être complétés ou ajustés ici. La confirmation le fige.",
@@ -89,6 +108,25 @@
     "saveFailed": "La date de remise n'a pas pu être enregistrée.",
     "saved": "Enregistré.",
     "loadFailed": "La date de remise n'a pas pu être chargée."
+  },
+  "terms": {
+    "title": "Textes du contrat",
+    "hint": "Ces textes figurent sur le contrat de vente, au-dessus des signatures. Choisissez la garantie et le paiement ; la réserve de propriété et les conditions générales sont toujours imprimées.",
+    "signedHint": "Le contrat a été signé avec ce texte.",
+    "sample": "Modèle — à vérifier",
+    "sampleHint": "Modèles de Nexotec, pas un conseil juridique. Saisissez le texte propre à votre entreprise sous Administration › Textes standard.",
+    "none": "Aucun texte disponible ; le contrat n'imprime rien ici.",
+    "missing": "Aucun texte disponible. Ce texte figure toujours sur le contrat : sans lui, le contrat ne peut être ni imprimé ni confirmé. Activez-le sous Administration › Textes standard.",
+    "noValue": "Ce texte contient un espace réservé sans valeur pour ce contrat et ne peut pas être imprimé.",
+    "unavailable": "Le texte choisi ne figure plus dans la liste de l'entreprise. Choisissez-en un autre.",
+    "loadFailed": "Les textes du contrat n'ont pas pu être chargés.",
+    "confirmBlocked": "Un texte du contrat ne peut pas être imprimé. Vérifiez les textes du contrat.",
+    "slot": {
+      "warranty": "Garantie",
+      "payment": "Paiement",
+      "title_retention": "Réserve de propriété",
+      "general_terms": "Conditions générales (CG)"
+    }
   },
   "confirmDialog": {
     "title": "Confirmer le contrat ?",

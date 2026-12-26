@@ -78,7 +78,8 @@
     "placeholder": "Suchen…",
     "recents": "Kürzlich",
     "noResults": "Keine Treffer",
-    "error": "Suche fehlgeschlagen — bitte erneut versuchen."
+    "error": "Suche fehlgeschlagen — bitte erneut versuchen.",
+    "serviceOrders": "Werkstattaufträge"
   },
   "switchDealershipError": {
     "notAMember": "Wechsel nicht möglich: Sie sind diesem Betrieb nicht mehr zugeordnet. Sie bleiben im aktuellen Betrieb.",
@@ -101,7 +102,7 @@
     "sidebar": "Seitenleiste ein- und ausklappen",
     "primary": "Neuen Eintrag anlegen («Neu …» der Liste)",
     "edit": "Markierte Zeile oder Datensatz bearbeiten",
-    "escape": "Zuerst die Suche leeren, dann die Auswahl im Raster aufheben, dann den Dialog schliessen",
+    "escape": "Zuerst ein offenes Menü oder eine Auswahlliste schliessen (auch «Filter» und «Ansicht»), dann die Suche leeren, dann die Auswahl im Raster aufheben, dann den Dialog schliessen",
     "open": "Markierte Zeile öffnen",
     "newTab": "Markierte Zeile in einem neuen Tab öffnen",
     "submit": "Formular im Dialog absenden",

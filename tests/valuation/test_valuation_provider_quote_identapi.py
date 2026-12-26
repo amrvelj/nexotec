@@ -105,13 +105,14 @@ def test_granted_the_quote_is_stored_and_the_valuation_marked(client, db_session
     assert created.json()["source"] == "auto_i_dat" and Decimal(created.json()["providerValue"]) == Decimal(19000)
 
 
-def test_the_providers_403_is_not_entitled(client, db_session, monkeypatch):
+def test_the_providers_403_is_provider_refused_never_not_entitled(client, db_session, monkeypatch):
     s, configuration_id, token = _setup(db_session, monkeypatch, FakeAutoi(api_status={VALUATION_PATH: 403}))
 
     response = _post(client, token, "/v1/valuations/provider-quotes", {"configurationId": configuration_id})
 
     assert response.status_code == 409, response.text
-    assert response.json()["error"]["details"] == {"reason": "not_entitled"}
+    assert response.json()["error"]["details"] == {"reason": "provider_refused"}
+    assert len(s.fake.api_requests_to(VALUATION_PATH)) == 1
     assert _quotes(db_session) == 0 and s.fake.api_requests_to(TABLE_PATH) == []
 
 

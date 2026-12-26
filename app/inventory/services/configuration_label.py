@@ -1,4 +1,6 @@
-"""KAN-534 — the nightly refresh of Stock's copy of a configuration's label.
+"""KAN-534 — Stock's copy of a configuration's label, colour and body follows
+an edit of the configuration: at once where the worker delivers
+`configuration.updated`, and by a nightly refresh as the backstop.
 
 `stock_item.configuration_label` (with `configuration_label_refreshed_at`) is
 rule 2's copy of the vehicle context's configuration label beside
@@ -11,6 +13,15 @@ through `app.vehicle.public` (no join into the vehicle context's tables) and
 commits per batch in this context alone (ADR-047) — the same rules as the
 contact's vehicle-party labels (KAN-84) and Sales' owner labels (KAN-404).
 A refreshed copy is not a repair (.claude/rules/events.md).
+
+KAN-1310 (ADR-439): the car's colour and body follow the configuration
+the same way (`services/configuration_facts.py`). A published car's feed and
+website must not wait a night for them, so
+`follow_updated_configuration` is the consumer `inventory.configuration_on_updated`.
+The event names only the configuration; the values are re-read through
+`vehicle.public` under the item's row lock (delivery is unordered, so the
+newest committed values win whatever the message's age). The first nightly run
+after this shipped is also what fills the cars stocked before.
 """
 
 import datetime as dt
@@ -21,15 +32,75 @@ from sqlalchemy.orm import Session
 
 from app.core.base import utcnow
 from app.inventory.models.stock_item import StockItem
-from app.inventory.services import commercial_change, website_listing
-from app.vehicle.public import get_configuration_labels
+from app.inventory.services import commercial_change, publishing, website_listing
+from app.inventory.services.configuration_facts import ConfigurationFacts
+from app.vehicle.public import ConfigurationLabel, get_configuration_labels
 
 _BATCH = 500
 
 
+def _is_current(item: StockItem, current: ConfigurationLabel) -> bool:
+    return (
+        current.label == item.configuration_label
+        and current.label == item.vehicle_label
+        and ConfigurationFacts.of_label(current).shown_by(item)
+    )
+
+
+def _follow(
+    db: Session, item: StockItem, current: ConfigurationLabel, *, now: dt.datetime, first_colour_is_a_change: bool
+) -> None:
+    """The item takes its configuration's name, colour and body, and states
+    what changed in this transaction (rule 4): `commercial_changed` to the
+    open offers and the feed (ADR-115), the listing's change to the feed when
+    only the listing changed, the website's snapshot. `version` is not bumped
+    (`refresh_configuration_labels`). The caller holds the row's lock.
+
+    `first_colour_is_a_change=False` (the nightly job) leaves a colour the
+    item had none of out of `commercial_changed`: there the configuration had
+    it all along and only Stock's copy was empty, so no open offer is told
+    its car changed (ADR-439)."""
+
+    facts = ConfigurationFacts.of_label(current)
+    shown_before = (item.exterior_colour, item.body_style)
+    if not item.exterior_colour and not first_colour_is_a_change:
+        item.exterior_colour = facts.exterior_colour
+    # KAN-553 (ADR-115): «Bezeichnung» or the colour changed — open offers learn it.
+    commercial_before = commercial_change.commercial_state(db, item)
+    item.configuration_label = current.label
+    item.vehicle_label = current.label
+    facts.apply_to(item)
+    stated = commercial_change.publish_if_changed(db, item=item, before=commercial_before, actor_id=None)
+    if not stated and (item.exterior_colour, item.body_style) != shown_before:
+        publishing.state_car_changed_on_its_channels(db, item)  # `commercial_changed` re-sends the feed itself
+    website_listing.restate_if_listed(db, item)  # KAN-225: the website shows the name, the colour and the body
+    item.configuration_label_refreshed_at = now
+
+
+def follow_updated_configuration(db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.UUID) -> bool:
+    """`configuration.updated` (KAN-1310): the stock item holding the
+    configuration — at most one (`uq_stock_item_tenant_id_configuration_id`),
+    usually none — follows it. Returns whether it changed. Flushes only: the
+    consumer harness commits."""
+
+    item = db.scalar(
+        select(StockItem)
+        .where(StockItem.tenant_id == tenant_id, StockItem.configuration_id == configuration_id)
+        .with_for_update(key_share=True)
+    )
+    if item is None:
+        return False
+    current = get_configuration_labels(db, {configuration_id: tenant_id}).get(configuration_id)
+    if current is None or _is_current(item, current):
+        return False
+    _follow(db, item, current, now=utcnow(), first_colour_is_a_change=True)
+    db.flush()
+    return True
+
+
 def refresh_configuration_labels(db: Session) -> int:
-    """Re-read the label of every stock item's configuration; returns how many
-    items' labels changed. Walks the items in id order, one commit per batch.
+    """Re-read the label, colour and body of every stock item's configuration;
+    returns how many items changed. Walks the items in id order, one commit per batch.
 
     A changed label is written through the ORM (updated_at moves: what the API
     returns changed, so an `updatedSince` sync picks it up); `version` is not
@@ -43,7 +114,8 @@ def refresh_configuration_labels(db: Session) -> int:
     The item's name follows too (ADR-117 (2), KAN-556): `vehicle_label` — the
     stock list's «Fahrzeug» column and the detail title — is the
     configuration's label on every configured item, so it is set with
-    `configuration_label` (a PATCH refuses another name for such an item).
+    `configuration_label` (a PATCH refuses another name for such an item) —
+    and its colour and body (KAN-1310), each one the configuration names.
 
     Each batch is read FOR NO KEY UPDATE SKIP LOCKED: an item another writer
     holds is left for the next night, never waited for.
@@ -75,16 +147,10 @@ def refresh_configuration_labels(db: Session) -> int:
             current = labels.get(item.configuration_id) if item.configuration_id is not None else None
             if current is None or current.tenant_id != item.tenant_id:
                 continue
-            if current.label == item.configuration_label and current.label == item.vehicle_label:
+            if _is_current(item, current):
                 stamp_only.append(item.id)
                 continue
-            # KAN-553 (ADR-115): «Bezeichnung» changed — open offers learn it.
-            commercial_before = commercial_change.commercial_state(db, item)
-            item.configuration_label = current.label
-            item.vehicle_label = current.label
-            commercial_change.publish_if_changed(db, item=item, before=commercial_before, actor_id=None)
-            website_listing.restate_if_listed(db, item)  # KAN-225: the website shows the name
-            item.configuration_label_refreshed_at = now
+            _follow(db, item, current, now=now, first_colour_is_a_change=False)
             changed += 1
         db.flush()
         if stamp_only:

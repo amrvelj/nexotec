@@ -4,6 +4,13 @@
   "menu": {
     "open": "Menü",
     "notifications": "Benachrichtigungen",
+    "language": "Sprache",
+    "languages": {
+      "de": "Deutsch",
+      "fr": "Französisch",
+      "it": "Italienisch",
+      "en": "Englisch"
+    },
     "signOut": "Abmelden"
   },
   "search": {

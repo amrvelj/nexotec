@@ -8,6 +8,7 @@
     "orderNumber": "Auftrag",
     "vehicleAndContact": "Fahrzeug · Auftraggeber",
     "vehicle": "Fahrzeug",
+    "vehicleVin": "VIN",
     "contact": "Auftraggeber",
     "state": "Auftragsstatus",
     "orderDate": "Auftragsdatum",
@@ -62,7 +63,9 @@
       "contact": "Wählen Sie den Auftraggeber.",
       "location": "Wählen Sie den Standort.",
       "plate": "Geben Sie das Kontrollschild ein.",
-      "inHouseAnswer": "Sagen Sie, ob es das Fahrzeug im Haus ist."
+      "inHouseAnswer": "Sagen Sie, ob es das Fahrzeug im Haus ist.",
+      "newCar": "Nehmen Sie das neue Fahrzeug auf.",
+      "plateAnswer": "Sagen Sie, ob es das bekannte Fahrzeug ist."
     },
     "unnamedContact": "Kontakt ohne Namen",
     "withoutVin": "Fahrzeug ohne VIN",
@@ -76,7 +79,9 @@
       "offer": "{{plate}} ist ohne VIN im Haus: {{label}} (Auftrag {{orders}}). Ist es dieses Fahrzeug?",
       "use": "Dieses Fahrzeug übernehmen",
       "keep": "Nein, ein anderes"
-    }
+    },
+    "newCar": "Neues Fahrzeug mit {{plate}}",
+    "takeInNewCar": "Nehmen Sie das neue Fahrzeug auf. Es übernimmt das Kontrollschild."
   },
   "views": {
     "all": "Alle",
@@ -93,5 +98,16 @@
   "carStillHere": "Fahrzeug steht noch bei uns",
   "vinMissing": {
     "badge": "VIN fehlt"
+  },
+  "plateQuestion": {
+    "label": "Ist es dieses Fahrzeug?",
+    "missing": "Wählen Sie eine Antwort.",
+    "known": "Ja, dieses Fahrzeug",
+    "knownNamed": "Ja, {{vehicle}}",
+    "knownHint": "Der Auftrag übernimmt das bekannte Fahrzeug mit der VIN {{vin}}.",
+    "new": "Nein, neues Fahrzeug",
+    "newHint": "Das Kontrollschild gehört ab jetzt zum neuen Fahrzeug, das andere verliert es.",
+    "wechselschildHint": "Neues Fahrzeug. Das Kontrollschild bleibt auf beiden, höchstens zwei Fahrzeugen.",
+    "knownTitle": "Kontrollschild auf einem bekannten Fahrzeug"
   }
 }

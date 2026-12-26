@@ -21,15 +21,16 @@ from app.inventory.models.stock_item import (
     AgeingBucket,
     LifecycleStatus,
     StockItem,
-    StockNumberSequence,
 )
 from app.inventory.schemas.stock_item import StockItemCreate, StockItemUpdate, StockItemVinCorrectionRequest
 from app.inventory.services import commercial_change, price_rules, stock_holding, website_listing
+from app.inventory.services.configuration_facts import ConfigurationFacts, refuse_other_configuration_facts
 from app.inventory.services.location_labels import location_label_for, set_location
 from app.inventory.services.odometer_mark import odometer_below_earlier
 from app.inventory.services.stock_holding import vin_already_in_stock as _vin_already_in_stock
 from app.inventory.services.stock_item_audit import StockItemAuditAction, record_stock_item_audit
 from app.inventory.services.stock_item_events import stock_item_event
+from app.inventory.services.stock_number import allocate_stock_number
 from app.vehicle.public import (
     CONFIGURATION_MODE_BUILD,
     CONFIGURATION_MODE_RECORD,
@@ -111,37 +112,6 @@ def derived_read_fields(item: StockItem) -> dict[str, object]:
         "days_in_stock": compute_days_in_stock(item),
         "odometer_below_earlier": odometer_below_earlier(item),
     }
-
-
-def allocate_stock_number(db: Session, tenant_id: uuid.UUID) -> str:
-    """Row-lock-then-increment, one counter per tenant — same idiom as
-    app.contact's per-group ContactNumberSequence and app.vehicle's
-    global VehicleNumberSequence, scoped to the dealership here because a
-    stock number is this dealership's own stock, not a group or global
-    fact.
-    """
-
-    row = db.get(StockNumberSequence, tenant_id, with_for_update=True)
-    if row is None:
-        # First use of this key. A concurrent first caller can insert the same
-        # row: its commit turns our INSERT into a UniqueViolation (KAN-70). The
-        # savepoint keeps the caller's transaction alive through that, and the
-        # locked re-read below then waits for and takes the winner's row.
-        # Flush the caller's own pending rows first, so that the except below
-        # can only ever see this counter row's INSERT.
-        db.flush()
-        try:
-            with db.begin_nested():
-                db.add(StockNumberSequence(tenant_id=tenant_id, next_value=1))
-        except IntegrityError:
-            pass  # the concurrent caller's row now exists; re-read it below
-        row = db.get(StockNumberSequence, tenant_id, with_for_update=True)
-        assert row is not None, "StockNumberSequence row missing after its first-use INSERT or the concurrent winner's"
-
-    value = row.next_value
-    row.next_value += 1
-    db.flush()
-    return f"S-{value:06d}"
 
 
 def get_stock_item_or_404(db: Session, tenant_id: uuid.UUID, stock_item_id: uuid.UUID) -> StockItem:
@@ -350,6 +320,7 @@ def _build_and_flush_stock_item(
     pipeline_ref: str | None,
     origin: dict[str, str] | None = None,
     configuration_label: str | None = None,
+    configuration_facts: ConfigurationFacts = ConfigurationFacts(),
 ) -> StockItem:
     """The commit-free core, shared by create_stock_item (HTTP path, owns
     its own commit) and app.inventory.services.pipeline's consumer path
@@ -385,6 +356,9 @@ def _build_and_flush_stock_item(
         location_label=location_label_for(db, tenant_id=tenant_id, location_id=data.location_id),
         location_label_refreshed_at=utcnow() if data.location_id is not None else None,
         odometer_km=data.odometer_km,
+        # KAN-1310 (ADR-439): the configuration's colour and body are the car's.
+        exterior_colour=configuration_facts.exterior_colour,
+        body_style=configuration_facts.body_style,
         list_price=data.list_price,
         effective_price=data.effective_price,
         first_registration_date=data.first_registration_date,
@@ -550,6 +524,7 @@ def create_stock_item(
     price_rules.refuse_stock_prices_not_positive(data.model_dump())  # KAN-920
     refuse_last_mfk_in_future(data.last_mfk_date)  # KAN-1263
     configuration_label = None
+    configuration_facts = ConfigurationFacts()
     configuration_vin: str | None = None
     if data.configuration_id is not None:
         # FR-C-13: both modes are legitimate here — `build` for a factory
@@ -564,6 +539,7 @@ def create_stock_item(
         if configuration_vin_differs(configuration.vin, data.vin):
             raise configuration_vin_differs_error()
         configuration_label = configuration.label
+        configuration_facts = ConfigurationFacts.of_host_view(configuration)
         configuration_vin = configuration.vin
     # KAN-1292: the name the car is created with — its configuration's label,
     # else the text sent — is never blank.
@@ -596,6 +572,7 @@ def create_stock_item(
             actor_id=actor_id,
             pipeline_ref=None,
             configuration_label=configuration_label,
+            configuration_facts=configuration_facts,
         )
     except IntegrityError as exc:
         # KAN-111: another writer took this VIN into stock after the check.
@@ -652,6 +629,7 @@ def update_stock_item(db: Session, *, item: StockItem, data: StockItemUpdate, ac
             "This car's name is its configuration's label and follows it; change the configuration instead.",
             details={"reason": "vehicle_label_follows_configuration", "field": "vehicleLabel"},
         )
+    refuse_other_configuration_facts(db, item=item, changes=changes)  # KAN-1310: its colour and body too
     # KAN-926 (FR-I-21, K-11): a condition changes only through «Zustand
     # ändern», which takes the reason, keeps K-11's path and audits it. The
     # PATCH may resend the condition the car has, never another (it carried
@@ -717,6 +695,7 @@ def attach_configuration(
     item.configuration_label = configuration.label
     item.configuration_label_refreshed_at = utcnow()
     item.vehicle_label = configuration.label
+    replaced, replaced_by = ConfigurationFacts.of_host_view(configuration).apply_to(item)  # KAN-1310
     item.updated_by = actor_id
     item.version += 1
     try:
@@ -733,11 +712,12 @@ def attach_configuration(
         tenant_id=item.tenant_id,
         action=StockItemAuditAction.CONFIGURATION_ATTACHED,
         actor_id=actor_id,
-        before={"configurationId": None, "vehicleLabel": previous_vehicle_label},
+        before={"configurationId": None, "vehicleLabel": previous_vehicle_label, **replaced},
         after={
             "configurationId": str(configuration.id),
             "configurationLabel": configuration.label,
             "vehicleLabel": configuration.label,
+            **replaced_by,
         },
     )
     # KAN-270: the fact vehicle keeps a configuration a host took for good by.

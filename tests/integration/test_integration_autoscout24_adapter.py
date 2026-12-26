@@ -10,6 +10,7 @@ from decimal import Decimal
 import pytest
 
 from app.integration.adapters.autoscout24 import (
+    _AUFBAU_BY_BODY_STYLE,
     AutoScout24Adapter,
     _field_row,
     build_feed_file,
@@ -341,3 +342,30 @@ def test_validate_listing_raises_without_ever_constructing_the_ftp_client():
         adapter.validate_listing(_listing(exterior_colour=""))
     # No FTP connection was ever opened just to validate.
     assert factory_calls == []
+
+
+# --- Aufbau (KAN-1310): the canonical body code in AutoScout24's words ---------------------
+
+# The `body_style` list as the platform ships it.
+_AUFBAU = {
+    "sedan": "Limousine",
+    "hatchback": "Limousine",
+    "suv": "SUV",
+    "estate": "Kombi",
+    "convertible": "Cabriolet",
+    "coupe": "Coupé",
+    "van": "Van",
+    "pickup": "Pick-up",
+}
+
+
+@pytest.mark.parametrize(
+    ("body_style", "aufbau"),
+    [*_AUFBAU.items(), ("Kastenwagen lang", "Kastenwagen lang")],  # the own text of a car without a configuration
+)
+def test_a_body_code_goes_out_as_a_word_and_a_typed_text_as_typed(body_style, aufbau):
+    assert _field_row(_listing(body_style=body_style), kundennummer="EFAG-042")["Aufbau"] == aufbau
+
+
+def test_every_shipped_body_style_has_its_aufbau():
+    assert _AUFBAU_BY_BODY_STYLE == _AUFBAU

@@ -31,12 +31,15 @@ export type DueStep = 'addJob' | 'answer' | 'arrival' | 'qualityCheck' | 'readyF
  *    position needing the check;
  * 5. «Fahrzeug übergeben» once the order is ready for billing (KAN-817).
  *
+ * KAN-1333: once the car was handed over the road has ended — no step is due (`null`) and the header
+ * carries no main button; the row menu keeps the entry with its reason.
+ *
  * A cancelled order keeps «Antwort erfassen», disabled with the frozen reason. The step that
  * loses stays where it is (tab, outlined button, overflow); the rules of each step are the
  * server's.
  */
-export function dueStep(order: ServiceOrderRead): DueStep {
-  if (order.state === 'ready_for_billing') return 'handover'
+export function dueStep(order: ServiceOrderRead): DueStep | null {
+  if (order.state === 'ready_for_billing') return order.workshopStatus === 'handed_over' ? null : 'handover'
   if (order.state === 'cancelled') return 'answer'
   if (!order.hasAnswerableJob) return 'addJob'
   if (answerOpen(order)) return 'answer'

@@ -185,3 +185,31 @@ describe('OfferGenerateReviewModal — a refusal in the UI language (KAN-437)', 
     expect(screen.queryByText(/edit the contract/)).not.toBeInTheDocument()
   })
 })
+
+describe('OfferGenerateReviewModal — a negative margin is said before the document exists (KAN-1328)', () => {
+  const LOSS = { ...OFFER, costBasis: '21850.00', margin: '-2750.00', discountAmount: '10000.00' } as SalesOfferRead
+
+  it('stands beside «Dokument erzeugen» and in the review, and blocks neither step', async () => {
+    const user = userEvent.setup()
+    const onFinalized = vi.fn()
+    install()
+    renderWithProviders(<OfferGenerateReviewModal opened offer={LOSS} onClose={() => {}} onFinalized={onFinalized} />)
+
+    const build = await buildButton()
+    expect(screen.getByTestId('negative-margin')).toHaveTextContent(i18n.t('offerWorkspace.pricing.marginNegativeByDiscount'))
+    await user.click(build)
+
+    const confirm = await screen.findByRole('button', { name: i18n.t('offerWorkspace.generate.confirm') })
+    expect(await screen.findByTestId('negative-margin')).toBeInTheDocument()
+    expect(screen.getByText(i18n.t('offerWorkspace.pricing.discountScope'))).toBeInTheDocument()
+    await user.click(confirm)
+    await waitFor(() => expect(onFinalized).toHaveBeenCalled())
+  })
+
+  it('is absent when the margin is not known', async () => {
+    install()
+    renderWithProviders(<OfferGenerateReviewModal opened offer={OFFER} onClose={() => {}} onFinalized={() => {}} />)
+    await buildButton()
+    expect(screen.queryByTestId('negative-margin')).not.toBeInTheDocument()
+  })
+})

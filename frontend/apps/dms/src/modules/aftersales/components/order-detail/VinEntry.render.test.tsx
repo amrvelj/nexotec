@@ -288,3 +288,124 @@ describe('the VIN in «Fahrzeug ist da» (KAN-862 PR-3b)', () => {
     expect(within(dialog).queryByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.vin.arrivalField')) })).toBeNull()
   })
 })
+
+// KAN-942 (Anto, 2026-12-24): the plate enters the group's register with the VIN; on another car, the desk
+// answers one of three, here and in «Fahrzeug ist da». The register's 409 names the car.
+const HOLDER = {
+  plateId: 'plate-9', vehicleId: 'vehicle-9', vehicleNumber: 'FZ-2026-00009', vin: 'WVWZZZCDZMW862009',
+  validFrom: '2026-01-01', isInterchangeable: false, version: 3,
+}
+
+const onOtherCar = (holders: (typeof HOLDER)[]) =>
+  status(409, { error: { code: 'conflict', message: 'x', details: { reason: 'plate_current_on_other_vehicle', holders } } })
+
+describe('a plate that is on another car (KAN-942)', () => {
+  const WITH_PLATE = { ...BEFORE_VIN, vehiclePlate: 'ZH 862 002' }
+
+  async function ask(first: () => unknown, step: 'vin' | 'arrival' = 'vin') {
+    let posts = 0
+    const match = new RegExp(`/${step}$`)
+    const backend = install(WITH_PLATE, [
+      { method: 'POST', match, handler: () => (++posts === 1 ? first() : order({ vinMissing: false, version: 4 })) },
+    ])
+    const user = userEvent.setup()
+    renderPage(step === 'vin' ? '?tab=overview' : '')
+    const [open, field, submit] =
+      step === 'vin'
+        ? ['serviceOrder.vin.enter', 'serviceOrder.vin.field', 'serviceOrder.vin.submit']
+        : ['serviceOrder.arrival.title', 'serviceOrder.vin.arrivalField', 'serviceOrder.arrival.submit']
+    await user.click(await screen.findByRole('button', { name: t(open) }))
+    const dialog = await screen.findByRole('dialog')
+    if (step === 'arrival') {
+      await user.type(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.arrival.mileage')) }), '51000')
+    }
+    await user.type(vinField(dialog, field), 'WVWZZZCDZMW862002')
+    await within(dialog).findByTestId('vin-other-orders')
+    const send = () => user.click(within(dialog).getByRole('button', { name: t(submit) }))
+    await send()
+    const question = await within(dialog).findByTestId('plate-question')
+    const answer = (key: string, options?: Record<string, unknown>) =>
+      user.click(within(question).getByRole('radio', { name: t(key, options) }))
+    return { backend, user, dialog, question, send, answer, calls: () => backend.callsTo(match, 'POST'), field }
+  }
+
+  it('names the car, preselects nothing, and sends nothing until the desk answers', async () => {
+    const { dialog, question, send, calls } = await ask(() => onOtherCar([HOLDER]))
+
+    expect(question).toHaveTextContent('ZH 862 002')
+    expect(question).toHaveTextContent('FZ-2026-00009')
+    expect(within(dialog).getAllByRole('alert')).toEqual([question]) // the question alone, no refusal beside it
+    within(question).getAllByRole('radio').forEach((radio) => expect(radio).not.toBeChecked())
+    await send()
+    expect(await within(question).findByText(t('serviceOrders.plateQuestion.missing'))).toBeInTheDocument()
+    expect(calls()).toHaveLength(1)
+  })
+
+  it('«Nein, neues Fahrzeug» moves the plate from exactly the car shown', async () => {
+    const { send, answer, calls } = await ask(() => onOtherCar([HOLDER]))
+    await answer('serviceOrders.plateQuestion.new')
+    await send()
+
+    await waitFor(() => expect(calls()).toHaveLength(2))
+    expect(calls()[1].body).toEqual({
+      vin: 'WVWZZZCDZMW862002',
+      alsoOrderIds: ['order-2', 'order-3'],
+      shownOrderIds: ['order-2', 'order-3'],
+      plateMoveFrom: [{ plateId: 'plate-9', version: 3 }],
+    })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('«Ja, dieses Fahrzeug» sends the known car\'s own VIN and no answer about the plate', async () => {
+    const { send, answer, calls } = await ask(() => onOtherCar([HOLDER]))
+    await answer('serviceOrders.plateQuestion.known')
+    await send()
+
+    await waitFor(() => expect(calls()).toHaveLength(2))
+    expect(calls()[1].body).toEqual({
+      vin: 'WVWZZZCDZMW862009', alsoOrderIds: ['order-2', 'order-3'], shownOrderIds: ['order-2', 'order-3'],
+    })
+  })
+
+  it('«Wechselschild» in «Fahrzeug ist da» joins the two cars', async () => {
+    const { send, answer, calls } = await ask(() => onOtherCar([HOLDER]), 'arrival')
+    await answer('vehicleDetail.plates.wechselschild')
+    await send()
+
+    await waitFor(() => expect(calls()).toHaveLength(2))
+    expect(calls()[1].body).toMatchObject({
+      mileage: 51000, vin: 'WVWZZZCDZMW862002', plateWechselschildWith: { plateId: 'plate-9', version: 3 },
+    })
+    expect(calls()[1].body).not.toHaveProperty('plateMoveFrom')
+  })
+
+  it('offers no Wechselschild for a plate two cars carry, and either of the two as this car', async () => {
+    const second = { ...HOLDER, plateId: 'plate-8', vehicleNumber: 'FZ-2026-00008', vin: 'WVWZZZCDZMW862008' }
+    const { question, send, answer, calls } = await ask(() => onOtherCar([HOLDER, second]))
+
+    expect(within(question).queryByRole('radio', { name: t('vehicleDetail.plates.wechselschild') })).toBeNull()
+    await answer('serviceOrders.plateQuestion.knownNamed', { vehicle: 'FZ-2026-00008' })
+    await send()
+    await waitFor(() => expect(calls()).toHaveLength(2))
+    expect(calls()[1].body).toMatchObject({ vin: 'WVWZZZCDZMW862008' })
+  })
+
+  it('asks afresh once the VIN is edited', async () => {
+    const { user, dialog, send, calls, field } = await ask(() => onOtherCar([HOLDER]))
+    await user.type(vinField(dialog, field), '{Backspace}3')
+
+    expect(within(dialog).queryByTestId('plate-question')).toBeNull()
+    await send()
+    await waitFor(() => expect(calls()).toHaveLength(2))
+    expect(calls()[1].body).not.toHaveProperty('plateMoveFrom')
+  })
+})
+
+describe('the car named by its plate (KAN-942)', () => {
+  it('shows the VIN on a line of its own in the overview', async () => {
+    install(order({ vehicleLabel: 'ZH 862002 · Volkswagen Golf', vehicleVin: 'WVWZZZCDZMW862002' }))
+    renderPage('?tab=overview')
+
+    expect(await screen.findByTestId('overview-vin')).toHaveTextContent('WVWZZZCDZMW862002')
+  })
+})

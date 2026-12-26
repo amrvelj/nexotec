@@ -4,6 +4,7 @@ stores it beside its id; whether a booking's location is active; and the
 name an overruled warning freezes. Read through `platform.public` only."""
 
 import uuid
+from collections.abc import Collection
 
 from sqlalchemy.orm import Session
 
@@ -59,6 +60,15 @@ def require_active_location(db: Session, *, dealership_id: uuid.UUID, location_i
     current = get_location_labels(db, {location_id}).get(location_id)
     if current is None or current.dealership_id != dealership_id or not current.is_active:
         raise _location_inactive(location_id)
+
+
+def active_locations_among(
+    db: Session, *, dealership_id: uuid.UUID, location_ids: Collection[uuid.UUID]
+) -> set[uuid.UUID]:
+    """Those of `location_ids` that are active locations of the Betrieb."""
+
+    current = get_location_labels(db, location_ids)
+    return {id_ for id_, row in current.items() if row.dealership_id == dealership_id and row.is_active}
 
 
 def person_label_for(db: Session, *, dealership_id: uuid.UUID, user_id: uuid.UUID) -> str:

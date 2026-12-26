@@ -7,6 +7,7 @@ import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { formatCurrencyChf } from '../../../utils/format'
 import type { SalesDocumentRead, SalesOfferRead } from '../../../api/types'
 import { apiRefusalText } from '../../../utils/apiRefusal'
+import { NegativeMarginNotice } from './NegativeMarginNotice'
 
 export interface OfferGenerateReviewModalProps {
   opened: boolean
@@ -128,10 +129,11 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
       </Group>
       {offer.discountAmount != null && Number(offer.discountAmount) > 0 && (
         <Group justify="space-between">
-          <Text size="sm" c="dimmed">{t('offerWorkspace.pricing.discountAmount')}</Text>
+          <Text size="sm" c="dimmed">{t('offerWorkspace.pricing.discountScope')}</Text>
           <Text size="sm">− {formatCurrencyChf(Number(offer.discountAmount))}</Text>
         </Group>
       )}
+      <NegativeMarginNotice deal={offer} />
     </Stack>
   )
 
@@ -141,6 +143,8 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
         {step === 'build' && (
           <Stack gap="sm" align="flex-start">
             <Text size="sm" c="dimmed">{t('offerWorkspace.generate.buildHint')}</Text>
+            {/* KAN-1328: said before the document is generated; it stops nothing (D-A-18). */}
+            <NegativeMarginNotice deal={offer} />
             {buildError && <Alert color="red">{buildError}</Alert>}
             <Button loading={building} onClick={() => void build()}>
               {t('offerWorkspace.generate.build')}

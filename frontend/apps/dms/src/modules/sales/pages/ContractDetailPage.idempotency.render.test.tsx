@@ -5,6 +5,7 @@ import { Route, Routes } from 'react-router-dom'
 import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
+import { openCancelDialog, submitCancelDialog } from '../test/cancelContract'
 import { confirmInDialog } from '../test/confirmContract'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, status } from '../../../test/fakeBackend'
@@ -142,13 +143,10 @@ describe('ContractDetailPage — one Idempotency-Key per submission (KAN-266)', 
 
   it('a cancel carries a key beside its If-Match', async () => {
     const user = userEvent.setup()
-    vi.spyOn(window, 'prompt').mockReturnValue('Kunde storniert.')
     const backend = install()
     renderPage()
 
-    await screen.findByRole('button', { name: i18n.t('contractDetail.actions.confirm') })
-    await user.click(screen.getByRole('button', { name: i18n.t('common.moreActions') }))
-    await user.click(await screen.findByRole('menuitem', { name: new RegExp(i18n.t('contractDetail.actions.cancel')) }))
+    await submitCancelDialog(user, await openCancelDialog(user), 'Kunde storniert.')
     await waitFor(() => expect(backend.callsTo(/\/cancel$/, 'POST')).toHaveLength(1))
 
     const [cancel] = backend.callsTo(/\/cancel$/, 'POST')
@@ -163,29 +161,20 @@ describe('ContractDetailPage — one Idempotency-Key per submission (KAN-266)', 
       await i18n.changeLanguage('de')
     })
     const user = userEvent.setup()
-    // The user accepts whatever the prompt offers; the first time, they type the reason.
-    // (The file's afterEach restores this spy, pass or fail.)
-    const prompt = vi
-      .spyOn(window, 'prompt')
-      .mockImplementation((_message?: string, offered?: string) => offered ?? 'Kunde storniert.')
     const backend = install({ failFirstCancel: true })
     renderPage()
-    const cancel = async () => {
-      await user.click(screen.getByRole('button', { name: i18n.t('common.moreActions') }))
-      await user.click(await screen.findByRole('menuitem', { name: new RegExp(i18n.t('contractDetail.actions.cancel')) }))
-    }
 
-    await screen.findByRole('button', { name: i18n.t('contractDetail.actions.confirm') })
-    await cancel()
+    await submitCancelDialog(user, await openCancelDialog(user), 'Kunde storniert.')
     // The backend's English message is never shown on this screen.
     expect(await screen.findByText(i18n.t('contractDetail.errors.cancelRefused.generic'))).toBeInTheDocument()
     expect(screen.queryByText(/Service unavailable/)).toBeNull()
 
-    await cancel()
+    // The dialog offers the reason typed before; sent unchanged it is the same request.
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await submitCancelDialog(user, await openCancelDialog(user))
     await waitFor(() => expect(backend.callsTo(/\/cancel$/, 'POST')).toHaveLength(2))
     await waitFor(() => expect(screen.queryByText(i18n.t('contractDetail.errors.cancelRefused.generic'))).toBeNull())
 
-    expect(prompt.mock.calls[1][1]).toBe('Kunde storniert.')
     const [failed, retry] = backend.callsTo(/\/cancel$/, 'POST')
     expect(failed.headers.get('Idempotency-Key')).toBeTruthy()
     expect(retry.headers.get('Idempotency-Key')).toBe(failed.headers.get('Idempotency-Key'))

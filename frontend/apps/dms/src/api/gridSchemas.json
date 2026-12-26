@@ -2895,7 +2895,6 @@
         "field": "bodyStyle",
         "labelKey": "stockList.columns.bodyStyle",
         "operators": [
-          "contains",
           "equals",
           "notEquals",
           "isEmpty"
@@ -3714,6 +3713,20 @@
           "contains",
           "equals",
           "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "vehicleVin",
+        "labelKey": "serviceOrders.columns.vehicleVin",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
