@@ -156,5 +156,12 @@
       "odometerKm": "Chilometraggio solo in chilometri interi"
     },
     "typeApprovalStale": "Nel frattempo la configurazione è stata modificata. Verificarla e premere di nuovo «La configurazione è corretta». Il n. di omologazione verrà salvato al prossimo clic su «Contabilizza acquisto»."
+  },
+  "takeOver": {
+    "condition": "Stato alla presa in consegna",
+    "keyCountInvalid": "Numero di chiavi da 0 a {{max, number}}",
+    "conditionTooLong": "Al massimo {{max, number}} caratteri.",
+    "odometerBelowRecorded": "Meno di quanto registrato in precedenza ({{km}}).",
+    "odometerBelowValuation": "Meno che alla valutazione ({{km}})."
   }
 }

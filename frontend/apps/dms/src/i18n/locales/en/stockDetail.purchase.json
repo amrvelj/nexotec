@@ -155,5 +155,12 @@
       "odometerKm": "Mileage in whole kilometres only"
     },
     "typeApprovalStale": "The configuration was changed meanwhile. Please check it and press «Configuration is correct» again. The type approval number is saved when you next press «Book purchase»."
+  },
+  "takeOver": {
+    "condition": "Condition at take-over",
+    "keyCountInvalid": "Number of keys from 0 to {{max, number}}",
+    "conditionTooLong": "At most {{max, number}} characters.",
+    "odometerBelowRecorded": "Less than recorded before ({{km}}).",
+    "odometerBelowValuation": "Less than at the valuation ({{km}})."
   }
 }

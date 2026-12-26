@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { Anchor, Button, Group, Text } from '@mantine/core'
-import { EmptyFieldLabel, FieldLabel, InlineEditField, KeyValueRow, OverviewCard, ProgressiveDisclosure, SpecGrid, chfInlineEditor, slate } from '@nexotec/ui-kit'
+import { EmptyFieldLabel, FieldLabel, InlineEditField, KeyValueRow, OverviewCard, ProgressiveDisclosure, SpecGrid, chfInlineEditor, semantic, slate, typography } from '@nexotec/ui-kit'
 import { ConfigurationPaidExtras, HostConfigurationCard, hasPaidExtras } from '../../../vehicle'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -27,6 +27,7 @@ import { useCarReadings } from './useCarReadings'
 import { useUsedCarFacts } from './useUsedCarFacts'
 import { purchaseBooked } from '../stockRowMenu'
 import { OrderDialog } from './OrderDialog'
+import { TakeOverFactRows, type TakeOverPatch } from './TakeOverFactRows'
 import { orderKnown, useCarOrder } from './useCarOrder'
 
 export type DetailsTabAction = 'stornoPurchase' | 'attachConfiguration' | 'editConfiguration'
@@ -35,6 +36,9 @@ interface DetailsTabProps {
   item: StockItemRead
   locale: string
   onSaveField: (patch: Record<string, unknown>) => Promise<void>
+  /** KAN-1265 PR 12c (ruling ll): saves one take-over fact of a bought car (`PATCH …/take-over`). Without it
+   * the «Einkauf» card's keys, tyres and condition are read-only. */
+  onSaveTakeOver?: (patch: TakeOverPatch) => Promise<void>
   onReload: () => void
   /** KAN-1263: whether the user's role may write the stock item (`stock_items`) —
    * the used car's facts and the internal remark show their pencil only then. */
@@ -102,6 +106,7 @@ export function DetailsTab({
   item,
   locale,
   onSaveField,
+  onSaveTakeOver,
   onReload,
   canEditStockItem = true,
   canRecordPurchase = true,
@@ -263,28 +268,46 @@ export function DetailsTab({
           {
             label: t('stockDetail.spec.odometerKm'),
             value: (
-              <InlineEditField
-                value={odometerKm != null ? formatKilometres(odometerKm) : ''}
-                editValue={odometerKm != null ? String(odometerKm) : ''}
-                isEmpty={odometerKm == null}
-                emptyLabel={t('common.notSet')}
-                editLabel={t('common.editField', { field: t('stockDetail.spec.odometerKm') })}
-                emptyAction={t('stockDetail.spec.enterOdometer')}
-                // KAN-950 (Anto, 2026-12-03): the shared mileage field — a «-» or a decimal refused in
-                // place, below the item's current reading saved only once confirmed; empty clears it.
-                renderEditor={(editor) => (
-                  <MileageInlineEditor {...editor} lastKnown={lastKnownMileage} ariaLabel={t('stockDetail.spec.odometerKm')} />
+              <>
+                <InlineEditField
+                  value={odometerKm != null ? formatKilometres(odometerKm) : ''}
+                  editValue={odometerKm != null ? String(odometerKm) : ''}
+                  isEmpty={odometerKm == null}
+                  emptyLabel={t('common.notSet')}
+                  editLabel={t('common.editField', { field: t('stockDetail.spec.odometerKm') })}
+                  emptyAction={t('stockDetail.spec.enterOdometer')}
+                  // KAN-950 (Anto, 2026-12-03): the shared mileage field — a «-» or a decimal refused in
+                  // place, below the item's current reading saved only once confirmed; empty clears it.
+                  renderEditor={(editor) => (
+                    <MileageInlineEditor {...editor} lastKnown={lastKnownMileage} ariaLabel={t('stockDetail.spec.odometerKm')} />
+                  )}
+                  onSave={(v) => {
+                    const parsed = parseMileage(v)
+                    if (parsed.kind === 'invalid' || parsed.kind === 'tooHigh') return Promise.reject(new MileageRefused())
+                    return onSaveField({ odometerKm: parsed.kind === 'km' ? parsed.km : null })
+                  }}
+                  describeError={(err) => (err instanceof MileageRefused ? t('common.mileage.invalid') : describeError(err))}
+                  isConflict={isStaleVersion}
+                  onReload={onReload}
+                  reloadLabel={reloadLabel}
+                />
+                {/* KAN-1265 PR 12c (rulings cc, jj, mm): a booking below the km known before is marked here while
+                    the car's km stays below it — the server's mark, gone once the km is raised to it or above. */}
+                {item.odometerBelowEarlier && (
+                  <div
+                    role="status"
+                    data-testid="stock-detail-km-below-earlier"
+                    style={{ marginTop: 2, fontSize: typography.meta.size, color: semantic.warning.ink }}
+                  >
+                    {t(
+                      item.odometerBelowEarlier.source === 'valuation'
+                        ? 'stockDetail.purchase.takeOver.odometerBelowValuation'
+                        : 'stockDetail.purchase.takeOver.odometerBelowRecorded',
+                      { km: formatKilometres(item.odometerBelowEarlier.earlierKm) },
+                    )}
+                  </div>
                 )}
-                onSave={(v) => {
-                  const parsed = parseMileage(v)
-                  if (parsed.kind === 'invalid' || parsed.kind === 'tooHigh') return Promise.reject(new MileageRefused())
-                  return onSaveField({ odometerKm: parsed.kind === 'km' ? parsed.km : null })
-                }}
-                describeError={(err) => (err instanceof MileageRefused ? t('common.mileage.invalid') : describeError(err))}
-                isConflict={isStaleVersion}
-                onReload={onReload}
-                reloadLabel={reloadLabel}
-              />
+              </>
             ),
           },
           // KAN-1055 (PRD-Stock FR-I-14): the days on the lot, on the grid and here, with the
@@ -531,6 +554,13 @@ export function DetailsTab({
               <KeyValueRow label={t('stockDetail.purchase.isInvoiceable')}>
                 {item.isInvoiceable ? t('common.yes') : t('common.no')}
               </KeyValueRow>
+              {/* KAN-1265 PR 12c (rulings dd, ll): what the booking recorded at the take-over, changed per row. */}
+              <TakeOverFactRows
+                item={item}
+                canEdit={canRecordPurchase && onSaveTakeOver != null}
+                onSave={onSaveTakeOver ?? (() => Promise.resolve())}
+                onReload={onReload}
+              />
               {/* KAN-146 (FR-I-05): an action, not a field — on a car that has
                   left stock it stays visible, disabled, and says why (ADR-061). */}
               {canRecordPurchase && onPurchaseStornoed && (

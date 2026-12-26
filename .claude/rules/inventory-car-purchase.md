@@ -8,6 +8,9 @@ paths:
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/purchase*"
   - "frontend/apps/dms/src/i18n/locales/*/stockDetail.purchase.json"
   - "tests/inventory/test_kan1265_take_over.py"
+  - "frontend/apps/dms/src/modules/stock/components/stock-detail/TakeOverFactRows.tsx"
+  - "frontend/apps/dms/src/modules/stock/components/stock-detail/DetailsTab.takeOver*"
+  - "frontend/apps/dms/src/modules/stock/pages/StockDetailPage.takeOver*"
 ---
 <!-- Maintainer note. ADR-429, ADR-432. Split out of inventory-car-page.md (2026-12-25, KAN-1265 PR 12b: that file was
 over its budget). The rest of the car page stays there; the booking itself is inventory-purchase.md. -->
@@ -50,4 +53,9 @@ over its budget). The rest of the car page stays there; the booking itself is in
   ändern» is not offered or disabled; «Anzahl Schlüssel» (2), «Reifen dabei» («Sommerreifen montiert»), «Zustand bei der
   Übernahme (freiwillig)». «Noch offen» names «Kilometerstand» and «Anzahl Schlüssel» after the configuration's words; the
   tile says the km or «Kilometer, Schlüssel». A changed Typenschein-Nr. is PATCHed first, keeping «Konfiguration stimmt».
-  Not yet (PR 12c): the purchase card's rows and later edit, the amber note at the car's km.
+- **The take-over on the bought car (KAN-1265 PR 12c; Anto, 26.12.2026, rulings ll, mm, nn):** the Details tab's «Einkauf» card
+  shows «Anzahl Schlüssel», «Reifen dabei» and «Zustand bei der Übernahme» (`TakeOverFactRows`), each edited in place on its own
+  and sent alone to `PATCH …/take-over` (If-Match; one «Verlauf» line); keys outside 0–20 or empty, a condition over 2'000
+  characters are said at the field, a blank condition clears it; read-only without `stock_acquisition`. Under «Kilometerstand»
+  the amber «Weniger als zuvor erfasst | als bei der Bewertung (… km).» while the read carries `odometerBelowEarlier` — the
+  server's mark, gone once the km is raised to it (mm); no «Stimmt so». Present mode shows none of it (nn).
