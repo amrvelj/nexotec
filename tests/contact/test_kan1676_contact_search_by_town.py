@@ -134,9 +134,17 @@ def test_the_town_searched_is_the_one_the_column_ort_shows(client, db_session):
     assert finding() == shown() == {"Thun"}
     change("Thun", {"doNotUse": True, "doNotUseReason": "Post kommt zurück"})
     assert finding() == shown() == {"Biel"}
-    # An older row with no primary flagged: the oldest usable address is the one shown.
-    assert client.post(addresses, json=_address("Aarau"), headers=manager).status_code == 201
-    db_session.execute(update(ContactAddress).where(ContactAddress.contact_id == uuid.UUID(moved["id"])).values(is_primary=False))
+    # A newer address flagged primary goes before the older one.
+    newer = client.post(addresses, json=_address("Aarau"), headers=manager)
+    assert newer.status_code == 201
+    primary = ContactAddress.id == uuid.UUID(newer.json()["id"])
+    mine = ContactAddress.contact_id == uuid.UUID(moved["id"])
+    db_session.execute(update(ContactAddress).where(mine).values(is_primary=False))
+    db_session.execute(update(ContactAddress).where(primary).values(is_primary=True))
+    db_session.commit()
+    assert finding() == shown() == {"Aarau"}
+    # With no primary flagged, the oldest usable address is the one shown.
+    db_session.execute(update(ContactAddress).where(mine).values(is_primary=False))
     db_session.commit()
     assert finding() == shown() == {"Biel"}
 

@@ -57,7 +57,6 @@ from sqlalchemy import (
     or_,
     select,
     text,
-    tuple_,
     type_coerce,
 )
 from sqlalchemy.orm import Mapped, aliased, column_property, mapped_column, query_expression, validates
@@ -788,32 +787,49 @@ class ContactRoleAssignment(PrimaryKeyMixin, TimestampMixin, Base):
 # `tests/contact/test_kan461_contact_grid.py` holds the two to the same rows.
 
 
-def _usable_channel_value(model: type, value_column: Any, type_column: Any, type_value: Any) -> Any:
+# The rule's two halves, each written once: which row is usable, and which usable row comes first
+# (the flagged primary, else the oldest). (column, whether the higher value comes first).
+_FIRST_OF_TYPE = (("is_primary", True), ("created_at", False), ("id", False))
+
+
+def _usable_of_type(row: Any, type_column: str, type_value: Any) -> Any:
+    return and_(getattr(row, type_column) == type_value, row.valid_to.is_(None), row.do_not_use.is_(False))
+
+
+def _usable_channel_value(model: Any, value_column: Any, type_column: str, type_value: Any) -> Any:
+    order = [getattr(model, name).desc() if high else getattr(model, name).asc() for name, high in _FIRST_OF_TYPE]
     return (
         select(value_column)
-        .where(
-            model.contact_id == Contact.id,  # type: ignore[attr-defined]
-            type_column == type_value,
-            model.valid_to.is_(None),  # type: ignore[attr-defined]
-            model.do_not_use.is_(False),  # type: ignore[attr-defined]
-        )
-        .order_by(model.is_primary.desc(), model.created_at.asc(), model.id.asc())  # type: ignore[attr-defined]
+        .where(model.contact_id == Contact.id, _usable_of_type(model, type_column, type_value))
+        .order_by(*order)
         .limit(1)
         .correlate_except(model)
         .scalar_subquery()
     )
 
 
+def _comes_before(other: Any, row: Any) -> Any:
+    """Whether `other` stands before `row` in the order of `_FIRST_OF_TYPE`."""
+
+    cases: list[Any] = []
+    tied: list[Any] = []
+    for name, high in _FIRST_OF_TYPE:
+        theirs, own = getattr(other, name), getattr(row, name)
+        cases.append(and_(*tied, theirs > own if high else theirs < own))
+        tied.append(theirs == own)
+    return or_(*cases)
+
+
 def _phone(phone_type: PhoneType) -> Any:
-    return _usable_channel_value(ContactPhone, ContactPhone.phone_e164, ContactPhone.phone_type, phone_type)
+    return _usable_channel_value(ContactPhone, ContactPhone.phone_e164, "phone_type", phone_type)
 
 
 def _email(email_type: EmailType) -> Any:
-    return _usable_channel_value(ContactEmail, ContactEmail.email_address, ContactEmail.email_type, email_type)
+    return _usable_channel_value(ContactEmail, ContactEmail.email_address, "email_type", email_type)
 
 
 def _domicile(value_column: Any) -> Any:
-    return _usable_channel_value(ContactAddress, value_column, ContactAddress.address_type, AddressType.DOMICILE)
+    return _usable_channel_value(ContactAddress, value_column, "address_type", AddressType.DOMICILE)
 
 
 def is_shown_domicile() -> Any:
@@ -822,19 +838,13 @@ def is_shown_domicile() -> Any:
     (KAN-1676): Postgres answers in one pass, where the column is worked out once for each resident."""
 
     other = aliased(ContactAddress)
-
-    def usable(row: Any) -> Any:
-        return and_(row.address_type == AddressType.DOMICILE, row.valid_to.is_(None), row.do_not_use.is_(False))
-
-    comes_before = or_(
-        and_(other.is_primary, ~ContactAddress.is_primary),
-        and_(
-            other.is_primary == ContactAddress.is_primary,
-            tuple_(other.created_at, other.id) < tuple_(ContactAddress.created_at, ContactAddress.id),
-        ),
+    earlier = select(other.id).where(
+        other.contact_id == ContactAddress.contact_id,
+        _usable_of_type(other, "address_type", AddressType.DOMICILE),
+        _comes_before(other, ContactAddress),
     )
-    earlier = select(other.id).where(other.contact_id == ContactAddress.contact_id, usable(other), comes_before)
-    return and_(usable(ContactAddress), ~earlier.correlate(ContactAddress).exists())
+    shown = _usable_of_type(ContactAddress, "address_type", AddressType.DOMICILE)
+    return and_(shown, ~earlier.correlate(ContactAddress).exists())
 
 
 _PHONE_MOBILE = _phone(PhoneType.MOBILE)

@@ -16,7 +16,8 @@ rendered SQL carries a comment in its place; the CHECK then refuses to be create
 
 **Downgrade** widens the CHECK and gives every dealer Betrieb the range back from its seed, frozen
 since the activation where there was one. A pattern, start value or yearly reset a Betrieb had
-changed does not come back; the audit row holds it.
+changed does not come back; the audit row holds it. Roll the application back first: this
+revision's code cannot load a `workshop_job` row.
 
 Revision ID: 4c7d91e0b6a2
 Revises: b83d5f0a6e17
