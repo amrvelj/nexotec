@@ -90,6 +90,13 @@ function enclosingComponent(node: ts.Node): { name: string; params: Set<string> 
 
 const NOTHING = new Set(['undefined', 'null', 'false'])
 
+/** `toolbar`, `props.toolbar`, `props['toolbar']`, `props?.toolbar` where the root names one of the component's parameters. */
+function forwardsAParameter(value: ts.Expression, params: Set<string>): boolean {
+  let at: ts.Expression = value
+  while (ts.isPropertyAccessExpression(at) || ts.isElementAccessExpression(at) || ts.isNonNullExpression(at)) at = at.expression
+  return ts.isIdentifier(at) && params.has(at.text)
+}
+
 /** The problems of one file's grids, each under the `file#Component` it is in; empty for a file without
  * a `<DataGrid>`. */
 function findings(fileName: string, text: string): { key: string; problem: string }[] {
@@ -110,9 +117,14 @@ function findings(fileName: string, text: string): { key: string; problem: strin
     while (value && ts.isParenthesizedExpression(value)) value = value.expression
     if (!toolbar) out.push({ key, problem: `${at} gets no toolbar${spread ? ' (a spread is not read)' : ''}` })
     else if (!value || NOTHING.has(value.getText())) out.push({ key, problem: `${at}: toolbar={${value?.getText() ?? ''}} draws no line` })
-    else if (ts.isIdentifier(value) && component.params.has(value.text))
-      out.push({ key, problem: `${at} forwards toolbar={${value.text}} from its props: a caller may draw it without the line` })
-    else if (ts.isConditionalExpression(value) && [value.whenTrue, value.whenFalse].some((e) => NOTHING.has(e.getText())))
+    else if (forwardsAParameter(value, component.params))
+      out.push({ key, problem: `${at} forwards toolbar={${value.getText()}} from its props: a caller may draw it without the line` })
+    else if (
+      (ts.isConditionalExpression(value) && [value.whenTrue, value.whenFalse].some((e) => NOTHING.has(e.getText()))) ||
+      (ts.isBinaryExpression(value) &&
+        (value.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ||
+          (value.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken && NOTHING.has(value.right.getText()))))
+    )
       out.push({ key, problem: `${at}: toolbar={${value.getText()}} draws no line in one branch` })
   }
   return out
@@ -180,13 +192,20 @@ describe('every grid is on the toolbar line (KAN-1207, ADR-377 (1))', () => {
     expect(problems('p.tsx', forwarded)).toEqual([
       'p.tsx:3 — <DataGrid> in Deals forwards toolbar={toolbar} from its props: a caller may draw it without the line',
     ])
-    expect(problems('p.tsx', `const line = ${toolbar}\nconst Deals = (props: P) => <DataGrid rows={r} toolbar={props} />`)).toHaveLength(1)
+    expect(problems('p.tsx', `const line = ${toolbar}\nconst Deals = (props: P) => <DataGrid rows={r} toolbar={props.toolbar} />`)).toEqual([
+      'p.tsx:2 — <DataGrid> in Deals forwards toolbar={props.toolbar} from its props: a caller may draw it without the line',
+    ])
+    expect(problems('p.tsx', `const line = ${toolbar}\nfunction Deals(props: P) {\n  return <DataGrid rows={r} toolbar={props?.toolbar} />\n}`)).toHaveLength(1)
     // A local of the same name is not a prop.
     expect(problems('p.tsx', `function Deals() {\n  const toolbar = ${toolbar}\n  return <DataGrid rows={r} toolbar={toolbar} />\n}`)).toEqual([])
     // The line in one branch only.
     expect(problems('p.tsx', `const p = <DataGrid rows={r} toolbar={wide ? ${toolbar} : undefined} />`)).toEqual([
       `p.tsx:1 — <DataGrid> in (module): toolbar={wide ? ${toolbar} : undefined} draws no line in one branch`,
     ])
+    expect(problems('p.tsx', `const p = <DataGrid rows={r} toolbar={wide && ${toolbar}} />`)).toHaveLength(1)
+    expect(problems('p.tsx', `const line = ${toolbar}\nconst p = <DataGrid rows={r} toolbar={maybe ?? undefined} />`)).toHaveLength(1)
+    // A fallback to a line is a line.
+    expect(problems('p.tsx', `const line = ${toolbar}\nconst p = <DataGrid rows={r} toolbar={own ?? line} />`)).toEqual([])
     // The ruled exception is named by file and component, and only that component is excused.
     const ruled = 'modules/contact/components/contact-detail/OffersContractsTab.tsx'
     expect(problems(ruled, forwarded.replace('function Deals', 'function DealsGrid'))).toEqual([])
