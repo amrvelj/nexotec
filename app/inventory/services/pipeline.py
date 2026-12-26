@@ -68,6 +68,7 @@ from app.inventory.services.configuration_holding import (
     publish_reassigned,
     settle_ordered_configuration,
 )
+from app.inventory.services.configuration_label import take_configuration_label
 from app.inventory.services.reservation import contract_is_cancelled, lock_contract, reserve_and_flush
 from app.inventory.services.sales_contract import reopen_count_of
 from app.inventory.services.stock_item import (
@@ -253,6 +254,12 @@ def _handle_sales_contract_confirmed(
             if reused.reserved_by_contract_id != uuid.UUID(contract_id) and not contract_is_cancelled(
                 db, tenant_id=tenant_id, contract_id=uuid.UUID(contract_id), reopen_count=reopen_count
             ):
+                # KAN-955: the offer may have gone on to another model under this configuration since.
+                # Before the reservation, which restates the website listing.
+                name = _configuration_label(
+                    db, tenant_id=tenant_id, configuration_id=uuid.UUID(configuration_id), otherwise=reused.vehicle_label
+                )
+                take_configuration_label(db, item=reused, label=name)
                 reserve_and_flush(db, item=reused, contract_id=uuid.UUID(contract_id))
                 publish_reassigned(db, item=reused, contract_id=uuid.UUID(contract_id))
         else:

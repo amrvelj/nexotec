@@ -28,6 +28,7 @@ from app.inventory.schemas.stock_item import StockItemCreate
 from app.inventory.services import pipeline as pipeline_service
 from app.inventory.services import stock_item as stock_item_service
 from app.inventory.services.configuration_holding import Settled, settle_ordered_configuration
+from app.inventory.services.configuration_label import refresh_configuration_labels
 from app.sales.consumers import handle_stock_item_reassigned_message
 from app.sales.models.contract import SalesContract
 from app.sales.schemas.offer import OfferUpdate
@@ -104,6 +105,7 @@ def test_a_second_contract_on_the_same_offer_reuses_the_free_pipeline_car(db_ses
     assert reassigned.payload["contractId"] == str(second.id)
     assert reassigned.payload["originRole"] == "manual_configuration"
     assert "originContractId" not in reassigned.payload  # the car's origin stays its first contract's
+    assert _messages(db_session, "inventory.stock_item.commercial_changed", car.id) == []  # its name is still current
 
     # Sales records the reused car on the second contract, as on `added`.
     consume_once(db_session, message=reassigned, consumer_name="sales.stock_item_reassigned", handler=handle_stock_item_reassigned_message)
@@ -116,6 +118,30 @@ def test_a_second_contract_on_the_same_offer_reuses_the_free_pipeline_car(db_ses
     handle_sales_contract_confirmed_message(db_session, confirmation)
     db_session.commit()
     assert len(_messages(db_session, "inventory.stock_item.reassigned", car.id)) == 1
+
+
+def test_a_reused_car_takes_the_name_its_configuration_has_by_then(db_session, engine):
+    """KAN-955, ADR-117 (2): between the two contracts the offer went on to another model under the
+    same configuration. The car is named as the second contract names it at once, not from the
+    nightly refresh on, and the offers that chose it from stock are told, as the refresh tells them."""
+
+    _, config, group_id, offer, car = _first_contract_cancelled(db_session, engine)
+    old_name = car.vehicle_label
+    config.model_group_name = "Superb"
+    db_session.commit()
+    offer = update_offer(db_session, offer=offer, group_id=group_id, data=OfferUpdate(configuration_id=config.id), actor_id=None)
+
+    second = _confirm(db_session, engine, offer, group_id)
+
+    db_session.refresh(car)
+    assert car.reserved_by_contract_id == second.id
+    assert "Superb" in second.vehicle_label and second.vehicle_label != old_name
+    assert (car.vehicle_label, car.configuration_label) == (second.vehicle_label, second.vehicle_label)
+    (reassigned,) = _messages(db_session, "inventory.stock_item.reassigned", car.id)
+    assert reassigned.payload["vehicleLabel"] == second.vehicle_label
+    (told,) = _messages(db_session, "inventory.stock_item.commercial_changed", car.id)
+    assert (told.payload["changedFields"], told.payload["vehicleLabel"]) == (["configurationLabel"], second.vehicle_label)
+    assert refresh_configuration_labels(db_session) == 0  # nothing left for the night
 
 
 def test_a_second_contract_gets_a_copy_once_the_first_car_has_gone_elsewhere(db_session, engine):
