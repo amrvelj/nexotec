@@ -289,7 +289,7 @@
   "merge": {
     "title": "Merge duplicate contact",
     "intro": "Search for the contact that <name/> should be merged into. That record survives; this one is marked merged.",
-    "searchPlaceholder": "Search by name, email, phone, contact number…",
+    "searchPlaceholder": "Search by name, town, email, phone, contact number…",
     "noMatches": "No matches.",
     "searchFailed": "The search failed. Please try again.",
     "chooseDifferent": "← Choose a different survivor",

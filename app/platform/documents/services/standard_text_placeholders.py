@@ -64,6 +64,8 @@ class TextTarget:
     applies_to: StandardTextAppliesTo
     slots: tuple[StandardTextSlot, ...]
     placeholders: frozenset[Placeholder]
+    # The slots whose text is never switched off (KAN-1670): the document always prints it.
+    always_on: tuple[StandardTextSlot, ...] = ()
 
 
 _P = Placeholder
@@ -108,7 +110,9 @@ _CONTRACT_SLOTS = (*_DOC_SLOTS, _S.WARRANTY, _S.PAYMENT, _S.TITLE_RETENTION, _S.
 
 TARGETS: tuple[TextTarget, ...] = (
     TextTarget(_C.DOCUMENT, _A.OFFER, _DOC_SLOTS, _SALES_DOCUMENT),
-    TextTarget(_C.DOCUMENT, _A.CONTRACT, _CONTRACT_SLOTS, _SALES_DOCUMENT),
+    TextTarget(
+        _C.DOCUMENT, _A.CONTRACT, _CONTRACT_SLOTS, _SALES_DOCUMENT, always_on=(_S.TITLE_RETENTION, _S.GENERAL_TERMS)
+    ),
     TextTarget(_C.DOCUMENT, _A.INVOICE, _DOC_SLOTS, _INVOICE),
     TextTarget(_C.EMAIL, _A.OFFER, (_S.BODY,), _DOCUMENT_MESSAGE),
     # KAN-217: the send dialog's channels for Sales' three registered types

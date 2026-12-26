@@ -63,6 +63,10 @@ sales files belong to other rules. Last verified against main@e3ef324 (2026-12-2
   search key against its UID (`contact.encryption`, gauge `dms.encryption.drift_count`; ADR-322). The gauge
   `dms.encryption.previous_key_set` is 1 while a previous key is still configured after a rotation; it alerts at 1
   for 7 days (`app/core/reconciliation_gauges.py`, KAN-1163).
+- **The search box also reads the town** (KAN-1676): `GET /contacts?q=`, so ⌘K and the pickers too, finds a contact by the
+  locality its column «Ort» shows (the usable domicile address, never the frozen mirror), and by name and town in either
+  order. The duplicate check never does. A request that names no `sort` (⌘K, the
+  pickers) gets the hits by town last, or a town's residents would push out who is called like it.
 - Sharing a contact between sister dealerships shares it between separate legal entities. The
   evidence record exists (`LegalBasis`, ADR-030, append-only; `enable_group_read` refuses without
   one); whether a real group may share data is the open legal question — raise it, never decide it.
@@ -94,7 +98,7 @@ sales files belong to other rules. Last verified against main@e3ef324 (2026-12-2
   `emailSecondary`, `address`) are **read-model projections, never stored**: the flagged primary
   among usable rows, else the oldest usable, else null; `email` personal else work;
   `emailSecondary` work when distinct. **Never add a flat column.** One copy of the per-type rule,
-  `projections.primary_of_type`, for the projections, the recipient, the invoice address and
+  `projections.primary_of_type` (in SQL `_FIRST_OF_TYPE`, `models/contact.py`), for the projections, the recipient, the invoice address and
   `contact.public.contact_phone_to_call`. That read checks no group: its caller hands in a contact
   it already holds under its own tenant scope (the order's), never an id from a path or body.
 - `consentScope` (marketing / invoicing / service; required on a new grant, NULL on a legacy row

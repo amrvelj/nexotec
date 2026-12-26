@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Alert, Button, Group, Modal, Paper, Select, SimpleGrid, Stack, Switch, Tabs, Text, TextInput, Textarea } from '@mantine/core'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -101,6 +101,9 @@ export function StandardTextEditor({ opened, onClose, dealershipId, category, en
   const draft = drafts[language] ?? draftOf(loaded)
   const target = targets.find((candidate) => candidate.appliesTo === appliesTo) ?? null
   const isWhatsapp = category === 'whatsapp'
+  // KAN-1670: a text for a place its document always prints has no way off; one that is off already can be switched on.
+  const staysOn = draft.active && slot !== null && target !== null && target.alwaysOnSlots.includes(slot)
+  const staysOnId = useId()
 
   const setDraft = (patch: Partial<Draft>) => {
     setSaved(false)
@@ -337,7 +340,18 @@ export function StandardTextEditor({ opened, onClose, dealershipId, category, en
             )}
             <Group>
               <Switch label={t('standardTexts.fields.isDefault')} checked={draft.isDefault} onChange={(e) => setDraft({ isDefault: e.currentTarget.checked })} disabled={!writable} />
-              <Switch label={t('standardTexts.fields.active')} checked={draft.active} onChange={(e) => setDraft({ active: e.currentTarget.checked })} disabled={!writable} />
+              <Switch
+                label={t('standardTexts.fields.active')}
+                checked={draft.active}
+                onChange={(e) => setDraft({ active: e.currentTarget.checked })}
+                disabled={!writable || staysOn}
+                aria-describedby={staysOn ? staysOnId : undefined}
+              />
+              {staysOn && (
+                <Text id={staysOnId} fz="xs" c="dimmed">
+                  {t('standardTexts.editor.staysOn')}
+                </Text>
+              )}
             </Group>
             {isWhatsapp && (
               <Stack gap="xs">

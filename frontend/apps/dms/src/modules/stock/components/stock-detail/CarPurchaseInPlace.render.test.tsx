@@ -259,6 +259,26 @@ describe('CarPurchaseInPlace — the VIN and the price are checked at the field 
   })
 })
 
+// KAN-1669 — the purchase price is typed without VAT, the «Nebenkosten» with it: the field says so.
+describe('CarPurchaseInPlace — the «Nebenkosten» are typed with VAT (KAN-1669)', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('de')
+  })
+
+  it.each([
+    ['de', 'Geben Sie den Betrag inkl. MWST ein.'],
+    ['fr', 'Saisissez le montant TVA incluse.'],
+    ['it', "Inserisca l'importo IVA inclusa."],
+    ['en', 'Enter the amount incl. VAT.'],
+  ])('says it in the hint in %s', async (language, sentence) => {
+    await i18n.changeLanguage(language)
+    renderWithProviders(<CarPurchaseInPlace stockItemId="item-1" onClose={() => {}} onSubmit={async () => {}} />)
+
+    const costs = screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t('stockDetail.purchase.fields.additionalCosts')) })
+    expect(costs).toHaveAccessibleDescription(expect.stringContaining(sentence))
+  })
+})
+
 // KAN-920 (Anto, 2026-12-03, Q1) — a purchase price more than 3× or less than
 // ⅓ of the list price (with none: outside CHF 500 – 1'000'000) is asked
 // about; the dealer can always save it.

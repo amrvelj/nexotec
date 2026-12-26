@@ -65,7 +65,8 @@ def _range(db, dealership_id, document_type=OFFER) -> NumberRange:
 
 def test_the_migration_seeds_what_the_service_declares():
     """KAN-207 seeded the first eleven ranges; a later range is seeded by its own migration
-    (KAN-1006 PR-2: «Abschreibung»). Together they are what the service declares."""
+    (KAN-1006 PR-2: «Abschreibung»), and KAN-1675's migration removed one. Together they are what
+    the service declares."""
 
     seeded: set[tuple[str, str, bool]] = set()
     for path in _SEEDING_MIGRATIONS:
@@ -73,6 +74,7 @@ def test_the_migration_seeds_what_the_service_declares():
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         seeded |= set(module._SEEDS)
+    seeded = {seed for seed in seeded if seed[0] != "workshop_job"}
     declared = {(t.value, seed.pattern, seed.yearly_reset) for t, seed in service.SEEDS.items()}
     assert seeded == declared
     assert {t for t, _, _ in seeded} == {t.value for t in NumberRangeDocumentType}
@@ -440,7 +442,6 @@ def test_api_a_betrieb_with_aftersales_and_without_the_switch_parts_holds_the_pa
     assert [r["documentType"] for r in response.json()["items"]] == [
         "service_order",
         "parts_order",
-        "workshop_job",
         "parts_write_off",
     ]
 
@@ -452,7 +453,7 @@ def test_api_says_which_ranges_are_in_use(client, db_session):
     response = client.get(f"/v1/dealerships/{dealership.id}/number-ranges", headers=_headers(dealership))
     assert response.status_code == 200, response.text
     assert [r["documentType"] for r in response.json()["items"] if not r["inUse"]] == [
-        "order_confirmation", "purchase_contract", "invoice", "credit_note", "dunning", "workshop_job",
+        "order_confirmation", "purchase_contract", "invoice", "credit_note", "dunning",
     ]
 
 
