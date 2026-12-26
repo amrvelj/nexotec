@@ -41,7 +41,6 @@
     "dunning": "Rappel",
     "service_order": "Ordre d'atelier",
     "parts_order": "Commande de pièces",
-    "workshop_job": "Groupe d'un ordre d'atelier",
     "stock_number": "Numéro de stock",
     "parts_write_off": "Amortissement de pièces"
   },

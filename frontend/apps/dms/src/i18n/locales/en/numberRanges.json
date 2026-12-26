@@ -41,7 +41,6 @@
     "dunning": "Dunning letter",
     "service_order": "Workshop order",
     "parts_order": "Parts order",
-    "workshop_job": "Workshop order group",
     "stock_number": "Stock number",
     "parts_write_off": "Parts write-off"
   },

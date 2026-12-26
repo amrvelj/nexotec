@@ -41,7 +41,6 @@
     "dunning": "Mahnung",
     "service_order": "Werkstattauftrag",
     "parts_order": "Teilebestellung",
-    "workshop_job": "Gruppe im Werkstattauftrag",
     "stock_number": "Lagernummer",
     "parts_write_off": "Abschreibung"
   },

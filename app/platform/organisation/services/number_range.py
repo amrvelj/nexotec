@@ -68,7 +68,6 @@ MODULE_OF: dict[NumberRangeDocumentType, ModuleCode] = {
     DocumentType.CREDIT_NOTE: ModuleCode.FINANCE,
     DocumentType.DUNNING: ModuleCode.FINANCE,
     DocumentType.SERVICE_ORDER: ModuleCode.AFTERSALES,
-    DocumentType.WORKSHOP_JOB: ModuleCode.AFTERSALES,
     # Every Betrieb with Aftersales orders parts for its orders, with or without the switch «Parts»
     # (ruling 190, ADR-279; KAN-1006 draws from it, ADR-356).
     DocumentType.PARTS_ORDER: ModuleCode.AFTERSALES,
@@ -97,7 +96,6 @@ SEEDS: dict[NumberRangeDocumentType, Seed] = {
     DocumentType.DUNNING: Seed("M-{year}-{counter:5}", True),
     DocumentType.SERVICE_ORDER: Seed("SA-{year}-{counter:5}", True),
     DocumentType.PARTS_ORDER: Seed("TB-{year}-{counter:5}", True),
-    DocumentType.WORKSHOP_JOB: Seed("WA-{year}-{counter:5}", True),
     DocumentType.STOCK_NUMBER: Seed("S-{counter:6}", False),
     DocumentType.PARTS_WRITE_OFF: Seed("AS-{year}-{counter:5}", True),
 }
