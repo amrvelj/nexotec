@@ -318,14 +318,14 @@ describe('ContractDetailPage — the deposit of a pending contract (KAN-1376, H-
   })
 
   /** As the server judges a deposit: whole, whichever of the two figures was sent. */
-  function backendThatJudges(saved: Partial<SalesContractRead> = {}, answersAfter = 0) {
+  function backendThatJudges(saved: Partial<SalesContractRead> = {}, answersAfter?: Promise<void>) {
     let current = { ...PENDING, ...saved } as SalesContractRead
     const backend = installFakeBackend([
       {
         method: 'PATCH',
         match: CONTRACT,
         handler: async (req) => {
-          if (answersAfter) await new Promise((resolve) => setTimeout(resolve, answersAfter))
+          await answersAfter
           const next = { ...current, ...(req.body as object), version: current.version + 1 } as SalesContractRead
           next.payable = next.manualBasePrice ?? null
           const { depositAmount, depositDueDate: dueDate, payable } = next
@@ -413,12 +413,14 @@ describe('ContractDetailPage — the deposit of a pending contract (KAN-1376, H-
   })
 
   it('a due day entered while the amount is still being saved waits for the corrected one', async () => {
-    const backend = backendThatJudges({}, 300)
+    let answer = () => {}
+    const backend = backendThatJudges({}, new Promise((resolve) => { answer = resolve }))
     renderPage()
     const deposit = await fields()
     fireEvent.change(amountIn(deposit), { target: { value: '60000' } })
     await waitFor(() => expect(backend.sent()).toEqual([{ depositAmount: '60000' }]), { timeout: 2000 })
     enterDate(dueDayIn(deposit), '2099-01-15')
+    answer()
     await saidAt(() => amountIn(deposit), TOO_HIGH)
     await waitFor(() => expect(backend.sent()).toEqual([{ depositAmount: '60000' }, { depositDueDate: '2099-01-15' }]))
 
