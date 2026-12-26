@@ -521,6 +521,31 @@ def test_api_contract_line_items_round_trip(client, db_session):
     assert sorted(li["code"] for li in listed.json()["items"]) == ["LED", "MATS"]
 
 
+@pytest.mark.parametrize(
+    "line",
+    [{"unitPrice": "-5000.00", "quantity": 1}, {"unitPrice": "150.00", "quantity": 0}],
+    ids=["negative-price", "zero-quantity"],
+)
+def test_api_pending_contract_accessory_with_a_negative_price_or_no_quantity_is_422(client, db_session, line):
+    """KAN-1620: the pending contract's accessory line takes the offer's bounds."""
+    dealership = _dealership(db_session)
+    group_id = uuid.uuid4()
+    headers = _token(dealership.id, group_id)
+    item = _stock_item(db_session, dealership.id)
+    contract = _contact_born_contract(db_session, dealership.id, group_id)
+    contract = _edit(db_session, contract, vehicle_source="stock", stock_item_id=item.id, vehicle_label=item.vehicle_label)
+
+    replaced = client.put(
+        f"/v1/sales/contracts/{contract.id}/line-items",
+        json={"accessories": [{"code": "MATS", "label": "Fussmatten", **line}]},
+        headers={**headers, "If-Match": str(contract.version)},
+    )
+    listed = client.get(f"/v1/sales/contracts/{contract.id}/line-items", headers=headers)
+
+    assert replaced.status_code == 422, replaced.text
+    assert "MATS" not in [li["code"] for li in listed.json()["items"]]
+
+
 # --- the migration's backfill (pending offer-born contracts) ----------------------
 
 _postgres_only_migration = pytest.mark.skipif(
