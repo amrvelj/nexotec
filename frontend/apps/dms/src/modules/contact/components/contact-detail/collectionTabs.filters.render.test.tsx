@@ -86,7 +86,7 @@ const cardText = (action: string) => new RegExp(`· ${actionText(action)}$`)
 const day = (iso: string) => formatDateOnly(iso, toSwissLocale(i18n.language as SupportedLanguage))
 
 function install() {
-  installFakeBackend([
+  return installFakeBackend([
     { match: /^\/contacts\/c1$/, handler: () => contact({ id: 'c1' }) },
     { match: /^\/contacts\/c1\/phones$/, handler: () => ({ items: [] }) },
     { match: /^\/contacts\/c1\/emails$/, handler: () => ({ items: [] }) },
@@ -183,6 +183,19 @@ describe('Contact 360 «Fahrzeuge» — views and filters (KAN-1106)', () => {
     expect(await screen.findByText('WVWZZZ1JZXW000001')).toBeInTheDocument()
     await waitFor(() => expect(urlParam('vehiclesFilters')).toBeNull())
     expect(allTab()).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it.each([
+    ['vehicles', /^\/contacts\/c1\/vehicles$/, 'WVWZZZ1JZXW000001'],
+    ['external-ids', /^\/contacts\/c1\/external-ids$/, 'SF-0042'],
+    ['offersContracts', /^\/sales\/offers$/, 'O-000001'],
+  ] as const)('refresh on the %s tab\'s line reads its rows again', async (tab, read, first) => {
+    const backend = install()
+    renderDetail(`tab=${tab}`)
+    await screen.findByText(first)
+    const before = backend.callsTo(read, 'GET').length
+    await userEvent.click(screen.getByRole('button', { name: t('common.refresh') }))
+    await waitFor(() => expect(backend.callsTo(read, 'GET').length).toBeGreaterThan(before))
   })
 
   it('a column header sorts the rows in the browser, the sort in the URL as vehiclesSort', async () => {
@@ -356,8 +369,22 @@ describe('Contact 360 «Verlauf» — views and filters over the cards (KAN-1106
     await waitFor(() => expect(screen.queryByText(cardText('update'))).not.toBeInTheDocument())
     expect(screen.getByText(cardText('create'))).toBeInTheDocument()
     expect(JSON.parse(urlParam('historyFilters') ?? '[]')).toEqual([
-      expect.objectContaining({ fieldId: 'actor', value: expect.anything() }),
+      expect.objectContaining({ fieldId: 'actor', condition: 'is', value: '__system__' }),
     ])
+  })
+
+  it('a filter that leaves no card says so; «Filter zurücksetzen» clears it; refresh reads the log again', async () => {
+    const none: FilterPredicate = { id: 'h9', fieldId: 'action', type: 'select', condition: 'is', value: 'delete' }
+    const backend = install()
+    renderDetail(`tab=history&historyFilters=${inUrl([none])}`)
+    expect(await screen.findByText(t('contactDetail.emptyFiltered.title'))).toBeInTheDocument()
+    const before = backend.callsTo(/^\/contacts\/c1\/audit-log$/, 'GET').length
+    await userEvent.click(screen.getByRole('button', { name: t('common.refresh') }))
+    await waitFor(() => expect(backend.callsTo(/^\/contacts\/c1\/audit-log$/, 'GET').length).toBeGreaterThan(before))
+
+    await userEvent.click(screen.getByRole('button', { name: t('contactDetail.emptyFiltered.action') }))
+    expect(await screen.findByText(cardText('create'))).toBeInTheDocument()
+    await waitFor(() => expect(urlParam('historyFilters')).toBeNull())
   })
 
   it('a saved view restores its filters, and a predicate the tab does not offer is dropped (ADR-102)', async () => {

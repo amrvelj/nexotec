@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { Loader, Stack, Text } from '@mantine/core'
+import { Box, Button, Loader, Stack, Text } from '@mantine/core'
 import { History } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { GridFilterPanel, offeredPredicates, slate, type FilterPredicate } from '@nexotec/ui-kit'
@@ -442,16 +442,28 @@ export function HistoryTab({
 
   return (
     <div>
-      <div style={{ marginBottom: 12 }}>{grid.toolbar({
-        count: events.length,
-        onRefresh,
-        refreshing,
-        panel: (close, fieldId) => <GridFilterPanel fields={filterFields} onClose={close} initialFieldId={fieldId} {...grid.panelProps()} />,
-      })}</div>
+      <Box mb="sm">
+        {grid.toolbar({
+          count: events.length,
+          onRefresh,
+          refreshing,
+          panel: (close, fieldId) => <GridFilterPanel fields={filterFields} onClose={close} initialFieldId={fieldId} {...grid.panelProps()} />,
+        })}
+      </Box>
+      {/* The grids' wording when the filters leave nothing (`tabEmptyFiltered`), with the same way back. */}
       {shown.length === 0 && (
-        <Text size="sm" c="dimmed" py="md">
-          {t('common.noMatches')}
-        </Text>
+        <Stack align="center" gap="xs" py="xl">
+          <History size={24} color={slate[4]} />
+          <Text size="sm" fw={600}>
+            {t('contactDetail.emptyFiltered.title')}
+          </Text>
+          <Text size="sm" c="dimmed">
+            {t('contactDetail.emptyFiltered.description')}
+          </Text>
+          <Button size="xs" variant="default" onClick={grid.clearFilters}>
+            {t('contactDetail.emptyFiltered.action')}
+          </Button>
+        </Stack>
       )}
       {shown.map((event) => (
         <HistoryEvent key={event.id} event={event} isYou={event.actorId === user?.id} locale={locale} idLabels={idLabels} countryLabels={countryLabels} contactGroupLabel={contactGroupLabel} />

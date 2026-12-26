@@ -14,6 +14,7 @@ paths:
   - "frontend/apps/dms/src/shared/gridDefaults.ts"
   - "frontend/apps/dms/src/api/gridSchemas.json"
   - "frontend/apps/dms/src/hooks/useViewsAndFiltersLabels*"
+  - "frontend/apps/dms/src/modules/contact/components/contact-detail/useBrowserTabGrid*"
   - "frontend/apps/dms/src/hooks/useSavedViews.ts"
   - "frontend/apps/dms/src/hooks/*ersistedPreference*"
   - "frontend/apps/dms/src/hooks/useSortInUrl*"
