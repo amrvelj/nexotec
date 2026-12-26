@@ -255,7 +255,9 @@ function FilterSign({
   }, []);
   const on = filtered || opened;
   return (
-    <Popover opened={opened} onChange={setOpened} position="bottom-start" shadow="md" trapFocus returnFocus withinPortal>
+    // `closeOnEscape` off: the dropdown's own handler (below) closes the editor, once a popup inside it
+    // (a day bound's calendar, KAN-1692) has left the key alone; Mantine's own would take both.
+    <Popover opened={opened} onChange={setOpened} position="bottom-start" shadow="md" trapFocus returnFocus withinPortal closeOnEscape={false}>
       <Popover.Target>
         <button
           ref={signRef}

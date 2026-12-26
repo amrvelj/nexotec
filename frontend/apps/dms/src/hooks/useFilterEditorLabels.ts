@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { FilterEditorLabels } from '@nexotec/ui-kit'
+import { useDateInputLabels } from './useDateInputLabels'
 
 /**
  * The one filter editor's strings (ADR-377 (2), KAN-1204) in the user's UI language — a list on
@@ -9,6 +10,7 @@ import type { FilterEditorLabels } from '@nexotec/ui-kit'
  */
 export function useFilterEditorLabels(): FilterEditorLabels {
   const { t } = useTranslation()
+  const dateInput = useDateInputLabels()
   return useMemo(
     () => ({
       close: t('common.filterEditor.close'),
@@ -31,6 +33,7 @@ export function useFilterEditorLabels(): FilterEditorLabels {
       atMost: t('common.filterEditor.atMost'),
       rangeTo: t('common.filterEditor.rangeTo'),
       dateHint: t('common.filterEditor.dateHint'),
+      dateInput,
       invalidRange: t('common.filterBuilder.invalidRange'),
       contains: t('common.filterEditor.contains'),
       containsLabel: (field: string) => t('common.filterEditor.containsLabel', { field }),
@@ -41,6 +44,6 @@ export function useFilterEditorLabels(): FilterEditorLabels {
       removeFilter: t('common.filterEditor.removeFilter'),
       hideColumn: t('common.filterEditor.hideColumn'),
     }),
-    [t],
+    [t, dateInput],
   )
 }

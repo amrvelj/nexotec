@@ -164,6 +164,7 @@ export const FR_FILTER_EDITOR_LABELS: FilterEditorLabels = {
   atMost: 'au plus',
   rangeTo: 'à',
   dateHint: 'Date (JJ.MM.AAAA) ou seulement l’année.',
+  dateInput: FR_DATE_INPUT_LABELS,
   invalidRange: 'La première valeur doit être inférieure ou égale à la seconde.',
   contains: 'contient …',
   containsLabel: (field) => `${field} contient`,
