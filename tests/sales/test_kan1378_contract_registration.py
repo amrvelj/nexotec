@@ -205,11 +205,11 @@ def test_two_points_saved_at_once_never_collide_and_one_point_twice_does(client,
     """Two people read the page, then both tick. Each point is saved under its own version."""
 
     contract_id, headers = _signed(client, db_session)
-    barrier = Barrier(2)
+    barrier = Barrier(2, timeout=10)
 
     def tick(code: str) -> int:
         with TestClient(app) as other:
-            barrier.wait(timeout=10)
+            barrier.wait()
             return _save(other, contract_id, headers, code, 0, state="done").status_code
 
     with ThreadPoolExecutor(2) as pool:
