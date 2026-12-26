@@ -142,6 +142,14 @@ from app.platform.organisation.services.labour_rate_settings import (
     labour_time_unit,
 )
 from app.platform.organisation.services.location import LocationLabel, get_location_labels
+from app.platform.organisation.services.location_open_time import (
+    ClosedPart,
+    ClosedReason,
+    LocationOpenDay,
+    LocationOpenTime,
+    OpenInterval,
+    location_open_time,
+)
 from app.platform.organisation.services.number_range import allocate_number, continue_sequence
 from app.platform.organisation.services.number_range_check import number_known_to_range_check
 from app.platform.organisation.services.organisation_refs import (
@@ -330,6 +338,8 @@ __all__ = [
     "Addressee",
     "ChannelImage",
     "ChannelOpeningHours",
+    "ClosedPart",
+    "ClosedReason",
     "ConnectedAccountProvider",
     "ConnectedAccountStatus",
     "ContactGroupCodes",
@@ -359,6 +369,8 @@ __all__ = [
     "LocationChannelFacts",
     "LocationChannelImagery",
     "LocationLabel",
+    "LocationOpenDay",
+    "LocationOpenTime",
     "LocationSummary",
     "MessageChannel",
     "MessageDelivery",
@@ -370,6 +382,7 @@ __all__ = [
     "NotificationSubject",
     "NumberRangeDocumentType",
     "OnDemandDelivery",
+    "OpenInterval",
     "ParagraphBlock",
     "Placeholder",
     "PlatformExporter",
@@ -447,6 +460,7 @@ __all__ = [
     "list_user_dealership_ids",
     "location_channel_facts",
     "location_channel_images",
+    "location_open_time",
     "location_reference_check",
     "lock_agreement_contact",
     "message_types",
