@@ -74,6 +74,7 @@ import { ADMINISTRATION_MENUS } from '../shared/administrationMenus'
 import { readsScreen } from '../auth/moduleScreens'
 import { filterNavGroups } from './navEntitlements'
 import { PendingTrailContext, pendingTrail } from './pendingTrail'
+import { readRecents, useRememberOpened } from './recentRecords'
 import { useNavGroupsOpen } from './useNavGroupsOpen'
 import { useUnreadNotificationCount } from '../hooks/useNotifications'
 import { useApplyUiLanguage, useRebindPush, useSessionNotice } from '../shared/sessionDuties'
@@ -319,6 +320,8 @@ function buildGlobalSearch(
     recentsLabel: t('shell.globalSearch.recents'),
     noResultsLabel: t('shell.globalSearch.noResults'),
     errorLabel: t('shell.globalSearch.error'),
+    // KAN-946 (FR-UI-08): the records opened last, while nothing is typed.
+    loadRecents: dealershipId ? () => readRecents({ dealershipId, readableModules, t }) : undefined,
     onSearch: async (typed) => {
       // A number pasted with a space around it is still that number.
       const query = typed.trim()
@@ -638,6 +641,8 @@ function DmsShellInner({ children }: { children: ReactNode }) {
     enabled: !!user?.hasPhoto && !mfaEnrolmentRequired,
     staleTime: Infinity,
   })
+
+  useRememberOpened(location.pathname, mfaEnrolmentRequired ? undefined : activeDealership?.id)
 
   if (!user) return <>{children}</>
   // KAN-946: only the shortcuts that work (the review). KAN-1101 added the grid's ↑ ↓, ⌘↵ and

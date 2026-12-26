@@ -35,8 +35,9 @@ export interface GlobalSearchProps {
    */
   onSearch: (query: string) => Promise<GlobalSearchGroup[]>;
   onSelect: (item: GlobalSearchResultItem) => void;
-  /** Shown in the idle state, before the user has typed anything. */
-  recents?: GlobalSearchResultItem[];
+  /** Read each time the search opens and shown while nothing is typed (KAN-946, FR-UI-08), so what they say
+   * is what the record says now. A failed read shows none: the search itself works without them. */
+  loadRecents?: () => Promise<GlobalSearchResultItem[]>;
   /** The no-match-with-create state's affordance is entity-specific (only
    * the caller knows which entities admit a "create new" from here), so
    * it supplies the actions rather than this component guessing one. */
@@ -67,7 +68,7 @@ const DEBOUNCE_MS = 250;
 export function GlobalSearch({
   onSearch,
   onSelect,
-  recents = [],
+  loadRecents,
   createActions = [],
   placeholder,
   recentsLabel,
@@ -77,6 +78,8 @@ export function GlobalSearch({
   const [opened, setOpened] = useState(false);
   const [query, setQuery] = useState("");
   const [state, setState] = useState<SearchState>({ kind: "idle" });
+  /** null: still being read. */
+  const [recents, setRecents] = useState<GlobalSearchResultItem[] | null>([]);
   const [activeIndex, setActiveIndex] = useState(0);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestIdRef = useRef(0);
@@ -99,6 +102,18 @@ export function GlobalSearch({
     setQuery("");
     setState({ kind: "idle" });
     setActiveIndex(0);
+    if (!loadRecents) return;
+    let current = true;
+    setRecents(null);
+    loadRecents().then(
+      (items) => current && setRecents(items),
+      () => current && setRecents([]),
+    );
+    return () => {
+      current = false;
+    };
+    // Once per opening: the caller's function is a new one on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opened]);
 
   useEffect(() => {
@@ -106,6 +121,7 @@ export function GlobalSearch({
 
     if (query === "") {
       setState({ kind: "idle" });
+      setActiveIndex(0);
       return;
     }
 
@@ -132,7 +148,8 @@ export function GlobalSearch({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
 
-  const flatItems = state.kind === "results" ? state.groups.flatMap((g) => g.items) : [];
+  const flatItems =
+    state.kind === "results" ? state.groups.flatMap((g) => g.items) : state.kind === "idle" ? (recents ?? []) : [];
 
   const select = (item: GlobalSearchResultItem) => {
     setOpened(false);
@@ -211,7 +228,7 @@ export function GlobalSearch({
             autoFocus
             type="text"
             role="combobox"
-            aria-expanded={state.kind === "results"}
+            aria-expanded={flatItems.length > 0}
             value={query}
             placeholder={placeholder}
             onChange={(e) => setQuery(e.target.value)}
@@ -228,15 +245,23 @@ export function GlobalSearch({
         </div>
 
         <div style={{ maxHeight: 420, overflowY: "auto", padding: spacing.sm }}>
-          {state.kind === "idle" &&
-            (recents.length > 0 ? (
-              <>
-                <GroupHeading label={recentsLabel} />
-                {recents.map((item) => (
-                  <ResultRow key={item.id} item={item} icon={<Clock size={14} color={slate[4]} />} onClick={() => select(item)} />
-                ))}
-              </>
-            ) : null)}
+          {state.kind === "idle" && recents === null && <SkeletonRows />}
+
+          {state.kind === "idle" && recents !== null && recents.length > 0 && (
+            <>
+              <GroupHeading label={recentsLabel} />
+              {recents.map((item, index) => (
+                <ResultRow
+                  key={item.href}
+                  item={item}
+                  icon={<Clock size={14} color={slate[4]} style={{ flexShrink: 0 }} aria-hidden="true" />}
+                  active={index === activeIndex}
+                  onMouseEnter={() => setActiveIndex(index)}
+                  onClick={() => select(item)}
+                />
+              ))}
+            </>
+          )}
 
           {state.kind === "typing" && <StatusLine>…</StatusLine>}
 
