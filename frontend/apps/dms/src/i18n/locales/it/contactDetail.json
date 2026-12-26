@@ -293,7 +293,7 @@
   "merge": {
     "title": "Unisci contatto duplicato",
     "intro": "Cerchi il contatto a cui unire <name/>. Quel record resta; questo viene contrassegnato come unito.",
-    "searchPlaceholder": "Cerca per nome, e-mail, telefono, numero contatto…",
+    "searchPlaceholder": "Cerca per nome, località, e-mail, telefono, numero contatto…",
     "noMatches": "Nessun risultato.",
     "searchFailed": "La ricerca non è riuscita. Riprovi.",
     "chooseDifferent": "← Scegli un altro contatto da mantenere",

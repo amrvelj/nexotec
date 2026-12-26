@@ -58,7 +58,7 @@ from sqlalchemy import (
     text,
     type_coerce,
 )
-from sqlalchemy.orm import Mapped, column_property, mapped_column, validates
+from sqlalchemy.orm import Mapped, column_property, mapped_column, query_expression, validates
 
 from app.core.base import PrimaryKeyMixin, TimestampMixin, VersionedMixin, utcnow
 from app.core.blind_index import uid_search_key
@@ -468,6 +468,10 @@ class Contact(PrimaryKeyMixin, VersionedMixin, TimestampMixin, Base):
     # _PII_FIELDS in the service), and the attach point for the revDSG
     # export and FR-14 anonymisation once those are built.
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    # KAN-1676: 0 for a hit of the contact search, 1 for one by its town alone, loaded by a search that
+    # names no sort (`with_expression`, `services/contact_search.py`). No column of the table; else NULL.
+    grid_search_rank: Mapped[int | None] = query_expression()
 
     # Provenance — the dealership that CREATED the record, not the owner
     # (the GROUP owns the contact, ADR-014; group_id above is the tenancy
