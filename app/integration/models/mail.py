@@ -68,16 +68,19 @@ class MailLinkLeg(str, enum.Enum):
 
 
 class DeliveryStatus(str, enum.Enum):
-    """`sent` and `failed` are the send's own answer (KAN-217 PR-5); the
-    providers' delivery reports move a sent message forward (PR-8):
-    sent → delivered → read (WhatsApp only), or sent → undelivered. A report
-    never moves a status back (`services/delivery_reports.py`)."""
+    """`sent`, `failed` and `unknown` are the send's own answer (KAN-217 PR-5;
+    KAN-1547): `unknown` when the provider did not answer after the request
+    left, so the message may have gone — nothing sends it again by itself
+    (ADR-458). The providers' delivery reports move a sent or unknown message
+    forward (PR-8): → delivered → read (WhatsApp only), or → undelivered. A
+    report never moves a status back (`services/delivery_reports.py`)."""
 
     SENT = "sent"
     FAILED = "failed"
     DELIVERED = "delivered"
     UNDELIVERED = "undelivered"
     READ = "read"
+    UNKNOWN = "unknown"
 
 
 class DeliveryChannel(str, enum.Enum):
@@ -230,8 +233,9 @@ class MessageDelivery(PrimaryKeyMixin, TimestampMixin, TenantScopedMixin, Base):
     )
     contact_label: Mapped[str | None] = mapped_column(String(200), nullable=True)
     contact_label_refreshed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
-    author_user_id: Mapped[uuid.UUID] = mapped_column(
-        GUID(), nullable=False, comment="Owned by the platform context (User.id). No DB-level FK."
+    # NULL is «automatisch»: a message no user sent (KAN-1547, ADR-422).
+    author_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, comment="Owned by the platform context (User.id); NULL is «automatisch». No DB-level FK."
     )
     status: Mapped[DeliveryStatus] = mapped_column(StoredEnum(DeliveryStatus, length=16), nullable=False)
     # A closed code when failed (`provider_unavailable`, `provider_refused`, ...); never the provider's text.

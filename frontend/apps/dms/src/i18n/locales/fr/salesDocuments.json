@@ -56,11 +56,13 @@
       "failed": "Non remis",
       "delivered": "Remis",
       "undelivered": "Non remis",
-      "read": "Lu"
+      "read": "Lu",
+      "unknown": "Résultat inconnu"
     },
     "chip": "{{status}} · {{channel}} · {{date}}",
     "success": "Le document a été envoyé par {{channel}}.",
     "failedResult": "Le fournisseur n’a pas accepté le message. Il n’a pas été remis.",
+    "unknownResult": "Le fournisseur n’a pas répondu. On ignore si le message est arrivé ; il n’est pas renvoyé automatiquement.",
     "errors": {
       "generic": "Le document n’a pas pu être envoyé.",
       "loadOptions": "Les options d’envoi n’ont pas pu être chargées."

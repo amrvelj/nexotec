@@ -49,6 +49,7 @@ from app.integration.errors import (
     ProviderAccountRefusedError,
     ProviderConfigurationError,
     ProviderGatewayError,
+    ProviderNoAnswerError,
     ProviderRequestError,
 )
 from app.integration.models.mail import (
@@ -116,9 +117,7 @@ def _grant_live(db: Session, identity: SendingIdentity) -> ConnectedAccountStatu
 
     if identity.connected_account_id is None:
         return None
-    state = connected_account_states(db, account_ids=[identity.connected_account_id]).get(
-        identity.connected_account_id
-    )
+    state = connected_account_states(db, account_ids=[identity.connected_account_id]).get(identity.connected_account_id)
     if state is None or state.status == ConnectedAccountStatus.REVOKED:
         return None
     return state.status
@@ -138,18 +137,31 @@ def own_identity_in_error(db: Session, identity: SendingIdentity) -> bool:
     return identity.status == SendingIdentityStatus.ERROR or _grant_live(db, identity) == ConnectedAccountStatus.ERROR
 
 
-def resolve_sender(db: Session, *, dealership_id: uuid.UUID, author_user_id: uuid.UUID) -> ResolvedSender:
+def resolve_sender(
+    db: Session,
+    *,
+    dealership_id: uuid.UUID,
+    author_user_id: uuid.UUID | None,
+    business_mailbox_only: bool = False,
+) -> ResolvedSender:
     """D1 A. Reads only (the caller's session); refusals are 409 with
-    `details.reason` and the two screens' paths."""
+    `details.reason` and the two screens' paths.
 
-    own = own_identity_state(db, dealership_id=dealership_id, user_id=author_user_id)
-    if own is not None:
-        if own_identity_in_error(db, own):
-            raise _sender_refusal(
-                "own_mailbox_in_error",
-                "Your own mailbox cannot send right now; reconnect it in My account.",
-            )
-        return ResolvedSender(identity_id=own.id, kind=own.kind, address=own.mailbox_address)
+    A message without a document, or without a user as author («automatisch»),
+    leaves from the Betrieb's shared mailbox only (KAN-1547; build slice 11
+    3.8, ADR-458): `business_mailbox_only`, or no author, skips the author's
+    own mailbox, and without a shared one the refusal names only that
+    (`no_business_mailbox_connected`)."""
+
+    if author_user_id is not None and not business_mailbox_only:
+        own = own_identity_state(db, dealership_id=dealership_id, user_id=author_user_id)
+        if own is not None:
+            if own_identity_in_error(db, own):
+                raise _sender_refusal(
+                    "own_mailbox_in_error",
+                    "Your own mailbox cannot send right now; reconnect it in My account.",
+                )
+            return ResolvedSender(identity_id=own.id, kind=own.kind, address=own.mailbox_address)
     business = mail_link.live_business_identity(db, dealership_id=dealership_id)
     if business is not None:
         if business.status == SendingIdentityStatus.ERROR:
@@ -158,13 +170,40 @@ def resolve_sender(db: Session, *, dealership_id: uuid.UUID, author_user_id: uui
                 "The business's shared mailbox cannot send right now; a manager reconnects it.",
             )
         return ResolvedSender(identity_id=business.id, kind=business.kind, address=business.mailbox_address)
+    if author_user_id is None or business_mailbox_only:
+        raise _sender_refusal(
+            "no_business_mailbox_connected",
+            "This message leaves from the business's shared mailbox, and none is connected; a manager connects it.",
+        )
     raise _sender_refusal(
         "no_mailbox_connected",
         "No mailbox is connected: connect your own in My account, or a manager connects the business's.",
     )
 
 
+# The send's answer when the provider did not answer after the request left
+# (KAN-1547, ADR-458): the message may have gone.
+NO_ANSWER = "provider_no_answer"
+
+
+def outcome_unknown(exc: BaseException) -> bool:
+    """Whether a failed send may still have reached the provider: the adapter
+    says the sending request left and no answer came (`ProviderNoAnswerError`).
+    A timeout while connecting sent nothing; every other failure is the
+    provider's or the transport's clear no."""
+
+    return isinstance(exc, ProviderNoAnswerError)
+
+
+def status_of(failure: BaseException | None) -> DeliveryStatus:
+    if failure is None:
+        return DeliveryStatus.SENT
+    return DeliveryStatus.UNKNOWN if outcome_unknown(failure) else DeliveryStatus.FAILED
+
+
 def failure_code_of(exc: BaseException) -> str:
+    if outcome_unknown(exc):
+        return NO_ANSWER
     if isinstance(exc, ProviderAccountRefusedError):
         return "mailbox_refused"
     if isinstance(exc, ProviderConfigurationError):
@@ -180,7 +219,7 @@ def send_contact_mail(
     db: Session,
     *,
     dealership_id: uuid.UUID,
-    author_user_id: uuid.UUID,
+    author_user_id: uuid.UUID | None,
     document_type: str,
     document_id: uuid.UUID | None,
     to: Sequence[str],
@@ -190,15 +229,18 @@ def send_contact_mail(
     attachments: Sequence[MailAttachment] = (),
     contact_id: uuid.UUID | None = None,
     contact_label: str | None = None,
+    business_mailbox_only: bool = False,
 ) -> DeliveryRecord:
     """Sends one contact mail from the resolved sender. Raises the
     resolution's 409 before anything is written; afterwards it answers, never
     raises: the delivery row says what happened. Commits on its own session
-    only."""
+    only. `author_user_id` None is «automatisch» (no user sent it)."""
 
     if not to:
         raise ConflictError("A contact mail needs a recipient.", details={"reason": "no_recipient"})
-    sender = resolve_sender(db, dealership_id=dealership_id, author_user_id=author_user_id)
+    sender = resolve_sender(
+        db, dealership_id=dealership_id, author_user_id=author_user_id, business_mailbox_only=business_mailbox_only
+    )
     with own_session(db) as own:
         identity = own.get(SendingIdentity, sender.identity_id)
         assert identity is not None
@@ -217,7 +259,10 @@ def send_contact_mail(
             if connection is None:
                 raise ProviderConfigurationError("Nexotec's app registration is not set up.")
             with call_capability(
-                own, connection=connection, capability=MAIL_SEND_CAPABILITY, actor_id=author_user_id,
+                own,
+                connection=connection,
+                capability=MAIL_SEND_CAPABILITY,
+                actor_id=author_user_id,
                 purpose=document_type,
             ) as raw:
                 adapter = cast(MailGateway, raw)
@@ -230,7 +275,9 @@ def send_contact_mail(
         except Exception as exc:  # noqa: BLE001 — every failure is a failed row (F2), never the caller's 500
             failure = exc
             logger.warning(
-                "integration.mail: send from identity %s failed (%s)", identity.id, type(exc).__name__,
+                "integration.mail: send from identity %s failed (%s)",
+                identity.id,
+                type(exc).__name__,
                 extra={"sendingIdentityId": str(identity.id)},
             )
         own.rollback()  # whatever the gateway left open
@@ -241,8 +288,13 @@ def send_contact_mail(
             identity.error_code = "mailbox_refused"
             identity.version += 1
             record_audit_event(
-                own, entity_type="integration_sending_identity", entity_id=identity.id, tenant_id=identity.tenant_id,
-                action="mailbox_error", actor_id=None, after={"status": identity.status.value, "errorCode": "mailbox_refused"},
+                own,
+                entity_type="integration_sending_identity",
+                entity_id=identity.id,
+                tenant_id=identity.tenant_id,
+                action="mailbox_error",
+                actor_id=None,
+                after={"status": identity.status.value, "errorCode": "mailbox_refused"},
             )
         delivery = MessageDelivery(
             tenant_id=dealership_id,
@@ -259,7 +311,7 @@ def send_contact_mail(
             contact_label=contact_label,
             contact_label_refreshed_at=utcnow() if contact_id is not None else None,
             author_user_id=author_user_id,
-            status=DeliveryStatus.FAILED if failure is not None else DeliveryStatus.SENT,
+            status=status_of(failure),
             failure_code=failure_code_of(failure) if failure is not None else None,
             provider_message_id=provider_message_id,
             sent_at=utcnow(),
@@ -300,7 +352,9 @@ def disconnect(db: Session, *, identity: SendingIdentity, actor_id: uuid.UUID) -
             )
         )
         if still_used is None and identity.owner_user_id is not None:
-            revoke_connected_account(db, connected_account_id=identity.connected_account_id, user_id=identity.owner_user_id)
+            revoke_connected_account(
+                db, connected_account_id=identity.connected_account_id, user_id=identity.owner_user_id
+            )
     db.refresh(identity)
     return identity
 

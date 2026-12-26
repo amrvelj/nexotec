@@ -36,7 +36,17 @@ def _migration():
 def test_the_migrations_literals_are_the_applications_declaration():
     module = _migration()
     assert module._OPTIONAL_SLOTS == {META_WHATSAPP: [SecretSlot.APP_SECRET.value]}
-    assert module._STATUSES_AFTER == [status.value for status in DeliveryStatus]
+    # KAN-1547's migration (e4b7c2d9a6f1) adds `unknown` after these and pins the
+    # whole list to the application's declaration.
+    (later,) = sorted(
+        (Path(__file__).resolve().parents[2] / "alembic" / "versions" / "integration").glob("e4b7c2d9a6f1_*.py")
+    )
+    spec = importlib.util.spec_from_file_location("kan1547_delivery_migration", later)
+    assert spec is not None and spec.loader is not None
+    kan1547 = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(kan1547)
+    assert module._STATUSES_AFTER == kan1547._STATUSES_BEFORE
+    assert kan1547._STATUSES_AFTER == [status.value for status in DeliveryStatus]
     assert module._SLOTS_AFTER == [slot.value for slot in SecretSlot]
 
 
@@ -61,11 +71,15 @@ def test_an_existing_whatsapp_connection_gets_a_verify_token_and_reports_hold_th
     assert up.returncode == 0, up.output[-3000:]
 
     tokens = dict(
-        _execute(migrated_url, f"SELECT id, webhook_verify_token FROM integration_connection WHERE id IN ('{meta}', '{twilio}')")
+        _execute(
+            migrated_url,
+            f"SELECT id, webhook_verify_token FROM integration_connection WHERE id IN ('{meta}', '{twilio}')",
+        )
     )
     assert tokens[twilio] is None and len(tokens[meta]) == 43
     assert _execute(
-        migrated_url, "SELECT provider_code, optional_secret_slots FROM integration_provider "
+        migrated_url,
+        "SELECT provider_code, optional_secret_slots FROM integration_provider "
         "WHERE provider_code IN ('twilio', 'meta_whatsapp') ORDER BY provider_code",
     ) == [("meta_whatsapp", ["app_secret"]), ("twilio", [])]
 

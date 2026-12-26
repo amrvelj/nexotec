@@ -79,6 +79,7 @@ from app.integration.adapters.messaging_base import (
 )
 from app.integration.errors import (
     ProviderConfigurationError,
+    ProviderNoAnswerError,
     ProviderNotEntitledError,
     ProviderRejectedError,
     ProviderRequestError,
@@ -187,17 +188,25 @@ class _HttpMessagingAdapter:
 
     # -- the one choke point -----------------------------------------------
 
-    def _call(self, operation: str, send: Callable[[httpx.Client], httpx.Response]) -> dict[str, Any]:
+    def _call(
+        self, operation: str, send: Callable[[httpx.Client], httpx.Response], *, sends_message: bool = False
+    ) -> dict[str, Any]:
         with provider_request(operation, is_timeout=_is_timeout) as request:
-            response = request.attempt(lambda: self._send(request, send))
+            response = request.attempt(lambda: self._send(request, send, sends_message=sends_message))
             return self._json(response)
 
-    def _send(self, request: ProviderRequest, send: Callable[[httpx.Client], httpx.Response]) -> httpx.Response:
+    def _send(
+        self, request: ProviderRequest, send: Callable[[httpx.Client], httpx.Response], *, sends_message: bool
+    ) -> httpx.Response:
         try:
             with httpx.Client(timeout=_TIMEOUT, transport=http_transport()) as client:
                 response = send(client)
         except httpx.TimeoutException as exc:
-            raise ProviderTimeoutError(f"{self.provider_label} did not answer in time ({type(exc).__name__}).") from exc
+            message = f"{self.provider_label} did not answer in time ({type(exc).__name__})."
+            if sends_message and not isinstance(exc, (httpx.ConnectTimeout, httpx.PoolTimeout)):
+                # KAN-1547: the message may have gone (ADR-458).
+                raise ProviderNoAnswerError(message) from exc
+            raise ProviderTimeoutError(message) from exc
         except httpx.HTTPError as exc:
             raise ProviderTransportError(f"{self.provider_label} could not be reached ({type(exc).__name__}).") from exc
         code = self._error_code(response) if response.status_code >= 400 else None
@@ -295,7 +304,7 @@ class TwilioSmsAdapter(_HttpMessagingAdapter):
         if sms.status_callback:
             # KAN-217 PR-8: Twilio posts this message's status changes there.
             form["StatusCallback"] = sms.status_callback
-        body = self._call("messages_create", lambda client: client.post(url, data=form, auth=auth))
+        body = self._call("messages_create", lambda client: client.post(url, data=form, auth=auth), sends_message=True)
         sid = body.get("sid")
         if not isinstance(sid, str) or not sid:
             raise ProviderTransportError("Twilio accepted the message without naming it.")
@@ -365,7 +374,10 @@ class MetaWhatsAppAdapter(_HttpMessagingAdapter):
             template: dict[str, Any] = {"name": message.template_name, "language": {"code": message.language}}
             if message.body_parameters:
                 template["components"] = [
-                    {"type": "body", "parameters": [{"type": "text", "text": value} for value in message.body_parameters]}
+                    {
+                        "type": "body",
+                        "parameters": [{"type": "text", "text": value} for value in message.body_parameters],
+                    }
                 ]
             return {**base, "type": "template", "template": template}
         text = cast(WhatsAppTextMessage, message)
@@ -376,7 +388,9 @@ class MetaWhatsAppAdapter(_HttpMessagingAdapter):
         payload = self._payload(message)
         url = f"{_META_BASE}/{self._phone_number_id()}/messages"
         headers = self._headers()
-        body = self._call("messages", lambda client: client.post(url, json=payload, headers=headers))
+        body = self._call(
+            "messages", lambda client: client.post(url, json=payload, headers=headers), sends_message=True
+        )
         messages = body.get("messages")
         first = messages[0] if isinstance(messages, list) and messages else None
         message_id = first.get("id") if isinstance(first, dict) else None
@@ -394,7 +408,10 @@ class MetaWhatsAppAdapter(_HttpMessagingAdapter):
         )
 
 
-_ADAPTERS: dict[str, type[TwilioSmsAdapter] | type[MetaWhatsAppAdapter]] = {TWILIO: TwilioSmsAdapter, META_WHATSAPP: MetaWhatsAppAdapter}
+_ADAPTERS: dict[str, type[TwilioSmsAdapter] | type[MetaWhatsAppAdapter]] = {
+    TWILIO: TwilioSmsAdapter,
+    META_WHATSAPP: MetaWhatsAppAdapter,
+}
 
 
 def build_adapter(
