@@ -130,8 +130,8 @@ A-RULE-3). Last verified against main@e3ef324 (2026-12-21). -->
 ## Number ranges (D-A-17, A-RULE-3, ADR-109) — built
 - **Gapless per legal entity**, one sequence across all its sites; `{location_code}` is a label.
   One `number_range` row per Betrieb per document type (ten of the PRD's, KAN-1675, and «Abschreibung»
-  of a part, `parts_write_off`, from slice 2 section 5 — KAN-1006 PR-2, a range of the module
-  Aftersales; contact numbers stay per group, not here), seeded unfrozen at `create_dealership` (`services/number_range.py::SEEDS`).
+  of a part, `parts_write_off`, slice 2 section 5, KAN-1006 PR-2, a range of the module
+  Aftersales; contact numbers stay per group), seeded unfrozen at `create_dealership` (`services/number_range.py::SEEDS`).
 - Pattern: literals `A–Z a–z 0–9 - / . _`, `{year}` (Swiss year), `{location_code}`, exactly one
   `{counter:N}` (N 1–9), at most 16 characters rendered (422 `number_pattern_*`). A yearly reset
   needs `{year}`; an offer, a contract and a stock number may not print `{location_code}`; a counter too
