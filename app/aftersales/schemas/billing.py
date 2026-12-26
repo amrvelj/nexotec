@@ -19,10 +19,12 @@ from app.core.validators import DecimalStr
 
 
 class TimeToBillChoose(CamelModel):
-    """Table 3.3: the advisor's choice; `minutes` only with `typed` (whole minutes or two decimals)."""
+    """Table 3.3: the advisor's choice; `minutes` only with `typed` (whole minutes or two decimals).
+    `replace` is the caller's word that it takes the place of the choice standing (KAN-1653)."""
 
     choice: TimeToBillChoice
     minutes: DecimalStr | None = None
+    replace: bool = False
 
 
 class BillingTermsUpdate(CamelModel):

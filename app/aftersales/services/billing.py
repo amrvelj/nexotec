@@ -394,13 +394,17 @@ def choose_time(
     choice: TimeToBillChoice,
     typed_minutes: Decimal | None,
     actor_id: uuid.UUID,
+    replace: bool = False,
 ) -> ServiceOrderTimeToBill:
     """Table 3.3, «choose the time to bill». The minutes are worked out here from the choice,
-    never taken from the client, except a typed time."""
+    never taken from the client, except a typed time. `replace` (KAN-1653, ADR-NEW-1653-b): the
+    caller's word that the choice standing goes for this one, in the one transaction; the history
+    keeps both steps, and a refusal or a failure leaves the choice standing."""
 
     refuse_frozen(order)
     position = _labour_by_time(db, order, position_id)
-    if time_to_bill_of(db, position.id) is not None:
+    standing = time_to_bill_of(db, position.id)
+    if standing is not None and not replace:
         raise ConflictError(
             "The time to bill of this position is already chosen; reopen the choice first.",
             details={"reason": "service_order_time_to_bill_chosen", "positionId": str(position.id)},
@@ -450,6 +454,12 @@ def choose_time(
         minutes = facts.proposal_counted_before_fail
     else:
         minutes = facts.offered
+    if standing is not None:
+        record_order_change(
+            db, order, action="service_order_bill_time_reopened", actor_id=actor_id,
+            before=_drop_choice(db, standing), refresh=False,
+        )
+        db.flush()  # one choice per position: the old row goes before the new one comes
     now = utcnow()
     row = ServiceOrderTimeToBill(
         tenant_id=order.tenant_id,

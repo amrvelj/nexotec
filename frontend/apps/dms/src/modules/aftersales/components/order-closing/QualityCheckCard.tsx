@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Alert, Anchor, Button, Group, Stack, Text, Textarea } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { semantic } from '@nexotec/ui-kit'
@@ -61,6 +61,8 @@ export function QualityCheckCard({
   // once the work is done again a new one is asked.
   const workOpen = refusal === 'service_order_check_work_not_done'
   const checkAhead = open || (workOpen && needed.length > 0)
+  const waits = turns.pending && turns.busy !== 'check'
+  const waitsId = useId()
   const missing = {
     result: draft.result === null,
     note: draft.result === 'failed' && draft.note.trim() === '',
@@ -200,9 +202,25 @@ export function QualityCheckCard({
                 }}
               />
             )}
-            <Button type="submit" size="sm" variant="outline" disabled={turns.pending} loading={turns.busy === 'check'} data-testid="quality-check-save">
-              {t('serviceOrder.qualityCheck.submit')}
-            </Button>
+            <Group gap="sm">
+              <Button
+                type="submit"
+                size="sm"
+                variant="outline"
+                disabled={turns.pending}
+                loading={turns.busy === 'check'}
+                aria-describedby={waits ? waitsId : undefined}
+                data-testid="quality-check-save"
+              >
+                {t('serviceOrder.qualityCheck.submit')}
+              </Button>
+              {/* KAN-1653: held for another change of the page (a time being saved), it says so beside it. */}
+              {waits && (
+                <Text id={waitsId} size="xs" c="dimmed" data-testid="quality-check-waits">
+                  {t('serviceOrderClosing.check.waits')}
+                </Text>
+              )}
+            </Group>
           </Stack>
         </form>
       )}

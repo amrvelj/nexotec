@@ -106,8 +106,13 @@ describe('the page\'s changes take turns, each under the version the last one ma
     await waitFor(() => expect(orders.waiting.length).toBeGreaterThan(0))
 
     expect(await saveCheck()).toBeDisabled()
+    // KAN-1653: and it says why, beside the button and to a reader.
+    const waits = 'Wartet, bis der Auftrag gespeichert und neu gelesen ist.'
+    expect((await checkCard()).getByText(waits)).toBeVisible()
+    expect(await saveCheck()).toHaveAccessibleDescription(waits)
     orders.release()
     await waitFor(async () => expect(await saveCheck()).toBeEnabled())
+    expect((await checkCard()).queryByText(waits)).not.toBeInTheDocument()
     await user.click(await saveCheck())
     await waitFor(() => expect(backend.callsTo(/\/quality-checks$/, 'POST')).toHaveLength(1))
     expect(backend.callsTo(/\/quality-checks$/, 'POST')[0].headers.get('If-Match')).toBe('8')
@@ -284,6 +289,8 @@ describe('the page\'s changes take turns, each under the version the last one ma
     await pass(userEvent.setup())
     await waitFor(() => expect(answer.waiting).toHaveLength(1))
     expect(await saveCheck()).toHaveAttribute('data-loading', 'true')
+    // Its own saving is the spinner; it waits for nothing else.
+    expect((await checkCard()).queryByTestId('quality-check-waits')).not.toBeInTheDocument()
     expect(await offered()).toBeDisabled()
 
     answer.release()

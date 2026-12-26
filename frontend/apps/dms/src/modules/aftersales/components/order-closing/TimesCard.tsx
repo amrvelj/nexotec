@@ -1,4 +1,4 @@
-import type { Dispatch, ReactNode, SetStateAction } from 'react'
+import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { Button, Group, NumberInput, Stack, Text } from '@mantine/core'
 import { Trans, useTranslation } from 'react-i18next'
 import { radius, semantic, slate, typography } from '@nexotec/ui-kit'
@@ -26,23 +26,10 @@ const timePath = (orderId: string, positionId: string) => `/service-orders/${ord
 /** The most minutes the server takes (`billing.py`, `_MAX_TYPED_MINUTES`: below 100'000). */
 const MAX_MINUTES = 99_999.99
 
-/** Takes one choice: a time already chosen is opened first, as the server asks (`service_order_time_to_bill_chosen`). */
-async function choose(
-  orderId: string,
-  time: TimeToBillRead,
-  body: TimeToBillChoose,
-  version: number,
-  accept: (read: BillingRead) => void,
-): Promise<BillingRead> {
-  const path = timePath(orderId, time.positionId)
-  let current = version
-  if (time.chosen) {
-    const opened = await api.delete<BillingRead>(path, { 'If-Match': String(current) })
-    accept(opened)
-    current = opened.version
-  }
-  return api.put<BillingRead>(path, body, { 'If-Match': String(current) })
-}
+/** Takes one choice. For a time already chosen it says so (`replace`, KAN-1653): one request, after
+ * which either the new choice stands or the old one. */
+const choose = (orderId: string, time: TimeToBillRead, body: TimeToBillChoose, version: number) =>
+  api.put<BillingRead>(timePath(orderId, time.positionId), time.chosen ? { ...body, replace: true } : body, { 'If-Match': String(version) })
 
 function TimeRow({
   time,
@@ -91,9 +78,13 @@ function TimeRow({
     },
   ]
   const picked: TimeToBillChoice | null = draft ? 'typed' : chosen
+  // KAN-1653: the field stays once its minutes are taken, so no row below moves up under the press on
+  // «Übernehmen»; what is typed into it next replaces them.
+  const taken = chosen === 'typed' && time.chosen ? decimal(time.chosen.minutes) : null
+  const [unchanged, setUnchanged] = useState(false)
   const pick = (choice: TimeToBillChoice) => {
     if (choice === 'typed') {
-      if (!draft) onDraft({ minutes: chosen === 'typed' && time.chosen ? decimal(time.chosen.minutes) : '' })
+      if (!draft && taken === null) onDraft({ minutes: '' })
       return
     }
     // What is typed stays until the other choice is saved (`onChoose`).
@@ -101,8 +92,10 @@ function TimeRow({
     else onChoose({ choice })
   }
   const take = () => {
-    if (!draft) return
-    if (draft.minutes === '') onDraft({ minutes: '', asked: true })
+    if (!draft || draft.minutes === taken) {
+      onDraft(null)
+      setUnchanged(true)
+    } else if (draft.minutes === '') onDraft({ minutes: '', asked: true })
     else onChoose({ choice: 'typed', minutes: String(draft.minutes) })
   }
   return (
@@ -163,7 +156,7 @@ function TimeRow({
       ) : (
         <Text size="sm">{options.find((option) => option.choice === chosen)?.label ?? t('serviceOrderBilling.time.notChosen')}</Text>
       )}
-      {editable && draft && (
+      {editable && (draft || taken !== null) && (
         <form
           noValidate
           onSubmit={(event) => {
@@ -174,8 +167,11 @@ function TimeRow({
           <Group gap="xs" align="flex-end">
             <NumberInput
               label={t('serviceOrderBilling.time.typedLabel')}
-              value={draft.minutes}
-              onChange={(value) => onDraft({ minutes: typeof value === 'number' ? value : '' })}
+              value={draft ? draft.minutes : (taken ?? '')}
+              onChange={(value) => {
+                setUnchanged(false)
+                onDraft({ minutes: typeof value === 'number' ? value : '' })
+              }}
               min={0}
               max={MAX_MINUTES}
               clampBehavior="strict"
@@ -183,7 +179,7 @@ function TimeRow({
               decimalScale={2}
               size="xs"
               w={140}
-              error={draft.asked ? t('serviceOrderBilling.time.typedMissing') : undefined}
+              error={draft?.asked ? t('serviceOrderBilling.time.typedMissing') : unchanged && !draft ? t('common.noChanges') : undefined}
               data-testid={`billing-time-typed-${time.positionId}`}
             />
             <Button type="submit" size="xs" variant="outline" disabled={pending} loading={busy === `${time.positionId}:typed`}>
@@ -242,7 +238,7 @@ export function TimesCard({
           let read = billing.billing
           let current = version
           for (const time of open) {
-            read = await choose(orderId, time, { choice }, current, accept)
+            read = await choose(orderId, time, { choice }, current)
             accept(read)
             current = read.version
           }
@@ -281,9 +277,6 @@ export function TimesCard({
             ? t('serviceOrderClosing.times.step', { minutes: stepMinutes })
             : t('serviceOrderClosing.times.noStep')}
       </Text>
-      {error !== null && (
-        <RefusalAlert error={error} fallbackKey="serviceOrder.saveError" onReload={() => void billing.reload()} onDismiss={billing.clearError} />
-      )}
       {times.map((time) => (
         <TimeRow
           key={time.positionId}
@@ -297,7 +290,7 @@ export function TimesCard({
           onDraft={(draft) => draftOf(time.positionId, draft)}
           onChoose={(body) =>
             void billing
-              .write('times', (version, accept) => choose(orderId, time, body, version, accept), `${time.positionId}:${body.choice}`)
+              .write('times', (version) => choose(orderId, time, body, version), `${time.positionId}:${body.choice}`)
               .then((done) => {
                 if (done) draftOf(time.positionId, null)
               })
@@ -311,6 +304,11 @@ export function TimesCard({
           }
         />
       ))}
+      {/* KAN-1653: below the times. Above them it pushed another row under the pointer that had just pressed,
+          and closing it pulled them back. */}
+      {error !== null && (
+        <RefusalAlert error={error} fallbackKey="serviceOrder.saveError" onReload={() => void billing.reload()} onDismiss={billing.clearError} />
+      )}
     </ClosingCard>
   )
 }

@@ -59,6 +59,7 @@
     "resultGroup": "Résultat du contrôle",
     "resultMissing": "Choisissez «Réussi» ou «Non réussi».",
     "failNote": "Qu'est-ce qui n'est pas en ordre ?",
+    "waits": "Attend que l’ordre soit enregistré et relu.",
     "rework": "Non réussi : le travail retourne à l'atelier. Après la retouche, un nouveau contrôle est nécessaire."
   },
   "invoiceTo": {

@@ -14,6 +14,7 @@ paths:
   - "tests/aftersales/test_kan964_*.py"
   - "tests/aftersales/test_kan895_*.py"
   - "tests/aftersales/test_kan1646_*.py"
+  - "tests/aftersales/test_kan1653_replace_time_to_bill.py"
 ---
 <!-- Maintainer note. KAN-816 (AS1-13); sections 3.1, 3.3 and 3.7 of «Build slice 1 - the order backbone»
 https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74 (version 0.6), rulings 179, 185, 186; decisions 72, 74, 81.
@@ -35,7 +36,8 @@ Last verified against main@e3ef324 (2026-12-21). -->
   (the clocks cut at the latest failed check), `offered`, `typed` — the minutes are worked out by the server, the two
   counted ones rounded up to **O17** `aftersales.billing_step_minutes` (quiet: exact; `billing_settings.py`, check 43).
   A choice locks the position's time (`refuse_time_locked` in `positions.change_position`, 409
-  `service_order_position_time_to_bill_chosen`) until reopened (`DELETE …/time-to-bill`, «Wahl öffnen»); a clock correction reopens it
+  `service_order_position_time_to_bill_chosen`) until reopened (`DELETE …/time-to-bill`, «Wahl öffnen»). A second choice is refused (`service_order_time_to_bill_chosen`) unless the `PUT` says
+  `replace`: one transaction, so the new choice stands or the old one, and the history keeps both steps (KAN-1653, ADR-NEW-1653-b). A clock correction reopens it
   in its own transaction (decision 81, `reopen_after_correction`, named in the correction's history row), and so does a
   yes taking over a changed line's figures (KAN-1005, `additions.take_over_on_yes`, `timeToBillReopened` in its history row). **More time clocked reopens it** (KAN-895, ruling 233; `services/bill_time_reopen.py`): a clock started on the
   position, or a running clock on it ended (his stop, his next start, «done», the customer's stop), sets the choice aside in
@@ -64,7 +66,8 @@ Last verified against main@e3ef324 (2026-12-21). -->
   `pending`, from the press until the billing of the new version is there (a reload too). A change that answers the billing
   is sent with `write`; one that answers the order (check, «Erledigt für», handover) with `takeTurn`, `turns` passed to its
   card or dialog. The bar's main action is held with them, also while an early press has the page read again. Without
-  it the user's own next press comes back as «in der Zwischenzeit geändert».
+  it the user's own next press comes back as «in der Zwischenzeit geändert». «Kontrolle speichern» says beside itself that it waits; no answer
+  moves a row of the times under the press that asked for it (KAN-1653: the refusal below them, the typed field kept; `e2e-layout/closingTimes.layout.ts`).
 - **Versions and taking back** (KAN-964; ruling 207, ADR-278 (5)/(6), ADR-319, check 53): each «Rechnungsbereit» makes the
   order's next `version_number`; `POST …/ready-for-billing/take-back` (If-Match, `reason`) returns the order to accepted,
   the version stays with a `service_order_billing_withdrawal` row and `…service_order.ready_for_billing_taken_back` is
