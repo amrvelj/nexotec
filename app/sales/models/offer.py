@@ -35,7 +35,7 @@ import uuid
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import DECIMAL, JSON, ForeignKey, Integer, String
+from sqlalchemy import DECIMAL, JSON, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, VersionedMixin
@@ -53,6 +53,8 @@ class OfferStatus(str, enum.Enum):
 
 class SalesOffer(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMixin, Base):
     __tablename__ = "sales_offer"
+    # One number per Betrieb, held by the database too, not only by the number range's row lock (KAN-1636).
+    __table_args__ = (UniqueConstraint("tenant_id", "offer_number", name="uq_sales_offer_tenant_id_offer_number"),)
 
     offer_number: Mapped[str] = mapped_column(String(16), nullable=False, index=True, info=IDENTIFIER_TEXT)
     status: Mapped[OfferStatus] = mapped_column(

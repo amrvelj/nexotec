@@ -86,7 +86,15 @@ function install() {
   ])
 }
 
-function Host({ existing, onClose }: { existing?: ConfigurationRead; onClose: () => void }) {
+function Host({
+  existing,
+  hostEntries,
+  onClose,
+}: {
+  existing?: ConfigurationRead
+  hostEntries?: { typed: boolean; discard: () => void }
+  onClose: () => void
+}) {
   const overlay = useOverlay()
   return (
     <button
@@ -98,6 +106,7 @@ function Host({ existing, onClose }: { existing?: ConfigurationRead; onClose: ()
             <ConfiguratorOverlay
               allowedModes={['build']}
               existing={existing}
+              hostEntries={hostEntries}
               onCommitted={() => {}}
               onClose={() => {
                 onClose()
@@ -113,11 +122,11 @@ function Host({ existing, onClose }: { existing?: ConfigurationRead; onClose: ()
   )
 }
 
-async function open(existing?: ConfigurationRead) {
+async function open(existing?: ConfigurationRead, hostEntries?: { typed: boolean; discard: () => void }) {
   const user = userEvent.setup()
   install()
   const onClose = vi.fn()
-  renderWithProviders(<Host existing={existing} onClose={onClose} />)
+  renderWithProviders(<Host existing={existing} hostEntries={hostEntries} onClose={onClose} />)
   await user.click(screen.getByRole('button', { name: 'open configurator' }))
   return { user, onClose }
 }
@@ -199,6 +208,14 @@ describe('ConfiguratorOverlay — «Eingaben verwerfen?» (KAN-1286)', () => {
     )
     await waitFor(() => expect(configuratorOpen()).toBe(false))
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('what the host typed in its own step asks too, though nothing here changed (KAN-1644)', async () => {
+    const { user, onClose } = await open(configurationRead(), { typed: true, discard: () => {} })
+    await screen.findByRole('button', { name: i18n.t('configurator.save') })
+    await user.click(cancel())
+    expect(await screen.findByRole('dialog', { name: i18n.t('common.discardQuestion.title') })).toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
   })
 
   it('changed back to what it opened with: closes at once', async () => {
