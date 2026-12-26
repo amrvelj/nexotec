@@ -3,8 +3,8 @@ import { SlidersHorizontal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { slate, useSetBreadcrumb } from '@nexotec/ui-kit'
-import { useAuth } from '../auth/AuthContext'
 import { useSettingAreas } from '../components/settings/useSettings'
+import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 
 /**
  * Dealer Administration › Einstellungen (KAN-805): the areas whose settings
@@ -15,8 +15,8 @@ import { useSettingAreas } from '../components/settings/useSettings'
 export function SettingsIndexPage() {
   const { t } = useTranslation()
   useSetBreadcrumb([t('shell.nav.administration'), t('settings.title')])
-  const { activeDealership } = useAuth()
-  const query = useSettingAreas(activeDealership?.id ?? '')
+  const { dealershipId } = useAdministeredDealership()
+  const query = useSettingAreas(dealershipId)
   const areas = query.data?.items ?? []
 
   return (

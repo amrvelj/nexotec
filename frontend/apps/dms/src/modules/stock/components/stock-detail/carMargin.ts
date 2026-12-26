@@ -2,7 +2,7 @@
 // the margin the server computes (the stock read's `costBasis`, `margin`, `marginPercent`, and the
 // price card's preview `GET …/margin`). The screen never computes either: it formats them.
 import { formatCurrencyChf, formatNumber } from '../../../../utils/format'
-import { useReadsWithPrices } from '../../../../auth/useReadsWithPrices'
+import { MARGIN_FIGURE_MODULES, useReadsWithPrices } from '../../../../auth/useReadsWithPrices'
 import { purchaseBooked } from '../stockRowMenu'
 import type { StockItemRead } from '../../../../api/types'
 
@@ -12,10 +12,6 @@ export interface MarginFigures {
   margin?: string | null
   marginPercent?: string | null
 }
-
-// The modules the margin and its cost basis belong to: `MARGIN_FIGURE` in `app/core/permissions.py`
-// (Bestand and Verkauf). Withheld only when both are read «ohne Preise» (KAN-872 Q2).
-const MARGIN_FIGURE_MODULES = ['stock', 'sales'] as const
 
 /**
  * Whether the reader is shown the margin's figures at all — whether their rows are drawn, never

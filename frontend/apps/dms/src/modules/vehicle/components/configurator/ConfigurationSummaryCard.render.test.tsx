@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MantineProvider } from '@mantine/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactElement } from 'react'
 import { testTheme } from '../../../../test/testTheme'
 import i18n from '../../../../i18n'
-import { CODED_FIELDS } from '../../configurationOptions'
+import { CODED_FIELDS, specFieldLabelKey } from '../../configurationOptions'
 import { installFakeBackend, referenceDataReads, status, type FakeRoute } from '../../../../test/fakeBackend'
 import { PresentMode, radius, semantic } from '@nexotec/ui-kit'
 import { ConfigurationSummaryCard } from './ConfigurationSummaryCard'
@@ -511,5 +512,56 @@ describe('ConfigurationSummaryCard — present mode (KAN-1042)', () => {
     expect(card).toHaveTextContent(i18n.t('configurator.summary.firstRegistration'))
     expect(card).toHaveTextContent(i18n.t('configurator.summary.mileage'))
     expect(card).toHaveTextContent('15.03.2021')
+  })
+})
+
+// KAN-1604 (Anto, 2026-12-25, option A): a coded value the provider sent and
+// Nexotec has not mapped is told apart from one it did not send.
+describe('ConfigurationSummaryCard — a code Nexotec has not mapped (KAN-1604)', () => {
+  const HINT = 'Vom Anbieter geliefert, wird von Nexotec zugeordnet'
+  const unmapped = config({
+    ...noCoded,
+    unmappedCodes: [{ field: 'fuelType', code: '11' }, { field: 'vehicleClass', code: '4' }, { field: 'emissionStandard', code: null }],
+  })
+  /** The value under a label: the kit draws them one above the other. */
+  const under = (labelKey: string) => within(screen.getByTestId('configuration-summary-card')).getByText(i18n.t(labelKey)).nextElementSibling as HTMLElement
+  const icon = (value: HTMLElement) => within(value).queryByRole('img', { name: i18n.t('common.fieldHintIcon') })
+
+  it('the compact card says «Unbekannt (Code 11)» with the hint; what was not sent keeps its dash', async () => {
+    const user = userEvent.setup()
+    installFakeBackend(listRoutes())
+    renderIn('h', unmapped)
+
+    expect(under('catalogueBrowse.columns.fuelType')).toHaveTextContent(/^Unbekannt \(Code 11\)$/)
+    expect(under('catalogueBrowse.columns.transmission')).toHaveTextContent(/^—$/)
+    expect(icon(under('catalogueBrowse.columns.transmission'))).not.toBeInTheDocument()
+    await user.hover(icon(under('catalogueBrowse.columns.fuelType'))!)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(HINT)
+  })
+
+  it('the technical data says it per field: the number, or «Unbekannt» alone where the provider sent a word', async () => {
+    installFakeBackend(listRoutes())
+    renderCard(<ConfigurationSummaryCard configuration={unmapped} technicalDataColumns={3} />)
+
+    expect(under('catalogueBrowse.columns.fuelType')).toHaveTextContent(/^Unbekannt \(Code 11\)$/)
+    expect(under(specFieldLabelKey('vehicleClass'))).toHaveTextContent(/^Unbekannt \(Code 4\)$/)
+    expect(under(specFieldLabelKey('emissionStandard'))).toHaveTextContent(/^Unbekannt$/)
+    expect(icon(under(specFieldLabelKey('emissionStandard')))).toBeInTheDocument()
+    expect(under(specFieldLabelKey('consumptionNorm'))).toHaveTextContent(i18n.t('common.notSet'))
+    expect(under('catalogueBrowse.columns.transmission')).toHaveTextContent(i18n.t('common.notSet'))
+  })
+
+  it('the customer reads none of it: under PresentMode the field stays as an absent one', async () => {
+    installFakeBackend(listRoutes())
+    renderCard(
+      <PresentMode onExit={() => {}} exitLabel="Beenden">
+        <ConfigurationSummaryCard configuration={unmapped} technicalDataColumns={3} />
+        <ConfigurationSummaryCard configuration={unmapped} />
+      </PresentMode>,
+    )
+    for (const card of screen.getAllByTestId('configuration-summary-card')) {
+      expect(card).not.toHaveTextContent('Unbekannt')
+      expect(within(card).queryByRole('img', { name: i18n.t('common.fieldHintIcon') })).not.toBeInTheDocument()
+    }
   })
 })

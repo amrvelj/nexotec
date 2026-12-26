@@ -9,7 +9,10 @@ generated and at signing:
 
 - **VIN, Stammnummer and first registration follow the car.** They say which car it is and are no
   commercial data: Stock states no change of them (ADR-115's fields do not include them), so without
-  this a VIN that arrived after the freeze, or a corrected one, could never reach the paper.
+  this a VIN that arrived after the freeze, or a corrected one, could never reach the paper. They
+  follow while the configuration still names the deal's car: a contract can hold a configuration that
+  became another car (it refused the change, or was reopened after its offer went on; KAN-955), and it
+  never names one car with the VIN of another.
 - **Mileage, colour and options stay as frozen.** A change of theirs is the seller's to take over
   with «Aktualisieren» (ADR-115). They are only added to a snapshot frozen before KAN-1329, which
   has no such key, and only while the car is unchanged since: no change flagged or ignored, the
@@ -70,7 +73,8 @@ def bring_car_facts_up_to_date(db: Session, *, deal: PricedDeal) -> None:
     completed = dict(snapshot)
     try:
         current = snapshot_car_facts(db, deal=deal)
-        completed.update({key: current[key] for key in IDENTITY_KEYS if current.get(key) is not None})
+        if _still_the_same_car(db, deal=deal, snapshot=snapshot):
+            completed.update({key: current[key] for key in IDENTITY_KEYS if current.get(key) is not None})
         missing = {key: value for key, value in current.items() if key not in completed}
         if missing and _unchanged_since_freeze(db, deal=deal, snapshot=snapshot):
             completed.update(missing)
@@ -80,6 +84,16 @@ def bring_car_facts_up_to_date(db: Session, *, deal: PricedDeal) -> None:
     if completed != snapshot:
         deal.vehicle_snapshot = completed
         db.flush()
+
+
+def _still_the_same_car(db: Session, *, deal: PricedDeal, snapshot: dict[str, Any]) -> bool:
+    """A stock car is always itself. A configuration is while it bears the frozen name, or that name
+    completed since («Audi», then «Audi A4»)."""
+
+    if deal.vehicle_source == "stock" or deal.configuration_id is None:
+        return True
+    configuration = get_configuration_for_host(db, tenant_id=deal.tenant_id, configuration_id=deal.configuration_id)
+    return f"{configuration.label} ".startswith(f"{snapshot.get('vehicleLabel')} ")
 
 
 def _unchanged_since_freeze(db: Session, *, deal: PricedDeal, snapshot: dict[str, Any]) -> bool:

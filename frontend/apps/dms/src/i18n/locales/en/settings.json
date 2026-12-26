@@ -35,6 +35,7 @@
     "parts": {
       "prices_entered": {
         "label": "Article prices entered",
+        "hint": "Article prices are usually entered with VAT; this is preset. For each price you can later type the amount with or without VAT, and Nexotec works out the other.",
         "options": {
           "net": "net",
           "gross": "with VAT"

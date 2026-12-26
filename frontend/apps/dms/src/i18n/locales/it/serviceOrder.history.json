@@ -45,6 +45,7 @@
     "service_stay_payment_corrected": "Pagamento corretto",
     "service_order_car_left": "Partenza del veicolo registrata",
     "service_order_vin_entered": "VIN inserito",
+    "service_order_vin_corrected": "VIN corretto",
     "service_order_left_stay": "Staccato dal soggiorno",
     "service_order_addition_opened": "Integrazione aperta",
     "service_order_change_asked": "Modifica chiesta come integrazione",
@@ -56,6 +57,7 @@
     "invoiceRecipientLabel": "Fattura a",
     "driverLabel": "Conducente",
     "vehicleLabel": "Veicolo",
+    "vehicleVin": "VIN",
     "state": "Stato dell'ordine",
     "name": "Denominazione",
     "answerState": "Risposta",
@@ -82,6 +84,8 @@
   },
   "vin": {
     "enteredOn": "VIN inserito sull'ordine {{order}}",
-    "toldApart": "Un altro veicolo rispetto all'ordine {{order}}, dove è stato inserito il VIN"
+    "toldApart": "Un altro veicolo rispetto all'ordine {{order}}, dove è stato inserito il VIN",
+    "correctedOn": "VIN corretto sull'ordine {{order}}",
+    "toldApartOnCorrection": "Un altro veicolo rispetto all'ordine {{order}}, dove è stato corretto il VIN"
   }
 }

@@ -3,10 +3,10 @@ import type { UserEvent } from '@testing-library/user-event'
 import i18n from '../../../i18n'
 
 /** KAN-1330: opens «Stornieren …» from the contract's overflow and returns its dialog. */
-export async function openCancelDialog(user: UserEvent): Promise<HTMLElement> {
+export async function openCancelDialog(user: UserEvent, contractNumber = 'C-000001'): Promise<HTMLElement> {
   await user.click(await screen.findByRole('button', { name: i18n.t('common.moreActions') }))
   await user.click(await screen.findByRole('menuitem', { name: i18n.t('contractDetail.actions.cancel') }))
-  return screen.findByRole('dialog', { name: i18n.t('contractDetail.cancelDialog.title', { contractNumber: 'C-000001' }) })
+  return screen.findByRole('dialog', { name: i18n.t('contractDetail.cancelDialog.title', { contractNumber }) })
 }
 
 /** The dialog's submit, with `reason` typed first when one is given. */

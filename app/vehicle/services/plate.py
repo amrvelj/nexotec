@@ -16,9 +16,12 @@ confirms the move (`move_from`, each other assignment at the version the
 refusal showed — it ends the day before the new one starts; rows are never
 deleted) or forms the Wechselschild (`wechselschild_with`, likewise).
 
-Audit rows of a write carry the validity and the plate group, never the plate
-value: the audit log is listable by a manager, and plate values in it would
-make the register enumerable through the back door (ADR-039).
+Audit rows of a write carry the plate with its canton, beside the validity and
+the plate group (Anto, 2026-12-24, KAN-1169): a plate is no restricted
+information (ADR-361), and the row says by itself which plate was changed, on
+which car, by whom. The log is append-only, so a plate written there stays as
+long as the log is kept; rows written before the ruling carry none and stay as
+they are.
 
 Every write states its fact in the same transaction (KAN-942, ADR-441):
 `vehicle.vehicle_plate.recorded` and `vehicle.vehicle_plate.ended`, naming the car and the
@@ -55,6 +58,7 @@ from app.vehicle.services.group_vehicle import note_group_knows
 PLATE_ENTITY_TYPE = "vehicle_plate"
 ACTION_PLATE_RECORDED = "plate_recorded"
 ACTION_PLATE_ENDED = "plate_ended"
+ACTION_PLATE_VEHICLE_CORRECTED = "plate_vehicle_corrected"
 ACTION_PLATE_GROUPED = "plate_wechselschild_formed"
 PLATE_RECORDED_EVENT = "vehicle.vehicle_plate.recorded"
 PLATE_ENDED_EVENT = "vehicle.vehicle_plate.ended"
@@ -114,7 +118,7 @@ def _try_normalise(*, canton: str, plate: str) -> tuple[str, str] | None:
         return None
 
 
-def _overlaps(row: VehiclePlate, *, valid_from: dt.date, valid_to: dt.date | None) -> bool:
+def overlaps(row: VehiclePlate, *, valid_from: dt.date, valid_to: dt.date | None) -> bool:
     starts_before_new_ends = valid_to is None or row.valid_from <= valid_to
     ends_after_new_starts = row.valid_to is None or row.valid_to >= valid_from
     return starts_before_new_ends and ends_after_new_starts
@@ -133,6 +137,8 @@ def lock_plate(db: Session, *, group_id: uuid.UUID, plate: str, canton: str) -> 
 
 def _audit_after(row: VehiclePlate) -> dict[str, object]:
     return {
+        "plate": row.plate,
+        "canton": row.canton,
         "vehicleId": str(row.vehicle_id),
         "validFrom": row.valid_from.isoformat(),
         "validTo": row.valid_to.isoformat() if row.valid_to else None,
@@ -141,9 +147,12 @@ def _audit_after(row: VehiclePlate) -> dict[str, object]:
     }
 
 
-def _publish_fact(db: Session, row: VehiclePlate, event_type: str, *, tenant_id: uuid.UUID) -> None:
+def _publish_fact(
+    db: Session, row: VehiclePlate, event_type: str, *, tenant_id: uuid.UUID, vehicle_id: uuid.UUID | None = None
+) -> None:
     """An assignment began or ended (KAN-942): which car of which group, and its validity — never
-    the plate value, as the audit row. In the caller's transaction (rule 4)."""
+    the plate value (it is in the audit row, KAN-1169). `vehicle_id`: the car the assignment has just left
+    (KAN-1630), else the one it names. In the caller's transaction (rule 4)."""
 
     publish(
         db,
@@ -155,7 +164,7 @@ def _publish_fact(db: Session, row: VehiclePlate, event_type: str, *, tenant_id:
             aggregate_id=row.id,
             payload={
                 "plateId": str(row.id),
-                "vehicleId": str(row.vehicle_id),
+                "vehicleId": str(vehicle_id or row.vehicle_id),
                 "groupId": str(row.group_id),
                 "validFrom": row.valid_from.isoformat(),
                 "validTo": row.valid_to.isoformat() if row.valid_to else None,
@@ -289,7 +298,7 @@ def check_plate_recording(
             VehiclePlate.group_id == group_id, VehiclePlate.plate == plate, VehiclePlate.canton == canton
         )
     ).all()
-    overlapping = [r for r in rows if _overlaps(r, valid_from=valid_from, valid_to=valid_to)]
+    overlapping = [r for r in rows if overlaps(r, valid_from=valid_from, valid_to=valid_to)]
     if any(r.vehicle_id == vehicle_id for r in overlapping):
         return PlateRecordingCheck(canton=canton, plate=plate, already_on_vehicle=True)
     holders = sorted((r for r in overlapping if r.vehicle_id != vehicle_id), key=lambda r: r.valid_from)
@@ -344,7 +353,7 @@ def record_plate(
             VehiclePlate.group_id == group_id, VehiclePlate.plate == plate, VehiclePlate.canton == canton
         )
     ).all()
-    overlapping = [r for r in rows if _overlaps(r, valid_from=valid_from, valid_to=valid_to)]
+    overlapping = [r for r in rows if overlaps(r, valid_from=valid_from, valid_to=valid_to)]
     if any(r.vehicle_id == vehicle_id for r in overlapping):
         raise ConflictError(
             "This plate is already recorded on this vehicle for that period.",
@@ -458,6 +467,45 @@ def end_plate(
     _publish_fact(db, row, PLATE_ENDED_EVENT, tenant_id=tenant_id)
     db.flush()
     return row
+
+
+def locked_assignment(db: Session, plate_id: uuid.UUID) -> VehiclePlate | None:
+    """One assignment by its own id, never by a plate, under its plate's lock and read again there."""
+
+    row = db.get(VehiclePlate, plate_id)
+    if row is not None:
+        lock_plate(db, group_id=row.group_id, plate=row.plate, canton=row.canton)
+        db.refresh(row)
+    return row
+
+
+def correct_assignment(
+    db: Session,
+    row: VehiclePlate,
+    *,
+    vehicle_id: uuid.UUID,
+    valid_to: dt.date | None,
+    actor_id: uuid.UUID | None,
+    tenant_id: uuid.UUID,
+    reason: str,
+) -> None:
+    """An assignment recorded with a wrong VIN (KAN-1630) is `vehicle_id`'s, or ends on `valid_to`.
+    Under the plate's lock (`locked_assignment`); `corrected_plate.py` decides which and when."""
+
+    before, left = _audit_after(row), row.vehicle_id
+    row.vehicle_id, row.valid_to = vehicle_id, valid_to
+    row.version += 1
+    db.flush()
+    record_audit_event(
+        db, entity_type=PLATE_ENTITY_TYPE, entity_id=row.id, tenant_id=tenant_id,
+        action=ACTION_PLATE_VEHICLE_CORRECTED, actor_id=actor_id, before=before, after=_audit_after(row), reason=reason,
+    )
+    # A fact per car whose plate this changed: consumers read the car's plate again from here.
+    if left != vehicle_id:
+        _publish_fact(db, row, PLATE_ENDED_EVENT, tenant_id=tenant_id, vehicle_id=left)
+        _publish_fact(db, row, PLATE_RECORDED_EVENT, tenant_id=tenant_id)
+    else:
+        _publish_fact(db, row, PLATE_RECORDED_EVENT if valid_to is None else PLATE_ENDED_EVENT, tenant_id=tenant_id)
 
 
 def resolve_plate(
@@ -587,10 +635,10 @@ def current_plate_candidates(
 
 
 def register_export_table() -> ExportedTable:
-    """KAN-218: the Kontrollschild register is never listed, browsed, paged
-    or exported (ADR-039), so it stays out of a Betrieb's export; it is the
-    dealer group's (KAN-467). Declared here, the one module that reads the
-    table; it reads no row."""
+    """KAN-218: the Kontrollschild register is the dealer group's (ADR-039,
+    KAN-467), so the table stays out of one Betrieb's export; the plates that
+    Betrieb recorded leave with its own audit rows (KAN-1169). Declared here,
+    the one module that reads the table; it reads no row."""
 
     table = table_of(VehiclePlate)
 
@@ -601,6 +649,9 @@ def register_export_table() -> ExportedTable:
         table=table,
         scope=recorded_by_the_betrieb,
         in_archive=False,
-        exclusion_reason="The plate register is never listed or exported (ADR-039).",
+        exclusion_reason=(
+            "The dealer group's shared plate register, not one business's record; "
+            "the plates this business recorded are in its audit log."
+        ),
         marks_write=False,
     )

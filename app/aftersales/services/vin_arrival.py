@@ -481,22 +481,35 @@ def _rekey_stays(
         if not joins:
             continue
         assert kept is not None
-        # One car in the house twice: this stay's orders join the record's running stay.
-        held = set(db.scalars(select(ServiceOrderStay.service_order_id).where(ServiceOrderStay.stay_id == kept.id)))
-        for link in db.scalars(select(ServiceOrderStay).where(ServiceOrderStay.stay_id == stay.id)).all():
-            if link.service_order_id in held:
-                db.delete(link)
-            else:
-                link.stay_id = kept.id
-        db.flush()
-        db.delete(stay)
+        _end_stay_in(db, stay, kept=kept)
     db.flush()
     return left
 
 
-def _publish_stay(db: Session, stay: ServiceStay, *, vehicle_id: uuid.UUID) -> None:
+def _end_stay_in(db: Session, stay: ServiceStay, *, kept: ServiceStay) -> None:
+    """One car in the house twice: the orders of `stay` join `kept`, the record's running stay, and
+    `stay` ends as a row (KAN-860's rule, check 23). Flushes only."""
+
+    held = set(db.scalars(select(ServiceOrderStay.service_order_id).where(ServiceOrderStay.stay_id == kept.id)))
+    for link in db.scalars(select(ServiceOrderStay).where(ServiceOrderStay.stay_id == stay.id)).all():
+        if link.service_order_id in held:
+            db.delete(link)
+        else:
+            link.stay_id = kept.id
+    db.flush()
+    db.delete(stay)
+    db.flush()
+
+
+def _publish_stay(
+    db: Session, stay: ServiceStay, *, vehicle_id: uuid.UUID, corrected_from: uuid.UUID | None = None
+) -> None:
+    """The stay's car is `vehicle_id` now — before its VIN it had no record, or (KAN-935) its VIN was
+    typed for `corrected_from`."""
+
     payload = stays.stay_payload(stay)
     payload["vehicleId"] = str(vehicle_id)
+    payload["correctedFromVehicleId"] = str(corrected_from) if corrected_from else None
     publish(
         db,
         OutboxEvent(

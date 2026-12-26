@@ -53,7 +53,7 @@ import datetime as dt
 from collections.abc import Callable
 from typing import Any
 
-from sqlalchemy import ColumnElement, String, cast, func, or_, select
+from sqlalchemy import ColumnElement, String, case, cast, func, or_, select
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from app.contact.public import contact_exists, contact_in_group, contact_is_merged, contact_reference_check
@@ -80,14 +80,23 @@ from app.platform.public import (
     user_is_deactivated,
     user_reference_check,
 )
-from app.sales.models.contract import ContractStatus, SalesContract
+from app.sales.models.contract import SIGNED_STATUSES, ContractStatus, FinancingKind, SalesContract
+from app.sales.models.contract_deposit_agreement import SalesContractDepositAgreement
 from app.sales.models.contract_handover import SalesContractHandover
+from app.sales.models.contract_registration import (
+    RegistrationMode,
+    RegistrationPointCode,
+    RegistrationPointState,
+    SalesContractRegistration,
+    SalesContractRegistrationPoint,
+)
 from app.sales.models.deal import SalesDeal, SalesNumberSequence
 from app.sales.models.document import DocumentOwnerType, SalesDocument
 from app.sales.models.line_item import SalesLineItem
 from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.models.stock_item_purchase import SalesStockItemPurchase
 from app.sales.models.version import SalesContractVersion, SalesOfferVersion
+from app.sales.services.contract_registration import BUYER_CODES, GARAGE_CODES
 from app.sales.services.deal_margin import cost_following_clause
 from app.sales.services.ownership import offer_is_open
 from app.valuation.public import (
@@ -118,6 +127,8 @@ ACTOR_TABLES = (
     SalesOfferVersion,
     SalesContractVersion,
     SalesContractHandover,
+    SalesContractRegistration,
+    SalesContractRegistrationPoint,
 )
 
 _Deal = type[SalesOffer] | type[SalesContract]
@@ -179,22 +190,26 @@ def _valuation_in_another_dealership(deal: _Deal, table: str) -> StateCheck:
     )
 
 
-def _contact_outside_the_group(label: str, deal: _Deal) -> StateCheck:
-    """KAN-259 — contacts are group-scoped (ADR-014): the deal's contact
-    exists, but not in the group of the deal's dealership. A deal whose
-    dealership is itself missing is the tenant_id ReferenceCheck's finding."""
+def _contact_outside_the_group(
+    label: str, deal: _Deal | type[SalesContractRegistration], contact_id: InstrumentedAttribute[Any]
+) -> StateCheck:
+    """KAN-259 — contacts are group-scoped (ADR-014): the contact in the row's
+    `contact_id` column exists, but not in the group of the row's dealership. A row
+    whose dealership is itself missing is the tenant_id ReferenceCheck's finding."""
 
     def where() -> ColumnElement[bool]:
-        contact_named = contact_exists(deal.contact_id).correlate(deal)
+        contact_named = contact_exists(contact_id).correlate(deal)
         dealership_named = dealership_exists(deal.tenant_id, correlate=deal)
         dealerships_group = dealership_group_of(deal.tenant_id, correlate=deal)
-        in_group = contact_in_group(deal.contact_id, dealerships_group).correlate(deal)
+        in_group = contact_in_group(contact_id, dealerships_group).correlate(deal)
         return contact_named & dealership_named & ~in_group
 
     return StateCheck(label=label, source_model=deal, source_row_id_column=deal.id, where=where)
 
 
-def _names_a_merged_contact(model: _Deal | type[SalesDeal]) -> StateCheck:
+def _names_a_merged_contact(
+    model: _Deal | type[SalesDeal] | type[SalesContractRegistration], contact_id: InstrumentedAttribute[Any]
+) -> StateCheck:
     """KAN-581 — a contact merge reaches Sales only through `contact.merged`
     (KAN-185): the consumer `sales.contact_merged` moves every offer,
     contract and deal row of the duplicate to the survivor. A row still naming a merged contact after outbox lag has one
@@ -207,10 +222,10 @@ def _names_a_merged_contact(model: _Deal | type[SalesDeal]) -> StateCheck:
     hour runs from the merged contact's last write (see `contact_is_merged`)."""
 
     def where() -> ColumnElement[bool]:
-        return contact_is_merged(model.contact_id, merged_before=utcnow() - _OUTBOX_LAG_GRACE).correlate(model)
+        return contact_is_merged(contact_id, merged_before=utcnow() - _OUTBOX_LAG_GRACE).correlate(model)
 
     return StateCheck(
-        label=f"{model.__tablename__}.contact_id names a merged contact",
+        label=f"{model.__tablename__}.{contact_id.key} names a merged contact",
         source_model=model,
         source_row_id_column=model.id,
         where=where,
@@ -240,13 +255,19 @@ def _row_differs_from(entity: _Deal) -> ColumnElement[bool]:
         documents = _documents(SalesContract, DocumentOwnerType.OFFER, SalesContract.offer_id) + _documents(
             SalesContract, DocumentOwnerType.CONTRACT, SalesContract.id
         )
-        handover = _handover_differs()  # KAN-1375
+        # KAN-1375, KAN-1376, KAN-1378
+        handover = or_(_handover_differs(), _deposit_differs(), _registration_differs())
     else:
         number = SalesOffer.offer_number
         documents = _documents(SalesOffer, DocumentOwnerType.OFFER, SalesOffer.id)
         signed = SalesDeal.contract_signed_at.is_not(None)
         handover = or_(
-            SalesDeal.delivery_date.is_not(None), SalesDeal.delivery_time.is_not(None), SalesDeal.delivery_tentative
+            SalesDeal.delivery_date.is_not(None),
+            SalesDeal.delivery_time.is_not(None),
+            SalesDeal.delivery_tentative,
+            SalesDeal.deposit_amount.is_not(None),
+            SalesDeal.deposit_due_date.is_not(None),
+            SalesDeal.papers_open,
         )
     return or_(
         SalesDeal.number.is_distinct_from(number),
@@ -290,12 +311,99 @@ def _handover_differs() -> ColumnElement[bool]:
     )
 
 
+def _deposit_differs() -> ColumnElement[bool]:
+    """KAN-1376 (HO-02): a contract's deal row against the deposit asked for now, as
+    `contract_deposit.agreed_deposit` answers it — the latest agreement after signing, whole (one
+    without a due day has none), else the contract's own two figures."""
+
+    of_contract = (
+        SalesContractDepositAgreement.tenant_id == SalesContract.tenant_id,
+        SalesContractDepositAgreement.contract_id == SalesContract.id,
+    )
+
+    def latest(column: InstrumentedAttribute[Any]) -> Any:
+        return (
+            select(column)
+            .where(*of_contract)
+            .order_by(SalesContractDepositAgreement.agreed_at.desc(), SalesContractDepositAgreement.id.desc())
+            .limit(1)
+            .scalar_subquery()
+        )
+
+    agreed_later = select(SalesContractDepositAgreement.id).where(*of_contract).exists()
+    return or_(
+        SalesDeal.deposit_amount.is_distinct_from(
+            case((agreed_later, latest(SalesContractDepositAgreement.amount)), else_=SalesContract.deposit_amount)
+        ),
+        SalesDeal.deposit_due_date.is_distinct_from(
+            case((agreed_later, latest(SalesContractDepositAgreement.due_date)), else_=SalesContract.deposit_due_date)
+        ),
+    )
+
+
+def _registration_differs() -> ColumnElement[bool]:
+    """KAN-1378 (HO-04): a contract's «Papiere offen» against its registration, as
+    `contract_registration.is_registration_open` answers it."""
+
+    registration, point = SalesContractRegistration, SalesContractRegistrationPoint
+
+    def registered_by(mode: RegistrationMode) -> ColumnElement[bool]:
+        return (
+            select(registration.id)
+            .where(
+                registration.tenant_id == SalesContract.tenant_id,
+                registration.contract_id == SalesContract.id,
+                registration.mode == mode,
+            )
+            .exists()
+        )
+
+    def has(code: RegistrationPointCode, state: ColumnElement[bool]) -> ColumnElement[bool]:
+        return (
+            select(point.id)
+            .where(point.tenant_id == SalesContract.tenant_id, point.contract_id == SalesContract.id)
+            .where(point.code == code, state)
+            .exists()
+        )
+
+    def is_open(code: RegistrationPointCode) -> ColumnElement[bool]:
+        return ~has(code, point.state != RegistrationPointState.OPEN)
+
+    garage = ~(registered_by(RegistrationMode.BUYER) | registered_by(RegistrationMode.NONE)) & or_(
+        *(is_open(code) for code in GARAGE_CODES),
+        has(RegistrationPointCode.MFK, point.state == RegistrationPointState.OPEN),
+        SalesContract.financing.is_not_distinct_from(FinancingKind.LEASING) & is_open(RegistrationPointCode.CODE_178),
+    )
+    buyer = registered_by(RegistrationMode.BUYER) & or_(*(is_open(code) for code in BUYER_CODES))
+    return SalesDeal.papers_open.is_distinct_from(SalesContract.status.in_(SIGNED_STATUSES) & (garage | buyer))
+
+
 def _live_contract_of_the_offer() -> ColumnElement[bool]:
     return (
         select(SalesContract.id)
         .where(SalesContract.offer_id == SalesOffer.id, SalesContract.status != ContractStatus.CANCELLED)
         .correlate(SalesOffer)
         .exists()
+    )
+
+
+def _names_no_contract(
+    model: type[SalesContractHandover]
+    | type[SalesContractDepositAgreement]
+    | type[SalesContractRegistration]
+    | type[SalesContractRegistrationPoint],
+) -> StateCheck:
+    """KAN-1375, KAN-1376, KAN-1378: a row beside a signed contract is that contract's alone (same context,
+    no FK by convention)."""
+
+    return StateCheck(
+        label=f"{model.__tablename__} names no contract of its dealership",
+        source_model=model,
+        source_row_id_column=model.id,
+        where=lambda: ~select(SalesContract.id)
+        .where(SalesContract.id == model.contract_id, SalesContract.tenant_id == model.tenant_id)
+        .correlate(model)
+        .exists(),
     )
 
 
@@ -360,7 +468,9 @@ def _owned_by_a_deactivated_user(deal: _Deal, is_open: Callable[[], ColumnElemen
 def _same_dealership_checks(deal: _Deal) -> list[StateCheck]:
     table = deal.__tablename__
     return [
-        _contact_outside_the_group(f"{table}.contact_id names a contact outside its dealership's group", deal),
+        _contact_outside_the_group(
+            f"{table}.contact_id names a contact outside its dealership's group", deal, deal.contact_id
+        ),
         _stock_item_in_another_dealership(deal, table),
         _configuration_in_another_dealership(deal, deal.configuration_id),
         _configuration_in_another_dealership(deal, deal.trade_in_configuration_id),
@@ -590,18 +700,53 @@ CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
         source_row_id_column=SalesContractHandover.id,
         source_fk_column=SalesContractHandover.tenant_id,
     ),
-    StateCheck(
-        # KAN-1375: the handover row is the contract's alone (same context, no FK by convention).
-        label="sales_contract_handover names no contract of its dealership",
-        source_model=SalesContractHandover,
-        source_row_id_column=SalesContractHandover.id,
-        where=lambda: ~select(SalesContract.id)
-        .where(
-            SalesContract.id == SalesContractHandover.contract_id,
-            SalesContract.tenant_id == SalesContractHandover.tenant_id,
+    _names_no_contract(SalesContractHandover),
+    dealership_reference_check(
+        label="sales_contract_deposit_agreement.tenant_id -> dealership.id",
+        source_model=SalesContractDepositAgreement,
+        source_row_id_column=SalesContractDepositAgreement.id,
+        source_fk_column=SalesContractDepositAgreement.tenant_id,
+    ),
+    _names_no_contract(SalesContractDepositAgreement),
+    user_reference_check(
+        # KAN-1376: who agreed the deposit after signing; null for a system write.
+        label="sales_contract_deposit_agreement.agreed_by -> user.id",
+        source_model=SalesContractDepositAgreement,
+        source_row_id_column=SalesContractDepositAgreement.id,
+        source_fk_column=SalesContractDepositAgreement.agreed_by,
+        nullable=True,
+    ),
+    # KAN-1378: the registration beside a signed contract, its points and the keeper it names.
+    *(
+        dealership_reference_check(
+            label=f"{model.__tablename__}.tenant_id -> dealership.id",
+            source_model=model,
+            source_row_id_column=model.id,
+            source_fk_column=model.tenant_id,
         )
-        .correlate(SalesContractHandover)
-        .exists(),
+        for model in (SalesContractRegistration, SalesContractRegistrationPoint)
+    ),
+    _names_no_contract(SalesContractRegistration),
+    _names_no_contract(SalesContractRegistrationPoint),
+    contact_reference_check(
+        label="sales_contract_registration.keeper_contact_id -> contact.id",
+        source_model=SalesContractRegistration,
+        source_row_id_column=SalesContractRegistration.id,
+        source_fk_column=SalesContractRegistration.keeper_contact_id,
+        nullable=True,
+    ),
+    _contact_outside_the_group(
+        "sales_contract_registration.keeper_contact_id names a contact outside its dealership's group",
+        SalesContractRegistration,
+        SalesContractRegistration.keeper_contact_id,
+    ),
+    user_reference_check(
+        # Who closed the point; null while it is open.
+        label="sales_contract_registration_point.closed_by -> user.id",
+        source_model=SalesContractRegistrationPoint,
+        source_row_id_column=SalesContractRegistrationPoint.id,
+        source_fk_column=SalesContractRegistrationPoint.closed_by,
+        nullable=True,
     ),
     dealership_reference_check(
         label="sales_line_item.tenant_id -> dealership.id",
@@ -791,7 +936,8 @@ CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
     # --- the deal grid against its live entity (KAN-408, KAN-409) ---
     *deal_row_checks(),
     # --- a contact merge Sales never followed (KAN-581) ---
-    *(_names_a_merged_contact(model) for model in (SalesOffer, SalesContract, SalesDeal)),
+    *(_names_a_merged_contact(model, model.contact_id) for model in (SalesOffer, SalesContract, SalesDeal)),
+    _names_a_merged_contact(SalesContractRegistration, SalesContractRegistration.keeper_contact_id),
     # --- every number is one the business's number range has handed out (KAN-1335) ---
     number_known_to_range_check(
         label="sales_offer.offer_number is not a number the business's range has handed out",

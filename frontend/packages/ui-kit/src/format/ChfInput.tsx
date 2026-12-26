@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { NumberInput, type NumberInputProps } from "@mantine/core";
 import type { EditorRenderProps } from "../detail/InlineEditField";
 
@@ -42,6 +42,14 @@ export function ChfInput({ value, defaultValue, onFocusCapture, onBlur, ...props
   // editor) would otherwise never learn it has focus — it then kept the
   // fixed decimals and dropped a digit typed at the end (found in the review of PR 213).
   const [focused, setFocused] = useState(Boolean(props.autoFocus));
+  // KAN-1376: a field reached with Tab has its figure selected, so typing replaces it. Dropping the
+  // fixed decimals rewrites the text and loses that selection (the typed figure was then appended to
+  // the old one), so it is put back once the new text stands. A click has no selection to put back.
+  const selectedOnFocus = useRef<HTMLInputElement | null>(null);
+  useLayoutEffect(() => {
+    if (focused) selectedOnFocus.current?.select();
+    selectedOnFocus.current = null;
+  }, [focused]);
   return (
     <NumberInput
       {...props}
@@ -53,11 +61,16 @@ export function ChfInput({ value, defaultValue, onFocusCapture, onBlur, ...props
       decimalScale={2}
       fixedDecimalScale={!focused}
       onFocusCapture={(event) => {
+        const input = event.currentTarget;
+        const allSelected = input.value !== "" && input.selectionStart === 0 && input.selectionEnd === input.value.length;
+        selectedOnFocus.current = allSelected ? input : null;
         setFocused(true);
         onFocusCapture?.(event);
       }}
       onBlur={(event) => {
-        setFocused(false);
+        // A switch to another tab or window fires blur too, but the field stays the active element: its
+        // text stands as it is, so the selection is still there on the return.
+        if (document.activeElement !== event.currentTarget) setFocused(false);
         onBlur?.(event);
       }}
     />

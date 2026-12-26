@@ -4,6 +4,7 @@ paths:
   - "frontend/apps/dms/src/modules/sales/components/contract-detail/**"
   - "frontend/apps/dms/src/modules/sales/test/confirmContract.ts"
   - "frontend/apps/dms/src/modules/sales/test/cancelContract.ts"
+  - "frontend/apps/dms/src/modules/sales/components/deal-workspace/DealDepositFields.tsx"
 ---
 <!-- Maintainer note. PRD-Sales v2 (FR-S-11), ADR-061, ADR-408. Split out of sales-screens.md by KAN-1563
 (2026-12-25): the rules only the contract page's own files need; sales-screens.md loads beside this file
@@ -18,12 +19,26 @@ for them. Last verified against main@6df7f04 (2026-12-25). -->
   on a contract requested before).
 - **«Vertragstexte»** (`ContractTermsSection`; KAN-1329, FR-S-15): while pending, the seller picks the warranty and the
   payment line and reads what will print in the contract's language, Nexotec's samples marked «Vorlage — bitte prüfen»;
-  own wording is entered in Verwaltung › Standardtexte (A-RULE-0). A text that cannot print,
+  own wording is entered in Verwaltung › Betrieb › Standardtexte (A-RULE-0). A text that cannot print,
   or a missing reservation of ownership or AGB, disables «Vertrag bestätigen».
   A signed contract shows the words it was signed with.
 - **«Vertrag bestätigen» asks once** (`ConfirmContractDialog`; KAN-1563, Anto 24.12.2026, A; FR-S-11):
   what it does (signed, frozen, the car reserved), «Unterzeichnet am: heute» shown and never
-  editable, the delivery day optional (it fills «Übergabe»). A signed contract shows «Unterzeichnet am».
+  editable, the delivery day optional (it fills «Übergabe»). A signed contract shows «Unterzeichnet am»,
+  and the document the signing wrote, selected in place of the one before it (KAN-955);
+  «Senden» is off while the document list is read again or could not be. Disabled, «Vertrag bestätigen» says
+  «wird gespeichert» only while something is: an entry no save will come for (a held or refused figure, a due
+  day without an amount; `onHeldChange`) is named instead.
+- **The deposit** (KAN-1376): while pending «Anzahlung» and «Zahlbar bis» close the Preisaufbau
+  (`DealDepositFields`), only where something is left to pay, the hint telling it from the leasing's;
+  signed, the region «Übergabe» (`HandoverDeposit`) shows it, «Anzahlung überfällig» once its day has
+  passed, and sets or raises it («nach Vertragsabschluss vereinbart am … von …»). Refused
+  over itself it stays typed, the reason beside its field; another edit refused over it says so above
+  (`depositRefusalText`).
+- **«Einlösung»** (KAN-1378; `HandoverRegistration`, below the deposit): who registers, the points, the
+  keeper and the remark, each control saving on its own through `useContractRegistration` (one save after the
+  other; the next takes the version our own last one returned, never one read from the cache). A car without
+  its vehicle record shows the note and disabled points.
 - **«Stornieren …» asks in a dialog** (`CancelContractDialog`; KAN-1330, FR-S-11): the reason, and only what this contract
   undoes: a reserved car (`reservationId`, or a signed configured car, whose reservation is Stock's), an unsigned
   contract's trade-in valuation. A refusal stands on the page and the dialog keeps the reason under its key.

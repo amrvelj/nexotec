@@ -98,7 +98,7 @@ function listCalls(backend: FakeBackend) {
 describe('UsersListPage (KAN-200)', () => {
   it('lists the people with their status, manager flag, location and last login', async () => {
     installFakeBackend(routes())
-    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })
 
     expect(await screen.findByText('Anna Keller')).toBeInTheDocument()
     expect(screen.getByText('Beat Frei')).toBeInTheDocument()
@@ -118,7 +118,7 @@ describe('UsersListPage (KAN-200)', () => {
   it('offers edit, resend, suspend and deactivate in the row menu and no delete', async () => {
     const user = userEvent.setup()
     installFakeBackend(routes())
-    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })
     await screen.findByText('Beat Frei')
 
     const menus = screen.getAllByRole('button', { name: 'Zeilenaktionen' })
@@ -144,7 +144,7 @@ describe('UsersListPage (KAN-200)', () => {
       { method: 'PATCH', match: /\/users\/u-3$/, handler: () => user3({}) },
       { method: 'GET', match: /\/users\/u-3\/ownership$/, handler: () => ({ groups: [], modules: ['contact', 'sales'] }) },
     ])
-    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })
     await screen.findByText('Carla Gross')
 
     await user.click(screen.getAllByRole('button', { name: 'Zeilenaktionen' })[2]) // Carla, deactivated
@@ -175,7 +175,7 @@ describe('UsersListPage (KAN-200)', () => {
         }),
       },
     ])
-    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })
     await screen.findByText('Beat Frei')
     await user.click(screen.getAllByRole('button', { name: 'Zeilenaktionen' })[1])
     await user.click(await screen.findByText('Deaktivieren'))
@@ -201,7 +201,7 @@ describe('UsersListPage (KAN-200)', () => {
         handler: () => ({ transfers: [], failed: [{ module: 'contact', group: 'contacts', reason: 'module_failed', message: 'The module could not complete the hand-over; the error is in the log.' }] }),
       },
     ])
-    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })
     await screen.findByText('Anna Keller')
     await user.click(screen.getAllByRole('button', { name: 'Zeilenaktionen' })[0])
     await user.click(await screen.findByText('Offene Vorgänge übergeben'))
@@ -218,7 +218,7 @@ describe('UsersListPage (KAN-200)', () => {
   it('does not offer Edit on a deactivated user, and says why', async () => {
     const user = userEvent.setup()
     installFakeBackend(routes())
-    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })
     await screen.findByText('Carla Gross')
     await user.click(screen.getAllByRole('button', { name: 'Zeilenaktionen' })[2])
     const menu = await screen.findByRole('menu')
@@ -247,7 +247,7 @@ describe('UsersListPage (KAN-200)', () => {
           }),
       },
     ])
-    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })
     await screen.findByText('Anna Keller')
     await user.click(screen.getAllByRole('button', { name: 'Zeilenaktionen' })[0])
     await user.click(await screen.findByText('Sperren'))
@@ -264,7 +264,7 @@ describe('UsersListPage (KAN-200)', () => {
       { method: 'GET', match: /\/dealerships\/dealership-1\/locations$/, handler: () => ({ items: [] }) },
       { method: 'PATCH', match: /\/users\/u-3$/, handler: () => user3({ status: 'active', validTo: null }) },
     ])
-    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })
     await screen.findByText('Carla Gross')
     await user.click(screen.getAllByRole('button', { name: 'Zeilenaktionen' })[2])
     await user.click(await screen.findByText('Reaktivieren'))
@@ -283,7 +283,7 @@ describe('UsersListPage (KAN-200)', () => {
       },
       { method: 'GET', match: /\/dealerships\/dealership-1\/locations$/, handler: () => ({ items: [] }) },
     ])
-    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })
     await screen.findByText('Anna Keller')
     await waitFor(() => {
       const pages = backend.callsTo(/\/dealerships\/dealership-1\/users$/).filter((c) => c.params.get('limit') === '100')
@@ -294,7 +294,7 @@ describe('UsersListPage (KAN-200)', () => {
   it('sorts server-side from the URL and the column header', async () => {
     const user = userEvent.setup()
     const backend = installFakeBackend(routes())
-    renderWithProviders(<UsersListPage />, { route: '/administration/users?sort=lastLoginAt:desc' })
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users?sort=lastLoginAt:desc' })
     await screen.findByText('Anna Keller')
     // The list's request (50 a page), not the colleagues' (100), which goes first: the list waits for its schema (KAN-461 PR-4b).
     expect(listCalls(backend)[0].params.get('sort')).toBe('lastLoginAt:desc')
@@ -318,7 +318,7 @@ describe('UsersListPage (KAN-200)', () => {
         <SavedViewUrlProbe />
         <UsersListPage />
       </>,
-      { route: '/administration/users?sort=lastLoginAt:desc' },
+      { route: '/administration/business/users?sort=lastLoginAt:desc' },
     )
     await screen.findByText('Anna Keller')
 
@@ -342,7 +342,7 @@ describe('UsersListPage (KAN-200)', () => {
       ...routes(),
       { method: 'POST', match: /\/users\/u-2\/invitations$/, handler: () => status(202) },
     ])
-    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })
     await screen.findByText('Beat Frei')
 
     await user.click(screen.getAllByRole('button', { name: 'Zeilenaktionen' })[1])
@@ -354,7 +354,7 @@ describe('UsersListPage (KAN-200)', () => {
   it('filters by status through the URL and the search box', async () => {
     const user = userEvent.setup()
     const backend = installFakeBackend(routes())
-    renderWithProviders(<UsersListPage />, { route: '/administration/users?status=invited' })
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users?status=invited' })
     await screen.findByText('Anna Keller')
     expect(listCalls(backend)[0].params.get('status')).toBe('invited')
 
@@ -369,7 +369,7 @@ describe('UsersListPage (KAN-200)', () => {
     installFakeBackend([
       { method: 'GET', match: /\/dealerships\/dealership-1\/users$/, handler: () => status(403, { error: { code: 'forbidden', message: 'no', details: null } }) },
     ])
-    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })
     expect(await screen.findByText('Nur für Manager')).toBeInTheDocument()
     for (const button of screen.getAllByRole('button', { name: 'Benutzer einladen' })) expect(button).toBeDisabled()
   })
@@ -392,7 +392,7 @@ describe('UsersListPage — the user\'s own settings are columns (KAN-413)', () 
       },
       ...routes().slice(1),
     ])
-    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })
     await screen.findByText('Anna Keller')
 
     const language = i18n.t('usersAdmin.columns.correspondenceLanguage')
@@ -436,7 +436,7 @@ describe('UsersListPage — the «Weitere Betriebe» column (KAN-407)', () => {
       },
       ...routes().slice(1),
     ])
-    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })
     await screen.findByText('Anna Keller')
 
     expect(screen.getByRole('columnheader', { name: new RegExp(i18n.t('usersAdmin.columns.otherDealerships')) })).toBeInTheDocument()
@@ -465,7 +465,7 @@ describe('UsersListPage — the photo in the name column (KAN-401)', () => {
         },
         ...routes().slice(1),
       ])
-      renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+      renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })
       await screen.findByText('Anna Keller')
 
       expect(await screen.findByRole('img', { name: 'Anna Keller' })).toHaveAttribute('src', 'blob:anna-photo')
@@ -488,7 +488,7 @@ describe('UsersListPage — the served schema is the column registry (KAN-461 PR
 
   it('reads the schema and shows the documented columns by default, as before', async () => {
     const backend = installFakeBackend(routes())
-    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })
     await screen.findByText('Anna Keller')
 
     expect(backend.callsTo(/\/dealerships\/dealership-1\/users\/grid-schema$/, 'GET').length).toBeGreaterThan(0)
@@ -502,7 +502,7 @@ describe('UsersListPage — the served schema is the column registry (KAN-461 PR
   it('sorts every column on the server, the worked-out ones too (U-10)', async () => {
     const ui = userEvent.setup()
     const backend = installFakeBackend(routes())
-    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })
     await screen.findByText('Anna Keller')
 
     // Every column on: «Ansicht» lists each one by its header (KAN-1207).
@@ -533,7 +533,7 @@ describe('UsersListPage — the served schema is the column registry (KAN-461 PR
       { id: 'c', fieldId: 'accessRoles', type: 'text', condition: 'contains', value: 'sales' },
     ]
     renderWithProviders(<UsersListPage />, {
-      route: `/administration/users?status=active&filters=${encodeURIComponent(JSON.stringify(filters))}`,
+      route: `/administration/business/users?status=active&filters=${encodeURIComponent(JSON.stringify(filters))}`,
     })
     await screen.findByText('Anna Keller')
 
@@ -548,7 +548,7 @@ describe('UsersListPage — the served schema is the column registry (KAN-461 PR
       { method: 'GET', match: /\/dealerships\/dealership-1\/users\/grid-schema$/, handler: () => status(500, { error: { code: 'internal', message: 'x', details: null } }) },
       ...routes(),
     ])
-    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })
     expect(await screen.findByText(i18n.t('usersAdmin.loadError'), {}, { timeout: 5000 })).toBeInTheDocument()
   })
 })

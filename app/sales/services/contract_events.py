@@ -7,8 +7,8 @@ lets a cancellation of the first life close the second (ADR-347). Additive
 only — consumers never require the keys (rows written before lack them; a
 missing `reopenCount` means 0).
 
-`confirmed_payload` is `sales.contract.confirmed`'s own content (moved here from
-`contract.py` by KAN-1067, unchanged; KAN-617's size limit)."""
+`confirmed_payload` is `sales.contract.confirmed`'s own content, the one that carries the
+frozen contract (moved here from `contract.py`; KAN-617's size limit)."""
 
 from app.sales.models.contract import FinancingKind, SalesContract
 from app.sales.services.priced_deal import has_trade_in
@@ -72,6 +72,13 @@ def stock_item_named(contract: SalesContract) -> dict[str, str | None]:
     }
 
 
+def _deposit(contract: SalesContract) -> dict[str, str | None] | None:
+    if contract.deposit_amount is None:
+        return None
+    due_date = contract.deposit_due_date
+    return {"amount": str(contract.deposit_amount), "dueDate": due_date.isoformat() if due_date else None}
+
+
 def confirmed_payload(contract: SalesContract) -> dict:
     """The four keys inventory's handle_sales_contract_confirmed reads
     (WP-7, plus `tradeIn.valuationId` since KAN-101) — "existing"/"manual" (not "stock"/"manual", SalesContract's own
@@ -79,6 +86,10 @@ def confirmed_payload(contract: SalesContract) -> dict:
     PLUS the frozen `pricingSnapshot` WP-8's exit criterion requires
     (ADR-046, additive) — the inventory consumer ignores `pricingSnapshot`;
     the WP-9 invoice leg is its second reader.
+
+    `deposit` (KAN-1376, HO-02; additive): what the buyer agreed to pay
+    before the handover and by when, null without one. An agreement, not a
+    payment; what is agreed after signing publishes nothing (ADR-408 (3)).
     """
 
     manual_configuration = None
@@ -131,4 +142,5 @@ def confirmed_payload(contract: SalesContract) -> dict:
         "manualConfiguration": manual_configuration,
         "tradeIn": trade_in,
         "pricingSnapshot": pricing_snapshot(contract),
+        "deposit": _deposit(contract),
     }

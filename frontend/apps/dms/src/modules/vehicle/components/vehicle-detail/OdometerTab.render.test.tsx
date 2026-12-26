@@ -7,6 +7,7 @@ import i18n from '../../../../i18n'
 import { ApiError } from '../../../../api/client'
 import { OdometerTab } from './OdometerTab'
 import type { VehicleOdometerReadingRead } from '../../../../api/types'
+import { enterDate } from '../../../../test/enterDate'
 
 // KAN-160 exit criterion 2: a kilometre cell renders through formatNumber
 // — `12'500` under every UI language, fr-CH included, never the runtime's
@@ -50,7 +51,7 @@ describe('OdometerTab', () => {
     )
 
     fireEvent.change(screen.getByRole('textbox', { name: i18n.t('vehicleDetail.odometer.value') }), { target: { value: '12500' } })
-    fireEvent.change(screen.getByLabelText(i18n.t('vehicleDetail.odometer.date')), { target: { value: '2026-10-26' } })
+    enterDate(screen.getByLabelText(i18n.t('vehicleDetail.odometer.date')), '2026-10-26')
     fireEvent.click(screen.getByRole('button', { name: i18n.t('vehicleDetail.odometer.record') }))
 
     expect(await screen.findByText(i18n.t('apiRefusal.reasons.nul_character'))).toBeInTheDocument()
@@ -83,7 +84,7 @@ describe('OdometerTab', () => {
     )
     const field = screen.getByRole('textbox', { name: i18n.t('vehicleDetail.odometer.value') })
     fireEvent.change(field, { target: { value: '-5' } })
-    fireEvent.change(screen.getByLabelText(i18n.t('vehicleDetail.odometer.date')), { target: { value: '2026-10-26' } })
+    enterDate(screen.getByLabelText(i18n.t('vehicleDetail.odometer.date')), '2026-10-26')
     fireEvent.click(screen.getByRole('button', { name: i18n.t('vehicleDetail.odometer.record') }))
     expect(field).toHaveValue('-5')
     expect(screen.getByText(i18n.t('common.mileage.invalid'))).toBeInTheDocument()
@@ -100,7 +101,7 @@ describe('OdometerTab', () => {
     )
     // The current reading is the latest by date (12'500 of 2026-03-05), not the highest.
     fireEvent.change(screen.getByRole('textbox', { name: i18n.t('vehicleDetail.odometer.value') }), { target: { value: '12000' } })
-    fireEvent.change(screen.getByLabelText(i18n.t('vehicleDetail.odometer.date')), { target: { value: '2026-10-26' } })
+    enterDate(screen.getByLabelText(i18n.t('vehicleDetail.odometer.date')), '2026-10-26')
     expect(screen.getByTestId('mileage-below-last')).toHaveTextContent(i18n.t('common.mileage.belowLast', { last: "12'500 km" }))
     fireEvent.click(screen.getByRole('button', { name: i18n.t('vehicleDetail.odometer.record') }))
     expect(screen.getByText(i18n.t('common.mileage.confirmMissing'))).toBeInTheDocument()
@@ -108,5 +109,24 @@ describe('OdometerTab', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: i18n.t('common.mileage.confirmLower', { km: "12'000 km" }) }))
     fireEvent.click(screen.getByRole('button', { name: i18n.t('vehicleDetail.odometer.record') }))
     await waitFor(() => expect(onAdd).toHaveBeenCalledWith(12000, '2026-10-26', 'manual'))
+  })
+
+  it('a date that cannot be read is refused at the field and nothing is recorded (KAN-1045)', () => {
+    const onAdd = vi.fn(async () => {})
+    render(
+      <MantineProvider theme={testTheme} env="test">
+        <OdometerTab readings={[]} loading={false} onAdd={onAdd} />
+      </MantineProvider>,
+    )
+    const date = screen.getByLabelText(i18n.t('vehicleDetail.odometer.date'))
+    fireEvent.change(screen.getByRole('textbox', { name: i18n.t('vehicleDetail.odometer.value') }), { target: { value: '12500' } })
+    enterDate(date, '2026-10-26')
+    enterDate(date, '2026-02-31')
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('vehicleDetail.odometer.record') }))
+    // The form still holds 26.10.2026: sending it would record a day the field does not show.
+    expect(date).toHaveValue('31.02.2026')
+    expect(date).toHaveFocus()
+    expect(screen.getByRole('alert')).toHaveTextContent(i18n.t('common.dateInput.invalid'))
+    expect(onAdd).not.toHaveBeenCalled()
   })
 })

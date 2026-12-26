@@ -46,6 +46,7 @@ import {
   userDisplayName,
   userRoleLabel,
 } from '../../userOptions'
+import { DateField } from '../../shared/DateField'
 
 export interface UserFormDialogProps {
   opened: boolean
@@ -539,8 +540,8 @@ export function UserFormDialog({ opened, onClose, dealershipId, user, locations,
             {t('usersAdmin.form.sections.validity')}
           </Text>
           <SimpleGrid cols={2}>
-            <TextInput label={t('usersAdmin.fields.validFrom')} type="date" value={form.validFrom} onChange={(e) => set('validFrom', e.currentTarget.value)} />
-            <TextInput {...hint(t('usersAdmin.fields.validTo'), t('usersAdmin.fields.validToHint'))} type="date" value={form.validTo} onChange={(e) => set('validTo', e.currentTarget.value)} />
+            <DateField label={t('usersAdmin.fields.validFrom')} value={form.validFrom} onChange={(day) => set('validFrom', day)} />
+            <DateField {...hint(t('usersAdmin.fields.validTo'), t('usersAdmin.fields.validToHint'))} value={form.validTo} onChange={(day) => set('validTo', day)} />
           </SimpleGrid>
 
           <Text fw={600} size="sm">

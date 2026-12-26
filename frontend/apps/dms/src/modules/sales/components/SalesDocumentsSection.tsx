@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Group, Loader, Stack, Text, UnstyledButton } from '@mantine/core'
 import { FileText, Send } from 'lucide-react'
@@ -32,9 +32,10 @@ export interface SalesDocumentsSectionProps {
    * server refuses the document as it refuses the signing, so «Dokument
    * erzeugen» is disabled with the same reason (ADR-061). */
   contractTextsBlocked?: boolean
-  /** KAN-1328 — why a pending contract's own edits hold the print back: a figure
-   * a field holds and will not save, or a save still on its way. The paper the
-   * buyer signs says what the screen says, as in the offer workspace (KAN-327). */
+  /** KAN-1328, KAN-955 — why a pending contract's own edits hold the print back: an
+   * entry a field holds and will not save, a trade-in typed and not saved, or a save
+   * still on its way. The paper the buyer signs says what the screen says (ADR-063),
+   * as in the offer workspace (KAN-327). */
   editPendingReason?: string
 }
 
@@ -96,8 +97,8 @@ export function SalesDocumentsSection({
   const blockedByTexts = ownerType === 'contract' && contractTextsBlocked && !blockedByContractCancellation
   const blockedByEdit = ownerType === 'contract' && editPendingReason !== undefined && !blockedByContractCancellation
   // The deal refuses a new document — an offer's live contract, a cancellation
-  // of either, a contract text that cannot print, or a contract's figure that is
-  // not saved — and the section says which beneath the button (ADR-061).
+  // of either, a contract text that cannot print, or an entry on a contract that
+  // is not saved — and the section says which beneath the button (ADR-061).
   const documentRefused =
     blockedByContract || blockedByCancellation || blockedByContractCancellation || blockedByTexts || blockedByEdit
 
@@ -106,12 +107,20 @@ export function SalesDocumentsSection({
   const documentsQuery = useSalesDocuments(ownerType, ownerId)
 
   const documents = documentsQuery.data?.items ?? []
+  // KAN-955 — while the list is read again (the signing may have printed a newer version), or after
+  // that read failed, the version shown may be outdated: «Senden» waits for the current list.
+  const listIsCurrent = documentsQuery.isSuccess && documentsQuery.fetchStatus === 'idle'
   const newest = documents[0] ?? null
 
+  // The newest version is shown until the user opens an older one. A newer one that arrives while
+  // the newest is shown takes its place (KAN-955: the signing prints a contract that changed), so
+  // «Senden» never sends the outdated one unasked; an older one the user opened stays open.
+  const newestShown = useRef<string | null>(null)
   useEffect(() => {
-    if (selectedId == null && newest != null) setSelectedId(newest.id)
-    // Only auto-select once a list is loaded and nothing is picked yet —
-    // never overrides a selection the user already made.
+    if (newest == null) return
+    const before = newestShown.current
+    newestShown.current = newest.id
+    setSelectedId((shown) => (shown == null || shown === before ? newest.id : shown))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [newest?.id])
 
@@ -156,7 +165,8 @@ export function SalesDocumentsSection({
     if (reason === 'offer_has_contract') return t('salesDocuments.liveContract', { contractNumber: String(details?.contractNumber ?? '—') })
     if (reason === 'offer_cancelled') return t('salesDocuments.offerCancelled')
     if (reason === 'contract_cancelled') return t('salesDocuments.contractCancelled')
-    return t('salesDocuments.errors.generic')
+    // KAN-955 — a standard text nobody can fill (A-RULE-4) is named, with its placeholder.
+    return apiRefusalText(t, err, 'salesDocuments.errors.generic')
   }
 
   const generate = async () => {
@@ -212,7 +222,13 @@ export function SalesDocumentsSection({
         </Text>
         <Group gap="xs">
           {canSend && selected != null && (
-            <Button size="xs" variant="default" leftSection={<Send size={14} />} onClick={() => setSendOpen(true)}>
+            <Button
+              size="xs"
+              variant="default"
+              leftSection={<Send size={14} />}
+              disabled={!listIsCurrent}
+              onClick={() => setSendOpen(true)}
+            >
               {t('salesDocuments.send.action')}
             </Button>
           )}
@@ -297,7 +313,16 @@ export function SalesDocumentsSection({
 
       {documentsQuery.isLoading && <Loader size="sm" />}
 
-      {!documentsQuery.isLoading && documents.length === 0 && (
+      {documentsQuery.isError && (
+        <Alert color="red" py="xs">
+          {t('salesDocuments.errors.listFailed')}
+          <Button size="xs" variant="default" ml="sm" loading={documentsQuery.isFetching} onClick={() => void documentsQuery.refetch()}>
+            {t('common.retry')}
+          </Button>
+        </Alert>
+      )}
+
+      {documentsQuery.isSuccess && documents.length === 0 && (
         <Text size="sm" c="dimmed">
           {t('salesDocuments.empty')}
         </Text>

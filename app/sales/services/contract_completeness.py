@@ -6,11 +6,16 @@ the two refusals can never disagree about what "complete" means.
 Mirrors the offer side's own completeness gate (compute_containers:
 pricing can never be "complete" without a vehicle first), so the vehicle is
 named before the price when both are missing.
+
+KAN-955 adds what only signing asks: the cars it puts into stock name their brand and model.
 """
 
-from app.core.errors import ConflictError
+from sqlalchemy.orm import Session
+
+from app.core.errors import ConflictError, UnprocessableEntityError
 from app.sales.models.contract import SalesContract
 from app.sales.models.offer import SalesOffer
+from app.vehicle.public import get_configuration_for_host
 
 
 def has_vehicle(deal: SalesOffer | SalesContract) -> bool:
@@ -67,3 +72,31 @@ def require_complete(contract: SalesContract, *, action: str) -> None:
             f"Contract {contract.contract_number} has no price — cannot be {action}.",
             details={"reason": "missing_price"},
         )
+
+
+def require_brand_and_model_for_stock(db: Session, contract: SalesContract) -> None:
+    """KAN-955 (Anto, 2026-12-15): a stock car needs at least brand and model. Signing puts two cars
+    into the pipeline, each named by its configuration: the one ordered for the contract (Path B) and
+    a trade-in taken in through a valuation. Stock's consumer cannot refuse a fact, so the signing
+    does, by the configurations as they stand now: 422, with a reason of its own for each car. An
+    offer and a pending contract hold such a configuration freely; neither is a car in stock. A car
+    without a configuration is free text and has no brand or model to judge.
+
+    It judges only. A configuration can have become another car since the contract took it (the
+    contract refused the change, or was reopened after its offer moved on), so the contract is signed
+    under the names, prices and specification it has (ADR-041, ADR-347), never the configuration's."""
+
+    if contract.vehicle_source == "manual" and contract.configuration_id is not None:
+        get_configuration_for_host(
+            db, tenant_id=contract.tenant_id, configuration_id=contract.configuration_id
+        ).require_brand_and_model()
+    if contract.trade_in_configuration_id is not None:
+        trade_in = get_configuration_for_host(
+            db, tenant_id=contract.tenant_id, configuration_id=contract.trade_in_configuration_id
+        )
+        if trade_in.missing_names:
+            raise UnprocessableEntityError(
+                f"The trade-in of contract {contract.contract_number} enters stock when the contract is confirmed; "
+                "its configuration needs at least brand and model.",
+                details={"reason": "trade_in_needs_brand_and_model", "fields": trade_in.missing_names},
+            )

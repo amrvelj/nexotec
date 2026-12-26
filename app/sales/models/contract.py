@@ -48,6 +48,10 @@ class ContractStatus(str, enum.Enum):
     INVOICED = "invoiced"
 
 
+# A signed contract: what is agreed beside it is written only while it is one (ADR-408 (1)).
+SIGNED_STATUSES = (ContractStatus.CONFIRMED, ContractStatus.INVOICED)
+
+
 class SalesContract(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMixin, Base):
     __tablename__ = "sales_contract"
     # One number per Betrieb, held by the database too, not only by the number range's row lock (KAN-1636).
@@ -199,6 +203,12 @@ class SalesContract(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, Timestam
     trade_in_value: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
     trade_in_purchase_price: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
     payable: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
+    # KAN-1376 (HO-02, H-1): «Anzahlung» and «zahlbar bis» — what the buyer agrees to pay the garage
+    # before the handover. No price: nothing is deducted from `payable`, which only limits it. A
+    # leasing down payment is another figure (below). Rules: services/contract_deposit.py. Frozen at
+    # confirmation; what is agreed later is `sales_contract_deposit_agreement`.
+    deposit_amount: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
+    deposit_due_date: Mapped[dt.date | None] = mapped_column(Date(), nullable=True)
 
     financing: Mapped[FinancingKind | None] = mapped_column(
         StoredEnum(FinancingKind, length=16), nullable=True

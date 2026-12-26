@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url'
 // one screen, Dealer Administration › Kontaktgruppen. A module screen reads
 // the Betrieb's groups (to offer them, to name them), never switches them:
 // the only source that writes `/contact-groups/…` is that page, and the only
-// route to it is under /administration. The backend half is
+// route to it is under /administration — since KAN-910 PR-2 a tab of the menu
+// «Betrieb», a child of that menu's layout route. The backend half is
 // tests/architecture/test_contact_group_setting_is_administrations.py.
 
 const SRC_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -38,6 +39,9 @@ describe('the contact-group setting is Dealer Administration’s (KAN-466, A-RUL
     const routed = files.filter(({ text }) => text.includes('<ContactGroupsPage')).map(({ rel }) => rel)
     expect(routed).toEqual(['App.tsx'])
     const app = files.find(({ rel }) => rel === 'App.tsx')!.text
-    expect(app).toMatch(/<Route path="\/administration\/contact-groups" element=\{<ContactGroupsPage \/>\} \/>/)
+    expect(app.match(/<ContactGroupsPage \/>/g)).toHaveLength(1)
+    const start = app.indexOf('<Route path="/administration/business" element={<AdministrationMenuLayout />}>')
+    expect(start).toBeGreaterThan(-1)
+    expect(app.slice(start, app.indexOf('</Route>', start))).toContain('<Route path="contact-groups" element={<ContactGroupsPage />} />')
   })
 })

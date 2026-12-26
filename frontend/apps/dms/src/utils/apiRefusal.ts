@@ -26,6 +26,19 @@ const REASON_KEYS: Record<string, string> = {
   contract_text_missing: 'apiRefusal.reasons.contract_text_missing',
   contract_text_unavailable: 'apiRefusal.reasons.contract_text_unavailable',
   contract_text_unknown: 'apiRefusal.reasons.contract_text_unknown',
+  // KAN-1376 — the deposit agreed on a contract.
+  deposit_above_payable: 'apiRefusal.reasons.deposit_above_payable',
+  deposit_below_signed: 'apiRefusal.reasons.deposit_below_signed',
+  deposit_due_date_past: 'apiRefusal.reasons.deposit_due_date_past',
+  deposit_due_date_without_amount: 'apiRefusal.reasons.deposit_due_date_without_amount',
+  // KAN-1378 — the registration («Einlösung») of a sold car.
+  registration_day_future: 'apiRefusal.reasons.registration_day_future',
+  registration_day_missing: 'apiRefusal.reasons.registration_day_missing',
+  registration_field_not_of_point: 'apiRefusal.reasons.registration_field_not_of_point',
+  registration_keeper_is_buyer: 'apiRefusal.reasons.registration_keeper_is_buyer',
+  registration_keeper_merged: 'apiRefusal.reasons.registration_keeper_merged',
+  registration_point_not_listed: 'apiRefusal.reasons.registration_point_not_listed',
+  registration_vehicle_unknown: 'apiRefusal.reasons.registration_vehicle_unknown',
   contract_priced_without_inputs: 'apiRefusal.reasons.contract_priced_without_inputs',
   creditor_prefix_needs_scor: 'apiRefusal.reasons.creditor_prefix_needs_scor',
   credit_block: 'apiRefusal.reasons.credit_block',
@@ -229,11 +242,16 @@ const REASON_KEYS: Record<string, string> = {
       'configuration_held_by_stock_item',
       'configuration_mode_fixed',
       'configuration_mode_not_allowed',
+      // KAN-955 — a stock car needs brand and model.
+      'configuration_needs_brand_and_model',
       // KAN-862 PR-3: «VIN eintragen» — Vehicle checks the VIN it is given.
       'vin_invalid',
       'configuration_plate_required',
       'configuration_vin_differs',
       'configuration_vin_through_workshop',
+      // KAN-935 — the VIN entered on a workshop order is corrected there.
+      'configuration_vin_corrected_in_workshop',
+      'configuration_vin_correction_unfinished',
       'contact_group_inactive',
       'contact_group_not_enabled',
       'contact_group_read_only',
@@ -346,6 +364,8 @@ const REASON_KEYS: Record<string, string> = {
       'trade_in_chassis_number_requires_configuration',
       // KAN-574 — a valuation names its car; a trade-in is a car.
       'trade_in_valuation_names_no_car',
+      // KAN-955 — a contract's confirmation takes the trade-in into stock.
+      'trade_in_needs_brand_and_model',
       'ui_translation_blank',
       'ui_translation_placeholders_changed',
       'unknown_fields',
@@ -595,6 +615,13 @@ const REASON_KEYS: Record<string, string> = {
       'service_order_vin_car_here',
       'service_order_vin_entry_unfinished',
       'service_order_car_changed',
+      // KAN-935 — «VIN korrigieren» on the order.
+      'service_order_vin_correction_no_vin',
+      'service_order_vin_not_entered_here',
+      'service_order_vin_correction_car_not_here',
+      'service_order_vin_correction_orders_together',
+      'service_order_vin_correction_other_make',
+      'service_order_vin_correction_ready_for_billing',
       // KAN-814 — the technician's clock and «done» on a position.
       'service_order_clock_car_not_here',
       'service_order_clock_job_not_accepted',

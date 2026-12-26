@@ -9,7 +9,7 @@ their own (`e7b3a91d5c28`, as literals), and
 
 - **Neutral samples, not legal advice** (FR-A-08, «Vorlage — bitte prüfen»; the
   legal review is A-7): each says what Anto's ruling names and nothing beyond it.
-  The Betrieb replaces them with its own wording in Verwaltung › Standardtexte,
+  The Betrieb replaces them with its own wording in Verwaltung › Betrieb › Standardtexte,
   and a contract prints with the samples until it does.
 - **The payment lines name no deposit amount.** The line with the agreed amount
   and its due day is HO-03's (KAN-1377), with placeholders of its own.

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Group, Loader, Modal, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { DocumentPreview } from '@nexotec/ui-kit'
@@ -6,7 +7,7 @@ import { api } from '../../../api/client'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { formatCurrencyChf } from '../../../utils/format'
 import type { SalesDocumentRead, SalesOfferRead } from '../../../api/types'
-import { apiRefusalText } from '../../../utils/apiRefusal'
+import { apiRefusalText, isStaleVersion } from '../../../utils/apiRefusal'
 import { NegativeMarginNotice } from './NegativeMarginNotice'
 
 export interface OfferGenerateReviewModalProps {
@@ -19,26 +20,32 @@ export interface OfferGenerateReviewModalProps {
   onFinalized: (offer: SalesOfferRead) => void
 }
 
-type Step = 'build' | 'review'
+/** Fills the dialog (its own ceiling is 90% of the screen) less the title, the toolbar and the
+ * buttons, so the document is read without scrolling the dialog. */
+const PREVIEW_HEIGHT = 'max(480px, calc(90dvh - 240px))'
 
 /**
  * WP-8 PR-8 (ADR-063) — "generating an offer is two steps: build, then
  * review the rendered document in the contact's correspondence language
- * with the seller-only margin panel BESIDE it, never on it." Step 1 calls
- * the plain document-generation endpoint built in PR-7
- * (POST .../documents — no status change); step 2 shows the result via
+ * with the seller-only margin panel BESIDE it, never on it." Opening the
+ * dialog runs step 1, the plain document-generation endpoint built in PR-7
+ * (POST .../documents — no status change), without a click of its own
+ * (KAN-1331: «Offerte generieren» was that click); step 2 shows the result via
  * the existing DocumentPreview component's own `marginPanel` prop and
  * only THEN offers the explicit "Bestätigen" action that transitions the
  * offer out of draft (POST .../finalize).
  */
 export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }: OfferGenerateReviewModalProps) {
   const { t } = useTranslation()
-  const [step, setStep] = useState<Step>('build')
-  const [building, setBuilding] = useState(false)
+  const queryClient = useQueryClient()
   const [buildError, setBuildError] = useState<string | null>(null)
   const [document, setDocument] = useState<SalesDocumentRead | null>(null)
   const [pdfUrl, setPdfUrl] = useState<string | null>(null)
-  const [finalizing, setFinalizing] = useState(false)
+  // KAN-1331 — the document was built, its PDF could not be read. `previewRead` counts the
+  // readings: «Erneut versuchen» reads again and never builds (each build is another version).
+  const [previewFailed, setPreviewFailed] = useState(false)
+  const [previewRead, setPreviewRead] = useState(0)
+  const [finalizePending, setFinalizePending] = useState(false)
   const [finalizeError, setFinalizeError] = useState<string | null>(null)
   // KAN-266 — a build or confirm retried after a lost response keeps its
   // key: the server replays the document it built (no second version) or
@@ -46,20 +53,61 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
   // closing, renews the key.
   const documentKey = useIdempotencyKey()
   const finalizeKey = useIdempotencyKey()
+  // Which opening a build belongs to: an answer landing after the dialog was closed is dropped.
+  const opening = useRef(0)
+  const built = useRef(false)
+  // ADR-063: what is confirmed is what was reviewed — the version the document was asked for, not
+  // the one the page has read since. Building raises no version, so a colleague's change during or
+  // after it is refused by the If-Match, never sent out in a price nobody saw on the document.
+  const reviewed = useRef(offer.version)
+  // Holds the focus while the dialog has nothing to press (KAN-946): marked for the opening, and
+  // taken again by a button that goes with what it started. No ring: there is nothing to press on it.
+  const content = useRef<HTMLDivElement>(null)
+  const keepFocus = () => content.current?.focus()
+
+  const build = async () => {
+    const mine = opening.current
+    reviewed.current = offer.version
+    setDocument(null)
+    setPdfUrl(null)
+    setBuildError(null)
+    setFinalizeError(null)
+    try {
+      const path = `/sales/offers/${offer.id}/documents`
+      const created = await api.post<SalesDocumentRead>(path, undefined, documentKey.headers([path]))
+      if (mine !== opening.current) return
+      documentKey.renew()
+      setDocument(created)
+    } catch (err) {
+      if (mine === opening.current) setBuildError(apiRefusalText(t, err, 'offerWorkspace.generate.buildError'))
+    }
+  }
+  const rebuild = () => {
+    keepFocus()
+    void build()
+  }
+  const buildRef = useRef(build)
+  buildRef.current = build
 
   useEffect(() => {
     if (!opened) {
+      opening.current += 1
+      built.current = false
       documentKey.renew()
       finalizeKey.renew()
-      setStep('build')
       setDocument(null)
       setPdfUrl(null)
       setBuildError(null)
       setFinalizeError(null)
+    } else if (!built.current) {
+      // Once per opening, also where StrictMode runs the effect twice.
+      built.current = true
+      void buildRef.current()
     }
   }, [opened, documentKey, finalizeKey])
 
   useEffect(() => {
+    setPreviewFailed(false)
     if (!document) return
     let cancelled = false
     let objectUrl: string | null = null
@@ -73,44 +121,38 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
         objectUrl = url
         setPdfUrl(url)
       })
-      .catch(() => undefined)
+      .catch(() => {
+        if (!cancelled) setPreviewFailed(true)
+      })
     return () => {
       cancelled = true
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-  }, [document])
-
-  const build = async () => {
-    setBuilding(true)
-    setBuildError(null)
-    try {
-      const path = `/sales/offers/${offer.id}/documents`
-      const created = await api.post<SalesDocumentRead>(path, undefined, documentKey.headers([path]))
-      documentKey.renew()
-      setDocument(created)
-      setStep('review')
-    } catch (err) {
-      setBuildError(apiRefusalText(t, err, 'offerWorkspace.generate.buildError'))
-    } finally {
-      setBuilding(false)
-    }
-  }
+  }, [document, previewRead])
 
   const confirm = async () => {
-    setFinalizing(true)
+    // A button that loads gives the focus up, and a refusal would leave it on the page behind.
+    keepFocus()
+    setFinalizePending(true)
     setFinalizeError(null)
     try {
       const path = `/sales/offers/${offer.id}/finalize`
       const finalized = await api.post<SalesOfferRead>(path, undefined, {
-        'If-Match': String(offer.version),
+        'If-Match': String(reviewed.current),
         ...finalizeKey.headers([path]),
       })
       finalizeKey.renew()
       onFinalized(finalized)
     } catch (err) {
-      setFinalizeError(apiRefusalText(t, err, 'offerWorkspace.generate.finalizeError'))
+      if (isStaleVersion(err)) {
+        // Read again before it is said, so that «Neu erzeugen» builds and confirms the offer as it now is.
+        await queryClient.invalidateQueries({ queryKey: ['sales-offer', offer.id] })
+        setFinalizeError(t('offerWorkspace.generate.changedMeanwhile'))
+      } else {
+        setFinalizeError(apiRefusalText(t, err, 'offerWorkspace.generate.finalizeError'))
+      }
     } finally {
-      setFinalizing(false)
+      setFinalizePending(false)
     }
   }
 
@@ -138,41 +180,61 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
   )
 
   return (
-    <Modal opened={opened} onClose={onClose} title={t('offerWorkspace.generate.title')} size="xl">
-      <Stack gap="md">
-        {step === 'build' && (
+    <Modal opened={opened} onClose={onClose} title={t('offerWorkspace.generate.title')} size={1280}>
+      <Stack gap="md" ref={content} tabIndex={-1} data-autofocus style={{ outline: 'none' }}>
+        {/* KAN-1328: also before the document is on screen, then in the panel beside it; it stops nothing (D-A-18). */}
+        {!pdfUrl && <NegativeMarginNotice deal={offer} />}
+        {!document && !buildError && (
+          <Group gap="sm" role="status">
+            <Loader size="sm" />
+            <Text size="sm" c="dimmed">{t('offerWorkspace.generate.building')}</Text>
+          </Group>
+        )}
+
+        {buildError && (
           <Stack gap="sm" align="flex-start">
-            <Text size="sm" c="dimmed">{t('offerWorkspace.generate.buildHint')}</Text>
-            {/* KAN-1328: said before the document is generated; it stops nothing (D-A-18). */}
-            <NegativeMarginNotice deal={offer} />
-            {buildError && <Alert color="red">{buildError}</Alert>}
-            <Button loading={building} onClick={() => void build()}>
-              {t('offerWorkspace.generate.build')}
-            </Button>
+            <Alert color="red">{buildError}</Alert>
+            <Button onClick={rebuild}>{t('common.retry')}</Button>
           </Stack>
         )}
 
-        {step === 'review' && (
+        {document && (
           <Stack gap="sm">
-            {!pdfUrl ? (
+            {previewFailed ? (
+              <Stack gap="sm" align="flex-start">
+                <Alert color="red">{t('salesDocuments.previewError')}</Alert>
+                <Button
+                  onClick={() => {
+                    keepFocus()
+                    setPreviewRead((count) => count + 1)
+                  }}
+                >
+                  {t('common.retry')}
+                </Button>
+              </Stack>
+            ) : !pdfUrl ? (
               <Loader size="sm" />
             ) : (
               <DocumentPreview
                 src={pdfUrl}
                 title={t('offerWorkspace.generate.previewTitle', { number: offer.offerNumber })}
-                correspondenceLanguage={document?.correspondenceLanguage?.toUpperCase()}
+                correspondenceLanguage={document.correspondenceLanguage?.toUpperCase()}
                 loadingLabel={t('common.loading')}
                 marginPanel={marginPanel}
+                minHeight={PREVIEW_HEIGHT}
               />
             )}
             {finalizeError && <Alert color="red">{finalizeError}</Alert>}
             <Group justify="space-between">
-              <Button variant="default" onClick={() => setStep('build')}>
+              <Button variant="default" disabled={finalizePending} onClick={rebuild}>
                 {t('offerWorkspace.generate.regenerate')}
               </Button>
-              <Button loading={finalizing} onClick={() => void confirm()}>
-                {t('offerWorkspace.generate.confirm')}
-              </Button>
+              {/* ADR-063: only a document that is on screen can be confirmed. */}
+              {pdfUrl && (
+                <Button loading={finalizePending} onClick={() => void confirm()}>
+                  {t('offerWorkspace.generate.confirm')}
+                </Button>
+              )}
             </Group>
           </Stack>
         )}

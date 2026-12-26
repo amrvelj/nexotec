@@ -97,7 +97,14 @@ export function InlineEditField({
   reloadLabel,
 }: InlineEditFieldProps) {
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraftState] = useState("");
+  // The draft as of now: a date field hands its day over on the very Enter or blur that saves it
+  // (KAN-1045), before this component renders again.
+  const draftRef = useRef("");
+  const setDraft = (next: string) => {
+    draftRef.current = next;
+    setDraftState(next);
+  };
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<{ text: string; conflict: boolean } | null>(null);
   const committingRef = useRef(false);
@@ -123,6 +130,7 @@ export function InlineEditField({
 
   const startEdit = () => {
     if (disabled) return;
+    committingRef.current = false; // an Esc before left it set, so its own blur saves nothing
     setDraft(editValue ?? value);
     setError(null);
     setEditing(true);
@@ -137,7 +145,7 @@ export function InlineEditField({
   const commit = async (overrideValue?: string, focusBack = false) => {
     if (committingRef.current) return;
     committingRef.current = true;
-    const raw = overrideValue ?? draft;
+    const raw = overrideValue ?? draftRef.current;
     setSaving(true);
     try {
       await onSave(raw);

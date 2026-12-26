@@ -9,7 +9,7 @@
   "primary_unset_directly": "Le marquage « Principal » ne peut pas être retiré directement. Marquez une autre entrée comme principale.",
   "vehicle_merge_in_progress": "Ce véhicule est en cours de fusion avec une autre fiche. Veuillez réessayer dans un instant.",
   "contact_group_unknown": "Ce groupe de contacts n’existe pas.",
-  "contact_group_not_enabled": "Ce groupe de contacts n’est pas activé dans votre entreprise. La direction l’active sous Administration › Groupes de contacts.",
+  "contact_group_not_enabled": "Ce groupe de contacts n’est pas activé dans votre entreprise. La direction l’active sous Administration › Entreprise › Groupes de contacts.",
   "contact_group_read_only": "Ce groupe de contacts n’est pas activé dans votre entreprise et ne peut pas être retiré ici.",
   "contact_group_assignment_exists": "Un groupe de contacts de cette modification figure déjà chez le contact — il a été modifié entre-temps. Rechargez-le et réessayez.",
   "customer_role_required": "Ce champ relève du rôle client, que ce contact n’a pas. Donnez-lui d’abord le rôle client.",

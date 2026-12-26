@@ -6,6 +6,7 @@ import i18n from '../i18n'
 import { renderWithProviders } from '../test/renderWithProviders'
 import { installFakeBackend } from '../test/fakeBackend'
 import { PlatformStatusPage } from './PlatformStatusPage'
+import { enterDate, enterTime } from '../test/enterDate'
 
 // KAN-223 — Platform Administration › Nexotec status (D-A-38): staff record
 // an incident in all four languages and end a current one under If-Match.
@@ -80,6 +81,36 @@ describe('PlatformStatusPage (KAN-223)', () => {
       severity: 'blocked',
       title: { de: 'Störung', fr: 'Panne', it: 'Guasto', en: 'Outage' },
       endsAt: null,
+    })
+  })
+
+  it('changes the start and the end as a day and a time; an end with half of it is refused (KAN-1045)', async () => {
+    const backend = installFakeBackend([
+      { method: 'GET', match: /^\/platform\/status-incidents$/, handler: () => ({ items: [CURRENT] }) },
+      { method: 'PATCH', match: /^\/platform\/status-incidents\/inc-1$/, handler: () => ({ ...CURRENT, version: 4 }) },
+    ])
+    renderWithProviders(<PlatformStatusPage />, { route: '/platform/status' })
+    const table = await screen.findByRole('table', { name: t('statusPage.platform.title') })
+    await userEvent.click(within(table).getByRole('button', { name: t('statusPage.platform.edit') }))
+    const dialog = await screen.findByRole('dialog')
+    const field = (key: string) => within(dialog).getByLabelText(t(`statusPage.platform.form.${key}`))
+    const save = within(dialog).getByRole('button', { name: t('statusPage.platform.form.save') })
+    enterDate(field('startsAt'), '2026-12-20')
+    enterTime(field('startsAtTime'), '20:08')
+    enterDate(field('endsAt'), '2026-12-21')
+    await userEvent.click(save)
+    expect(within(dialog).getByText(t('statusPage.platform.form.missing.endsAt'))).toBeInTheDocument()
+    expect(field('endsAtTime')).toBeInvalid()
+    expect(field('endsAt')).toBeValid()
+    expect(backend.callsTo(/\/status-incidents\/inc-1$/, 'PATCH')).toHaveLength(0)
+
+    enterTime(field('endsAtTime'), '06:30')
+    await userEvent.click(save)
+    await waitFor(() => expect(backend.callsTo(/\/status-incidents\/inc-1$/, 'PATCH')).toHaveLength(1))
+    // The reader's own zone, as the field said before.
+    expect(backend.callsTo(/\/status-incidents\/inc-1$/, 'PATCH')[0].body).toMatchObject({
+      startsAt: new Date('2026-12-20T20:08').toISOString(),
+      endsAt: new Date('2026-12-21T06:30').toISOString(),
     })
   })
 

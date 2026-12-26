@@ -9,6 +9,7 @@ import { useAuth } from '../auth/AuthContext'
 import { useCanWrite } from '../auth/useCanWrite'
 import { NumberRangeDialog, type NumberRangeChange } from '../components/numberRanges/NumberRangeDialog'
 import { toSwissLocale, type SupportedLanguage } from '../i18n'
+import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 import { apiRefusalText } from '../utils/apiRefusal'
 import { formatDateTime } from '../utils/format'
 
@@ -37,8 +38,8 @@ export function NumberRangesPage() {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   useSetBreadcrumb([t('shell.nav.administration'), t('numberRanges.title')])
-  const { activeDealership, isActiveDealershipManager } = useAuth()
-  const dealershipId = activeDealership?.id ?? ''
+  const { isActiveDealershipManager } = useAuth()
+  const { dealershipId } = useAdministeredDealership()
   const canWrite = useCanWrite('number_ranges')
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState<NumberRangeRead | null>(null)

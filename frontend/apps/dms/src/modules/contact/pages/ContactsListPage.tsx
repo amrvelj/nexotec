@@ -42,6 +42,7 @@ import { useContactGroups } from '../../../hooks/useContactGroups'
 import { api, ApiError } from '../../../api/client'
 import { useAuth } from '../../../auth/AuthContext'
 import { useCanWrite } from '../../../auth/useCanWrite'
+import { useReadsScreen } from '../../../auth/useReadsScreen'
 import { buildContactRowMenu } from '../components/contactRowMenu'
 import { ContactBlockDialog, type ContactBlockKind } from '../components/contact-detail/ContactBlockDialog'
 import { ContactCreateDialog } from '../components/ContactCreateDialog'
@@ -85,10 +86,10 @@ export function ContactsListPage() {
   const canCreateContract = useCanWrite('sales_contracts')
   useSetBreadcrumb([t('shell.nav.masterData'), t('shell.nav.contacts')])
   const navigate = useNavigate()
-  // KAN-377 (D-A-04): "New offer" / "New contract" only for a Betrieb that
-  // holds the sales module — a workshop's API answers 404 on `/sales/*`.
-  const { entitlements, user } = useAuth()
-  const salesEntitled = entitlements.includes('sales')
+  // KAN-377 (D-A-04), KAN-872: "New offer" / "New contract" only for a user who
+  // reads Verkauf — else the API answers 404 or 403 on `/sales/*`.
+  const { user } = useAuth()
+  const readsSales = useReadsScreen('/sales')
   const { density, setDensity } = useUiPreferencesContext()
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: DEFAULT_SORT })
   const savedViews = useSavedViews(GRID_KEY)
@@ -568,9 +569,9 @@ export function ContactsListPage() {
             // drift between the two surfaces. Link-vehicle and merge are
             // modal-heavy and stay on the detail screen.
             const menu = buildContactRowMenu(t, row, {
-              onNewOffer: salesEntitled && canCreateOffer ? () => void createOfferForContact(row.id) : undefined,
+              onNewOffer: readsSales && canCreateOffer ? () => void createOfferForContact(row.id) : undefined,
               onNewContract:
-                salesEntitled && canCreateContract ? () => void createContractForContact(row.id) : undefined,
+                readsSales && canCreateContract ? () => void createContractForContact(row.id) : undefined,
               onCopyContactNumber: () => void navigator.clipboard.writeText(row.contactNumber),
               onToggleDoNotContact: () => void toggleDoNotContact(row),
               onManageCreditBlock: () => setBlockDialog({ contact: row, kind: 'credit' }),

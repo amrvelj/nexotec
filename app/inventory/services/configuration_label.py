@@ -98,6 +98,19 @@ def follow_updated_configuration(db: Session, *, tenant_id: uuid.UUID, configura
     return True
 
 
+def take_configuration(db: Session, *, item: StockItem) -> None:
+    """The item takes its configuration as it stands now, without waiting for the event or the night:
+    the ordered car reused for a second contract, whose offer may have gone on to another model under
+    the same configuration (KAN-955). Told as the nightly job tells it. One that names nothing in
+    this Betrieb leaves the car as it is. The caller holds the row's lock and commits."""
+
+    if item.configuration_id is None:
+        return
+    current = get_configuration_labels(db, {item.configuration_id: item.tenant_id}).get(item.configuration_id)
+    if current is not None and not _is_current(item, current):
+        _follow(db, item, current, now=utcnow(), first_colour_is_a_change=False)
+
+
 def refresh_configuration_labels(db: Session) -> int:
     """Re-read the label, colour and body of every stock item's configuration;
     returns how many items changed. Walks the items in id order, one commit per batch.

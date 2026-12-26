@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Alert, MultiSelect, SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
+import { Alert, MultiSelect, SimpleGrid, Stack, Text } from '@mantine/core'
 import { CircleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { CounterTextarea, FormDialog } from '@nexotec/ui-kit'
@@ -10,6 +10,7 @@ import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { zurichInstant } from '../plannerTime'
 import type { PlannerOption } from './BookingDialog'
+import { DateField, TimeField } from '../../../shared/DateField'
 
 const NOTE_LENGTH = 200
 
@@ -106,10 +107,10 @@ export function BlockResourceDialog({ opened, day, planningPath, people, workpla
           maxLength={NOTE_LENGTH}
         />
         <SimpleGrid cols={2} spacing="sm">
-          <TextInput type="date" label={`${t('planner.fields.from')} – ${t('planner.fields.date')}`} value={fromDate} onChange={(e) => setFromDate(e.currentTarget.value)} required />
-          <TextInput type="time" label={`${t('planner.fields.from')} – ${t('planner.fields.time')}`} value={fromTime} onChange={(e) => setFromTime(e.currentTarget.value)} required />
-          <TextInput type="date" label={`${t('planner.fields.to')} – ${t('planner.fields.date')}`} value={toDate} onChange={(e) => setToDate(e.currentTarget.value)} required />
-          <TextInput type="time" label={`${t('planner.fields.to')} – ${t('planner.fields.time')}`} value={toTime} onChange={(e) => setToTime(e.currentTarget.value)} required />
+          <DateField label={`${t('planner.fields.from')} – ${t('planner.fields.date')}`} value={fromDate} onChange={setFromDate} required />
+          <TimeField label={`${t('planner.fields.from')} – ${t('planner.fields.time')}`} value={fromTime} onChange={setFromTime} required />
+          <DateField label={`${t('planner.fields.to')} – ${t('planner.fields.date')}`} value={toDate} onChange={setToDate} required />
+          <TimeField label={`${t('planner.fields.to')} – ${t('planner.fields.time')}`} value={toTime} onChange={setToTime} required />
         </SimpleGrid>
         <SimpleGrid cols={2} spacing="sm">
           <MultiSelect label={t('planner.fields.people')} data={people} value={personIds} onChange={setPersonIds} placeholder={personIds.length === 0 ? t('planner.fields.none') : undefined} searchable />

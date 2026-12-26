@@ -20,7 +20,11 @@ const ROWS = DEALS.map(([number, entityType, status, contactLabel, vehicleLabel,
   contractId: entityType === 'contract' ? `c-${i}` : null, contractNumber: entityType === 'contract' ? number : null,
   contactId: `k-${i}`, contactLabel, contactLocality: 'Bern', vehicleLabel, stockItemLabel: `S-00${410 + i}`,
   ownerUserId: ownerLabel ? 'u-1' : null, ownerLabel, grossPrice, margin: '2100.00', documentsCount: i % 3,
-  vehicleChangedAt, contractSignedAt: null, deliveryDate: null, deliveryTime: null, deliveryTentative: false,
+  vehicleChangedAt, contractSignedAt: null,
+  // The signed contract: an agreed handover, its deposit overdue and its papers open.
+  ...(status === 'confirmed'
+    ? { deliveryDate: '2027-01-15', deliveryTime: '09:30', deliveryTentative: true, depositOverdue: true, papersOpen: true }
+    : { deliveryDate: null, deliveryTime: null, deliveryTentative: false, depositOverdue: false, papersOpen: false }),
   version: 1, createdAt: `2026-12-${10 + i}T10:00:00Z`, updatedAt: `2026-12-${18 + i}T10:00:00Z`,
 }))
 
@@ -91,3 +95,35 @@ test('a tab and a heading filter (screenshot)', async ({ page }) => {
   await expect(page.getByRole('row').filter({ hasText: 'O-2026-0141' })).toHaveCount(0)
   await shot(page, 'kan1207-sales-list-type-filter-1600')
 })
+
+// KAN-1376 (H-4), KAN-1378 (H-9): the marks are in the view so that they are seen there — whole, without
+// scrolling, at a 1440 px window with the sidebar open, beside the day, the time and the customer.
+const MARKS = {
+  de: ['Anzahlung überfällig', 'Papiere offen'],
+  fr: ['Acompte en retard', 'Papiers en suspens'],
+  it: ['Acconto scaduto', 'Documenti in sospeso'],
+  en: ['Deposit overdue', 'Papers open'],
+}
+for (const [language, marks] of Object.entries(MARKS)) {
+  test(`«Übergaben»: the marks are seen without scrolling at 1440 px (${language})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await serveDeals(page)
+    await page.route('**/v1/me/preferences/ui', (route) => route.fulfill({ json: { payload: { uiLanguage: language } } }))
+    await page.goto('/sales?view=handovers')
+    const row = page.getByRole('row').filter({ hasText: 'V-2026-0087' })
+    await expect(row).toBeVisible()
+    await expect(page.locator('html')).toHaveAttribute('lang', new RegExp(`^${language}`))
+    // The row's menu stands frozen at the right edge: what is under it or beyond it is not seen.
+    const edge = (await row.getByRole('cell').last().boundingBox())!.x
+    for (const text of ['15.01.2027', '09:30', ...marks, 'Garage Gerber AG']) {
+      const right = await row.getByText(text, { exact: true }).evaluate((element) => {
+        const written = document.createRange()
+        written.selectNodeContents(element)
+        return written.getBoundingClientRect().right
+      })
+      expect(right, text).toBeLessThan(edge)
+    }
+    expect(await cut(page)).toEqual([])
+    await shot(page, `kan1376-handovers-1440-${language}`)
+  })
+}

@@ -4,7 +4,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { installFakeBackend } from '../../../test/fakeBackend'
+import { BETRIEBS_ADMIN_SESSION, installFakeBackend } from '../../../test/fakeBackend'
 import { SalesDocumentsSection } from './SalesDocumentsSection'
 
 // KAN-217 PR-6 — the offer's documents open the kit's send dialog: the
@@ -31,9 +31,13 @@ function installWith(channels: unknown[]) {
   return install({ channels })
 }
 
-function install({ sentStatus = 'sent', channels = [EMAIL, SMS, WHATSAPP] }: { sentStatus?: string; channels?: unknown[] } = {}) {
+function install({ sentStatus = 'sent', channels = [EMAIL, SMS, WHATSAPP], betriebsAdmin = true }: { sentStatus?: string; channels?: unknown[]; betriebsAdmin?: boolean } = {}) {
   let delivered: Record<string, unknown> | null = null
   const backend = installFakeBackend([
+    {
+      ...BETRIEBS_ADMIN_SESSION,
+      handler: (req) => ({ ...(BETRIEBS_ADMIN_SESSION.handler(req) as object), isActiveDealershipManager: betriebsAdmin }),
+    },
     {
       method: 'GET',
       match: /^\/sales\/offers\/o1\/documents$/,
@@ -158,6 +162,43 @@ describe('DocumentSendDialog — the one send dialog on an offer (KAN-217 PR-6)'
     const { user, dialog } = await openDialog()
     await user.click(within(dialog).getByRole('button', { name: i18n.t('salesDocuments.send.submit') }))
     expect(await screen.findByText(i18n.t('salesDocuments.send.failedResult'))).toBeInTheDocument()
+  })
+})
+
+// KAN-1331 — the text named the screens a channel is connected on as plain words (in German
+// «Administration», which the menu calls «Verwaltung»), and sent a manager to «Integrationen» for the
+// Betrieb's mailbox, which is connected under «Mails an Kontakte» (KAN-787).
+describe('DocumentSendDialog — nothing connected names the screens as links (KAN-1331)', () => {
+  const NOTHING = [WHATSAPP]
+  afterEach(async () => {
+    await i18n.changeLanguage('de')
+  })
+
+  it.each([
+    ['de', 'Mein Postfach', 'Verwaltung › Mails an Kontakte', 'Verwaltung › Integrationen'],
+    ['fr', 'Ma boîte', 'Administration › E-mails aux contacts', 'Administration › Intégrations'],
+    ['it', 'La mia casella', 'Amministrazione › E-mail ai contatti', 'Amministrazione › Integrazioni'],
+    ['en', 'My mailbox', 'Administration › Mail to contacts', 'Administration › Integrations'],
+  ])('in %s', async (language, mailbox, businessMailbox, integrations) => {
+    await i18n.changeLanguage(language)
+    install({ channels: NOTHING })
+    const { dialog } = await openDialog()
+
+    expect(await within(dialog).findByRole('link', { name: integrations })).toHaveAttribute('href', '/administration/integrations')
+    expect(within(dialog).getByRole('link', { name: mailbox })).toHaveAttribute('href', '/account/mailbox')
+    expect(within(dialog).getByRole('link', { name: businessMailbox })).toHaveAttribute('href', '/administration/mail')
+    expect(dialog).not.toHaveTextContent(/<\/?(mailbox|businessMailbox|integrations)>/)
+  })
+
+  it('a seller without the Verwaltung reads the same words, only their own mailbox linked', async () => {
+    install({ channels: NOTHING, betriebsAdmin: false })
+    const { dialog } = await openDialog()
+
+    expect(within(dialog).getByRole('link', { name: 'Mein Postfach' })).toBeInTheDocument()
+    expect(within(dialog).queryByRole('link', { name: 'Verwaltung › Mails an Kontakte' })).toBeNull()
+    expect(within(dialog).queryByRole('link', { name: 'Verwaltung › Integrationen' })).toBeNull()
+    expect(dialog).toHaveTextContent('unter Verwaltung › Mails an Kontakte und')
+    expect(dialog).toHaveTextContent('unter Verwaltung › Integrationen.')
   })
 })
 

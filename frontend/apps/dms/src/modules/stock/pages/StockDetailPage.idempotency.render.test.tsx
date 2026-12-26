@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
@@ -9,6 +9,7 @@ import { installFakeBackend, status } from '../../../test/fakeBackend'
 import type { StockItemRead } from '../../../api/types'
 import { StockDetailPage } from './StockDetailPage'
 import { pickSupplier, supplierSearchRoute, fillTakeOver } from '../../../test/purchaseSupplier'
+import { enterDate } from '../../../test/enterDate'
 
 // KAN-266 — the stock detail page's POSTs (the purchase, a Wagenbuch cost)
 // carry one Idempotency-Key per submission, and a successful write retires
@@ -108,7 +109,7 @@ describe('StockDetailPage — one Idempotency-Key per submission (KAN-266)', () 
     await pickSupplier()
     fillTakeOver()
     await user.type(field('purchasePrice'), '18500')
-    fireEvent.change(field('purchaseDate'), { target: { value: '2026-09-01' } })
+    enterDate(field('purchaseDate'), '2026-09-01')
     await user.click(within(purchase).getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') }))
     await waitFor(() => expect(backend.callsTo(/\/purchase$/, 'POST')).toHaveLength(1))
 
@@ -132,7 +133,7 @@ describe('StockDetailPage — one Idempotency-Key per submission (KAN-266)', () 
     await pickSupplier()
     fillTakeOver()
     await user.type(field('purchasePrice'), '18500')
-    fireEvent.change(field('purchaseDate'), { target: { value: '2026-09-01' } })
+    enterDate(field('purchaseDate'), '2026-09-01')
     const submit = within(purchase).getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') })
     await user.click(submit)
 

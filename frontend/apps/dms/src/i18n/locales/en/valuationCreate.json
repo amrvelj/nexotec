@@ -23,8 +23,9 @@
   "deductionLabel": "Label",
   "deductionAmount": "Amount",
   "addDeduction": "Add",
+  "afterDeductions": "Value after deductions",
   "finalOffer": "Trade-in offer",
-  "finalOfferHint": "May differ from the net value — that's the negotiation.",
+  "finalOfferHint": "May differ from the value after deductions — that's the negotiation.",
   "note": "Note",
   "noProviderCapability": "auto-i-dat valuation is not available for this business — enter the trade-in value manually below.",
   "configurator": {

@@ -91,7 +91,7 @@ describe('RecordCostDialog — the default date is the local day (KAN-358)', () 
       vi.setSystemTime(new Date('2026-10-14T22:30:00Z'))
       renderWithProviders(<RecordCostDialog opened onClose={() => {}} onSubmit={async () => {}} />)
       const field = screen.getByLabelText(i18n.t('stockDetail.wagenbuch.fields.occurredAt'), { exact: false }) as HTMLInputElement
-      expect(field.value).toBe('2026-10-15')
+      expect(field.value).toBe('15.10.2026')
     } finally {
       vi.useRealTimers()
       if (tz === undefined) delete process.env.TZ

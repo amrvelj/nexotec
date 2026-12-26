@@ -51,7 +51,7 @@ afterEach(() => window.localStorage.clear())
 describe('Standorte on the toolbar line (KAN-1207)', () => {
   it('one tab «Alle» with the Standorte the Betrieb has, current; no search box; the old «Spalten» button is gone', async () => {
     serve()
-    renderWithProviders(<LocationsListPage />, { route: '/administration/locations' })
+    renderWithProviders(<LocationsListPage />, { route: '/administration/business/locations' })
     await screen.findByText('Aarau')
 
     await waitFor(() => expect(all()).toHaveAttribute('aria-label', t('common.gridToolbar.viewWithCount', { label: t('locations.views.all'), shown: '2' })))
@@ -64,7 +64,7 @@ describe('Standorte on the toolbar line (KAN-1207)', () => {
   it('the «Status» heading filters in the browser and the URL keeps it; «Alle» still counts every Standort and clears it', async () => {
     const user = userEvent.setup()
     serve()
-    renderWithProviders(<LocationsListPage />, { route: '/administration/locations' })
+    renderWithProviders(<LocationsListPage />, { route: '/administration/business/locations' })
     await screen.findByText('Bern')
 
     await user.click(screen.getByRole('button', { name: t('common.gridFilter.headingOpen', { column: t('locations.columns.status') }) }))
@@ -89,7 +89,7 @@ describe('Standorte on the toolbar line (KAN-1207)', () => {
     const user = userEvent.setup()
     serve()
     const filters = JSON.stringify([{ id: 'p', fieldId: 'name', type: 'text', condition: 'contains', value: 'Aar' }])
-    renderWithProviders(<LocationsListPage />, { route: `/administration/locations?filters=${encodeURIComponent(filters)}` })
+    renderWithProviders(<LocationsListPage />, { route: `/administration/business/locations?filters=${encodeURIComponent(filters)}` })
     await screen.findByText('Aarau')
     expect(screen.queryByText('Bern')).toBeNull()
 
@@ -102,7 +102,7 @@ describe('Standorte on the toolbar line (KAN-1207)', () => {
   it('«Ansicht» shows a hidden column', async () => {
     const user = userEvent.setup()
     serve()
-    renderWithProviders(<LocationsListPage />, { route: '/administration/locations' })
+    renderWithProviders(<LocationsListPage />, { route: '/administration/business/locations' })
     await screen.findByText('Aarau')
     const email = t('locations.columns.email')
     expect(heading(email)).toBeNull()
@@ -116,7 +116,7 @@ describe('Standorte on the toolbar line (KAN-1207)', () => {
   it('refresh reads the Standorte and their holiday calendars again', async () => {
     const user = userEvent.setup()
     const backend = serve()
-    renderWithProviders(<LocationsListPage />, { route: '/administration/locations' })
+    renderWithProviders(<LocationsListPage />, { route: '/administration/business/locations' })
     await screen.findByText('Aarau')
     const reads = () => backend.callsTo(LOCATIONS, 'GET').length
     const calendarReads = () => backend.callsTo(/^\/holiday-calendars$/, 'GET').length

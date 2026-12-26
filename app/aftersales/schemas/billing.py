@@ -192,8 +192,8 @@ class BillingTakeBack(CamelModel):
 
 
 class BillingRead(CamelModel):
-    """D11 and the tab «Verrechnung»: the review (every stop, every warning), the time to bill
-    per position by time, the customer's total, the terms, the cost ceiling — and the package
+    """D11 on the page «Abschluss» (KAN-1266): the review (every stop, every warning), the time to
+    bill per position by time, the customer's total, the terms, the cost ceiling — and the package
     once the order is ready for billing. `version` is the order's (If-Match)."""
 
     order_id: uuid.UUID
@@ -206,6 +206,9 @@ class BillingRead(CamelModel):
     totals: BillingTotalsRead | None
     cost_ceiling: Decimal | None
     payment_terms: PaymentTermsRead
+    # KAN-1266: where an invoice to the recipient goes today, the address the next package would
+    # keep; none: no usable one (the review warns). A package made keeps its own.
+    invoice_recipient_address: BillingAddressRead | None = None
     package: BillingPackageRead | None
     # KAN-964: every version of the package, oldest first; earlier ones stay visible.
     package_versions: list[BillingPackageVersionRead]

@@ -296,7 +296,7 @@ def test_check_24_the_mileage_of_the_reception_is_on_the_cars_record(client, db_
 
 def test_the_list_reads_the_workshop_status_from_its_projection(client, db_session, betrieb):
     order = _order(client, db_session, betrieb)
-    assert order["workshopStatus"] == "planned"
+    assert order["workshopStatus"] == "not_planned"  # nothing is booked for it (KAN-950)
     _arrive(client, betrieb, order)
 
     items = client.get("/v1/service-orders", headers=headers(betrieb)).json()["items"]
@@ -307,7 +307,7 @@ def test_the_list_reads_the_workshop_status_from_its_projection(client, db_sessi
 
 def test_the_list_sorts_and_filters_by_the_workshop_status(client, db_session, betrieb):
     here = _order(client, db_session, betrieb)
-    planned = _order(client, db_session, betrieb)
+    waiting = _order(client, db_session, betrieb)
     _arrive(client, betrieb, here)
 
     def listed(**params) -> list[str]:
@@ -316,10 +316,10 @@ def test_the_list_sorts_and_filters_by_the_workshop_status(client, db_session, b
         return [item["id"] for item in response.json()["items"]]
 
     assert listed(filter="workshopStatus:is:car_here") == [here["id"]]
-    assert listed(filter="workshopStatus:is:planned") == [planned["id"]]
-    # Codes sort as stored: «car_here» before «planned».
-    assert listed(sort="workshopStatus:asc") == [here["id"], planned["id"]]
-    assert listed(sort="workshopStatus:desc") == [planned["id"], here["id"]]
+    assert listed(filter="workshopStatus:is:not_planned") == [waiting["id"]]
+    # Codes sort as stored: «car_here» before «not_planned».
+    assert listed(sort="workshopStatus:asc") == [here["id"], waiting["id"]]
+    assert listed(sort="workshopStatus:desc") == [waiting["id"], here["id"]]
 
 
 def _inputs(**overrides) -> StatusInputs:
@@ -331,7 +331,7 @@ def _inputs(**overrides) -> StatusInputs:
 @pytest.mark.parametrize(
     ("overrides", "status"),
     [
-        ({"car_here": False}, WorkshopStatus.PLANNED),
+        # Before the car came the bookings decide: `test_kan950_not_planned.py`.
         ({"car_here": False, "car_left": True}, WorkshopStatus.HANDED_OVER),
         ({}, WorkshopStatus.CAR_HERE),
         ({"labour_count": 0}, WorkshopStatus.CAR_HERE),
@@ -345,7 +345,8 @@ def _inputs(**overrides) -> StatusInputs:
     ],
 )
 def test_the_workshop_status_is_worked_out_from_its_inputs(overrides, status):
-    assert work_out(_inputs(**overrides)) is status
+    # From the arrival on the bookings say nothing (KAN-950): the same answer with and without one.
+    assert {work_out(_inputs(**overrides), planned=planned) for planned in (True, False)} == {status}
 
 
 def test_no_write_path_sets_the_workshop_status():

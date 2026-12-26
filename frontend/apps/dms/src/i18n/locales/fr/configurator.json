@@ -82,6 +82,11 @@
     "energyLabelPdf": "Étiquette énergie (PDF)",
     "energyLabelPdfGearbox": "Étiquette énergie {{gearbox}} : {{category}} (PDF)"
   },
+  "unmapped": {
+    "withCode": "Inconnu (code {{code}})",
+    "withoutCode": "Inconnu",
+    "hint": "Transmis par le fournisseur, sera attribué par Nexotec"
+  },
   "options": {
     "noCatalogueVariant": "Les options catalogue ne sont pas disponibles pour une configuration manuelle.",
     "empty": "Cette variante n'a aucune option dans le miroir du catalogue.",
@@ -207,6 +212,11 @@
       "stammnummer": "Numéro matricule",
       "typenschein": "Réception par type",
       "werkscode": "Code usine"
+    },
+    "plateLookups": {
+      "title": "Dernières plaques recherchées",
+      "showAll": "Tout afficher",
+      "allFailed": "Les autres recherches n'ont pas pu être chargées."
     },
     "existingVehicle": {
       "title": "Véhicule déjà connu — {{number}}",

@@ -84,7 +84,7 @@ def test_editing_writes_no_version_and_a_version_keeps_what_it_said(client, db_s
 @pytest.mark.usefixtures("app_sessions_on_the_test_engine")
 def test_a_contract_has_a_version_per_generation_and_its_final_one_at_signing(client, db_session):
     token = _sales_token(client)
-    contract = _contract_from(client, token, _leasing_offer(client, token))
+    contract = _contract_from(client, token, _leasing_offer(client, token))  # its document comes with it (KAN-955)
     _generate(client, _bearer(token), "contracts", contract["id"])
     current = client.get(f"/v1/sales/contracts/{contract['id']}", headers=_bearer(token)).json()
 
@@ -95,7 +95,7 @@ def test_a_contract_has_a_version_per_generation_and_its_final_one_at_signing(cl
     assert confirmed.status_code == 200, confirmed.text
 
     versions = _versions(client, _bearer(token), "contracts", contract["id"])
-    assert [(v["versionNumber"], v["kind"]) for v in versions] == [(2, "confirmed"), (1, "generated")]
+    assert [(v["versionNumber"], v["kind"]) for v in versions] == [(3, "confirmed"), (2, "generated"), (1, "generated")]
     assert versions[0]["documentId"] is None
     assert versions[0]["pricing"]["grossPrice"] == "52000.00"
     assert versions[0]["pricing"]["leasingTermMonths"] == 48

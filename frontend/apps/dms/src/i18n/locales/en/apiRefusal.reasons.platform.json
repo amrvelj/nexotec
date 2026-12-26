@@ -33,7 +33,7 @@
   "logo_png_damaged": "The PNG file is damaged and cannot be read.",
   "logo_svg_invalid": "The SVG file is not a well-formed SVG document.",
   "logo_svg_entities": "The SVG declares XML entities, which can be used to attack the systems that read it. Export the logo again without a DTD.",
-  "standard_text_placeholder_unresolved": "A standard text contains a placeholder that has no value here ({{placeholders}}). Add the information or adapt the text under Administration › Standard texts.",
+  "standard_text_placeholder_unresolved": "A standard text contains a placeholder that has no value here ({{placeholders}}). Add the information or adapt the text under Administration › Business › Standard texts.",
   "standard_text_placeholder_invalid": "The text uses placeholders that are not allowed here ({{placeholders}}).",
   "standard_text_always_on": "This position is on every purchase contract. Its texts must be active. Set the text to “Active” and save again.",
   "standard_text_exists": "This text already exists in this language. Edit the existing one.",

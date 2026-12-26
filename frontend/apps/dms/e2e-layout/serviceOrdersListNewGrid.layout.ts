@@ -6,12 +6,12 @@ import { serveStaffSession, test } from './fixtures'
 // queues as one line of tabs with counts (the columns are the render test's). `KAN1207_SHOTS=<dir>` also
 // writes the ticket's screenshots (exit criterion: a screenshot of each list).
 
-const ORDERS: [string, string, string, string, string, string][] = [
-  ['WA-2026-0412', 'accepted', 'Mercedes-Benz GLC · W1KBMRB80MN6DTN3X', 'Reto Wyss', 'planned', 'Aarau'],
+const ORDERS: [string, string, string, string, string | null, string][] = [
+  ['WA-2026-0412', 'accepted', 'Mercedes-Benz GLC · W1KBMRB80MN6DTN3X', 'Reto Wyss', 'not_planned', 'Aarau'],
   ['WA-2026-0411', 'accepted', 'VW Golf · WVWZZZ1KZBW000111', 'Laura Muster', 'in_work', 'Aarau'],
   ['WA-2026-0409', 'draft', 'Skoda Octavia · TMBJJ7NE5L0000222', 'Garage Gerber AG', 'car_here', 'Baden'],
   ['WA-2026-0408', 'ready_for_billing', 'Audi A3 · WAUZZZ8V5KA000333', 'Marco Bernasconi', 'work_done', 'Aarau'],
-  ['WA-2026-0405', 'cancelled', 'Toyota Yaris · VNKKG3D3X0A000444', 'Sophie Favre', 'planned', 'Baden'],
+  ['WA-2026-0405', 'cancelled', 'Toyota Yaris · VNKKG3D3X0A000444', 'Sophie Favre', null, 'Baden'],
 ]
 
 const ROWS = ORDERS.map(([orderNumber, state, vehicleLabel, contactLabel, workshopStatus, locationLabel], i) =>

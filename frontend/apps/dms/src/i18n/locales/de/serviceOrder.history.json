@@ -45,6 +45,7 @@
     "service_stay_payment_corrected": "Zahlung korrigiert",
     "service_order_car_left": "Fahrzeug gegangen (festgehalten)",
     "service_order_vin_entered": "VIN eingetragen",
+    "service_order_vin_corrected": "VIN korrigiert",
     "service_order_left_stay": "Vom Aufenthalt gelöst",
     "service_order_addition_opened": "Ergänzung eröffnet",
     "service_order_change_asked": "Änderung als Ergänzung gefragt",
@@ -56,6 +57,7 @@
     "invoiceRecipientLabel": "Rechnung an",
     "driverLabel": "Fahrer",
     "vehicleLabel": "Fahrzeug",
+    "vehicleVin": "VIN",
     "state": "Auftragsstatus",
     "name": "Bezeichnung",
     "answerState": "Antwort",
@@ -82,6 +84,8 @@
   },
   "vin": {
     "enteredOn": "VIN auf Auftrag {{order}} eingetragen",
-    "toldApart": "Ein anderes Fahrzeug als auf Auftrag {{order}}, dort wurde die VIN eingetragen"
+    "toldApart": "Ein anderes Fahrzeug als auf Auftrag {{order}}, dort wurde die VIN eingetragen",
+    "correctedOn": "VIN auf Auftrag {{order}} korrigiert",
+    "toldApartOnCorrection": "Ein anderes Fahrzeug als auf Auftrag {{order}}, dort wurde die VIN korrigiert"
   }
 }

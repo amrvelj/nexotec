@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Button, Group, Loader, Modal, Stack, Table, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../../api/client'
-import { formatCurrencyChf, formatDateTime, formatNumber } from '../../../utils/format'
+import { formatCurrencyChf, formatDateOnly, formatDateTime, formatNumber } from '../../../utils/format'
 import { useSalesDocuments } from './useSalesDocuments'
 import type { SalesContractTermRead, SalesDocumentOwnerType, SalesVersionPage, SalesVersionRead } from '../../../api/types'
 
@@ -25,6 +25,9 @@ export interface SalesVersionCurrent {
   leasingDownPayment?: string | null
   leasingTermMonths?: number | null
   leasingKmPerYear?: number | null
+  /** A contract's own, never an offer's (KAN-1376). */
+  depositAmount?: string | null
+  depositDueDate?: string | null
 }
 
 export interface SalesVersionsSectionProps {
@@ -44,6 +47,7 @@ const count = (value: unknown) => (value == null || value === '' ? '—' : forma
 /** A discount as it was entered: a percentage, or an amount in CHF. */
 const discount = (type: unknown, value: unknown) =>
   value == null || value === '' ? '—' : type === 'percent' ? `${formatNumber(Number(value))} %` : money(value)
+const day = (value: unknown) => (value == null || value === '' ? '—' : formatDateOnly(String(value)))
 const text = (value: unknown) => (value == null || value === '' ? '—' : String(value))
 
 /** The vehicle as a version recorded it: the snapshot's label, else its make and model. */
@@ -61,8 +65,9 @@ function snapshotVehicle(snapshot: Record<string, unknown> | null | undefined): 
  * price incl. VAT (ADR-057: one gross price). «Vergleichen mit aktuell» opens a version
  * read-only beside the offer or contract as it is now; a figure that differs is marked.
  * Every version is the server's, never worked out here. A version says which document of the list
- * beside it it is — the two are numbered apart, since a signing takes a version and prints
- * nothing — and the signed one that it has none of its own (KAN-1330).
+ * beside it it is — the two are numbered apart, since a signing takes a version of its own, after
+ * the one of the document it may have written (KAN-955) — and the signed one that it has none of
+ * its own (KAN-1330).
  */
 export function SalesVersionsSection({ ownerType, ownerId, current, currentTerms }: SalesVersionsSectionProps) {
   const { t } = useTranslation()
@@ -113,6 +118,12 @@ export function SalesVersionsSection({ ownerType, ownerId, current, currentTerms
       { key: 'leasingDownPayment', label: t('salesDocuments.versions.fields.leasingDownPayment'), then: money(pricing.leasingDownPayment), now: money(current.leasingDownPayment) },
       { key: 'leasingTermMonths', label: t('salesDocuments.versions.fields.leasingTermMonths'), then: count(pricing.leasingTermMonths), now: count(current.leasingTermMonths) },
       { key: 'leasingKmPerYear', label: t('salesDocuments.versions.fields.leasingKmPerYear'), then: count(pricing.leasingKmPerYear), now: count(current.leasingKmPerYear) },
+      ...(ownerType === 'contract'
+        ? [
+            { key: 'depositAmount', label: t('salesDocuments.versions.fields.depositAmount'), then: money(pricing.depositAmount), now: money(current.depositAmount) },
+            { key: 'depositDueDate', label: t('salesDocuments.versions.fields.depositDueDate'), then: day(pricing.depositDueDate), now: day(current.depositDueDate) },
+          ]
+        : []),
       ...(currentTerms ? termRows : []),
     ]
   }

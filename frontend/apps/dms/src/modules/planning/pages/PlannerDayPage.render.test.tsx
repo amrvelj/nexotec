@@ -330,7 +330,7 @@ describe('PlannerDayPage (KAN-809)', () => {
     const fromTime = within(dialog).getByLabelText(new RegExp(`${i18n.t('planner.fields.from')} – ${i18n.t('planner.fields.time')}`))
     expect(toTime).toHaveValue('08:30')
     await user.clear(fromTime)
-    await user.type(fromTime, '09:00')
+    await user.type(fromTime, '09:00{Enter}')
     // KAN-846: the shown end follows the start by the slot's length — never an end before the start.
     expect(toTime).toHaveValue('09:30')
     await user.click(within(dialog).getByRole('button', { name: i18n.t('planner.booking.save') }))

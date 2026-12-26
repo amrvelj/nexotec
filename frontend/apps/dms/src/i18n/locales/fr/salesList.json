@@ -22,7 +22,11 @@
     "createdAt": "Créé",
     "deliveryDate": "Remise le",
     "deliveryTime": "Heure de remise",
-    "deliveryTentative": "Remise provisoire"
+    "deliveryTentative": "Remise provisoire",
+    "depositAmount": "Acompte",
+    "depositDueDate": "Acompte payable jusqu'au",
+    "depositOverdue": "Acompte en retard",
+    "papersOpen": "Papiers en suspens"
   },
   "views": {
     "all": "Tous",

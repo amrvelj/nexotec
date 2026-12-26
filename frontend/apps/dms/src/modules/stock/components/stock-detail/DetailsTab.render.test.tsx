@@ -1,15 +1,22 @@
 // @vitest-environment jsdom
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MantineProvider } from '@mantine/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { AuthProvider } from '../../../../auth/AuthContext'
 import { testTheme } from '../../../../test/testTheme'
 import i18n from '../../../../i18n'
+import { installFakeBackend } from '../../../../test/fakeBackend'
 import { TranslatedOverlayProvider } from '../../../../test/TranslatedOverlayProvider'
 import { MemoryRouter } from 'react-router-dom'
 import { DetailsTab } from './DetailsTab'
 import type { StockItemRead } from '../../../../api/types'
+
+// KAN-872: the tab asks the session whether the trade-in's valuation may be read.
+beforeEach(() => {
+  installFakeBackend([])
+})
 
 // KAN-160: the commercial card's inline-edit fields show the Swiss-formatted
 // value (`12'500`, `CHF 42'500.00`) — the same figure the spec grid above
@@ -41,9 +48,11 @@ describe('DetailsTab commercial card', () => {
     render(
       <MantineProvider theme={testTheme} env="test">
         <QueryClientProvider client={new QueryClient()}>
-          <TranslatedOverlayProvider>
-            <DetailsTab item={ITEM} locale="fr-CH" onSaveField={vi.fn()} onReload={vi.fn()} />
-          </TranslatedOverlayProvider>
+          <AuthProvider>
+            <TranslatedOverlayProvider>
+              <DetailsTab item={ITEM} locale="fr-CH" onSaveField={vi.fn()} onReload={vi.fn()} />
+            </TranslatedOverlayProvider>
+          </AuthProvider>
         </QueryClientProvider>
       </MantineProvider>,
     )
@@ -77,14 +86,16 @@ describe('DetailsTab — date-only fields keep their day west of Greenwich (KAN-
     render(
       <MantineProvider theme={testTheme} env="test">
         <QueryClientProvider client={new QueryClient()}>
-          <TranslatedOverlayProvider>
-            <DetailsTab
-              item={{ ...ITEM, firstRegistrationDate: '2021-04-01', purchaseDate: '2026-09-15', purchasePrice: '20000.00' }}
-              locale="de-CH"
-              onSaveField={vi.fn()}
-              onReload={vi.fn()}
-            />
-          </TranslatedOverlayProvider>
+          <AuthProvider>
+            <TranslatedOverlayProvider>
+              <DetailsTab
+                item={{ ...ITEM, firstRegistrationDate: '2021-04-01', purchaseDate: '2026-09-15', purchasePrice: '20000.00' }}
+                locale="de-CH"
+                onSaveField={vi.fn()}
+                onReload={vi.fn()}
+              />
+            </TranslatedOverlayProvider>
+          </AuthProvider>
         </QueryClientProvider>
       </MantineProvider>,
     )
@@ -106,9 +117,11 @@ describe('DetailsTab — the headline before a selling price is built (KAN-359)'
     return render(
       <MantineProvider theme={testTheme} env="test">
         <QueryClientProvider client={new QueryClient()}>
-          <TranslatedOverlayProvider>
-            <DetailsTab item={item} locale="fr-CH" onSaveField={vi.fn()} onReload={vi.fn()} />
-          </TranslatedOverlayProvider>
+          <AuthProvider>
+            <TranslatedOverlayProvider>
+              <DetailsTab item={item} locale="fr-CH" onSaveField={vi.fn()} onReload={vi.fn()} />
+            </TranslatedOverlayProvider>
+          </AuthProvider>
         </QueryClientProvider>
       </MantineProvider>,
     )
@@ -146,9 +159,11 @@ describe('DetailsTab — the identifier is named for what it is (KAN-535)', () =
     render(
       <MantineProvider theme={testTheme} env="test">
         <QueryClientProvider client={new QueryClient()}>
-          <TranslatedOverlayProvider>
-            <DetailsTab item={{ ...ITEM, vin }} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />
-          </TranslatedOverlayProvider>
+          <AuthProvider>
+            <TranslatedOverlayProvider>
+              <DetailsTab item={{ ...ITEM, vin }} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />
+            </TranslatedOverlayProvider>
+          </AuthProvider>
         </QueryClientProvider>
       </MantineProvider>,
     )
@@ -174,14 +189,16 @@ describe('DetailsTab — the supplier on the purchase card (KAN-465)', () => {
       <MantineProvider theme={testTheme} env="test">
         <QueryClientProvider client={new QueryClient()}>
           <MemoryRouter>
-            <TranslatedOverlayProvider>
-              <DetailsTab
-                item={{ ...ITEM, purchaseDate: '2026-11-20', purchasePrice: '21500.00', ...item }}
-                locale="de-CH"
-                onSaveField={vi.fn()}
-                onReload={vi.fn()}
-              />
-            </TranslatedOverlayProvider>
+            <AuthProvider>
+              <TranslatedOverlayProvider>
+                <DetailsTab
+                  item={{ ...ITEM, purchaseDate: '2026-11-20', purchasePrice: '21500.00', ...item }}
+                  locale="de-CH"
+                  onSaveField={vi.fn()}
+                  onReload={vi.fn()}
+                />
+              </TranslatedOverlayProvider>
+            </AuthProvider>
           </MemoryRouter>
         </QueryClientProvider>
       </MantineProvider>,

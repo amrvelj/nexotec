@@ -58,7 +58,7 @@ describe('CopyConfigurationSection (KAN-220)', () => {
       },
     ])
     const user = userEvent.setup()
-    renderWithProviders(<CopyConfigurationSection dealershipId="dealership-1" />, { route: '/administration/business' })
+    renderWithProviders(<CopyConfigurationSection dealershipId="dealership-1" />, { route: '/administration/business/company' })
 
     const section = within(await screen.findByRole('region', { name: 'Konfiguration übernehmen von …' }))
     const preview = section.getByRole('button', { name: 'Vorschau anzeigen' })
@@ -110,7 +110,7 @@ describe('CopyConfigurationSection (KAN-220)', () => {
       },
     ])
     const user = userEvent.setup()
-    renderWithProviders(<CopyConfigurationSection dealershipId="dealership-1" />, { route: '/administration/business' })
+    renderWithProviders(<CopyConfigurationSection dealershipId="dealership-1" />, { route: '/administration/business/company' })
     const section = within(await screen.findByRole('region', { name: 'Konfiguration übernehmen von …' }))
     await user.click(section.getByRole('textbox', { name: 'Betrieb, aus dem übernommen wird' }))
     await user.click(await screen.findByRole('option', { name: 'Garage Quelle AG' }))
@@ -148,7 +148,7 @@ describe('CopyConfigurationSection (KAN-220)', () => {
       },
     ])
     const user = userEvent.setup()
-    renderWithProviders(<CopyConfigurationSection dealershipId="dealership-1" />, { route: '/administration/business' })
+    renderWithProviders(<CopyConfigurationSection dealershipId="dealership-1" />, { route: '/administration/business/company' })
 
     const section = within(await screen.findByRole('region', { name: 'Konfiguration übernehmen von …' }))
     expect(section.getByRole('checkbox', { name: (n) => n.startsWith('Einstellungen') })).toBeChecked()
@@ -175,7 +175,7 @@ describe('CopyConfigurationSection (KAN-220)', () => {
         <h1>Betrieb</h1>
         <CopyConfigurationSection dealershipId="dealership-1" />
       </>,
-      { route: '/administration/business' },
+      { route: '/administration/business/company' },
     )
     expect(await screen.findByRole('heading', { name: 'Betrieb' })).toBeInTheDocument()
     await waitFor(() => expect(backend.callsTo(/\/auth\/me$/, 'GET').length).toBeGreaterThan(0))
@@ -188,14 +188,14 @@ describe('CopyConfigurationSection (KAN-220)', () => {
       ME(true),
       { method: 'GET', match: /\/copy-configuration\/sources$/, handler: () => ({ items: [] }) },
     ])
-    renderWithProviders(<CopyConfigurationSection dealershipId="dealership-1" />, { route: '/administration/business' })
+    renderWithProviders(<CopyConfigurationSection dealershipId="dealership-1" />, { route: '/administration/business/company' })
     await waitFor(() => expect(backend.callsTo(/\/copy-configuration\/sources$/, 'GET')).toHaveLength(1))
     expect(screen.queryByRole('region', { name: 'Konfiguration übernehmen von …' })).toBeNull()
   })
 
   it('offers the service catalogue only where the Betrieb holds Aftersales (KAN-818)', async () => {
     installFakeBackend([ME(true, ALL_ENTITLEMENTS.filter((module) => module !== 'aftersales')), SOURCES])
-    renderWithProviders(<CopyConfigurationSection dealershipId="dealership-1" />, { route: '/administration/business' })
+    renderWithProviders(<CopyConfigurationSection dealershipId="dealership-1" />, { route: '/administration/business/company' })
     const section = within(await screen.findByRole('region', { name: 'Konfiguration übernehmen von …' }))
     expect(section.getByRole('checkbox', { name: (name) => name.startsWith('Einstellungen') })).toBeInTheDocument()
     expect(section.queryByRole('checkbox', { name: (name) => name.startsWith('Servicekatalog') })).toBeNull()

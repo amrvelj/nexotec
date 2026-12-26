@@ -805,6 +805,7 @@ function CollapsibleGroupIcon({ group, first, current, activeHref, soonLabel, Li
               <Menu.Item
                 key={item.href}
                 leftSection={<ItemIcon size={16} />}
+                aria-label={item.accessibleName}
                 aria-current={active ? "page" : undefined}
                 renderRoot={(props) => <Link to={item.href} {...props} />}
                 style={active ? { backgroundColor: purple[0], color: purple[7], fontWeight: 600 } : undefined}
@@ -885,8 +886,9 @@ function NavItem({
   );
 
   // KAN-946: collapsed, the entry shows its icon only (the tooltip is a
-  // pointer's aid); its label is the link's accessible name.
-  const name = collapsed ? item.label : undefined;
+  // pointer's aid); its label is the link's accessible name — unless the app
+  // gave it a fuller one, which it then has wide and collapsed (KAN-910).
+  const name = item.accessibleName ?? (collapsed ? item.label : undefined);
   const inner = isSoon ? (
     <div role={name ? "link" : undefined} aria-disabled="true" aria-label={name}>{content}</div>
   ) : (

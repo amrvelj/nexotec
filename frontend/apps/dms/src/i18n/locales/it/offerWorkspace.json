@@ -54,6 +54,7 @@
     "discountPercent": "Percentuale",
     "discountAmount": "Importo",
     "discountValue": "Valore dello sconto",
+    "discount": "Sconto",
     "grossPrice": "Prezzo di vendita",
     "internalOnly": "SOLO INTERNO — NON SUL DOCUMENTO",
     "costBasis": "Prezzo di costo",
@@ -64,6 +65,8 @@
   "tradeIn": {
     "value": "Offerta di permuta",
     "fromExistingValuation": "Ripreso da una valutazione esistente",
+    "offerNotTaken": "La sua offerta di permuta di {{typed}} non è stata ripresa: per questo veicolo vale la valutazione di {{valued}}.",
+    "unsaved": "Il veicolo in permuta non è ancora salvato: salvi o annulli.",
     "valuationOtherContact": "La valutazione è intestata a {{name}} e resta tale, p. es. il veicolo della partner.",
     "contactNotTaken": "Non è stato possibile riprendere il contatto della valutazione come contatto dell’offerta. Scelga il contatto.",
     "vinLabel": "VIN",
@@ -71,9 +74,14 @@
     "vinOrChassisNeedsConfiguration": "VIN non valido. Se il veicolo ha un numero di telaio invece del VIN (prima immatricolazione prima del 1981), lo registri tramite «Identifica e valuta».",
     "labelLabel": "Descrizione del veicolo",
     "add": "Aggiungi veicolo permuta",
+    "change": "Modifica veicolo in permuta",
+    "remove": "Rimuovi veicolo in permuta",
+    "removeQuestion": "Rimuovere {{vehicle}} come veicolo in permuta? L’offerta di permuta non sarà più dedotta.",
+    "removeKeepsValuation": "La valutazione resta conservata.",
     "valueWithConfigurator": "Identifica e valuta",
     "attachError": "Non è stato possibile riprendere la valutazione.",
     "saveError": "Non è stato possibile salvare il veicolo in permuta.",
+    "removeError": "Non è stato possibile rimuovere il veicolo in permuta.",
     "contactMerged": "Il contatto è stato unito a un altro contatto. Scelga il contatto a cui è stato unito, poi registri di nuovo il veicolo in permuta.",
     "contactMergedInto": "Il contatto è stato unito a {{name}} ({{contactNumber}}). Scelga {{name}} come contatto, poi registri di nuovo il veicolo in permuta.",
     "missing": {
@@ -100,13 +108,13 @@
   },
   "generate": {
     "title": "Genera offerta",
-    "buildHint": "Genera un’anteprima del documento nella lingua di corrispondenza del contatto.",
-    "build": "Genera documento",
+    "building": "Il documento viene generato nella lingua di corrispondenza del contatto…",
     "buildError": "Impossibile generare il documento.",
     "previewTitle": "Offerta {{number}}",
     "regenerate": "Rigenera",
     "confirm": "Conferma",
-    "finalizeError": "Impossibile confermare l’offerta."
+    "finalizeError": "Impossibile confermare l’offerta.",
+    "changedMeanwhile": "L’offerta è stata modificata nel frattempo. Rigeneri il documento e lo verifichi prima di confermare."
   },
   "lineItems": {
     "factoryOptionsTitle": "Optional di fabbrica",

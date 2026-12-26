@@ -53,7 +53,7 @@ export function ReceptionTab({
       <Paper withBorder radius="md" p="md">
         <Stack gap="sm" align="flex-start">
           <Text size="sm" c="dimmed">
-            {t('serviceOrder.reception.notHere')}
+            {t(order.state === 'cancelled' ? 'serviceOrder.reception.notReceived' : 'serviceOrder.reception.notHere')}
           </Text>
           {onArrive && (
             <Button variant="default" leftSection={<Car size={16} />} onClick={onArrive}>

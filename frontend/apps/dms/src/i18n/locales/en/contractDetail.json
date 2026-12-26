@@ -8,6 +8,7 @@
       "title": "Contract not confirmed",
       "missingVehicle": "This contract has no vehicle yet. Add one before the contract can be confirmed.",
       "missingPrice": "This contract has no price yet. Add one before the contract can be confirmed.",
+      "vehicleNeedsModel": "On confirmation the ordered car enters stock. Its configuration needs at least brand and model for that; please complete it there.",
       "staleVersion": "This contract changed since the page was loaded. It has been reloaded — review it and try again.",
       "generic": "The contract could not be confirmed.",
       "vehicleLeftStock": "This vehicle has already left stock (sold). It cannot be reserved again, so the contract cannot be confirmed."
@@ -114,9 +115,9 @@
     "hint": "These texts are printed on the purchase contract above the signatures. Choose the warranty and the payment; the reservation of ownership and the general terms are always printed.",
     "signedHint": "The contract was signed with this wording.",
     "sample": "Template — please review",
-    "sampleHint": "Templates from Nexotec, not legal advice. Enter your business's own wording under Administration › Standard texts.",
+    "sampleHint": "Templates from Nexotec, not legal advice. Enter your business's own wording under Administration › Business › Standard texts.",
     "none": "No text available; the contract prints nothing here.",
-    "missing": "No text available. This text is always on the contract: without it the contract can be neither printed nor confirmed. Under Administration › Standard texts, switch on “Active” and “Default text for this position” for the text.",
+    "missing": "No text available. This text is always on the contract: without it the contract can be neither printed nor confirmed. Under Administration › Business › Standard texts, switch on “Active” and “Default text for this position” for the text.",
     "noValue": "This text contains a placeholder that has no value for this contract and cannot be printed.",
     "unavailable": "The chosen text is no longer in the business's list. Choose another one.",
     "loadFailed": "The contract texts could not be loaded.",
@@ -127,6 +128,84 @@
       "title_retention": "Reservation of ownership",
       "general_terms": "General terms and conditions"
     }
+  },
+  "deposit": {
+    "amount": "Deposit",
+    "amountHint": "Money the buyer pays the garage before the handover. The leasing down payment is under «Leasing». The amount and the due date are not printed on the purchase contract.",
+    "dueDate": "Payable by",
+    "none": "No deposit agreed.",
+    "summary": "Deposit {{amount}}",
+    "summaryDue": "Deposit {{amount}}, payable by {{date}}",
+    "withheld": "Deposit agreed",
+    "withheldDue": "Deposit agreed, payable by {{date}}",
+    "agreedAfter": "agreed after signing on {{date}}",
+    "agreedAfterBy": "agreed after signing on {{date}} by {{name}}",
+    "signed": "In the signed contract: {{amount}}",
+    "signedDue": "In the signed contract: {{amount}}, payable by {{date}}",
+    "overdue": "Deposit overdue",
+    "agree": "Agree deposit",
+    "amountMissing": "Enter an amount above zero.",
+    "saveFailed": "The deposit could not be saved."
+  },
+  "registration": {
+    "title": "Registration",
+    "papersOpen": "Papers open",
+    "who": "Who registers the vehicle?",
+    "mode": {
+      "garage": "The garage registers it",
+      "buyer": "The customer registers it",
+      "none": "No registration"
+    },
+    "noneHint": "For export, a dealer or collection on a trailer: there is no list and there are no plates.",
+    "vehicleUnknown": "This vehicle has no vehicle record yet (a factory order, or a purchase not booked yet). The points can be completed as soon as it has one.",
+    "point": {
+      "insurance": "Insurance certificate",
+      "papers_in": "Vehicle document for the registration received",
+      "plates": "Licence plates",
+      "mfk": "MFK",
+      "code_178": "Code 178 entered",
+      "new_registration_doc": "New registration document received",
+      "buyer_papers_given": "Vehicle document given to the customer"
+    },
+    "paper": {
+      "cancelled_registration": "Cancelled registration document received",
+      "inspection_report": "Inspection report 13.20 A received"
+    },
+    "optional": "optional",
+    "expired": "expired",
+    "notApplicable": "not needed",
+    "setNotApplicable": "Not needed",
+    "takeBack": "Take back",
+    "notApplicableFor": "Not needed: {{point}}",
+    "takeBackFor": "Take back: {{point}}",
+    "saveFor": "Save: {{point}}",
+    "closed": "on {{date}}",
+    "closedBy": "on {{date}} by {{name}}",
+    "date": {
+      "insurance": "Date of the certificate",
+      "mfk": "MFK on",
+      "new_registration_doc": "Registered on",
+      "buyer_papers_given": "Given on"
+    },
+    "dayMissing": "Enter the date.",
+    "insuranceHint": "The certificate is valid for 30 days. After that it is marked «expired».",
+    "insurer": "Insurance company",
+    "plateKind": "Which plates?",
+    "plate": {
+      "own": "The buyer's own",
+      "new": "New ones",
+      "none": "None"
+    },
+    "previousDocument": "Registration document of the previous vehicle received",
+    "addMfk": "Add MFK",
+    "keeper": "Keeper, if different",
+    "keeperIsBuyer": "The buyer is the keeper.",
+    "keeperChoose": "Choose keeper",
+    "keeperChange": "Change keeper",
+    "keeperRemove": "Buyer is keeper",
+    "remark": "Remark on the registration",
+    "saveFailed": "The registration could not be saved.",
+    "loadFailed": "The registration could not be loaded."
   },
   "confirmDialog": {
     "title": "Confirm the contract?",

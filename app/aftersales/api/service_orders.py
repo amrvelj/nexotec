@@ -44,6 +44,9 @@ from app.aftersales.schemas.service_order import (
     ServiceOrderPartiesUpdate,
     ServiceOrderRead,
     StayOrderRead,
+    VinCorrectionCreate,
+    VinCorrectionOrderRead,
+    VinCorrectionRead,
     VinEntry,
     VinOtherOrderRead,
     WorkBookingCreate,
@@ -62,6 +65,8 @@ from app.aftersales.services import (
     service_packages,
     stays,
     vin_arrival,
+    vin_correction,
+    vin_correction_car,
     work_ends,
     workshop_status,
 )
@@ -499,6 +504,43 @@ def enter_vin(
         expected_version=if_match, vin=body.vin, actor_id=principal.user_id,
         also_order_ids=body.also_order_ids, shown_order_ids=body.shown_order_ids,
         plate_answer=_plate_answer(body),
+    )
+    return _read(db, principal, order_id)
+
+
+@router.get("/service-orders/{order_id}/vin-correction", response_model=VinCorrectionRead)
+def get_vin_correction(
+    order_id: uuid.UUID,
+    principal: Principal = Depends(require_read(_READ)),
+    db: Session = Depends(get_db),
+):
+    """KAN-935: what «VIN korrigieren» opens with — the VIN the car carries now and the other orders the
+    correction reaches, by order number, the list `shownOrderIds` sends back."""
+
+    scope = vin_correction_car.correction_scope(db, tenant_id=principal.tenant_id, order_id=order_id)
+    return VinCorrectionRead(
+        vin=scope.vin,
+        plate=scope.plate,
+        orders=[VinCorrectionOrderRead(**dataclasses.asdict(other)) for other in scope.orders],
+    )
+
+
+@router.post("/service-orders/{order_id}/vin-correction", response_model=ServiceOrderRead)
+def correct_vin(
+    order_id: uuid.UUID,
+    body: VinCorrectionCreate,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write(_READ)),
+    db: Session = Depends(get_db),
+):
+    """KAN-935 (ruling 234) «VIN korrigieren»: a VIN typed wrong on the order — the car's orders, its stay,
+    its planner bookings and its mileages move to the car the corrected VIN names. While the car is in the
+    house and none of its orders is ready for billing."""
+
+    vin_correction.correct_vin(
+        db, tenant_id=principal.tenant_id, order_id=order_id, expected_version=if_match, new_vin=body.new_vin,
+        reason=body.reason, actor_id=principal.user_id, also_order_ids=body.also_order_ids,
+        shown_order_ids=body.shown_order_ids,
     )
     return _read(db, principal, order_id)
 

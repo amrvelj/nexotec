@@ -7,6 +7,7 @@ import type {
   ConfigurationOptionInput,
   ConfigurationOptionRead,
   ConfigurationRead,
+  UnmappedCodeRead,
   VehicleSpecBlockRead,
 } from '../../../../api/types'
 import type { IdentifiedStart } from './IdentificationPanel'
@@ -31,6 +32,9 @@ export interface Draft {
    * provider one they are the catalogue's, shown read-only and never sent
    * back (the API refuses a change, `coded_field_locked`). */
   coded: CodedValues
+  /** KAN-1604 — which empty coded fields the provider did send, as the variant
+   * or the saved configuration names them; empty on a manual configuration. */
+  unmappedCodes: UnmappedCodeRead[]
   vin: string
   firstRegistrationDate: string
   mileageKm: string
@@ -80,6 +84,7 @@ export function draftFromVariant(v: CatalogueVariantRead): Draft {
     spec: { ...v.spec },
     overridden: new Set(),
     coded: codedFrom(v),
+    unmappedCodes: v.unmappedCodes ?? [],
     vin: '',
     firstRegistrationDate: '',
     mileageKm: '',
@@ -111,6 +116,7 @@ export function emptyManualDraft(): Draft {
     spec: { ...EMPTY_SPEC },
     overridden: new Set(),
     coded: { vehicleKind: null, fuelType: null, bodyStyle: null, drivetrain: null, transmission: null },
+    unmappedCodes: [],
     vin: '',
     firstRegistrationDate: '',
     mileageKm: '',
@@ -160,6 +166,7 @@ export function draftFromRead(c: ConfigurationRead): Draft {
     spec: { ...c.spec },
     overridden: new Set(c.overriddenFields),
     coded: codedFrom(c),
+    unmappedCodes: c.unmappedCodes ?? [],
     vin: c.vin ?? '',
     firstRegistrationDate: c.firstRegistrationDate ?? '',
     mileageKm: c.mileageKm != null ? String(c.mileageKm) : '',
@@ -310,6 +317,8 @@ export function previewRead(draft: Draft, mode: ConfiguratorMode, spec: Catalogu
     ...draft.coded,
     spec: draft.spec,
     overriddenFields: [...draft.overridden],
+    // As the server will name them: a field the advisor set or cleared is theirs.
+    unmappedCodes: draft.unmappedCodes.filter((unmapped) => !draft.overridden.has(unmapped.field)),
     options: previewOptions(draft, spec),
     notes: draft.notes || null,
     version: 0,

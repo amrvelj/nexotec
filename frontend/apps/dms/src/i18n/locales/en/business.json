@@ -1,5 +1,4 @@
 {
-  "title": "Business",
   "subtitle": "Your business's master data: legal identity, addresses, bank accounts, commercial defaults, licences and memberships. They appear on contracts, invoices and the QR-bill.",
   "loadError": "The business data could not be loaded.",
   "saved": "Saved.",

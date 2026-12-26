@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { notifyManager, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, onUnauthorized } from '../api/client'
 import type { DealershipMembershipSummary, LegalAcceptanceDue, LoginResponse, LoginStepResponse, ReadableModule, UserRead } from '../api/types'
 
@@ -57,6 +57,42 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
+/**
+ * KAN-1613, KAN-872: every loaded answer — rows, figures, a list's column registry — belongs to one
+ * person in one Betrieb, and few query keys name either. So whoever changes the session says who
+ * holds it next, before the new session is set: nothing loaded for the last holder is ever drawn
+ * under the next, and an answer still in flight is cancelled. The same holder keeps everything (a
+ * session read again), and a refused switch never gets here.
+ *
+ * On a change of Betrieb or user the screens stay mounted, and only once they have rendered without
+ * the old answers do they ask again. `resetQueries` would ask at once, with what the old answers led
+ * to, such as a sort by a figure the new Betrieb withholds.
+ */
+function useHolderOfTheCache() {
+  const queryClient = useQueryClient()
+  const last = useRef<string | null>(null)
+  const [emptied, setEmptied] = useState(0)
+  useLayoutEffect(() => {
+    if (emptied === 0) return
+    // Behind the observers' own notices in the same queue. A screen that asked by itself meanwhile is not asked twice.
+    notifyManager.schedule(() => void queryClient.refetchQueries({ type: 'active' }, { cancelRefetch: false }))
+  }, [emptied, queryClient])
+  return useCallback(
+    (holder: string | null) => {
+      const before = last.current
+      last.current = holder
+      if (before === null || before === holder) return
+      if (holder === null) {
+        queryClient.clear()
+        return
+      }
+      notifyManager.batch(() => queryClient.getQueryCache().getAll().forEach((query) => query.reset()))
+      setEmptied((times) => times + 1)
+    },
+    [queryClient],
+  )
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserRead | null>(null)
   const [activeDealership, setActiveDealership] = useState<DealershipMembershipSummary | null>(null)
@@ -71,7 +107,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [legalPromptDismissed, setLegalPromptDismissed] = useState(false)
   const [loading, setLoading] = useState(true)
 
+  const holdCacheFor = useHolderOfTheCache()
+
   const applySession = useCallback((res: LoginResponse) => {
+    holdCacheFor(`${res.user.id}/${res.activeDealership.id}`)
     setUser(res.user)
     setActiveDealership(res.activeDealership)
     setMemberships(res.memberships)
@@ -82,19 +121,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMayDeliverEventsOnDemand(res.mayDeliverEventsOnDemand ?? false)
     setMfaEnrolmentRequired(res.mfaEnrolmentRequired ?? false)
     setLegalAcceptanceDue(res.legalAcceptanceDue ?? null)
-  }, [])
-
-  // KAN-1613 — the browser's stored answers belong to the session that
-  // loaded them. The one place they are dropped is where the session
-  // changes, never each query key naming the Betrieb: a sign-out or a 401
-  // forgets every answer (the next user starts empty), a switch of the
-  // Betrieb resets them (what is on screen shows nothing and asks again
-  // under the new Betrieb; an answer still in flight for the old one is
-  // cancelled). A refused switch changes nothing.
-  const queryClient = useQueryClient()
+  }, [holdCacheFor])
 
   const clearSession = useCallback(() => {
-    queryClient.clear()
+    holdCacheFor(null)
     setUser(null)
     setActiveDealership(null)
     setMemberships([])
@@ -106,7 +136,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMfaEnrolmentRequired(false)
     setLegalAcceptanceDue(null)
     setLegalPromptDismissed(false)
-  }, [queryClient])
+  }, [holdCacheFor])
 
   // KAN-237 — a 401 from any API call ends the client session; with no
   // user, ProtectedRoute routes to the login screen. See api/client.ts for
@@ -150,7 +180,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (dealershipId: string) => {
       try {
         const res = await api.post<LoginResponse>('/auth/switch-dealership', { dealershipId })
-        void queryClient.resetQueries()
         applySession(res)
       } catch (err) {
         // A 403 is a membership revoked since the switcher was filled:
@@ -164,7 +193,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw err
       }
     },
-    [applySession, queryClient]
+    [applySession]
   )
 
   return (

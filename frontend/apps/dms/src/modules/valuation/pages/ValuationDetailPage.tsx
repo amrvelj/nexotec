@@ -19,6 +19,7 @@ import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { formatCurrencyChf, formatDate, formatDateOnly, formatNumber } from '../../../utils/format'
 import { translatedValuationStatusLabel } from '../valuationOptions'
+import { valueAfterDeductions } from '../valueAfterDeductions'
 import { ContactDetailContent } from '../../contact'
 import { HostConfigurationCard } from '../../vehicle'
 import type { ValuationRead } from '../../../api/types'
@@ -45,8 +46,8 @@ export interface ValuationDetailContentProps {
 
 /**
  * The standalone application's own detail screen (WP-8 PR-9) — verbatim
- * expired-banner copy from the confirmed reference prototype, the three-
- * tier Rohwert -> Abzüge -> Eintauschangebot card, and the on-read
+ * expired-banner copy from the confirmed reference prototype, the card
+ * Rohwert -> Abzüge -> Wert nach Abzügen -> Eintauschangebot (KAN-948), and the on-read
  * validity help text ("wird beim Lesen berechnet, nicht über Nacht
  * nachgeführt"). No "Bearbeiten" anywhere — see valuationRowMenu.tsx's
  * own docstring on why a Valuation has none.
@@ -134,9 +135,9 @@ export function ValuationDetailContent({ valuationId: id, embedded = false }: Va
       : undefined,
   })
 
-  const deductionsTotal = (valuation.deductions ?? []).reduce((sum, d) => sum + Number(d.amount), 0)
+  const deductions = valuation.deductions ?? []
   // KAN-872 PR-3: a role reading Bewertungen, Bestand and Verkauf «ohne Preise» gets every figure as null.
-  const deductionWithheld = (valuation.deductions ?? []).some((d) => d.amount == null)
+  const afterDeductions = valueAfterDeductions(valuation.providerValue, deductions)
 
   return (
     <Stack gap="lg">
@@ -192,10 +193,10 @@ export function ValuationDetailContent({ valuationId: id, embedded = false }: Va
       )}
 
       <OverviewCard title={t('valuationDetail.valueCard.title')}>
-        <Stack gap={4}>
+        <Stack gap={4} data-testid="valuation-value-lines">
           <Group justify="space-between">
             <Text size="sm" c="dimmed">{t('valuationDetail.valueCard.providerValue')}</Text>
-            <Text size="sm">{valuation.providerValue != null && !deductionWithheld ? formatCurrencyChf(Number(valuation.providerValue)) : '—'}</Text>
+            <Text size="sm">{afterDeductions !== null ? formatCurrencyChf(Number(valuation.providerValue)) : '—'}</Text>
           </Group>
           {valuation.source === 'manual' && valuation.providerQuote && (
             // KAN-552: an advisor's own figure keeps the provider's beside it.
@@ -204,25 +205,29 @@ export function ValuationDetailContent({ valuationId: id, embedded = false }: Va
               <Text size="xs" c="dimmed">{chfOrDash(valuation.providerQuote.exchangePrice)}</Text>
             </Group>
           )}
-          {(valuation.deductions ?? []).map((d, i) => (
+          {deductions.map((d, i) => (
             <Group key={i} justify="space-between">
               <Text size="sm" c="dimmed">{d.label}</Text>
               <Text size="sm" c="red">− {chfOrDash(d.amount)}</Text>
             </Group>
           ))}
-          {(valuation.deductions ?? []).length > 0 && (
+          {deductions.length === 0 && (
+            // KAN-948: says why the two amounts are equal, and that nothing was forgotten.
             <Group justify="space-between">
-              <Text size="sm" fw={600}>{t('valuationDetail.valueCard.netValue')}</Text>
-              <Text size="sm" fw={600}>
-                {valuation.providerValue != null && !deductionWithheld ? formatCurrencyChf(Number(valuation.providerValue) - deductionsTotal) : '—'}
-              </Text>
+              <Text size="sm" c="dimmed">{t('valuationDetail.valueCard.deductions')}</Text>
+              <Text size="sm">{t('valuationDetail.valueCard.noDeductions')}</Text>
             </Group>
           )}
+          <Group justify="space-between">
+            <Text size="sm" fw={600}>{t('valuationDetail.valueCard.afterDeductions')}</Text>
+            <Text size="sm" fw={600}>{afterDeductions !== null ? formatCurrencyChf(afterDeductions) : '—'}</Text>
+          </Group>
           <Group justify="space-between" mt="xs" pt="xs" style={{ borderTop: '1px solid var(--mantine-color-gray-3)' }}>
             <Text fw={700}>{t('valuationDetail.valueCard.finalOffer')}</Text>
             <Text fw={700}>{chfOrDash(valuation.finalOffer)}</Text>
           </Group>
-          <Text size="xs" c="dimmed">{t('valuationDetail.valueCard.finalOfferHint')}</Text>
+          {/* The hint names the value after deductions: without that figure it is left out. */}
+          {afterDeductions !== null && <Text size="xs" c="dimmed">{t('valuationDetail.valueCard.finalOfferHint')}</Text>}
         </Stack>
       </OverviewCard>
 

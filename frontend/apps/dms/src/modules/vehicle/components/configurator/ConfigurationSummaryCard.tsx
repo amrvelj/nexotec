@@ -18,6 +18,7 @@ import {
 } from '../../configurationOptions'
 import { SpecSheet } from './SpecSheet'
 import { useReferenceLabelLookup } from '../../hooks/useReferenceLabelLookup'
+import { UnmappedCodeValue } from '../UnmappedCodeValue'
 import { providerText } from '../../../../utils/providerText'
 import { axleLabel, rimLabel } from './wheelLabels'
 import { vehicleLabelParts, withoutLeadingWords } from '../../vehicleLabels'
@@ -103,6 +104,8 @@ export function ConfigurationSummaryCard({
   const exteriorLine = colourLine(c.exteriorColour, c.exteriorColourType, 'colour_type')
   const interiorLine = colourLine(c.interiorColour, c.interiorColourType, 'interior_colour_type')
   const isManual = c.source === 'manual'
+  // KAN-1604: an empty coded value the provider did send says so to the advisor; to the customer it is not set.
+  const unmappedCodes = presenting ? undefined : c.unmappedCodes
 
   const specItems = [
     // With the technical block the coded fields are in its «Fahrzeugtyp» (KAN-923), once.
@@ -110,7 +113,10 @@ export function ConfigurationSummaryCard({
       ? []
       : CODED_FIELDS.map((f) => {
           const code = c[f.key]
-          return { label: t(f.labelKey), value: code != null ? labels.label(f.listCode, code) : '—' }
+          return {
+            label: t(f.labelKey),
+            value: code != null ? labels.label(f.listCode, code) : <UnmappedCodeValue codes={unmappedCodes} field={f.key} absent="—" />,
+          }
         })),
     // With the technical block these three are in it, once.
     ...(showTechnical
@@ -157,7 +163,7 @@ export function ConfigurationSummaryCard({
     return {
       // KAN-923: the label names no unit; the value carries it («1'600 kg»).
       label: t(specFieldLabelKey(f.key as string)),
-      value: absent ? notSet : f.kind === 'ref' ? specLabels.label(f.listCode!, String(value)) : formatSpecValue(f, value),
+      value: absent ? <UnmappedCodeValue codes={unmappedCodes} field={f.key as string} absent={notSet} /> : f.kind === 'ref' ? specLabels.label(f.listCode!, String(value)) : formatSpecValue(f, value),
       absent,
     }
   }
@@ -199,7 +205,13 @@ export function ConfigurationSummaryCard({
             if (field.source === 'coded') {
               const def = CODED_FIELDS.find((f) => f.key === field.key)!
               const code = c[def.key]
-              return [{ label: t(def.labelKey), value: code != null ? labels.label(def.listCode, code) : notSet, absent: code == null }]
+              return [
+                {
+                  label: t(def.labelKey),
+                  value: code != null ? labels.label(def.listCode, code) : <UnmappedCodeValue codes={unmappedCodes} field={def.key} absent={notSet} />,
+                  absent: code == null,
+                },
+              ]
             }
             return []
           }),

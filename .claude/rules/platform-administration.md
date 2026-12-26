@@ -76,7 +76,7 @@ platform-notifications.md) by KAN-751, 2026-11-18, for platform's `administratio
   KAN-345's system path, the seed its one caller) and makes a new one. `archived_test_dealerships_hidden()`
   keeps archived ones out of staff lists.
 - **Publishing profile — built (KAN-225):** `administration/services/publishing_profile.py`,
-  `/administration/publishing`; the public stock projection is `reporting`'s (ADR-174, ADR-175).
+  `/administration/sales/publishing`; the public stock projection is `reporting`'s (ADR-174, ADR-175).
   **A location's lead e-mail is the manager's on both screens** (KAN-734): the lead-routing PUT
   refuses a changed one unless the `locations` row lets them write (403 `lead_email_manager_only`);
   the rest of lead routing stays on `publishing_profile`.

@@ -8,6 +8,7 @@
       "title": "Vertrag nicht bestätigt",
       "missingVehicle": "Dieser Vertrag hat noch kein Fahrzeug. Fügen Sie ein Fahrzeug hinzu, bevor der Vertrag bestätigt werden kann.",
       "missingPrice": "Für diesen Vertrag ist noch kein Preis hinterlegt. Erfassen Sie einen Preis, bevor der Vertrag bestätigt werden kann.",
+      "vehicleNeedsModel": "Mit der Bestätigung kommt das bestellte Fahrzeug ins Lager. Dafür braucht seine Konfiguration mindestens Marke und Modell; bitte dort ergänzen.",
       "staleVersion": "Dieser Vertrag hat sich seit dem Laden der Seite geändert. Er wurde neu geladen — bitte prüfen und erneut versuchen.",
       "generic": "Der Vertrag konnte nicht bestätigt werden.",
       "vehicleLeftStock": "Dieses Fahrzeug hat den Bestand bereits verlassen (verkauft). Es kann nicht erneut reserviert werden — der Vertrag kann nicht bestätigt werden."
@@ -114,9 +115,9 @@
     "hint": "Diese Texte stehen auf dem Kaufvertrag über den Unterschriften. Wählen Sie Garantie und Zahlung; Eigentumsvorbehalt und AGB werden immer gedruckt.",
     "signedHint": "Mit diesem Wortlaut wurde der Vertrag unterzeichnet.",
     "sample": "Vorlage — bitte prüfen",
-    "sampleHint": "Vorlagen von Nexotec, keine Rechtsberatung. Den eigenen Wortlaut Ihres Betriebs erfassen Sie unter Verwaltung › Standardtexte.",
+    "sampleHint": "Vorlagen von Nexotec, keine Rechtsberatung. Den eigenen Wortlaut Ihres Betriebs erfassen Sie unter Verwaltung › Betrieb › Standardtexte.",
     "none": "Kein Text vorhanden; der Vertrag druckt hier nichts.",
-    "missing": "Kein Text vorhanden. Dieser Text steht immer auf dem Vertrag: Ohne ihn kann der Vertrag weder gedruckt noch bestätigt werden. Schalten Sie beim Text unter Verwaltung › Standardtexte «Aktiv» und «Standardtext für diese Position» ein.",
+    "missing": "Kein Text vorhanden. Dieser Text steht immer auf dem Vertrag: Ohne ihn kann der Vertrag weder gedruckt noch bestätigt werden. Schalten Sie beim Text unter Verwaltung › Betrieb › Standardtexte «Aktiv» und «Standardtext für diese Position» ein.",
     "noValue": "Dieser Text enthält einen Platzhalter, der für diesen Vertrag keinen Wert hat, und kann nicht gedruckt werden.",
     "unavailable": "Der gewählte Text steht nicht mehr in der Liste des Betriebs. Wählen Sie einen anderen.",
     "loadFailed": "Die Vertragstexte konnten nicht geladen werden.",
@@ -127,6 +128,84 @@
       "title_retention": "Eigentumsvorbehalt",
       "general_terms": "Allgemeine Geschäftsbedingungen (AGB)"
     }
+  },
+  "deposit": {
+    "amount": "Anzahlung",
+    "amountHint": "Geld, das der Käufer vor der Übergabe an die Garage bezahlt. Die Anzahlung des Leasings steht unter «Leasing». Betrag und Frist werden auf dem Kaufvertrag nicht gedruckt.",
+    "dueDate": "Zahlbar bis",
+    "none": "Keine Anzahlung vereinbart.",
+    "summary": "Anzahlung {{amount}}",
+    "summaryDue": "Anzahlung {{amount}}, zahlbar bis {{date}}",
+    "withheld": "Anzahlung vereinbart",
+    "withheldDue": "Anzahlung vereinbart, zahlbar bis {{date}}",
+    "agreedAfter": "nach Vertragsabschluss vereinbart am {{date}}",
+    "agreedAfterBy": "nach Vertragsabschluss vereinbart am {{date}} von {{name}}",
+    "signed": "Im unterzeichneten Vertrag: {{amount}}",
+    "signedDue": "Im unterzeichneten Vertrag: {{amount}}, zahlbar bis {{date}}",
+    "overdue": "Anzahlung überfällig",
+    "agree": "Anzahlung vereinbaren",
+    "amountMissing": "Geben Sie einen Betrag über null ein.",
+    "saveFailed": "Die Anzahlung konnte nicht gespeichert werden."
+  },
+  "registration": {
+    "title": "Einlösung",
+    "papersOpen": "Papiere offen",
+    "who": "Wer löst das Fahrzeug ein?",
+    "mode": {
+      "garage": "Garage löst ein",
+      "buyer": "Kunde löst selbst ein",
+      "none": "Ohne Einlösung"
+    },
+    "noneHint": "Für Export, Händler oder Abholung auf dem Anhänger: Es gibt keine Liste und keine Kontrollschilder.",
+    "vehicleUnknown": "Für dieses Fahrzeug gibt es noch keinen Fahrzeugdatensatz (Werksbestellung oder noch nicht verbuchter Einkauf). Die Punkte lassen sich erledigen, sobald er da ist.",
+    "point": {
+      "insurance": "Versicherungsnachweis",
+      "papers_in": "Fahrzeugpapier zur Einlösung vorhanden",
+      "plates": "Kontrollschilder",
+      "mfk": "MFK",
+      "code_178": "Code 178 eingetragen",
+      "new_registration_doc": "Neuer Fahrzeugausweis erhalten",
+      "buyer_papers_given": "Fahrzeugpapier dem Kunden mitgegeben"
+    },
+    "paper": {
+      "cancelled_registration": "Annullierter Fahrzeugausweis vorhanden",
+      "inspection_report": "Prüfungsbericht 13.20 A vorhanden"
+    },
+    "optional": "freiwillig",
+    "expired": "abgelaufen",
+    "notApplicable": "entfällt",
+    "setNotApplicable": "Entfällt",
+    "takeBack": "Zurücknehmen",
+    "notApplicableFor": "Entfällt: {{point}}",
+    "takeBackFor": "Zurücknehmen: {{point}}",
+    "saveFor": "Speichern: {{point}}",
+    "closed": "am {{date}}",
+    "closedBy": "am {{date}} von {{name}}",
+    "date": {
+      "insurance": "Datum des Nachweises",
+      "mfk": "MFK am",
+      "new_registration_doc": "Eingelöst am",
+      "buyer_papers_given": "Mitgegeben am"
+    },
+    "dayMissing": "Geben Sie das Datum ein.",
+    "insuranceHint": "Der Nachweis gilt 30 Tage. Danach steht «abgelaufen» daneben.",
+    "insurer": "Versicherung",
+    "plateKind": "Welche Kontrollschilder?",
+    "plate": {
+      "own": "Eigene des Käufers",
+      "new": "Neue",
+      "none": "Keine"
+    },
+    "previousDocument": "Fahrzeugausweis des bisherigen Fahrzeugs erhalten",
+    "addMfk": "MFK hinzufügen",
+    "keeper": "Halter, falls abweichend",
+    "keeperIsBuyer": "Der Käufer ist der Halter.",
+    "keeperChoose": "Halter wählen",
+    "keeperChange": "Halter ändern",
+    "keeperRemove": "Käufer ist Halter",
+    "remark": "Bemerkung zur Einlösung",
+    "saveFailed": "Die Einlösung konnte nicht gespeichert werden.",
+    "loadFailed": "Die Einlösung konnte nicht geladen werden."
   },
   "confirmDialog": {
     "title": "Vertrag bestätigen?",

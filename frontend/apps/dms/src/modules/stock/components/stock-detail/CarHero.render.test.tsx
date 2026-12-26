@@ -468,3 +468,29 @@ describe('CarHero — the catalogue\'s pictures of a new car without photos', ()
     await waitFor(() => expect(photo).toHaveTextContent('Noch keine Fotos'))
   })
 })
+
+// KAN-1604 (Anto, 2026-12-25, option A): a key fact the provider sent and Nexotec has not mapped.
+describe('CarHero — a code Nexotec has not mapped (KAN-1604)', () => {
+  it('says «Unbekannt (Code 11)» with its hint; a fact the provider did not send keeps its dash', async () => {
+    const user = userEvent.setup()
+    renderHero(BOUGHT, {
+      configuration: () => configurationRead({ unmappedCodes: [{ field: 'fuelType', code: '11' }, { field: 'emissionStandard', code: null }] }),
+    })
+
+    await waitFor(() => expect(fact('fuel')).toHaveTextContent(/^TreibstoffUnbekannt \(Code 11\)$/))
+    expect(fact('transmission')).toHaveTextContent(/^Getriebe—$/)
+    expect(within(fact('transmission')).queryByRole('img')).not.toBeInTheDocument()
+
+    await user.hover(within(fact('fuel')).getByRole('img', { name: i18n.t('common.fieldHintIcon') }))
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Vom Anbieter geliefert, wird von Nexotec zugeordnet')
+  })
+
+  it('the gearbox too, and nothing of it once Nexotec has mapped the code', async () => {
+    renderHero(BOUGHT, {
+      configuration: () => configurationRead({ fuelType: 'petrol', unmappedCodes: [{ field: 'transmission', code: '77' }] }),
+    })
+    await waitFor(() => expect(fact('transmission')).toHaveTextContent(/^GetriebeUnbekannt \(Code 77\)$/))
+    await waitFor(() => expect(fact('fuel')).toHaveTextContent(/^TreibstoffBenzin$/))
+    expect(within(fact('fuel')).queryByRole('img')).not.toBeInTheDocument()
+  })
+})

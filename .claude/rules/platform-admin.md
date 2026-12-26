@@ -82,7 +82,7 @@ Decided rulings live in the PRD; built only where a bullet says so — check the
 
 ## Contact groups (KAN-466) — built
 - Nexotec's list `contact_group` (reference data, staff-maintained); each Betrieb switches groups on at
-  `/administration/contact-groups` (`dealership_contact_group`, a row = on, none by default; matrix row
+  `/administration/business/contact-groups` (`dealership_contact_group`, a row = on, none by default; matrix row
   `dealership_settings`); copied from a sister by the `contact_groups` subset (switches on, never off).
   A group staff withdrew cannot be switched on. Guard: `test_contact_group_setting_is_administrations.py`.
 
@@ -98,7 +98,7 @@ The planner's lists, a tab of `/administration/workshop` (owned by `planning`, c
 here, A-RULE-0): `planning-screens.md`.
 
 ## Business master data (D-A-22, D-A-25, D-A-27, FR-A-25) — built
-- `/administration/business` is the one screen for the Betrieb's own data: legal identity,
+- `/administration/business/company` is the one screen for the Betrieb's own data: legal identity,
   addresses (with the Betrieb's `email` and `website`, KAN-206, for the documents' footer), address
   entry, banking, commercial and fiscal defaults, licences and memberships.
 - `dealership.uid` is plain, public, checksum-validated (`validate_swiss_uid`) and unique; required

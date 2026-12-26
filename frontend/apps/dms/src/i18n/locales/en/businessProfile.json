@@ -71,9 +71,9 @@
       "refused_other": "{{count, number}} refused",
       "waiting_one": "{{count, number}} waiting to be uploaded",
       "waiting_other": "{{count, number}} waiting to be uploaded",
-      "none": "No images yet – you upload them under Publishing.",
+      "none": "No images yet – you upload them under Administration › Sales › Publishing.",
       "stopped": "The upload has stopped. The status page names the reason; the next change to the location starts it again.",
-      "refusedHint": "Google does not accept a refused image because of its size or format. Replace it under Publishing."
+      "refusedHint": "Google does not accept a refused image because of its size or format. Replace it under Administration › Sales › Publishing."
     }
   }
 }

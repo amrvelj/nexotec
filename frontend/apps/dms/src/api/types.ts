@@ -70,6 +70,10 @@ export type LoginResponse = Schemas['LoginResponse']
 // KAN-872 (ADR-348): a module the session reads, and whether «mit Preisen».
 export type ReadModule = Schemas['ReadModule']
 export type ReadableModule = Schemas['ReadableModule']
+// … and the Betrieb's setting behind it, one cell per role and module (Verwaltung › Leserechte).
+export type ReadAccessRead = Schemas['ReadAccessRead']
+export type ReadAccessCellRead = Schemas['ReadAccessCellRead']
+export type ReadAccessCellWrite = Schemas['ReadAccessCellWrite']
 // KAN-196 — the identity front door and My account › Security
 export type LoginRequest = Schemas['LoginRequest']
 export type LoginStepResponse = Schemas['LoginStepResponse']
@@ -291,6 +295,7 @@ export type CatalogueBrandRead = Schemas['CatalogueBrandRead']
 export type CatalogueBrandPage = Schemas['CatalogueBrandPage']
 export type VehicleSpecBlockRead = Schemas['VehicleSpecBlockRead']
 export type CatalogueVariantRead = Schemas['CatalogueVariantRead']
+export type UnmappedCodeRead = Schemas['UnmappedCodeRead']
 export type CatalogueVariantPage = Schemas['CatalogueVariantPage']
 export type CatalogueVariantPrice = Schemas['CatalogueVariantPrice']
 export type CatalogueModelGroupRead = Schemas['CatalogueModelGroupRead']
@@ -327,6 +332,9 @@ export type IdentificationNote = Schemas['IdentificationNote']
 export type IdentifierKind = Schemas['IdentifierKind']
 export type VariantCandidateRead = Schemas['VariantCandidateRead']
 export type PlateRecordRead = Schemas['PlateRecordRead']
+// KAN-1169 — the Betrieb's own plate lookups
+export type PlateLookupPage = Schemas['PlateLookupPage']
+export type PlateLookupRead = Schemas['PlateLookupRead']
 export type ObservedIdentityRead = Schemas['ObservedIdentityRead']
 export type BestMatchProposalRead = Schemas['BestMatchProposalRead']
 export type NewPriceSource = Schemas['NewPriceSource']
@@ -536,12 +544,18 @@ export type SalesContractHandoverRead = Schemas['ContractHandoverRead']
 // KAN-1329 — the Kaufvertrag's legal texts: the lists while pending, the signed words after.
 export type SalesContractTermsRead = Schemas['ContractTermsRead']
 export type SalesContractTermRead = Schemas['ContractTermRead']
+// KAN-1378 (HO-04): the registration («Einlösung») beside a signed contract; each point has its own version.
+export type SalesContractRegistrationRead = Schemas['ContractRegistrationRead']
+export type SalesContractRegistrationPointRead = Schemas['ContractRegistrationPointRead']
+export type SalesContractRegistrationUpdate = Schemas['ContractRegistrationUpdate']
+export type SalesContractRegistrationPointUpdate = Schemas['ContractRegistrationPointUpdate']
 
 // KAN-67 (ADR-083) — an offer draft and a pending contract are edited by
 // the same containers (modules/sales/components/deal-workspace/); either read model
 // carries every field they touch.
 export type SalesDealOwnerType = 'offer' | 'contract'
 export type SalesPricedDealRead = SalesOfferRead | SalesContractRead
+export type TradeInRequest = Schemas['TradeInRequest']
 
 export type SalesLineItemRead = Omit<Schemas['LineItemRead'], 'discountType'> & {
   discountType: 'percent' | 'amount' | null
@@ -678,6 +692,10 @@ export type ArrivalCreate = Schemas['ArrivalCreate']
 // KAN-862 PR-3b — «VIN eintragen»: the entry and the car's other orders before its VIN
 export type VinEntry = Schemas['VinEntry']
 export type VinOtherOrderRead = Schemas['VinOtherOrderRead']
+// KAN-935 — «VIN korrigieren»: the VIN the car carries, the orders the correction reaches, and the correction
+export type VinCorrectionCreate = Schemas['VinCorrectionCreate']
+export type VinCorrectionOrderRead = Schemas['VinCorrectionOrderRead']
+export type VinCorrectionRead = Schemas['VinCorrectionRead']
 export type HandoverCreate = Schemas['HandoverCreate']
 // KAN-1005 — the payment recorded at the handover (ruling 210, check 52)
 export type PaymentMethod = Schemas['PaymentMethod']

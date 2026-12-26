@@ -29,13 +29,14 @@ const KIT_TYPE: Record<GridField['type'], FilterFieldType> = {
  * `ownOptions` takes the grid's own option list, and its served option keys are
  * never looked up: a lookup that finds no text is reported as a missing
  * translation even when the label is thrown away (KAN-1181 — the contacts'
- * cantons and languages, 30 keys a session reported on every visit). */
+ * cantons and languages, 30 keys a session reported on every visit). A field
+ * withheld from this user (KAN-872) is none: neither its column is there. */
 export function filterFieldsFromGridSchema(
   schema: GridSchemaRead,
   t: Translate,
   ownOptions: Readonly<Record<string, FilterFieldDef['options']>> = {},
 ): FilterFieldDef[] {
-  return schema.fields.map((field) => {
+  return schema.fields.filter((field) => !field.withheld).map((field) => {
     const type = KIT_TYPE[field.type]
     const kitConditions = new Set<string>(ALL_CONDITIONS_BY_TYPE[type])
     const own = Object.hasOwn(ownOptions, field.field) ? ownOptions[field.field] : undefined
@@ -48,6 +49,25 @@ export function filterFieldsFromGridSchema(
       numberFormat: field.type === 'money' ? 'chf' : undefined,
     }
   })
+}
+
+/** KAN-872 (ADR-370) — the grid's columns without those whose figure the endpoint withholds from
+ * this user («ohne Preise»): the served schema names them, no screen keeps a list of price
+ * columns. A saved layout or view naming one keeps it; the grid shows it again once it is served.
+ * `untilServed`: the default columns (KAN-946) this session is known not to read, left out while the
+ * schema has not answered, so that their heading does not stand there empty for a moment. */
+export function shownColumns<C extends { id?: string }>(
+  columns: C[],
+  schema: GridSchemaRead | undefined,
+  untilServed: readonly string[] = [],
+): C[] {
+  const withheld = schema ? withheldFieldsOf(schema) : new Set(untilServed)
+  return withheld.size === 0 ? columns : columns.filter((column) => column.id === undefined || !withheld.has(column.id))
+}
+
+/** The fields whose figure the endpoint withholds from this user. */
+export function withheldFieldsOf(schema: GridSchemaRead | undefined): ReadonlySet<string> {
+  return new Set((schema?.fields ?? []).filter((f) => f.withheld).map((f) => f.field))
 }
 
 /** The fields the endpoint sorts — `DataGrid`'s `sortableFields`. */

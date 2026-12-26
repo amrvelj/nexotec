@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
+import type React from "react";
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MantineProvider, TextInput } from "@mantine/core";
 import { FoldableSection } from "./FoldableSection";
@@ -76,5 +77,43 @@ describe("FoldableSection held by its caller (KAN-1308)", () => {
     rerender(view(true));
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("textbox", { name: "IBAN" })).toBeVisible();
+  });
+});
+
+// KAN-1266 (ADR-380 (9)): the sections of a record that is one page instead of tabs.
+describe("FoldableSection as a section of a one-page record (KAN-1266)", () => {
+  const view = (props: Partial<React.ComponentProps<typeof FoldableSection>>) => (
+    <MantineProvider theme={testTheme}>
+      <FoldableSection title="Planung" scope="page" sectionId="planning" state="2 Termine gebucht" {...props}>
+        <p>Lift 1</p>
+      </FoldableSection>
+    </MantineProvider>
+  );
+
+  it("folded, it says where it stands in one line beside its title; open, it shows what it holds instead", async () => {
+    const user = userEvent.setup();
+    render(view({ defaultOpen: false }));
+    const region = screen.getByRole("region", { name: "Planung" });
+    // The fold button is named by the title alone, the state stands beside it.
+    const toggle = within(region).getByRole("button", { name: "Planung" });
+    expect(within(region).getByText("2 Termine gebucht")).toBeVisible();
+    expect(within(region).getByText("Lift 1")).not.toBeVisible();
+
+    await user.click(toggle);
+    expect(within(region).getByText("Lift 1")).toBeVisible();
+    expect(within(region).queryByText("2 Termine gebucht")).toBeNull();
+  });
+
+  it("always open: a titled region without a fold button, whatever the caller's fold says", () => {
+    render(view({ alwaysOpen: true, open: false }));
+    const region = screen.getByRole("region", { name: "Planung" });
+    expect(within(region).queryByRole("button")).toBeNull();
+    expect(within(region).getByText("Lift 1")).toBeVisible();
+    expect(within(region).queryByText("2 Termine gebucht")).toBeNull();
+  });
+
+  it("a section of a form stays what it was: no region of its own", () => {
+    render(view({ scope: "form" }));
+    expect(screen.queryByRole("region")).toBeNull();
   });
 });

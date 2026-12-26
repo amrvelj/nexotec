@@ -1,0 +1,22 @@
+{
+  "open": "VIN korrigieren",
+  "title": "VIN korrigieren",
+  "submit": "VIN korrigieren",
+  "carNotHere": "Die VIN wird korrigiert, solange das Fahrzeug im Haus ist.",
+  "body": "Der Auftrag, der Aufenthalt, die Termine im Planer, die Kilometerstände und das zur bisherigen VIN erfasste Kontrollschild gehen auf das Fahrzeug mit der neuen VIN über. Das Fahrzeug mit der bisherigen VIN behält, was ihm gehört.",
+  "current": "Bisherige VIN:",
+  "newVin": "Neue VIN",
+  "missing": "Bitte geben Sie die neue VIN an.",
+  "reason": "Grund",
+  "reasonMissing": "Bitte geben Sie einen Grund an.",
+  "failed": "Die VIN konnte nicht korrigiert werden.",
+  "refusedFor": "Das betrifft das Fahrzeug von Auftrag {{orderNumbers}}. Ohne Haken bleibt der Auftrag beim Fahrzeug mit der bisherigen VIN.",
+  "orders": {
+    "loading": "Aufträge werden geladen",
+    "loadError": "Die weiteren Aufträge dieses Fahrzeugs konnten nicht geladen werden.",
+    "follow": "Diese Aufträge gehen mit",
+    "choose": "Weitere Aufträge mit der bisherigen VIN",
+    "chooseHint": "Haken Sie an, was zum Fahrzeug mit der neuen VIN gehört. Ohne Haken gehört ein Auftrag zum Fahrzeug mit der bisherigen VIN.",
+    "apart": "Bleibt beim Fahrzeug mit der bisherigen VIN und wird von diesem Auftrag getrennt."
+  }
+}

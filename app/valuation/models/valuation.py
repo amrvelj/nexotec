@@ -178,8 +178,8 @@ class Valuation(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
     provider_value: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
     # IHR EINTAUSCHANGEBOT (confirmed live) — the final trade-in offer.
     # Deliberately separate from provider_value minus deductions: "das
-    # Eintauschangebot darf vom Nettowert abweichen — das ist die
-    # Verhandlung" (confirmed live create-dialog hint).
+    # Eintauschangebot darf vom Wert nach Abzügen abweichen — das ist die
+    # Verhandlung" (the create dialog's hint; the word is Anto's, KAN-948).
     final_offer: Mapped[Decimal] = mapped_column(DECIMAL(12, 2), nullable=False)
     note: Mapped[str | None] = mapped_column(String(1000), nullable=True)
 

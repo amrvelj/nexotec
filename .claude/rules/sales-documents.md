@@ -22,8 +22,8 @@ Last verified against main@e3ef324 (2026-12-21). -->
 
 # Sales documents: rendering, wording, sending
 
-- **ADR-063** — build, then review the rendered document in the **contact's correspondence
-  language** with the seller-only margin panel beside it, never on it
+- **ADR-063** — build (at once when «Offerte generieren» opens, KAN-1331), then review the rendered
+  document in the **contact's correspondence language** with the seller-only margin panel beside it, never on it
   (`test_margin_never_in_rendered_document.py`). No contact language: the Betrieb's own default
   (Contacts FR-13), never a silent German.
 - **A cancelled deal prints no new document** (KAN-1034 the offer, `offer_cancelled`; KAN-1047 the
@@ -31,14 +31,15 @@ Last verified against main@e3ef324 (2026-12-21). -->
   with it on the page; the versions printed before stay listed and open.
 - **The wording is the Betrieb's standard text**: offer intro and footer, contract footer, through
   `platform.public.render_standard_text` with Sales' facts; a token Sales cannot fill fails the
-  generation before anything is written. Sales holds no text column (ADR-051,
+  generation before anything is written (a contract being created: `sales-contracts.md`). Sales holds no text column (ADR-051,
   `platform-documents.md`).
 - **What offer and Kaufvertrag print alike** (KAN-1329, ADR-436): the car's facts (VIN, Stammnummer, first
   registration, mileage, colour, condition, chosen options) from the `vehicle_snapshot`, the buyer's domicile
   (`contact.public.domicile_address`, D-20), the trade-in car, the leasing figures (`financing_of`), each accessory by
   name, the Swiss day. One «Fahrzeugpreis» where the car has one price; «Grundpreis» and «Listenpreis» only where
   they differ. An option prints once: in the price lines, or under «Ausstattung». `services/car_facts.py` completes an
-  unsigned deal's snapshot at each print and at signing: VIN, Stammnummer and first registration follow the car;
+  unsigned deal's snapshot at each print and at signing: VIN, Stammnummer and first registration follow the car
+  while its configuration still bears the frozen name (KAN-955: never one car's name with another's VIN);
   mileage, colour and options wait for «Aktualisieren» (ADR-115). No version bump; a missing snapshot stays missing.
 - **The Kaufvertrag's legal texts** (KAN-1329, Anto 2026-12-22, A; FR-S-15, ADR-437; `services/contract_terms.py`)
   print above the signatures: the seller's warranty and payment line, reservation of ownership, AGB, all the Betrieb's
@@ -60,4 +61,4 @@ Last verified against main@e3ef324 (2026-12-21). -->
   stood; a contract's signing writes its final row (`kind=confirmed`, no document). Editing a draft
   writes none. Append-only (ADR-276); no backfill of older generations. `GET /v1/sales/{offers|contracts}/{id}/versions`,
   newest first, 404 as the documents list; the detail's «Versionen» section compares one with the current deal
-  and names its «Dokument n» (`DocumentRead.version`, numbered apart: a signing takes a version and prints nothing; KAN-1330).
+  and names its «Dokument n» (`DocumentRead.version`, numbered apart: a signing takes a version of its own; KAN-1330).

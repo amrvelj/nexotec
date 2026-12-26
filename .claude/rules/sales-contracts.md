@@ -11,8 +11,9 @@ paths:
   - "app/sales/models/deal.py"
   - "app/sales/schemas/deal.py"
   - "app/sales/models/stock_item_purchase.py"
-  - "app/sales/schemas/contract.py"
-  - "app/sales/api/contracts.py"
+  - "app/sales/services/keeper_label.py"
+  - "app/sales/schemas/contract*.py"
+  - "app/sales/api/contract*.py"
   - "app/sales/consumers.py"
   - "tests/sales/test_sales_contract*.py"
   - "tests/sales/test_sales_invoice*.py"
@@ -30,8 +31,11 @@ paths:
   - "tests/sales/test_kan928_contract_*.py"
   - "tests/sales/test_kan555_*.py"
   - "tests/sales/test_kan943_contract_*.py"
+  - "tests/sales/test_kan955_*.py"
   - "tests/sales/test_kan1176_*.py"
   - "tests/sales/test_kan1375_contract_*.py"
+  - "tests/sales/test_kan1376_*.py"
+  - "tests/sales/test_kan1378_*.py"
   - "tests/sales/test_kan1563_*.py"
   - "app/finance/**"
 ---
@@ -77,14 +81,40 @@ pending/frozen contract, do-not-contact) stays in sales.md, which loads beside t
   contracted again, its buyer do-not-contact or merged. Every `sales.contract.*` fact carries
   `reopenCount` (`contract_events.py`); the deal row's `contract_signed_at` disables it early.
 - **What is agreed after signing** lives in rows beside the contract with their own version and `If-Match`
-  (ADR-408 (1); the handover appointment `sales_contract_handover`, KAN-1375, ADR-414): they never move the contract's version.
+  (ADR-408 (1); the handover appointment `sales_contract_handover`, KAN-1375, ADR-414; a deposit, the registration): they never move the contract's version.
 - **Signing is today** (KAN-1563, Anto, A): `signed_at` is the server's stamp, no field sets it. The
   confirm body's optional `deliveryDate` fills the handover row in the signing's own transaction
   (`contract_handover.write_handover`); the Kaufvertrag prints that day and a blank «Ort, Datum» line
   above each signature.
+- **The agreed deposit** (KAN-1376, H-1, H-1b; `contract_deposit.py` holds its rules): `deposit_amount` (free, above
+  zero, at most `payable`) and `deposit_due_date`, edited while pending and frozen, in the version row
+  and in the confirmed event. **The limit is judged where `payable` is written**, so a price, trade-in, line or
+  car cannot leave a deposit above it, and again at confirmation with the due day. After signing each
+  amount is an append-only `sales_contract_deposit_agreement` row (`PUT …/handover/deposit`, the
+  handover's `If-Match`), never below the signed one. The amount is a private figure; no money, tick or
+  event is recorded and nothing waits for it (ADR-408 (3)). It is not the leasing down payment.
+- **The registration** («Einlösung», KAN-1378, H-6, H-7, H-10; `contract_registration.py` holds its list):
+  `sales_contract_registration` (who registers, «Halter, falls abweichend», the remark) and one
+  `sales_contract_registration_point` row per saved point, on a signed contract, each under its own `If-Match`;
+  a missing row is an open point. The list is fixed: MFK once added by hand (the term «ab MFK» is HO-03),
+  Code 178 on leasing only. A change of who registers hides points, never deletes them; no point is saved
+  before the car has its vehicle record. An open point holds nothing (H-9): it is the deal row's
+  `papers_open`. The keeper's name follows its contact after signing too (`keeper_label.py`); merged with the
+  buyer, he is no longer named (`contact_merge.py`): empty means the buyer. No event; the plate's value is HO-05.
 - A contract needs a vehicle and a price before confirmation and before its document
   (`services/contract_completeness.py`, one rule). **CHF 0.00 is a price**; only an empty one is
   `missing_price`.
+- **Creating a contract writes its document** (Anto, KAN-955; `contract_document.py`), in the creating transaction,
+  once it has a buyer, a car and an entered price. **The signed contract's document says what was signed**: a
+  new version is written at signing, when what is printed has changed (KAN-955), in the signing's transaction,
+  before its version row. Compared is the whole print with the newest document, dated as that one: its content
+  (the confirm body's delivery day, the buyer's address and the legal texts included), language and letterhead
+  location. The version row freezes the legal texts of that paper. After signing none is written by itself.
+  A standard text nobody can fill (422) or a legal text the Betrieb lacks (409 `contract_text_missing`) leaves the
+  new contract without one and refuses the signing before anything is reserved.
+- **What signing puts into stock names brand and model** (Anto, KAN-955): the ordered car and a configured trade-in,
+  by their configurations as they stand (422 `configuration_needs_brand_and_model`, `trade_in_needs_brand_and_model`).
+  It renames nothing: the contract keeps its names; Stock takes the configuration's (`inventory.md`).
 
 ## Confirmation and invoicing
 - **Purchase gate at invoicing, not at confirmation** (ADR-052, K-12, FR-I-12): `request_invoice` refuses a

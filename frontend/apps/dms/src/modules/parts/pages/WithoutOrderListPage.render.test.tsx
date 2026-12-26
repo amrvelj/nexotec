@@ -4,7 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { installFakeBackend, status } from '../../../test/fakeBackend'
+import { installFakeBackend, readerSession, status } from '../../../test/fakeBackend'
 import { WithoutOrderListPage } from './WithoutOrderListPage'
 import { DEALERSHIP } from '../test/articleFixtures'
 
@@ -66,6 +66,19 @@ describe('the list «Teile ohne Auftrag» (KAN-1006, T11)', () => {
     renderWithProviders(<WithoutOrderListPage />, { route: '/parts/without-order' })
     expect(await screen.findByText('ZK-BKR6E')).toBeTruthy()
     expect(screen.queryByText(/CHF/)).toBeNull()
+  })
+
+  it('KAN-872: a reader of Werkstatt «ohne Preise» has no cost column at all', async () => {
+    installFakeBackend([
+      readerSession({ workshop: false }),
+      { method: 'GET', match: LIST, handler: () => ({ items: [row({ cost: null })], writeOffReasonsListed: false }) },
+    ])
+    renderWithProviders(<WithoutOrderListPage />, { route: '/parts/without-order' })
+    expect(await screen.findByText('ZK-BKR6E')).toBeTruthy()
+    const headings = screen.getAllByRole('columnheader').map((h) => h.textContent)
+    expect(headings).toContain(t('parts.withoutOrder.columns.quantity'))
+    expect(headings).not.toContain(t('parts.withoutOrder.columns.value'))
+    expect(headings).not.toContain(t('parts.withoutOrder.columns.unitValue'))
   })
 
   it('check 134: a piece that came without a price says «Kosten unbekannt», never CHF 0.00', async () => {

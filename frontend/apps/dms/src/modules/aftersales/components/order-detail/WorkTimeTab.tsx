@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import { Alert, Button, Group, Loader, Paper, Stack, Text, Tooltip } from '@mantine/core'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { Clock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { slate } from '@nexotec/ui-kit'
-import { api } from '../../../../api/client'
 import type { OrderClockRead, ServiceOrderPositionRead, ServiceOrderRead } from '../../../../api/types'
 import { formatNumber } from '../../../../utils/format'
 import { formatLabourTime } from '../../serviceOrderOptions'
@@ -12,6 +11,7 @@ import { zurichDateTime } from '../../../planning'
 import { CorrectClockDialog } from '../CorrectClockDialog'
 import { AddTimeDialog, DoneForDialog } from './DeskFinishDialogs'
 import { jobTitle } from '../../jobTitle'
+import { orderClocksKey, useOrderClocks } from './orderClocks'
 import { clockDuration, clockTime } from '../../phone/workshopTime'
 import { wallClock } from '../../../planning'
 
@@ -25,12 +25,10 @@ function span(from: string, to: string): string {
     : `${zurichDateTime(from)}–${zurichDateTime(to)}`
 }
 
-export const orderClocksKey = (orderId: string) => ['service-order', orderId, 'clocks'] as const
-
 /**
- * D3 «Arbeit & Zeit» (KAN-814 part 4c; the slice page 3.5, checks 31 and 42): per labour position
- * of the order its offered time in its own unit, and everybody's clocks — the person, from–to (or
- * «läuft»), the clocked time in hours and minutes and, where his technician type counts less, the
+ * D3 «Arbeit & Zeit» (KAN-814 part 4c; the slice page 3.5, checks 31 and 42), the same list in the
+ * order's section and in «Abschluss» (KAN-1266): per labour position of the order its offered time
+ * in its own unit, and everybody's clocks — the person, from–to (or «läuft»), the clocked time in hours and minutes and, where his technician type counts less, the
  * factor (ruling 46) — with every correction kept beneath its clock: the old times, who, when and
  * why (check 31). «Korrigieren» (D21) on a stopped clock, always with a reason; the desk role and
  * the manager write (`service_orders`), never on a frozen order. A running clock is not corrected:
@@ -56,10 +54,7 @@ export function WorkTimeTab({
   const [correcting, setCorrecting] = useState<OrderClockRead | null>(null)
   const [doneFor, setDoneFor] = useState<ServiceOrderPositionRead | null>(null)
   const [adding, setAdding] = useState<ServiceOrderPositionRead | null>(null)
-  const clocks = useQuery({
-    queryKey: orderClocksKey(order.id),
-    queryFn: () => api.get<OrderClockRead[]>(`/service-orders/${order.id}/clocks`),
-  })
+  const clocks = useOrderClocks(order.id)
   const reload = () => void queryClient.invalidateQueries({ queryKey: orderClocksKey(order.id) })
   // ADR-061: an action blocked by the entity's state is shown disabled with the reason; a role that
   // may not write does not see it (ADR-104). The server says the same (frozen, `…_clock_running`).
@@ -207,6 +202,8 @@ export function WorkTimeTab({
         onSaved={() => {
           setCorrecting(null)
           reload()
+          // KAN-1266: a corrected clock opens the position's time to bill again (decision 81).
+          onReload?.()
         }}
         onReload={reload}
       />

@@ -1,10 +1,9 @@
-import { Button, Stack, Text, Title } from '@mantine/core'
-import { ShieldAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link, Outlet } from 'react-router-dom'
-import { slate, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { Outlet } from 'react-router-dom'
+import { useSetBreadcrumb } from '@nexotec/ui-kit'
 import { useAuth } from '../auth/AuthContext'
 import { useMayAdministerBetrieb } from '../auth/administrationAccess'
+import { ScreenRefusal } from './ScreenRefusal'
 
 /**
  * Layout route over every «Verwaltung» address (KAN-910 criterion 9; D-A-45,
@@ -30,15 +29,10 @@ function AdministrationRefusal() {
   const { t } = useTranslation()
   useSetBreadcrumb([t('shell.nav.administration')])
   return (
-    <Stack align="center" gap="sm" py={64} maw={520} mx="auto" ta="center" data-testid="administration-refusal">
-      <ShieldAlert size={28} color={slate[4]} aria-hidden="true" />
-      <Title order={2}>{t('shell.administrationRefusal.title')}</Title>
-      <Text c="dimmed" size="sm">
-        {t('shell.administrationRefusal.body')}
-      </Text>
-      <Button component={Link} to="/" mt="sm">
-        {t('shell.administrationRefusal.toDashboard')}
-      </Button>
-    </Stack>
+    <ScreenRefusal
+      title={t('shell.administrationRefusal.title')}
+      body={t('shell.administrationRefusal.body')}
+      testId="administration-refusal"
+    />
   )
 }

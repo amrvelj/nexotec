@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type ReactElement } from 'react'
+import { Fragment, useCallback, useEffect, useState, type ReactElement } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Anchor, Button, Group, Loader, Stack, Text, Title } from '@mantine/core'
@@ -103,8 +103,15 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   // "unsaved" until corrected or emptied: nothing waits for it, the user is taken to it.
   const [pricingHeld, setPricingHeld] = useState(false)
   const [leasingHeld, setLeasingHeld] = useState(false)
-  // The part holding it, pricing before leasing as on the page — never another field's error.
-  const heldPart = pricingHeld ? 'pricing' : leasingHeld ? 'leasing' : null
+  // KAN-1331 — the trade-in form, open and changed: only its own «Speichern» saves it.
+  const [tradeInUnsaved, setTradeInUnsaved] = useState(false)
+  // «Später weitermachen» stayed for it: the form says so until it is saved or cancelled. The bar
+  // names the parts still missing first, and unlike a held figure's no field of the form says why.
+  const [tradeInAsked, setTradeInAsked] = useState(false)
+  const onTradeInUnsavedChange = useCallback((unsaved: boolean) => {
+    setTradeInUnsaved(unsaved)
+    if (!unsaved) setTradeInAsked(false)
+  }, [])
 
   // KAN-314 — every container autosaves on its own, and since KAN-311 the
   // server takes the offer's row lock and checks If-Match on each save, so
@@ -121,6 +128,12 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
       queryClient.setQueryData(['sales-offer', id], updated)
     }
   )
+
+  // The part holding it, pricing before leasing as on the page — never another field's error. Last
+  // the trade-in form, once no save is on its way (it may be the form's own), and never one a live
+  // contract has locked: it can neither be saved nor cancelled.
+  const tradeInHeld = tradeInUnsaved && saves.pending === 0 && offerQuery.data?.liveContractNumber == null
+  const heldPart = pricingHeld ? 'pricing' : leasingHeld ? 'leasing' : tradeInHeld ? 'trade_in' : null
 
   // A refused save is said in the user's language, keyed off the 409's
   // shape (never the backend's English message), and the offer is reloaded
@@ -165,7 +178,8 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
     if (!leaving) return
     if (heldPart) {
       setLeaving(false)
-      focusHeldFigure(heldPart)
+      setTradeInAsked(heldPart === 'trade_in')
+      focusHeldPart(heldPart)
       return
     }
     if (editPending) return
@@ -265,15 +279,15 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
         : openWords && missingWords
           ? { words: openWords, pressedWords: missingWords, part: missing[0].id }
           : heldPart
-            ? { words: t('offerWorkspace.continueDisabled.heldFigure'), part: heldPart }
+            ? { words: t(heldPart === 'trade_in' ? 'offerWorkspace.tradeIn.unsaved' : 'offerWorkspace.continueDisabled.heldFigure'), part: heldPart }
             : saving
             ? { words: t('offerWorkspace.continueDisabled.saving'), part: null }
             : null
   // «goes there»: the part in the way scrolls into view and takes the focus.
   const goToPart = (part: string | null) => {
     if (!part) return
-    if (part === heldPart && focusHeldFigure(part)) return
-    goToDealPart(document.querySelector<HTMLElement>(`[data-offer-part="${part}"]`))
+    if (part === heldPart) focusHeldPart(part)
+    else focusPart(part)
   }
   // ADR-378 (1): the way out. The draft is saved as it is typed and is found again from its
   // contact, so it is «Später weitermachen»: back where the user came from (the Sales list when
@@ -283,7 +297,8 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   const continueLater = () => {
     setSaveError(null)
     if (heldPart) {
-      focusHeldFigure(heldPart)
+      setTradeInAsked(heldPart === 'trade_in')
+      focusHeldPart(heldPart)
       return
     }
     setLeaving(true)
@@ -389,7 +404,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
         <LockedWhile readOnly={readOnly}>
           <Stack gap="lg">
             <div data-offer-part="trade_in" tabIndex={-1}>
-              <DealTradeInContainer {...containerProps} />
+              <DealTradeInContainer {...containerProps} onUnsavedChange={onTradeInUnsavedChange} askToSave={tradeInAsked && tradeInHeld} />
             </div>
 
             {/* Leasing — S-D03 (KAN-943: the container the pending contract shares). */}
@@ -429,12 +444,19 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   )
 }
 
-/** Takes the user to the figure a field of `part` holds and will not save (its error says why);
- * false when the part shows none. */
-function focusHeldFigure(part: string): boolean {
+/** Scrolls `part` into view and focuses the first thing in it the user can act on. */
+function focusPart(part: string): void {
+  goToDealPart(document.querySelector<HTMLElement>(`[data-offer-part="${part}"]`))
+}
+
+/** Takes the user to the figure a field of `part` holds and will not save (its error says why), or
+ * to the part itself when no field is at fault (the trade-in form, only not saved yet). */
+function focusHeldPart(part: string): void {
   const input = document.querySelector<HTMLElement>(`[data-offer-part="${part}"] input[aria-invalid="true"]`)
-  if (!input) return false
+  if (!input) {
+    focusPart(part)
+    return
+  }
   input.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
   input.focus({ preventScroll: true })
-  return true
 }

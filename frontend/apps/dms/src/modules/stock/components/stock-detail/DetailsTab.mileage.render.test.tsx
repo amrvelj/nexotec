@@ -1,16 +1,22 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MantineProvider } from '@mantine/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
+import { AuthProvider } from '../../../../auth/AuthContext'
 import { testTheme } from '../../../../test/testTheme'
 import i18n from '../../../../i18n'
 import { TranslatedOverlayProvider } from '../../../../test/TranslatedOverlayProvider'
 import { installFakeBackend } from '../../../../test/fakeBackend'
 import { DetailsTab } from './DetailsTab'
 import type { StockItemRead } from '../../../../api/types'
+
+// KAN-872: the tab asks the session whether the trade-in's valuation may be read.
+beforeEach(() => {
+  installFakeBackend([])
+})
 
 // KAN-950 (Anto, 2026-12-03): the odometer (since KAN-949 the hero's, the page's one mileage) is the shared mileage field — a
 // «-» or a decimal is refused in place (the text stays, nothing is saved), a value below the
@@ -36,9 +42,11 @@ function renderTab(onSaveField: (patch: Record<string, unknown>) => Promise<void
     <MemoryRouter>
       <MantineProvider theme={testTheme} env="test">
         <QueryClientProvider client={new QueryClient()}>
-          <TranslatedOverlayProvider>
-            <DetailsTab item={item} locale="de-CH" onSaveField={onSaveField} onReload={vi.fn()} />
-          </TranslatedOverlayProvider>
+          <AuthProvider>
+            <TranslatedOverlayProvider>
+              <DetailsTab item={item} locale="de-CH" onSaveField={onSaveField} onReload={vi.fn()} />
+            </TranslatedOverlayProvider>
+          </AuthProvider>
         </QueryClientProvider>
       </MantineProvider>
     </MemoryRouter>,

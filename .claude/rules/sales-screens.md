@@ -19,14 +19,15 @@ KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last ve
 # Sales screens: the offer workspace, the contract page, the Sales list
 
 - **Both deal workspaces send their saves through `shared/useSaveQueue.ts`**: one after the
-  other, each with the version the previous one returned, a refused save said and never retried
-  (the server refuses the second of two saves sent with one version).
-- **Nothing is signed or generated over an unsaved figure** (ADR-063): «Vertrag bestätigen» stays
-  disabled while a price edit is unsaved or any deal save is in flight; «Offerte generieren» waits
-  for an unsaved price or leasing value and for queued saves: pale, never disabled, it says why.
+  other, each with the version the previous one returned, a refused save said and never retried.
+  The trade-in form and removal refuse one changed since they opened; unchanged, a stale save is
+  sent once more (`useOpenedTradeIn`).
+- **Nothing is signed or generated over an unsaved figure** (ADR-063): «Vertrag bestätigen» and
+  its page's «Dokument erzeugen» are disabled while a deal edit is unsaved or in flight; «Offerte
+  generieren» waits for the same: pale, never disabled, it says why.
 - **The offer workspace is a process** (ADR-378, KAN-1208): on the kit's process bar, «Später
-  weitermachen» leaves (back, else to the Sales list) once a pending edit is saved; a refused save
-  or a figure a field will not save (`onHeldChange`; focused) keeps the page. «Offerte generieren»
+  weitermachen» leaves (back, else to the Sales list) once a pending edit is saved; a refused save,
+  a figure held (`onHeldChange`) or a trade-in not saved (both focused) keeps the page. «Offerte generieren»
   is `mainAction`, the only filled button. Not ready, in order: a live contract, a do-not-contact
   buyer (missing parts beside it), missing parts, a held figure, an unsaved edit; an early press
   says it and focuses that part (`data-offer-part`).
@@ -58,8 +59,9 @@ KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last ve
 - **«Vertrag erstellen» from an offer** (KAN-921, `dealRowMenu.tsx`): a sent offer's primary
   and row (KAN-944: contracted → «Vertrag öffnen», cancelled → «Offerte kopieren»).
 - **The contract page** («Rechnung anfordern», «Vertrag bestätigen»): `sales-contract-screens.md`.
-- **A draft's car and buyer change and come off** (KAN-948): the vehicle and contact cards carry
-  «ändern» and «entfernen» while the deal is editable (`LockedWhile`); `contactId: null` clears the
+- **A draft's car, buyer and trade-in change and come off** (KAN-948, KAN-1331): their cards carry
+  «ändern» (a trade-in's only if entered by hand) and «entfernen» (a trade-in's asks first)
+  while the deal is editable (`LockedWhile`); `contactId: null` clears the
   buyer, `vehicleSource: null` on the offer or contract PATCH takes the car off with its snapshot,
   factory-option lines and price build-up (`deal_editing._remove_vehicle`; discount and accessories
   stay). Internal cost and margin sit behind `ProgressiveDisclosure`, closed on every load.

@@ -87,6 +87,10 @@ def _terms(client, contract, headers) -> dict[str, dict]:
     return {term["slot"]: term for term in response.json()["terms"]}
 
 
+def _versions(db_session) -> int:
+    return db_session.scalar(select(func.count()).select_from(SalesContractVersion))
+
+
 def _own_text(db_session, dealership, *, code, slot, body, language=DE, active=True, is_default=True):
     row = StandardText(
         dealership_id=dealership.id, scope=StandardTextScope.DEALERSHIP, code=code,
@@ -197,13 +201,14 @@ def test_a_picked_line_the_betrieb_switched_off_refuses_the_print_and_the_signin
 
     term = _terms(client, contract, headers)["warranty"]
     assert (term["chosenCode"], term["chosenUnavailable"], term["text"]) == (TWELVE_MONTHS, True, None)
+    written = _versions(db_session)  # the document its creation wrote (KAN-955)
     for response in (_print(client, contract, headers), _confirm(client, contract, headers)):
         assert response.status_code == 409, response.text
         details = response.json()["error"]["details"]
         assert (details["reason"], details["slot"]) == ("contract_text_unavailable", "warranty")
     db_session.expire_all()
     assert db_session.get(SalesContract, contract.id).status.value == "pending"
-    assert db_session.scalar(select(func.count()).select_from(SalesContractVersion)) == 0
+    assert _versions(db_session) == written
 
     assert _patch(client, contract, headers, warrantyTextCode=NO_WARRANTY).status_code == 200
     assert _confirm(client, contract, headers).status_code == 200
@@ -220,13 +225,14 @@ def test_a_switched_off_fixed_text_refuses_the_print_and_the_signing(client, db_
 
     term = _terms(client, contract, headers)[slot.value]
     assert (term["code"], term["text"]) == (None, None)
+    written = _versions(db_session)  # the document its creation wrote (KAN-955)
     for response in (_print(client, contract, headers), _confirm(client, contract, headers)):
         assert response.status_code == 409, response.text
         assert response.json()["error"]["details"] == {"reason": "contract_text_missing", "slot": slot.value}
     db_session.expire_all()
     stored = db_session.get(SalesContract, contract.id)
     assert (stored.status.value, stored.reservation_id) == ("pending", None)
-    assert db_session.scalar(select(func.count()).select_from(SalesContractVersion)) == 0
+    assert _versions(db_session) == written
 
     db_session.delete(db_session.get(StandardText, off.id))
     db_session.commit()
@@ -292,8 +298,9 @@ def test_signing_freezes_the_words_and_a_later_print_says_the_same(client, db_se
     assert [term["text"] for term in terms.values()] == list(before.values())
     assert all(term["choices"] == [] and term["chosenCode"] is None for term in terms.values())
     versions = client.get(f"/v1/sales/contracts/{contract.id}/versions", headers=headers).json()["items"]
-    assert [v["kind"] for v in versions] == ["generated", "confirmed", "generated"]
-    assert all(v["terms"]["warranty"]["code"] == TWELVE_MONTHS for v in versions)
+    # The oldest is the document its creation wrote, before the seller picked a line (KAN-955).
+    assert [v["kind"] for v in versions] == ["generated", "confirmed", "generated", "generated"]
+    assert [v["terms"]["warranty"]["code"] for v in versions] == [TWELVE_MONTHS] * 3 + [NO_WARRANTY]
     assert versions[1]["terms"]["payment"] == {"code": AT_HANDOVER, "language": "de", "text": before["Zahlung"]}
 
 

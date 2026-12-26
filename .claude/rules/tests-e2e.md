@@ -12,8 +12,8 @@ Last verified against main@e3ef324 (2026-12-21). -->
 
 # Browser lanes: layout tests and recorded drives
 
-- **Layout lane (KAN-986):** shell behaviour that depends on real layout (sticky sidebar headings,
-  scrolling into view) is tested in Chromium, not jsdom: `frontend/apps/dms/e2e-layout/*.layout.ts`
+- **Layout lane (KAN-986):** behaviour that depends on real layout (sticky sidebar headings,
+  scrolling into view, a button moving under its press) is tested in Chromium, not jsdom: `frontend/apps/dms/e2e-layout/*.layout.ts`
   (Playwright against the Vite dev server, `/v1/*` answered in the page by `e2e-layout/fixtures.ts`;
   a layout test takes `test` from there, whose `page` fails the test on a page error, KAN-1218),
   run by `npm run test:layout --prefix frontend/apps/dms`; `scripts/dev/check` runs it when

@@ -406,7 +406,8 @@ export interface paths {
         /**
          * List Brands
          * @description Every brand the provider lists for a vehicle kind, with its model
-         *     names — live, one request, not stored (ADR-112).
+         *     names — from the shared brand list (KAN-892): one request when it is
+         *     absent or older than 30 days, none with `storedOnly`.
          */
         get: operations["list_brands_v1_catalogue_brands_get"];
         put?: never;
@@ -6496,6 +6497,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sales/contracts/{contract_id}/handover/deposit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Agree Contract Deposit
+         * @description KAN-1376 (HO-02, H-1b): the deposit asked for after signing, beside the signed figures.
+         *     `If-Match` is the handover's version, as for «Übergabe am»; the contract does not move. 422
+         *     `deposit_above_payable`, `deposit_below_signed` or `deposit_due_date_past`; 409
+         *     `contract_not_signed`.
+         */
+        put: operations["agree_contract_deposit_v1_sales_contracts__contract_id__handover_deposit_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sales/contracts/{contract_id}/line-items": {
         parameters: {
             query?: never;
@@ -6511,6 +6535,55 @@ export interface paths {
          *     options a per-id patch. Returns the contract with its price rebuilt.
          */
         put: operations["replace_contract_line_items_v1_sales_contracts__contract_id__line_items_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sales/contracts/{contract_id}/registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Contract Registration
+         * @description The list as it stands: «Garage löst ein» with every point open while nothing was saved.
+         */
+        get: operations["get_contract_registration_v1_sales_contracts__contract_id__registration_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Contract Registration
+         * @description Who registers, «Halter, falls abweichend» and the remark. `If-Match` is the registration's
+         *     own version (0 for the first). 409 `contract_not_signed`, `registration_keeper_merged`; 422
+         *     `registration_keeper_is_buyer`.
+         */
+        patch: operations["update_contract_registration_v1_sales_contracts__contract_id__registration_patch"];
+        trace?: never;
+    };
+    "/v1/sales/contracts/{contract_id}/registration/points/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Contract Registration Point
+         * @description One point, whole, under its own `If-Match` (0 for the first), so two people ticking two
+         *     points never collide. «MFK» is added to the garage's list by saving it open. 409
+         *     `contract_not_signed`, `registration_point_not_listed`, `registration_vehicle_unknown`; 422
+         *     `registration_field_not_of_point`, `registration_day_missing`, `registration_day_future`.
+         */
+        put: operations["save_contract_registration_point_v1_sales_contracts__contract_id__registration_points__code__put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6598,7 +6671,12 @@ export interface paths {
         put?: never;
         /** Set Contract Trade In */
         post: operations["set_contract_trade_in_v1_sales_contracts__contract_id__trade_in_post"];
-        delete?: never;
+        /**
+         * Remove Contract Trade In
+         * @description KAN-1331 — takes the trade-in off a pending contract, as on the offer; a valuation the
+         *     contract carried is free again.
+         */
+        delete: operations["remove_contract_trade_in_v1_sales_contracts__contract_id__trade_in_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -6964,7 +7042,12 @@ export interface paths {
         put?: never;
         /** Set Trade In */
         post: operations["set_trade_in_v1_sales_offers__offer_id__trade_in_post"];
-        delete?: never;
+        /**
+         * Remove Trade In
+         * @description KAN-1331 — takes the trade-in off a draft offer: its car, its valuation reference and its
+         *     figure. Answers with the offer re-priced; one without a trade-in is returned as it is.
+         */
+        delete: operations["remove_trade_in_v1_sales_offers__offer_id__trade_in_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7749,6 +7832,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/service-orders/{order_id}/vin-correction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Vin Correction
+         * @description KAN-935: what «VIN korrigieren» opens with — the VIN the car carries now and the other orders the
+         *     correction reaches, by order number, the list `shownOrderIds` sends back.
+         */
+        get: operations["get_vin_correction_v1_service_orders__order_id__vin_correction_get"];
+        put?: never;
+        /**
+         * Correct Vin
+         * @description KAN-935 (ruling 234) «VIN korrigieren»: a VIN typed wrong on the order — the car's orders, its stay,
+         *     its planner bookings and its mileages move to the car the corrected VIN names. While the car is in the
+         *     house and none of its orders is ready for billing.
+         */
+        post: operations["correct_vin_v1_service_orders__order_id__vin_correction_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/service-orders/{order_id}/vin/other-orders": {
         parameters: {
             query?: never;
@@ -8152,6 +8262,29 @@ export interface paths {
         };
         /** Propose Best Match */
         get: operations["propose_best_match_v1_vehicle_identification_best_match_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/vehicle-identification/plate-lookups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Plate Lookups
+         * @description KAN-1169 — the active Betrieb's own plate lookups: one line per plate
+         *     and car, newest first, as far back as the answers are kept (30 days).
+         *     Never another Betrieb's, the group's others included. Looking a listed
+         *     plate up again is answered from the kept answer.
+         */
+        get: operations["list_plate_lookups_v1_vehicle_identification_plate_lookups_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8581,8 +8714,8 @@ export interface paths {
          *     group's car(s) the plate is on (KAN-1129: named plainly, no plate-read
          *     limit); the same POST with `moveFrom` or `wechselschildWith` (each
          *     other assignment at the version the refusal showed) is the user's
-         *     confirmation. Audited without
-         *     the plate value; an `Idempotency-Key` makes a retry answer the first
+         *     confirmation. Audited with
+         *     the plate (KAN-1169); an `Idempotency-Key` makes a retry answer the first
          *     recording.
          */
         post: operations["record_plate_v1_vehicle_mdm__vehicle_id__plates_post"];
@@ -9364,13 +9497,14 @@ export interface components {
         };
         /**
          * BillingRead
-         * @description D11 and the tab «Verrechnung»: the review (every stop, every warning), the time to bill
-         *     per position by time, the customer's total, the terms, the cost ceiling — and the package
+         * @description D11 on the page «Abschluss» (KAN-1266): the review (every stop, every warning), the time to
+         *     bill per position by time, the customer's total, the terms, the cost ceiling — and the package
          *     once the order is ready for billing. `version` is the order's (If-Match).
          */
         BillingRead: {
             /** Costceiling */
             costCeiling: string | null;
+            invoiceRecipientAddress?: components["schemas"]["BillingAddressRead"] | null;
             /**
              * Orderid
              * Format: uuid
@@ -10087,7 +10221,7 @@ export interface components {
          *     or the probe recorded the licence option behind it as not granted; the
          *     answer's `refusal` says which query and, only in the second case, which
          *     option (KAN-767); `unavailable` — the provider could not be reached or
-         *     failed and nothing is stored.
+         *     failed (or was not to be asked, `storedOnly`) and nothing is stored.
          * @enum {string}
          */
         CatalogueBrowseState: "ok" | "notConfigured" | "notInContract" | "unavailable";
@@ -10417,6 +10551,8 @@ export interface components {
             transmission: string | null;
             /** Typeapprovalnumbers */
             typeApprovalNumbers: string[];
+            /** Unmappedcodes */
+            unmappedCodes?: components["schemas"]["UnmappedCodeRead"][];
             /**
              * Updatedat
              * Format: date-time
@@ -11078,6 +11214,8 @@ export interface components {
             transmission: string | null;
             /** Typeapprovalnumber */
             typeApprovalNumber: string | null;
+            /** Unmappedcodes */
+            unmappedCodes?: components["schemas"]["UnmappedCodeRead"][];
             /**
              * Updatedat
              * Format: date-time
@@ -12377,9 +12515,26 @@ export interface components {
             vehicleLabel?: string | null;
         };
         /**
+         * ContractDepositAgreementUpdate
+         * @description KAN-1376 (HO-02, H-1b): the whole amount asked for from now on, never above «Zu bezahlen»
+         *     nor below what was signed, and its due day; without a day it has none.
+         */
+        ContractDepositAgreementUpdate: {
+            /**
+             * Depositamount
+             * Format: decimal
+             */
+            depositAmount: string;
+            /** Depositduedate */
+            depositDueDate?: string | null;
+        };
+        /**
          * ContractHandoverRead
          * @description KAN-1375 (HO-01): the contract's agreed handover (ADR-408 (1)). `version` is the
          *     handover row's own, sent back as `If-Match`; 0 while the contract has none.
+         *
+         *     KAN-1376 (HO-02): with the deposit asked for now — the signed one, or the latest agreed after
+         *     signing (`depositAgreedAt` and by whom, the name as it stood; both null for the signed one).
          */
         ContractHandoverRead: {
             /**
@@ -12396,6 +12551,24 @@ export interface components {
             deliveryTentative?: boolean;
             /** Deliverytime */
             deliveryTime?: string | null;
+            /**
+             * Depositagreed
+             * @default false
+             */
+            depositAgreed?: boolean;
+            /** Depositagreedat */
+            depositAgreedAt?: string | null;
+            /** Depositagreedbylabel */
+            depositAgreedByLabel?: string | null;
+            /** Depositamount */
+            depositAmount?: string | null;
+            /** Depositduedate */
+            depositDueDate?: string | null;
+            /**
+             * Depositoverdue
+             * @default false
+             */
+            depositOverdue?: boolean;
             /** Updatedat */
             updatedAt?: string | null;
             /**
@@ -12483,6 +12656,10 @@ export interface components {
             createdAt: string;
             /** Deliverydate */
             deliveryDate: string | null;
+            /** Depositamount */
+            depositAmount?: string | null;
+            /** Depositduedate */
+            depositDueDate?: string | null;
             /** Discountamount */
             discountAmount?: string | null;
             /** Discounttype */
@@ -12585,6 +12762,108 @@ export interface components {
             warrantyTextCode?: string | null;
         };
         /**
+         * ContractRegistrationPointRead
+         * @description One point of the list. `version` is the point's own, sent back as `If-Match`; 0 while nobody
+         *     saved it. `closedAt` and by whom (the name as it stood) are set while it is done or «entfällt».
+         */
+        ContractRegistrationPointRead: {
+            /** Closedat */
+            closedAt?: string | null;
+            /** Closedbylabel */
+            closedByLabel?: string | null;
+            code: components["schemas"]["RegistrationPointCode"];
+            /** Date */
+            date?: string | null;
+            /**
+             * Expired
+             * @default false
+             */
+            expired?: boolean;
+            /** Insurer */
+            insurer?: string | null;
+            /**
+             * Optional
+             * @default false
+             */
+            optional?: boolean;
+            plateKind?: components["schemas"]["RegistrationPlateKind"] | null;
+            /**
+             * Previousdocumentreceived
+             * @default false
+             */
+            previousDocumentReceived?: boolean;
+            state: components["schemas"]["RegistrationPointState"];
+            /**
+             * Version
+             * @default 0
+             */
+            version?: number;
+        };
+        /**
+         * ContractRegistrationPointUpdate
+         * @description One point, replaced whole; an empty body is an open point without a date. A field the point
+         *     does not have is refused.
+         */
+        ContractRegistrationPointUpdate: {
+            /** Date */
+            date?: string | null;
+            /** Insurer */
+            insurer?: string | null;
+            plateKind?: components["schemas"]["RegistrationPlateKind"] | null;
+            /**
+             * Previousdocumentreceived
+             * @default false
+             */
+            previousDocumentReceived?: boolean;
+            /** @default open */
+            state?: components["schemas"]["RegistrationPointState"];
+        };
+        /**
+         * ContractRegistrationRead
+         * @description `version` is the registration's own (who registers, the keeper, the remark), sent back as
+         *     `If-Match`; 0 while nobody saved one. Each point has its own beside it.
+         */
+        ContractRegistrationRead: {
+            /**
+             * Contractid
+             * Format: uuid
+             */
+            contractId: string;
+            /** Keepercontactid */
+            keeperContactId?: string | null;
+            /** Keeperlabel */
+            keeperLabel?: string | null;
+            mode: components["schemas"]["RegistrationMode"];
+            /** Open */
+            open: boolean;
+            paper?: components["schemas"]["RegistrationPaper"] | null;
+            /** Points */
+            points: components["schemas"]["ContractRegistrationPointRead"][];
+            /** Remark */
+            remark?: string | null;
+            /** Updatedat */
+            updatedAt?: string | null;
+            /** Vehicleknown */
+            vehicleKnown: boolean;
+            /**
+             * Version
+             * @default 0
+             */
+            version?: number;
+        };
+        /**
+         * ContractRegistrationUpdate
+         * @description Who registers, the keeper and the remark: only what is sent changes. `keeperContactId` null
+         *     makes the buyer the keeper again; `remark` null or blank clears it.
+         */
+        ContractRegistrationUpdate: {
+            /** Keepercontactid */
+            keeperContactId?: string | null;
+            mode?: components["schemas"]["RegistrationMode"] | null;
+            /** Remark */
+            remark?: string | null;
+        };
+        /**
          * ContractStatus
          * @enum {string}
          */
@@ -12652,12 +12931,19 @@ export interface components {
          *
          *     KAN-943: the three leasing figures, with the offer's own bounds
          *     (LeasingFiguresUpdate); `financing` follows the term.
+         *
+         *     KAN-1376 (HO-02): the agreed deposit and its due day
+         *     (services/contract_deposit.py); a null amount takes the day with it.
          */
         ContractUpdate: {
             /** Configurationid */
             configurationId?: string | null;
             /** Contactid */
             contactId?: string | null;
+            /** Depositamount */
+            depositAmount?: string | null;
+            /** Depositduedate */
+            depositDueDate?: string | null;
             /** Discounttype */
             discountType?: ("percent" | "amount") | null;
             /** Discountvalue */
@@ -12826,6 +13112,15 @@ export interface components {
             deliveryTentative?: boolean;
             /** Deliverytime */
             deliveryTime?: string | null;
+            /** Depositamount */
+            depositAmount?: string | null;
+            /** Depositduedate */
+            depositDueDate?: string | null;
+            /**
+             * Depositoverdue
+             * @default false
+             */
+            depositOverdue?: boolean;
             /** Documentscount */
             documentsCount: number;
             /** Entitytype */
@@ -12849,6 +13144,11 @@ export interface components {
             ownerLabel?: string | null;
             /** Owneruserid */
             ownerUserId?: string | null;
+            /**
+             * Papersopen
+             * @default false
+             */
+            papersOpen?: boolean;
             /** Status */
             status: string;
             /** Stockitemlabel */
@@ -13794,6 +14094,8 @@ export interface components {
              * @enum {string}
              */
             type: "text" | "enum" | "number" | "money" | "date" | "datetime" | "boolean";
+            /** Withheld */
+            withheld: boolean;
         };
         /** GridFieldOption */
         GridFieldOption: {
@@ -15488,7 +15790,7 @@ export interface components {
             mfaEnrolmentRequired?: boolean;
             /**
              * Readablemodules
-             * @description The modules of the sidebar this user reads in the active dealership — the Betrieb's setting per role (KAN-872), Kontakte and Fahrzeuge always — each with whether prices are shown. The SPA hides what is not listed; the API's own gates stay the authority.
+             * @description The modules of the sidebar this user reads in the active dealership — the Betrieb's setting per role (KAN-872), Kontakte and Fahrzeuge always, never a module the dealership does not hold — each with whether prices are shown. The SPA hides what is not listed; the API's own gates stay the authority.
              */
             readableModules?: components["schemas"]["ReadableModule"][];
             user: components["schemas"]["UserRead"];
@@ -16806,6 +17108,8 @@ export interface components {
             pickUpAtRisk: boolean;
             /** Pickupoverdue */
             pickUpOverdue: boolean;
+            /** Planned */
+            planned: boolean;
             /** Plannedfinishat */
             plannedFinishAt: string | null;
             /** Replancount */
@@ -18257,6 +18561,31 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** PlateLookupPage */
+        PlateLookupPage: {
+            /** Items */
+            items: components["schemas"]["PlateLookupRead"][];
+            /** Nextcursor */
+            nextCursor: string | null;
+        };
+        /**
+         * PlateLookupRead
+         * @description A line of the Betrieb's own plate lookups (KAN-1169): the plate, the
+         *     car it answered and when the provider answered.
+         */
+        PlateLookupRead: {
+            /** Brandname */
+            brandName: string;
+            /**
+             * Lookedupat
+             * Format: date-time
+             */
+            lookedUpAt: string;
+            /** Modeldescription */
+            modelDescription: string;
+            /** Plate */
+            plate: string;
+        };
         /**
          * PlateMoveAnswer
          * @description One other car's plate assignment the user confirmed moving the plate
@@ -19603,6 +19932,11 @@ export interface components {
              * @description «mit Preisen»: the module's private figures are shown. Without it they arrive as null (purchase price, cost, margin, commission, discount granted, valuations; ADR-370).
              */
             withPrices: boolean;
+            /**
+             * Withoutpricesavailable
+             * @description Whether «darf lesen, ohne Preise» can be stored for this cell: only for a role that writes nothing in the module (else 422 read_without_prices_writer), never for a fixed or always readable one.
+             */
+            withoutPricesAvailable: boolean;
         };
         /** ReadAccessCellWrite */
         ReadAccessCellWrite: {
@@ -19635,6 +19969,11 @@ export interface components {
          */
         ReadableModule: {
             module: components["schemas"]["ReadModule"];
+            /**
+             * Unreadablecapabilities
+             * @description The module's permission-matrix rows this user may not read although the module is readable: a default that covers part of it (parts and the auditor read Werkstatt's orders, not its planner), or the purchase-price row of a module read without prices. The SPA hides the screens behind them.
+             */
+            unreadableCapabilities?: string[];
             /** Withprices */
             withPrices: boolean;
         };
@@ -19939,6 +20278,34 @@ export interface components {
             /** Sortorder */
             sortOrder?: number | null;
         };
+        /**
+         * RegistrationMode
+         * @description Who registers the car (H-6).
+         * @enum {string}
+         */
+        RegistrationMode: "garage" | "buyer" | "none";
+        /**
+         * RegistrationPaper
+         * @description The paper a registration starts with, by the car (H-7).
+         * @enum {string}
+         */
+        RegistrationPaper: "cancelled_registration" | "inspection_report";
+        /**
+         * RegistrationPlateKind
+         * @enum {string}
+         */
+        RegistrationPlateKind: "own" | "new" | "none";
+        /**
+         * RegistrationPointCode
+         * @description The fixed list (Anto, 22. and 23.12.2026): no points of a Betrieb's own.
+         * @enum {string}
+         */
+        RegistrationPointCode: "insurance" | "papers_in" | "plates" | "mfk" | "code_178" | "new_registration_doc" | "buyer_papers_given";
+        /**
+         * RegistrationPointState
+         * @enum {string}
+         */
+        RegistrationPointState: "open" | "done" | "not_applicable";
         /**
          * RemovedJobRead
          * @description A job that had an answer and was removed (ADR-278 (2); KAN-1005 D1 = A, Anto
@@ -20386,6 +20753,8 @@ export interface components {
             vehicleMileage?: number | null;
             /** Vehicleplate */
             vehiclePlate?: string | null;
+            /** Vehiclestammnummer */
+            vehicleStammnummer?: string | null;
             /** Vehiclevin */
             vehicleVin?: string | null;
             /** Version */
@@ -20402,8 +20771,7 @@ export interface components {
              * @default false
              */
             workWithoutAnswer?: boolean;
-            /** @default planned */
-            workshopStatus?: components["schemas"]["WorkshopStatus"];
+            workshopStatus?: components["schemas"]["WorkshopStatus"] | null;
         };
         /**
          * ServiceOrderState
@@ -20496,8 +20864,7 @@ export interface components {
             vinMissing?: boolean;
             /** Waitingforanswer */
             waitingForAnswer: boolean;
-            /** @default planned */
-            workshopStatus?: components["schemas"]["WorkshopStatus"];
+            workshopStatus?: components["schemas"]["WorkshopStatus"] | null;
         };
         /** ServicePackageList */
         ServicePackageList: {
@@ -22588,6 +22955,11 @@ export interface components {
              * @description Deprecated: ignored apart from a 404 when the contact is outside the caller's group. The former owner of a bought trade-in is always the contract's contact.
              */
             contactId?: string | null;
+            /**
+             * Finaloffer
+             * @description The final offer (CHF incl. MWST) the seller gives for a car without a valuation; stored as `tradeInValue` and taken off what the contact pays (KAN-1331). With a valuation attached, that valuation's own final offer stands and this is ignored. Null clears it; not sent, the same car keeps its figure.
+             */
+            finalOffer?: string | null;
             /** Plate */
             plate?: string | null;
             /** Vehiclelabel */
@@ -22718,6 +23090,19 @@ export interface components {
             net: string;
             /** Vatrate */
             vatRate: string;
+        };
+        /** UnmappedCodeRead */
+        UnmappedCodeRead: {
+            /**
+             * Code
+             * @description The code number; null when the provider sent a word or the Euronorm, which are never returned (ADR-044).
+             */
+            code: string | null;
+            /**
+             * Field
+             * @description The empty coded field, by its API name (`fuelType`; a spec-block field without `spec.`).
+             */
+            field: string;
         };
         /** UnpublishRequest */
         UnpublishRequest: {
@@ -24187,6 +24572,73 @@ export interface components {
             versionNumber: number;
         };
         /**
+         * VinCorrectionCreate
+         * @description KAN-935 (ruling 234) «VIN korrigieren»: the car's right VIN (or a pre-1981 car's chassis number),
+         *     normalised and checked by Vehicle, and the reason, audited on every order that follows.
+         *     `alsoOrderIds` and `shownOrderIds` as in `VinEntry`, against `GET …/vin-correction`; `alsoOrderIds`
+         *     absent: the proposed ones follow.
+         */
+        VinCorrectionCreate: {
+            /** Alsoorderids */
+            alsoOrderIds?: string[] | null;
+            /** Newvin */
+            newVin: string;
+            /** Reason */
+            reason: string;
+            /** Shownorderids */
+            shownOrderIds?: string[] | null;
+        };
+        /**
+         * VinCorrectionOrderRead
+         * @description KAN-935: another order «VIN korrigieren» reaches. `alwaysFollows`: it names the car the VIN was
+         *     entered on. The others name the car that VIN really belongs to, and are held by the running stay or
+         *     by a past visit of this car; `proposed` ones were opened for this car since. `plate`: the one the
+         *     order's car was typed with, null for a car chosen among the vehicles; with another plate than
+         *     `VinCorrectionRead.plate` it is proposed only when it moved with this car before. The ticked ids are
+         *     what `alsoOrderIds` sends; an unticked order is the other car's and is told apart from this one.
+         *     Orders with the same `vehicleConfigurationId` name one car: ticked together or not at all (409
+         *     `service_order_vin_correction_orders_together`).
+         */
+        VinCorrectionOrderRead: {
+            /** Alwaysfollows */
+            alwaysFollows: boolean;
+            /** Contactlabel */
+            contactLabel: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Orderdate
+             * Format: date
+             */
+            orderDate: string;
+            /** Ordernumber */
+            orderNumber: string;
+            /** Plate */
+            plate?: string | null;
+            /** Proposed */
+            proposed: boolean;
+            state: components["schemas"]["ServiceOrderState"];
+            /** Vehicleconfigurationid */
+            vehicleConfigurationId?: string | null;
+        };
+        /**
+         * VinCorrectionRead
+         * @description KAN-935: what the dialog «VIN korrigieren» opens with. `vin` and `plate` (the one the order's own
+         *     car was typed with) are null and `orders` empty where no VIN was entered on the order (its car has none
+         *     yet, or was chosen among the vehicles).
+         */
+        VinCorrectionRead: {
+            /** Orders */
+            orders: components["schemas"]["VinCorrectionOrderRead"][];
+            /** Plate */
+            plate?: string | null;
+            /** Vin */
+            vin?: string | null;
+        };
+        /**
          * VinEntry
          * @description KAN-862 (criterion 3): «VIN eintragen» — the car's VIN, normalised and checked by Vehicle
          *     (17 letters and digits, never I, O or Q; a chassis number for a car first registered before 1981).
@@ -24553,7 +25005,7 @@ export interface components {
          * @description Criterion 5, section 3.9: worked out, never set.
          * @enum {string}
          */
-        WorkshopStatus: "planned" | "car_here" | "in_work" | "work_done" | "checked" | "ready_for_pickup" | "handed_over";
+        WorkshopStatus: "not_planned" | "planned" | "car_here" | "in_work" | "work_done" | "checked" | "ready_for_pickup" | "handed_over";
     };
     responses: never;
     parameters: never;
@@ -25232,6 +25684,8 @@ export interface operations {
         parameters: {
             query?: {
                 vehicleKind?: string;
+                /** @description Only the list already stored, however old: the provider is never asked, and with nothing stored the answer is `unavailable` (KAN-948). */
+                storedOnly?: boolean;
             };
             header?: {
                 authorization?: string | null;
@@ -40860,6 +41314,46 @@ export interface operations {
             };
         };
     };
+    agree_contract_deposit_v1_sales_contracts__contract_id__handover_deposit_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                contract_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractDepositAgreementUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractHandoverRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_contract_line_items_v1_sales_contracts__contract_id__line_items_get: {
         parameters: {
             query?: never;
@@ -40922,6 +41416,122 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContractRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_contract_registration_v1_sales_contracts__contract_id__registration_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                contract_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractRegistrationRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_contract_registration_v1_sales_contracts__contract_id__registration_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                contract_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractRegistrationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractRegistrationRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_contract_registration_point_v1_sales_contracts__contract_id__registration_points__code__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                contract_id: string;
+                code: components["schemas"]["RegistrationPointCode"];
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractRegistrationPointUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractRegistrationRead"];
                 };
             };
             /** @description Validation Error */
@@ -41071,6 +41681,42 @@ export interface operations {
                 "application/json": components["schemas"]["TradeInRequest"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_contract_trade_in_v1_sales_contracts__contract_id__trade_in_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                contract_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -41951,6 +42597,42 @@ export interface operations {
                 "application/json": components["schemas"]["TradeInRequest"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_trade_in_v1_sales_offers__offer_id__trade_in_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                offer_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -43670,6 +44352,83 @@ export interface operations {
             };
         };
     };
+    get_vin_correction_v1_service_orders__order_id__vin_correction_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VinCorrectionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_vin_v1_service_orders__order_id__vin_correction_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VinCorrectionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_vin_other_orders_v1_service_orders__order_id__vin_other_orders_get: {
         parameters: {
             query?: never;
@@ -44408,6 +45167,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BestMatchProposalRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_plate_lookups_v1_vehicle_identification_plate_lookups_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlateLookupPage"];
                 };
             };
             /** @description Validation Error */

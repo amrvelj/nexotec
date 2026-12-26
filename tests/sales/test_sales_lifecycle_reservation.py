@@ -156,6 +156,8 @@ def test_confirm_contract_emits_the_exact_expected_payload(db_session, engine):
         "contractNumber", "stockItemId", "stockNumber",
         # KAN-928 (ADR-347, additive): which life of the contract was signed.
         "reopenCount",
+        # KAN-1376 (HO-02, additive): the deposit agreed before signing, null without one.
+        "deposit",
     }
     db_session.refresh(contract)
     assert message.payload["contactId"] == str(contract.contact_id)

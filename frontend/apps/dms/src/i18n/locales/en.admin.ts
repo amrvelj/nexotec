@@ -18,11 +18,11 @@ import ns_onboarding from './en/onboarding.json'
 import ns_partsAdmin from './en/partsAdmin.json'
 import ns_plannerResources from './en/plannerResources.json'
 import ns_publishing from './en/publishing.json'
+import ns_readAccess from './en/readAccess.json'
 import ns_referenceData from './en/referenceData.json'
 import ns_serviceCatalogue from './en/serviceCatalogue.json'
 import ns_standardTexts from './en/standardTexts.json'
 import ns_usersAdmin from './en/usersAdmin.json'
-import ns_workshopAdmin from './en/workshopAdmin.json'
 
 const bundle = {
   aiPrompts: ns_aiPrompts,
@@ -41,11 +41,11 @@ const bundle = {
   partsAdmin: ns_partsAdmin,
   plannerResources: ns_plannerResources,
   publishing: ns_publishing,
+  readAccess: ns_readAccess,
   referenceData: ns_referenceData,
   serviceCatalogue: ns_serviceCatalogue,
   standardTexts: ns_standardTexts,
   usersAdmin: ns_usersAdmin,
-  workshopAdmin: ns_workshopAdmin,
 }
 
 export default bundle

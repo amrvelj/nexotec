@@ -28,12 +28,14 @@ Last verified against main@e3ef324 (2026-12-21). Reconciliation reports; it neve
   does not hold as purchased in its dealership (the storno / «Rechnung anfordern» race).
   **Unhandled:** a purchase whose first delivery failed, arriving after its storno, recreates the
   replica row — this check reports it once the storno is an hour old.
-- **A merged contact:** a Sales row naming one, last written over an hour ago, is a missed
+- **A merged contact:** a Sales row (a registration's keeper too) naming one, last written over an hour ago, is a missed
   `contact.merged` → `sales.contact_merged` (an attach waits on it).
 - **The deal row:** a row whose number, status, buyer, locality, car, stock number, seller,
   vehicle-changed flag, document count, contract signature (`contract_signed_at`, KAN-928) or agreed
-  handover (day, «HH:MM», «voraussichtlich»; KAN-1375) differs from its live entity, or whose shape is
-  wrong; a handover row naming no contract of its Betrieb.
+  handover (day, «HH:MM», «voraussichtlich»; KAN-1375) or deposit (the latest agreed after signing, else
+  the contract's; KAN-1376) or «Papiere offen» (`_registration_differs`, the SQL twin of
+  `is_registration_open`; KAN-1378) differs from its live entity, or whose shape is wrong; a handover, deposit
+  agreement, registration or point naming no contract of its Betrieb.
 - **The configuration:** a row naming a configuration vehicle has not stamped as taken, an hour
   after the row last changed (a lost `configuration_attached`, KAN-633).
 - **The stock price:** an open deal on a stock car whose price changed after the freeze, without
