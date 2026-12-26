@@ -105,6 +105,14 @@
     "missing": {
       "category": "Wählen Sie eine Kategorie.",
       "amount": "Geben Sie einen Betrag ein."
+    },
+    "views": {
+      "all": "Alle"
+    },
+    "emptyFiltered": {
+      "title": "Keine Treffer",
+      "description": "Kein Eintrag passt zu den Filtern.",
+      "action": "Filter zurücksetzen"
     }
   },
   "evaluation": {
