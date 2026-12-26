@@ -222,6 +222,79 @@ describe('ContractDetailPage: the document written at the signing (KAN-955)', ()
 })
 
 // The same rule as signing (ADR-063): a document printed now would not say what is typed.
+describe('ContractDetailPage: a signing the page learns of late (KAN-955)', () => {
+  const PRICED = { ...CONTRACT, vehicleSnapshotFrozenAt: '2026-12-25T10:00:00Z', manualBasePrice: '32000.00', basePrice: '32000.00', listPrice: '32000.00', payable: '32000.00' }
+  const SIGNED = { ...PRICED, status: 'confirmed', version: 4, signedAt: '2026-12-26T10:00:00Z' }
+  const OPTION = {
+    id: 'li-1', kind: 'factory_option', code: 'LED', label: 'LED-Scheinwerfer', unitPrice: '800.00', quantity: 1, included: true,
+    discountType: null, discountValue: null, discountResolvedAmount: null, discountSuppressedReason: null, position: 0,
+  }
+  const send = () => screen.findByRole('button', { name: i18n.t('salesDocuments.send.action') })
+  const listed = (version: number) => screen.findAllByText(i18n.t('salesDocuments.version', { version }))
+
+  it('an option changed after a colleague signed: his document is listed, and the one «Senden» takes', async () => {
+    let signed = false
+    const backend = installFakeBackend([
+      { method: 'GET', match: /^\/sales\/contracts\/k1$/, handler: () => (signed ? SIGNED : PRICED) },
+      { method: 'GET', match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: signed ? [SIGNED_DOCUMENT, DOCUMENT] : [DOCUMENT], nextCursor: null }) },
+      { method: 'GET', match: /^\/sales\/documents\/d[12]\/pdf$/, handler: () => ({}) },
+      { method: 'GET', match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
+      { method: 'GET', match: /^\/sales\/contracts\/k1\/line-items$/, handler: () => ({ items: [OPTION] }) },
+      {
+        method: 'PUT',
+        match: /^\/sales\/contracts\/k1\/line-items$/,
+        handler: () => {
+          signed = true
+          return status(409, { error: { code: 'conflict', message: 'stale', details: { currentVersion: 4, ifMatchVersion: 3 } } })
+        },
+      },
+    ])
+    const user = userEvent.setup()
+    renderPage()
+    expect(await send()).toBeEnabled()
+    await user.click(await screen.findByRole('checkbox', { name: OPTION.label }))
+
+    expect((await listed(2)).length).toBeGreaterThan(0)
+    await waitFor(() => expect(backend.callsTo(/\/documents\/d2\/pdf$/, 'GET').length).toBeGreaterThan(0))
+  })
+
+  it('a first list still on its way when the contract is signed is not taken for the new one', async () => {
+    let answerFirst = () => {}
+    const slow = new Promise<void>((resolve) => (answerFirst = resolve))
+    let signed = false
+    let reads = 0
+    installFakeBackend([
+      { method: 'GET', match: /^\/sales\/contracts\/k1$/, handler: () => (signed ? SIGNED : CONTRACT) },
+      {
+        method: 'GET',
+        match: /^\/sales\/contracts\/k1\/documents$/,
+        handler: async () => {
+          const items = signed ? [SIGNED_DOCUMENT, DOCUMENT] : [DOCUMENT]
+          reads += 1
+          if (reads === 1) await slow
+          return { items, nextCursor: null }
+        },
+      },
+      { method: 'GET', match: /^\/sales\/documents\/d[12]\/pdf$/, handler: () => ({}) },
+      { method: 'GET', match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
+      {
+        method: 'POST',
+        match: /^\/sales\/contracts\/k1\/confirm$/,
+        handler: () => {
+          signed = true
+          return SIGNED
+        },
+      },
+    ])
+    await confirmContract()
+    await waitFor(() => expect(signed).toBe(true))
+    answerFirst()
+
+    expect((await listed(2)).length).toBeGreaterThan(0)
+    expect(await send()).toBeEnabled()
+  })
+})
+
 describe('ContractDetailPage: «Dokument erzeugen» on a pending contract waits for what is typed (KAN-955)', () => {
   const generate = () => screen.getByRole('button', { name: i18n.t('salesDocuments.generate') })
   const TRADE_IN = { tradeInLabel: 'Opel Corsa', tradeInVin: 'WVWZZZ1KZAW133100', tradeInValue: '6500.00' }
