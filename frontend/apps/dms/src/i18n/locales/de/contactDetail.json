@@ -289,7 +289,7 @@
   "merge": {
     "title": "Doppelten Kontakt zusammenführen",
     "intro": "Suchen Sie den Kontakt, mit dem <name/> zusammengeführt werden soll. Jener Datensatz bleibt bestehen, dieser wird als zusammengeführt markiert.",
-    "searchPlaceholder": "Nach Name, E-Mail, Telefon, Kontaktnummer suchen…",
+    "searchPlaceholder": "Nach Name, Ort, E-Mail, Telefon, Kontaktnummer suchen…",
     "noMatches": "Keine Treffer.",
     "searchFailed": "Die Suche ist fehlgeschlagen. Bitte erneut versuchen.",
     "chooseDifferent": "← Anderen verbleibenden Kontakt wählen",
