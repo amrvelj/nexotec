@@ -25,6 +25,7 @@ from app.inventory.models.sales_contract import InventorySalesContract
 from app.inventory.models.stock_item import StockItem
 from app.inventory.models.stock_item_ledger import StockItemLedger
 from app.inventory.models.stock_item_publishing import PublishingState, StockItemPublishing, TransmissionStatus
+from app.inventory.models.stock_item_purchase_draft import StockItemPurchaseDraft
 from app.inventory.models.website_listing import StockItemWebsiteListing
 from app.inventory.services.feed_window import CAP as FEED_WINDOW_CAP
 from app.inventory.services.feed_window import OVERDUE as FEED_OVERDUE
@@ -52,7 +53,7 @@ CONTEXT = "inventory"
 # Every Inventory table with created_by / updated_by: each must name a
 # platform user, or be null (KAN-243; see
 # app.platform.public.actor_reference_checks). The ledger has created_by only.
-ACTOR_TABLES = (StockItem, StockItemLedger, StockItemPublishing, StockItemWebsiteListing)
+ACTOR_TABLES = (StockItem, StockItemLedger, StockItemPublishing, StockItemWebsiteListing, StockItemPurchaseDraft)
 # InventorySalesContract (KAN-630) carries no actor column: a consumer and a
 # backfill write it, never a user.
 
@@ -155,6 +156,45 @@ def _order_names_a_merged_contact() -> StateCheck:
         where=lambda: contact_is_merged(
             StockItem.ordered_from_contact_id, merged_before=utcnow() - _OUTBOX_LAG_GRACE
         ).correlate(StockItem),
+    )
+
+
+def _draft_on_a_bought_car() -> StateCheck:
+    """KAN-1265 PR 13a (ruling pp; rule 10): a purchase draft on a car whose purchase is booked or that left
+    stock. The booking removes the draft in its own transaction and leaving stock does too, so one held
+    there is a write that slipped past them, reported, never removed here. A removed draft's emptied row
+    (ADR-456) is no finding."""
+
+    return StateCheck(
+        label="stock_item_purchase_draft on a car bought or out of stock",
+        source_model=StockItemPurchaseDraft,
+        source_row_id_column=StockItemPurchaseDraft.id,
+        where=lambda: and_(
+            StockItemPurchaseDraft.removed_at.is_(None),
+            select(StockItem.id)
+            .where(
+                StockItem.id == StockItemPurchaseDraft.stock_item_id,
+                or_(StockItem.purchase_price.is_not(None), StockItem.left_stock_at.is_not(None)),
+            )
+            .exists(),
+        ),
+    )
+
+
+def _draft_of_another_betrieb() -> StateCheck:
+    """KAN-1265 PR 13a (rule 10): a purchase draft whose `tenant_id` is not its car's. Every write takes the
+    tenant from the car it locks, so a mismatch is a write that slipped past that, reported here."""
+
+    return StateCheck(
+        label="stock_item_purchase_draft.tenant_id differs from its stock_item's",
+        source_model=StockItemPurchaseDraft,
+        source_row_id_column=StockItemPurchaseDraft.id,
+        where=lambda: select(StockItem.id)
+        .where(
+            StockItem.id == StockItemPurchaseDraft.stock_item_id,
+            StockItem.tenant_id != StockItemPurchaseDraft.tenant_id,
+        )
+        .exists(),
     )
 
 
@@ -278,6 +318,8 @@ CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
     _vin_differs_from_its_vehicle(),
     _names_a_merged_vehicle(),
     _order_names_a_merged_contact(),
+    _draft_on_a_bought_car(),
+    _draft_of_another_betrieb(),
     _two_live_items_name_one_record(),
     _vin_differs_from_its_configuration(),
     _projection_differs_from_its_contract(),
@@ -382,6 +424,14 @@ CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
         source_fk_column=StockItem.ordered_from_contact_id,
         nullable=True,  # null until the dealer enters the order's supplier
     ),
+    # KAN-1265 PR 13a — the supplier a purchase draft names (emptied once the draft is removed).
+    contact_reference_check(
+        label="stock_item_purchase_draft.supplier_contact_id -> contact.id",
+        source_model=StockItemPurchaseDraft,
+        source_row_id_column=StockItemPurchaseDraft.id,
+        source_fk_column=StockItemPurchaseDraft.supplier_contact_id,
+        nullable=True,  # null until a supplier is picked
+    ),
     StateCheck(
         # A valuation is never edited after creation (ADR-066), so a copied
         # amount that differs from it — or is missing — is a copy gone wrong.
@@ -396,6 +446,14 @@ CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
         source_model=StockItem,
         source_row_id_column=StockItem.id,
         source_fk_column=StockItem.not_for_listing_by,
+        nullable=True,
+    ),
+    user_reference_check(
+        # KAN-1265 PR 13a: who began a purchase draft (rr); null for one a system wrote.
+        label="stock_item_purchase_draft.started_by -> user.id",
+        source_model=StockItemPurchaseDraft,
+        source_row_id_column=StockItemPurchaseDraft.id,
+        source_fk_column=StockItemPurchaseDraft.started_by,
         nullable=True,
     ),
     *actor_reference_checks(*ACTOR_TABLES),

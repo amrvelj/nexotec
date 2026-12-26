@@ -537,6 +537,9 @@ const REASON_KEYS: Record<string, string> = {
       'order_trade_in',
       // KAN-1265 PR 12 — keys, tyres or condition changed on a car not bought.
       'take_over_needs_purchase',
+      // KAN-1265 PR 13a — «Später weitermachen» on a car bought, or one that left stock.
+      'purchase_draft_purchase_booked',
+      'purchase_draft_left_stock',
       // KAN-723 — a VIN a merged duplicate still carries.
       'vin_names_merged_vehicle',
       'vin_correction_left_stock',

@@ -155,8 +155,10 @@ def get_stock_item_for_update_or_404(db: Session, tenant_id: uuid.UUID, stock_it
     If-Match against the item loads it this way, so two saves sent with the
     same version run one after the other and the second is refused as
     stale; unlocked, both passed the check and the later one overwrote the
-    first. The item is the only row these routes lock — the reservation
-    writers take the same single row — so no lock order can cross. FOR NO
+    first. The item is the first row these routes lock — the reservation
+    writers take the same single row; the purchase draft's routes and the
+    booking lock the car's draft row after it (KAN-1265 PR 13a) — so no lock
+    order can cross. FOR NO
     KEY UPDATE: it conflicts with every other writer of the row but not with
     the child rows (options, ledger, media) others insert against it. A
     function of its own, not a flag on the read above, so a read stays a

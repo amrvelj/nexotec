@@ -117,5 +117,8 @@
       "removed": "Pneus fournis supprimés"
     },
     "condition": "État à la reprise modifié"
+  },
+  "purchaseDraft": {
+    "discarded": "Brouillon d'achat abandonné"
   }
 }

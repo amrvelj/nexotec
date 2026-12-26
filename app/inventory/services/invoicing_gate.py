@@ -29,7 +29,7 @@ from app.core.base import utcnow
 from app.core.errors import ConflictError
 from app.core.outbox import publish
 from app.inventory.models.stock_item import LifecycleStatus, StockItem
-from app.inventory.services import website_listing
+from app.inventory.services import purchase_draft, website_listing
 from app.inventory.services.stock_item import get_stock_item_or_404
 from app.inventory.services.stock_item_audit import StockItemAuditAction, record_stock_item_audit
 from app.inventory.services.stock_item_events import stock_item_event
@@ -72,6 +72,9 @@ def apply_finance_invoice_issued(
         stock_item_event(item, "inventory.stock_item.sold", {"invoiceRef": invoice_ref}),
     )
     website_listing.restate_if_listed(db, item)  # KAN-225: a car that left stock leaves the website
+    # KAN-1265 PR 13a (ruling pp): a car that leaves stock drops its purchase draft. None can be left: leaving
+    # stock needs the booking, which removed it; this keeps the rule should another way out come.
+    purchase_draft.drop(db, item)
     db.commit()
     db.refresh(item)
     return item

@@ -23,6 +23,8 @@
   "order_purchase_booked": "L'achat de ce véhicule est déjà saisi — la commande ne peut plus être modifiée.",
   "order_trade_in": "Ce véhicule est une reprise et n'a pas été commandé — il n'a pas de commande.",
   "take_over_needs_purchase": "L'achat de ce véhicule n'est pas encore saisi — les clés, les pneus et l'état sont saisis avec l'achat.",
+  "purchase_draft_purchase_booked": "L'achat de ce véhicule est déjà saisi — un brouillon n'est plus enregistré.",
+  "purchase_draft_left_stock": "Le véhicule a quitté le stock — un brouillon d'achat n'est plus enregistré.",
   "vin_correction_left_stock": "Impossible : le véhicule a quitté le stock.",
   "vin_correction_needs_vehicle": "Ce véhicule n'est pas encore acheté — le VIN se corrige dans la configuration.",
   "chassis_number_requires_configuration": "Un véhicule avec un numéro de châssis au lieu d'un VIN est acheté via sa configuration : attribuez la configuration avec le numéro de châssis, la marque et la première mise en circulation («Attribuer une configuration»).",

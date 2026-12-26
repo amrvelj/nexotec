@@ -293,6 +293,9 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
         if row.action == Kind.TAKE_OVER_CONDITION_CHANGED.value:
             # The text is the car's internal note of its condition: the entry says only that it changed.
             return StockItemHistoryParams()
+        if row.action == Kind.PURCHASE_DRAFT_DISCARDED.value:
+            # Only who discarded it (the entry's actor): the draft's figures never reach the Verlauf.
+            return StockItemHistoryParams()
         if row.action in _PHOTOS:
             return StockItemHistoryParams(photo_count=photo_counts.get(row.id, 1))
         if row.action == Kind.NOTIONAL_INPUT_TAX_OVERRIDE.value:

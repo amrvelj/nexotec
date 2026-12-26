@@ -6,9 +6,10 @@ import uuid
 from sqlalchemy.orm import Session
 
 from app.inventory.models.stock_item import StockItem
-from app.inventory.schemas.stock_item import StockItemRead
+from app.inventory.schemas.stock_item import PurchaseDraftSummaryRead, StockItemRead
 from app.inventory.services import stock_item as stock_item_service
 from app.inventory.services.margin import car_margins
+from app.inventory.services.purchase_draft import drafts_for_items
 from app.inventory.services.sales_contract import contract_numbers
 from app.inventory.services.stock_car_facts import NO_FACTS, car_facts_for_items
 from app.vehicle.public import current_plates
@@ -25,6 +26,7 @@ def stock_item_reads(db: Session, items: list[StockItem], *, group_id: uuid.UUID
     plain values; rule 2) — never stored on the item.
     KAN-1265 PR 4 (KAN-1327): so are each car's cost basis and margin (`services/margin.py`:
     one query for the page's landed costs, one read of the Betrieb).
+    KAN-1265 PR 13a: so is the purchase draft begun on a car (who began it and when), one query.
     KAN-1321: so are each car's «Treibstoff», «Getriebe» and «PS», Vehicle's answer for the page's
     cars (`services/stock_car_facts.py`, one call, plain values) — never stored on the item.
     """
@@ -41,6 +43,7 @@ def stock_item_reads(db: Session, items: list[StockItem], *, group_id: uuid.UUID
     plates = current_plates(db, group_id=group_id, vehicle_ids=[i.vehicle_id for i in items if i.vehicle_id is not None])
     margins = car_margins(db, items)
     facts = car_facts_for_items(db, items)
+    drafts = drafts_for_items(db, items)
     return [
         StockItemRead.model_validate(item, from_attributes=True).model_copy(
             update={
@@ -55,6 +58,11 @@ def stock_item_reads(db: Session, items: list[StockItem], *, group_id: uuid.UUID
                 "fuel_type": facts.get(item.id, NO_FACTS).fuel_type,
                 "transmission": facts.get(item.id, NO_FACTS).transmission,
                 "power_ps": facts.get(item.id, NO_FACTS).power_ps,
+                "purchase_draft": (
+                    PurchaseDraftSummaryRead.model_validate(drafts[item.id], from_attributes=True)
+                    if item.id in drafts
+                    else None
+                ),
             }
         )
         for item in items

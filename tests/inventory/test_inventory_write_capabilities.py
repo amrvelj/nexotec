@@ -46,6 +46,9 @@ EXPECTED_CAPABILITY: dict[tuple[str, str], str] = {
     # KAN-1265 PR 9a: «Bestellung erfassen», the order of a car not yet bought.
     ("PATCH", "/v1/inventory/stock-items/{stock_item_id}/order"): "stock_acquisition",
     ("PATCH", "/v1/inventory/stock-items/{stock_item_id}/take-over"): "stock_acquisition",
+    # KAN-1265 PR 13a: «Später weitermachen» and «Entwurf verwerfen», the purchase draft.
+    ("PUT", "/v1/inventory/stock-items/{stock_item_id}/purchase-draft"): "stock_acquisition",
+    ("DELETE", "/v1/inventory/stock-items/{stock_item_id}/purchase-draft"): "stock_acquisition",
     ("POST", "/v1/inventory/stock-items/{stock_item_id}/ledger-entries"): "stock_acquisition",
     ("PATCH", "/v1/inventory/stock-items/{stock_item_id}/publishing/{channel}"): "marketplace_publishing",
     ("POST", "/v1/inventory/stock-items/{stock_item_id}/publishing/{channel}/publish"): "marketplace_publishing",
@@ -132,6 +135,8 @@ _SALES_REFUSED = [
     ("POST", "/purchase/storno"),
     ("PATCH", "/order"),
     ("PATCH", "/take-over"),
+    ("PUT", "/purchase-draft"),
+    ("DELETE", "/purchase-draft"),
     ("POST", "/ledger-entries"),
     ("PATCH", "/publishing/autoscout24"),
     ("POST", "/publishing/autoscout24/publish"),
