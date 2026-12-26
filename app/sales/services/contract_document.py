@@ -55,8 +55,8 @@ def require_printable(db: Session, contract: SalesContract) -> None:
 
 def write_document_at_signing(db: Session, *, contract: SalesContract, actor_id: uuid.UUID | None) -> None:
     """The document of the contract being signed, unless its newest one says the same already.
-    Called once everything the confirmation itself writes and the document prints is flushed: the
-    delivery day, and the car's name.
+    Called once the delivery day is flushed, the one thing the confirmation itself writes that the
+    document prints.
 
     Compared is the whole print, dated as the newest document was: the day it was printed is no
     change, and neither is its version. Everything else on the paper is one, a standard text, the

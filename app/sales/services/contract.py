@@ -35,7 +35,6 @@ from app.sales.services.contact_attach_lock import lock_contact_for_attach
 from app.sales.services.contract_compensation import ConfirmationIds, compensate_confirmation
 from app.sales.services.contract_completeness import (
     is_priced_without_inputs,
-    name_cars_as_configured,
     require_brand_and_model_for_stock,
     require_complete,
 )
@@ -509,7 +508,7 @@ def confirm_contract(
     # the contract is for, so that is named first when both are true.
     # KAN-67: the one definition, shared with contract document generation.
     require_complete(contract, action="confirmed")
-    cars_for_stock = require_brand_and_model_for_stock(db, contract)  # KAN-955
+    require_brand_and_model_for_stock(db, contract)  # KAN-955
     # KAN-1376 (HO-02, H-1): the deposit's limit and its due day, again, before anything is reserved.
     require_valid_deposit(contract)
     require_printable(db, contract)  # KAN-955: 422 for a document that cannot be printed
@@ -592,7 +591,6 @@ def confirm_contract(
         contract.reservation_id = reservation_id
         contract.updated_by = actor_id
         contract.version += 1
-        name_cars_as_configured(contract, cars_for_stock)  # KAN-955: the names the gate judged
         db.flush()
         if delivery_date is not None:
             # KAN-1563 (Anto, 24.12.2026, A): «Vertrag bestätigen» may name the agreed delivery day;

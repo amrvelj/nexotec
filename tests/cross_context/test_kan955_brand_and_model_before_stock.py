@@ -5,7 +5,9 @@ Beside Stock's own two doors (`tests/inventory/test_kan955_stock_car_names_its_m
 
 - **A signed contract** puts its configured car, and a trade-in taken in through a valuation, into
   the pipeline. Stock's consumer cannot refuse a fact, so «Vertrag bestätigen» refuses first,
-  before anything is reserved or consumed, by the configuration as it stands then.
+  before anything is reserved or consumed, by the configuration as it stands then. It judges and
+  renames nothing: the contract is signed under the names it has, whatever its configuration names
+  by then, and Stock names its cars by their configurations.
 - **«Konfiguration bearbeiten»** on a car in stock: its name follows its configuration (ADR-117
   (2)), so the PATCH does not empty the brand or the model of one a stock car holds.
 """
@@ -25,9 +27,12 @@ from app.inventory.services.stock_item import create_stock_item
 from app.sales.models.contract import ContractStatus, SalesContract
 from app.sales.models.deal import SalesDeal
 from app.sales.models.document import SalesDocument
+from app.sales.models.offer import SalesOffer
 from app.sales.models.version import SalesContractVersion, VersionKind
+from app.sales.schemas.contract import ContractUpdate
 from app.sales.schemas.offer import OfferUpdate
-from app.sales.services.contract import confirm_contract, create_contract
+from app.sales.services.contract import cancel_contract, confirm_contract, create_contract, update_contract
+from app.sales.services.contract_reopen import reopen_contract
 from app.sales.services.offer import create_offer, update_offer
 from app.sales.services.trade_in import attach_trade_in_valuation
 from app.valuation.models.valuation import Valuation
@@ -109,19 +114,24 @@ def _signed_version(db_session, contract) -> SalesContractVersion:
     ).one()
 
 
-def _assert_signed_as(db_session, contract, name: str) -> None:
-    """Every place the signing writes the ordered car's name into."""
+def _assert_signed_as(db_session, contract, name: str, *, price: str) -> None:
+    """Every place that says which car was signed, and at what price."""
 
     db_session.refresh(contract)
+    assert contract.status == ContractStatus.CONFIRMED
     assert (contract.vehicle_label, contract.configuration_label) == (name, name)
     assert contract.vehicle_snapshot["vehicleLabel"] == name
+    assert contract.gross_price == Decimal(price)
     # The history compares the signed version with the contract: a frozen contract shows no change.
-    assert _signed_version(db_session, contract).vehicle_snapshot["vehicleLabel"] == name
+    signed = _signed_version(db_session, contract)
+    assert signed.vehicle_snapshot["vehicleLabel"] == name
+    assert Decimal(signed.pricing["grossPrice"]) == Decimal(price)
     assert db_session.scalars(select(SalesDeal).where(SalesDeal.contract_id == contract.id)).one().vehicle_label == name
-    newest = db_session.scalars(
-        select(SalesDocument).where(SalesDocument.owner_id == contract.id).order_by(SalesDocument.version.desc())
-    ).first()
-    assert name in [row["value"] for row in newest.content_definition["blocks"][0]["rows"]]
+    # Its document was written when it was created, and says the same: the signing prints no other.
+    [document] = db_session.scalars(select(SalesDocument).where(SalesDocument.owner_id == contract.id))
+    vehicle, prices = document.content_definition["blocks"][:2]
+    assert name in [row["value"] for row in vehicle["rows"]]
+    assert Decimal(price) in [Decimal(line["amount"]) for line in prices["lines"]]
 
 
 # --- «Vertrag bestätigen» ----------------------------------------------------------------------------
@@ -148,11 +158,10 @@ def test_a_contract_on_a_configured_car_without_a_model_is_not_signed_until_it_n
     _stock_consumes_the_confirmation(db_session, contract)
     item = _pipeline_item(db_session, contract, "manual")
     assert item.configuration_id == configuration.id
-    # And it names the car: in stock, on the contract and on its paper, not «Audi» as when it was
-    # attached. The names were completed in the configurator, never sent to the contract again.
+    # And it names the car in stock (ADR-117 (2)). The contract took it as «Audi» and was never told
+    # of the model, so «Audi» is what was signed.
     assert (item.vehicle_label, item.configuration_label) == ("Audi A4", "Audi A4")
-    _assert_signed_as(db_session, contract, "Audi A4")
-    assert contract.gross_price == Decimal("52000.00")
+    _assert_signed_as(db_session, contract, "Audi", price="52000.00")
 
 
 def test_a_trade_in_whose_configuration_names_no_model_holds_the_signing_too(db_session, engine):
@@ -182,14 +191,70 @@ def test_a_trade_in_whose_configuration_names_no_model_holds_the_signing_too(db_
     _name_the_model(db_session, db_session.get(VehicleConfiguration, trade_in.id))
     contract = _confirm(db_session, engine, contract, group_id)
     assert contract.status == ContractStatus.CONFIRMED
-    # The trade-in enters stock as «Audi A4», not as the «Audi» the contract took from the valuation.
+    # The trade-in enters stock as «Audi A4»; the contract keeps the «Audi» it took from the valuation.
     _stock_consumes_the_confirmation(db_session, contract)
     item = _pipeline_item(db_session, contract, "trade_in")
     assert (item.vehicle_label, item.configuration_label) == ("Audi A4", "Audi A4")
-    db_session.refresh(contract)
-    assert contract.trade_in_label == "Audi A4"
-    assert _signed_version(db_session, contract).trade_in["label"] == "Audi A4"
-    _assert_signed_as(db_session, contract, "Audi A6")
+    _assert_signed_as(db_session, contract, "Audi A6", price="52000.00")
+    assert contract.trade_in_label == "Audi"
+    assert _signed_version(db_session, contract).trade_in["label"] == "Audi"
+
+
+def test_a_car_the_contract_refused_to_take_is_not_on_the_signed_contract(client, db_session, engine):
+    """The configurator saves the configuration, then hands it to the contract. Here the contract
+    refuses it, its deposit being above the cheaper car's price: it stays what the buyer agreed to."""
+
+    dealership, group_id = _dealership(db_session), uuid.uuid4()
+    configuration = _configuration(db_session, dealership.id, ConfigurationMode.BUILD, model="Q8")
+    red = {"exteriorColour": "Rot", "exteriorColourSurcharge": "5000.00"}
+    assert _patch(client, db_session, dealership.id, configuration.id, red).status_code == 200
+    contract = _contract(db_session, dealership.id, group_id, configuration=configuration)
+    contract = update_contract(
+        db_session, contract=contract, group_id=group_id, actor_id=uuid.uuid4(),
+        data=ContractUpdate(deposit_amount=Decimal("55000.00")),
+    )
+
+    another_car = {"modelGroupName": "A1", "exteriorColour": None, "exteriorColourSurcharge": None}
+    assert _patch(client, db_session, dealership.id, configuration.id, another_car).status_code == 200
+    contract_id = contract.id
+    with pytest.raises(UnprocessableEntityError) as refused:
+        update_contract(
+            db_session, contract=db_session.get(SalesContract, contract_id), group_id=group_id, actor_id=uuid.uuid4(),
+            data=ContractUpdate(configuration_id=configuration.id),
+        )
+    assert refused.value.details["reason"] == "deposit_above_payable"
+    db_session.rollback()
+
+    contract = _confirm(db_session, engine, db_session.get(SalesContract, contract_id), group_id)
+    _assert_signed_as(db_session, contract, "Audi Q8", price="57000.00")
+
+
+def test_a_reopened_contract_is_signed_for_its_own_car_not_the_one_its_offer_went_on_to(client, db_session, engine):
+    """Cancelled before it was signed, the contract frees its offer; the offer goes on to another car
+    under the same configuration. Reopened, the contract has the car and price it had (ADR-347)."""
+
+    dealership, group_id = _dealership(db_session), uuid.uuid4()
+    configuration = _configuration(db_session, dealership.id, ConfigurationMode.BUILD, model="A3")
+    contract = _contract(db_session, dealership.id, group_id, configuration=configuration)
+    contract = cancel_contract(
+        db_session, contract=contract, actor_id=uuid.uuid4(), reason="Kunde überlegt",
+        session_factory=_session_factory(engine),
+    )
+    contract_id, offer_id = contract.id, contract.offer_id
+    assert _patch(client, db_session, dealership.id, configuration.id, {"modelGroupName": "Q8"}).status_code == 200
+    offer = update_offer(
+        db_session, offer=db_session.get(SalesOffer, offer_id), group_id=group_id, actor_id=uuid.uuid4(),
+        data=OfferUpdate(configuration_id=configuration.id, manual_base_price=Decimal("118000.00")),
+    )
+    assert (offer.vehicle_label, offer.gross_price) == ("Audi Q8", Decimal("118000.00"))
+
+    contract = db_session.get(SalesContract, contract_id)
+    contract = reopen_contract(
+        db_session, contract=contract, group_id=group_id, version_seen=contract.version, actor_id=uuid.uuid4(),
+        session_factory=_session_factory(engine),
+    )
+    contract = _confirm(db_session, engine, contract, group_id)
+    _assert_signed_as(db_session, contract, "Audi A3", price="52000.00")
 
 
 # --- «Konfiguration bearbeiten» ----------------------------------------------------------------------
@@ -198,10 +263,12 @@ def test_a_trade_in_whose_configuration_names_no_model_holds_the_signing_too(db_
 def _patch(client, db_session, tenant_id, configuration_id, body: dict):
     db_session.expire_all()
     version = db_session.get(VehicleConfiguration, configuration_id).version
-    return client.patch(
+    response = client.patch(
         f"/v1/configurations/{configuration_id}", json=body,
         headers=_headers(tenant_id, AccessRole.INVENTORY, **{"If-Match": str(version)}),
     )
+    db_session.expire_all()  # the request wrote on its own session
+    return response
 
 
 def _stock_car(db_session, tenant_id, configuration_id) -> StockItem:
