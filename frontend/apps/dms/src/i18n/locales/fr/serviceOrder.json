@@ -278,12 +278,14 @@
     "replanBanner_other": "{{count, number}} entrées du planning doivent être replanifiées.",
     "replanBanner_many": "{{count, number}} entrées du planning doivent être replanifiées.",
     "noJobs": "L’ordre n’a encore aucun groupe.",
+    "noJobsFrozen": "L’ordre n’a aucun groupe ; aucun travail n’était planifié.",
     "figures_one": "Vendu {{sold}} · planifié {{planned}} · {{count, number}} personne",
     "figures_other": "Vendu {{sold}} · planifié {{planned}} · {{count, number}} personnes",
     "figures_many": "Vendu {{sold}} · planifié {{planned}} · {{count, number}} personnes",
     "notBookable": "Le groupe est refusé ou arrêté et n’est plus planifié.",
     "book": "Planifier",
     "nothingPlanned": "Aucun travail n’est encore planifié pour ce groupe.",
+    "nothingPlannedFrozen": "Aucun travail n’était planifié pour ce groupe.",
     "columns": {
       "time": "Heure",
       "resources": "Personnes et poste",
@@ -344,7 +346,7 @@
   "workTime": {
     "title": "Temps",
     "loadError": "Les temps n'ont pas pu être chargés.",
-    "noLabour": "Cet ordre n'a encore aucune position de travail.",
+    "noLabour": "Cet ordre n'a encore aucune position avec du travail.",
     "factor": "compte {{percent}} %",
     "corrected": "corrigé par {{by}} le {{at}} : {{from}} → {{to}}",
     "done": "Terminée : {{by}}, {{at}}",

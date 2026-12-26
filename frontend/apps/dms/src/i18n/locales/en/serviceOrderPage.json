@@ -31,7 +31,7 @@
     "here": "Here since {{when}}",
     "left": "Left on {{when}}",
     "noWork": "No work accepted",
-    "work_one": "{{done, number}} of {{count, number}} labour position done",
-    "work_other": "{{done, number}} of {{count, number}} labour positions done"
+    "work_one": "{{done, number}} of {{count, number}} position with labour done",
+    "work_other": "{{done, number}} of {{count, number}} positions with labour done"
   }
 }

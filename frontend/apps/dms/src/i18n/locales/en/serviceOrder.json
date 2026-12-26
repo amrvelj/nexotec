@@ -277,11 +277,13 @@
     "replanBanner_one": "{{count, number}} booking needs to be replanned.",
     "replanBanner_other": "{{count, number}} bookings need to be replanned.",
     "noJobs": "The order has no group yet.",
+    "noJobsFrozen": "The order has no group; no work was planned.",
     "figures_one": "Sold {{sold}} · planned {{planned}} · {{count, number}} person",
     "figures_other": "Sold {{sold}} · planned {{planned}} · {{count, number}} people",
     "notBookable": "The group is declined or stopped and is no longer planned.",
     "book": "Plan",
     "nothingPlanned": "No work is planned for this group yet.",
+    "nothingPlannedFrozen": "No work was planned for this group.",
     "columns": {
       "time": "Time",
       "resources": "People and workplace",
@@ -340,7 +342,7 @@
   "workTime": {
     "title": "Times",
     "loadError": "The times could not be loaded.",
-    "noLabour": "This order has no labour position yet.",
+    "noLabour": "This order has no position with labour yet.",
     "factor": "counts {{percent}} %",
     "corrected": "corrected by {{by}} on {{at}}: {{from}} → {{to}}",
     "done": "Done: {{by}}, {{at}}",

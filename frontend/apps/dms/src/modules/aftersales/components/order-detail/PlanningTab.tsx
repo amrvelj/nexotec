@@ -179,7 +179,8 @@ export function PlanningTab({
       {order.jobs.length === 0 && (
         <Paper withBorder radius="md" p="md">
           <Text size="sm" c="dimmed">
-            {t('serviceOrder.planning.noJobs')}
+            {/* KAN-1653: on a finished or cancelled order nothing is still to come. */}
+            {t(frozen ? 'serviceOrder.planning.noJobsFrozen' : 'serviceOrder.planning.noJobs')}
           </Text>
         </Paper>
       )}
@@ -215,7 +216,7 @@ export function PlanningTab({
             </Group>
             {row.bookings.length === 0 ? (
               <Text size="sm" c="dimmed">
-                {t('serviceOrder.planning.nothingPlanned')}
+                {t(frozen ? 'serviceOrder.planning.nothingPlannedFrozen' : 'serviceOrder.planning.nothingPlanned')}
               </Text>
             ) : (
               <BookingTable bookings={row.bookings} />
