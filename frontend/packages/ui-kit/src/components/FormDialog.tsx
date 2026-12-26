@@ -25,6 +25,10 @@ export interface FormDialogProps {
   cancelLabel: string;
   submitting?: boolean;
   submitDisabled?: boolean;
+  /** Another dialog the form opened stands in front of it (KAN-1653). The
+   * form stays open beneath, so Mantine gives the focus back to the button
+   * it was opened from; Escape is the front dialog's alone. */
+  covered?: boolean;
   existingRecordNotice?: FormDialogExistingRecordNotice | null;
   /** `md` (the default) for a short form; `lg` for a sectioned one, such
    * as the user form's six sections (KAN-200). Never wider: a form that
@@ -61,6 +65,7 @@ export function FormDialog({
   cancelLabel,
   submitting,
   submitDisabled,
+  covered = false,
   existingRecordNotice,
   size = "md",
   destructive = false,
@@ -81,7 +86,7 @@ export function FormDialog({
   // KAN-1045: a date the form could not read is not submitted as the value from before.
   const contentRef = useRef<HTMLDivElement>(null);
   return (
-    <Modal opened={opened} onClose={onClose} title={title} size={size}>
+    <Modal opened={opened} onClose={onClose} title={title} size={size} closeOnEscape={!covered}>
       <Stack
         ref={contentRef}
         gap="md"
