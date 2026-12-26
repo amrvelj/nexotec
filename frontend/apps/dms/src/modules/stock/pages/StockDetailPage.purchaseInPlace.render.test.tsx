@@ -318,11 +318,29 @@ describe('StockDetailPage — «Einkauf erfassen» on the car page (KAN-1265 PR 
     fillTakeOver()
     const date = screen.getByLabelText((n) => n.startsWith(t('stockDetail.purchase.fields.purchaseDate'))) as HTMLInputElement
     await user.clear(date)
+    await user.tab()
     expect(bar()).toHaveTextContent(words('purchasePrice', 'purchaseDate'))
 
     await user.click(bookButton())
     expect(screen.getByText(t('stockDetail.purchase.missing.purchaseDate'))).toBeInTheDocument()
     expect(textbox('stockDetail.purchase.fields.purchasePrice')).toHaveFocus()
+    expect(posts).toHaveLength(0)
+  })
+
+  it('a purchase date that cannot be read is refused at its field and nothing is booked (KAN-1045)', async () => {
+    const user = userEvent.setup()
+    const { posts } = install({ ...PIPELINE, vin: VIN, vehicleId: 'v-1' })
+    renderPage()
+    await openFromOpenPoint(user)
+    await pickSupplier()
+    fillTakeOver()
+    await user.type(textbox('stockDetail.purchase.fields.purchasePrice'), '18000')
+    const date = screen.getByLabelText((n) => n.startsWith(t('stockDetail.purchase.fields.purchaseDate')))
+    await user.clear(date)
+    await user.type(date, '31.02.2026')
+    await user.click(bookButton())
+    expect(screen.getByText(t('common.dateInput.invalid'))).toBeInTheDocument()
+    expect(date).toHaveFocus()
     expect(posts).toHaveLength(0)
   })
 

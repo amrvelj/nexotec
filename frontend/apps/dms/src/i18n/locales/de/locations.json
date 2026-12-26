@@ -1,5 +1,4 @@
 {
-  "title": "Standorte",
   "views": {
     "all": "Alle"
   },
@@ -56,7 +55,7 @@
     "title": "Neuer Standort",
     "submit": "Anlegen",
     "missing": {
-      "code": "Geben Sie einen Code ein.",
+      "code": "Geben Sie ein Kürzel ein.",
       "name": "Geben Sie einen Namen ein.",
       "street": "Geben Sie die Strasse ein.",
       "houseNumber": "Geben Sie die Hausnummer ein.",

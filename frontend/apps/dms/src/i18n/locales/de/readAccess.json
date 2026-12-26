@@ -1,0 +1,32 @@
+{
+  "subtitle": "Was jede Rolle in diesem Betrieb lesen darf und ob sie dabei die internen Preise sieht.",
+  "notes": {
+    "prices": "«Ohne Preise» blendet die internen Zahlen aus: Einkaufspreis, Kosten, Marge, Provision und Bewertungen. Was auf der Offerte steht, bleibt sichtbar. Wählbar ist es nur für eine Rolle, die in diesem Modul nichts ändert.",
+    "looser": "Gehört eine Zahl zu mehreren Modulen, gilt die grosszügigere Einstellung: Wer eines davon mit Preisen liest, sieht die Zahl überall.",
+    "closed": "Wer ein Modul nicht lesen darf, kann dort auch nichts ändern. Der Arbeitstag des Technikers auf dem Telefon bleibt immer offen.",
+    "admin": "Der Betriebs-Admin liest immer alles mit Preisen. Eine Änderung gilt sofort; das Menü eines angemeldeten Benutzers folgt, sobald er die Seite neu lädt."
+  },
+  "tableLabel": "Leserechte je Rolle und Modul",
+  "columns": {
+    "role": "Rolle"
+  },
+  "moduleNotHeld": "Modul nicht freigeschaltet",
+  "moduleNotHeldNotice": "Ein nicht freigeschaltetes Modul liest niemand. Seine Einstellungen gelten, sobald es freigeschaltet ist.",
+  "cellLabel": "{{role}}, {{module}}",
+  "state": {
+    "closed": "darf nicht lesen",
+    "withoutPrices": "darf lesen, ohne Preise",
+    "withPrices": "darf lesen, mit Preisen",
+    "partial": "Standard: teilweise"
+  },
+  "default": "Standard",
+  "partialHint": "Aufträge und Teile, ohne Planer und Servicekatalog. «Darf lesen» öffnet das ganze Modul.",
+  "alwaysReadable": "immer lesbar",
+  "fixed": "fest eingestellt",
+  "reset": "Auf Standard",
+  "resetLabel": "Auf Standard zurücksetzen: {{role}}, {{module}}",
+  "readOnly": "Nur der Betriebs-Admin ändert die Leserechte.",
+  "platformTenant": "Leserechte gibt es für einen Betrieb, nicht für Nexotec selbst.",
+  "loadError": "Die Leserechte konnten nicht geladen werden.",
+  "saveError": "Die Einstellung konnte nicht gespeichert werden."
+}

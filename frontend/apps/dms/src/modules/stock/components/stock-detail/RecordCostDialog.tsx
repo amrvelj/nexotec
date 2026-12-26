@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Alert, Select, Stack, TextInput } from '@mantine/core'
+import { Alert, Select, Stack } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { ChfInput, FormDialog } from '@nexotec/ui-kit'
 import { translatedLedgerCategoryOptions } from '../../stockOptions'
@@ -8,6 +8,7 @@ import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { todayLocalIsoDate } from '../../../../utils/format'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { useMissingFields } from '../../../../shared/useMissingFields'
+import { DateField } from '../../../../shared/DateField'
 
 interface RecordCostDialogProps {
   opened: boolean
@@ -95,11 +96,10 @@ export function RecordCostDialog({ opened, onClose, onSubmit }: RecordCostDialog
           error={missing.error('amount')}
           required
         />
-        <TextInput
-          type="date"
+        <DateField
           label={t('stockDetail.wagenbuch.fields.occurredAt')}
           value={occurredAt}
-          onChange={(e) => setOccurredAt(e.currentTarget.value)}
+          onChange={setOccurredAt}
           required
         />
         {error && (

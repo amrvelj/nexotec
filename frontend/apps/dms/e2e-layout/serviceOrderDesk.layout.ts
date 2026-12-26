@@ -47,7 +47,7 @@ const HISTORY: ServiceOrderHistoryRead = {
   ],
 }
 
-async function openOrder(page: Page, current: ServiceOrderRead, tab: string): Promise<void> {
+async function openOrder(page: Page, current: ServiceOrderRead, tab = 'work'): Promise<void> {
   await serveStaffSession(page, { writableCapabilities: ['service_orders'] })
   await page.route(`**/v1/service-orders/${ORDER_ID}`, (route) => route.fulfill({ json: current }))
   await page.route(`**/v1/service-orders/${ORDER_ID}/clocks`, (route) => route.fulfill({ json: [] }))
@@ -86,16 +86,22 @@ for (const [action, title, file] of [
   })
 }
 
-test('«Rechnungsbereit» refused for its stops shows them once, in view', async ({ page }) => {
-  await openOrder(page, order({ stay: STAY, qualityCheckRefusal: 'service_order_check_not_needed' }), 'billing')
-  const confirm = page.getByTestId('billing-confirm')
-  await confirm.scrollIntoViewIfNeeded()
+test('«Rechnungsbereit» refused for a stop that came up since shows the stops once, in view', async ({ page }) => {
+  // KAN-1266: «Abschluss» is a page of its own, and with a stop on screen its button goes there without
+  // asking the server. So the stop comes up between the read and the press.
+  const chosen = { choice: 'counted' as const, minutes: '45.00', chosenAt: '2026-12-22T15:00:00Z', chosenBy: 'user-1' }
+  let current: BillingRead = { ...BILLING, stops: [], times: TIMES.map((time) => ({ ...time, chosen })) }
+  await openOrder(page, order({ stay: STAY, workshopStatus: 'work_done', qualityCheckRefusal: 'service_order_check_not_needed' }))
+  await page.route(`**/v1/service-orders/${ORDER_ID}/billing`, (route) => route.fulfill({ json: current }))
+  await page.goto(`/aftersales/orders/${ORDER_ID}/closing`)
+  await page.getByRole('button', { name: 'Angeboten 1 h 30 min', exact: true }).last().scrollIntoViewIfNeeded()
+  await page.getByRole('button', { name: 'Rechnungsbereit', exact: true }).click()
+  current = { ...current, stops: [{ reason: 'service_order_billing_work_not_done', message: 'x', jobIds: [], positionIds: [] }] }
+  await page.getByRole('dialog').getByRole('button', { name: 'Rechnungsbereit', exact: true }).click()
   const stops = page.getByTestId('billing-stops')
-  await expect(stops).not.toBeInViewport()
-  await confirm.click()
   await expect(stops).toBeFocused()
   await expect(stops).toBeInViewport({ ratio: 1 })
-  await expect(page.getByTestId('billing-tab').getByRole('alert')).toHaveCount(1)
+  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(1)
   await shot(page, 'billing-stops')
 })
 

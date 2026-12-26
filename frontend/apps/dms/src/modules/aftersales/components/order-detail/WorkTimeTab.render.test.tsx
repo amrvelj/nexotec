@@ -10,6 +10,7 @@ import type { OrderClockRead, ServiceOrderHistoryRead, ServiceOrderRead } from '
 import { ServiceOrderDetailPage } from '../../pages/ServiceOrderDetailPage'
 import { shiftDay, zurichDateTime, zurichInstant, zurichToday } from '../../../planning'
 import { HISTORY, LABOUR_BY_TIME, ORDER_ID, order } from '../../test/serviceOrderFixtures'
+import { typedDay } from '../../../../test/enterDate'
 
 // KAN-814 part 4c: D3 «Arbeit & Zeit» — per labour position its offered time in its own unit and
 // everybody's clocks in hours and minutes, the factor where one counts less (ruling 46), every
@@ -129,7 +130,8 @@ describe('D3 «Arbeit & Zeit» (KAN-814 part 4c)', () => {
     // A stopped clock is corrected; a running one is not (table 3.5: «Stopped») — shown disabled, with why.
     expect(within(dragan).getByRole('button', { name: t('workshop.myTimes.correct') })).toBeEnabled()
     expect(within(noah).getByRole('button', { name: t('workshop.myTimes.correct') })).toBeDisabled()
-    expect(document.body.textContent ?? '').not.toMatch(/CHF/)
+    // The section shows no price; the positions above it do (KAN-1266).
+    expect(screen.getByRole('region', { name: t('serviceOrder.tabs.work') }).textContent ?? '').not.toMatch(/CHF/)
   })
 
   it('D21 asks for a reason beside its field, then sends the correction with the shown times (check 31)', async () => {
@@ -185,9 +187,9 @@ describe('D3 «Arbeit & Zeit» (KAN-814 part 4c)', () => {
     // He forgot to stop at 17:30; the next morning's start stopped it at 07:30 (ruling 28).
     const endDate = within(dialog).getByLabelText(new RegExp(`^${t('workshop.correct.endDate')}`))
     const endTime = within(dialog).getByLabelText(new RegExp(`^${t('workshop.correct.end')}`))
-    expect(endDate).toHaveValue(DAY)
+    expect(endDate).toHaveValue(typedDay(DAY))
     await userEvent.clear(endDate)
-    await userEvent.type(endDate, yesterday)
+    await userEvent.type(endDate, typedDay(yesterday))
     await userEvent.clear(endTime)
     await userEvent.type(endTime, '17:30')
     await userEvent.type(within(dialog).getByLabelText(new RegExp(`^${t('workshop.correct.reason')}`)), 'Stopp vergessen')

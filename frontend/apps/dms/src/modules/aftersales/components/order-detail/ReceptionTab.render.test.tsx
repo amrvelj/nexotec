@@ -9,6 +9,7 @@ import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, t
 import type { ServiceOrderRead, StayRead } from '../../../../api/types'
 import { ServiceOrderDetailPage } from '../../pages/ServiceOrderDetailPage'
 import { HISTORY, ORDER_ID, order } from '../../test/serviceOrderFixtures'
+import { orderHeader } from '../../test/orderPage'
 
 // KAN-813 (AS1-10): D14 «Fahrzeug ist da» — the mileage required, the last reading beside it, a
 // lower one said and taken (check 22); a car that is here is not received again (check 23); the
@@ -80,7 +81,7 @@ describe('D14 and the reception tab (KAN-813)', () => {
     renderPage()
 
     expect(await screen.findByText(t('serviceOrder.workshopStatus.planned'))).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: t('serviceOrder.arrival.title') }))
+    await user.click((await orderHeader()).getByRole('button', { name: t('serviceOrder.arrival.title') }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByTestId('arrival-last-mileage')).toHaveTextContent("166'402 km")
 
@@ -103,15 +104,15 @@ describe('D14 and the reception tab (KAN-813)', () => {
     const call = backend.calls.find((c) => c.method === 'POST')!
     expect(call.body).toEqual({ mileage: 160000, keyTag: 'K-17' })
     expect(call.headers.get('If-Match')).toBe('3')
-    // The answer is the order as it is now: the car is here, so «Fahrzeug ist da» is disabled.
-    await waitFor(() => expect(screen.getByRole('button', { name: t('serviceOrder.arrival.title') })).toBeDisabled())
+    // The answer is the order as it is now: the car is here, so «Fahrzeug ist da» is gone.
+    await waitFor(() => expect(screen.queryByRole('button', { name: t('serviceOrder.arrival.title') })).not.toBeInTheDocument())
   })
 
   it('a minus sign is refused at the field, never stripped, and nothing is sent (KAN-950)', async () => {
     const backend = install(order(), [{ method: 'POST', match: /\/arrival$/, handler: () => order({ stay: STAY, workshopStatus: 'car_here' }) }])
     const user = userEvent.setup()
     renderPage()
-    await user.click(await screen.findByRole('button', { name: t('serviceOrder.arrival.title') }))
+    await user.click((await orderHeader()).getByRole('button', { name: t('serviceOrder.arrival.title') }))
     const dialog = await screen.findByRole('dialog')
     const field = within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.arrival.mileage')) })
     await user.type(field, '-5')
@@ -136,10 +137,11 @@ describe('D14 and the reception tab (KAN-813)', () => {
     expect(backend.calls.find((c) => c.method === 'POST')!.body).toEqual({ mileage: 170000 })
   })
 
-  it('a car that is here is not received again: the action is disabled with its reason', async () => {
+  it('a car that is here is not received again: no button offers it, in the header or in «Annahme» (KAN-1266)', async () => {
     install(order({ stay: STAY, workshopStatus: 'car_here' }))
-    renderPage()
-    expect(await screen.findByRole('button', { name: t('serviceOrder.arrival.title') })).toBeDisabled()
+    renderPage('?tab=reception')
+    expect(await screen.findByTestId('reception')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t('serviceOrder.arrival.title') })).not.toBeInTheDocument()
   })
 
   it('a refusal is said in one sentence in the UI language', async () => {
@@ -152,7 +154,7 @@ describe('D14 and the reception tab (KAN-813)', () => {
     ])
     const user = userEvent.setup()
     renderPage()
-    await user.click(await screen.findByRole('button', { name: t('serviceOrder.arrival.title') }))
+    await user.click((await orderHeader()).getByRole('button', { name: t('serviceOrder.arrival.title') }))
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.arrival.mileage')) }), '170000')
     await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.arrival.submit') }))

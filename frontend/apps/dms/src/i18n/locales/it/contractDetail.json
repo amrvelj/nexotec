@@ -8,6 +8,7 @@
       "title": "Contratto non confermato",
       "missingVehicle": "Questo contratto non ha ancora un veicolo. Ne aggiunga uno prima di poter confermare il contratto.",
       "missingPrice": "Questo contratto non ha ancora un prezzo. Ne aggiunga uno prima di poter confermare il contratto.",
+      "vehicleNeedsModel": "Con la conferma il veicolo ordinato entra a magazzino. Per questo la sua configurazione deve indicare almeno marca e modello; la completi lì.",
       "staleVersion": "Questo contratto è cambiato dal caricamento della pagina. È stato ricaricato — lo verifichi e riprovi.",
       "generic": "Impossibile confermare il contratto.",
       "vehicleLeftStock": "Questo veicolo è già uscito dallo stock (venduto). Non può essere riservato di nuovo, quindi il contratto non può essere confermato."
@@ -114,9 +115,9 @@
     "hint": "Questi testi figurano sul contratto di vendita, sopra le firme. Scelga la garanzia e il pagamento; la riserva di proprietà e le condizioni generali vengono sempre stampate.",
     "signedHint": "Il contratto è stato firmato con questo testo.",
     "sample": "Modello — da verificare",
-    "sampleHint": "Modelli di Nexotec, non una consulenza legale. Inserisca il testo della sua azienda in Amministrazione › Testi standard.",
+    "sampleHint": "Modelli di Nexotec, non una consulenza legale. Inserisca il testo della sua azienda in Amministrazione › Azienda › Testi standard.",
     "none": "Nessun testo disponibile; il contratto non stampa nulla qui.",
-    "missing": "Nessun testo disponibile. Questo testo figura sempre sul contratto: senza di esso il contratto non può essere né stampato né confermato. In Amministrazione › Testi standard, attivi «Attivo» e «Testo predefinito per questa posizione» per il testo.",
+    "missing": "Nessun testo disponibile. Questo testo figura sempre sul contratto: senza di esso il contratto non può essere né stampato né confermato. In Amministrazione › Azienda › Testi standard, attivi «Attivo» e «Testo predefinito per questa posizione» per il testo.",
     "noValue": "Questo testo contiene un segnaposto senza valore per questo contratto e non può essere stampato.",
     "unavailable": "Il testo scelto non è più nell'elenco dell'azienda. Ne scelga un altro.",
     "loadFailed": "Non è stato possibile caricare i testi del contratto.",
@@ -127,6 +128,84 @@
       "title_retention": "Riserva di proprietà",
       "general_terms": "Condizioni generali (CG)"
     }
+  },
+  "deposit": {
+    "amount": "Acconto",
+    "amountHint": "Importo che l'acquirente versa al garage prima della consegna. L'acconto del leasing si trova sotto «Leasing». L'importo e la scadenza non sono stampati sul contratto di vendita.",
+    "dueDate": "Pagabile entro il",
+    "none": "Nessun acconto concordato.",
+    "summary": "Acconto {{amount}}",
+    "summaryDue": "Acconto {{amount}}, pagabile entro il {{date}}",
+    "withheld": "Acconto concordato",
+    "withheldDue": "Acconto concordato, pagabile entro il {{date}}",
+    "agreedAfter": "concordato dopo la firma del contratto il {{date}}",
+    "agreedAfterBy": "concordato dopo la firma del contratto il {{date}} da {{name}}",
+    "signed": "Nel contratto firmato: {{amount}}",
+    "signedDue": "Nel contratto firmato: {{amount}}, pagabile entro il {{date}}",
+    "overdue": "Acconto scaduto",
+    "agree": "Concorda acconto",
+    "amountMissing": "Inserisca un importo superiore a zero.",
+    "saveFailed": "Non è stato possibile salvare l'acconto."
+  },
+  "registration": {
+    "title": "Immatricolazione",
+    "papersOpen": "Documenti in sospeso",
+    "who": "Chi immatricola il veicolo?",
+    "mode": {
+      "garage": "Immatricola il garage",
+      "buyer": "Immatricola il cliente",
+      "none": "Senza immatricolazione"
+    },
+    "noneHint": "Per esportazione, commercianti o ritiro su rimorchio: non ci sono né elenco né targhe.",
+    "vehicleUnknown": "Questo veicolo non ha ancora una scheda veicolo (ordine in fabbrica o acquisto non ancora contabilizzato). I punti si potranno evadere non appena esiste.",
+    "point": {
+      "insurance": "Attestato d'assicurazione",
+      "papers_in": "Documento per l'immatricolazione ricevuto",
+      "plates": "Targhe",
+      "mfk": "Collaudo",
+      "code_178": "Codice 178 iscritto",
+      "new_registration_doc": "Nuova licenza di circolazione ricevuta",
+      "buyer_papers_given": "Documento del veicolo consegnato al cliente"
+    },
+    "paper": {
+      "cancelled_registration": "Licenza di circolazione annullata ricevuta",
+      "inspection_report": "Rapporto di perizia 13.20 A ricevuto"
+    },
+    "optional": "facoltativo",
+    "expired": "scaduto",
+    "notApplicable": "non necessario",
+    "setNotApplicable": "Non necessario",
+    "takeBack": "Annulla",
+    "notApplicableFor": "Non necessario: {{point}}",
+    "takeBackFor": "Annulla: {{point}}",
+    "saveFor": "Salva: {{point}}",
+    "closed": "il {{date}}",
+    "closedBy": "il {{date}} da {{name}}",
+    "date": {
+      "insurance": "Data dell'attestato",
+      "mfk": "Collaudo il",
+      "new_registration_doc": "Immatricolato il",
+      "buyer_papers_given": "Consegnato il"
+    },
+    "dayMissing": "Inserisca la data.",
+    "insuranceHint": "L'attestato vale 30 giorni. In seguito accanto appare «scaduto».",
+    "insurer": "Assicurazione",
+    "plateKind": "Quali targhe?",
+    "plate": {
+      "own": "Quelle dell'acquirente",
+      "new": "Nuove",
+      "none": "Nessuna"
+    },
+    "previousDocument": "Licenza di circolazione del veicolo precedente ricevuta",
+    "addMfk": "Aggiungi collaudo",
+    "keeper": "Detentore, se diverso",
+    "keeperIsBuyer": "L'acquirente è il detentore.",
+    "keeperChoose": "Scegli detentore",
+    "keeperChange": "Cambia detentore",
+    "keeperRemove": "L'acquirente è detentore",
+    "remark": "Osservazione sull'immatricolazione",
+    "saveFailed": "Non è stato possibile salvare l'immatricolazione.",
+    "loadFailed": "Non è stato possibile caricare l'immatricolazione."
   },
   "confirmDialog": {
     "title": "Confermare il contratto?",

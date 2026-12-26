@@ -232,6 +232,16 @@ MOVED = [
             "frontend/apps/dms/src/pages/IntegrationPlatformView.tsx",
         ],
     ),
+    # The global search out of ui-shell.md, which crossed its byte budget when KAN-872 and KAN-1332 met.
+    (
+        "ui-shell-search.md",
+        "**Global search (⌘K) covers every kind** (KAN-922, ADR-255)",
+        [
+            "frontend/apps/dms/src/layout/DmsShell.tsx",
+            "frontend/apps/dms/src/layout/DmsShell.globalSearchAllKinds.render.test.tsx",
+            "frontend/packages/ui-kit/src/shell/GlobalSearch.tsx",
+        ],
+    ),
     (
         "sales-contracts.md",
         "**What is agreed after signing** lives in rows beside the contract",
@@ -242,6 +252,21 @@ MOVED = [
             "app/sales/api/contracts.py",
             "tests/sales/test_kan1375_contract_handover.py",
             "tests/sales/test_kan1563_confirm_signing_and_delivery.py",
+        ],
+    ),
+    # «VIN korrigieren» out of aftersales-car-before-vin.md, over its byte budget once KAN-935 and KAN-942 met.
+    (
+        "aftersales-vin-correction.md",
+        "**Whose arrival it is: one rule**",
+        [
+            "app/aftersales/services/vin_correction.py",
+            "app/aftersales/services/vin_correction_car.py",
+            "app/vehicle/services/configuration_vin_correction.py",
+            "app/vehicle/services/service_stay_readings.py",
+            "tests/aftersales/test_kan935_whose_arrival.py",
+            "tests/vehicle/test_kan935_configuration_vin_correction.py",
+            "frontend/apps/dms/src/modules/aftersales/components/order-detail/VinCorrectionDialog.tsx",
+            "frontend/apps/dms/src/modules/aftersales/components/order-detail/useVinCorrectionOrders.ts",
         ],
     ),
     (
@@ -301,6 +326,7 @@ def _passages(name: str) -> list[str]:
     ("ui-i18n.md", "the four language endonyms", "ui-i18n-endonyms.md"),
     ("vehicle-configurator-hosts.md", "`ConfigurationPaidExtras`", "vehicle-configurator-paid-extras.md"),
     ("ui-grid.md", "**The toolbar line**", "ui-grid-toolbar.md"),
+    ("ui-shell.md", "**Global search (⌘K)", "ui-shell-search.md"),
     ("sales.md", "The contract's own lifecycle", "sales-contracts.md"),
     ("tests.md", "append_only_support.past_the_refusal", "tests-architecture.md"),
 ])

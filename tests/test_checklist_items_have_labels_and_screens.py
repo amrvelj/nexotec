@@ -7,8 +7,9 @@ Pinned for a Betrieb holding every module: every item that is not a setting (a s
 titled by its declaration's label — `test_declared_settings_have_labels.py`) has
 `setup.items.<code>.title` and `.description` in the four bundles; every setting on the
 checklist has its own `setup.settingItems.<key>.title` and `.description` there, no two alike
-(KAN-1336: three rows shared one sentence that said neither what to do nor why); every link into the menu
-«Werkstatt» names a tab of `pages/workshop/workshopTabs.ts` that `App.tsx` routes."""
+(KAN-1336: three rows shared one sentence that said neither what to do nor why); every link into a
+menu of «Verwaltung» names a tab of `shared/administrationMenus.ts` that `App.tsx` routes (KAN-910
+PR-2: «Betrieb» and «Verkauf» beside «Werkstatt»), so no item leads to an address that only redirects."""
 
 import json
 import re
@@ -23,7 +24,7 @@ from tests import setup_checklist_support as s
 
 _DMS = Path(__file__).resolve().parents[1] / "frontend" / "apps" / "dms" / "src"
 _LOCALES = _DMS / "i18n" / "locales"
-_WORKSHOP = "/administration/workshop/"
+_LAYOUT = "AdministrationMenuLayout"
 
 
 @pytest.fixture()
@@ -59,16 +60,45 @@ def test_every_setting_on_the_checklist_has_words_of_its_own(items, language):
     assert len(set(descriptions)) == len(descriptions), "each setting says what to do and why in words of its own"
 
 
-def test_every_link_into_the_menu_werkstatt_names_a_tab_the_app_routes(items):
-    tabs = set(re.findall(r"\{ id: '([a-z-]+)', labelKey:", (_DMS / "pages" / "workshop" / "workshopTabs.ts").read_text()))
-    assert {"labour-rates", "article-groups"} <= tabs
-    app = (_DMS / "App.tsx").read_text()
-    layout = app[app.index('<Route path="/administration/workshop"') :]
-    layout = layout[: layout.index("</Route>")]
-    routed = set(re.findall(r'<Route path="([a-z-]+)" element=', layout))
-    assert routed == tabs, "every tab of workshopTabs.ts is a child route of the layout, and no other"
+def _menu_tabs() -> dict[str, set[str]]:
+    """Each menu's address and its tabs, as the SPA declares them (`ADMINISTRATION_MENUS`)."""
+    source = (_DMS / "shared" / "administrationMenus.ts").read_text()
+    menus = re.split(r"^    path: '([^']+)',$", source, flags=re.MULTILINE)[1:]
+    return {
+        path: set(re.findall(r"\{ id: '([a-z-]+)', labelKey:", block))
+        for path, block in zip(menus[::2], menus[1::2], strict=True)
+    }
 
-    links = {item.code: item.link for item in items if item.link and item.link.startswith("/administration/workshop")}
-    assert set(links) >= {"labour_rates", "parts_article_groups", "planner_resources"}
+
+def test_every_link_into_a_menu_of_verwaltung_names_a_tab_the_app_routes(items):
+    menus = _menu_tabs()
+    assert set(menus) == {"/administration/business", "/administration/sales", "/administration/workshop"}
+    assert {"labour-rates", "article-groups"} <= menus["/administration/workshop"]
+    app = (_DMS / "App.tsx").read_text()
+    for path, tabs in menus.items():
+        layout = app[app.index(f'<Route path="{path}" element={{<{_LAYOUT} />}}>') :]
+        layout = layout[: layout.index("</Route>")]
+        routed = set(re.findall(r'<Route path="([a-z-]+)" element=', layout))
+        assert routed == tabs, f"every tab of {path} is a child route of its layout, and no other"
+
+    links = {item.code: item.link for item in items if item.link}
+    addresses = {f"{path}/{tab}" for path, tabs in menus.items() for tab in tabs}
+    in_a_menu = {
+        "vat_and_rounding",
+        "bank_account",
+        "location_opening_hours",
+        "users",
+        "labour_rates",
+        "parts_article_groups",
+        "planner_resources",
+    }
+    assert {code for code, link in links.items() if link in addresses} >= in_a_menu
+    # A link elsewhere names a screen the app serves at that very address, never one that redirects.
+    settings_area = "/administration/settings/"
     for code, link in links.items():
-        assert link.startswith(_WORKSHOP) and link[len(_WORKSHOP) :] in tabs, (code, link)
+        if link in addresses or link.startswith(settings_area):
+            continue
+        assert re.search(rf'<Route path="{re.escape(link)}" element=\{{<(?!MovedAddress)\w+ />\}} />', app), (
+            code,
+            link,
+        )

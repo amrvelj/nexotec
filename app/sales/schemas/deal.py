@@ -9,7 +9,7 @@ import uuid
 from decimal import Decimal
 from typing import Annotated
 
-from app.core.permissions import MARGIN_FIGURE
+from app.core.permissions import MARGIN_FIGURE, SALES_FIGURE
 from app.core.schemas import CamelModel
 
 
@@ -37,6 +37,12 @@ class DealRead(CamelModel):
     delivery_date: dt.date | None = None
     delivery_time: str | None = None
     delivery_tentative: bool = False
+    # KAN-1376 (HO-02): the deposit asked for now, its due day and «Anzahlung überfällig».
+    deposit_amount: Annotated[Decimal | None, SALES_FIGURE] = None
+    deposit_due_date: dt.date | None = None
+    deposit_overdue: bool = False
+    # KAN-1378 (HO-04): «Papiere offen», a point of the signed contract's registration is open.
+    papers_open: bool = False
     # KAN-200: the responsible seller of the live entity; null = unassigned.
     owner_user_id: uuid.UUID | None = None
     owner_label: str | None = None

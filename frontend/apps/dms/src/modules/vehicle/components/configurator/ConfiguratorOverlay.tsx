@@ -13,7 +13,7 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { DetailTabs, StickyActionFooter } from '@nexotec/ui-kit'
+import { DetailTabs, focusRefusedEntry, hasOpenEntry, StickyActionFooter } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import { ConfigurationSummaryCard } from './ConfigurationSummaryCard'
 import { OptionsTab } from './OptionsTab'
@@ -28,7 +28,7 @@ import { ConfiguratorFindPhase } from './ConfiguratorFindPhase'
 import { CodedSelect, ProviderCodedField } from './ConfiguratorCodedFields'
 import { FullRowCell, SpecSheet, type SpecSheetContent } from './SpecSheet'
 import { SpecFieldInput } from './ConfiguratorSpecFields'
-import { HostCommitError } from './hostCommitError'
+import { HostCommitError, saveRefusalText } from './hostCommitError'
 import {
   draftFromRead,
   draftFromVariant,
@@ -80,6 +80,7 @@ import type {
   VehicleMdmRead,
   VehicleSpecBlockRead,
 } from '../../../../api/types'
+import { DateField } from '../../../../shared/DateField'
 
 export type { ConfiguratorOverlayProps, HostOwnedVin } from './configuratorOverlayProps'
 
@@ -125,6 +126,7 @@ export function ConfiguratorOverlay({
     existing?.mode ?? (initialMode && allowedModes.includes(initialMode) ? initialMode : allowedModes[0]),
   )
   const [section, setSection] = useState<Section>('specification')
+  const pageRef = useRef<HTMLDivElement>(null)
   const [draft, setDraft] = useState<Draft | null>(existing ? draftFromRead(existing) : null)
   const [vinInput, setVinInput] = useState(initialVin)
   // The host's VIN prefills the first car only; Back starts the next one empty.
@@ -392,7 +394,7 @@ export function ConfiguratorOverlay({
   }
 
   const save = async () => {
-    if (!draft) return
+    if (!draft || focusRefusedEntry(pageRef.current)) return // an unreadable date (KAN-1045)
     if (mode === 'record' && !mileageCheck.guard()) {
       setSection('specification') // where the field says why
       return
@@ -568,7 +570,7 @@ export function ConfiguratorOverlay({
       // the user's language.
       const vinRefusal = vinRefusalKey(err)
       if (vinRefusal) setError(t(vinRefusal))
-      else setError(err instanceof HostCommitError ? err.message : t('configurator.saveError'))
+      else setError(err instanceof HostCommitError ? err.message : saveRefusalText(t, err))
     } finally {
       setSaving(false)
     }
@@ -591,11 +593,13 @@ export function ConfiguratorOverlay({
     phase === 'find' || draft === null ? findTyped : identificationTyped || draftText(draft) !== savedDraftText
   // A host that still holds something unsaved (KAN-1263), or what was typed in its own step (KAN-1296),
   // is asked about on every way out, too (KAN-1644): leaving would throw the host's entries away as well.
-  const discard = useDiscardQuestion(typed || Boolean(hostEntries?.typed) || unsavedAtHost, onClose)
+  const discard = useDiscardQuestion(typed || Boolean(hostEntries?.typed) || unsavedAtHost, onClose, pageRef)
   const leave = () => discard.leave(onClose)
   // KAN-1296 (Anto, 24.12.2026): Back empties the draft too, so it asks the same question — about
-  // typed values only: it is no way out, so a saved configuration (`unsavedAtHost`) is no reason to ask.
-  const goBack = () => (typed || hostEntries?.typed ? discard.leave(backToFind) : backToFind())
+  // typed values only, a date still in its field included (KAN-1045): it is no way out, so a saved
+  // configuration (`unsavedAtHost`) is no reason to ask.
+  const goBack = () =>
+    typed || hostEntries?.typed || hasOpenEntry(pageRef.current) ? discard.leave(backToFind) : backToFind()
   // A host with a step of its own (KAN-1263): the configurator hides under the step instead of
   // unmounting, and the question is drawn beside both — outside what is hidden.
   const step = hostStep?.(discard.leave) ?? null
@@ -651,9 +655,9 @@ export function ConfiguratorOverlay({
       const key = field.def.key as string
       return (
         <SpecFieldInput
-          key={key}
-          field={field.def}
+          key={key} field={field.def}
           value={draft.spec[field.def.key]}
+          unmappedCodes={draft.unmappedCodes}
           marked={draft.overridden.has(key)}
           source={draft.source}
           refLabels={refLabels.data}
@@ -673,7 +677,7 @@ export function ConfiguratorOverlay({
           onPick={setCodedField}
         />
       ) : (
-        <ProviderCodedField key={def.key} field={def} code={draft.coded[def.key]} />
+        <ProviderCodedField key={def.key} field={def} code={draft.coded[def.key]} unmappedCodes={draft.unmappedCodes} />
       )
     }
     switch (field.key) {
@@ -760,12 +764,11 @@ export function ConfiguratorOverlay({
         ]
       case 'firstRegistrationDate':
         return mode === 'record' ? (
-          <TextInput
+          <DateField
             key="firstRegistrationDate"
-            type="date"
             label={t('configurator.summary.firstRegistration')}
             value={draft.firstRegistrationDate}
-            onChange={(e) => setDraft({ ...draft, firstRegistrationDate: e.currentTarget.value })}
+            onChange={(day) => setDraft({ ...draft, firstRegistrationDate: day })}
           />
         ) : null
       case 'mileageKm':
@@ -845,7 +848,7 @@ export function ConfiguratorOverlay({
 
   return framed(
     // ADR-378: the page is a column filling the window, so the process bar sits at its bottom.
-    <Stack gap="md" p="xl" style={{ minHeight: '100%', flex: '1 1 auto' }}>
+    <Stack ref={pageRef} gap="md" p="xl" style={{ minHeight: '100%', flex: '1 1 auto' }}>
       <Group justify="space-between">
         <Title order={3}>
           {/* KAN-917: the configuration's own label — brand, model, variant — as the saved car is named;
@@ -894,7 +897,7 @@ export function ConfiguratorOverlay({
           { id: 'summary', label: t('configurator.sections.summary') },
         ]}
         activeTab={section}
-        onTabChange={(id) => setSection(id as Section)}
+        onTabChange={(id) => focusRefusedEntry(pageRef.current) || setSection(id as Section)}
       />
 
       {error && <Alert color="red">{error}</Alert>}

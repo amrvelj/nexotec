@@ -6,10 +6,10 @@ import { useTranslation } from 'react-i18next'
 import { useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { ExportRead } from '../api/types'
-import { useAuth } from '../auth/AuthContext'
 import { useCanWrite } from '../auth/useCanWrite'
 import { ExportsGrid } from '../components/dataExport/ExportsGrid'
 import { downloadExport } from '../components/dataExport/downloadExport'
+import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 import { apiRefusalText } from '../utils/apiRefusal'
 import { fetchEveryPage } from '../api/fetchEveryPage'
 
@@ -31,8 +31,7 @@ const POLL_MS = 5000
 export function DataExportPage() {
   const { t } = useTranslation()
   useSetBreadcrumb([t('shell.nav.administration'), t('dataExport.title')])
-  const { activeDealership } = useAuth()
-  const dealershipId = activeDealership?.id ?? ''
+  const { dealershipId } = useAdministeredDealership()
   const canWrite = useCanWrite('data_export')
   const queryClient = useQueryClient()
   const [error, setError] = useState<string | null>(null)

@@ -11,7 +11,8 @@
   "errors": {
     "missingVehicle": "Ohne Fahrzeug kann kein Vertragsdokument erzeugt werden. Bitte zuerst ein Fahrzeug erfassen.",
     "missingPrice": "Ohne Preis kann kein Vertragsdokument erzeugt werden. Bitte zuerst den Preisaufbau vervollständigen.",
-    "generic": "Das Dokument konnte nicht erzeugt werden."
+    "generic": "Das Dokument konnte nicht erzeugt werden.",
+    "listFailed": "Die Liste der Dokumente konnte nicht geladen werden. Bis sie geladen ist, wird kein Dokument gesendet."
   },
   "send": {
     "action": "Senden",
@@ -19,7 +20,7 @@
     "channels": "Kanal",
     "text": "Text",
     "textFixed": "WhatsApp sendet die freigegebene Vorlage unverändert; der Text kann hier nicht geändert werden.",
-    "noChannel": "Es ist kein Kanal verbunden. Verbinden Sie Ihr Postfach unter «Mein Postfach», oder ein Manager verbindet das Postfach des Betriebs oder einen SMS- bzw. WhatsApp-Anbieter unter Administration › Integrationen.",
+    "noChannel": "Es ist kein Kanal verbunden. Verbinden Sie Ihr Postfach unter «<mailbox>Mein Postfach</mailbox>». Ein Manager verbindet das Postfach des Betriebs unter <businessMailbox>Verwaltung › Mails an Kontakte</businessMailbox> und einen SMS- oder WhatsApp-Anbieter unter <integrations>Verwaltung › Integrationen</integrations>.",
     "chooseChannel": "Wählen Sie einen Kanal.",
     "textMissing": "Geben Sie den Text der Nachricht ein.",
     "submit": "Senden",
@@ -37,10 +38,10 @@
     "blocked": {
       "own_mailbox_in_error": "Ihr eigenes Postfach kann gerade nicht senden. Verbinden Sie es unter «Mein Postfach» neu.",
       "business_mailbox_in_error": "Das Postfach des Betriebs kann gerade nicht senden. Ein Manager verbindet es neu.",
-      "whatsapp_template_not_approved": "Dieser WhatsApp-Text ist beim Anbieter nicht als Vorlage freigegeben. Prüfen Sie ihn in der Verwaltung unter Standardtexte.",
+      "whatsapp_template_not_approved": "Dieser WhatsApp-Text ist beim Anbieter nicht als Vorlage freigegeben. Prüfen Sie ihn unter Verwaltung › Betrieb › Standardtexte.",
       "message_text_missing": "Für diesen Kanal gibt es keinen Standardtext. Schreiben Sie einen Text oder legen Sie einen Standardtext an.",
       "generic": "Auf diesem Kanal kann das Dokument nicht gesendet werden.",
-      "message_text_missing_fixed": "Für diesen Kanal gibt es keinen Standardtext. Legen Sie ihn in der Verwaltung unter Standardtexte an und lassen Sie ihn beim Anbieter als Vorlage freigeben."
+      "message_text_missing_fixed": "Für diesen Kanal gibt es keinen Standardtext. Legen Sie ihn unter Verwaltung › Betrieb › Standardtexte an und lassen Sie ihn beim Anbieter als Vorlage freigeben."
     },
     "refusal": {
       "contact_merged": "Dieser Kontakt wurde mit einem anderen zusammengeführt.",
@@ -97,7 +98,9 @@
       "discount": "Rabatt (erfasst)",
       "leasingDownPayment": "Leasing: Anzahlung",
       "leasingTermMonths": "Leasing: Laufzeit (Monate)",
-      "leasingKmPerYear": "Leasing: km pro Jahr"
+      "leasingKmPerYear": "Leasing: km pro Jahr",
+      "depositAmount": "Anzahlung",
+      "depositDueDate": "Anzahlung zahlbar bis"
     },
     "linesNote": "Die einzelnen Optionen und das Zubehör stehen im Dokument der Version."
   }

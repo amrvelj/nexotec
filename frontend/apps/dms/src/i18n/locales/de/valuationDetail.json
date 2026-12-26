@@ -37,9 +37,11 @@
   "valueCard": {
     "title": "Bewertung",
     "providerValue": "Rohwert",
-    "netValue": "Nettowert",
+    "deductions": "Abzüge",
+    "noDeductions": "keine",
+    "afterDeductions": "Wert nach Abzügen",
     "finalOffer": "Eintauschangebot",
-    "finalOfferHint": "Das Eintauschangebot darf vom Nettowert abweichen — das ist die Verhandlung."
+    "finalOfferHint": "Das Eintauschangebot darf vom Wert nach Abzügen abweichen — das ist die Verhandlung."
   },
   "vehicleCard": {
     "title": "Fahrzeug",

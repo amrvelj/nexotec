@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom'
 import { waitFor, within } from '@testing-library/react'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { installFakeBackend } from '../../../test/fakeBackend'
+import { installFakeBackend, readerSession, type FakeRoute } from '../../../test/fakeBackend'
 import { contact } from '../../../test/fixtures'
 import type { SalesOfferRead, ValuationRead } from '../../../api/types'
 import { OfferWorkspacePage } from './OfferWorkspacePage'
@@ -66,8 +66,9 @@ const offerWithTradeIn = (): SalesOfferRead => ({
 const valuation = (source: ValuationRead['source']) =>
   ({ id: 'val-42', valuationNumber: 'V-000042', source, finalOffer: '12000.00', status: 'valid' }) as ValuationRead
 
-function installBackend(source: ValuationRead['source']) {
+function installBackend(source: ValuationRead['source'], extra: FakeRoute[] = []) {
   return installFakeBackend([
+    ...extra,
     { match: /^\/sales\/offers\/o1$/, handler: () => offerWithTradeIn() },
     { match: /^\/valuations\/val-42$/, handler: () => valuation(source) },
     { match: /^\/integrations\/capabilities\/packages$/, handler: () => ({ capabilityCode: 'packages', granted: false }) },
@@ -108,6 +109,17 @@ describe('OfferWorkspace — the trade-in value carries its source (KAN-101)', (
 
     const card = await tradeInCard()
     expect(await within(card).findByText(i18n.t('valuationSource.manual'))).toBeInTheDocument()
+  })
+
+  // KAN-872: Bewertungen closed to the user's roles — the trade-in credit is the offer's and stays.
+  it('asks for no valuation without a right to read Bewertungen, and keeps the value', async () => {
+    const backend = installBackend('manual', [readerSession({ valuations: null })])
+    renderWorkspace()
+
+    const card = await tradeInCard()
+    expect(await within(card).findByText(/12.000\.00/)).toBeInTheDocument()
+    expect(within(card).queryByText(i18n.t('valuationSource.manual'))).not.toBeInTheDocument()
+    expect(backend.callsTo(/^\/valuations/)).toHaveLength(0)
   })
 
   it('marks an auto-i-dat valuation as auto-i-dat', async () => {

@@ -1,9 +1,12 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
+import { Anchor } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import type { TFunction } from 'i18next'
 import { SendMessageDialog, type SendMessageChannel } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
+import { useMayAdministerBetrieb } from '../../../auth/administrationAccess'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import type { SalesMessageDeliveryRead, SalesSendChannelOption, SalesSendOptions } from '../../../api/types'
@@ -63,6 +66,32 @@ function toChannel(t: TFunction, hasText: HasText, option: SalesSendChannelOptio
     textEditable: option.textEditable,
     blockedMessage: blockedMessage(t, hasText, option),
   }
+}
+
+/** A screen named in the «no channel» text. The tag hands over its translated words as children. */
+function ScreenLink({ to, children }: { to: string; children?: ReactNode }) {
+  return (
+    <Anchor component={Link} to={to} inherit>
+      {children}
+    </Anchor>
+  )
+}
+
+/** Nothing connected: where a channel is connected, each screen a link (KAN-1331): the Betrieb's
+ * mailbox under «Mails an Kontakte» («Integrationen» lists no mailbox, KAN-787). Verwaltung's two
+ * only for whom it is shown (`useMayAdministerBetrieb`), the same words for anyone else. */
+function NoChannelText() {
+  const mayAdminister = useMayAdministerBetrieb()
+  return (
+    <Trans
+      i18nKey="salesDocuments.send.noChannel"
+      components={{
+        mailbox: <ScreenLink to="/account/mailbox" />,
+        businessMailbox: mayAdminister ? <ScreenLink to="/administration/mail" /> : <span />,
+        integrations: mayAdminister ? <ScreenLink to="/administration/integrations" /> : <span />,
+      }}
+    />
+  )
 }
 
 /**
@@ -126,7 +155,7 @@ export function DocumentSendDialog({ documentId, opened, onClose, onSent }: Docu
         channels: t('salesDocuments.send.channels'),
         text: t('salesDocuments.send.text'),
         textFixed: t('salesDocuments.send.textFixed'),
-        noChannel: t('salesDocuments.send.noChannel'),
+        noChannel: <NoChannelText />,
         chooseChannel: t('salesDocuments.send.chooseChannel'),
         textMissing: t('salesDocuments.send.textMissing'),
         send: t('salesDocuments.send.submit'),

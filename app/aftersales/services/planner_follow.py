@@ -4,7 +4,8 @@ the consumers in `consumers.py`).
 Planning never calls Aftersales (ADR-211): what changes in the planner
 reaches the order through planning's facts. Each fact of a booking whose
 reference is an order is written into the projection (`order_bookings.apply`,
-a newer version wins), and **drop-off and pick-up stay one fact** (decision
+a newer version wins) and the workshop status worked out again (KAN-950:
+`workshop_status.apply_bookings`), and **drop-off and pick-up stay one fact** (decision
 12): when the order's own slot was moved on the planner page, the order's
 time follows in the same step it reaches Aftersales (history row
 `service_order_slot_followed`, no actor), and a no-show ends
@@ -28,7 +29,7 @@ from sqlalchemy.orm import Session
 
 from app.aftersales.models.order_planning import NoShowEnd, OrderBookingKind, OrderBookingStatus
 from app.aftersales.models.service_order import ServiceOrder
-from app.aftersales.services import no_shows, order_bookings
+from app.aftersales.services import no_shows, order_bookings, workshop_status
 from app.aftersales.services.order_bookings import BookingState
 from app.aftersales.services.service_order import OPEN_STATES, record_order_change
 from app.core.outbox_model import OutboxMessage
@@ -96,7 +97,7 @@ def handle_fact(db: Session, message: OutboxMessage) -> bool:
             extra={"bookingId": str(state.booking_id), "eventId": str(message.id)},
         )
         return False
-    if not order_bookings.apply(db, order, state):
+    if not workshop_status.apply_bookings(db, order, [state]):
         return False
     _follow_slot(db, order, state)
     return True

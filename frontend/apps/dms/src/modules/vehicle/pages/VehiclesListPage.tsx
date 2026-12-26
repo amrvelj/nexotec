@@ -37,8 +37,8 @@ import { useFilterEditorLabels } from '../../../hooks/useFilterEditorLabels'
 import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../hooks/useGridFilterLabels'
 import { useSavedViews } from '../../../hooks/useSavedViews'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
-import { useAuth } from '../../../auth/AuthContext'
 import { useCanWrite } from '../../../auth/useCanWrite'
+import { useReadsScreen } from '../../../auth/useReadsScreen'
 import { api } from '../../../api/client'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { VehicleCreateDialog } from '../components/VehicleCreateDialog'
@@ -99,9 +99,8 @@ export function VehiclesListPage() {
   const { density, setDensity } = useUiPreferencesContext()
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: DEFAULT_SORT })
   const savedViews = useSavedViews(GRID_KEY)
-  const { entitlements } = useAuth()
-  // KAN-198 / D-A-04: valuations are a Sales-module surface.
-  const salesEntitled = entitlements.includes('sales')
+  // KAN-198 (D-A-04), KAN-872: a valuation is offered only to a user who reads Bewertungen.
+  const readsValuations = useReadsScreen('/valuations')
   // KAN-524: «Zusammenführen mit…» opens Vehicle 360's merge dialog for users who may edit vehicles.
   const canMerge = useCanWrite('vehicle_mdm')
 
@@ -521,7 +520,7 @@ export function VehiclesListPage() {
             onRecordAccessory: () => openAt('recordAccessory'),
             onRecordPlate: () => openAt('recordPlate'),
             onCopyVin: () => void navigator.clipboard.writeText(row.vin),
-            onRequestValuation: salesEntitled ? () => navigate(`/valuations/new?vehicle=${row.id}`) : undefined,
+            onRequestValuation: readsValuations ? () => navigate(`/valuations/new?vehicle=${row.id}`) : undefined,
             onMerge: canMerge ? () => openAt('merge') : undefined,
           })
           return {

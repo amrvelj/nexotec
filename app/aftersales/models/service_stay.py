@@ -65,6 +65,8 @@ class TakerKind(str, enum.Enum):
 class WorkshopStatus(str, enum.Enum):
     """Criterion 5, section 3.9: worked out, never set."""
 
+    # KAN-950: nothing plans the order yet (neither its drop-off nor work is booked).
+    NOT_PLANNED = "not_planned"
     PLANNED = "planned"
     CAR_HERE = "car_here"
     IN_WORK = "in_work"
@@ -176,7 +178,8 @@ class ServiceOrderWorkshopStatus(PrimaryKeyMixin, TenantScopedMixin, Base):
     __table_args__ = (UniqueConstraint("service_order_id", name="uq_service_order_workshop_status_order"),)
 
     service_order_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("service_order.id"), nullable=False)
-    status: Mapped[WorkshopStatus] = mapped_column(StoredEnum(WorkshopStatus, length=24), nullable=False)
+    # Empty: a cancelled order whose car never came has no workshop status (KAN-950).
+    status: Mapped[WorkshopStatus | None] = mapped_column(StoredEnum(WorkshopStatus, length=24), nullable=True)
     # KAN-891: «Kontrolle nicht bestanden» — a fail still open (`workshop_status.fail_positions`;
     # Anto, 2026-12-01, Q3 option A). A mark beside the status.
     quality_check_failed: Mapped[bool] = mapped_column(

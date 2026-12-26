@@ -100,13 +100,16 @@
       "titleIn": "Titel ({{language}})",
       "bodyIn": "Text ({{language}})",
       "startsAt": "Beginn",
+      "startsAtTime": "Beginn, Uhrzeit",
       "endsAt": "Ende (leer = offen)",
+      "endsAtTime": "Ende, Uhrzeit",
       "save": "Speichern",
       "allLanguages": "Titel und Text werden in allen vier Sprachen gebraucht.",
       "missing": {
         "title": "Geben Sie den Titel ({{language}}) ein.",
         "body": "Geben Sie den Text ({{language}}) ein.",
-        "startsAt": "Geben Sie den Beginn ein."
+        "startsAt": "Geben Sie den Beginn ein.",
+        "endsAt": "Geben Sie beim Ende Datum und Uhrzeit ein, oder lassen Sie beides leer."
       }
     },
     "saveError": "Die Störung konnte nicht gespeichert werden.",

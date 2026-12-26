@@ -20,6 +20,7 @@
     "referenceData": "Reference data",
     "catalogue": "Catalogue",
     "users": "Users",
+    "readAccess": "Read access",
     "accountRecovery": "Account recovery",
     "business": "Business",
     "translations": "Translations",
@@ -43,7 +44,13 @@
     "contactMail": "Mail to contacts",
     "supportSessions": "Support sessions",
     "platformUsers": "Platform users",
-    "workshop": "Workshop"
+    "workshop": "Workshop",
+    "addressAndContact": "Address and contact",
+    "administrationMenu": "Administration: {{menu}}"
+  },
+  "menuSubtitles": {
+    "business": "What changes from day to day: address and contact, locations, users and their read access, contact groups and standard texts.",
+    "sales": "What is set up for sales: publishing the vehicles on the business's website."
   },
   "signOut": "Sign out",
   "environmentNotice": {
@@ -92,6 +99,10 @@
     "title": "This page belongs to the business admin",
     "body": "The business's administration is set up by its business admin. If you need a change here, please ask them.",
     "toDashboard": "Go to the dashboard"
+  },
+  "moduleRefusal": {
+    "title": "No access to «{{module}}»",
+    "body": "Your role may not read this module in this business. If you need access, please ask your business admin."
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",

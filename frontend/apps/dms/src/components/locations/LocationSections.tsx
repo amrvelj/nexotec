@@ -15,6 +15,7 @@ import { SectionCard } from '../business/SectionCard'
 import { useRecordForm } from '../business/useRecordForm'
 import { locationTypeOptions, mapUrl } from './locationOptions'
 import { coordinate, orNull, useLocationPatch } from './useLocationPatch'
+import { DateField } from '../../shared/DateField'
 
 export interface SectionProps {
   location: LocationRead
@@ -98,8 +99,8 @@ export function MasterDataSection({ location, dealershipId, canWrite }: SectionP
           readOnly={!canWrite}
         />
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
-          <TextInput label={t('locations.master.validFrom')} type="date" value={form.validFrom} onChange={(e) => set('validFrom', e.currentTarget.value)} readOnly={!canWrite} />
-          <TextInput label={t('locations.master.validTo')} type="date" value={form.validTo} onChange={(e) => set('validTo', e.currentTarget.value)} readOnly={!canWrite} />
+          <DateField label={t('locations.master.validFrom')} value={form.validFrom} onChange={(day) => set('validFrom', day)} readOnly={!canWrite} />
+          <DateField label={t('locations.master.validTo')} value={form.validTo} onChange={(day) => set('validTo', day)} readOnly={!canWrite} />
         </SimpleGrid>
       </Stack>
     </SectionCard>

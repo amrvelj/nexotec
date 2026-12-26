@@ -52,6 +52,10 @@ export const REASON_PARAMS: Record<string, (details: Details, t: TFunction) => R
   // KAN-1328: the most a discount may be, in its own unit.
   discount_exceeds_price: (d) => ({ maximum: d.discountType === 'percent' ? `${String(d.maximum ?? '—')} %` : chfText(d.maximum) }),
   credit_block: (d) => ({ reason: String(d.creditBlockReason ?? '—') }),
+  // KAN-1376: the deposit and what limits it; nothing to pay (no price yet) limits it to CHF 0.
+  deposit_above_payable: (d) => ({ depositAmount: chfText(d.depositAmount), payable: chfText(d.payable ?? '0') }),
+  deposit_below_signed: (d) => ({ signedAmount: chfText(d.signedAmount) }),
+  deposit_due_date_past: (d) => ({ date: isoDayText(d.dueDate) }),
   // KAN-810: a blocked contact's reason, named on the refusal (Contacts FR-21).
   service_order_contact_blocked: (d) => ({ reason: String(d.blockedReason ?? '—') }),
   // KAN-813: a text's limit, as the API names it.
@@ -59,6 +63,11 @@ export const REASON_PARAMS: Record<string, (details: Details, t: TFunction) => R
   // KAN-817: the orders that hold the car or are not ready, by their numbers.
   service_stay_order_not_ready_for_billing: (d) => ({ orderNumbers: orderNumbersText(d.orderNumbers) }),
   service_stay_held_by_other_order: (d) => ({ orderNumbers: orderNumbersText(d.orderNumbers) }),
+  // KAN-935: the orders that keep a VIN from being corrected; the VIN a correction left unfinished.
+  service_order_vin_correction_ready_for_billing: (d) => ({ orderNumbers: orderNumbersText(d.orderNumbers) }),
+  service_order_vin_correction_orders_together: (d) => ({ orderNumbers: orderNumbersText(d.orderNumbers) }),
+  service_order_vin_correction_other_make: (d) => ({ orderNumbers: orderNumbersText(d.orderNumbers) }),
+  configuration_vin_correction_unfinished: (d) => ({ vin: String(d.vin ?? '—') }),
   // KAN-811: the people clocked on the job, named before a change (ruling 49, check 6).
   service_order_job_clocked_confirm: (d) => ({
     names: Array.isArray(d.people) ? d.people.map((p) => String((p as { label?: unknown }).label ?? '—')).join(', ') : '—',

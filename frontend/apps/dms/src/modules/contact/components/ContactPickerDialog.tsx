@@ -25,19 +25,22 @@ interface ContactPickerDialogProps {
   onChosen: (contact: ContactRead) => void
 }
 
-/** A row of the picker: the contact number, the name, and the locality of its address, so two
- * «Hans Müller» are told apart (§ The picker: «recognise the row»). */
+/** A row of the picker: the contact number, the name, and the locality of its address and the phone
+ * (the one the Contacts list shows first), so two «Hans Müller» are told apart (§ The picker:
+ * «recognise the row»; KAN-1331). */
 function contactPickerRow(contact: ContactRead): PickerRow {
   const address = contact.address
   const locality = address ? [address.addressPostalCode, address.addressLocality].filter(Boolean).join(' ') : ''
-  return { id: contact.id, identifier: contact.contactNumber, label: contactName(contact), sublabel: locality || undefined }
+  const phone = contact.phoneMobile ?? contact.phoneLandline ?? contact.phoneWork
+  const sublabel = [locality, phone].filter(Boolean).join(' · ')
+  return { id: contact.id, identifier: contact.contactNumber, label: contactName(contact), sublabel: sublabel || undefined }
 }
 
 /**
  * «Which contact?» — the one contact picker (KAN-946, § The picker: one picker contract). The kit's
  * Picker over `GET /v1/contacts?q=` (the group's register, ADR-014): it asks for a search term while
  * nothing is typed, says «Keine Treffer» only once a search has answered with none (never while the
- * typed term waits for its search), lists each hit with its locality, and offers the create path,
+ * typed term waits for its search), lists each hit with its locality and phone, and offers the create path,
  * which opens the Contacts module's own dialog — never a thinner copy. Used by the deal workspace's
  * buyer and the workshop order's parties.
  */

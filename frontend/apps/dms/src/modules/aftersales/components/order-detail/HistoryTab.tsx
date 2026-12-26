@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
-import { Loader, Paper, Stack, Text } from '@mantine/core'
+import { Loader, Stack, Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
-import { History } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { slate } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
@@ -19,7 +18,7 @@ type Snapshot = Record<string, unknown> | null
 
 // Every action the order's service writes to its audit trail
 // (app/aftersales/services/service_order.py, positions.py, answers.py, stays.py, appointment.py, clocks.py,
-// clock_corrections.py, quality_checks.py, billing.py, departure.py, vin_arrival.py); another reads as `otherAction`.
+// clock_corrections.py, quality_checks.py, billing.py, departure.py, vin_arrival.py, vin_correction.py); another reads as `otherAction`.
 const KNOWN_ACTIONS = new Set([
   'service_order_created',
   'service_order_cancelled',
@@ -75,6 +74,8 @@ const KNOWN_ACTIONS = new Set([
   // KAN-862 (vin_arrival.py): the VIN entered; an order joined or left a stay when it was entered on another.
   'service_order_vin_entered',
   'service_order_left_stay',
+  // KAN-935 (vin_correction.py): the VIN corrected.
+  'service_order_vin_corrected',
 ])
 
 /** KAN-816: the time to bill chosen or reopened (its choice and minutes), the cost ceiling and the
@@ -225,7 +226,11 @@ function planningLines(t: Translate, entry: ServiceOrderHistoryEntryRead): strin
   }
   // KAN-862: the other order the VIN was entered on, as data (`vinEnteredOn`, `toldApartFrom`).
   if (typeof after.vinEnteredOn === 'string') lines.push(t('serviceOrder.history.vin.enteredOn', { order: after.vinEnteredOn }))
-  if (typeof after.toldApartFrom === 'string') lines.push(t('serviceOrder.history.vin.toldApart', { order: after.toldApartFrom }))
+  // KAN-935: the one its VIN was corrected on (`vinCorrectedOn`, beside `toldApartFrom` too).
+  const corrected = typeof after.vinCorrectedOn === 'string'
+  if (typeof after.toldApartFrom === 'string') {
+    lines.push(t(`serviceOrder.history.vin.${corrected ? 'toldApartOnCorrection' : 'toldApart'}`, { order: after.toldApartFrom }))
+  } else if (corrected) lines.push(t('serviceOrder.history.vin.correctedOn', { order: after.vinCorrectedOn }))
   if (entry.action === 'service_order_quality_checked') {
     const result = t(after.passed === true ? 'serviceOrder.qualityCheck.passed' : 'serviceOrder.qualityCheck.failed')
     lines.push(typeof after.note === 'string' && after.note !== '' ? `${result}: ${after.note}` : result)
@@ -241,8 +246,9 @@ function planningLines(t: Translate, entry: ServiceOrderHistoryEntryRead): strin
   return lines
 }
 
-// The fields a change shows as before → after, in this order; ids and copies of them stay out.
-const SHOWN_FIELDS = ['contactLabel', 'invoiceRecipientLabel', 'driverLabel', 'advisorLabel', 'state', 'name', 'answerState', 'text', 'time', 'unitPrice', 'rateSource'] as const
+// The fields a change shows as before → after, in this order; ids and copies of them stay out. The VIN
+// beside the car: it is named by its plate (KAN-942), so a corrected VIN need not change the name.
+const SHOWN_FIELDS = ['contactLabel', 'invoiceRecipientLabel', 'driverLabel', 'vehicleLabel', 'vehicleVin', 'advisorLabel', 'state', 'name', 'answerState', 'text', 'time', 'unitPrice', 'rateSource'] as const
 
 function value(t: Translate, field: (typeof SHOWN_FIELDS)[number], snapshot: Snapshot): string {
   const raw = snapshot?.[field]
@@ -324,7 +330,7 @@ function Entry({ entry, locale }: { entry: ServiceOrderHistoryEntryRead; locale:
 }
 
 /**
- * D3 «Verlauf» (KAN-810 criterion 6): the order's history is the platform's
+ * D3 «Verlauf» (KAN-810 criterion 6), shown over the order page (KAN-1266): the order's history is the platform's
  * audit trail (`GET …/history`), newest first — what happened, to which job
  * or position, who and when, and what changed (before → after) in the user's
  * language, as the contact's history tab renders its audit events.
@@ -343,27 +349,21 @@ export function HistoryTab({ orderId, version }: { orderId: string; version: num
   )
 
   return (
-    <Paper withBorder radius="md" p="lg">
-      <Stack gap="xs">
-        <Text fw={600} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <History size={18} />
-          {t('serviceOrder.history.title')}
+    <Stack gap="xs">
+      {history.isLoading && <Loader size="sm" />}
+      {history.isError && (
+        <Text size="sm" c="red">
+          {apiRefusalText(t, history.error, 'serviceOrder.history.loadError')}
         </Text>
-        {history.isLoading && <Loader size="sm" />}
-        {history.isError && (
-          <Text size="sm" c="red">
-            {apiRefusalText(t, history.error, 'serviceOrder.history.loadError')}
-          </Text>
-        )}
-        {history.isSuccess && entries.length === 0 && (
-          <Text size="sm" c="dimmed">
-            {t('serviceOrder.history.empty')}
-          </Text>
-        )}
-        {entries.map((entry) => (
-          <Entry key={entry.id} entry={entry} locale={locale} />
-        ))}
-      </Stack>
-    </Paper>
+      )}
+      {history.isSuccess && entries.length === 0 && (
+        <Text size="sm" c="dimmed">
+          {t('serviceOrder.history.empty')}
+        </Text>
+      )}
+      {entries.map((entry) => (
+        <Entry key={entry.id} entry={entry} locale={locale} />
+      ))}
+    </Stack>
   )
 }

@@ -64,8 +64,8 @@ def record_plate(
     group's car(s) the plate is on (KAN-1129: named plainly, no plate-read
     limit); the same POST with `moveFrom` or `wechselschildWith` (each
     other assignment at the version the refusal showed) is the user's
-    confirmation. Audited without
-    the plate value; an `Idempotency-Key` makes a retry answer the first
+    confirmation. Audited with
+    the plate (KAN-1169); an `Idempotency-Key` makes a retry answer the first
     recording."""
 
     vehicle_mdm_service.get_vehicle_mdm_or_404(db, vehicle_id)

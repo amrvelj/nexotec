@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Alert, Button, Group, Loader, Select, Stack, Table, TextInput } from '@mantine/core'
-import { Badge } from '@nexotec/ui-kit'
+import { Alert, Button, Group, Loader, Select, Stack, Table } from '@mantine/core'
+import { Badge, focusRefusedEntry } from '@nexotec/ui-kit'
 import { AlertTriangle, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
@@ -11,6 +11,7 @@ import { MileageField } from '../../../../shared/MileageField'
 import { lastKnownReading } from '../../../../shared/mileage'
 import { useMileageCheck } from '../../../../shared/useMileageCheck'
 import { useMissingFields } from '../../../../shared/useMissingFields'
+import { DateField } from '../../../../shared/DateField'
 
 interface OdometerTabProps {
   readings: VehicleOdometerReadingRead[]
@@ -39,6 +40,7 @@ export function OdometerTab({ readings, loading, onAdd, focusRequested = false, 
   const [value, setValue] = useState('')
   const mileage = useMileageCheck(value, setValue, lastKnownReading(readings))
   const valueInput = useRef<HTMLInputElement>(null)
+  const formRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!focusRequested) return
     valueInput.current?.focus()
@@ -57,6 +59,7 @@ export function OdometerTab({ readings, loading, onAdd, focusRequested = false, 
   // KAN-269 (ADR-035): a failed save says so and keeps what was typed, so
   // the retry — under the same Idempotency-Key — is one click away.
   const submit = async () => {
+    if (focusRefusedEntry(formRef.current)) return
     const complete = missing.guard()
     const taken = mileage.guard()
     const km = mileage.km
@@ -78,9 +81,9 @@ export function OdometerTab({ readings, loading, onAdd, focusRequested = false, 
 
   return (
     <Stack gap="md">
-      <Group align="flex-end">
+      <Group ref={formRef} align="flex-end">
         <MileageField ref={valueInput} label={t('vehicleDetail.odometer.value')} {...mileage.field} error={missing.error('value')} />
-        <TextInput label={t('vehicleDetail.odometer.date')} type="date" value={date} onChange={(e) => setDate(e.currentTarget.value)} error={missing.error('date')} />
+        <DateField label={t('vehicleDetail.odometer.date')} value={date} onChange={setDate} error={missing.error('date')} />
         <Select
           label={t('vehicleDetail.odometer.source')}
           data={SOURCES.map((s) => ({ value: s, label: t(`vehicleDetail.odometer.sourceLabel.${s}`) }))}

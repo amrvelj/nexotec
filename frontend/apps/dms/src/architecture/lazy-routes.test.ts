@@ -19,16 +19,19 @@ const read = (path: string) => readFileSync(join(SRC, path), 'utf-8')
 
 // What the entry chunk loads before any route: the sign-in, the session
 // guard, the entitlement gate, the auth provider and the shell.
-const EAGER_PAGES = new Set(['./pages/LoginPage'])
+const EAGER_PAGES = ['LoginPage']
 const EAGER_MODULES = [
   'App.tsx',
-  'pages/LoginPage.tsx',
+  'modules/account/components/LoginPage.tsx',
   'components/ProtectedRoute.tsx',
   'components/RequireEntitlement.tsx',
   // KAN-910: the Verwaltung guard and the moved-address redirect are route
   // elements of App.tsx, so they load with it and must not import a page.
   'components/RequireBetriebsAdmin.tsx',
   'components/MovedAddress.tsx',
+  // KAN-872: the reading guard, and the refusal page it shares with the one above.
+  'components/RequireModuleRead.tsx',
+  'components/ScreenRefusal.tsx',
   'auth/AuthContext.tsx',
   'layout/DmsShell.tsx',
   'layout/RouteSuspense.tsx',
@@ -40,10 +43,19 @@ function staticPageImports(source: string): string[] {
   return [...source.matchAll(STATIC_PAGE_IMPORT)].map((m) => m[1])
 }
 
+// The sign-in comes through its module's door (KAN-636 step 6), so its import
+// line names a page and no pages/ folder: every …Page a door hands over.
+const DOOR_IMPORT = /^import\s+\{([^}]*)\}\s+from\s+'(?:\.\.?\/)+modules\/[\w-]+'/gm
+
+function pagesThroughDoors(source: string): string[] {
+  return [...source.matchAll(DOOR_IMPORT)].flatMap((m) => [...m[1].matchAll(/\w*Page\b/g)].map(([name]) => name))
+}
+
 describe('route screens load on demand', () => {
   it('App.tsx imports no page statically but the sign-in', () => {
     const app = read('App.tsx')
-    expect(staticPageImports(app).filter((path) => !EAGER_PAGES.has(path))).toEqual([])
+    expect(staticPageImports(app)).toEqual([])
+    expect(pagesThroughDoors(app)).toEqual(EAGER_PAGES)
     // Not vacuous: the routes are there, through lazyPage — a module's pages
     // included (src/modules/<module>/pages/, ADR-161).
     expect((app.match(/lazyPage\(\(\) => import\('\.\/(?:modules\/[\w-]+\/)?pages\//g) ?? []).length).toBeGreaterThan(20)
@@ -51,7 +63,7 @@ describe('route screens load on demand', () => {
 
   it('no module the entry chunk always loads imports a page', () => {
     const offenders = EAGER_MODULES.filter((path) => path !== 'App.tsx').flatMap((path) =>
-      staticPageImports(read(path)).map((page) => `${path}: ${page}`),
+      [...staticPageImports(read(path)), ...pagesThroughDoors(read(path))].map((page) => `${path}: ${page}`),
     )
     expect(offenders).toEqual([])
   })
@@ -70,5 +82,9 @@ describe('route screens load on demand', () => {
       './modules/valuation/pages/ValuationsListPage',
     ])
     expect(staticPageImports("const X = lazyPage(() => import('./pages/X'), 'X')")).toEqual([])
+    expect(pagesThroughDoors("import { LoginPage, AuthScreen } from './modules/account'\nimport { A as StockPage } from '../modules/stock'")).toEqual([
+      'LoginPage',
+      'StockPage',
+    ])
   })
 })

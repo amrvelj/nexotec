@@ -3,9 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
 import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useAuth } from '../../../auth/AuthContext'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { installFakeBackend } from '../../../test/fakeBackend'
+import { installFakeBackend, readerSession } from '../../../test/fakeBackend'
 import type { SalesContractRead, SalesOfferRead } from '../../../api/types'
 import { DealVehicleContainer } from '../components/deal-workspace/DealWorkspaceContainers'
 import { ContractDetailPage } from './ContractDetailPage'
@@ -68,6 +69,11 @@ afterEach(async () => {
   await i18n.changeLanguage('de')
 })
 
+/** Says when the session is there: before, nothing of another module is offered to anyone. */
+function SessionReady() {
+  return useAuth().loading ? null : <div>session ready</div>
+}
+
 async function opensTheStockDetail(backend: ReturnType<typeof installFakeBackend>) {
   const user = userEvent.setup()
   await user.click(await screen.findByRole('button', { name: stockNumberText() }))
@@ -85,19 +91,38 @@ describe('the vehicle container shows the stock number beside the car (KAN-570)'
       <DealVehicleContainer ownerType="offer" deal={OFFER} patch={async () => {}} save={vi.fn()} onOpenStockItem={onOpenStockItem} readOnly />,
     )
 
-    const link = screen.getByRole('button', { name: stockNumberText() })
+    const link = await screen.findByRole('button', { name: stockNumberText() })
     expect(link).toBeEnabled()
     await userEvent.setup().click(link)
     expect(onOpenStockItem).toHaveBeenCalledTimes(1)
   })
 
-  it('locks the search and the configurator on a read-only draft without a car', () => {
+  it('locks the search and the configurator on a read-only draft without a car', async () => {
     installFakeBackend([])
     const empty = { ...OFFER, vehicleSource: null, stockItemId: null, stockItemLabel: null, vehicleLabel: null } as unknown as SalesOfferRead
     renderWithProviders(<DealVehicleContainer ownerType="offer" deal={empty} patch={async () => {}} save={vi.fn()} readOnly />)
 
-    expect(screen.getByRole('button', { name: i18n.t('offerWorkspace.vehicle.search') })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: i18n.t('offerWorkspace.vehicle.search') })).toBeDisabled()
     expect(screen.getByRole('button', { name: i18n.t('offerWorkspace.vehicle.configure') })).toBeDisabled()
+  })
+
+  // KAN-872: Lager closed to the user's roles — the deal still names its car, and leads nowhere he is refused.
+  it('without a right to read Lager the stock number is no link, and no car is searched there', async () => {
+    const backend = installFakeBackend([readerSession({ stock: null })])
+    const empty = { ...OFFER, vehicleSource: null, stockItemId: null, stockItemLabel: null, vehicleLabel: null } as unknown as SalesOfferRead
+    renderWithProviders(
+      <>
+        <SessionReady />
+        <DealVehicleContainer ownerType="offer" deal={OFFER} patch={async () => {}} save={vi.fn()} onOpenStockItem={vi.fn()} />
+        <DealVehicleContainer ownerType="offer" deal={empty} patch={async () => {}} save={vi.fn()} />
+      </>,
+    )
+    await screen.findByText('session ready')
+    expect(screen.getByText(stockNumberText())).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: stockNumberText() })).toBeNull()
+    expect(screen.queryByRole('button', { name: i18n.t('offerWorkspace.vehicle.search') })).toBeNull()
+    expect(screen.getAllByRole('button', { name: i18n.t('offerWorkspace.vehicle.configure') }).length).toBeGreaterThan(0)
+    expect(backend.callsTo(/^\/inventory\//)).toHaveLength(0)
   })
 
   // KAN-920 — the vehicle search opened with «Keine Treffer» before anything was typed.
@@ -106,7 +131,7 @@ describe('the vehicle container shows the stock number beside the car (KAN-570)'
     const empty = { ...OFFER, vehicleSource: null, stockItemId: null, stockItemLabel: null, vehicleLabel: null } as unknown as SalesOfferRead
     renderWithProviders(<DealVehicleContainer ownerType="offer" deal={empty} patch={async () => {}} save={vi.fn()} />)
 
-    await userEvent.setup().click(screen.getByRole('button', { name: i18n.t('offerWorkspace.vehicle.search') }))
+    await userEvent.setup().click(await screen.findByRole('button', { name: i18n.t('offerWorkspace.vehicle.search') }))
 
     expect(await screen.findByText(i18n.t('common.typeToSearch'))).toBeInTheDocument()
     expect(screen.queryByText(i18n.t('common.noMatches'))).toBeNull()
@@ -133,7 +158,7 @@ describe('the vehicle container shows the stock number beside the car (KAN-570)'
     renderWithProviders(<DealVehicleContainer ownerType="offer" deal={empty} patch={async () => {}} save={vi.fn()} />)
     const user = userEvent.setup()
 
-    await user.click(screen.getByRole('button', { name: i18n.t('offerWorkspace.vehicle.search') }))
+    await user.click(await screen.findByRole('button', { name: i18n.t('offerWorkspace.vehicle.search') }))
     await user.type(await screen.findByRole('textbox'), 'Seat')
 
     expect(await screen.findByText('LU 77001 · VSSZZZKLZMR000007')).toBeInTheDocument()
@@ -151,7 +176,7 @@ describe('the vehicle container shows the stock number beside the car (KAN-570)'
 
       expect(screen.getByText('Seat Leon')).toBeInTheDocument()
       expect(screen.getByText('Lagernummer S-000042')).toBeInTheDocument()
-      await userEvent.setup().click(screen.getByRole('button', { name: stockNumberText() }))
+      await userEvent.setup().click(await screen.findByRole('button', { name: stockNumberText() }))
       expect(onOpenStockItem).toHaveBeenCalledTimes(1)
     })
   }

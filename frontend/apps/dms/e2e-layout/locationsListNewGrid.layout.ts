@@ -30,10 +30,10 @@ async function shot(page: Page, name: string) {
 }
 
 for (const width of [1440, 1600]) {
-  test(`/administration/locations at ${width} px: «Alle» with the Standorte, «Filter», «Ansicht» and refresh, no search box`, async ({ page }) => {
+  test(`/administration/business/locations at ${width} px: «Alle» with the Standorte, «Filter», «Ansicht» and refresh, no search box`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await serve(page)
-    await page.goto('/administration/locations')
+    await page.goto('/administration/business/locations')
     await expect(page.getByText('Hauptsitz Zürich').first()).toBeVisible()
     await expect(page.locator('[data-grid-toolbar]')).toHaveCount(1)
     await expect(page.getByRole('button', { name: /^Alle, 3\b/ })).toBeVisible()
@@ -47,11 +47,11 @@ for (const width of [1440, 1600]) {
   })
 }
 
-test('/administration/locations: a link\'s filter on the type narrows the list, «Alle» keeps counting every Standort', async ({ page }) => {
+test('/administration/business/locations: a link\'s filter on the type narrows the list, «Alle» keeps counting every Standort', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 })
   await serve(page)
   const filters = JSON.stringify([{ id: 'p', fieldId: 'types', type: 'text', condition: 'contains', value: 'Werkstatt' }])
-  await page.goto(`/administration/locations?filters=${encodeURIComponent(filters)}`)
+  await page.goto(`/administration/business/locations?filters=${encodeURIComponent(filters)}`)
   await expect(page.getByText('Filiale Winterthur').first()).toBeVisible()
   await expect(page.getByText('Karosserie Dietikon')).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Alle, 3\b/ })).toBeVisible()

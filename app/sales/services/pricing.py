@@ -26,6 +26,7 @@ from app.core.money import to_rappen
 from app.inventory.public import get_stock_item_cost_basis, margin_amount
 from app.sales.models.contract import SalesContract
 from app.sales.models.line_item import LineItemKind, SalesLineItem
+from app.sales.services.contract_deposit import require_deposit_within_payable
 from app.sales.services.priced_deal import PricedDeal, line_item_owner_clause
 
 
@@ -176,10 +177,14 @@ def build_up(db: Session, *, deal: PricedDeal) -> dict:
     }
 
 
-def apply_build_up(db: Session, *, deal: PricedDeal) -> None:
+def apply_build_up(db: Session, *, deal: PricedDeal, judge_discount: bool = False) -> None:
     """Materializes build_up()'s result onto the offer's or contract's own
     columns — what the grid and this row itself display. Does not commit;
     the caller (update_offer, update_contract, …) owns the transaction.
+    Refuses a price that leaves a contract's deposit above «Zu bezahlen»
+    (KAN-1376). `judge_discount`: the write sets the discount, so one larger
+    than the price is refused as that (KAN-1328), before the deposit is judged
+    against the price it would leave.
     """
 
     result = build_up(db, deal=deal)
@@ -188,6 +193,8 @@ def apply_build_up(db: Session, *, deal: PricedDeal) -> None:
     deal.list_price = result["listPrice"]
     deal.accessories_total = result["accessoriesTotal"]
     deal.total_before_discount = result["totalBeforeDiscount"]
+    if judge_discount:
+        require_discount_within(deal.discount_type, deal.discount_value, result["totalBeforeDiscount"])
     deal.discount_amount = result["discountAmount"]
     deal.gross_price = result["grossPrice"]
     deal.cost_basis = result["costBasis"]
@@ -196,3 +203,4 @@ def apply_build_up(db: Session, *, deal: PricedDeal) -> None:
     # pricing change (a new discount) keeps payable in sync without the
     # trade-in container needing to be touched again.
     deal.payable = deal.gross_price - (deal.trade_in_value or Decimal(0))
+    require_deposit_within_payable(deal)

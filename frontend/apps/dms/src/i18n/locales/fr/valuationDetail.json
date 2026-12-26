@@ -37,9 +37,11 @@
   "valueCard": {
     "title": "Évaluation",
     "providerValue": "Valeur brute",
-    "netValue": "Valeur nette",
+    "deductions": "Déductions",
+    "noDeductions": "aucune",
+    "afterDeductions": "Valeur après déductions",
     "finalOffer": "Offre de reprise",
-    "finalOfferHint": "L’offre de reprise peut différer de la valeur nette — c’est la négociation."
+    "finalOfferHint": "L’offre de reprise peut différer de la valeur après déductions — c’est la négociation."
   },
   "vehicleCard": {
     "title": "Véhicule",

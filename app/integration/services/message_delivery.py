@@ -183,7 +183,7 @@ def check_deliverable(
     if messaging_channel == MessagingChannel.WHATSAPP and whatsapp_template is None:
         raise ConflictError(
             "WhatsApp sends only a text the provider approved as a template; this one is not approved.",
-            details={"reason": WHATSAPP_TEMPLATE_NOT_APPROVED, "link": "/administration/texts"},
+            details={"reason": WHATSAPP_TEMPLATE_NOT_APPROVED, "link": "/administration/business/texts"},
         )
     # The message's shape (a text too long with its link, say) is refused
     # before any link, provider call or delivery row.

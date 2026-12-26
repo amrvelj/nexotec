@@ -1,7 +1,8 @@
-import { type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { Modal, Button, Group, Stack, Alert } from "@mantine/core";
 import { AlertTriangle } from "lucide-react";
 import { purple, slate } from "../tokens";
+import { focusRefusedEntry } from "./refusedEntry";
 import { submitShortcut } from "./submitShortcut";
 
 export interface FormDialogExistingRecordNotice {
@@ -77,9 +78,20 @@ export function FormDialog({
       void onSubmit();
     }
   }, Boolean(submitting || submitDisabled));
+  // KAN-1045: a date the form could not read is not submitted as the value from before.
+  const contentRef = useRef<HTMLDivElement>(null);
   return (
     <Modal opened={opened} onClose={onClose} title={title} size={size}>
-      <Stack gap="md" onKeyDown={onKeyDown}>
+      <Stack
+        ref={contentRef}
+        gap="md"
+        onKeyDown={onKeyDown}
+        onSubmitCapture={(event) => {
+          if (!focusRefusedEntry(contentRef.current)) return;
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+      >
         {children}
 
         {existingRecordNotice && (
@@ -106,7 +118,13 @@ export function FormDialog({
           <Button
             // With a form, the button is that form's submit control and the
             // form's own onSubmit runs — never both paths (one click, one save).
-            onClick={formId ? undefined : () => void onSubmit()}
+            onClick={
+              formId
+                ? undefined
+                : () => {
+                    if (!focusRefusedEntry(contentRef.current)) void onSubmit();
+                  }
+            }
             loading={submitting}
             disabled={submitDisabled}
             color={destructive ? "red" : undefined}

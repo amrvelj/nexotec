@@ -14,6 +14,8 @@ app.setting_registry.
 - `HOSTS_KEEPING_CAR_IDENTITY` — KAN-916 (ADR-242 (1), (4)): the hosts whose configurations' VIN and
   plate the configurator's PATCH does not write — the workshop (a car before its VIN: its plate stays,
   its VIN arrives through the workshop's «the VIN arrives»).
+- `HOSTS_NAMING_STOCK_CARS` — KAN-955 (Anto, 2026-12-15): the host whose cars are named by their
+  configuration and need brand and model — Stock. The configurator's PATCH empties neither.
 
 Imported by app.main (the API) and app.daily_job_registry (the worker).
 """
@@ -38,12 +40,15 @@ HOSTS_FENCING_RECORD_WRITERS = (
 
 HOSTS_KEEPING_CAR_IDENTITY = (referenced_by_workshop_orders,)
 
+HOSTS_NAMING_STOCK_CARS = (referenced_by_stock_items,)
+
 
 def register_configuration_hosts() -> None:
     from app.vehicle import public as vehicle
 
     vehicle.register_hosts_fencing_record_writers(HOSTS_FENCING_RECORD_WRITERS)
     vehicle.register_hosts_keeping_car_identity(HOSTS_KEEPING_CAR_IDENTITY)
+    vehicle.register_hosts_naming_stock_cars(HOSTS_NAMING_STOCK_CARS)
 
 
 register_configuration_hosts()

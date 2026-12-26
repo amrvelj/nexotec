@@ -16,7 +16,6 @@ import {
   Database,
   Globe,
   FileArchive,
-  FileText,
   Handshake,
   Headset,
   Hash,
@@ -24,9 +23,7 @@ import {
   LayoutDashboard,
   LifeBuoy,
   ListChecks,
-  MapPin,
   Palette,
-  Megaphone,
   FileImage,
   Plug,
   RotateCcw,
@@ -40,8 +37,6 @@ import {
   SlidersHorizontal,
   Sparkles,
   Mail,
-  Tags,
-  UserCog,
   Users,
   Warehouse,
   Wrench,
@@ -67,6 +62,7 @@ import { contactName } from '../shared/displayNames'
 import type {
   ContactPage,
   PartsArticlePage,
+  ReadableModule,
   SalesDealPage,
   ServiceOrderPage,
   StatusState,
@@ -74,7 +70,9 @@ import type {
   ValuationPage,
   VehicleSearchResult,
 } from '../api/types'
-import { filterNavGroupsByEntitlements } from './navEntitlements'
+import { ADMINISTRATION_MENUS } from '../shared/administrationMenus'
+import { readsScreen } from '../auth/moduleScreens'
+import { filterNavGroups } from './navEntitlements'
 import { useNavGroupsOpen } from './useNavGroupsOpen'
 import { useUnreadNotificationCount } from '../hooks/useNotifications'
 import { useApplyUiLanguage, useRebindPush, useSessionNotice } from '../shared/sessionDuties'
@@ -103,13 +101,13 @@ interface NavGroupState {
 //
 // KAN-910 (D-A-42 … D-A-46): who sees which group is decided here. «Stammdaten»
 // and «Module» are everyone's, an entry of a module the Betrieb is not licensed
-// for left out (navEntitlements). «Verwaltung» is shown only to the Betriebs-Admin
+// for or the user may not read left out (navEntitlements). «Verwaltung» is shown only to the Betriebs-Admin
 // of the active Betrieb and to platform staff; «Nexotec» only to platform staff.
 // Both are collapsible, closed at sign-in. Hiding a menu is presentation, never
 // a permission: every endpoint keeps its own matrix row (FR-A-59, A-RULE-7), and
 // a Verwaltung address opened without the flag shows the refusal page
 // (`RequireBetriebsAdmin`).
-function buildNavGroups(t: (key: string) => string, audience: NavAudience, state: NavGroupState): NavGroupConfig[] {
+function buildNavGroups(t: (key: string, options?: Record<string, unknown>) => string, audience: NavAudience, state: NavGroupState): NavGroupConfig[] {
   const groups: NavGroupConfig[] = [
     {
       // No `label` — a single top-level entry above Master Data, not its
@@ -138,11 +136,9 @@ function buildNavGroups(t: (key: string) => string, audience: NavAudience, state
         // placement) since a valuation is created from within an offer's
         // trade-in container as often as it is from this standalone list.
         { label: t('shell.nav.valuations'), href: '/valuations', icon: CarFront, status: 'active' },
-        // KAN-809 — the planner (PL1): one day of a location. Shown with the aftersales
-        // module (navEntitlements); the API's 403/404 decide who uses it (A-RULE-7).
+        // KAN-809 — the planner (PL1): one day of a location.
         { label: t('shell.nav.planner'), href: '/planner', icon: CalendarDays, status: 'active' },
-        // KAN-810 — the workshop orders (D1), «Aufträge» (slice 1, X7). Shown with the
-        // aftersales module (navEntitlements); the API decides who uses it (A-RULE-7).
+        // KAN-810 — the workshop orders (D1), «Aufträge» (slice 1, X7).
         { label: t('shell.nav.orders'), href: '/aftersales', icon: Wrench, status: 'active' },
         // WP-7 PR-1: promotes the scaffolded "soon" slot — href moves from
         // /inventory to /stock, matching the reference prototype's own
@@ -161,9 +157,9 @@ function buildNavGroups(t: (key: string) => string, audience: NavAudience, state
   if (audience.mayAdminister) {
     groups.push({
       // The prototype's "Verwaltung / Administration" group: the Betrieb's own
-      // screens (Dealer Administration, A-RULE-0). KAN-910 PR-1 keeps its entries as
-      // they were; PR-2 and PR-3 fold them into four menus. Each screen's endpoint
-      // keeps its own matrix row — the comments name who reads and writes there.
+      // screens (Dealer Administration, A-RULE-0). At most five menus (FR-A-60). Each
+      // screen's endpoint keeps its own matrix row — the comments name who reads and
+      // writes there.
       collapsible: true,
       id: ADMINISTRATION_GROUP,
       label: t('shell.nav.administration'),
@@ -173,25 +169,24 @@ function buildNavGroups(t: (key: string) => string, audience: NavAudience, state
       items: [
         // KAN-214 — Setup: the checklist and «Betrieb aktivieren» (D-A-21). The manager's at the API (`setup_checklist`).
         { label: t('shell.nav.setup'), href: '/administration/setup', icon: ListChecks, status: 'active' },
-        // KAN-203 — Business (A-RULE-0: the one place the Betrieb's master data is
-        // configured). Any role reads at the API; the writes are the manager's.
-        { label: t('shell.nav.business'), href: '/administration/business', icon: Building2, status: 'active' },
-        // KAN-204 — Locations. Any role reads at the API; the manager writes (`locations`).
-        { label: t('shell.nav.locations'), href: '/administration/locations', icon: MapPin, status: 'active' },
+        // The menus of revision 1.3 (KAN-910): one entry each, its tabs on the page. Each tab's
+        // endpoints say who reads and who writes. «Verkauf» is an entry of «Module» too, so
+        // the accessible name carries the group (criterion 17).
+        ...ADMINISTRATION_MENUS.map((menu) => ({
+          label: t(menu.labelKey),
+          accessibleName: t('shell.nav.administrationMenu', { menu: t(menu.labelKey) }),
+          href: menu.path,
+          icon: menu.icon,
+          status: 'active' as const,
+        })),
+        // The entries below wait for the menu «Erweitert» (KAN-910 PR-3).
         // KAN-205 — Logo and colours (PRD «Logo and brand assets»). Any role reads, the manager writes.
         { label: t('shell.nav.branding'), href: '/administration/branding', icon: Palette, status: 'active' },
-        // KAN-225 — Publishing (PRD «Publishing profile»): what the Betrieb's website shows.
-        // Any role reads, inventory and the manager write; shown with `sales` (navEntitlements).
-        { label: t('shell.nav.publishing'), href: '/administration/publishing', icon: Megaphone, status: 'active' },
         // KAN-206 — Letterhead and template (PRD «Branding and documents»). Any role reads; the manager writes and previews.
         { label: t('shell.nav.letterhead'), href: '/administration/letterhead', icon: FileImage, status: 'active' },
-        // KAN-200 — Users. Manager-only at the API (`dealership_users`).
-        { label: t('shell.nav.users'), href: '/administration/users', icon: UserCog, status: 'active' },
         // KAN-221 PR-6 — Support sessions (FR-A-15): every session Nexotec staff held in
         // the Betrieb. Manager-only at the API (`support_session_log`).
         { label: t('shell.nav.supportSessions'), href: '/administration/support-sessions', icon: Headset, status: 'active' },
-        // KAN-208 — Standard texts. Any role reads; a category is written by the manager or its delegate (FR-A-28).
-        { label: t('shell.nav.standardTexts'), href: '/administration/texts', icon: FileText, status: 'active' },
         // KAN-227 — AI texts (D-A-33): the Betrieb's own AI provider in use and its prompts.
         // Inventory and sales read, the manager writes.
         { label: t('shell.nav.aiTexts'), href: '/administration/ai', icon: Sparkles, status: 'active' },
@@ -200,14 +195,6 @@ function buildNavGroups(t: (key: string) => string, audience: NavAudience, state
         { label: t('shell.nav.contactMail'), href: '/administration/mail', icon: Mail, status: 'active' },
         // KAN-207 — Number ranges. Any role reads; the manager edits an open range, platform staff a frozen one (A-RULE-3).
         { label: t('shell.nav.numberRanges'), href: '/administration/number-ranges', icon: Hash, status: 'active' },
-        // KAN-963 (ruling 197) — Werkstatt (Dealer Administration, revision 1.3): one menu whose
-        // tabs are the labour rates (KAN-806, D-A-19), the service catalogue (KAN-818, S1), the
-        // planner's resources (KAN-808, S7) and Parts' settings (slice 2, section 5). No
-        // sub-entries: the tabs are on the page. Each tab's endpoints say who reads and who
-        // writes. Shown with the aftersales module (navEntitlements).
-        { label: t('shell.nav.workshop'), href: '/administration/workshop', icon: Wrench, status: 'active' },
-        // KAN-466 — Contact groups. Any role reads; the manager switches a group on or off (A-RULE-0).
-        { label: t('shell.nav.contactGroups'), href: '/administration/contact-groups', icon: Tags, status: 'active' },
         // KAN-805 — Settings: the areas whose declared settings the Betrieb configures
         // (A-RULE-0). Any role reads; the manager writes; an area of a module the Betrieb lacks is not listed.
         { label: t('shell.nav.settings'), href: '/administration/settings', icon: SlidersHorizontal, status: 'active' },
@@ -296,11 +283,10 @@ async function readable<T>(read: () => Promise<T>): Promise<T | null> {
   try {
     return await read()
   } catch (err) {
-    // For every kind but contacts and vehicles: a role whose matrix row
-    // refuses the list (403, e.g. the technician — KAN-869) or a module the
-    // Betrieb is not licensed for (404, D-A-04) simply has no group:
-    // presentation only, the API stays the boundary. Anything else is a
-    // failed search.
+    // For every kind but contacts and vehicles: a module closed to the role
+    // (403, KAN-872) or taken from the Betrieb (404, D-A-04) since the session
+    // was read simply has no group: presentation only, the API stays the
+    // boundary. Anything else is a failed search.
     if (err instanceof ApiError && (err.status === 403 || err.status === 404)) return null
     throw err
   }
@@ -311,11 +297,10 @@ async function readable<T>(read: () => Promise<T>): Promise<T | null> {
  * all», Anto). Each kind is read from its own context's list endpoint, in
  * parallel: one hop each, no endpoint that joins contexts, so rule 11 holds
  * and every source applies its own tenant scope and matrix row. Contacts and
- * vehicles always; stock cars, offers and contracts, and valuations when the
- * Betrieb is licensed for `sales`, workshop orders and articles when it is for
- * `aftersales` (navEntitlements' rule). Stock's search finds a car by its
- * Stammnummer and Kontrollschild too (Vehicle names the car,
- * `vehicle.public.search_targets`).
+ * vehicles always; stock cars, offers and contracts, valuations, workshop
+ * orders and articles each when the session reads that screen (navEntitlements'
+ * rule, KAN-872). Stock's search finds a car by its Stammnummer and
+ * Kontrollschild too (Vehicle names the car, `vehicle.public.search_targets`).
  *
  * KAN-1332 (ADR-445): `draftByNumber` lets a draft offer be found by its
  * whole number, though the Sales list never shows one. An article's number is
@@ -325,11 +310,9 @@ async function readable<T>(read: () => Promise<T>): Promise<T | null> {
 function buildGlobalSearch(
   t: (key: string) => string,
   navigate: (path: string) => void,
-  entitlements: readonly string[],
+  readableModules: readonly ReadableModule[],
   dealershipId: string | undefined,
 ): GlobalSearchProps {
-  const withSales = entitlements.includes('sales')
-  const withAftersales = entitlements.includes('aftersales')
   return {
     placeholder: t('shell.globalSearch.placeholder'),
     recentsLabel: t('shell.globalSearch.recents'),
@@ -342,17 +325,21 @@ function buildGlobalSearch(
       const q = encodeURIComponent(query)
       const limit = GLOBAL_SEARCH_LIMIT_PER_ENTITY
       const articles =
-        withAftersales && dealershipId && asksForAnArticle(query)
+        readsScreen(readableModules, '/parts') && dealershipId && asksForAnArticle(query)
           ? `/dealerships/${dealershipId}/parts/articles`
           : null
       const [contacts, vehicles, stock, deals, valuations, orders, articleOfThatNumber, articlesFound] = await Promise.all([
         // Contacts and vehicles are every role's and every Betrieb's: any refusal there is a failed search.
         api.get<ContactPage>(`/contacts?q=${q}&limit=${limit}`),
         api.get<VehicleSearchResult>(`/vehicle-mdm/search?q=${q}`),
-        withSales ? readable(() => api.get<StockItemPage>(`/inventory/stock-items?q=${q}&limit=${limit}`)) : null,
-        withSales ? readable(() => api.get<SalesDealPage>(`/sales/deals?q=${q}&draftByNumber=true&limit=${limit}`)) : null,
-        withSales ? readable(() => api.get<ValuationPage>(`/valuations?q=${q}&limit=${limit}`)) : null,
-        withAftersales ? readable(() => api.get<ServiceOrderPage>(`/service-orders?q=${q}&limit=${limit}`)) : null,
+        readsScreen(readableModules, '/stock') ? readable(() => api.get<StockItemPage>(`/inventory/stock-items?q=${q}&limit=${limit}`)) : null,
+        readsScreen(readableModules, '/sales')
+          ? readable(() => api.get<SalesDealPage>(`/sales/deals?q=${q}&draftByNumber=true&limit=${limit}`))
+          : null,
+        readsScreen(readableModules, '/valuations') ? readable(() => api.get<ValuationPage>(`/valuations?q=${q}&limit=${limit}`)) : null,
+        readsScreen(readableModules, '/aftersales')
+          ? readable(() => api.get<ServiceOrderPage>(`/service-orders?q=${q}&limit=${limit}`))
+          : null,
         articles
           ? readable(() =>
               api.get<PartsArticlePage>(`${articles}?filter=${encodeURIComponent(`number:equals:${query}`)}&limit=1`),
@@ -572,6 +559,7 @@ function DmsShellInner({ children }: { children: ReactNode }) {
     activeDealership,
     memberships,
     entitlements,
+    readableModules,
     logout,
     switchDealership,
     mfaEnrolmentRequired,
@@ -598,8 +586,9 @@ function DmsShellInner({ children }: { children: ReactNode }) {
   // segment (`/contacts`, `/stock`), but a couple are two
   // (`/settings/reference`) — take the longest nav href that prefixes the
   // current path so those still light up.
+  const navSession = { entitlements, readableModules }
   const closedState: NavGroupState = { isOpen: () => false, setOpen: () => {} }
-  const visibleGroups = filterNavGroupsByEntitlements(buildNavGroups(t, audience, closedState), entitlements)
+  const visibleGroups = filterNavGroups(buildNavGroups(t, audience, closedState), navSession)
   const activeHref =
     visibleGroups
       .flatMap((group) => group.items)
@@ -615,7 +604,7 @@ function DmsShellInner({ children }: { children: ReactNode }) {
     collapsibleGroups.filter((group) => group.items.some((item) => item.href === activeHref)).map((group) => group.id),
     location.pathname,
   )
-  const navGroups = filterNavGroupsByEntitlements(buildNavGroups(t, audience, groupState), entitlements)
+  const navGroups = filterNavGroups(buildNavGroups(t, audience, groupState), navSession)
 
   // FR-13: "UI language is switchable at any time" and persisted on the
   // user profile — the preference already persists (useUiPreferences);
@@ -761,7 +750,7 @@ function DmsShellInner({ children }: { children: ReactNode }) {
       // KAN-104 item 1 (FR-UI-07): the dashboard is the breadcrumb's root,
       // a link on every other screen.
       topbar={{
-        search: buildGlobalSearch(t, navigate, entitlements, activeDealership?.id),
+        search: buildGlobalSearch(t, navigate, readableModules, activeDealership?.id),
         // KAN-1259 (ADR-380 (1)): «+ Neu», grouped choices from any screen.
         actions: <NewMenu entitlements={entitlements} />,
         breadcrumbRoot: { label: t('shell.nav.dashboard'), href: '/', icon: <LayoutDashboard size={14} /> },

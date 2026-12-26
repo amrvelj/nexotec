@@ -101,8 +101,8 @@ screen hint and check by KAN-808 PR-2; the check made the store's exactly (newly
   tried alone.
 - **Screen** (`/administration/settings`, the areas; `/administration/settings/:area`; in «Verwaltung», shown to the
   Betriebs-Admin and staff — KAN-910, D-A-45 — while the API's `dealership_settings` row stays the boundary): one row
-  component, `components/settings/SettingRows.tsx`, which a topic screen embeds with `keys` (ticket
-  criterion 6, 2026-11-25). «Not set» is a slate badge (never empty, zero, «off» or the empty-field
+  component, `components/settings/SettingRows.tsx`, which a topic screen embeds with `keys`. A setting's
+  optional explanation, `settings.keys.<key>.hint`, is the info icon beside its name (P7; KAN-1294). «Not set» is a slate badge (never empty, zero, «off» or the empty-field
   italic; ADR-220, Anto 2026-11-25), with what it acts as or refuses; a location without its own
   value shows the Betrieb's, readable, with a «vom Betrieb» badge; a stale value is removed by its
   own button, never by an untouched blur; a choice whose `choiceRequires` key is not in force in that

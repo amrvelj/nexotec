@@ -482,8 +482,9 @@ export function OnboardingPage() {
                 <Table.Tbody>
                   {reviewRows.map(([label, value]) => (
                     <Table.Tr key={label}>
-                      <Table.Th w={220}>{label}</Table.Th>
-                      <Table.Td>{value}</Table.Td>
+                      {/* On a narrow window the name gives way to the entry, and a long e-mail address wraps. */}
+                      <Table.Th w={{ base: '40%', sm: 220 }}>{label}</Table.Th>
+                      <Table.Td style={{ overflowWrap: 'anywhere' }}>{value}</Table.Td>
                     </Table.Tr>
                   ))}
                 </Table.Tbody>

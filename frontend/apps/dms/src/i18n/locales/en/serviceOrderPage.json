@@ -1,0 +1,37 @@
+{
+  "progress": {
+    "label": "Where the order stands",
+    "steps": {
+      "promised": "Accepted",
+      "planned": "Planned",
+      "arrived": "Car is here",
+      "work": "In work",
+      "checked": "Checked",
+      "ready": "Ready for billing",
+      "handedOver": "Handed over"
+    },
+    "state": {
+      "done": "reached",
+      "current": "now",
+      "open": "to come"
+    }
+  },
+  "sections": {
+    "noParts": "No articles",
+    "parts_one": "{{count, number}} article",
+    "parts_other": "{{count, number}} articles",
+    "invoiceTo": "Invoice to {{name}}",
+    "notPlanned": "No work planned",
+    "plannedNoMore": "No work planned any more",
+    "planned_one": "{{count, number}} booking",
+    "planned_other": "{{count, number}} bookings",
+    "dropOff": "Drop-off {{when}}",
+    "notHere": "The car is not here yet",
+    "notReceived": "No car received",
+    "here": "Here since {{when}}",
+    "left": "Left on {{when}}",
+    "noWork": "No work accepted",
+    "work_one": "{{done, number}} of {{count, number}} labour position done",
+    "work_other": "{{done, number}} of {{count, number}} labour positions done"
+  }
+}

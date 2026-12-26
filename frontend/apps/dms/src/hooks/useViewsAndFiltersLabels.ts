@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { FilterCondition, PredicateTextParts, ViewsAndFiltersLabels } from '@nexotec/ui-kit'
 import { toSwissLocale, type SupportedLanguage } from '../i18n'
 import { formatDateOnly } from '../utils/format'
+import { useDateInputLabels } from './useDateInputLabels'
 
 /** One entry per condition, spelled out so `tsc` refuses a map that misses
  * one (a condition added to the kit fails here, not at runtime). */
@@ -43,6 +44,7 @@ function perCondition<T>(make: (condition: FilterCondition) => T): Record<Filter
  */
 export function useViewsAndFiltersLabels(): ViewsAndFiltersLabels {
   const { t, i18n } = useTranslation()
+  const dateInput = useDateInputLabels()
   return useMemo(
     () => ({
       viewsHeading: t('common.viewsAndFilters.viewsHeading'),
@@ -65,6 +67,7 @@ export function useViewsAndFiltersLabels(): ViewsAndFiltersLabels {
         dayCount: t('common.filterBuilder.dayCount'),
         invalidDayCount: (min: number, max: number) => t('common.filterBuilder.invalidDayCount', { min, max }),
         day: t('common.filterBuilder.day'),
+        dateInput,
         rangeFrom: t('common.filterBuilder.rangeFrom'),
         rangeTo: t('common.filterBuilder.rangeTo'),
         invalidRange: t('common.filterBuilder.invalidRange'),
@@ -84,6 +87,6 @@ export function useViewsAndFiltersLabels(): ViewsAndFiltersLabels {
         formatDay: (isoDay: string) => formatDateOnly(isoDay, toSwissLocale(i18n.language as SupportedLanguage)),
       },
     }),
-    [t, i18n.language]
+    [t, i18n.language, dateInput]
   )
 }

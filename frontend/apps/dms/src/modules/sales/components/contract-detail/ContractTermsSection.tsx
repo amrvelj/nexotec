@@ -18,7 +18,7 @@ export interface ContractTermsSectionProps {
 /**
  * KAN-1329 (Anto, 2026-12-22, option A; PRD-Sales FR-S-15) — the Kaufvertrag's legal texts. While
  * the contract is pending the seller picks one warranty and one payment line from the Betrieb's
- * short lists (Verwaltung › Standardtexte, A-RULE-0) and reads what will print, in the
+ * short lists (Verwaltung › Betrieb › Standardtexte, A-RULE-0) and reads what will print, in the
  * contract's language; the reservation of ownership and the general terms are fixed. A signed
  * contract shows the words it was signed with; one signed before these texts shows nothing.
  */

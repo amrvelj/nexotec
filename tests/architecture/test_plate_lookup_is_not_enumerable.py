@@ -15,10 +15,16 @@ immediately:
    without a plate (or vehicle) identifier in the path/query — introspects
    the live route table via app.main, not a hand-maintained list of
    "known-safe" paths.
+
+The plate-lookup cache (`vehicle_plate_lookup_cache`, the provider's kept
+answers) has the same two guards and exactly one listing: the Betrieb's own
+plate lookups under the field where a plate is typed (Anto, 2026-12-24,
+KAN-1169) — one function, one route, one caller. A second one fails here.
 """
 
 import inspect
 import re
+from collections.abc import Callable
 
 from fastapi import APIRouter, FastAPI
 
@@ -53,6 +59,11 @@ _NOT_PLATE_LOOKUP_FUNCTIONS = {
     "assignments_named",
     # KAN-467: operates on the already-loaded row («beenden»).
     "end_plate",
+    # KAN-1630 («VIN korrigieren»): one assignment by its own id, under its plate's lock; the write on
+    # that loaded row; and whether a loaded row's days meet others — none looks for a plate.
+    "locked_assignment",
+    "correct_assignment",
+    "overlaps",
     # KAN-467: the Swiss calendar day a plate is "current" on — a clock,
     # it reads no row at all.
     "swiss_today",
@@ -81,6 +92,13 @@ def test_every_plate_query_function_requires_an_exact_identifier():
         assert "canton" in params, f"{name} has no 'canton' parameter — is this an enumerable query?"
 
 
+# KAN-1169 (Anto, 2026-12-24): the one read that lists the plate-lookup cache — a Betrieb's own
+# lookups, plate, car and day. By its exact path and function name, never a pattern: an export
+# beside it, a second path or a second function still fails.
+_PLATE_LOOKUPS_ROUTE = "/v1/vehicle-identification/plate-lookups"
+_PLATE_LOOKUPS_FUNCTION = "recent_plate_lookups"
+
+
 def _is_plate_path(path: str) -> bool:
     """The guard's original rule — `vehicle-plate`/`vehicle_plate` anywhere in
     the path (`vehicle-plates.csv`, `vehicle-platenumbers`) — plus a plate token
@@ -96,11 +114,12 @@ def _plate_list_violations(routes) -> tuple[int, list[str]]:
 
     A safe route names its target in the path itself (a plate value, a
     vehicle id) — {plate}/{vehicle_id}/etc. A route with no path parameter
-    at all is exactly the "list everything" shape this guard forbids."""
+    at all is exactly the "list everything" shape this guard forbids. The
+    Betrieb's own plate lookups are no list of the register (KAN-1169)."""
 
     inspected, violations = 0, []
     for path, route in api_routes(routes):
-        if "GET" not in route.methods or not _is_plate_path(path):
+        if "GET" not in route.methods or not _is_plate_path(path) or path == _PLATE_LOOKUPS_ROUTE:
             continue
         inspected += 1
         if "{" not in path:
@@ -158,66 +177,166 @@ def test_the_plate_list_guard_catches_a_route_listing_every_plate():
     ]
 
 
-# KAN-42 (C-D): the plate-lookup cache holds plate → Stammnummer pairs from
-# `KontrollschildInfo`, the same personal-data risk (R-2), so it gets the
-# same two guards. The only function that reads the table without an exact
-# identifier is the TTL purge, which deletes and returns a count — it never
-# hands a row to anyone.
+# KAN-42 (C-D): the plate-lookup cache holds plate → Stammnummer pairs, licensed provider data
+# the auto-i-dat agreement lets a Betrieb look up one by one and not pass on. Two functions read the
+# table without an exact identifier: the TTL purge, which deletes and returns a count, and the
+# Betrieb's own list (KAN-1169).
 _CACHE_FUNCTIONS_WITHOUT_AN_IDENTIFIER = {"purge_expired_plate_lookups"}
+
+
+def _enumerable_cache_functions(functions: dict[str, Callable]) -> tuple[int, list[str]]:
+    """(functions held to the rule, what breaks it) among the public functions of the cache's service."""
+
+    checked, violations = 0, []
+    for name, func in functions.items():
+        signature = inspect.signature(func)
+        if name in _CACHE_FUNCTIONS_WITHOUT_AN_IDENTIFIER:
+            if signature.return_annotation is not int:
+                violations.append(f"{name} must return a count, never rows")
+            continue
+        params = signature.parameters
+        if "tenant_id" not in params or params["tenant_id"].default is not inspect.Parameter.empty:
+            violations.append(f"{name} reads the cache without a tenant — ADR-013")
+        if name != _PLATE_LOOKUPS_FUNCTION and "plate" not in params and "stammnummer" not in params:
+            violations.append(f"{name} has no exact identifier — is it enumerable?")
+        checked += 1
+    return checked, violations
 
 
 def test_every_plate_lookup_cache_function_requires_an_exact_identifier():
     from app.vehicle.services import plate_lookup_cache
 
-    checked = 0
-    for name, func in inspect.getmembers(plate_lookup_cache, inspect.isfunction):
-        if func.__module__ != plate_lookup_cache.__name__ or name.startswith("_"):
-            continue
-        if name in _CACHE_FUNCTIONS_WITHOUT_AN_IDENTIFIER:
-            assert inspect.signature(func).return_annotation is int, f"{name} must return a count, never rows"
-            continue
-        params = inspect.signature(func).parameters
-        assert "tenant_id" in params, f"{name} reads the cache without a tenant — ADR-013"
-        assert "plate" in params or "stammnummer" in params, f"{name} has no exact identifier — is it enumerable?"
-        checked += 1
-    assert checked >= 3
+    functions = {
+        name: func
+        for name, func in inspect.getmembers(plate_lookup_cache, inspect.isfunction)
+        if func.__module__ == plate_lookup_cache.__name__ and not name.startswith("_")
+    }
+
+    checked, violations = _enumerable_cache_functions(functions)
+
+    assert checked >= 4
+    assert not violations, violations
+    # The one listing reads one Betrieb: it takes no group, and no way to name several.
+    assert set(inspect.signature(functions[_PLATE_LOOKUPS_FUNCTION]).parameters) == {"db", "tenant_id", "params", "now"}
 
 
-def _plate_lookup_cache_routes(routes) -> tuple[int, list[str]]:
-    """(API routes inspected, those exposing the plate-lookup cache)."""
+def test_the_cache_function_guard_still_catches_any_other_listing():
+    def export_plate_lookups(db, *, tenant_id): ...
 
-    inspected, exposing = 0, []
-    for path, _route in api_routes(routes):
+    def recent_plate_lookups_of_the_group(db, *, group_id): ...
+
+    def recent_plate_lookups(db, *, tenant_id=None, params): ...
+
+    def purge_expired_plate_lookups(db) -> list[str]: ...
+
+    functions = {
+        f.__name__: f
+        for f in (export_plate_lookups, recent_plate_lookups_of_the_group, recent_plate_lookups, purge_expired_plate_lookups)
+    }
+
+    assert _enumerable_cache_functions(functions) == (
+        3,
+        [
+            "export_plate_lookups has no exact identifier — is it enumerable?",
+            "recent_plate_lookups_of_the_group reads the cache without a tenant — ADR-013",
+            "recent_plate_lookups_of_the_group has no exact identifier — is it enumerable?",
+            "recent_plate_lookups reads the cache without a tenant — ADR-013",
+            "purge_expired_plate_lookups must return a count, never rows",
+        ],
+    )
+
+
+def _plate_lookup_cache_routes(routes) -> tuple[int, list[str], list[str]]:
+    """(API routes inspected, the one list route as found, any other exposing the plate-lookup cache)."""
+
+    inspected, the_list, exposing = 0, [], []
+    for path, route in api_routes(routes):
         inspected += 1
-        if "plate-lookup" in path or "plate_lookup" in path:
-            exposing.append(f"{path} exposes the plate-lookup cache; it is read only through vehicle-identification")
-    return inspected, exposing
+        if path == _PLATE_LOOKUPS_ROUTE and route.methods == {"GET"}:
+            the_list.append(path)
+        elif "plate-lookup" in path or "plate_lookup" in path:
+            exposing.append(
+                f"{'/'.join(sorted(route.methods))} {path} exposes the plate-lookup cache; it is read through "
+                f"vehicle-identification and listed only by GET {_PLATE_LOOKUPS_ROUTE}"
+            )
+    return inspected, the_list, exposing
 
 
-def test_no_route_lists_the_plate_lookup_cache():
+def test_one_route_lists_the_plate_lookup_cache_and_no_other():
     from app.main import app
 
-    inspected, exposing = _plate_lookup_cache_routes(app.routes)
+    inspected, the_list, exposing = _plate_lookup_cache_routes(app.routes)
 
     # KAN-241: a guard that sees no route at all would pass whatever the routes are.
     assert inspected >= 100, f"the guard inspected only {inspected} routes — it is not reaching the API routes"
+    assert the_list == [_PLATE_LOOKUPS_ROUTE]
     assert not exposing, exposing
 
 
-def test_the_plate_lookup_cache_guard_catches_a_route_exposing_the_cache():
+def test_the_plate_lookup_cache_guard_catches_any_other_route_exposing_the_cache():
     app = FastAPI()
     router = APIRouter(prefix="/v1")
 
-    @router.get("/plate-lookups")
+    @router.get("/vehicle-identification/plate-lookups")
     def list_plate_lookups() -> list[str]:
+        return []
+
+    @router.post("/vehicle-identification/plate-lookups")
+    def write_plate_lookups() -> list[str]:
+        return []
+
+    @router.get("/vehicle-identification/plate-lookups/export")
+    def export_plate_lookups() -> list[str]:
+        return []
+
+    @router.get("/vehicle-identification/plate-lookups.csv")
+    def plate_lookups_csv() -> list[str]:
+        return []
+
+    @router.get("/plate-lookups")
+    def list_every_plate_lookup() -> list[str]:
         return []
 
     app.include_router(router)
 
-    inspected, exposing = _plate_lookup_cache_routes(app.routes)
+    inspected, the_list, exposing = _plate_lookup_cache_routes(app.routes)
 
-    assert inspected == 1
-    assert exposing == ["/v1/plate-lookups exposes the plate-lookup cache; it is read only through vehicle-identification"]
+    assert inspected == 5
+    assert the_list == [_PLATE_LOOKUPS_ROUTE]
+    assert [entry.split(" exposes ")[0] for entry in exposing] == [
+        "POST /v1/vehicle-identification/plate-lookups",
+        "GET /v1/vehicle-identification/plate-lookups/export",
+        "GET /v1/vehicle-identification/plate-lookups.csv",
+        "GET /v1/plate-lookups",
+    ]
+    # The register's own guard excuses the one path only, too.
+    assert _plate_list_violations(app.routes)[1] == [
+        f"{path} is a GET route over plates with no identifier in the path"
+        for path in (
+            "/v1/vehicle-identification/plate-lookups/export", "/v1/vehicle-identification/plate-lookups.csv",
+            "/v1/plate-lookups",
+        )
+    ]
+
+
+def test_the_plate_lookups_have_one_caller_and_the_cache_table_one_reader():
+    """A route under another name, or a query beside the service, would list the cache past the
+    guards above: the listing is called by the identification's API only, and the table is read by
+    its service alone (the model registry registers it, the export names it to leave it out)."""
+
+    import pathlib
+
+    app_root = pathlib.Path(plate_service.__file__).resolve().parents[2]
+    sources = {path.relative_to(app_root.parent).as_posix(): path.read_text(encoding="utf-8") for path in app_root.rglob("*.py")}
+
+    service = "app/vehicle/services/plate_lookup_cache.py"
+    assert {path for path, source in sources.items() if _PLATE_LOOKUPS_FUNCTION in source} == {
+        service, "app/vehicle/api/identification.py",
+    }
+    raw_sql = re.compile(r"\b(from|join)\s+vehicle_plate_lookup_cache\b", re.IGNORECASE)
+    assert {path for path, source in sources.items() if "PlateLookupCacheEntry" in source or raw_sql.search(source)} == {
+        service, "app/vehicle/models/plate_lookup_cache.py", "app/model_registry.py", "app/vehicle/services/data_export.py",
+    }
 
 
 # KAN-231/KAN-279, as KAN-1129 left it: the plate table is read in one module,

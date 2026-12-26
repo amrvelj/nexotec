@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient } from '@tanstack/react-query'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { ALL_ENTITLEMENTS, installFakeBackend, status, type FakeHandler, type FakeRoute } from '../../../test/fakeBackend'
+import { ALL_ENTITLEMENTS, ALL_READABLE_MODULES, installFakeBackend, status, type FakeHandler, type FakeRoute } from '../../../test/fakeBackend'
 import type { BlockingCondition, MediaRead, PublishingRead, StockItemRead } from '../../../api/types'
 import { StockDetailPage } from './StockDetailPage'
 import { StockDetailContent } from '../components/stock-detail/StockDetailContent'
@@ -74,6 +74,7 @@ function install({ item = BOUGHT, media = [], publishing = listing('not_publishe
         activeDealership: { id: 'dealership-1', legalName: 'Test Motors AG' },
         memberships: [{ id: 'dealership-1', legalName: 'Test Motors AG' }],
         entitlements: ALL_ENTITLEMENTS,
+        readableModules: ALL_READABLE_MODULES,
         writableCapabilities: writable,
       }),
     },

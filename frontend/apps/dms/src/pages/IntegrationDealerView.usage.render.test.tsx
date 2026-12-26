@@ -101,7 +101,7 @@ describe('IntegrationDealerView usage modal (KAN-222)', () => {
 
     const fromInput = within(dialog).getByLabelText('Von')
     await userEvent.clear(fromInput)
-    await userEvent.type(fromInput, '2026-03-01')
+    await userEvent.type(fromInput, '01.03.2026{Enter}')
     await waitFor(() => expect(backend.callsTo(/\/usage$/).some((c) => c.params.get('from') === '2026-03-01')).toBe(true))
   })
 
@@ -112,7 +112,7 @@ describe('IntegrationDealerView usage modal (KAN-222)', () => {
     const before = backend.callsTo(/\/usage$/).length
     const fromInput = within(dialog).getByLabelText('Von')
     await userEvent.clear(fromInput)
-    await userEvent.type(fromInput, '2999-01-01')
+    await userEvent.type(fromInput, '01.01.2999{Enter}')
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Das Ende des Zeitraums liegt vor seinem Beginn.')
     expect(backend.callsTo(/\/usage$/).length).toBe(before)
   })

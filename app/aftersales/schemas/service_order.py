@@ -9,7 +9,7 @@ import uuid
 from decimal import Decimal
 from typing import Annotated
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from app.aftersales.models.order_planning import NoShowEnd, NoShowMenuRefusal, OrderBookingKind, OrderBookingStatus
 from app.aftersales.models.service_order import (
@@ -529,7 +529,8 @@ class ServiceOrderSummary(CamelModel):
     has_answerable_job: bool
     created_at: dt.datetime
     # KAN-813, criterion 5: worked out, read from its projection; no endpoint sets it.
-    workshop_status: WorkshopStatus = WorkshopStatus.PLANNED
+    # Null: a cancelled order whose car never came has no workshop status (KAN-950).
+    workshop_status: WorkshopStatus | None = None
     # KAN-812 (decision 12): the appointment, the order's own times.
     drop_off_at: dt.datetime | None = None
     pick_up_at: dt.datetime | None = None
@@ -653,6 +654,57 @@ class VinEntry(CamelModel):
     shown_order_ids: list[uuid.UUID] | None = Field(default=None, max_length=200)
     plate_move_from: list[PlateAssignmentRef] = Field(default_factory=list, max_length=2)
     plate_wechselschild_with: PlateAssignmentRef | None = None
+
+
+class VinCorrectionOrderRead(CamelModel):
+    """KAN-935: another order «VIN korrigieren» reaches. `alwaysFollows`: it names the car the VIN was
+    entered on. The others name the car that VIN really belongs to, and are held by the running stay or
+    by a past visit of this car; `proposed` ones were opened for this car since. `plate`: the one the
+    order's car was typed with, null for a car chosen among the vehicles; with another plate than
+    `VinCorrectionRead.plate` it is proposed only when it moved with this car before. The ticked ids are
+    what `alsoOrderIds` sends; an unticked order is the other car's and is told apart from this one.
+    Orders with the same `vehicleConfigurationId` name one car: ticked together or not at all (409
+    `service_order_vin_correction_orders_together`)."""
+
+    id: uuid.UUID
+    order_number: str
+    state: ServiceOrderState
+    contact_label: str
+    order_date: dt.date
+    vehicle_configuration_id: uuid.UUID | None = None
+    plate: str | None = None
+    always_follows: bool
+    proposed: bool
+
+
+class VinCorrectionRead(CamelModel):
+    """KAN-935: what the dialog «VIN korrigieren» opens with. `vin` and `plate` (the one the order's own
+    car was typed with) are null and `orders` empty where no VIN was entered on the order (its car has none
+    yet, or was chosen among the vehicles)."""
+
+    vin: str | None = None
+    plate: str | None = None
+    orders: list[VinCorrectionOrderRead]
+
+
+class VinCorrectionCreate(CamelModel):
+    """KAN-935 (ruling 234) «VIN korrigieren»: the car's right VIN (or a pre-1981 car's chassis number),
+    normalised and checked by Vehicle, and the reason, audited on every order that follows.
+    `alsoOrderIds` and `shownOrderIds` as in `VinEntry`, against `GET …/vin-correction`; `alsoOrderIds`
+    absent: the proposed ones follow."""
+
+    new_vin: str = Field(max_length=32)
+    reason: str = Field(min_length=1, max_length=500)
+    also_order_ids: list[uuid.UUID] | None = Field(default=None, max_length=200)
+    shown_order_ids: list[uuid.UUID] | None = Field(default=None, max_length=200)
+
+    @field_validator("reason")
+    @classmethod
+    def _reason_not_blank(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("reason must not be blank")
+        return stripped
 
 
 class CarBeforeVinOptionsRead(CamelModel):
@@ -803,6 +855,8 @@ class OrderPlanningRead(CamelModel):
 
     drop_off: AppointmentSlotRead
     pick_up: AppointmentSlotRead
+    # The progress line's «Eingeplant» (KAN-1266, KAN-950): `order_bookings.was_planned`.
+    planned: bool
     # «Fertig laut Plan»: the latest end of the order's booked work.
     planned_finish_at: dt.datetime | None
     # «Verspätet»: the drop-off time passed, the car is not here, no no-show marked.
@@ -842,6 +896,9 @@ class ServiceOrderRead(ServiceOrderSummary):
     # order read, never stored here.
     vehicle_plate: str | None = None
     contact_phone: str | None = None
+    # KAN-950: the car's Stammnummer, shown beside its VIN — the vehicle record's, read likewise;
+    # null when the record has none and for a car before its VIN (no record yet).
+    vehicle_stammnummer: str | None = None
     # KAN-812: the order in the planner (PL3), worked out on read.
     planning: OrderPlanningRead
     # KAN-815 (D10, check 34): every quality check, newest first; a later pass never hides an earlier fail.

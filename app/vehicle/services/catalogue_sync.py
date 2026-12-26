@@ -92,9 +92,14 @@ _CODED_FIELDS: Final = {
     "consumption_norm": "consumption_norm_code",
     "valuation_classification": "valuation_classification_code",
 }
+CODED_VARIANT_FIELDS: Final = tuple(_CODED_FIELDS)
+# Those the brand tree has no counterpart for (`catalogue_tree.to_master`): a browsed page says nothing about them.
+_NOT_IN_THE_TREE: Final = frozenset(
+    {"vehicle_class", "emission_standard", "consumption_norm", "valuation_classification"}
+)
 # The canonical vehicle kind whose `drive` is a stroke count (R-C-5). Routing
 # reads the **resolved** kind, never a raw code (the reading rule).
-_MOTORCYCLE: Final = "motorcycle"
+MOTORCYCLE: Final = "motorcycle"
 # The energy label the identAPI sends is stored per year (ADR-042) under the
 # `energy_efficiency_category` reference list's own codes; a label that list
 # does not know is left out (the list is platform's; `platform.public`).
@@ -200,7 +205,7 @@ def resolve_colour_or_tyre_code(
 
 
 def store_seen_variants(
-    db: Session, *, provider_code: str, masters: list[VariantMasterData], ends_from_tree: bool = False
+    db: Session, *, provider_code: str, masters: list[VariantMasterData], from_tree: bool = False
 ) -> list[ModelVariant]:
     """Every variant a lookup or a browse page returned, through
     `upsert_model_variant` (master data only, ADR-075; fill-if-NULL, KAN-83),
@@ -218,12 +223,12 @@ def store_seen_variants(
 
     A master with no end of its own takes its generation's from the stored brand tree
     (`upsert_model_variant`, KAN-1283); a browse page's masters were read from that tree already
-    (`ends_from_tree`), so it is not asked again."""
+    (`from_tree`), so it is not asked again."""
 
     variants: list[ModelVariant] = []
     for master in masters:
         variants.append(
-            _upsert_in_savepoints(db, provider_code=provider_code, master=master, ends_from_tree=ends_from_tree)
+            _upsert_in_savepoints(db, provider_code=provider_code, master=master, from_tree=from_tree)
         )
     if variants:
         db.commit()
@@ -236,13 +241,13 @@ _CONCURRENT_UPSERT_ATTEMPTS: Final = 4
 
 
 def _upsert_in_savepoints(
-    db: Session, *, provider_code: str, master: VariantMasterData, ends_from_tree: bool
+    db: Session, *, provider_code: str, master: VariantMasterData, from_tree: bool
 ) -> ModelVariant:
     for attempt in range(1, _CONCURRENT_UPSERT_ATTEMPTS + 1):
         try:
             with db.begin_nested():
                 return upsert_model_variant(
-                    db, provider_code=provider_code, master=master, ends_from_tree=ends_from_tree
+                    db, provider_code=provider_code, master=master, from_tree=from_tree
                 )
         except IntegrityError:
             if attempt == _CONCURRENT_UPSERT_ATTEMPTS:
@@ -263,23 +268,24 @@ def find_variant_by_fz_key(db: Session, *, provider_code: str, fz_key: str) -> M
 
 
 def upsert_model_variant(
-    db: Session, *, provider_code: str, master: VariantMasterData, ends_from_tree: bool = False
+    db: Session, *, provider_code: str, master: VariantMasterData, from_tree: bool = False
 ) -> ModelVariant:
     """One variant stored as `_upsert` says. A master with no end of its own takes the end the
     stored brand tree holds for it — its generation's when the version has none (KAN-989;
     KAN-1283, Anto 2026-12-21, option 1): the identAPI's catalogue answer names the version's own
     end only. The option list's model year, the valuation's cap and identification all read the
     stored `model_year_to`. A version still produced, or one whose tree is not stored, keeps none
-    (fill-NULL fills it later). A browsed master was read from the tree (`ends_from_tree`)."""
+    (fill-NULL fills it later). A browsed master was read from the tree (`from_tree`), which has no
+    size class, euro norm or consumption norm: their raw codes stay as they were (KAN-1604)."""
 
-    if master.model_year_to is None and not ends_from_tree:
+    if master.model_year_to is None and not from_tree:
         year = catalogue_tree.stored_end_year(db, provider_code=provider_code, master=master)
         if year is not None:
             master = replace(master, model_year_to=year)
-    return _upsert(db, provider_code=provider_code, master=master)
+    return _upsert(db, provider_code=provider_code, master=master, from_tree=from_tree)
 
 
-def _upsert(db: Session, *, provider_code: str, master: VariantMasterData) -> ModelVariant:
+def _upsert(db: Session, *, provider_code: str, master: VariantMasterData, from_tree: bool) -> ModelVariant:
     """Keyed by `ProviderEntityRef(entity_type="model_variant", provider,
     provider_key=fz_key)` — the natural idempotency key for a repeated lookup
     of an already-known variant, so a variant that
@@ -308,7 +314,8 @@ def _upsert(db: Session, *, provider_code: str, master: VariantMasterData) -> Mo
     if existing is not None:
         canonical_kind = existing.vehicle_kind or _resolve_kind(db, provider_code=provider_code, master=master)
         _record_raw_codes(
-            db, variant=existing, provider_code=provider_code, master=master, canonical_kind=canonical_kind
+            db, variant=existing, provider_code=provider_code, master=master, canonical_kind=canonical_kind,
+            from_tree=from_tree,
         )
         _fill_null_fields(
             db, variant=existing, provider_code=provider_code, master=master, canonical_kind=canonical_kind
@@ -344,7 +351,8 @@ def _upsert(db: Session, *, provider_code: str, master: VariantMasterData) -> Mo
     )
     db.flush()
     _record_raw_codes(
-        db, variant=variant, provider_code=provider_code, master=master, canonical_kind=resolved["vehicle_kind"]
+        db, variant=variant, provider_code=provider_code, master=master, canonical_kind=resolved["vehicle_kind"],
+        from_tree=from_tree,
     )
     _link_type_approvals(db, variant=variant, type_approval_numbers=master.type_approval_numbers)
     _store_catalogue_prices(db, variant=variant, master=master)
@@ -359,7 +367,7 @@ def _raw_codes(master: VariantMasterData, *, canonical_kind: str | None) -> dict
     `engine_cycle`."""
 
     codes = {code_group: getattr(master, attribute) for code_group, attribute in _CODED_FIELDS.items()}
-    if canonical_kind == _MOTORCYCLE:
+    if canonical_kind == MOTORCYCLE:
         codes["drivetrain"] = None
     else:
         # A car, a light commercial — or a kind still unmapped, where `drive`
@@ -403,11 +411,13 @@ def _resolve_codes(db: Session, *, provider_code: str, master: VariantMasterData
 
 
 def _record_raw_codes(
-    db: Session, *, variant: ModelVariant, provider_code: str, master: VariantMasterData, canonical_kind: str | None
+    db: Session, *, variant: ModelVariant, provider_code: str, master: VariantMasterData, canonical_kind: str | None,
+    from_tree: bool,
 ) -> None:
     """Keeps one `VariantProviderCode` row per coded field in step with what
     the provider sent this time: a new code is written, a changed one
-    updated, and one the provider no longer sends removed.
+    updated, and one the provider no longer sends removed — never one the
+    brand tree has no counterpart for, by a page read from the tree (KAN-1604).
     """
 
     rows = {
@@ -420,6 +430,8 @@ def _record_raw_codes(
     }
     for code_group, raw_code in _raw_codes(master, canonical_kind=canonical_kind).items():
         row = rows.get(code_group)
+        if from_tree and code_group in _NOT_IN_THE_TREE:
+            continue
         if raw_code is None:
             if row is not None:
                 db.delete(row)

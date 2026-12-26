@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { StrictMode, useState } from "react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MantineProvider } from "@mantine/core";
 import { ChfInput, chfInlineEditor } from "./ChfInput";
@@ -67,6 +67,22 @@ describe("ChfInput (KAN-168)", () => {
 
     expect(input.value).toBe("CHF 1'234.56");
     expect(onChange).toHaveBeenLastCalledWith(1234.56);
+  });
+
+  // KAN-1376: putting the decimals back drops the selection, so a figure typed after the return was
+  // appended to the old one. The browser fires blur then, though the field stays the active element.
+  it("a switch to another window leaves the text as it stands; leaving the field fixes the decimals", async () => {
+    const user = userEvent.setup();
+    const { input } = renderInput(6500);
+
+    await user.click(input);
+    expect(input.value).toBe("CHF 6'500");
+    fireEvent.blur(input);
+    expect(input).toHaveFocus();
+    expect(input.value).toBe("CHF 6'500");
+
+    await user.click(screen.getByRole("button", { name: "elsewhere" }));
+    expect(input.value).toBe("CHF 6'500.00");
   });
 
   it("an empty field stays empty and emits ''", async () => {

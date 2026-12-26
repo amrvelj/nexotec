@@ -90,7 +90,7 @@ from app.core.base import utcnow
 from app.core.money import MoneyLine, PayerTotal, Price, to_rappen
 from app.parts.public import ArticleForLine
 from app.platform.public import get_dealership_cash_rounding, get_group_display_labels
-from app.vehicle.public import current_mileage, current_plates
+from app.vehicle.public import current_mileage, current_plates, stammnummern
 
 
 def _unit_price(price: Price | None) -> UnitPriceRead | None:
@@ -102,6 +102,8 @@ def _unit_price(price: Price | None) -> UnitPriceRead | None:
 
 
 _TIME_SHOWN = Decimal("0.01")
+# The workshop statuses of a car that is not in the house; a cancelled order whose car never came has none (KAN-950).
+_CAR_NOT_HERE = (None, WorkshopStatus.NOT_PLANNED, WorkshopStatus.PLANNED, WorkshopStatus.HANDED_OVER)
 
 
 def _answer_line(line: ServiceOrderJobAnswerLine) -> JobAnswerLineRead:
@@ -283,7 +285,7 @@ def summary(
         has_answerable_job=answerable,
         created_at=order.created_at,
         # KAN-813: the projection's, through the order's read-only expression.
-        workshop_status=order.workshop_status or WorkshopStatus.PLANNED,  # type: ignore[attr-defined]
+        workshop_status=order.workshop_status,  # type: ignore[attr-defined]
         drop_off_at=order.drop_off_at,
         pick_up_at=order.pick_up_at,
         no_show_refusal=no_show_refusal,
@@ -291,7 +293,7 @@ def summary(
         quality_check_failed=bool(order.quality_check_failed),  # type: ignore[attr-defined]
         # KAN-817 (check 41): a cancelled order whose car the projection still sees in the house.
         car_still_here=order.state is ServiceOrderState.CANCELLED
-        and order.workshop_status not in (None, WorkshopStatus.PLANNED, WorkshopStatus.HANDED_OVER),  # type: ignore[attr-defined]
+        and order.workshop_status not in _CAR_NOT_HERE,  # type: ignore[attr-defined]
         invoice_recipient=PartyRead(contact_id=order.invoice_recipient_contact_id, label=order.invoice_recipient_label),
         driver=(
             PartyRead(contact_id=order.driver_contact_id, label=order.driver_label or "")
@@ -559,6 +561,10 @@ def order_read(
         # KAN-862: without its VIN the car has no record and no mileage of its own yet.
         vehicle_mileage=current_mileage(db, order.vehicle_id) if order.vehicle_id is not None else None,
         vehicle_plate=_plate(db, order=order, group_id=group_id),
+        vehicle_stammnummer=(
+            stammnummern(db, vehicle_ids=[order.vehicle_id]).get(order.vehicle_id)
+            if order.vehicle_id is not None else None
+        ),
         contact_phone=contact_phone_to_call(db, order.contact_id),
         planning=planning_read(
             db, order=order, group_id=group_id, jobs=jobs, positions=positions,
@@ -687,6 +693,7 @@ def planning_read(
     return OrderPlanningRead(
         drop_off=_slot(order.drop_off_at, order.drop_off_booking_id, by_id),
         pick_up=_slot(order.pick_up_at, order.pick_up_booking_id, by_id),
+        planned=order_bookings.was_planned(rows, car_came=bool(stays)),
         planned_finish_at=worked_out.planned_finish_at,
         late=worked_out.late,
         pick_up_at_risk=worked_out.pick_up_at_risk,

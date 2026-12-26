@@ -15,11 +15,11 @@ import { SetupChecklistPage } from './SetupChecklistPage'
 const ITEMS = ['branding', 'vat_and_rounding', 'bank_account', 'number_ranges', 'location_opening_hours', 'users']
 const LINKS: Record<string, string> = {
   branding: '/administration/branding',
-  vat_and_rounding: '/administration/business',
-  bank_account: '/administration/business',
+  vat_and_rounding: '/administration/business/company',
+  bank_account: '/administration/business/company',
   number_ranges: '/administration/number-ranges',
-  location_opening_hours: '/administration/locations',
-  users: '/administration/users',
+  location_opening_hours: '/administration/business/locations',
+  users: '/administration/business/users',
 }
 
 // KAN-1267 (ADR-380 (10)): activation waits only for what a document needs.
@@ -86,7 +86,7 @@ describe('SetupChecklistPage (KAN-214)', () => {
     const table = await screen.findByRole('table', { name: i18n.t('setup.itemsTitle') })
     const bank = within(table).getByRole('row', { name: (n) => n.startsWith(i18n.t('setup.items.bank_account.title')) })
     expect(within(bank).getByText(i18n.t('setup.missing'))).toBeInTheDocument()
-    expect(within(bank).getByRole('link', { name: i18n.t('setup.open') })).toHaveAttribute('href', '/administration/business')
+    expect(within(bank).getByRole('link', { name: i18n.t('setup.open') })).toHaveAttribute('href', '/administration/business/company')
     const branding = within(table).getByRole('row', { name: (n) => n.startsWith(i18n.t('setup.items.branding.title')) })
     expect(within(branding).getByText(i18n.t('setup.complete'))).toBeInTheDocument()
     expect(screen.getByText(i18n.t('setup.pendingNotice'))).toBeInTheDocument()
@@ -170,7 +170,7 @@ describe('SetupChecklistPage (KAN-214)', () => {
               code: 'location_opening_hours',
               complete: false,
               blocks: 'marketplace_publishing',
-              link: '/administration/locations',
+              link: '/administration/business/locations',
               requiredForActivation: false,
             },
           ],
@@ -269,7 +269,7 @@ describe('SetupChecklistPage — reminders that can wait (KAN-1267)', () => {
     expect(within(reminders).getByText(i18n.t('setup.items.location_opening_hours.title'))).toBeInTheDocument()
     expect(within(reminders).getAllByRole('link', { name: i18n.t('setup.open') }).map((a) => a.getAttribute('href'))).toEqual([
       '/administration/branding',
-      '/administration/locations',
+      '/administration/business/locations',
     ])
     expect(screen.getByRole('button', { name: i18n.t('setup.activate.button') })).toBeEnabled()
     expect(screen.queryByText(i18n.t('setup.activate.incomplete'))).not.toBeInTheDocument()

@@ -1,5 +1,5 @@
 """Contact groups — Dealer Administration › Kontaktgruppen,
-`/administration/contact-groups` (KAN-466; Anto, 2026-10-26).
+`/administration/business/contact-groups` (KAN-466; Anto, 2026-10-26).
 
 Nested under /dealerships/{dealership_id}: tenant from the token
 (`require_tenant_match`, 404-not-403 on another Betrieb's path id). Any role

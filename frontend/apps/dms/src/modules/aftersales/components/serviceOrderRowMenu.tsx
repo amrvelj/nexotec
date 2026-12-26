@@ -1,4 +1,4 @@
-import { Ban, CalendarPlus, Car, CarFront, ExternalLink, KeyRound, UserCheck, UserX } from 'lucide-react'
+import { Ban, CalendarPlus, Car, CarFront, ExternalLink, History, KeyRound, ReceiptText, UserCheck, UserX } from 'lucide-react'
 import type { RowMenuGroups } from '@nexotec/ui-kit'
 import type { NoShowMenuRefusal, ServiceOrderState, WorkshopStatus } from '../../../api/types'
 import { OPEN_STATES } from '../serviceOrderOptions'
@@ -7,7 +7,8 @@ type Translate = (key: string, options?: Record<string, unknown>) => string
 
 interface RowMenuOrder {
   state: ServiceOrderState
-  workshopStatus?: WorkshopStatus
+  /** None: a cancelled order whose car never came (KAN-950). */
+  workshopStatus?: WorkshopStatus | null
   /** KAN-812: why «Nicht erschienen» cannot be marked now (the server's, on the list and the order page), or null. */
   noShowRefusal?: NoShowMenuRefusal | null
   /** KAN-817 (check 41): a cancelled order whose car is still here — «Fahrzeug geht: festhalten». */
@@ -35,11 +36,15 @@ const CAR_HERE: ReadonlySet<WorkshopStatus> = new Set(['car_here', 'in_work', 'w
 
 export interface ServiceOrderRowMenuHandlers {
   onOpen?: () => void
+  /** KAN-1266: «Verlauf», over the order page; every reader of the order has it. */
+  onHistory?: () => void
+  /** KAN-1266: «Abschluss» — in every state: it also keeps the package's versions and the checks. */
+  onClosing?: () => void
   /** D8 «Antwort erfassen» (KAN-811). Omitted when the role may not write `service_orders`. */
   onRecordAnswer?: () => void
   /** D14 «Fahrzeug ist da» (KAN-813). Omitted when the role may not write `service_orders`. */
   onArrive?: () => void
-  /** KAN-812: PL3, the planning tab, where the order's work and times are planned. */
+  /** KAN-812: PL3, the order page's section «Planung», where the order's work and times are planned. */
   onPlan?: () => void
   /** KAN-812: D16 «Nicht erschienen» (decision 323). Omitted when the role may not write `service_orders`. */
   onNoShow?: () => void
@@ -54,7 +59,7 @@ export interface ServiceOrderRowMenuHandlers {
 /**
  * ADR-061 — the workshop order's row menu, the one definition the list's
  * rows and the order page's overflow both render. In this slice it carries
- * «Öffnen», «Antwort erfassen» (KAN-811), «Fahrzeug ist da» (KAN-813), «Einplanen» and «Nicht erschienen»
+ * «Öffnen», «Verlauf» and «Abschluss» (KAN-1266), «Antwort erfassen» (KAN-811), «Fahrzeug ist da» (KAN-813), «Einplanen» and «Nicht erschienen»
  * (KAN-812; disabled with the server's reason), «Fahrzeug übergeben» and, for a cancelled order whose car is
  * still here, «Fahrzeug geht: festhalten» (KAN-817) and
  * «Auftrag stornieren» (the menu entries from «An Kunden senden» down are
@@ -64,9 +69,11 @@ export interface ServiceOrderRowMenuHandlers {
  */
 export function buildServiceOrderRowMenu(t: Translate, order: RowMenuOrder, handlers: ServiceOrderRowMenuHandlers): RowMenuGroups {
   const groups: RowMenuGroups = {}
-  if (handlers.onOpen) {
-    groups.navigate = [{ label: t('serviceOrder.actions.open'), icon: <ExternalLink size={16} />, onClick: handlers.onOpen }]
-  }
+  const navigate = []
+  if (handlers.onOpen) navigate.push({ label: t('serviceOrder.actions.open'), icon: <ExternalLink size={16} />, onClick: handlers.onOpen })
+  if (handlers.onHistory) navigate.push({ label: t('serviceOrder.history.title'), icon: <History size={16} />, onClick: handlers.onHistory })
+  if (handlers.onClosing) navigate.push({ label: t('serviceOrderClosing.title'), icon: <ReceiptText size={16} />, onClick: handlers.onClosing })
+  if (navigate.length) groups.navigate = navigate
   const open = OPEN_STATES.has(order.state)
   const edit = []
   if (handlers.onRecordAnswer) {
@@ -95,7 +102,7 @@ export function buildServiceOrderRowMenu(t: Translate, order: RowMenuOrder, hand
     })
   }
   if (handlers.onArrive) {
-    const here = order.workshopStatus !== undefined && CAR_HERE.has(order.workshopStatus)
+    const here = !!order.workshopStatus && CAR_HERE.has(order.workshopStatus)
     const reason = !open ? t('serviceOrder.actions.frozen') : here ? t('serviceOrder.arrival.alreadyHere') : undefined
     edit.push({
       label: t('serviceOrder.arrival.title'),
@@ -119,7 +126,7 @@ export function buildServiceOrderRowMenu(t: Translate, order: RowMenuOrder, hand
   if (handlers.onHandOver && order.state !== 'cancelled') {
     // KAN-817 (check 39): the car of an order ready for billing, while it is here; the server
     // also waits for every other order of its stay and says which.
-    const here = order.workshopStatus !== undefined && CAR_HERE.has(order.workshopStatus)
+    const here = !!order.workshopStatus && CAR_HERE.has(order.workshopStatus)
     const reason =
       order.workshopStatus === 'handed_over'
         ? t('serviceOrder.handover.alreadyLeft')

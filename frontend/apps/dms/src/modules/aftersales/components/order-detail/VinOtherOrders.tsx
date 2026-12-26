@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Alert, Button, Checkbox, Group, Loader, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@nexotec/ui-kit'
@@ -5,6 +6,47 @@ import type { VinOtherOrderRead } from '../../../../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { formatDateOnly } from '../../../../utils/format'
 import { OrderStateBadge } from '../OrderStateBadge'
+
+/** An order as «VIN eintragen» and «VIN korrigieren» list it: number, contact, date and state; the plate
+ * its car was typed with where the desk tells two cars apart by it. */
+export function VinOrderLine({
+  order,
+  children,
+}: {
+  order: Pick<VinOtherOrderRead, 'orderNumber' | 'contactLabel' | 'orderDate' | 'state'> & { plate?: string | null }
+  children?: ReactNode
+}) {
+  const { i18n } = useTranslation()
+  return (
+    <Group gap="xs" wrap="wrap">
+      <Text size="sm" ff="monospace">
+        {order.orderNumber}
+      </Text>
+      <Text size="sm">{order.contactLabel}</Text>
+      <Text size="sm" c="dimmed">
+        {formatDateOnly(order.orderDate, toSwissLocale(i18n.language as SupportedLanguage))}
+      </Text>
+      {order.plate && <Badge tone="slate">{order.plate}</Badge>}
+      <OrderStateBadge state={order.state} />
+      {children}
+    </Group>
+  )
+}
+
+/** The list could not be read: nothing is sent unseen, and it is read again on request. */
+export function VinOrdersLoadError({ text, onRetry }: { text: string; onRetry: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <Alert color="red" role="alert">
+      <Stack gap="xs" align="flex-start">
+        <Text size="sm">{text}</Text>
+        <Button size="xs" variant="light" onClick={onRetry}>
+          {t('common.retry')}
+        </Button>
+      </Stack>
+    </Alert>
+  )
+}
 
 /**
  * The list, ticked: an unticked order is another car — it keeps «VIN fehlt», and one held by the same
@@ -25,21 +67,9 @@ export function VinOtherOrdersChecklist({
   onToggle: (id: string) => void
   onRetry: () => void
 }) {
-  const { t, i18n } = useTranslation()
-  const locale = toSwissLocale(i18n.language as SupportedLanguage)
+  const { t } = useTranslation()
   if (loading) return <Loader size="sm" aria-label={t('serviceOrder.vin.others.loading')} />
-  if (failed) {
-    return (
-      <Alert color="red" role="alert">
-        <Stack gap="xs" align="flex-start">
-          <Text size="sm">{t('serviceOrder.vin.others.loadError')}</Text>
-          <Button size="xs" variant="light" onClick={onRetry}>
-            {t('common.retry')}
-          </Button>
-        </Stack>
-      </Alert>
-    )
-  }
+  if (failed) return <VinOrdersLoadError text={t('serviceOrder.vin.others.loadError')} onRetry={onRetry} />
   if (!others || others.length === 0) return null
   return (
     <Stack gap="xs" data-testid="vin-other-orders">
@@ -57,17 +87,9 @@ export function VinOtherOrdersChecklist({
               checked={isTicked}
               onChange={() => onToggle(other.id)}
               label={
-                <Group gap="xs" wrap="wrap">
-                  <Text size="sm" ff="monospace">
-                    {other.orderNumber}
-                  </Text>
-                  <Text size="sm">{other.contactLabel}</Text>
-                  <Text size="sm" c="dimmed">
-                    {formatDateOnly(other.orderDate, locale)}
-                  </Text>
-                  <OrderStateBadge state={other.state} />
+                <VinOrderLine order={other}>
                   {other.sameStay && <Badge tone="informational">{t('serviceOrder.vin.others.sameStay')}</Badge>}
-                </Group>
+                </VinOrderLine>
               }
             />
             {!isTicked && (

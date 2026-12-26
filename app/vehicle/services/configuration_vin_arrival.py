@@ -63,6 +63,7 @@ from app.core.validators import (
 from app.vehicle.models.configuration import ConfigurationMode, VehicleConfiguration
 from app.vehicle.models.vehicle_mdm import VehicleMdm
 from app.vehicle.services.configuration import _ENTITY_TYPE, _link_vehicle_if_vin_resolves, _publish
+from app.vehicle.services.corrected_plate import PLATE_ID
 from app.vehicle.services.group_vehicle import note_betrieb_knows
 from app.vehicle.services.host_configuration import RECORD, ConfigurationModeNotAllowedError
 from app.vehicle.services.plate import lock_plate
@@ -242,18 +243,7 @@ def assign_vin_to_record_configuration(
             config.version += 1
             config.updated_by = actor_id
             own.flush()
-            record_audit_event(
-                own,
-                entity_type=_ENTITY_TYPE,
-                entity_id=config.id,
-                tenant_id=config.tenant_id,
-                action="vin_assigned",
-                actor_id=actor_id,
-                before=before,
-                after=after,
-            )
-            _publish(own, config, "configuration.updated")
-            record_workshop_plate(
+            plate = record_workshop_plate(
                 own,
                 vehicle_id=config.vehicle_id,
                 group_id=group_id,
@@ -263,6 +253,18 @@ def assign_vin_to_record_configuration(
                 answer=answer,
                 shared_with_id=config.plate_shared_with_id,
             )
+            record_audit_event(
+                own,
+                entity_type=_ENTITY_TYPE,
+                entity_id=config.id,
+                tenant_id=config.tenant_id,
+                action="vin_assigned",
+                actor_id=actor_id,
+                before=before,
+                # KAN-1630: which assignment this VIN recorded, for «VIN korrigieren» to take along.
+                after={**after, **({PLATE_ID: str(plate.id)} if plate is not None else {})},
+            )
+            _publish(own, config, "configuration.updated")
         own.commit()
         return ConfigurationVinAssigned(
             configuration_id=config.id, vin=value, vehicle_id=config.vehicle_id,

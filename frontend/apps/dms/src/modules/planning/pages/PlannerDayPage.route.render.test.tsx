@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import i18n from '../../../i18n'
 import App from '../../../App'
 import { testTheme } from '../../../test/testTheme'
-import { ALL_GATED_CAPABILITIES, installFakeBackend } from '../../../test/fakeBackend'
+import { ALL_GATED_CAPABILITIES, installFakeBackend, readableModulesOf } from '../../../test/fakeBackend'
 
 // KAN-809 (review): the planner is Aftersales' — through the real route table,
 // a Betrieb with Aftersales and without Sales reaches /planner, and a Betrieb
@@ -27,6 +27,7 @@ function signedIn(entitlements: string[]) {
         activeDealership: { id: 'dealership-1', legalName: 'Garage Muster AG', status: 'active' },
         memberships: [{ id: 'dealership-1', legalName: 'Garage Muster AG' }],
         entitlements,
+        readableModules: readableModulesOf(entitlements),
         writableCapabilities: ALL_GATED_CAPABILITIES,
       }),
     },

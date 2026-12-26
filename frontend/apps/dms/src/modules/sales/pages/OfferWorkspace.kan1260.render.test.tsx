@@ -539,7 +539,7 @@ describe('OfferWorkspace — the valuation the server finds for a VIN brings its
 
     await waitFor(() => expect(offerPatches(backend)).toHaveLength(1))
     expect(vinPosts(backend)).toHaveLength(1)
-    expect(vinPosts(backend)[0].body).toEqual({ vin: 'WVWZZZ1KZAW654321', plate: null, canton: null, vehicleLabel: 'VW Golf 1.5 TSI' })
+    expect(vinPosts(backend)[0].body).toEqual({ vin: 'WVWZZZ1KZAW654321', plate: null, canton: null, vehicleLabel: 'VW Golf 1.5 TSI', finalOffer: null })
     const [patch] = offerPatches(backend)
     expect(patch.body).toEqual({ contactId: 'cust-2' })
     // After the POST, with the version the POST returned.

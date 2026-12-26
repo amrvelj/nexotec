@@ -1,7 +1,7 @@
 // The Contact 360 content (ADR-059's prop-driven entry point), out of
 // pages/ContactDetailPage.tsx so other screens render it without importing a
 // page (ADR-161 amendment, KAN-636 step 2a: a module's door never names a page).
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Building2, Loader, User } from 'lucide-react'
@@ -22,6 +22,7 @@ import { fetchEveryPage } from '../../../../api/fetchEveryPage'
 import { isRefused } from '../../../../shared/refusal'
 import { useAuth } from '../../../../auth/AuthContext'
 import { useCanWrite } from '../../../../auth/useCanWrite'
+import { useReadsScreen } from '../../../../auth/useReadsScreen'
 import { holdsNowOrLater } from '../../../../shared/partyPeriod'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { showsLifecycleStatus, translatedContactTypeLabel, translatedLifecycleLabel, translatedRoleLabel } from '../../contactOptions'
@@ -99,19 +100,19 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
   const contactGroups = useContactGroups()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const { options: countryOptions } = useCountryOptions()
-  const { user, entitlements } = useAuth()
-  // KAN-377 (D-A-04): a Betrieb without the sales module gets 404 from every
-  // `/sales/*` route, so its contact screen neither reads offers/contracts
-  // nor offers to create one. Presentation only — the 404 is the boundary.
-  const salesEntitled = entitlements.includes('sales')
+  const { user } = useAuth()
+  // KAN-377 (D-A-04), KAN-872: without Verkauf — not licensed (404) or closed to
+  // the user's roles (403) — the contact screen neither reads offers/contracts
+  // nor offers to create one. Presentation only — the API is the boundary.
+  const readsSales = useReadsScreen('/sales')
   const canWriteExternalIds = user?.accessRoles.includes('platform_admin') ?? false
   const [searchParams, patchSearchParams] = useSearchParamsPatch()
   const [embeddedTab, setEmbeddedTab] = useState(DEFAULT_TAB)
   const queryClient = useQueryClient()
   const requestedTab = embedded ? embeddedTab : (searchParams.get('tab') ?? DEFAULT_TAB)
-  // KAN-377: a pasted ?tab=offersContracts on a Betrieb without sales opens
+  // KAN-377: a pasted ?tab=offersContracts for a user without Verkauf opens
   // the default tab, not an empty pane.
-  const activeTab = requestedTab === 'offersContracts' && !salesEntitled ? DEFAULT_TAB : requestedTab
+  const activeTab = requestedTab === 'offersContracts' && !readsSales ? DEFAULT_TAB : requestedTab
   const [mergeModalOpen, setMergeModalOpen] = useState(false)
   const [linkVehicleOpen, setLinkVehicleOpen] = useState(false)
   const [creditBlockOpen, setCreditBlockOpen] = useState(false)
@@ -188,12 +189,12 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
     queryKey: ['contact', id, 'offers'],
     // KAN-953: every page, so no deal is cut off.
     queryFn: () => fetchEveryPage<SalesOfferRead>(`/sales/offers?contactId=${id}`),
-    enabled: Boolean(id) && salesEntitled,
+    enabled: Boolean(id) && readsSales,
   })
   const contractsQuery = useQuery({
     queryKey: ['contact', id, 'contracts'],
     queryFn: () => fetchEveryPage<SalesContractRead>(`/sales/contracts?contactId=${id}`),
-    enabled: Boolean(id) && salesEntitled,
+    enabled: Boolean(id) && readsSales,
   })
   const externalIdsQuery = useQuery({
     queryKey: ['contact', id, 'external-ids'],
@@ -460,7 +461,7 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
         // KAN-644: a role ending later (until a planned handover) still counts.
         count: vehiclesQuery.data?.items.filter((v) => holdsNowOrLater(v)).length,
       },
-      ...(salesEntitled
+      ...(readsSales
         ? [
             {
               id: 'offersContracts',
@@ -472,8 +473,20 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
       { id: 'history', label: t('contactDetail.tabs.history'), count: historyQuery.data?.items.length },
       { id: 'external-ids', label: t('contactDetail.tabs.externalIds'), count: externalIdsQuery.data?.items.length },
     ],
-    [t, vehiclesQuery.data, salesEntitled, offersQuery.data, contractsQuery.data, dealRows.length, historyQuery.data, externalIdsQuery.data]
+    [t, vehiclesQuery.data, readsSales, offersQuery.data, contractsQuery.data, dealRows.length, historyQuery.data, externalIdsQuery.data]
   )
+
+  // KAN-1331: an overlay opens on the contact's first field. Its fields are values at rest, no
+  // inputs, so the layer's own rule (KAN-946) found the first input further down, «Rollen», and
+  // nothing while the contact was loading. A focus already inside the overlay is left alone.
+  const contentRef = useRef<HTMLDivElement>(null)
+  const shown = contact !== undefined
+  useEffect(() => {
+    if (!embedded || !shown) return
+    const layer = contentRef.current?.closest('[role="dialog"]')
+    if (!layer || layer.contains(document.activeElement)) return
+    contentRef.current?.querySelector<HTMLElement>('[data-inline-editable]')?.focus({ preventScroll: true })
+  }, [embedded, shown])
 
   if (contactQuery.isLoading) return <Loader />
   if (contactQuery.isError || !contact) {
@@ -489,10 +502,10 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
   // "New offer" / "New contract" can never carry a different enabled state
   // or reason on the two surfaces. FR-14 anonymisation stays out (not
   // built). KAN-58 wires "New contract" for real, on both surfaces.
-  const onNewOffer = salesEntitled && canCreateOffer ? () => void createOfferForContact() : undefined
+  const onNewOffer = readsSales && canCreateOffer ? () => void createOfferForContact() : undefined
   const rowMenu = buildContactRowMenu(t, contact, {
     onNewOffer,
-    onNewContract: salesEntitled && canCreateContract ? () => void createContractForContact() : undefined,
+    onNewContract: readsSales && canCreateContract ? () => void createContractForContact() : undefined,
     onCopyContactNumber: () => void navigator.clipboard.writeText(contact.contactNumber),
     onToggleDoNotContact: toggleDoNotContact,
     onManageCreditBlock: () => setCreditBlockOpen(true),
@@ -516,7 +529,7 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <div ref={contentRef} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <DetailHeader
         labels={{ moreActions: t('common.moreActions') }}
         entityMark={contact.contactType === 'business' ? <Building2 size={24} /> : <User size={24} />}

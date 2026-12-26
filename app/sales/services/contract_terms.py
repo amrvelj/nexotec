@@ -1,7 +1,7 @@
 """The Kaufvertrag's legal texts (KAN-1329; Anto, 2026-12-22, option A; PRD-Sales FR-S-15;
 ADR-437).
 
-Four texts, all the Betrieb's standard texts (Verwaltung › Standardtexte, A-RULE-0; Nexotec ships
+Four texts, all the Betrieb's standard texts (Verwaltung › Betrieb › Standardtexte, A-RULE-0; Nexotec ships
 neutral samples): the seller picks one **warranty** line and one **payment** line from the Betrieb's
 short lists; the **reservation of ownership** and the **general terms** always print.
 
@@ -19,6 +19,7 @@ short lists; the **reservation of ownership** and the **general terms** always p
   warranty or payment place without any line prints nothing.
 """
 
+import datetime as dt
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -49,6 +50,8 @@ CONTRACT_TERM_SLOTS: tuple[tuple[StandardTextSlot, str | None], ...] = (
     (StandardTextSlot.TITLE_RETENTION, None),
     (StandardTextSlot.GENERAL_TERMS, None),
 )
+# The Betrieb has no text for a place every contract states (409).
+CONTRACT_TEXT_MISSING = "contract_text_missing"
 CHOICE_FIELDS = frozenset(column for _slot, column in CONTRACT_TERM_SLOTS if column is not None)
 
 # {slot: {"code", "language", "text"}} — what `SalesContractVersion.terms` holds.
@@ -70,13 +73,14 @@ class ContractTerm:
     choices: list[StandardTextChoice] = field(default_factory=list)
 
 
-def contract_text_values(contract: SalesContract) -> dict[str, str | None]:
+def contract_text_values(contract: SalesContract, *, at: dt.datetime | None = None) -> dict[str, str | None]:
     """The facts Sales supplies to the contract's standard texts — the same the offer
-    supplies, the contract's own. Platform fills the Betrieb's name and phone itself."""
+    supplies, the contract's own, dated `at` (now unless given). Platform fills the Betrieb's name
+    and phone itself."""
 
     return {
         Placeholder.DOCUMENT_NUMBER.value: contract.contract_number,
-        Placeholder.DOCUMENT_DATE.value: printed_day(),
+        Placeholder.DOCUMENT_DATE.value: printed_day(at),
         Placeholder.VEHICLE_MAKE_MODEL.value: contract.vehicle_label,
         Placeholder.USER_FULL_NAME.value: contract.owner_label,
     }
@@ -115,8 +119,8 @@ def apply_choices(db: Session, *, contract: SalesContract, changes: dict[str, An
         setattr(contract, column, code)
 
 
-def _render(db: Session, contract: SalesContract) -> FrozenTerms:
-    language, values = _language(db, contract), contract_text_values(contract)
+def _render(db: Session, contract: SalesContract, *, at: dt.datetime | None) -> FrozenTerms:
+    language, values = _language(db, contract), contract_text_values(contract, at=at)
     terms: FrozenTerms = {}
     for slot, column in CONTRACT_TERM_SLOTS:
         code = getattr(contract, column) if column is not None else None
@@ -139,7 +143,7 @@ def _render(db: Session, contract: SalesContract) -> FrozenTerms:
         if rendered is None and column is None:
             raise ConflictError(
                 f"The business has no {slot.value} text, and contract {contract.contract_number} must state one.",
-                details={"reason": "contract_text_missing", "slot": slot.value},
+                details={"reason": CONTRACT_TEXT_MISSING, "slot": slot.value},
             )
         if rendered is not None:
             terms[slot.value] = {"code": rendered.code, "language": rendered.language.value, "text": rendered.text}
@@ -159,10 +163,11 @@ def _signed_terms(db: Session, contract: SalesContract) -> FrozenTerms:
     )
 
 
-def terms_of(db: Session, contract: SalesContract) -> FrozenTerms:
-    """The texts the contract states: rendered now while it is pending, the signed words after."""
+def terms_of(db: Session, contract: SalesContract, *, at: dt.datetime | None = None) -> FrozenTerms:
+    """The texts the contract states: rendered now while it is pending, the signed words after.
+    `at` is the moment a rendered `{{document.date}}` names, now unless given."""
 
-    return _render(db, contract) if contract.status == ContractStatus.PENDING else _signed_terms(db, contract)
+    return _render(db, contract, at=at) if contract.status == ContractStatus.PENDING else _signed_terms(db, contract)
 
 
 def printed_terms(terms: Mapping[str, Mapping[str, str]]) -> list[tuple[StandardTextSlot, str]]:

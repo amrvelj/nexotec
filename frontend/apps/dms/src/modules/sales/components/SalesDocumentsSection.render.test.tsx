@@ -260,7 +260,9 @@ describe('SalesDocumentsSection — a cancelled offer generates no document (KAN
   })
 })
 
-// KAN-1329 — the print refuses on a legal text for the same reasons as the signing.
+// KAN-1329 — the print refuses on a legal text for the same reasons as the signing. KAN-955 — a
+// contract with such a text is created without its document, and this is where the user learns
+// which text it is (A-RULE-4).
 describe('SalesDocumentsSection — a contract text that cannot print (KAN-1329)', () => {
   it.each([
     [409, { reason: 'contract_text_missing', slot: 'title_retention' }, {}],
@@ -269,6 +271,11 @@ describe('SalesDocumentsSection — a contract text that cannot print (KAN-1329)
       422,
       { reason: 'standard_text_placeholder_unresolved', placeholders: [{ token: 'vehicle.make_model', problem: 'unresolved' }] },
       { placeholders: '{{vehicle.make_model}}' },
+    ],
+    [
+      422,
+      { reason: 'standard_text_placeholder_unresolved', placeholders: [{ token: 'user.full_name', problem: 'no_value' }] },
+      { placeholders: '{{user.full_name}}' },
     ],
   ])('a %s %o says its reason, not the generic sentence', async (code, details, params) => {
     const user = userEvent.setup()

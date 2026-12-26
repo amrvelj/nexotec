@@ -50,8 +50,10 @@ KAN-615. Last verified against main@e3ef324 (2026-12-21). -->
 - **Valuation answers from its own `valuation_contract_carry` rows, never by asking Sales**
   (ADR-131): Sales' calls write them (`sales/services/valuation_carry.py`) — pending before a
   contract starting to carry it commits, and again when a contract cancelled before signing is
-  reopened (`contract_reopen.py`, KAN-928, ADR-347), signed after signing, released after a pending cancel or a
-  replacement; signed is final (ADR-066).
+  reopened (`contract_reopen.py`, KAN-928, ADR-347), signed after signing, released after a pending cancel, a
+  replacement or a removal; signed is final (ADR-066).
+- **Without a valuation** the deal keeps the final offer typed for the car (`finalOffer`, KAN-1331), no
+  other figure; another car drops the one before's.
 - Confirmation and the signing's buyer hand-over: `valuation-trade-in-contract.md`.
 - **Stock's `valuationRef`** (ADR-074): Stock's own consumer writes it, never Sales (`events-stock-sales.md`).
 - **Nightly reconciliation of trade-ins** (reports, never repairs): `valuation-trade-in-reconciliation.md`.

@@ -72,6 +72,27 @@ def test_the_identified_fact_moves_only_the_bookings_carrying_the_car_the_order_
     assert _car_of(db_session, on_other_car.id) == other_car_id  # not the car the order left: untouched
 
 
+def test_a_corrected_vin_moves_the_bookings_of_every_car_the_order_named_and_no_other(db_session):
+    """KAN-935: `formerCarIds` — the correction may be delivered before the entry's own fact, while the
+    bookings still carry the configuration; the entry's fact then finds none left on it."""
+
+    tenant_id, order_id = uuid.uuid4(), uuid.uuid4()
+    configuration_id, wrong_id, corrected_id, other_car_id = (uuid.uuid4() for _ in range(4))
+    waiting, moved, other = (
+        _booking(db_session, tenant_id=tenant_id, reference_id=order_id, car_id=car_id)
+        for car_id in (configuration_id, wrong_id, other_car_id)
+    )
+    correction = _identified(tenant_id=tenant_id, order_id=order_id, vehicle_id=corrected_id, from_car_id=wrong_id)
+    correction.payload["formerCarIds"] = [str(configuration_id), str(wrong_id)]
+    entry = _identified(tenant_id=tenant_id, order_id=order_id, vehicle_id=wrong_id, from_car_id=configuration_id)
+
+    for message in (correction, entry):
+        handle_order_vehicle_identified_message(db_session, message)
+    db_session.commit()
+
+    assert [_car_of(db_session, b.id) for b in (waiting, moved, other)] == [corrected_id, corrected_id, other_car_id]
+
+
 def test_a_fact_from_before_kan939_without_a_from_still_moves_the_orders_bookings(db_session):
     tenant_id, order_id, configuration_id, record_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     booking = _booking(db_session, tenant_id=tenant_id, reference_id=order_id, car_id=configuration_id)

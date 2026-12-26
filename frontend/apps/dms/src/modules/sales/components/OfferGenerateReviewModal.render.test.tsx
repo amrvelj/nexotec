@@ -14,6 +14,9 @@ import { OfferGenerateReviewModal } from './OfferGenerateReviewModal'
 // replays the document it built (no second version) or the finalize it ran
 // (no version conflict). "Neu erzeugen" and a fresh opening are new
 // submissions.
+//
+// KAN-1331 — «Offerte generieren» is the click: the dialog builds at once, once
+// per opening, and shows the review; «Neu erzeugen» builds again directly.
 
 const OFFER = {
   id: 'o1',
@@ -56,7 +59,8 @@ function install({ failFirstBuild = false, failFirstFinalize = false } = {}) {
 const buildKeys = (backend: ReturnType<typeof install>) =>
   backend.callsTo(/\/documents$/, 'POST').map((call) => call.headers.get('Idempotency-Key'))
 
-const buildButton = () => screen.findByRole('button', { name: i18n.t('offerWorkspace.generate.build') })
+const retryButton = () => screen.findByRole('button', { name: i18n.t('common.retry') })
+const confirmButton = () => screen.findByRole('button', { name: i18n.t('offerWorkspace.generate.confirm') })
 
 // KAN-526 — three tests end as soon as their second build has been SENT
 // (the key is on the request), with its answer and the PDF read it starts
@@ -85,9 +89,10 @@ describe('OfferGenerateReviewModal — one Idempotency-Key per submission (KAN-2
     const backend = install({ failFirstBuild: true })
     renderWithProviders(<OfferGenerateReviewModal opened offer={OFFER} onClose={() => {}} onFinalized={() => {}} />)
 
-    await user.click(await buildButton())
     expect(await screen.findByText(i18n.t('offerWorkspace.generate.buildError'))).toBeInTheDocument()
-    await user.click(await buildButton())
+    await user.click(await retryButton())
+    expect(await confirmButton()).toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('offerWorkspace.generate.buildError'))).toBeNull()
     await waitFor(() => expect(buildKeys(backend)).toHaveLength(2))
 
     const [first, retry] = buildKeys(backend)
@@ -100,9 +105,7 @@ describe('OfferGenerateReviewModal — one Idempotency-Key per submission (KAN-2
     const backend = install()
     renderWithProviders(<OfferGenerateReviewModal opened offer={OFFER} onClose={() => {}} onFinalized={() => {}} />)
 
-    await user.click(await buildButton())
     await user.click(await screen.findByRole('button', { name: i18n.t('offerWorkspace.generate.regenerate') }))
-    await user.click(await buildButton())
     await waitFor(() => expect(buildKeys(backend)).toHaveLength(2))
 
     const [first, second] = buildKeys(backend)
@@ -125,12 +128,10 @@ describe('OfferGenerateReviewModal — one Idempotency-Key per submission (KAN-2
     }
     renderWithProviders(<Host />)
 
-    await user.click(await buildButton())
     await screen.findByText(i18n.t('offerWorkspace.generate.buildError'))
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await user.click(screen.getByRole('button', { name: 'reopen' }))
-    await user.click(await buildButton())
     await waitFor(() => expect(buildKeys(backend)).toHaveLength(2))
 
     const [first, second] = buildKeys(backend)
@@ -145,8 +146,7 @@ describe('OfferGenerateReviewModal — one Idempotency-Key per submission (KAN-2
     const backend = install({ failFirstFinalize: true })
     renderWithProviders(<OfferGenerateReviewModal opened offer={OFFER} onClose={() => {}} onFinalized={onFinalized} />)
 
-    await user.click(await buildButton())
-    const confirm = await screen.findByRole('button', { name: i18n.t('offerWorkspace.generate.confirm') })
+    const confirm = await confirmButton()
     await user.click(confirm)
     expect(await screen.findByText(i18n.t('offerWorkspace.generate.finalizeError'))).toBeInTheDocument()
     await user.click(confirm)
@@ -156,6 +156,190 @@ describe('OfferGenerateReviewModal — one Idempotency-Key per submission (KAN-2
     expect(first.headers.get('Idempotency-Key')).toBeTruthy()
     expect(retry.headers.get('Idempotency-Key')).toBe(first.headers.get('Idempotency-Key'))
     expect(retry.headers.get('If-Match')).toBe('5')
+  })
+})
+
+describe('OfferGenerateReviewModal — straight to the review (KAN-1331)', () => {
+  it.each([false, true])('builds once per opening, without a click (StrictMode: %s)', async (strictMode) => {
+    const backend = install()
+    renderWithProviders(<OfferGenerateReviewModal opened offer={OFFER} onClose={() => {}} onFinalized={() => {}} />, { strictMode })
+
+    expect(screen.getByText(i18n.t('offerWorkspace.generate.building'))).toBeInTheDocument()
+    expect(await confirmButton()).toBeInTheDocument()
+    expect(await screen.findByTitle(i18n.t('offerWorkspace.generate.previewTitle', { number: 'O-000001' }))).toBeInTheDocument()
+    // The seller-only panel stands beside the document (ADR-063).
+    expect(screen.getByText(i18n.t('offerWorkspace.pricing.internalOnly'))).toBeInTheDocument()
+    expect(buildKeys(backend)).toHaveLength(1)
+    // Reviewed first: nothing is confirmed by itself.
+    expect(backend.callsTo(/\/finalize$/, 'POST')).toHaveLength(0)
+  })
+
+  // KAN-946: never on the close button, and never lost to the page behind the dialog.
+  it('holds the focus in the dialog: on opening, and after «Neu erzeugen» and «Erneut versuchen»', async () => {
+    const user = userEvent.setup()
+    let builds = 0
+    const held: (() => void)[] = []
+    installFakeBackend([
+      {
+        method: 'POST',
+        match: /^\/sales\/offers\/o1\/documents$/,
+        handler: async () => {
+          builds += 1
+          await new Promise<void>((resolve) => held.push(resolve))
+          return builds === 2 ? unavailable() : { __status: 201, body: { id: `d${builds}`, version: builds, correspondenceLanguage: 'de' } }
+        },
+      },
+      { method: 'GET', match: /^\/sales\/documents\/d\d+\/pdf$/, handler: () => ({}) },
+    ])
+    renderWithProviders(<OfferGenerateReviewModal opened offer={OFFER} onClose={() => {}} onFinalized={() => {}} />)
+    const focused = () => document.activeElement as HTMLElement
+    const isHeld = () => {
+      expect(screen.getByText(i18n.t('offerWorkspace.generate.building'))).toBeInTheDocument()
+      expect(focused()).not.toBe(document.body)
+      expect(focused()).toContainElement(screen.getByText(i18n.t('offerWorkspace.generate.building')))
+      expect(focused()).not.toContainElement(screen.getByRole('button', { name: i18n.t('common.overlay.close') }))
+    }
+
+    await waitFor(isHeld)
+    await waitFor(() => expect(held).toHaveLength(1))
+    held[0]()
+    await user.click(await screen.findByRole('button', { name: i18n.t('offerWorkspace.generate.regenerate') }))
+    isHeld()
+    await waitFor(() => expect(held).toHaveLength(2))
+    held[1]()
+    await user.click(await retryButton())
+    isHeld()
+    await waitFor(() => expect(held).toHaveLength(3))
+    held[2]()
+    expect(await confirmButton()).toBeInTheDocument()
+  })
+
+  it('holds the focus in the dialog through a refused «Bestätigen»', async () => {
+    const user = userEvent.setup()
+    install({ failFirstFinalize: true })
+    renderWithProviders(<OfferGenerateReviewModal opened offer={OFFER} onClose={() => {}} onFinalized={() => {}} />)
+    await user.click(await confirmButton())
+    const said = await screen.findByText(i18n.t('offerWorkspace.generate.finalizeError'))
+    // Not on the button, which gave the focus up while it was loading.
+    expect(document.activeElement).not.toBe(document.body)
+    expect(document.activeElement).toContainElement(said)
+  })
+
+  it('names the discount as the document does, not «Betrag»', async () => {
+    install()
+    const discounted = { ...OFFER, discountAmount: '500.00' } as SalesOfferRead
+    renderWithProviders(<OfferGenerateReviewModal opened offer={discounted} onClose={() => {}} onFinalized={() => {}} />)
+    expect(await screen.findByText(/^− CHF\s500\.00$/)).toBeInTheDocument()
+    // «Rabatt», as the document says, with what it is taken off (KAN-1328).
+    expect(screen.getByText('Rabatt auf Fahrzeug und Zubehör')).toBeInTheDocument()
+    expect(screen.queryByText('Betrag')).toBeNull()
+  })
+
+  it('builds nothing while it is closed', async () => {
+    const backend = install()
+    renderWithProviders(<OfferGenerateReviewModal opened={false} offer={OFFER} onClose={() => {}} onFinalized={() => {}} />)
+    await answered()
+    expect(buildKeys(backend)).toHaveLength(0)
+  })
+
+  it('a build answered after the dialog was closed does not show in the next opening', async () => {
+    let release: (() => void) | undefined
+    let builds = 0
+    installFakeBackend([
+      {
+        method: 'POST',
+        match: /^\/sales\/offers\/o1\/documents$/,
+        handler: async () => {
+          builds += 1
+          if (builds > 1) return unavailable()
+          await new Promise<void>((resolve) => { release = resolve })
+          return { __status: 201, body: { id: 'd1', version: 1, correspondenceLanguage: 'de' } }
+        },
+      },
+      { method: 'GET', match: /^\/sales\/documents\/d\d+\/pdf$/, handler: () => ({}) },
+    ])
+    const dialog = (opened: boolean) => <OfferGenerateReviewModal opened={opened} offer={OFFER} onClose={() => {}} onFinalized={() => {}} />
+    function Host() {
+      const [opened, setOpened] = useState(true)
+      return (
+        <>
+          <button type="button" onClick={() => setOpened((now) => !now)}>toggle</button>
+          {dialog(opened)}
+        </>
+      )
+    }
+    renderWithProviders(<Host />)
+    await waitFor(() => expect(release).toBeDefined())
+    // The dialog hides the page behind it from assistive technology, not from this test.
+    const toggle = screen.getByText('toggle')
+    act(() => toggle.click())
+    act(() => toggle.click())
+    expect(await screen.findByText(i18n.t('offerWorkspace.generate.buildError'))).toBeInTheDocument()
+
+    release?.()
+    await answered()
+
+    expect(screen.queryByRole('button', { name: i18n.t('offerWorkspace.generate.confirm') })).toBeNull()
+    expect(screen.getByText(i18n.t('offerWorkspace.generate.buildError'))).toBeInTheDocument()
+  })
+})
+
+// ADR-063: the rendered document is reviewed first. A PDF that could not be read showed a spinner
+// for ever, beside a «Bestätigen» that finalised the offer nobody had seen.
+describe('OfferGenerateReviewModal — nothing to confirm before the document is seen (KAN-1331)', () => {
+  const PREVIEW = () => i18n.t('offerWorkspace.generate.previewTitle', { number: 'O-000001' })
+  const noConfirm = () => expect(screen.queryByRole('button', { name: i18n.t('offerWorkspace.generate.confirm') })).toBeNull()
+
+  it('a document that cannot be read says so; read again it can be confirmed, without a second build', async () => {
+    const user = userEvent.setup()
+    let reads = 0
+    const backend = installFakeBackend([
+      { method: 'POST', match: /^\/sales\/offers\/o1\/documents$/, handler: () => ({ __status: 201, body: { id: 'd1', version: 1, correspondenceLanguage: 'de' } }) },
+      { method: 'GET', match: /^\/sales\/documents\/d1\/pdf$/, handler: () => ((reads += 1) === 1 ? unavailable() : {}) },
+    ])
+    renderWithProviders(<OfferGenerateReviewModal opened offer={OFFER} onClose={() => {}} onFinalized={() => {}} />)
+
+    expect(await screen.findByText(i18n.t('salesDocuments.previewError'))).toBeInTheDocument()
+    noConfirm()
+    expect(screen.getByRole('button', { name: i18n.t('offerWorkspace.generate.regenerate') })).toBeInTheDocument()
+
+    await user.click(await retryButton())
+    expect(await screen.findByTitle(PREVIEW())).toBeInTheDocument()
+    expect(await confirmButton()).toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('salesDocuments.previewError'))).toBeNull()
+    expect(reads).toBe(2)
+    expect(buildKeys(backend)).toHaveLength(1)
+  })
+
+  it('«Neu erzeugen» after a failed reading reads the new document', async () => {
+    const user = userEvent.setup()
+    let builds = 0
+    const backend = installFakeBackend([
+      { method: 'POST', match: /^\/sales\/offers\/o1\/documents$/, handler: () => ({ __status: 201, body: { id: `d${(builds += 1)}`, version: builds, correspondenceLanguage: 'de' } }) },
+      { method: 'GET', match: /^\/sales\/documents\/d1\/pdf$/, handler: unavailable },
+      { method: 'GET', match: /^\/sales\/documents\/d2\/pdf$/, handler: () => ({}) },
+    ])
+    renderWithProviders(<OfferGenerateReviewModal opened offer={OFFER} onClose={() => {}} onFinalized={() => {}} />)
+    await screen.findByText(i18n.t('salesDocuments.previewError'))
+    await user.click(screen.getByRole('button', { name: i18n.t('offerWorkspace.generate.regenerate') }))
+
+    expect(await screen.findByTitle(PREVIEW())).toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('salesDocuments.previewError'))).toBeNull()
+    expect(buildKeys(backend)).toHaveLength(2)
+  })
+
+  it('a document still loading cannot be confirmed yet', async () => {
+    let release = () => {}
+    const held = new Promise<void>((resolve) => { release = resolve })
+    installFakeBackend([
+      { method: 'POST', match: /^\/sales\/offers\/o1\/documents$/, handler: () => ({ __status: 201, body: { id: 'd1', version: 1, correspondenceLanguage: 'de' } }) },
+      { method: 'GET', match: /^\/sales\/documents\/d1\/pdf$/, handler: () => held.then(() => ({})) },
+    ])
+    renderWithProviders(<OfferGenerateReviewModal opened offer={OFFER} onClose={() => {}} onFinalized={() => {}} />)
+    expect(await screen.findByRole('button', { name: i18n.t('offerWorkspace.generate.regenerate') })).toBeInTheDocument()
+    noConfirm()
+    release()
+    expect(await confirmButton()).toBeInTheDocument()
   })
 })
 
@@ -179,8 +363,7 @@ describe('OfferGenerateReviewModal — a refusal in the UI language (KAN-437)', 
     ])
     renderWithProviders(<OfferGenerateReviewModal opened offer={OFFER} onClose={() => {}} onFinalized={() => {}} />)
 
-    await user.click(await buildButton())
-    await user.click(await screen.findByRole('button', { name: i18n.t('offerWorkspace.generate.confirm') }))
+    await user.click(await confirmButton())
     expect(await screen.findByText(i18n.t('apiRefusal.reasons.offer_has_contract', { contractNumber: 'V-000003' }))).toBeInTheDocument()
     expect(screen.queryByText(/edit the contract/)).not.toBeInTheDocument()
   })
@@ -189,18 +372,19 @@ describe('OfferGenerateReviewModal — a refusal in the UI language (KAN-437)', 
 describe('OfferGenerateReviewModal — a negative margin is said before the document exists (KAN-1328)', () => {
   const LOSS = { ...OFFER, costBasis: '21850.00', margin: '-2750.00', discountAmount: '10000.00' } as SalesOfferRead
 
-  it('stands beside «Dokument erzeugen» and in the review, and blocks neither step', async () => {
+  // KAN-1331: the dialog builds at once, so it says so while the document is on its way.
+  it('stands there while the document is built and in the review, and blocks neither step', async () => {
     const user = userEvent.setup()
     const onFinalized = vi.fn()
     install()
     renderWithProviders(<OfferGenerateReviewModal opened offer={LOSS} onClose={() => {}} onFinalized={onFinalized} />)
 
-    const build = await buildButton()
+    expect(screen.getByText(i18n.t('offerWorkspace.generate.building'))).toBeInTheDocument()
     expect(screen.getByTestId('negative-margin')).toHaveTextContent(i18n.t('offerWorkspace.pricing.marginNegativeByDiscount'))
-    await user.click(build)
 
-    const confirm = await screen.findByRole('button', { name: i18n.t('offerWorkspace.generate.confirm') })
-    expect(await screen.findByTestId('negative-margin')).toBeInTheDocument()
+    const confirm = await confirmButton()
+    // Said once, beside the document.
+    expect(screen.getByTestId('negative-margin')).toHaveTextContent(i18n.t('offerWorkspace.pricing.marginNegativeByDiscount'))
     expect(screen.getByText(i18n.t('offerWorkspace.pricing.discountScope'))).toBeInTheDocument()
     await user.click(confirm)
     await waitFor(() => expect(onFinalized).toHaveBeenCalled())
@@ -209,7 +393,7 @@ describe('OfferGenerateReviewModal — a negative margin is said before the docu
   it('is absent when the margin is not known', async () => {
     install()
     renderWithProviders(<OfferGenerateReviewModal opened offer={OFFER} onClose={() => {}} onFinalized={() => {}} />)
-    await buildButton()
+    await confirmButton()
     expect(screen.queryByTestId('negative-margin')).not.toBeInTheDocument()
   })
 })

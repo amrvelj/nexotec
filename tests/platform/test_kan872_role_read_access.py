@@ -383,7 +383,8 @@ def test_contacts_and_vehicles_cannot_be_switched_off(client, engine):
         assert _set(client, dealership_id, manager, "technician", module, may_read=False, with_prices=False).status_code == 422
         cell = _cell(client, dealership_id, manager, "technician", module)
         assert cell == {"role": "technician", "module": module, "mayRead": True, "withPrices": True,
-                        "isDefault": True, "alwaysReadable": True, "isPartial": False, "isFixed": False}
+                        "isDefault": True, "alwaysReadable": True, "isPartial": False, "isFixed": False,
+                        "withoutPricesAvailable": False}
     assert _set(client, dealership_id, manager, "platform_admin", "stock", may_read=False, with_prices=False).status_code == 422
 
     session = _session(engine)
@@ -574,8 +575,8 @@ def test_the_session_reports_the_readable_modules(client, engine, login):
     me = client.get("/v1/auth/me", headers=technician_cookie)
     assert me.status_code == 200, me.text
     assert me.json()["readableModules"] == [
-        {"module": "contacts", "withPrices": True},
-        {"module": "vehicles", "withPrices": True},
+        {"module": "contacts", "withPrices": True, "unreadableCapabilities": []},
+        {"module": "vehicles", "withPrices": True, "unreadableCapabilities": []},
     ]
     sales_me = client.get("/v1/auth/me", headers=sales_cookie).json()
     assert {m["module"] for m in sales_me["readableModules"]} == {"stock", "sales", "valuations", "contacts", "vehicles"}
@@ -586,7 +587,7 @@ def test_the_session_reports_the_readable_modules(client, engine, login):
     assert _set(client, dealership_id, manager, "sales", "stock", may_read=False, with_prices=False).status_code == 200
 
     me = client.get("/v1/auth/me", headers=technician_cookie).json()
-    assert {"module": "stock", "withPrices": True} in me["readableModules"]
+    assert {"module": "stock", "withPrices": True, "unreadableCapabilities": []} in me["readableModules"]
     sales_me = client.get("/v1/auth/me", headers=sales_cookie).json()
     assert "stock" not in {m["module"] for m in sales_me["readableModules"]}
     # Its routes answer 403, so the session no longer offers the stock's actions.

@@ -1,8 +1,9 @@
 """The vehicle-and-price edit an offer draft and a pending contract share
 (KAN-67, ADR-083): FR-S-05's Path A (a stock item), Path B (the
 configurator, `build` mode only) and a manually described vehicle, the
-seller's base price and discount, the leasing figures (KAN-943) — then the
-snapshot freeze and the price build-up, re-run on every touch. `update_offer` and `update_contract` each
+seller's base price and discount, the leasing figures (KAN-943), a contract's
+deposit (KAN-1376) — then the snapshot freeze and the price build-up, re-run
+on every touch. `update_offer` and `update_contract` each
 check their own host's rules (editable state, contact) and hand the rest
 to this one function, so the two can never price the same input
 differently.
@@ -19,6 +20,12 @@ from app.core.base import utcnow
 from app.sales.models.contract import FinancingKind, SalesContract
 from app.sales.models.line_item import LineItemKind, SalesLineItem
 from app.sales.services.configuration_reference import SLOT_VEHICLE, publish_configuration_attached
+from app.sales.services.contract_deposit import (
+    DEPOSIT_FIELDS,
+    complete_deposit_changes,
+    require_deposit_within_payable,
+    require_valid_deposit,
+)
 from app.sales.services.priced_deal import PricedDeal, line_item_owner_clause
 from app.sales.services.pricing import apply_build_up, require_discount_within
 from app.sales.services.snapshot import freeze_vehicle_snapshot
@@ -65,6 +72,7 @@ def apply_vehicle_and_pricing_changes(
         # client can neither leave the deal nameless nor name another car.
         changes.pop("vehicle_label", None)
 
+    complete_deposit_changes(changes)
     for field, value in changes.items():
         setattr(deal, field, value)
     if isinstance(deal, SalesContract) and not _LEASING_FIELDS.isdisjoint(changes):
@@ -86,12 +94,19 @@ def apply_vehicle_and_pricing_changes(
     # to call unconditionally once a vehicle exists.
     if freeze_vehicle_snapshot(db, deal=deal):
         db.flush()
+    discount_is_new = (deal.discount_type, deal.discount_value) != discount_before
     if deal.vehicle_snapshot is not None:
-        apply_build_up(db, deal=deal)
+        apply_build_up(db, deal=deal, judge_discount=discount_is_new)
         db.flush()
-    if (deal.discount_type, deal.discount_value) != discount_before:
+    elif discount_is_new:
         # No car, no price: judged as 0, since the write that adds the car would not judge it.
         require_discount_within(deal.discount_type, deal.discount_value, deal.total_before_discount or Decimal(0))
+    # KAN-1376: judged once the price is the edit's own, so a price and a deposit sent together
+    # are judged together. The day only when the deposit is edited.
+    if isinstance(deal, SalesContract) and not DEPOSIT_FIELDS.isdisjoint(changes):
+        require_valid_deposit(deal)
+    else:
+        require_deposit_within_payable(deal)
 
 
 def financing_of(deal: PricedDeal) -> FinancingKind:

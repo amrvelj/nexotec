@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
@@ -9,6 +9,7 @@ import en from '../../../i18n/locales/en'
 import { installFakeBackend, status } from '../../../test/fakeBackend'
 import { contact } from '../../../test/fixtures'
 import { VehicleDetailPage } from './VehicleDetailPage'
+import { enterDate } from '../../../test/enterDate'
 
 // KAN-266 — the vehicle screen's creates (odometer reading, accessory,
 // allocation) carry one Idempotency-Key per submission. A successful write
@@ -150,7 +151,7 @@ describe('VehicleDetailPage — one Idempotency-Key per create (KAN-266)', () =>
 
     const record = async () => {
       await user.type(await screen.findByLabelText(i18n.t('vehicleDetail.odometer.value')), '42000')
-      fireEvent.change(screen.getByLabelText(i18n.t('vehicleDetail.odometer.date')), { target: { value: '2026-01-01' } })
+      enterDate(screen.getByLabelText(i18n.t('vehicleDetail.odometer.date')), '2026-01-01')
       await user.click(screen.getByRole('button', { name: i18n.t('vehicleDetail.odometer.record') }))
     }
     await record()
@@ -196,7 +197,7 @@ describe('VehicleDetailPage — a failed save says so and keeps its key (KAN-269
     renderTab('odometer')
 
     await user.type(await screen.findByLabelText(i18n.t('vehicleDetail.odometer.value')), '42000')
-    fireEvent.change(screen.getByLabelText(i18n.t('vehicleDetail.odometer.date')), { target: { value: '2026-01-01' } })
+    enterDate(screen.getByLabelText(i18n.t('vehicleDetail.odometer.date')), '2026-01-01')
     const record = screen.getByRole('button', { name: i18n.t('vehicleDetail.odometer.record') })
     await user.click(record)
 
@@ -205,7 +206,7 @@ describe('VehicleDetailPage — a failed save says so and keeps its key (KAN-269
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toBe(i18n.t('common.requestFailed'))
     expect(alert.textContent).not.toBe(en.common.requestFailed)
-    expect(screen.getByLabelText<HTMLInputElement>(i18n.t('vehicleDetail.odometer.date')).value).toBe('2026-01-01')
+    expect(screen.getByLabelText<HTMLInputElement>(i18n.t('vehicleDetail.odometer.date')).value).toBe('01.01.2026')
     await waitFor(() => expect(record).not.toHaveAttribute('data-loading'))
 
     await user.click(record)
@@ -224,7 +225,7 @@ describe('VehicleDetailPage — a failed save says so and keeps its key (KAN-269
     renderTab('odometer')
 
     await user.type(await screen.findByLabelText(i18n.t('vehicleDetail.odometer.value')), '42000')
-    fireEvent.change(screen.getByLabelText(i18n.t('vehicleDetail.odometer.date')), { target: { value: '2026-01-01' } })
+    enterDate(screen.getByLabelText(i18n.t('vehicleDetail.odometer.date')), '2026-01-01')
     await user.click(screen.getByRole('button', { name: i18n.t('vehicleDetail.odometer.record') }))
 
     expect((await screen.findByRole('alert')).textContent).toBe(i18n.t('vehicleDetail.odometer.saveError'))

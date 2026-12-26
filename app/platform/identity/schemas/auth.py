@@ -30,6 +30,14 @@ class ReadableModule(CamelModel):
 
     module: ReadModule
     with_prices: bool
+    unreadable_capabilities: list[str] = Field(
+        default_factory=list,
+        description=(
+            "The module's permission-matrix rows this user may not read although the module is readable: a default "
+            "that covers part of it (parts and the auditor read Werkstatt's orders, not its planner), or the "
+            "purchase-price row of a module read without prices. The SPA hides the screens behind them."
+        ),
+    )
 
 
 class LoginResponse(CamelModel):
@@ -82,8 +90,8 @@ class LoginResponse(CamelModel):
         default_factory=list,
         description=(
             "The modules of the sidebar this user reads in the active dealership — the Betrieb's setting per role "
-            "(KAN-872), Kontakte and Fahrzeuge always — each with whether prices are shown. The SPA hides what is "
-            "not listed; the API's own gates stay the authority."
+            "(KAN-872), Kontakte and Fahrzeuge always, never a module the dealership does not hold — each with "
+            "whether prices are shown. The SPA hides what is not listed; the API's own gates stay the authority."
         ),
     )
     may_deliver_events_on_demand: bool = Field(

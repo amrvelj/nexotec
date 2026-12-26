@@ -8,6 +8,7 @@
       "title": "Contrat non confirmé",
       "missingVehicle": "Ce contrat n'a pas encore de véhicule. Ajoutez-en un avant de pouvoir confirmer le contrat.",
       "missingPrice": "Ce contrat n'a pas encore de prix. Ajoutez-en un avant de pouvoir confirmer le contrat.",
+      "vehicleNeedsModel": "À la confirmation, le véhicule commandé entre en stock. Sa configuration doit pour cela indiquer au moins la marque et le modèle ; veuillez l'y compléter.",
       "staleVersion": "Ce contrat a changé depuis le chargement de la page. Il a été rechargé — vérifiez-le et réessayez.",
       "generic": "Le contrat n'a pas pu être confirmé.",
       "vehicleLeftStock": "Ce véhicule a déjà quitté le stock (vendu). Il ne peut pas être réservé à nouveau ; le contrat ne peut donc pas être confirmé."
@@ -114,9 +115,9 @@
     "hint": "Ces textes figurent sur le contrat de vente, au-dessus des signatures. Choisissez la garantie et le paiement ; la réserve de propriété et les conditions générales sont toujours imprimées.",
     "signedHint": "Le contrat a été signé avec ce texte.",
     "sample": "Modèle — à vérifier",
-    "sampleHint": "Modèles de Nexotec, pas un conseil juridique. Saisissez le texte propre à votre entreprise sous Administration › Textes standard.",
+    "sampleHint": "Modèles de Nexotec, pas un conseil juridique. Saisissez le texte propre à votre entreprise sous Administration › Entreprise › Textes standard.",
     "none": "Aucun texte disponible ; le contrat n'imprime rien ici.",
-    "missing": "Aucun texte disponible. Ce texte figure toujours sur le contrat : sans lui, le contrat ne peut être ni imprimé ni confirmé. Sous Administration › Textes standard, activez « Actif » et « Texte par défaut pour cette position » pour le texte.",
+    "missing": "Aucun texte disponible. Ce texte figure toujours sur le contrat : sans lui, le contrat ne peut être ni imprimé ni confirmé. Sous Administration › Entreprise › Textes standard, activez « Actif » et « Texte par défaut pour cette position » pour le texte.",
     "noValue": "Ce texte contient un espace réservé sans valeur pour ce contrat et ne peut pas être imprimé.",
     "unavailable": "Le texte choisi ne figure plus dans la liste de l'entreprise. Choisissez-en un autre.",
     "loadFailed": "Les textes du contrat n'ont pas pu être chargés.",
@@ -127,6 +128,84 @@
       "title_retention": "Réserve de propriété",
       "general_terms": "Conditions générales (CG)"
     }
+  },
+  "deposit": {
+    "amount": "Acompte",
+    "amountHint": "Montant que l'acheteur verse au garage avant la remise. L'acompte du leasing se trouve sous «Leasing». Le montant et l'échéance ne sont pas imprimés sur le contrat de vente.",
+    "dueDate": "Payable jusqu'au",
+    "none": "Aucun acompte convenu.",
+    "summary": "Acompte {{amount}}",
+    "summaryDue": "Acompte {{amount}}, payable jusqu'au {{date}}",
+    "withheld": "Acompte convenu",
+    "withheldDue": "Acompte convenu, payable jusqu'au {{date}}",
+    "agreedAfter": "convenu après la signature du contrat le {{date}}",
+    "agreedAfterBy": "convenu après la signature du contrat le {{date}} par {{name}}",
+    "signed": "Dans le contrat signé : {{amount}}",
+    "signedDue": "Dans le contrat signé : {{amount}}, payable jusqu'au {{date}}",
+    "overdue": "Acompte en retard",
+    "agree": "Convenir de l'acompte",
+    "amountMissing": "Saisissez un montant supérieur à zéro.",
+    "saveFailed": "L'acompte n'a pas pu être enregistré."
+  },
+  "registration": {
+    "title": "Immatriculation",
+    "papersOpen": "Papiers en suspens",
+    "who": "Qui immatricule le véhicule ?",
+    "mode": {
+      "garage": "Le garage immatricule",
+      "buyer": "Le client immatricule lui-même",
+      "none": "Sans immatriculation"
+    },
+    "noneHint": "Pour l'exportation, un marchand ou un enlèvement sur remorque : il n'y a ni liste ni plaques.",
+    "vehicleUnknown": "Ce véhicule n'a pas encore de fiche véhicule (commande d'usine ou achat pas encore comptabilisé). Les points pourront être traités dès qu'elle existe.",
+    "point": {
+      "insurance": "Attestation d'assurance",
+      "papers_in": "Document pour l'immatriculation reçu",
+      "plates": "Plaques",
+      "mfk": "Expertise",
+      "code_178": "Code 178 inscrit",
+      "new_registration_doc": "Nouveau permis de circulation reçu",
+      "buyer_papers_given": "Document du véhicule remis au client"
+    },
+    "paper": {
+      "cancelled_registration": "Permis de circulation annulé reçu",
+      "inspection_report": "Rapport d'expertise 13.20 A reçu"
+    },
+    "optional": "facultatif",
+    "expired": "échue",
+    "notApplicable": "sans objet",
+    "setNotApplicable": "Sans objet",
+    "takeBack": "Annuler",
+    "notApplicableFor": "Sans objet : {{point}}",
+    "takeBackFor": "Annuler : {{point}}",
+    "saveFor": "Enregistrer : {{point}}",
+    "closed": "le {{date}}",
+    "closedBy": "le {{date}} par {{name}}",
+    "date": {
+      "insurance": "Date de l'attestation",
+      "mfk": "Expertise le",
+      "new_registration_doc": "Immatriculé le",
+      "buyer_papers_given": "Remis le"
+    },
+    "dayMissing": "Saisissez la date.",
+    "insuranceHint": "L'attestation est valable 30 jours. Passé ce délai, «échue» s'affiche à côté.",
+    "insurer": "Assurance",
+    "plateKind": "Quelles plaques ?",
+    "plate": {
+      "own": "Celles de l'acheteur",
+      "new": "Nouvelles",
+      "none": "Aucune"
+    },
+    "previousDocument": "Permis de circulation du véhicule précédent reçu",
+    "addMfk": "Ajouter l'expertise",
+    "keeper": "Détenteur, si différent",
+    "keeperIsBuyer": "L'acheteur est le détenteur.",
+    "keeperChoose": "Choisir le détenteur",
+    "keeperChange": "Changer de détenteur",
+    "keeperRemove": "L'acheteur est détenteur",
+    "remark": "Remarque sur l'immatriculation",
+    "saveFailed": "L'immatriculation n'a pas pu être enregistrée.",
+    "loadFailed": "L'immatriculation n'a pas pu être chargée."
   },
   "confirmDialog": {
     "title": "Confirmer le contrat ?",

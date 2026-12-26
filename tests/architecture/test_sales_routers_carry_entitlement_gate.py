@@ -47,7 +47,8 @@ from tests.route_walk import api_routes
 
 _GATED_PACKAGES = ("app.sales.api.", "app.inventory.api.", "app.valuation.api.")
 _GATED_MODULES = {"app.vehicle.api.configuration", "app.vehicle.api.identification"}
-_GATED_ROUTERS = 13  # KAN-555: the legacy transactions router is gone; the configurator's two among them
+# KAN-555: the legacy transactions router is gone; the configurator's two among them; KAN-1378: the registration's.
+_GATED_ROUTERS = 14
 _SALES = frozenset({ModuleCode.SALES})
 _AFTERSALES = frozenset({ModuleCode.AFTERSALES})
 # KAN-862: the configurator's gate — Sales or Aftersales.

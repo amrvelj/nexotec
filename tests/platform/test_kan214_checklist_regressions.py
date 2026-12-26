@@ -60,7 +60,7 @@ def test_publishing_without_opening_hours_is_refused_naming_the_item(client, db_
     assert refused.value.details == {
         "reason": "setup_checklist_item_missing",
         "item": "location_opening_hours",
-        "link": "/administration/locations",
+        "link": "/administration/business/locations",
         "action": "marketplace_publishing",
     }
 
@@ -83,7 +83,7 @@ def test_one_notification_per_regression_and_a_fixed_item_is_closed(client, db_s
     notices = _regression_notifications(db_session)
     assert len(notices) == 1
     assert notices[0].user_id == uuid.UUID(boss["id"])
-    assert notices[0].link == "/administration/locations"
+    assert notices[0].link == "/administration/business/locations"
     # It blocks an action, so the notice says which (KAN-805: one blocking nothing only tells).
     assert notices[0].params == {"item": "location_opening_hours", "blocks": "marketplace_publishing"}
 

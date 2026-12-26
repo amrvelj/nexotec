@@ -30,7 +30,8 @@ KAN-1672 (Anto); ADR-043 as amended 2026-12-26. -->
   answers exactly like one that does not exist: the lookup's 404, the search's empty page. A merged-away
   number finds its record when the group knows the car it was merged into.
 - «Dealt with» is `vehicle_group_vehicle` (group, record), Vehicle's own table, only ever added to: a sold
-  car stays. Written in the same transaction by Vehicle's own writes (create, plate, mileage, accessory,
+  car stays, and so does a car named by a VIN typed wrong and corrected since (KAN-935): Vehicle cannot ask
+  whether another context still names it. Written in the same transaction by Vehicle's own writes (create, plate, mileage, accessory,
   configuration link) and by seven idempotent consumers of the other contexts' facts
   (`group_vehicle.CONSUMERS`): bought into stock, workshop order, valuation, trade-in on an offer or
   contract, a contact's vehicle link. **A new way a context comes to name a record needs its fact there and

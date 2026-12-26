@@ -69,6 +69,23 @@ describe('the one contact picker (KAN-946)', () => {
     expect(options[0]).toHaveTextContent('Hans Müller')
   })
 
+  it('shows the phone beside the locality: the mobile, else the landline, else the work number (KAN-1331)', async () => {
+    const user = userEvent.setup()
+    install([
+      { ...BERN, phoneMobile: '+41791234567', phoneLandline: '+41311234567' },
+      { ...THUN, phoneLandline: '+41331234567', phoneWork: '+41337654321' },
+      { ...NO_ADDRESS, phoneWork: '+41441234567' },
+    ] as ContactRead[])
+    renderPicker()
+    await user.type(await screen.findByRole('textbox', { name: 'Kontakt suchen' }), 'Hans')
+    const options = await screen.findAllByRole('option')
+    expect(options[0]).toHaveTextContent('3011 Bern · +41791234567')
+    expect(options[0]).not.toHaveTextContent('+41311234567')
+    expect(options[1]).toHaveTextContent('3600 Thun · +41331234567')
+    expect(options[2]).toHaveTextContent('+41441234567')
+    expect(options[2]).not.toHaveTextContent('·')
+  })
+
   it('hands back the contact picked', async () => {
     const user = userEvent.setup()
     install([BERN, THUN])

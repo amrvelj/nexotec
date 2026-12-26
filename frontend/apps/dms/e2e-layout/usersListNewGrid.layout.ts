@@ -41,10 +41,10 @@ async function shot(page: Page, name: string) {
 }
 
 for (const width of [1440, 1600]) {
-  test(`/administration/users at ${width} px: «Alle» and each status as tabs with counts, the search on the tabs' line`, async ({ page }) => {
+  test(`/administration/business/users at ${width} px: «Alle» and each status as tabs with counts, the search on the tabs' line`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await serve(page)
-    await page.goto('/administration/users')
+    await page.goto('/administration/business/users')
     await expect(page.getByText('Anna Keller').first()).toBeVisible()
     await expect(page.getByRole('button', { name: /^Alle, 14/ })).toBeVisible()
     await expect(page.getByRole('button', { name: /^Eingeladen, 2/ })).toBeVisible()
@@ -56,10 +56,10 @@ for (const width of [1440, 1600]) {
   })
 }
 
-test('/administration/users: the «Eingeladen» tab', async ({ page }) => {
+test('/administration/business/users: the «Eingeladen» tab', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 })
   await serve(page)
-  await page.goto('/administration/users')
+  await page.goto('/administration/business/users')
   await expect(page.getByText('Anna Keller').first()).toBeVisible()
   await page.locator('[data-view-tab="invited"]').click()
   await expect(page.getByText('Anna Keller')).toHaveCount(0)

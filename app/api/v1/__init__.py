@@ -73,6 +73,7 @@ from app.platform.organisation.api.role_read_access import router as role_read_a
 from app.platform.reference.api.reference_data import router as reference_data_router
 from app.platform.reference.api.ui_translations import router as ui_translations_router
 from app.reporting.api.public_stock import router as public_stock_router
+from app.sales.api.contract_registration import router as sales_contract_registration_router
 from app.sales.api.contracts import router as sales_contracts_router
 from app.sales.api.deals import router as sales_deals_router
 from app.sales.api.documents import router as sales_documents_router
@@ -149,6 +150,7 @@ api_v1_router.include_router(inventory_pricing_router)
 api_v1_router.include_router(sales_deals_router)
 api_v1_router.include_router(sales_offers_router)
 api_v1_router.include_router(sales_contracts_router)
+api_v1_router.include_router(sales_contract_registration_router)
 api_v1_router.include_router(sales_documents_router)
 api_v1_router.include_router(valuations_router)
 # KAN-810: the workshop order, behind the `aftersales` module switch.

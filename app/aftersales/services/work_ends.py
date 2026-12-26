@@ -52,7 +52,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderJob,
     ServiceOrderPosition,
 )
-from app.aftersales.services import order_bookings
+from app.aftersales.services import order_bookings, workshop_status
 from app.core.base import utcnow
 from app.core.own_session import own_session_factory
 from app.planning.public import WorkEndOutcome, end_work_of_job
@@ -178,10 +178,9 @@ def _stamp(session: Session, *, row_id: uuid.UUID, outcome: WorkEndOutcome | Non
         row.bookings_ended = len(outcome.ended)
         row.bookings_released = len(outcome.released)
         row.last_error = None
-        for record in (*outcome.ended, *outcome.released):
-            state = order_bookings.state_of_record(record)
-            if state is not None and state.order_id == order.id:
-                order_bookings.apply(session, order, state)
+        workshop_status.apply_bookings(
+            session, order, [order_bookings.state_of_record(record) for record in (*outcome.ended, *outcome.released)]
+        )
     else:
         row.last_error = (error or "failed")[:_ERROR_LENGTH]
     session.commit()

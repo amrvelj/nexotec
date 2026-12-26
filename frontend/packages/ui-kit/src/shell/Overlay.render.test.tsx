@@ -77,4 +77,20 @@ describe('OverlayProvider keeps covered layers mounted (ADR-059)', () => {
     expect(uncovered.value).toBe('half-typed correction')
     expect(uncovered.closest('[role="dialog"]')).toHaveStyle({ display: 'block' })
   })
+
+  // KAN-1331: a keyboard user goes on where the layer was opened, not at the top of the page.
+  it('gives the focus back to what opened the layer, layer by layer', async () => {
+    const user = userEvent.setup()
+    render(
+      <OverlayProvider closeLabel="Fermer">
+        <Base />
+      </OverlayProvider>,
+    )
+    await user.click(screen.getByRole('button', { name: 'open layer one' }))
+    await user.click(screen.getByRole('button', { name: 'open layer two' }))
+    await user.click(screen.getByRole('button', { name: 'close layer two' }))
+    expect(screen.getByRole('button', { name: 'open layer two' })).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('button', { name: 'open layer one' })).toHaveFocus()
+  })
 })

@@ -1,0 +1,78 @@
+{
+  "title": "Abschluss",
+  "heading": "Abschluss: {{car}}",
+  "backToOrder": "Zurück zum Auftrag",
+  "intro": "Was vor «Rechnungsbereit» noch fehlt, auf einer Seite. Jeder Punkt lässt sich hier erledigen.",
+  "doInOrder": "Im Auftrag erledigen",
+  "changeInOrder": "Im Auftrag ändern",
+  "toOrder": "Zum Auftrag",
+  "state": {
+    "open": "offen",
+    "done": "erledigt",
+    "failed": "nicht bestanden"
+  },
+  "bar": {
+    "open": "Noch offen: {{points}}.",
+    "missing": "Es fehlt noch: {{points}}.",
+    "ready": "Alles erledigt."
+  },
+  "stops": {
+    "service_order_billing_vin_missing": "VIN eintragen",
+    "service_order_billing_no_job_accepted": "keine Gruppe angenommen",
+    "service_order_billing_job_waits_for_answer": "Antwort zu einer Gruppe",
+    "service_order_billing_stopped_hours_not_decided": "Stunden der gestoppten Gruppe",
+    "service_order_billing_clock_running": "laufende Stempeluhr",
+    "service_order_billing_car_not_received": "Annahme des Fahrzeugs",
+    "service_order_billing_work_not_done": "Arbeit nicht fertig"
+  },
+  "open": {
+    "times_one": "Zeit zu verrechnen bei einer Arbeit",
+    "times_other": "Zeit zu verrechnen bei {{count, number}} Arbeiten",
+    "check": "Qualitätskontrolle",
+    "checkUnsaved": "Kontrolle speichern",
+    "checkFailed": "Kontrolle nicht bestanden (Nacharbeit)"
+  },
+  "times": {
+    "title": "Zeit zu verrechnen",
+    "allOffered": "Alle: angeboten",
+    "allCounted": "Alle: angerechnet",
+    "step": "Angerechnete Zeit ist auf {{minutes, number}} Minuten aufgerundet. Mehr als angeboten ist nur ein Hinweis.",
+    "noStep": "Angerechnete Zeit wird genau übernommen. Mehr als angeboten ist nur ein Hinweis.",
+    "group": "Zeit für «{{position}}»",
+    "offered": "Angeboten {{time}}",
+    "counted": "Angerechnet {{time}}",
+    "beforeFail": "Vor der Kontrolle {{time}}",
+    "typed": "Andere",
+    "typedChosen": "Andere: {{time}}",
+    "reopen": "Wahl öffnen",
+    "wasOffered": "angeboten <duration>{{time}}</duration>",
+    "wasCounted": "angerechnet <duration>{{time}}</duration>",
+    "above": "Angerechnet ist mehr als angeboten.",
+    "none": "Keine Arbeit nach Zeit: Es ist keine Zeit zu wählen."
+  },
+  "check": {
+    "needed": "Prüfung nötig: {{positions}}.",
+    "position": "{{position}} ({{who}})",
+    "checker": "Sie kontrollieren als {{name}}.",
+    "result": "Ergebnis",
+    "resultGroup": "Ergebnis der Kontrolle",
+    "resultMissing": "Wählen Sie «Bestanden» oder «Nicht bestanden».",
+    "failNote": "Was ist nicht in Ordnung?",
+    "rework": "Nicht bestanden: Die Arbeit geht zurück in die Werkstatt. Nach der Nacharbeit braucht es eine neue Kontrolle."
+  },
+  "invoiceTo": {
+    "title": "Rechnung an",
+    "noCostCeiling": "kein Kostendach",
+    "costCeiling": "Kostendach {{amount}}"
+  },
+  "totals": {
+    "title": "Total je Zahler: {{name}}",
+    "preview": "Vorschau mit der angebotenen Zeit, bis die Zeit gewählt ist.",
+    "chosen": "Mit der gewählten Zeit."
+  },
+  "ready": {
+    "saved": "Version {{version}} gespeichert: {{when}}, {{by}}.",
+    "takenBack": "Rechnungsbereit zurückgenommen: {{reason}}. Version {{version}} bleibt im Verlauf; die nächste wird Version {{next}}.",
+    "handedOver": "Übergeben an {{name}}"
+  }
+}

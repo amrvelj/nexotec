@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { MultiSelect, SimpleGrid, Text, TextInput } from '@mantine/core'
+import { MultiSelect, SimpleGrid, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../../api/client'
@@ -8,6 +8,7 @@ import { unconfirmedWarnings, wallClock, zurichInstant } from '../../../planning
 import { PlannerWarnings } from './PlannerWarnings'
 import { RefusalAlert } from './RefusalAlert'
 import { usePlannerResources } from './usePlannerResources'
+import { DateField, TimeField } from '../../../../shared/DateField'
 
 export type AppointmentKind = 'drop_off' | 'pick_up'
 
@@ -107,8 +108,8 @@ export function AppointmentDialog({
       size="lg"
     >
       <SimpleGrid cols={{ base: 1, sm: 2 }}>
-        <TextInput type="date" label={t('planner.fields.date')} value={date} onChange={(e) => changed(setDate)(e.currentTarget.value)} required data-autofocus />
-        <TextInput type="time" label={t('planner.fields.time')} value={time} onChange={(e) => changed(setTime)(e.currentTarget.value)} required />
+        <DateField label={t('planner.fields.date')} value={date} onChange={changed(setDate)} required data-autofocus />
+        <TimeField label={t('planner.fields.time')} value={time} onChange={changed(setTime)} required />
       </SimpleGrid>
       <MultiSelect
         mt="sm"
