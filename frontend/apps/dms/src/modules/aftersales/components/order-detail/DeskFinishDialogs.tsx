@@ -175,7 +175,9 @@ export function AddTimeDialog({
   const [error, setError] = useState<unknown>(null)
   const missing = useMissingFields({
     userId: userId ? undefined : t('serviceOrder.workTime.addTimeDialog.technicianMissing'),
-    time: date && start && end ? undefined : t('serviceOrder.workTime.addTimeDialog.timeMissing'),
+    date: date ? undefined : t('serviceOrder.workTime.addTimeDialog.dateMissing'),
+    start: start ? undefined : t('serviceOrder.workTime.addTimeDialog.startMissing'),
+    end: end ? undefined : t('serviceOrder.workTime.addTimeDialog.endMissing'),
     reason: reason.trim() ? undefined : t('serviceOrder.workTime.addTimeDialog.reasonMissing'),
   })
 
@@ -241,11 +243,11 @@ export function AddTimeDialog({
         />
         <SimpleGrid cols={3} spacing="sm">
           <DateField label={t('serviceOrder.workTime.addTimeDialog.date')} value={date} required
-            error={missing.error('time')} onChange={setDate} />
+            error={missing.error('date')} onChange={setDate} />
           <TimeField label={t('serviceOrder.workTime.addTimeDialog.start')} value={start} required
-            onChange={setStart} />
+            error={missing.error('start')} onChange={setStart} />
           <TimeField label={t('serviceOrder.workTime.addTimeDialog.end')} value={end} required
-            onChange={setEnd} />
+            error={missing.error('end')} onChange={setEnd} />
         </SimpleGrid>
         <Textarea
           label={t('serviceOrder.workTime.addTimeDialog.reason')}
