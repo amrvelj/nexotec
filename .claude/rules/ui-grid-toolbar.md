@@ -13,6 +13,7 @@ paths:
   - "frontend/apps/dms/src/pages/StandardTextsPage*"
   - "frontend/apps/dms/src/pages/IntegrationPlatformView.tsx"
   - "frontend/apps/dms/src/pages/AccountRecoveryPage.tsx"
+  - "frontend/apps/dms/src/modules/stock/components/stock-detail/WagenbuchTab.tsx"
   - "frontend/apps/dms/src/architecture/action-bar-knows-the-grid-selection.test.ts"
 ---
 <!-- Maintainer note. ADR-377, ADR-396, ADR-404, ADR-418. Split out of ui-grid.md (which loads beside this file)

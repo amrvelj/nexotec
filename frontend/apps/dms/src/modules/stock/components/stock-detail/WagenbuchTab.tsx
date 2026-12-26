@@ -1,9 +1,34 @@
-import { useId, useMemo, useState } from 'react'
+import { useCallback, useId, useMemo, useState } from 'react'
 import { Button } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { BookOpen } from 'lucide-react'
-import { DataGrid, radius, semantic, slate, sortRowsInBrowser, spacing, type GridColumnDef, type SortSpec } from '@nexotec/ui-kit'
+import {
+  DataGrid,
+  FilterEditor,
+  type FilterPredicate,
+  GridFilterPanel,
+  gridFilterChips,
+  GridToolbar,
+  type GridToolbarView,
+  offeredPredicates,
+  radius,
+  type SavedView,
+  semantic,
+  slate,
+  sortRowsInBrowser,
+  spacing,
+  type GridColumnDef,
+  type SortSpec,
+} from '@nexotec/ui-kit'
 import { useDataGridLabels } from '../../../../hooks/useDataGridLabels'
+import { useGridToolbarLabels } from '../../../../hooks/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../../../../hooks/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../../hooks/useGridFilterLabels'
+import { useViewsAndFiltersLabels } from '../../../../hooks/useViewsAndFiltersLabels'
+import { useSavedViews } from '../../../../hooks/useSavedViews'
+import { useSearchParamsPatch } from '../../../../shared/useSearchParamsPatch'
+import { parseFiltersParam } from '../../../../shared/filtersParam'
+import { buildWagenbuchFilterFields, effectOnResult, filterWagenbuch } from './wagenbuchFilters'
 import { useGridPreferences } from '../../../../hooks/useGridPreferences'
 import { useSortInUrl } from '../../../../hooks/useSortInUrl'
 import { useUiPreferencesContext } from '../../../../hooks/UiPreferencesContext'
@@ -23,20 +48,17 @@ interface WagenbuchTabProps {
   /** KAN-430: whether the user's role may book a cost (`stock_acquisition`).
    * Hidden when not; the stock detail passes the session's answer. */
   canRecordCost?: boolean
-}
-
-/** What an entry does to the result: a revenue adds its amount, a cost takes
- * it away. A counter-entry carries the negated amount (KAN-146: the storno of
- * a purchase books `einstandspreis` at −24'500), so it moves the result the
- * other way. */
-function effectOnResult(entry: LedgerEntryRead): number {
-  const amount = Number(entry.amount)
-  return entry.direction === 'revenue' ? amount : -amount
+  /** KAN-1207: the toolbar's refresh — the host reads the entries again. */
+  onRefresh?: () => void
+  refreshing?: boolean
 }
 
 /** KAN-947: the Wagenbuch's sort in the URL (ADR-056), under a key of its own — the stock
  * detail's other tabs share the page's URL. */
 const WAGENBUCH_SORT_PARAM = 'wagenbuchSort'
+/** KAN-1207: its filters in the URL, under a key of their own for the same reason. */
+const WAGENBUCH_FILTERS_PARAM = 'wagenbuchFilters'
+const GRID_KEY = 'stock.wagenbuch'
 // No sort keeps the order the server reads the entries in.
 const NO_SORT: SortSpec[] = []
 
@@ -48,15 +70,28 @@ const NO_SORT: SortSpec[] = []
  * sorts by what its cell shows — the date, the category's label in the UI
  * language, the signed effect on the result (a withheld amount last), the
  * source's label. Empty values come last in either direction.
+ *
+ * KAN-1207 (UIR-04): on the toolbar line — «Alle» with the entries' count, the user's own views, «Filter» on every
+ * column (in the browser, as it sorts: ADR-338), «Ansicht» (row height), refresh; no search (there never was one).
+ * The result above and «Kosten erfassen» stay as they were; the result is always the whole Wagenbuch's.
  */
-export function WagenbuchTab({ entries, locale, onRecordCost, leftStockDate = null, canRecordCost = true }: WagenbuchTabProps) {
+export function WagenbuchTab({ entries, locale, onRecordCost, leftStockDate = null, canRecordCost = true, onRefresh, refreshing }: WagenbuchTabProps) {
   const { t } = useTranslation()
   const [dialogOpen, setDialogOpen] = useState(false)
   const closedReasonId = useId()
   const dataGridLabels = useDataGridLabels()
-  const { density } = useUiPreferencesContext()
-  const gridPrefs = useGridPreferences('stock.wagenbuch', { sort: NO_SORT })
+  const toolbarLabels = useGridToolbarLabels()
+  const conditionLabels = useViewsAndFiltersLabels().filters
+  const editorLabels = useFilterEditorLabels()
+  const filterPanelLabels = useGridFilterPanelLabels()
+  const headingFilterLabels = useHeadingFilterLabels()
+  const sortedBy = useGridSortedByLabel()
+  const savedViews = useSavedViews(GRID_KEY)
+  const [appliedViewId, setAppliedViewId] = useState<string | null>(null)
+  const { density, setDensity } = useUiPreferencesContext()
+  const gridPrefs = useGridPreferences(GRID_KEY, { sort: NO_SORT })
   const [sort, setSort] = useSortInUrl(gridPrefs, WAGENBUCH_SORT_PARAM)
+  const [searchParams, patchSearchParams] = useSearchParamsPatch()
 
   const columns: GridColumnDef<LedgerEntryRead>[] = useMemo(
     () => [
@@ -108,7 +143,103 @@ export function WagenbuchTab({ entries, locale, onRecordCost, leftStockDate = nu
     ],
     [t, locale],
   )
-  const rows = useMemo(() => sortRowsInBrowser(entries, sort, columns, locale), [entries, sort, columns, locale])
+
+  // KAN-1207: every column filters, in the browser as the entries sort (ADR-338); the filters are in the URL.
+  const filterFields = useMemo(() => buildWagenbuchFilterFields(t), [t])
+  const filtersParam = searchParams.get(WAGENBUCH_FILTERS_PARAM)
+  // A predicate from the URL or a saved view that this grid does not apply is neither applied nor shown (ADR-102).
+  const predicates = useMemo(() => offeredPredicates(parseFiltersParam(filtersParam), filterFields), [filtersParam, filterFields])
+  const setPredicates = useCallback(
+    (next: FilterPredicate[]) => patchSearchParams({ [WAGENBUCH_FILTERS_PARAM]: next.length > 0 ? JSON.stringify(next) : null }),
+    [patchSearchParams],
+  )
+  /** A field's one filter (ADR-102) replaced, or dropped with `null`: the view is now the user's own. */
+  const setFieldFilter = (fieldId: string, next: FilterPredicate | null) => {
+    setPredicates([...predicates.filter((p) => p.fieldId !== fieldId), ...(next ? [next] : [])])
+    setAppliedViewId(null)
+  }
+  const clearFilters = () => {
+    setPredicates([])
+    setAppliedViewId(null)
+  }
+  const filtered = useMemo(() => filterWagenbuch(entries, predicates, filterFields, locale), [entries, predicates, filterFields, locale])
+  const rows = useMemo(() => sortRowsInBrowser(filtered, sort, columns, locale), [filtered, sort, columns, locale])
+
+  // The toolbar line (ADR-377 (1)): «Alle» with every entry; the user's own views follow (KAN-1284), one the grid
+  // narrowed no tab's (ADR-102).
+  const applyView = (view: SavedView) => {
+    setAppliedViewId(view.id)
+    if (view.snapshot.sort) setSort(view.snapshot.sort)
+    setPredicates(view.snapshot.filters ?? [])
+  }
+  const appliedView = savedViews.views.find((v) => v.id === appliedViewId)
+  const ownViewId =
+    appliedView && offeredPredicates(appliedView.snapshot.filters ?? [], filterFields).length === (appliedView.snapshot.filters ?? []).length
+      ? appliedView.id
+      : null
+  const toolbarViews: GridToolbarView[] = [
+    { id: 'all', label: t('stockDetail.wagenbuch.views.all'), count: entries.length },
+    ...savedViews.views.map((own) => ({ id: own.id, label: own.name, own: true, isDefault: own.isDefault })),
+  ]
+  const selectView = (id: string) => {
+    if (id === 'all') {
+      clearFilters()
+      return
+    }
+    const own = savedViews.views.find((v) => v.id === id)
+    if (own) applyView(own)
+  }
+  /** The one filter editor (ADR-377 (2)) for a field, as a heading's sign and «Filter» open it. */
+  const renderEditor = (fieldId: string, nav: { onClose: () => void; onBack?: () => void }) => {
+    const field = filterFields.find((f) => f.id === fieldId)
+    if (!field) return null
+    return (
+      <FilterEditor
+        field={field}
+        predicate={predicates.find((p) => p.fieldId === fieldId)}
+        onChange={(next) => setFieldFilter(fieldId, next)}
+        sort={{ direction: sort[0]?.field === fieldId ? sort[0].direction : null, onSort: (direction) => setSort([{ field: fieldId, direction }]) }}
+        onClose={nav.onClose}
+        onBack={nav.onBack}
+        labels={editorLabels}
+      />
+    )
+  }
+  const toolbar = (
+    <GridToolbar
+      views={toolbarViews}
+      activeViewId={appliedViewId ? ownViewId : predicates.length === 0 ? 'all' : null}
+      onSelectView={selectView}
+      ownViews={{
+        onSave: (name) => setAppliedViewId(savedViews.saveView(name, { sort, filters: predicates })),
+        onSetDefault: savedViews.setDefaultView,
+        onDelete: (id) => {
+          savedViews.deleteView(id)
+          if (appliedViewId === id) setAppliedViewId(null)
+        },
+      }}
+      filter={{
+        count: predicates.length,
+        chips: gridFilterChips(predicates, filterFields, conditionLabels, (fieldId) => setFieldFilter(fieldId, null)),
+        onClearAll: clearFilters,
+        panel: (close, fieldId) => (
+          <GridFilterPanel
+            fields={filterFields}
+            predicates={predicates}
+            onClose={close}
+            initialFieldId={fieldId}
+            renderEditor={(id, nav) => renderEditor(id, nav)}
+            labels={filterPanelLabels}
+          />
+        ),
+      }}
+      density={density}
+      onDensityChange={setDensity}
+      onRefresh={onRefresh ?? (() => {})}
+      refreshing={refreshing}
+      labels={toolbarLabels}
+    />
+  )
 
   const total = entries.reduce((sum, e) => sum + effectOnResult(e), 0)
   // KAN-872 PR-3: a role reading Bestand «ohne Preise» gets the entries without their amounts
@@ -165,12 +296,29 @@ export function WagenbuchTab({ entries, locale, onRecordCost, leftStockDate = nu
         error={null}
         total={rows.length}
         totalIsEstimate={false}
-        isFiltered={false}
-        labels={dataGridLabels}
+        isFiltered={predicates.length > 0}
+        labels={{ ...dataGridLabels, sortedBy }}
+        toolbar={toolbar}
+        headingFilters={{
+          columnIds: new Set(filterFields.map((f) => f.id)),
+          filteredIds: new Set(predicates.map((p) => p.fieldId)),
+          renderEditor: (columnId, onClose) => renderEditor(columnId, { onClose }),
+          labels: headingFilterLabels,
+        }}
         emptyState={{
           icon: <BookOpen size={24} />,
           title: t('stockDetail.wagenbuch.empty'),
           description: t('stockDetail.wagenbuch.emptyDescription'),
+        }}
+        emptyFilteredState={{
+          icon: <BookOpen size={24} />,
+          title: t('stockDetail.wagenbuch.emptyFiltered.title'),
+          description: t('stockDetail.wagenbuch.emptyFiltered.description'),
+          action: (
+            <Button variant="default" size="xs" onClick={clearFilters}>
+              {t('stockDetail.wagenbuch.emptyFiltered.action')}
+            </Button>
+          ),
         }}
       />
 

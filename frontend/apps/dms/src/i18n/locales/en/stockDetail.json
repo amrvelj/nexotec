@@ -105,6 +105,14 @@
     "missing": {
       "category": "Choose a category.",
       "amount": "Enter an amount."
+    },
+    "views": {
+      "all": "All"
+    },
+    "emptyFiltered": {
+      "title": "No results",
+      "description": "No entry matches the filters.",
+      "action": "Clear filters"
     }
   },
   "evaluation": {

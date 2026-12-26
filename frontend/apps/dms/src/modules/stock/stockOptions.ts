@@ -33,6 +33,13 @@ const HAND_BOOKABLE_LEDGER_CATEGORIES: LedgerCategory[] = [
   'kickback', 'zusatzerloes', 'sonstige_ertraege',
 ]
 
+/** Every category an entry may carry, in the bundles' order: costs, then revenues (KAN-1207: the Wagenbuch's
+ * «Kategorie» filter offers them all, the automatic ones included). */
+export const LEDGER_CATEGORIES: LedgerCategory[] = [
+  'einstandspreis', 'landed_cost', 'aufbereitung', 'reparatur', 'gutachten', 'standkosten', 'werbung', 'garantie',
+  'abwertung', 'promotion', 'sonstige_kosten', 'verkaufserloes', 'kickback', 'zusatzerloes', 'foerderung', 'sonstige_ertraege',
+]
+
 export function translatedLedgerCategoryLabel(t: Translate, category: LedgerCategory): string {
   return t(`stockEnums.ledgerCategory.${category}`)
 }
