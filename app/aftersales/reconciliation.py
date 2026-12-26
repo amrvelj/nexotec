@@ -215,7 +215,7 @@ def _vin_corrected_but_not_followed(model: type[ServiceOrder] | type[ServiceStay
     outbox grace or longer, is linked to another — «VIN korrigieren» ran its Vehicle half, the
     workshop's failed, and Vehicle's could not be taken back. Entering the corrected VIN again
     finishes it. Monitors, never repairs. A past stay counts too: the correction takes every stay that
-    names the configuration along (`vin_correction._this_cars`)."""
+    names the configuration along (`vin_correction_car.read_car`)."""
 
     return StateCheck(
         label=f"{model.__tablename__} names another car than its configuration",
