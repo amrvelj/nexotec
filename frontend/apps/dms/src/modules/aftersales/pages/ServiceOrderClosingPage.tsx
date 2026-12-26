@@ -135,8 +135,7 @@ function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onO
           ? { words: t('serviceOrderClosing.bar.open', { points: words }), pressedWords: t('serviceOrderClosing.bar.missing', { points: words }) }
           : null,
       readyWords: t('serviceOrderClosing.bar.ready'),
-      // Any change of the page: `write` takes one at a time, and a confirmation meanwhile would be dropped.
-      loading: review.busy !== null || review.settling,
+      loading: review.pending,
       onClick: () => setConfirmOpen(true),
       // Pressed too early: to the first open point, and the review is asked again — what is open may
       // have been settled elsewhere (a technician who has just finished).
@@ -147,7 +146,7 @@ function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onO
     }
   } else if (canWrite && order.state === 'ready_for_billing' && carIsHere(order)) {
     // D12, today's handover: the server's gate waits for every order of the car's stay (check 39).
-    mainAction = { label: t('serviceOrder.handover.title'), notReady: null, onClick: () => setHandoverOpen(true), onNotReady: () => {} }
+    mainAction = { label: t('serviceOrder.handover.title'), notReady: null, loading: review.pending, onClick: () => setHandoverOpen(true), onNotReady: () => {} }
   }
 
   const { stay } = order
@@ -213,10 +212,11 @@ function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onO
                       would push the row away under the pointer. */}
                   <Findings kind="warnings" findings={otherWarnings(billing)} />
                   {/* The order's own list of clocks, so a forgotten clock-out is corrected here too (Anto, 24.12.2026). */}
-                  <WorkTimeTab order={order} canWrite={canWrite} frozen={false} onOrder={onOrder} onReload={() => void review.reload()} />
+                  <WorkTimeTab order={order} canWrite={canWrite} frozen={false} turns={review} onOrder={onOrder} onReload={() => void review.reload()} />
                   <QualityCheckCard
                     number={2}
                     order={order}
+                    turns={review}
                     open={checkIsOpen(billing)}
                     canWrite={canWrite}
                     draft={check}
@@ -289,6 +289,7 @@ function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onO
         submitLabel={t('serviceOrderBilling.confirm.submit')}
         cancelLabel={t('common.cancel')}
         submitting={review.busy === 'ready'}
+        submitDisabled={review.pending}
       >
         <Stack gap="sm">
           <Text size="sm">
@@ -301,6 +302,7 @@ function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onO
         <HandoverDialog
           opened={handoverOpen && order.state === 'ready_for_billing' && carIsHere(order)}
           order={order}
+          turns={review}
           onClose={() => setHandoverOpen(false)}
           onSaved={(updated) => {
             onOrder(updated)
