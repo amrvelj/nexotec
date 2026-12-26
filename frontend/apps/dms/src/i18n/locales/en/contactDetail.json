@@ -155,8 +155,7 @@
     "save": "Save",
     "cancel": "Cancel",
     "systemLabel": "System",
-    "externalIdLabel": "External ID",
-    "allView": "All external IDs"
+    "externalIdLabel": "External ID"
   },
   "vehicles": {
     "columns": {
@@ -183,15 +182,13 @@
     "plannedNeverStarted": "Planned, never started",
     "openVehicle": "Open vehicle",
     "endEntry": "End entry",
-    "endEntryError": "The entry could not be ended.",
-    "allView": "All vehicles"
+    "endEntryError": "The entry could not be ended."
   },
   "offersContracts": {
     "emptyState": {
       "title": "No offers or contracts yet",
       "description": "This contact has no offers or contracts at this business yet."
-    },
-    "allView": "All offers & contracts"
+    }
   },
   "history": {
     "emptyState": {
@@ -269,7 +266,6 @@
       "blockedCarried": "Block taken over",
       "blockedReasonCarried": "Reason of the block taken over"
     },
-    "allView": "All entries",
     "filterFields": {
       "action": "Kind of change",
       "actor": "Recorded by",
@@ -315,5 +311,13 @@
   "mergeRefused": {
     "staleVersion": "This contact was changed in the meantime. Reload the page and try again.",
     "customerRoleNotPermitted": "A contact with the customer role is merged by sales or aftersales. Your role merges only contacts without that role."
+  },
+  "views": {
+    "all": "All"
+  },
+  "emptyFiltered": {
+    "title": "No results",
+    "description": "No entry matches the filters.",
+    "action": "Clear filters"
   }
 }
