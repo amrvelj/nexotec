@@ -52,7 +52,7 @@ def test_a_signed_contract_takes_its_handover_without_moving_its_version(client,
         "deliveryTentative": False, "version": 0, "updatedAt": None,
         # KAN-1376 (HO-02): the deposit asked for now; none was agreed here.
         "depositAmount": None, "depositDueDate": None, "depositOverdue": False,
-        "depositAgreedAt": None, "depositAgreedByLabel": None,
+        "depositAgreed": False, "depositAgreedAt": None, "depositAgreedByLabel": None,
     }
 
     response = _put(
