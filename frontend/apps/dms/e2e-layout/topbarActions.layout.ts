@@ -32,6 +32,8 @@ const topbar = (page: Page) =>
       gap: parseFloat(getComputedStyle(bar).columnGap),
       searchToButton: box(button).left - search.right,
       buttonToEnd: box(bar).right - parseFloat(getComputedStyle(bar).paddingRight) - box(button).right,
+      searchWidth: search.width,
+      sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       trailToSearch: search.left - box(bar.querySelector('[data-breadcrumb]')!).right,
       segments: [...bar.querySelectorAll('[data-breadcrumb-segment]')].slice(1).map((segment) => {
         const text = segment.querySelector('[title]')!
@@ -63,4 +65,25 @@ for (const language of ['de', 'fr'] as const) {
       }
     })
   }
+}
+
+// Below the supported 1280 px (a zoomed window, say) «+ Neu» keeps its width as well: there the search
+// gives way, so the bar is never wider than the window and the shell never scrolls sideways.
+for (const language of ['de', 'fr', 'it', 'en'] as const) {
+  test(`in a narrow window the search gives way, never the edge of the window, in ${language}`, async ({ page }) => {
+    await serveStaffSession(page, { writableCapabilities: ['contacts', 'service_orders'] })
+    await page.route('**/v1/me/preferences/ui', (route) => route.fulfill({ json: { payload: { uiLanguage: language } } }))
+    await openIn(page, language, '/administration/business/contact-groups')
+    for (const width of [640, 700, 768, 820, 880, 912, 960, 1024]) {
+      await page.setViewportSize({ width, height: 768 })
+      await page.waitForTimeout(400) // the sidebar folds in a transition
+      const bar = await topbar(page)
+      expect(bar.sideways, `${width} px: px the page scrolls sideways`).toBe(0)
+      expect(bar.wordCut, `${width} px: the button's word`).toBe(false)
+      expect(Math.abs(bar.buttonToEnd), `${width} px: the button ends with the bar`).toBeLessThanOrEqual(1)
+      expect(bar.searchToButton, `${width} px: the search ends before the button`).toBeGreaterThanOrEqual(bar.gap - 1)
+      expect(bar.trailToSearch, `${width} px: the breadcrumb ends before the search`).toBeGreaterThanOrEqual(bar.gap - 1)
+      if (width === 1024) expect(bar.searchWidth, 'the search at 1024 px').toBe(560)
+    }
+  })
 }
