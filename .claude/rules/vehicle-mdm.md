@@ -5,8 +5,7 @@ paths:
   - "app/vehicle/services/vehicle*.py"
   - "app/vehicle/services/vin_correction.py"
   - "app/vehicle/services/vin_resolution.py"
-  - "app/vehicle/services/plate.py"
-  - "app/vehicle/services/plate_handover.py"
+  - "app/vehicle/services/*plate*.py"
   - "app/vehicle/services/merge.py"
   - "app/vehicle/services/search.py"
   - "app/vehicle/services/lookup.py"
@@ -52,7 +51,7 @@ paths:
   - "tests/vehicle/test_kan950_*.py"
 ---
 <!-- Maintainer note. Summarises PRD-Vehicles, ADR-039 and ADR-043
-as amended, ADR-045, ADR-075, ADR-103, ADR-107, ADR-112, ADR-114, ADR-119, ADR-121, ADR-131, ADR-160, ADR-325, ADR-328, ADR-361 (superseding ADR-085). Cut from vehicle.md by KAN-614 (2026-11-10) to
+as amended, ADR-045, ADR-075, ADR-103, ADR-107, ADR-112, ADR-114, ADR-119, ADR-121, ADR-131, ADR-160, ADR-325, ADR-328, ADR-361 (superseding ADR-085), ADR-441. Cut from vehicle.md by KAN-614 (2026-11-10) to
 the invariants. Last verified against main@e3ef324 (2026-12-21). -->
 
 # Vehicle master data (PRD-Vehicles)
@@ -95,9 +94,8 @@ the invariants. Last verified against main@e3ef324 (2026-12-21). -->
 
 ## The Kontrollschild register is the dealer group's (ADR-039 as amended)
 - `vehicle_plate.group_id`; every read and write in `services/plate.py` names the caller's group
-  from the token — search, the Plates tab, the lookup's `currentPlate`, the Vehicle 360 read's `currentPlate`
-  (KAN-1129) and the trade-in match
-  (`vehicle.public.match_vehicle(group_id=…)`) never see another group's plate (`plate.py` is on
+  from the token: search, the Plates tab, the lookup's `currentPlate`, the Vehicle 360 read's `currentPlate`
+  and the trade-in match (`vehicle.public.match_vehicle(group_id=…)`) never see another group's plate (`plate.py` is on
   the group-read allow-list). Reconciliation checks the group against the recording Betrieb's.
 - A plate is stored in one spelling (`normalise_kontrollschild`); «current» is the **Swiss** day
   (`plate.swiss_today`), never UTC.
@@ -108,10 +106,11 @@ the invariants. Last verified against main@e3ef324 (2026-12-21). -->
   lock. Rows are never deleted — «beenden» ends one under If-Match.
 - A sold car's plate is entered at Sales' «Rechnung anfordern», checked by
   `vehicle.public.check_plate_handover` and recorded by the consumer
-  `vehicle.plate_on_invoice_requested`; a refusal there is raised — retried, then dead-lettered. The
+  `vehicle.plate_on_invoice_requested`; a refusal there is raised: retried, then dead-lettered. The
   incumbent-DMS import (FR-V-08) is not built.
-- Audit rows of a plate write carry validity and plate group, **never the plate value**. Every write
-  service in `app/vehicle/services` has a production caller
+- `source` (`register`, `workshop_before_vin`) and «Neuer Auftrag»: `aftersales-car-before-vin.md`.
+- Audit rows of a plate write carry validity and plate group, its facts `vehicle.vehicle_plate.recorded` /
+  `.ended` car and validity: **never the plate value**. Every write service in `app/vehicle/services` has a production caller
   (`test_vehicle_write_services_have_a_caller.py`).
 
 ## A bought stock car's record learns the car (KAN-949)
@@ -130,16 +129,14 @@ the invariants. Last verified against main@e3ef324 (2026-12-21). -->
 ## A plate read is a plain read (ADR-361 supersedes ADR-085; Anto, 2026-12-11)
 - Plates are not restricted: no per-user limit, no refusal, no withheld flag and **no
   audit row** for a read. Every read of `VehiclePlate` lives in `services/plate.py` and names the
-  caller's group (`test_the_plate_table_is_read_only_in_plate_py`; its named exceptions, the FR-V-12
-  merge's re-pointing and reconciliation, hand out no plate); the plate routes read through it
+  caller's group (`test_the_plate_table_is_read_only_in_plate_py`; its named exceptions hand out no
+  plate); the plate routes read through it
   (`test_plate_lookup_is_not_enumerable.py::test_every_plate_read_route_reads_through_plate_py`).
-  The Vehicles grid shows each car's current plate in the caller's group's register (Anto,
-  2026-12-15, KAN-1168; ADR-039 as amended): `plate.current_plate_column`, a correlated expression,
+  The Vehicles grid shows each car's current plate (Anto, 2026-12-15, KAN-1168): `plate.current_plate_column`, a correlated expression,
   and its filter's `current_plate_candidates` - never the register listed alone.
   Other contexts read a car's current plate through `vehicle.public.current_plates` (plain values,
-  the caller's group): the workshop's phone and job screen for every order's car (`technician_day`,
-  `workshop_read.job_read`; KAN-1129 PR-4c), the billing package (`current_plate_for_billing_package`), and
-  Stock's grid, item reads (the detail header) and group stock row (KAN-1129 PR-4b/4c, ADR-384: Stock binds its sort and filter per
+  the caller's group): the workshop (`car_names.py`, `technician_day`, `workshop_read`), the billing package (`current_plate_for_billing_package`), and
+  Stock's grid, item reads (the detail header) and group stock row (ADR-384: Stock binds its sort and filter per
   request from those values and stores no plate).
 
 ## Changes and audits

@@ -11,27 +11,27 @@
   "items": {
     "branding": {
       "title": "Logo e colore del marchio",
-      "description": "Il logo principale è caricato e il colore del marchio impostato."
+      "description": "Carichi il suo logo e scelga il colore del marchio. Il logo figura in testa alle sue offerte e ai suoi contratti; senza logo vi appare solo l'iniziale della sua azienda nel colore del marchio."
     },
     "vat_and_rounding": {
       "title": "IVA e arrotondamento",
-      "description": "Aliquota IVA (e numero IVA se assoggettati) e l'arrotondamento dei contanti."
+      "description": "Inserisca l'aliquota IVA, il numero IVA (se la sua azienda è assoggettata) e l'arrotondamento dei contanti. Senza questi dati non si può emettere alcuna fattura."
     },
     "bank_account": {
       "title": "Conto bancario",
-      "description": "Un conto IBAN o QR-IBAN verificato è scelto come conto predefinito."
+      "description": "Inserisca un conto con IBAN o QR-IBAN e lo scelga come conto predefinito. Su questo conto arrivano i pagamenti delle sue fatture."
     },
     "number_ranges": {
       "title": "Serie numeriche confermate",
-      "description": "Ha verificato e confermato le serie numeriche. Si bloccano all'attivazione."
+      "description": "Verifichi come vengono numerati le sue offerte, i suoi contratti e le sue fatture, poi confermi le serie numeriche. Al più tardi dall'attivazione può modificarle solo il supporto Nexotec."
     },
     "location_opening_hours": {
       "title": "Sede con orari di apertura",
-      "description": "Almeno una sede attiva ha orari di apertura."
+      "description": "Inserisca gli orari di apertura di almeno una sede attiva. Senza di essi non si può pubblicare alcun veicolo sui portali."
     },
     "users": {
       "title": "Utenti invitati",
-      "description": "Almeno un gerente è attivo – in un'azienda di una persona basta lei."
+      "description": "Inviti le persone che lavorano con Nexotec, affinché ognuna abbia il proprio accesso. Il punto è completato appena un gerente è attivo – in un'azienda di una persona basta lei."
     },
     "publishing_profile": {
       "title": "Profilo di pubblicazione",
@@ -39,11 +39,15 @@
     },
     "labour_rates": {
       "title": "Categoria di manodopera con una tariffa",
-      "description": "Almeno una categoria di manodopera attiva ha una tariffa oraria in una sede attiva – conta anche una che inizia più tardi."
+      "description": "Inserisca almeno una categoria di manodopera, ad esempio Meccanica, e la sua tariffa oraria in una sede attiva – può anche iniziare più tardi. Senza tariffa oraria la manodopera di un ordine d'officina non ha un prezzo."
     },
     "parts_article_groups": {
       "title": "Gruppo di articoli",
-      "description": "Almeno un gruppo di articoli è inserito – senza di esso non è possibile inserire articoli."
+      "description": "Inserisca almeno un gruppo di articoli, ad esempio Pezzi soggetti a usura. Ogni articolo appartiene a un gruppo – senza di esso non si può inserire alcun articolo."
+    },
+    "planner_resources": {
+      "title": "Persone e postazioni di lavoro nella pianificazione",
+      "description": "Inserisca in una sede attiva almeno una persona e una postazione di lavoro, ad esempio un ponte sollevatore. Senza di esse non si può pianificare alcun ordine d'officina."
     }
   },
   "blocks": {
@@ -136,6 +140,24 @@
   },
   "settingItem": {
     "description": "L'impostazione ha un valore per l'azienda. Il valore di una sede vale per quella sede, ma non completa questo punto."
+  },
+  "settingItems": {
+    "labour_rates": {
+      "rates_entered": {
+        "title": "Tariffe orarie al netto o IVA inclusa",
+        "description": "Stabilisca se inserisce le tariffe orarie al netto o IVA inclusa. Senza questa indicazione non si può inserire alcuna tariffa oraria. Il valore deve essere impostato per tutta l'azienda; il valore proprio di una sede non basta."
+      }
+    },
+    "planning": {
+      "grid_minutes": {
+        "title": "Griglia della pianificazione",
+        "description": "Stabilisca a quali intervalli è suddivisa la pianificazione, ad esempio ogni 15 minuti. Senza griglia non si possono pianificare né lavori né appuntamenti. Il valore deve essere impostato per tutta l'azienda; il valore proprio di una sede non basta."
+      },
+      "slot_minutes": {
+        "title": "Durata di una fascia di consegna o di ritiro",
+        "description": "Stabilisca quanto tempo la pianificazione riserva alla consegna o al ritiro di un veicolo – un multiplo della griglia. Senza questa durata non si può pianificare alcuna fascia di questo tipo. Il valore deve essere impostato per tutta l'azienda; il valore proprio di una sede non basta."
+      }
+    }
   },
   "canWait": "Può attendere",
   "reminders": {

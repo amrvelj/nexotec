@@ -174,9 +174,11 @@ class WorkshopJobRead(CamelModel):
     # The order's version: «done» and «open again» send it as If-Match.
     order_version: int
     order_state: ServiceOrderState
-    # KAN-862 (ADR-242): null while the car has no VIN; `vehicleLabel` then leads with its plate.
+    # KAN-862 (ADR-242): null while the car has no VIN; `vehicleLabel` leads with its plate (KAN-942).
     vehicle_id: uuid.UUID | None
     vehicle_label: str
+    # KAN-942: the VIN, no part of the car's name; null while the car has none.
+    vehicle_vin: str | None = None
     # The car's current plate in the caller's group's register, from `GET /technician/jobs/{id}`
     # in the house or not (ADR-361); null without one, and on the answers of start, stop and «done».
     plate: str | None = None
@@ -243,7 +245,7 @@ class WorkshopJobCardRead(CamelModel):
     service_order_id: uuid.UUID
     order_number: str
     order_state: ServiceOrderState
-    # KAN-862 (ADR-242): null while the car has no VIN; `vehicleLabel` then leads with its plate.
+    # KAN-862 (ADR-242): null while the car has no VIN; `vehicleLabel` leads with its plate (KAN-942).
     vehicle_id: uuid.UUID | None
     vehicle_label: str
     plate: str | None

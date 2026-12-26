@@ -132,6 +132,7 @@ def complete_checklist(db: Session, dealership_id: uuid.UUID, manager_user: dict
         complete_planner_settings(db, dealership_id)
         complete_parts_settings(db, dealership_id)
         complete_article_groups(db, dealership_id)
+        complete_planner_resources(db, dealership_id, uuid.UUID(manager_user["id"]))
 
 
 def complete_labour_rates(db: Session, dealership_id: uuid.UUID) -> None:
@@ -192,6 +193,19 @@ def complete_planner_settings(db: Session, dealership_id: uuid.UUID) -> None:
             db, dealership_id=dealership_id, location_id=None, key=key, value=Decimal(minutes),
             expected_version=version, actor_id=None,
         )
+    db.commit()
+
+
+def complete_planner_resources(db: Session, dealership_id: uuid.UUID, user_id: uuid.UUID) -> None:
+    """KAN-1336: Planning's own Aftersales item — a person and a workplace at one active location."""
+
+    from app.planning.services import resources
+
+    location_id = seat_location(db, dealership_id).id
+    resources.create_workplace(
+        db, dealership_id=dealership_id, actor_id=None, name="Hebebühne 1", location_id=location_id
+    )
+    resources.create_person(db, dealership_id=dealership_id, actor_id=None, user_id=user_id, location_id=location_id)
     db.commit()
 
 

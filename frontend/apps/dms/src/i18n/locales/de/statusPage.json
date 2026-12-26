@@ -31,7 +31,8 @@
   "until": "bis {{date}}",
   "items": {
     "numberRange": {
-      "ok": "{{documentType}}: {{percent, number}} % belegt",
+      "allHealthy": "Alle Nummernkreise haben genügend freie Nummern.",
+      "othersHealthy": "Alle übrigen Nummernkreise haben genügend freie Nummern.",
       "nearlyExhausted": "{{documentType}}: {{percent, number}} % belegt – der Nummernkreis ist bald voll. Erweitern Sie das Muster.",
       "exhausted": "{{documentType}}: voll – es kann keine Nummer mehr vergeben werden. Erweitern Sie das Muster."
     },

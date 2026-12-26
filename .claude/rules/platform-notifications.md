@@ -61,7 +61,8 @@ KAN-614 (2026-11-10); the status page moved to platform-administration.md (KAN-7
   manager of the Betrieb; integration sends no e-mail and never calls `notify`),
   `administration.checklist_item_regressed` (KAN-214), `administration.status_item_degraded`
   (KAN-223, `platform-administration.md`) and `administration.business_profile_interrupted`
-  (KAN-776: the status job raises it for the item that names it, `StatusItem.notification_event`)), and
+  (KAN-776: the status job raises it for the item that names it, `StatusItem.notification_event`) and
+  `administration.stock_ageing` (KAN-926: `…_on_stock_ageing` of `inventory.stock_item.ageing_threshold_crossed`, each active manager)), and
   the `assignment` family's first event, `assignment.workshop_job_stopped` (KAN-861, ruling 48:
   platform's consumer `platform.assignment_notification_on_workshop_job_stopped` of Aftersales'
   `aftersales.service_order_job.stopped` tells each person named in `people` who still works in the

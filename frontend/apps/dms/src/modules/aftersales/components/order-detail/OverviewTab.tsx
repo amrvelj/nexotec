@@ -154,6 +154,14 @@ export function OverviewTab({
               )}
             </Group>
           </Row>
+          {/* KAN-942: the car is named by its plate, so its VIN has a line of its own. */}
+          {order.vehicleVin && (
+            <Row label={t('serviceOrder.vin.field')}>
+              <Text size="sm" ff="monospace" data-testid="overview-vin">
+                {order.vehicleVin}
+              </Text>
+            </Row>
+          )}
         </OverviewCard>
         <OverviewCard title={t('serviceOrder.overview.orderCard')}>
           <Row label={t('serviceOrder.overview.orderNumber')}>

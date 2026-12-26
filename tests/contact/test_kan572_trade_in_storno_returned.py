@@ -41,6 +41,9 @@ from tests.cross_context.test_kan189_trade_in_without_register import (
 from tests.sales.test_sales_lifecycle_reservation import _contact, _dealership
 from tests.stock_support import supplier_contact
 
+# KAN-1329: every test here signs a Kaufvertrag (`_bought_trade_in`); see the fixture.
+pytestmark = pytest.mark.usefixtures("contract_fixed_texts")
+
 _STORNO_ACTOR = uuid.uuid4()
 # KAN-189: the 2026-10-20 purchase closes the rows at the start of that day in Switzerland.
 _FIRST_PURCHASE_END = dt.datetime(2026, 10, 19, 22, 0, tzinfo=dt.UTC)

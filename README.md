@@ -484,6 +484,11 @@ Each is dry-run unless `--commit`, idempotent, and run once per environment afte
 ships it (moved here from the rule files by KAN-615; the script's docstring is the detail):
 
 - `scripts/backfill_vehicle_changed_flags.py` — flags deals frozen before a stock car changed (ADR-115).
+- `scripts/backfill_open_deal_margins.py` — cost basis and margin of open offers and pending contracts
+  by the one formula (KAN-1327), and of signed contracts that have none (KAN-1067); a confirmed
+  contract keeps the figure it has (fixed at its signature by migration `7d3b9e1f4a60`). Run it right after
+  the switch-over with `--signed-before <when the old instance stopped>`, before the new outbox worker
+  starts: a contract the old instance confirmed after the migration keeps its figure only then. Staging runs it at every start, without the option.
 - `scripts/backfill_inventory_sales_contract_projection.py` — fills Stock's contract projection
   (ADR-145); run it once the old worker has stopped.
 - `scripts/backfill_sales_stock_item_labels.py` — the stock number on deals written before it.
@@ -504,6 +509,9 @@ ships it (moved here from the rule files by KAN-615; the script's docstring is t
 - `scripts/backfill_trade_in_seller_on_stock_items.py` — the trade-in seller on stock items created
   before KAN-632, so their events carry it (KAN-674). Run it before the first production worker: the
   worker's Sales fallback is retired, so an event without the seller dead-letters.
+- `scripts/backfill_group_vehicle.py` — the cars each dealer group's list «Fahrzeuge» shows (KAN-1339).
+  Nobody has to run it: the worker's daily job `vehicle.group_vehicles.fill` does the same on its first
+  poll after the deploy, and staging runs it at every start.
 - `scripts/migrate_logo_urls_to_branding_assets.py` — every Betrieb's former `logo_url` into the
   object store as its primary branding asset (KAN-205); on production once the real object store exists.
 - `scripts/backfill_stock_item_location_labels.py` — the location's name beside a stock item's
@@ -512,6 +520,11 @@ ships it (moved here from the rule files by KAN-615; the script's docstring is t
   seed has mapped since through `catalogue_admin.resolve_gap`, filling the variants and provider configurations
   it left NULL (KAN-930/KAN-1309: fuel codes 5–8, 11, 14 and gearbox code 2, `20e812c01588`); on a database with
   the demo provider, `scripts/seed_demo_provider_code_map.py` after it.
+- `scripts/continue_contract_and_stock_number_ranges.py` — each Betrieb's contract and stock number ranges
+  take over the sequence their modules numbered with before (KAN-1335), so the Number ranges screen shows
+  the true last number before the next record does. Run it with `--commit` after the deploy and before the
+  new worker starts: until then the nightly reconciliation reports every existing contract and stock item of
+  a Betrieb that has numbered nothing since. Staging runs it at every start.
 - `scripts/restate_module_entitlements.py --module aftersales` — restates
   `platform.module_entitlement.granted` for every Betrieb that holds Aftersales, so a consumer that
   arrived after a Betrieb got the module still acts on it: the planner's starting sets (KAN-808,

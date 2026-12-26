@@ -24,6 +24,11 @@ const numberRangesKey = (dealershipId: string) => ['number-ranges', dealershipId
  * Nexotec support can change it. Any role reads; the manager edits an open
  * range, platform staff a frozen one, with a reason.
  *
+ * KAN-1335: a range no module draws from yet (`inUse` false) never reads as a
+ * live one — «Noch nicht in Gebrauch», not «Offen». It stays editable while it
+ * is open: activation freezes every range, so its pattern is set before
+ * (PRD: the ranges exist before the modules do).
+ *
  * KAN-214 (D-A-21): the manager confirms the ranges once («Nummernkreise
  * bestätigen») — a setup-checklist item. Confirming freezes nothing; the
  * ranges freeze at «Betrieb aktivieren».
@@ -143,17 +148,25 @@ export function NumberRangesPage() {
                     <Table.Td>{range.nextNumber}</Table.Td>
                     <Table.Td>{range.lastValue ?? '—'}</Table.Td>
                     <Table.Td>
-                      {frozen ? (
-                        <span title={t('numberRanges.frozenSince', { date: formatDateTime(range.frozenAt!, locale) })}>
-                          <Badge tone="slate" dot>
-                            {t('numberRanges.status.frozen')}
+                      <Group gap="xs">
+                        {!range.inUse && (
+                          <span title={t('numberRanges.notInUseHint')}>
+                            <Badge tone="slate">{t('numberRanges.status.notInUse')}</Badge>
+                          </span>
+                        )}
+                        {frozen && (
+                          <span title={t('numberRanges.frozenSince', { date: formatDateTime(range.frozenAt!, locale) })}>
+                            <Badge tone="slate" dot>
+                              {t('numberRanges.status.frozen')}
+                            </Badge>
+                          </span>
+                        )}
+                        {range.inUse && !frozen && (
+                          <Badge tone="success" dot>
+                            {t('numberRanges.status.open')}
                           </Badge>
-                        </span>
-                      ) : (
-                        <Badge tone="success" dot>
-                          {t('numberRanges.status.open')}
-                        </Badge>
-                      )}
+                        )}
+                      </Group>
                     </Table.Td>
                     <Table.Td>
                       {editable && (

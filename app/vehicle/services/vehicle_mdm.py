@@ -21,6 +21,7 @@ from app.vehicle.models.vehicle_mdm import (
     VehicleNumberSequence,
 )
 from app.vehicle.schemas.vehicle_mdm import VehicleMdmUpdate
+from app.vehicle.services.group_vehicle import note_group_knows
 from app.vehicle.services.stock_holding import VIN_CHANGE_NEEDS_VIN_CORRECTION, held_stock_item
 
 # KAN-186 — the fact another context's copy of a vehicle's label follows
@@ -163,6 +164,7 @@ def create_vehicle_mdm(
     first_registration_date: dt.date | None = None,
     actor_id: uuid.UUID | None = None,
     chassis_make_key: str | None = None,
+    known_to_group: uuid.UUID | None = None,
 ) -> VehicleMdm:
     """FR-V-15's "a VIN that already exists is not a validation error"
     rule is enforced by the CALLER (the API layer resolves the existing
@@ -173,6 +175,9 @@ def create_vehicle_mdm(
     With `chassis_make_key` (KAN-535) the record is a pre-1981 car's
     chassis-number record, its identity the number and that key; the caller
     has checked both (`require_chassis_number_identity`).
+
+    `known_to_group` (KAN-1339): the caller's dealer group, when a user enters
+    the car by hand: it is in that group's list from the same transaction on.
     """
 
     vehicle = VehicleMdm(
@@ -199,6 +204,8 @@ def create_vehicle_mdm(
         db.rollback()
         raise ConflictError(f"A vehicle with VIN '{vin}' already exists.", details={"vin": vin}) from exc
 
+    if known_to_group is not None:
+        note_group_knows(db, group_id=known_to_group, vehicle_id=vehicle.id)
     db.commit()
     db.refresh(vehicle)
     return vehicle
@@ -213,6 +220,7 @@ def create_or_get_vehicle_mdm(
     type_approval_number: str | None = None,
     first_registration_date: dt.date | None = None,
     actor_id: uuid.UUID | None = None,
+    known_to_group: uuid.UUID | None = None,
 ) -> tuple[VehicleMdm, bool]:
     """WP-5 PR-9, FR-V-15: "a VIN that already exists is not a validation
     error — it is the same car." Returns (vehicle, created) — created=False
@@ -220,16 +228,23 @@ def create_or_get_vehicle_mdm(
     (never re-created, never silently merged with the new payload's other
     fields) so the caller can offer to open it. This is the actual
     enforcement point create_vehicle_mdm's own docstring describes.
+
+    `known_to_group` (KAN-1339): the group that enters the car knows it either
+    way, so what its list shows does not depend on whether another dealer
+    had entered the car before.
     """
 
     existing = get_vehicle_mdm_by_vin(db, vin)
     if existing is not None:
+        if known_to_group is not None:
+            note_group_knows(db, group_id=known_to_group, vehicle_id=existing.id)
+            db.commit()
         return existing, False
 
     vehicle = create_vehicle_mdm(
         db, vin=vin, catalogue_variant_id=catalogue_variant_id, stammnummer=stammnummer,
         type_approval_number=type_approval_number, first_registration_date=first_registration_date,
-        actor_id=actor_id,
+        actor_id=actor_id, known_to_group=known_to_group,
     )
     return vehicle, True
 

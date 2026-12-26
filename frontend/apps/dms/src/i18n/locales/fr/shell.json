@@ -78,7 +78,8 @@
     "placeholder": "Rechercher…",
     "recents": "Récents",
     "noResults": "Aucun résultat",
-    "error": "La recherche a échoué — veuillez réessayer."
+    "error": "La recherche a échoué — veuillez réessayer.",
+    "serviceOrders": "Ordres d'atelier"
   },
   "switchDealershipError": {
     "notAMember": "Changement refusé : vous n'êtes plus rattaché à cette entreprise. Vous restez dans l'entreprise actuelle.",
@@ -101,7 +102,7 @@
     "sidebar": "Replier ou déplier la barre latérale",
     "primary": "Créer une nouvelle entrée («Nouveau …» de la liste)",
     "edit": "Modifier la ligne ou la fiche sélectionnée",
-    "escape": "Vider d'abord la recherche, puis la sélection de la grille, puis fermer la boîte de dialogue",
+    "escape": "Fermer d'abord un menu ou une liste ouverts (aussi «Filtre» et «Affichage»), puis vider la recherche, puis la sélection de la grille, puis fermer la boîte de dialogue",
     "open": "Ouvrir la ligne sélectionnée",
     "newTab": "Ouvrir la ligne sélectionnée dans un nouvel onglet",
     "submit": "Envoyer le formulaire de la boîte de dialogue",

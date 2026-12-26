@@ -16,6 +16,8 @@ here that reads nothing itself — the reconciliation run executes it:
 - `stock_item_reservation_exists` — the same for a hold id.
 - `stock_item_prices_moved` — the car changed after a deal froze it, and its
   effective or list price differs from the frozen (and the accepted) prices.
+- `stock_item_cost_known` (KAN-1067) — Stock can say what the car cost, so a
+  signed contract on it without a margin missed the fact.
 - `stock_item_differs_from_holding` — Vehicle's projection row disagrees with
   the stock item it mirrors.
 - `website_listing_exists` / `listed_on_website_check` (KAN-225) — the
@@ -26,6 +28,9 @@ here that reads nothing itself — the reconciliation run executes it:
   rows are stock items: purchased with no replica, holding a record with no
   projection row. The caller supplies its own side of the question as a
   `Select` over its own table; the builder correlates it to the stock item.
+- `stock_item_vehicle_check` — a StateCheck whose rows are stock items naming a
+  vehicle record that Vehicle's list of the cars a dealer group knows misses
+  (KAN-1339).
 
 A stock item is Betrieb-owned (readable group-wide only through Stock's group
 listing, ADR-014), and an EXISTS without a Betrieb embedded in a live query
@@ -48,6 +53,9 @@ from app.inventory.models.stock_item import StockItem
 from app.inventory.models.website_listing import StockItemWebsiteListing
 
 _Column = ColumnElement[Any] | InstrumentedAttribute[Any]
+
+# (vehicle record, the row's Betrieb or dealer group) -> the caller does not know it (KAN-1339).
+_Missing = Callable[[Any, Any], ColumnElement[bool]]
 
 
 def stock_item_reference_check(
@@ -129,6 +137,27 @@ def stock_item_prices_moved(
             StockItem.updated_at < changed_before,
             _prices_differ(frozen_prices),
             or_(accepted_at.is_(None), _prices_differ(accepted_prices)),
+        )
+        .exists()
+    )
+
+
+def stock_item_cost_known(
+    stock_item_id: _Column, *, tenant_id: _Column, vat_rate: _Column, changed_before: dt.datetime
+) -> Exists:
+    """The Betrieb's stock item, unchanged since `changed_before`, has a cost
+    basis (`services/margin.py::cost_basis`): it is bought and, where its
+    supplier charges VAT, the Betrieb has a `vat_rate`. Says that there is a
+    figure, never which (ADR-029)."""
+
+    return (
+        select(StockItem.id)
+        .where(
+            StockItem.id == stock_item_id,
+            StockItem.tenant_id == tenant_id,
+            StockItem.updated_at < changed_before,
+            StockItem.purchase_price.is_not(None),
+            or_(StockItem.supplier_is_vat_registered.is_not(True), vat_rate.is_not(None)),
         )
         .exists()
     )
@@ -246,4 +275,19 @@ def website_listing_revision_ahead(
             StockItemWebsiteListing.updated_at < changed_before,
         )
         .exists()
+    )
+
+
+def stock_item_vehicle_check(*, label: str, grace: dt.timedelta, missing: _Missing) -> StateCheck:
+    """KAN-1339 (rule 10): a stock item, in stock or gone, naming a vehicle-mdm record, last changed
+    more than `grace` ago, for which `missing(vehicle_id, tenant_id)`, the caller's condition over
+    its own tables, holds. The finding names the stock item."""
+
+    return StateCheck(
+        label=label,
+        source_model=StockItem,
+        source_row_id_column=StockItem.id,
+        where=lambda: StockItem.vehicle_id.is_not(None)
+        & (StockItem.updated_at < utcnow() - grace)
+        & missing(StockItem.vehicle_id, StockItem.tenant_id),
     )

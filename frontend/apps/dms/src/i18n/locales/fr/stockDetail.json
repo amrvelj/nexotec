@@ -329,7 +329,6 @@
     "marginLater": "La marge s'affiche dès que l'achat est comptabilisé.",
     "margin": "Marge {{amount}} ({{percent}} %)",
     "marginPending": "Prix de revient {{costBasis}}, la marge est en cours de calcul",
-    "costBasisOnly": "Prix de revient {{costBasis}}.",
     "loss": "En dessous du prix de revient : cette vente entraîne une perte de {{loss}}. L'enregistrement reste possible.",
     "compare": {
       "costBasis": "À titre de comparaison : prix de revient {{price}}.",

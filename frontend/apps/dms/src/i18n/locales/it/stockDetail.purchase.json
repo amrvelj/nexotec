@@ -42,7 +42,7 @@
   "storno": {
     "button": "Storna l'acquisto",
     "title": "Storna l'acquisto",
-    "body": "L'acquisto di {{stockNumber}} viene annullato: il prezzo di costo viene stornato nel registro veicolo, il veicolo torna nella pipeline con il suo VIN ed è di nuovo fatturabile solo dopo un nuovo acquisto. Una prenotazione rimane.",
+    "body": "L'acquisto di {{stockNumber}} viene annullato: il prezzo di acquisto viene stornato nel registro veicolo, il veicolo torna nella pipeline con il suo VIN ed è di nuovo fatturabile solo dopo un nuovo acquisto. Una prenotazione rimane.",
     "reasonLabel": "Motivo",
     "reasonRequired": "Indichi un motivo.",
     "submit": "Storna l'acquisto",

@@ -42,7 +42,7 @@
   "storno": {
     "button": "Annuler l'achat",
     "title": "Annuler l'achat",
-    "body": "L'achat de {{stockNumber}} est annulé : le prix de revient est contre-passé dans le livre de bord, le véhicule retourne dans le pipeline avec son VIN et n'est à nouveau facturable qu'après un nouvel achat. Une réservation est maintenue.",
+    "body": "L'achat de {{stockNumber}} est annulé : le prix d'achat est contre-passé dans le livre de bord, le véhicule retourne dans le pipeline avec son VIN et n'est à nouveau facturable qu'après un nouvel achat. Une réservation est maintenue.",
     "reasonLabel": "Motif",
     "reasonRequired": "Veuillez indiquer un motif.",
     "submit": "Annuler l'achat",

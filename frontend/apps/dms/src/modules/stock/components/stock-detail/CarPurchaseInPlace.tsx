@@ -156,7 +156,7 @@ interface CarPurchaseInPlaceProps {
  * the price is typed without VAT, so the field says so while «Lieferant ist
  * MWST-pflichtig» is ticked (the board's words since KAN-1265 PR 10); the label
  * follows the tick at once. The number is sent as typed:
- * it is the Einstandspreis and the margin's cost basis (ADR-254).
+ * it is the Einstandspreis; the cost basis counts it with its VAT (KAN-1327).
  *
  * KAN-920: the VIN and the price are checked here, with a message at the
  * field, as the server checks them (422): a VIN is 17 characters

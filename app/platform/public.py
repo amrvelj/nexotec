@@ -63,6 +63,7 @@ from app.platform.documents.services.message_types import (
 )
 from app.platform.documents.services.reconciliation_targets import document_link_reference_check
 from app.platform.documents.services.standard_text import RenderedStandardText, render_standard_text
+from app.platform.documents.services.standard_text_choices import StandardTextChoice, list_standard_text_choices
 from app.platform.documents.services.standard_text_placeholders import PLACEHOLDER_UNRESOLVED, Placeholder
 from app.platform.identity.models.connected_account import ConnectedAccountStatus
 from app.platform.identity.models.standard_text_delegation import StandardTextCategory
@@ -108,9 +109,14 @@ from app.platform.identity.services.user_reads import (
 )
 from app.platform.organisation.models.number_range import NumberRangeDocumentType
 from app.platform.organisation.schemas.dealership import DealerGroupRead
+from app.platform.organisation.services.ageing_alerts import get_ageing_alert_thresholds
 from app.platform.organisation.services.contact_group import ContactGroupCodes, contact_group_codes
 from app.platform.organisation.services.dealer_dealerships import is_platform_dealership
-from app.platform.organisation.services.dealership import get_dealership_default_correspondence_language
+from app.platform.organisation.services.dealership import (
+    dealer_group_ids_of,
+    dealership_ids_of_group,
+    get_dealership_default_correspondence_language,
+)
 from app.platform.organisation.services.dealership_facts import DEALERSHIP_UPDATED_EVENT
 from app.platform.organisation.services.entitlement_facts import MODULE_ENTITLEMENT_GRANTED_EVENT
 from app.platform.organisation.services.group_read_dealerships import DealershipRef, list_group_read_dealerships
@@ -136,7 +142,8 @@ from app.platform.organisation.services.labour_rate_settings import (
     labour_time_unit,
 )
 from app.platform.organisation.services.location import LocationLabel, get_location_labels
-from app.platform.organisation.services.number_range import allocate_number
+from app.platform.organisation.services.number_range import allocate_number, continue_sequence
+from app.platform.organisation.services.number_range_check import number_known_to_range_check
 from app.platform.organisation.services.organisation_refs import (
     DealershipSummary,
     LocationSummary,
@@ -153,6 +160,7 @@ from app.platform.organisation.services.reconciliation_targets import (
     dealership_group_of,
     dealership_outside_group,
     dealership_reference_check,
+    dealership_vat_rate_of,
     find_dealer_group_ids,
     find_dealership_group_ids,
     labour_rate_category_reference_check,
@@ -168,7 +176,10 @@ from app.platform.organisation.services.setting_declarations import (
 )
 from app.platform.organisation.services.setting_declarations import register_setting as _register_setting
 from app.platform.organisation.services.setting_store import SettingRead, read_setting
-from app.platform.reference.services.reference_data import get_active_reference_value_codes
+from app.platform.reference.services.reference_data import (
+    get_active_reference_value_codes,
+    get_reference_value_label,
+)
 
 # WP-6b: Addressee/ContentDefinition/.../render_document are the shared
 # document-render layer's public contract — every future module that
@@ -184,7 +195,8 @@ from app.platform.reference.services.reference_data import get_active_reference_
 # prints its wording through (language → Betrieb default → DE; location →
 # dealership → seed), with the closed Placeholder set it fills from the
 # caller's values; an unresolvable token is a 422 carrying
-# PLACEHOLDER_UNRESOLVED (A-RULE-4).
+# PLACEHOLDER_UNRESOLVED (A-RULE-4). KAN-1329: list_standard_text_choices is the
+# list a user picks one text of a slot from (plain StandardTextChoice values).
 # KAN-216 (D-A-40, FR-A-47): notify / NotificationEventCode /
 # NotificationSubject are the staff-notification catalogue's entry point.
 # notify(db, …) writes platform's own tables (the inbox row and its outbox
@@ -373,6 +385,7 @@ __all__ = [
     "SignatureBlock",
     "StandardTextAppliesTo",
     "StandardTextCategory",
+    "StandardTextChoice",
     "StandardTextSlot",
     "TextValue",
     "UnknownNotificationEvent",
@@ -384,13 +397,17 @@ __all__ = [
     "closed_days_until",
     "connected_account_states",
     "contact_group_codes",
+    "continue_sequence",
     "create_labour_rate_agreement",
+    "dealer_group_ids_of",
     "dealer_group_reference_check",
     "dealership_exists",
     "dealership_group_of",
+    "dealership_ids_of_group",
     "dealership_outside_group",
     "dealership_reference_check",
     "dealership_support_session_grid_schema",
+    "dealership_vat_rate_of",
     "delivery_of",
     "document_link_reference_check",
     "enable_group_read",
@@ -398,6 +415,7 @@ __all__ = [
     "find_dealership_group_ids",
     "get_active_reference_value_codes",
     "get_active_user_acting_in",
+    "get_ageing_alert_thresholds",
     "get_dealer_group_or_404",
     "get_dealership_cash_rounding",
     "get_dealership_default_correspondence_language",
@@ -409,6 +427,7 @@ __all__ = [
     "get_message_type",
     "get_offboarded_audit_attribution",
     "get_primary_location_id",
+    "get_reference_value_label",
     "get_user_display_labels",
     "is_platform_dealership",
     "issue_document_link",
@@ -423,6 +442,7 @@ __all__ = [
     "list_active_users_acting_in",
     "list_dealer_manager_emails",
     "list_group_read_dealerships",
+    "list_standard_text_choices",
     "list_user_dealer_group_ids",
     "list_user_dealership_ids",
     "location_channel_facts",
@@ -431,6 +451,7 @@ __all__ = [
     "lock_agreement_contact",
     "message_types",
     "notify",
+    "number_known_to_range_check",
     "oldest_agreement_contact_label_age_seconds",
     "on_demand_delivery",
     "platform_support_session_grid_schema",

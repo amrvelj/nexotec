@@ -55,9 +55,11 @@ from app.db import Base
 class SalesNumberSequence(Base):
     """Row-lock allocator, one row per (tenant_id, series) — mirrors
     app.inventory's per-tenant StockNumberSequence, with an added `series`
-    column. One series is left, "contract" -> C-000001: the "offer" series
-    went with KAN-540 (sales migration `976ea5f43dc0` deleted its rows), as
-    offers draw from the Betrieb's `offer` range in Platform (ADR-109).
+    column. The "offer" series went with KAN-540 (sales migration
+    `976ea5f43dc0` deleted its rows). The "contract" series numbers nothing any
+    more: contracts draw from the Betrieb's `sales_contract` range in Platform
+    (KAN-1335), and this row is only kept in step for an instance still running
+    the old code (ADR-443, `services/numbering.py`).
     """
 
     __tablename__ = "sales_number_sequence"

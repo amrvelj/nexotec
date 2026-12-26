@@ -7,9 +7,11 @@ from typing import Annotated, Literal
 
 from pydantic import Field, model_validator
 
+from app.core.i18n import SwissLanguage
 from app.core.permissions import MARGIN_FIGURE, SALES_FIGURE
 from app.core.schemas import CamelModel
 from app.core.validators import DecimalStr
+from app.platform.public import StandardTextSlot
 from app.sales.models.contract import ContractStatus, FinancingKind
 from app.sales.schemas.offer import LeasingFiguresUpdate, OfferContainerState
 
@@ -91,6 +93,10 @@ class ContractUpdate(LeasingFiguresUpdate):
     discount_value: DecimalStr | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     # KAN-200 (FR-A-37): the responsible seller, as on the offer.
     owner_user_id: uuid.UUID | None = None
+    # KAN-1329 (FR-S-15): the warranty and the payment line, by the code of the Betrieb's text
+    # (`GET /sales/contracts/{id}/terms` lists them); null is the Betrieb's default line.
+    warranty_text_code: str | None = Field(default=None, min_length=1, max_length=100)
+    payment_text_code: str | None = Field(default=None, min_length=1, max_length=100)
 
 
 class ContractRead(CamelModel):
@@ -147,6 +153,9 @@ class ContractRead(CamelModel):
     leasing_down_payment: Decimal | None = None
     leasing_term_months: int | None = None
     leasing_km_per_year: int | None = None
+    # KAN-1329: the seller's pick; null while the Betrieb's default line applies.
+    warranty_text_code: str | None = None
+    payment_text_code: str | None = None
     reservation_id: uuid.UUID | None
     signed_at: dt.datetime | None
     delivery_date: dt.date | None
@@ -172,7 +181,8 @@ class ContractRead(CamelModel):
 
 
 class ContractCancelRequest(CamelModel):
-    reason: str
+    # KAN-1330: as long as `cancelled_reason` holds.
+    reason: str = Field(max_length=500)
 
 
 class PlateMoveAnswer(CamelModel):
@@ -212,6 +222,38 @@ class ContractPage(CamelModel):
     next_cursor: str | None
     total: int
     total_is_estimate: bool
+
+
+class ContractTermChoiceRead(CamelModel):
+    """One text of the Betrieb's list, as it would print on this contract."""
+
+    code: str
+    # The name to pick it by, per language that has one.
+    titles: dict[SwissLanguage, str]
+    # In the contract's language; null when a placeholder in it has no value here.
+    text: str | None
+    is_default: bool
+    # Nexotec's sample, not yet the Betrieb's own wording («Vorlage — bitte prüfen»).
+    is_sample: bool
+
+
+class ContractTermRead(CamelModel):
+    """One of the contract's legal texts (KAN-1329, FR-S-15), in the order they print."""
+
+    slot: StandardTextSlot
+    # What prints now, or was signed; null when nothing prints or the text cannot print.
+    code: str | None
+    text: str | None
+    chosen_code: str | None
+    # The picked text is no longer in the Betrieb's list: printing and signing refuse until another is picked.
+    chosen_unavailable: bool
+    # Empty once the contract is no longer pending.
+    choices: list[ContractTermChoiceRead]
+
+
+class ContractTermsRead(CamelModel):
+    contract_id: uuid.UUID
+    terms: list[ContractTermRead]
 
 
 class ContractConfirmRequest(CamelModel):

@@ -353,7 +353,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   ]
 
   // KAN-1265 PR 9a-2 (ruling f): the order card's line on cost basis and margin, for a reader shown them.
-  const marginFiguresShown = useMarginFiguresShown(itemQuery.data ?? { purchaseDate: null, purchasePrice: null, costBasis: null })
+  const marginFiguresShown = useMarginFiguresShown(itemQuery.data ?? { purchaseDate: null, purchasePrice: null, costBasis: null, supplierIsVatRegistered: null })
 
   if (itemQuery.isLoading) return <Loader />
   if (itemQuery.isError || !itemQuery.data) {

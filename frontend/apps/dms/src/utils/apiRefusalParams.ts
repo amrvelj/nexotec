@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import i18n, { toSwissLocale, type SupportedLanguage } from '../i18n'
-import { checklistItemTitle } from './checklistItem'
+import { checklistItemTitle, settingLabel } from './checklistItem'
 import { formatCurrencyChf, formatDate, formatDateOnly } from './format'
 
 /**
@@ -34,21 +34,23 @@ export const REASON_PARAMS: Record<string, (details: Details, t: TFunction) => R
     total: chfText(d.total),
     missing: chfText(d.missing),
   }),
-  planning_setting_not_set: (d, t) => ({ setting: checklistItemTitle(t, String(d.setting ?? '')) }),
+  planning_setting_not_set: (d, t) => ({ setting: settingLabel(t, String(d.setting ?? '')) }),
   setting_value_not_a_divisor: (d) => ({ divides: String(d.divides ?? '—') }),
   // KAN-808: the two settings of a multiple, by their labels.
   setting_not_a_multiple_of_setting: (d, t) => ({
-    setting: checklistItemTitle(t, String(d.setting ?? '')),
-    multipleOf: checklistItemTitle(t, String(d.multipleOf ?? '')),
+    setting: settingLabel(t, String(d.setting ?? '')),
+    multipleOf: settingLabel(t, String(d.multipleOf ?? '')),
   }),
   setting_no_longer_divides_setting: (d, t) => ({
-    setting: checklistItemTitle(t, String(d.setting ?? '')),
-    multipleOf: checklistItemTitle(t, String(d.multipleOf ?? '')),
+    setting: settingLabel(t, String(d.setting ?? '')),
+    multipleOf: settingLabel(t, String(d.multipleOf ?? '')),
   }),
   // KAN-856: the date of the end a withdrawn agreed rate would leave ending nothing.
   labour_rate_agreement_end_follows: (d) => ({ date: isoDayText(d.endValidFrom) }),
   // KAN-214 (FR-A-26): the checklist item that blocks the action, by its name.
   setup_checklist_item_missing: (d, t) => ({ item: checklistItemTitle(t, String(d.item ?? '')) }),
+  // KAN-1328: the most a discount may be, in its own unit.
+  discount_exceeds_price: (d) => ({ maximum: d.discountType === 'percent' ? `${String(d.maximum ?? '—')} %` : chfText(d.maximum) }),
   credit_block: (d) => ({ reason: String(d.creditBlockReason ?? '—') }),
   // KAN-810: a blocked contact's reason, named on the refusal (Contacts FR-21).
   service_order_contact_blocked: (d) => ({ reason: String(d.blockedReason ?? '—') }),

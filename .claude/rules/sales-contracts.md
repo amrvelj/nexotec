@@ -7,7 +7,7 @@ paths:
   - "app/sales/services/priced_deal.py"
   - "app/sales/services/deal_projection.py"
   - "app/sales/services/pipeline_link.py"
-  - "app/sales/models/contract.py"
+  - "app/sales/models/contract*.py"
   - "app/sales/models/deal.py"
   - "app/sales/schemas/deal.py"
   - "app/sales/models/stock_item_purchase.py"
@@ -31,6 +31,8 @@ paths:
   - "tests/sales/test_kan555_*.py"
   - "tests/sales/test_kan943_contract_*.py"
   - "tests/sales/test_kan1176_*.py"
+  - "tests/sales/test_kan1375_contract_*.py"
+  - "tests/sales/test_kan1563_*.py"
   - "app/finance/**"
 ---
 <!-- Maintainer note. PRD-Sales v2; ADR-046, ADR-050, ADR-052, ADR-347, ADR-361. Split out of sales.md by
@@ -55,8 +57,8 @@ pending/frozen contract, do-not-contact) stays in sales.md, which loads beside t
   the invoicing path; `SalesContract.is_invoiceable` is **derived on read**.
   `inventory.stock_item.storno` deletes the replica row (locked first) unless Stock holds the car as
   bought again — re-read through `inventory.public.is_stock_item_purchased`, since delivery is
-  unordered; only that consumer reads asynchronously, `request_invoice` reads the replica alone
-  (ADR-052 addendum).
+  unordered; only that consumer reads asynchronously, `request_invoice` reads the replica alone for its gate
+  (ADR-052 addendum); the margin it fixes reads Stock (`sales-pricing.md`).
 - **ADR-050 — `sales_contract` superseded the legacy `transaction` table**, dropped (KAN-555,
   ADR-117). A legacy contract stays `CONFIRMED`; `request_invoice` and `cancel_contract`
   refuse it (`legacy_sale`: the old system invoiced it), so its offer never frees
@@ -67,13 +69,15 @@ pending/frozen contract, do-not-contact) stays in sales.md, which loads beside t
   From a car it is a pending contract with that car (Path A, in the creating transaction); its
   buyer is picked as an offer's is (`sales.md`).
 - **No contract is signed without a buyer** (`missing_contact`, before the vehicle and price
-  gates). A pending contract priced without inputs takes a PATCH carrying `contactId` alone or
-  `ownerUserId` alone, price untouched, and can still be confirmed or cancelled; any other field is
+  gates). A pending contract priced without inputs takes a PATCH carrying `contactId` alone,
+  `ownerUserId` alone or the legal-text picks alone (KAN-1329), price untouched, and can still be confirmed or cancelled; any other field is
   `contract_priced_without_inputs`.
 - **A contract cancelled before signing reopens to pending** (Anto, KAN-928 option 1; ADR-347;
   `contract_reopen.py`): offer locked first; refused when signed, its offer cancelled or
   contracted again, its buyer do-not-contact or merged. Every `sales.contract.*` fact carries
   `reopenCount` (`contract_events.py`); the deal row's `contract_signed_at` disables it early.
+- **What is agreed after signing** lives in rows beside the contract with their own version and `If-Match`
+  (ADR-408 (1); the handover appointment `sales_contract_handover`, KAN-1375, ADR-414): they never move the contract's version.
 - **Signing is today** (KAN-1563, Anto, A): `signed_at` is the server's stamp, no field sets it. The
   confirm body's optional `deliveryDate` fills the handover row in the signing's own transaction
   (`contract_handover.write_handover`); the Kaufvertrag prints that day and a blank «Ort, Datum» line

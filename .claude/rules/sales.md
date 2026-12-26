@@ -59,9 +59,7 @@ and the discount cap: `sales-pricing.md`. **There is no `vatTreatment`.**
 The contract's own lifecycle is `sales-contracts.md`; what binds offer code too:
 - **A pending contract is editable, a confirmed one frozen** (ADR-083): its edits run the offer's
   own code (`PricedDeal`, `deal_editing` — the one vehicle-and-price edit), it holds the offer's
-  pricing inputs and line items, and a non-pending one refuses every write. What is agreed after
-  signing lives in rows beside it with their own version and `If-Match` (ADR-408 (1); the handover
-  appointment `sales_contract_handover`, KAN-1375, ADR-414): they never move the contract's version. **Never give the
+  pricing inputs and line items, and a non-pending one refuses every write. **Never give the
   contract a second copy of a pricing rule.**
 - **Every offer and contract route that changes the row loads it `for_update`**: the second of two
   saves is a stale-version 409 (If-Match alone would let an edit land after signing). A trade-in save is one transaction holding that lock to its commit
@@ -84,13 +82,13 @@ Rendering, wording and sending: `sales-documents.md`.
   re-frozen on a new configuration version while editable; it travels to the contract and onto the
   pipeline item. **A copied offer gets a configuration of its own** (FR-C-11, copied on its own
   session and discarded if the offer write fails); the trade-in keeps the one its valuation was
-  judged on and has no vehicle-mdm record. The offer document itemises factory-option lines, the
-  contract's does not; a stock car's lines carry four texts
+  judged on and has no vehicle-mdm record. The offer document prices factory-option lines, the
+  contract's only names them; a stock car's lines carry four texts
   (`test_kan665_stock_options_four_languages.py`).
 
 ## Visibility and numbers
 - **ADR-049** — full commercial visibility in the dealership, the technician aside (KAN-869), unless the Betrieb sets a role to read Verkauf «ohne Preise» (ADR-348, ADR-370: the trade-in purchase price null; margin and cost basis only with Bestand «ohne Preise» too — the looser setting decides; the customer's prices and the discount stay), or closes it (403, writes too; `require_module_read(ReadModule.SALES)`, every Sales router; `platform-read-access.md`); **ADR-029** at the group boundary.
 - Offer and contract numbers are working business keys; the gapless legal number is the
-  invoice's (ADR-032, `finance.md`). The contract's: Sales' own counter, in the caller's transaction. **The offer's comes from the Betrieb's `offer` range** (ADR-109,
-  `platform.public.allocate_number`, inside the offer's transaction) alone: Sales' old `offer`
-  counter is retired (KAN-540, ADR-159), so a yearly offer reset restarts at its start value.
+  invoice's (ADR-032, `finance.md`). **Both come from the Betrieb's ranges** (ADR-109,
+  `platform.public.allocate_number`, inside the document's transaction). Sales' old `offer` counter is
+  retired (ADR-159); the `contract` one is kept in step for old code only (ADR-443, `platform-documents.md`).

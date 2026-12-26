@@ -6,9 +6,12 @@ Aftersales service function, `enter_vin`, in two halves (ADR-047, rule 12):
 
 1. **Vehicle's half**, on Vehicle's own sessions: `vehicle.public.assign_vin_to_record_configuration`
    normalises the VIN (a pre-1981 car's chassis number too, Anto 2026-12-03), finds or creates the
-   car's record and links the configuration to it. It is idempotent: a retry writes nothing and
+   car's record, links the configuration to it and records the car's plate in the group's register
+   (KAN-942). It is idempotent: a retry writes nothing and
    answers the same record, so no compensation is needed — a second half that failed is simply
-   run again.
+   run again. The plate it moved stays moved, on purpose (ADR-441): the desk said which car
+   carries it, and that holds whatever became of the order. Entered again, the VIN finds the plate
+   on its record and asks nothing.
 2. **Aftersales' half**, one transaction: the order, and the other orders of this Betrieb naming
    that configuration and no record **that the desk confirmed** (Anto, 2026-12-03: «the desk sees
    and confirms»; `also_order_ids`, None = all), take the record (`vehicle_id`; the configuration
@@ -54,6 +57,7 @@ from app.aftersales.models.service_order import ServiceOrder, ServiceOrderState
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceStay
 from app.aftersales.services import no_shows, stays
 from app.aftersales.services import service_order as orders
+from app.aftersales.services.car_names import CarName, RecordedCar, names_of_recorded_cars
 from app.core.base import utcnow
 from app.core.concurrency import check_version
 from app.core.errors import ConflictError
@@ -61,6 +65,7 @@ from app.core.outbox import OutboxEvent, publish
 from app.core.own_session import own_session
 from app.core.validators import normalise_vin
 from app.vehicle.public import (
+    PlateAnswer,
     assign_vin_to_record_configuration,
     copy_configuration_for_host,
     discard_configuration_copy,
@@ -134,15 +139,19 @@ def enter_vin(
     db: Session,
     *,
     tenant_id: uuid.UUID,
+    group_id: uuid.UUID,
     order_id: uuid.UUID,
     expected_version: int,
     vin: str,
     actor_id: uuid.UUID,
     also_order_ids: Collection[uuid.UUID] | None = None,
     shown_order_ids: Collection[uuid.UUID] | None = None,
+    plate_answer: PlateAnswer | None = None,
 ) -> ServiceOrder:
     """Criterion 3: the order's car gets its VIN, finds or creates its record, and the orders and
-    stays of that car (this Betrieb) the desk confirmed point to it from now on. Commits."""
+    stays of that car (this Betrieb) the desk confirmed point to it from now on. Its plate enters
+    the group's register with the record (KAN-942): 409 `plate_current_on_other_vehicle` before
+    anything is written, until `plate_answer` settles it. Commits."""
 
     order = orders.get_order_or_404(db, tenant_id=tenant_id, order_id=order_id)
     configuration_id = _refuse(order)
@@ -179,7 +188,13 @@ def enter_vin(
     try:
         # 1. Vehicle's half: the record, found or created; the configuration linked to it.
         assigned = assign_vin_to_record_configuration(
-            db, tenant_id=tenant_id, configuration_id=copy_id or configuration_id, vin=vin, actor_id=actor_id
+            db,
+            tenant_id=tenant_id,
+            group_id=group_id,
+            configuration_id=copy_id or configuration_id,
+            vin=vin,
+            actor_id=actor_id,
+            plate_answer=plate_answer,
         )
         # 2. Aftersales' half, flushed, not yet committed.
         order = _follow(
@@ -311,8 +326,9 @@ def _follow(
     moving = [row for row in before_vin if row.id == order.id or row.id in follows]
     moving_ids = {row.id for row in moving}
 
-    summary = get_vehicle_summaries(db, [vehicle_id]).get(vehicle_id)
-    label = orders.vehicle_label(summary) if summary is not None else None
+    # KAN-942: named by its plate, which Vehicle's half has just put into the register.
+    car = RecordedCar(tenant_id=tenant_id, vehicle_id=vehicle_id, configuration_id=target_id)
+    name = names_of_recorded_cars(db, [car]).get(car)
     now = utcnow()
 
     left = _rekey_stays(
@@ -321,7 +337,7 @@ def _follow(
         configuration_id=configuration_id,
         target_id=target_id,
         vehicle_id=vehicle_id,
-        label=label,
+        name=name,
         moving_ids=moving_ids,
         apart_ids=apart,
     )
@@ -330,8 +346,8 @@ def _follow(
         left_car_id = orders.planner_car_id(row)
         row.vehicle_id = vehicle_id
         row.vehicle_configuration_id = target_id
-        if label is not None:
-            row.vehicle_label, row.vehicle_label_refreshed_at = label, now
+        if name is not None:
+            row.vehicle_label, row.vehicle_vin, row.vehicle_label_refreshed_at = name.label, name.vin, now
         db.flush()
         joined = _hold_in_running_stay(db, row, vehicle_id=vehicle_id, actor_id=actor_id)
         # The history names the other order as data (`vinEnteredOn`), phrased by the screen in its language.
@@ -415,7 +431,7 @@ def _rekey_stays(
     configuration_id: uuid.UUID,
     target_id: uuid.UUID,
     vehicle_id: uuid.UUID,
-    label: str | None,
+    name: CarName | None,
     moving_ids: set[uuid.UUID],
     apart_ids: set[uuid.UUID],
 ) -> dict[uuid.UUID, uuid.UUID]:
@@ -456,8 +472,8 @@ def _rekey_stays(
         if not joins:
             stay.vehicle_id = vehicle_id
             stay.vehicle_configuration_id = target_id
-            if label is not None:
-                stay.vehicle_label, stay.vehicle_label_refreshed_at = label, now
+            if name is not None:
+                stay.vehicle_label, stay.vehicle_label_refreshed_at = name.label, now
             db.flush()
         # Its readings reach the record either way (the row that joins is never re-keyed: one running
         # stay per car and Betrieb, the partial unique index, holds throughout).
@@ -498,12 +514,14 @@ def enter_vin_on_arrival(
     db: Session,
     *,
     tenant_id: uuid.UUID,
+    group_id: uuid.UUID,
     order_id: uuid.UUID,
     expected_version: int,
     vin: str,
     actor_id: uuid.UUID,
     also_order_ids: Collection[uuid.UUID] | None,
     shown_order_ids: Collection[uuid.UUID] | None = None,
+    plate_answer: PlateAnswer | None = None,
 ) -> int | None:
     """«Fahrzeug ist da» with the VIN that came with the car (finding: the two halves are two
     commits). Before anything is written, in the order «VIN eintragen» refuses (frozen, If-Match):
@@ -547,12 +565,14 @@ def enter_vin_on_arrival(
     entered = enter_vin(
         db,
         tenant_id=tenant_id,
+        group_id=group_id,
         order_id=order_id,
         expected_version=expected_version,
         vin=vin,
         actor_id=actor_id,
         also_order_ids=also_order_ids,
         shown_order_ids=shown_order_ids,
+        plate_answer=plate_answer,
     )
     # Only a race joins a stay here now (the record received through another order between the read
     # above and the workshop's half): the order is then held by that stay, and no arrival is recorded.

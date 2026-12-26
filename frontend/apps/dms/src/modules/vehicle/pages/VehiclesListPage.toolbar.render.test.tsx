@@ -10,7 +10,7 @@ import type { VehicleListItem } from '../../../api/types'
 import { VehiclesListPage } from './VehiclesListPage'
 
 // KAN-1207 (UIR-04, ADR-377): the vehicle register on the toolbar line — one standard tab «Alle» counting
-// the whole register by a one-row read (no search, no filter, no sort), the user's own views after it, every
+// the whole list by a one-row read (no search, no filter, no sort), the user's own views after it, every
 // schema field filtering from «Filter» and its heading.
 
 vi.mock('@tanstack/react-virtual', () => ({
@@ -60,7 +60,7 @@ const countReads = (backend: FakeBackend) => backend.callsTo(SEARCH, 'GET').filt
 afterEach(() => window.localStorage.clear())
 
 describe('the vehicle register on the toolbar line (KAN-1207)', () => {
-  it('one standard tab «Alle» counting the whole register, current while no filter is set; the old controls are gone', async () => {
+  it('one standard tab «Alle» counting the whole list, current while no filter is set; the old controls are gone', async () => {
     const backend = serve()
     renderWithProviders(<VehiclesListPage />, { route: '/vehicles?q=Golf&sort=vin:asc' })
     await screen.findByText('F-000001')

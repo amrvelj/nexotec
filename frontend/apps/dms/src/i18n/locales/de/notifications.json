@@ -23,7 +23,7 @@
     },
     "administration": {
       "name": "Verwaltung",
-      "description": "Hinweise zum Betrieb für Manager, etwa ablaufende Zugangsdaten."
+      "description": "Hinweise zum Betrieb für Manager, etwa ablaufende Zugangsdaten oder Fahrzeuge, die lange an Lager stehen."
     },
     "assignment": {
       "name": "Zuweisungen",
@@ -129,6 +129,10 @@
     "businessProfileInterrupted": {
       "title": "Google Business Profile: Verbindung von Nexotec unterbrochen",
       "body": "Die Verbindung von Nexotec zu Google Business Profile ist unterbrochen – wir kümmern uns darum. Für Sie gibt es nichts zu tun."
+    },
+    "stockAgeing": {
+      "title": "Ein Fahrzeug steht lange an Lager",
+      "body": "{{vehicle}} (Lagernummer {{stockNumber}}) steht seit {{days, number}} Tagen an Lager und hat damit die Schwelle von {{threshold, number}} Tagen erreicht. Prüfen Sie, ob der Preis noch stimmt."
     },
     "workshopJobStopped": {
       "title": "Eine Gruppe wurde gestoppt",

@@ -23,6 +23,9 @@ const REASON_KEYS: Record<string, string> = {
   confirmation_required: 'apiRefusal.reasons.confirmation_required',
   contract_not_pending: 'apiRefusal.reasons.contract_not_pending',
   contract_not_signed: 'apiRefusal.reasons.contract_not_signed',
+  contract_text_missing: 'apiRefusal.reasons.contract_text_missing',
+  contract_text_unavailable: 'apiRefusal.reasons.contract_text_unavailable',
+  contract_text_unknown: 'apiRefusal.reasons.contract_text_unknown',
   contract_priced_without_inputs: 'apiRefusal.reasons.contract_priced_without_inputs',
   creditor_prefix_needs_scor: 'apiRefusal.reasons.creditor_prefix_needs_scor',
   credit_block: 'apiRefusal.reasons.credit_block',
@@ -262,6 +265,7 @@ const REASON_KEYS: Record<string, string> = {
       'support_target_self',
       'contact_do_not_contact',
       'contact_tag_exists',
+      'discount_exceeds_price',
       'discount_suppressed_on_used_vehicle',
       'duplicate_connection',
       'email_already_on_contact',
@@ -354,6 +358,9 @@ const REASON_KEYS: Record<string, string> = {
       // KAN-253 — «Verwendung aufheben».
       'valuation_not_used',
       'vehicle_label_follows_configuration',
+      // KAN-1310 — nor another colour or body than its configuration's.
+      'exterior_colour_follows_configuration',
+      'body_style_follows_configuration',
       // KAN-1292 — a stock car's name is never blank.
       'vehicle_label_blank',
       'vehicle_left_stock',
@@ -517,6 +524,8 @@ const REASON_KEYS: Record<string, string> = {
       'vin_change_needs_vin_correction',
       // KAN-552 — the valuation's provider quote, and a valuation built on one.
       'not_entitled',
+      // KAN-933 — the provider's own 403 on the quote, apart from a licence row that sent nothing.
+      'provider_refused',
       'provider_unavailable',
       'provider_cannot_value',
       'provider_quote_required',

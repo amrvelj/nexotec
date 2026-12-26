@@ -15,7 +15,7 @@
     "reserved": "Réservé"
   },
   "ledgerCategory": {
-    "einstandspreis": "Prix de revient",
+    "einstandspreis": "Prix d'achat",
     "landed_cost": "Coûts d'acheminement",
     "aufbereitung": "Préparation",
     "reparatur": "Réparation",

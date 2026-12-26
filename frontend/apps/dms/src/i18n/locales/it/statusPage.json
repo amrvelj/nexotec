@@ -32,7 +32,8 @@
   "until": "fino al {{date}}",
   "items": {
     "numberRange": {
-      "ok": "{{documentType}}: {{percent, number}} % utilizzato",
+      "allHealthy": "Tutte le serie di numeri hanno abbastanza numeri liberi.",
+      "othersHealthy": "Tutte le altre serie di numeri hanno abbastanza numeri liberi.",
       "nearlyExhausted": "{{documentType}}: {{percent, number}} % utilizzato – la serie sarà presto piena. Ampli lo schema.",
       "exhausted": "{{documentType}}: piena – non si può più assegnare alcun numero. Ampli lo schema."
     },

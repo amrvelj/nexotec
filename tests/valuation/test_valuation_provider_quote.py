@@ -3,8 +3,9 @@ demo provider (the real adapter's operations are pinned over the fake
 transport in `test_identapi_valuation_adapter.py`).
 
 Exit criterion 2: granted → value stored and marked; not granted → 409
-`not_entitled` (and the strict capability the dialog reads says no); outage →
-422 `provider_unavailable`; a manual override keeps both figures; a
+`not_entitled`, nothing sent (and the strict capability the dialog reads says
+no); the provider's own 403 → 409 `provider_refused` (KAN-933); outage → 422
+`provider_unavailable`; a manual override keeps both figures; a
 configuration without a FzKey cannot ask (422 `no_catalogue_variant`).
 Exit criterion 3: opening a valuation makes no call.
 Anto, 2026-11-09: the quote is fetched and stored before the valuation is
@@ -257,7 +258,7 @@ def test_with_the_bewertung_option_the_capability_says_yes(client, db_session):
     assert capability.json() == {"capabilityCode": "valuation", "granted": True}
 
 
-def test_a_refusal_at_call_time_is_not_entitled_and_an_outage_is_unavailable(client, db_session, monkeypatch):
+def test_a_refusal_at_call_time_is_provider_refused_and_an_outage_is_unavailable(client, db_session, monkeypatch):
     tenant_id = _connected(db_session)
     configuration_id = _provider_configuration(db_session, tenant_id)
 
@@ -266,7 +267,7 @@ def test_a_refusal_at_call_time_is_not_entitled_and_an_outage_is_unavailable(cli
 
     monkeypatch.setattr(MockAutoIDatAdapter, "fetch_vehicle_valuation", refused)
     response = _quote(client, tenant_id, configuration_id)
-    assert response.status_code == 409 and response.json()["error"]["details"] == {"reason": "not_entitled"}
+    assert response.status_code == 409 and response.json()["error"]["details"] == {"reason": "provider_refused"}
 
     def slow(self, **_):
         raise ProviderTimeoutError("vehiclevaluation: timed out")

@@ -329,7 +329,6 @@
     "marginLater": "Il margine appare non appena l'acquisto è registrato.",
     "margin": "Margine {{amount}} ({{percent}} %)",
     "marginPending": "Prezzo di costo {{costBasis}}, il margine è in fase di calcolo",
-    "costBasisOnly": "Prezzo di costo {{costBasis}}.",
     "loss": "Sotto il prezzo di costo: questa vendita comporta una perdita di {{loss}}. È comunque possibile salvare.",
     "compare": {
       "costBasis": "Per confronto: prezzo di costo {{price}}.",

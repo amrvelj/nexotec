@@ -5,7 +5,11 @@
 - `vehicle.vehicle_mdm.merged` → `aftersales.vehicle_merged`: the orders
   naming the merged record move to the record the car lives on now.
 
-Both in Aftersales' own transaction (ADR-047), idempotent by eventId through
+- `vehicle.vehicle_plate.recorded` / `.ended` → `aftersales.car_names_on_plate_*`
+  (KAN-942): the orders and stays naming the car take the name its plate
+  now gives it; the nightly `aftersales.order_labels` stays the backstop.
+
+All in Aftersales' own transaction (ADR-047), idempotent by eventId through
 the consumer harness, and a redelivery finds nothing left to move
 (`services/order_references.py`).
 
@@ -29,11 +33,17 @@ from app.planning.public import (
     BOOKING_MOVED_EVENT,
     BOOKING_RELEASED_EVENT,
 )
+from app.vehicle.public import PLATE_ENDED_EVENT, PLATE_RECORDED_EVENT
 
 logger = logging.getLogger(__name__)
 
 CONTACT_MERGED_CONSUMER = "aftersales.contact_merged"
 VEHICLE_MERGED_CONSUMER = "aftersales.vehicle_merged"
+# KAN-942: the register's fact → the consumer that renames the car on its orders and stays.
+PLATE_CONSUMERS = {
+    PLATE_RECORDED_EVENT: "aftersales.car_names_on_plate_recorded",
+    PLATE_ENDED_EVENT: "aftersales.car_names_on_plate_ended",
+}
 # KAN-812: planning's fact → the consumer that projects it onto the order.
 BOOKING_PROJECTION_CONSUMERS = {
     BOOKING_BOOKED_EVENT: "aftersales.order_bookings_on_booked",
@@ -51,6 +61,11 @@ def handle_contact_merged_message(db: Session, message: OutboxMessage) -> None:
 def handle_vehicle_merged_message(db: Session, message: OutboxMessage) -> None:
     moved = order_references.handle_vehicle_merged(db, message)
     logger.info("%s: %d workshop order(s) moved", VEHICLE_MERGED_CONSUMER, len(moved))
+
+
+def handle_plate_fact_message(db: Session, message: OutboxMessage) -> None:
+    renamed = order_references.rename_cars_on_plate_fact(db, message)
+    logger.info("%s: %d workshop row(s) renamed", message.event_type, renamed)
 
 
 def handle_booking_fact_message(db: Session, message: OutboxMessage) -> None:

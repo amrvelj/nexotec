@@ -30,7 +30,7 @@ export const technicianSession = {
 export function card(overrides: Partial<WorkshopJobCardRead> = {}): WorkshopJobCardRead {
   return {
     jobId: JOB_A, jobName: 'Klimaservice', jobAdditionNumber: null, serviceOrderId: ORDER_A, orderNumber: 'SA-2026-00019', orderState: 'accepted',
-    vehicleId: 'car-a', vehicleLabel: 'Skoda Kodiaq · TMBJJ7NS0K8000001', plate: 'VD 498605', carHere: true,
+    vehicleId: 'car-a', vehicleLabel: 'VD 498605 · Skoda Kodiaq', plate: 'VD 498605', carHere: true,
     answerState: 'accepted', stopped: false,
     planned: [{ startsAt: at('07:30'), endsAt: at('09:30'), workplaceLabel: 'Bühne 2' }],
     myClockRunningSince: null, labourOpen: 1, labourDone: 0,
@@ -60,7 +60,7 @@ export function position(overrides: Partial<WorkshopPositionRead> = {}): Worksho
 export function job(overrides: Partial<WorkshopJobRead> = {}): WorkshopJobRead {
   return {
     serviceOrderId: ORDER_A, orderNumber: 'SA-2026-00019', orderVersion: 7, orderState: 'accepted',
-    vehicleId: 'car-a', vehicleLabel: 'Skoda Kodiaq · TMBJJ7NS0K8000001', plate: 'VD 498605', carHere: true,
+    vehicleId: 'car-a', vehicleLabel: 'VD 498605 · Skoda Kodiaq', vehicleVin: 'TMBJJ7NS0K8000001', plate: 'VD 498605', carHere: true,
     jobId: JOB_A, jobName: 'Klimaservice', jobAdditionNumber: null, answerState: 'accepted', stopped: false,
     positions: [position(), position({ id: 'pos-text', kind: 'text', text: 'Pfeifen beim Bremsen vorne links', time: null })],
     myClocks: [], myRunningClock: null, failedCheck: null,

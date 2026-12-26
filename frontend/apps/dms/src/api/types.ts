@@ -533,6 +533,9 @@ export type SalesContractRead = Omit<Schemas['ContractRead'], 'vehicleSource' | 
 export type SalesContractPage = Omit<Schemas['ContractPage'], 'items'> & { items: SalesContractRead[] }
 // KAN-1375 (HO-01): a signed contract's agreed handover, its own version (ADR-408 (1)).
 export type SalesContractHandoverRead = Schemas['ContractHandoverRead']
+// KAN-1329 — the Kaufvertrag's legal texts: the lists while pending, the signed words after.
+export type SalesContractTermsRead = Schemas['ContractTermsRead']
+export type SalesContractTermRead = Schemas['ContractTermRead']
 
 // KAN-67 (ADR-083) — an offer draft and a pending contract are edited by
 // the same containers (modules/sales/components/deal-workspace/); either read model
@@ -647,6 +650,7 @@ export type ServiceOrderRead = Schemas['ServiceOrderRead']
 export type ServiceOrderPage = Schemas['ServiceOrderPage']
 export type ServiceOrderCreate = Schemas['ServiceOrderCreate']
 export type CarInHouseRead = Schemas['CarInHouseRead']
+export type KnownCarRead = Schemas['KnownCarRead']
 export type CarBeforeVinOptionsRead = Schemas['CarBeforeVinOptionsRead']
 export type ServiceOrderPartiesUpdate = Schemas['ServiceOrderPartiesUpdate']
 export type ServiceOrderCancel = Schemas['ServiceOrderCancel']

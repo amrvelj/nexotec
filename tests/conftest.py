@@ -646,6 +646,24 @@ def client(engine) -> Iterator[TestClient]:
 
 
 @pytest.fixture()
+def contract_fixed_texts(engine) -> None:
+    """KAN-1329: the two texts always on a Kaufvertrag (reservation of ownership, general terms),
+    as the platform migration installs them in every deployed database. Without them no contract
+    prints or is signed (409 `contract_text_missing`), so a test that does either needs them: the
+    conftest of `sales`, `inventory`, `valuation` and `cross_context` asks for them for all of
+    its tests, a test elsewhere by name. The other seeds stay `standard_text_seeds`'."""
+
+    from sqlalchemy import insert
+
+    from app.platform.documents.models.standard_text import StandardText, StandardTextSlot
+    from app.platform.documents.services.standard_text import seed_rows
+
+    fixed = (StandardTextSlot.TITLE_RETENTION, StandardTextSlot.GENERAL_TERMS)
+    with engine.begin() as conn:
+        conn.execute(insert(StandardText.__table__), [row for row in seed_rows() if row["slot"] in fixed])
+
+
+@pytest.fixture()
 def standard_text_seeds(engine) -> int:
     """KAN-208: the seeded standard-text library, installed as the migration
     installs it — every test starts with empty tables, so a test that needs

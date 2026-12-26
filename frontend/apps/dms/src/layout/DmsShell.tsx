@@ -66,7 +66,9 @@ import { api, ApiError } from '../api/client'
 import { contactName } from '../shared/displayNames'
 import type {
   ContactPage,
+  PartsArticlePage,
   SalesDealPage,
+  ServiceOrderPage,
   StatusState,
   StockItemPage,
   ValuationPage,
@@ -285,13 +287,16 @@ function useStatusIndicator(
 }
 
 const GLOBAL_SEARCH_LIMIT_PER_ENTITY = 5
+/** What the articles' search can answer: at most 200 characters (its own limit), and more than
+ * the dots and dashes it ignores — those alone would list every article. */
+const asksForAnArticle = (query: string) => query.length <= 200 && /[\p{L}\p{N}]/u.test(query)
 
 /** The answer of one source, or nothing when the session may not read it. */
 async function readable<T>(read: () => Promise<T>): Promise<T | null> {
   try {
     return await read()
   } catch (err) {
-    // For stock, offers and contracts, and valuations: a role whose matrix row
+    // For every kind but contacts and vehicles: a role whose matrix row
     // refuses the list (403, e.g. the technician — KAN-869) or a module the
     // Betrieb is not licensed for (404, D-A-04) simply has no group:
     // presentation only, the API stays the boundary. Anything else is a
@@ -307,31 +312,53 @@ async function readable<T>(read: () => Promise<T>): Promise<T | null> {
  * parallel: one hop each, no endpoint that joins contexts, so rule 11 holds
  * and every source applies its own tenant scope and matrix row. Contacts and
  * vehicles always; stock cars, offers and contracts, and valuations when the
- * Betrieb is licensed for `sales` (navEntitlements' rule). Stock's search
- * finds a car by its Stammnummer and Kontrollschild too (Vehicle names the
- * car, `vehicle.public.search_targets`).
+ * Betrieb is licensed for `sales`, workshop orders and articles when it is for
+ * `aftersales` (navEntitlements' rule). Stock's search finds a car by its
+ * Stammnummer and Kontrollschild too (Vehicle names the car,
+ * `vehicle.public.search_targets`).
+ *
+ * KAN-1332 (ADR-445): `draftByNumber` lets a draft offer be found by its
+ * whole number, though the Sales list never shows one. An article's number is
+ * free text, so many articles can hold what was typed: the one whose number it
+ * is comes from a read of its own and stands first.
  */
 function buildGlobalSearch(
   t: (key: string) => string,
   navigate: (path: string) => void,
   entitlements: readonly string[],
+  dealershipId: string | undefined,
 ): GlobalSearchProps {
   const withSales = entitlements.includes('sales')
+  const withAftersales = entitlements.includes('aftersales')
   return {
     placeholder: t('shell.globalSearch.placeholder'),
     recentsLabel: t('shell.globalSearch.recents'),
     noResultsLabel: t('shell.globalSearch.noResults'),
     errorLabel: t('shell.globalSearch.error'),
-    onSearch: async (query) => {
+    onSearch: async (typed) => {
+      // A number pasted with a space around it is still that number.
+      const query = typed.trim()
+      if (query === '') return []
       const q = encodeURIComponent(query)
       const limit = GLOBAL_SEARCH_LIMIT_PER_ENTITY
-      const [contacts, vehicles, stock, deals, valuations] = await Promise.all([
+      const articles =
+        withAftersales && dealershipId && asksForAnArticle(query)
+          ? `/dealerships/${dealershipId}/parts/articles`
+          : null
+      const [contacts, vehicles, stock, deals, valuations, orders, articleOfThatNumber, articlesFound] = await Promise.all([
         // Contacts and vehicles are every role's and every Betrieb's: any refusal there is a failed search.
         api.get<ContactPage>(`/contacts?q=${q}&limit=${limit}`),
         api.get<VehicleSearchResult>(`/vehicle-mdm/search?q=${q}`),
         withSales ? readable(() => api.get<StockItemPage>(`/inventory/stock-items?q=${q}&limit=${limit}`)) : null,
-        withSales ? readable(() => api.get<SalesDealPage>(`/sales/deals?q=${q}&limit=${limit}`)) : null,
+        withSales ? readable(() => api.get<SalesDealPage>(`/sales/deals?q=${q}&draftByNumber=true&limit=${limit}`)) : null,
         withSales ? readable(() => api.get<ValuationPage>(`/valuations?q=${q}&limit=${limit}`)) : null,
+        withAftersales ? readable(() => api.get<ServiceOrderPage>(`/service-orders?q=${q}&limit=${limit}`)) : null,
+        articles
+          ? readable(() =>
+              api.get<PartsArticlePage>(`${articles}?filter=${encodeURIComponent(`number:equals:${query}`)}&limit=1`),
+            )
+          : null,
+        articles ? readable(() => api.get<PartsArticlePage>(`${articles}?q=${q}&limit=${limit}`)) : null,
       ])
       const contactGroup: GlobalSearchGroup = {
         key: 'contacts',
@@ -373,7 +400,15 @@ function buildGlobalSearch(
             identifier: d.number,
             label: d.contactLabel ?? d.vehicleLabel ?? d.number,
             // The shell reaches no module (module-boundaries.test.ts): the entity type's label by its key.
-            sublabel: [t(`salesEnums.entityType.${d.entityType}`), d.contactLabel ? d.vehicleLabel : null]
+            sublabel: [
+              t(`salesEnums.entityType.${d.entityType}`),
+              // Why a contract answers an offer's number: it was made from that offer.
+              d.entityType === 'contract' && d.offerNumber?.toLowerCase().includes(query.toLowerCase())
+                ? `${t('salesEnums.entityType.offer')} ${d.offerNumber}`
+                : null,
+              d.status === 'draft' ? t('salesEnums.dealStatus.draft') : null,
+              d.contactLabel ? d.vehicleLabel : null,
+            ]
               .filter(Boolean)
               .join(' · '),
             href: d.entityType === 'contract' ? `/sales/contracts/${d.contractId ?? d.id}` : `/sales/offers/${d.offerId ?? d.id}`,
@@ -390,6 +425,34 @@ function buildGlobalSearch(
             label: [v.vehicleMake, v.vehicleModel].filter(Boolean).join(' ') || v.vehicleVin || v.valuationNumber,
             sublabel: v.contactLabel ?? undefined,
             href: `/valuations/${v.id}`,
+          })),
+        })
+      }
+      if (orders) {
+        groups.push({
+          key: 'serviceOrders',
+          label: t('shell.globalSearch.serviceOrders'),
+          items: orders.items.map((o) => ({
+            id: o.id,
+            identifier: o.orderNumber,
+            label: o.contact.label,
+            sublabel: o.vehicleLabel || undefined,
+            href: `/aftersales/orders/${o.id}`,
+          })),
+        })
+      }
+      if (articlesFound) {
+        const exact = articleOfThatNumber?.items ?? []
+        const others = articlesFound.items.filter((a) => !exact.some((e) => e.id === a.id))
+        groups.push({
+          key: 'parts',
+          label: t('shell.nav.parts'),
+          items: [...exact, ...others].slice(0, limit).map((a) => ({
+            id: a.id,
+            identifier: a.number,
+            label: a.name,
+            sublabel: [a.manufacturer, a.manufacturerNumber].filter(Boolean).join(' · ') || undefined,
+            href: `/parts/articles/${a.id}`,
           })),
         })
       }
@@ -698,7 +761,7 @@ function DmsShellInner({ children }: { children: ReactNode }) {
       // KAN-104 item 1 (FR-UI-07): the dashboard is the breadcrumb's root,
       // a link on every other screen.
       topbar={{
-        search: buildGlobalSearch(t, navigate, entitlements),
+        search: buildGlobalSearch(t, navigate, entitlements, activeDealership?.id),
         // KAN-1259 (ADR-380 (1)): «+ Neu», grouped choices from any screen.
         actions: <NewMenu entitlements={entitlements} />,
         breadcrumbRoot: { label: t('shell.nav.dashboard'), href: '/', icon: <LayoutDashboard size={14} /> },

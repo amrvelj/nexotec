@@ -1,12 +1,12 @@
-"""KAN-1261 — the purchase price is the margin's cost basis exactly as typed (Stock books it, Sales
-works out the margin's cost basis from Stock's figures: a flow across two contexts).
+"""KAN-1261 — the purchase price is stored exactly as typed; KAN-1327 — the margin's cost basis, as
+Sales reads it from Stock, counts it with its VAT.
 
 ADR-380 (3) (Anto, 2026-12-10): from a supplier who charges VAT, the price is typed
-without VAT, so the Einstandspreis — the Wagenbuch's `einstandspreis` line and the
-margin's cost basis (ADR-254: Einstandspreis + `landed_cost` lines − fiktiver
-Vorsteuerabzug) — is net; from a private seller it is the price paid, less the
-fiktiver Vorsteuerabzug (Art. 28a MWSTG). Stock stores the number as typed and no
-VAT of its own (input tax is Finance's).
+without VAT, so the Einstandspreis (the Wagenbuch's `einstandspreis` line) is net; from
+a private seller it is the price paid. Stock stores the number as typed and no VAT of
+its own (input tax is Finance's). The cost basis is what was paid (Anto, 24.12.2026,
+ADR-291 (8)): the net price plus its VAT, and a private seller's price without taking
+the fiktiver Vorsteuerabzug (Art. 28a MWSTG) off.
 
 ADR-380 (7): a dealer who sells under margin taxation is VAT-registered, so he
 counts as «MWST-pflichtig» when a car is bought from him: his contact prefills
@@ -23,12 +23,11 @@ from sqlalchemy import select
 from app.contact.public import supplier_contact as read_supplier_contact
 from app.inventory.models.stock_item import StockItem, StockItemCondition
 from app.inventory.models.stock_item_ledger import LedgerCategory, StockItemLedger
+from app.inventory.public import get_stock_item_cost_basis
 from app.inventory.schemas.purchase import RecordPurchaseRequest
 from app.inventory.schemas.stock_item import StockItemCreate
-from app.inventory.services.pricing import get_stock_item_pricing
 from app.inventory.services.purchase import record_purchase
 from app.inventory.services.stock_item import create_stock_item
-from app.sales.services.pricing import _cost_basis_from_snapshot
 from tests.inventory.test_inventory_purchase import _make_dealership
 from tests.stock_support import supplier_contact
 
@@ -61,11 +60,10 @@ def _book(db_session, item: StockItem, contact_id: uuid.UUID, *, vat_registered:
     )
 
 
-def _cost_basis(pricing: dict) -> Decimal | None:
-    """ADR-254 (1): the margin's cost basis as Sales computes it from the figures Stock hands
-    the offer (`get_stock_item_pricing`, frozen as the snapshot) — Sales' own function."""
+def _cost_basis(db_session, item: StockItem) -> Decimal | None:
+    """The margin's cost basis as Stock hands it to Sales."""
 
-    return _cost_basis_from_snapshot(pricing)
+    return get_stock_item_cost_basis(db_session, tenant_id=item.tenant_id, stock_item_id=item.id)
 
 
 def _einstandspreis_lines(db_session, item_id: uuid.UUID) -> list[Decimal]:
@@ -78,7 +76,7 @@ def _einstandspreis_lines(db_session, item_id: uuid.UUID) -> list[Decimal]:
     )
 
 
-def test_from_a_vat_supplier_the_typed_net_price_is_the_cost_basis_with_no_notional_input_tax(db_session):
+def test_from_a_vat_supplier_the_price_is_stored_net_and_counts_with_its_vat(db_session):
     dealership = _make_dealership(db_session)
     item = _item(db_session, dealership)
     supplier = supplier_contact(
@@ -90,11 +88,11 @@ def test_from_a_vat_supplier_the_typed_net_price_is_the_cost_basis_with_no_notio
     assert booked.purchase_price == _TYPED
     assert _einstandspreis_lines(db_session, item.id) == [_TYPED]
     assert (booked.notional_input_tax_applicable, booked.notional_input_tax_amount) == (False, None)
-    pricing = get_stock_item_pricing(db_session, tenant_id=dealership.id, stock_item_id=item.id)
-    assert _cost_basis(pricing) == _TYPED
+    # 20'000 at the Betrieb's 8.1 %.
+    assert _cost_basis(db_session, item) == Decimal("21620.00")
 
 
-def test_from_a_private_seller_the_price_paid_less_the_notional_input_tax_is_the_cost_basis(db_session):
+def test_from_a_private_seller_the_price_paid_is_the_cost_basis_the_notional_input_tax_left_out(db_session):
     dealership = _make_dealership(db_session)
     item = _item(db_session, dealership)
     seller = supplier_contact(db_session, tenant_id=dealership.id, name="Hans Muster")
@@ -105,8 +103,7 @@ def test_from_a_private_seller_the_price_paid_less_the_notional_input_tax_is_the
     assert _einstandspreis_lines(db_session, item.id) == [_TYPED]
     # Art. 28a MWSTG at the Betrieb's 8.1 %: 20'000 × 8.1 / 108.1 = 1'498.61
     assert (booked.notional_input_tax_applicable, booked.notional_input_tax_amount) == (True, Decimal("1498.61"))
-    pricing = get_stock_item_pricing(db_session, tenant_id=dealership.id, stock_item_id=item.id)
-    assert _cost_basis(pricing) == Decimal("18501.39")
+    assert _cost_basis(db_session, item) == _TYPED
 
 
 def test_a_vat_registered_dealer_under_margin_taxation_prefills_vat_liable_and_yields_no_notional_input_tax(db_session):

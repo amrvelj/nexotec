@@ -1,6 +1,7 @@
 ---
 paths:
   - "app/inventory/services/commercial_change.py"
+  - "app/inventory/services/ledger.py"
   - "app/inventory/services/sales_contract.py"
   - "app/inventory/models/sales_contract.py"
   - "app/inventory/services/reservation_sweep.py"
@@ -11,6 +12,7 @@ paths:
   - "app/inventory/consumers.py"
   - "app/inventory/reconciliation.py"
   - "app/sales/services/vehicle_change.py"
+  - "app/sales/services/deal_margin.py"
   - "app/sales/consumers.py"
   - "app/sales/reconciliation.py"
   - "app/vehicle/services/stock_holding.py"
@@ -38,8 +40,8 @@ Last verified against main@e3ef324 (2026-12-21). -->
 - **«Fahrzeug im Lager geändert»** (ADR-115): Stock publishes
   `inventory.stock_item.commercial_changed` in the write's transaction (state read before,
   `publish_if_changed` after) when list or effective price, the option set, colour, odometer or
-  the configuration label change — PATCH, pricing dialog, «Konfiguration zuordnen», the nightly
-  label refresh, and a purchase whose take-over km changes the car's (KAN-1265 PR 12, ADR-432); never a storno. `sales.stock_item_commercial_changed` flags draft and
+  the configuration label change — PATCH, pricing dialog, «Konfiguration zuordnen», an edit of the
+  car's configuration (consumer, nightly refresh; KAN-1310), and a purchase whose take-over km changes the car's (KAN-1265 PR 12, ADR-432); never a storno. `sales.stock_item_commercial_changed` flags draft and
   open offers and pending contracts frozen before the change (audit row, deal row, **no version
   bump**; a contract from a flagged offer takes the flag). Refresh re-freezes with `force=True`,
   keeping the seller's line edits; dismiss keeps the accepted prices; both need an editable deal
@@ -50,6 +52,9 @@ Last verified against main@e3ef324 (2026-12-21). -->
   and is flagged with those fields, plus a price that differs without one (KAN-928).
   Those `commercial_changed` outbox rows are history: a prune must keep them (ADR-271;
   tripwire `tests/architecture/test_commercial_change_history_is_kept.py`).
+- **What the car cost** (KAN-1067, ADR-434): Stock states `inventory.stock_item.cost_changed` with every booked
+  `landed_cost` (`ledger.record_cost`), the car and no amount (ADR-029). On it, on `purchased` and on `storno`, Sales
+  re-reads the cost through `inventory.public` for the deals that follow it (`sales-pricing.md`).
 - **Stock's projection of Sales' contracts** (ADR-145; ADR-131: Stock imports nothing from
   Sales): `inventory_sales_contract`, fed by `sales.contract.created` / `.confirmed` /
   `.invoice_requested` / `.cancelled` / `.reopened` — an order-free merge (status only rises,

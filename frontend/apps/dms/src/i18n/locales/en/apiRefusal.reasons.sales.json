@@ -1,4 +1,5 @@
 {
+  "discount_exceeds_price": "The discount is larger than the price it is taken off. It can be {{maximum}} at most.",
   "discount_suppressed_on_used_vehicle": "A per-line discount is suppressed by default on a used vehicle. To grant it anyway, give a reason.",
   "legacy_sale": "This contract was migrated from the legacy system, which handled it there — it cannot be changed here.",
   "missing_containers": "The offer is not complete yet. Missing: {{containers}}.",
@@ -26,5 +27,8 @@
   "trade_in_valuation_expired": "The trade-in valuation on this contract has expired, so the contract cannot be confirmed. Cancel it and create a new contract from an offer with a current valuation.",
   "contract_not_cancelled": "This contract is not cancelled – only a cancelled contract can be reopened.",
   "contract_signed_before_cancel": "This contract was signed and then cancelled – it stays closed. Create a new contract.",
-  "contract_not_signed": "The contract is not signed. Enter the handover date once it is signed."
+  "contract_not_signed": "The contract is not signed. Enter the handover date once it is signed.",
+  "contract_text_unknown": "This text is not (or no longer) in the business's list. Choose another one.",
+  "contract_text_missing": "The reservation of ownership or the general terms are missing from the business's standard texts. Both are always on the contract. Switch the text on under Administration › Standard texts.",
+  "contract_text_unavailable": "The chosen warranty or payment text is no longer in the business's list. Choose another one in the contract."
 }

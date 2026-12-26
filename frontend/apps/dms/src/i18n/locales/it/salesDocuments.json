@@ -4,7 +4,7 @@
   "empty": "Nessun documento ancora generato.",
   "previewError": "Impossibile caricare l’anteprima.",
   "download": "Scarica",
-  "version": "Versione {{version}}",
+  "documentNumber": "Documento {{n}}",
   "liveContract": "Questa offerta ha il contratto {{contractNumber}} – i documenti si generano nel contratto.",
   "offerCancelled": "Questa offerta è annullata – non si generano più documenti. Quelli precedenti restano elencati qui.",
   "contractCancelled": "Questo contratto è annullato – non si generano più documenti. Quelli precedenti restano elencati qui.",
@@ -80,6 +80,7 @@
     "current": "Attuale",
     "changed": "modificato",
     "signed": "firmata",
+    "noDocument": "senza documento proprio",
     "unknownUser": "Sconosciuto",
     "fields": {
       "vehicle": "Veicolo",

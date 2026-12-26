@@ -64,6 +64,8 @@ class KeyValueBlock(CamelModel):
 
 class ParagraphBlock(CamelModel):
     kind: Literal["paragraph"] = "paragraph"
+    # KAN-1329: a short bold heading above the text, never left alone at a page's end.
+    heading: str | None = None
     text: str
 
 

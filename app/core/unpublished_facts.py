@@ -36,6 +36,14 @@ def not_published() -> ColumnElement[bool]:
     return OutboxMessage.status != _constant(OutboxStatus.PUBLISHED.value)
 
 
+def pending() -> ColumnElement[bool]:
+    """`status = 'pending'`: not yet delivered to every consumer, dead letters aside. The predicate of
+    the poller's own partial index (`ix_outbox_message_pending_next_attempt_at`), so a read of many
+    event types at once touches the few pending rows and never the published history (KAN-1339)."""
+
+    return OutboxMessage.status == _constant(OutboxStatus.PENDING.value)
+
+
 def payload_text(key: str) -> ColumnElement[str]:
     """`payload ->> '<key>'`: the payload's value under `key` as text, the key as a literal."""
 

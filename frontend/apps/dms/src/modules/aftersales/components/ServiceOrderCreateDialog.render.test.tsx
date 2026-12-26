@@ -38,7 +38,16 @@ vi.mock('../../vehicle', async (importOriginal) => {
       </section>
     )
   }
-  return { ...actual, ConfiguratorOverlay: StandInOverlay }
+  // KAN-942: the vehicle module's own create step is its own tests' matter; here it hands over a new record.
+  function StandInCreate(props: { opened: boolean; onCreated: (vehicle: unknown) => void }) {
+    return props.opened ? (
+      <section aria-label="create vehicle">
+        <button type="button" onClick={() => props.onCreated(NEW_VEHICLE)}>create new vehicle</button>
+        <button type="button" onClick={() => props.onCreated(VEHICLE)}>create the known vehicle</button>
+      </section>
+    ) : null
+  }
+  return { ...actual, ConfiguratorOverlay: StandInOverlay, VehicleCreateDialog: StandInCreate }
 })
 
 const FOUND = {
@@ -54,6 +63,12 @@ const VEHICLE = {
   id: 'vehicle-1', vin: 'W1KBMRB80MN6DTN3X', vehicleNumber: 'F-000123', stammnummer: null, typeApprovalNumber: null,
   firstRegistrationDate: null, catalogueVariantId: null, catalogueMatchStatus: 'unverified', vehicleStatus: 'active',
   mergedIntoVehicleId: null, version: 1, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+}
+const NEW_VEHICLE = { ...VEHICLE, id: 'vehicle-new', vin: 'WVWZZZCDZMW942001', vehicleNumber: 'F-000942' }
+// KAN-942: the car the group's register has under the plate.
+const KNOWN_CAR = {
+  plateId: 'plate-1', version: 3, plate: 'AG 525440', validFrom: '2025-01-01', vehicleId: 'vehicle-1',
+  vehicleNumber: 'F-000123', vin: 'W1KBMRB80MN6DTN3X', make: 'Mercedes-Benz', model: 'A 180',
 }
 const EMPTY_PAGE = { items: [], nextCursor: null, total: 0, totalIsEstimate: false }
 const CONTACT = {
@@ -71,6 +86,16 @@ function install(extra: FakeRoute[] = []) {
         req.params.get('q') === 'AG 525440'
           ? { resolved: { ...VEHICLE, currentPlate: 'AG 525440' }, pickerCandidates: [], filtered: EMPTY_PAGE }
           : { resolved: null, pickerCandidates: [], filtered: EMPTY_PAGE },
+    },
+    {
+      method: 'GET',
+      match: /^\/service-orders\/car-in-house$/,
+      handler: () => [],
+    },
+    {
+      method: 'GET',
+      match: /^\/service-orders\/known-cars$/,
+      handler: (req) => (req.params.get('plate') === 'AG525440' ? [KNOWN_CAR] : []),
     },
     {
       method: 'GET',
@@ -113,6 +138,17 @@ async function searchAndPick(user: ReturnType<typeof userEvent.setup>, query: st
   await user.click(await screen.findByRole('option', { name: rowText }))
 }
 
+const q = (key: string, options?: Record<string, unknown>) => i18n.t(`serviceOrders.plateQuestion.${key}`, options)
+
+/** KAN-942: the desk's answer to the question about the plate. */
+async function answerPlate(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(await screen.findByRole('radio', { name }))
+}
+
+async function submit(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: i18n.t('serviceOrders.create.submit') }))
+}
+
 describe('«Neuer Auftrag» (KAN-810, D2)', () => {
   it('a vehicle found by its plate proposes its keeper; the order is posted with an Idempotency-Key', async () => {
     const user = userEvent.setup()
@@ -127,6 +163,7 @@ describe('«Neuer Auftrag» (KAN-810, D2)', () => {
     // One active location: nothing to choose.
     expect(screen.queryByRole('textbox', { name: i18n.t('serviceOrders.create.location') })).not.toBeInTheDocument()
 
+    await answerPlate(user, q('known'))
     await user.click(screen.getByRole('button', { name: i18n.t('serviceOrders.create.submit') }))
     await waitFor(() => expect(onCreated).toHaveBeenCalled())
     const [post] = backend.callsTo(/^\/service-orders$/, 'POST')
@@ -154,11 +191,13 @@ describe('«Neuer Auftrag» (KAN-810, D2)', () => {
 
     await searchAndPick(user, 'AG 525440', /AG 525440/)
     await waitFor(() => expect(screen.getByTestId('head-contact')).toHaveTextContent('Reto Wyss'))
+    await answerPlate(user, q('known'))
     await user.click(screen.getByRole('button', { name: i18n.t('serviceOrders.create.submit') }))
 
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent(i18n.t('apiRefusal.reasons.service_order_contact_blocked', { reason: 'Betreibung offen' }))
-    expect(alert).not.toHaveTextContent('Contact K-000001 is blocked')
+    expect(
+      await screen.findByText(i18n.t('apiRefusal.reasons.service_order_contact_blocked', { reason: 'Betreibung offen' })),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Contact K-000001 is blocked/)).not.toBeInTheDocument()
     expect(onCreated).not.toHaveBeenCalled()
   })
 
@@ -256,6 +295,7 @@ describe('«Neuer Auftrag» (KAN-810, D2)', () => {
     // The car and its keeper chosen: nothing is missing any more, so nothing stays on screen.
     await searchAndPick(user, 'AG 525440', /AG 525440/)
     await waitFor(() => expect(screen.getByTestId('head-contact')).toHaveTextContent('Reto Wyss'))
+    await answerPlate(user, q('known')) // KAN-942: the last thing open
     expect(screen.queryByTestId('order-create-missing')).not.toBeInTheDocument()
     expect(screen.queryByText(i18n.t('serviceOrders.create.missing.vehicle'))).not.toBeInTheDocument()
   })
@@ -568,5 +608,238 @@ describe('«Neuer Auftrag» for a car before its VIN (KAN-862, ADR-242)', () => 
     await user.type(await screen.findByRole('textbox', { name: i18n.t('serviceOrders.create.searchLabel') }), 'F-0001')
     expect(await screen.findByRole('option', { name: /AG 525440.*Kia Sportage/ })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: /VW Golf/ })).not.toHaveTextContent(/AG 525440/)
+  })
+})
+
+// KAN-942 (Anto, 2026-12-24): a plate the register knows on a car is asked about before the order is saved,
+// at the car the search found and under «Kontrollschild».
+describe('a plate that is on a known car (KAN-942)', () => {
+  const PLATE = 'AG 525440'
+  const WECHSELSCHILD = i18n.t('vehicleDetail.plates.wechselschild')
+  const MOVE = { plateMoveFrom: [{ plateId: 'plate-1', version: 3 }] }
+  const patched: FakeRoute = {
+    method: 'PATCH', match: /^\/configurations\/configuration-1$/, handler: () => ({ ...FOUND, version: 2, licencePlate: PLATE }),
+  }
+  const created: FakeRoute = { method: 'POST', match: /^\/service-orders$/, handler: () => order() }
+  const posts = (backend: ReturnType<typeof install>) => backend.callsTo(/^\/service-orders$/, 'POST')
+  const plateField = () =>
+    screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t('serviceOrders.create.beforeVin.plate')) })
+  const press = async (user: ReturnType<typeof userEvent.setup>, name: string) =>
+    user.click(await screen.findByRole('button', { name }))
+
+  async function foundByPlate(extra: FakeRoute[] = [created, patched]) {
+    const user = userEvent.setup()
+    const backend = install(extra)
+    const { onCreated } = renderDialog()
+    await searchAndPick(user, PLATE, /AG 525440/)
+    await waitFor(() => expect(screen.getByTestId('head-contact')).toHaveTextContent('Reto Wyss'))
+    return { user, backend, onCreated, question: await screen.findByTestId('plate-question') }
+  }
+
+  it('is asked at the found car, nothing preselected; unanswered, no order is saved', async () => {
+    const { user, backend, question } = await foundByPlate()
+    expect(question).toHaveTextContent(i18n.t('serviceOrders.plateQuestion.knownTitle'))
+    expect(question).toHaveTextContent('F-000123')
+    screen.getAllByRole('radio').forEach((radio) => expect(radio).not.toBeChecked())
+
+    await submit(user)
+    expect(await screen.findByText(i18n.t('serviceOrders.create.missing.plateAnswer'))).toBeInTheDocument()
+    expect(posts(backend)).toHaveLength(0)
+  })
+
+  it('«Nein, neues Fahrzeug», VIN not known: the plate is carried over, the order moves it', async () => {
+    const { user, backend, onCreated } = await foundByPlate()
+    await answerPlate(user, q('new'))
+    expect(screen.getByTestId('head-vehicle')).toHaveTextContent(i18n.t('serviceOrders.create.newCar', { plate: PLATE }))
+    await submit(user)
+    expect(await screen.findByText(i18n.t('serviceOrders.create.missing.newCar'))).toBeInTheDocument()
+
+    await press(user, i18n.t('serviceOrders.create.withoutVin'))
+    await press(user, 'commit without plate')
+    expect(plateField()).toHaveValue(PLATE)
+    expect(screen.getByTestId('head-contact')).toHaveTextContent('Reto Wyss')
+    expect(await screen.findByRole('radio', { name: q('new') })).toBeChecked() // answered once
+    await submit(user)
+
+    await waitFor(() => expect(onCreated).toHaveBeenCalled())
+    expect(backend.callsTo(/^\/configurations\/configuration-1$/, 'PATCH')[0].body).toEqual({ licencePlate: PLATE })
+    expect(posts(backend).map((post) => post.body)).toEqual([
+      { locationId: 'loc-1', contactId: 'contact-1k', vehicleConfigurationId: 'configuration-1', ...MOVE },
+    ])
+  })
+
+  it('«Wechselschild», VIN known: the new record takes the plate beside the known car', async () => {
+    const { user, backend, onCreated } = await foundByPlate()
+    await answerPlate(user, WECHSELSCHILD)
+    await press(user, i18n.t('serviceOrders.create.createVehicle'))
+    await press(user, 'create new vehicle')
+    expect(await screen.findByTestId('head-vehicle')).toHaveTextContent('AG 525440 · WVWZZZCDZMW942001')
+    await submit(user)
+
+    await waitFor(() => expect(onCreated).toHaveBeenCalled())
+    expect(posts(backend)[0].body).toEqual({
+      locationId: 'loc-1', contactId: 'contact-1k', vehicleId: 'vehicle-new',
+      plateWechselschildWith: { plateId: 'plate-1', version: 3 },
+    })
+  })
+
+  /** The other car's assignment ends after the desk was asked: `free` empties the register's answer. */
+  function plateThatBecomesFree(post: FakeRoute['handler']) {
+    let known: unknown[] = [KNOWN_CAR]
+    const routes: FakeRoute[] = [
+      { method: 'GET', match: /^\/service-orders\/known-cars$/, handler: () => known },
+      { method: 'POST', match: /^\/service-orders$/, handler: post },
+      patched,
+    ]
+    return { routes, free: () => { known = [] } }
+  }
+
+  it('a plate that became free since the answer still goes with the order, also on the second try', async () => {
+    let tries = 0
+    const { routes, free } = plateThatBecomesFree(() =>
+      ++tries > 1 ? order() : status(409, { error: { code: 'conflict', message: 'x', details: { reason: 'service_order_contact_blocked' } } }),
+    )
+    const { user, backend, onCreated } = await foundByPlate(routes)
+    await answerPlate(user, q('new'))
+    await press(user, i18n.t('serviceOrders.create.createVehicle'))
+    await press(user, 'create new vehicle')
+    free()
+    await submit(user)
+    await waitFor(() => expect(posts(backend)).toHaveLength(1))
+    expect(await screen.findByTestId('head-vehicle')).toHaveTextContent('AG 525440 · WVWZZZCDZMW942001')
+
+    await submit(user)
+    await waitFor(() => expect(onCreated).toHaveBeenCalled())
+    const body = { locationId: 'loc-1', contactId: 'contact-1k', vehicleId: 'vehicle-new', ...MOVE }
+    expect(posts(backend).map((post) => post.body)).toEqual([body, body])
+  })
+
+  it('before the VIN a plate that became free states nothing: the VIN records it', async () => {
+    const { routes, free } = plateThatBecomesFree(() => order())
+    const { user, backend, onCreated } = await foundByPlate(routes)
+    await answerPlate(user, WECHSELSCHILD)
+    await press(user, i18n.t('serviceOrders.create.withoutVin'))
+    await press(user, 'commit without plate')
+    free()
+    await submit(user)
+
+    await waitFor(() => expect(onCreated).toHaveBeenCalled())
+    expect(posts(backend)[0].body).toEqual({
+      locationId: 'loc-1', contactId: 'contact-1k', vehicleConfigurationId: 'configuration-1',
+    })
+  })
+
+  it('a VIN entered for the «new» car that is the known car\'s is that car', async () => {
+    const { user, backend, onCreated } = await foundByPlate()
+    await answerPlate(user, q('new'))
+    await press(user, i18n.t('serviceOrders.create.createVehicle'))
+    await press(user, 'create the known vehicle')
+    expect(await screen.findByRole('radio', { name: q('known') })).toBeChecked()
+    await submit(user)
+
+    await waitFor(() => expect(onCreated).toHaveBeenCalled())
+    expect(posts(backend)[0].body).toEqual({ locationId: 'loc-1', contactId: 'contact-1k', vehicleId: 'vehicle-1' })
+  })
+
+  async function typedUnderKontrollschild(extra: FakeRoute[] = [created, patched]) {
+    const user = userEvent.setup()
+    const backend = install(extra)
+    const { onCreated } = renderDialog()
+    await user.click(await screen.findByRole('button', { name: i18n.t('serviceOrders.create.withoutVin') }))
+    await press(user, 'commit without plate')
+    await user.type(plateField(), 'ag 525 440')
+    return { user, backend, onCreated }
+  }
+
+  it('is asked under «Kontrollschild»; «Ja, dieses Fahrzeug» takes the known car and its keeper, and writes no configuration', async () => {
+    const { user, backend, onCreated } = await typedUnderKontrollschild()
+    await answerPlate(user, q('known'))
+    expect(screen.getByTestId('head-vehicle')).toHaveTextContent('AG 525440 · Mercedes-Benz A 180 · W1KBMRB80MN6DTN3X')
+    expect(screen.queryByText(i18n.t('serviceOrders.vinMissing.badge'))).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('head-contact')).toHaveTextContent('Reto Wyss'))
+    await submit(user)
+
+    await waitFor(() => expect(onCreated).toHaveBeenCalled())
+    expect(backend.callsTo(/^\/configurations\//, 'PATCH')).toHaveLength(0)
+    expect(posts(backend)[0].body).toEqual({ locationId: 'loc-1', contactId: 'contact-1k', vehicleId: 'vehicle-1' })
+  })
+
+  it('another plate under «Kontrollschild» is another question', async () => {
+    const { user } = await typedUnderKontrollschild()
+    await answerPlate(user, q('new'))
+    await user.type(plateField(), '{Backspace}')
+    await waitFor(() => expect(screen.queryByTestId('plate-question')).toBeNull())
+  })
+
+  it('offers no Wechselschild for a plate two cars carry; the other of the two can be the order\'s car', async () => {
+    const second = { ...KNOWN_CAR, plateId: 'plate-2', vehicleId: 'vehicle-9', vehicleNumber: 'F-000009' }
+    const { user, backend, onCreated } = await foundByPlate([
+      created,
+      { method: 'GET', match: /^\/service-orders\/known-cars$/, handler: () => [KNOWN_CAR, second] },
+      { method: 'GET', match: /^\/vehicle-mdm\/vehicle-9\/party-roles$/, handler: () => [
+        { id: 'p-9', vehicleId: 'vehicle-9', contactId: 'contact-9', role: 'keeper', effectiveFrom: '2025-01-01T00:00:00Z', effectiveTo: null, displayName: 'Marta Croci' },
+      ] },
+    ])
+    expect(screen.queryByRole('radio', { name: WECHSELSCHILD })).toBeNull()
+    await answerPlate(user, q('knownNamed', { vehicle: 'F-000009' }))
+    await waitFor(() => expect(screen.getByTestId('head-contact')).toHaveTextContent('Marta Croci'))
+    await submit(user)
+
+    await waitFor(() => expect(onCreated).toHaveBeenCalled())
+    expect(posts(backend)[0].body).toEqual({ locationId: 'loc-1', contactId: 'contact-9', vehicleId: 'vehicle-9' })
+  })
+
+  it('a plate that went onto a car this very moment (409) is the question, not an error', async () => {
+    let known: unknown[] = []
+    let tries = 0
+    const { user, backend } = await typedUnderKontrollschild([
+      patched,
+      { method: 'GET', match: /^\/service-orders\/known-cars$/, handler: () => known },
+      {
+        method: 'POST', match: /^\/service-orders$/,
+        handler: () => {
+          if (++tries > 1) return order()
+          known = [KNOWN_CAR]
+          return status(409, {
+            error: { code: 'conflict', message: 'x', details: { reason: 'plate_current_on_other_vehicle', holders: [{ ...KNOWN_CAR, isInterchangeable: false }] } },
+          })
+        },
+      },
+    ])
+    await user.click(screen.getByRole('button', { name: i18n.t('serviceOrder.overview.changeTitle', { role: i18n.t('serviceOrder.overview.contact') }) }))
+    await user.type(await screen.findByRole('textbox', { name: i18n.t('serviceOrder.overview.contactSearchLabel') }), 'Croci')
+    await user.click(await screen.findByRole('option', { name: /Marta Croci/ }))
+    await submit(user)
+
+    expect(await screen.findByTestId('plate-question')).toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('serviceOrders.create.error'))).not.toBeInTheDocument()
+    await answerPlate(user, q('new'))
+    await submit(user)
+    await waitFor(() => expect(posts(backend)).toHaveLength(2))
+    expect(posts(backend)[1].body).toMatchObject(MOVE)
+  })
+
+  it('a car in the house whose Wechselschild was answered is asked by its configuration, and not again', async () => {
+    const { user, backend } = await (async () => {
+      const user = userEvent.setup()
+      const car = {
+        vehicleConfigurationId: 'configuration-7', vehicleLabel: `${PLATE} · Volkswagen Golf`, plate: PLATE,
+        stayId: 'stay-7', arrivedAt: '2026-12-02T07:30:00Z', orders: [{ id: 'order-7', orderNumber: 'SA-2026-00007', state: 'accepted' }],
+      }
+      const backend = install([
+        { method: 'GET', match: /^\/service-orders\/car-in-house$/, handler: () => [car] },
+        {
+          method: 'GET', match: /^\/service-orders\/known-cars$/,
+          handler: (req) => (req.params.get('vehicleConfigurationId') === 'configuration-7' ? [] : [KNOWN_CAR]),
+        },
+      ])
+      renderDialog()
+      return { user, backend }
+    })()
+    await searchAndPick(user, PLATE, /Volkswagen Golf/)
+
+    await waitFor(() => expect(backend.callsTo(/known-cars$/, 'GET')).toHaveLength(1))
+    expect(screen.queryByTestId('plate-question')).toBeNull()
+    expect(screen.getByTestId('head-vehicle')).toHaveTextContent('AG 525440 · Volkswagen Golf')
   })
 })

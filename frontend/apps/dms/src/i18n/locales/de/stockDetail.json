@@ -325,7 +325,6 @@
     "marginLater": "Die Marge zeigt sich, sobald der Einkauf gebucht ist.",
     "margin": "Marge {{amount}} ({{percent}} %)",
     "marginPending": "Kostenbasis {{costBasis}}, die Marge wird gleich gerechnet",
-    "costBasisOnly": "Kostenbasis {{costBasis}}.",
     "loss": "Unter der Kostenbasis: dieser Verkauf bringt einen Verlust von {{loss}}. Speichern geht trotzdem.",
     "compare": {
       "costBasis": "Zum Vergleich: Kostenbasis {{price}}.",

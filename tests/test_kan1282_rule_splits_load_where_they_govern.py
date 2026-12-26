@@ -1,10 +1,11 @@
-"""KAN-1282 / KAN-1279: rule passages moved out of the full-stack sales scenario by audience.
+"""KAN-1282 / KAN-1279 / KAN-1601: rule passages moved out of the full-stack sales scenario by audience.
 
 Each moved ruling must still load on the files it governs (`rule_budget.Rule.loads_for`, as Claude Code
 reads the `paths` globs), exist in exactly one rule file, and stay out of the files an offer-workspace
 ticket reads.
 """
 
+import re
 from pathlib import Path
 
 import pytest
@@ -126,6 +127,128 @@ MOVED = [
             "tests/inventory/test_kan1265_take_over.py",
         ],
     ),
+    # KAN-1601: what an offer-workspace ticket's column migration, number, car and grid do not need.
+    (
+        "migrations-models.md",
+        "**Concurrent upgrades are serialised for the whole run**",
+        [
+            "alembic/env.py",
+            "scripts/check_concurrent_alembic_upgrade.py",
+            "tests/test_migration_lock_spans_autocommit_blocks.py",
+            "alembic/versions/integration/d8e3f5a1c7b4_kan777_call_log_connection_created_at_index.py",
+            "alembic/versions/core/9e4c2a7b1f63_kan1129_drop_plate_read_audit_index.py",
+        ],
+    ),
+    (
+        "migrations-models.md",
+        "**Enum columns are `StoredEnum`**",
+        [
+            "app/core/enum_type.py",
+            "app/core/outbox_model.py",
+            "app/sales/models/offer.py",
+            "app/platform/identity/models/auth_session.py",
+            "tests/test_migrated_enum_checks.py",
+            "tests/core/test_stored_enum.py",
+            "tests/architecture/test_enum_columns_use_stored_enum.py",
+        ],
+    ),
+    (
+        "migrations-models.md",
+        "**An index behind a word sort**",
+        [
+            "app/core/text_collation.py",
+            "app/contact/models/contact.py",
+            "app/vehicle/models/catalogue_tree.py",
+            "app/sales/models/deal.py",
+            "alembic/env.py",
+            "alembic/versions/core/f2b6d9c4a1e3_text_sort_collation_kan_740.py",
+            "tests/schema_diff_support.py",
+            "tests/test_migrated_schema_matches_models.py",
+            "tests/architecture/test_text_sort_indexes_use_the_collation.py",
+        ],
+    ),
+    (
+        "migrations-seeds.md",
+        "**A migration's seed rows are literals in the migration**",
+        [
+            "app/platform/reference_data_seed/holidays.py",
+            "app/platform/reference_data_seed/countries.csv",
+            "app/platform/services/standard_text_seed.py",
+            "app/platform/identity/services/notification_catalogue.py",
+            "alembic/versions/platform/994244560c8a_kan216_staff_notifications.py",
+            "alembic/versions/integration/815265b3a7c8_seed_dat_provider.py",
+            "tests/architecture/test_migration_seed_sources_are_frozen.py",
+            "tests/platform/test_migrated_notification_catalogue.py",
+        ],
+    ),
+    (
+        "ui-i18n-endonyms.md",
+        "**The one exception to translated text: the four language endonyms**",
+        [
+            "frontend/apps/dms/src/i18n/languageEndonyms.ts",
+            "frontend/apps/dms/src/architecture/language-endonyms-one-list.test.ts",
+            "frontend/apps/dms/src/modules/aftersales/phone/PhoneMenu.tsx",
+            "frontend/apps/dms/src/modules/contact/components/contact-detail/HistoryTab.tsx",
+            "frontend/apps/dms/src/modules/contact/contactOptions.ts",
+            "frontend/apps/dms/src/modules/contact/columns/contactListColumns.tsx",
+            "frontend/apps/dms/src/components/business/CorrespondenceSection.tsx",
+            "frontend/apps/dms/src/components/settings/SettingCell.tsx",
+            "frontend/apps/dms/src/pages/ReferenceDataPage.tsx",
+            "frontend/apps/dms/src/pages/PlatformStatusPage.tsx",
+            "frontend/apps/dms/src/pages/PlatformLegalDocumentsPage.tsx",
+        ],
+    ),
+    (
+        "vehicle-configurator-paid-extras.md",
+        "the read's `priceLines`, what a `build`",
+        [
+            "app/vehicle/api/configuration.py",
+            "app/vehicle/services/configuration_host.py",
+            "frontend/apps/dms/src/modules/vehicle/components/configurator/ConfigurationPaidExtras.tsx",
+            "frontend/apps/dms/src/modules/vehicle/components/configurator/configurationHosts.test.ts",
+            "frontend/apps/dms/src/modules/vehicle/paidExtras.ts",
+            "frontend/apps/dms/src/modules/stock/components/stock-detail/PurchaseConfigurationPart.tsx",
+            "frontend/apps/dms/src/modules/stock/components/stock-detail/DetailsTab.tsx",
+        ],
+    ),
+    (
+        "ui-grid-toolbar.md",
+        "**The toolbar line** (ADR-377 (1), ADR-396; kit `GridToolbar`",
+        [
+            "frontend/packages/ui-kit/src/datagrid/GridToolbar.tsx",
+            "frontend/packages/ui-kit/src/components/KeyFigureLine.tsx",
+            "frontend/apps/dms/src/hooks/useGridToolbarLabels.ts",
+            "frontend/apps/dms/src/modules/sales/pages/SalesListPage.tsx",
+            "frontend/apps/dms/src/modules/stock/pages/StockListPage.tsx",
+            "frontend/apps/dms/src/modules/stock/components/GroupStockGrid.tsx",
+            "frontend/apps/dms/src/modules/vehicle/components/catalogue/BrandsAdmin.tsx",
+            "frontend/apps/dms/src/components/supportSessions/SupportSessionLogGrid.tsx",
+            "frontend/apps/dms/src/components/translations/UiStringsPanel.tsx",
+            "frontend/apps/dms/src/components/translations/MissingTranslationsCard.tsx",
+            "frontend/apps/dms/src/components/translations/StandardTextSeedsPanel.tsx",
+            "frontend/apps/dms/src/pages/UsersListPage.tsx",
+            "frontend/apps/dms/src/pages/ReferenceDataPage.tsx",
+            "frontend/apps/dms/src/pages/StandardTextsPage.tsx",
+            "frontend/apps/dms/src/pages/IntegrationPlatformView.tsx",
+        ],
+    ),
+    (
+        "sales-contracts.md",
+        "**What is agreed after signing** lives in rows beside the contract",
+        [
+            "app/sales/models/contract_handover.py",
+            "app/sales/services/contract_handover.py",
+            "app/sales/schemas/contract.py",
+            "app/sales/api/contracts.py",
+            "tests/sales/test_kan1375_contract_handover.py",
+            "tests/sales/test_kan1563_confirm_signing_and_delivery.py",
+        ],
+    ),
+    (
+        "tests-architecture.md",
+        "`test_kan1048_sqlite_lane_markers.py` finds a bare `DISABLE TRIGGER`",
+        ["tests/architecture/test_kan1048_sqlite_lane_markers.py"],
+    ),
 ]
 
 
@@ -150,6 +273,39 @@ def test_a_moved_ruling_lives_in_exactly_one_rule_file(name: str, sentence: str,
 def test_the_offer_workspace_ticket_no_longer_loads_the_moved_files() -> None:
     tree = rule_budget.Tree(None)
     _, loaded = rule_budget.scenario_totals(tree)["full-stack sales ticket"]
-    assert {"valuation-trade-in-contract.md", "ui-i18n-kit.md", "ui-i18n-address.md", "sales-contract-screens.md"}.isdisjoint(
-        Path(rule.name).name for rule in loaded
-    )
+    moved = {
+        "valuation-trade-in-contract.md", "ui-i18n-kit.md", "ui-i18n-address.md", "sales-contract-screens.md",
+        "migrations-models.md", "migrations-seeds.md", "ui-i18n-endonyms.md", "vehicle-configurator-paid-extras.md",
+        "ui-grid-toolbar.md", "sales-contracts.md", "tests-architecture.md",
+    }
+    assert moved.isdisjoint(Path(rule.name).name for rule in loaded)
+
+
+@pytest.mark.parametrize("governed", sorted({path for _, _, paths in MOVED for path in paths}))
+def test_a_governed_file_exists(governed: str) -> None:
+    """A renamed file would otherwise keep matching a glob by its old name."""
+
+    assert (Path(rule_budget.ROOT) / governed).is_file()
+
+
+def _passages(name: str) -> list[str]:
+    """The file's bullets and paragraphs as a session sees them: the maintainer note is stripped."""
+
+    text = re.sub(r"<!--.*?-->", "", (RULES / name).read_text(encoding="utf-8"), flags=re.DOTALL)
+    return re.split(r"\n(?=- |#)|\n\s*\n", text)
+
+
+@pytest.mark.parametrize(("source", "topic", "moved_to"), [
+    ("migrations.md", "**An index, an enum column or a lock**", "migrations-models.md"),
+    ("migrations.md", "**Rows a migration inserts are literals**", "migrations-seeds.md"),
+    ("ui-i18n.md", "the four language endonyms", "ui-i18n-endonyms.md"),
+    ("vehicle-configurator-hosts.md", "`ConfigurationPaidExtras`", "vehicle-configurator-paid-extras.md"),
+    ("ui-grid.md", "**The toolbar line**", "ui-grid-toolbar.md"),
+    ("sales.md", "The contract's own lifecycle", "sales-contracts.md"),
+    ("tests.md", "append_only_support.past_the_refusal", "tests-architecture.md"),
+])
+def test_the_file_a_ruling_left_names_its_new_home(source: str, topic: str, moved_to: str) -> None:
+    """In the passage the ruling left, not somewhere else in the file."""
+
+    [passage] = [p for p in _passages(source) if topic in p]
+    assert f"`{moved_to}`" in passage

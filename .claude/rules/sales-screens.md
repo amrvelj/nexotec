@@ -33,7 +33,8 @@ KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last ve
 - **The five pricing inputs never send a negative figure** (base price, discount, the three
   leasing figures): `useDebouncedNumberField`'s `nonNegative` holds one like a partial entry —
   shown as typed, marked `common.notNegative`, never committed. The inputs still take «-» (an
-  input refusing it would empty itself, and that clear would be saved). A price of CHF 0.00 still
+  input refusing it would empty itself, and that clear would be saved). Its `max` holds a discount
+  above the price the same way (KAN-1328). A price of CHF 0.00 still
   shows the pricing container as "in progress".
 - **An offer with a live contract** (sales.md) renders read-only in the draft workspace — disabled
   fieldsets over every write control, «Offerte generieren» pale with the reason — under a

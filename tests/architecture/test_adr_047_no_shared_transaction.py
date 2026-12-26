@@ -342,7 +342,9 @@ _SHARED_TRANSACTION_EXCEPTIONS: dict[str, str] = {}
 # Number allocation alone; a new entry is a new ADR.
 _RULED_SHARED_TRANSACTIONS = {
     "app.platform.public.allocate_number": (
-        "ADR-109 — sales: allocate_offer_number (services/numbering.py), inside the offer's own transaction; "
+        "ADR-109 — sales: allocate_offer_number and allocate_contract_number (services/numbering.py), inside the "
+        "offer's or contract's own transaction; inventory: allocate_stock_number (services/stock_number.py), "
+        "inside the stock item's own transaction (KAN-1335); "
         "aftersales: create_order (services/service_order.py), inside the service order's own transaction"
     ),
 }
@@ -381,6 +383,12 @@ _READS = {
     # KAN-964 criterion 7, KAN-1099: the invoice recipient in the group and the address an invoice goes
     # to (billing, else domicile), on one read of the contact; SELECTs only.
     "app.contact.public.invoice_recipient",
+    # KAN-1329: the buyer's domicile, a stock or configured car's facts and a country's name, for the
+    # printed offer and Kaufvertrag. SELECTs only.
+    "app.contact.public.domicile_address",
+    "app.inventory.public.get_stock_item_document_facts",
+    "app.platform.public.get_reference_value_label",
+    "app.vehicle.public.document_car_facts",
     # KAN-185: Sales' contact.merged consumer follows the survivor's merge chain; a SELECT only.
     "app.contact.public.resolve_live_contact_id",
     "app.integration.public.get_enabled_connection",
@@ -399,8 +407,10 @@ _READS = {
     # KAN-928: the commercial changes Stock stated about a car since a time, from
     # its own published facts; a SELECT only.
     "app.inventory.public.commercial_changes_since",
+    "app.inventory.public.get_stock_item_cost_basis",
     "app.inventory.public.get_stock_item_pricing",
     "app.inventory.public.get_stock_item_vehicle",
+    "app.inventory.public.margin_amount",  # KAN-1327: arithmetic, no session
     # KAN-243: builds the actor ReferenceChecks every context's nightly
     # reconciliation runs; reads nothing itself.
     "app.platform.public.actor_reference_checks",
@@ -414,6 +424,7 @@ _READS = {
     # KAN-104 item 5: a document without a contact language prints in the Betrieb's default; a SELECT only.
     "app.platform.public.get_dealership_default_correspondence_language",
     "app.platform.public.get_dealership_or_404",
+    "app.platform.public.get_ageing_alert_thresholds",  # KAN-926: Stock's nightly check, a SELECT
     # KAN-810: the workshop order's reads of platform — the cash rounding step its total
     # rounds to, a labour category's name, «which labour rate applies here» and the unit
     # labour time is typed in (O18/O19); SELECTs only.
@@ -465,6 +476,7 @@ _READS = {
     # Builds a PDF from content Sales supplies; persists nothing.
     "app.platform.public.render_document",
     "app.platform.public.render_standard_text",  # KAN-208: resolves and renders a text, writes nothing
+    "app.platform.public.list_standard_text_choices",  # KAN-1329: lists and renders a slot's texts, writes nothing
     # KAN-217 PR-5: the send's reads — the registry (in-process), Contacts'
     # recipient and verdict, integration's refusals before anything is written.
     "app.platform.public.get_message_type",
@@ -496,6 +508,7 @@ _READS = {
     "app.inventory.public.stock_item_differs_from_holding",
     "app.inventory.public.stock_item_exists",
     "app.inventory.public.stock_item_prices_moved",
+    "app.inventory.public.stock_item_cost_known",
     "app.inventory.public.stock_item_reference_check",
     "app.inventory.public.stock_item_reservation_exists",
     # KAN-225: the public stock projection's reconciliation against Stock's
@@ -576,11 +589,23 @@ _READS = {
     # KAN-1129 (superseding ADR-085): a plate read is no longer audited, so these commit nothing —
     # SELECTs of the group's plate register (the hand-over check also names the other car).
     "app.vehicle.public.check_plate_handover",
+    "app.vehicle.public.check_order_plate",
+    "app.vehicle.public.known_cars_by_plate",
     "app.vehicle.public.current_plates",
     "app.vehicle.public.current_plate_for_billing_package",
     "app.vehicle.public.search_targets",
     # KAN-1321: «Treibstoff», «Getriebe» and «PS» of Stock's cars — SELECTs of configurations and variants.
     "app.vehicle.public.stock_list_facts",
+    # KAN-1339 (ADR-043 as amended): the dealer group of a Betrieb and the Betriebe of the caller's group, SELECTs
+    # of ids; and what Vehicle's reconciliation checks against each owner's rows, built by the owner.
+    "app.platform.public.dealer_group_ids_of",
+    "app.platform.public.dealership_ids_of_group",
+    "app.inventory.public.stock_item_vehicle_check",
+    "app.aftersales.public.service_order_vehicle_check",
+    "app.valuation.public.valuation_vehicle_check",
+    "app.sales.public.offer_trade_in_vehicle_check",
+    "app.sales.public.contract_trade_in_vehicle_check",
+    "app.contact.public.vehicle_party_vehicle_check",
     "app.vehicle.public.vin_targets",  # KAN-1263: the cars a whole VIN names, SELECTs only
     # KAN-812: the order's bookings as planning holds them now (a SELECT), and what Aftersales'
     # reconciliation checks against `planning_booking`, built by planning (ADR-221 T6).
@@ -597,6 +622,7 @@ _READS = {
     "app.platform.public.dealer_group_reference_check",
     "app.platform.public.dealership_exists",
     "app.platform.public.dealership_group_of",
+    "app.platform.public.dealership_vat_rate_of",
     "app.platform.public.dealership_outside_group",
     "app.platform.public.dealership_reference_check",
     "app.platform.public.document_link_reference_check",  # KAN-795: a builder, reads nothing itself
@@ -604,6 +630,7 @@ _READS = {
     "app.platform.public.find_dealership_group_ids",
     "app.platform.public.location_reference_check",
     "app.platform.public.labour_rate_category_reference_check",  # KAN-810: a builder, reads nothing itself
+    "app.platform.public.number_known_to_range_check",  # KAN-1335: a builder; its check only SELECTs
     "app.platform.public.user_is_deactivated",
     "app.platform.public.user_reference_check",
     # KAN-215: whether a mailbox grant is still live (one SELECT), and the
