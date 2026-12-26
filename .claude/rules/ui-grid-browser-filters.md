@@ -19,6 +19,7 @@ paths:
   - "frontend/apps/dms/src/pages/AccountRecoveryPage*"
   - "frontend/apps/dms/src/components/supportSessions/staffFilters*"
   - "frontend/apps/dms/src/pages/PlatformUsersPage*"
+  - "frontend/apps/dms/src/modules/stock/components/stock-detail/wagenbuchFilters*"
   - "frontend/apps/dms/src/pages/StandardTextsPage*"
   - "frontend/apps/dms/src/components/standardTexts/**"
   - "frontend/apps/dms/src/components/translations/**"
