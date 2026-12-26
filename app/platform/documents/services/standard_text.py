@@ -131,13 +131,13 @@ def _require_slot(target: TextTarget, slot: StandardTextSlot) -> None:
 
 
 def _require_on(target: TextTarget, slot: StandardTextSlot, *, active: bool) -> None:
-    """KAN-1670 (Anto): a text its document always prints is never saved switched off, at either
-    scope. A row that is off already is saved only together with switching it on."""
+    """KAN-1670 (Anto): a text for a place its document always prints is never saved switched off, at
+    either scope. It says nothing about `is_default`: an active text nobody marked default does not print. A row that is off already is saved only together with switching it on."""
 
     if slot in target.always_on and not active:
         raise _refuse(
             "standard_text_always_on",
-            f"The {slot.value} text is on every {target.applies_to.value} and must be active.",
+            f"Every {target.applies_to.value} prints a {slot.value} text, so a text for it must be active.",
             slot=slot.value,
         )
 

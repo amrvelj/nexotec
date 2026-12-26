@@ -35,7 +35,7 @@
   "logo_svg_entities": "Die SVG-Datei deklariert XML-Entitäten, mit denen sich die Systeme angreifen lassen, die sie lesen. Exportieren Sie das Logo ohne DTD erneut.",
   "standard_text_placeholder_unresolved": "Ein Standardtext enthält einen Platzhalter, der hier keinen Wert hat ({{placeholders}}). Ergänzen Sie die Angabe oder passen Sie den Text unter Verwaltung › Standardtexte an.",
   "standard_text_placeholder_invalid": "Der Text verwendet Platzhalter, die hier nicht erlaubt sind ({{placeholders}}).",
-  "standard_text_always_on": "Dieser Text steht auf jedem Kaufvertrag und muss aktiv sein. Schalten Sie ihn auf «Aktiv» und speichern Sie erneut.",
+  "standard_text_always_on": "Diese Position steht auf jedem Kaufvertrag. Texte dafür müssen aktiv sein. Schalten Sie den Text auf «Aktiv» und speichern Sie erneut.",
   "standard_text_exists": "Für diese Sprache gibt es diesen Text bereits. Bearbeiten Sie den bestehenden.",
   "standard_text_category_mismatch": "Dieser Text gehört zu einer anderen Kategorie.",
   "standard_text_code_unknown": "Diesen Standardtext gibt es nicht.",

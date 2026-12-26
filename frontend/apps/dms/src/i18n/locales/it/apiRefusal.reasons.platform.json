@@ -35,7 +35,7 @@
   "logo_svg_entities": "Il file SVG dichiara entità XML, che possono servire ad attaccare i sistemi che lo leggono. Esporti di nuovo il logo senza DTD.",
   "standard_text_placeholder_unresolved": "Un testo standard contiene un segnaposto senza valore qui ({{placeholders}}). Completi il dato o adatti il testo in Amministrazione › Testi standard.",
   "standard_text_placeholder_invalid": "Il testo usa segnaposto non consentiti qui ({{placeholders}}).",
-  "standard_text_always_on": "Questo testo figura su ogni contratto di vendita e deve essere attivo. Lo imposti su «Attivo» e salvi di nuovo.",
+  "standard_text_always_on": "Questa posizione figura su ogni contratto di vendita. I suoi testi devono essere attivi. Imposti il testo su «Attivo» e salvi di nuovo.",
   "standard_text_exists": "Questo testo esiste già in questa lingua. Modifichi quello esistente.",
   "standard_text_category_mismatch": "Questo testo appartiene a un'altra categoria.",
   "standard_text_code_unknown": "Questo testo standard non esiste.",

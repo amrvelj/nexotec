@@ -314,12 +314,12 @@ describe('StandardTextsPage (KAN-208)', () => {
     expect(dialog.queryByText('Der Text ist unverändert — es gibt nichts zu speichern.')).toBeNull()
   })
 
-  // KAN-1670 (Anto) — a text that is on every Kaufvertrag has no way off; one that is off already goes on again.
+  // KAN-1670 (Anto) — a text for a position every Kaufvertrag prints has no way off; one that is off already goes on again.
   it.each([
-    ['de', 'Aktiv', 'Dieser Text steht auf jedem Kaufvertrag und kann nicht ausgeschaltet werden.'],
-    ['fr', 'Actif', 'Ce texte figure sur chaque contrat de vente et ne peut pas être désactivé.'],
-    ['it', 'Attivo', 'Questo testo figura su ogni contratto di vendita e non può essere disattivato.'],
-    ['en', 'Active', 'This text is on every purchase contract and cannot be switched off.'],
+    ['de', 'Aktiv', 'Diese Position steht auf jedem Kaufvertrag. Texte dafür können nicht ausgeschaltet werden.'],
+    ['fr', 'Actif', 'Cette position figure sur chaque contrat de vente. Ses textes ne peuvent pas être désactivés.'],
+    ['it', 'Attivo', 'Questa posizione figura su ogni contratto di vendita. I suoi testi non possono essere disattivati.'],
+    ['en', 'Active', 'This position is on every purchase contract. Its texts cannot be switched off.'],
   ])('locks «Aktiv» with the reason on a text every contract prints (%s)', async (language, label, reason) => {
     installFakeBackend(routes())
     await i18n.changeLanguage(language)
@@ -329,6 +329,15 @@ describe('StandardTextsPage (KAN-208)', () => {
     expect(active).toBeChecked()
     expect(active).toBeDisabled()
     expect(active).toHaveAccessibleDescription(reason)
+  })
+
+  // «Aktiv» is locked on, so a contract without its text is mended at the second switch: both messages name it.
+  it.each(['de', 'fr', 'it', 'en'])('names both switches where a contract has no text to print (%s)', async (language) => {
+    await i18n.changeLanguage(language)
+    for (const key of ['apiRefusal.reasons.contract_text_missing', 'contractDetail.terms.missing']) {
+      expect(i18n.t(key)).toContain(i18n.t('standardTexts.fields.active'))
+      expect(i18n.t(key)).toContain(i18n.t('standardTexts.fields.isDefault'))
+    }
   })
 
   it('switches a text that is off already on again, and any other text off', async () => {

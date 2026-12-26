@@ -164,7 +164,7 @@ describe('CopyConfigurationSection (KAN-220)', () => {
     ).toBeInTheDocument()
     expect(table.getAllByText('Einstellungen')).toHaveLength(2)
     expect(
-      table.getByText('Der Text ist im anderen Betrieb ausgeschaltet. Er steht auf jedem Kaufvertrag und muss aktiv sein.'),
+      table.getByText('Der Text ist im anderen Betrieb ausgeschaltet. Seine Position steht auf jedem Kaufvertrag, deshalb muss er aktiv sein.'),
     ).toBeInTheDocument()
   })
 

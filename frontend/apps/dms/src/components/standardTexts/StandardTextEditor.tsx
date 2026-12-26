@@ -101,7 +101,7 @@ export function StandardTextEditor({ opened, onClose, dealershipId, category, en
   const draft = drafts[language] ?? draftOf(loaded)
   const target = targets.find((candidate) => candidate.appliesTo === appliesTo) ?? null
   const isWhatsapp = category === 'whatsapp'
-  // KAN-1670: a text its document always prints has no way off; one that is off already can be switched on.
+  // KAN-1670: a text for a place its document always prints has no way off; one that is off already can be switched on.
   const staysOn = draft.active && slot !== null && target !== null && target.alwaysOnSlots.includes(slot)
   const staysOnId = useId()
 

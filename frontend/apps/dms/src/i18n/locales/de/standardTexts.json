@@ -101,7 +101,7 @@
     "resetToTemplate": "Auf Vorlage zurücksetzen",
     "deleteLanguage": "Diese Sprache löschen",
     "saved": "Gespeichert.",
-    "staysOn": "Dieser Text steht auf jedem Kaufvertrag und kann nicht ausgeschaltet werden.",
+    "staysOn": "Diese Position steht auf jedem Kaufvertrag. Texte dafür können nicht ausgeschaltet werden.",
     "adapt": "Als eigenen Text übernehmen",
     "close": "Schliessen"
   },
