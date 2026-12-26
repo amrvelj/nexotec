@@ -49,6 +49,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    and_,
     case,
     false,
     func,
@@ -56,9 +57,10 @@ from sqlalchemy import (
     or_,
     select,
     text,
+    tuple_,
     type_coerce,
 )
-from sqlalchemy.orm import Mapped, column_property, mapped_column, query_expression, validates
+from sqlalchemy.orm import Mapped, aliased, column_property, mapped_column, query_expression, validates
 
 from app.core.base import PrimaryKeyMixin, TimestampMixin, VersionedMixin, utcnow
 from app.core.blind_index import uid_search_key
@@ -812,6 +814,27 @@ def _email(email_type: EmailType) -> Any:
 
 def _domicile(value_column: Any) -> Any:
     return _usable_channel_value(ContactAddress, value_column, ContactAddress.address_type, AddressType.DOMICILE)
+
+
+def is_shown_domicile() -> Any:
+    """Whether this `ContactAddress` is the one `_domicile` picks: the same rule asked of an address, not of
+    a contact. Usable, and no usable one comes before it. The contact search asks it of a whole town at once
+    (KAN-1676): Postgres answers in one pass, where the column is worked out once for each resident."""
+
+    other = aliased(ContactAddress)
+
+    def usable(row: Any) -> Any:
+        return and_(row.address_type == AddressType.DOMICILE, row.valid_to.is_(None), row.do_not_use.is_(False))
+
+    comes_before = or_(
+        and_(other.is_primary, ~ContactAddress.is_primary),
+        and_(
+            other.is_primary == ContactAddress.is_primary,
+            tuple_(other.created_at, other.id) < tuple_(ContactAddress.created_at, ContactAddress.id),
+        ),
+    )
+    earlier = select(other.id).where(other.contact_id == ContactAddress.contact_id, usable(other), comes_before)
+    return and_(usable(ContactAddress), ~earlier.correlate(ContactAddress).exists())
 
 
 _PHONE_MOBILE = _phone(PhoneType.MOBILE)

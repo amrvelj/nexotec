@@ -6,8 +6,8 @@ import datetime as dt
 import uuid
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, case, false, func, or_, select, tuple_
-from sqlalchemy.orm import Session, aliased, load_only, with_expression
+from sqlalchemy import ColumnElement, and_, case, false, func, or_, select
+from sqlalchemy.orm import Session, load_only, with_expression
 from sqlalchemy.sql.base import ExecutableOption
 
 from app.contact.models.contact import (
@@ -21,6 +21,7 @@ from app.contact.models.contact import (
     ContactRole,
     ContactType,
     Language,
+    is_shown_domicile,
 )
 from app.contact.schemas.contact import (
     CalendarPeriod,
@@ -104,26 +105,6 @@ def _without_commas(value: Any) -> Any:
     return func.replace(func.replace(value, ",", " "), "  ", " ")
 
 
-def _shown_domicile() -> ColumnElement[bool]:
-    """Whether this `ContactAddress` is the one the column «Ort» shows. The rule of `grid_address_locality`
-    (`models/contact.py`) asked of an address, not of a contact: usable, and no usable one comes before it.
-    Postgres answers it in one pass; the column would be worked out once for each resident of the town."""
-    other = aliased(ContactAddress)
-    usable = [
-        (row.address_type == AddressType.DOMICILE) & row.valid_to.is_(None) & row.do_not_use.is_(False)
-        for row in (ContactAddress, other)
-    ]
-    comes_before = or_(
-        and_(other.is_primary, ~ContactAddress.is_primary),
-        and_(
-            other.is_primary == ContactAddress.is_primary,
-            tuple_(other.created_at, other.id) < tuple_(ContactAddress.created_at, ContactAddress.id),
-        ),
-    )
-    earlier = select(other.id).where(other.contact_id == ContactAddress.contact_id, usable[1], comes_before)
-    return and_(usable[0], ~earlier.correlate(ContactAddress).exists())
-
-
 def _town_predicate(group_id: uuid.UUID, q: str) -> ColumnElement[bool]:
     """KAN-1676: a contact by its town, and by name and town together in either
     order. The list's alone: the duplicate check would report everybody from
@@ -165,7 +146,7 @@ def _town_predicate(group_id: uuid.UUID, q: str) -> ColumnElement[bool]:
             # Implied by `matches`: it spares most addresses the trial of every split point.
             or_(*(ContactAddress.address_locality.icontains(word, autoescape=True) for word in {words[0], words[-1]})),
             or_(*matches),
-            _shown_domicile(),
+            is_shown_domicile(),
         )
         .correlate(None)
     )
