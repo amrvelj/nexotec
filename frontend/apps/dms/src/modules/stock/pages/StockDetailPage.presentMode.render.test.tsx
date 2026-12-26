@@ -207,6 +207,32 @@ describe('StockDetailPage — «Präsentieren» (KAN-927, FR-I-23)', () => {
     expect(within(present).queryByRole('button', { name: i18n.t('common.moreActions') })).not.toBeInTheDocument()
   })
 
+  // KAN-1265 PR 12c (Anto, 26.12.2026, ruling nn): the take-over facts and the amber km note are internal.
+  it('shows neither the take-over facts nor the amber note at the km', async () => {
+    const user = userEvent.setup()
+    install(WRITES, {
+      ...ITEM,
+      purchasePrice: '21500.00',
+      purchaseDate: '2026-03-01',
+      keyCount: 1,
+      tyres: 'summer_and_winter',
+      takeOverCondition: 'Steinschlag Frontscheibe',
+      odometerBelowEarlier: { earlierKm: 52000, source: 'valuation' },
+    } as StockItemRead)
+    renderPage()
+
+    expect(await screen.findByTestId('stock-detail-km-below-earlier')).toBeInTheDocument()
+    const present = await openPresentation(user)
+    await within(present).findByTestId('configuration-technical-data')
+
+    expect(within(present).queryByTestId('stock-detail-km-below-earlier')).not.toBeInTheDocument()
+    expect(present).not.toHaveTextContent("52'000 km")
+    expect(present).not.toHaveTextContent(i18n.t('stockDetail.purchase.technical.keyCount'))
+    expect(present).not.toHaveTextContent(i18n.t('stockDetail.purchase.technical.tyres'))
+    expect(present).not.toHaveTextContent(i18n.t('stockDetail.tyres.summer_and_winter'))
+    expect(present).not.toHaveTextContent('Steinschlag Frontscheibe')
+  })
+
   it('«Nicht inserieren» — its line, its «Rückgängig» and the header badge — stays on the page behind (KAN-1265 PR 6)', async () => {
     const user = userEvent.setup()
     install([...WRITES, 'marketplace_publishing'], {

@@ -155,5 +155,11 @@
       "odometerKm": "Kilometerstand nur in ganzen Kilometern"
     },
     "typeApprovalStale": "Die Konfiguration wurde inzwischen geändert. Bitte prüfen und «Konfiguration stimmt» erneut drücken. Die Typenschein-Nr. wird beim nächsten Klick auf «Einkauf buchen» gespeichert."
+  },
+  "takeOver": {
+    "condition": "Zustand bei der Übernahme",
+    "conditionTooLong": "Höchstens {{max, number}} Zeichen.",
+    "odometerBelowRecorded": "Weniger als zuvor erfasst ({{km}}).",
+    "odometerBelowValuation": "Weniger als bei der Bewertung ({{km}})."
   }
 }
