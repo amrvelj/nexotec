@@ -18,7 +18,7 @@ from app.core.audit_model import AuditEvent
 from app.core.auth import AccessRole, create_access_token
 from app.core.outbox_model import OutboxMessage
 from app.inventory.models.stock_item import StockItem
-from app.inventory.services import stock_item as stock_item_service
+from app.inventory.services import stock_vin_correction
 from app.vehicle.models.configuration import VehicleConfiguration
 from app.vehicle.models.vehicle_mdm import VehicleIdentifierKind, VehicleMdm
 from app.vehicle.public import resolve_vehicle_mdm_by_vin
@@ -271,7 +271,7 @@ def _fail_the_stock_write(monkeypatch) -> None:
     def _fail(*_args, **_kwargs):
         raise RuntimeError("stock write failed")
 
-    monkeypatch.setattr(stock_item_service, "_write_corrected_vin", _fail)
+    monkeypatch.setattr(stock_vin_correction, "_write_corrected_vin", _fail)
 
 
 @pytest.mark.parametrize("new_vin", [NEW_CHASSIS, REAL_VIN])

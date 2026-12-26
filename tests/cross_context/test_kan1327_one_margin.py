@@ -233,3 +233,32 @@ def test_the_backfill_gives_open_deals_the_one_margin_and_leaves_a_confirmed_con
 
     _in_session(engine, check)
     assert _in_session(engine, lambda session: script.backfill(session, commit=True)).refreshed == []
+
+
+def test_the_backfills_dry_run_refuses_a_commit_and_writes_nothing(client, engine, monkeypatch):
+    """KAN-1644 (`migrations-scripts.md`): a write that commits on its own during the dry run is
+    refused, and what it flushed is rolled back."""
+
+    dealership_id = _betrieb(client, engine)
+    _set_vat_rate(engine, dealership_id, Decimal("8.10"))
+    item_id = _car(engine, dealership_id, purchase_price="21500.00", sale_price="27900.00")
+    offer_id = _offer(engine, dealership_id, item_id)
+
+    def as_before(session):
+        offer = session.get(SalesOffer, offer_id)
+        offer.cost_basis, offer.margin = Decimal("19889.00"), Decimal("8011.00")
+        session.commit()
+
+    _in_session(engine, as_before)
+    script = _script()
+    real_refresh = script.refresh_deal_margin
+
+    def refresh_and_commit(db, **kwargs):
+        changed = real_refresh(db, **kwargs)
+        db.commit()
+        return changed
+
+    monkeypatch.setattr(script, "refresh_deal_margin", refresh_and_commit)
+    with pytest.raises(RuntimeError, match="dry run: a commit was attempted"):
+        _in_session(engine, lambda session: script.backfill(session, commit=False))
+    assert _in_session(engine, lambda session: session.get(SalesOffer, offer_id).margin) == Decimal("8011.00")

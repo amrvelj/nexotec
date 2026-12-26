@@ -21,7 +21,7 @@ from app.core.outbox_model import OutboxMessage
 from app.core.reconciliation import ReconciliationAlarm
 from app.inventory import reconciliation as inventory_reconciliation
 from app.inventory.models.stock_item import StockItem
-from app.inventory.services import stock_item as stock_item_service
+from app.inventory.services import stock_vin_correction
 from app.valuation import reconciliation as valuation_reconciliation
 from app.vehicle.models.configuration import VehicleConfiguration
 from app.vehicle.models.vehicle_mdm import VehicleMdm
@@ -328,7 +328,7 @@ def test_a_failed_stock_write_puts_the_vehicle_and_configuration_back(client, db
     def _fail(*_args, **_kwargs):
         raise RuntimeError("stock write failed")
 
-    monkeypatch.setattr(stock_item_service, "_write_corrected_vin", _fail)
+    monkeypatch.setattr(stock_vin_correction, "_write_corrected_vin", _fail)
 
     with pytest.raises(RuntimeError):
         _correct(client, _manager(tenant_id), item)
@@ -353,7 +353,7 @@ def test_a_failed_outbox_write_leaves_no_stock_audit_row_and_is_compensated(clie
     def _fail(*_args, **_kwargs):
         raise RuntimeError("outbox write failed")
 
-    monkeypatch.setattr(stock_item_service, "publish", _fail)
+    monkeypatch.setattr(stock_vin_correction, "publish", _fail)
 
     with pytest.raises(RuntimeError):
         _correct(client, _manager(tenant_id), item)
@@ -379,7 +379,7 @@ def test_a_stock_write_refused_at_its_flush_is_compensated_under_the_items_lock(
     from sqlalchemy.exc import DataError, OperationalError
 
     item, tenant_id = _bought(client, db_session)
-    real_audit = stock_item_service.record_stock_item_audit
+    real_audit = stock_vin_correction.record_stock_item_audit
 
     def _overlong_then_audit(db, **kwargs):
         for obj in list(db.identity_map.values()):
@@ -388,7 +388,7 @@ def test_a_stock_write_refused_at_its_flush_is_compensated_under_the_items_lock(
         return real_audit(db, **kwargs)
 
     seen: dict[str, bool] = {}
-    real_compensate = stock_item_service._compensate_vin_correction
+    real_compensate = stock_vin_correction._compensate_vin_correction
 
     def _compensate_and_probe_the_lock(db, **kwargs):
         with engine.connect() as other:
@@ -403,8 +403,8 @@ def test_a_stock_write_refused_at_its_flush_is_compensated_under_the_items_lock(
             other.rollback()
         return real_compensate(db, **kwargs)
 
-    monkeypatch.setattr(stock_item_service, "record_stock_item_audit", _overlong_then_audit)
-    monkeypatch.setattr(stock_item_service, "_compensate_vin_correction", _compensate_and_probe_the_lock)
+    monkeypatch.setattr(stock_vin_correction, "record_stock_item_audit", _overlong_then_audit)
+    monkeypatch.setattr(stock_vin_correction, "_compensate_vin_correction", _compensate_and_probe_the_lock)
 
     with pytest.raises(DataError):
         _correct(client, _manager(tenant_id), item)
@@ -429,7 +429,7 @@ def test_the_compensation_never_puts_back_a_record_this_correction_did_not_chang
     def _fail(*_args, **_kwargs):
         raise RuntimeError("stock write failed")
 
-    monkeypatch.setattr(stock_item_service, "_write_corrected_vin", _fail)
+    monkeypatch.setattr(stock_vin_correction, "_write_corrected_vin", _fail)
 
     with pytest.raises(RuntimeError):
         _correct(client, _manager(tenant_id), item)
@@ -458,7 +458,7 @@ def test_the_compensation_of_a_configuration_only_relinked_keeps_its_vin(client,
     def _fail(*_args, **_kwargs):
         raise RuntimeError("stock write failed")
 
-    monkeypatch.setattr(stock_item_service, "_write_corrected_vin", _fail)
+    monkeypatch.setattr(stock_vin_correction, "_write_corrected_vin", _fail)
 
     with pytest.raises(RuntimeError):
         _correct(client, _manager(tenant_id), item)
@@ -481,7 +481,7 @@ def test_the_compensation_of_an_unchanged_record_and_configuration_writes_nothin
     def _fail(*_args, **_kwargs):
         raise RuntimeError("stock write failed")
 
-    monkeypatch.setattr(stock_item_service, "_write_corrected_vin", _fail)
+    monkeypatch.setattr(stock_vin_correction, "_write_corrected_vin", _fail)
 
     with pytest.raises(RuntimeError):
         _correct(client, _manager(tenant_id), item)
