@@ -26,6 +26,7 @@ from collections.abc import Callable
 from sqlalchemy import select
 
 from app.core.auth import AccessRole, create_access_token
+from app.core.base import utcnow
 from app.inventory.models.stock_item import StockItem, StockItemCondition
 from app.inventory.models.stock_item_publishing import StockItemMedia
 from app.inventory.models.stock_item_purchase_draft import StockItemPurchaseDraft
@@ -207,6 +208,14 @@ def test_a_sister_betriebs_write_to_the_home_betriebs_records_is_404_everywhere(
         "media": media.json()["id"],
         "sister_configuration": stock_configuration_id(db_session, sister_headers),
     }
+    # A held purchase draft (KAN-1265 PR 13a), so its PUT and DELETE meet a draft a broken tenant filter
+    # would reach: sent with the draft's own version, a slipped filter answers 200/204, never 404.
+    draft = StockItemPurchaseDraft(
+        tenant_id=home.id, stock_item_id=item.id, started_at=utcnow(), key_count=2, version=1
+    )
+    db_session.add(draft)
+    db_session.commit()
+    draft_id, draft_version = draft.id, draft.version
     db_session.expire_all()
     before = db_session.get(StockItem, item.id)
     assert before is not None
@@ -228,7 +237,8 @@ def test_a_sister_betriebs_write_to_the_home_betriebs_records_is_404_everywhere(
             json=body,
             headers={
                 **(_headers(sister, _WRITER_ROLE[(method, template)]) if (method, template) in _WRITER_ROLE else sister_headers),
-                "If-Match": str(version_before), "Idempotency-Key": str(uuid.uuid4()),
+                "If-Match": str(draft_version if template.endswith("/purchase-draft") else version_before),
+                "Idempotency-Key": str(uuid.uuid4()),
             },
         )
         answers[(method, template)] = response.status_code
@@ -240,4 +250,5 @@ def test_a_sister_betriebs_write_to_the_home_betriebs_records_is_404_everywhere(
     assert after.reservation_state.value == "reserved"
     media_after = list(db_session.scalars(select(StockItemMedia.id).where(StockItemMedia.stock_item_id == item.id)))
     assert media_after == media_before
-    assert db_session.scalar(select(StockItemPurchaseDraft.id).where(StockItemPurchaseDraft.stock_item_id == item.id)) is None
+    kept = db_session.get(StockItemPurchaseDraft, draft_id)
+    assert kept is not None and (kept.removed_at, kept.key_count, kept.version) == (None, 2, draft_version)

@@ -6,8 +6,8 @@ It belongs to the car, not to the user who typed it (oo): anyone of the Betrieb 
 purchase continues it, on any device. At most one row per car
 (`uq_stock_item_purchase_draft_stock_item_id`); none until the first save.
 
-A draft is removed by emptying its row, never by deleting it (ADR-456): `removed_at` is set, the fields
-are cleared and the version steps on. The next draft of the car takes the same row, its version counting
+A draft is removed by emptying its row, never by deleting it (ADR-456): `removed_at` is set, the form's
+fields are cleared (who began it stays until the next draft takes the row) and the version steps on. The next draft of the car takes the same row, its version counting
 on, so an `If-Match` a colleague still holds from a removed draft never matches a new one (a lost update
 otherwise: a draft restarting at version 1 would take a stale version 1 as current).
 

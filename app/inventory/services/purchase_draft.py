@@ -19,8 +19,8 @@ Rules held here:
   `services/invoicing_gate.py`); a refused booking keeps it. «Entwurf verwerfen» (`DELETE`) removes
   it and is audited `purchase_draft_discarded` — the one trace in the «Verlauf» (qq). A save is not
   audited: the row says who began it and who saved last.
-- **Removed means emptied, never deleted** (ADR-456): the row keeps the car's draft counter — its
-  fields cleared, `removed_at` set, the version stepped on — and the next draft takes it, counting on.
+- **Removed means emptied, never deleted** (ADR-456): the row keeps the car's draft counter — the
+  form's fields cleared (`started_*` stay until the next draft takes the row), `removed_at` set, the version stepped on — and the next draft takes it, counting on.
   So an `If-Match` a colleague still holds from a removed draft never matches a new one.
 - No outbox event: no other context reads it.
 

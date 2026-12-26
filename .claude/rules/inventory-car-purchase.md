@@ -70,7 +70,7 @@ over its budget). The rest of the car page stays there; the booking itself is in
   a price at zero; the booking judges them — but a supplier only of the group (`supplier_contact.py`, no role), read back as
   Contact names it now; 409 `purchase_draft_purchase_booked`, `purchase_draft_left_stock`. `GET` (404 when none), `DELETE`
   «Entwurf verwerfen» audited `purchase_draft_discarded`, the one Verlauf trace (qq; a save is not). The booking and leaving
-  stock remove it in their transaction, a refused booking keeps it (pp). Removed = the row emptied (`removed_at`), never
+  stock remove it in their transaction, a refused booking keeps it (pp). Removed = the form's fields emptied (`removed_at`), never
   deleted: its counter goes on, so a stale If-Match never matches the next draft. Exported; reconciled (a held one on a car
   bought or out of stock, its Betrieb, `started_by`, the supplier, actors). The stock read's `purchaseDraft` (version, who
   began it and when, the name as it stood: rr), not the group read.
