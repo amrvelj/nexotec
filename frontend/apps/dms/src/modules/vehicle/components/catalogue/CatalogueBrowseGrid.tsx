@@ -56,6 +56,7 @@ import type {
 } from '../../../../api/types'
 import { useDataGridLabels } from '../../../../hooks/useDataGridLabels'
 import { vehicleLabel } from '../../vehicleLabels'
+import { unmappedCodeText } from '../../unmappedCodes'
 import { UnmappedCodeValue } from '../UnmappedCodeValue'
 import { useSearchParamsPatch } from '../../../../shared/useSearchParamsPatch'
 import { sortableFieldsOf } from '../../../../shared/gridSchema'
@@ -511,14 +512,25 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
     [t, labelFor],
   )
 
+  // KAN-1604: a column holding «Unbekannt (Code 11)» starts wide enough for it in the user's language,
+  // since the number is its point; about two more characters are its hint icon.
+  const unmappedFitChars = useMemo(() => {
+    const longest = new Map<string, number>()
+    for (const unmapped of rows.flatMap((row) => row.unmappedCodes ?? [])) {
+      longest.set(unmapped.field, Math.max(longest.get(unmapped.field) ?? 0, unmappedCodeText(t, unmapped).length + 2))
+    }
+    return longest
+  }, [rows, t])
+
   // The registry's default columns (the variant stays, locked); the cells are this grid's own.
   const servedColumns: GridColumnDef<CatalogueVariantRead>[] = useMemo(() => {
     const served = new Map((gridSchema?.fields ?? []).map((f) => [f.field, f]))
     return columns.map((c) => {
       const field = served.get(String(c.id))
-      return { ...c, meta: { ...c.meta, defaultVisible: Boolean(c.meta?.locked) || (field?.defaultVisible ?? c.meta?.defaultVisible ?? true) } }
+      const defaultVisible = Boolean(c.meta?.locked) || (field?.defaultVisible ?? c.meta?.defaultVisible ?? true)
+      return { ...c, meta: { ...c.meta, defaultVisible, fitChars: unmappedFitChars.get(String(c.id)) } }
     })
-  }, [columns, gridSchema])
+  }, [columns, gridSchema, unmappedFitChars])
 
   const columnRegistry: ColumnRegistryEntry[] = useMemo(
     () =>
