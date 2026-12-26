@@ -469,14 +469,16 @@ const isEnteredByHand = (deal: SalesPricedDealRead) => !deal.tradeInValuationId 
  * KAN-1331: one entered by hand keeps the seller's final offer and is changed in the form it was
  * entered in; a valued one shows its valuation's figure. Either is taken off again, asked first.
  * `onUnsavedChange`: the form saves only on «Speichern», so the host is told while it holds
- * something the deal does not (ADR-063). */
+ * something the deal does not (ADR-063); `askToSave`: it kept the user here for it, and the form
+ * says so. */
 export function DealTradeInContainer<D extends SalesPricedDealRead>({
   ownerType,
   deal,
   patch,
   save,
   onUnsavedChange,
-}: DealContainerProps<D> & { onUnsavedChange?: (unsaved: boolean) => void }) {
+  askToSave = false,
+}: DealContainerProps<D> & { onUnsavedChange?: (unsaved: boolean) => void; askToSave?: boolean }) {
   const { t } = useTranslation()
   const overlay = useOverlay()
   const basePath = `/sales/${routeSegment(ownerType)}/${deal.id}`
@@ -782,6 +784,8 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
             label={t('offerWorkspace.tradeIn.vinLabel')}
             placeholder={t('offerWorkspace.tradeIn.vinPlaceholder')}
             value={tradeInVin}
+            // What is typed while the form is being saved would go with it when it closes.
+            disabled={tradeInSaving}
             onChange={(e) => {
               setTradeInVin(e.currentTarget.value)
               setTradeInVinError(null)
@@ -791,16 +795,19 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
           <TextInput
             label={t('offerWorkspace.tradeIn.labelLabel')}
             value={tradeInLabel}
+            disabled={tradeInSaving}
             onChange={(e) => setTradeInLabel(e.currentTarget.value)}
             error={tradeInMissing.error('label')}
           />
           <ChfInput
             label={t('offerWorkspace.tradeIn.value')}
             value={tradeInOffer}
+            disabled={tradeInSaving}
             onChange={setTradeInOffer}
             error={tradeInMissing.error('offer')}
           />
           {tradeInError && <Alert color="red" py="xs">{tradeInError}</Alert>}
+          {askToSave && <Alert color="red" py="xs">{t('offerWorkspace.tradeIn.unsaved')}</Alert>}
           <Group gap="xs">
             <Button
               size="xs"
@@ -830,7 +837,7 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
             >
               {t('common.save')}
             </Button>
-            <Button variant="subtle" size="xs" onClick={closeTradeInForm}>
+            <Button variant="subtle" size="xs" disabled={tradeInSaving} onClick={closeTradeInForm}>
               {t('common.cancel')}
             </Button>
           </Group>

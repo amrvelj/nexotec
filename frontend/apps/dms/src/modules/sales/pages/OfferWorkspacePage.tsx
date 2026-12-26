@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type ReactElement } from 'react'
+import { Fragment, useCallback, useEffect, useState, type ReactElement } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Anchor, Button, Group, Loader, Stack, Text, Title } from '@mantine/core'
@@ -104,6 +104,13 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   const [leasingHeld, setLeasingHeld] = useState(false)
   // KAN-1331 — the trade-in form, open and changed: only its own «Speichern» saves it.
   const [tradeInUnsaved, setTradeInUnsaved] = useState(false)
+  // «Später weitermachen» stayed for it: the form says so until it is saved or cancelled. The bar
+  // names the parts still missing first, and unlike a held figure's no field of the form says why.
+  const [tradeInAsked, setTradeInAsked] = useState(false)
+  const onTradeInUnsavedChange = useCallback((unsaved: boolean) => {
+    setTradeInUnsaved(unsaved)
+    if (!unsaved) setTradeInAsked(false)
+  }, [])
 
   // KAN-314 — every container autosaves on its own, and since KAN-311 the
   // server takes the offer's row lock and checks If-Match on each save, so
@@ -166,6 +173,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
     if (!leaving) return
     if (heldPart) {
       setLeaving(false)
+      setTradeInAsked(heldPart === 'trade_in')
       focusHeldPart(heldPart)
       return
     }
@@ -284,6 +292,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   const continueLater = () => {
     setSaveError(null)
     if (heldPart) {
+      setTradeInAsked(heldPart === 'trade_in')
       focusHeldPart(heldPart)
       return
     }
@@ -390,7 +399,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
         <LockedWhile readOnly={readOnly}>
           <Stack gap="lg">
             <div data-offer-part="trade_in" tabIndex={-1}>
-              <DealTradeInContainer {...containerProps} onUnsavedChange={setTradeInUnsaved} />
+              <DealTradeInContainer {...containerProps} onUnsavedChange={onTradeInUnsavedChange} askToSave={tradeInAsked && tradeInHeld} />
             </div>
 
             {/* Leasing — S-D03 (KAN-943: the container the pending contract shares). */}
