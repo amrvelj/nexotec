@@ -73,6 +73,6 @@ against d19b6a8 + PR 9a-2. The Stock list and the row menu stay in inventory-scr
   draws the read's `priceLines` — the lines an offer itemises (`configuration_host.price_lines`) — the colours and the
   rims first, then the options, a credit «− CHF …», then «Listenpreis CHF … inkl. MWST»; a list in a card of the host's,
   not a second configuration card (`configurationHosts.test.ts`).
-- **The purchase on the page** (PR 10–12b): `inventory-car-purchase.md`.
+- **The purchase on the page** (PR 10–12c): `inventory-car-purchase.md`.
 - **Ruled, not built (ADR-380 (6), (8), (12)):** the rest of the one car page for every car (regrouped tabs,
   the price asked against a market value, which the stock read does not carry; KAN-1265's later PRs).
