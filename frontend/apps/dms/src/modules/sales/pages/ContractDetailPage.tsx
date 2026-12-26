@@ -346,6 +346,16 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   const pricedWithoutInputs = contract.vehicleSnapshotFrozenAt == null && contract.grossPrice != null
   const heldReason = pricingHeld || leasingHeld ? t('offerWorkspace.continueDisabled.heldFigure') : depositHeld
   const isSaving = pricingUnsaved || leasingUnsaved || depositUnsaved || saves.pending > 0
+  // ADR-063: neither signed nor printed while a figure on screen is not on the contract.
+  const unsavedReason = !isPending
+    ? undefined
+    : heldReason
+      ? heldReason
+      : isSaving
+        ? t('contractDetail.actions.confirmDisabledReasonSaving')
+        : tradeInUnsaved
+          ? t('offerWorkspace.tradeIn.unsaved')
+          : undefined
   const confirmDisabledReason = !isPending
     ? t('contractDetail.actions.confirmDisabledReason')
     : hasNoBuyer
@@ -356,13 +366,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
           ? t('apiRefusal.reasons.missing_address')
           : isEmpty
           ? t('contractDetail.actions.confirmDisabledReasonEmpty')
-          : heldReason
-            ? heldReason
-            : isSaving
-              ? t('contractDetail.actions.confirmDisabledReasonSaving')
-              : tradeInUnsaved
-                ? t('offerWorkspace.tradeIn.unsaved')
-                : undefined
+          : unsavedReason
 
   // KAN-523 — a confirmed contract's primary action is «Rechnung anfordern»
   // (ADR-061: one primary action); the server's gates are mirrored so the
@@ -622,7 +626,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
         <HandoverSection contract={contract} canWrite={canWriteContracts} />
       )}
 
-      <SalesDocumentsSection ownerType="contract" ownerId={id} contractCancelled={contract.status === 'cancelled'} />
+      <SalesDocumentsSection ownerType="contract" ownerId={id} contractCancelled={contract.status === 'cancelled'} unsavedReason={unsavedReason} />
       <SalesVersionsSection ownerType="contract" ownerId={id} current={contract} />
 
       <ConfirmContractDialog opened={confirmDialogOpen} onClose={() => setConfirmDialogOpen(false)} onConfirm={confirm} />
