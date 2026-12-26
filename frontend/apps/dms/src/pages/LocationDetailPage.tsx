@@ -48,7 +48,8 @@ export function LocationDetailPage() {
     t('shell.nav.administration'),
     t('shell.nav.business'),
     { label: t('shell.nav.locations'), href: '/administration/business/locations' },
-    location.data?.name ?? '',
+    // No name while it loads or where this Betrieb has no such location: the trail ends with the tab.
+    ...(location.data ? [location.data.name] : []),
   ])
 
   if (location.isError) {
