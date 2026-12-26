@@ -142,7 +142,8 @@ export function SupplierArticlesGrid({ contactId }: { contactId: string }) {
 
   // «Alle» counts the supplier's articles, whatever the search or the filters: the supplier page's own count read
   // (one row), shared by its key — the record tab and «Alle» always say the same figure.
-  const allCount = useSupplierArticleCount(dealershipId, contactId).data
+  const countQuery = useSupplierArticleCount(dealershipId, contactId)
+  const allCount = countQuery.data
 
   // ADR-102: an own view the grid narrowed is no tab's.
   const appliedView = savedViews.views.find((v) => v.id === appliedViewId)
@@ -224,7 +225,11 @@ export function SupplierArticlesGrid({ contactId }: { contactId: string }) {
       density={density}
       onDensityChange={setDensity}
       columns={{ registry: columnRegistry, layout: columnLayout, onLayoutChange: gridPrefs.setColumnLayout }}
-      onRefresh={() => void refetch()}
+      // A refresh reads «Alle»'s count again with the list (as T2's tab counts, KAN-1076).
+      onRefresh={() => {
+        void refetch()
+        void countQuery.refetch()
+      }}
       refreshing={isRefetching}
       labels={toolbarLabels}
     />
@@ -232,60 +237,60 @@ export function SupplierArticlesGrid({ contactId }: { contactId: string }) {
 
   return (
     <DataGrid<PartsArticleSummary>
-        ariaLabel={t('parts.supplier.tabs.articles')}
-        columns={columns}
-        rows={rows}
-        getRowId={(row) => row.id}
-        sort={sort}
-        onSortChange={setSort}
-        sortableFields={sortableFields}
-        density={density}
-        rowHref={(row) => articleHref(row.id)}
-        rowMenuLinkLabels={rowMenuLinkLabels}
-        linkComponent={Link}
-        rowActions={(row) =>
-          buildArticleRowMenu(t, row, {
-            onOpen: () => navigate(articleHref(row.id)),
-            ...articleChangesOnItsPage(navigate, row.id, { canWrite, shelfModule }),
-          })
-        }
-        loading={!schemaFailed && (isLoading || gridSchema === undefined)}
-        refetching={isRefetching && !isLoading}
-        fetchingNextPage={isFetchingNextPage}
-        hasNextPage={Boolean(hasNextPage)}
-        onLoadMore={() => fetchNextPage()}
-        error={isError || schemaFailed ? t('parts.supplier.articlesError') : null}
-        onRetry={() => (schemaFailed ? void refetchSchema() : void refetch())}
-        total={data?.pages[0]?.total ?? null}
-        totalIsEstimate={data?.pages[0]?.totalIsEstimate ?? false}
-        isFiltered={isFiltered}
-        columnLayout={columnLayout}
-        onColumnLayoutChange={gridPrefs.setColumnLayout}
-        labels={{ ...labels, sortedBy }}
-        toolbar={toolbar}
-        headingFilters={{
-          columnIds: new Set(filterFields.map((f) => f.id)),
-          filteredIds: new Set(predicates.map((p) => p.fieldId)),
-          renderEditor: (columnId, onClose) => renderEditor(columnId, { onClose }),
-          labels: headingFilterLabels,
-        }}
-        emptyState={{ icon: <Cog size={24} />, title: t('parts.supplier.noArticles'), description: t('parts.supplier.noArticlesHint') }}
-        emptyFilteredState={{
-          icon: <Cog size={24} />,
-          title: t('parts.articles.emptyFilteredState.title'),
-          description: t('parts.articles.emptyFilteredState.description'),
-          action: (
-            <Button
-              variant="default"
-              onClick={() => {
-                setQuery('')
-                clearFilters()
-              }}
-            >
-              {t('parts.articles.emptyFilteredState.action')}
-            </Button>
-          ),
-        }}
-      />
+      ariaLabel={t('parts.supplier.tabs.articles')}
+      columns={columns}
+      rows={rows}
+      getRowId={(row) => row.id}
+      sort={sort}
+      onSortChange={setSort}
+      sortableFields={sortableFields}
+      density={density}
+      rowHref={(row) => articleHref(row.id)}
+      rowMenuLinkLabels={rowMenuLinkLabels}
+      linkComponent={Link}
+      rowActions={(row) =>
+        buildArticleRowMenu(t, row, {
+          onOpen: () => navigate(articleHref(row.id)),
+          ...articleChangesOnItsPage(navigate, row.id, { canWrite, shelfModule }),
+        })
+      }
+      loading={!schemaFailed && (isLoading || gridSchema === undefined)}
+      refetching={isRefetching && !isLoading}
+      fetchingNextPage={isFetchingNextPage}
+      hasNextPage={Boolean(hasNextPage)}
+      onLoadMore={() => fetchNextPage()}
+      error={isError || schemaFailed ? t('parts.supplier.articlesError') : null}
+      onRetry={() => (schemaFailed ? void refetchSchema() : void refetch())}
+      total={data?.pages[0]?.total ?? null}
+      totalIsEstimate={data?.pages[0]?.totalIsEstimate ?? false}
+      isFiltered={isFiltered}
+      columnLayout={columnLayout}
+      onColumnLayoutChange={gridPrefs.setColumnLayout}
+      labels={{ ...labels, sortedBy }}
+      toolbar={toolbar}
+      headingFilters={{
+        columnIds: new Set(filterFields.map((f) => f.id)),
+        filteredIds: new Set(predicates.map((p) => p.fieldId)),
+        renderEditor: (columnId, onClose) => renderEditor(columnId, { onClose }),
+        labels: headingFilterLabels,
+      }}
+      emptyState={{ icon: <Cog size={24} />, title: t('parts.supplier.noArticles'), description: t('parts.supplier.noArticlesHint') }}
+      emptyFilteredState={{
+        icon: <Cog size={24} />,
+        title: t('parts.articles.emptyFilteredState.title'),
+        description: t('parts.articles.emptyFilteredState.description'),
+        action: (
+          <Button
+            variant="default"
+            onClick={() => {
+              setQuery('')
+              clearFilters()
+            }}
+          >
+            {t('parts.articles.emptyFilteredState.action')}
+          </Button>
+        ),
+      }}
+    />
   )
 }

@@ -88,14 +88,16 @@ function declaredAsFallback(declaration: ts.Declaration | undefined): boolean {
 const COLUMN_CHOICE = /<ColumnConfigPanel\b|<GridToolbar\b[\s\S]*?\bcolumns=/
 
 /** `cond ? undefined : x` (either order) is the grid that shows no column choice in one mode — the Stock list's
- * «Kundenansicht» — and `x` in the other: `x` is what the rule judges. Anything else is itself. */
-function besideUndefined(expression: ts.Expression): ts.Expression {
+ * «Kundenansicht» — and `x` in the other: `x` is what the rule judges, `mode` the condition and which side it names.
+ * Anything else is itself, with no mode. */
+function besideUndefined(expression: ts.Expression): { value: ts.Expression; mode?: string } {
   const value = unwrap(expression)
-  if (!ts.isConditionalExpression(value)) return value
+  if (!ts.isConditionalExpression(value)) return { value }
   const isUndefined = (e: ts.Expression) => ts.isIdentifier(unwrap(e)) && unwrap(e).getText() === 'undefined'
-  if (isUndefined(value.whenTrue)) return unwrap(value.whenFalse)
-  if (isUndefined(value.whenFalse)) return unwrap(value.whenTrue)
-  return value
+  const condition = unwrap(value.condition).getText()
+  if (isUndefined(value.whenTrue)) return { value: unwrap(value.whenFalse), mode: `${condition} ? none` }
+  if (isUndefined(value.whenFalse)) return { value: unwrap(value.whenTrue), mode: `${condition} : none` }
+  return { value }
 }
 
 /** The `layout` property of `GridToolbar`'s `columns={{ … }}` object, as an expression; `unreadable` for a `columns`
@@ -109,7 +111,7 @@ function toolbarLayout(node: ts.JsxSelfClosingElement | ts.JsxOpeningElement): {
   const attribute = node.attributes.properties.find((p): p is ts.JsxAttribute => ts.isJsxAttribute(p) && p.name.getText() === 'columns')
   if (!attribute) return { found: false }
   const raw = attribute.initializer && ts.isJsxExpression(attribute.initializer) ? attribute.initializer.expression : undefined
-  const value = raw ? besideUndefined(raw) : undefined
+  const value = raw ? besideUndefined(raw).value : undefined
   if (!value || !ts.isObjectLiteralExpression(value)) return { found: true, unreadable: raw?.getText() ?? '' }
   for (const property of value.properties) {
     if (ts.isPropertyAssignment(property) && property.name.getText() === 'layout') return { found: true, expression: property.initializer }
@@ -126,6 +128,19 @@ function inspect(text: string, fileName = 'probe.tsx'): { choices: number; out: 
   const wanted: Record<string, string> = { ColumnConfigPanel: 'layout', DataGrid: 'columnLayout' }
   const seen: Record<string, number> = { ColumnConfigPanel: 0, DataGrid: 0 }
   const out: string[] = []
+
+  // The modes in which the file's toolbars hand no column choice (`columns={cond ? undefined : {…}}`).
+  const toolbarModes = new Set<string>()
+  const collect = (node: ts.Node) => {
+    if ((ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) && node.tagName.getText() === 'GridToolbar') {
+      const attribute = node.attributes.properties.find((p): p is ts.JsxAttribute => ts.isJsxAttribute(p) && p.name.getText() === 'columns')
+      const raw = attribute?.initializer && ts.isJsxExpression(attribute.initializer) ? attribute.initializer.expression : undefined
+      const mode = raw ? besideUndefined(raw).mode : undefined
+      if (mode) toolbarModes.add(mode)
+    }
+    ts.forEachChild(node, collect)
+  }
+  collect(file)
 
   const visit = (node: ts.Node) => {
     if (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) {
@@ -154,8 +169,15 @@ function inspect(text: string, fileName = 'probe.tsx'): { choices: number; out: 
         const expression =
           attribute?.initializer && ts.isJsxExpression(attribute.initializer) ? attribute.initializer.expression : undefined
         if (!attribute) out.push(`${line}: <${tag}> gets no ${prop}`)
-        else if (!expression || !fallsBackToDefault(besideUndefined(expression), checker))
-          out.push(`${line}: <${tag}> ${prop}={${expression?.getText() ?? ''}} does not resolve to a const … ?? defaultColumnLayout(…)`)
+        else {
+          const judged = expression ? besideUndefined(expression) : undefined
+          if (!judged || !fallsBackToDefault(judged.value, checker))
+            out.push(`${line}: <${tag}> ${prop}={${expression?.getText() ?? ''}} does not resolve to a const … ?? defaultColumnLayout(…)`)
+          // A grid that drops its layout in a mode only where the column choice is dropped in the same mode (Stock's
+          // «Kundenansicht»): otherwise the choice shows the default subset while the grid renders every column (KAN-361).
+          else if (judged.mode && !(tag === 'DataGrid' && toolbarModes.has(judged.mode)))
+            out.push(`${line}: <${tag}> ${prop}={${expression?.getText() ?? ''}} drops the layout in a mode the column choice does not drop it in`)
+        }
       }
     }
     ts.forEachChild(node, visit)
@@ -238,6 +260,12 @@ describe('a grid with a Columns panel shows its default subset to a user with no
     expect(problems(stock)).toEqual([])
     expect(problems(stock.replace('layout: columnLayout', 'layout: gridPrefs.columnLayout'))).toHaveLength(1)
     expect(problems(stock.replace('customer ? undefined : columnLayout', 'customer ? undefined : gridPrefs.columnLayout'))).toHaveLength(1)
+    // A grid dropping its layout in a mode the toolbar does not (the KAN-361 defect in that mode), or in another mode.
+    expect(problems(withToolbar(memo, 'columnLayout', 'x ? undefined : columnLayout'))).toHaveLength(1)
+    expect(problems(stock.replace('customer ? undefined : columnLayout', 'other ? undefined : columnLayout'))).toHaveLength(1)
+    expect(problems(stock.replace('customer ? undefined : columnLayout', 'customer ? columnLayout : undefined'))).toHaveLength(1)
+    // A Columns panel never takes the conditional.
+    expect(problems(component(memo, 'columnLayout', 'x ? undefined : columnLayout'))).toHaveLength(1)
     // A `columns` the rule cannot see into fails closed.
     expect(problems(`export function G() {\n${memo}  return (<><GridToolbar columns={choice} />${grid('columnLayout')}</>)\n}\n`)).toHaveLength(1)
     expect(problems(`export function G() {\n${memo}  return (<><GridToolbar columns={a ? b : c} />${grid('columnLayout')}</>)\n}\n`)).toHaveLength(1)

@@ -306,6 +306,17 @@ describe('the supplier (KAN-963, T15)', () => {
     )
   })
 
+  it('refresh reads the list and «Alle»\'s count again', async () => {
+    const user = userEvent.setup()
+    const backend = install(supplier())
+    renderPage('/parts/suppliers/contact-9?tab=articles')
+    await screen.findByText('Bremsbeläge vorne')
+    const counts = () => backend.callsTo(ARTICLES, 'GET').filter((call) => call.params.get('limit') === '1').length
+    const before = counts()
+    await user.click(screen.getByRole('button', { name: t('common.refresh') }))
+    await waitFor(() => expect(counts()).toBeGreaterThan(before))
+  })
+
   it('a search that leaves nothing says so; «zurücksetzen» clears the search and the filters', async () => {
     const user = userEvent.setup()
     install(supplier(), undefined, undefined, () => ({ items: [], nextCursor: null, total: 0, totalIsEstimate: false }))
