@@ -159,9 +159,8 @@
   },
   "takeOver": {
     "condition": "Stato alla presa in consegna",
-    "keyCountInvalid": "Numero di chiavi da 0 a {{max, number}}",
     "conditionTooLong": "Al massimo {{max, number}} caratteri.",
-    "odometerBelowRecorded": "Meno di quanto registrato in precedenza ({{km}}).",
+    "odometerBelowRecorded": "Meno di quanto rilevato prima ({{km}}).",
     "odometerBelowValuation": "Meno che alla valutazione ({{km}})."
   }
 }

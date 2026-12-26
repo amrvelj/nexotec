@@ -56,6 +56,7 @@ over its budget). The rest of the car page stays there; the booking itself is in
 - **The take-over on the bought car (KAN-1265 PR 12c; Anto, 26.12.2026, rulings ll, mm, nn):** the Details tab's «Einkauf» card
   shows «Anzahl Schlüssel», «Reifen dabei» and «Zustand bei der Übernahme» (`TakeOverFactRows`), each edited in place on its own
   and sent alone to `PATCH …/take-over` (If-Match; one «Verlauf» line); keys outside 0–20 or empty, a condition over 2'000
-  characters are said at the field, a blank condition clears it; read-only without `stock_acquisition`. Under «Kilometerstand»
+  characters are said at the field, a blank condition clears it, the tyres change to another of the three (never cleared, as booked);
+  read-only without `stock_acquisition`. Under «Kilometerstand»
   the amber «Weniger als zuvor erfasst | als bei der Bewertung (… km).» while the read carries `odometerBelowEarlier` — the
   server's mark, gone once the km is raised to it (mm); no «Stimmt so». Present mode shows none of it (nn).

@@ -295,7 +295,6 @@ export function DetailsTab({
                     the car's km stays below it — the server's mark, gone once the km is raised to it or above. */}
                 {item.odometerBelowEarlier && (
                   <div
-                    role="status"
                     data-testid="stock-detail-km-below-earlier"
                     style={{ marginTop: 2, fontSize: typography.meta.size, color: semantic.warning.ink }}
                   >

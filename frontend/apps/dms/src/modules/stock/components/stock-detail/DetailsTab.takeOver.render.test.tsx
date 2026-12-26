@@ -83,10 +83,10 @@ describe('DetailsTab — the take-over facts on the «Einkauf» card (KAN-1265 P
 
     await user.clear(field)
     await user.type(field, '21{Enter}')
-    expect(screen.getByText(t('stockDetail.purchase.takeOver.keyCountInvalid', { max: 20 }))).toBeInTheDocument()
+    expect(screen.getByText(t('stockDetail.purchase.technical.missing.keyCount', { max: 20 }))).toBeInTheDocument()
     await user.clear(field)
     await user.keyboard('{Enter}') // the keys cannot be cleared
-    expect(screen.getByText(t('stockDetail.purchase.takeOver.keyCountInvalid', { max: 20 }))).toBeInTheDocument()
+    expect(screen.getByText(t('stockDetail.purchase.technical.missing.keyCount', { max: 20 }))).toBeInTheDocument()
     expect(onSave).not.toHaveBeenCalled()
 
     await user.type(field, '1{Enter}')
@@ -114,16 +114,33 @@ describe('DetailsTab — the take-over facts on the «Einkauf» card (KAN-1265 P
     await waitFor(() => expect(onSave).toHaveBeenCalledWith({ tyres: 'summer_and_winter' }))
   })
 
-  it('clears the condition with a blank text and sends it trimmed otherwise', async () => {
+  it.each([
+    ['clears the condition with a blank text', '   ', null],
+    ['sends the condition trimmed, keeping its lines', '  Kratzer hinten{Shift>}{Enter}{/Shift}Delle Tür  ', 'Kratzer hinten\nDelle Tür'],
+  ])('%s', async (_case, typed, sent) => {
     const user = userEvent.setup()
     const onSave = renderTab()!
     await openPurchase(user)
     await user.click(screen.getByRole('button', editOf('stockDetail.purchase.takeOver.condition')))
     const field = screen.getByRole('textbox', { name: t('stockDetail.purchase.takeOver.condition') })
     await user.clear(field)
-    await user.type(field, '   ')
+    await user.type(field, typed)
     await user.tab()
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith({ takeOverCondition: null }))
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith({ takeOverCondition: sent }))
+  })
+
+  it('takes Enter as a new line in the condition and saves on Ctrl+Enter', async () => {
+    const user = userEvent.setup()
+    const onSave = renderTab()!
+    await openPurchase(user)
+    await user.click(screen.getByRole('button', editOf('stockDetail.purchase.takeOver.condition')))
+    const field = screen.getByRole('textbox', { name: t('stockDetail.purchase.takeOver.condition') })
+    await user.clear(field)
+    await user.type(field, 'Kratzer{Enter}Delle')
+    expect(onSave).not.toHaveBeenCalled()
+    expect(field).toHaveValue('Kratzer\nDelle')
+    await user.keyboard('{Control>}{Enter}{/Control}')
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith({ takeOverCondition: 'Kratzer\nDelle' }))
   })
 
   it('refuses a condition above 2000 characters at the field', async () => {
@@ -153,11 +170,13 @@ describe('DetailsTab — the take-over facts on the «Einkauf» card (KAN-1265 P
     expect(screen.queryByRole('button', editOf('stockDetail.purchase.takeOver.condition'))).toBeNull()
   })
 
-  it('shows «nicht gesetzt» for a car booked before the take-over facts existed', async () => {
+  it('shows «nicht gesetzt» in each row for a car booked before the take-over facts existed', async () => {
     const user = userEvent.setup()
     renderTab({ item: { ...BOUGHT, keyCount: null, tyres: null, takeOverCondition: null } })
     await openPurchase(user)
-    expect(screen.getByRole('button', editOf('stockDetail.purchase.technical.keyCount'))).toHaveTextContent(t('common.notSet'))
+    for (const key of ['stockDetail.purchase.technical.keyCount', 'stockDetail.purchase.technical.tyres', 'stockDetail.purchase.takeOver.condition']) {
+      expect(screen.getByRole('button', editOf(key))).toHaveTextContent(t('common.notSet'))
+    }
   })
 })
 

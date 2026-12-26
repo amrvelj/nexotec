@@ -158,7 +158,6 @@
   },
   "takeOver": {
     "condition": "Condition at take-over",
-    "keyCountInvalid": "Number of keys from 0 to {{max, number}}",
     "conditionTooLong": "At most {{max, number}} characters.",
     "odometerBelowRecorded": "Less than recorded before ({{km}}).",
     "odometerBelowValuation": "Less than at the valuation ({{km}})."

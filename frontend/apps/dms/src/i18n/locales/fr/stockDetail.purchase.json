@@ -159,9 +159,8 @@
   },
   "takeOver": {
     "condition": "État à la reprise",
-    "keyCountInvalid": "Nombre de clés de 0 à {{max, number}}",
     "conditionTooLong": "{{max, number}} caractères au maximum.",
     "odometerBelowRecorded": "Moins que le relevé précédent ({{km}}).",
-    "odometerBelowValuation": "Moins que lors de l'évaluation ({{km}})."
+    "odometerBelowValuation": "Moins que lors de l’évaluation ({{km}})."
   }
 }

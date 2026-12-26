@@ -15,12 +15,10 @@ import { useInlineEditRefusal } from '../../../../hooks/useInlineEditRefusal'
 import { isStaleVersion } from '../../../../utils/apiRefusal'
 import { formatNumber } from '../../../../utils/format'
 import type { StockItemRead, TakeOverTyres } from '../../../../api/types'
-import { MAX_KEYS } from './usePurchaseTechnical'
+import { MAX_KEYS, TYRES } from './usePurchaseTechnical'
 
 /** The server's bound on «Zustand bei der Übernahme» (`StockItemTakeOverUpdate`). */
 export const MAX_TAKE_OVER_CONDITION_LENGTH = 2000
-
-const TYRES: TakeOverTyres[] = ['summer_mounted', 'summer_and_winter', 'winter_mounted']
 
 export type TakeOverPatch = { keyCount?: number; tyres?: TakeOverTyres; takeOverCondition?: string | null }
 
@@ -81,7 +79,7 @@ export function TakeOverFactRows({ item, canEdit, onSave, onReload }: TakeOverFa
           isEmpty={keyCount == null}
           onSave={(raw) => {
             const count = keyCountOf(raw)
-            if (count == null) return refuse(t('stockDetail.purchase.takeOver.keyCountInvalid', { max: MAX_KEYS }))
+            if (count == null) return refuse(t('stockDetail.purchase.technical.missing.keyCount', { max: MAX_KEYS }))
             return count === keyCount ? Promise.resolve() : onSave({ keyCount: count })
           }}
           renderEditor={({ value, onChange, autoFocus }) => (

@@ -158,7 +158,6 @@
   },
   "takeOver": {
     "condition": "Zustand bei der Übernahme",
-    "keyCountInvalid": "Anzahl Schlüssel von 0 bis {{max, number}}",
     "conditionTooLong": "Höchstens {{max, number}} Zeichen.",
     "odometerBelowRecorded": "Weniger als zuvor erfasst ({{km}}).",
     "odometerBelowValuation": "Weniger als bei der Bewertung ({{km}})."
