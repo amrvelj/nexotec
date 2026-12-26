@@ -28,7 +28,7 @@ import { useGridPreferences } from '../../hooks/useGridPreferences'
 import { useSortInUrl } from '../../hooks/useSortInUrl'
 import { useSavedViews } from '../../hooks/useSavedViews'
 import { useUiPreferencesContext } from '../../hooks/UiPreferencesContext'
-import { useViewsAndFiltersLabels } from '../../hooks/useViewsAndFiltersLabels'
+import { useFilterConditionLabels } from '../../hooks/useFilterConditionLabels'
 import { useGridToolbarLabels } from '../../hooks/useGridToolbarLabels'
 import { useFilterEditorLabels } from '../../hooks/useFilterEditorLabels'
 import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../hooks/useGridFilterLabels'
@@ -84,7 +84,7 @@ interface Props {
 export function SupportSessionLogGrid({ gridKey, path, showDealership = false }: Props) {
   const { t, i18n } = useTranslation()
   const labels = useDataGridLabels()
-  const conditionLabels = useViewsAndFiltersLabels().filters
+  const conditionLabels = useFilterConditionLabels()
   const toolbarLabels = useGridToolbarLabels()
   const editorLabels = useFilterEditorLabels()
   const filterPanelLabels = useGridFilterPanelLabels()

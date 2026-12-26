@@ -1,10 +1,7 @@
 // The kit ships no English of its own (KAN-364): a component's tests pass its
 // labels in French, so a string that leaks past them — a forgotten default, a
 // hardcoded aria-label — shows up as English text the tests then refuse.
-import type { FilterBuilderLabels } from '../datagrid/FilterBuilder'
-import type { ViewsAndFiltersLabels } from '../datagrid/ViewsAndFilters'
 import type { RepeatableRowGroupLabels } from '../components/RepeatableRowGroup'
-import type { ActionBarLabels } from '../datagrid/ActionBar'
 import type { FilterConditionLabels } from '../datagrid/filterPredicate'
 import type { DataGridLabels, HeadingFilters } from '../datagrid/DataGrid'
 import type { GridToolbarLabels } from '../datagrid/GridToolbar'
@@ -69,36 +66,6 @@ export const FR_CONDITION_LABELS: FilterConditionLabels = {
   emptyValue: '(vide)',
 }
 
-export const FR_FILTER_BUILDER_LABELS: FilterBuilderLabels = {
-  addFilter: 'Nouveau filtre…',
-  save: 'Enregistrer',
-  cancel: 'Annuler',
-  matchCount: (count) => `${count} résultats`,
-  editFilter: 'Modifier le filtre',
-  deleteFilter: 'Supprimer le filtre',
-  dayCount: 'Nombre de jours',
-  invalidDayCount: (min, max) => `Saisissez un nombre entier de jours entre ${min} et ${max}.`,
-  day: 'Date',
-  rangeFrom: 'De',
-  rangeTo: 'À',
-  invalidRange: 'La première valeur doit être inférieure ou égale à la seconde.',
-  ...FR_CONDITION_LABELS,
-}
-
-export const FR_VIEWS_AND_FILTERS_LABELS: ViewsAndFiltersLabels = {
-  viewsHeading: 'Vues',
-  saveCurrentView: 'Enregistrer la vue actuelle sous…',
-  savePlaceholder: 'Nom de la vue',
-  confirmSaveView: 'Enregistrer la vue',
-  manageFiltersHeading: 'Gérer les filtres',
-  reset: 'Réinitialiser',
-  setDefault: 'Définir par défaut',
-  unsetDefault: 'Ne plus utiliser par défaut',
-  deleteView: 'Supprimer la vue',
-  viewChanged: 'Modifiée par rapport à la vue enregistrée',
-  filters: FR_FILTER_BUILDER_LABELS,
-}
-
 export const FR_REPEATABLE_ROW_LABELS: RepeatableRowGroupLabels = {
   primary: 'Principal',
   noLongerValid: 'Plus valable',
@@ -119,13 +86,6 @@ export const FR_REPEATABLE_ROW_LABELS: RepeatableRowGroupLabels = {
   consentHint: 'Consentement donné pour ce numéro ou cette adresse précis.',
   hintIcon: 'Indication',
   rowActions: (label) => `Actions de la ligne ${label}`,
-}
-
-export const FR_ACTION_BAR_LABELS: ActionBarLabels = {
-  density: { compact: 'Compacte', default: 'Standard', comfortable: 'Confortable' },
-  densityTooltip: (label) => `Densité : ${label}`,
-  densityAriaLabel: 'Changer la densité des lignes',
-  refresh: 'Actualiser',
 }
 
 export const FR_GRID_TOOLBAR_LABELS: GridToolbarLabels = {
@@ -226,8 +186,8 @@ export const FR_GLOBAL_SEARCH_LABELS = {
 }
 
 /** English words the kit used to ship as defaults — the panel's strings
- * (KAN-364), the Filter Builder's condition names and saved-filter text
- * (KAN-415), the Action Bar's, Selection Bar's and Filter Chips' strings
+ * (KAN-364), the old filter controls' condition names and saved-filter text
+ * (KAN-415), the old action bar's, Selection Bar's and filter chips' strings
  * (KAN-364 part 2), and the DataGrid's, Wizard's, GlobalSearch's, Picker's,
  * InlineEditField's, DocumentPreview's and PresentMode's (KAN-422); none may
  * render now. */

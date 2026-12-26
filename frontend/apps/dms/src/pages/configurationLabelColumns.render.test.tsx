@@ -62,11 +62,8 @@ describe('The configuration is a grid column (KAN-190, ADR-060)', () => {
     expect(headers().some((text) => text.startsWith(header))).toBe(false)
     expect(screen.queryByText(LABEL)).not.toBeInTheDocument()
 
-    // The old action bar's «Spalten», or the toolbar line's «Ansicht» (Stock since KAN-1205).
-    const trigger =
-      screen.queryByRole('button', { name: i18n.t('common.columnPanel.trigger') }) ??
-      screen.getByRole('button', { name: i18n.t('common.gridToolbar.view') })
-    await user.click(trigger)
+    // The column choice is in the toolbar line's «Ansicht» (KAN-1205, KAN-1207).
+    await user.click(screen.getByRole('button', { name: i18n.t('common.gridToolbar.view') }))
     const list = await screen.findByRole('list')
     await user.click(within(list).getByRole('checkbox', { name: new RegExp(`^${header}$`, 'i') }))
 

@@ -5,8 +5,8 @@ import type { SortSpec } from "./types";
 /**
  * § Views and filters (ADR-058), the "Views" section. The type lives here
  * (ui-kit), not in the app-level `useSavedViews` hook that actually
- * persists it — `ViewsAndFilters` (a presentational component) needs the
- * shape to render, and a ui-kit component never imports from an app.
+ * persists it — `GridToolbar` (a presentational component) needs the
+ * shape to render a user's own views, and a ui-kit component never imports from an app.
  */
 export interface SavedViewSnapshot {
   columnLayout?: ColumnLayoutState;

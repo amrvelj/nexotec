@@ -162,22 +162,21 @@ export interface DataGridProps<T> {
    * (§ Action Bar — selection replaces the chip row), not this component's. */
   selection?: DataGridSelectionProps<T>;
   /** § Columns (ADR-060) — the user's own show/hide/reorder/resize/pin
-   * state, from `ColumnConfigPanel`. Omit for a grid that renders its
+   * state, from the toolbar's column chooser (`ColumnChooser` in «Ansicht»). Omit for a grid that renders its
    * `columns` prop exactly as given, with no user layout control at all —
    * the two are fully independent; the fixed-order columns of a grid that
    * hasn't adopted this yet are completely unaffected. */
   columnLayout?: ColumnLayoutState;
   onColumnLayoutChange?: (layout: ColumnLayoutState) => void;
   /** The list's toolbar line (`GridToolbar`; ADR-377 (1), KAN-1204), drawn first on the grid's
-   * own card, above the headings. Omit on a grid that has none or keeps the old `ActionBar`
-   * above its card. */
+   * own card, above the headings. Omit on a grid that has none. */
   toolbar?: ReactNode;
   /** A list with sums (ADR-377 (7)): the totals row under the rows — its accessible name
    * («Summen», the caller's) and each column's figure by column id («30 Fzg.», «Ø 51», a sum),
    * formatted by the caller. Omit on a list without sums. */
   totals?: { label: string; cells: Record<string, ReactNode> };
   /** Each filterable heading's sign, opening the one filter editor for its column. Omit on a grid
-   * still on the Filter Builder. */
+   * without filters. */
   headingFilters?: HeadingFilters;
   labels: DataGridLabels;
   /** The grid's accessible name (its `role="table"`), in the UI language —

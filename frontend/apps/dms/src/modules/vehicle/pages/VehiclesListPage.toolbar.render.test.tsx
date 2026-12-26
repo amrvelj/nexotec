@@ -71,7 +71,6 @@ describe('the vehicle register on the toolbar line (KAN-1207)', () => {
     const reads = countReads(backend)
     expect(reads.length).toBeGreaterThan(0)
     expect(reads.every((c) => c.params.get('q') === '' && c.params.getAll('filter').length === 0 && c.params.get('sort') === null)).toBe(true)
-    expect(screen.queryByRole('button', { name: new RegExp(t('common.columnPanel.trigger')) })).toBeNull()
     expect(document.querySelector('[data-views-trigger-label]')).toBeNull()
     expect(screen.getByRole('button', { name: t('common.gridToolbar.view') })).toBeInTheDocument()
   })

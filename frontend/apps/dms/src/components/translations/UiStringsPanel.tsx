@@ -30,7 +30,7 @@ import { useDataGridLabels } from '../../hooks/useDataGridLabels'
 import { useGridToolbarLabels } from '../../hooks/useGridToolbarLabels'
 import { useFilterEditorLabels } from '../../hooks/useFilterEditorLabels'
 import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../hooks/useGridFilterLabels'
-import { useViewsAndFiltersLabels } from '../../hooks/useViewsAndFiltersLabels'
+import { useFilterConditionLabels } from '../../hooks/useFilterConditionLabels'
 import { useSavedViews } from '../../hooks/useSavedViews'
 import { parseFiltersParam } from '../../shared/filtersParam'
 import { useGridPreferences } from '../../hooks/useGridPreferences'
@@ -73,7 +73,7 @@ function rowPath(row: { namespace: string; key: string; language: string }): str
  * open key live in the URL (ADR-056).
  *
  * KAN-516 (Anto, 2026-11-13, option C): the keys are the kit's grid — the row
- * menu opens a key (ADR-061), the Columns panel is the user's (ADR-060), the
+ * menu opens a key (ADR-061), the column choice is the user's (ADR-060), the
  * next page loads as the reader scrolls. The endpoint takes no sort, so the
  * grid sorts in the browser — and a sort orders the whole result, never the
  * part loaded so far: while one is set, the remaining pages are loaded too
@@ -92,7 +92,7 @@ export function UiStringsPanel() {
   const { density, setDensity } = useUiPreferencesContext()
   const labels = useDataGridLabels()
   const toolbarLabels = useGridToolbarLabels()
-  const conditionLabels = useViewsAndFiltersLabels().filters
+  const conditionLabels = useFilterConditionLabels()
   const editorLabels = useFilterEditorLabels()
   const filterPanelLabels = useGridFilterPanelLabels()
   const headingFilterLabels = useHeadingFilterLabels()

@@ -31,7 +31,7 @@ import {
 } from '@nexotec/ui-kit'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
 import { useGridPreferences } from '../../../hooks/useGridPreferences'
-import { useViewsAndFiltersLabels } from '../../../hooks/useViewsAndFiltersLabels'
+import { useFilterConditionLabels } from '../../../hooks/useFilterConditionLabels'
 import { useGridToolbarLabels } from '../../../hooks/useGridToolbarLabels'
 import { useFilterEditorLabels } from '../../../hooks/useFilterEditorLabels'
 import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../hooks/useGridFilterLabels'
@@ -380,7 +380,7 @@ export function SalesListPage() {
     () => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry),
     [gridPrefs.columnLayout, columnRegistry]
   )
-  const conditionLabels = useViewsAndFiltersLabels().filters
+  const conditionLabels = useFilterConditionLabels()
   const toolbarLabels = useGridToolbarLabels()
   const editorLabels = useFilterEditorLabels()
   const filterPanelLabels = useGridFilterPanelLabels()

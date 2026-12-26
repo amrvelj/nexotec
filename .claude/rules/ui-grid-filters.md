@@ -13,7 +13,8 @@ paths:
   - "frontend/apps/dms/src/shared/gridSchema.ts"
   - "frontend/apps/dms/src/shared/gridDefaults.ts"
   - "frontend/apps/dms/src/api/gridSchemas.json"
-  - "frontend/apps/dms/src/hooks/useViewsAndFiltersLabels*"
+  - "frontend/apps/dms/src/hooks/useFilterConditionLabels*"
+  - "frontend/apps/dms/src/hooks/useFilterEditorLabels*"
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/useBrowserTabGrid*"
   - "frontend/apps/dms/src/hooks/useSavedViews.ts"
   - "frontend/apps/dms/src/hooks/*ersistedPreference*"
@@ -36,7 +37,7 @@ paths:
 ---
 <!-- Maintainer note. ADR-056, ADR-058, ADR-102, ADR-179. Split out of ui-grid.md by KAN-743
 (2026-11-17): what a grid with filters, views or URL state needs; every grid's rules stay there.
-Last verified against main@e3ef324 (2026-12-21). -->
+Last verified against main@68c8e04 (2026-12-26). -->
 
 # Grid filters, views and URL state
 
@@ -50,8 +51,9 @@ Last verified against main@e3ef324 (2026-12-21). -->
   `equals`, `after`, `before`).
   **Served since UIR-01 PR 3e** but a text's set (`NOT_YET_SERVED`: offered only with values to tick, which no endpoint
   gives); the kit carries them (`FilterPredicate.values`, a date's bounds as ISO days, `isEmpty`; `listQueryFilter`
-  sends each; ADR-397). The older `FilterBuilder` neither offers nor edits them (`builderConditionsForField`); the guard holds
-  a field to what is served, the builder to it but `isEditorOnlyCondition`, and the editor to those (`editorConditionsForField`).
+  sends each; ADR-397). The guard holds a field to what is served and the editor (`editorConditionsForField`) to all of it
+  but what only a link or a saved view sets (`SET_ONLY_BY_A_LINK_OR_VIEW`: an exact text, a select's exclusion, a number's
+  strict bounds, a date's relative and single-day conditions — a chip, removable, never edited).
   The one editor is the kit's `FilterEditor` (labels `useFilterEditorLabels`; a column's own «Nur …» is
   `FilterFieldDef.emptyLabel`; a rank-sorted one, `sortsByRank`, sorts «Aufsteigend»/«Absteigend», Anto); it opens from a
   heading's sign (`DataGrid` `headingFilters`, its own Tab stop, never sorting) and «Filter» (`GridFilterPanel`; `hooks/useGridFilterLabels.ts`);
@@ -83,18 +85,17 @@ Last verified against main@e3ef324 (2026-12-21). -->
   `architecture/url-writes-compose.test.ts` refuses the router's setter (its two exceptions are named there).
 - Saving a view applies it: a grid keeping an applied view id sets it from `useSavedViews().saveView`'s returned id
   (`architecture/saved-view-is-applied.test.ts`, KAN-1181).
-- **ADR-058** — views and filters are **one control**, labelled with the current view. A
-  user-defined filter is **one predicate** (field, operator, value), never a typed expression.
-  Every filter is a chip (FR-UI-06).
+- **ADR-058** — a view is a named set of filters, sorts and columns: a tab on the toolbar line (ADR-377 (1),
+  `ui-grid-toolbar.md`). A filter is **one predicate** (field, operator, value), never a typed expression;
+  every filter set is a chip (FR-UI-06).
 - **ADR-102 — a grid shows only the filters it applies:** it narrows what it reads (URL, saved
   view) with the kit's `offeredPredicates` — an unoffered field or condition is neither sent nor
-  shown; a view so narrowed shows the unsaved-changes dot, no tick
-  (`narrowPredicates`); toolbar: no tab (ADR-404). **A field holds one filter**, ranges included (the builder replaces it,
-  offers no «duplicate»; a link or view with two keeps the first). A field offers only the
+  shown; a view so narrowed is no tab's (ADR-404). **A field holds one filter**, ranges included (the editor
+  replaces it; a link or view with two keeps the first). A field offers only the
   conditions its endpoint applies exactly: inclusive `…Min`/`…Max` are «mindestens»/«höchstens», a
   select's «ist nicht» is its endpoint's exclusion, the catalogue's coded fields offer «ist» only
   (one value per field, no exclusion; KAN-892); a record without a value is kept. An N-days count is a whole number within `MIN_FILTER_DAYS`…
-  `MAX_FILTER_DAYS` (the builder refuses another and holds Save back; a link or view drops it).
+  `MAX_FILTER_DAYS` (a link or view with another drops it).
   `src/architecture/grid-filters-are-applied.test.ts` checks each grid's mapper against its
   endpoint; a new filterable grid adds its mapper there.
 - **Browser filters** (a short list read whole, ADR-338; a paged list sorted over every page, ADR-430): `ui-grid-browser-filters.md`.

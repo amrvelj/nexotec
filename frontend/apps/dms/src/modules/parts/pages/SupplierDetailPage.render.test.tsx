@@ -260,7 +260,6 @@ describe('the supplier (KAN-963, T15)', () => {
     renderPage('/parts/suppliers/contact-9?tab=articles')
     await screen.findByText('Bremsbeläge vorne')
     expect(screen.getByRole('button', { name: i18n.t('common.gridToolbar.view') })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: new RegExp(i18n.t('common.columnPanel.trigger')) })).toBeNull()
     await user.type(screen.getByPlaceholderText(t('parts.articles.searchPlaceholder')), 'brems')
     await waitFor(() => expect(backend.callsTo(ARTICLES, 'GET').some((call) => call.params.get('q') === 'brems')).toBe(true))
     expect(backend.callsTo(ARTICLES, 'GET').filter((call) => call.params.get('q') === 'brems').every((call) => call.params.get('supplierContactId') === 'contact-9')).toBe(true)

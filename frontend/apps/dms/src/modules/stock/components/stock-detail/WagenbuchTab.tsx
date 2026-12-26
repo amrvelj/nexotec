@@ -24,7 +24,7 @@ import { useDataGridLabels } from '../../../../hooks/useDataGridLabels'
 import { useGridToolbarLabels } from '../../../../hooks/useGridToolbarLabels'
 import { useFilterEditorLabels } from '../../../../hooks/useFilterEditorLabels'
 import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../../hooks/useGridFilterLabels'
-import { useViewsAndFiltersLabels } from '../../../../hooks/useViewsAndFiltersLabels'
+import { useFilterConditionLabels } from '../../../../hooks/useFilterConditionLabels'
 import { useSavedViews } from '../../../../hooks/useSavedViews'
 import { useSearchParamsPatch } from '../../../../shared/useSearchParamsPatch'
 import { parseFiltersParam } from '../../../../shared/filtersParam'
@@ -81,7 +81,7 @@ export function WagenbuchTab({ entries, locale, onRecordCost, leftStockDate = nu
   const closedReasonId = useId()
   const dataGridLabels = useDataGridLabels()
   const toolbarLabels = useGridToolbarLabels()
-  const conditionLabels = useViewsAndFiltersLabels().filters
+  const conditionLabels = useFilterConditionLabels()
   const editorLabels = useFilterEditorLabels()
   const filterPanelLabels = useGridFilterPanelLabels()
   const headingFilterLabels = useHeadingFilterLabels()

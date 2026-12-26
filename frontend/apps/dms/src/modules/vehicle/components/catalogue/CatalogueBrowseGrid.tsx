@@ -30,7 +30,7 @@ import { useGridPreferences } from '../../../../hooks/useGridPreferences'
 import { useGridToolbarLabels } from '../../../../hooks/useGridToolbarLabels'
 import { useFilterEditorLabels } from '../../../../hooks/useFilterEditorLabels'
 import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../../hooks/useGridFilterLabels'
-import { useViewsAndFiltersLabels } from '../../../../hooks/useViewsAndFiltersLabels'
+import { useFilterConditionLabels } from '../../../../hooks/useFilterConditionLabels'
 import { useSavedViews } from '../../../../hooks/useSavedViews'
 import { api } from '../../../../api/client'
 import {
@@ -539,7 +539,7 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
     () => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry),
     [gridPrefs.columnLayout, columnRegistry],
   )
-  const conditionLabels = useViewsAndFiltersLabels().filters
+  const conditionLabels = useFilterConditionLabels()
   const toolbarLabels = useGridToolbarLabels()
   const editorLabels = useFilterEditorLabels()
   const filterPanelLabels = useGridFilterPanelLabels()

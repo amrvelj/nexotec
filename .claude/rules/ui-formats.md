@@ -1,7 +1,7 @@
 ---
 paths:
   - "frontend/packages/ui-kit/src/format/**"
-  - "frontend/packages/ui-kit/src/datagrid/FilterBuilder*"
+  - "frontend/packages/ui-kit/src/datagrid/FilterEditor*"
   - "frontend/apps/dms/src/utils/format*"
   - "frontend/apps/dms/src/components/chfInputs*"
   - "frontend/apps/dms/src/modules/sales/components/PriceBuildUp.tsx"

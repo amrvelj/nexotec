@@ -7,7 +7,8 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { RowMenu } from "./components/RowMenu";
 import { Picker } from "./components/Picker";
-import { ActionBar } from "./datagrid/ActionBar";
+import { GridToolbar } from "./datagrid/GridToolbar";
+import { FR_GRID_TOOLBAR_LABELS } from "./test/frenchLabels";
 import { testTheme } from "./test/testTheme";
 
 // KAN-946 (2): the grid's row menu «⋯» and the search inputs showed the browser's own (orange)
@@ -64,24 +65,21 @@ describe("focus.ring on the kit's plain focusable elements (KAN-946)", () => {
     expect(ringOf(screen.getByLabelText("Kontakt suchen"))).toBe(RING);
   });
 
-  it("the Action Bar's search shows the token though its inline style removes the outline", () => {
+  // The toolbar's search rings its whole box from its own focus state (GridToolbar.render.test.tsx);
+  // its buttons are plain elements this rule reaches.
+  it("the toolbar line's «Affichage» button shows the token when focused", () => {
     wrap(
-      <ActionBar
-        searchValue=""
-        onSearchChange={() => {}}
-        searchPlaceholder="Suchen"
+      <GridToolbar
+        views={[]}
+        activeViewId={null}
+        onSelectView={() => {}}
         density="default"
         onDensityChange={() => {}}
         onRefresh={() => {}}
-        labels={{
-          density: { compact: "Kompakt", default: "Standard", comfortable: "Komfortabel" },
-          densityTooltip: (label) => label,
-          densityAriaLabel: "Dichte",
-          refresh: "Aktualisieren",
-        }}
+        labels={FR_GRID_TOOLBAR_LABELS}
       />,
     );
-    expect(ringOf(screen.getByPlaceholderText("Suchen"))).toBe(RING);
+    expect(ringOf(screen.getByText(FR_GRID_TOOLBAR_LABELS.view).closest("button") as HTMLElement)).toBe(RING);
   });
 
   it("leaves a Mantine component's own focus style alone", () => {

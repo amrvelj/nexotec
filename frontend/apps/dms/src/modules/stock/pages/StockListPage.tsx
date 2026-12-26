@@ -32,7 +32,7 @@ import {
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
 import { AgeingDot } from '../components/AgeingDot'
 import { useGridPreferences } from '../../../hooks/useGridPreferences'
-import { useViewsAndFiltersLabels } from '../../../hooks/useViewsAndFiltersLabels'
+import { useFilterConditionLabels } from '../../../hooks/useFilterConditionLabels'
 import { useSavedViews } from '../../../hooks/useSavedViews'
 import { useGridToolbarLabels } from '../../../hooks/useGridToolbarLabels'
 import { useFilterEditorLabels } from '../../../hooks/useFilterEditorLabels'
@@ -103,7 +103,7 @@ export function StockListPage() {
   const carFacts = useCarFactValues()
   const filterPanelLabels = useGridFilterPanelLabels()
   const headingFilterLabels = useHeadingFilterLabels()
-  const conditionLabels = useViewsAndFiltersLabels().filters
+  const conditionLabels = useFilterConditionLabels()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   useSetBreadcrumb([t('stockList.title')])
   const navigate = useNavigate()

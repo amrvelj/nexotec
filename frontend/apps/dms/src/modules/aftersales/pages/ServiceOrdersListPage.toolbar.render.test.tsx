@@ -67,7 +67,6 @@ describe('ServiceOrdersListPage — the toolbar line (KAN-1207)', () => {
     for (const key of VIEWS) {
       expect(screen.getAllByRole('button', { name: new RegExp(`^${escape(i18n.t(`serviceOrders.views.${key}`))}(,|$)`) })).toHaveLength(1)
     }
-    expect(screen.queryByRole('button', { name: i18n.t('common.columnPanel.trigger') })).toBeNull()
   })
 
   it('a tab sends its queue and is the current one; «Alle» sends none', async () => {

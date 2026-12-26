@@ -2,7 +2,7 @@
  * § Columns (ADR-060): "every persisted field is available as a grid
  * column. A documented subset is visible by default. A field that is
  * stored and cannot be put on screen is a defect." This module is the
- * pure state layer underneath `ColumnConfigPanel` and `DataGrid`'s own
+ * pure state layer underneath `ColumnChooser` and `DataGrid`'s own
  * column rendering — deliberately free of React so it stays testable
  * without a DOM (this package has no jsdom/testing-library dependency),
  * and reusable as-is by PR-6's `useGridPreferences` once persistence is

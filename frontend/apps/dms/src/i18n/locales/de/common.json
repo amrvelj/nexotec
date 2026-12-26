@@ -43,7 +43,6 @@
   "invalidVin": "Keine gültige VIN: 17 Zeichen, nur Buchstaben und Ziffern, ohne I, O und Q.",
   "chassisNumberNeedsPre1981": "Keine gültige VIN. Eine Fahrgestellnummer, die keine 17-stellige VIN ist, wird nur für ein Fahrzeug mit erster Inverkehrsetzung vor 1981 akzeptiert – erfassen Sie diese erste Inverkehrsetzung.",
   "columnPanel": {
-    "trigger": "Spalten",
     "search": "Spalte suchen…",
     "reset": "Standard wiederherstellen",
     "presets": "Vorlagen",
@@ -82,23 +81,10 @@
     "clearAllFilters": "Alle entfernen"
   },
   "viewsAndFilters": {
-    "viewsHeading": "Ansichten",
-    "saveCurrentView": "Aktuelle Ansicht speichern als…",
     "savePlaceholder": "Name der Ansicht",
-    "confirmSaveView": "Ansicht speichern",
-    "manageFiltersHeading": "Filter verwalten",
-    "reset": "Zurücksetzen",
-    "setDefault": "Als Standard festlegen",
-    "unsetDefault": "Als Standard entfernen",
-    "deleteView": "Ansicht löschen",
-    "viewChanged": "Geändert gegenüber der gespeicherten Ansicht"
+    "confirmSaveView": "Ansicht speichern"
   },
   "filterBuilder": {
-    "addFilter": "Neuer Filter…",
-    "matchCount_one": "{{count, number}} Treffer",
-    "matchCount_other": "{{count, number}} Treffer",
-    "editFilter": "Filter bearbeiten",
-    "deleteFilter": "Filter löschen",
     "conditions": {
       "contains": "enthält",
       "equals": "ist genau",
@@ -153,14 +139,9 @@
     },
     "booleanTrue": "{{field}}: ja",
     "booleanFalse": "{{field}}: nein",
-    "dayCount": "Anzahl Tage",
-    "invalidDayCount": "Bitte eine ganze Zahl von Tagen zwischen {{min, number}} und {{max, number}} eingeben.",
     "selectedCount_one": "{{count, number}} gewählt",
     "selectedCount_other": "{{count, number}} gewählt",
     "emptyValue": "(leer)",
-    "day": "Datum",
-    "rangeFrom": "von",
-    "rangeTo": "bis",
     "invalidRange": "Der erste Wert muss kleiner oder gleich dem zweiten sein."
   },
   "filterEditor": {

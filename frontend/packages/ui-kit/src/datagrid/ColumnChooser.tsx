@@ -1,7 +1,5 @@
-import { memo, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Popover } from "@mantine/core";
-import { useEscapeClosesPanel } from "../shell/escapeOwnership";
-import { Columns3, GripVertical, Lock, Pin, PinOff, RotateCcw, Search } from "lucide-react";
+import { memo, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { GripVertical, Lock, Pin, PinOff, RotateCcw, Search } from "lucide-react";
 import { purple, radius, slate, spacing, white } from "../tokens";
 import { AutoLeftOutContext } from "./autoLeftOut";
 import {
@@ -23,20 +21,9 @@ export interface ColumnPreset {
   visibleIds: string[];
 }
 
-export interface ColumnConfigPanelProps {
-  registry: ColumnRegistryEntry[];
-  layout: ColumnLayoutState;
-  onLayoutChange: (layout: ColumnLayoutState) => void;
-  presets?: ColumnPreset[];
-  /** Every visible and accessible string of the panel. Required, with no
-   * defaults: a ui-kit component never ships a user-visible string of its
-   * own (KAN-110/KAN-181), so a caller without translations does not
-   * compile (KAN-362). */
-  labels: ColumnConfigPanelLabels;
-}
-
-export interface ColumnConfigPanelLabels {
-  trigger: string;
+/** Every visible and accessible string of the chooser. Required, with no defaults: a ui-kit
+ * component never ships a user-visible string of its own (KAN-110/KAN-181, KAN-362). */
+export interface ColumnChooserLabels {
   search: string;
   reset: string;
   presets: string;
@@ -52,67 +39,20 @@ export interface ColumnConfigPanelLabels {
   automatic?: { auto: string; own: string; reset: string; leftOut: string };
 }
 
-/**
- * § Columns — the 320px non-modal side panel: search, show/hide, drag-
- * reorder, pin, group presets, reset. "Non-modal" — a `Popover`, not a
- * `Modal` — so the grid underneath stays interactive while this is open,
- * unlike ADR-059's Overlay (a different, full-screen contract for a
- * different job). Resize lives on the header's own edge-drag, not here —
- * see `HeaderCell`'s resize handle in DataGrid.tsx.
- */
-export function ColumnConfigPanel({ registry, layout, onLayoutChange, presets, labels }: ColumnConfigPanelProps) {
-  const L = labels;
-  const [opened, setOpened] = useState(false);
-  // KAN-605 — Escape closes this panel wherever focus is, and never the
-  // Overlay a grid may sit in.
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  const closePanel = useCallback(() => setOpened(false), []);
-  useEscapeClosesPanel(opened, closePanel, dropdownRef);
-
-  return (
-    <Popover opened={opened} onChange={setOpened} width={320} position="bottom-end" shadow="md" withinPortal>
-      <Popover.Target>
-        <button
-          type="button"
-          onClick={() => setOpened((o) => !o)}
-          aria-label={L.trigger}
-          style={{
-            width: 32,
-            height: 32,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            border: "none",
-            background: opened ? purple[0] : "none",
-            borderRadius: radius.sm,
-            color: opened ? purple[7] : slate[6],
-            cursor: "pointer",
-          }}
-        >
-          <Columns3 size={18} />
-        </button>
-      </Popover.Target>
-      <Popover.Dropdown ref={dropdownRef} style={{ padding: 0 }}>
-        <ColumnChooser registry={registry} layout={layout} onLayoutChange={onLayoutChange} presets={presets} labels={L} />
-      </Popover.Dropdown>
-    </Popover>
-  );
-}
-
 export interface ColumnChooserProps {
   registry: ColumnRegistryEntry[];
   layout: ColumnLayoutState;
   onLayoutChange: (layout: ColumnLayoutState) => void;
   presets?: ColumnPreset[];
-  labels: Omit<ColumnConfigPanelLabels, "trigger">;
+  labels: ColumnChooserLabels;
   /** The height the column list may take before it scrolls (default 320 px). */
   listMaxHeight?: number;
 }
 
 /**
- * The chooser itself — search, presets, the columns to show, hide, pin and reorder, reset —
- * without a trigger of its own: `ColumnConfigPanel` opens it from the old action bar's icon,
- * the toolbar line's «Ansicht» menu holds it inline (ADR-377 (1); KAN-1204).
+ * § Columns — search, presets, the columns to show, hide, pin and reorder, reset. It has no
+ * trigger of its own: the toolbar line's «Ansicht» menu holds it inline (ADR-377 (1); KAN-1204).
+ * Resize lives on the header's own edge-drag, not here — see `HeaderCell` in DataGrid.tsx.
  */
 export function ColumnChooser({ registry, layout, onLayoutChange, presets, labels: L, listMaxHeight = 320 }: ColumnChooserProps) {
   const [query, setQuery] = useState("");
@@ -285,7 +225,7 @@ const ColumnPanelRow = memo(function ColumnPanelRow({
   last: boolean;
   dragged: boolean;
   draggable: boolean;
-  labels: Omit<ColumnConfigPanelLabels, "trigger">;
+  labels: ColumnChooserLabels;
   actions: ColumnPanelRowActions;
 }) {
   return (
@@ -372,7 +312,7 @@ const ColumnPanelRow = memo(function ColumnPanelRow({
 
 /** The automatic columns' line (ADR-377 (6), the drawing's «Ansicht»): what is shown and, once the
  * user switched a column, «Wieder automatisch» to drop that choice. */
-function AutomaticNote({ own, onReset, labels: L }: { own: boolean; onReset: () => void; labels: NonNullable<ColumnConfigPanelLabels["automatic"]> }) {
+function AutomaticNote({ own, onReset, labels: L }: { own: boolean; onReset: () => void; labels: NonNullable<ColumnChooserLabels["automatic"]> }) {
   return (
     <div
       data-column-choice={own ? "own" : "auto"}

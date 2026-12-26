@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { render, screen } from "@testing-library/react";
 import { MantineProvider } from "@mantine/core";
 import { testTheme } from "../test/testTheme";
 import { DataGrid } from "./DataGrid";
-import { FilterBuilder } from "./FilterBuilder";
 import type { GridColumnDef } from "./types";
 import {
   conditionsForField,
@@ -15,7 +13,7 @@ import {
   type FilterFieldDef,
   type FilterPredicate,
 } from "./filterPredicate";
-import { FR_CONDITION_LABELS, FR_DATA_GRID_LABELS, FR_FILTER_BUILDER_LABELS } from "../test/frenchLabels";
+import { FR_CONDITION_LABELS, FR_DATA_GRID_LABELS } from "../test/frenchLabels";
 
 // KAN-461 — the kit's side of «every column sortable and filterable»:
 // a grid on the list-query layer says which headers sort (from the served
@@ -36,7 +34,6 @@ vi.mock("@tanstack/react-virtual", () => ({
 const PRICE: FilterFieldDef = {
   id: "listPrice", label: "Prix", type: "number", numberFormat: "chf", conditions: ["atLeast", "between"],
 };
-const KM: FilterFieldDef = { id: "odometerKm", label: "Kilométrage", type: "number", conditions: ["between"] };
 const BOUGHT: FilterFieldDef = { id: "purchaseDate", label: "Acheté", type: "date", conditions: ["today", "on", "before", "after"] };
 
 describe("the extended conditions (KAN-461)", () => {
@@ -67,49 +64,6 @@ describe("the extended conditions (KAN-461)", () => {
     expect(describePredicate(day, BOUGHT, { ...FR_CONDITION_LABELS, formatDay: () => "12/03/2026" })).toBe(
       "Acheté : avant le 12/03/2026",
     );
-  });
-});
-
-function renderBuilder(fields: FilterFieldDef[]) {
-  const onChange = vi.fn();
-  render(
-    <MantineProvider theme={testTheme}>
-      <FilterBuilder fields={fields} predicates={[]} onChange={onChange} labels={FR_FILTER_BUILDER_LABELS} />
-    </MantineProvider>,
-  );
-  return onChange;
-}
-
-const saveButton = () => screen.getByRole("button", { name: "Enregistrer" });
-
-describe("FilterBuilder — «zwischen» and «am / vor / nach»", () => {
-  it("takes a range as one predicate, the lower bound first", async () => {
-    const onChange = renderBuilder([KM]);
-    await userEvent.click(screen.getByRole("button", { name: /Nouveau filtre/ }));
-    fireEvent.change(screen.getByLabelText("De"), { target: { value: "50000" } });
-    fireEvent.change(screen.getByLabelText("À"), { target: { value: "10000" } });
-
-    expect(screen.getByRole("alert")).toHaveTextContent(FR_FILTER_BUILDER_LABELS.invalidRange);
-    expect(saveButton()).toBeDisabled();
-
-    fireEvent.change(screen.getByLabelText("À"), { target: { value: "90000" } });
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    await userEvent.click(saveButton());
-    const [saved] = onChange.mock.calls.at(-1)![0] as FilterPredicate[];
-    expect(saved).toMatchObject({ fieldId: "odometerKm", condition: "between", value: 50000, valueTo: 90000 });
-  });
-
-  it("takes a calendar day for «avant le», and saves nothing without one", async () => {
-    const onChange = renderBuilder([BOUGHT]);
-    await userEvent.click(screen.getByRole("button", { name: /Nouveau filtre/ }));
-    const [, conditionSelect] = screen.getAllByRole("combobox");
-    fireEvent.change(conditionSelect, { target: { value: "before" } });
-    expect(saveButton()).toBeDisabled();
-
-    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-03-12" } });
-    await userEvent.click(saveButton());
-    const [saved] = onChange.mock.calls.at(-1)![0] as FilterPredicate[];
-    expect(saved).toMatchObject({ fieldId: "purchaseDate", condition: "before", value: "2026-03-12" });
   });
 });
 

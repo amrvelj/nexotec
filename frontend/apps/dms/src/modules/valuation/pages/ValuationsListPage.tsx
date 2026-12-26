@@ -36,7 +36,7 @@ import { CreateOfferFromValuationAlert } from '../components/CreateOfferFromValu
 import { ValuationSourceMarker } from '../components/ValuationSourceMarker'
 import { NewValuationButton } from '../components/NewValuationButton'
 import { useGridPreferences } from '../../../hooks/useGridPreferences'
-import { useViewsAndFiltersLabels } from '../../../hooks/useViewsAndFiltersLabels'
+import { useFilterConditionLabels } from '../../../hooks/useFilterConditionLabels'
 import { useGridToolbarLabels } from '../../../hooks/useGridToolbarLabels'
 import { useFilterEditorLabels } from '../../../hooks/useFilterEditorLabels'
 import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../hooks/useGridFilterLabels'
@@ -332,7 +332,7 @@ export function ValuationsListPage() {
     () => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry),
     [gridPrefs.columnLayout, columnRegistry]
   )
-  const conditionLabels = useViewsAndFiltersLabels().filters
+  const conditionLabels = useFilterConditionLabels()
   const toolbarLabels = useGridToolbarLabels()
   const editorLabels = useFilterEditorLabels()
   const filterPanelLabels = useGridFilterPanelLabels()

@@ -10,7 +10,7 @@ paths:
   - "frontend/apps/dms/src/*Options.ts"
   - "frontend/apps/dms/src/modules/*/*Options.ts"
   - "frontend/apps/dms/src/hooks/useDataGridLabels.ts"
-  - "frontend/apps/dms/src/hooks/useColumnPanelLabels.ts"
+  - "frontend/apps/dms/src/hooks/useColumnChooserLabels.ts"
   - "frontend/apps/dms/src/hooks/useGridToolbarLabels*"
   - "frontend/apps/dms/src/hooks/useGridPreferences.ts"
   - "frontend/apps/dms/src/hooks/*ersistedPreference*"

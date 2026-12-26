@@ -64,7 +64,7 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
 - **Global shortcuts** (KAN-946; UI/UX Spec § Keyboard): the kit's `shell/shortcuts.ts` answers `[` (sidebar), `/` (the
   screen's search), `N` (the screen's «Neu …»), `E` (the focused row's row-menu action marked `shortcut: "edit"`, else
   the record header's overflow's) and `?` (`ShortcutSheet`, texts `shell.shortcuts.*`); none while typing or with a
-  modifier held, and only `[` while a dialog or menu is open. Targets carry `data-shortcut`: the ActionBar's search, and
+  modifier held, and only `[` while a dialog or menu is open. Targets carry `data-shortcut`: the toolbar line's search, and
   `PrimaryActionButton` on a list page's New button only (Anto 2026-12-15, option 1;
   `architecture/admin-list-primary-answers-n.test.ts`; `edit-shortcut-marks.test.ts`) — a detail header's filled
   action is not marked: a single key never fires a business step. `⌘K` is the global search's.

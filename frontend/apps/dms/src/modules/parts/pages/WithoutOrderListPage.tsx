@@ -30,7 +30,7 @@ import { useSavedViews } from '../../../hooks/useSavedViews'
 import { useSortInUrl } from '../../../hooks/useSortInUrl'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
-import { useViewsAndFiltersLabels } from '../../../hooks/useViewsAndFiltersLabels'
+import { useFilterConditionLabels } from '../../../hooks/useFilterConditionLabels'
 import { useGridToolbarLabels } from '../../../hooks/useGridToolbarLabels'
 import { useFilterEditorLabels } from '../../../hooks/useFilterEditorLabels'
 import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../hooks/useGridFilterLabels'
@@ -66,7 +66,7 @@ export function WithoutOrderListPage() {
   const dealershipId = activeDealership?.id ?? ''
   const canWriteOff = useCanWrite('parts')
   const labels = useDataGridLabels()
-  const conditionLabels = useViewsAndFiltersLabels().filters
+  const conditionLabels = useFilterConditionLabels()
   const toolbarLabels = useGridToolbarLabels()
   const editorLabels = useFilterEditorLabels()
   const filterPanelLabels = useGridFilterPanelLabels()

@@ -69,7 +69,6 @@ describe.each([
     await screen.findByText(firstRow)
     await waitFor(() => expect(all()).toHaveAttribute('aria-label', t('common.gridToolbar.viewWithCount', { label: t(allKey), shown: String(count) })))
     expect(all()).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.queryByRole('button', { name: new RegExp(t('common.columnPanel.trigger')) })).toBeNull()
     expect(screen.getByRole('button', { name: t('common.gridToolbar.view') })).toBeInTheDocument()
   })
 

@@ -15,18 +15,20 @@ paths:
   - "frontend/apps/dms/src/pages/AccountRecoveryPage.tsx"
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/useBrowserTabGrid*"
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/WagenbuchTab.tsx"
-  - "frontend/apps/dms/src/architecture/action-bar-knows-the-grid-selection.test.ts"
+  - "frontend/apps/dms/src/architecture/toolbar-knows-the-grid-selection.test.ts"
+  - "frontend/apps/dms/src/architecture/every-grid-is-on-the-toolbar-line*"
 ---
 <!-- Maintainer note. ADR-377, ADR-396, ADR-404, ADR-418. Split out of ui-grid.md (which loads beside this file)
 by KAN-1601: a grid without the line does not need it. Contact 360's tabs moved onto it (KAN-1207, 2026-12-26).
-Last verified against main@29d1b5e (2026-12-25). -->
+Last verified against main@68c8e04 (2026-12-26). -->
 
 # The grid's toolbar line
 
 - **The toolbar line** (ADR-377 (1), ADR-396; kit `GridToolbar`, labels `useGridToolbarLabels`): `DataGrid`'s
   `toolbar` — view tabs with counts, search (`search`, left out where the endpoint does not search, ADR-418), «Filter» (the caller's panel), «Ansicht» (switches, row height
-  Kompakt/Luftig; `ColumnChooser`), export, refresh. Every list and every grid in a record's tab is on it (KAN-1205, KAN-1206,
-  KAN-1207; `StockListPage` the pattern; no app screen renders the old `ActionBar`, `ViewsAndFilters` or `ColumnConfigPanel`); `ownViews` (KAN-1284): ★, «⋯», «+ Ansicht speichern» — an own view the grid narrowed is no
+  Kompakt/Luftig; `ColumnChooser`), export, refresh. Every list and every grid in a record's tab is on it (KAN-1205 to
+  KAN-1207; `StockListPage` the pattern): each `DataGrid` gets `toolbar`, its file drawing `GridToolbar` or a hook that does
+  (`architecture/every-grid-is-on-the-toolbar-line.test.ts`; a grid without the line is an ADR first; the old controls left the kit). `ownViews` (KAN-1284): ★, «⋯», «+ Ansicht speichern» — an own view the grid narrowed is no
   tab's (ADR-102 on the line, ADR-404); key figures: kit `KeyFigureLine`.
 - **Contact 360's four collection tabs** share `contact-detail/useBrowserTabGrid` (the line, «Alle» counting the tab, the
   heading editors); each tab draws its own `GridFilterPanel` and passes its `offeredPredicates` (the filter guard reads

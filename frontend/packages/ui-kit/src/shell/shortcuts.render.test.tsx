@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MantineProvider, Modal, TextInput } from "@mantine/core";
 import { Pencil } from "lucide-react";
-import { ActionBar } from "../datagrid/ActionBar";
+import { GridToolbar } from "../datagrid/GridToolbar";
+import { FR_GRID_TOOLBAR_LABELS } from "../test/frenchLabels";
 import { RowMenu } from "../components/RowMenu";
 import { PrimaryActionButton } from "../components/PrimaryActionButton";
 import { DetailHeader } from "../detail/DetailHeader";
@@ -14,7 +15,7 @@ import { ShortcutSheet } from "./ShortcutSheet";
 // KAN-946 (3): on staging ⌘K and «[» worked, while «/» (the screen's search), «?» (the sheet),
 // «N» (the primary action) and «E» (edit) did nothing: the shell answered «[» only. AppShell now
 // hands every keydown to `handleShortcutKey`; these tests drive it the same way, through a window
-// listener, against the kit's own marks (ActionBar's search, PrimaryActionButton, DetailHeader's
+// listener, against the kit's own marks (the toolbar line's search, PrimaryActionButton, DetailHeader's
 // primary, the row menu's edit group).
 
 const toggleSidebar = vi.fn();
@@ -30,25 +31,19 @@ afterEach(() => {
   cleanup();
 });
 
-const actionBarLabels = {
-  density: { compact: "Kompakt", default: "Standard", comfortable: "Komfortabel" },
-  densityTooltip: (label: string) => label,
-  densityAriaLabel: "Dichte",
-  refresh: "Aktualisieren",
-};
-
 function ListScreen({ onNew, onEdit }: { onNew: () => void; onEdit: () => void }) {
   return (
     <MantineProvider theme={testTheme}>
       <PrimaryActionButton onClick={onNew}>Neuer Kontakt</PrimaryActionButton>
-      <ActionBar
-        searchValue=""
-        onSearchChange={() => {}}
-        searchPlaceholder="Kontakte suchen"
+      <GridToolbar
+        views={[]}
+        activeViewId={null}
+        onSelectView={() => {}}
+        search={{ value: "", onChange: () => {}, placeholder: "Kontakte suchen" }}
         density="default"
         onDensityChange={() => {}}
         onRefresh={() => {}}
-        labels={actionBarLabels}
+        labels={FR_GRID_TOOLBAR_LABELS}
       />
       <div role="row">
         <span role="gridcell" tabIndex={0}>

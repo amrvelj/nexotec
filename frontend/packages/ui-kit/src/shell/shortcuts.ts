@@ -7,7 +7,7 @@
  * `⌘K` is the global search's own (GlobalSearch.tsx); grid keys (`↑ ↓ ↵ Space`) are the grid's.
  *
  * The kit ships no screen, so a screen names its targets with one attribute,
- * `data-shortcut`: `search` on the screen's search box (the grid's ActionBar sets it),
+ * `data-shortcut`: `search` on the screen's search box (the grid's `GridToolbar` sets it),
  * `primary` on the screen's one «New …» action (`PrimaryActionButton`). A detail header's filled
  * action is not marked: there it is a business step (confirm a contract, create one), which a
  * single key must not fire unasked (KAN-946 review; the question is Anto's).

@@ -4,7 +4,7 @@ import { ListFilter, MoreHorizontal, Plus, RefreshCw, Search, SlidersHorizontal,
 import { focusRing, purple, radius, semantic, slate, spacing, typography, white } from "../tokens";
 import { formatNumber } from "../format/swissNumber";
 import { escapeBelongsToAPopupInside, useEscapeClosesPanel } from "../shell/escapeOwnership";
-import { ColumnChooser, type ColumnChooserProps } from "./ColumnConfigPanel";
+import { ColumnChooser, type ColumnChooserProps } from "./ColumnChooser";
 import type { Density } from "./types";
 
 /** One tab of the toolbar line (ADR-377 (1)): a module's standard view, then the user's own. */
@@ -151,8 +151,8 @@ export interface GridToolbarSearch {
  * 15.12.2026; KAN-1204, UIR-01 PR 2), drawn first on the grid's own card (`DataGrid`'s
  * `toolbar`): the views as text tabs with their counts, the search field, «Filter» with the
  * count of filters set, the menu «Ansicht», then export and refresh at the right end. It
- * replaces the old action bar (`ActionBar`), its view control and its density and columns
- * icons; the lists move onto it in UIR-02 to UIR-04, and `ActionBar` goes with the last.
+ * replaced the old action bar, its view control and its density and columns icons; every list
+ * and record-tab grid is on it (UIR-02 to UIR-04, KAN-1205 to KAN-1207).
  *
  * Row height offers compact and roomy: rows are one line at both (ADR-377 (6)), so roomy is the
  * `default` height and a stored `comfortable` reads as roomy. A user's own views are tabs after

@@ -32,7 +32,7 @@ import { UserDeactivateDialog } from '../components/users/UserDeactivateDialog'
 import { UserAvatar } from '../components/users/UserAvatar'
 import { UserFormDialog } from '../components/users/UserFormDialog'
 import { buildUserRowMenu } from '../components/users/userRowMenu'
-import { useViewsAndFiltersLabels } from '../hooks/useViewsAndFiltersLabels'
+import { useFilterConditionLabels } from '../hooks/useFilterConditionLabels'
 import { useGridToolbarLabels } from '../hooks/useGridToolbarLabels'
 import { useFilterEditorLabels } from '../hooks/useFilterEditorLabels'
 import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../hooks/useGridFilterLabels'
@@ -100,7 +100,7 @@ export function UsersListPage() {
   const { density, setDensity } = useUiPreferencesContext()
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: DEFAULT_SORT })
   const savedViews = useSavedViews(GRID_KEY)
-  const conditionLabels = useViewsAndFiltersLabels().filters
+  const conditionLabels = useFilterConditionLabels()
   const toolbarLabels = useGridToolbarLabels()
   const editorLabels = useFilterEditorLabels()
   const filterPanelLabels = useGridFilterPanelLabels()

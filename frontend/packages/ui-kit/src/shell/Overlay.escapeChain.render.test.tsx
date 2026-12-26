@@ -5,11 +5,9 @@ import userEvent from "@testing-library/user-event";
 import { MantineProvider } from "@mantine/core";
 import { useEffect, useState, type ReactNode } from "react";
 import { testTheme } from "../test/testTheme";
-import { FR_ACTION_BAR_LABELS, FR_DATA_GRID_LABELS, FR_GRID_TOOLBAR_LABELS, FR_VIEWS_AND_FILTERS_LABELS } from "../test/frenchLabels";
-import { ActionBar } from "../datagrid/ActionBar";
+import { FR_DATA_GRID_LABELS, FR_GRID_TOOLBAR_LABELS } from "../test/frenchLabels";
 import { DataGrid } from "../datagrid/DataGrid";
 import { GridToolbar } from "../datagrid/GridToolbar";
-import { ViewsAndFilters } from "../datagrid/ViewsAndFilters";
 import type { GridColumnDef } from "../datagrid/types";
 import { OverlayProvider, useOverlay } from "./Overlay";
 
@@ -29,8 +27,8 @@ vi.mock("@tanstack/react-virtual", () => ({
 // first (Anto, 2026-12-15, option 1; KAN-605); then Esc runs clear search → clear selection →
 // close dialog, checked end to end on a grid screen inside an Overlay layer (the
 // configurator's catalogue browse is one). Before the fix, the selection step held only while
-// focus was in the search box or on a row: with focus on one of the Action Bar's own buttons
-// (density, refresh, a panel's trigger once the panel had closed) or on the grid's
+// focus was in the search box or on a row: with focus on one of the bar's own buttons
+// (refresh, a panel's trigger once the panel had closed) or on the grid's
 // «select all» header, the next Esc closed the layer with the selection still standing.
 
 interface Row {
@@ -48,30 +46,17 @@ function GridScreen() {
   const [selected, setSelected] = useState<Set<string>>(new Set(["a", "b"]));
   return (
     <div>
-      <ActionBar
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Rechercher…"
+      <GridToolbar
+        views={[]}
+        activeViewId={null}
+        onSelectView={() => {}}
+        search={{ value: search, onChange: setSearch, placeholder: "Rechercher…" }}
+        filter={{ count: 0, panel: <button type="button">Canton</button> }}
         density="default"
         onDensityChange={() => {}}
         onRefresh={() => {}}
-        filterSlot={
-          <ViewsAndFilters
-            currentViewName="Tous les véhicules"
-            views={[]}
-            onApplyView={() => {}}
-            onSaveCurrentAsView={() => {}}
-            onDeleteView={() => {}}
-            onSetDefaultView={() => {}}
-            fields={[{ id: "canton", label: "Canton", type: "text" }]}
-            predicates={[]}
-            onPredicatesChange={() => {}}
-            onResetFilters={() => {}}
-            labels={FR_VIEWS_AND_FILTERS_LABELS}
-          />
-        }
         selection={{ count: selected.size, onClear: () => setSelected(new Set()) }}
-        labels={FR_ACTION_BAR_LABELS}
+        labels={FR_GRID_TOOLBAR_LABELS}
       />
       <DataGrid<Row>
         columns={columns}
@@ -148,7 +133,8 @@ async function mount(content: ReactNode = <GridScreen />) {
 
 const layerOpen = () => screen.queryByRole("button", { name: "Fermer" }) !== null;
 const selectedCount = () => screen.getByTestId("selected").textContent;
-const panelOpen = () => screen.queryByText(FR_VIEWS_AND_FILTERS_LABELS.viewsHeading) !== null;
+// The «Filtre» popover holds the one button «Canton».
+const panelOpen = () => screen.queryByRole("button", { name: "Canton" }) !== null;
 
 describe("§ Keyboard's Esc chain, end to end inside an Overlay (KAN-1101)", () => {
   it("search, then selection, then the open panel, then the layer: one step per Esc", async () => {
@@ -165,9 +151,9 @@ describe("§ Keyboard's Esc chain, end to end inside an Overlay (KAN-1101)", () 
     expect(selectedCount()).toBe("0");
     expect(layerOpen()).toBe(true);
 
-    const trigger = screen.getByRole("button", { name: /Tous les véhicules/ });
+    const trigger = screen.getByRole("button", { name: FR_GRID_TOOLBAR_LABELS.filter });
     await user.click(trigger);
-    await screen.findByText(FR_VIEWS_AND_FILTERS_LABELS.viewsHeading);
+    await screen.findByRole("button", { name: "Canton" });
     await user.keyboard("{Escape}");
     await waitFor(() => expect(panelOpen()).toBe(false));
     expect(layerOpen()).toBe(true);
@@ -178,11 +164,11 @@ describe("§ Keyboard's Esc chain, end to end inside an Overlay (KAN-1101)", () 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  // The density and refresh buttons name themselves in a tooltip on focus (KAN-420): the first
-  // Esc dismisses that tooltip, the innermost open thing (WCAG 1.4.13), and nothing else.
+  // The refresh button names itself in a tooltip on focus (KAN-420): the first Esc dismisses that
+  // tooltip, the innermost open thing (WCAG 1.4.13), and nothing else.
   for (const [where, focus, tooltip] of [
-    ["the density button", () => screen.getByRole("button", { name: FR_ACTION_BAR_LABELS.densityAriaLabel }).focus(), true],
-    ["the refresh button", () => screen.getByRole("button", { name: FR_ACTION_BAR_LABELS.refresh }).focus(), true],
+    ["«Affichage»", () => screen.getByRole("button", { name: FR_GRID_TOOLBAR_LABELS.view }).focus(), false],
+    ["the refresh button", () => screen.getByRole("button", { name: FR_GRID_TOOLBAR_LABELS.refresh }).focus(), true],
     ["the grid's «select all» checkbox", () => screen.getByRole("checkbox", { name: "Tout choisir" }).focus(), false],
   ] as const) {
     it(`focus on ${where}: Esc clears the selection before it closes the layer`, async () => {
@@ -217,13 +203,13 @@ describe("§ Keyboard's Esc chain, end to end inside an Overlay (KAN-1101)", () 
     ["Tab moved on to the bar's next button", async (user: ReturnType<typeof userEvent.setup>) => user.tab()],
     ["the focus on a row", async () => screen.getByRole("row", { name: /Alfa/ }).focus()],
   ] as const) {
-    it(`the views panel open over a selection, ${where}: panel, then selection, then the layer`, async () => {
+    it(`the «Filtre» panel open over a selection, ${where}: panel, then selection, then the layer`, async () => {
       const user = userEvent.setup();
       const onClose = await mount();
       await user.clear(screen.getByPlaceholderText("Rechercher…"));
-      const trigger = screen.getByRole("button", { name: /Tous les véhicules/ });
+      const trigger = screen.getByRole("button", { name: FR_GRID_TOOLBAR_LABELS.filter });
       await user.click(trigger);
-      await screen.findByText(FR_VIEWS_AND_FILTERS_LABELS.viewsHeading);
+      await screen.findByRole("button", { name: "Canton" });
       await afterOpening(user);
 
       await user.keyboard("{Escape}");
@@ -243,24 +229,8 @@ describe("§ Keyboard's Esc chain, end to end inside an Overlay (KAN-1101)", () 
     });
   }
 
-  it("the views panel open, the focus moved back to a typed search: the panel closes, the search stands", async () => {
-    const user = userEvent.setup();
-    await mount();
-    await user.click(screen.getByRole("button", { name: /Tous les véhicules/ }));
-    await screen.findByText(FR_VIEWS_AND_FILTERS_LABELS.viewsHeading);
-    await user.tab({ shift: true });
-    const search = screen.getByPlaceholderText("Rechercher…");
-    expect(search).toHaveFocus();
-
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(panelOpen()).toBe(false));
-    expect(search).toHaveValue("golf");
-
-    await user.keyboard("{Escape}");
-    expect(search).toHaveValue("");
-    expect(selectedCount()).toBe("2");
-    expect(layerOpen()).toBe(true);
-  });
+  // The old views panel let the focus leave it while open; the toolbar's panels hold it (trapFocus),
+  // so «focus back on the search, the panel still open» cannot happen on the line.
 
   for (const name of [FR_GRID_TOOLBAR_LABELS.filter, FR_GRID_TOOLBAR_LABELS.view]) {
     it(`the toolbar's «${name}» open over a selection: panel, then selection, then the layer`, async () => {
