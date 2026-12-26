@@ -16,13 +16,6 @@
   "showing": "{{count, number}} angezeigt",
   "showingOfTotal": "{{count, number}} von {{total}} angezeigt",
   "removeFilter": "Filter entfernen: {{label}}",
-  "density": {
-    "compact": "Kompakt",
-    "default": "Standard",
-    "comfortable": "Komfortabel",
-    "tooltip": "Dichte: {{label}}",
-    "ariaLabel": "Zeilendichte ändern"
-  },
   "cancel": "Abbrechen",
   "notSet": "Nicht angegeben",
   "editField": "{{field}} bearbeiten",

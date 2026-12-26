@@ -38,7 +38,7 @@ paths:
 Split out of ui.md by KAN-615 (2026-11-13); filters, views and URL state split out to
 ui-grid-filters.md by KAN-743 (2026-11-17), so a plain grid loads only this (Contact 360's tabs
 moved onto the toolbar line, KAN-1207: their shared `useBrowserTabGrid` loads ui-grid-filters.md).
-Last verified against main@e3ef324 (2026-12-21). -->
+Last verified against main@68c8e04 (2026-12-26). -->
 
 # Data grids
 

@@ -53,11 +53,11 @@ Last verified against main@68c8e04 (2026-12-26). -->
   gives); the kit carries them (`FilterPredicate.values`, a date's bounds as ISO days, `isEmpty`; `listQueryFilter`
   sends each; ADR-397). The guard holds a field to what is served and the editor (`editorConditionsForField`) to all of it
   but what only a link or a saved view sets (`SET_ONLY_BY_A_LINK_OR_VIEW`: an exact text, a select's exclusion, a number's
-  strict bounds, a date's relative and single-day conditions — a chip, removable, never edited).
+  strict bounds, a date's relative and single-day conditions — a chip; the editor replaces or removes it).
   The one editor is the kit's `FilterEditor` (labels `useFilterEditorLabels`; a column's own «Nur …» is
   `FilterFieldDef.emptyLabel`; a rank-sorted one, `sortsByRank`, sorts «Aufsteigend»/«Absteigend», Anto); it opens from a
   heading's sign (`DataGrid` `headingFilters`, its own Tab stop, never sorting) and «Filter» (`GridFilterPanel`; `hooks/useGridFilterLabels.ts`);
-  a chip (`gridFilterChips`, `GridToolbar` `filter.chips`) edits there.
+  a chip (`gridFilterChips`, `GridToolbar` `filter.chips`) opens its field's editor there.
 - **List-query layer** (ADR-179, `app/core/list_query.py`): one column registry per entity; `sort` and
   `filter=field:op[:value]` over it, 422 outside, served at `…/grid-schema` and generated into `src/api/gridSchemas.json` (`make generate-frontend-types`). A grid on it (Stock; Contacts since
   KAN-461 PR-2, ADR-321, its worked-out columns deferred `grid_*` expressions on `Contact`; Vehicles since PR-3,

@@ -16,13 +16,6 @@
   "showing": "{{count, number}} visualizzati",
   "showingOfTotal": "{{count, number}} di {{total}} visualizzati",
   "removeFilter": "Rimuovi filtro: {{label}}",
-  "density": {
-    "compact": "Compatta",
-    "default": "Standard",
-    "comfortable": "Confortevole",
-    "tooltip": "Densità: {{label}}",
-    "ariaLabel": "Cambia densità righe"
-  },
   "cancel": "Annulla",
   "notSet": "Non impostato",
   "editField": "Modifica {{field}}",

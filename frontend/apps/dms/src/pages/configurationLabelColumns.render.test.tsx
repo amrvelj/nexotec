@@ -13,7 +13,7 @@ import { ValuationsListPage } from '../modules/valuation/pages/ValuationsListPag
 // column) — KAN-10 persisted `configurationLabel` on the stock item and the
 // valuation (rule 2's copy of the configuration's label), and neither grid
 // offered it. Both now do, hidden by default, one click away in the
-// Columns panel. Not sortable: the column has no index (U-02/U-03).
+// column chooser («Ansicht»). Not sortable: the column has no index (U-02/U-03).
 
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count, estimateSize }: { count: number; estimateSize: () => number }) => {
@@ -51,7 +51,7 @@ describe('The configuration is a grid column (KAN-190, ADR-060)', () => {
   it.each([
     ['Stock', () => <StockListPage />, '/stock', { match: /^\/inventory\/stock-items$/, handler: () => page([STOCK_ITEM]) }, 'ST-0190', 'stockList.columns.configuration'],
     ['Valuations', () => <ValuationsListPage />, '/valuations', { match: /^\/valuations$/, handler: () => page([VALUATION]) }, 'B-000190', 'valuationsList.columns.configuration'],
-  ] as const)('%s: hidden by default, and the Columns panel shows the label', async (_name, ui, route, backendRoute, rowText, headerKey) => {
+  ] as const)('%s: hidden by default, and the column chooser shows the label', async (_name, ui, route, backendRoute, rowText, headerKey) => {
     const user = userEvent.setup()
     installFakeBackend([backendRoute as FakeRoute])
     renderWithProviders(ui(), { route })

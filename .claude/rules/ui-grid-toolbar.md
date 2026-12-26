@@ -27,8 +27,9 @@ Last verified against main@68c8e04 (2026-12-26). -->
 - **The toolbar line** (ADR-377 (1), ADR-396; kit `GridToolbar`, labels `useGridToolbarLabels`): `DataGrid`'s
   `toolbar` — view tabs with counts, search (`search`, left out where the endpoint does not search, ADR-418), «Filter» (the caller's panel), «Ansicht» (switches, row height
   Kompakt/Luftig; `ColumnChooser`), export, refresh. Every list and every grid in a record's tab is on it (KAN-1205 to
-  KAN-1207; `StockListPage` the pattern): each `DataGrid` gets `toolbar`, its file drawing `GridToolbar` or a hook that does
-  (`architecture/every-grid-is-on-the-toolbar-line.test.ts`; a grid without the line is an ADR first; the old controls left the kit). `ownViews` (KAN-1284): ★, «⋯», «+ Ansicht speichern» — an own view the grid narrowed is no
+  KAN-1207; `StockListPage` the pattern): each `DataGrid` gets `toolbar`, its file drawing `GridToolbar` or a hook that does; a grid that may
+  draw without it (a forwarded or conditional `toolbar`) is a ruling first, named in
+  `architecture/every-grid-is-on-the-toolbar-line.test.ts` (one: Stock's deal grid, KAN-927). The old controls left the kit. `ownViews` (KAN-1284): ★, «⋯», «+ Ansicht speichern» — an own view the grid narrowed is no
   tab's (ADR-102 on the line, ADR-404); key figures: kit `KeyFigureLine`.
 - **Contact 360's four collection tabs** share `contact-detail/useBrowserTabGrid` (the line, «Alle» counting the tab, the
   heading editors); each tab draws its own `GridFilterPanel` and passes its `offeredPredicates` (the filter guard reads

@@ -16,13 +16,6 @@
   "showing": "Showing {{count, number}}",
   "showingOfTotal": "Showing {{count, number}} of {{total}}",
   "removeFilter": "Remove filter: {{label}}",
-  "density": {
-    "compact": "Compact",
-    "default": "Default",
-    "comfortable": "Comfortable",
-    "tooltip": "Density: {{label}}",
-    "ariaLabel": "Change row density"
-  },
   "cancel": "Cancel",
   "notSet": "Not set",
   "editField": "Edit {{field}}",

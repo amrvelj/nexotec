@@ -240,7 +240,7 @@ function samplePredicate(field: FilterFieldDef, condition: string): FilterPredic
  * The served conditions the one filter editor does not set, by type (KAN-1204, ADR-377 (2), Anto «A»):
  * the older ones a link or a saved view still carries — an exact text, a select's exclusion, a number's
  * strict bounds, a date's relative and single-day conditions. A grid narrowed to them shows them as
- * chips, removable, never edited (ADR-102). Named here, not worked out, so a newly served condition
+ * chips; the editor, opened on one, replaces or removes it (ADR-102). Named here, not worked out, so a newly served condition
  * the editor does not offer fails until it is ruled one of these.
  */
 const SET_ONLY_BY_A_LINK_OR_VIEW: Record<FilterFieldDef['type'], readonly string[]> = {
