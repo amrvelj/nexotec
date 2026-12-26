@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Check } from "lucide-react";
 import { purple, radius, slate, spacing, typography, white } from "../tokens";
+import "./progressLine.css";
 
 /** Where a step stands: reached, the one the record is at, or still open. Each step carries its own
  * state — a later one may be reached while an earlier one is not. */
@@ -27,6 +28,10 @@ export interface ProgressLineProps {
 }
 
 const DOT = "22px";
+
+/** The least width of a step: its name under the dot, the longest single word («Rechnungsbereit»)
+ * whole. Seven steps then stand on one line from a 1024 px window up. */
+const STEP_MIN = "121px";
 
 function StepDot({ index, state, muted }: { index: number; state: ProgressStepState; muted: boolean }) {
   const done = state === "done";
@@ -78,25 +83,29 @@ export function ProgressLine({ label, steps, muted = false, badge }: ProgressLin
       {badge}
       <ol
         aria-label={label}
-        style={{ display: "flex", flexWrap: "wrap", gap: spacing.xs, width: "100%", margin: 0, padding: 0, listStyle: "none" }}
+        style={{
+          display: "grid",
+          // Equally wide, also on a second row where the window is too narrow for one.
+          gridTemplateColumns: `repeat(auto-fit, minmax(${STEP_MIN}, 1fr))`,
+          gap: spacing.xs,
+          width: "100%",
+          margin: 0,
+          padding: 0,
+          listStyle: "none",
+        }}
       >
         {steps.map((step, index) => {
           const current = step.state === "current";
           return (
             <li
               key={step.id}
+              className="progress-step"
               data-step={step.id}
               data-step-state={step.state}
               aria-current={current ? "step" : undefined}
               style={{
                 position: "relative",
-                flex: "1 1 130px",
-                minWidth: 0,
-                boxSizing: "border-box",
                 display: "flex",
-                alignItems: "center",
-                gap: spacing.sm,
-                padding: `${spacing.sm} ${spacing.md}`,
                 border: `1px solid ${current ? purple[6] : slate[2]}`,
                 // The current step's second pixel is drawn inside, so the tile keeps its size.
                 boxShadow: current ? `inset 0 0 0 1px ${purple[6]}` : undefined,
@@ -104,18 +113,21 @@ export function ProgressLine({ label, steps, muted = false, badge }: ProgressLin
                 background: muted ? slate[0] : white,
               }}
             >
-              <StepDot index={index} state={step.state} muted={muted} />
-              <span
-                style={{
-                  minWidth: 0,
-                  fontSize: typography.label.size,
-                  fontWeight: typography.label.weight,
-                  color: muted || step.state === "open" ? slate[5] : slate[9],
-                }}
-              >
-                {step.label}
-              </span>
-              <span style={spokenOnly}>{step.stateLabel}</span>
+              <div className="progress-step-body" style={{ flex: 1, minWidth: 0, display: "flex" }}>
+                <StepDot index={index} state={step.state} muted={muted} />
+                <span
+                  data-step-name=""
+                  style={{
+                    minWidth: 0,
+                    fontSize: typography.label.size,
+                    fontWeight: typography.label.weight,
+                    color: muted || step.state === "open" ? slate[5] : slate[9],
+                  }}
+                >
+                  {step.label}
+                </span>
+                <span style={spokenOnly}>{step.stateLabel}</span>
+              </div>
             </li>
           );
         })}
