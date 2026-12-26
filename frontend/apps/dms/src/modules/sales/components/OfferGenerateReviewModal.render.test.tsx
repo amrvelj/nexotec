@@ -174,6 +174,55 @@ describe('OfferGenerateReviewModal — straight to the review (KAN-1331)', () =>
     expect(backend.callsTo(/\/finalize$/, 'POST')).toHaveLength(0)
   })
 
+  // KAN-946: never on the close button, and never lost to the page behind the dialog.
+  it('holds the focus in the dialog: on opening, and after «Neu erzeugen» and «Erneut versuchen»', async () => {
+    const user = userEvent.setup()
+    let builds = 0
+    const held: (() => void)[] = []
+    installFakeBackend([
+      {
+        method: 'POST',
+        match: /^\/sales\/offers\/o1\/documents$/,
+        handler: async () => {
+          builds += 1
+          await new Promise<void>((resolve) => held.push(resolve))
+          return builds === 2 ? unavailable() : { __status: 201, body: { id: `d${builds}`, version: builds, correspondenceLanguage: 'de' } }
+        },
+      },
+      { method: 'GET', match: /^\/sales\/documents\/d\d+\/pdf$/, handler: () => ({}) },
+    ])
+    renderWithProviders(<OfferGenerateReviewModal opened offer={OFFER} onClose={() => {}} onFinalized={() => {}} />)
+    const focused = () => document.activeElement as HTMLElement
+    const isHeld = () => {
+      expect(screen.getByText(i18n.t('offerWorkspace.generate.building'))).toBeInTheDocument()
+      expect(focused()).not.toBe(document.body)
+      expect(focused()).toContainElement(screen.getByText(i18n.t('offerWorkspace.generate.building')))
+      expect(focused()).not.toContainElement(screen.getByRole('button', { name: i18n.t('common.overlay.close') }))
+    }
+
+    await waitFor(isHeld)
+    await waitFor(() => expect(held).toHaveLength(1))
+    held[0]()
+    await user.click(await screen.findByRole('button', { name: i18n.t('offerWorkspace.generate.regenerate') }))
+    isHeld()
+    await waitFor(() => expect(held).toHaveLength(2))
+    held[1]()
+    await user.click(await retryButton())
+    isHeld()
+    await waitFor(() => expect(held).toHaveLength(3))
+    held[2]()
+    expect(await confirmButton()).toBeInTheDocument()
+  })
+
+  it('names the discount as the document does, not «Betrag»', async () => {
+    install()
+    const discounted = { ...OFFER, discountAmount: '500.00' } as SalesOfferRead
+    renderWithProviders(<OfferGenerateReviewModal opened offer={discounted} onClose={() => {}} onFinalized={() => {}} />)
+    expect(await screen.findByText(/^− CHF\s500\.00$/)).toBeInTheDocument()
+    expect(screen.getByText('Rabatt')).toBeInTheDocument()
+    expect(screen.queryByText('Betrag')).toBeNull()
+  })
+
   it('builds nothing while it is closed', async () => {
     const backend = install()
     renderWithProviders(<OfferGenerateReviewModal opened={false} offer={OFFER} onClose={() => {}} onFinalized={() => {}} />)

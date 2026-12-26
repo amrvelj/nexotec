@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Group, Loader, Modal, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { DocumentPreview } from '@nexotec/ui-kit'
@@ -6,7 +7,7 @@ import { api } from '../../../api/client'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { formatCurrencyChf } from '../../../utils/format'
 import type { SalesDocumentRead, SalesOfferRead } from '../../../api/types'
-import { apiRefusalText } from '../../../utils/apiRefusal'
+import { apiRefusalText, isStaleVersion } from '../../../utils/apiRefusal'
 
 export interface OfferGenerateReviewModalProps {
   opened: boolean
@@ -35,6 +36,7 @@ const PREVIEW_HEIGHT = 'max(480px, calc(90dvh - 240px))'
  */
 export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }: OfferGenerateReviewModalProps) {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
   const [buildError, setBuildError] = useState<string | null>(null)
   const [document, setDocument] = useState<SalesDocumentRead | null>(null)
   const [pdfUrl, setPdfUrl] = useState<string | null>(null)
@@ -53,9 +55,18 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
   // Which opening a build belongs to: an answer landing after the dialog was closed is dropped.
   const opening = useRef(0)
   const built = useRef(false)
+  // ADR-063: what is confirmed is what was reviewed — the version the document was asked for, not
+  // the one the page has read since. Building raises no version, so a colleague's change during or
+  // after it is refused by the If-Match, never sent out in a price nobody saw on the document.
+  const reviewed = useRef(offer.version)
+  // Holds the focus while the dialog has nothing to press (KAN-946): marked for the opening, and
+  // taken again by a button that goes with what it started.
+  const content = useRef<HTMLDivElement>(null)
+  const keepFocus = () => content.current?.focus()
 
   const build = async () => {
     const mine = opening.current
+    reviewed.current = offer.version
     setDocument(null)
     setPdfUrl(null)
     setBuildError(null)
@@ -69,6 +80,10 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
     } catch (err) {
       if (mine === opening.current) setBuildError(apiRefusalText(t, err, 'offerWorkspace.generate.buildError'))
     }
+  }
+  const rebuild = () => {
+    keepFocus()
+    void build()
   }
   const buildRef = useRef(build)
   buildRef.current = build
@@ -120,13 +135,19 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
     try {
       const path = `/sales/offers/${offer.id}/finalize`
       const finalized = await api.post<SalesOfferRead>(path, undefined, {
-        'If-Match': String(offer.version),
+        'If-Match': String(reviewed.current),
         ...finalizeKey.headers([path]),
       })
       finalizeKey.renew()
       onFinalized(finalized)
     } catch (err) {
-      setFinalizeError(apiRefusalText(t, err, 'offerWorkspace.generate.finalizeError'))
+      if (isStaleVersion(err)) {
+        // Read again, so that «Neu erzeugen» builds and confirms the offer as it now is.
+        void queryClient.invalidateQueries({ queryKey: ['sales-offer', offer.id] })
+        setFinalizeError(t('offerWorkspace.generate.changedMeanwhile'))
+      } else {
+        setFinalizeError(apiRefusalText(t, err, 'offerWorkspace.generate.finalizeError'))
+      }
     } finally {
       setFinalizing(false)
     }
@@ -147,7 +168,7 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
       </Group>
       {offer.discountAmount != null && Number(offer.discountAmount) > 0 && (
         <Group justify="space-between">
-          <Text size="sm" c="dimmed">{t('offerWorkspace.pricing.discountAmount')}</Text>
+          <Text size="sm" c="dimmed">{t('offerWorkspace.pricing.discount')}</Text>
           <Text size="sm">− {formatCurrencyChf(Number(offer.discountAmount))}</Text>
         </Group>
       )}
@@ -156,7 +177,7 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
 
   return (
     <Modal opened={opened} onClose={onClose} title={t('offerWorkspace.generate.title')} size={1280}>
-      <Stack gap="md">
+      <Stack gap="md" ref={content} tabIndex={-1} data-autofocus>
         {!document && !buildError && (
           <Group gap="sm" role="status">
             <Loader size="sm" />
@@ -167,7 +188,7 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
         {buildError && (
           <Stack gap="sm" align="flex-start">
             <Alert color="red">{buildError}</Alert>
-            <Button onClick={() => void build()}>{t('common.retry')}</Button>
+            <Button onClick={rebuild}>{t('common.retry')}</Button>
           </Stack>
         )}
 
@@ -176,7 +197,14 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
             {previewFailed ? (
               <Stack gap="sm" align="flex-start">
                 <Alert color="red">{t('salesDocuments.previewError')}</Alert>
-                <Button onClick={() => setPreviewRead((count) => count + 1)}>{t('common.retry')}</Button>
+                <Button
+                  onClick={() => {
+                    keepFocus()
+                    setPreviewRead((count) => count + 1)
+                  }}
+                >
+                  {t('common.retry')}
+                </Button>
               </Stack>
             ) : !pdfUrl ? (
               <Loader size="sm" />
@@ -192,7 +220,7 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
             )}
             {finalizeError && <Alert color="red">{finalizeError}</Alert>}
             <Group justify="space-between">
-              <Button variant="default" onClick={() => void build()}>
+              <Button variant="default" onClick={rebuild}>
                 {t('offerWorkspace.generate.regenerate')}
               </Button>
               {/* ADR-063: only a document that is on screen can be confirmed. */}

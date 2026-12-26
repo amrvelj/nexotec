@@ -53,6 +53,7 @@
     "discountPercent": "Prozent",
     "discountAmount": "Betrag",
     "discountValue": "Rabattwert",
+    "discount": "Rabatt",
     "grossPrice": "Verkaufspreis",
     "internalOnly": "NUR INTERN — NICHT AUF DEM DOKUMENT",
     "costBasis": "Einstandspreis",
@@ -109,7 +110,8 @@
     "previewTitle": "Offerte {{number}}",
     "regenerate": "Neu erzeugen",
     "confirm": "Bestätigen",
-    "finalizeError": "Offerte konnte nicht bestätigt werden."
+    "finalizeError": "Offerte konnte nicht bestätigt werden.",
+    "changedMeanwhile": "Die Offerte wurde inzwischen geändert. Erzeugen Sie das Dokument neu und prüfen Sie es, bevor Sie bestätigen."
   },
   "lineItems": {
     "factoryOptionsTitle": "Werksoptionen",

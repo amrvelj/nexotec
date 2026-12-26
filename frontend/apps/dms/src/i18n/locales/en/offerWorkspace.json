@@ -53,6 +53,7 @@
     "discountPercent": "Percent",
     "discountAmount": "Amount",
     "discountValue": "Discount value",
+    "discount": "Discount",
     "grossPrice": "Sale price",
     "internalOnly": "INTERNAL ONLY — NOT ON THE DOCUMENT",
     "costBasis": "Cost basis",
@@ -109,7 +110,8 @@
     "previewTitle": "Offer {{number}}",
     "regenerate": "Regenerate",
     "confirm": "Confirm",
-    "finalizeError": "The offer could not be confirmed."
+    "finalizeError": "The offer could not be confirmed.",
+    "changedMeanwhile": "The offer was changed in the meantime. Regenerate the document and review it before you confirm."
   },
   "lineItems": {
     "factoryOptionsTitle": "Factory options",
