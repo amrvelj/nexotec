@@ -4720,7 +4720,11 @@ export interface paths {
         get: operations["get_stock_item_v1_inventory_stock_items__stock_item_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Stock Item
+         * @description KAN-926 «Löschen» (FR-I-04): a pipeline car the business never bought and nothing holds. There is no undo: the car is taken in again as a new stock item, and its VIN and configuration are free for it. Open offers and pending contracts that name it are told it is gone. 409 with the first reason as `details.reason` and every one in `details.reasons`: `stock_item_delete_left_stock`, `stock_item_delete_bought` (a stornoed car too), `stock_item_delete_reserved`, `stock_item_delete_contract_live` (a trade-in whose contract is not cancelled), `stock_item_delete_listed` (`details.channels`), `stock_item_delete_ledger`, `stock_item_delete_purchase_draft` — the read's `deleteBlockedBy`. 404 once it is deleted.
+         */
+        delete: operations["delete_stock_item_v1_inventory_stock_items__stock_item_id__delete"];
         options?: never;
         head?: never;
         /** Update Stock Item */
@@ -12780,6 +12784,8 @@ export interface components {
             vehicleCondition?: string | null;
             /** Vehiclelabel */
             vehicleLabel: string | null;
+            /** Vehicleremovedfromstockat */
+            vehicleRemovedFromStockAt?: string | null;
             /** Vehiclesnapshotfrozenat */
             vehicleSnapshotFrozenAt?: string | null;
             /** Vehiclesource */
@@ -13190,6 +13196,8 @@ export interface components {
             vehicleChangedAt?: string | null;
             /** Vehiclelabel */
             vehicleLabel: string | null;
+            /** Vehicleremovedfromstockat */
+            vehicleRemovedFromStockAt?: string | null;
         };
         /** DealerGroupOption */
         DealerGroupOption: {
@@ -13569,6 +13577,14 @@ export interface components {
             /** Label */
             label: string;
         };
+        /**
+         * DeleteBlocker
+         * @description KAN-926 (FR-I-04): why a car cannot be deleted, in the order a refusal names them — each value is
+         *     the 409's `details.reason` and an entry of the read's `deleteBlockedBy`. Worked out on read and
+         *     again under the row lock (`services/stock_item_deletion.py`), never stored.
+         * @enum {string}
+         */
+        DeleteBlocker: "stock_item_delete_left_stock" | "stock_item_delete_bought" | "stock_item_delete_reserved" | "stock_item_delete_contract_live" | "stock_item_delete_listed" | "stock_item_delete_ledger" | "stock_item_delete_purchase_draft";
         /** DeleteConnectionRequest */
         DeleteConnectionRequest: {
             /**
@@ -16689,6 +16705,8 @@ export interface components {
             vehicleCondition?: string | null;
             /** Vehiclelabel */
             vehicleLabel: string | null;
+            /** Vehicleremovedfromstockat */
+            vehicleRemovedFromStockAt?: string | null;
             /** Vehiclesnapshotfrozenat */
             vehicleSnapshotFrozenAt: string | null;
             /** Vehiclesource */
@@ -19662,6 +19680,11 @@ export interface components {
             createdAt: string;
             /** Daysinstock */
             daysInStock?: number | null;
+            /**
+             * Deleteblockedby
+             * @description KAN-926 (FR-I-04): why `DELETE …/stock-items/{id}` would refuse this car (409, the same codes, the first one as `details.reason`); empty for a car that can be deleted. Facts only, no figure. Computed on read from the rule the DELETE uses; not on the group read.
+             */
+            deleteBlockedBy?: components["schemas"]["DeleteBlocker"][];
             /** Effectiveprice */
             effectivePrice: string | null;
             /** Expecteddelivery */
@@ -22383,6 +22406,11 @@ export interface components {
             createdAt: string;
             /** Daysinstock */
             daysInStock?: number | null;
+            /**
+             * Deleteblockedby
+             * @description KAN-926 (FR-I-04): why `DELETE …/stock-items/{id}` would refuse this car (409, the same codes, the first one as `details.reason`); empty for a car that can be deleted. Facts only, no figure. Computed on read from the rule the DELETE uses; not on the group read.
+             */
+            deleteBlockedBy?: components["schemas"]["DeleteBlocker"][];
             /** Effectiveprice */
             effectivePrice: string | null;
             /** Expecteddelivery */
@@ -37273,6 +37301,40 @@ export interface operations {
             };
         };
     };
+    delete_stock_item_v1_inventory_stock_items__stock_item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                stock_item_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_stock_item_v1_inventory_stock_items__stock_item_id__patch: {
         parameters: {
             query?: never;
@@ -42163,7 +42225,7 @@ export interface operations {
                 ownerUserId?: string | null;
                 /** @description KAN-200: deals handed to nobody when their seller left. */
                 unassigned?: boolean;
-                /** @description KAN-553: true = deals whose stock car changed after they were priced; false = the others. */
+                /** @description KAN-553: true = deals whose stock car changed after they were priced, or was deleted in Stock (KAN-926); false = the others. */
                 vehicleChanged?: boolean | null;
                 /** @description KAN-1375 (HO-01): the view «Übergaben» — signed contracts (confirmed or invoiced); without a `sort`, by the agreed handover day and time, undated last. */
                 handovers?: boolean;

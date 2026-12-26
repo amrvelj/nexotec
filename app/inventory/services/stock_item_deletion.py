@@ -20,6 +20,7 @@ never beside it. The one writer of `deleted_*`; the CHECK
 `ck_stock_item_deleted_is_a_free_pipeline_car` backs it.
 """
 
+import datetime as dt
 import uuid
 from collections.abc import Collection
 
@@ -141,6 +142,14 @@ def deletion_blockers(
         }
         blockers[item.id] = [blocker for blocker, holds in held.items() if holds]
     return blockers
+
+
+def stock_item_deleted_at(db: Session, *, tenant_id: uuid.UUID, stock_item_id: uuid.UUID) -> dt.datetime | None:
+    """When the Betrieb deleted this car; None for one it did not, and for an unknown id."""
+
+    return db.scalar(
+        select(StockItem.deleted_at).where(StockItem.tenant_id == tenant_id, StockItem.id == stock_item_id)
+    )
 
 
 def delete_stock_item(db: Session, *, item: StockItem, actor_id: uuid.UUID) -> None:

@@ -30,6 +30,8 @@ class DealRead(CamelModel):
     stock_item_label: str | None = None
     # KAN-553: the live entity's «Fahrzeug im Lager geändert» flag.
     vehicle_changed_at: dt.datetime | None = None
+    # KAN-926: the live entity's «Fahrzeug nicht mehr im Lager».
+    vehicle_removed_from_stock_at: dt.datetime | None = None
     # KAN-928: a contract row's signature (null on an offer row, or unsigned):
     # «Wieder öffnen» is disabled with its reason on a signed one.
     contract_signed_at: dt.datetime | None = None

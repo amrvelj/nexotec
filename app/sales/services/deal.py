@@ -48,7 +48,8 @@ def list_deals(
     stay hidden here as everywhere on this grid (Anto, 2026-10-20): an
     unassigned draft is reached from its contact's tab. Both together is an
     empty page, not an error. `vehicle_changed` (KAN-553): true keeps the
-    deals flagged «Fahrzeug im Lager geändert», false the others. `handovers` (KAN-1375, H-11):
+    deals flagged «Fahrzeug im Lager geändert» or «Fahrzeug nicht mehr im Lager»
+    (KAN-926), false the others. `handovers` (KAN-1375, H-11):
     the view «Übergaben», the signed contracts (confirmed or invoiced) — until HO-07 records a
     handover, every signed contract is one not handed over yet.
 
@@ -79,9 +80,8 @@ def list_deals(
     if updated_since is not None:
         stmt = stmt.where(updated_since_clause(SalesDeal.updated_at, updated_since))
     if vehicle_changed is not None:
-        stmt = stmt.where(
-            SalesDeal.vehicle_changed_at.is_not(None) if vehicle_changed else SalesDeal.vehicle_changed_at.is_(None)
-        )
+        told = or_(SalesDeal.vehicle_changed_at.is_not(None), SalesDeal.vehicle_removed_from_stock_at.is_not(None))
+        stmt = stmt.where(told if vehicle_changed else ~told)
     if handovers:
         stmt = stmt.where(SalesDeal.entity_type == "contract", SalesDeal.status.in_(("confirmed", "invoiced")))
     if unassigned:
