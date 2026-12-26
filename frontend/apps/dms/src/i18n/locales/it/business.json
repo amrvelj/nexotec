@@ -230,6 +230,7 @@
       "number_range_frozen": "Questo intervallo ha già assegnato un numero ed è bloccato.",
       "number_pattern_location_code_missing": "Nessuna sede di questa azienda ha un codice per {location_code}.",
       "number_range_counter_too_short": "Il prossimo contatore non entra nel modello.",
+      "standard_text_always_on": "Questo testo è disattivato nell'altra azienda. Figura su ogni contratto di vendita e deve essere attivo.",
       "standard_text_placeholder_invalid": "Il testo contiene un segnaposto non più valido.",
       "standard_text_seed_language_missing": "Il modello di questo testo non esiste più in questa lingua.",
       "whatsapp_approval_reset": "Il modello WhatsApp deve essere inviato di nuovo per l'approvazione.",

@@ -24,7 +24,8 @@ categories since KAN-832; FR-A-01's "role presets" has nothing behind it, D-A-03
   rows are locked as the PATCH route locks one; the source's reviewed seed
   version travels with an
   adaptation, so "the standard text has changed" survives; a location variant
-  is not copied — sites differ per Betrieb (settled (b)).
+  is not copied — sites differ per Betrieb (settled (b)); a switched-off text
+  its document always prints is skipped (`standard_text_always_on`, KAN-1670).
 - **the document template's header notes** (the four languages); a
   language the source has no note in leaves the target's note as it is.
 - **number-range patterns** — pattern, start value and yearly reset, for the

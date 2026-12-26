@@ -98,12 +98,12 @@ A-RULE-3). Last verified against main@e3ef324 (2026-12-21). -->
   (D-A-23), under the one matrix row `ui_translations`; every seed edit moves its version, so every
   override of it reads `seedChanged`; revert restores the shipped wording
   (`services/standard_text_seed.py`). **Dealers never override UI strings** — no endpoint exists.
-- The texts screen edits the Betrieb's scope only; a location variant is written through the API
-  alone (no screen offers it yet).
+- The texts screen edits the Betrieb's scope only; a location variant is the API's alone.
 - **Three shipped editions** (`standard_text.SHIPPED_SEED_TEXTS`: KAN-208, KAN-217, KAN-1329), a `*_text_seed.py`
   each, frozen with its migration (ADR-133).
 - **The contract's legal slots** (KAN-1329, ADR-437): `warranty`, `payment` (short lists), `title_retention`,
   `general_terms`. Picked from `public.list_standard_text_choices`, printed by `code`.
+  The last two never go off (`TextTarget.always_on`, KAN-1670).
 - **Message types (FR-A-52/53, KAN-217):** `documents/services/message_types.py` — a module
   registers each document or reminder type it sends (purpose transactional | marketing, its text
   code per channel) through `platform.public.register_message_type`, from the composition root

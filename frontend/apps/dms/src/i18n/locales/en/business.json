@@ -229,6 +229,7 @@
       "number_range_frozen": "This range has already issued a number and is frozen.",
       "number_pattern_location_code_missing": "No site of this business has a code for {location_code}.",
       "number_range_counter_too_short": "The next counter does not fit the pattern.",
+      "standard_text_always_on": "This text is switched off in the other business. It is on every purchase contract and must be active.",
       "standard_text_placeholder_invalid": "The text contains a placeholder that is no longer valid.",
       "standard_text_seed_language_missing": "This text's template no longer exists in this language.",
       "whatsapp_approval_reset": "The WhatsApp template must be submitted for approval again.",

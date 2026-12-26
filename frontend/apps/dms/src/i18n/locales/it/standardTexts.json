@@ -101,6 +101,7 @@
     "resetToTemplate": "Ripristina il modello",
     "deleteLanguage": "Elimina questa lingua",
     "saved": "Salvato.",
+    "staysOn": "Questo testo figura su ogni contratto di vendita e non può essere disattivato.",
     "adapt": "Adotta come testo proprio",
     "close": "Chiudi"
   },

@@ -140,8 +140,10 @@ describe('CopyConfigurationSection (KAN-220)', () => {
           items: [
             { subset: 'settings', key: 'testarea.desk_note', outcome: 'created', label: null, language: null, reason: null },
             { subset: 'settings', key: 'testarea.wait_minutes', outcome: 'skipped', label: null, language: null, reason: 'setting_value_stale' },
+            // KAN-1670: the other Betrieb's reservation of ownership is off.
+            { subset: 'standard_texts', key: 'contract.title_retention.standard', outcome: 'skipped', label: 'Vorbehalt', language: 'de', reason: 'standard_text_always_on' },
           ],
-          counts: { created: 1, overwritten: 0, unchanged: 0, skipped: 1 },
+          counts: { created: 1, overwritten: 0, unchanged: 0, skipped: 2 },
         }),
       },
     ])
@@ -161,6 +163,9 @@ describe('CopyConfigurationSection (KAN-220)', () => {
       table.getByText('Der Wert passt nicht mehr zu dieser Einstellung und gilt dort als nicht angegeben.'),
     ).toBeInTheDocument()
     expect(table.getAllByText('Einstellungen')).toHaveLength(2)
+    expect(
+      table.getByText('Der Text ist im anderen Betrieb ausgeschaltet. Er steht auf jedem Kaufvertrag und muss aktiv sein.'),
+    ).toBeInTheDocument()
   })
 
   it('is absent for a user who is not the active Betrieb’s manager', async () => {

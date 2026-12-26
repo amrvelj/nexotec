@@ -229,6 +229,7 @@
       "number_range_frozen": "Dieser Nummernkreis hat schon eine Nummer vergeben und ist gesperrt.",
       "number_pattern_location_code_missing": "Kein Standort dieses Betriebs hat einen Code für {location_code}.",
       "number_range_counter_too_short": "Der nächste Zählerstand passt nicht in das Muster.",
+      "standard_text_always_on": "Der Text ist im anderen Betrieb ausgeschaltet. Er steht auf jedem Kaufvertrag und muss aktiv sein.",
       "standard_text_placeholder_invalid": "Der Text enthält einen Platzhalter, der nicht mehr gültig ist.",
       "standard_text_seed_language_missing": "Die Vorlage dieses Texts gibt es in dieser Sprache nicht mehr.",
       "whatsapp_approval_reset": "Die WhatsApp-Vorlage muss erneut zur Freigabe eingereicht werden.",

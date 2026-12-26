@@ -101,6 +101,7 @@
     "resetToTemplate": "Reset to template",
     "deleteLanguage": "Delete this language",
     "saved": "Saved.",
+    "staysOn": "This text is on every purchase contract and cannot be switched off.",
     "adapt": "Adopt as own text",
     "close": "Close"
   },
