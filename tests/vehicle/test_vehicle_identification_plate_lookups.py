@@ -30,7 +30,6 @@ from tests.postgres_only import NEEDS_ITS_OWN_CONNECTION
 LIST = "/v1/vehicle-identification/plate-lookups"
 LOOKUP = "/v1/vehicle-identification"
 GROUP = uuid.uuid4()
-NOW = utcnow()
 
 
 def _headers(
@@ -54,11 +53,17 @@ def _car(
     return CachedPlateRecord(info=info, model_variant_id=variant_id, vin="WVWZZZDEMV0000001")
 
 
-def _kept(db, tenant_id: uuid.UUID, plate: str, *cars: CachedPlateRecord, ago: dt.timedelta = dt.timedelta(0)) -> None:
+def _kept(
+    db, tenant_id: uuid.UUID, plate: str, *cars: CachedPlateRecord, ago: dt.timedelta = dt.timedelta(0)
+) -> dt.datetime:
+    """Stores the answer of a lookup made `ago`; returns the moment of that lookup."""
+
+    looked_up_at = utcnow() - ago
     plate_lookup_cache.store_records_for_plate(
-        db, tenant_id=tenant_id, plate=plate, records=list(cars), now=NOW - ago
+        db, tenant_id=tenant_id, plate=plate, records=list(cars), now=looked_up_at
     )
     db.commit()
+    return looked_up_at
 
 
 def _listed(client, tenant_id: uuid.UUID, **params) -> list[tuple[str, str]]:
@@ -74,11 +79,11 @@ def test_a_line_is_the_plate_the_car_and_the_moment_of_the_lookup_and_nothing_el
     """No Stammnummer, VIN or Typenschein leaves with it: the line needs none."""
 
     tenant = uuid.uuid4()
-    _kept(db_session, tenant, "ZH123456", _car("Golf GTI", "444555666"))
+    looked_up_at = _kept(db_session, tenant, "ZH123456", _car("Golf GTI", "444555666"))
 
     [item] = client.get(LIST, headers=_headers(tenant)).json()["items"]
 
-    assert dt.datetime.fromisoformat(item.pop("lookedUpAt")) == NOW
+    assert dt.datetime.fromisoformat(item.pop("lookedUpAt")) == looked_up_at
     assert item == {"plate": "ZH123456", "brandName": "Volkswagen", "modelDescription": "Golf GTI"}
 
 
@@ -103,10 +108,11 @@ def test_one_line_per_plate_and_car(client, db_session):
           _car("Golf GTI", golf, variant_id=uuid.uuid4()), ago=dt.timedelta(minutes=5))
     # The other lookup's copy of the same answer, stored beside the first.
     first = db_session.scalars(select(PlateLookupCacheEntry)).first()
+    newer = utcnow()
     db_session.add(
         PlateLookupCacheEntry(
             **{c.key: getattr(first, c.key) for c in PlateLookupCacheEntry.__table__.columns if c.key not in {"id", "fetched_at"}},
-            fetched_at=NOW,
+            fetched_at=newer,
         )
     )
     db_session.commit()
@@ -118,7 +124,7 @@ def test_one_line_per_plate_and_car(client, db_session):
     assert [(i["plate"], i["modelDescription"]) for i in response["items"]] == [
         ("ZH123456", "Golf GTI"), ("ZH999999", "Giulietta"), ("ZH999999", "Golf GTI"),
     ]
-    assert dt.datetime.fromisoformat(response["items"][0]["lookedUpAt"]) == NOW
+    assert dt.datetime.fromisoformat(response["items"][0]["lookedUpAt"]) == newer
 
 
 def test_the_list_reaches_as_far_back_as_the_answers_are_kept(client, db_session):
