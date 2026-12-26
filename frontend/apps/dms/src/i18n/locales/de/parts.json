@@ -272,7 +272,9 @@
     "openInParts": "Im Bereich Teile öffnen",
     "sectionLoadError": "Die Teiledaten des Lieferanten konnten nicht geladen werden.",
     "sectionLoadErrorHint": "Versuchen Sie es erneut oder öffnen Sie den Lieferanten unter Teile › Lieferanten.",
-    "allArticlesView": "Alle Artikel"
+    "views": {
+      "all": "Alle"
+    }
   },
   "withoutOrder": {
     "title": "Teile ohne Auftrag",

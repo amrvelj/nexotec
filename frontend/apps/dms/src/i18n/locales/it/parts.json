@@ -273,7 +273,9 @@
     "openInParts": "Apri in Ricambi",
     "sectionLoadError": "Non è stato possibile caricare i dati ricambi del fornitore.",
     "sectionLoadErrorHint": "Riprovi oppure apra il fornitore in Ricambi › Fornitori.",
-    "allArticlesView": "Tutti gli articoli"
+    "views": {
+      "all": "Tutti"
+    }
   },
   "withoutOrder": {
     "title": "Ricambi senza ordine",

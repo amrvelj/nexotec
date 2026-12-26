@@ -48,10 +48,11 @@ Filters, saved views, URL state and the list-query layer: `ui-grid-filters.md` (
   visibility, width and pinning configurable and persisted per user; a three-dots row menu on every
   row; cursor-based lazy loading; maximum density; Shift + wheel scrolls horizontally.
 - **ADR-060** — every persisted field is available as a column; a documented subset is visible by
-  default; a stored field that cannot be put on screen is a defect. A grid with a Columns panel
-  passes `gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry)` to both `DataGrid` and the
-  panel (`src/architecture/grid-default-column-layout.test.ts` accepts only a `const` bound to that
-  expression); `DataGrid` stays layout-agnostic: given no layout, as on a grid without a panel, it
+  default; a stored field that cannot be put on screen is a defect. A grid with a column choice
+  (the toolbar's «Ansicht», `GridToolbar` `columns={{ layout }}`) passes `gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry)`
+  to both `DataGrid` and the toolbar (`src/architecture/grid-default-column-layout.test.ts` accepts only a `const` bound to that
+  expression, or `cond ? undefined : that const` for a mode the toolbar's column choice is dropped in too — Stock's
+  «Kundenansicht» — and fails a `columns` it cannot read); `DataGrid` stays layout-agnostic: given no layout, as on a grid without a column choice, it
   renders every column (ADR-092).
 - **The toolbar line** (ADR-377 (1); kit `GridToolbar`: view tabs, search, filter, «Ansicht», key figures): `ui-grid-toolbar.md`.
 - **Rows** (ADR-377 (6), (7)): one line, two heights (`comfortable` draws as `default`); `meta.grow` shares
