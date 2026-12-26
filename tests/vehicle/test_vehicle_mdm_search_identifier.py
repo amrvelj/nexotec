@@ -190,3 +190,23 @@ def test_a_stammnummer_resolves_as_stored_and_as_the_fahrzeugausweis_prints_it(c
 
         assert body["resolved"]["id"] == str(target.id), q
         _assert_empty_page(body["filtered"])
+
+
+def test_a_plate_typed_with_a_gap_in_its_number_resolves_the_same_car(client, db_session):
+    """KAN-1631: the register drops spaces, dots and dashes anywhere in a plate
+    (`plate.normalise_kontrollschild`); the search box resolves every such
+    spelling to the same car, and a part of the plate still to none."""
+
+    target = _seed(db_session)
+    _plate(db_session, target.id, "ZH 942001")
+    db_session.commit()
+
+    for q in ["ZH 942 001", "zh-942.001", "ZH942001", "ZH 942001", "ZH-942-001"]:
+        body = client.get("/v1/vehicle-mdm/search", params={"q": q}, headers=_bearer()).json()
+        assert body["resolved"] is not None and body["resolved"]["id"] == str(target.id), q
+        _assert_empty_page(body["filtered"])
+
+    for q in ["ZH 942", "ZH 942 00", "942 001"]:
+        body = client.get("/v1/vehicle-mdm/search", params={"q": q}, headers=_bearer()).json()
+        assert body["resolved"] is None, q
+        assert body["pickerCandidates"] == [], q

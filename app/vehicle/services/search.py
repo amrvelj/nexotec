@@ -27,13 +27,26 @@ _STAMMNUMMER_RE = re.compile(r"^\d{9}$")
 # KAN-922: the Fahrzeugausweis prints the Stammnummer as «683.535.588»; the
 # stored spelling is the nine digits alone.
 _STAMMNUMMER_SEPARATORS_RE = re.compile(r"[.\s]")
-# Swiss plate shape: 1-2 letters (canton) + space + digits. Deliberately
+# Swiss plate shape: 1-2 letters (canton) + digits, read after the
+# separators are dropped (`_plate_parts`). Deliberately
 # loose — a false-positive here (`F-0001`, a VIN prefix like `VF1`) just
 # means a plate-shaped filter string also gets tried as an identifier and
 # comes back empty, and the caller falls through to the filter path
 # (app.vehicle.api.vehicle_mdm.search_vehicles, KAN-82); a false negative
 # would wrongly treat a real plate as a filter, which is the worse failure.
-_PLATE_RE = re.compile(r"^([A-Z]{1,2})[\s-]?(\d{1,6})$", re.IGNORECASE)
+_PLATE_RE = re.compile(r"^([A-Z]{1,2})(\d{1,6})$", re.IGNORECASE)
+# KAN-1631: the separators the register's own spelling drops anywhere in a
+# plate (`plate.normalise_kontrollschild`): «ZH 942 001», «zh-942.001» and
+# «ZH942001» are one plate, as the desk types it or reads it out.
+_PLATE_SEPARATORS_RE = re.compile(r"[\s.\-]")
+
+
+def _plate_parts(q: str) -> tuple[str, str] | None:
+    """(canton, number) of a plate-shaped query, whatever its separators;
+    None for anything else."""
+
+    match = _PLATE_RE.fullmatch(_PLATE_SEPARATORS_RE.sub("", q))
+    return (match.group(1).upper(), match.group(2)) if match else None
 
 
 @dataclass(frozen=True)
@@ -122,9 +135,9 @@ def identifier_targets(db: Session, query: str, *, tenant_id: uuid.UUID, group_i
         ).all()
         return IdentifierTargets(vehicle_ids=frozenset(named), configuration_ids=frozenset(configuration_ids))
 
-    plate_match = _PLATE_RE.fullmatch(q)
-    if plate_match:
-        canton, number = plate_match.group(1).upper(), plate_match.group(2)
+    plate_parts = _plate_parts(q)
+    if plate_parts:
+        canton, number = plate_parts
         rows = resolve_plate(db, group_id=group_id, plate=f"{canton} {number}", canton=canton)
         return IdentifierTargets(vehicle_ids=frozenset(r.vehicle_id for r in rows), configuration_ids=frozenset())
 
@@ -163,9 +176,9 @@ def resolve_identifier(db: Session, query: str, *, group_id: uuid.UUID) -> Searc
         vehicle = db.scalar(select(VehicleMdm).where(VehicleMdm.stammnummer == stammnummer))
         return SearchResolution(resolved=vehicle, picker_candidates=[])
 
-    plate_match = _PLATE_RE.fullmatch(q)
-    if plate_match:
-        canton, number = plate_match.group(1).upper(), plate_match.group(2)
+    plate_parts = _plate_parts(q)
+    if plate_parts:
+        canton, number = plate_parts
         plate_str = f"{canton} {number}"
         rows = resolve_plate(db, group_id=group_id, plate=plate_str, canton=canton)
         if len(rows) == 1:
