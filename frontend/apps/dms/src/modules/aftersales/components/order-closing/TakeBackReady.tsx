@@ -92,7 +92,7 @@ export function TakeBackReady({
               <RefusalAlert error={error} fallbackKey="serviceOrderBilling.takeBack.failed" onReload={() => void billing.reload()} />
             )}
             <Group>
-              <Button type="submit" variant="outline" loading={billing.busy === 'takeBack'}>
+              <Button type="submit" variant="outline" disabled={billing.pending} loading={billing.busy === 'takeBack'}>
                 {t('serviceOrderBilling.takeBack.submit')}
               </Button>
             </Group>

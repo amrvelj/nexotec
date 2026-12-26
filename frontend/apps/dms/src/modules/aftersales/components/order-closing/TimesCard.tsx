@@ -51,6 +51,7 @@ function TimeRow({
   editable,
   draft,
   busy,
+  pending,
   onChoose,
   onReopen,
   onDraft,
@@ -61,13 +62,13 @@ function TimeRow({
   editable: boolean
   draft: TypedTimes[string] | undefined
   busy: string | null
+  pending: boolean
   onChoose: (body: TimeToBillChoose) => void
   onReopen: () => void
   onDraft: (draft: TypedTimes[string] | null) => void
 }) {
   const { t } = useTranslation()
   const chosen = time.chosen?.choice ?? null
-  const submitting = busy !== null
   const shown = (minutes: string) => formatBillMinutes(t, minutes)
   /** The choice made names the minutes it was made with, which are billed; the server works out
    * today's proposal anew at each read (another billing step, say). */
@@ -141,7 +142,7 @@ function TimeRow({
               radius="xl"
               variant={picked === choice ? 'light' : 'default'}
               aria-pressed={picked === choice}
-              disabled={submitting}
+              disabled={pending}
               loading={busy === `${time.positionId}:${choice}`}
               onClick={() => pick(choice)}
             >
@@ -151,7 +152,7 @@ function TimeRow({
           <Button
             size="xs"
             variant="subtle"
-            disabled={submitting}
+            disabled={pending}
             loading={busy === `${time.positionId}:reopen`}
             style={time.chosen ? undefined : { visibility: 'hidden' }}
             onClick={onReopen}
@@ -185,7 +186,7 @@ function TimeRow({
               error={draft.asked ? t('serviceOrderBilling.time.typedMissing') : undefined}
               data-testid={`billing-time-typed-${time.positionId}`}
             />
-            <Button type="submit" size="xs" variant="outline" disabled={submitting} loading={busy === `${time.positionId}:typed`}>
+            <Button type="submit" size="xs" variant="outline" disabled={pending} loading={busy === `${time.positionId}:typed`}>
               {t('serviceOrderBilling.time.take')}
             </Button>
           </Group>
@@ -224,7 +225,6 @@ export function TimesCard({
 }) {
   const { t } = useTranslation()
   const { times, stepMinutes } = billing.billing
-  const submitting = billing.busy !== null
   const clocks = useOrderClocks(orderId)
   const above = positionsAboveOffered(billing.billing)
   const draftOf = (positionId: string, draft: TypedTimes[string] | null) =>
@@ -266,7 +266,7 @@ export function TimesCard({
         editable && times.length > 0 ? (
           <Group gap="xs">
             {(['offered', 'counted'] as const).map((choice) => (
-              <Button key={choice} size="xs" variant="subtle" disabled={submitting} loading={billing.busy === `all:${choice}`} onClick={() => all(choice)}>
+              <Button key={choice} size="xs" variant="subtle" disabled={billing.pending} loading={billing.busy === `all:${choice}`} onClick={() => all(choice)}>
                 {t(choice === 'offered' ? 'serviceOrderClosing.times.allOffered' : 'serviceOrderClosing.times.allCounted')}
               </Button>
             ))}
@@ -293,6 +293,7 @@ export function TimesCard({
           editable={editable}
           draft={typed[time.positionId]}
           busy={billing.busy}
+          pending={billing.pending}
           onDraft={(draft) => draftOf(time.positionId, draft)}
           onChoose={(body) =>
             void billing

@@ -14,6 +14,7 @@ import { useMissingFields } from '../../../../shared/useMissingFields'
 import { formatCurrencyChf, formatNumber } from '../../../../utils/format'
 import { clockDateTime } from '../../phone/workshopTime'
 import { decimal } from '../../serviceOrderOptions'
+import type { ChangeTurns } from '../order-closing/useOrderBilling'
 import { PaymentFields, paymentAmount } from './HandoverPayment'
 import { RefusalAlert } from './RefusalAlert'
 
@@ -40,12 +41,15 @@ function termsText(
 export function HandoverDialog({
   opened,
   order,
+  turns,
   onClose,
   onSaved,
   onReload,
 }: {
   opened: boolean
   order: ServiceOrderRead
+  /** On «Abschluss» the page's changes take turns (KAN-1686); the order page has none. */
+  turns?: ChangeTurns
   onClose: () => void
   onSaved: (order: ServiceOrderRead) => void
   onReload: () => void
@@ -106,6 +110,7 @@ export function HandoverDialog({
   }, [opened, firstTaker, missing.reset, resetMileageCheck])
 
   if (!stay) return null
+  const pending = turns?.pending ?? false
   const others = stay.orders.filter((held) => held.id !== order.id && held.state !== 'cancelled')
 
   const submit = async () => {
@@ -117,7 +122,7 @@ export function HandoverDialog({
     if (!complete || !mileageTaken || km === null) return
     setSubmitting(true)
     setError(null)
-    try {
+    const send = async () => {
       const body: HandoverCreate = { takenBy, keyHandedOver, mileage: km }
       if (needsPayment && paymentAmountValue !== '') {
         body.payment = { amount: paymentAmount(paymentAmountValue), method: paymentMethod }
@@ -130,6 +135,9 @@ export function HandoverDialog({
       })
       idempotency.renew()
       onSaved(updated)
+    }
+    try {
+      await (turns ? turns.takeTurn('handover', send) : send())
     } catch (err) {
       setError(err)
     } finally {
@@ -146,6 +154,7 @@ export function HandoverDialog({
       submitLabel={t('serviceOrder.handover.submit')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
+      submitDisabled={pending}
       size="lg"
     >
       <Stack gap="sm">
