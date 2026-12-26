@@ -5,10 +5,11 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Badge, DetailHeader, DetailTabs, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
-import type { PartsArticlePage, PartsSupplierRead } from '../../../api/types'
+import type { PartsSupplierRead } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { SupplierArticlesGrid } from '../components/SupplierArticlesGrid'
+import { useSupplierArticleCount } from '../components/useSupplierArticleCount'
 import { SupplierDialog } from '../components/SupplierDialog'
 import { SupplierPartsCard } from '../components/SupplierPartsCard'
 import { buildSupplierRowMenu } from '../components/supplierRowMenu'
@@ -44,13 +45,8 @@ export function SupplierDetailPage() {
     queryFn: () => api.get<PartsSupplierRead>(`/dealerships/${dealershipId}/parts/suppliers/${contactId}`),
     enabled: dealershipId !== '' && contactId !== '',
   })
-  // How many articles carry a number of his: the tab's count (the grid reads its own pages).
-  const articlesQuery = useQuery({
-    queryKey: ['parts-articles', dealershipId, 'supplier-count', contactId],
-    queryFn: () =>
-      api.get<PartsArticlePage>(`/dealerships/${dealershipId}/parts/articles?${new URLSearchParams({ supplierContactId: contactId, limit: '1' }).toString()}`),
-    enabled: dealershipId !== '' && contactId !== '',
-  })
+  // How many articles carry a number of his: the tab's count, and the grid's «Alle» (the grid reads its own pages).
+  const articlesQuery = useSupplierArticleCount(dealershipId, contactId)
   const supplier = supplierQuery.data
   useSetBreadcrumb([
     { label: t('shell.nav.parts'), href: PARTS_PATH },
