@@ -136,13 +136,36 @@ def get_vehicle_mdm_or_404(db: Session, vehicle_id: uuid.UUID) -> ResolvedVehicl
     return ResolvedVehicleMdm(id=record.id, vin=record.vin)
 
 
-def current_mileage(db: Session, vehicle_id: uuid.UUID) -> int | None:
-    """KAN-813 — the car's current mileage (FR-V-07: the latest reading by reading date),
-    or None without a reading. Read-only; Aftersales shows it beside «Fahrzeug ist da»."""
+@dataclasses.dataclass(frozen=True)
+class OdometerReading:
+    """KAN-1653: one reading of a car as plain data: the day it was taken, when it was recorded, and
+    the workshop stay (Aftersales' id) whose arrival or departure it is, if one."""
+
+    value: int
+    reading_date: dt.date
+    recorded_at: dt.datetime
+    service_stay_id: uuid.UUID | None
+
+
+def latest_odometer_reading(db: Session, vehicle_id: uuid.UUID) -> OdometerReading | None:
+    """The car's current reading (FR-V-07: the latest by reading date, ties by the one recorded
+    last), or None without one. Read-only; Aftersales compares its own stay's reading with it."""
 
     from app.vehicle.services.vehicle_history import current_mileage as _current_mileage
 
     reading = _current_mileage(db, vehicle_id=vehicle_id)
+    if reading is None:
+        return None
+    return OdometerReading(
+        value=reading.value, reading_date=reading.reading_date, recorded_at=reading.created_at,
+        service_stay_id=reading.service_stay_id,
+    )
+
+
+def current_mileage(db: Session, vehicle_id: uuid.UUID) -> int | None:
+    """KAN-813 — the value of `latest_odometer_reading`; Aftersales keeps it with an arrival."""
+
+    reading = latest_odometer_reading(db, vehicle_id)
     return reading.value if reading is not None else None
 
 

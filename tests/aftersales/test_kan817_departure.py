@@ -19,6 +19,7 @@ from app.contact.models.contact import Contact
 from app.core.audit_model import AuditEvent
 from app.core.auth import AccessRole
 from app.core.outbox_model import OutboxMessage
+from app.core.relative_dates import today_in_session_zone
 from app.vehicle.consumers import handle_stay_departed_message
 from app.vehicle.models.vehicle_history import OdometerSource
 from app.vehicle.public import current_mileage
@@ -182,7 +183,7 @@ def test_a_lower_mileage_is_kept_with_its_flag(client, db_session, betrieb, tech
     order = _ready_here(client, db_session, betrieb, tech)
     # The car's record holds a later reading than the one the desk now types (vehicle's register).
     record_odometer_reading(db_session, vehicle_id=uuid.UUID(order["vehicleId"]), value=50_000,
-                            reading_date=dt.datetime.now(dt.UTC).date(), source=OdometerSource.SERVICE_VISIT,
+                            reading_date=today_in_session_zone()[0], source=OdometerSource.SERVICE_VISIT,
                             recording_tenant_id=betrieb.id)
     after = _ok(_hand_over(client, betrieb, order, mileage=41_000), 201)
     assert after["stay"]["departureMileage"] == 41_000
@@ -499,7 +500,7 @@ def test_kan1232_a_handover_below_this_stays_arrival_is_flagged_before_any_event
 def test_kan1232_the_vehicles_later_reading_still_wins_over_the_arrival(client, db_session, betrieb, tech):
     order = _arrive(client, betrieb, _open_order(client, db_session, betrieb), mileage=42_180)
     record_odometer_reading(db_session, vehicle_id=uuid.UUID(order["vehicleId"]), value=50_000,
-                            reading_date=dt.datetime.now(dt.UTC).date(), source=OdometerSource.SERVICE_VISIT,
+                            reading_date=today_in_session_zone()[0], source=OdometerSource.SERVICE_VISIT,
                             recording_tenant_id=betrieb.id)
     db_session.commit()
     order = _work_done_and_ready(client, betrieb, tech, order["id"])
