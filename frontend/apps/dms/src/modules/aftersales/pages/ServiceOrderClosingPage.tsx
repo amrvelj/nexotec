@@ -212,7 +212,7 @@ function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onO
                       would push the row away under the pointer. */}
                   <Findings kind="warnings" findings={otherWarnings(billing)} />
                   {/* The order's own list of clocks, so a forgotten clock-out is corrected here too (Anto, 24.12.2026). */}
-                  <WorkTimeTab order={order} canWrite={canWrite} frozen={false} held={review.pending} onOrder={onOrder} onReload={() => void review.reload()} />
+                  <WorkTimeTab order={order} canWrite={canWrite} frozen={false} turns={review} onOrder={onOrder} onReload={() => void review.reload()} />
                   <QualityCheckCard
                     number={2}
                     order={order}
@@ -288,7 +288,8 @@ function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onO
         onSubmit={() => void confirm()}
         submitLabel={t('serviceOrderBilling.confirm.submit')}
         cancelLabel={t('common.cancel')}
-        submitting={review.pending}
+        submitting={review.busy === 'ready'}
+        submitDisabled={review.pending}
       >
         <Stack gap="sm">
           <Text size="sm">
@@ -301,6 +302,7 @@ function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onO
         <HandoverDialog
           opened={handoverOpen && order.state === 'ready_for_billing' && carIsHere(order)}
           order={order}
+          turns={review}
           onClose={() => setHandoverOpen(false)}
           onSaved={(updated) => {
             onOrder(updated)

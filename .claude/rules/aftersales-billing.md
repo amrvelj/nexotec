@@ -57,10 +57,10 @@ Last verified against main@e3ef324 (2026-12-21). -->
   check 37) and states `aftersales.service_order.ready_for_billing` — the order's one payload shape (ADR-202) with
   `billingPackage`, `readyForBillingAt`, `readyForBillingBy` (null on the order's other facts). Nothing consumes it.
   No invoice, no number (Finance; a later slice).
-- **One change at a time** (KAN-1686): `useOrderBilling` sends the version it read, so «Abschluss» holds every button that
-  changes the order on `pending`, from the press until the billing of the new version is there; a change that does not
-  answer the billing goes through `takeTurn`. A new button there binds `pending` too, else the user's own quick second
-  press comes back as «in der Zwischenzeit geändert».
+- **One change at a time on «Abschluss»** (KAN-1686): every button there that changes the order is held on the hook's
+  `pending`, from the press until the billing of the new version is there (a reload too). A change that answers the billing
+  is sent with `write`; one that answers the order (check, «Erledigt für», handover) with `takeTurn`, `turns` passed to its
+  card or dialog. Without it the user's own next press comes back as «in der Zwischenzeit geändert».
 - **Versions and taking back** (KAN-964; ruling 207, ADR-278 (5)/(6), ADR-319, check 53): each «Rechnungsbereit» makes the
   order's next `version_number`; `POST …/ready-for-billing/take-back` (If-Match, `reason`) returns the order to accepted,
   the version stays with a `service_order_billing_withdrawal` row and `…service_order.ready_for_billing_taken_back` is

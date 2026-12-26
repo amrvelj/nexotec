@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { status } from '../../../test/fakeBackend'
 import type { BillingRead } from '../../../api/types'
 import { LABOUR_BY_TIME, ORDER_ID, order } from '../test/serviceOrderFixtures'
-import { bar, billing, card, chosenTimes, doneOrder, NOT_CHOSEN, ORDER_PATH, readyButton, t, timeGroup } from '../test/closingPage'
+import { bar, billing, card, chosenTimes, CLOCK, doneOrder, NOT_CHOSEN, ORDER_PATH, readyButton, t, timeGroup } from '../test/closingPage'
 import { renderPage } from '../test/renderClosingPage'
 
 // KAN-1686: a quick hand on a slow connection. The user's own change moved the order's version; sent
@@ -111,32 +111,119 @@ describe('the page\'s changes take turns, each under the version the last one ma
     expect(backend.callsTo(/\/quality-checks$/, 'POST')[0].headers.get('If-Match')).toBe('8')
   })
 
-  it('«Erledigt für» opened right after a time was chosen waits for the order\'s new version', async () => {
-    const orders = gate()
-    const open = { jobs: order().jobs.map((job) => ({ ...job, positions: [LABOUR_BY_TIME] })) }
-    let current = billing({ stops: [NOT_CHOSEN] })
-    let shown = doneOrder(open)
+  describe('«Erledigt für»', () => {
+    const OPEN = { jobs: order().jobs.map((job) => ({ ...job, positions: [LABOUR_BY_TIME] })) }
+    const DONE_FOR_PATH = /\/done-for$/
+    const technicians = { match: /^\/contacts\/advisor-options$/, handler: () => ({ items: [{ id: 'user-marco', label: 'Marco Mechaniker' }] }) }
+    const submitButton = () => within(screen.getByRole('dialog')).getByRole('button', { name: t('serviceOrder.workTime.doneForDialog.submit') })
+    const openFilled = async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(await screen.findByRole('button', { name: t('serviceOrder.workTime.doneForAction') }))
+      const dialog = within(await screen.findByRole('dialog'))
+      const field = (label: string) => dialog.getByRole('textbox', { name: (n) => n.startsWith(t(`serviceOrder.workTime.doneForDialog.${label}`)) })
+      await user.click(field('technician'))
+      await user.click(await screen.findByRole('option', { name: 'Marco Mechaniker' }))
+      await user.type(field('reason'), 'vergessen')
+    }
+
+    it('right after a time was chosen it waits, «Abbrechen» does not, then it goes under the order\'s new version', async () => {
+      const orders = gate()
+      let current = billing({ stops: [NOT_CHOSEN] })
+      let shown = doneOrder(OPEN)
+      const backend = renderPage(
+        () => current,
+        [
+          {
+            method: 'PUT', match: /\/time-to-bill$/,
+            handler: () => {
+              shown = doneOrder({ ...OPEN, version: 8 })
+              return (current = billing({ version: 8, times: chosenTimes() }))
+            },
+          },
+          { method: 'POST', match: DONE_FOR_PATH, handler: () => (shown = doneOrder({ ...OPEN, version: 9 })) },
+          technicians,
+          { method: 'GET', match: ORDER_PATH, handler: () => (shown.version === 7 ? shown : orders.through(() => shown)) },
+        ],
+      )
+      const user = userEvent.setup()
+      await user.click(await offered())
+      await waitFor(() => expect(orders.waiting.length).toBeGreaterThan(0))
+      await openFilled(user)
+      expect(submitButton()).toBeDisabled()
+      expect(within(screen.getByRole('dialog')).getByRole('button', { name: t('common.cancel') })).toBeEnabled()
+
+      orders.release()
+      await waitFor(() => expect(submitButton()).toBeEnabled())
+      await user.click(submitButton())
+      await waitFor(() => expect(backend.callsTo(DONE_FOR_PATH, 'POST')).toHaveLength(1))
+      expect(backend.callsTo(DONE_FOR_PATH, 'POST')[0].headers.get('If-Match')).toBe('8')
+    })
+
+    it('its dialog closed with Escape while it is being saved: the times wait for it all the same', async () => {
+      const answer = gate()
+      let current = billing({ stops: [NOT_CHOSEN] })
+      let shown = doneOrder(OPEN)
+      const backend = renderPage(
+        () => current,
+        [
+          {
+            method: 'POST', match: DONE_FOR_PATH,
+            handler: () =>
+              answer.through(() => {
+                current = billing({ version: 8, stops: [NOT_CHOSEN] })
+                return (shown = doneOrder({ ...OPEN, version: 8 }))
+              }),
+          },
+          technicians,
+          { method: 'PUT', match: /\/time-to-bill$/, handler: () => (current = billing({ version: 9, times: chosenTimes() })) },
+        ],
+        () => shown,
+      )
+      const user = userEvent.setup()
+      await openFilled(user)
+      await user.click(submitButton())
+      await waitFor(() => expect(answer.waiting).toHaveLength(1))
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(await offered()).toBeDisabled()
+
+      answer.release()
+      await waitFor(async () => expect(await offered()).toBeEnabled())
+      await user.click(await offered())
+      await waitFor(() => expect(backend.callsTo(/time-to-bill$/, 'PUT')).toHaveLength(1))
+      expect(backend.callsTo(/time-to-bill$/, 'PUT')[0].headers.get('If-Match')).toBe('8')
+    })
+  })
+
+  it('a corrected clock opens the chosen time again: the times wait until the page has read it', async () => {
+    const review = gate()
+    let corrected = false
     renderPage(
-      () => current,
+      (() => (corrected ? review.through(() => billing({ stops: [NOT_CHOSEN] })) : billing({ times: chosenTimes() }))) as () => BillingRead,
       [
         {
-          method: 'PUT', match: /\/time-to-bill$/,
+          method: 'POST', match: /\/clocks\/clock-1\/corrections$/,
           handler: () => {
-            shown = doneOrder({ ...open, version: 8 })
-            return (current = billing({ version: 8, times: chosenTimes() }))
+            corrected = true
+            return CLOCK
           },
         },
-        { method: 'GET', match: ORDER_PATH, handler: () => (shown.version === 7 ? shown : orders.through(() => shown)) },
+        { method: 'GET', match: /\/clocks$/, handler: () => [CLOCK] },
       ],
+      doneOrder({ jobs: order().jobs.map((job) => ({ ...job, positions: [{ ...LABOUR_BY_TIME, state: 'done' as const }] })) }),
     )
     const user = userEvent.setup()
-    await user.click(await offered())
-    await waitFor(() => expect(orders.waiting.length).toBeGreaterThan(0))
-    await user.click(screen.getByRole('button', { name: t('serviceOrder.workTime.doneForAction') }))
-    const submit = within(await screen.findByRole('dialog')).getByRole('button', { name: t('serviceOrder.workTime.doneForDialog.submit') })
-    expect(submit).toBeDisabled()
-    orders.release()
-    await waitFor(() => expect(submit).toBeEnabled())
+    expect(await offered()).toHaveAttribute('aria-pressed', 'true')
+    await user.click(within(await screen.findByTestId('work-time-clock')).getByRole('button', { name: t('workshop.myTimes.correct') }))
+    const dialog = within(await screen.findByRole('dialog'))
+    await user.type(dialog.getByRole('textbox', { name: (n) => n.startsWith(t('workshop.correct.reason')) }), 'vergessen')
+    await user.click(dialog.getByRole('button', { name: t('workshop.correct.submit') }))
+    await waitFor(() => expect(review.waiting.length).toBeGreaterThan(0))
+    // Pressed now, the choice still shown would look taken and send nothing.
+    expect(await offered()).toBeDisabled()
+
+    review.release()
+    await waitFor(async () => expect(await offered()).toBeEnabled())
+    expect(await offered()).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('while the check is being saved the times wait, and after a refusal both can be pressed again', async () => {

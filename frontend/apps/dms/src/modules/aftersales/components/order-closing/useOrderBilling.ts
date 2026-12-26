@@ -17,11 +17,13 @@ export const orderBillingKey = (orderId: string, version: number) => ['service-o
  * KAN-1686: the page has one version, and its changes take turns. While one is saved, and until the
  * billing of the order's newest version is there, `pending` holds every other one: sent with the
  * version before, the server would refuse it as changed by somebody else, though it was the user's
- * own change. Every button that changes the order waits for it, seen by the user, so no press is lost.
+ * own change. So does a reading asked for («Neu laden», a clock corrected): what it brings is not on
+ * screen yet. Every button that changes the order waits, seen by the user, so no press is lost.
  */
 export function useOrderBilling(order: ServiceOrderRead, reloadOrder: () => Promise<unknown>) {
   const queryClient = useQueryClient()
   const [busy, setBusy] = useState<string | null>(null)
+  const [reading, setReading] = useState(0)
   const [error, setError] = useState<{ part: string; cause: unknown } | null>(null)
   const query = useQuery({
     queryKey: orderBillingKey(order.id, order.version),
@@ -33,7 +35,7 @@ export function useOrderBilling(order: ServiceOrderRead, reloadOrder: () => Prom
   const billing = query.data
   const { refetch } = query
   // The placeholder is the last version's answer, the new one on its way.
-  const pending = busy !== null || query.isPlaceholderData
+  const pending = busy !== null || reading > 0 || query.isPlaceholderData
   /** The change is over once the order it made is on screen, which the cache tells a moment later. */
   const endTurn = () => notifyManager.schedule(() => setBusy(null))
 
@@ -67,7 +69,8 @@ export function useOrderBilling(order: ServiceOrderRead, reloadOrder: () => Prom
     }
   }
 
-  /** A change that answers the order and not its billing (the quality check): it takes its turn too. */
+  /** A change that answers the order and not its billing (the quality check, «Erledigt für», the
+   * handover): it takes its turn too, also when its dialog is closed while it is being saved. */
   const takeTurn = async (key: string, change: () => Promise<void>): Promise<void> => {
     if (pending) return
     setBusy(key)
@@ -80,7 +83,12 @@ export function useOrderBilling(order: ServiceOrderRead, reloadOrder: () => Prom
 
   const reload = useCallback(async () => {
     setError(null)
-    await Promise.all([refetch(), reloadOrder()])
+    setReading((count) => count + 1)
+    try {
+      await Promise.all([refetch(), reloadOrder()])
+    } finally {
+      notifyManager.schedule(() => setReading((count) => count - 1))
+    }
   }, [refetch, reloadOrder])
 
   const clearError = useCallback(() => setError(null), [])
@@ -102,3 +110,5 @@ export function useOrderBilling(order: ServiceOrderRead, reloadOrder: () => Prom
 }
 
 export type OrderBilling = ReturnType<typeof useOrderBilling>
+/** What a change beside `write` needs to take its turn (KAN-1686). */
+export type ChangeTurns = Pick<OrderBilling, 'busy' | 'pending' | 'takeTurn'>
