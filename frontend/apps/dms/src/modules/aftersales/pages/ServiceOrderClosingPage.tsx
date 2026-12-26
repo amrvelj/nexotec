@@ -183,8 +183,10 @@ function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onO
                   ) : (
                     <Findings kind="stops" findings={orderStops(billing)} onToOrder={() => toOrder()} />
                   )}
-                  <Findings kind="warnings" findings={otherWarnings(billing)} />
                   <TimesCard number={1} orderId={order.id} billing={{ ...review, billing }} editable={canWrite} typed={typed} onTyped={setTyped} />
+                  {/* Below the times: a warning can come with the choice pressed (the cost ceiling), and above them it
+                      would push the row away under the pointer. */}
+                  <Findings kind="warnings" findings={otherWarnings(billing)} />
                   {/* The order's own list of clocks, so a forgotten clock-out is corrected here too (Anto, 24.12.2026). */}
                   <WorkTimeTab order={order} canWrite={canWrite} frozen={false} onOrder={onOrder} onReload={() => void review.reload()} />
                   <QualityCheckCard

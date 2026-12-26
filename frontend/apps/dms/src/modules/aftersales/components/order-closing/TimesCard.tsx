@@ -111,58 +111,57 @@ function TimeRow({
       data-testid={`billing-time-${time.positionId}`}
       style={{ border: `1px solid ${slate[2]}`, borderRadius: radius.lg }}
     >
-      <Group justify="space-between" gap="sm">
-        <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-          <Text size="sm" fw={600}>
-            {time.text}
+      <div>
+        <Text size="sm" fw={600}>
+          {time.text}
+        </Text>
+        <Text size="xs" c="dimmed">
+          {[jobTitleOf(t, time), ...people].join(' · ')}
+        </Text>
+        <Text size="xs" c="dimmed">
+          <Trans i18nKey="serviceOrderClosing.times.wasOffered" values={{ time: shown(time.offeredMinutes) }} components={{ duration: <Duration /> }} />
+          {' · '}
+          <Trans i18nKey="serviceOrderClosing.times.wasCounted" values={{ time: shown(time.countedMinutes) }} components={{ duration: <Duration /> }} />
+        </Text>
+        {time.countedBeforeFailMinutes != null && (
+          <Text size="xs" c="dimmed" data-testid={`billing-time-before-fail-${time.positionId}`}>
+            <Trans i18nKey="serviceOrderBilling.time.beforeFail" values={{ time: shown(time.countedBeforeFailMinutes) }} components={{ duration: <Duration /> }} />
           </Text>
-          <Text size="xs" c="dimmed">
-            {[jobTitleOf(t, time), ...people].join(' · ')}
-          </Text>
-          <Text size="xs" c="dimmed">
-            <Trans i18nKey="serviceOrderClosing.times.wasOffered" values={{ time: shown(time.offeredMinutes) }} components={{ duration: <Duration /> }} />
-            {' · '}
-            <Trans i18nKey="serviceOrderClosing.times.wasCounted" values={{ time: shown(time.countedMinutes) }} components={{ duration: <Duration /> }} />
-          </Text>
-          {time.countedBeforeFailMinutes != null && (
-            <Text size="xs" c="dimmed" data-testid={`billing-time-before-fail-${time.positionId}`}>
-              <Trans i18nKey="serviceOrderBilling.time.beforeFail" values={{ time: shown(time.countedBeforeFailMinutes) }} components={{ duration: <Duration /> }} />
-            </Text>
-          )}
-        </div>
-        {editable ? (
-          <Group gap={6} role="group" aria-label={t('serviceOrderClosing.times.group', { position: time.text })}>
-            {options.map(({ choice, label }) => (
-              <Button
-                key={choice}
-                size="xs"
-                radius="xl"
-                variant={picked === choice ? 'light' : 'default'}
-                aria-pressed={picked === choice}
-                disabled={submitting}
-                loading={busy === `${time.positionId}:${choice}`}
-                onClick={() => pick(choice)}
-              >
-                {label}
-              </Button>
-            ))}
-            {/* Its place is kept while nothing is chosen: the pills never move under the press that chooses
-                (`e2e-layout/closingTimes.layout.ts`). */}
-            <Button
-              size="xs"
-              variant="subtle"
-              disabled={submitting}
-              loading={busy === `${time.positionId}:reopen`}
-              style={time.chosen ? undefined : { visibility: 'hidden' }}
-              onClick={onReopen}
-            >
-              {t('serviceOrderClosing.times.reopen')}
-            </Button>
-          </Group>
-        ) : (
-          <Text size="sm">{options.find((option) => option.choice === chosen)?.label ?? t('serviceOrderBilling.time.notChosen')}</Text>
         )}
-      </Group>
+      </div>
+      {/* The pills stand on their own line from its left end, and «Wahl öffnen» keeps its place while
+          nothing is chosen: no choice moves a pill under the press that makes it, also when the label
+          of «Andere» changes its length (`e2e-layout/closingTimes.layout.ts`). */}
+      {editable ? (
+        <Group gap={6} role="group" aria-label={t('serviceOrderClosing.times.group', { position: time.text })}>
+          {options.map(({ choice, label }) => (
+            <Button
+              key={choice}
+              size="xs"
+              radius="xl"
+              variant={picked === choice ? 'light' : 'default'}
+              aria-pressed={picked === choice}
+              disabled={submitting}
+              loading={busy === `${time.positionId}:${choice}`}
+              onClick={() => pick(choice)}
+            >
+              {label}
+            </Button>
+          ))}
+          <Button
+            size="xs"
+            variant="subtle"
+            disabled={submitting}
+            loading={busy === `${time.positionId}:reopen`}
+            style={time.chosen ? undefined : { visibility: 'hidden' }}
+            onClick={onReopen}
+          >
+            {t('serviceOrderClosing.times.reopen')}
+          </Button>
+        </Group>
+      ) : (
+        <Text size="sm">{options.find((option) => option.choice === chosen)?.label ?? t('serviceOrderBilling.time.notChosen')}</Text>
+      )}
       {editable && draft && (
         <form
           noValidate
