@@ -28,9 +28,10 @@ async function openClosing(
   page: Page,
   choices: [TimeToBillRead['chosen'], TimeToBillRead['chosen']],
   warningsOf: (times: BillingRead['times']) => BillingRead['warnings'] = () => [],
+  stops: BillingRead['stops'] = [],
 ): Promise<string[]> {
   const current: BillingRead = {
-    orderId: ORDER_ID, version: 7, readyForBilling: false, stops: [], warnings: [], stepMinutes: 15,
+    orderId: ORDER_ID, version: 7, readyForBilling: false, stops, warnings: [], stepMinutes: 15,
     times: [
       { text: 'Bremsen vorne ersetzen', countedMinutes: '37.00', proposalCountedMinutes: '45.00' },
       { text: 'Ölwechsel', countedMinutes: '110.00', proposalCountedMinutes: '120.00' },
@@ -144,3 +145,37 @@ for (const width of WIDTHS) {
     expect(writes).toEqual(['PUT pos-2 counted'])
   })
 }
+
+// The bullet of an open point stood inside the line: a point that wraps was wider than its box by the
+// bullet and lost its line ends (as on «Leserechte»).
+test('an open point that wraps can be read in full, on the page and in the question before «Rechnungsbereit»', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 900 })
+  const long = 'Bei einer gestoppten Gruppe ist noch nicht entschieden, ob die bereits geleisteten Arbeitsstunden dem Kunden verrechnet werden oder ob sie der Betrieb selbst übernimmt.'
+  /** The lines a point takes, and how far it runs out of its box to the right. */
+  const measured = (testId: string) =>
+    page.getByTestId(testId).last().getByRole('listitem').evaluateAll((points) =>
+      points.map((point) => {
+        const [box, words] = [document.createRange(), document.createRange()]
+        box.selectNodeContents(point)
+        words.selectNodeContents(document.createTreeWalker(point, NodeFilter.SHOW_TEXT).nextNode()!)
+        const over = box.getBoundingClientRect().right - point.getBoundingClientRect().right
+        return { lines: words.getClientRects().length, over: Math.max(0, Math.round(over)) }
+      }),
+    )
+  const stops = [finding('stopped_hours_not_decided')]
+  await openClosing(page, [chosen('offered', '90.00'), chosen('offered', '90.00')], () => [finding('recipient_without_address')], stops)
+  // A published text is as long as Nexotec writes it (Übersetzungen); the shipped ones fit this line.
+  await page.route('**/v1/i18n/de', (route) =>
+    route.fulfill({ json: { language: 'de', version: 1, values: { 'serviceOrderBilling.reasons.service_order_billing_stopped_hours_not_decided': long } } }))
+  await page.reload()
+  await expect(page.getByTestId('billing-stops').getByText(long)).toBeVisible()
+  await shot(page, 'point')
+  expect(await measured('billing-stops')).toEqual([{ lines: 2, over: 0 }])
+
+  stops.pop()
+  await page.reload()
+  await page.getByRole('button', { name: 'Rechnungsbereit', exact: true }).click()
+  await expect(page.getByRole('dialog').getByTestId('billing-warnings')).toBeVisible()
+  await shot(page, 'question')
+  expect(await measured('billing-warnings')).toEqual([{ lines: 2, over: 0 }])
+})

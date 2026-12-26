@@ -45,7 +45,8 @@ function Findings({ kind, findings, onToOrder }: { kind: 'stops' | 'warnings'; f
       data-testid={`billing-${kind}`}
       {...(stop ? { 'data-closing-part': 'order', tabIndex: -1 } : {})}
     >
-      <List size="sm" spacing={2}>
+      {/* The bullet stands outside the line: inside it, a point that wraps is wider than the box by the bullet. */}
+      <List size="sm" spacing={2} pl="md" style={{ listStylePosition: 'outside' }}>
         {findings.map((finding) => (
           <List.Item key={finding.reason} data-testid={`billing-${kind}-${finding.reason}`}>
             {t(`serviceOrderBilling.reasons.${finding.reason}`)}
