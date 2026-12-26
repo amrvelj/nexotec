@@ -13,8 +13,7 @@ import { CatalogueBrowsePage } from '../modules/vehicle/pages/CatalogueBrowsePag
 import { SupplierArticlesGrid } from '../modules/parts/components/SupplierArticlesGrid'
 import { ARTICLES_PATH, summary } from '../modules/parts/test/articleFixtures'
 
-// The supplier's articles tab (T15), which keeps the old views-and-filters panel, action bar and Columns
-// panel until the record-tab grids' UIR-04 PR (KAN-1207).
+// The supplier's articles tab (T15), on the toolbar line since the record-tab grids' UIR-04 PR (KAN-1207).
 const SUPPLIER_ARTICLES = { items: [summary()], nextCursor: null, total: 1, totalIsEstimate: false }
 
 // KAN-361 — Stock, Sales, Valuations and Catalogue passed

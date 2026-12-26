@@ -83,24 +83,45 @@ function declaredAsFallback(declaration: ts.Declaration | undefined): boolean {
   return isConst && declaration.initializer !== undefined && isDefaultFallback(declaration.initializer)
 }
 
-/** A file may render a column choice: the Columns panel, or the toolbar line handed `columns={{ … }}`. The parse
- * decides; a toolbar without a column choice adds no problem. */
-const COLUMN_CHOICE = /<ColumnConfigPanel\b|<GridToolbar\b[\s\S]*?\bcolumns=\{\{/
+/** A file may render a column choice: the Columns panel, or the toolbar line handed `columns=`. The parse decides; a
+ * toolbar without a column choice adds no problem. */
+const COLUMN_CHOICE = /<ColumnConfigPanel\b|<GridToolbar\b[\s\S]*?\bcolumns=/
 
-/** The `layout` property of `GridToolbar`'s `columns={{ … }}` object, as an expression. */
-function toolbarLayout(node: ts.JsxSelfClosingElement | ts.JsxOpeningElement): { found: boolean; expression?: ts.Expression; shorthand?: ts.ShorthandPropertyAssignment } {
+/** `cond ? undefined : x` (either order) is the grid that shows no column choice in one mode — the Stock list's
+ * «Kundenansicht» — and `x` in the other: `x` is what the rule judges. Anything else is itself. */
+function besideUndefined(expression: ts.Expression): ts.Expression {
+  const value = unwrap(expression)
+  if (!ts.isConditionalExpression(value)) return value
+  const isUndefined = (e: ts.Expression) => ts.isIdentifier(unwrap(e)) && unwrap(e).getText() === 'undefined'
+  if (isUndefined(value.whenTrue)) return unwrap(value.whenFalse)
+  if (isUndefined(value.whenFalse)) return unwrap(value.whenTrue)
+  return value
+}
+
+/** The `layout` property of `GridToolbar`'s `columns={{ … }}` object, as an expression; `unreadable` for a `columns`
+ * value the rule cannot see into (a variable, a call): it fails closed. */
+function toolbarLayout(node: ts.JsxSelfClosingElement | ts.JsxOpeningElement): {
+  found: boolean
+  unreadable?: string
+  expression?: ts.Expression
+  shorthand?: ts.ShorthandPropertyAssignment
+} {
   const attribute = node.attributes.properties.find((p): p is ts.JsxAttribute => ts.isJsxAttribute(p) && p.name.getText() === 'columns')
-  const value = attribute?.initializer && ts.isJsxExpression(attribute.initializer) ? attribute.initializer.expression : undefined
-  if (!value || !ts.isObjectLiteralExpression(unwrap(value))) return { found: false }
-  for (const property of (unwrap(value) as ts.ObjectLiteralExpression).properties) {
+  if (!attribute) return { found: false }
+  const raw = attribute.initializer && ts.isJsxExpression(attribute.initializer) ? attribute.initializer.expression : undefined
+  const value = raw ? besideUndefined(raw) : undefined
+  if (!value || !ts.isObjectLiteralExpression(value)) return { found: true, unreadable: raw?.getText() ?? '' }
+  for (const property of value.properties) {
     if (ts.isPropertyAssignment(property) && property.name.getText() === 'layout') return { found: true, expression: property.initializer }
     if (ts.isShorthandPropertyAssignment(property) && property.name.getText() === 'layout') return { found: true, expression: property.name, shorthand: property }
   }
   return { found: true }
 }
 
-function problems(text: string, fileName = 'probe.tsx'): string[] {
-  if (!COLUMN_CHOICE.test(text)) return []
+/** The file's column choices (a Columns panel, a toolbar handed `columns`) and the rule's problems with them. */
+function inspect(text: string, fileName = 'probe.tsx'): { choices: number; out: string[] } {
+  if (!COLUMN_CHOICE.test(text)) return { choices: 0, out: [] }
+  let choices = 0
   const { file, checker } = checkerFor(fileName, text)
   const wanted: Record<string, string> = { ColumnConfigPanel: 'layout', DataGrid: 'columnLayout' }
   const seen: Record<string, number> = { ColumnConfigPanel: 0, DataGrid: 0 }
@@ -110,19 +131,22 @@ function problems(text: string, fileName = 'probe.tsx'): string[] {
     if (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) {
       const tag = node.tagName.getText()
       if (tag === 'GridToolbar') {
-        const { found, expression, shorthand } = toolbarLayout(node)
+        const { found, unreadable, expression, shorthand } = toolbarLayout(node)
+        if (found) choices += 1
         const line = file.getLineAndCharacterOfPosition(node.getStart()).line + 1
+        if (unreadable !== undefined) out.push(`${line}: <GridToolbar> columns={${unreadable}} is not an object the rule can read`)
         // `{ layout }` names the variable through the shorthand's value symbol, not the property's.
         const resolves = shorthand
           ? declaredAsFallback(checker.getShorthandAssignmentValueSymbol(shorthand)?.valueDeclaration)
           : expression !== undefined && fallsBackToDefault(expression, checker)
-        if (found && !expression) out.push(`${line}: <GridToolbar> columns={{…}} gets no layout`)
+        if (found && unreadable === undefined && !expression) out.push(`${line}: <GridToolbar> columns={{…}} gets no layout`)
         else if (found && expression && !resolves)
           out.push(`${line}: <GridToolbar> columns.layout={${expression.getText()}} does not resolve to a const … ?? defaultColumnLayout(…)`)
       }
       const prop = wanted[tag]
       if (prop) {
         seen[tag] += 1
+        if (tag === 'ColumnConfigPanel') choices += 1
         const line = file.getLineAndCharacterOfPosition(node.getStart()).line + 1
         const attribute = node.attributes.properties.find(
           (p): p is ts.JsxAttribute => ts.isJsxAttribute(p) && p.name.getText() === prop
@@ -130,21 +154,27 @@ function problems(text: string, fileName = 'probe.tsx'): string[] {
         const expression =
           attribute?.initializer && ts.isJsxExpression(attribute.initializer) ? attribute.initializer.expression : undefined
         if (!attribute) out.push(`${line}: <${tag}> gets no ${prop}`)
-        else if (!expression || !fallsBackToDefault(expression, checker))
+        else if (!expression || !fallsBackToDefault(besideUndefined(expression), checker))
           out.push(`${line}: <${tag}> ${prop}={${expression?.getText() ?? ''}} does not resolve to a const … ?? defaultColumnLayout(…)`)
       }
     }
     ts.forEachChild(node, visit)
   }
   visit(file)
+  // A file whose `columns=` is only a DataGrid's own prop has no column choice: not this rule's business.
+  if (choices === 0) return { choices, out: [] }
   if (seen.DataGrid === 0) out.push('renders a column choice but no DataGrid')
-  return out
+  return { choices, out }
+}
+
+function problems(text: string, fileName = 'probe.tsx'): string[] {
+  return inspect(text, fileName).out
 }
 
 describe('a grid with a Columns panel shows its default subset to a user with no saved layout (KAN-361)', () => {
   it('every file in apps/dms/src that renders a column choice gives it and DataGrid the defaultColumnLayout fallback', () => {
     const files = collectFiles(SRC_ROOT)
-    const withPanel = files.filter((file) => COLUMN_CHOICE.test(readFileSync(file, 'utf-8')))
+    const withPanel = files.filter((file) => inspect(readFileSync(file, 'utf-8'), file).choices > 0)
     // An empty walk would pass vacuously. KAN-1207 moved every list's column choice into the toolbar line's
     // «Ansicht»: the Stock list, Contacts, Sales, the vehicle register, the parts lists and the Verwaltung lists
     // among them — well over twenty files.
@@ -203,6 +233,14 @@ describe('a grid with a Columns panel shows its default subset to a user with no
     // The shorthand `layout` names a const of its own.
     expect(problems(`export function G() {\nconst layout = useMemo(() => p ?? defaultColumnLayout(r), [x])\n  return (<><GridToolbar columns={{ registry: r, layout }} />${grid('layout')}</>)\n}\n`)).toEqual([])
     expect(problems(`export function G() {\n${memo}  return (<><GridToolbar columns={{ registry: r }} />${grid('columnLayout')}</>)\n}\n`)).toHaveLength(1)
+    // The Stock list's «Kundenansicht»: no column choice and every column in one mode, the fallback in the other.
+    const stock = `export function G() {\n${memo}  return (<><GridToolbar columns={customer ? undefined : { registry: r, layout: columnLayout }} />${grid('customer ? undefined : columnLayout')}</>)\n}\n`
+    expect(problems(stock)).toEqual([])
+    expect(problems(stock.replace('layout: columnLayout', 'layout: gridPrefs.columnLayout'))).toHaveLength(1)
+    expect(problems(stock.replace('customer ? undefined : columnLayout', 'customer ? undefined : gridPrefs.columnLayout'))).toHaveLength(1)
+    // A `columns` the rule cannot see into fails closed.
+    expect(problems(`export function G() {\n${memo}  return (<><GridToolbar columns={choice} />${grid('columnLayout')}</>)\n}\n`)).toHaveLength(1)
+    expect(problems(`export function G() {\n${memo}  return (<><GridToolbar columns={a ? b : c} />${grid('columnLayout')}</>)\n}\n`)).toHaveLength(1)
     // A toolbar without a column choice is not this rule's business.
     expect(problems('export const G = () => <><GridToolbar views={v} /><DataGrid columnLayout={gridPrefs.columnLayout ?? undefined} /></>')).toEqual([])
     // A file without a Columns panel is not this rule's business.

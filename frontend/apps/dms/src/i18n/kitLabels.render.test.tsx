@@ -81,8 +81,7 @@ const STOCK_PAGE = {
   nextCursor: null, total: 1, totalIsEstimate: false,
 } as unknown as StockItemPage
 
-// The supplier's articles tab (T15), which keeps the old views-and-filters panel, action bar and Columns
-// panel until the record-tab grids' UIR-04 PR (KAN-1207).
+// The supplier's articles tab (T15), on the toolbar line since the record-tab grids' UIR-04 PR (KAN-1207).
 const SUPPLIER_ARTICLES = { items: [summary()], nextCursor: null, total: 1, totalIsEstimate: false }
 
 describe('kit components speak the UI language on the app\'s screens (KAN-364)', () => {
@@ -119,7 +118,7 @@ describe('kit components speak the UI language on the app\'s screens (KAN-364)',
   })
 
   // KAN-1207: a supplier's articles tab, the last grid that kept the old views-and-filters control, is on the
-  // toolbar line: its tab, «Filtre», the one filter editor, the chip and «Affichage» in French.
+  // toolbar line: its tab, «Filtre», the one filter editor, the chip it sets and «Affichage» in French.
   it('French UI: a supplier\'s articles tab on the toolbar line, its filter and its editor show their labels in French', async () => {
     await i18n.changeLanguage('fr')
     const user = userEvent.setup()
@@ -133,9 +132,14 @@ describe('kit components speak the UI language on the app\'s screens (KAN-364)',
 
     await user.click(screen.getByRole('button', { name: 'Filtre' }))
     const fields = await screen.findByRole('group', { name: 'Filtrer par' })
-    await user.click(within(fields).getAllByRole('button')[0])
+    // «Type» (a choice): ticking a value sets a filter whose chip is French text, never «… is …» (KAN-415).
+    await user.click(within(fields).getByRole('button', { name: 'Type' }))
     const editor = await screen.findByRole('dialog')
     expect(within(editor).getByRole('button', { name: 'Fermer' })).toBeInTheDocument()
+    await user.click(within(editor).getAllByRole('checkbox')[0])
+    await user.keyboard('{Escape}')
+    expect(await screen.findByRole('button', { name: /^Retirer le filtre/ })).toBeInTheDocument()
+    expect(screen.queryByText(/ is /)).toBeNull()
 
     await user.keyboard('{Escape}')
     await user.click(screen.getByRole('button', { name: 'Affichage' }))

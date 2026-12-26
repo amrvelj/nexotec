@@ -46,7 +46,7 @@ const supplier = (over: Record<string, unknown> = {}) => ({
   ...over,
 })
 
-function install(read: Record<string, unknown>, writable = ['parts_articles'], patch?: () => unknown) {
+function install(read: Record<string, unknown>, writable = ['parts_articles'], patch?: () => unknown, narrowed?: () => unknown) {
   return installFakeBackend([
     { method: 'GET', match: SUPPLIER, handler: () => read },
     { method: 'GET', match: GRID_SCHEMA_PATH, handler: () => gridSchemas['/v1/dealerships/{dealership_id}/parts/articles'] },
@@ -56,7 +56,9 @@ function install(read: Record<string, unknown>, writable = ['parts_articles'], p
       match: ARTICLES,
       // A search narrows the read (the server's); the unnarrowed read holds both of his articles.
       handler: (req) =>
-        req.params.get('q')
+        narrowed && (req.params.get('q') || req.params.getAll('filter').length > 0)
+          ? narrowed()
+          : req.params.get('q')
           ? { items: [summary({ id: 'article-2', number: 'BB-V-1182', name: 'Bremsbeläge vorne' })], nextCursor: null, total: 1, totalIsEstimate: false }
           : { items: [summary(), summary({ id: 'article-2', number: 'BB-V-1182', name: 'Bremsbeläge vorne' })], nextCursor: null, total: 2, totalIsEstimate: false },
     },
@@ -290,6 +292,28 @@ describe('the supplier (KAN-963, T15)', () => {
     await waitFor(() => expect(screen.getByTestId('where').textContent).toContain('articlesQ=brems'))
     await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(2))
     expect(all()).toHaveAttribute('aria-label', t('common.gridToolbar.viewWithCount', { label: t('parts.supplier.views.all'), shown: '2' }))
+  })
+
+  it('a link opened already searched: «Alle» has the supplier\'s count at once, the record tab\'s figure (KAN-1207)', async () => {
+    install(supplier())
+    renderPage('/parts/suppliers/contact-9?tab=articles&articlesQ=brems')
+    await screen.findByText('Bremsbeläge vorne')
+    await waitFor(() =>
+      expect(document.querySelector('[data-view-tab="all"]')).toHaveAttribute(
+        'aria-label',
+        t('common.gridToolbar.viewWithCount', { label: t('parts.supplier.views.all'), shown: '2' }),
+      ),
+    )
+  })
+
+  it('a search that leaves nothing says so; «zurücksetzen» clears the search and the filters', async () => {
+    const user = userEvent.setup()
+    install(supplier(), undefined, undefined, () => ({ items: [], nextCursor: null, total: 0, totalIsEstimate: false }))
+    const filters = encodeURIComponent(JSON.stringify([{ id: 'f1', fieldId: 'name', type: 'text', condition: 'contains', value: 'xyz' }]))
+    renderPage(`/parts/suppliers/contact-9?tab=articles&articlesQ=xyz&articlesFilters=${filters}`)
+    await user.click(await screen.findByRole('button', { name: t('parts.articles.emptyFilteredState.action') }))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).not.toContain('articlesQ='))
+    expect(screen.getByTestId('where').textContent).not.toContain('articlesFilters=')
   })
 
   it('«Artikel» neither sends nor shows a filter the schema does not offer (ADR-102)', async () => {

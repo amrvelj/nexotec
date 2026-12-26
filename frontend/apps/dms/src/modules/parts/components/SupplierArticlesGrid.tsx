@@ -40,6 +40,7 @@ import { sortableFieldsOf } from '../../../shared/gridSchema'
 import { applyArticleFilters, articleHref, buildArticleFilterFields } from '../partsOptions'
 import { articleChangesOnItsPage, articleColumnRegistry, useArticleColumns } from './articleColumns'
 import { buildArticleRowMenu } from './articleRowMenu'
+import { useSupplierArticleCount } from './useSupplierArticleCount'
 import { parseFiltersParam } from '../../../shared/filtersParam'
 
 const GRID_KEY = 'parts.supplier.articles'
@@ -139,15 +140,9 @@ export function SupplierArticlesGrid({ contactId }: { contactId: string }) {
   const rows = useMemo(() => data?.pages.flatMap((page) => page.items) ?? [], [data])
   const isFiltered = debouncedQuery !== '' || predicates.length > 0
 
-  // «Alle» counts the supplier's articles, whatever the search or the filters: the total of the last read
-  // neither narrowed, kept while a narrowed one shows — no read of its own (a count read would store rows).
-  const [allCount, setAllCount] = useState<{ count: number; isEstimate: boolean } | null>(null)
-  const firstPage = data?.pages[0]
-  useEffect(() => {
-    if (!isFiltered && firstPage && typeof firstPage.total === 'number') {
-      setAllCount({ count: firstPage.total, isEstimate: firstPage.totalIsEstimate ?? false })
-    }
-  }, [isFiltered, firstPage])
+  // «Alle» counts the supplier's articles, whatever the search or the filters: the supplier page's own count read
+  // (one row), shared by its key — the record tab and «Alle» always say the same figure.
+  const allCount = useSupplierArticleCount(dealershipId, contactId).data
 
   // ADR-102: an own view the grid narrowed is no tab's.
   const appliedView = savedViews.views.find((v) => v.id === appliedViewId)
@@ -156,7 +151,7 @@ export function SupplierArticlesGrid({ contactId }: { contactId: string }) {
       ? appliedView.id
       : null
   const toolbarViews: GridToolbarView[] = [
-    { id: 'all', label: t('parts.supplier.views.all'), count: allCount?.count ?? null, countIsEstimate: allCount?.isEstimate ?? false },
+    { id: 'all', label: t('parts.supplier.views.all'), count: allCount?.total ?? null, countIsEstimate: allCount?.totalIsEstimate ?? false },
     ...savedViews.views.map((own) => ({ id: own.id, label: own.name, own: true, isDefault: own.isDefault })),
   ]
   const selectView = (id: string) => {
@@ -236,8 +231,7 @@ export function SupplierArticlesGrid({ contactId }: { contactId: string }) {
   )
 
   return (
-    <>
-      <DataGrid<PartsArticleSummary>
+    <DataGrid<PartsArticleSummary>
         ariaLabel={t('parts.supplier.tabs.articles')}
         columns={columns}
         rows={rows}
@@ -293,6 +287,5 @@ export function SupplierArticlesGrid({ contactId }: { contactId: string }) {
           ),
         }}
       />
-    </>
   )
 }
