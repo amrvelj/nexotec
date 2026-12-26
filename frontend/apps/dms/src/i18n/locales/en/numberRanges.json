@@ -29,6 +29,16 @@
   "reason": "Reason (recorded in the audit log)",
   "frozenStaffNotice": "This number range has handed out numbers already and is frozen. A change is a support intervention and is recorded with your reason.",
   "example": "Next number",
+  "rule": {
+    "yearly": "Structure: {{parts}}. The number starts again at {{start}} every year.",
+    "running": "Structure: {{parts}}. The number carries on across the years.",
+    "then": "{{before}}, then {{next}}",
+    "literal": "«{{text}}»",
+    "year": "the year",
+    "location": "the location code",
+    "counter_one": "a number with {{count, number}} digit",
+    "counter_other": "a number with {{count, number}} digits"
+  },
   "previewError": "No number can be shown for this pattern.",
   "saveError": "The number range could not be saved.",
   "documentType": {

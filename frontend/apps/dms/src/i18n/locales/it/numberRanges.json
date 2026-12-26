@@ -29,6 +29,17 @@
   "reason": "Motivazione (registrata nel protocollo)",
   "frozenStaffNotice": "Questa serie ha già assegnato numeri ed è congelata. Una modifica è un intervento del supporto e viene registrata con la sua motivazione.",
   "example": "Prossimo numero",
+  "rule": {
+    "yearly": "Composizione: {{parts}}. Il numero riparte ogni anno da {{start}}.",
+    "running": "Composizione: {{parts}}. Il numero prosegue di anno in anno.",
+    "then": "{{before}}, poi {{next}}",
+    "literal": "«{{text}}»",
+    "year": "l'anno",
+    "location": "il codice della sede",
+    "counter_one": "un numero di {{count, number}} cifra",
+    "counter_many": "un numero di {{count, number}} cifre",
+    "counter_other": "un numero di {{count, number}} cifre"
+  },
   "previewError": "Per questo modello non è possibile mostrare un numero.",
   "saveError": "Non è stato possibile salvare la serie di numeri.",
   "documentType": {
