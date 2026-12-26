@@ -110,10 +110,10 @@ describe("Topbar breadcrumb — the dashboard is the root, screens are links (KA
 // trail fits. Measured in a real browser by the layout lane
 // (`apps/dms/e2e-layout/topbarBreadcrumb.layout.ts`); here the tracks are pinned.
 describe("Topbar — the breadcrumb may take the space right of the search (KAN-946)", () => {
-  it("sizes the left track from half the free space up to the trail's own width; the right one gives way", () => {
+  it("sizes the left track from half the free space up to the trail's own width; the right one gives way, never below its actions (KAN-910)", () => {
     const { container } = render(<Topbar breadcrumb={["Données de base", "Contacts", "Nouveau contact"]} />);
     const columns = (container.querySelector("header") as HTMLElement).style.gridTemplateColumns;
-    expect(columns).toMatch(/^minmax\(calc\(.*\), auto\) auto minmax\(0(px)?, 1fr\)$/);
+    expect(columns).toMatch(/^minmax\(calc\(.*\), auto\) auto minmax\(max-content, 1fr\)$/);
   });
 });
 

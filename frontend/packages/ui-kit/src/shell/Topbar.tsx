@@ -73,9 +73,10 @@ export function Topbar({ breadcrumb, breadcrumbRoot, linkComponent, search, acti
         // least half the space the search leaves — and the breadcrumb takes the
         // free space right of the search when it needs more: the left track
         // grows to the trail's own width, as far as the bar allows, and the
-        // right one gives way. Only a bar too narrow for both still cuts the
+        // right one gives way — down to the width of its actions, never below
+        // (KAN-910 criterion 37). Only a bar too narrow for all still cuts the
         // trail (KAN-301's ellipsis, the last resort).
-        gridTemplateColumns: `minmax(calc((100% - ${SEARCH_WIDTH}px - 2 * ${spacing.lg}) / 2), auto) auto minmax(0, 1fr)`,
+        gridTemplateColumns: `minmax(calc((100% - ${SEARCH_WIDTH}px - 2 * ${spacing.lg}) / 2), auto) auto minmax(max-content, 1fr)`,
         alignItems: "center",
         gap: spacing.lg,
         padding: `0 ${spacing.xl}`,
@@ -88,7 +89,7 @@ export function Topbar({ breadcrumb, breadcrumbRoot, linkComponent, search, acti
         <Breadcrumb segments={withRoot(breadcrumb, breadcrumbRoot)} linkComponent={linkComponent ?? DefaultLink} />
       </div>
       <div style={{ width: SEARCH_WIDTH, maxWidth: "100%" }}>{search && <GlobalSearch {...search} />}</div>
-      <div data-topbar-actions style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", minWidth: 0 }}>
+      <div data-topbar-actions style={{ display: "flex", justifyContent: "flex-end", alignItems: "center" }}>
         {actions}
       </div>
     </header>
