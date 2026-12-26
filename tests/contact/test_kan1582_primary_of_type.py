@@ -6,6 +6,7 @@ among the usable rows of a type the flagged primary, else the oldest, else none 
 from __future__ import annotations
 
 import datetime as dt
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -49,6 +50,11 @@ def test_the_rule_has_one_copy_in_the_contact_context() -> None:
     )
     assert holders == ["projections.py"]
     assert Path(projections.__file__).read_text(encoding="utf-8").count(".is_primary)") == 1
+
+    # The grid's columns and the search by town say it in SQL, from one declared order (KAN-1676).
+    models = (services.parent / "models" / "contact.py").read_text(encoding="utf-8")
+    assert models.count('("is_primary", True)') == 1
+    assert not re.search(r"(?<!ContactPhone)\.is_primary\b", models)
 
 
 def _phone(db, contact, e164: str, *, kind: PhoneType, primary: bool, created: dt.datetime,

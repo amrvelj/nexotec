@@ -108,6 +108,8 @@ class StandardTextTargetRead(CamelModel):
     category: StandardTextCategory
     applies_to: StandardTextAppliesTo
     slots: list[StandardTextSlot]
+    # The slots whose text cannot be switched off (422 `standard_text_always_on`, KAN-1670).
+    always_on_slots: list[StandardTextSlot]
     placeholders: list[str]
 
 

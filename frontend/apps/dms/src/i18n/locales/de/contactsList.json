@@ -1,7 +1,7 @@
 {
   "title": "Kontakte",
   "newContact": "Neuer Kontakt",
-  "searchPlaceholder": "Suche nach Name, E-Mail, Telefon…",
+  "searchPlaceholder": "Name, Ort, E-Mail, Telefon",
   "loadError": "Kontakte konnten nicht geladen werden.",
   "columns": {
     "contactNumber": "Kontaktnr.",

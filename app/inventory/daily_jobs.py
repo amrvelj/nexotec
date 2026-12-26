@@ -87,8 +87,9 @@ def run_daily_ageing_alerts(db: Session) -> None:
 
     result = state_crossed_thresholds(db)
     logger.info(
-        "inventory.ageing_alerts: checked=%d stated=%d",
+        "inventory.ageing_alerts: checked=%d stated=%d reserved=%d",
         result.checked,
         result.stated,
-        extra={"checked": result.checked, "stated": result.stated},
+        result.reserved,
+        extra={"checked": result.checked, "stated": result.stated, "reserved": result.reserved},
     )

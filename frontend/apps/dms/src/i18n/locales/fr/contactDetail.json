@@ -289,7 +289,7 @@
   "merge": {
     "title": "Fusionner un contact en double",
     "intro": "Recherchez le contact avec lequel <name/> doit être fusionné. Cet enregistrement est conservé ; celui-ci est marqué comme fusionné.",
-    "searchPlaceholder": "Rechercher par nom, e-mail, téléphone, numéro de contact…",
+    "searchPlaceholder": "Rechercher par nom, localité, e-mail, téléphone, numéro de contact…",
     "noMatches": "Aucun résultat.",
     "searchFailed": "La recherche a échoué. Veuillez réessayer.",
     "chooseDifferent": "← Choisir un autre contact conservé",
