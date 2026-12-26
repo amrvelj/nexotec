@@ -37,6 +37,7 @@ KAN-1672 (Anto); ADR-043 as amended 2026-12-26. -->
   contract, a contact's vehicle link. **A new way a context comes to name a record needs its fact there and
   its reader in `app/group_vehicle_fill.py`**, never a query from Vehicle (rule 2).
 - The list also counts a fact still pending in the outbox: staging runs no worker.
+- The same row carries what the list sorts and filters by (KAN-1112): `vehicle-list-values.md`.
 - **No manual step on a deploy:** the fill (`app/group_vehicle_fill.py`) is the daily job
   `vehicle.group_vehicles.fill` (first poll after the deploy) and a step of `scripts/staging_start.py`. Until
   its first run is recorded (`vehicle_group_vehicle_fill`) the list also reads Vehicle's own rows of the
