@@ -24,7 +24,7 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.selectable import FromClause
 
-from app.inventory.models.stock_item import ReferenceCodeText, StockItem
+from app.inventory.models.stock_item import ReferenceCodeText, StockItem, not_deleted
 from app.vehicle.public import CarListFacts, stock_list_facts
 
 NO_FACTS = CarListFacts(fuel_type=None, transmission=None, power_ps=None)
@@ -90,7 +90,7 @@ def read_stock_facts(db: Session, *, tenant_id: uuid.UUID) -> StockFacts:
 
     items = db.execute(
         select(StockItem.id, StockItem.configuration_id, StockItem.vehicle_id).where(
-            StockItem.tenant_id == tenant_id, StockItem.left_stock_at.is_(None)
+            StockItem.tenant_id == tenant_id, StockItem.left_stock_at.is_(None), not_deleted()
         )
     ).all()
     by_item = _facts_by_item(db, tenant_id, [(row[0], row[1], row[2]) for row in items])

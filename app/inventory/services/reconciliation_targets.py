@@ -49,7 +49,7 @@ from sqlalchemy.orm import DeclarativeBase, InstrumentedAttribute
 
 from app.core.base import utcnow
 from app.core.reconciliation import ReferenceCheck, StateCheck
-from app.inventory.models.stock_item import StockItem
+from app.inventory.models.stock_item import StockItem, not_deleted
 from app.inventory.models.website_listing import StockItemWebsiteListing
 
 _Column = ColumnElement[Any] | InstrumentedAttribute[Any]
@@ -135,6 +135,7 @@ def stock_item_prices_moved(
             StockItem.tenant_id == tenant_id,
             StockItem.updated_at > changed_after,
             StockItem.updated_at < changed_before,
+            not_deleted(),
             _prices_differ(frozen_prices),
             or_(accepted_at.is_(None), _prices_differ(accepted_prices)),
         )

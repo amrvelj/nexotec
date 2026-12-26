@@ -52,7 +52,7 @@ from app.core.errors import UnprocessableEntityError
 from app.core.outbox import publish
 from app.core.outbox_model import OutboxMessage
 from app.core.validators import normalise_vin
-from app.inventory.models.stock_item import ISO_VIN_PATTERN, StockItem
+from app.inventory.models.stock_item import ISO_VIN_PATTERN, StockItem, not_deleted
 from app.inventory.services.stock_item_audit import StockItemAuditAction, record_stock_item_audit
 from app.inventory.services.stock_item_events import stock_item_event
 from app.vehicle.public import (
@@ -177,6 +177,7 @@ def _betrieb_holds_the_survivor(db: Session, *, item: StockItem, survivor_id: uu
                 StockItem.tenant_id == item.tenant_id,
                 StockItem.id != item.id,
                 StockItem.left_stock_at.is_(None),
+                not_deleted(),
                 or_(StockItem.vehicle_id == survivor_id, StockItem.vin == survivor_vin),
             )
             .limit(1)

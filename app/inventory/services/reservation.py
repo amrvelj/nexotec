@@ -42,7 +42,7 @@ from app.core.idempotency import find_cached_response, store_response
 from app.core.outbox import publish
 from app.core.uuid7 import uuid7
 from app.inventory.models.cancelled_contract import InventoryCancelledContract
-from app.inventory.models.stock_item import ReservationState, StockItem
+from app.inventory.models.stock_item import ReservationState, StockItem, not_deleted
 from app.inventory.services import website_listing
 from app.inventory.services.sales_contract import newest_life
 from app.inventory.services.stock_item_events import stock_item_event
@@ -92,7 +92,9 @@ def _reserve(
             return cached.response_body
 
     item = db.scalar(
-        select(StockItem).where(StockItem.id == stock_item_id, StockItem.tenant_id == tenant_id).with_for_update()
+        select(StockItem)
+        .where(StockItem.id == stock_item_id, StockItem.tenant_id == tenant_id, not_deleted())
+        .with_for_update()
     )
     if item is None:
         raise NotFoundError(f"Stock item {stock_item_id} was not found.")
@@ -167,6 +169,13 @@ def reserve_for_contract(
         item.updated_at = utcnow()
         db.commit()
         return {"reservationId": str(item.active_reservation_id), "stockItemId": str(item.id)}
+    if item.deleted_at is not None:
+        # KAN-926: read here, not left out of the read, so that Sales can say why the contract
+        # cannot be signed instead of answering 404. A deleted car is never reserved (the CHECK).
+        raise ConflictError(
+            f"Stock item {item.stock_number} was deleted; it cannot be reserved.",
+            details={"reason": "vehicle_removed_from_stock", "stockItemId": str(item.id)},
+        )
     _refuse_if_left_stock(item)
     if item.reservation_state == ReservationState.RESERVED:
         raise ConflictError(
