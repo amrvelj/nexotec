@@ -58,6 +58,7 @@ from app.integration.adapters.mail_base import (
 from app.integration.errors import (
     ProviderAccountRefusedError,
     ProviderConfigurationError,
+    ProviderNoAnswerError,
     ProviderRejectedError,
     ProviderRequestError,
     ProviderTimeoutError,
@@ -133,7 +134,9 @@ def mime_message(message: OutgoingMail) -> bytes:
     for attachment in message.attachments:
         maintype, _, subtype = attachment.content_type.partition("/")
         mime.add_attachment(
-            attachment.content, maintype=maintype or "application", subtype=subtype or "octet-stream",
+            attachment.content,
+            maintype=maintype or "application",
+            subtype=subtype or "octet-stream",
             filename=attachment.filename,
         )
     return mime.as_bytes()
@@ -157,9 +160,7 @@ class _HttpMailAdapter:
     def _config(self, key: str) -> str:
         value = (self._connection.config or {}).get(key)
         if not isinstance(value, str) or not value.strip():
-            raise ProviderConfigurationError(
-                f"Nexotec's {self.provider_label} app registration has no '{key}' set."
-            )
+            raise ProviderConfigurationError(f"Nexotec's {self.provider_label} app registration has no '{key}' set.")
         return value.strip()
 
     def _resolve(self, *, folder_id: uuid.UUID, slot: str, what: str) -> str:
@@ -202,16 +203,22 @@ class _HttpMailAdapter:
         data: dict[str, str] | None = None,
         json_body: dict[str, Any] | None = None,
         expect: Callable[[httpx.Response], bool] | None = None,
+        sends_message: bool = False,
     ) -> httpx.Response:
         """One metered request. `expect` lets a caller accept a status it
-        handles itself (a 404 meaning «no such mailbox»)."""
+        handles itself (a 404 meaning «no such mailbox»). `sends_message`
+        marks the request that sends the mail: its timeout after the request
+        left is `ProviderNoAnswerError` (KAN-1547, ADR-458)."""
 
         with provider_request(operation, is_timeout=_is_timeout) as request:
+
             def _send() -> httpx.Response:
                 try:
                     with httpx.Client(timeout=_TIMEOUT, transport=http_transport()) as client:
                         response = client.request(method, url, headers=headers, data=data, json=json_body)
                 except httpx.TimeoutException as exc:
+                    if sends_message and not isinstance(exc, (httpx.ConnectTimeout, httpx.PoolTimeout)):
+                        raise ProviderNoAnswerError(f"{self.provider_label} did not answer in time.") from exc
                     raise ProviderTimeoutError(f"{self.provider_label} did not answer in time.") from exc
                 except httpx.HTTPError as exc:
                     raise ProviderTransportError(
@@ -487,6 +494,7 @@ class MicrosoftMailAdapter(_HttpMailAdapter):
             f"{_MS_GRAPH}/users/{urllib.parse.quote(message.sender, safe='@')}/sendMail",
             headers={"Authorization": f"Bearer {token}"},
             json_body=self._graph_message(message),
+            sends_message=True,
         )
         return SentMail(provider_message_id=None)  # Graph answers 202 without an id
 
@@ -521,6 +529,7 @@ class MicrosoftMailAdapter(_HttpMailAdapter):
             f"{_MS_GRAPH}/me/sendMail",
             headers={"Authorization": f"Bearer {token}"},
             json_body=self._graph_message(message),
+            sends_message=True,
         )
         return SentMail(provider_message_id=None)
 
@@ -674,6 +683,7 @@ class GoogleMailAdapter(_HttpMailAdapter):
             _GOOGLE_GMAIL_SEND,
             headers={"Authorization": f"Bearer {token}"},
             json_body={"raw": _b64url(mime_message(message))},
+            sends_message=True,
         )
         message_id = self._json(response).get("id")
         return SentMail(provider_message_id=message_id if isinstance(message_id, str) else None)

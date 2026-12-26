@@ -136,6 +136,7 @@
       "kind": "refusal",
       "values": [
         "business_mailbox_in_error",
+        "no_business_mailbox_connected",
         "no_mailbox_connected",
         "own_mailbox_in_error"
       ]

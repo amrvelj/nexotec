@@ -28,6 +28,7 @@
   "export_requested": "Der Export wird noch erstellt.",
   "messaging_not_connected": "Für diesen Kanal ist kein Anbieter verbunden. Verbinden Sie ihn unter Verwaltung › Integrationen.",
   "missing_contact": "Der Vertrag hat noch keinen Kontakt. Wählen Sie zuerst den Käufer.",
+  "no_business_mailbox_connected": "Diese Nachricht geht vom Postfach des Betriebs aus, und es ist keines verbunden. Ein Manager verbindet es unter «Verwaltung › Mails an Kontakte».",
   "no_mailbox_connected": "Es ist kein Postfach verbunden. Verbinden Sie Ihr eigenes unter «Mein Postfach», oder ein Manager verbindet das Postfach des Betriebs.",
   "outbox_drain_not_in_production": "In der Produktion stellt der Worker die Ereignisse selbst zu.",
   "own_mailbox_in_error": "Ihr eigenes Postfach kann im Moment nicht senden. Verbinden Sie es unter «Mein Postfach» neu.",

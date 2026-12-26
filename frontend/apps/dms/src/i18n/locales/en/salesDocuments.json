@@ -57,11 +57,13 @@
       "failed": "Not delivered",
       "delivered": "Delivered",
       "undelivered": "Not delivered",
-      "read": "Read"
+      "read": "Read",
+      "unknown": "Outcome unknown"
     },
     "chip": "{{status}} · {{channel}} · {{date}}",
     "success": "The document was sent by {{channel}}.",
     "failedResult": "The provider did not accept the message. It was not delivered.",
+    "unknownResult": "The provider did not answer. Whether the message arrived is unknown; it is not sent again by itself.",
     "errors": {
       "generic": "The document could not be sent.",
       "loadOptions": "The sending options could not be loaded."

@@ -45,6 +45,15 @@ class ProviderTimeoutError(ProviderTransportError):
     """
 
 
+class ProviderNoAnswerError(ProviderTimeoutError):
+    """A request that sends a message reached the provider and no answer came
+    (a read or write timeout, KAN-1547): the provider may have carried it out.
+    The delivery is recorded `unknown` and never sent again by itself
+    (ADR-458). A timeout while connecting is a plain `ProviderTimeoutError`:
+    nothing left Nexotec.
+    """
+
+
 class ProviderConfigurationError(ProviderGatewayError):
     """The connection is not configured well enough to make the call — no
     `clientId`, a credential that cannot be read, no signed-in user to enrol.

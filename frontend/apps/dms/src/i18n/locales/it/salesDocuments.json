@@ -57,11 +57,13 @@
       "failed": "Non recapitato",
       "delivered": "Recapitato",
       "undelivered": "Non recapitato",
-      "read": "Letto"
+      "read": "Letto",
+      "unknown": "Esito sconosciuto"
     },
     "chip": "{{status}} · {{channel}} · {{date}}",
     "success": "Il documento è stato inviato via {{channel}}.",
     "failedResult": "Il fornitore non ha accettato il messaggio. Non è stato recapitato.",
+    "unknownResult": "Il fornitore non ha risposto. Non si sa se il messaggio è arrivato; non viene reinviato automaticamente.",
     "errors": {
       "generic": "Non è stato possibile inviare il documento.",
       "loadOptions": "Non è stato possibile caricare le opzioni di invio."
