@@ -121,7 +121,9 @@
     "error": "Impossibile salvare la modifica.",
     "noPackagesCapability": "Mostrate come elenco semplice — il raggruppamento in pacchetti non è disponibile per questa azienda.",
     "accessoryLabelMissing": "Inserisca una descrizione.",
-    "accessoryPriceMissing": "Inserisca un prezzo."
+    "accessoryPriceMissing": "Inserisca un prezzo.",
+    "accessoryPriceNegative": "Il prezzo non può essere negativo.",
+    "accessoryQuantityInvalid": "La quantità deve essere un numero intero pari almeno a 1."
   },
   "errors": {
     "saveRefused": {

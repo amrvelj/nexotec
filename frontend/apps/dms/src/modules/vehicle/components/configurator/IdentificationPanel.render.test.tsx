@@ -239,6 +239,45 @@ describe('IdentificationPanel', () => {
     expect(onStart.mock.calls[0][0].confirmedBestMatchCode).toBe(2)
   })
 
+  // KAN-1634: only a provider answer without a match reads «keine Übereinstimmung»; a declined
+  // request, an outage or an incomplete connection says so, in the API's own reason.
+  it.each(['not_entitled', 'provider_unavailable', 'provider_not_configured', 'no_best_match'])(
+    'a refused best match (%s) shows the API reason',
+    async (reason) => {
+      const user = userEvent.setup()
+      setup([
+        {
+          method: 'GET',
+          match: /^\/vehicle-identification$/,
+          handler: () =>
+            identification({
+              outcome: 'variants',
+              observed: { ...identification().observed, typeApprovalNumber: '9ZZ001' },
+              variants: [GOLF_CANDIDATE, { ...GOLF_CANDIDATE, catalogueVariantId: 'v2', variantName: 'Golf R' }],
+              bestMatchAvailable: true,
+            }),
+        },
+        {
+          method: 'GET',
+          match: /^\/vehicle-identification\/best-match$/,
+          handler: () => status(422, { error: { code: 'unprocessable_entity', message: 'x', details: { reason } } }),
+        },
+      ])
+
+      await identify(user, '9ZZ001')
+      const bestMatch = within(await screen.findByTestId('best-match'))
+      await user.type(bestMatch.getByLabelText(i18n.t('configurator.bestMatch.newPrice')), '48900')
+      await user.click(bestMatch.getByRole('textbox', { name: i18n.t('configurator.bestMatch.source.label') }))
+      await user.click(await screen.findByText(i18n.t('configurator.bestMatch.source.document')))
+      await user.click(bestMatch.getByRole('button', { name: i18n.t('configurator.bestMatch.ask') }))
+
+      expect(await bestMatch.findByText(i18n.t(`apiRefusal.reasons.${reason}`))).toBeInTheDocument()
+      if (reason !== 'no_best_match') {
+        expect(bestMatch.queryByText(i18n.t('apiRefusal.reasons.no_best_match'))).toBeNull()
+      }
+    },
+  )
+
   // KAN-868: «Identifizieren» and the best match's «Abfragen» are never held back — each says
   // what is missing beside its field and asks nothing.
   it('identifying with nothing entered says so beside the field and asks nothing', async () => {
