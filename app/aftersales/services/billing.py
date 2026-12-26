@@ -290,6 +290,17 @@ def _billed_jobs(jobs: list[ServiceOrderJob]) -> list[ServiceOrderJob]:
     return [job for job in jobs if job.answer_state is JobAnswerState.ACCEPTED]
 
 
+def _group_by_group(
+    jobs: list[ServiceOrderJob], positions: list[ServiceOrderPosition]
+) -> list[ServiceOrderPosition]:
+    """KAN-1646: the jobs' positions as «Positionen» shows them — group by group, inside a group by
+    their own index. A position's `sort_index` counts inside its group only (`positions.py`), so
+    sorted by it alone the first line of every group comes before the second of any."""
+
+    place = {job.id: (job.sort_index, job.id) for job in jobs}
+    return sorted((p for p in positions if p.job_id in place), key=lambda p: (*place[p.job_id], p.sort_index, p.id))
+
+
 def _time_facts(
     db: Session,
     order: ServiceOrder,
@@ -300,7 +311,7 @@ def _time_facts(
     failed_at: dt.datetime | None,
 ) -> list[TimeFacts]:
     billed = {job.id: job for job in _billed_jobs(jobs)}
-    by_time = [p for p in positions if p.kind is PositionKind.LABOUR_TIME and p.job_id in billed]
+    by_time = [p for p in _group_by_group(jobs, positions) if p.kind is PositionKind.LABOUR_TIME and p.job_id in billed]
     if not by_time:
         return []
     ids = [p.id for p in by_time]
@@ -519,13 +530,13 @@ class BilledLine:
 def billed_lines(
     jobs: list[ServiceOrderJob], positions: list[ServiceOrderPosition], times: list[TimeFacts]
 ) -> list[BilledLine]:
-    """The positions of the billed jobs, in the order's order; a position by time at its chosen
-    time, else (a preview before the choice) its offered time."""
+    """The positions of the billed jobs, group by group (KAN-1646, ADR-NEW-1646); a position by time
+    at its chosen time, else (a preview before the choice) its offered time."""
 
     billed = {job.id: job for job in _billed_jobs(jobs)}
     time_of = {t.position.id: t for t in times}
     out = []
-    for position in positions:
+    for position in _group_by_group(jobs, positions):
         job = billed.get(position.job_id)
         if job is None:
             continue
