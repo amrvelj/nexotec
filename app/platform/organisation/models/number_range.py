@@ -28,9 +28,9 @@ from app.db import Base
 
 
 class NumberRangeDocumentType(str, enum.Enum):
-    """The document types the PRD's table names — eleven, and the write-off of a part (KAN-1006
-    PR-2; slice 2, section 5 and check 206). Contact numbers stay per group
-    (`contact_number_sequence`) and are not here."""
+    """The document types the PRD's table names, without the group of a workshop order (KAN-1675:
+    nothing drew from it), and the write-off of a part (KAN-1006 PR-2; slice 2, section 5 and
+    check 206). Contact numbers stay per group (`contact_number_sequence`) and are not here."""
 
     OFFER = "offer"
     ORDER_CONFIRMATION = "order_confirmation"
@@ -41,7 +41,6 @@ class NumberRangeDocumentType(str, enum.Enum):
     DUNNING = "dunning"
     SERVICE_ORDER = "service_order"
     PARTS_ORDER = "parts_order"
-    WORKSHOP_JOB = "workshop_job"
     STOCK_NUMBER = "stock_number"
     PARTS_WRITE_OFF = "parts_write_off"
 

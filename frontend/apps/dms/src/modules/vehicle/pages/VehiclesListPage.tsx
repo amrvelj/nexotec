@@ -70,8 +70,9 @@ const DEFAULT_SORT: SortSpec[] = [{ field: 'vehicleNumber', direction: 'asc' }]
 /**
  * FR-V-06/FR-V-16: ONE search box on the vehicle list, and that one box
  * ALSO resolves identifiers. A Kontrollschild, VIN, Stammnummer or
- * vehicle number resolves and the hit is shown ABOVE the grid; anything
- * else filters the grid. There is deliberately no second search field
+ * vehicle number resolves (the number of a car the group knows only,
+ * KAN-1672) and the hit is shown ABOVE the grid; anything else filters
+ * the grid. There is deliberately no second search field
  * and no separate plate-lookup screen anywhere in this app — see the
  * WP-5 PR-9 commit message for why the prototype's old #/vehicles/lookup
  * nav entry was removed rather than kept alongside this.

@@ -25,8 +25,6 @@ const NAMES_A_JOB: Array<[bundle: string, key: string]> = [
   ['notifications', 'events.workshopBookingsReleased.body_job_declined'],
   ['notifications', 'events.workshopBookingsReleased.body_job_deleted'],
   ['notifications', 'events.workshopBookingsReleased.body_job_stopped'],
-  // KAN-1335: the range set up for the job, which «Werkstattauftrag» (the order's own range) named before.
-  ['numberRanges', 'documentType.workshop_job'],
   ['planner', 'booking.job'],
   ['plannerResources', 'entryDialog.mandatoryHint'],
   ['serviceCatalogue', 'subtitle'],

@@ -229,6 +229,7 @@
       "number_range_frozen": "Cette plage a déjà attribué un numéro et est verrouillée.",
       "number_pattern_location_code_missing": "Aucun site de cette entreprise n'a de code pour {location_code}.",
       "number_range_counter_too_short": "Le prochain compteur ne tient pas dans le modèle.",
+      "standard_text_always_on": "Ce texte est désactivé dans l'autre entreprise. Sa position figure sur chaque contrat de vente, il doit donc être actif.",
       "standard_text_placeholder_invalid": "Le texte contient un espace réservé qui n'est plus valable.",
       "standard_text_seed_language_missing": "Le modèle de ce texte n'existe plus dans cette langue.",
       "whatsapp_approval_reset": "Le modèle WhatsApp doit être soumis à nouveau pour approbation.",

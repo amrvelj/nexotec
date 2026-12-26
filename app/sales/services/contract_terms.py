@@ -13,10 +13,10 @@ short lists; the **reservation of ownership** and the **general terms** always p
   none: a term nobody signed is never added.
 - A picked line the Betrieb has since switched off or deleted refuses the print and the signing by
   reason (`contract_text_unavailable`); another line is never printed in its place.
-- The reservation of ownership and the general terms are **always** on the contract (Anto): a
-  Betrieb that has no text for one of them (switched off in Standardtexte) can neither print nor
-  sign a pending contract (`contract_text_missing`). A warranty or payment place without any
-  line prints nothing.
+- The reservation of ownership and the general terms are **always** on the contract (Anto): the
+  library refuses to switch either off (KAN-1670), and a Betrieb that has no default text for one
+  of them all the same can neither print nor sign a pending contract (`contract_text_missing`). A
+  warranty or payment place without any line prints nothing.
 """
 
 import datetime as dt

@@ -29,6 +29,17 @@
   "reason": "Motif (consigné au journal)",
   "frozenStaffNotice": "Cette plage a déjà attribué des numéros et est gelée. Une modification est une intervention du support et est consignée avec votre motif.",
   "example": "Prochain numéro",
+  "rule": {
+    "yearly": "Composition : {{parts}}. Le numéro recommence chaque année à {{start}}.",
+    "running": "Composition : {{parts}}. Le numéro continue d'une année à l'autre.",
+    "then": "{{before}}, puis {{next}}",
+    "literal": "«{{text}}»",
+    "year": "l'année",
+    "location": "le code du site",
+    "counter_one": "un numéro à {{count, number}} chiffre",
+    "counter_many": "un numéro à {{count, number}} chiffres",
+    "counter_other": "un numéro à {{count, number}} chiffres"
+  },
   "previewError": "Aucun numéro ne peut être affiché pour ce modèle.",
   "saveError": "La plage de numéros n'a pas pu être enregistrée.",
   "documentType": {
@@ -41,7 +52,6 @@
     "dunning": "Rappel",
     "service_order": "Ordre d'atelier",
     "parts_order": "Commande de pièces",
-    "workshop_job": "Groupe d'un ordre d'atelier",
     "stock_number": "Numéro de stock",
     "parts_write_off": "Amortissement de pièces"
   },

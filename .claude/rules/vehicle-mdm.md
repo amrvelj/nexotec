@@ -89,7 +89,7 @@ the invariants. Last verified against main@e3ef324 (2026-12-21). -->
 - Vehicle identity is global; everything licensed about it is not (`vehicle-gateway.md`).
 - **The shared identity lookup carries master data for every dealer** (ADR-043, ADR-112, ADR-075):
   `GET /v1/vehicle-mdm/lookup` answers `catalogueVariantId`, `listPrice` and `specification` for a
-  known car, with or without a provider contract — never options, colours, tyres or images
+  known car (by number: the group's only, KAN-1672), with or without a provider contract — never options, colours, tyres or images
   (`test_shared_identity_lookup_response_shape.py`, `test_shared_lookup_carries_master_data.py`).
 
 ## The Kontrollschild register is the dealer group's (ADR-039 as amended)

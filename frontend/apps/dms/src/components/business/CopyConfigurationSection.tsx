@@ -45,6 +45,7 @@ const KNOWN_REASONS = new Set([
   'number_pattern_location_code_missing',
   'number_range_counter_too_short',
   'setting_value_stale',
+  'standard_text_always_on',
   'standard_text_placeholder_invalid',
   'standard_text_seed_language_missing',
   'whatsapp_approval_reset',

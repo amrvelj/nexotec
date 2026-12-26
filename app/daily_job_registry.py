@@ -278,8 +278,8 @@ def register_daily_jobs() -> None:
        on the first poll after the deploy, fills the list for the cars older
        than the consumers; after that it repairs a missed fact, so after
        reconciliation, whose report names the row first.
-    9h. ``inventory.ageing_alerts`` — KAN-926 (FR-I-14): a car in stock that
-       reached one of its Betrieb's ageing thresholds states it once
+    9h. ``inventory.ageing_alerts`` — KAN-926 (FR-I-14): a car in stock, not
+       reserved, that reached one of its Betrieb's ageing thresholds states it once
        (app.inventory.services.ageing_alert); platform's consumer tells the
        Betrieb's managers. Not a repair: after the label jobs, so the
        fact carries the car's name of tonight.
@@ -384,7 +384,7 @@ def register_daily_jobs() -> None:
     register_daily_job("planning.merged_record_bookings.repair", run_daily_merged_record_booking_repair)
     # 9g. KAN-1339: a car no fact brought to its dealer group's list «Fahrzeuge» is added.
     register_daily_job("vehicle.group_vehicles.fill", run_daily_group_vehicle_fill)
-    # 9h. KAN-926: a car in stock that reached one of its Betrieb's ageing thresholds states it once.
+    # 9h. KAN-926: an unreserved car in stock that reached one of its Betrieb's ageing thresholds states it once.
     register_daily_job("inventory.ageing_alerts", run_daily_ageing_alerts)
     register_daily_job("vehicle.plate_lookup_cache.purge", run_daily_plate_lookup_purge)
     register_daily_job("core.idempotency_records.purge", run_daily_idempotency_record_purge)

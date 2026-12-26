@@ -5,7 +5,7 @@ merge itself imports (the identity PATCH's stock-holding read) can use them.
 import uuid
 from collections.abc import Collection
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, ScalarSelect, select
 from sqlalchemy.orm import Session
 
 from app.vehicle.models.vehicle_mdm import VehicleMdm
@@ -28,6 +28,23 @@ def merged_vehicle_chain(db: Session, vehicle_id: uuid.UUID) -> tuple[uuid.UUID,
         if merged_into is None or merged_into[0] is None or merged_into[0] in chain:
             return tuple(chain)
         chain.append(merged_into[0])
+
+
+def live_record_id_of(is_the_record: ColumnElement[bool]) -> ScalarSelect[uuid.UUID]:
+    """KAN-1672 — the end of `merged_vehicle_chain` for the one record this
+    condition names, as a subquery: part of the caller's own statement, so the
+    chain's length costs no read more. Reads nothing itself."""
+
+    chain = (
+        select(VehicleMdm.id, VehicleMdm.merged_into_vehicle_id)
+        .where(is_the_record)
+        .cte("merge_chain", recursive=True)
+    )
+    # UNION, not UNION ALL: a record met twice ends the walk.
+    chain = chain.union(
+        select(VehicleMdm.id, VehicleMdm.merged_into_vehicle_id).where(VehicleMdm.id == chain.c.merged_into_vehicle_id)
+    )
+    return select(chain.c.id).where(chain.c.merged_into_vehicle_id.is_(None)).scalar_subquery()
 
 
 def records_living_on(db: Session, vehicle_id: uuid.UUID) -> tuple[uuid.UUID, ...]:

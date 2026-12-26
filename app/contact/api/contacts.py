@@ -398,6 +398,7 @@ def list_contacts(
         contact_group_not=contact_group_not,
         role=role,
         role_not=role_not,
+        town_hits_last=not sort,
     )
     projections_by_id = projections_service.compute_contact_projections_batch(db, [c.id for c in rows])
     items = [

@@ -13,7 +13,8 @@ scope, so a French contact gets the French seed before the Betrieb's German
 wording. Within one language, for each code: an active location row wins; a
 location row switched off falls back to the dealership's; a dealership row —
 active or switched off — masks the seed of the same code (switching an
-override off is how a Betrieb stops a seeded text). A text resolved by
+override off is how a Betrieb stops a seeded text; one its document always
+prints cannot be switched off, KAN-1670). A text resolved by
 *slot* is that language's default: location default, then dealership
 default, then the seed's, ties by `sort_order` then `code`. A slot with no
 default in any language of the chain resolves to nothing — the module prints
@@ -125,6 +126,18 @@ def _require_slot(target: TextTarget, slot: StandardTextSlot) -> None:
         raise _refuse(
             "standard_text_slot_unknown",
             f"{target.applies_to.value} has no {slot.value} slot for {target.category.value} texts.",
+            slot=slot.value,
+        )
+
+
+def _require_on(target: TextTarget, slot: StandardTextSlot, *, active: bool) -> None:
+    """KAN-1670 (Anto): a text for a place its document always prints is never saved switched off, at
+    either scope. It says nothing about `is_default`: an active text nobody marked default does not print. A row that is off already is saved only together with switching it on."""
+
+    if slot in target.always_on and not active:
+        raise _refuse(
+            "standard_text_always_on",
+            f"Every {target.applies_to.value} prints a {slot.value} text, so a text for it must be active.",
             slot=slot.value,
         )
 
@@ -594,6 +607,7 @@ def create_dealer_text(
 
     target = require_target(category, applies_to)
     _require_slot(target, slot)
+    _require_on(target, slot, active=data.active)
     validate_body(data.body, target)
     _validate_whatsapp_fields(category, data.template_approved, data.provider_template_id)
 
@@ -676,6 +690,7 @@ def update_dealer_text(
     check_version(row.version, if_match_version, entity_name="StandardText")
     before = _snapshot(row)
     target = require_target(row.category, row.applies_to)
+    _require_on(target, row.slot, active=changes.get("active", row.active))
     for field in ("title", "body", "is_default", "active", "sort_order", "template_approved", "provider_template_id"):
         if field in changes:
             value = changes[field]

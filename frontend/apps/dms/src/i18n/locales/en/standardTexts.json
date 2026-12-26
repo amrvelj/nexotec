@@ -100,6 +100,7 @@
     "resetToTemplate": "Reset to template",
     "deleteLanguage": "Delete this language",
     "saved": "Saved.",
+    "staysOn": "This position is on every purchase contract. Its texts cannot be switched off.",
     "adapt": "Adopt as own text",
     "close": "Close"
   },

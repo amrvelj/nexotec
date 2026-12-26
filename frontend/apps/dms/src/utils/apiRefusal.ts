@@ -343,6 +343,7 @@ const REASON_KEYS: Record<string, string> = {
       'stamp_too_recent',
       'vehicle_kind_unknown_to_provider',
       // KAN-208 — the standard-text library and the documents that print it.
+      'standard_text_always_on',
       'standard_text_category_mismatch',
       'standard_text_code_target_mismatch',
       'standard_text_code_unknown',

@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../test/renderWithProviders'
 import { installFakeBackend, status, type FakeRoute } from '../test/fakeBackend'
+import i18n from '../i18n'
+import type { StandardTextRead, StandardTextTargetRead } from '../api/types'
+import { StandardTextEditor } from '../components/standardTexts/StandardTextEditor'
+import { groupTexts } from '../components/standardTexts/standardTextModel'
 import { StandardTextsPage } from './StandardTextsPage'
 
 // jsdom has no layout, so TanStack Virtual windows the library's grid down
@@ -66,11 +70,28 @@ const REGISTRY = {
       category: 'document',
       appliesTo: 'offer',
       slots: ['header', 'intro', 'terms', 'closing', 'footer'],
+      alwaysOnSlots: [],
       placeholders: ['dealership.name', 'location.phone', 'vehicle.make_model', 'document.number', 'document.date', 'user.full_name'],
     },
-    { category: 'email', appliesTo: 'offer', slots: ['body'], placeholders: ['dealership.name', 'customer.salutation'] },
+    { category: 'document', appliesTo: 'contract', slots: ['warranty', 'title_retention'], alwaysOnSlots: ['title_retention'], placeholders: ['document.number'] },
+    { category: 'email', appliesTo: 'offer', slots: ['body'], alwaysOnSlots: [], placeholders: ['dealership.name', 'customer.salutation'] },
   ],
 }
+
+const RETENTION = row({ id: 'seed-retention-de', code: 'contract.title_retention.standard', appliesTo: 'contract', slot: 'title_retention', body: 'Bleibt Eigentum.' })
+
+/** The editor alone, on the German wording of one contract text. */
+const editorProps = (text: ReturnType<typeof row>) => ({
+  opened: true,
+  onClose: () => {},
+  dealershipId: 'dealership-1',
+  category: 'document' as const,
+  entry: groupTexts([text as unknown as StandardTextRead])[0],
+  targets: REGISTRY.targets.filter((target) => target.category === 'document') as unknown as StandardTextTargetRead[],
+  writable: true,
+  uiLanguage: 'de' as const,
+  onSaved: () => {},
+})
 
 const ALL = ['document', 'email', 'sms', 'whatsapp', 'internal_note', 'workshop']
 
@@ -114,6 +135,10 @@ function titlesShown(table: HTMLElement): string[] {
     .slice(1)
     .map((line) => within(line).getAllByRole('cell')[0].textContent ?? '')
 }
+
+afterEach(async () => {
+  await i18n.changeLanguage('de')
+})
 
 describe('StandardTextsPage (KAN-208)', () => {
   it('lists the library by category with the templates labelled for review', async () => {
@@ -287,6 +312,55 @@ describe('StandardTextsPage (KAN-208)', () => {
     await waitFor(() => expect(backend.callsTo(/\/own-de$/, 'PATCH')).toHaveLength(1))
     expect(await dialog.findByText('Gespeichert.')).toBeInTheDocument()
     expect(dialog.queryByText('Der Text ist unverändert — es gibt nichts zu speichern.')).toBeNull()
+  })
+
+  // KAN-1670 (Anto) — a text for a position every Kaufvertrag prints has no way off; one that is off already goes on again.
+  it.each([
+    ['de', 'Aktiv', 'Diese Position steht auf jedem Kaufvertrag. Texte dafür können nicht ausgeschaltet werden.'],
+    ['fr', 'Actif', 'Cette position figure sur chaque contrat de vente. Ses textes ne peuvent pas être désactivés.'],
+    ['it', 'Attivo', 'Questa posizione figura su ogni contratto di vendita. I suoi testi non possono essere disattivati.'],
+    ['en', 'Active', 'This position is on every purchase contract. Its texts cannot be switched off.'],
+  ])('locks «Aktiv» with the reason on a text every contract prints (%s)', async (language, label, reason) => {
+    installFakeBackend(routes())
+    await i18n.changeLanguage(language)
+    renderWithProviders(<StandardTextEditor {...editorProps(RETENTION)} />)
+
+    const active = await screen.findByRole('switch', { name: label })
+    expect(active).toBeChecked()
+    expect(active).toBeDisabled()
+    expect(active).toHaveAccessibleDescription(reason)
+  })
+
+  // «Aktiv» is locked on, so a contract without its text is mended at the second switch: both messages name it.
+  it.each(['de', 'fr', 'it', 'en'])('names both switches where a contract has no text to print (%s)', async (language) => {
+    await i18n.changeLanguage(language)
+    for (const key of ['apiRefusal.reasons.contract_text_missing', 'contractDetail.terms.missing']) {
+      expect(i18n.t(key)).toContain(i18n.t('standardTexts.fields.active'))
+      expect(i18n.t(key)).toContain(i18n.t('standardTexts.fields.isDefault'))
+    }
+  })
+
+  it('switches a text that is off already on again, and any other text off', async () => {
+    const off = row({ ...RETENTION, id: 'own-retention', dealershipId: 'dealership-1', source: 'dealer', active: false, version: 2 })
+    const backend = installFakeBackend(
+      routes({ extra: [{ method: 'PATCH', match: /\/own-retention$/, handler: () => ({ ...off, active: true, version: 3 }) }] }),
+    )
+    const user = userEvent.setup()
+    const { unmount } = renderWithProviders(<StandardTextEditor {...editorProps(off)} />)
+    const active = await screen.findByRole('switch', { name: 'Aktiv' })
+    expect(active).toBeEnabled()
+    expect(active).not.toHaveAccessibleDescription()
+    await user.click(active)
+    await user.click(screen.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(backend.callsTo(/\/own-retention$/, 'PATCH')).toHaveLength(1))
+    expect(backend.callsTo(/\/own-retention$/, 'PATCH')[0].body).toMatchObject({ active: true })
+    expect(active).toBeDisabled()
+    unmount()
+
+    renderWithProviders(<StandardTextEditor {...editorProps(row({ ...RETENTION, code: 'contract.warranty.own', slot: 'warranty' }))} />)
+    const other = await screen.findByRole('switch', { name: 'Aktiv' })
+    await user.click(other)
+    expect(other).not.toBeChecked()
   })
 
   it('offers writes only in the categories the user may write (FR-A-28)', async () => {
