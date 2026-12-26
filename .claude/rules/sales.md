@@ -56,7 +56,7 @@ One gross price (vehicle sales, ADR-212), the printed VAT line (ADR-098), the fi
 and the discount cap: `sales-pricing.md`. **There is no `vatTreatment`.**
 
 ## Contract rules
-The contract's own lifecycle is `sales-contracts.md`; what binds offer code too:
+The contract's own lifecycle is `sales-contracts.md` (the split is held by `tests/test_kan1282_rule_splits_load_where_they_govern.py`); what binds offer code too:
 - **A pending contract is editable, a confirmed one frozen** (ADR-083): its edits run the offer's
   own code (`PricedDeal`, `deal_editing` — the one vehicle-and-price edit), it holds the offer's
   pricing inputs and line items, and a non-pending one refuses every write. **Never give the

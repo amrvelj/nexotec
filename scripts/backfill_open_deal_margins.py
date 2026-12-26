@@ -54,7 +54,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, event, func, select
 from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit_event
@@ -128,7 +128,25 @@ def _fix_signed_in_the_switch_over(db: Session, *, signed_before: dt.datetime, r
         report.fixed.append(contract.id)
 
 
+def _refuse_commit(session: Session) -> None:
+    raise RuntimeError("dry run: a commit was attempted — refused, nothing is written")
+
+
 def backfill(db: Session, *, commit: bool, signed_before: dt.datetime | None = None) -> Report:
+    """Refreshes what it can; commits with `commit`, else rolls the same writes back, refusing any
+    commit made while it runs (`migrations-scripts.md`; KAN-1644): a production write that commits
+    on its own would otherwise write during a dry run."""
+
+    if not commit:
+        event.listen(db, "before_commit", _refuse_commit)
+    try:
+        return _backfill(db, commit=commit, signed_before=signed_before)
+    finally:
+        if not commit:
+            event.remove(db, "before_commit", _refuse_commit)
+
+
+def _backfill(db: Session, *, commit: bool, signed_before: dt.datetime | None) -> Report:
     report = Report()
     passes: tuple[tuple[str, Any, Callable[[Any], ColumnElement[bool]], Callable[[Any], bool]], ...] = (
         ("offer", SalesOffer, open_deal_clause, lambda deal: refresh_deal_margin(db, deal=deal, reason=REASON)),

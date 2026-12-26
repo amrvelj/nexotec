@@ -93,7 +93,8 @@ _FAHRZEUGART_BY_CONDITION = {
 # KAN-1310: the canonical `body_style` codes (the platform's reference list) in AutoScout24's German
 # words. A hatchback goes as «Limousine», what auto-i-dat calls one too (its codes name no hatchback; a Golf is
 # a «Limousine»).
-# A body added to that list needs its word here: an unmapped code would go out as it is.
+# A body added to that list needs its word here: an unmapped code would go out as it is. A migration that
+# seeds one without its word fails tests/integration/test_kan1626_aufbau_covers_the_seeded_body_styles.py.
 _AUFBAU_BY_BODY_STYLE = {
     "sedan": "Limousine",
     "hatchback": "Limousine",
