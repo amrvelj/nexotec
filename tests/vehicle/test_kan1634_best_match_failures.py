@@ -11,13 +11,13 @@ import pytest
 
 from app.core.errors import UnprocessableEntityError
 from app.integration.adapters.auto_i_dat_mock import MockAutoIDatAdapter
+from app.integration.errors import ProviderTransportError
 from app.integration.public import (
     ProviderConfigurationError,
     ProviderNotEntitledError,
     ProviderRequestError,
     ProviderTimeoutError,
 )
-from app.integration.errors import ProviderTransportError
 from app.integration.services.resilience import CircuitOpenError
 from app.vehicle.services import identification as svc
 from app.vehicle.services.identification_types import NewPriceSource

@@ -37,10 +37,12 @@ function session(server: Server) {
 
 /** The server answers for whoever the session is now — as the real one does. */
 function install(server: Server) {
-  const answer = async <T,>(value: () => T): Promise<T | ReturnType<typeof status>> => {
+  // The answer is the one for the session at the moment the request arrived, however late it is sent back.
+  const answer = async <T,>(value: (at: Server) => T): Promise<T | ReturnType<typeof status>> => {
+    const at = { ...server }
     if (server.hold) await server.hold
-    if (!server.user) return status(401, { error: { code: 'unauthorized', message: 'x', details: null } })
-    return value()
+    if (!at.user) return status(401, { error: { code: 'unauthorized', message: 'x', details: null } })
+    return value(at)
   }
   return installFakeBackend([
     { method: 'GET', match: /\/me\/preferences\/ui$/, handler: () => ({ payload: { schemaVersion: 1, sidebarCollapsed: false, uiLanguage: 'de', density: 'default' } }) },
@@ -68,12 +70,12 @@ function install(server: Server) {
     {
       method: 'GET',
       match: /^\/valuations$/,
-      handler: () => answer(() => ({ items: [{ id: `row-${server.user?.id}-${server.betrieb.id}`, label: `${server.betrieb.legalName} · ${server.user?.firstName}` }] })),
+      handler: () => answer((at) => ({ items: [{ id: `row-${at.user?.id}-${at.betrieb.id}`, label: `${at.betrieb.legalName} · ${at.user?.firstName}` }] })),
     },
     {
       method: 'GET',
       match: /^\/valuations\/v1$/,
-      handler: () => answer(() => ({ id: 'v1', label: `Bewertung ${server.betrieb.legalName}` })),
+      handler: () => answer((at) => ({ id: 'v1', label: `Bewertung ${at.betrieb.legalName}` })),
     },
   ])
 }
@@ -146,6 +148,26 @@ describe('the stored answers belong to the session that loaded them (KAN-1613)',
       expect(screen.queryByText(NORD_ROW)).toBeNull()
     },
   )
+
+  it('an answer for the first Betrieb still in flight at the switch never reaches the screen', async () => {
+    const user = userEvent.setup()
+    const server: Server = { betrieb: NORD, user: USER_A, hold: null }
+    install(server)
+    const queryClient = createQueryClient()
+    renderWithProviders(<Screen />, { queryClient })
+    expect(await screen.findByText(NORD_ROW)).toBeInTheDocument()
+
+    // The list asks again under Nord, and the server is slow to answer it.
+    const release = holdTheServer(server)
+    void queryClient.refetchQueries({ queryKey: ['valuations', 'list'] })
+    await user.click(screen.getByRole('button', { name: 'to Süd' }))
+    await waitFor(() => expect(screen.queryByText(NORD_ROW)).toBeNull())
+
+    act(release)
+    expect(await screen.findByText(SUED_ROW)).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(screen.queryByText(NORD_ROW)).toBeNull()
+  })
 
   it('a list opened again after the switch never shows the first Betrieb’s rows first', async () => {
     const user = userEvent.setup()
