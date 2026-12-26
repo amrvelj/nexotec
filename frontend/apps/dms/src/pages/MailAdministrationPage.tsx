@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Alert, Badge, Button, Card, Group, Select, Skeleton, Stack, Text, TextInput, Title } from '@mantine/core'
+import { Alert, Badge, Button, Card, Group, Select, Skeleton, Stack, Text, TextInput } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { KeyValueRow, slate, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { KeyValueRow, PageTitle, slate, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { BusinessMailboxRead, LinkStartRead, MailboxRead, MailProviderCode } from '../api/types'
 import { useCanWrite } from '../auth/useCanWrite'
@@ -40,7 +40,7 @@ export function MailAdministrationPage() {
   return (
     <Stack gap="lg">
       <Stack gap={2}>
-        <Title order={2}>{t('mail.title')}</Title>
+        <PageTitle>{t('mail.title')}</PageTitle>
         <Text c={slate[5]} size="sm">
           {t('mail.subtitle')}
         </Text>

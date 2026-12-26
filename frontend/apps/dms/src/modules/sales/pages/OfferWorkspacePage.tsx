@@ -1,9 +1,9 @@
 import { Fragment, useCallback, useEffect, useState, type ReactElement } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Anchor, Button, Group, Stack, Text, Title } from '@mantine/core'
+import { Alert, Anchor, Button, Group, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { ProcessParts, RowMenu, StickyActionFooter, OverlayContent, useOverlay, useSetBreadcrumb, type ProcessPart, type ProcessPartState, type ProcessWords } from '@nexotec/ui-kit'
+import { PageTitle, ProcessParts, RowMenu, StickyActionFooter, OverlayContent, useOverlay, useSetBreadcrumb, type ProcessPart, type ProcessPartState, type ProcessWords } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../api/client'
 import { OfferGenerateReviewModal } from '../components/OfferGenerateReviewModal'
 import {
@@ -309,7 +309,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
     // ADR-378: the page is a column filling the window, so the process bar sits at its bottom.
     <Stack gap="lg" style={{ minHeight: '100%' }}>
       <Group justify="space-between">
-        <Title order={2}>{t('offerWorkspace.title')}</Title>
+        <PageTitle>{t('offerWorkspace.title')}</PageTitle>
         <Group gap="sm" wrap="nowrap">
           <Text c="dimmed">{offer.offerNumber} · {t(`salesEnums.dealStatus.${offer.status}`)}</Text>
           <RowMenu

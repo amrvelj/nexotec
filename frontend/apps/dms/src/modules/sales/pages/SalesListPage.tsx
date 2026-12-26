@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Alert, Button, Group, Stack, Title } from '@mantine/core'
+import { Alert, Button, Group, Stack } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query'
 import { Copy, Handshake } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
+  PageTitle,
   Badge as KitBadge,
   type ColumnRegistryEntry,
   DataGrid,
@@ -575,7 +576,7 @@ export function SalesListPage() {
   return (
     <Stack gap="md">
       <Group justify="space-between">
-        <Title order={2}>{t('salesList.title')}</Title>
+        <PageTitle>{t('salesList.title')}</PageTitle>
         {canCreateOffer && (
           <PrimaryActionButton component={Link} to="/sales/offers/new">
             {t('salesList.newOffer')}

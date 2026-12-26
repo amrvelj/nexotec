@@ -55,6 +55,7 @@ export * from "./shell/shortcuts";
 export * from "./shell/ShortcutSheet";
 export * from "./components/PrimaryActionButton";
 export * from "./shell/EnvironmentNotice";
+export * from "./shell/PageTitle";
 export * from "./shell/PhoneShell";
 export * from "./shell/LoadingSkeleton";
 export * from "./shell/LinkTabs";

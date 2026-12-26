@@ -1,8 +1,8 @@
-import { Alert, Anchor, Paper, Skeleton, Stack, Table, Text, Title } from '@mantine/core'
+import { Alert, Anchor, Paper, Skeleton, Stack, Table, Text } from '@mantine/core'
 import { SlidersHorizontal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { slate, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { PageTitle, slate, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { useSettingAreas } from '../components/settings/useSettings'
 import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 
@@ -22,7 +22,7 @@ export function SettingsIndexPage() {
   return (
     <Stack gap="md">
       <div>
-        <Title order={2}>{t('settings.title')}</Title>
+        <PageTitle>{t('settings.title')}</PageTitle>
         <Text c="dimmed" fz="sm">
           {t('settings.subtitle')}
         </Text>

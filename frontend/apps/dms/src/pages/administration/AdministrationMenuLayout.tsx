@@ -1,7 +1,7 @@
 import { Stack, Text, Title } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { Link, Outlet, useLocation } from 'react-router-dom'
-import { LinkTabs, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { LinkTabs, PageTitle, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { ADMINISTRATION_MENUS, administrationTabPath, entitledTabs } from '../../shared/administrationMenus'
 import { useAdministeredDealership } from '../../shared/useAdministeredDealership'
 
@@ -39,7 +39,8 @@ export function AdministrationMenuLayout() {
   return (
     <Stack gap="md">
       <div>
-        <Title order={2}>{t(menu.labelKey)}</Title>
+        {/* KAN-946: a page beneath a tab has its own `h1`, the record's name. */}
+        <PageTitle order={beneathTab ? 2 : 1}>{t(menu.labelKey)}</PageTitle>
         <Text c="dimmed" fz="sm">
           {t(menu.subtitleKey)}
         </Text>
@@ -52,7 +53,7 @@ export function AdministrationMenuLayout() {
           linkComponent={Link}
         />
       ) : (
-        active && <Title order={3}>{t(active.labelKey)}</Title>
+        active && <Title order={2} size="h3">{t(active.labelKey)}</Title>
       )}
       <Outlet />
     </Stack>

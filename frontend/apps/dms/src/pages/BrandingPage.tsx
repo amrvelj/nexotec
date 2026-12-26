@@ -1,7 +1,7 @@
-import { Alert, Grid, Skeleton, Stack, Text, Title } from '@mantine/core'
+import { Alert, Grid, Skeleton, Stack, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { useSetBreadcrumb } from '@nexotec/ui-kit'
+import { PageTitle, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { BrandingRead } from '../api/types'
 import { BrandColorsSection } from '../components/branding/BrandColorsSection'
@@ -38,7 +38,7 @@ export function BrandingPage() {
   return (
     <Stack gap="md">
       <div>
-        <Title order={2}>{t('branding.title')}</Title>
+        <PageTitle>{t('branding.title')}</PageTitle>
         <Text c="dimmed" fz="sm">
           {t('branding.subtitle')}
         </Text>

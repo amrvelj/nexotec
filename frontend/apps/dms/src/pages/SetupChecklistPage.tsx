@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Alert, Button, Group, Paper, Skeleton, Stack, Table, Text, Title } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Badge, FormDialog, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { Badge, FormDialog, PageTitle, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { ActivationRead, CurrentLegalDocuments, LegalDocumentRead, SetupChecklistRead } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
@@ -50,7 +50,7 @@ export function SetupChecklistPage() {
   return (
     <Stack gap="md">
       <div>
-        <Title order={2}>{t('setup.title')}</Title>
+        <PageTitle>{t('setup.title')}</PageTitle>
         <Text c="dimmed" fz="sm">
           {t('setup.subtitle')}
         </Text>

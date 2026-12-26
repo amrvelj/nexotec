@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Alert, Anchor, Container, Group, Paper, SegmentedControl, Stack, Text, Title } from '@mantine/core'
 import { Trans, useTranslation } from 'react-i18next'
+import { PageTitle } from '@nexotec/ui-kit'
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '../../i18n'
 import { useDocumentTitle } from '../../shared/documentTitle'
 import { GOOGLE_PRIVACY_URL, GOOGLE_TERMS_URL, LEGAL_PRIVACY_PATH, LEGAL_TERMS_PATH } from '../../config/legalPages'
@@ -86,9 +87,7 @@ export function LegalDocument({ title, sections }: { title: string; sections: Le
         </Group>
         <Paper withBorder radius="md" p="xl" shadow="xs">
           <Stack gap="lg">
-            <Title order={1} fz="h2">
-              {title}
-            </Title>
+            <PageTitle>{title}</PageTitle>
             <Alert color="yellow" variant="light">
               {t('legal.draftNotice')}
             </Alert>

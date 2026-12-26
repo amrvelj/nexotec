@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Alert, Anchor, Button, Grid, Group, List, Loader, Stack, Text, Title } from '@mantine/core'
+import { Alert, Anchor, Button, Grid, Group, List, Loader, Stack, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ban, CircleAlert, KeyRound, OctagonX, ReceiptText, Undo2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge, FormDialog, StickyActionFooter, useSetBreadcrumb, type ProcessMainAction } from '@nexotec/ui-kit'
+import { Badge, FormDialog, PageTitle, StickyActionFooter, useSetBreadcrumb, type ProcessMainAction } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../api/client'
 import type { BillingFindingRead, BillingRead, ServiceOrderRead } from '../../../api/types'
 import { useCanWrite } from '../../../auth/useCanWrite'
@@ -161,7 +161,7 @@ function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onO
     <Stack gap="lg" style={{ minHeight: '100%' }}>
       <Group justify="space-between" align="flex-start" data-testid="closing-header">
         <Stack gap={4}>
-          <Title order={2}>{t('serviceOrderClosing.heading', { car })}</Title>
+          <PageTitle>{t('serviceOrderClosing.heading', { car })}</PageTitle>
           <Group gap="sm">
             <Text c="dimmed">
               {order.contact.label} · {order.orderNumber}

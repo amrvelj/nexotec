@@ -1,8 +1,8 @@
-import { Button, Stack, Text, Title } from '@mantine/core'
+import { Button, Stack, Text } from '@mantine/core'
 import { ShieldAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { slate } from '@nexotec/ui-kit'
+import { PageTitle, slate } from '@nexotec/ui-kit'
 
 /** The one page a user sees at an address he may not open (KAN-910, KAN-872): what it is, who can
  * change it, and the way to the Dashboard — never an empty screen, never a silent redirect. */
@@ -11,7 +11,7 @@ export function ScreenRefusal({ title, body, testId }: { title: string; body: st
   return (
     <Stack align="center" gap="sm" py={64} maw={520} mx="auto" ta="center" data-testid={testId}>
       <ShieldAlert size={28} color={slate[4]} aria-hidden="true" />
-      <Title order={2}>{title}</Title>
+      <PageTitle>{title}</PageTitle>
       <Text c="dimmed" size="sm">
         {body}
       </Text>

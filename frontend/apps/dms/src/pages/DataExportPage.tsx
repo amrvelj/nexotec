@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Alert, Button, Group, List, Stack, Text, Title } from '@mantine/core'
+import { Alert, Button, Group, List, Stack, Text } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FileArchive } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useSetBreadcrumb } from '@nexotec/ui-kit'
+import { PageTitle, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { ExportRead } from '../api/types'
 import { useCanWrite } from '../auth/useCanWrite'
@@ -80,7 +80,7 @@ export function DataExportPage() {
     <Stack gap="md">
       <Group justify="space-between" align="flex-start">
         <div>
-          <Title order={2}>{t('dataExport.title')}</Title>
+          <PageTitle>{t('dataExport.title')}</PageTitle>
           <Text c="dimmed" fz="sm">
             {t('dataExport.subtitle')}
           </Text>

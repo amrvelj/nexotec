@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Alert, Button, Group, Stack, Title } from '@mantine/core'
+import { Alert, Button, Group, Stack } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, ExternalLink, Printer, Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
+  PageTitle,
   type ColumnRegistryEntry,
   DataGrid,
   defaultColumnLayout,
@@ -470,7 +471,7 @@ export function ContactsListPage() {
   return (
     <Stack gap="md">
       <Group justify="space-between">
-        <Title order={2}>{t('contactsList.title')}</Title>
+        <PageTitle>{t('contactsList.title')}</PageTitle>
         <PrimaryActionButton onClick={() => setCreateOpen(true)}>{t('contactsList.newContact')}</PrimaryActionButton>
       </Group>
 

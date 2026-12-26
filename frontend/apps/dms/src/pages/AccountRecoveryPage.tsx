@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
-import { Alert, Button, Group, Select, Stack, Text, TextInput, Title } from '@mantine/core'
+import { Alert, Button, Group, Select, Stack, Text, TextInput } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { LifeBuoy, Search, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
+  PageTitle,
   Badge,
   DataGrid,
   defaultColumnLayout,
@@ -334,7 +335,7 @@ export function AccountRecoveryPage() {
 
   return (
     <Stack gap="md">
-      <Title order={2}>{t('recovery.title')}</Title>
+      <PageTitle>{t('recovery.title')}</PageTitle>
       <Text size="sm" c="dimmed">
         {t('recovery.intro')}
       </Text>

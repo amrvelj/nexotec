@@ -3,7 +3,7 @@ import { Alert, Button, Checkbox, Group, Modal, Paper, Select, SimpleGrid, Stack
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Archive, LogOut, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge, submitShortcut, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { Badge, PageTitle, submitShortcut, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api, ApiError } from '../api/client'
 import type { DealershipPage, ExportRead, OffboardingRead } from '../api/types'
 import { ExportsGrid } from '../components/dataExport/ExportsGrid'
@@ -140,7 +140,7 @@ export function PlatformOffboardingPage() {
 
   return (
     <Stack gap="md">
-      <Title order={2}>{t('offboarding.title')}</Title>
+      <PageTitle>{t('offboarding.title')}</PageTitle>
       <Text size="sm" c="dimmed">
         {t('offboarding.intro')}
       </Text>

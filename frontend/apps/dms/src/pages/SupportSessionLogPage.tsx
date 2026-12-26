@@ -1,6 +1,6 @@
-import { Stack, Text, Title } from '@mantine/core'
+import { Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { useSetBreadcrumb } from '@nexotec/ui-kit'
+import { PageTitle, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { SupportSessionLogGrid } from '../components/supportSessions/SupportSessionLogGrid'
 import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 
@@ -17,7 +17,7 @@ export function SupportSessionLogPage() {
   const { dealershipId } = useAdministeredDealership()
   return (
     <Stack gap="md">
-      <Title order={2}>{t('supportSessions.log.title')}</Title>
+      <PageTitle>{t('supportSessions.log.title')}</PageTitle>
       <Text size="sm" c="dimmed">
         {t('supportSessions.log.intro')}
       </Text>

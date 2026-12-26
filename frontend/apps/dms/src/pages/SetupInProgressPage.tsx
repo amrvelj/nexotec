@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
-import { Button, Center, Paper, Stack, Text, Title } from '@mantine/core'
+import { Button, Center, Paper, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { useSetBreadcrumb } from '@nexotec/ui-kit'
+import { PageTitle, useSetBreadcrumb } from '@nexotec/ui-kit'
 
 /**
  * KAN-214 (D-A-21) — «Betrieb wird eingerichtet»: what a user who is not a
@@ -16,7 +16,7 @@ export function SetupInProgressPage() {
     <Center mih={360}>
       <Paper withBorder radius="md" p="xl" maw={560}>
         <Stack gap="sm" align="flex-start">
-          <Title order={2}>{t('setup.inProgress.title')}</Title>
+          <PageTitle>{t('setup.inProgress.title')}</PageTitle>
           <Text>{t('setup.inProgress.body')}</Text>
           <Button component={Link} to="/account/profile" variant="light">
             {t('setup.inProgress.account')}

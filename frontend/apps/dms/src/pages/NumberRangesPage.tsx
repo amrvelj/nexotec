@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Alert, Button, Group, Paper, Skeleton, Stack, Table, Text, Title } from '@mantine/core'
+import { Alert, Button, Group, Paper, Skeleton, Stack, Table, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Badge, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { Badge, PageTitle, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { NumberRangeList, NumberRangeRead } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
@@ -80,7 +80,7 @@ export function NumberRangesPage() {
   return (
     <Stack gap="md">
       <div>
-        <Title order={2}>{t('numberRanges.title')}</Title>
+        <PageTitle>{t('numberRanges.title')}</PageTitle>
         <Text c="dimmed" fz="sm">
           {t('numberRanges.subtitle')}
         </Text>

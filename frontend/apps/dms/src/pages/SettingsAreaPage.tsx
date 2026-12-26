@@ -1,7 +1,7 @@
-import { Alert, Skeleton, Stack, Text, Title } from '@mantine/core'
+import { Alert, Skeleton, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
-import { useSetBreadcrumb } from '@nexotec/ui-kit'
+import { PageTitle, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { ApiError } from '../api/client'
 import { useCanWrite } from '../auth/useCanWrite'
 import { SettingRows } from '../components/settings/SettingRows'
@@ -28,7 +28,7 @@ export function SettingsAreaPage() {
   return (
     <Stack gap="md">
       <div>
-        <Title order={2}>{title}</Title>
+        <PageTitle>{title}</PageTitle>
         <Text c="dimmed" fz="sm">
           {t('settings.areaSubtitle')}
         </Text>

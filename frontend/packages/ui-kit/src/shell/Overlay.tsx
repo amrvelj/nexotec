@@ -51,11 +51,12 @@ const OverlayContext = createContext<OverlayContextValue | null>(null);
  * calls itself is never asked. */
 export type OverlayCloseGuard = () => boolean;
 
-interface OverlayLayerValue {
+export interface OverlayLayerValue {
   setGuard: (guard: OverlayCloseGuard | null) => void;
 }
 
-const OverlayLayerContext = createContext<OverlayLayerValue | null>(null);
+/** The layer a component renders in; null on the page itself. Not of the kit's public surface. */
+export const OverlayLayerContext = createContext<OverlayLayerValue | null>(null);
 
 /**
  * KAN-1286 — registers `guard` for the overlay layer this component renders in, asked before the

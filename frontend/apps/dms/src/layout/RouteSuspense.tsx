@@ -2,7 +2,7 @@ import { Component, Suspense, useContext, type ErrorInfo, type ReactNode } from 
 import { useLocation } from 'react-router-dom'
 import { Button, Center, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { PhoneSkeleton, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { PageTitle, PhoneSkeleton, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { PageLoading } from '../shared/PageLoading'
 import { ChunkLoadError } from './lazyPage'
 import { PendingTrailContext } from './pendingTrail'
@@ -31,7 +31,7 @@ function ChunkLoadFailed({ fill }: { fill: boolean }) {
   return (
     <Center h={fill ? '100vh' : 240} px="md">
       <Stack align="center" gap="sm" maw={420} role="alert">
-        <Text fw={600}>{t('common.chunkLoadError.title')}</Text>
+        <PageTitle>{t('common.chunkLoadError.title')}</PageTitle>
         <Text size="sm" ta="center">
           {t('common.chunkLoadError.body')}
         </Text>

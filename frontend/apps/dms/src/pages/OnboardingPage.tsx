@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, Button, Checkbox, Group, MultiSelect, Paper, Radio, Select, SimpleGrid, Stack, Table, Text, TextInput, Title } from '@mantine/core'
+import { Alert, Button, Checkbox, Group, MultiSelect, Paper, Radio, Select, SimpleGrid, Stack, Table, Text, TextInput } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { CheckCircle2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Picker, Wizard, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { PageTitle, Picker, Wizard, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { AccessRole, DealerGroupOptionList, FranchiseType, OnboardingRequest, OnboardingResult, UserRole } from '../api/types'
 import { useListOptions } from '../components/business/useListOptions'
@@ -255,7 +255,7 @@ export function OnboardingPage() {
   if (result) {
     return (
       <Stack gap="md" data-testid="onboarding-success">
-        <Title order={2}>{t('onboarding.title')}</Title>
+        <PageTitle>{t('onboarding.title')}</PageTitle>
         <Alert color="green" icon={<CheckCircle2 size={20} />} title={t('onboarding.success.title', { name: form.legalName })}>
           <Stack gap={4}>
             <Text size="sm">{t('onboarding.success.pending')}</Text>
@@ -299,7 +299,7 @@ export function OnboardingPage() {
     // ADR-378: a process page is a column filling the window, so the bar sits at its bottom.
     <Stack gap="md" style={{ minHeight: '100%' }}>
       <div>
-        <Title order={2}>{t('onboarding.title')}</Title>
+        <PageTitle>{t('onboarding.title')}</PageTitle>
         <Text c="dimmed" fz="sm">
           {t('onboarding.subtitle')}
         </Text>

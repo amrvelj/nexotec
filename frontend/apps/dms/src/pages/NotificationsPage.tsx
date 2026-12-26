@@ -1,9 +1,9 @@
-import { Alert, Badge, Button, Card, Group, Loader, SegmentedControl, Stack, Text, Title, UnstyledButton } from '@mantine/core'
+import { Alert, Badge, Button, Card, Group, Loader, SegmentedControl, Stack, Text, UnstyledButton } from '@mantine/core'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Bell } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { useSetBreadcrumb } from '@nexotec/ui-kit'
+import { PageTitle, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { NotificationPage, NotificationRead } from '../api/types'
 import { NOTIFICATIONS_KEY, UNREAD_COUNT_KEY, notificationBody, notificationTitle } from '../hooks/useNotifications'
@@ -80,7 +80,7 @@ export function NotificationInbox({ layout }: { layout: 'desk' | 'phone' }) {
   return (
     <Stack gap={phone ? 'md' : 'lg'} p={phone ? undefined : 'md'} maw={phone ? undefined : 880}>
       <Group justify={phone ? 'flex-start' : 'space-between'} align="center">
-        {!phone && <Title order={2}>{t('notifications.title')}</Title>}
+        {!phone && <PageTitle>{t('notifications.title')}</PageTitle>}
         <Button variant="default" onClick={() => markAll.mutate()} loading={markAll.isPending}>
           {t('notifications.markAllRead')}
         </Button>

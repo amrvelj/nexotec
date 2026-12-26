@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Alert, Grid, Skeleton, Stack, Text, Title } from '@mantine/core'
+import { Alert, Grid, Skeleton, Stack, Text } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { useSetBreadcrumb } from '@nexotec/ui-kit'
+import { PageTitle, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { BrandingRead, DocumentTemplateRead, DocumentTemplateUpdate, LocationList } from '../api/types'
 import { useCanWrite } from '../auth/useCanWrite'
@@ -71,7 +71,7 @@ export function LetterheadPage() {
   return (
     <Stack gap="md">
       <div>
-        <Title order={2}>{t('letterhead.title')}</Title>
+        <PageTitle>{t('letterhead.title')}</PageTitle>
         <Text c="dimmed" fz="sm">
           {t('letterhead.subtitle')}
         </Text>

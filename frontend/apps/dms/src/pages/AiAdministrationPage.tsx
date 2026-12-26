@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, Anchor, Badge, Button, Card, Group, Skeleton, Stack, Tabs, Text, Textarea, Title } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Card, Group, Skeleton, Stack, Tabs, Text, Textarea } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { ConnectionStatusBadge, KeyValueRow, slate, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { ConnectionStatusBadge, KeyValueRow, PageTitle, slate, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { AiPromptList, AiPromptRead } from '../api/types'
 import { useCanWrite } from '../auth/useCanWrite'
@@ -43,7 +43,7 @@ export function AiAdministrationPage() {
   return (
     <Stack gap="lg">
       <Stack gap={2}>
-        <Title order={2}>{t('aiPrompts.title')}</Title>
+        <PageTitle>{t('aiPrompts.title')}</PageTitle>
         <Text c={slate[5]} size="sm">
           {t('aiPrompts.subtitle')}
         </Text>

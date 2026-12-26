@@ -1,7 +1,7 @@
 import { Navigate } from 'react-router-dom'
-import { Stack, Title } from '@mantine/core'
+import { Stack } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { useSetBreadcrumb } from '@nexotec/ui-kit'
+import { PageTitle, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { useAuth } from '../auth/AuthContext'
 import { IntegrationDealerView } from './IntegrationDealerView'
 import { IntegrationPlatformView } from './IntegrationPlatformView'
@@ -31,7 +31,7 @@ export function AdministrationIntegrationsPage() {
   if (useIsPlatformAdmin()) return <Navigate to={PLATFORM_PROVIDERS_PATH} replace />
   return (
     <Stack gap="md">
-      <Title order={2}>{t('integrationsList.title')}</Title>
+      <PageTitle>{t('integrationsList.title')}</PageTitle>
       <IntegrationDealerView />
     </Stack>
   )
@@ -47,7 +47,7 @@ export function PlatformProvidersPage() {
   useSetBreadcrumb([t('shell.nav.administration'), t('shell.nav.providers')])
   return (
     <Stack gap="md">
-      <Title order={2}>{t('shell.nav.providers')}</Title>
+      <PageTitle>{t('shell.nav.providers')}</PageTitle>
       <IntegrationPlatformView />
     </Stack>
   )

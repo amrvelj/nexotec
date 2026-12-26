@@ -1,8 +1,8 @@
 import { useSearchParams } from 'react-router-dom'
-import { Badge, Group, Stack, Tabs, Text, Title } from '@mantine/core'
+import { Badge, Group, Stack, Tabs, Text } from '@mantine/core'
 import { ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { slate, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { PageTitle, slate, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { TRANSLATION_SOURCES } from '../components/translations/translationSources'
 
 /**
@@ -29,7 +29,7 @@ export function TranslationsPage() {
     <Stack gap="lg">
       <Group justify="space-between" align="flex-start">
         <Stack gap={2}>
-          <Title order={2}>{t('translations.title')}</Title>
+          <PageTitle>{t('translations.title')}</PageTitle>
           <Text c={slate[5]} size="sm">
             {t('translations.subtitle')}
           </Text>

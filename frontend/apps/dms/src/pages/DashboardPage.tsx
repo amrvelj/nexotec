@@ -1,6 +1,6 @@
 import { LayoutDashboard } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { slate, spacing, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { PageTitle, slate, spacing, useSetBreadcrumb } from '@nexotec/ui-kit'
 
 /**
  * WP-6c PR-2: the landing page's shell plumbing (the route itself,
@@ -15,22 +15,25 @@ export function DashboardPage() {
   useSetBreadcrumb([t('shell.nav.dashboard')])
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: spacing.md,
-        padding: spacing.xl,
-        minHeight: 320,
-        textAlign: 'center',
-        color: slate[5],
-      }}
-    >
-      <LayoutDashboard size={24} strokeWidth={1.5} color={slate[4]} aria-hidden="true" />
-      <div style={{ fontSize: 16, fontWeight: 600, color: slate[7] }}>{t('dashboard.placeholder.title')}</div>
-      <div style={{ fontSize: 14, maxWidth: 420 }}>{t('dashboard.placeholder.body')}</div>
-    </div>
+    <>
+      <PageTitle>{t('shell.nav.dashboard')}</PageTitle>
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: spacing.md,
+          padding: spacing.xl,
+          minHeight: 320,
+          textAlign: 'center',
+          color: slate[5],
+        }}
+      >
+        <LayoutDashboard size={24} strokeWidth={1.5} color={slate[4]} aria-hidden="true" />
+        <div style={{ fontSize: 16, fontWeight: 600, color: slate[7] }}>{t('dashboard.placeholder.title')}</div>
+        <div style={{ fontSize: 14, maxWidth: 420 }}>{t('dashboard.placeholder.body')}</div>
+      </div>
+    </>
   )
 }

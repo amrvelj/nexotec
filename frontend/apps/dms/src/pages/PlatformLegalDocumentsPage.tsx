@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Alert, Button, Group, NumberInput, Paper, Select, Skeleton, Stack, Table, Text, TextInput, Textarea, Title } from '@mantine/core'
+import { Alert, Button, Group, NumberInput, Paper, Select, Skeleton, Stack, Table, Text, TextInput, Textarea } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Badge, FormDialog, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { Badge, FormDialog, PageTitle, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { LegalDocumentList, LegalDocumentPublish, LegalDocumentRead, LegalDocumentType } from '../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../i18n'
@@ -38,7 +38,7 @@ export function PlatformLegalDocumentsPage() {
     <Stack gap="md">
       <Group justify="space-between" align="flex-start">
         <div>
-          <Title order={2}>{t('setup.platform.title')}</Title>
+          <PageTitle>{t('setup.platform.title')}</PageTitle>
           <Text c="dimmed" fz="sm">
             {t('setup.platform.subtitle')}
           </Text>

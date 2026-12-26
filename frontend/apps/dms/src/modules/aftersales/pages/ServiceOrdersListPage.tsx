@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Alert, Button, Group, Stack, Title } from '@mantine/core'
+import { Alert, Button, Group, Stack } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ShieldCheck, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
+  PageTitle,
   Badge,
   type ColumnRegistryEntry,
   DataGrid,
@@ -500,7 +501,7 @@ export function ServiceOrdersListPage() {
   if (forbidden) {
     return (
       <Stack gap="md">
-        <Title order={2}>{t('serviceOrders.title')}</Title>
+        <PageTitle>{t('serviceOrders.title')}</PageTitle>
         <Alert color="yellow" icon={<ShieldCheck size={16} />} title={t('serviceOrders.forbidden')} data-testid="service-orders-forbidden" />
       </Stack>
     )
@@ -509,7 +510,7 @@ export function ServiceOrdersListPage() {
   return (
     <Stack gap="md">
       <Group justify="space-between">
-        <Title order={2}>{t('serviceOrders.title')}</Title>
+        <PageTitle>{t('serviceOrders.title')}</PageTitle>
         {newOrderButton}
       </Group>
 

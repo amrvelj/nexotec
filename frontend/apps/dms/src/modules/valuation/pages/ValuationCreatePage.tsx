@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Stack } from '@mantine/core'
+import { Alert, Stack, VisuallyHidden } from '@mantine/core'
 import { useSetBreadcrumb } from '@nexotec/ui-kit'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../../api/client'
@@ -81,6 +81,8 @@ export function ValuationCreatePage() {
       // ADR-378: the configurator's process bar sits at the window's bottom, so the page is a column
       // filling it (KAN-1208).
       <Stack gap="xs" style={{ minHeight: '100%' }}>
+        {/* KAN-946: the page's name; what is seen at its place is the configurator's own step. */}
+        <VisuallyHidden component="h1">{t('valuationCreate.title')}</VisuallyHidden>
         {vehicleId && vehicleQuery.isError && (
           <Alert color="yellow" role="alert">
             {apiRefusalText(t, vehicleQuery.error, 'valuationCreate.vehicleNotLoaded')}

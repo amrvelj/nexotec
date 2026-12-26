@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
-import { Alert, Badge, Button, Card, Group, Select, Stack, Text, TextInput, Title, Tooltip } from '@mantine/core'
+import { Alert, Badge, Button, Card, Group, Select, Stack, Text, TextInput, Tooltip } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Languages, Pencil, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
+  PageTitle,
   DataGrid,
   FilterEditor,
   type FilterPredicate,
@@ -363,7 +364,7 @@ export function ReferenceDataPage() {
     <Stack gap="lg">
       <Group justify="space-between" align="flex-start">
         <Stack gap={2}>
-          <Title order={2}>{t('referenceData.title')}</Title>
+          <PageTitle>{t('referenceData.title')}</PageTitle>
           <Text c="dimmed" size="sm">
             {t('referenceData.subtitle')}
           </Text>
