@@ -49,6 +49,10 @@ const deal = (overrides: Record<string, unknown>) => ({
 
 const page = (items: unknown[]) => ({ items, nextCursor: null, total: items.length, totalIsEstimate: false })
 
+/** The grid's headings, left to right, without the sort's rank. */
+const headings = async () =>
+  (await screen.findAllByRole('columnheader')).map((h) => (h.textContent ?? '').replace(/\d+$/, '')).filter(Boolean)
+
 describe('SalesListPage — the view «Übergaben» (KAN-1375)', () => {
   // Check 7 of the delivery review: the agreed day reads the same in a browser west of UTC.
   let tz: string | undefined
@@ -129,5 +133,35 @@ describe('SalesListPage — the view «Übergaben» (KAN-1375)', () => {
     const row = async (number: string) => within((await grid.findByText(number)).closest('[role="row"]') as HTMLElement)
     expect((await row('C-000001')).getByText('Papiere offen')).toBeInTheDocument()
     expect((await row('C-000002')).queryByText('Papiere offen')).toBeNull()
+  })
+
+  it('opens with the day, the time, the marks and the customer, in that order', async () => {
+    installFakeBackend([{ match: /^\/sales\/deals$/, handler: () => page([deal({})]) }])
+    renderWithProviders(<SalesListPage />, { route: '/sales?view=handovers' })
+    await waitFor(async () =>
+      expect(await headings()).toEqual([
+        'Nummer', 'Übergabe am', 'Übergabezeit', 'Anzahlung überfällig', 'Papiere offen', 'Kontakt', 'Fahrzeug', 'Übergabe voraussichtlich',
+        'Art', 'Verkaufspreis', 'Verantwortlich', 'Status', 'Fahrzeug geändert', 'Marge', 'Geändert',
+      ]),
+    )
+  })
+
+  it('a layout the user saved keeps its order, its hidden columns and its widths', async () => {
+    // As «Ansicht» stored it when the view still opened with the car before the handover's columns.
+    const columnLayout = {
+      order: ['number', 'entityType', 'contactLabel', 'vehicleLabel', 'deliveryDate', 'deliveryTime', 'deliveryTentative', 'depositOverdue', 'papersOpen', 'grossPrice'],
+      hidden: ['vehicleLabel', 'depositOverdue', 'stockItemLabel', 'ownerLabel', 'status', 'vehicleChanged', 'margin', 'updatedAt', 'offerNumber', 'contractNumber', 'contractSignedAt', 'documentsCount', 'depositAmount', 'depositDueDate', 'createdAt'],
+      widths: { contactLabel: 310 },
+      pinnedLeft: [],
+    }
+    installFakeBackend([
+      { match: /^\/sales\/deals$/, handler: () => page([deal({})]) },
+      { match: /\/me\/preferences\/grid:sales\.deals\.handovers$/, handler: () => ({ payload: { schemaVersion: 1, sort: [], columnLayout } }) },
+    ])
+    renderWithProviders(<SalesListPage />, { route: '/sales?view=handovers' })
+    await waitFor(async () =>
+      expect(await headings()).toEqual(['Nummer', 'Art', 'Kontakt', 'Übergabe am', 'Übergabezeit', 'Übergabe voraussichtlich', 'Papiere offen', 'Verkaufspreis']),
+    )
+    expect(screen.getByRole('columnheader', { name: /Kontakt/ }).style.flex).toBe('1 1 310px')
   })
 })
