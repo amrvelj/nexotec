@@ -27,6 +27,8 @@ that clear the mark can import it without a cycle.
 """
 
 import uuid
+from collections import defaultdict
+from collections.abc import Collection
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -43,30 +45,47 @@ WEBSITE_CHANNEL = "website"
 
 
 def listed_channels(db: Session, item: StockItem) -> list[str]:
-    """The channels the car is on now: each marketplace it is published on or
-    whose last delivered feed still holds it (by value, sorted), then
-    «website» when the Betrieb's website lists it (stated, never transmitted:
-    `is_listed` is what the public projection shows)."""
+    """The channels the car is on now (`listed_channels_of`)."""
 
-    channels = sorted(
-        channel.value
-        for channel in db.scalars(
-            select(StockItemPublishing.channel).where(
-                StockItemPublishing.tenant_id == item.tenant_id,
-                StockItemPublishing.stock_item_id == item.id,
-                or_(StockItemPublishing.state == PublishingState.PUBLISHED, StockItemPublishing.at_marketplace),
-            )
+    return listed_channels_of(db, tenant_id=item.tenant_id, stock_item_ids=[item.id]).get(item.id, [])
+
+
+def listed_channels_of(
+    db: Session, *, tenant_id: uuid.UUID, stock_item_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, list[str]]:
+    """The channels each listed car of the Betrieb is on now: each marketplace
+    it is published on or whose last delivered feed still holds it (by value,
+    sorted), then «website» when the Betrieb's website lists it (stated, never
+    transmitted: `is_listed` is what the public projection shows). A car on
+    none is absent. Two queries for a page of cars."""
+
+    if not stock_item_ids:
+        return {}
+    on: dict[uuid.UUID, list[str]] = defaultdict(list)
+    published = db.execute(
+        select(StockItemPublishing.stock_item_id, StockItemPublishing.channel).where(
+            StockItemPublishing.tenant_id == tenant_id,
+            StockItemPublishing.stock_item_id.in_(stock_item_ids),
+            or_(StockItemPublishing.state == PublishingState.PUBLISHED, StockItemPublishing.at_marketplace),
+        )
+    ).all()
+    for stock_item_id, channel in sorted(published, key=lambda row: row.channel.value):
+        on[stock_item_id].append(channel.value)
+    on_website = db.scalars(
+        select(StockItemWebsiteListing.stock_item_id).where(
+            StockItemWebsiteListing.tenant_id == tenant_id,
+            StockItemWebsiteListing.stock_item_id.in_(stock_item_ids),
+            StockItemWebsiteListing.is_listed.is_(True),
         )
     )
-    on_website = db.scalar(
-        select(StockItemWebsiteListing.is_listed).where(
-            StockItemWebsiteListing.tenant_id == item.tenant_id, StockItemWebsiteListing.stock_item_id == item.id
-        )
-    )
-    return [*channels, WEBSITE_CHANNEL] if on_website else channels
+    for stock_item_id in on_website:
+        on[stock_item_id].append(WEBSITE_CHANNEL)
+    return dict(on)
 
 
-def _actor_label(db: Session, actor_id: uuid.UUID | None) -> str | None:
+def actor_label(db: Session, actor_id: uuid.UUID | None) -> str | None:
+    """Who acts, by the name as it stands now; none for the system."""
+
     if actor_id is None:
         return None
     found = get_user_display_labels(db, [actor_id]).get(actor_id)
@@ -86,7 +105,7 @@ def mark_not_for_listing(db: Session, *, item: StockItem, actor_id: uuid.UUID | 
         )
     item.not_for_listing_at = utcnow()
     item.not_for_listing_by = actor_id
-    item.not_for_listing_by_label = _actor_label(db, actor_id)
+    item.not_for_listing_by_label = actor_label(db, actor_id)
     item.updated_by = actor_id
     item.version += 1
     db.flush()

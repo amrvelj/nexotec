@@ -39,7 +39,9 @@ def record_cost(
     principal: Principal = Depends(require_write("stock_acquisition")),
     db: Session = Depends(get_db),
 ):
-    item = stock_item_service.get_stock_item_or_404(db, principal.tenant_id, stock_item_id)
+    # KAN-926: under the car's row lock, so a cost is booked before the car is deleted (which is then
+    # refused: it has a Wagenbuch line) or finds it gone, never beside it.
+    item = stock_item_service.get_stock_item_for_update_or_404(db, principal.tenant_id, stock_item_id)
     entry = ledger_service.record_cost(
         db,
         item=item,

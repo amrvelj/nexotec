@@ -36,5 +36,13 @@
   "condition_change_needs_reason": "The condition is changed through «Change condition», with a reason.",
   "price_not_positive": "The price must be above CHF 0.",
   "amount_negative": "The amount must not be below CHF 0.",
-  "last_mfk_date_in_future": "The last MFK cannot be in the future."
+  "last_mfk_date_in_future": "The last MFK cannot be in the future.",
+  "stock_item_delete_left_stock": "The vehicle has left stock. It cannot be deleted.",
+  "stock_item_delete_bought": "The purchase of this vehicle is or was recorded. It cannot be deleted.",
+  "stock_item_delete_reserved": "The vehicle is reserved. It can only be deleted once it is no longer reserved.",
+  "stock_item_delete_contract_live": "The vehicle belongs to a live contract. It can only be deleted once the contract is cancelled.",
+  "stock_item_delete_listed": "The vehicle is still listed. It can only be deleted once the listing is withdrawn and no longer shows.",
+  "stock_item_delete_ledger": "Amounts are booked in this vehicle's ledger. It cannot be deleted.",
+  "stock_item_delete_purchase_draft": "There is a purchase draft for this vehicle. Discard it first.",
+  "vehicle_removed_from_stock": "The vehicle was deleted from stock. Choose another vehicle."
 }

@@ -29,6 +29,7 @@ from app.core.schemas import CamelModel
 from app.core.validators import DecimalStr, NormalisedVin, NormalisedVinOrChassisNumber
 from app.inventory.models.stock_item import (
     AgeingBucket,
+    DeleteBlocker,
     EarlierOdometerSource,
     LifecycleStatus,
     ReservationState,
@@ -441,6 +442,14 @@ class StockItemRead(CamelModel):
         description=(
             "KAN-1265 PR 13a (rulings oo, rr): the purchase begun on this car and left for later, while it is "
             "not booked; null when there is none. Not on the group read."
+        ),
+    )
+    delete_blocked_by: list[DeleteBlocker] = Field(
+        default_factory=list,
+        description=(
+            "KAN-926 (FR-I-04): why `DELETE …/stock-items/{id}` would refuse this car (409, the same codes, the "
+            "first one as `details.reason`); empty for a car that can be deleted. Facts only, no figure. Computed "
+            "on read from the rule the DELETE uses; not on the group read."
         ),
     )
     odometer_below_earlier: OdometerBelowEarlierRead | None = Field(

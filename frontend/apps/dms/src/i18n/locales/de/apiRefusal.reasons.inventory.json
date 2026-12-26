@@ -36,5 +36,13 @@
   "condition_change_needs_reason": "Der Zustand wird über «Zustand ändern» mit einer Begründung geändert.",
   "price_not_positive": "Der Preis muss über CHF 0 liegen.",
   "amount_negative": "Der Betrag darf nicht unter CHF 0 liegen.",
-  "last_mfk_date_in_future": "Die letzte MFK kann nicht in der Zukunft liegen."
+  "last_mfk_date_in_future": "Die letzte MFK kann nicht in der Zukunft liegen.",
+  "stock_item_delete_left_stock": "Das Fahrzeug hat den Bestand verlassen. Es kann nicht gelöscht werden.",
+  "stock_item_delete_bought": "Der Einkauf dieses Fahrzeugs ist oder war erfasst. Es kann nicht gelöscht werden.",
+  "stock_item_delete_reserved": "Das Fahrzeug ist reserviert. Es kann erst gelöscht werden, wenn es nicht mehr reserviert ist.",
+  "stock_item_delete_contract_live": "Das Fahrzeug gehört zu einem laufenden Vertrag. Es kann erst gelöscht werden, wenn der Vertrag storniert ist.",
+  "stock_item_delete_listed": "Das Fahrzeug ist noch inseriert. Es kann erst gelöscht werden, wenn das Inserat zurückgezogen ist und nicht mehr erscheint.",
+  "stock_item_delete_ledger": "Im Wagenbuch dieses Fahrzeugs sind Beträge gebucht. Es kann nicht gelöscht werden.",
+  "stock_item_delete_purchase_draft": "Für dieses Fahrzeug gibt es einen Einkaufsentwurf. Verwerfen Sie ihn zuerst.",
+  "vehicle_removed_from_stock": "Das Fahrzeug wurde im Lager gelöscht. Wählen Sie ein anderes Fahrzeug."
 }

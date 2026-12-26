@@ -85,6 +85,7 @@ _PURCHASE = {
 }
 _CASES: dict[tuple[str, str], Callable[[dict], dict | None]] = {
     ("PATCH", "/v1/inventory/stock-items/{stock_item_id}"): lambda ids: {"odometerKm": 12},
+    ("DELETE", "/v1/inventory/stock-items/{stock_item_id}"): lambda ids: None,
     ("POST", "/v1/inventory/stock-items/{stock_item_id}/configuration"): lambda ids: {
         "configurationId": ids["sister_configuration"]
     },
