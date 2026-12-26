@@ -601,11 +601,14 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
           onAdd={() => setLinkVehicleOpen(true)}
           canEndEntry={canEndVehicleEntry}
           onEndEntry={endVehicleEntry}
+          onRefresh={() => void vehiclesQuery.refetch()}
+          refreshing={vehiclesQuery.isRefetching}
         />
       )}
       {activeTab === 'offersContracts' && (
         <OffersContractsTab
           viewsAndFilters
+          refreshing={offersQuery.isRefetching || contractsQuery.isRefetching}
           offers={offersQuery.data?.items ?? []}
           contracts={contractsQuery.data?.items ?? []}
           loading={offersQuery.isLoading || contractsQuery.isLoading}
@@ -663,6 +666,8 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
           idLabels={historyIdLabels}
           countryLabels={historyCountryLabels}
           contactGroupLabel={contactGroups.label}
+          onRefresh={() => void historyQuery.refetch()}
+          refreshing={historyQuery.isRefetching}
         />
       )}
       {activeTab === 'external-ids' && (
@@ -675,6 +680,8 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
           onUpdate={updateExternalId}
           onDelete={deleteExternalId}
           locale={locale}
+          onRefresh={() => void externalIdsQuery.refetch()}
+          refreshing={externalIdsQuery.isRefetching}
         />
       )}
 
