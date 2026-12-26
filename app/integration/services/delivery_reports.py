@@ -31,7 +31,9 @@ on WhatsApp only, «Gelesen» (Anto, 2026-12-11, Q1 option 2).
 **What a report may change** (`next_status`): a status only moves forward —
 sent → delivered → read; «read» only on WhatsApp; undelivered (Twilio's
 `undelivered` and `failed`, Meta's `failed`) only from sent, so a failure
-reported after delivery is ignored. A repeated or late report changes
+reported after delivery is ignored. An SMS whose send got no answer
+(`unknown`, KAN-1547) kept its callback token: any report settles it, «sent»
+included (ADR-458). A repeated or late report changes
 nothing. A failed send (no provider id) is never touched. The provider's
 own status word is kept in `provider_status`, its error **code** only on
 the call-log row: never its text, never the recipient's number.
@@ -101,18 +103,23 @@ _VERIFY_TOKEN = re.compile(r"[A-Za-z0-9_-]{16,64}")
 _CHALLENGE = re.compile(r"[A-Za-z0-9_-]{1,128}")
 _WORD = re.compile(r"[a-z_]{1,32}")
 
-# The forward order; `undelivered` is final and only follows `sent`.
-_RANK = {DeliveryStatus.SENT: 0, DeliveryStatus.DELIVERED: 1, DeliveryStatus.READ: 2}
+# The forward order; `undelivered` is final and only follows `sent` or
+# `unknown`. `unknown` (the send got no answer, KAN-1547) stands below `sent`:
+# a report that the provider has the message settles it (ADR-458).
+_RANK = {DeliveryStatus.UNKNOWN: -1, DeliveryStatus.SENT: 0, DeliveryStatus.DELIVERED: 1, DeliveryStatus.READ: 2}
 _FINAL_FOR_SMS = frozenset({DeliveryStatus.DELIVERED, DeliveryStatus.UNDELIVERED})
 
 # What each provider's status word means here; every other word (queued,
-# sending, sent, accepted …) moves nothing.
+# sending, accepted …) moves nothing. «sent» moves only an `unknown` delivery
+# (the provider has it); on a sent one it changes nothing.
 _TWILIO_STATUSES = {
+    "sent": DeliveryStatus.SENT,
     "delivered": DeliveryStatus.DELIVERED,
     "undelivered": DeliveryStatus.UNDELIVERED,
     "failed": DeliveryStatus.UNDELIVERED,
 }
 _META_STATUSES = {
+    "sent": DeliveryStatus.SENT,
     "delivered": DeliveryStatus.DELIVERED,
     "read": DeliveryStatus.READ,
     "failed": DeliveryStatus.UNDELIVERED,
@@ -159,7 +166,7 @@ def next_status(current: DeliveryStatus, reported: DeliveryStatus, channel: Deli
     if current not in _RANK:  # failed, undelivered: final
         return None
     if reported == DeliveryStatus.UNDELIVERED:
-        return reported if current == DeliveryStatus.SENT else None
+        return reported if current in (DeliveryStatus.SENT, DeliveryStatus.UNKNOWN) else None
     if reported not in _RANK:
         return None
     return reported if _RANK[reported] > _RANK[current] else None

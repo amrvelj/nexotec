@@ -36,6 +36,8 @@ describe('SalesDocumentsSection — the delivery chip follows the reports (KAN-2
     ['whatsapp', 'read', 'read'],
     ['whatsapp', 'undelivered', 'failed'],
     ['whatsapp', 'sent', 'accepted'],
+    ['sms', 'unknown', ''],
+    ['email', 'unknown', ''],
   ])('%s %s', async (channel, status, providerStatus) => {
     install(delivery(channel, status, providerStatus))
     renderWithProviders(<SalesDocumentsSection ownerType="offer" ownerId="o1" />)
@@ -55,6 +57,22 @@ describe('SalesDocumentsSection — the delivery chip follows the reports (KAN-2
     for (const [language, labels] of Object.entries(expected)) {
       await i18n.changeLanguage(language)
       expect(['delivered', 'undelivered', 'read'].map((s) => i18n.t(`salesDocuments.send.status.${s}`))).toEqual(labels)
+    }
+    await i18n.changeLanguage('de')
+  })
+
+  // KAN-1547 (ADR-458): a send the provider did not answer.
+  it('has «Ausgang unbekannt» and its sentence in all four languages', async () => {
+    const expected: Record<string, string> = {
+      de: 'Ausgang unbekannt',
+      fr: 'Résultat inconnu',
+      it: 'Esito sconosciuto',
+      en: 'Outcome unknown',
+    }
+    for (const [language, label] of Object.entries(expected)) {
+      await i18n.changeLanguage(language)
+      expect(i18n.t('salesDocuments.send.status.unknown')).toBe(label)
+      expect(i18n.t('salesDocuments.send.unknownResult')).not.toMatch(/MISSING|salesDocuments/)
     }
     await i18n.changeLanguage('de')
   })

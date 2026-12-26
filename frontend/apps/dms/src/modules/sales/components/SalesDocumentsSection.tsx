@@ -52,10 +52,13 @@ export interface SalesDocumentsSectionProps {
 /**
  * KAN-217 PR-8: the delivery chip follows the providers' reports — «Gesendet»
  * until one arrives, then «Zugestellt», on WhatsApp «Gelesen» (Anto,
- * 2026-12-11, Q1 option 2), or «Nicht zugestellt».
+ * 2026-12-11, Q1 option 2), or «Nicht zugestellt». KAN-1547: «Ausgang
+ * unbekannt» when the provider did not answer the send — the message may have
+ * gone, and nothing sends it again by itself (ADR-458).
  */
 const DELIVERY_TONES: Record<string, BadgeTone> = {
   sent: 'informational',
+  unknown: 'warning',
   delivered: 'success',
   read: 'success',
   undelivered: 'destructive',
@@ -250,7 +253,10 @@ export function SalesDocumentsSection({
             setSendNotice(
               delivery.status === 'sent'
                 ? { tone: 'success', text: t('salesDocuments.send.success', { channel: t(`salesDocuments.send.channel.${delivery.channel}`) }) }
-                : { tone: 'failed', text: t('salesDocuments.send.failedResult') },
+                : {
+                    tone: 'failed',
+                    text: t(delivery.status === 'unknown' ? 'salesDocuments.send.unknownResult' : 'salesDocuments.send.failedResult'),
+                  },
             )
             void queryClient.invalidateQueries({ queryKey: ['sales-documents', ownerType, ownerId] })
           }}

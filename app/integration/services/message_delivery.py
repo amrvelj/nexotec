@@ -14,7 +14,10 @@ function:
 2. **refuses a channel the type is not sent on** (422 `channel_not_offered`);
 3. **e-mail** — sends from the resolved mailbox (`mail_sending`, KAN-215: the
    author's own, else the Betrieb's shared one, else a 409 naming both
-   screens), the PDF attached;
+   screens), the PDF attached. A message **without a document** (a reminder,
+   KAN-1547) or **without a user as author** («automatisch», `author_user_id`
+   None) leaves from the Betrieb's shared mailbox only (build slice 11 3.8,
+   ADR-422, ADR-458; none → 409 `no_business_mailbox_connected`);
 4. **SMS** — the Betrieb's Twilio connection (none → 409
    `messaging_not_connected`, before anything is written), the text with the
    secure link on its own line (the caller appends it);
@@ -25,8 +28,11 @@ function:
    never sent;
 6. writes **exactly one `integration_message_delivery` row** per send on a
    session of its own (ADR-047) — success or failure; a provider failure is a
-   `failed` row with a closed code, never the caller's 500. The caller's
-   session is neither written nor committed.
+   `failed` row with a closed code, never the caller's 500. A send whose
+   request left without an answer is `unknown` (`provider_no_answer`): the
+   message may have gone, so nothing here or above sends it again by itself
+   (ADR-458); an SMS keeps its callback token, so Twilio's later report can
+   still settle it. The caller's session is neither written nor committed.
 
 Delivery reports (the providers' status callbacks, KAN-217 PR-8) move the
 row forward later (`services/delivery_reports.py`): an SMS names its own
@@ -55,7 +61,7 @@ from app.integration.adapters.messaging_base import (
 )
 from app.integration.models.mail import DeliveryChannel, DeliveryStatus, MessageDelivery
 from app.integration.services import delivery_reports, messaging
-from app.integration.services.mail_sending import DeliveryRecord, failure_code_of, send_contact_mail
+from app.integration.services.mail_sending import DeliveryRecord, failure_code_of, send_contact_mail, status_of
 from app.platform.public import MessageChannel, get_message_type
 
 logger = logging.getLogger(__name__)
@@ -201,7 +207,7 @@ def deliver_message(
     db: Session,
     *,
     tenant_id: uuid.UUID,
-    author_user_id: uuid.UUID,
+    author_user_id: uuid.UUID | None,
     message_type: str,
     document_id: uuid.UUID | None,
     recipient: ConsentVerdict,
@@ -214,9 +220,11 @@ def deliver_message(
 ) -> DeliveryRecord:
     """One message to one contact (the module docstring). `text` is what the
     delivery record keeps; `link_url` (SMS, WhatsApp) is added to the message
-    only — the raw token is never stored (ADR-193). Raises its refusals
-    before anything is written; afterwards it answers, never raises: the
-    delivery row says what happened."""
+    only — the raw token is never stored (ADR-193). `author_user_id` None is
+    «automatisch»; with it, or with no `document_id`, an e-mail leaves from the
+    Betrieb's shared mailbox only. Raises its refusals before anything is
+    written; afterwards it answers, never raises: the delivery row says what
+    happened."""
 
     channel = check_deliverable(
         db,
@@ -242,6 +250,7 @@ def deliver_message(
             attachments=attachments,
             contact_id=recipient.contact_id,
             contact_label=recipient.display_name[:LABEL_MAX],
+            business_mailbox_only=document_id is None,
         )
 
     messaging_channel = MessagingChannel(channel.value)
@@ -270,7 +279,7 @@ def _send_on_own_session(
     db: Session,
     *,
     tenant_id: uuid.UUID,
-    author_user_id: uuid.UUID,
+    author_user_id: uuid.UUID | None,
     message_type: str,
     document_id: uuid.UUID | None,
     document_link_id: uuid.UUID | None,
@@ -305,6 +314,7 @@ def _send_on_own_session(
                 extra={"connectionId": str(connection_id)},
             )
         own.rollback()  # whatever the gateway left open
+        status = status_of(failure)
         now = utcnow()
         delivery = MessageDelivery(
             tenant_id=tenant_id,
@@ -319,13 +329,17 @@ def _send_on_own_session(
             contact_label=recipient.display_name[:LABEL_MAX],
             contact_label_refreshed_at=now,
             author_user_id=author_user_id,
-            status=DeliveryStatus.FAILED if failure is not None else DeliveryStatus.SENT,
+            status=status,
             failure_code=failure_code_of(failure) if failure is not None else None,
             provider_message_id=provider_message_id,
             provider_status=(provider_status or None) and provider_status[:32],
             sent_at=now,
-            # Only a message the provider accepted gets reports.
-            callback_token_hash=callback.token_hash if callback is not None and failure is None else None,
+            # Only a message the provider accepted, or may have (unknown), gets reports.
+            callback_token_hash=(
+                callback.token_hash
+                if callback is not None and status in (DeliveryStatus.SENT, DeliveryStatus.UNKNOWN)
+                else None
+            ),
             created_by=author_user_id,
             updated_by=author_user_id,
         )

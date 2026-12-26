@@ -111,6 +111,8 @@ class FakeMailProviders:
         self.revoked: list[str] = []
         self.requests: list[httpx.Request] = []
         self.fail_sends_with: int | None = None
+        # KAN-1547: a transport exception the send request raises (a timeout).
+        self.raise_on_send: Exception | None = None
         self.refuse_refresh = False
 
     # -- the test's side ---------------------------------------------------------
@@ -178,6 +180,8 @@ class FakeMailProviders:
     # -- the transport -----------------------------------------------------------
 
     def _send_result(self, request: httpx.Request, body: dict[str, Any], *, status: int, answer) -> httpx.Response:
+        if self.raise_on_send is not None:
+            raise self.raise_on_send
         if self.fail_sends_with is not None:
             return httpx.Response(self.fail_sends_with, json={"error": {"code": "invented"}})
         self.sent.append(SentRecord(str(request.url), body, request.headers.get("authorization", "")))

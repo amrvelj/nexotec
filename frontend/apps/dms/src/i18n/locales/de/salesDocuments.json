@@ -56,11 +56,13 @@
       "failed": "Nicht zugestellt",
       "delivered": "Zugestellt",
       "undelivered": "Nicht zugestellt",
-      "read": "Gelesen"
+      "read": "Gelesen",
+      "unknown": "Ausgang unbekannt"
     },
     "chip": "{{status}} · {{channel}} · {{date}}",
     "success": "Das Dokument wurde per {{channel}} gesendet.",
     "failedResult": "Der Anbieter hat die Nachricht nicht angenommen. Sie wurde nicht zugestellt.",
+    "unknownResult": "Der Anbieter hat nicht geantwortet. Ob die Nachricht angekommen ist, ist unbekannt; sie wird nicht von selbst noch einmal gesendet.",
     "errors": {
       "generic": "Das Dokument konnte nicht gesendet werden.",
       "loadOptions": "Die Versandoptionen konnten nicht geladen werden."
