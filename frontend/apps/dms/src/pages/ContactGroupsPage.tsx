@@ -25,11 +25,13 @@ export function ContactGroupsPage() {
   const { query, items, label } = useContactGroups(dealershipId)
   const canWrite = useCanWrite('dealership_settings')
   const queryClient = useQueryClient()
-  const [pending, setPending] = useState<string | null>(null)
+  // The groups whose save is out. Their switches are not disabled: a browser would take the focus off them.
+  const [saving, setSaving] = useState<readonly string[]>([])
   const [error, setError] = useState<string | null>(null)
 
   const toggle = async (group: ContactGroupRead, enabled: boolean) => {
-    setPending(group.valueCode)
+    if (saving.includes(group.valueCode)) return
+    setSaving((codes) => [...codes, group.valueCode])
     setError(null)
     try {
       const updated = await api.put<ContactGroupRead>(
@@ -42,7 +44,7 @@ export function ContactGroupsPage() {
     } catch (err) {
       setError(apiRefusalText(t, err, 'contactGroups.saveError'))
     } finally {
-      setPending(null)
+      setSaving((codes) => codes.filter((code) => code !== group.valueCode))
     }
   }
 
@@ -100,7 +102,8 @@ export function ContactGroupsPage() {
                   <Table.Td>
                     <Switch
                       checked={group.enabled}
-                      disabled={!canWrite || pending !== null || (!group.active && !group.enabled)}
+                      disabled={!canWrite || (!group.active && !group.enabled)}
+                      aria-busy={saving.includes(group.valueCode) || undefined}
                       onChange={(event) => void toggle(group, event.currentTarget.checked)}
                       aria-label={t('contactGroups.switchLabel', { group: label(group.valueCode) })}
                     />

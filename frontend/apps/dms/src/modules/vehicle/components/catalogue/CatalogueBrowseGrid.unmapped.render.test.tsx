@@ -81,6 +81,11 @@ describe('CatalogueBrowseGrid — a code Nexotec has not mapped (KAN-1604)', () 
     expect(within(body).queryByRole('img')).not.toBeInTheDocument()
     expect(await cellUnder('catalogueBrowse.columns.transmission')).toHaveTextContent(/^—$/)
 
+    // Its column starts wide enough for the whole text; the browser's proof is `catalogueBrowseNewGrid.layout.ts`.
+    const floorOf = (cell: HTMLElement) => Number(/(\d+)px\)/.exec(cell.style.minWidth)?.[1])
+    expect(floorOf(body)).toBe(120)
+    expect(floorOf(fuel)).toBeGreaterThan(8 * text.length)
+
     const icon = within(fuel).getByRole('img', { name: i18n.t('common.fieldHintIcon') })
     await user.hover(icon)
     expect(await screen.findByRole('tooltip')).toHaveTextContent(hint)

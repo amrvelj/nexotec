@@ -165,6 +165,35 @@ describe('ReadAccessPage (KAN-872)', () => {
     expect(screen.queryByRole('button', { name: /Auf Standard zurücksetzen/ })).not.toBeInTheDocument()
   })
 
+  it('«Auf Standard» by keyboard leaves the focus on the field of the cell, also when it is refused', async () => {
+    let refuse = true
+    open({
+      changed: [cell('parts', 'workshop', { isDefault: false, isPartial: false })],
+      routes: [
+        {
+          method: 'DELETE',
+          match: /\/read-access\/parts\/workshop$/,
+          handler: () => (refuse ? status(500, { error: { code: 'internal_error', message: 'x' } }) : cell('parts', 'workshop')),
+        },
+      ],
+    })
+    await table()
+    const reset = () => screen.getByRole('button', { name: 'Auf Standard zurücksetzen: Teile, Werkstatt' })
+    reset().focus()
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByText(t('readAccess.saveError'))).toBeInTheDocument()
+    expect(field('Teile', 'Werkstatt')).toHaveFocus()
+
+    refuse = false
+    await userEvent.tab()
+    expect(reset()).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(field('Teile', 'Werkstatt')).toHaveValue('Standard: teilweise'))
+    expect(field('Teile', 'Werkstatt')).toHaveFocus()
+    // The focus alone opens no list.
+    expect(screen.queryByRole('option')).not.toBeInTheDocument()
+  })
+
   it.each([
     ['darf nicht lesen', { mayRead: false, withPrices: false }],
     ['darf lesen, ohne Preise', { mayRead: true, withPrices: false }],

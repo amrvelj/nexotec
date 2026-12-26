@@ -107,3 +107,35 @@ for (const language of ['de', 'fr', 'it', 'en'] as const) {
     expect(fits.width, `«${fits.text}»`).toBeLessThanOrEqual(fits.room)
   })
 }
+
+// KAN-1604: the number is the point of «Unbekannt (Code 11)»; the cell showed «Unbekannt …» at 1440 px in every language.
+for (const language of ['de', 'fr', 'it', 'en'] as const) {
+  test(`/catalogue: a code Nexotec has not mapped is whole, with its number, in ${language} at 1440 px`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await serve(page)
+    await page.route('**/v1/me/preferences/ui', (route) => route.fulfill({ json: { payload: { uiLanguage: language } } }))
+    const unmapped = [
+      { ...ROWS[0], fuelType: null, unmappedCodes: [{ field: 'fuelType', code: '4' }] },
+      { ...ROWS[1], fuelType: null, transmission: null, unmappedCodes: [{ field: 'fuelType', code: '11' }, { field: 'transmission', code: '100' }] },
+    ]
+    await page.route('**/v1/catalogue/variants?**', (route) =>
+      route.fulfill({ json: { items: [...unmapped, ROWS[2]], nextCursor: null, total: 3, totalIsEstimate: false, browseAvailable: true, state: 'ok' } }),
+    )
+    await page.goto('/catalogue?brand=Volkswagen')
+    await expect(page.locator('html')).toHaveAttribute('lang', new RegExp(`^${language}`))
+    for (const code of ['4', '11', '100']) {
+      const text = page.locator('[data-dg-cell-text]').filter({ hasText: new RegExp(`${code}\\)$`) }).last()
+      await expect(text).toBeVisible()
+      const drawn = await text.evaluate((element) => {
+        const icon = element.parentElement!.querySelector('[data-field-hint]')!.getBoundingClientRect()
+        const cell = element.closest('[role="cell"]')!.getBoundingClientRect()
+        return { text: element.textContent, needs: element.scrollWidth, has: element.clientWidth, iconRight: icon.right, cellRight: cell.right }
+      })
+      expect(drawn.needs, `«${drawn.text}»`).toBeLessThanOrEqual(drawn.has)
+      expect(drawn.iconRight, 'its hint icon stands inside the cell').toBeLessThanOrEqual(drawn.cellRight)
+    }
+    // The fuel, the usual one, is read without scrolling sideways.
+    await expect(page.locator('[data-field-hint]').first()).toBeInViewport({ ratio: 1 })
+    if (process.env.LANE_SHOTS) await page.screenshot({ path: `${process.env.LANE_SHOTS}/catalogue-${language}.png` })
+  })
+}

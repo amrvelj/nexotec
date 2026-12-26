@@ -215,7 +215,7 @@ describe('LocationsListPage (KAN-204)', () => {
     expect(submit).toBeEnabled()
     await user.click(submit)
     for (const text of [
-      'Geben Sie einen Code ein.',
+      'Geben Sie ein Kürzel ein.',
       'Geben Sie einen Namen ein.',
       'Geben Sie die Strasse ein.',
       'Geben Sie die Hausnummer ein.',
@@ -258,6 +258,24 @@ describe('LocationDetailPage (KAN-204)', () => {
         'Zürich Nord',
       ]),
     )
+  })
+
+  // KAN-1613: after a switch of the Betrieb the page is of another one, and there is no name to end with.
+  it('ends its breadcrumb with the tab while the Betrieb has no such location', async () => {
+    installFakeBackend(
+      routes([{ method: 'GET', match: /\/locations\/loc-1$/, handler: () => status(404, { error: { code: 'not_found', message: 'x', details: null } }) }]),
+    )
+    const crumbs: BreadcrumbSegment[][] = []
+    renderWithProviders(
+      <BreadcrumbProvider value={(segments) => crumbs.push(segments)}>
+        <Routes>
+          <Route path="/administration/business/locations/:locationId" element={<LocationDetailPage />} />
+        </Routes>
+      </BreadcrumbProvider>,
+      { route: '/administration/business/locations/loc-1' },
+    )
+    expect(await screen.findByText('Diesen Standort gibt es in diesem Betrieb nicht.')).toBeInTheDocument()
+    expect(crumbs.at(-1)).toEqual(['Verwaltung', 'Betrieb', { label: 'Standorte', href: '/administration/business/locations' }])
   })
 
   it('renders every section, the map pin, this year\'s holidays and the closures', async () => {

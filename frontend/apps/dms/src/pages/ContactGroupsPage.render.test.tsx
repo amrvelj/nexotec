@@ -76,6 +76,43 @@ describe('ContactGroupsPage (KAN-466)', () => {
     expect(puts[0].body).toEqual({ enabled: true })
   })
 
+  // KAN-910: a browser takes the focus off a disabled control, so the switch is not disabled while it saves.
+  it('keeps the focus on the switch while and after it saves; another group is not held up', async () => {
+    const user = userEvent.setup()
+    const answers: Array<() => void> = []
+    const backend = install([
+      {
+        method: 'PUT',
+        match: /\/contact-groups\/(fleet|private)$/,
+        handler: async (req: FakeRequest) => {
+          await new Promise<void>((resolve) => answers.push(resolve))
+          const [code, name] = req.pathname.endsWith('fleet') ? ['fleet', 'Flotte'] : ['private', 'Privat']
+          return contactGroup(code, name, { enabled: (req.body as { enabled: boolean }).enabled })
+        },
+      },
+    ])
+    renderWithProviders(<ContactGroupsPage />, { route: '/administration/business/contact-groups' })
+    await screen.findByRole('table', { name: i18n.t('contactGroups.title') })
+    const fleet = within(row('Flotte')).getByRole('switch')
+    fleet.focus()
+    await user.keyboard(' ')
+    await waitFor(() => expect(answers).toHaveLength(1))
+    expect(fleet).toBeEnabled()
+    expect(fleet).toHaveFocus()
+    // Pressed again before the answer: the group's own save is still out, nothing more is sent for it.
+    await user.keyboard(' ')
+    await user.click(within(row('Privat')).getByRole('switch'))
+    await waitFor(() => expect(answers).toHaveLength(2))
+    expect(backend.callsTo(/\/contact-groups\//, 'PUT').map((call) => call.body)).toEqual([{ enabled: true }, { enabled: false }])
+
+    fleet.focus()
+    answers.forEach((answer) => answer())
+    await waitFor(() => expect(fleet).toBeChecked())
+    await waitFor(() => expect(within(row('Privat')).getByRole('switch')).not.toBeChecked())
+    expect(fleet).toBeEnabled()
+    expect(fleet).toHaveFocus()
+  })
+
   it('says a refusal in the UI language', async () => {
     const user = userEvent.setup()
     install([
