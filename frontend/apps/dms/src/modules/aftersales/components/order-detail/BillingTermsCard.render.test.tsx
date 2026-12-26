@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
@@ -42,18 +42,47 @@ function renderOverview(read: () => BillingRead, extra: FakeRoute[] = [], shown:
     { method: 'GET', match: new RegExp(`^/service-orders/${ORDER_ID}$`), handler: shown },
     { method: 'GET', match: /\/clocks$/, handler: () => [] },
   ])
-  renderWithProviders(
+  const { queryClient } = renderWithProviders(
     <Routes>
       <Route path="/aftersales/orders/:id" element={<ServiceOrderDetailPage />} />
     </Routes>,
     { route: `/aftersales/orders/${ORDER_ID}?tab=overview` },
   )
-  return backend
+  return Object.assign(backend, { queryClient })
 }
 const ceiling = () => screen.findByTestId('billing-cost-ceiling')
 const save = () => screen.getByRole('button', { name: t('serviceOrderBilling.terms.save') })
 
 describe('the cost ceiling and the payment terms in «Übersicht» (KAN-1266)', () => {
+  it('KAN-1686: saved right after another change of the order: «Speichern» waits for the newest version, and what is typed stays', async () => {
+    let version = 3
+    let release: (() => void) | undefined
+    const backend = renderOverview(
+      (() =>
+        version === 3 || release ? billing({ version }) : new Promise((resolve) => (release = () => resolve(billing({ version }))))) as () => BillingRead,
+      [{ method: 'PATCH', match: /\/billing-terms$/, handler: () => billing({ version: (version = 5), costCeiling: '800.00' }) }],
+      () => order({ version }),
+    )
+    const user = userEvent.setup()
+    const field = await ceiling()
+    await user.clear(field)
+    await user.type(field, '800')
+    version = 4
+    act(() => void backend.queryClient.setQueryData(['service-order', ORDER_ID], order({ version })))
+    await waitFor(() => expect(save()).toBeDisabled())
+    // Enter in the field is no way round it.
+    await user.type(field, '{Enter}')
+    expect(backend.callsTo(/billing-terms$/, 'PATCH')).toHaveLength(0)
+
+    act(() => release?.())
+    await waitFor(() => expect(save()).toBeEnabled())
+    await user.click(save())
+    await waitFor(() => expect(backend.callsTo(/billing-terms$/, 'PATCH')).toHaveLength(1))
+    const [call] = backend.callsTo(/billing-terms$/, 'PATCH')
+    expect(call.headers.get('If-Match')).toBe('4')
+    expect(call.body).toEqual({ costCeiling: '800.00' })
+  })
+
   it('saves what changed, only that, under If-Match, and reads the order again', async () => {
     let version = 3
     const backend = renderOverview(

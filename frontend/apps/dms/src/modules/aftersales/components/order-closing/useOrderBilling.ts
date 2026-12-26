@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { notifyManager, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../../../api/client'
 import type { BillingRead, ServiceOrderRead } from '../../../../api/types'
 import { isStaleVersion } from '../../../../utils/apiRefusal'
@@ -13,6 +13,11 @@ export const orderBillingKey = (orderId: string, version: number) => ['service-o
  * time again without moving the order's version. Every change is sent with the version read
  * (If-Match) and answers the billing as it is now; the order is then read again, and only then is
  * the change over.
+ *
+ * KAN-1686: the page has one version, and its changes take turns. While one is saved, and until the
+ * billing of the order's newest version is there, `pending` holds every other one: sent with the
+ * version before, the server would refuse it as changed by somebody else, though it was the user's
+ * own change. Every button that changes the order waits for it, seen by the user, so no press is lost.
  */
 export function useOrderBilling(order: ServiceOrderRead, reloadOrder: () => Promise<unknown>) {
   const queryClient = useQueryClient()
@@ -27,17 +32,20 @@ export function useOrderBilling(order: ServiceOrderRead, reloadOrder: () => Prom
   })
   const billing = query.data
   const { refetch } = query
+  // The placeholder is the last version's answer, the new one on its way.
+  const pending = busy !== null || query.isPlaceholderData
+  /** The change is over once the order it made is on screen, which the cache tells a moment later. */
+  const endTurn = () => notifyManager.schedule(() => setBusy(null))
 
-  /** One change at a time: until it is over (`busy`) another is not sent, so the page's other
-   * actions wait, disabled. `part` names the place on the page that shows the refusal; `run` may take
-   * several steps and hands each answer to `accept`, so a later refusal never leaves an old version
-   * on screen. */
+  /** One change at a time (`pending`). `part` names the place on the page that shows the refusal;
+   * `run` may take several steps and hands each answer to `accept`, so a later refusal never leaves
+   * an old version on screen. */
   const write = async (
     part: string,
     run: (version: number, accept: (read: BillingRead) => void) => Promise<BillingRead>,
     key: string = part,
   ): Promise<boolean> => {
-    if (!billing || busy !== null) return false
+    if (!billing || pending) return false
     const accept = (read: BillingRead) => {
       queryClient.setQueryData(orderBillingKey(order.id, order.version), read)
       queryClient.setQueryData(orderBillingKey(order.id, read.version), read)
@@ -55,7 +63,18 @@ export function useOrderBilling(order: ServiceOrderRead, reloadOrder: () => Prom
       if (!isStaleVersion(cause)) await Promise.all([refetch(), reloadOrder()])
       return false
     } finally {
-      setBusy(null)
+      endTurn()
+    }
+  }
+
+  /** A change that answers the order and not its billing (the quality check): it takes its turn too. */
+  const takeTurn = async (key: string, change: () => Promise<void>): Promise<void> => {
+    if (pending) return
+    setBusy(key)
+    try {
+      await change()
+    } finally {
+      endTurn()
     }
   }
 
@@ -69,12 +88,14 @@ export function useOrderBilling(order: ServiceOrderRead, reloadOrder: () => Prom
   return {
     billing,
     loadError: query.isError && !billing ? query.error : null,
-    /** The answer on screen is the last version's, the new one on its way. */
-    settling: query.isPlaceholderData,
+    /** Which change is being saved: its button says so. */
     busy,
+    /** No change can be sent now: every button that makes one is held. */
+    pending,
     errorAt: (part: string): unknown => (error?.part === part ? error.cause : null),
     clearError,
     write,
+    takeTurn,
     reload,
     refetch,
   }

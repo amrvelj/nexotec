@@ -67,7 +67,7 @@ function TermsForm({ orderId, read, billing, editable }: { orderId: string; read
         />
         {editable && (
           <Group justify="flex-end">
-            <Button type="submit" size="xs" variant="default" loading={billing.busy === 'terms'}>
+            <Button type="submit" size="xs" variant="default" disabled={billing.pending} loading={billing.busy === 'terms'}>
               {t('serviceOrderBilling.terms.save')}
             </Button>
           </Group>

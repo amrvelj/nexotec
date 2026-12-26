@@ -27,12 +27,15 @@ function useTechnicianOptions() {
 export function DoneForDialog({
   order,
   position,
+  held = false,
   onClose,
   onOrder,
   onReload,
 }: {
   order: ServiceOrderRead
   position: ServiceOrderPositionRead | null
+  /** Another change of the order is on its way (KAN-1686): this one waits for the version it makes. */
+  held?: boolean
   onClose: () => void
   onOrder: (order: ServiceOrderRead) => void
   onReload: () => void
@@ -96,7 +99,7 @@ export function DoneForDialog({
       onSubmit={submit}
       submitLabel={t('serviceOrder.workTime.doneForDialog.submit')}
       cancelLabel={t('common.cancel')}
-      submitting={submitting}
+      submitting={submitting || held}
     >
       <Stack gap="sm" data-testid="done-for-dialog">
         <Text size="sm" c="dimmed">

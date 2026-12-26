@@ -39,12 +39,15 @@ export function WorkTimeTab({
   order,
   canWrite,
   frozen,
+  held,
   onOrder,
   onReload,
 }: {
   order: ServiceOrderRead
   canWrite: boolean
   frozen: boolean
+  /** Another change of the order is on its way («Abschluss», KAN-1686). */
+  held?: boolean
   /** KAN-1005: «Erledigt für» answers the whole order (it moves its version). */
   onOrder?: (order: ServiceOrderRead) => void
   onReload?: () => void
@@ -210,6 +213,7 @@ export function WorkTimeTab({
       <DoneForDialog
         order={order}
         position={doneFor}
+        held={held}
         onClose={() => setDoneFor(null)}
         onOrder={(updated) => {
           setDoneFor(null)

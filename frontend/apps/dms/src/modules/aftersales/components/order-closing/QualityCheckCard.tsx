@@ -11,6 +11,7 @@ import { RefusalAlert } from '../order-detail/RefusalAlert'
 import { ClosingCard } from './ClosingCard'
 import { QualityCheckList } from './QualityCheckList'
 import { NO_CHECK, type CheckDraft } from './checkDraft'
+import type { OrderBilling } from './useOrderBilling'
 
 /**
  * D10 «Qualitätskontrolle» (KAN-815; the slice page, section 3.6) as a card of «Abschluss» (KAN-1266):
@@ -23,6 +24,7 @@ import { NO_CHECK, type CheckDraft } from './checkDraft'
 export function QualityCheckCard({
   number,
   order,
+  turns,
   open,
   canWrite,
   draft,
@@ -33,6 +35,8 @@ export function QualityCheckCard({
 }: {
   number: number
   order: ServiceOrderRead
+  /** The page's changes take turns (KAN-1686): the check waits for the others, and they for it. */
+  turns: Pick<OrderBilling, 'busy' | 'pending' | 'takeTurn'>
   /** The check holds «Rechnungsbereit» (the server's review). */
   open: boolean
   canWrite: boolean
@@ -46,7 +50,6 @@ export function QualityCheckCard({
   const { user } = useAuth()
   const idempotency = useIdempotencyKey()
   const [asked, setAsked] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const refusal = order.qualityCheckRefusal ?? null
   const due = refusal === null
@@ -69,25 +72,24 @@ export function QualityCheckCard({
       setAsked(true)
       return
     }
-    setSubmitting(true)
     setError(null)
     try {
       const body: QualityCheckCreate = { passed: draft.result === 'passed' }
       if (draft.note.trim()) body.note = draft.note.trim()
       if (selfCheck) body.selfCheckReason = draft.selfCheckReason.trim()
       const path = `/service-orders/${order.id}/quality-checks`
-      const updated = await api.post<ServiceOrderRead>(path, body, {
-        'If-Match': String(order.version),
-        ...idempotency.headers([path, body]),
+      await turns.takeTurn('check', async () => {
+        const updated = await api.post<ServiceOrderRead>(path, body, {
+          'If-Match': String(order.version),
+          ...idempotency.headers([path, body]),
+        })
+        idempotency.renew()
+        setAsked(false)
+        onDraft(NO_CHECK)
+        onSaved(updated)
       })
-      idempotency.renew()
-      setAsked(false)
-      onDraft(NO_CHECK)
-      onSaved(updated)
     } catch (err) {
       setError(err)
-    } finally {
-      setSubmitting(false)
     }
   }
 
@@ -198,7 +200,7 @@ export function QualityCheckCard({
                 }}
               />
             )}
-            <Button type="submit" size="sm" variant="outline" loading={submitting} data-testid="quality-check-save">
+            <Button type="submit" size="sm" variant="outline" disabled={turns.pending} loading={turns.busy === 'check'} data-testid="quality-check-save">
               {t('serviceOrder.qualityCheck.submit')}
             </Button>
           </Stack>
