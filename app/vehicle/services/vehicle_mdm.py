@@ -22,6 +22,7 @@ from app.vehicle.models.vehicle_mdm import (
 )
 from app.vehicle.schemas.vehicle_mdm import VehicleMdmUpdate
 from app.vehicle.services.group_vehicle import note_group_knows
+from app.vehicle.services.list_values import refresh_list_rows
 from app.vehicle.services.stock_holding import VIN_CHANGE_NEEDS_VIN_CORRECTION, held_stock_item
 
 # KAN-186 — the fact another context's copy of a vehicle's label follows
@@ -361,6 +362,7 @@ def update_vehicle_mdm(
             after={_AUDIT_NAMES[field]: _audit_value(getattr(vehicle, field)) for field in changed},
         )
     publish_summary_changed_if_changed(db, vehicle=vehicle, before=summary_before)
+    refresh_list_rows(db, [vehicle.id])  # KAN-1112
     db.commit()
     db.refresh(vehicle)
     return vehicle

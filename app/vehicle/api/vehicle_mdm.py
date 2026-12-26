@@ -33,6 +33,7 @@ from app.vehicle.schemas.vehicle_mdm import (
 from app.vehicle.services import plate as plate_service
 from app.vehicle.services import vehicle_grid
 from app.vehicle.services import vehicle_mdm as vehicle_mdm_service
+from app.vehicle.services.group_vehicle import known_rows
 from app.vehicle.services.merge import merge_vehicle_records
 from app.vehicle.services.search import filter_vehicles, resolve_identifier
 from app.vehicle.services.stock_holding import held_stock_item
@@ -98,8 +99,9 @@ def search_vehicles(
     "resolves above the grid") by reading the unfiltered page itself.
     """
 
-    # KAN-1168: the registry with the plate bound to the caller's group's register.
-    columns = vehicle_grid.vehicle_columns(group_id=principal.group_id)
+    # KAN-1112: the caller's group's list rows, and the registry bound to them.
+    known = known_rows(db, group_id=principal.group_id)
+    columns = vehicle_grid.vehicle_columns(known.rows)
     query = parse_list_query(
         columns, filters=filter, sort=sort, default_sort=vehicle_grid.DEFAULT_VEHICLE_SORT,
         limit=limit, cursor=cursor,
@@ -113,9 +115,7 @@ def search_vehicles(
             filtered=_page([], None, 0, False),
         )
 
-    rows, next_cursor, total, total_is_estimate = filter_vehicles(
-        db, text=q or None, query=query, plate=vehicle_grid.plate_column(columns), group_id=principal.group_id
-    )
+    rows, next_cursor, total, total_is_estimate = filter_vehicles(db, text=q or None, query=query, known=known)
     return VehicleSearchResult(
         resolved=None,
         picker_candidates=[],
@@ -136,7 +136,7 @@ def _search_hit(db: Session, vehicle: VehicleMdm, principal: Principal) -> Vehic
 
 def _list_item(vehicle: VehicleMdm) -> VehicleListItem:
     """A grid row: the record and the worked-out cells (KAN-461 PR-3) — read from the
-    row's own `grid_*` expressions, loaded with the page (`filter_vehicles`)."""
+    list row it was ordered by, loaded with the page (`filter_vehicles`)."""
 
     read = VehicleMdmRead.model_validate(vehicle, from_attributes=True)
     return VehicleListItem(
