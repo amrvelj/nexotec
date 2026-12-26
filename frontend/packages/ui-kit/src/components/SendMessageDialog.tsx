@@ -135,7 +135,7 @@ export function SendMessageDialog({
     void onSend(current.channel, edited ? drafts[current.channel] : undefined);
   };
 
-  const { held, close, closeButtonProps, noAnswer } = useHoldWhileSending({ opened, sending, onClose });
+  const { stillSubmitting, close, closeButtonProps, noAnswer } = useHoldWhileSending({ opened, submitting: sending, onClose });
 
   return (
     <Modal
@@ -221,7 +221,7 @@ export function SendMessageDialog({
         {noAnswer}
 
         <Group justify="flex-end" gap="sm">
-          <Button variant="default" onClick={close} disabled={held}>
+          <Button variant="default" onClick={close} disabled={stillSubmitting}>
             {labels.cancel}
           </Button>
           <Button leftSection={<Send size={14} />} loading={sending} disabled={stateBlocks} onClick={send}>

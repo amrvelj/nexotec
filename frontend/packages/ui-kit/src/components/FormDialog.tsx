@@ -83,7 +83,11 @@ export function FormDialog({
   }, Boolean(submitting || submitDisabled));
   // KAN-1045: a date the form could not read is not submitted as the value from before.
   const contentRef = useRef<HTMLDivElement>(null);
-  const { held, close, closeButtonProps, noAnswer } = useHoldWhileSending({ opened, sending: Boolean(submitting), onClose });
+  const { stillSubmitting, close, closeButtonProps, noAnswer } = useHoldWhileSending({
+    opened,
+    submitting: Boolean(submitting),
+    onClose,
+  });
   return (
     <Modal opened={opened} onClose={close} title={title} size={size} closeButtonProps={closeButtonProps}>
       <Stack
@@ -118,7 +122,7 @@ export function FormDialog({
         {noAnswer}
 
         <Group justify="flex-end">
-          <Button variant="default" onClick={close} disabled={held}>
+          <Button variant="default" onClick={close} disabled={stillSubmitting}>
             {cancelLabel}
           </Button>
           <Button

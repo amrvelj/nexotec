@@ -17,8 +17,9 @@ export function DialogNoAnswerMessage({ message, children }: { message: string; 
 }
 
 export interface HeldDialog {
-  /** Neither Escape, ✕, a click beside the dialog nor «Abbrechen» closes it now. */
-  held: boolean;
+  /** The request is on its way and not overdue: neither Escape, ✕, a click beside the dialog nor
+   * «Abbrechen» closes it now. */
+  stillSubmitting: boolean;
   /** For the dialog's `Modal`: the caller's `onClose`, or nothing while it is held. */
   close: () => void;
   /** For the dialog's `Modal`: the close button, greyed while it is held, with its name kept. */
@@ -39,29 +40,29 @@ export interface HeldDialog {
  */
 export function useHoldWhileSending({
   opened,
-  sending,
+  submitting,
   onClose,
 }: {
   opened: boolean;
-  sending: boolean;
+  submitting: boolean;
   onClose: () => void;
 }): HeldDialog {
   const [overdue, setOverdue] = useState(false);
   useEffect(() => {
-    if (!sending) return;
+    if (!submitting) return;
     const timer = setTimeout(() => setOverdue(true), NO_ANSWER_AFTER_MS);
     return () => {
       clearTimeout(timer);
       setOverdue(false);
     };
-  }, [sending]);
-  const held = sending && !overdue;
+  }, [submitting]);
+  const stillSubmitting = submitting && !overdue;
 
   // The Escape is the held dialog's, wherever the focus is: the button that was pressed is disabled
   // while it sends, so the browser moves the focus to the page, and an overlay layer under the
   // dialog would take the Escape for its own and close, the dialog with it. A layer leaves an Escape
   // whose default is prevented alone.
-  const claimsEscape = opened && held;
+  const claimsEscape = opened && stillSubmitting;
   useEffect(() => {
     if (!claimsEscape) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -75,11 +76,11 @@ export function useHoldWhileSending({
   const { closeButtonProps } = useProps<Partial<ModalProps>, Partial<ModalProps>>("Modal", {}, {});
   const message = useContext(NoAnswerMessage);
   return {
-    held,
-    close: held ? () => {} : onClose,
-    closeButtonProps: { ...closeButtonProps, disabled: held },
+    stillSubmitting,
+    close: stillSubmitting ? () => {} : onClose,
+    closeButtonProps: { ...closeButtonProps, disabled: stillSubmitting },
     noAnswer:
-      sending && overdue && message ? (
+      submitting && overdue && message ? (
         <Alert icon={<AlertTriangle size={16} />} color="yellow" styles={{ root: { borderColor: slate[2] } }}>
           {message}
         </Alert>
