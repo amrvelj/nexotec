@@ -233,6 +233,14 @@ describe('OfferWorkspace — a negative price or a quantity below 1 is refused i
     expect(screen.getByText(i18n.t('offerWorkspace.lineItems.accessoryQuantityInvalid'))).toBeInTheDocument()
     expect(backend.callsTo(/\/line-items$/, 'PUT')).toHaveLength(0)
 
+    // A discount beside the refused price is not measured against it (no «höchstens CHF -5'000.00»).
+    const discount = screen.getByLabelText(i18n.t('offerWorkspace.lineItems.accessoryDiscount'))
+    fireEvent.change(discount, { target: { value: '10' } })
+    await user.click(add)
+    expect(screen.getByText(i18n.t('offerWorkspace.lineItems.accessoryPriceNegative'))).toBeInTheDocument()
+    expect(discount).not.toHaveAttribute('aria-invalid', 'true')
+    fireEvent.change(discount, { target: { value: '' } })
+
     const price = screen.getByLabelText(i18n.t('offerWorkspace.lineItems.accessoryPrice'))
     await user.clear(price)
     await user.type(price, '120')
