@@ -70,8 +70,6 @@ describe('SalesListPage — the toolbar line (KAN-1207)', () => {
       await waitFor(() => expect(tab(key).textContent).toContain(String(counts[key])))
     }
     expect(tab('all')).toHaveAttribute('aria-pressed', 'true')
-    // The old action bar's column panel is gone: the columns are in «Ansicht».
-    expect(screen.queryByRole('button', { name: i18n.t('common.columnPanel.trigger') })).toBeNull()
     expect(screen.getByRole('button', { name: i18n.t('common.gridToolbar.view') })).toBeInTheDocument()
   })
 

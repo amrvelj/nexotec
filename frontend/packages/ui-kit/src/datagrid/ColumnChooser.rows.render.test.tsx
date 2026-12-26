@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createEvent, fireEvent, render, screen, within } from "@testing-library/react";
 import { MantineProvider } from "@mantine/core";
 import { testTheme } from "../test/testTheme";
-import { ColumnConfigPanel, type ColumnConfigPanelLabels } from "./ColumnConfigPanel";
+import { ColumnChooser, type ColumnChooserLabels } from "./ColumnChooser";
 import { defaultColumnLayout, type ColumnLayoutState, type ColumnRegistryEntry } from "./columnLayout";
 
 // KAN-1132 — the panel's rows are memoised and their handlers stable: a
@@ -20,9 +20,8 @@ const REGISTRY: ColumnRegistryEntry[] = [
   { id: "city", label: "Ort", defaultVisible: true },
 ];
 
-function labels(): ColumnConfigPanelLabels {
+function labels(): ColumnChooserLabels {
   return {
-    trigger: "Spalten",
     search: "Suchen",
     reset: "Zurücksetzen",
     presets: "Vorlagen",
@@ -34,10 +33,10 @@ function labels(): ColumnConfigPanelLabels {
   };
 }
 
-function Harness({ L, onLayout }: { L: ColumnConfigPanelLabels; onLayout: (layout: ColumnLayoutState) => void }) {
+function Harness({ L, onLayout }: { L: ColumnChooserLabels; onLayout: (layout: ColumnLayoutState) => void }) {
   const [layout, setLayout] = useState(() => defaultColumnLayout(REGISTRY));
   return (
-    <ColumnConfigPanel
+    <ColumnChooser
       registry={REGISTRY}
       layout={layout}
       onLayoutChange={(next) => {
@@ -57,13 +56,12 @@ function setup() {
       <Harness L={L} onLayout={(layout) => layouts.push(layout)} />
     </MantineProvider>
   );
-  fireEvent.click(screen.getByRole("button", { name: "Spalten" }));
   const list = screen.getByRole("list");
   const row = (label: string) => within(list).getAllByRole("listitem").find((item) => item.textContent?.includes(label))!;
   return { L, layouts, list, row, last: () => layouts.at(-1)! };
 }
 
-describe("ColumnConfigPanel — rows (KAN-1132)", () => {
+describe("ColumnChooser — rows (KAN-1132)", () => {
   it("re-renders only the toggled row on a layout change", () => {
     const { L, row } = setup();
     const moveUp = vi.mocked(L.moveUp);

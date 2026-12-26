@@ -22,10 +22,9 @@ export interface SelectionBarProps {
 
 /**
  * § Action Bar — "selection replaces the chip row in place, never
- * stacked." This occupies the exact same layout slot as `FilterChips`
- * (same `marginBottom`, same position below the Action Bar) — the caller
- * renders EXACTLY ONE of the two, switching on whether anything is
- * selected, never both at once and never one above the other.
+ * stacked." A selecting list draws this above its grid while rows are
+ * selected, in the place its filter chips would take — never both at once
+ * and never one above the other.
  */
 export function SelectionBar({ count, onClear, actions, clearLabel, countLabel }: SelectionBarProps) {
   if (count === 0) return null;

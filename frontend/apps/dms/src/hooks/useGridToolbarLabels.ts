@@ -1,19 +1,18 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { GridToolbarLabels } from '@nexotec/ui-kit'
-import { useColumnPanelLabels } from './useColumnPanelLabels'
+import { useColumnChooserLabels } from './useColumnChooserLabels'
 
 /**
  * The toolbar line's strings (ADR-377 (1), KAN-1204) in the user's UI language — a list on the
  * kit's `GridToolbar` takes these, so the kit ships no text of its own (KAN-364). The column
- * chooser inside «Ansicht» keeps the Columns panel's strings. A user's own views (KAN-1284) reuse the
+ * chooser inside «Ansicht» takes `useColumnChooserLabels`. A user's own views (KAN-1284) reuse the
  * words of saving a view that exist; the menu's are the toolbar's own.
  */
 export function useGridToolbarLabels(): GridToolbarLabels {
   const { t } = useTranslation()
-  const columnPanel = useColumnPanelLabels()
+  const columnChooser = useColumnChooserLabels()
   return useMemo(() => {
-    const { trigger: _trigger, ...columnChooser } = columnPanel
     return {
       views: t('common.gridToolbar.views'),
       // The count arrives formatted («≥ 10'000»): `shown`, not `count`, so no formatter runs on it twice.
@@ -43,5 +42,5 @@ export function useGridToolbarLabels(): GridToolbarLabels {
       removeFilter: (field: string) => t('common.gridToolbar.removeFilter', { field }),
       clearAllFilters: t('common.gridToolbar.clearAllFilters'),
     }
-  }, [t, columnPanel])
+  }, [t, columnChooser])
 }

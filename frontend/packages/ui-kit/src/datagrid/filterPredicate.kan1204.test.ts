@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  builderConditionsForField,
   conditionsForField,
   describePredicate,
   EMPTY_SET_VALUE,
   hasCompleteValue,
-  isEditorOnlyCondition,
   MAX_SET_VALUES,
   MAX_TEXT_FILTER_LENGTH,
   offeredPredicates,
@@ -16,8 +14,7 @@ import { FR_CONDITION_LABELS } from '../test/frenchLabels'
 
 // KAN-1204 (UIR-01 PR 3a; ADR-377 (3), ADR-397): the one filter of a field may be a set of values
 // (`in`), both bounds of a date (`atLeast` / `atMost` / `between`, calendar days) or «Nur leere»
-// (`isEmpty`, no value). The kit carries them for the one filter editor; the older Filter Builder
-// neither offers nor edits them.
+// (`isEmpty`, no value). The kit carries them for the one filter editor.
 
 const STATUS: FilterFieldDef = {
   id: 'status', label: 'Statut', type: 'select', conditions: ['is', 'isNot', 'in'],
@@ -39,15 +36,6 @@ describe('the conditions ADR-377 adds (KAN-1204)', () => {
     expect(conditionsForField(PLACE)).toEqual(['contains', 'in'])
     expect(conditionsForField(BOUGHT)).toEqual(['inTheLastDays', 'on', 'atLeast', 'atMost', 'between', 'isEmpty'])
     expect(conditionsForField(KM)).toEqual(['atLeast', 'between', 'isEmpty'])
-  })
-
-  it('the older Filter Builder offers none of them, but a number keeps its bounds', () => {
-    expect(builderConditionsForField(STATUS)).toEqual(['is', 'isNot'])
-    expect(builderConditionsForField(PLACE)).toEqual(['contains'])
-    expect(builderConditionsForField(BOUGHT)).toEqual(['inTheLastDays', 'on'])
-    expect(builderConditionsForField(KM)).toEqual(['atLeast', 'between'])
-    expect(isEditorOnlyCondition('number', 'between')).toBe(false)
-    expect(isEditorOnlyCondition('date', 'between')).toBe(true)
   })
 
   it('a set holds one to MAX_SET_VALUES distinct values («(leer)», the empty one, once: PR 3b)', () => {
@@ -117,7 +105,6 @@ describe('«Nur leere» on every kind, «(leer)» in a set (KAN-1204 PR 3b)', ()
     expect(conditionsForField(NOTE)).toEqual(['contains', 'in', 'isEmpty'])
     expect(conditionsForField(TITLE)).toEqual(['is', 'in', 'isEmpty'])
     expect(conditionsForField(VAT)).toEqual(['is', 'isEmpty'])
-    expect(builderConditionsForField(VAT)).toEqual(['is'])
   })
 
   it('«(leer)» is a set member once, and only where the field offers «Nur leere»', () => {

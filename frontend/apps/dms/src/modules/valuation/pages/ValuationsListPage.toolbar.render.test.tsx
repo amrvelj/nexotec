@@ -64,7 +64,6 @@ describe('ValuationsListPage — the toolbar line (KAN-1207)', () => {
       await waitFor(() => expect(tab(key).textContent).toContain(String(COUNTS[key])))
     }
     expect(tab('all')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.queryByRole('button', { name: i18n.t('common.columnPanel.trigger') })).toBeNull()
     expect(screen.getByRole('button', { name: i18n.t('common.gridToolbar.view') })).toBeInTheDocument()
   })
 

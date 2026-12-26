@@ -81,7 +81,7 @@ export function catalogueFilterScope(schema: GridSchemaRead | undefined): Filter
 }
 
 /**
- * The FilterBuilder field list. A coded field offers the values the brand's stored tree holds
+ * The grid's filter field list. A coded field offers the values the brand's stored tree holds
  * in view (`/catalogue/facets`, read from the shared cache — KAN-892), so a user never picks an
  * option that returns nothing (PRD FR-C-01); before a brand is chosen, or while the facets
  * load, no coded field is offered. Every other column is the served schema's

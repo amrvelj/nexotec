@@ -11,18 +11,19 @@ import ts from 'typescript'
 // ignores `defaultVisible`, so a grid that passed
 // `gridPrefs.columnLayout ?? undefined` showed a user with no saved layout
 // every column (ADR-060: a documented subset is visible by default; ADR-092:
-// DataGrid itself stays layout-agnostic). In a file that renders the Columns
-// panel, the panel's `layout` and every DataGrid's `columnLayout` must each be
+// DataGrid itself stays layout-agnostic). In a file that renders a column
+// choice, its `layout` and every DataGrid's `columnLayout` must each be
 // an identifier that the TypeScript checker resolves to a `const` whose value
 // is `… ?? defaultColumnLayout(…)`, directly or as the body of
 // `useMemo(() => …)`. The compiler parses the file, so comments, scopes and
 // other kinds of binding (`let`, destructuring, parameters) are seen as they
 // are.
 //
-// KAN-1207 (UIR-04): the column choice moved from the Columns panel into the
-// toolbar line's «Ansicht» (`GridToolbar`'s `columns={{ registry, layout, … }}`).
-// A file that hands the toolbar a column choice is held to the same rule: its
-// `layout` and every DataGrid's `columnLayout` resolve to that fallback.
+// KAN-1207 (UIR-04): the column choice is the toolbar line's «Ansicht»
+// (`GridToolbar`'s `columns={{ registry, layout, … }}`); the Columns panel it
+// replaced left the kit. A file that hands the toolbar a column choice is held
+// to the rule: its `layout` and every DataGrid's `columnLayout` resolve to that
+// fallback.
 
 const SRC_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SKIP_DIR_NAMES = new Set(['node_modules', 'dist', 'build', '.git'])
@@ -83,9 +84,9 @@ function declaredAsFallback(declaration: ts.Declaration | undefined): boolean {
   return isConst && declaration.initializer !== undefined && isDefaultFallback(declaration.initializer)
 }
 
-/** A file may render a column choice: the Columns panel, or the toolbar line handed `columns=`. The parse decides; a
- * toolbar without a column choice adds no problem. */
-const COLUMN_CHOICE = /<ColumnConfigPanel\b|<GridToolbar\b[\s\S]*?\bcolumns=/
+/** A file may render a column choice: the toolbar line handed `columns=`. The parse decides; a toolbar without a
+ * column choice adds no problem. */
+const COLUMN_CHOICE = /<GridToolbar\b[\s\S]*?\bcolumns=/
 
 /** `cond ? undefined : x` (either order) is the grid that shows no column choice in one mode — the Stock list's
  * «Kundenansicht» — and `x` in the other: `x` is what the rule judges, `mode` the condition and which side it names.
@@ -120,13 +121,13 @@ function toolbarLayout(node: ts.JsxSelfClosingElement | ts.JsxOpeningElement): {
   return { found: true }
 }
 
-/** The file's column choices (a Columns panel, a toolbar handed `columns`) and the rule's problems with them. */
+/** The file's column choices (a toolbar handed `columns`) and the rule's problems with them. */
 function inspect(text: string, fileName = 'probe.tsx'): { choices: number; out: string[] } {
   if (!COLUMN_CHOICE.test(text)) return { choices: 0, out: [] }
   let choices = 0
   const { file, checker } = checkerFor(fileName, text)
-  const wanted: Record<string, string> = { ColumnConfigPanel: 'layout', DataGrid: 'columnLayout' }
-  const seen: Record<string, number> = { ColumnConfigPanel: 0, DataGrid: 0 }
+  const wanted: Record<string, string> = { DataGrid: 'columnLayout' }
+  const seen: Record<string, number> = { DataGrid: 0 }
   const out: string[] = []
 
   // The modes in which the file's toolbars hand no column choice (`columns={cond ? undefined : {…}}`).
@@ -161,7 +162,6 @@ function inspect(text: string, fileName = 'probe.tsx'): { choices: number; out: 
       const prop = wanted[tag]
       if (prop) {
         seen[tag] += 1
-        if (tag === 'ColumnConfigPanel') choices += 1
         const line = file.getLineAndCharacterOfPosition(node.getStart()).line + 1
         const attribute = node.attributes.properties.find(
           (p): p is ts.JsxAttribute => ts.isJsxAttribute(p) && p.name.getText() === prop
@@ -175,7 +175,7 @@ function inspect(text: string, fileName = 'probe.tsx'): { choices: number; out: 
             out.push(`${line}: <${tag}> ${prop}={${expression?.getText() ?? ''}} does not resolve to a const … ?? defaultColumnLayout(…)`)
           // A grid that drops its layout in a mode only where the column choice is dropped in the same mode (Stock's
           // «Kundenansicht»): otherwise the choice shows the default subset while the grid renders every column (KAN-361).
-          else if (judged.mode && !(tag === 'DataGrid' && toolbarModes.has(judged.mode)))
+          else if (judged.mode && !toolbarModes.has(judged.mode))
             out.push(`${line}: <${tag}> ${prop}={${expression?.getText() ?? ''}} drops the layout in a mode the column choice does not drop it in`)
         }
       }
@@ -193,7 +193,7 @@ function problems(text: string, fileName = 'probe.tsx'): string[] {
   return inspect(text, fileName).out
 }
 
-describe('a grid with a Columns panel shows its default subset to a user with no saved layout (KAN-361)', () => {
+describe('a grid with a column choice shows its default subset to a user with no saved layout (KAN-361)', () => {
   it('every file in apps/dms/src that renders a column choice gives it and DataGrid the defaultColumnLayout fallback', () => {
     const files = collectFiles(SRC_ROOT)
     const withPanel = files.filter((file) => inspect(readFileSync(file, 'utf-8'), file).choices > 0)
@@ -210,7 +210,7 @@ describe('a grid with a Columns panel shows its default subset to a user with no
 
   it('matches the shapes it exists to stop', () => {
     const memo = 'const columnLayout = useMemo(\n  () => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry),\n  [x]\n)\n'
-    const panel = (layout: string) => `<ColumnConfigPanel registry={r} layout={${layout}} labels={l} />`
+    const panel = (layout: string) => `<GridToolbar views={v} columns={{ registry: r, layout: ${layout}, onLayoutChange: f }} labels={l} />`
     const grid = (layout: string) => `<DataGrid<Row>\n  rows={rows}\n  columnLayout={${layout}}\n  labels={{ a: t('x') }}\n/>`
     const component = (body: string, panelLayout: string, gridLayout: string, name = 'Grid') =>
       `export function ${name}() {\n${body}  return (<>${panel(panelLayout)}${grid(gridLayout)}</>)\n}\n`
@@ -244,14 +244,6 @@ describe('a grid with a Columns panel shows its default subset to a user with no
     // No layout on the grid at all, or no grid.
     expect(problems(`export function G() {\n${memo}  return (<>${panel('columnLayout')}<DataGrid rows={rows} /></>)\n}\n`)).toHaveLength(1)
     expect(problems(`export function G() {\n${memo}  return ${panel('columnLayout')}\n}\n`)).toHaveLength(1)
-    // KAN-1207: the toolbar line's column choice is held to the same rule.
-    const toolbar = (layout: string) => `<GridToolbar views={v} columns={{ registry: r, layout: ${layout}, onLayoutChange: f }} labels={l} />`
-    const withToolbar = (body: string, toolbarLayoutText: string, gridLayout: string) =>
-      `export function G() {\n${body}  return (<>${toolbar(toolbarLayoutText)}${grid(gridLayout)}</>)\n}\n`
-    expect(problems(withToolbar(memo, 'columnLayout', 'columnLayout'))).toEqual([])
-    expect(problems(withToolbar(memo, 'gridPrefs.columnLayout', 'columnLayout'))).toHaveLength(1)
-    expect(problems(withToolbar(memo, 'columnLayout', 'gridPrefs.columnLayout ?? undefined'))).toHaveLength(1)
-    expect(problems(withToolbar('const columnLayout = gridPrefs.columnLayout ?? undefined\n', 'columnLayout', 'columnLayout'))).toHaveLength(2)
     // The shorthand `layout` names a const of its own.
     expect(problems(`export function G() {\nconst layout = useMemo(() => p ?? defaultColumnLayout(r), [x])\n  return (<><GridToolbar columns={{ registry: r, layout }} />${grid('layout')}</>)\n}\n`)).toEqual([])
     expect(problems(`export function G() {\n${memo}  return (<><GridToolbar columns={{ registry: r }} />${grid('columnLayout')}</>)\n}\n`)).toHaveLength(1)
@@ -261,17 +253,15 @@ describe('a grid with a Columns panel shows its default subset to a user with no
     expect(problems(stock.replace('layout: columnLayout', 'layout: gridPrefs.columnLayout'))).toHaveLength(1)
     expect(problems(stock.replace('customer ? undefined : columnLayout', 'customer ? undefined : gridPrefs.columnLayout'))).toHaveLength(1)
     // A grid dropping its layout in a mode the toolbar does not (the KAN-361 defect in that mode), or in another mode.
-    expect(problems(withToolbar(memo, 'columnLayout', 'x ? undefined : columnLayout'))).toHaveLength(1)
+    expect(problems(component(memo, 'columnLayout', 'x ? undefined : columnLayout'))).toHaveLength(1)
     expect(problems(stock.replace('customer ? undefined : columnLayout', 'other ? undefined : columnLayout'))).toHaveLength(1)
     expect(problems(stock.replace('customer ? undefined : columnLayout', 'customer ? columnLayout : undefined'))).toHaveLength(1)
-    // A Columns panel never takes the conditional.
-    expect(problems(component(memo, 'columnLayout', 'x ? undefined : columnLayout'))).toHaveLength(1)
     // A `columns` the rule cannot see into fails closed.
     expect(problems(`export function G() {\n${memo}  return (<><GridToolbar columns={choice} />${grid('columnLayout')}</>)\n}\n`)).toHaveLength(1)
     expect(problems(`export function G() {\n${memo}  return (<><GridToolbar columns={a ? b : c} />${grid('columnLayout')}</>)\n}\n`)).toHaveLength(1)
     // A toolbar without a column choice is not this rule's business.
     expect(problems('export const G = () => <><GridToolbar views={v} /><DataGrid columnLayout={gridPrefs.columnLayout ?? undefined} /></>')).toEqual([])
-    // A file without a Columns panel is not this rule's business.
+    // A file without a column choice is not this rule's business.
     expect(problems('export const G = () => <DataGrid columnLayout={gridPrefs.columnLayout ?? undefined} />')).toEqual([])
   })
 })

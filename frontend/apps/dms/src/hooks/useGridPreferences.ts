@@ -4,7 +4,7 @@ import type { ColumnLayoutState, SortSpec } from '@nexotec/ui-kit'
 
 interface GridPreferencesPayload {
   schemaVersion: number
-  /** `null` — no override yet, `DataGrid`/`ColumnConfigPanel` render the
+  /** `null` — no override yet, `DataGrid` and the column chooser render the
    * module's own `columns` prop exactly as given (see `columnLayout`'s own
    * docstring in ui-kit: "omit for a grid with no user layout control at
    * all"). Reconciling a stored-but-stale layout against the module's
@@ -20,10 +20,9 @@ interface GridPreferencesPayload {
  * column layout and sort, persisted per user per grid (U-01/U-09).
  * Deliberately NOT density: FR-UI-03 is explicit that density is "persisted
  * per user GLOBALLY, not per grid" — that's `useUiPreferences`'s `density`
- * field, reused as-is by every grid, never duplicated here. Chips and
- * custom filters join this payload in PR-7 once `FilterBuilder` gives them
- * a concrete shape to persist — extending this hook's payload then, not
- * inventing a placeholder shape now.
+ * field, reused as-is by every grid, never duplicated here. Filters are
+ * not in this payload: they live in the URL (ADR-056) and in a user's saved
+ * views (`useSavedViews`).
  */
 export function useGridPreferences(gridKey: string, moduleDefaults: { sort: SortSpec[] }) {
   const defaults: GridPreferencesPayload = { schemaVersion: 1, columnLayout: null, sort: moduleDefaults.sort }

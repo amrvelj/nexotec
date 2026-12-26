@@ -90,7 +90,7 @@ const exactly = (text: string) => new RegExp(`^${escape(text)}$`, 'i')
 const headerTexts = () => screen.getAllByRole('columnheader').map((th) => th.textContent ?? '')
 
 describe('Grids with no saved layout show their default subset (KAN-361)', () => {
-  it('Stock: a defaultVisible: false column (VIN) is not on screen, and the Columns panel shows it', async () => {
+  it('Stock: a defaultVisible: false column (VIN) is not on screen, and the column chooser shows it', async () => {
     const user = userEvent.setup()
     installFakeBackend([{ match: /^\/inventory\/stock-items$/, handler: (): StockItemPage => page([STOCK_ITEM]) }])
     renderWithProviders(<StockListPage />, { route: '/stock' })
@@ -156,7 +156,7 @@ describe('Grids with no saved layout show their default subset (KAN-361)', () =>
   })
 })
 
-describe('The Columns panel speaks the UI language (KAN-362)', () => {
+describe('The column chooser speaks the UI language (KAN-362)', () => {
   // KAN-1207: the last grid with the old action bar's «Colonnes», a supplier's articles tab, is on the toolbar line
   // too; its column chooser is the same one, inside «Affichage».
   it('French UI: «Affichage», search, reset, pin and move controls are French', async () => {

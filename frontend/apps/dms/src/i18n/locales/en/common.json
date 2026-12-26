@@ -16,13 +16,6 @@
   "showing": "Showing {{count, number}}",
   "showingOfTotal": "Showing {{count, number}} of {{total}}",
   "removeFilter": "Remove filter: {{label}}",
-  "density": {
-    "compact": "Compact",
-    "default": "Default",
-    "comfortable": "Comfortable",
-    "tooltip": "Density: {{label}}",
-    "ariaLabel": "Change row density"
-  },
   "cancel": "Cancel",
   "notSet": "Not set",
   "editField": "Edit {{field}}",
@@ -43,7 +36,6 @@
   "invalidVin": "Not a valid VIN: 17 characters, letters and digits only, never I, O or Q.",
   "chassisNumberNeedsPre1981": "Not a VIN. A chassis number that is not a 17-character VIN is accepted only for a car first registered before 1981 – enter that first registration.",
   "columnPanel": {
-    "trigger": "Columns",
     "search": "Find a column…",
     "reset": "Reset to default",
     "presets": "Presets",
@@ -82,23 +74,10 @@
     "clearAllFilters": "Remove all"
   },
   "viewsAndFilters": {
-    "viewsHeading": "Views",
-    "saveCurrentView": "Save current view as…",
     "savePlaceholder": "View name",
-    "confirmSaveView": "Save view",
-    "manageFiltersHeading": "Manage filters",
-    "reset": "Reset",
-    "setDefault": "Set as default",
-    "unsetDefault": "Remove as default",
-    "deleteView": "Delete view",
-    "viewChanged": "Changed from the saved view"
+    "confirmSaveView": "Save view"
   },
   "filterBuilder": {
-    "addFilter": "New filter…",
-    "matchCount_one": "{{count, number}} match",
-    "matchCount_other": "{{count, number}} matches",
-    "editFilter": "Edit filter",
-    "deleteFilter": "Delete filter",
     "conditions": {
       "contains": "contains",
       "equals": "is exactly",
@@ -153,14 +132,9 @@
     },
     "booleanTrue": "{{field}}: yes",
     "booleanFalse": "{{field}}: no",
-    "dayCount": "Number of days",
-    "invalidDayCount": "Enter a whole number of days from {{min, number}} to {{max, number}}.",
     "selectedCount_one": "{{count, number}} selected",
     "selectedCount_other": "{{count, number}} selected",
     "emptyValue": "(empty)",
-    "day": "Date",
-    "rangeFrom": "from",
-    "rangeTo": "to",
     "invalidRange": "The first value must be less than or equal to the second."
   },
   "dateInput": {

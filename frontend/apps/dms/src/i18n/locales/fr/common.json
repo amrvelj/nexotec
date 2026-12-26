@@ -16,13 +16,6 @@
   "showing": "{{count, number}} affiché(s)",
   "showingOfTotal": "{{count, number}} sur {{total}} affiché(s)",
   "removeFilter": "Supprimer le filtre : {{label}}",
-  "density": {
-    "compact": "Compact",
-    "default": "Standard",
-    "comfortable": "Confortable",
-    "tooltip": "Densité : {{label}}",
-    "ariaLabel": "Modifier la densité des lignes"
-  },
   "cancel": "Annuler",
   "notSet": "Non renseigné",
   "editField": "Modifier {{field}}",
@@ -43,7 +36,6 @@
   "invalidVin": "VIN non valide : 17 caractères, uniquement des lettres et des chiffres, sans I, O ni Q.",
   "chassisNumberNeedsPre1981": "Pas un VIN valide. Un numéro de châssis qui n’est pas un VIN à 17 caractères n’est accepté que pour un véhicule mis en circulation avant 1981 – saisissez cette première mise en circulation.",
   "columnPanel": {
-    "trigger": "Colonnes",
     "search": "Rechercher une colonne…",
     "reset": "Rétablir par défaut",
     "presets": "Modèles",
@@ -83,24 +75,10 @@
     "clearAllFilters": "Tout retirer"
   },
   "viewsAndFilters": {
-    "viewsHeading": "Vues",
-    "saveCurrentView": "Enregistrer la vue actuelle sous…",
     "savePlaceholder": "Nom de la vue",
-    "confirmSaveView": "Enregistrer la vue",
-    "manageFiltersHeading": "Gérer les filtres",
-    "reset": "Réinitialiser",
-    "setDefault": "Définir par défaut",
-    "unsetDefault": "Ne plus utiliser par défaut",
-    "deleteView": "Supprimer la vue",
-    "viewChanged": "Modifiée par rapport à la vue enregistrée"
+    "confirmSaveView": "Enregistrer la vue"
   },
   "filterBuilder": {
-    "addFilter": "Nouveau filtre…",
-    "matchCount_one": "{{count, number}} résultat",
-    "matchCount_other": "{{count, number}} résultats",
-    "matchCount_many": "{{count, number}} résultats",
-    "editFilter": "Modifier le filtre",
-    "deleteFilter": "Supprimer le filtre",
     "conditions": {
       "contains": "contient",
       "equals": "est exactement",
@@ -157,15 +135,10 @@
     },
     "booleanTrue": "{{field}} : oui",
     "booleanFalse": "{{field}} : non",
-    "dayCount": "Nombre de jours",
-    "invalidDayCount": "Saisissez un nombre entier de jours entre {{min, number}} et {{max, number}}.",
     "selectedCount_one": "{{count, number}} sélectionnée",
     "selectedCount_other": "{{count, number}} sélectionnées",
     "selectedCount_many": "{{count, number}} sélectionnées",
     "emptyValue": "(vide)",
-    "day": "Date",
-    "rangeFrom": "de",
-    "rangeTo": "à",
     "invalidRange": "La première valeur doit être inférieure ou égale à la seconde."
   },
   "dateInput": {

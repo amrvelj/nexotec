@@ -17,7 +17,7 @@ import { useSortInUrl } from '../../../../hooks/useSortInUrl'
 import { useGridToolbarLabels } from '../../../../hooks/useGridToolbarLabels'
 import { useFilterEditorLabels } from '../../../../hooks/useFilterEditorLabels'
 import { useGridFilterPanelLabels, useHeadingFilterLabels } from '../../../../hooks/useGridFilterLabels'
-import { useViewsAndFiltersLabels } from '../../../../hooks/useViewsAndFiltersLabels'
+import { useFilterConditionLabels } from '../../../../hooks/useFilterConditionLabels'
 import { useUiPreferencesContext } from '../../../../hooks/UiPreferencesContext'
 import { useSearchParamsPatch } from '../../../../shared/useSearchParamsPatch'
 import { parseFiltersParam } from '../../../../shared/filtersParam'
@@ -72,7 +72,7 @@ export function useBrowserTabGrid(
   const [sort, setSort] = useSortInUrl(gridPrefs, keys.sortParam)
   const { density, setDensity } = useUiPreferencesContext()
   const toolbarLabels = useGridToolbarLabels()
-  const conditionLabels = useViewsAndFiltersLabels().filters
+  const conditionLabels = useFilterConditionLabels()
   const editorLabels = useFilterEditorLabels()
   const filterPanelLabels = useGridFilterPanelLabels()
   const headingFilterLabels = useHeadingFilterLabels()

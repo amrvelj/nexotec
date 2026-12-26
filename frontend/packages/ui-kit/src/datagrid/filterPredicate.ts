@@ -1,8 +1,9 @@
 /**
- * § Action Bar — Filter Builder. "One predicate: field + condition +
- * value, never a compound expression typed into a box." Pure model,
- * deliberately framework-free (same "verify by query" reasoning as
- * columnLayout.ts) — `FilterBuilder.tsx` is the UI on top of this.
+ * § Filters (ADR-058). "One predicate: field + condition + value, never a
+ * compound expression typed into a box." Pure model, deliberately
+ * framework-free (same "verify by query" reasoning as columnLayout.ts) — the
+ * one filter editor (`FilterEditor.tsx`, opened from a heading or
+ * `GridFilterPanel`) is the UI on top of this.
  */
 
 import { formatCurrencyChf, formatNumber } from "../format/swissNumber";
@@ -132,19 +133,6 @@ export const ALL_CONDITIONS_BY_TYPE: Record<FilterFieldType, FilterCondition[]> 
     "on", "before", "after", "onOrAfter", "onOrBefore", "atLeast", "atMost", "between", "isEmpty",
   ],
 };
-
-/** The conditions only the one filter editor sets (ADR-377 (2); KAN-1204): the older Filter Builder
- * neither offers nor edits them, so a list keeps working until it moves to the editor (UIR-02…04). */
-export function isEditorOnlyCondition(type: FilterFieldType, condition: string): boolean {
-  if (condition === "in" || condition === "isEmpty") return true;
-  return type === "date" && (condition === "atLeast" || condition === "atMost" || condition === "between");
-}
-
-/** The conditions the older Filter Builder offers for a field: `conditionsForField` without the
- * editor's own (`isEditorOnlyCondition`). */
-export function builderConditionsForField(field: FilterFieldDef): FilterCondition[] {
-  return conditionsForField(field).filter((c) => !isEditorOnlyCondition(field.type, c));
-}
 
 /** What the one filter editor (`FilterEditor`) lets a user set, by type, before the field narrows it:
  * a select's values (one as `is`, more as `in`), a number's or a date's two bounds (a list-query

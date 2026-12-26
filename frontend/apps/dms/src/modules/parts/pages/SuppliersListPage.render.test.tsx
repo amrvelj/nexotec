@@ -158,7 +158,7 @@ describe('the suppliers (KAN-963, T14)', () => {
     expect(screen.getByRole('button', { name: t('common.retry') })).toBeTruthy()
   })
 
-  it('every field is a column the Columns panel can show; the search narrows the rows and lives in the URL', async () => {
+  it('every field is a column the column chooser can show; the search narrows the rows and lives in the URL', async () => {
     const user = userEvent.setup()
     installFakeBackend([
       {

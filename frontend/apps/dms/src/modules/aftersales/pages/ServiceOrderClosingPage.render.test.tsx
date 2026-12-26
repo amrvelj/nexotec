@@ -1,122 +1,24 @@
 // @vitest-environment jsdom
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { Route, Routes } from 'react-router-dom'
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import i18n from '../../../i18n'
-import { renderWithProviders } from '../../../test/renderWithProviders'
-import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, type FakeRoute } from '../../../test/fakeBackend'
-import type { BillingRead, ServiceOrderRead, StayRead } from '../../../api/types'
-import { HISTORY, LABOUR_BY_TIME, ORDER_ID, order } from '../test/serviceOrderFixtures'
+import { status, type FakeRoute } from '../../../test/fakeBackend'
+import type { BillingRead, StayRead } from '../../../api/types'
+import { LABOUR_BY_TIME, ORDER_ID, order } from '../test/serviceOrderFixtures'
+import {
+  bar, billing, BILLING_PATH, card, chosenTimes, CLOCK, doneOrder, filled, HERE, NOT_CHOSEN, ORDER_PATH, PACKAGE, readyButton, readyOrder, t,
+  timeGroup, VERSIONS,
+} from '../test/closingPage'
+import { renderPage } from '../test/renderClosingPage'
 import { formatBillMinutes } from '../components/order-detail/billingTime'
-import { ServiceOrderClosingPage } from './ServiceOrderClosingPage'
-import { ServiceOrderDetailPage } from './ServiceOrderDetailPage'
 
 // KAN-1266: «Abschluss», the workshop order's process up to «Rechnungsbereit» (D11, KAN-816) and the
 // handover (D12) — the server's one review said on numbered cards and in the process bar, the time to
 // bill per position by time chosen with one press, the customer's total beside them; «Rechnungsbereit»
 // asks once naming the warnings and is sent under If-Match; afterwards the package as it was made,
 // «Rechnungsbereit zurücknehmen» with its reason, the versions. The quality check's own tests are in
-// `components/order-closing/QualityCheckCard.render.test.tsx`.
-
-const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options)
-const ORDER_PATH = new RegExp(`^/service-orders/${ORDER_ID}$`)
-const BILLING_PATH = new RegExp(`^/service-orders/${ORDER_ID}/billing$`)
-
-const me: FakeRoute = {
-  method: 'GET',
-  match: /\/auth\/me$/,
-  handler: () => ({
-    user: {
-      id: 'user-1', dealershipId: 'dealership-1', firstName: 'Sandra', lastName: 'Keller', email: 'sk@example.ch', phone: null,
-      role: 'service_advisor', accessRoles: ['aftersales'], isDealerManager: false, employmentStatus: 'active',
-      authIdentityId: 'auth-1', status: 'active', version: 1, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
-    },
-    activeDealership: { id: 'dealership-1', legalName: 'Garage Muster AG', status: 'active' },
-    memberships: [{ id: 'dealership-1', legalName: 'Garage Muster AG' }],
-    entitlements: ALL_ENTITLEMENTS,
-    writableCapabilities: ALL_GATED_CAPABILITIES,
-  }),
-}
-
-function billing(overrides: Partial<BillingRead> = {}): BillingRead {
-  return {
-    orderId: ORDER_ID,
-    version: 7,
-    readyForBilling: false,
-    stops: [],
-    warnings: [],
-    times: [
-      {
-        positionId: 'pos-1', jobId: 'job-1', jobName: 'Service', jobAdditionNumber: null, text: 'Bremsen', done: true, timeUnit: 'hours',
-        offeredMinutes: '90.00', countedMinutes: '37.00', countedBeforeFailMinutes: null,
-        proposalCountedMinutes: '45.00', proposalCountedBeforeFailMinutes: null, chosen: null,
-      },
-    ],
-    stepMinutes: 15,
-    totals: {
-      net: '225.00', vatLines: [{ rate: '8.10', net: '225.00', vat: '18.23' }], vat: '18.23', total: '243.23',
-      rounding: '0.02', roundedTotal: '243.25',
-    },
-    costCeiling: null,
-    paymentTerms: { code: null, days: 30, source: 'dealership_default', locked: false, contactCode: null, orderCode: null },
-    package: null,
-    packageVersions: [],
-    ...overrides,
-  }
-}
-
-const HERE: StayRead = {
-  id: 'stay-1', arrivedAt: '2026-11-27T07:30:00Z', arrivedBy: 'user-1', arrivedByLabel: 'Sandra Keller', arrivalChannel: 'desk',
-  arrivalMileage: 63100, previousMileage: 63000, mileageBelowPrevious: false, keyTag: null, parkingPlace: null, remark: null,
-  departedAt: null, orders: [{ id: ORDER_ID, orderNumber: 'WA-2026-0406', state: 'ready_for_billing' }],
-}
-const CLOCK = {
-  id: 'clock-1', serviceOrderId: ORDER_ID, orderNumber: 'WA-2026-0406', jobId: 'job-1', jobName: 'Service', jobAdditionNumber: null,
-  positionId: 'pos-1', positionText: 'Bremsen', userId: 'user-marco', userLabel: 'Marco Gerber', startedAt: '2026-11-27T08:00:00Z',
-  stoppedAt: '2026-11-27T08:37:00Z', stopCause: 'by_person', clockedMinutes: '37.00', countedMinutes: '37.00', countedTimeFactor: null, corrections: [],
-}
-/** The work is done and no position needs a check. */
-const doneOrder = (overrides: Partial<ServiceOrderRead> = {}) =>
-  order({ version: 7, stay: HERE, workshopStatus: 'work_done', qualityCheckRefusal: 'service_order_check_not_needed', ...overrides })
-const readyOrder = (overrides: Partial<ServiceOrderRead> = {}) =>
-  doneOrder({ version: 9, state: 'ready_for_billing', workshopStatus: 'ready_for_pickup', qualityCheckRefusal: 'service_order_frozen', ...overrides })
-/** Every labour position's time is chosen: nothing is left to do on the page. */
-const chosenTimes = (): BillingRead['times'] => [
-  { ...billing().times[0], chosen: { choice: 'offered', minutes: '90.00', chosenAt: '2026-12-01T10:00:00Z', chosenBy: 'user-1' } },
-]
-const NOT_CHOSEN = { reason: 'service_order_billing_time_not_chosen', message: 'x', jobIds: [], positionIds: ['pos-1'] }
-
-/** The page, its reads answered by `current`; a write of a test's own (`extra`) may change it. */
-function renderPage(current: BillingRead | (() => BillingRead), extra: FakeRoute[] = [], shown: ServiceOrderRead | (() => ServiceOrderRead) = doneOrder(), canWrite = true) {
-  const backend = installFakeBackend([
-    ...extra,
-    canWrite ? me : { ...me, handler: () => ({ ...(me.handler as () => object)(), writableCapabilities: [] }) },
-    { method: 'GET', match: BILLING_PATH, handler: () => (typeof current === 'function' ? current() : current) },
-    { method: 'GET', match: ORDER_PATH, handler: () => (typeof shown === 'function' ? shown() : shown) },
-    { method: 'GET', match: /\/clocks$/, handler: () => [] },
-    { method: 'GET', match: /\/history$/, handler: () => HISTORY },
-  ])
-  renderWithProviders(
-    <Routes>
-      <Route path="/aftersales/orders/:id" element={<ServiceOrderDetailPage />} />
-      <Route path="/aftersales/orders/:id/closing" element={<ServiceOrderClosingPage />} />
-    </Routes>,
-    { route: `/aftersales/orders/${ORDER_ID}/closing` },
-  )
-  return backend
-}
-
-/** The process bar, once the billing is there. */
-const bar = async () => {
-  await screen.findByTestId('order-closing')
-  return within(document.querySelector('[data-process-bar]') as HTMLElement)
-}
-const readyButton = async () => (await bar()).getByRole('button', { name: t('serviceOrderBilling.confirm.button') })
-/** One card of the page by its title. */
-const card = (title: string) => screen.findByRole('region', { name: t(title) })
-const timeGroup = async (position = 'Bremsen') => within(await screen.findByRole('group', { name: t('serviceOrderClosing.times.group', { position }) }))
-const filled = () => screen.queryAllByRole('button').filter((b) => b.getAttribute('data-variant') === 'filled')
+// `components/order-closing/QualityCheckCard.render.test.tsx`, those of changes made one right after the
+// other in `ServiceOrderClosingPage.turns.render.test.tsx`.
 
 describe('«Abschluss» (KAN-1266): D11 «Rechnungsbereit» (KAN-816)', () => {
   // KAN-902: the package's time reads on the Betrieb's clock whatever the browser's zone — pinned off Zurich.
@@ -651,32 +553,6 @@ describe('«Abschluss» (KAN-1266): D11 «Rechnungsbereit» (KAN-816)', () => {
   })
 
   // KAN-964 (ruling 207, check 53): «Rechnungsbereit zurücknehmen» and the package's versions.
-  const PACKAGE = {
-    packageId: 'pkg-2', version: 2, payer: 'customer', madeAt: '2026-12-02T10:00:00Z', madeBy: 'user-1',
-    invoiceRecipientContactId: 'contact-1', invoiceRecipientLabel: 'Muster AG',
-    lines: [{ positionId: 'pos-1', kind: 'labour_time', text: 'Bremsen', minutes: '45.00', net: '112.50' }],
-    vatLines: [{ rate: '8.10', net: '112.50', vat: '9.11' }], net: '112.50', vat: '9.11', total: '121.61',
-    rounding: '-0.01', roundedTotal: '121.60', paymentTerms: null, paymentTermsDays: 30,
-    paymentTermsSource: 'dealership_default' as const,
-    contentsRecorded: true, workDate: '2026-12-01', invoiceRecipientAddressKind: 'billing' as const,
-    invoiceRecipientAddress: { kind: 'billing' as const, street: 'Buchhaltungsweg', houseNumber: '7', line2: null,
-      postalCode: '3011', locality: 'Bern', canton: 'BE', country: 'CH' },
-    vehicleId: 'vehicle-1', vehicleVin: 'WVWZZZ1KZAW000001', vehiclePlate: 'ZH 123456', vehiclePlateRecorded: true, vehicleMileage: 42000,
-  }
-  // Version 1 was made before KAN-964 criterion 7: its contents were not recorded.
-  const NOT_RECORDED = { workDate: null, invoiceRecipientLabel: 'Muster AG', invoiceRecipientAddressKind: null,
-    invoiceRecipientAddress: null, vehicleVin: null, vehiclePlate: null, vehiclePlateRecorded: false, vehicleMileage: null }
-  const RECORDED = { workDate: '2026-12-01', invoiceRecipientLabel: 'Muster AG', invoiceRecipientAddressKind: 'billing' as const,
-    invoiceRecipientAddress: PACKAGE.invoiceRecipientAddress, vehicleVin: 'WVWZZZ1KZAW000001', vehiclePlate: 'ZH 123456', vehiclePlateRecorded: true,
-    vehicleMileage: 42000 }
-  const VERSIONS = [
-    { packageId: 'pkg-1', version: 1, madeAt: '2026-12-01T10:00:00Z', madeByLabel: 'Sandra Keller', roundedTotal: '98.30',
-      invoiced: false, takenBack: { reason: 'Wischerblätter dazu', takenBackAt: '2026-12-01T15:00:00Z', takenBackByLabel: 'Sandra Keller' },
-      ...NOT_RECORDED },
-    { packageId: 'pkg-2', version: 2, madeAt: '2026-12-02T10:00:00Z', madeByLabel: 'Sandra Keller', roundedTotal: '121.60',
-      invoiced: false, takenBack: null, ...RECORDED },
-  ]
-
   it('KAN-964 criterion 7: a version shows the date of the work, the address it kept and the car', async () => {
     renderPage(billing({ version: 9, readyForBilling: true, package: PACKAGE, packageVersions: VERSIONS }), [], readyOrder())
 
@@ -770,6 +646,34 @@ describe('«Abschluss» (KAN-1266): D11 «Rechnungsbereit» (KAN-816)', () => {
       submit: form.getByRole('button', { name: t('serviceOrderBilling.takeBack.submit') }),
     }
   }
+
+  it('KAN-1686: taking back waits for the review of the order\'s newest version', async () => {
+    let current = billing({ version: 9, readyForBilling: true, package: PACKAGE, packageVersions: VERSIONS })
+    let release: (() => void) | undefined
+    const backend = renderPage(
+      (() => (current.version === 9 || release ? current : new Promise((resolve) => (release = () => resolve(current))))) as () => BillingRead,
+      [{ method: 'POST', match: /\/take-back$/, handler: () => status(500, {}) }],
+      readyOrder(),
+    )
+    const user = userEvent.setup()
+    await user.click(await screen.findByTestId('billing-take-back'))
+    const form = within(screen.getByTestId('billing-take-back-form'))
+    await user.type(form.getByRole('textbox'), 'falsche Zeit')
+    const submit = form.getByRole('button', { name: t('serviceOrderBilling.takeBack.submit') })
+    current = { ...current, version: 10 }
+    act(() => void backend.queryClient.setQueryData(['service-order', ORDER_ID], readyOrder({ version: 10 })))
+    await waitFor(() => expect(submit).toBeDisabled())
+    // The handover, the page's other change now, waits with it.
+    const handover = (await bar()).getByRole('button', { name: t('serviceOrder.handover.title') })
+    expect(handover).toBeDisabled()
+
+    act(() => release?.())
+    await waitFor(() => expect(submit).toBeEnabled())
+    expect(handover).toBeEnabled()
+    await user.click(submit)
+    await waitFor(() => expect(backend.callsTo(/\/take-back$/, 'POST')).toHaveLength(1))
+    expect(backend.callsTo(/\/take-back$/, 'POST')[0].headers.get('If-Match')).toBe('10')
+  })
 
   it('KAN-964: «Rechnungsbereit zurücknehmen» asks for the reason beside its field, then sends it under If-Match', async () => {
     let shown = readyOrder()

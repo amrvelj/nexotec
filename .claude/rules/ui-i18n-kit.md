@@ -13,7 +13,7 @@ Wording unchanged. Last verified against main@99b4635 (2026-12-21). -->
 
 - **A kit component ships no user-visible string**, accessible names included: it takes required
   labels, so `tsc` refuses a caller without translations — the app's `use…Labels()` hooks
-  (`useDataGridLabels`, `useColumnPanelLabels`, `useViewsAndFiltersLabels`, …), a badge's
+  (`useDataGridLabels`, `useGridToolbarLabels`, `useColumnChooserLabels`, `useFilterConditionLabels`, …), a badge's
   `label`, `OverlayProvider`'s `closeLabel`, a `Picker`'s create path and a `DocumentPreview`
   download with their labels. A saved filter's text is one translated template
   per condition, never field + condition + value glued in the kit. `kitLabels*.render.test.tsx`

@@ -31,7 +31,7 @@ import { useLocationRowMenu } from '../components/locations/useLocationRowMenu'
 import { useGridToolbarLabels } from '../hooks/useGridToolbarLabels'
 import { useFilterEditorLabels } from '../hooks/useFilterEditorLabels'
 import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../hooks/useGridFilterLabels'
-import { useViewsAndFiltersLabels } from '../hooks/useViewsAndFiltersLabels'
+import { useFilterConditionLabels } from '../hooks/useFilterConditionLabels'
 import { useSavedViews } from '../hooks/useSavedViews'
 import { useSearchParamsPatch } from '../shared/useSearchParamsPatch'
 import { parseFiltersParam } from '../shared/filtersParam'
@@ -70,7 +70,7 @@ export function LocationsListPage() {
   const labels = useDataGridLabels()
   const rowMenuLinkLabels = useRowMenuLinkLabels()
   const toolbarLabels = useGridToolbarLabels()
-  const conditionLabels = useViewsAndFiltersLabels().filters
+  const conditionLabels = useFilterConditionLabels()
   const editorLabels = useFilterEditorLabels()
   const filterPanelLabels = useGridFilterPanelLabels()
   const headingFilterLabels = useHeadingFilterLabels()

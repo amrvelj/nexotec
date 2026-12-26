@@ -57,7 +57,6 @@ describe('Standorte on the toolbar line (KAN-1207)', () => {
     await waitFor(() => expect(all()).toHaveAttribute('aria-label', t('common.gridToolbar.viewWithCount', { label: t('locations.views.all'), shown: '2' })))
     expect(all()).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByRole('textbox')).toBeNull()
-    expect(screen.queryByRole('button', { name: new RegExp(t('common.columnPanel.trigger')) })).toBeNull()
     expect(screen.getByRole('button', { name: t('common.gridToolbar.view') })).toBeInTheDocument()
   })
 

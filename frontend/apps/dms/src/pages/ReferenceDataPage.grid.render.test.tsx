@@ -23,7 +23,7 @@ vi.mock('@tanstack/react-virtual', () => ({
 
 // KAN-516 (Anto, 2026-11-13, option C) — Reference data is the kit's grid:
 // sorted in the browser (the endpoint takes no sort), the sort in the URL,
-// the Columns panel (ADR-060), a row missing a language tinted as a whole,
+// the column chooser (ADR-060), a row missing a language tinted as a whole,
 // and the row menu (ADR-061) offering platform staff the value's labels —
 // a reader is offered no action, so no menu (KAN-430).
 

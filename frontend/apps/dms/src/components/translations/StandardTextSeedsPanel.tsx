@@ -29,7 +29,7 @@ import { useDataGridLabels } from '../../hooks/useDataGridLabels'
 import { useGridToolbarLabels } from '../../hooks/useGridToolbarLabels'
 import { useFilterEditorLabels } from '../../hooks/useFilterEditorLabels'
 import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../hooks/useGridFilterLabels'
-import { useViewsAndFiltersLabels } from '../../hooks/useViewsAndFiltersLabels'
+import { useFilterConditionLabels } from '../../hooks/useFilterConditionLabels'
 import { useSavedViews } from '../../hooks/useSavedViews'
 import { parseFiltersParam } from '../../shared/filtersParam'
 import { useGridPreferences } from '../../hooks/useGridPreferences'
@@ -74,7 +74,7 @@ function editorRows(group: StandardTextSeedGroup, field: Field): Partial<Record<
  * are in the URL.
  *
  * KAN-516 (Anto, 2026-11-13, option C): the library is the kit's grid — the
- * row menu opens a seed (ADR-061), the Columns panel is the user's (ADR-060)
+ * row menu opens a seed (ADR-061), the column choice is the user's (ADR-060)
  * — and, a short fixed list the endpoint does not sort, it sorts in the
  * browser. No sort keeps the endpoint's order.
  *
@@ -88,7 +88,7 @@ export function StandardTextSeedsPanel() {
   const { density, setDensity } = useUiPreferencesContext()
   const labels = useDataGridLabels()
   const toolbarLabels = useGridToolbarLabels()
-  const conditionLabels = useViewsAndFiltersLabels().filters
+  const conditionLabels = useFilterConditionLabels()
   const editorLabels = useFilterEditorLabels()
   const filterPanelLabels = useGridFilterPanelLabels()
   const headingFilterLabels = useHeadingFilterLabels()
