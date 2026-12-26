@@ -40,6 +40,7 @@ import { buildServiceOrderRowMenu } from '../components/serviceOrderRowMenu'
 import { OPEN_STATES, serviceOrderClosingHref } from '../serviceOrderOptions'
 import { carIsHere, dueStep, type DueStep } from '../serviceOrderDueStep'
 import { dueSection, isOrderSection, sectionState, type OrderSectionId } from '../orderSections'
+import { useGoToSection } from '../useGoToSection'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 
 /**
@@ -159,9 +160,10 @@ export function ServiceOrderDetailPage() {
       return next
     })
   /** Opens a section and brings it into view. */
+  const showSection = useGoToSection(page)
   const goToSection = (section: OrderSectionId) => {
     unfold(section, true)
-    page.current?.querySelector(`[data-section="${section}"]`)?.scrollIntoView({ block: 'start' })
+    showSection(section)
   }
   // KAN-1266 criterion 3: the address of a former tab opens the page at that section, once the order
   // is there — and again when the address changes.
