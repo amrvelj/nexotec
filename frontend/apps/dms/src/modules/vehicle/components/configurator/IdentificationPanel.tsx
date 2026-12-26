@@ -10,6 +10,7 @@ import { formatCurrencyChf, formatDateOnly, formatStammnummer } from '../../../.
 import { vehicleLabel } from '../../vehicleLabels'
 import { isMalformedVin, normalisedVin } from '../../../../utils/vin'
 import { useMissingFields } from '../../../../shared/useMissingFields'
+import { apiRefusalText } from '../../../../utils/apiRefusal'
 import type { ConfiguratorMode } from '../../configurationOptions'
 import type {
   BestMatchProposalRead,
@@ -529,9 +530,10 @@ function BestMatch({ typeApprovalNumber, firstRegistrationDate, onConfirm }: Bes
       if (modelDescription.trim()) params.set('modelDescription', modelDescription.trim())
       if (firstRegistrationDate) params.set('firstRegistrationDate', firstRegistrationDate)
       setProposal(await api.get<BestMatchProposalRead>(`/vehicle-identification/best-match?${params}`))
-    } catch {
+    } catch (err) {
       setProposal(null)
-      setError(t('apiRefusal.reasons.no_best_match'))
+      // KAN-1634: the API's reason — «no match» only when the provider answered without one.
+      setError(apiRefusalText(t, err, 'common.requestFailed'))
     } finally {
       setLoading(false)
     }

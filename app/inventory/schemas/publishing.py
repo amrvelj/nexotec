@@ -95,7 +95,8 @@ class MediaRead(CamelModel):
 
 
 class AddMediaRequest(CamelModel):
-    url: str
+    # KAN-1624: the column's length (stock_item_media.url, String(1000)): one more is 422, not a database failure.
+    url: str = Field(max_length=1000)
 
 
 class ReorderMediaRequest(CamelModel):

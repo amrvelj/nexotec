@@ -65,7 +65,10 @@ from app.core.errors import UnprocessableEntityError
 from app.core.text_collation import TextSortKey
 from app.integration.public import (
     BuiltVehicleData,
+    ProviderConfigurationError,
     ProviderGatewayError,
+    ProviderNotEntitledError,
+    ProviderRequestError,
     call_capability,
     vin_decode_granted,
 )
@@ -209,6 +212,34 @@ def identify(
     return _identify_werkscode(db, tenant_id=tenant_id, actor_id=actor_id, werkscode=value)
 
 
+def _best_match_refusal(exc: ProviderGatewayError) -> UnprocessableEntityError:
+    """KAN-1634: a failed best-match call in the words of what failed — only
+    a provider answer without a match is `no_best_match`. The mapping is the
+    provider quote's (valuation/services/provider_quote.py, KAN-552): a 403
+    is the provider declining the request (`not_entitled`, «Abfrage vom
+    Anbieter abgelehnt», KAN-933); a connection without its client id or
+    secret is the dealer's to set up (`provider_not_configured`); an outage,
+    a timeout, an open breaker or a refused login is `provider_unavailable`.
+    A 400/422 is the provider's coherent refusal of these inputs — no match
+    for this Typenschein and Neupreis — and stays `no_best_match`."""
+
+    if isinstance(exc, ProviderNotEntitledError):
+        return UnprocessableEntityError(
+            "The provider declined the best-match request.", details={"reason": "not_entitled"}
+        )
+    if isinstance(exc, ProviderConfigurationError):
+        return UnprocessableEntityError(
+            "The provider connection is not fully set up.", details={"reason": "provider_not_configured"}
+        )
+    if isinstance(exc, ProviderRequestError):
+        return UnprocessableEntityError(
+            "The provider found no match for this Typenschein and Neupreis.", details={"reason": "no_best_match"}
+        )
+    return UnprocessableEntityError(
+        "The provider could not be asked for a best match.", details={"reason": "provider_unavailable"}
+    )
+
+
 def propose_best_match(
     db: Session,
     *,
@@ -247,10 +278,13 @@ def propose_best_match(
             result = adapter.find_best_match(
                 typ_sch_nr=type_approval_number, neupreis=int(new_price), modell_bez=model_description
             )
-    except (ProviderGatewayError, KeyError) as exc:
+    except KeyError as exc:
+        # The adapters' «answered, no match» (auto_i_dat_ident.find_best_match).
         raise UnprocessableEntityError(
             "The provider found no match for this Typenschein and Neupreis.", details={"reason": "no_best_match"}
         ) from exc
+    except ProviderGatewayError as exc:
+        raise _best_match_refusal(exc) from exc
 
     # The catalogue's own upsert, also for a variant this catalogue holds: a
     # visit links its Typenscheine and fills only NULL fields (KAN-83), so a

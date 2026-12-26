@@ -192,7 +192,8 @@ class OfferRead(CamelModel):
 
 
 class OfferCancelRequest(CamelModel):
-    reason: str
+    # KAN-1624: the column's length (cancelled_reason, String(500)): one more is 422, not a database failure.
+    reason: str = Field(max_length=500)
 
 
 class OfferPage(CamelModel):
