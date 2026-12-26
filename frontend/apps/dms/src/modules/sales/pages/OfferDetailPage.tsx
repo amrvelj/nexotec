@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Button, Group, Loader, Stack, Text } from '@mantine/core'
+import { Alert, Button, Group, Stack, Text } from '@mantine/core'
 import { Copy, ExternalLink, Handshake } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { DetailHeader, SalesStatusBadge, SalesTypeBadge, OverlayContent, useOverlay, useSetBreadcrumb } from '@nexotec/ui-kit'
@@ -30,6 +30,7 @@ import type { SalesOfferRead } from '../../../api/types'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { translatedSalesDealStatusLabel, translatedSalesEntityTypeLabel } from '../salesOptions'
 import { VehicleChangedBanner } from '../components/deal-workspace/InventoryChangedBanner'
+import { PageLoading } from '../../../shared/PageLoading'
 
 /** `/sales/offers/new` — the confirmed reference prototype allocates a
  * number and opens an empty draft before anything is chosen; this route
@@ -92,7 +93,7 @@ export function OfferCreateRedirectPage() {
       </Stack>
     )
   }
-  return <Loader />
+  return <PageLoading shape="record" />
 }
 
 export function OfferDetailPage() {
@@ -192,7 +193,7 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
   const workspaceShown = !embedded && offerQuery.data?.status === 'draft'
   useSetBreadcrumb(embedded || workspaceShown ? null : [{ label: t('shell.nav.sales'), href: '/sales' }, offerQuery.data?.offerNumber ?? t('offerDetail.breadcrumbFallback')])
 
-  if (offerQuery.isLoading) return <Loader />
+  if (offerQuery.isLoading) return <PageLoading shape="record" />
   if (offerQuery.isError || !offerQuery.data) {
     return (
       <Alert color="red" title={t('offerDetail.errors.failedToLoad')}>

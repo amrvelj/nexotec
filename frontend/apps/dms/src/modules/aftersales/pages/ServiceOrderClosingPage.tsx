@@ -11,6 +11,7 @@ import { useCanWrite } from '../../../auth/useCanWrite'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { useDiscardQuestion } from '../../../shared/useDiscardQuestion'
+import { PageLoading } from '../../../shared/PageLoading'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { formatCurrencyChf, formatKilometres } from '../../../utils/format'
 import { OrderStateBadge } from '../components/OrderStateBadge'
@@ -349,7 +350,7 @@ export function ServiceOrderClosingPage() {
     t('serviceOrderClosing.title'),
   ])
 
-  if (orderQuery.isLoading) return <Loader />
+  if (orderQuery.isLoading) return <PageLoading shape="record" />
   if (!order) {
     return (
       <Alert color="red" title={orderQuery.error instanceof ApiError && orderQuery.error.status === 403 ? t('serviceOrders.forbidden') : t('serviceOrder.loadError')}>

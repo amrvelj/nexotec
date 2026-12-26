@@ -73,6 +73,7 @@ import type {
 import { ADMINISTRATION_MENUS } from '../shared/administrationMenus'
 import { readsScreen } from '../auth/moduleScreens'
 import { filterNavGroups } from './navEntitlements'
+import { PendingTrailContext, pendingTrail } from './pendingTrail'
 import { useNavGroupsOpen } from './useNavGroupsOpen'
 import { useUnreadNotificationCount } from '../hooks/useNotifications'
 import { useApplyUiLanguage, useRebindPush, useSessionNotice } from '../shared/sessionDuties'
@@ -787,7 +788,8 @@ function DmsShellInner({ children }: { children: ReactNode }) {
             {switchError}
           </Alert>
         )}
-        {children}
+        {/* KAN-946: what the breadcrumb says while the screen's code is on its way. */}
+        <PendingTrailContext.Provider value={pendingTrail(visibleGroups, activeHref, t)}>{children}</PendingTrailContext.Provider>
         <ResetGridLayoutsDialog opened={resetGridsOpen} onClose={() => setResetGridsOpen(false)} />
       </OverlayProvider>
     </AppShell>

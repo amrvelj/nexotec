@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect } from "react";
+import { createContext, useContext, useLayoutEffect } from "react";
 
 /** One breadcrumb segment: its text, and — for a segment that names a screen
  * (a list, the dashboard) — where it leads (KAN-104 item 1, FR-UI-07). The
@@ -27,7 +27,9 @@ export const BreadcrumbProvider = BreadcrumbContext.Provider;
 export function useSetBreadcrumb(segments: BreadcrumbSegment[] | null): void {
   const setBreadcrumb = useContext(BreadcrumbContext);
   const key = segments === null ? null : JSON.stringify(segments);
-  useEffect(() => {
+  // KAN-946: a layout effect, so the first painted frame of a screen already names it. After the paint, a
+  // module opened by its address showed the empty trail, «Dashboard», for that frame.
+  useLayoutEffect(() => {
     if (segments === null) return;
     setBreadcrumb(segments);
     // eslint-disable-next-line react-hooks/exhaustive-deps

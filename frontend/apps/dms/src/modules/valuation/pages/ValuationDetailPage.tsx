@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Group, Loader, Stack, Text } from '@mantine/core'
+import { Alert, Group, Stack, Text } from '@mantine/core'
 import { CarFront } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { DetailHeader, OverviewCard, SpecGrid, ValuationStatusBadge, OverlayContent, useOverlay, useSetBreadcrumb } from '@nexotec/ui-kit'
@@ -25,6 +25,7 @@ import { HostConfigurationCard } from '../../vehicle'
 import type { ValuationRead } from '../../../api/types'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { formatPlate } from '../../../shared/plate'
+import { PageLoading } from '../../../shared/PageLoading'
 
 /** A figure, or «—» when it is withheld from the reader (KAN-872 PR-3: «ohne Preise»). */
 function chfOrDash(value: string | null | undefined): string {
@@ -111,7 +112,7 @@ export function ValuationDetailContent({ valuationId: id, embedded = false }: Va
     overlay.push({ key: `contact-overlay-${contactId}`, content: <OverlayContent><ContactDetailContent contactId={contactId} embedded /></OverlayContent> })
   }
 
-  if (valuationQuery.isLoading) return <Loader />
+  if (valuationQuery.isLoading) return <PageLoading shape="record" />
   if (valuationQuery.isError || !valuationQuery.data) {
     return (
       <Alert color="red" title={t('valuationDetail.errors.failedToLoad')}>

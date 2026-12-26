@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Group, Loader, Stack, Text, Title } from '@mantine/core'
+import { Alert, Group, Stack, Text, Title } from '@mantine/core'
 import { Ban, FileSignature } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -47,6 +47,7 @@ import { ContactDetailContent } from '../../contact'
 import { StockDetailContent } from '../../stock'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { useDealSaveQueue } from '../../../shared/useSaveQueue'
+import { PageLoading } from '../../../shared/PageLoading'
 import { ValuationSourceMarker } from '../../valuation'
 import { depositRefusalText } from '../depositRefusal'
 import { translatedSalesDealStatusLabel, translatedSalesEntityTypeLabel } from '../salesOptions'
@@ -355,7 +356,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
     }
   }
 
-  if (contractQuery.isLoading) return <Loader />
+  if (contractQuery.isLoading) return <PageLoading shape="record" />
   if (contractQuery.isError || !contractQuery.data) {
     return (
       <Alert color="red" title={t('contractDetail.errors.failedToLoad')}>

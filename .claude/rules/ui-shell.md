@@ -86,10 +86,11 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   `RequireEntitlement`, `RequireModuleRead`, `RequireBetriebsAdmin`, `MovedAddress`, `AuthProvider`, `DmsShell`, `PhoneLayout`, `PhoneStart` and `RouteSuspense` stay eager, and
   `src/architecture/lazy-routes.test.ts` checks that none of them but the two phone ones (not yet in its
   `EAGER_MODULES`), nor `App.tsx` beyond
-  `LoginPage`, imports a page statically. `RouteSuspense` shows the loading state on a hard load
-  and a translated reload screen when a chunk cannot be fetched (a tab older than the deploy). On
-  in-app navigation the previous screen stays up until the next chunk arrives — never blank, no
-  loader (React Router 7's `startTransition`; no render test pins it).
+  `LoginPage`, imports a page statically. `RouteSuspense` shows a translated reload screen when a chunk cannot be
+  fetched (a tab older than the deploy). On in-app navigation the previous screen stays up until the next chunk arrives.
+- **A window that loads has the shape of what comes, never a spinner** (KAN-946; spec, Feedback): the kit's `ShellSkeleton`
+  while the session is read, `PageLoading` (`shared/`, `list` or `record`) while a page's code or its record is fetched, each
+  one `role="status"`. Meanwhile the breadcrumb and the tab name the sidebar's entry (`layout/pendingTrail.ts`), never «Dashboard».
 - **The production build groups the start-up code by kind** (KAN-991, ADR-280): `react`, `icons`, `vendor`,
   `shared`, no language (KAN-992) (`chunkGroups.ts`, pinned by `src/architecture/chunk-groups.test.ts`); `experimental.chunkImportMap`
   stays off — an edited start-up file renames the files importing it (`vite.config.ts`, KAN-1020, ADR-299).
@@ -101,7 +102,8 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   push bound to the session, the notice slot: support banner and deployment notice). On a
   phone-width screen (`shared/PhoneStart.tsx`, `(max-width: 767px)`) the start page opens `/workshop` for a session
   that may write `workshop_clock` in a Betrieb with Aftersales — by capability and width, never a role table; nothing
-  else redirects, and no menu entry leads there.
+  else redirects, and no menu entry leads there. Opened so, P1 gives way to the start page once the window is a desktop's with
+  a mouse (`useReturnToDesktopStart`, KAN-946); a phone on its side keeps it.
 - **A Verwaltung menu is one layout route with link tabs** (ADR-266; Dealer Administration, revision 1.3;
   KAN-963, KAN-910 PR-2): `shared/administrationMenus.ts` names the menus (five at most, FR-A-60), their
   tabs and a tab's module, for the sidebar, its entitlement filter and the page.

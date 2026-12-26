@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Loader } from '@mantine/core'
+import { Alert } from '@mantine/core'
 import { Warehouse } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { DetailHeader, DetailTabs, typography, useOverlay, useSetBreadcrumb, type DetailTab } from '@nexotec/ui-kit'
@@ -38,6 +38,7 @@ import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { formatDate } from '../../../../utils/format'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { useSearchParamsPatch } from '../../../../shared/useSearchParamsPatch'
+import { PageLoading } from '../../../../shared/PageLoading'
 import { stockItemWritten } from './stockItemWritten'
 import { useMarginFiguresShown } from './carMargin'
 
@@ -370,7 +371,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   // KAN-1265 PR 9a-2 (ruling f): the order card's line on cost basis and margin, for a reader shown them.
   const marginFiguresShown = useMarginFiguresShown(itemQuery.data ?? { purchaseDate: null, purchasePrice: null, costBasis: null, supplierIsVatRegistered: null })
 
-  if (itemQuery.isLoading) return <Loader />
+  if (itemQuery.isLoading) return <PageLoading shape="record" />
   if (itemQuery.isError || !itemQuery.data) {
     return (
       <Alert color="red" title={t('stockDetail.errors.failedToLoad')}>

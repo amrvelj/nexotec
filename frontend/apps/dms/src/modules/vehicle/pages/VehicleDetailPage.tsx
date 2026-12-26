@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Loader } from '@mantine/core'
+import { Alert } from '@mantine/core'
 import { Car } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -40,6 +40,7 @@ import { apiRefusalText } from '../../../utils/apiRefusal'
 import { stockOpenState } from '../../stock'
 import { MergeVehicleDialog } from '../components/vehicle-detail/MergeVehicleDialog'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
+import { PageLoading } from '../../../shared/PageLoading'
 
 const DEFAULT_TAB = 'identity'
 
@@ -304,7 +305,7 @@ export function VehicleDetailPage() {
     onMerge: canMerge ? () => setMerging(true) : undefined,
   })
 
-  if (vehicleQuery.isLoading) return <Loader />
+  if (vehicleQuery.isLoading) return <PageLoading shape="record" />
   if (vehicleQuery.isError || !vehicle) {
     return (
       <Alert color="red" title={t('vehicleDetail.header.failedToLoad')}>
