@@ -64,10 +64,12 @@ export interface ValuationVehiclePrefill {
 
 const DEDUCTIONS_EMPTY: { label: string; amount: string }[] = []
 
-// KAN-552 — the quote's refusals in this dialog's own words («nicht im
-// Vertrag», «derzeit nicht verfügbar»); anything else through apiRefusalText.
+// KAN-552 — the quote's refusals in this dialog's own words: `not_entitled` sent nothing (the
+// licence row is not granted), `provider_refused` is the provider's own 403 (KAN-933); anything
+// else through apiRefusalText.
 const QUOTE_REFUSALS: Record<string, string> = {
   not_entitled: 'valuationCreate.quote.notInContract',
+  provider_refused: 'valuationCreate.quote.refused',
   no_provider_connection: 'valuationCreate.quote.noConnection',
   provider_unavailable: 'valuationCreate.quote.unavailable',
   no_catalogue_variant: 'valuationCreate.quote.noCatalogueVariant',

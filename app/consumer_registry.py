@@ -21,12 +21,15 @@ from __future__ import annotations
 
 from app.aftersales.consumers import BOOKING_PROJECTION_CONSUMERS as AFTERSALES_BOOKING_PROJECTION_CONSUMERS
 from app.aftersales.consumers import CONTACT_MERGED_CONSUMER as AFTERSALES_CONTACT_MERGED_CONSUMER
+from app.aftersales.consumers import PLATE_CONSUMERS as AFTERSALES_PLATE_CONSUMERS
 from app.aftersales.consumers import VEHICLE_MERGED_CONSUMER as AFTERSALES_VEHICLE_MERGED_CONSUMER
 from app.aftersales.consumers import handle_booking_fact_message as project_order_bookings
 from app.aftersales.consumers import handle_contact_merged_message as move_workshop_orders_on_contact_merged
+from app.aftersales.consumers import handle_plate_fact_message as rename_workshop_cars_on_plate_fact
 from app.aftersales.consumers import handle_vehicle_merged_message as move_workshop_orders_on_vehicle_merged
 from app.aftersales.public import (
     SERVICE_ORDER_CONFIGURATION_ATTACHED_EVENT,
+    SERVICE_ORDER_PLATE_ANSWERED_EVENT,
     SERVICE_ORDER_VEHICLE_IDENTIFIED_EVENT,
     SERVICE_STAY_VEHICLE_IDENTIFIED_EVENT,
 )
@@ -48,6 +51,9 @@ from app.integration.consumers import (
     handle_dealership_listings_withdrawn_message as disable_marketplace_connections_on_listings_withdrawn,
 )
 from app.integration.consumers import handle_dealership_offboarded_message as disable_connections_on_offboarded
+from app.inventory.consumers import (
+    handle_configuration_updated_message as follow_configuration_on_updated,
+)
 from app.inventory.consumers import (
     handle_contact_merged_message as move_stock_suppliers_on_contact_merged,
 )
@@ -99,6 +105,7 @@ from app.platform.consumers import (
     handle_service_order_clock_corrected_message,
     handle_service_order_job_stopped_message,
     handle_service_order_position_done_message,
+    handle_stock_ageing_threshold_crossed_message,
 )
 from app.reporting.consumers import CONSUMER_NAME as REPORTING_PUBLIC_STOCK_CONSUMER
 from app.reporting.consumers import EVENT_TYPE as REPORTING_WEBSITE_LISTING_EVENT
@@ -107,6 +114,7 @@ from app.sales.consumers import (
     handle_contact_merged_message,
     handle_stock_item_added_message,
     handle_stock_item_commercial_changed_message,
+    handle_stock_item_cost_changed_message,
     handle_stock_item_purchased_message,
     handle_stock_item_reassigned_message,
     handle_stock_item_storno_message,
@@ -114,8 +122,10 @@ from app.sales.consumers import (
 from app.valuation.consumers import CONTACT_MERGED_CONSUMER as VALUATION_CONTACT_MERGED_CONSUMER
 from app.valuation.consumers import handle_contact_merged_message as move_valuations_on_contact_merged
 from app.vehicle.consumers import (
+    group_vehicle_consumers,
     handle_configuration_taken_message,
     handle_invoice_requested_message,
+    handle_order_plate_answered_message,
     handle_stay_arrived_message,
     handle_stay_departed_message,
     handle_stay_vehicle_identified_message,
@@ -164,6 +174,13 @@ def _sales(transport: InProcessTransport) -> None:
         "inventory.stock_item.commercial_changed",
         consumer_name="sales.stock_item_commercial_changed",
         handler=handle_stock_item_commercial_changed_message,
+    )
+    # KAN-1067 (ADR-434) — a Nebenkosten booked on the car: the deals on
+    # it re-read its cost, a contract until its invoice is requested.
+    transport.register(
+        "inventory.stock_item.cost_changed",
+        consumer_name="sales.stock_item_cost_changed",
+        handler=handle_stock_item_cost_changed_message,
     )
     # KAN-185 (ADR-047; Anto, 2026-10-31, option A) — a contact merge moves
     # Sales' records of the duplicate (offers, contracts, deals) to the
@@ -299,6 +316,13 @@ def _inventory(transport: InProcessTransport) -> None:
         consumer_name="inventory.marketplace_transmission_on_commercial_changed",
         handler=handle_stock_item_commercial_changed_for_feed_message,
     )
+    # KAN-1310 (ADR-439) — a configuration was edited: the stock car it
+    # describes takes its name, colour and body.
+    transport.register(
+        "configuration.updated",
+        consumer_name="inventory.configuration_on_updated",
+        handler=follow_configuration_on_updated,
+    )
     # KAN-524 (Anto, Q2 A, Q3 A) — a vehicle merge moves Stock's items onto
     # the survivor, a car in stock taking its VIN (and its configuration's).
     transport.register(
@@ -338,6 +362,11 @@ def _aftersales(transport: InProcessTransport) -> None:
         consumer_name=AFTERSALES_VEHICLE_MERGED_CONSUMER,
         handler=move_workshop_orders_on_vehicle_merged,
     )
+    # KAN-942 — the workshop names its cars by their plate: a plate recorded or ended in the
+    # group's register renames the car on its orders and stays (`aftersales.order_labels`, nightly,
+    # stays the backstop).
+    for event_type, consumer_name in AFTERSALES_PLATE_CONSUMERS.items():
+        transport.register(event_type, consumer_name=consumer_name, handler=rename_workshop_cars_on_plate_fact)
 
 
 def _valuation(transport: InProcessTransport) -> None:
@@ -391,6 +420,13 @@ def _platform(transport: InProcessTransport) -> None:
         "integration.connection.expiry_approaching",
         consumer_name="platform.administration_notification_on_connection_expiry",
         handler=handle_connection_expiry_approaching_message,
+    )
+    # KAN-926 (FR-I-14, ADR-172): Stock's fact that a car reached one of its
+    # Betrieb's ageing thresholds tells the Betrieb's managers.
+    transport.register(
+        "inventory.stock_item.ageing_threshold_crossed",
+        consumer_name="platform.administration_notification_on_stock_ageing",
+        handler=handle_stock_ageing_threshold_crossed_message,
     )
     # KAN-861 (ruling 48, ADR-172): Aftersales' fact that a job with running
     # clocks was stopped becomes each clocked person's `assignment`
@@ -462,6 +498,13 @@ def _vehicle(transport: InProcessTransport) -> None:
         consumer_name="vehicle.odometer_on_vin_entered",
         handler=handle_stay_vehicle_identified_message,
     )
+    # KAN-942 (ADR-441) — a new car taken in on a plate another car carries: the register follows
+    # the desk's answer once the order is saved.
+    transport.register(
+        SERVICE_ORDER_PLATE_ANSWERED_EVENT,
+        consumer_name="vehicle.plate_on_order_answered",
+        handler=handle_order_plate_answered_message,
+    )
     # KAN-270 — a host took a configuration: vehicle stamps it taken, so the
     # daily purge of configurations no host ever took keeps it for good.
     for event_type, consumer_name in (
@@ -480,6 +523,9 @@ def _vehicle(transport: InProcessTransport) -> None:
     # without asking Stock, and the Vehicle 360 links to «VIN korrigieren».
     # KAN-949: `vin_assigned` also lets the bought car's record learn the car.
     for event_type, consumer_name, handler in stock_fact_consumers():
+        transport.register(event_type, consumer_name=consumer_name, handler=handler)
+    # KAN-1339 (ADR-043 as amended): the cars a dealer group has dealt with, for the list «Fahrzeuge».
+    for event_type, consumer_name, handler in group_vehicle_consumers():
         transport.register(event_type, consumer_name=consumer_name, handler=handler)
 
 

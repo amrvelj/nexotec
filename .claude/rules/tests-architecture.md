@@ -54,4 +54,7 @@ the names do not say:
   is empty and never gains an entry. `test_import_contracts_cover_every_module.py`: a context's contract forbids every
   module but `public`, a new top-level module included.
 - `test_migration_seed_sources_are_frozen.py`: a change to a frozen seed source is a new data
-  migration; never update a digest (`migrations.md`).
+  migration; never update a digest (`migrations-seeds.md`).
+- `test_kan1048_sqlite_lane_markers.py` finds a bare `DISABLE TRIGGER` in a string or f-string, via
+  `text()`, `exec_driver_sql()`, a helper the test calls (KAN-1215) or a fixture it uses —
+  a parameter, `usefixtures` or autouse, up the `conftest.py` tree; `Test…` class methods included (KAN-1218).

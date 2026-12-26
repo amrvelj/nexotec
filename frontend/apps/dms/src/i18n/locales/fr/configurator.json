@@ -234,12 +234,15 @@
     "notFittingRegistration": "ne correspond pas à la 1re mise en circulation {{year}}",
     "notes": {
       "vin_decode_not_entitled": "Requête VIN non comprise dans le contrat – identifier le véhicule par la plaque, le numéro matricule ou la réception par type.",
+      "vin_decode_refused": "Requête refusée par le fournisseur – identifiez le véhicule par la plaque, le numéro matricule ou la réception par type.",
       "no_provider_connection": "Aucun fournisseur de données véhicule connecté — parcourez le catalogue ou configurez manuellement.",
       "plate_lookup_not_entitled": "La recherche par plaque n'est pas activée pour ce compte.",
+      "plate_lookup_refused": "Requête refusée par le fournisseur – identifiez le véhicule par le numéro matricule ou la réception par type.",
       "plate_lookup_failed": "La recherche par plaque chez le fournisseur a échoué. Réessayez plus tard.",
       "plate_cache_hit": "Issu d'une recherche antérieure (non refacturé).",
       "plate_not_found": "Aucun véhicule n'est enregistré pour cette plaque.",
       "provider_not_entitled": "L'identification de véhicules n'est pas activée pour ce compte — chercher dans le catalogue ou configurer manuellement.",
+      "provider_refused": "Requête refusée par le fournisseur – cherchez dans le catalogue ou configurez manuellement.",
       "provider_unavailable": "Le fournisseur de données véhicule est indisponible. Les véhicules connus restent trouvés ; réessayer plus tard."
     }
   },

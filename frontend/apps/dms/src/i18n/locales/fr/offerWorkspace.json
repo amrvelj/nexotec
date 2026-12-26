@@ -48,6 +48,7 @@
     "optionsTotal": "Total options",
     "listPrice": "Prix catalogue",
     "accessoriesTotal": "Total accessoires",
+    "discountScope": "Remise sur le véhicule et les accessoires",
     "discountType": "Type de remise",
     "noDiscount": "Aucune remise",
     "discountPercent": "Pourcentage",
@@ -56,7 +57,9 @@
     "grossPrice": "Prix de vente",
     "internalOnly": "INTERNE UNIQUEMENT — PAS SUR LE DOCUMENT",
     "costBasis": "Prix de revient",
-    "margin": "Marge"
+    "margin": "Marge",
+    "marginNegative": "La marge est négative : le prix de vente est inférieur au prix de revient.",
+    "marginNegativeByDiscount": "Cette remise rend la marge négative : le prix de vente est inférieur au prix de revient."
   },
   "tradeIn": {
     "value": "Offre de reprise",
@@ -93,7 +96,7 @@
   "continueDisabled": {
     "doNotContact": "Ce contact est marqué « ne pas contacter » : aucune offre ne peut être générée.",
     "saving": "Vos dernières modifications sont en cours d’enregistrement. « Générer l’offre » sera disponible dès qu’elles seront enregistrées.",
-    "heldFigure": "Un montant n’est pas un nombre valide ou est négatif : corrigez-le ou videz-le."
+    "heldFigure": "Un montant n’est pas un nombre valide, est négatif ou trop élevé : corrigez-le ou videz-le."
   },
   "generate": {
     "title": "Générer l’offre",

@@ -179,7 +179,7 @@ function HeroPhoto({ url, count, kind, empty, alt }: HeroPhotoProps & { alt: str
  * The sale price: the Effektivpreis, the price the listing carries (a change
  * goes into the listing). Gross, incl. MWST (ADR-057). Under it the board's
  * Kostenbasis and Marge rows with their «intern» footnote (KAN-1265 PR 4): the
- * server's figures (ADR-254; ADR-291, the margin without VAT — Anto, 22.12.2026),
+ * server's figures (KAN-1327; Anto, 24.12.2026: the price incl. MWST minus what was paid incl. VAT),
  * never computed here; «offen» while one is not known (a car not bought, no sale
  * price yet). A reader of Bestand and Verkauf both «ohne Preise» (ADR-370, the looser setting
  * deciding; the session's `readableModules`) sees neither row nor the footnote, on any car. Present mode (FR-I-23) renders none of this — it is its

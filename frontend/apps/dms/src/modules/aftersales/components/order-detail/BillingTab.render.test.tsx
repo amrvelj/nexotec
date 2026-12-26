@@ -115,11 +115,59 @@ describe('D11 «Rechnungsbereit» (KAN-816)', () => {
     expect(screen.getByTestId('billing-total')).toHaveTextContent("243.25")
     expect(screen.getByTestId('billing-terms')).toHaveTextContent(t('serviceOrderBilling.terms.sources.dealership_default'))
 
-    // Never held back (KAN-847): sent at once, no dialog; the refusal is said in the UI language.
+    // Never held back (KAN-847): sent at once, no dialog. KAN-1333: the refusal names the stops the
+    // red box already lists, so no second red box says so again; the box is brought to the user.
     await userEvent.setup().click(screen.getByTestId('billing-confirm'))
-    expect(await screen.findByText(t('apiRefusal.reasons.service_order_not_ready_for_billing'))).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('billing-stops')).toHaveFocus())
+    expect(screen.getAllByText(t('serviceOrderBilling.reasons.service_order_billing_time_not_chosen'))).toHaveLength(1)
+    expect(screen.queryByText(t('apiRefusal.reasons.service_order_not_ready_for_billing'))).not.toBeInTheDocument()
     expect(backend.calls.filter((c) => c.method === 'POST')).toHaveLength(1)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  const NOT_READY = {
+    method: 'POST' as const,
+    match: /\/ready-for-billing$/,
+    handler: () => status(409, { error: { code: 'conflict', message: 'x', details: { reason: 'service_order_not_ready_for_billing', stops: [] } } }),
+  }
+
+  it('KAN-1333: a stop that came up since the tab loaded appears in the red box once the press is refused; typed terms stay', async () => {
+    const user = userEvent.setup()
+    let refused = false
+    renderTab(billing(), [
+      {
+        ...NOT_READY,
+        handler: () => {
+          refused = true
+          return NOT_READY.handler()
+        },
+      },
+      {
+        method: 'GET',
+        match: BILLING_PATH,
+        handler: () =>
+          refused
+            ? billing({ stops: [{ reason: 'service_order_billing_clock_running', message: 'x', jobIds: [], positionIds: [] }] })
+            : billing(),
+      },
+    ])
+    await user.type(await screen.findByTestId('billing-cost-ceiling'), '500')
+    await user.click(screen.getByTestId('billing-confirm'))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: t('serviceOrderBilling.confirm.submit') }))
+
+    const stops = await screen.findByTestId('billing-stops')
+    expect(within(stops).getByText(t('serviceOrderBilling.reasons.service_order_billing_clock_running'))).toBeInTheDocument()
+    expect(screen.queryByText(t('apiRefusal.reasons.service_order_not_ready_for_billing'))).not.toBeInTheDocument()
+    expect((screen.getByTestId('billing-cost-ceiling') as HTMLInputElement).value).toContain('500')
+  })
+
+  it('KAN-1333: refused, but the stops are gone on the fresh read: the refusal is said, never silence', async () => {
+    const user = userEvent.setup()
+    renderTab(billing(), [NOT_READY])
+    await user.click(await screen.findByTestId('billing-confirm'))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: t('serviceOrderBilling.confirm.submit') }))
+    expect(await screen.findByText(t('apiRefusal.reasons.service_order_not_ready_for_billing'))).toBeInTheDocument()
   })
 
   // KAN-1300 (nightly staging run, 2026-12-22): the tab's «Rechnungsbereit» had no variant and so was

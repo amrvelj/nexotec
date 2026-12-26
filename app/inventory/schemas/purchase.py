@@ -32,7 +32,7 @@ class RecordPurchaseRequest(CamelModel):
     purchase_price: DecimalStr = Field(
         description=(
             "The Einstandspreis in CHF, as typed: without VAT when `supplierIsVatRegistered` (the supplier charges VAT; "
-            "ADR-380 (3), KAN-1261), else the price paid. It is the margin's cost basis as it stands. KAN-920: above "
+            "ADR-380 (3), KAN-1261), else the price paid. The margin's cost basis counts it with its VAT (KAN-1327). KAN-920: above "
             "zero (422 `price_not_positive`, `field: purchasePrice`)."
         )
     )
@@ -45,8 +45,7 @@ class RecordPurchaseRequest(CamelModel):
             "acquire the car. Optional; booked as one Wagenbuch `landed_cost` line with the purchase (automatic, "
             "key `purchase:…`, reversed by «Einkauf stornieren»). Zero books nothing; below zero is 422 "
             "`amount_negative`. Replaces `landedCost`, the stock item's single landed-cost figure, which is "
-            "retired: the margin's cost basis is the Einstandspreis plus every Wagenbuch `landed_cost` line, net of "
-            "the fiktiver Vorsteuerabzug."
+            "retired: every Wagenbuch `landed_cost` line counts towards the margin's cost basis, as booked."
         ),
     )
     vin: NormalisedVinOrChassisNumber | None = Field(

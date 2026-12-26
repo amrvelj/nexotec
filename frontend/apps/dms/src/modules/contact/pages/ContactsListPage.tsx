@@ -46,6 +46,7 @@ import { buildContactRowMenu } from '../components/contactRowMenu'
 import { ContactBlockDialog, type ContactBlockKind } from '../components/contact-detail/ContactBlockDialog'
 import { ContactCreateDialog } from '../components/ContactCreateDialog'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
+import { defaultVisibilityOf } from '../../../shared/gridDefaults'
 import { sortableFieldsOf } from '../../../shared/gridSchema'
 import { applyContactFilters, buildContactFilterFields } from '../contactOptions'
 import { todayLocalIsoDate } from '../../../utils/format'
@@ -171,14 +172,15 @@ export function ContactsListPage() {
   )
 
   // KAN-461 PR-2 (ADR-179): which columns show by default, sort and filter
-  // is the endpoint's served registry — no hand list here.
+  // is the endpoint's registry — no hand list here. The default columns are
+  // the bundled copy's until the served one answers (KAN-946).
   const defaultVisible = useMemo(
-    () => new Map((gridSchema?.fields ?? []).map((f) => [f.field, f.defaultVisible])),
+    () => defaultVisibilityOf(gridSchema, '/v1/contacts'),
     [gridSchema]
   )
   const columnRegistry: ColumnRegistryEntry[] = useMemo(
     () =>
-      // The served schema decides (KAN-461); a column it does not know is hidden. A column the list
+      // The registry decides (KAN-461); a column it does not know is hidden. A column the list
       // shows by itself as the width allows (`meta.auto`) is shown by default while it fits.
       registryFromColumns(columns).map((entry) => ({ ...entry, defaultVisible: defaultVisible.get(entry.id) ?? false })),
     [columns, defaultVisible]

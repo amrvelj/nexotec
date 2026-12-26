@@ -36,7 +36,7 @@ class MarketplaceListing:
     stock_item_id: str
     make: str
     model: str
-    body_style: str | None
+    body_style: str | None  # the canonical `body_style` code (KAN-1310), or a text of a car without a configuration
     condition: str  # "new" | "used" | "demo" | "tagesz" — StockItemCondition.value, unresolved (adapter's job)
     exterior_colour: str
     # Nullable rather than defaulted to 0 by the caller — a missing

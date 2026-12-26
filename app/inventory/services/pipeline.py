@@ -58,6 +58,7 @@ from app.core.outbox import OutboxEvent, publish
 from app.core.validators import NormalisedVin, NormalisedVinOrChassisNumber, is_chassis_number
 from app.inventory.models.stock_item import LifecycleStatus, StockItem, StockItemCondition
 from app.inventory.schemas.stock_item import StockItemCreate
+from app.inventory.services.configuration_facts import ConfigurationFacts, read_configuration_facts
 from app.inventory.services.configuration_holding import (
     configuration_holder,
     discard_copies,
@@ -136,6 +137,12 @@ def _create_pipeline_item_idempotent(
     if existing is not None:
         return existing, False
 
+    # KAN-1310: read from its owner, never sent by Sales — the contract names the car by its label only.
+    facts = (
+        read_configuration_facts(db, tenant_id=tenant_id, configuration_id=uuid.UUID(configuration_id))
+        if configuration_id
+        else ConfigurationFacts()
+    )
     try:
         # No commit here — this must land in the SAME transaction as the
         # outbox consumer harness's ProcessedEvent row (app.core.consumer's
@@ -155,6 +162,7 @@ def _create_pipeline_item_idempotent(
             # C-F (KAN-10): the contract's vehicle label is the
             # configuration's label at the time it was attached.
             configuration_label=vehicle_label if configuration_id else None,
+            configuration_facts=facts,
         )
         return item, True
     except IntegrityError as exc:

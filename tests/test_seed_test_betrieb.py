@@ -100,7 +100,7 @@ CODED_LISTS = {
 
 
 @pytest.fixture()
-def seed(engine, monkeypatch):
+def seed(engine, monkeypatch, contract_fixed_texts):
     """main() opens its own app.db.SessionLocal; point it at the test engine. `environment` and the
     passwords are per run, so a test can rotate one or take one away."""
 

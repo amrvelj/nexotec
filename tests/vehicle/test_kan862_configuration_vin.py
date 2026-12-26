@@ -50,7 +50,7 @@ def test_the_vin_creates_the_record_and_links_the_configuration(db_session):
     version = config.version
 
     assigned = public.assign_vin_to_record_configuration(
-        db_session, tenant_id=dealership.id, configuration_id=config.id, vin=vin, actor_id=actor
+        db_session, tenant_id=dealership.id, group_id=dealership.dealer_group_id, configuration_id=config.id, vin=vin, actor_id=actor
     )
 
     db_session.expire_all()
@@ -83,7 +83,7 @@ def test_a_typed_vin_is_normalised(db_session):
     typed = f" {vin[:8].lower()} {vin[8:]} "
 
     assigned = public.assign_vin_to_record_configuration(
-        db_session, tenant_id=dealership.id, configuration_id=config.id, vin=typed, actor_id=None
+        db_session, tenant_id=dealership.id, group_id=dealership.dealer_group_id, configuration_id=config.id, vin=typed, actor_id=None
     )
 
     assert assigned.vin == vin
@@ -98,7 +98,7 @@ def test_a_car_already_registered_is_found_not_created(db_session):
     config = _record_configuration(db_session, dealership.id)
 
     assigned = public.assign_vin_to_record_configuration(
-        db_session, tenant_id=dealership.id, configuration_id=config.id, vin=vin, actor_id=None
+        db_session, tenant_id=dealership.id, group_id=dealership.dealer_group_id, configuration_id=config.id, vin=vin, actor_id=None
     )
 
     assert assigned.vehicle_id == existing.id
@@ -112,13 +112,13 @@ def test_a_second_call_with_the_same_vin_writes_nothing(db_session):
     config = _record_configuration(db_session, dealership.id)
     vin = unique_vin()
     first = public.assign_vin_to_record_configuration(
-        db_session, tenant_id=dealership.id, configuration_id=config.id, vin=vin, actor_id=None
+        db_session, tenant_id=dealership.id, group_id=dealership.dealer_group_id, configuration_id=config.id, vin=vin, actor_id=None
     )
     db_session.expire_all()
     version = db_session.get(VehicleConfiguration, config.id).version
 
     again = public.assign_vin_to_record_configuration(
-        db_session, tenant_id=dealership.id, configuration_id=config.id, vin=vin.lower(), actor_id=None
+        db_session, tenant_id=dealership.id, group_id=dealership.dealer_group_id, configuration_id=config.id, vin=vin.lower(), actor_id=None
     )
 
     db_session.expire_all()
@@ -138,7 +138,7 @@ def test_a_vin_typed_on_the_configuration_without_a_record_is_linked(db_session)
     assert config.vehicle_id is None
 
     assigned = public.assign_vin_to_record_configuration(
-        db_session, tenant_id=dealership.id, configuration_id=config.id, vin=vin, actor_id=None
+        db_session, tenant_id=dealership.id, group_id=dealership.dealer_group_id, configuration_id=config.id, vin=vin, actor_id=None
     )
 
     assert assigned.written is True and assigned.vehicle_id is not None
@@ -151,7 +151,7 @@ def test_the_service_order_takes_record_mode_only(db_session):
 
     with pytest.raises(UnprocessableEntityError) as refused:
         public.assign_vin_to_record_configuration(
-            db_session, tenant_id=dealership.id, configuration_id=config.id, vin=vin, actor_id=None
+            db_session, tenant_id=dealership.id, group_id=dealership.dealer_group_id, configuration_id=config.id, vin=vin, actor_id=None
         )
 
     assert refused.value.details["reason"] == "configuration_mode_not_allowed"
@@ -166,7 +166,7 @@ def test_another_vin_on_the_configuration_is_refused(db_session):
 
     with pytest.raises(UnprocessableEntityError) as refused:
         public.assign_vin_to_record_configuration(
-            db_session, tenant_id=dealership.id, configuration_id=config.id, vin=vin, actor_id=None
+            db_session, tenant_id=dealership.id, group_id=dealership.dealer_group_id, configuration_id=config.id, vin=vin, actor_id=None
         )
 
     assert refused.value.details["reason"] == "configuration_vin_differs"
@@ -190,7 +190,7 @@ def test_a_vin_that_is_no_iso_3779_vin_is_refused(db_session, vin, reason):
 
     with pytest.raises(UnprocessableEntityError) as refused:
         public.assign_vin_to_record_configuration(
-            db_session, tenant_id=dealership.id, configuration_id=config.id, vin=vin, actor_id=None
+            db_session, tenant_id=dealership.id, group_id=dealership.dealer_group_id, configuration_id=config.id, vin=vin, actor_id=None
         )
 
     assert refused.value.details["reason"] == reason
@@ -202,7 +202,7 @@ def test_another_betriebs_configuration_is_a_404(db_session):
 
     with pytest.raises(NotFoundError):
         public.assign_vin_to_record_configuration(
-            db_session, tenant_id=other.id, configuration_id=config.id, vin=unique_vin(), actor_id=None
+            db_session, tenant_id=other.id, group_id=other.dealer_group_id, configuration_id=config.id, vin=unique_vin(), actor_id=None
         )
 
 
@@ -217,7 +217,7 @@ def test_the_callers_transaction_is_never_touched(db_session):
     db_session.flush()  # pending in the caller's transaction, not committed
 
     public.assign_vin_to_record_configuration(
-        db_session, tenant_id=dealership.id, configuration_id=config.id, vin=unique_vin(), actor_id=None
+        db_session, tenant_id=dealership.id, group_id=dealership.dealer_group_id, configuration_id=config.id, vin=unique_vin(), actor_id=None
     )
 
     assert db_session.scalar(select(func.count()).select_from(Brand).where(Brand.code == code)) == 1
@@ -239,7 +239,7 @@ def test_a_vin_naming_a_merged_record_is_refused(db_session):
 
     with pytest.raises(ConflictError) as refused:
         public.assign_vin_to_record_configuration(
-            db_session, tenant_id=dealership.id, configuration_id=config.id, vin=duplicate_vin, actor_id=None
+            db_session, tenant_id=dealership.id, group_id=dealership.dealer_group_id, configuration_id=config.id, vin=duplicate_vin, actor_id=None
         )
 
     assert refused.value.details["reason"] == "vin_names_merged_vehicle"
@@ -309,7 +309,7 @@ def test_the_finder_follows_a_link_made_before_a_merge_to_the_survivor(db_sessio
     config = _record_configuration(db_session, dealership.id)
     vin = unique_vin()
     linked = public.assign_vin_to_record_configuration(
-        db_session, tenant_id=dealership.id, configuration_id=config.id, vin=vin, actor_id=None
+        db_session, tenant_id=dealership.id, group_id=dealership.dealer_group_id, configuration_id=config.id, vin=vin, actor_id=None
     )
     survivor = vehicle_mdm_service.create_vehicle_mdm(db_session, vin=unique_vin(), catalogue_variant_id=None)
     db_session.flush()

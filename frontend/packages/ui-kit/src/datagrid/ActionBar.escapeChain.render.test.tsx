@@ -8,9 +8,10 @@ import { ActionBar } from "./ActionBar";
 import { FR_ACTION_BAR_LABELS } from "../test/frenchLabels";
 import { testTheme } from "../test/testTheme";
 
-// KAN-1101 — UI/UX Specification § Keyboard: Esc runs clear search → clear selection → close
-// panel → close dialog. In the search box, the first Esc cleared the typed search and the second
-// one went past the grid's selection to whatever encloses the grid, keeping the selection.
+// KAN-1101 — UI/UX Specification § Keyboard: an open popup closes first, then Esc runs clear
+// search → clear selection → close dialog. In the search box, the first Esc cleared the typed
+// search and the second one went past the grid's selection to whatever encloses the grid, keeping
+// the selection.
 
 function Screen({ initialSearch, initialSelected, onOuterEscape }: { initialSearch: string; initialSelected: number; onOuterEscape: () => void }) {
   const [search, setSearch] = useState(initialSearch);

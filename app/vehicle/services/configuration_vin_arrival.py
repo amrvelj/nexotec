@@ -23,7 +23,12 @@ Vehicle's half is this one function, offered as
    configurator itself derives from a VIN, `_link_vehicle_if_vin_resolves`; a chassis number's,
    which the configurator never derives from the number alone, is set to the record just
    resolved by number and make — ADR-242 T17), audited (`vin_assigned`), and
-   `configuration.updated` is stated.
+   `configuration.updated` is stated;
+6. in the same transaction the plate the desk typed on the configuration enters the group's
+   register on that record, source «Werkstatt, vor der VIN» (KAN-942, `services/workshop_plate.py`).
+   A plate on another car of the group is a question for the desk (409
+   `plate_current_on_other_vehicle`), asked before the record is made or the VIN is written, unless
+   the desk answered it with the order (`services/order_plate.py`).
 
 **On a session of its own**, like `resolve_vehicle_mdm_by_vin` (ADR-047, rule 12): the
 caller's transaction is never touched, and Vehicle commits its own work before Aftersales
@@ -58,7 +63,9 @@ from app.core.validators import (
 from app.vehicle.models.configuration import ConfigurationMode, VehicleConfiguration
 from app.vehicle.models.vehicle_mdm import VehicleMdm
 from app.vehicle.services.configuration import _ENTITY_TYPE, _link_vehicle_if_vin_resolves, _publish
+from app.vehicle.services.group_vehicle import note_betrieb_knows
 from app.vehicle.services.host_configuration import RECORD, ConfigurationModeNotAllowedError
+from app.vehicle.services.plate import lock_plate
 from app.vehicle.services.vehicle_mdm import (
     get_vehicle_mdm_by_chassis_number,
     get_vehicle_mdm_by_vin,
@@ -71,6 +78,12 @@ from app.vehicle.services.vin_resolution import (
     refusal_naming_merged_record,
     resolve_vehicle_mdm_by_chassis_number,
     resolve_vehicle_mdm_by_vin,
+)
+from app.vehicle.services.workshop_plate import (
+    PlateAnswer,
+    check_workshop_plate,
+    record_workshop_plate,
+    typed_kontrollschild,
 )
 
 HOST = "service order"
@@ -149,14 +162,41 @@ def _link(own: Session, config: VehicleConfiguration, resolved: ResolvedVehicleM
         config.vehicle_id = vehicle.id
         config.vehicle_label = vehicle.vehicle_number
         config.vehicle_label_refreshed_at = utcnow()
+        note_betrieb_knows(own, tenant_id=config.tenant_id, vehicle_id=vehicle.id)  # KAN-1339
+
+
+def _record_named(db: Session, config: VehicleConfiguration, value: str) -> uuid.UUID | None:
+    """The record the number names already, or None (a read); 409 when it names a merged duplicate."""
+
+    found: VehicleMdm | None
+    if is_chassis_number(value):
+        make_key = require_chassis_number_identity(
+            chassis_number=value, make=config.brand_display_name, first_registration_date=config.first_registration_date
+        )
+        found = get_vehicle_mdm_by_chassis_number(db, chassis_number=value, make_key=make_key)
+    else:
+        found = get_vehicle_mdm_by_vin(db, value)
+    if found is not None and found.merged_into_vehicle_id is not None:
+        raise refusal_naming_merged_record(db, found)
+    return None if found is None else found.id
 
 
 def assign_vin_to_record_configuration(
-    db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.UUID, vin: str, actor_id: uuid.UUID | None
+    db: Session,
+    *,
+    tenant_id: uuid.UUID,
+    group_id: uuid.UUID,
+    configuration_id: uuid.UUID,
+    vin: str,
+    actor_id: uuid.UUID | None,
+    plate_answer: PlateAnswer | None = None,
 ) -> ConfigurationVinAssigned:
-    """The configuration takes `vin` and is linked to the car's record, found or created.
-    `db` is used for its bind only; everything is committed on Vehicle's own sessions
-    before this returns."""
+    """The configuration takes `vin` and is linked to the car's record, found or created, and its
+    typed plate enters `group_id`'s register on that record (`plate_answer`: the desk's answer about
+    the car(s) the plate is on). `db` is used for its bind only; everything is committed on Vehicle's
+    own sessions before this returns."""
+
+    answer = plate_answer or PlateAnswer()
 
     value = _vin(vin)
     with own_session(db) as own:
@@ -164,11 +204,22 @@ def assign_vin_to_record_configuration(
         _refuse(config, value)
         config_values = (config.catalogue_variant_id, config.brand_display_name, config.first_registration_date)
         if config.vin is not None and config.vehicle_id is not None:
-            # A retried call: this VIN and its link stand (its record may be a merge's survivor).
+            # A retried call: this VIN and its link stand (its record may be a merge's survivor), and
+            # so does the plate, recorded with them.
             return ConfigurationVinAssigned(
                 configuration_id=config.id, vin=config.vin, vehicle_id=config.vehicle_id,
                 vehicle_label=config.vehicle_label or "", written=False,
             )
+        # KAN-942: a question about the plate is asked before anything is written — a VIN refused here
+        # leaves no record behind. The record's own locks judge it again below.
+        check_workshop_plate(
+            own,
+            vehicle_id=_record_named(own, config, value),
+            group_id=group_id,
+            typed=config.licence_plate,
+            answer=answer,
+            shared_with_id=config.plate_shared_with_id,
+        )
         own.rollback()  # the lock is taken again below, after the record exists
 
     resolved = _resolve(db, vin=value, config_values=config_values, actor_id=actor_id)
@@ -176,6 +227,11 @@ def assign_vin_to_record_configuration(
     with own_session(db) as own:
         config = _locked(own, tenant_id=tenant_id, configuration_id=configuration_id)
         _refuse(config, value)  # judged again: the row may have moved while the lock was let go
+        typed = typed_kontrollschild(config.licence_plate)
+        if typed is not None:
+            # The register's order: the plate, then the group's row of the car that `_link` writes.
+            # The other way round deadlocks with `record_plate` on the same car and plate.
+            lock_plate(own, group_id=group_id, canton=typed[0], plate=typed[1])
         before = {"vin": config.vin, "vehicleId": str(config.vehicle_id) if config.vehicle_id else None}
         config.vin = value
         _link(own, config, resolved)
@@ -197,6 +253,16 @@ def assign_vin_to_record_configuration(
                 after=after,
             )
             _publish(own, config, "configuration.updated")
+            record_workshop_plate(
+                own,
+                vehicle_id=config.vehicle_id,
+                group_id=group_id,
+                recording_tenant_id=config.tenant_id,
+                actor_id=actor_id,
+                typed=config.licence_plate,
+                answer=answer,
+                shared_with_id=config.plate_shared_with_id,
+            )
         own.commit()
         return ConfigurationVinAssigned(
             configuration_id=config.id, vin=value, vehicle_id=config.vehicle_id,
@@ -228,14 +294,4 @@ def find_record_for_configuration_vin(
     _refuse(config, value)
     if config.vin is not None and config.vehicle_id is not None:
         return live_vehicle_mdm(db, get_vehicle_mdm_or_404(db, config.vehicle_id)).id
-    found: VehicleMdm | None
-    if is_chassis_number(value):
-        make_key = require_chassis_number_identity(
-            chassis_number=value, make=config.brand_display_name, first_registration_date=config.first_registration_date
-        )
-        found = get_vehicle_mdm_by_chassis_number(db, chassis_number=value, make_key=make_key)
-    else:
-        found = get_vehicle_mdm_by_vin(db, value)
-    if found is not None and found.merged_into_vehicle_id is not None:
-        raise refusal_naming_merged_record(db, found)
-    return None if found is None else found.id
+    return _record_named(db, config, value)

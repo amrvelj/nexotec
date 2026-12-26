@@ -24,7 +24,7 @@ ADR-177, KAN-35. Split by KAN-615 (2026-11-13) into this file (what binds every 
 # Anything a user can see
 
 The failure these rules prevent is silent: a screen that works, passes review, and looks like it
-came from a different product. The concern files: `ui-grid.md` (filters: `ui-grid-filters.md`; keys and row links: `ui-grid-keys.md`) · `ui-forms.md` ·
+came from a different product. The concern files: `ui-grid.md` (filters: `ui-grid-filters.md`; toolbar line: `ui-grid-toolbar.md`; keys and row links: `ui-grid-keys.md`) · `ui-forms.md` ·
 `ui-detail.md` · `ui-i18n.md` (refusals: `ui-i18n-refusals.md`) · `ui-formats.md` · `ui-shell.md`.
 
 ## Two binding references, in this order
@@ -64,7 +64,7 @@ words (grey; `pressedWords` red after an early press; `readyWords` grey once rea
 a process page is a column filling the window; a guide of steps is the kit `Wizard` with `process`.
 `process-pages-use-the-process-bar.test.ts` lists the process pages (no filled button of their own, no hand-made sticky); a list or record page keeps its main action top right (ADR-061), a dialog its own footer.
 A process's way out (`exitAction`, an overlay's ✕ and Escape) that would throw typed entries away asks first (ADR-401, KAN-1286): `shared/useDiscardQuestion(dirty, closeOverlay?)` — the kit's
-`DiscardQuestion`, «Eingaben verwerfen?»; in an overlay it guards the close button and Escape too (`useOverlayCloseGuard`). Nothing typed → no question.
+`DiscardQuestion`, «Eingaben verwerfen?»; in an overlay it guards the close button and Escape too (`useOverlayCloseGuard`). The configurator's «Zurück zur Auswahl» asks it too (KAN-1296). Nothing typed → no question.
 
 ## Where the code lives (ADR-161)
 

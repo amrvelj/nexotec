@@ -15,6 +15,7 @@ from app.sales.models.version import VersionKind
 # 24.12.2026, Q2) a reader gets the same answer here as on the stock car.
 _SNAPSHOT_FIGURES = PrivateFigureKeys(
     {
+        # Since KAN-1327 a snapshot carries none of the cost's parts; versions kept before it do.
         "purchasePrice": STOCK_FIGURE,
         "landedCostTotal": STOCK_FIGURE,
         # A snapshot frozen before KAN-920 keeps the item's single landed-cost figure under this key.
@@ -43,6 +44,9 @@ class VersionRead(CamelModel):
     vehicle_snapshot: Annotated[dict[str, Any] | None, _SNAPSHOT_FIGURES]
     pricing: Annotated[dict[str, Any], _PRICING_FIGURES]
     trade_in: Annotated[dict[str, Any] | None, _TRADE_IN_FIGURES]
+    # KAN-1329: a contract version's legal texts, `{slot: {code, language, text}}`; null on an
+    # offer's version and on one written before them.
+    terms: dict[str, Any] | None = None
     created_at: dt.datetime
     created_by: uuid.UUID | None
     created_by_label: str | None

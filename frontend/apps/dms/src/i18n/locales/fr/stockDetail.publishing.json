@@ -43,7 +43,11 @@
   },
   "media": {
     "title": "Photos",
-    "addPrompt": "URL de l'image",
+    "addDialog": {
+      "url": "URL de l'image",
+      "urlRequired": "Veuillez indiquer l'URL de l'image.",
+      "submit": "Ajouter"
+    },
     "mainImage": "Image principale",
     "moveLeft": "Déplacer à gauche",
     "moveRight": "Déplacer à droite",

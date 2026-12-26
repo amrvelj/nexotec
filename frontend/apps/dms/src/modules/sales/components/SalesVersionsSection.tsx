@@ -4,7 +4,8 @@ import { Button, Group, Loader, Modal, Stack, Table, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../../api/client'
 import { formatCurrencyChf, formatDateTime, formatNumber } from '../../../utils/format'
-import type { SalesDocumentOwnerType, SalesVersionPage, SalesVersionRead } from '../../../api/types'
+import { useSalesDocuments } from './useSalesDocuments'
+import type { SalesContractTermRead, SalesDocumentOwnerType, SalesVersionPage, SalesVersionRead } from '../../../api/types'
 
 /** What the current offer or contract says now, for the side-by-side view (the same keys a version keeps). */
 export interface SalesVersionCurrent {
@@ -30,6 +31,8 @@ export interface SalesVersionsSectionProps {
   ownerType: SalesDocumentOwnerType
   ownerId: string
   current: SalesVersionCurrent
+  /** KAN-1329 — a contract's legal texts as they read now; the version's own are its `terms`. */
+  currentTerms?: SalesContractTermRead[]
 }
 
 type Row = { key: string; label: string; then: string; now: string }
@@ -57,9 +60,11 @@ function snapshotVehicle(snapshot: Record<string, unknown> | null | undefined): 
  * generated document and, for a contract, its final one at signing — with when, who and the
  * price incl. VAT (ADR-057: one gross price). «Vergleichen mit aktuell» opens a version
  * read-only beside the offer or contract as it is now; a figure that differs is marked.
- * Every version is the server's, never worked out here.
+ * Every version is the server's, never worked out here. A version says which document of the list
+ * beside it it is — the two are numbered apart, since a signing takes a version and prints
+ * nothing — and the signed one that it has none of its own (KAN-1330).
  */
-export function SalesVersionsSection({ ownerType, ownerId, current }: SalesVersionsSectionProps) {
+export function SalesVersionsSection({ ownerType, ownerId, current, currentTerms }: SalesVersionsSectionProps) {
   const { t } = useTranslation()
   const [compared, setCompared] = useState<SalesVersionRead | null>(null)
   const basePath = ownerType === 'offer' ? `/sales/offers/${ownerId}` : `/sales/contracts/${ownerId}`
@@ -69,9 +74,30 @@ export function SalesVersionsSection({ ownerType, ownerId, current }: SalesVersi
     queryFn: () => api.get<SalesVersionPage>(`${basePath}/versions`),
   })
 
+  const documents = useSalesDocuments(ownerType, ownerId).data?.items ?? []
+  /** What the version is: signed, and which document it printed (nothing until the list is read). */
+  const natureOf = (version: SalesVersionRead): string[] => {
+    const document = documents.find((d) => d.id === version.documentId)
+    return [
+      ...(version.kind === 'confirmed' ? [t('salesDocuments.versions.signed')] : []),
+      ...(version.documentId == null ? [t('salesDocuments.versions.noDocument')] : []),
+      ...(document ? [t('salesDocuments.documentNumber', { n: document.version })] : []),
+    ]
+  }
+
   const rows = (version: SalesVersionRead): Row[] => {
     const pricing = version.pricing as Record<string, unknown>
     const tradeIn = (version.tradeIn ?? null) as Record<string, unknown> | null
+    // A version written before the contract held legal texts has none to compare.
+    const terms = version.terms as Record<string, { text?: string }> | null | undefined
+    const termRows: Row[] = terms
+      ? (['warranty', 'payment', 'title_retention', 'general_terms'] as const).map((slot) => ({
+          key: slot,
+          label: t(`contractDetail.terms.slot.${slot}`),
+          then: text(terms[slot]?.text),
+          now: text(currentTerms?.find((term) => term.slot === slot)?.text),
+        }))
+      : []
     return [
       { key: 'vehicle', label: t('salesDocuments.versions.fields.vehicle'), then: snapshotVehicle(version.vehicleSnapshot as Record<string, unknown> | null), now: text(current.vehicleLabel) },
       { key: 'basePrice', label: t('salesDocuments.versions.fields.basePrice'), then: money(pricing.basePrice), now: money(current.basePrice) },
@@ -87,6 +113,7 @@ export function SalesVersionsSection({ ownerType, ownerId, current }: SalesVersi
       { key: 'leasingDownPayment', label: t('salesDocuments.versions.fields.leasingDownPayment'), then: money(pricing.leasingDownPayment), now: money(current.leasingDownPayment) },
       { key: 'leasingTermMonths', label: t('salesDocuments.versions.fields.leasingTermMonths'), then: count(pricing.leasingTermMonths), now: count(current.leasingTermMonths) },
       { key: 'leasingKmPerYear', label: t('salesDocuments.versions.fields.leasingKmPerYear'), then: count(pricing.leasingKmPerYear), now: count(current.leasingKmPerYear) },
+      ...(currentTerms ? termRows : []),
     ]
   }
 
@@ -122,12 +149,12 @@ export function SalesVersionsSection({ ownerType, ownerId, current }: SalesVersi
               <Table.Tr key={version.id} data-testid={`sales-version-${version.versionNumber}`}>
                 <Table.Td>
                   {t('salesDocuments.versions.versionNumber', { n: version.versionNumber })}
-                  {version.kind === 'confirmed' && (
-                    <Text span size="xs" c="dimmed">
+                  {natureOf(version).map((words) => (
+                    <Text key={words} span size="xs" c="dimmed">
                       {' · '}
-                      {t('salesDocuments.versions.signed')}
+                      {words}
                     </Text>
-                  )}
+                  ))}
                 </Table.Td>
                 <Table.Td>{formatDateTime(version.createdAt)}</Table.Td>
                 <Table.Td>{version.createdByLabel ?? t('salesDocuments.versions.unknownUser')}</Table.Td>
@@ -180,7 +207,7 @@ export function SalesVersionsSection({ ownerType, ownerId, current }: SalesVersi
             </Table.Tbody>
           </Table>
           )}
-        {compared && (
+        {compared?.documentId != null && (
           <Text size="xs" c="dimmed" mt="sm">
             {t('salesDocuments.versions.linesNote')}
           </Text>

@@ -69,6 +69,10 @@ export interface ConfiguratorOverlayProps {
    * («Abbrechen», the layer's close button, Escape, a link out of the first step) asks first,
    * whatever is typed here. */
   unsavedAtHost?: boolean
+  /** KAN-1296: what the user typed in the host's own step (`hostStep`) for this car. «Zurück zur
+   * Auswahl» leads to another car, so it asks first while `typed`, and `discard` forgets it.
+   * `unsavedAtHost` alone does not make it ask: the saved configuration stays saved. */
+  hostEntries?: { typed: boolean; discard: () => void }
   /** KAN-1263: a step of the host's own after the save (the stock take-in's «Angaben fürs Lager»),
    * drawn in place of the configurator, which stays mounted and hidden under it: going back finds
    * the car as it was saved, and a further save corrects that configuration. `null` while the host

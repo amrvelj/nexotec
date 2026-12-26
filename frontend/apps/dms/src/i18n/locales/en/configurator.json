@@ -234,12 +234,15 @@
     "notFittingRegistration": "does not fit first registration {{year}}",
     "notes": {
       "vin_decode_not_entitled": "VIN lookup not in the contract – identify the vehicle by plate, Stammnummer or Typenschein.",
+      "vin_decode_refused": "Query refused by the provider – identify the vehicle by plate, Stammnummer or Typenschein.",
       "no_provider_connection": "No vehicle-data provider is connected — browse the catalogue or configure manually.",
       "plate_lookup_not_entitled": "Plate lookup is not enabled on this account.",
+      "plate_lookup_refused": "Query refused by the provider – identify the vehicle by Stammnummer or Typenschein.",
       "plate_lookup_failed": "The provider's plate lookup failed. Please try again later.",
       "plate_cache_hit": "From an earlier lookup (not billed again).",
       "plate_not_found": "No vehicle is registered under this plate.",
       "provider_not_entitled": "Vehicle identification is not enabled for this account — search the catalogue or configure manually.",
+      "provider_refused": "Query refused by the provider – search the catalogue or configure manually.",
       "provider_unavailable": "The vehicle-data provider is unavailable. Known vehicles are still found; please try again later."
     }
   },

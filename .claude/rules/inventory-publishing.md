@@ -45,7 +45,8 @@ Split out of `inventory.md` (KAN-1264), which still holds the rest of Stock.
 - **What a listing names about the car** (KAN-925, `services/listing_identity.py`): make, model and
   `ModellBez` from the configuration (brand, model group, variant), else the vehicle record (make,
   model, trim) — all from one source, **never a split `vehicle_label`**; the kind is the
-  configuration's, else the record's catalogue variant's (unknown sends a car); model year and
+  configuration's, else the record's catalogue variant's (unknown sends a car); colour and body are the stock
+  item's, which follow the configuration (`inventory.md`), the AS24 adapter wording the body code; model year and
   equipment features are the configuration's (`vehicle.public.get_configuration_listing_facts`,
   `get_vehicle_listing_facts`, both batched). Blocking conditions are **per channel** (`marketplace_blocking_conditions`): any
   listing's, then `Marke`/`Typ` when nothing names them and, on AutoScout24, `VehicleType` for a

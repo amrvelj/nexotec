@@ -18,6 +18,7 @@ import type {
 } from '../../../api/types'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { useMissingFields } from '../../../shared/useMissingFields'
+import { invalidReason, numberFieldError } from '../../../hooks/useDebouncedNumberField'
 
 export interface OfferAccessoriesAndOptionsProps<D extends SalesPricedDealRead> {
   /** KAN-67 — an offer draft or a pending contract; `ownerType` picks the
@@ -62,9 +63,16 @@ export function OfferAccessoriesAndOptions<D extends SalesPricedDealRead>({
 
   const isUsed = deal.vehicleCondition === 'used'
   // KAN-873 — «Hinzufügen» without a label or a price says what is missing beside it and sends nothing.
+  // KAN-1328 — nor a discount that is negative, no number, or more than the line it is taken off.
+  const lineTotal = newPrice === '' ? undefined : Math.round(newPrice * Number(newQuantity || 1) * 100) / 100
   const missingAccessory = useMissingFields({
     label: newLabel ? undefined : t('offerWorkspace.lineItems.accessoryLabelMissing'),
     price: newPrice === '' ? t('offerWorkspace.lineItems.accessoryPriceMissing') : undefined,
+    discount: numberFieldError(
+      t,
+      invalidReason(newDiscount, true, lineTotal),
+      lineTotal === undefined ? undefined : formatCurrencyChf(lineTotal),
+    ),
   })
 
   // WP-6 PR-5 — without the provider's `packages` capability, factory
@@ -267,6 +275,7 @@ export function OfferAccessoriesAndOptions<D extends SalesPricedDealRead>({
             label={t('offerWorkspace.lineItems.accessoryDiscount')}
             value={newDiscount}
             onChange={(v) => setNewDiscount(v === '' ? '' : Number(v))}
+            error={missingAccessory.error('discount')}
             style={{ width: 110 }}
           />
           <Button size="xs" variant="default" onClick={addAccessory}>

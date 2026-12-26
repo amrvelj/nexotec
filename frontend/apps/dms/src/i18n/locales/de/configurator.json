@@ -234,12 +234,15 @@
     "notFittingRegistration": "passt nicht zur Erstinverkehrsetzung {{year}}",
     "notes": {
       "vin_decode_not_entitled": "VIN-Abfrage nicht im Vertrag – Fahrzeug über Kontrollschild, Stammnummer oder Typenschein identifizieren.",
+      "vin_decode_refused": "Abfrage vom Anbieter abgelehnt – Fahrzeug über Kontrollschild, Stammnummer oder Typenschein identifizieren.",
       "no_provider_connection": "Kein Fahrzeugdaten-Anbieter verbunden — im Katalog suchen oder manuell konfigurieren.",
       "plate_lookup_not_entitled": "Die Kontrollschild-Abfrage ist in diesem Konto nicht freigeschaltet.",
+      "plate_lookup_refused": "Abfrage vom Anbieter abgelehnt – Fahrzeug über Stammnummer oder Typenschein identifizieren.",
       "plate_lookup_failed": "Die Kontrollschild-Abfrage beim Anbieter ist fehlgeschlagen. Bitte später erneut versuchen.",
       "plate_cache_hit": "Aus einer früheren Abfrage (nicht erneut verrechnet).",
       "plate_not_found": "Zu diesem Kontrollschild ist kein Fahrzeug registriert.",
       "provider_not_entitled": "Die Fahrzeugabfrage ist in diesem Konto nicht freigeschaltet — im Katalog suchen oder manuell konfigurieren.",
+      "provider_refused": "Abfrage vom Anbieter abgelehnt – im Katalog suchen oder manuell konfigurieren.",
       "provider_unavailable": "Der Fahrzeugdaten-Anbieter ist nicht erreichbar. Bekannte Fahrzeuge werden weiterhin gefunden; bitte später erneut versuchen."
     }
   },

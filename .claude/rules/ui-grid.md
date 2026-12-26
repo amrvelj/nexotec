@@ -52,11 +52,7 @@ Filters, saved views, URL state and the list-query layer: `ui-grid-filters.md` (
   panel (`src/architecture/grid-default-column-layout.test.ts` accepts only a `const` bound to that
   expression); `DataGrid` stays layout-agnostic: given no layout, as on a grid without a panel, it
   renders every column (ADR-092).
-- **The toolbar line** (ADR-377 (1), ADR-396; kit `GridToolbar`, labels `useGridToolbarLabels`): `DataGrid`'s
-  `toolbar` — view tabs with counts, search (`search`, left out where the endpoint does not search, ADR-418), «Filter» (the caller's panel), «Ansicht» (switches, row height
-  Kompakt/Luftig; `ColumnChooser`), export, refresh. The lists moved so far are on it (KAN-1205, KAN-1206, KAN-1207; `StockListPage` the pattern); the
-  others move in UIR-04 (KAN-1207); `ownViews` (KAN-1284): ★, «⋯», «+ Ansicht speichern» — an own view the grid narrowed is no
-  tab's (ADR-102 on the line, ADR-404); key figures: kit `KeyFigureLine`.
+- **The toolbar line** (ADR-377 (1); kit `GridToolbar`: view tabs, search, filter, «Ansicht», key figures): `ui-grid-toolbar.md`.
 - **Rows** (ADR-377 (6), (7)): one line, two heights (`comfortable` draws as `default`); `meta.grow` shares
   the spare width; `meta.auto` (rank) shows as the width allows, the user's on/off on top (`hidden`; `shown` pins one on, Anto); «Ansicht» shows one the width leaves out unticked, «passt nicht» (KAN-1305); sums: `totals`.
   Calm rows: only the selection tints a row; attention is words in the warning colour (KAN-1304).

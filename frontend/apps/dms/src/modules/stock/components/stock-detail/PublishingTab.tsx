@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { CounterTextarea, KeyValueRow, MediaGallery, OverviewCard, semantic, slate, spacing, type MediaGalleryLabels, type RowMenuAction } from '@nexotec/ui-kit'
 import { useFieldHint } from '../../../../hooks/useFieldHint'
 import { api, ApiError } from '../../../../api/client'
+import { AddPhotoUrlDialog } from './AddPhotoUrlDialog'
 import { BlockingConditionBanner } from './BlockingConditionBanner'
 import { ChannelPublishCard } from './ChannelPublishCard'
 import { ListingTextSuggestion } from './ListingTextSuggestion'
@@ -161,31 +162,29 @@ export function PublishingTab({ stockItemId, locale, canPublish = true, identity
   const mediaItems = (mediaQuery.data ?? []).map((m) => ({ id: m.id, url: m.url, position: m.position }))
 
   // KAN-272 (ADR-035): a failed photo add, removal or reorder says so above
-  // the gallery. A failed add keeps its URL: the next "add" offers it again,
-  // and sent unchanged it is the same request under the same key.
+  // the gallery. A failed add keeps its URL in the dialog, and sent unchanged
+  // it is the same request under the same key.
   const [mediaError, setMediaError] = useState<string | null>(null)
-  const [unsavedMediaUrl, setUnsavedMediaUrl] = useState<string | null>(null)
-  const saveMedia = async (write: () => Promise<void>, fallbackKey: string) => {
+  const [addPhotoOpen, setAddPhotoOpen] = useState(false)
+  const saveMedia = async (write: () => Promise<void>, fallbackKey: string): Promise<boolean> => {
     setMediaError(null)
     try {
       await write()
       mediaKey.renew()
       void invalidateMedia()
       stockItemHistoryChanged(queryClient, stockItemId) // KAN-1265 PR 8b: each photo write is an entry
+      return true
     } catch (err) {
       setMediaError(apiRefusalText(t, err, fallbackKey))
+      return false
     }
   }
 
-  const addMedia = async () => {
-    const url = window.prompt(t('stockDetail.publishing.media.addPrompt'), unsavedMediaUrl ?? undefined)
-    if (!url) return
+  const addMedia = (url: string) => {
     const path = `/inventory/stock-items/${stockItemId}/media`
     const body = { url }
-    setUnsavedMediaUrl(url)
-    await saveMedia(async () => {
+    return saveMedia(async () => {
       await api.post(path, body, mediaKey.headers([path, body]))
-      setUnsavedMediaUrl(null)
     }, 'stockDetail.publishing.media.addError')
   }
   const removeMedia = (mediaId: string) =>
@@ -289,14 +288,17 @@ export function PublishingTab({ stockItemId, locale, canPublish = true, identity
           </Alert>
         )}
         {canPublish ? (
-          <MediaGallery
-            items={mediaItems}
-            maxItems={16}
-            onAdd={addMedia}
-            onRemove={removeMedia}
-            onReorder={reorderMedia}
-            labels={mediaLabels}
-          />
+          <>
+            <MediaGallery
+              items={mediaItems}
+              maxItems={16}
+              onAdd={() => setAddPhotoOpen(true)}
+              onRemove={removeMedia}
+              onReorder={reorderMedia}
+              labels={mediaLabels}
+            />
+            <AddPhotoUrlDialog opened={addPhotoOpen} onClose={() => setAddPhotoOpen(false)} onAdd={addMedia} />
+          </>
         ) : (
           <MediaGallery items={mediaItems} maxItems={16} labels={mediaLabels} readOnly />
         )}

@@ -10,8 +10,10 @@ import { MileageField } from '../../../../shared/MileageField'
 import { useMileageCheck } from '../../../../shared/useMileageCheck'
 import { formatNumber } from '../../../../utils/format'
 import { normalisedVinOrChassisNumber } from '../../../../utils/vin'
+import { PlateQuestion } from './PlateQuestion'
 import { RefusalAlert } from './RefusalAlert'
 import { VinOtherOrdersChecklist } from './VinOtherOrders'
+import { usePlateAnswer, type PlateAnswerRequest } from './usePlateAnswer'
 import { useVinOtherOrders } from './useVinOtherOrders'
 
 /**
@@ -23,7 +25,8 @@ import { useVinOtherOrders } from './useVinOtherOrders'
  * (KAN-862, criterion 3) the VIN that came with the car may be typed too: it
  * is entered first, with the car's other orders the desk leaves ticked
  * (`alsoOrderIds`, with the list shown as `shownOrderIds`, ADR-242 T22), and
- * the car is received on its record. Empty, the car is
+ * the car is received on its record; a plate that is on another car is asked
+ * about first (KAN-942, `PlateQuestion`). Empty, the car is
  * received without it and stays «VIN fehlt».
  */
 export function ArrivalDialog({
@@ -53,6 +56,8 @@ export function ArrivalDialog({
   const [error, setError] = useState<unknown>(null)
   const asksVin = order.vinMissing === true
   const others = useVinOtherOrders(order, opened && asksVin)
+  const plate = usePlateAnswer()
+  const resetPlate = plate.reset
   const last = order.vehicleMileage ?? null
   const mileageCheck = useMileageCheck(mileage, (text) => {
     setMileage(text)
@@ -71,8 +76,9 @@ export function ArrivalDialog({
       setMissing(false)
       setError(null)
       resetMileageCheck()
+      resetPlate()
     }
-  }, [opened, resetMileageCheck])
+  }, [opened, resetMileageCheck, resetPlate])
 
   const submit = async () => {
     // A mirror of the server's «a mileage is required»: said at the field, never a held-back button.
@@ -83,14 +89,16 @@ export function ArrivalDialog({
     // KAN-950: a refused text or a lower value not confirmed is said at the field; nothing is sent.
     const km = mileageCheck.km
     if (!mileageCheck.guard() || km === null) return
-    let value: string | null = null
+    let answered: PlateAnswerRequest | null = null
     if (asksVin && vin.trim() !== '') {
-      value = normalisedVinOrChassisNumber(vin)
+      const value = normalisedVinOrChassisNumber(vin)
       if (value === null) {
         setVinError(t('serviceOrder.vin.invalid'))
         return
       }
       if (others.ticked === null || others.shown === null) return // the car's other orders are not there yet: nothing is sent unseen
+      answered = plate.request(value)
+      if (answered === null) return // the question about the plate is not answered yet
     }
     setSubmitting(true)
     setError(null)
@@ -99,10 +107,11 @@ export function ArrivalDialog({
       if (keyTag.trim()) body.keyTag = keyTag.trim()
       if (parkingPlace.trim()) body.parkingPlace = parkingPlace.trim()
       if (remark.trim()) body.remark = remark.trim()
-      if (value !== null && others.ticked !== null && others.shown !== null) {
-        body.vin = value
+      if (answered !== null && others.ticked !== null && others.shown !== null) {
+        body.vin = answered.vin
         body.alsoOrderIds = [...others.ticked]
         body.shownOrderIds = others.shown
+        Object.assign(body, answered.fields)
       }
       const path = `/service-orders/${order.id}/arrival`
       const updated = await api.post<ServiceOrderRead>(path, body, {
@@ -112,6 +121,7 @@ export function ArrivalDialog({
       idempotency.renew()
       onSaved(updated)
     } catch (err) {
+      if (plate.take(err)) return
       setError(err)
       // The car's orders changed meanwhile: the list is read again, ticked afresh, before another try.
       if (err instanceof ApiError && err.details?.reason === 'service_order_vin_orders_changed') {
@@ -162,6 +172,7 @@ export function ArrivalDialog({
           onChange={(e) => {
             setVin(e.currentTarget.value)
             setVinError(null)
+            plate.reset()
           }}
           maxLength={40}
           error={vinError ?? undefined}
@@ -179,6 +190,7 @@ export function ArrivalDialog({
             onToggle={others.toggle}
             onRetry={others.reread}
           />
+          <PlateQuestion plate={order.vehiclePlate ?? ''} question={plate} />
         </Stack>
       )}
       <TextInput

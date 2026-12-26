@@ -52,6 +52,7 @@ from app.vehicle.schemas.configuration import ConfigurationCreate
 from app.vehicle.services.configuration import create_configuration
 from tests.configuration_test_support import MANUAL_CODED, seed_manual_coded_lists
 from tests.dealership_support import valid_uid
+from tests.number_range_support import contract_number, offer_number
 from tests.token_support import dealer_group_of
 from tests.vin_support import unique_vin
 
@@ -436,7 +437,8 @@ def test_sales_reconciliation_accepts_a_mirrored_purchase(client, db_session):
 
 def _manual_contract(db_session, dealer_id, *, signed_hours_ago, stock_item_id=None):
     contract = SalesContract(
-        tenant_id=uuid.UUID(dealer_id), contract_number=f"C-{uuid.uuid4().hex[:6]}", vehicle_source="manual",
+        tenant_id=uuid.UUID(dealer_id), vehicle_source="manual",
+        contract_number=contract_number(db_session, uuid.UUID(dealer_id)),
         vehicle_label="Volkswagen ID.4 Pro", status=ContractStatus.CONFIRMED, stock_item_id=stock_item_id,
         signed_at=dt.datetime.now(dt.UTC) - dt.timedelta(hours=signed_hours_ago),
     )
@@ -517,7 +519,9 @@ def test_sales_reconciliation_detects_a_purchase_stock_never_recorded(client, db
 
 
 def _offer(db_session, dealer_id, **columns):
-    offer = SalesOffer(tenant_id=uuid.UUID(dealer_id), offer_number=f"O-{uuid.uuid4().hex[:6]}")
+    # From the Betrieb's range, as every offer's: the run also checks the number (KAN-1335).
+    tenant_id = columns.get("tenant_id", uuid.UUID(dealer_id))
+    offer = SalesOffer(tenant_id=tenant_id, offer_number=offer_number(db_session, tenant_id))
     for name, value in columns.items():
         setattr(offer, name, value)
     db_session.add(offer)
@@ -526,7 +530,8 @@ def _offer(db_session, dealer_id, **columns):
 
 
 def _contract(db_session, dealer_id, **columns):
-    contract = SalesContract(tenant_id=uuid.UUID(dealer_id), contract_number=f"C-{uuid.uuid4().hex[:6]}")
+    tenant_id = columns.get("tenant_id", uuid.UUID(dealer_id))
+    contract = SalesContract(tenant_id=tenant_id, contract_number=contract_number(db_session, tenant_id))
     for name, value in columns.items():
         setattr(contract, name, value)
     db_session.add(contract)

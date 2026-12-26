@@ -102,8 +102,9 @@ Which host offers which mode, and how a host reads and copies a configuration: `
   re-read in a fresh savepoint up to four attempts — KAN-593); the stored rows are a cache of
   what was seen, never the source. `vehicle.plate_lookup.conflicted` names only records carrying
   a Stammnummer, once per provider answer (no per-day dedupe, KAN-593).
-- Refusals and failures are **notes, never errors** (`provider_not_entitled`, `provider_unavailable`,
-  `plate_lookup_*`; `configurator.identify.notes.*`); the rung falls through to what we hold.
+- Refusals and failures are **notes, never errors** (`provider_*`, `plate_lookup_*`, `vin_decode_*`;
+  `configurator.identify.notes.*`); the rung falls through to what we hold. `*_not_entitled` = nothing sent (the
+  licence row), `*_refused` = the provider's own 403, «Abfrage vom Anbieter abgelehnt» (KAN-933); never one for the other.
   **Several hits are a picker, never a choice**; the best match (`find_best_match`) is a proposal,
   confirmed through `confirmedBestMatchCode`. A Wechselschild is informational blue (ADR-114).
 - A configuration's read carries `energyRating`: the variant's rating for the first-registration

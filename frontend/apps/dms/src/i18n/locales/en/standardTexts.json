@@ -34,7 +34,11 @@
     "body": "Body",
     "footer": "Footer",
     "terms": "Terms",
-    "closing": "Closing"
+    "closing": "Closing",
+    "warranty": "Warranty",
+    "payment": "Payment",
+    "title_retention": "Reservation of ownership",
+    "general_terms": "General terms and conditions"
   },
   "language": {
     "de": "German",

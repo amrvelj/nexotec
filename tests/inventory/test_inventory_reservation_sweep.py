@@ -33,9 +33,11 @@ from app.inventory.services.reservation import reserve, reserve_for_contract
 from app.inventory.services.reservation_sweep import PENDING_MARGIN, release_orphaned_reservations
 from app.inventory.services.sales_contract import ContractFact, apply_contract_fact
 from app.inventory.services.stock_item import create_stock_item, get_stock_item_or_404
+from app.platform.organisation.models.dealership import DealerGroup, Dealership, FranchiseType
 from app.sales.schemas.offer import OfferUpdate
 from app.sales.services.contract import confirm_contract, create_contract
 from app.sales.services.offer import create_offer, update_offer
+from tests.dealership_support import valid_uid
 from tests.sales.test_sales_lifecycle_reservation import _contact
 from tests.sales_contract_projection_support import (
     feed_projection,
@@ -59,7 +61,26 @@ def _item(db_session, tenant_id, label="Cupra Formentor"):
     )
 
 
+def _betrieb(db_session, tenant_id):
+    """The Betrieb behind `tenant_id`: signing reads its standard texts and language (KAN-1329)."""
+
+    if db_session.get(Dealership, tenant_id) is not None:
+        return
+    group = DealerGroup(name="Gruppe")
+    db_session.add(group)
+    db_session.flush()
+    db_session.add(
+        Dealership(
+            id=tenant_id, dealer_group_id=group.id, legal_name="Garage AG", franchise_type=FranchiseType.INDEPENDENT,
+            address_street="Bahnhofstrasse", address_house_number="1", address_postal_code="8001",
+            address_locality="Zürich", address_canton="ZH", phone="+41441234567", uid=valid_uid(),
+        )
+    )
+    db_session.commit()
+
+
 def _contract_for(db_session, tenant_id, item, group_id=None):
+    _betrieb(db_session, tenant_id)
     group_id = group_id or uuid.uuid4()
     offer = create_offer(db_session, tenant_id=tenant_id, actor_id=uuid.uuid4())
     offer = update_offer(

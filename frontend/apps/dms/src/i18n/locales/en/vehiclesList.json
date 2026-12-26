@@ -52,11 +52,11 @@
   },
   "emptyState": {
     "title": "No vehicles yet",
-    "description": "Vehicles you create or migrate will appear here."
+    "description": "This list shows the vehicles your dealership or its group has dealt with. You find any other by its full VIN."
   },
   "emptyFilteredState": {
     "title": "No matching vehicles",
-    "description": "No vehicle matches your search or filters.",
+    "description": "No vehicle of your dealership or its group matches your search or filters. You find any other by its full VIN.",
     "action": "Clear search and filters"
   },
   "selection": {

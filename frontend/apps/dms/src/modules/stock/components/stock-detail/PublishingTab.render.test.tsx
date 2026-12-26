@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { BETRIEBS_ADMIN_SESSION, installFakeBackend, status, unansweredFakeRequests } from '../../../../test/fakeBackend'
@@ -31,6 +31,14 @@ afterEach(async () => {
 // KAN-152 item 3 — the equipment card reads the generated EquipmentRead
 // (the endpoint now declares its response_model), never a hand-written
 // interface. This pins that the card still renders what the API returns.
+
+/** KAN-1330: «Foto hinzufügen» asks for the picture's address in a dialog; `url` is typed, or the one it offers is sent. */
+const addPhotoByUrl = async (user: UserEvent, url?: string) => {
+  await user.click(await screen.findByRole('button', { name: i18n.t('stockDetail.publishing.media.addPhoto') }))
+  const dialog = await screen.findByRole('dialog', { name: i18n.t('stockDetail.publishing.media.addPhoto') })
+  if (url !== undefined) await user.type(within(dialog).getByRole('textbox'), url)
+  await user.click(within(dialog).getByRole('button', { name: i18n.t('stockDetail.publishing.media.addDialog.submit') }))
+}
 
 const EQUIPMENT: EquipmentRead = {
   ausstattungCodes: ['A1'],
@@ -73,19 +81,41 @@ describe('PublishingTab — one Idempotency-Key per photo added (KAN-266)', () =
         },
       },
     ])
-    const prompt = vi.spyOn(window, 'prompt').mockReturnValue('https://cdn.example.ch/1.jpg')
     renderWithProviders(<PublishingTab stockItemId="st-1" locale="de-CH" />)
     const keys = () => backend.callsTo(/\/media$/, 'POST').map((call) => call.headers.get('Idempotency-Key'))
 
-    await user.click(await screen.findByRole('button', { name: i18n.t('stockDetail.publishing.media.addPhoto') }))
+    await addPhotoByUrl(user, 'https://cdn.example.ch/1.jpg')
     await waitFor(() => expect(keys()).toHaveLength(1))
-    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.publishing.media.addPhoto') }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await addPhotoByUrl(user, 'https://cdn.example.ch/1.jpg')
     await waitFor(() => expect(keys()).toHaveLength(2))
-    prompt.mockRestore()
 
     expect(keys()[0]).toBeTruthy()
     expect(keys()[1]).toBeTruthy()
     expect(keys()[1]).not.toBe(keys()[0])
+  })
+})
+
+describe('PublishingTab — «Foto hinzufügen» asks in a dialog of the app (KAN-1330)', () => {
+  it('without an address nothing is sent and the field says so; «Abbrechen» drops what was typed', async () => {
+    const user = userEvent.setup()
+    const backend = installFakeBackend([
+      { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
+      { match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => [] },
+    ])
+    renderWithProviders(<PublishingTab stockItemId="st-1" locale="de-CH" />)
+
+    await addPhotoByUrl(user, '  ')
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText(i18n.t('stockDetail.publishing.media.addDialog.urlRequired'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/media$/, 'POST')).toHaveLength(0)
+
+    await user.type(within(dialog).getByRole('textbox'), 'https://cdn.example.ch/1.jpg')
+    await user.click(within(dialog).getByRole('button', { name: i18n.t('common.cancel') }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.publishing.media.addPhoto') }))
+    expect(within(await screen.findByRole('dialog')).getByRole('textbox')).toHaveValue('')
+    expect(backend.callsTo(/\/media$/, 'POST')).toHaveLength(0)
   })
 })
 
@@ -370,23 +400,18 @@ describe('PublishingTab — a failed save says so and keeps its key (KAN-272)', 
         }),
       },
     ])
-    // The user accepts whatever the prompt offers; the first time, they type the URL.
-    const prompt = vi
-      .spyOn(window, 'prompt')
-      .mockImplementation((_message?: string, offered?: string) => offered ?? 'https://cdn.example.ch/1.jpg')
-    onTestFinished(() => prompt.mockRestore())
     renderWithProviders(<PublishingTab stockItemId="st-1" locale="de-CH" />)
-    const addPhoto = async () =>
-      user.click(await screen.findByRole('button', { name: i18n.t('stockDetail.publishing.media.addPhoto') }))
 
-    await addPhoto()
+    await addPhotoByUrl(user, 'https://cdn.example.ch/1.jpg')
     expect((await screen.findByRole('alert')).textContent).toBe(i18n.t('stockDetail.publishing.media.addError'))
 
-    await addPhoto()
+    // The dialog offers the URL typed before; sent unchanged it is the same request.
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await addPhotoByUrl(user)
     await waitFor(() => expect(keys(backend, /\/media$/)).toHaveLength(2))
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
 
-    expect(prompt.mock.calls[1][1]).toBe('https://cdn.example.ch/1.jpg')
+    expect(backend.callsTo(/\/media$/, 'POST')[1].body).toEqual({ url: 'https://cdn.example.ch/1.jpg' })
     const [failedKey, retryKey] = keys(backend, /\/media$/)
     expect(failedKey).toBeTruthy()
     expect(retryKey).toBe(failedKey)

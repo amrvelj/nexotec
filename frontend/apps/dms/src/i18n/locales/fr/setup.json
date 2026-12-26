@@ -11,27 +11,27 @@
   "items": {
     "branding": {
       "title": "Logo et couleur de marque",
-      "description": "Le logo principal est téléchargé et la couleur de marque définie."
+      "description": "Téléchargez votre logo et choisissez votre couleur de marque. Le logo figure en tête de vos offres et contrats ; sans logo, seule l'initiale de votre entreprise y apparaît dans la couleur de marque."
     },
     "vat_and_rounding": {
       "title": "TVA et arrondi",
-      "description": "Taux de TVA (et numéro TVA si assujetti) ainsi que l'arrondi des espèces."
+      "description": "Saisissez le taux de TVA, le numéro TVA (si votre entreprise est assujettie) et l'arrondi des espèces. Sans ces données, aucune facture ne peut être établie."
     },
     "bank_account": {
       "title": "Compte bancaire",
-      "description": "Un compte IBAN ou QR-IBAN validé est choisi comme compte par défaut."
+      "description": "Saisissez un compte avec IBAN ou QR-IBAN et choisissez-le comme compte par défaut. C'est sur ce compte qu'arrivent les paiements de vos factures."
     },
     "number_ranges": {
       "title": "Séries de numéros confirmées",
-      "description": "Vous avez vérifié et confirmé les séries de numéros. Elles sont figées à l'activation."
+      "description": "Vérifiez comment vos offres, contrats et factures sont numérotés, puis confirmez les séries de numéros. Au plus tard dès l'activation, seul le support Nexotec peut encore les modifier."
     },
     "location_opening_hours": {
       "title": "Site avec heures d'ouverture",
-      "description": "Au moins un site actif a des heures d'ouverture."
+      "description": "Saisissez les heures d'ouverture d'au moins un site actif. Sans elles, aucun véhicule ne peut être publié sur les plateformes."
     },
     "users": {
       "title": "Utilisateurs invités",
-      "description": "Au moins un gérant est actif – dans une entreprise d'une personne, vous suffisez."
+      "description": "Invitez les personnes qui travaillent avec Nexotec, afin que chacune ait son propre accès. Ce point est rempli dès qu'un gérant est actif – dans une entreprise d'une personne, vous suffisez."
     },
     "publishing_profile": {
       "title": "Profil de publication",
@@ -39,11 +39,15 @@
     },
     "labour_rates": {
       "title": "Catégorie de main-d'œuvre avec un taux",
-      "description": "Au moins une catégorie de main-d'œuvre active a un taux horaire sur un site actif – un taux qui commence plus tard compte aussi."
+      "description": "Saisissez au moins une catégorie de main-d'œuvre, par exemple Mécanique, et son taux horaire sur un site actif – il peut aussi commencer plus tard. Sans taux horaire, la main-d'œuvre d'un ordre d'atelier n'a pas de prix."
     },
     "parts_article_groups": {
       "title": "Groupe d'articles",
-      "description": "Au moins un groupe d'articles est saisi – sans lui, aucun article ne peut être saisi."
+      "description": "Saisissez au moins un groupe d'articles, par exemple Pièces d'usure. Chaque article appartient à un groupe – sans lui, aucun article ne peut être saisi."
+    },
+    "planner_resources": {
+      "title": "Personnes et postes de travail du planning",
+      "description": "Saisissez, sur un site actif, au moins une personne et un poste de travail, par exemple un pont élévateur. Sans eux, aucun ordre d'atelier ne peut être planifié."
     }
   },
   "blocks": {
@@ -136,6 +140,24 @@
   },
   "settingItem": {
     "description": "Le réglage a une valeur pour l'entreprise. La valeur d'un site s'applique à ce site, mais ne remplit pas ce point."
+  },
+  "settingItems": {
+    "labour_rates": {
+      "rates_entered": {
+        "title": "Taux horaires nets ou TVA incluse",
+        "description": "Définissez si vous saisissez vos taux horaires nets ou TVA incluse. Sans cela, aucun taux horaire ne peut être saisi. La valeur doit être définie pour toute l'entreprise ; la valeur propre à un site ne suffit pas."
+      }
+    },
+    "planning": {
+      "grid_minutes": {
+        "title": "Trame du planning",
+        "description": "Définissez par quels pas le planning est découpé, par exemple toutes les 15 minutes. Sans trame, ni travaux ni rendez-vous ne peuvent être planifiés. La valeur doit être définie pour toute l'entreprise ; la valeur propre à un site ne suffit pas."
+      },
+      "slot_minutes": {
+        "title": "Durée d'un créneau de dépôt ou de retrait",
+        "description": "Définissez combien de temps le planning réserve pour le dépôt ou le retrait d'un véhicule – un multiple de la trame. Sans cette durée, aucun créneau de ce type ne peut être planifié. La valeur doit être définie pour toute l'entreprise ; la valeur propre à un site ne suffit pas."
+      }
+    }
   },
   "canWait": "Peut attendre",
   "reminders": {

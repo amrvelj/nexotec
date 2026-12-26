@@ -52,11 +52,11 @@
   },
   "emptyState": {
     "title": "Aucun véhicule pour l’instant",
-    "description": "Les véhicules créés ou migrés apparaîtront ici."
+    "description": "Vous voyez ici les véhicules dont votre entreprise ou votre groupe s’est occupé. Vous trouvez tout autre véhicule avec son VIN complet."
   },
   "emptyFilteredState": {
     "title": "Aucun véhicule correspondant",
-    "description": "Aucun véhicule ne correspond à votre recherche ou à vos filtres.",
+    "description": "Aucun véhicule de votre entreprise ou de votre groupe ne correspond à votre recherche ou à vos filtres. Vous trouvez un autre véhicule avec son VIN complet.",
     "action": "Effacer la recherche et les filtres"
   },
   "selection": {

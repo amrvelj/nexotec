@@ -48,6 +48,9 @@ _NOT_PLATE_LOOKUP_FUNCTIONS = {
     # KAN-467: one assignment by its own id, of a known vehicle, in the
     # caller's group — the Plates tab's «beenden» target, never a search.
     "get_vehicle_plate_or_404",
+    # KAN-942: the assignments the workshop's desk answered about, by their own ids, in the caller's
+    # group — what the plate question showed it, never a search.
+    "assignments_named",
     # KAN-467: operates on the already-loaded row («beenden»).
     "end_plate",
     # KAN-467: the Swiss calendar day a plate is "current" on — a clock,
@@ -244,6 +247,10 @@ _PLATE_TABLE_USES_THAT_HAND_OUT_NO_PLATE = {
     # Nightly reconciliation (rule 10): checks recording_tenant_id against the
     # dealership table and reports dangling row ids, never a plate value.
     ("app/vehicle/reconciliation.py", "<module>"),
+    # KAN-1339: which cars the group's register names, as ids (the list «Fahrzeuge» before the first
+    # fill, the caller's group only; the fill, every group's into its own rows). Never a plate value.
+    ("app/vehicle/services/group_vehicle.py", "_own_rows_of"),
+    ("app/vehicle/services/group_vehicle.py", "note_vehicles_vehicle_holds"),
 }
 _RAW_PLATE_SQL = re.compile(r"\b(from|join)\s+vehicle_plate(_conflict)?\b", re.IGNORECASE)
 

@@ -39,6 +39,7 @@ Last verified against main@e3ef324 (2026-12-21). Reconciliation reports; it neve
 - **The stock price:** an open deal on a stock car whose price changed after the freeze, without
   the «Fahrzeug im Lager geändert» flag (a lost `commercial_changed`, KAN-553;
   `events-stock-sales.md`).
+- **The margin:** a contract that still follows its car's cost and has none an hour after Stock could state it (KAN-1067).
 - **The pipeline item:** a confirmed manual-configuration contract with no stock item an hour after
   signing (KAN-144).
 - **The seller:** an open deal whose owner is a deactivated user, and an owner id naming no user.

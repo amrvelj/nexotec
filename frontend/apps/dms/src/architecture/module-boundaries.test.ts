@@ -255,7 +255,8 @@ describe('frontend modules keep their boundary (KAN-636, ADR-161)', () => {
       'modules/sales/pages/OfferWorkspacePage.tsx',
       'modules/vehicle/pages/VehicleDetailPage.tsx',
     ])
-    // And vehicle's: the configurator's hosts (stock, valuation, the deal workspace), the invoice request's plate holders,
+    // And vehicle's: the configurator's hosts (stock, valuation, the deal workspace), the invoice request's plate holders
+    // and the workshop's (KAN-942),
     // the new workshop order's «Fahrzeug erfassen» (KAN-810), the stock car's present mode (KAN-927) and the
     // stock car page's key facts (KAN-1265, the fuel and gearbox labels); the stock take-in's own first step and
     // its second (KAN-1263); the purchase's «Konfiguration prüfen», which draws the paid extras (KAN-1265 PR 11).
@@ -264,6 +265,7 @@ describe('frontend modules keep their boundary (KAN-636, ADR-161)', () => {
     )
     expect(throughVehiclesDoor.map(([path]) => path).sort()).toEqual([
       'modules/aftersales/components/ServiceOrderCreateDialog.tsx',
+      'modules/aftersales/components/order-detail/usePlateAnswer.ts',
       'modules/sales/components/contract-detail/RequestInvoiceDialog.tsx',
       'modules/sales/components/deal-workspace/DealWorkspaceContainers.tsx',
       'modules/stock/components/AddToPipelineButton.tsx',

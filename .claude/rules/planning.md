@@ -103,6 +103,9 @@ Last verified against main@e3ef324 (2026-12-21). -->
   the language as it now stands (re-read through `platform.public`; the old name moves into `name_translations`; a
   name the list already uses is skipped), audit `starting_set_renamed` (no actor). The language is set on the
   Betrieb screen only (Anto, 2026-11-27, option A).
+- **Setup-checklist item `planner_resources`** (KAN-1336, ADR-444; `services/setup_checklist.py`, registered in
+  `app/checklist_registry.py`): a reminder, complete while one active location has an active workplace and an active
+  person who works in the Betrieb.
 - **The S7 screen and the planner page** (KAN-808 PR-2, KAN-809): `planning-screens.md`.
 - **It owns:** resources (people, workplaces, bookable cars) with their types, qualifications and
   working hours; bookings and blocks; the overlap rule; the record of an overruled warning.
