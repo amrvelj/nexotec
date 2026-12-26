@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Alert, Button, List, Paper, Select, Skeleton, Stack, Table, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -125,7 +125,8 @@ export function ReadAccessPage() {
       {query.data && (
         <>
           <Alert color="blue" variant="light">
-            <List size="sm" spacing={4}>
+            {/* The bullet stands outside the line: inside it, a wrapping note is wider than the box by the bullet. */}
+            <List size="sm" spacing={4} pl="md" style={{ listStylePosition: 'outside' }}>
               <List.Item>{t('readAccess.notes.prices')}</List.Item>
               <List.Item>{t('readAccess.notes.looser')}</List.Item>
               <List.Item>{t('readAccess.notes.closed')}</List.Item>
@@ -194,6 +195,7 @@ function ReadAccessCell({
   onSave: (cell: ReadAccessCellRead, next: ReadAccessCellWrite | null) => Promise<void>
 }) {
   const { t } = useTranslation()
+  const field = useRef<HTMLInputElement>(null)
   const names = { role: accessRoleLabel(t, cell.role), module: t(MODULE_LABEL_KEY[cell.module]) }
   const state = stateOf(cell)
   const stateLabel = (value: State) => t(`readAccess.state.${value}`)
@@ -222,8 +224,11 @@ function ReadAccessCell({
   return (
     <Stack gap={4} align="flex-start">
       <Select
+        ref={field}
         size="xs"
         w="100%"
+        // The longest setting whole in every language: «mit» and «ohne Preise» differ at its end.
+        miw={192}
         aria-label={t('readAccess.cellLabel', names)}
         data={offeredStates(cell).map((value) => ({ value, label: stateLabel(value) }))}
         value={state}
@@ -242,7 +247,11 @@ function ReadAccessCell({
           variant="subtle"
           disabled={saving}
           aria-label={t('readAccess.resetLabel', names)}
-          onClick={() => void onSave(cell, null)}
+          onClick={() => {
+            // The button goes with the setting: the field takes the focus over, so it stays in the cell.
+            field.current?.focus()
+            void onSave(cell, null)
+          }}
         >
           {t('readAccess.reset')}
         </Button>
