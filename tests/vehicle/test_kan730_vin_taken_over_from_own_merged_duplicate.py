@@ -20,7 +20,7 @@ from sqlalchemy import select, text
 from app.core.errors import ConflictError
 from app.core.outbox_model import OutboxMessage
 from app.inventory.models.stock_item import StockItem
-from app.inventory.services import stock_item as stock_item_service
+from app.inventory.services import stock_vin_correction
 from app.vehicle.models.configuration import VehicleConfiguration
 from app.vehicle.models.vehicle_mdm import VehicleMdm
 from app.vehicle.public import correct_vehicle_vin, resolve_vehicle_mdm_by_vin
@@ -101,7 +101,7 @@ def test_a_failed_stock_write_swaps_the_two_back(client, db_session, monkeypatch
     def _fail(*_args, **_kwargs):
         raise RuntimeError("stock write failed")
 
-    monkeypatch.setattr(stock_item_service, "_write_corrected_vin", _fail)
+    monkeypatch.setattr(stock_vin_correction, "_write_corrected_vin", _fail)
     with pytest.raises(RuntimeError):
         _correct(client, _manager(tenant_id), item, new_vin=RIGHT_VIN)
 

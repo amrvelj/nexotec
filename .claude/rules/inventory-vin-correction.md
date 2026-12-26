@@ -61,7 +61,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
 - `POST /v1/inventory/stock-items/{id}/vin-correction` (`{newVin, reason}`; If-Match, Idempotency-Key;
   matrix row `stock_vin_correction`, the dealer manager only — the ticket's «dealer manager, sales
   manager»: no sales-manager role exists) corrects the VIN on the stock item, its vehicle-mdm record and
-  its configuration together (`services/stock_item.py::correct_vin`).
+  its configuration together (`services/stock_vin_correction.py::correct_vin`, KAN-1625; `stock_item.correct_vin` is the API's door).
 - **Two transactions (ADR-047).** Vehicle owns the VIN: Stock first calls
   `vehicle.public.correct_vehicle_vin` (`services/vin_correction.py`, Vehicle's own session,
   compare-and-set on the old VIN), which rewrites the record and — when Stock names it — the
