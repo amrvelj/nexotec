@@ -124,6 +124,10 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
     queryFn: () => api.get<SalesContractRead>(`/sales/contracts/${id}`),
     enabled: Boolean(id),
   })
+  // KAN-955: a signing writes the contract's document when it had none, or one that says something
+  // else — also a colleague's, or one whose answer never came. So the list is read again after every
+  // confirmation, whatever came back, and with the contract after a refusal; «Senden» waits for it.
+  const rereadDocuments = () => void queryClient.invalidateQueries({ queryKey: ['sales-documents', 'contract', id] })
 
   // KAN-101 — the trade-in figure is marked manual where it is (ADR-048).
   const readsValuations = useReadsScreen('/valuations')
@@ -183,6 +187,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       const saidAtField = ('depositAmount' in patch || 'depositDueDate' in patch) && depositRefusalText(t, err) !== null
       if (!saidAtField) setEditError(editRefusalMessage(err))
       void contractQuery.refetch()
+      rereadDocuments()
       throw err
     }
   }
@@ -272,10 +277,10 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       })
       confirmKey.renew()
       queryClient.setQueryData(['sales-contract', id], updated)
-      // KAN-955: the signing writes the contract's document when it had none, or one that says something else.
-      void queryClient.invalidateQueries({ queryKey: ['sales-documents', 'contract', id] })
     } catch (err) {
       setConfirmError(confirmRefusalMessage(err))
+    } finally {
+      rereadDocuments()
     }
   }
 
@@ -285,6 +290,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   const cancelRefusalMessage = (err: unknown): string => {
     if (err instanceof ApiError && err.status === 409 && (err.details ?? {}).currentVersion != null) {
       void contractQuery.refetch()
+      rereadDocuments()
       return t('contractDetail.errors.cancelRefused.staleVersion')
     }
     return t('contractDetail.errors.cancelRefused.generic')

@@ -33,6 +33,30 @@ for (const [kind, held, shown] of [
   })
 }
 
+// A switch to another tab or window fires `blur` on the field, though it stays the document's active
+// element. A page driven here always counts as focused, so the browser's events are given to it.
+test('a switch to another window and back keeps the figure selected: the new one replaces it', async ({ page }) => {
+  const saved = await openPendingContract(page, '6500.00')
+  await tabInto(page)
+  const given = (own: string, bubbling: string) =>
+    deposit(page).evaluate((field, names) => {
+      field.dispatchEvent(new FocusEvent(names.own))
+      field.dispatchEvent(new FocusEvent(names.bubbling, { bubbles: true }))
+    }, { own, bubbling })
+  await given('blur', 'focusout')
+  await page.waitForTimeout(50)
+  await given('focus', 'focusin')
+  await page.waitForTimeout(50)
+  const { start, end, length } = await selection(page)
+  expect([start, end]).toEqual([0, length])
+  await page.keyboard.type('7000')
+  await expect(deposit(page)).toHaveValue("CHF 7'000")
+  await expect.poll(() => saved).toEqual([{ depositAmount: '7000' }])
+  // Left for another field, it shows its two decimals again.
+  await page.keyboard.press('Tab')
+  await expect(deposit(page)).toHaveValue("CHF 7'000.00")
+})
+
 test('Shift+Tab selects the figure as well', async ({ page }) => {
   await openPendingContract(page, '6500.00')
   await tabInto(page)

@@ -48,6 +48,7 @@ export function VinEntryDialog({
   }, [opened])
 
   const submit = async () => {
+    setError(null)
     if (vin.trim() === '') {
       setFieldError(t('serviceOrder.vin.missing'))
       return
@@ -59,7 +60,6 @@ export function VinEntryDialog({
     }
     if (others.ticked === null || others.shown === null) return // the list is not there yet: nothing is sent unseen
     setSubmitting(true)
-    setError(null)
     try {
       const body: VinEntry = { vin: value, alsoOrderIds: [...others.ticked], shownOrderIds: others.shown }
       const updated = await api.post<ServiceOrderRead>(`/service-orders/${order.id}/vin`, body, {
@@ -96,6 +96,8 @@ export function VinEntryDialog({
           onChange={(e) => {
             setVin(e.currentTarget.value)
             setFieldError(null)
+            // The server's refusal was about the VIN that stood here.
+            setError(null)
           }}
           maxLength={40}
           required

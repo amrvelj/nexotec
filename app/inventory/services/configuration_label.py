@@ -27,6 +27,21 @@ from app.vehicle.public import get_configuration_labels
 _BATCH = 500
 
 
+def take_configuration_label(db: Session, *, item: StockItem, label: str) -> bool:
+    """The car takes the name its configuration has now, `label`, in both columns (ADR-117 (2)), and
+    the open offers that chose it learn it (KAN-553, ADR-115). False, and nothing written, when it is
+    called that already. The caller holds the row, restates the website listing, and commits."""
+
+    if label == item.configuration_label and label == item.vehicle_label:
+        return False
+    commercial_before = commercial_change.commercial_state(db, item)
+    item.configuration_label = label
+    item.vehicle_label = label
+    item.configuration_label_refreshed_at = utcnow()
+    commercial_change.publish_if_changed(db, item=item, before=commercial_before, actor_id=None)
+    return True
+
+
 def refresh_configuration_labels(db: Session) -> int:
     """Re-read the label of every stock item's configuration; returns how many
     items' labels changed. Walks the items in id order, one commit per batch.
@@ -75,16 +90,10 @@ def refresh_configuration_labels(db: Session) -> int:
             current = labels.get(item.configuration_id) if item.configuration_id is not None else None
             if current is None or current.tenant_id != item.tenant_id:
                 continue
-            if current.label == item.configuration_label and current.label == item.vehicle_label:
+            if not take_configuration_label(db, item=item, label=current.label):
                 stamp_only.append(item.id)
                 continue
-            # KAN-553 (ADR-115): «Bezeichnung» changed — open offers learn it.
-            commercial_before = commercial_change.commercial_state(db, item)
-            item.configuration_label = current.label
-            item.vehicle_label = current.label
-            commercial_change.publish_if_changed(db, item=item, before=commercial_before, actor_id=None)
             website_listing.restate_if_listed(db, item)  # KAN-225: the website shows the name
-            item.configuration_label_refreshed_at = now
             changed += 1
         db.flush()
         if stamp_only:

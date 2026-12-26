@@ -145,7 +145,10 @@ describe('«Abschluss» (KAN-1266): D11 «Rechnungsbereit» (KAN-816)', () => {
     expect(await card('serviceOrderClosing.times.title')).toHaveAttribute('data-state', 'open')
     expect(await card('serviceOrder.qualityCheck.title')).toHaveAttribute('data-state', 'done')
     expect(screen.queryByTestId('billing-stops')).not.toBeInTheDocument()
-    expect(within(screen.getByTestId('billing-warnings')).getByText(t('serviceOrderBilling.reasons.service_order_billing_above_cost_ceiling'))).toBeInTheDocument()
+    const warnings = screen.getByTestId('billing-warnings')
+    expect(within(warnings).getByText(t('serviceOrderBilling.reasons.service_order_billing_above_cost_ceiling'))).toBeInTheDocument()
+    // Below the times: it can come with a choice, and never moves the pill pressed (`e2e-layout/closingTimes.layout.ts`).
+    expect((await card('serviceOrderClosing.times.title')).compareDocumentPosition(warnings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
     const reads = backend.callsTo(BILLING_PATH, 'GET').length
     const press = await readyButton()

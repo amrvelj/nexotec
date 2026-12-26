@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
@@ -143,6 +143,26 @@ describe('the order page\'s sections (KAN-1266)', () => {
     await user.click((await fold('reception')) as HTMLElement)
     expect(within(reception).getByText('Es wurde kein Fahrzeug angenommen.')).toBeVisible()
     expect(reception).not.toHaveTextContent('noch nicht da')
+  })
+
+  it.each([
+    ['a cancelled order whose group was never accepted', (jobs: ServiceOrderRead['jobs']): Partial<ServiceOrderRead> => ({
+      state: 'cancelled', workshopStatus: null, jobs: jobs.map((job) => ({ ...job, answerState: 'waiting' })),
+    })],
+    ['a car handed over without any work', (jobs: ServiceOrderRead['jobs']): Partial<ServiceOrderRead> => ({
+      state: 'ready_for_billing', workshopStatus: null, stay: { ...HERE, departedAt: '2026-11-28T15:00:00Z', departureKind: 'handover' },
+      jobs: jobs.map((job) => ({ ...job, positions: [] })),
+    })],
+  ])('«Arbeit & Zeit» without accepted work never says «not yet»: %s', async (_which, as) => {
+    install(order(as(order().jobs)))
+    renderPage()
+
+    const work = await section('work')
+    expect(work).toHaveTextContent('Keine Arbeit zugesagt')
+    await act(() => i18n.changeLanguage('en'))
+    expect(work).toHaveTextContent('No work accepted')
+    expect(work).not.toHaveTextContent('yet')
+    await act(() => i18n.changeLanguage('de'))
   })
 
   it('«Planung» offers «Einplanen» per group as today, outlined (criterion 4)', async () => {

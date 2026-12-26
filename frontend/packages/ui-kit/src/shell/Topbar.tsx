@@ -5,6 +5,9 @@ import { GlobalSearch, type GlobalSearchProps } from "./GlobalSearch";
 
 /** The global search box's width (§ Topbar). */
 const SEARCH_WIDTH = 560;
+/** What the search leaves of a bar too narrow for its whole width: the two gaps, the widest «+ Neu»
+ * (French) and a breadcrumb cut to its least. */
+const BESIDE_SEARCH = 270;
 
 type LinkLike = ComponentType<{
   to: string;
@@ -75,8 +78,9 @@ export function Topbar({ breadcrumb, breadcrumbRoot, linkComponent, search, acti
         // grows to the trail's own width, as far as the bar allows, and the
         // right one gives way — down to the width of its actions, never below
         // (KAN-910 criterion 37). Only a bar too narrow for all still cuts the
-        // trail (KAN-301's ellipsis, the last resort).
-        gridTemplateColumns: `minmax(calc((100% - ${SEARCH_WIDTH}px - 2 * ${spacing.lg}) / 2), auto) auto minmax(max-content, 1fr)`,
+        // trail (KAN-301's ellipsis). Below the supported widths the search gives
+        // way too, so the bar is never wider than the window.
+        gridTemplateColumns: `minmax(calc((100% - ${SEARCH_WIDTH}px - 2 * ${spacing.lg}) / 2), auto) min(${SEARCH_WIDTH}px, 100% - ${BESIDE_SEARCH}px) minmax(max-content, 1fr)`,
         alignItems: "center",
         gap: spacing.lg,
         padding: `0 ${spacing.xl}`,
@@ -88,7 +92,7 @@ export function Topbar({ breadcrumb, breadcrumbRoot, linkComponent, search, acti
       <div style={{ minWidth: 0 }}>
         <Breadcrumb segments={withRoot(breadcrumb, breadcrumbRoot)} linkComponent={linkComponent ?? DefaultLink} />
       </div>
-      <div style={{ width: SEARCH_WIDTH, maxWidth: "100%" }}>{search && <GlobalSearch {...search} />}</div>
+      <div>{search && <GlobalSearch {...search} />}</div>
       <div data-topbar-actions style={{ display: "flex", justifyContent: "flex-end", alignItems: "center" }}>
         {actions}
       </div>

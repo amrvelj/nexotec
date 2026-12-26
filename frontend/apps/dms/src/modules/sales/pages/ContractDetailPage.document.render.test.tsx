@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -29,7 +29,7 @@ const DOCUMENT = {
 const SIGNED_DOCUMENT = { ...DOCUMENT, id: 'd2', version: 2, renderedAt: '2026-12-26T10:00:00Z' }
 
 function install(
-  confirm: () => unknown,
+  write: () => unknown,
   { before = [], after = [DOCUMENT], readAgain }: { before?: unknown[]; after?: unknown[]; readAgain?: () => unknown } = {},
 ) {
   let signed = false
@@ -45,25 +45,30 @@ function install(
       match: /^\/sales\/contracts\/k1\/handover$/,
       handler: () => ({ contractId: 'k1', deliveryDate: null, deliveryTime: null, deliveryTentative: false, version: 0, updatedAt: null }),
     },
-    {
-      method: 'POST',
-      match: /^\/sales\/contracts\/k1\/confirm$/,
+    // Any write leaves the contract signed: the confirmation itself, or an edit or a cancellation that came too late.
+    ...(['POST', 'PATCH'] as const).map((method) => ({
+      method,
+      match: /^\/sales\/contracts\/k1(\/confirm|\/cancel)?$/,
       handler: () => {
         signed = true
-        return confirm()
+        return write()
       },
-    },
+    })),
   ])
 }
 
-async function confirmContract(first?: (user: ReturnType<typeof userEvent.setup>) => Promise<void>) {
-  const user = userEvent.setup()
+function renderPage() {
   renderWithProviders(
     <Routes>
       <Route path="/sales/contracts/:id" element={<ContractDetailPage />} />
     </Routes>,
     { route: '/sales/contracts/k1' },
   )
+}
+
+async function confirmContract(first?: (user: ReturnType<typeof userEvent.setup>) => Promise<void>) {
+  const user = userEvent.setup()
+  renderPage()
   await first?.(user)
   await user.click(await screen.findByRole('button', { name: i18n.t('contractDetail.actions.confirm') }))
   await confirmInDialog(user)
@@ -74,6 +79,7 @@ const refusedWith = (details: Record<string, unknown>) => () =>
 
 afterEach(async () => {
   cleanup()
+  vi.restoreAllMocks()
   await i18n.changeLanguage('de')
 })
 
@@ -154,6 +160,42 @@ describe('ContractDetailPage: the document written at the signing (KAN-955)', ()
       expect(said).not.toBeInTheDocument()
       expect(backend.callsTo(/\/documents\/d2\/pdf$/, 'GET').length).toBeGreaterThan(0)
     })
+
+    // Signed all the same: a colleague was faster, or the answer never came. Whatever this page
+    // hears back, the document of that signing is the one to send.
+    const elsewhere = (code: number, details: Record<string, unknown>) => () =>
+      status(code, { error: { code: 'x', message: 'The API says it in English.', details } })
+    const sendsTheSignedDocument = async (backend: ReturnType<typeof install>) => {
+      await waitFor(() => expect(backend.callsTo(/\/documents\/d2\/pdf$/, 'GET').length).toBeGreaterThan(0))
+      await waitFor(async () => expect(await send()).toBeEnabled())
+    }
+
+    it.each([
+      ['refused, a colleague having signed', elsewhere(409, { currentVersion: 4, ifMatchVersion: 3 }), 'contractDetail.errors.confirmRefused.staleVersion'],
+      ['whose answer is lost', elsewhere(502, {}), 'contractDetail.errors.confirmRefused.generic'],
+    ])('sends the new document after a confirmation %s', async (_outcome, answer, key) => {
+      const backend = install(answer, versions)
+      await confirmContract(sendable)
+
+      expect(await screen.findByText(i18n.t(key))).toBeInTheDocument()
+      await sendsTheSignedDocument(backend)
+    })
+
+    it.each([
+      ['an edit', 'dealOwner.takeOver', elsewhere(409, { reason: 'contract_not_pending', status: 'confirmed' }), 'apiRefusal.reasons.contract_not_pending'],
+      ['a cancellation', 'contractDetail.actions.cancel', elsewhere(409, { currentVersion: 4, ifMatchVersion: 3 }), 'contractDetail.errors.cancelRefused.staleVersion'],
+    ])('sends the new document after %s refused, a colleague having signed', async (_what, action, answer, key) => {
+      vi.spyOn(window, 'prompt').mockReturnValue('Kunde storniert.')
+      const backend = install(answer, versions)
+      const user = userEvent.setup()
+      renderPage()
+      await sendable()
+      await user.click(screen.getByRole('button', { name: i18n.t('common.moreActions') }))
+      await user.click(await screen.findByRole('menuitem', { name: new RegExp(i18n.t(action)) }))
+
+      expect(await screen.findByText(i18n.t(key))).toBeInTheDocument()
+      await sendsTheSignedDocument(backend)
+    })
   })
 
   it.each([
@@ -196,12 +238,7 @@ describe('ContractDetailPage: «Dokument erzeugen» on a pending contract waits 
       { method: 'GET', match: /^\/sales\/contracts\/k1\/(documents|versions|line-items)$/, handler: () => ({ items: [], nextCursor: null }) },
       { match: /^\/integrations\/capabilities\//, handler: () => ({ capabilityCode: 'x', granted: false }) },
     ])
-    renderWithProviders(
-      <Routes>
-        <Route path="/sales/contracts/:id" element={<ContractDetailPage />} />
-      </Routes>,
-      { route: '/sales/contracts/k1' },
-    )
+    renderPage()
     await screen.findByTestId('contract-edit')
     expect(generate()).toBeEnabled()
     return backend

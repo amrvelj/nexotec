@@ -68,7 +68,9 @@ export function ChfInput({ value, defaultValue, onFocusCapture, onBlur, ...props
         onFocusCapture?.(event);
       }}
       onBlur={(event) => {
-        setFocused(false);
+        // A switch to another tab or window fires blur too, but the field stays the active element: its
+        // text stands as it is, so the selection is still there on the return.
+        if (document.activeElement !== event.currentTarget) setFocused(false);
         onBlur?.(event);
       }}
     />

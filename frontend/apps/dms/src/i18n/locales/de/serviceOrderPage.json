@@ -30,7 +30,7 @@
     "notReceived": "Kein Fahrzeug angenommen",
     "here": "Da seit {{when}}",
     "left": "Gegangen am {{when}}",
-    "noWork": "Noch keine Arbeit zugesagt",
+    "noWork": "Keine Arbeit zugesagt",
     "work_one": "{{done, number}} von {{count, number}} Arbeit erledigt",
     "work_other": "{{done, number}} von {{count, number}} Arbeiten erledigt"
   }
