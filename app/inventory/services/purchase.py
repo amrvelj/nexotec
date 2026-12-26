@@ -26,7 +26,7 @@ from app.inventory.schemas.purchase import (
     PurchaseStornoRequest,
     RecordPurchaseRequest,
 )
-from app.inventory.services import commercial_change, website_listing
+from app.inventory.services import commercial_change, purchase_draft, website_listing
 from app.inventory.services.ledger import post_purchase_entries, reverse_purchase_entries
 from app.inventory.services.odometer_mark import earlier_odometer
 from app.inventory.services.pipeline import promote_and_flush
@@ -306,6 +306,8 @@ def record_purchase(
     # The website's snapshot carries the km too (a car not yet bought may be listed, KAN-1264).
     website_listing.restate_if_listed(db, item)
     mark_purchased_if_ready(db, item)
+    # KAN-1265 PR 13a (ruling pp): the booking takes the draft's place, in its own transaction.
+    purchase_draft.drop(db, item)
     db.commit()
     db.refresh(item)
     return item

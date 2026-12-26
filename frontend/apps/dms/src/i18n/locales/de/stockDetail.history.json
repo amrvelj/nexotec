@@ -115,5 +115,8 @@
       "removed": "Reifen dabei entfernt"
     },
     "condition": "Zustand bei der Übernahme geändert"
+  },
+  "purchaseDraft": {
+    "discarded": "Einkaufsentwurf verworfen"
   }
 }

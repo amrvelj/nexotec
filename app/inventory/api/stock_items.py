@@ -24,7 +24,13 @@ from app.db import get_db
 from app.inventory.api.stock_item_read import stock_item_read as _stock_item_read
 from app.inventory.api.stock_item_read import stock_item_reads as _stock_item_reads
 from app.inventory.models.stock_item import LifecycleStatus, StockItemCondition
-from app.inventory.schemas.purchase import NotionalInputTaxOverrideRequest, PurchaseStornoRequest, RecordPurchaseRequest
+from app.inventory.schemas.purchase import (
+    NotionalInputTaxOverrideRequest,
+    PurchaseDraftRead,
+    PurchaseDraftWrite,
+    PurchaseStornoRequest,
+    RecordPurchaseRequest,
+)
 from app.inventory.schemas.stock_history import StockItemHistoryRead
 from app.inventory.schemas.stock_item import (
     EarlierOdometerRead,
@@ -45,6 +51,7 @@ from app.inventory.schemas.stock_item import (
 )
 from app.inventory.services import (
     odometer_mark,
+    purchase_draft,
     stock_holding,
     stock_item_condition,
     stock_list,
@@ -531,6 +538,67 @@ def record_take_over(
     check_version(item.version, if_match, entity_name="StockItem")
     item = take_over.record_take_over(db, item=item, data=body, actor_id=principal.user_id)
     return _stock_item_read(db, item, group_id=principal.group_id)
+
+
+@router.get(
+    "/inventory/stock-items/{stock_item_id}/purchase-draft",
+    response_model=PurchaseDraftRead,
+    description=(
+        "KAN-1265 PR 13a (rulings oo, pp): the purchase begun on this car and left with «Später weitermachen», as "
+        "saved — any user of the Betrieb continues it. Its prices are null for a reader of Bestand «ohne Preise». "
+        "404 when the car holds none."
+    ),
+)
+def get_purchase_draft(
+    stock_item_id: uuid.UUID,
+    principal: Principal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    item = stock_item_service.get_stock_item_or_404(db, principal.tenant_id, stock_item_id)
+    return purchase_draft.draft_read(db, item=item, group_id=principal.group_id)
+
+
+@router.put(
+    "/inventory/stock-items/{stock_item_id}/purchase-draft",
+    response_model=PurchaseDraftRead,
+    description=(
+        "KAN-1265 PR 13a «Später weitermachen» (rulings oo, pp, qq): saves the purchase form as it stands — the "
+        "whole draft, a field left out empty; kept as typed, the booking judges it. `If-Match` is the draft's own "
+        "version, 0 while the car holds none; the car's version does not move. A save that changes nothing steps no "
+        "version; none is audited. 409 `purchase_draft_purchase_booked`, `purchase_draft_left_stock`; 422 "
+        "`supplier_contact_unknown`, `supplier_contact_merged` (no supplier role is needed before the booking). "
+        "Booking the purchase removes the draft."
+    ),
+)
+def save_purchase_draft(
+    stock_item_id: uuid.UUID,
+    body: PurchaseDraftWrite,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write("stock_acquisition")),
+    db: Session = Depends(get_db),
+):
+    item = stock_item_service.get_stock_item_for_update_or_404(db, principal.tenant_id, stock_item_id)
+    purchase_draft.save_draft(db, item=item, if_match=if_match, data=body, actor_id=principal.user_id)
+    return purchase_draft.draft_read(db, item=item, group_id=principal.group_id)
+
+
+@router.delete(
+    "/inventory/stock-items/{stock_item_id}/purchase-draft",
+    status_code=204,
+    description=(
+        "KAN-1265 PR 13a «Entwurf verwerfen» (ruling qq): removes the car's purchase draft, audited "
+        "`purchase_draft_discarded` (its «Verlauf»). `If-Match` is the draft's version. 404 when the car "
+        "holds none."
+    ),
+)
+def discard_purchase_draft(
+    stock_item_id: uuid.UUID,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write("stock_acquisition")),
+    db: Session = Depends(get_db),
+) -> None:
+    item = stock_item_service.get_stock_item_for_update_or_404(db, principal.tenant_id, stock_item_id)
+    purchase_draft.discard_draft(db, item=item, if_match=if_match, actor_id=principal.user_id)
 
 
 @router.post("/inventory/stock-items/{stock_item_id}/purchase/storno", response_model=PurchaseStornoRead)

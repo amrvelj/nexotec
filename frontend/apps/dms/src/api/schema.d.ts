@@ -5078,6 +5078,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/inventory/stock-items/{stock_item_id}/purchase-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Purchase Draft
+         * @description KAN-1265 PR 13a (rulings oo, pp): the purchase begun on this car and left with «Später weitermachen», as saved — any user of the Betrieb continues it. Its prices are null for a reader of Bestand «ohne Preise». 404 when the car holds none.
+         */
+        get: operations["get_purchase_draft_v1_inventory_stock_items__stock_item_id__purchase_draft_get"];
+        /**
+         * Save Purchase Draft
+         * @description KAN-1265 PR 13a «Später weitermachen» (rulings oo, pp, qq): saves the purchase form as it stands — the whole draft, a field left out empty; kept as typed, the booking judges it. `If-Match` is the draft's own version, 0 while the car holds none; the car's version does not move. A save that changes nothing steps no version; none is audited. 409 `purchase_draft_purchase_booked`, `purchase_draft_left_stock`; 422 `supplier_contact_unknown`, `supplier_contact_merged` (no supplier role is needed before the booking). Booking the purchase removes the draft.
+         */
+        put: operations["save_purchase_draft_v1_inventory_stock_items__stock_item_id__purchase_draft_put"];
+        post?: never;
+        /**
+         * Discard Purchase Draft
+         * @description KAN-1265 PR 13a «Entwurf verwerfen» (ruling qq): removes the car's purchase draft, audited `purchase_draft_discarded` (its «Verlauf»). `If-Match` is the draft's version. 404 when the car holds none.
+         */
+        delete: operations["discard_purchase_draft_v1_inventory_stock_items__stock_item_id__purchase_draft_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/inventory/stock-items/{stock_item_id}/purchase/notional-input-tax": {
         parameters: {
             query?: never;
@@ -19143,6 +19171,128 @@ export interface components {
          */
         PublishingState: "not_published" | "published";
         /**
+         * PurchaseDraftRead
+         * @description `GET …/purchase-draft`: the draft as saved. Its prices follow the price rights as a booked price does
+         *     (ruling oo): null for a reader of Bestand «ohne Preise» (`STOCK_FIGURE`).
+         */
+        PurchaseDraftRead: {
+            /** Additionalcosts */
+            additionalCosts: string | null;
+            /** Keycount */
+            keyCount: number | null;
+            /** Odometerkm */
+            odometerKm: number | null;
+            /** Purchasedate */
+            purchaseDate: string | null;
+            /** Purchaseinvoiceref */
+            purchaseInvoiceRef: string | null;
+            /** Purchaseprice */
+            purchasePrice: string | null;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /** Startedby */
+            startedBy: string | null;
+            /**
+             * Startedbylabel
+             * @description Who began it, the name as it stood then (never refreshed).
+             */
+            startedByLabel: string | null;
+            /**
+             * Suppliercontactid
+             * @description The supplier picked; a contact merged since reads as the one it was merged into.
+             */
+            supplierContactId: string | null;
+            /** Supplierisvatregistered */
+            supplierIsVatRegistered: boolean | null;
+            /**
+             * Supplierlabel
+             * @description The supplier's name as Contact gives it now.
+             */
+            supplierLabel: string | null;
+            /** Takeovercondition */
+            takeOverCondition: string | null;
+            tyres: components["schemas"]["TakeOverTyres"] | null;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Updatedby */
+            updatedBy: string | null;
+            /**
+             * Version
+             * @description The draft's own version: its `If-Match`, never the car's.
+             */
+            version: number;
+            /** Vin */
+            vin: string | null;
+        };
+        /**
+         * PurchaseDraftSummaryRead
+         * @description KAN-1265 PR 13a (ruling rr): a car's purchase begun and left with «Später weitermachen» — who began it
+         *     and when, for «Einkauf begonnen von {Name}, {Datum}.»; no figures (the draft itself is `…/purchase-draft`).
+         */
+        PurchaseDraftSummaryRead: {
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /** Startedby */
+            startedBy: string | null;
+            /**
+             * Startedbylabel
+             * @description Who began it, the name as it stood then (never refreshed).
+             */
+            startedByLabel: string | null;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /**
+             * Version
+             * @description The draft's own version, the `If-Match` of its save and discard.
+             */
+            version: number;
+        };
+        /**
+         * PurchaseDraftWrite
+         * @description The whole draft, as the form holds it: a field left out is empty (a PUT replaces the draft).
+         */
+        PurchaseDraftWrite: {
+            /** Additionalcosts */
+            additionalCosts?: string | null;
+            /** Keycount */
+            keyCount?: number | null;
+            /** Odometerkm */
+            odometerKm?: number | null;
+            /** Purchasedate */
+            purchaseDate?: string | null;
+            /** Purchaseinvoiceref */
+            purchaseInvoiceRef?: string | null;
+            /** Purchaseprice */
+            purchasePrice?: string | null;
+            /**
+             * Suppliercontactid
+             * @description The supplier picked so far: a contact of the group (no supplier role needed until the booking).
+             */
+            supplierContactId?: string | null;
+            /** Supplierisvatregistered */
+            supplierIsVatRegistered?: boolean | null;
+            /** Takeovercondition */
+            takeOverCondition?: string | null;
+            tyres?: components["schemas"]["TakeOverTyres"] | null;
+            /**
+             * Vin
+             * @description The VIN as typed so far, spaces dropped and upper-cased; a half-typed one is kept.
+             */
+            vin?: string | null;
+        };
+        /**
          * PurchaseStornoRead
          * @description What «Einkauf stornieren» answers: the car as every stock-item route
          *     returns it, plus the channels it stays listed on. KAN-1264 (Anto,
@@ -19292,6 +19442,8 @@ export interface components {
             previousOwnerCount?: number | null;
             /** Purchasedate */
             purchaseDate: string | null;
+            /** @description KAN-1265 PR 13a (rulings oo, rr): the purchase begun on this car and left for later, while it is not booked; null when there is none. Not on the group read. */
+            purchaseDraft?: components["schemas"]["PurchaseDraftSummaryRead"] | null;
             /** Purchaseinvoiceref */
             purchaseInvoiceRef: string | null;
             /** Purchaseprice */
@@ -21610,7 +21762,7 @@ export interface components {
          * @description What an entry says happened. Closed: a new one is a contract change (the SPA words each).
          * @enum {string}
          */
-        StockItemHistoryKind: "intake" | "purchase_booked" | "purchase_storno" | "condition_changed" | "not_for_listing_marked" | "not_for_listing_undone" | "not_for_listing_cleared" | "vin_corrected" | "vin_corrected_at_purchase" | "configuration_attached" | "supplier_vat_status_overridden" | "notional_input_tax_override" | "vehicle_merged" | "sale_price_changed" | "listing_published" | "listing_withdrawn" | "website_listed" | "website_unlisted" | "photos_added" | "photos_removed" | "photos_reordered" | "order_recorded" | "order_supplier_changed" | "order_date_changed" | "order_delivery_changed" | "odometer_below_at_purchase" | "key_count_changed" | "tyres_changed" | "take_over_condition_changed";
+        StockItemHistoryKind: "intake" | "purchase_booked" | "purchase_storno" | "condition_changed" | "not_for_listing_marked" | "not_for_listing_undone" | "not_for_listing_cleared" | "vin_corrected" | "vin_corrected_at_purchase" | "configuration_attached" | "supplier_vat_status_overridden" | "notional_input_tax_override" | "vehicle_merged" | "sale_price_changed" | "listing_published" | "listing_withdrawn" | "website_listed" | "website_unlisted" | "photos_added" | "photos_removed" | "photos_reordered" | "order_recorded" | "order_supplier_changed" | "order_date_changed" | "order_delivery_changed" | "odometer_below_at_purchase" | "key_count_changed" | "tyres_changed" | "take_over_condition_changed" | "purchase_draft_discarded";
         /**
          * StockItemHistoryParams
          * @description The facts of an entry, each null where its kind has none.
@@ -21966,6 +22118,8 @@ export interface components {
             previousOwnerCount?: number | null;
             /** Purchasedate */
             purchaseDate: string | null;
+            /** @description KAN-1265 PR 13a (rulings oo, rr): the purchase begun on this car and left for later, while it is not booked; null when there is none. Not on the group read. */
+            purchaseDraft?: components["schemas"]["PurchaseDraftSummaryRead"] | null;
             /** Purchaseinvoiceref */
             purchaseInvoiceRef: string | null;
             /** Purchaseprice */
@@ -37573,6 +37727,115 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StockItemRead"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_purchase_draft_v1_inventory_stock_items__stock_item_id__purchase_draft_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                stock_item_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseDraftRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_purchase_draft_v1_inventory_stock_items__stock_item_id__purchase_draft_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                stock_item_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseDraftWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseDraftRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discard_purchase_draft_v1_inventory_stock_items__stock_item_id__purchase_draft_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                stock_item_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

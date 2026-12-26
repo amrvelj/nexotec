@@ -11,6 +11,9 @@ paths:
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/TakeOverFactRows.tsx"
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/DetailsTab.takeOver*"
   - "frontend/apps/dms/src/modules/stock/pages/StockDetailPage.takeOver*"
+  - "app/inventory/services/purchase_draft.py"
+  - "app/inventory/models/stock_item_purchase_draft.py"
+  - "tests/inventory/test_kan1265_purchase_draft.py"
 ---
 <!-- Maintainer note. ADR-429, ADR-432. Split out of inventory-car-page.md (2026-12-25, KAN-1265 PR 12b: that file was
 over its budget). The rest of the car page stays there; the booking itself is inventory-purchase.md. -->
@@ -23,7 +26,7 @@ over its budget). The rest of the car page stays there; the booking itself is in
   offers «Einkauf erfassen». The board's three parts as the kit's `ProcessParts`: «Konfiguration» (PR 11, below), «Technische
   Angaben» (PR 12b, below), «Einkauf» with today's fields, requests and refusals, its price
   label the board's (`inventory-purchase.md`). The kit's process bar (a process page, `process-pages-use-the-process-bar`):
-  «Abbrechen» (asks «Eingaben verwerfen?» once something was typed, ADR-401; «Später weitermachen» with the draft, PR 13),
+  «Abbrechen» (asks «Eingaben verwerfen?» once something was typed, ADR-401; «Später weitermachen» keeps the draft, below; its screen is PR 13b),
   «Noch offen: VIN, Lieferant, Einkaufspreis.» in the board's words and order (red «Es fehlt noch: …» on an early press,
   focusing the first field; «Alles da. Sie können den Einkauf buchen.»), «Einkauf buchen». A booking closes it; «Konfiguration
   bearbeiten» beside a VIN refusal follows the row menu's rule, and the purchase stays under the configurator; so does a
@@ -60,3 +63,12 @@ over its budget). The rest of the car page stays there; the booking itself is in
   read-only without `stock_acquisition`. Under «Kilometerstand»
   the amber «Weniger als zuvor erfasst | als bei der Bewertung (… km).» while the read carries `odometerBelowEarlier` — the
   server's mark, gone once the km is raised to it (mm); no «Stimmt so». Present mode shows none of it (nn).
+- **The purchase draft (KAN-1265 PR 13a, ADR-374's sequence; Anto, 26.12.2026, rulings oo, pp, qq, rr):** `stock_item_purchase_draft`,
+  one row per car not yet bought, its own `version` (the car's never moves; the handover's pattern, KAN-1375); the car's, not the
+  user's — any `stock_acquisition` writer continues it, its prices `STOCK_FIGURE`s (oo). `PUT …/purchase-draft` saves the whole
+  form (a field left out empty; If-Match the draft's, 0 while none; no change, no version), kept as typed — a half-typed VIN, a
+  price at zero; the booking judges them — but a supplier only of the group (`supplier_contact_unknown`/`_merged`, no role), read
+  back as Contact names it now; 409 `purchase_draft_purchase_booked`, `purchase_draft_left_stock`. `GET` (404 when none),
+  `DELETE` «Entwurf verwerfen» audited `purchase_draft_discarded`, the one Verlauf trace (qq; a save is not audited). The booking
+  and leaving stock drop it in their transaction, a refused booking keeps it (pp); reconciliation reports one on a bought car and
+  `started_by`. The stock read's `purchaseDraft` (version, who began it and when, the name as it stood: rr), not the group read.

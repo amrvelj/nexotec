@@ -277,6 +277,17 @@ class OdometerBelowEarlierRead(CamelModel):
     source: EarlierOdometerSource
 
 
+class PurchaseDraftSummaryRead(CamelModel):
+    """KAN-1265 PR 13a (ruling rr): a car's purchase begun and left with «Später weitermachen» — who began it
+    and when, for «Einkauf begonnen von {Name}, {Datum}.»; no figures (the draft itself is `…/purchase-draft`)."""
+
+    version: int = Field(description="The draft's own version, the `If-Match` of its save and discard.")
+    started_at: dt.datetime
+    started_by: uuid.UUID | None
+    started_by_label: str | None = Field(description="Who began it, the name as it stood then (never refreshed).")
+    updated_at: dt.datetime
+
+
 class StockItemRead(CamelModel):
     id: uuid.UUID
     stock_number: str
@@ -425,6 +436,13 @@ class StockItemRead(CamelModel):
     key_count: int | None = None
     tyres: TakeOverTyres | None = None
     take_over_condition: str | None = None
+    purchase_draft: PurchaseDraftSummaryRead | None = Field(
+        default=None,
+        description=(
+            "KAN-1265 PR 13a (rulings oo, rr): the purchase begun on this car and left for later, while it is "
+            "not booked; null when there is none. Not on the group read."
+        ),
+    )
     odometer_below_earlier: OdometerBelowEarlierRead | None = Field(
         default=None,
         description=(
