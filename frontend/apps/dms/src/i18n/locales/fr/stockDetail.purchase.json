@@ -156,5 +156,11 @@
       "odometerKm": "Kilométrage en kilomètres entiers uniquement"
     },
     "typeApprovalStale": "La configuration a été modifiée entre-temps. Veuillez la vérifier et appuyer à nouveau sur «La configuration est correcte». Le n° de réception par type sera enregistré au prochain clic sur «Comptabiliser l'achat»."
+  },
+  "takeOver": {
+    "condition": "État à la reprise",
+    "conditionTooLong": "{{max, number}} caractères au maximum.",
+    "odometerBelowRecorded": "Moins que le relevé précédent ({{km}}).",
+    "odometerBelowValuation": "Moins que lors de l’évaluation ({{km}})."
   }
 }
