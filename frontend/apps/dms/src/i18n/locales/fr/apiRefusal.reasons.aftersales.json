@@ -119,6 +119,7 @@
   "service_order_vin_not_entered_here": "Ce véhicule a été choisi parmi les véhicules ; aucun VIN à corriger n'a été saisi sur cet ordre.",
   "service_order_vin_correction_car_not_here": "Le véhicule n'est pas à l'atelier. Son VIN se corrige tant qu'il est à l'atelier.",
   "service_order_vin_correction_orders_together": "Les ordres {{orderNumbers}} concernent un seul véhicule. Cochez-les tous ou n'en cochez aucun.",
+  "service_order_vin_correction_other_make": "Un numéro de châssis ne désigne un véhicule qu'avec sa marque, et une autre marque est saisie pour l'ordre {{orderNumbers}}. Harmonisez la marque ou décochez l'ordre.",
   "service_order_vin_correction_ready_for_billing": "Le VIN ne peut pas être corrigé : l'ordre {{orderNumbers}} est prêt à facturer. Annulez d'abord «Prêt à facturer».",
   "service_stay_payment_not_recorded": "Le destinataire de la facture fait l'objet d'un blocage de crédit : le véhicule ne part qu'une fois le paiement enregistré. Saisissez le montant et le mode de paiement.",
   "service_stay_payment_not_asked": "Cette remise n'a pas de blocage de crédit : aucun paiement n'est enregistré ici.",

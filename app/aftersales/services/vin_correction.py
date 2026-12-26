@@ -10,27 +10,21 @@ for billing**. In two halves (ADR-047, rule 12), like the entry:
 2. **Aftersales' half** (`_follow`), one transaction under ADR-237's lock order: the orders and the
    stays name the corrected record. If a part of either half fails, `_take_back` puts every configuration back.
 
-**Which orders follow.** Every order naming the order's configuration is this car's: it always follows.
-Further orders name the wrong record too: this car's (opened for it after the wrong entry, or the car
-was typed a second time and got the same VIN) or the other car's, which really has that VIN. The desk
-sees them and confirms (as for the entry, ADR-242 T16, T22): `also_order_ids`, None = the ones
-proposed here (`_car`). Shown is every order of the running stay (decision 61), and of the past visits
-of this car those opened since the entry or with a car typed for themselves. An order with a
+**Whose the orders and the arrivals are** is `vin_correction_car.py`'s: the one rule, what the desk is
+shown and what is proposed. The desk confirms (`also_order_ids`, None = as proposed). An order with a
 configuration of its own brings every order naming it, and has that configuration corrected with it:
-order and configuration never name two cars. An order that does not follow keeps the record it names
-and leaves the running stay.
+order and configuration never name two cars. An order that does not follow keeps the record it names.
 
 **«Rechnungsbereit» stops it** (ruling 234) on every order that follows, on every order of the running
-stay, and on one opened since the entry that a visit received for this configuration held. An older
-order of such a visit that named the record from the start is the other car's: it is not shown and
-stays as it was handed over.
+stay, and on one opened since the entry for this car that a visit received for it held. An older order
+of such a visit that named the record from the start is the other car's: it is not shown and stays as
+it was handed over.
 
-**Which stays are this car's** (`_this_cars`). The ones it was received for: before its VIN (the stay
-names a configuration that moves), or after (`receivedOnOrderId` in the arrival's history names an order
-that follows). The running one is re-keyed, or joins a running stay the corrected record has here (check
-23); a past one is re-keyed with both its mileages. In a running stay the *other* car was received for,
-before the entry or after it, these orders are only held: they leave it, and this car's own arrival, if
-the entry ended it in that stay, is set up again as the history recorded it.
+**The stays** (`_move_stays`). This car's own go with both their mileages: a past one is re-keyed, the
+running one too, or it joins a running stay the corrected record has here (check 23). The running stay
+stays with the car it was received for, and the orders of the other one leave it. If an entry had ended
+that car's own arrival in it, it is here again under it, as the history recorded it — this car or the
+one that keeps the record alike —, unless it left the house since.
 
 Facts, in the same transaction: `aftersales.service_order.vehicle_identified` per order that followed
 (`fromCarId`, `formerCarIds`: Planning moves its bookings) and `aftersales.service_stay.vehicle_identified`
@@ -39,8 +33,6 @@ per stay (`correctedFromVehicleId`: Vehicle moves its mileages).
 
 from __future__ import annotations
 
-import dataclasses
-import datetime as dt
 import logging
 import uuid
 from collections.abc import Collection, Iterable, Sequence
@@ -59,11 +51,18 @@ from app.aftersales.services.vin_arrival import (
     _publish_stay,
     lock_vin_entry,
 )
-from app.core.audit import list_audit_events
+from app.aftersales.services.vin_correction_car import (
+    CORRECTED_ACTION,
+    Car,
+    configurations,
+    order_history,
+    own_arrivals,
+    read_car,
+)
 from app.core.audit_model import AuditEvent
 from app.core.base import utcnow
 from app.core.concurrency import check_version
-from app.core.errors import ConflictError
+from app.core.errors import AppError, ConflictError
 from app.vehicle.public import (
     ConfigurationVinCorrected,
     correct_record_configuration_vin,
@@ -75,8 +74,6 @@ from app.vehicle.public import (
 
 logger = logging.getLogger(__name__)
 
-CORRECTED_ACTION = "service_order_vin_corrected"
-_VIN_ACTIONS = ("service_order_vin_entered", CORRECTED_ACTION)
 _TAKEN_BACK = "The workshop's orders could not follow the corrected VIN; it was taken back."
 
 
@@ -100,158 +97,8 @@ def _refuse(order: ServiceOrder) -> uuid.UUID:
     return order.vehicle_configuration_id
 
 
-@dataclasses.dataclass(frozen=True)
-class _Arrival:
-    event: AuditEvent
-    # The order the car was received on. A history from before the VIN, or older than the key
-    # (`stays.receive_car`), does not say it: then every order the arrival is written on.
-    received_on: frozenset[uuid.UUID]
-
-
-@dataclasses.dataclass(frozen=True)
-class _Car:
-    """The car whose VIN was entered on the order's configuration, as this Betrieb holds it."""
-
-    # Every order naming the configuration, and the further ones the desk is shown; in id order.
-    named: list[ServiceOrder]
-    others: list[ServiceOrder]
-    # The others opened for this car, as far as the orders' history tells.
-    proposed: set[uuid.UUID]
-    # The others that are or were here in one stay with this car: ready for billing they stop the
-    # correction, whatever the desk ticks.
-    here_together: set[uuid.UUID]
-    running: ServiceStay | None
-    # Every stay naming the wrong record or the configuration; and stay id -> its arrival, of stays
-    # that were ended in another one too.
-    stays: list[ServiceStay]
-    arrivals: dict[uuid.UUID, _Arrival]
-
-
-def _history(db: Session, order: ServiceOrder) -> list[AuditEvent]:
-    return list_audit_events(db, entity_type=orders.ENTITY_TYPE, entity_id=order.id, tenant_id=order.tenant_id)
-
-
-def _configurations(rows: Iterable[ServiceOrder]) -> set[uuid.UUID]:
-    return {row.vehicle_configuration_id for row in rows if row.vehicle_configuration_id is not None}
-
-
-def _this_cars(
-    rows: Collection[ServiceOrder], *, stays: Iterable[ServiceStay], arrivals: dict[uuid.UUID, _Arrival]
-) -> set[uuid.UUID]:
-    """The stays this car was received for when its orders are `rows`: a car received on another order is
-    the other one. Before the VIN every order an arrival is written on names the car's configuration."""
-
-    configurations = _configurations(rows)
-    identified = {row.id for row in rows if row.vehicle_configuration_id is not None}
-    every = {row.id for row in rows}
-    return {stay.id for stay in stays if stay.vehicle_configuration_id in configurations} | {
-        stay_id
-        for stay_id, arrival in arrivals.items()
-        if arrival.received_on & identified or arrival.received_on <= every
-    }
-
-
-def _corrected_on(order: ServiceOrder, history: Iterable[AuditEvent]) -> set[str]:
-    """The orders whose correction this order followed, its own included, by number."""
-
-    return {
-        (event.after or {}).get("vinCorrectedOn") or order.order_number
-        for event in history
-        if event.action == CORRECTED_ACTION
-    }
-
-
-def _car(db: Session, order: ServiceOrder) -> _Car:
-    # Every order naming the wrong record: this car's, and the other car's.
-    rows = list(
-        db.scalars(
-            select(ServiceOrder)
-            .where(
-                ServiceOrder.tenant_id == order.tenant_id,
-                or_(
-                    ServiceOrder.vehicle_configuration_id == order.vehicle_configuration_id,
-                    ServiceOrder.vehicle_id == order.vehicle_id,
-                ),
-            )
-            .order_by(ServiceOrder.id)
-        )
-    )
-    named = [row for row in rows if row.vehicle_configuration_id == order.vehicle_configuration_id]
-    stays = list(
-        db.scalars(
-            select(ServiceStay)
-            .where(
-                ServiceStay.tenant_id == order.tenant_id,
-                or_(
-                    ServiceStay.vehicle_configuration_id == order.vehicle_configuration_id,
-                    ServiceStay.vehicle_id == order.vehicle_id,
-                ),
-            )
-            .order_by(ServiceStay.id)
-        )
-    )
-    stays_of: dict[uuid.UUID, set[uuid.UUID]] = {row.id: set() for row in rows}
-    for order_id, stay_id in db.execute(
-        select(ServiceOrderStay.service_order_id, ServiceOrderStay.stay_id).where(
-            ServiceOrderStay.service_order_id.in_(stays_of)
-        )
-    ):
-        stays_of[order_id].add(stay_id)
-    running = next((stay for stay in stays if stay.departed_at is None and stay.id in stays_of[order.id]), None)
-    if running is None:
-        return _Car(
-            named=named, others=[], proposed=set(), here_together=set(), running=None, stays=stays, arrivals={}
-        )
-
-    history = {row.id: _history(db, row) for row in rows}
-    arrivals: dict[uuid.UUID, _Arrival] = {}
-    for row in rows:
-        for event in history[row.id]:
-            if event.action != "service_order_car_arrived" or not event.after:
-                continue
-            stay_id, received_on = uuid.UUID(event.after["stayId"]), event.after.get("receivedOnOrderId")
-            written_on = arrivals[stay_id].received_on if stay_id in arrivals else frozenset()
-            arrivals[stay_id] = _Arrival(
-                event=event, received_on=frozenset({uuid.UUID(received_on)}) if received_on else written_on | {row.id}
-            )
-
-    entered_at = max((e.created_at for e in history[order.id] if e.action in _VIN_ACTIONS), default=None)
-    corrected_on = set().union(*(_corrected_on(row, history[row.id]) for row in named))
-    further = [row for row in rows if row.vehicle_configuration_id != order.vehicle_configuration_id]
-    # Moved with this car once, as the desk confirmed; opened since the VIN was entered; or a car typed
-    # for itself that got the same VIN — this one typed again, or the other.
-    together = [row for row in further if _corrected_on(row, history[row.id]) & corrected_on]
-    since = [row for row in further if entered_at is None or row.created_at > entered_at]
-    typed = [row for row in further if row.vehicle_configuration_id is not None]
-
-    def held(among: list[ServiceOrder], *, by_stays_of: list[ServiceOrder]) -> set[uuid.UUID]:
-        this_cars = _this_cars(by_stays_of, stays=stays, arrivals=arrivals)
-        return {row.id for row in among if stays_of[row.id] & this_cars}
-
-    def whole(ids: set[uuid.UUID]) -> set[uuid.UUID]:
-        """With every order naming a configuration one of them names: they are one car's."""
-
-        configurations = _configurations(row for row in further if row.id in ids)
-        return ids | {row.id for row in further if row.vehicle_configuration_id in configurations}
-
-    in_running = {row.id for row in further if running.id in stays_of[row.id]}
-    known, any_further = [*together, *since], [*together, *since, *typed]
-    # A visit received for a typed car proves nothing about this one: its orders are shown, not proposed.
-    proves = [*named, *together, *(row for row in since if row.vehicle_configuration_id is None)]
-    shown = whole(in_running | held(any_further, by_stays_of=[*named, *any_further]))
-    return _Car(
-        named=named,
-        others=[row for row in further if row.id in shown],
-        proposed=whole(held(known, by_stays_of=proves)),
-        here_together=in_running | held(known, by_stays_of=named),
-        running=running,
-        stays=stays,
-        arrivals=arrivals,
-    )
-
-
 def _orders_that_move(
-    order: ServiceOrder, car: _Car, *, also: Collection[uuid.UUID] | None, shown: Collection[uuid.UUID] | None
+    order: ServiceOrder, car: Car, *, also: Collection[uuid.UUID] | None, shown: Collection[uuid.UUID] | None
 ) -> list[ServiceOrder]:
     """This car's orders as the desk confirmed them, or what the car and its orders answer (ruling 234)."""
 
@@ -275,7 +122,7 @@ def _orders_that_move(
 
 
 def _follows(
-    order: ServiceOrder, car: _Car, *, also: Collection[uuid.UUID] | None, shown: Collection[uuid.UUID] | None
+    order: ServiceOrder, car: Car, *, also: Collection[uuid.UUID] | None, shown: Collection[uuid.UUID] | None
 ) -> set[uuid.UUID]:
     """The further orders that follow; 409 when the desk saw another list (ADR-242 T22)."""
 
@@ -287,7 +134,7 @@ def _follows(
     if not set(also) - {order.id} <= listed:
         raise _orders_changed()
     follows = [row for row in car.others if row.id in set(also)]
-    split = _configurations(follows) & _configurations(row for row in car.others if row.id not in set(also))
+    split = configurations(follows) & configurations(row for row in car.others if row.id not in set(also))
     if split:
         numbers = sorted(row.order_number for row in car.others if row.vehicle_configuration_id in split)
         raise ConflictError(
@@ -318,8 +165,8 @@ def correct_vin(
     configuration_id = _refuse(order)
     # KAN-938: one entry or correction per car at a time, Vehicle's half included (`lock_vin_entry`) —
     # for every configuration of the orders shown, in id order.
-    listed = _car(db, order)
-    entries = _configurations([*listed.named, *listed.others])
+    listed = read_car(db, order)
+    entries = configurations([*listed.named, *listed.others])
     db.rollback()
     _lock_entries(db, entries)
     order = orders.get_order_or_404(db, tenant_id=tenant_id, order_id=order_id)
@@ -327,8 +174,8 @@ def correct_vin(
         raise _orders_changed()
     check_version(order.version, expected_version, entity_name="Service order")
     # Judged before Vehicle writes anything, and again under every lock.
-    moving = _orders_that_move(order, _car(db, order), also=also_order_ids, shown=shown_order_ids)
-    configuration_ids = _configurations(moving)
+    moving = _orders_that_move(order, read_car(db, order), also=also_order_ids, shown=shown_order_ids)
+    configuration_ids = configurations(moving)
     if not configuration_ids <= entries:
         raise _orders_changed()
     wrong_id = order.vehicle_id
@@ -336,18 +183,10 @@ def correct_vin(
 
     corrected: list[ConfigurationVinCorrected] = []
     try:
-        for each in [configuration_id, *sorted(configuration_ids - {configuration_id})]:
-            corrected.append(
-                correct_record_configuration_vin(
-                    db,
-                    tenant_id=tenant_id,
-                    configuration_id=each,
-                    from_vehicle_id=wrong_id,
-                    new_vin=new_vin,
-                    reason=reason,
-                    actor_id=actor_id,
-                )
-            )
+        _correct_configurations(
+            db, corrected, tenant_id=tenant_id, configuration_id=configuration_id, moving=moving, wrong_id=wrong_id,
+            new_vin=new_vin, reason=reason, actor_id=actor_id,
+        )
         order = _follow(
             db,
             tenant_id=tenant_id,
@@ -369,6 +208,47 @@ def correct_vin(
         raise
     db.refresh(order)
     return order
+
+
+def _correct_configurations(
+    db: Session,
+    corrected: list[ConfigurationVinCorrected],
+    *,
+    tenant_id: uuid.UUID,
+    configuration_id: uuid.UUID,
+    moving: Iterable[ServiceOrder],
+    wrong_id: uuid.UUID,
+    new_vin: str,
+    reason: str,
+    actor_id: uuid.UUID,
+) -> None:
+    """Vehicle's half, the order's own configuration first; `corrected` takes each as it is written, for
+    the compensation. A refusal on a further one names the orders of its car: the dialog is open on
+    another order, and the desk can leave those out."""
+
+    numbers: dict[uuid.UUID, list[str]] = {}
+    for row in sorted(moving, key=lambda row: row.order_number):
+        if row.vehicle_configuration_id is not None:
+            numbers.setdefault(row.vehicle_configuration_id, []).append(row.order_number)
+    for each in [configuration_id, *sorted(numbers.keys() - {configuration_id})]:
+        try:
+            done = correct_record_configuration_vin(
+                db, tenant_id=tenant_id, configuration_id=each, from_vehicle_id=wrong_id, new_vin=new_vin,
+                reason=reason, actor_id=actor_id,
+            )
+        except AppError as refused:
+            if each != configuration_id:
+                refused.message = f"{refused.message} It is about the car of {', '.join(numbers[each])}."
+                refused.details = {**(refused.details or {}), "carOfOrderNumbers": numbers[each]}
+            raise
+        corrected.append(done)
+        if len({resolve_merged_vehicle_id(db, one.vehicle_id) for one in (corrected[0], done)}) > 1:
+            # A pre-1981 chassis number names a car only together with its make (KAN-535).
+            raise ConflictError(
+                f"With the make entered on {', '.join(numbers[each])}, {done.vin} is another car: "
+                "align the make, or leave the order out.",
+                details={"reason": "service_order_vin_correction_other_make", "orderNumbers": numbers[each]},
+            )
 
 
 def _lock_entries(db: Session, configuration_ids: Iterable[uuid.UUID]) -> None:
@@ -477,19 +357,21 @@ def _follow(
     if order is None or _refuse(order) != configuration_id:
         raise _orders_changed()
     check_version(order.version, expected_version, entity_name="Service order")
-    car = _car(db, order)
+    car = read_car(db, order)
     moving = _orders_that_move(order, car, also=also_order_ids, shown=shown_order_ids)
-    if _configurations(moving) != configuration_ids:
+    if configurations(moving) != configuration_ids:
         raise _orders_changed()  # Vehicle's half was done for another list of the car's orders
     moving_ids = {row.id for row in moving}
 
     summary = get_vehicle_summaries(db, [vehicle_id]).get(vehicle_id)
     label = orders.vehicle_label(summary) if summary is not None else order.vehicle_label
-    left = _move_stays(db, car=car, moving=moving, vehicle_id=vehicle_id, wrong_id=wrong_id, label=label)
+    left, theirs = _move_stays(
+        db, car=car, moving=moving, vehicle_id=vehicle_id, wrong_id=wrong_id, label=label, actor_id=actor_id
+    )
     on_this_order = {"vinCorrectedOn": order.order_number}
     now = utcnow()
     for row in moving:
-        before, left_car_id, history = orders.snapshot(row), orders.planner_car_id(row), _history(db, row)
+        before, left_car_id, history = orders.snapshot(row), orders.planner_car_id(row), order_history(db, row)
         row.vehicle_id = vehicle_id
         row.vehicle_label, row.vehicle_label_refreshed_at = label, now
         db.flush()
@@ -518,14 +400,18 @@ def _follow(
         if row.id in moving_ids:
             continue
         if row.id in left:
-            # The other car's: it keeps its record and is not in the house.
+            # The other car's: it keeps its record, and is in the house if that car came by itself.
             orders.record_order_change(
                 db,
                 row,
                 action="service_order_left_stay",
                 actor_id=actor_id,
                 before={"stayId": str(left[row.id])},
-                after={"toldApartFrom": order.order_number, **on_this_order},
+                after={
+                    "toldApartFrom": order.order_number,
+                    **({"stayId": str(theirs.id)} if theirs is not None else {}),
+                    **on_this_order,
+                },
             )
         elif row.vehicle_id == vehicle_id:
             # The corrected record's own open order, not yet held by the stay it has here now (decision 61).
@@ -561,14 +447,20 @@ def _links(db: Session, stay_id: uuid.UUID) -> Sequence[ServiceOrderStay]:
 
 
 def _move_stays(
-    db: Session, *, car: _Car, moving: list[ServiceOrder], vehicle_id: uuid.UUID, wrong_id: uuid.UUID, label: str
-) -> dict[uuid.UUID, uuid.UUID]:
-    """This car's stays name the corrected record (module docstring). Flushes only; returns, for each
-    order told apart, the running stay it left."""
+    db: Session,
+    *,
+    car: Car,
+    moving: list[ServiceOrder],
+    vehicle_id: uuid.UUID,
+    wrong_id: uuid.UUID,
+    label: str,
+    actor_id: uuid.UUID,
+) -> tuple[dict[uuid.UUID, uuid.UUID], ServiceStay | None]:
+    """The two cars' stays are told apart (module docstring). Flushes only; returns the running stay each
+    order of the other car left, and the one that car has here again."""
 
     tenant_id, moving_ids = moving[0].tenant_id, {row.id for row in moving}
-    this_cars = _this_cars(moving, stays=car.stays, arrivals=car.arrivals)
-    left: dict[uuid.UUID, uuid.UUID] = {}
+    own = own_arrivals(car.arrivals, moving)
     kept = db.scalar(
         select(ServiceStay)
         .where(
@@ -578,18 +470,15 @@ def _move_stays(
         )
         .with_for_update()
     )
-    ended = _arrivals_ended_in_another_stay(
-        db, car=car, this_cars=this_cars, moving=moving, vehicle_id=vehicle_id, label=label
-    )
+    ended = _ended_arrivals(db, car=car, rows=moving, vehicle_id=vehicle_id, label=label)
     for stay in ended:
         _publish_stay(db, stay, vehicle_id=vehicle_id, corrected_from=wrong_id)
     assert car.running is not None  # `_orders_that_move`
-    if car.running.id not in this_cars:
+    if car.running.id not in own:
         links = [link for link in _links(db, car.running.id) if link.service_order_id in moving_ids]
-        target = kept or (ended[-1] if ended else None)
+        target = kept or _here_again(db, car=car, ended=ended)
         if target is not None and kept is None:
-            db.add(target)
-            db.flush()
+            target.previous_mileage = current_mileage(db, vehicle_id)
         held = {link.service_order_id for link in _links(db, kept.id)} if kept is not None else set()
         for link in links:
             if target is None or link.service_order_id in held:
@@ -598,10 +487,11 @@ def _move_stays(
                 link.stay_id = target.id
         db.flush()
 
+    left: dict[uuid.UUID, uuid.UUID] = {}
     own_stays = db.scalars(
         select(ServiceStay)
         .where(
-            ServiceStay.id.in_({stay.id for stay in car.stays} & this_cars),
+            ServiceStay.id.in_({stay.id for stay in car.stays} & own.keys()),
             ServiceStay.vehicle_id.is_distinct_from(vehicle_id),
         )
         .order_by(ServiceStay.id)
@@ -624,29 +514,59 @@ def _move_stays(
         if stay.departed_at is None:
             stay.previous_mileage = current_mileage(db, vehicle_id)
         db.flush()
-    return left
+    return left, _other_car_here_again(db, car=car, left=left, wrong_id=wrong_id, actor_id=actor_id)
 
 
-def _arrivals_ended_in_another_stay(
-    db: Session,
-    *,
-    car: _Car,
-    this_cars: set[uuid.UUID],
-    moving: list[ServiceOrder],
-    vehicle_id: uuid.UUID,
-    label: str,
+def _other_car_here_again(
+    db: Session, *, car: Car, left: Collection[uuid.UUID], wrong_id: uuid.UUID, actor_id: uuid.UUID
+) -> ServiceStay | None:
+    """The orders told apart are held by their own car's arrival again, if an entry had ended it in the
+    running stay they left. Its mileage is on that car's record already."""
+
+    apart = [row for row in car.others if row.id in left]
+    if not apart:
+        return None
+    ended = _ended_arrivals(db, car=car, rows=apart, vehicle_id=wrong_id, label=apart[0].vehicle_label)
+    theirs = _here_again(db, car=car, ended=ended)
+    if theirs is None:
+        return None
+    for row in apart:
+        db.add(
+            ServiceOrderStay(
+                tenant_id=row.tenant_id, service_order_id=row.id, stay_id=theirs.id, joined_at=utcnow(),
+                created_by=actor_id, updated_by=actor_id,
+            )
+        )
+    db.flush()
+    return theirs
+
+
+def _here_again(db: Session, *, car: Car, ended: Sequence[ServiceStay]) -> ServiceStay | None:
+    """The newest of a car's own arrivals that were ended in another stay is its running stay again —
+    none when the car has left since, with that other stay."""
+
+    still_here = [stay for stay in ended if not car.arrivals[stay.id].left_since]
+    if not still_here:
+        return None
+    db.add(still_here[-1])
+    db.flush()
+    return still_here[-1]
+
+
+def _ended_arrivals(
+    db: Session, *, car: Car, rows: list[ServiceOrder], vehicle_id: uuid.UUID, label: str
 ) -> list[ServiceStay]:
-    """The stays this car's own arrivals began, which an entry ended in another running stay of the wrong
-    record (`_end_stay_in`): each as the history recorded it and under its own id — its mileage is known
-    by it —, the newest last. Not added."""
+    """The stays the arrivals of the car whose orders are `rows` began, which an entry ended in another
+    running stay of the wrong record (`_end_stay_in`): each as the history recorded it and under its own
+    id — its mileage is known by it —, the newest last. Not added."""
 
-    began = {stay_id: car.arrivals[stay_id] for stay_id in this_cars & car.arrivals.keys()}
+    began = own_arrivals(car.arrivals, rows)
     known = set(db.scalars(select(ServiceStay.id).where(ServiceStay.id.in_(began))))
     ended = []
     for stay_id, arrival in sorted(began.items(), key=lambda item: (item[1].event.created_at, item[0])):
         if stay_id in known:
             continue
-        received = next(row for row in moving if row.id in arrival.received_on)
+        received = next(row for row in rows if row.id in arrival.received_for)
         after, by = arrival.event.after or {}, arrival.event.actor_id
         ended.append(
             ServiceStay(
@@ -665,65 +585,10 @@ def _arrivals_ended_in_another_stay(
                 arrived_by=by,
                 arrival_channel=ArrivalChannel(after.get("channel", ArrivalChannel.DESK)),
                 arrival_mileage=after["mileage"],
-                previous_mileage=current_mileage(db, vehicle_id),
+                previous_mileage=after.get("previousMileage"),
                 arrival_remark=after.get("remark"),
                 created_by=by,
                 updated_by=by,
             )
         )
     return ended
-
-
-# --- what the dialog shows --------------------------------------------------------------------------
-
-
-@dataclasses.dataclass(frozen=True)
-class CorrectionOrder:
-    """Another order of the car or of its stays, as «VIN korrigieren» lists it (plain values)."""
-
-    id: uuid.UUID
-    order_number: str
-    state: ServiceOrderState
-    contact_label: str
-    order_date: dt.date
-    # The orders naming one configuration follow together or not at all.
-    vehicle_configuration_id: uuid.UUID | None
-    # Names the car the VIN was entered on: follows, whatever the desk ticks.
-    always_follows: bool
-    proposed: bool
-
-
-@dataclasses.dataclass(frozen=True)
-class CorrectionScope:
-    vin: str | None
-    orders: list[CorrectionOrder]
-
-
-def correction_scope(db: Session, *, tenant_id: uuid.UUID, order_id: uuid.UUID) -> CorrectionScope:
-    """The VIN the car carries now and the other orders the correction reaches, by order number —
-    exactly the list `correct_vin` judges `shown_order_ids` against. Both empty where no VIN was
-    entered on the order. 404 another Betrieb's order (rule 7)."""
-
-    order = orders.get_order_or_404(db, tenant_id=tenant_id, order_id=order_id)
-    if order.vehicle_id is None or order.vehicle_configuration_id is None:
-        return CorrectionScope(vin=None, orders=[])
-    car = _car(db, order)
-    summary = get_vehicle_summaries(db, [order.vehicle_id]).get(order.vehicle_id)
-    named_ids = {row.id for row in car.named}
-    return CorrectionScope(
-        vin=summary.vin if summary is not None else None,
-        orders=[
-            CorrectionOrder(
-                id=row.id,
-                order_number=row.order_number,
-                state=row.state,
-                contact_label=row.contact_label,
-                order_date=row.order_date,
-                vehicle_configuration_id=row.vehicle_configuration_id,
-                always_follows=row.id in named_ids,
-                proposed=row.id in named_ids or row.id in car.proposed,
-            )
-            for row in sorted([*car.named, *car.others], key=lambda row: row.order_number)
-            if row.id != order.id
-        ],
-    )

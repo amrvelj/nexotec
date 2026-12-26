@@ -632,9 +632,11 @@ class VinEntry(CamelModel):
 class VinCorrectionOrderRead(CamelModel):
     """KAN-935: another order «VIN korrigieren» reaches. `alwaysFollows`: it names the car the VIN was
     entered on. The others name the car that VIN really belongs to, and are held by the running stay or
-    by a past visit of this car; `proposed` ones were opened for this car since. The ticked ids are what
-    `alsoOrderIds` sends; an unticked order is the other car's and is told apart from this one. Orders
-    with the same `vehicleConfigurationId` name one car: ticked together or not at all (409
+    by a past visit of this car; `proposed` ones were opened for this car since. `plate`: the one the
+    order's car was typed with, null for a car chosen among the vehicles; with another plate than
+    `VinCorrectionRead.plate` it is proposed only when it moved with this car before. The ticked ids are
+    what `alsoOrderIds` sends; an unticked order is the other car's and is told apart from this one.
+    Orders with the same `vehicleConfigurationId` name one car: ticked together or not at all (409
     `service_order_vin_correction_orders_together`)."""
 
     id: uuid.UUID
@@ -643,15 +645,18 @@ class VinCorrectionOrderRead(CamelModel):
     contact_label: str
     order_date: dt.date
     vehicle_configuration_id: uuid.UUID | None = None
+    plate: str | None = None
     always_follows: bool
     proposed: bool
 
 
 class VinCorrectionRead(CamelModel):
-    """KAN-935: what the dialog «VIN korrigieren» opens with. `vin` is null and `orders` empty where no
-    VIN was entered on the order (its car has none yet, or was chosen among the vehicles)."""
+    """KAN-935: what the dialog «VIN korrigieren» opens with. `vin` and `plate` (the one the order's own
+    car was typed with) are null and `orders` empty where no VIN was entered on the order (its car has none
+    yet, or was chosen among the vehicles)."""
 
     vin: str | None = None
+    plate: str | None = None
     orders: list[VinCorrectionOrderRead]
 
 

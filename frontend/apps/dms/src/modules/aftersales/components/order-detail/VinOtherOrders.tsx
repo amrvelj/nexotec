@@ -7,12 +7,13 @@ import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { formatDateOnly } from '../../../../utils/format'
 import { OrderStateBadge } from '../OrderStateBadge'
 
-/** An order as «VIN eintragen» and «VIN korrigieren» list it: number, contact, date and state. */
+/** An order as «VIN eintragen» and «VIN korrigieren» list it: number, contact, date and state; the plate
+ * its car was typed with where the desk tells two cars apart by it. */
 export function VinOrderLine({
   order,
   children,
 }: {
-  order: Pick<VinOtherOrderRead, 'orderNumber' | 'contactLabel' | 'orderDate' | 'state'>
+  order: Pick<VinOtherOrderRead, 'orderNumber' | 'contactLabel' | 'orderDate' | 'state'> & { plate?: string | null }
   children?: ReactNode
 }) {
   const { i18n } = useTranslation()
@@ -25,6 +26,7 @@ export function VinOrderLine({
       <Text size="sm" c="dimmed">
         {formatDateOnly(order.orderDate, toSwissLocale(i18n.language as SupportedLanguage))}
       </Text>
+      {order.plate && <Badge tone="slate">{order.plate}</Badge>}
       <OrderStateBadge state={order.state} />
       {children}
     </Group>

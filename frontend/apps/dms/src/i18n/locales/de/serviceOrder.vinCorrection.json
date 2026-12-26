@@ -10,6 +10,7 @@
   "reason": "Grund",
   "reasonMissing": "Bitte geben Sie einen Grund an.",
   "failed": "Die VIN konnte nicht korrigiert werden.",
+  "refusedFor": "Das betrifft das Fahrzeug von Auftrag {{orderNumbers}}. Ohne Haken bleibt der Auftrag beim Fahrzeug mit der bisherigen VIN.",
   "orders": {
     "loading": "Aufträge werden geladen",
     "loadError": "Die weiteren Aufträge dieses Fahrzeugs konnten nicht geladen werden.",

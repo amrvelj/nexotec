@@ -479,7 +479,7 @@ def test_a_car_without_a_vin_and_one_chosen_among_the_vehicles_are_refused(clien
 
     assert _reason(_correct(client, betrieb, before_vin, unique_vin())) == "service_order_vin_correction_no_vin"
     assert _reason(_correct(client, betrieb, chosen, unique_vin())) == "service_order_vin_not_entered_here"
-    assert _scope(client, betrieb, chosen) == {"vin": None, "orders": []}
+    assert _scope(client, betrieb, chosen) == {"vin": None, "plate": None, "orders": []}
 
 
 def test_vehicles_own_refusals_reach_the_desk(client, db_session, betrieb):
