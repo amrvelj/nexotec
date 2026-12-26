@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../../../../api/client'
 import type { ConfigurationRead, EarlierOdometerRead, PurchaseDraftRead, PurchaseDraftWrite, TakeOverTyres } from '../../../../api/types'
 import { parseMileage } from '../../../../shared/mileage'
-import { formatKilometres } from '../../../../utils/format'
+import { formatKilometres, formatNumber } from '../../../../utils/format'
 
 /** The booking's bound on the keys handed over (`RecordPurchaseRequest`); its km's is the shared
  * `MAX_MILEAGE_KM`, which `parseMileage` holds. */
@@ -45,7 +45,8 @@ export function usePurchaseTechnical({
   // What the part starts with: the draft's, else the board's defaults (bb). Leaving asks only once
   // something differs from it (ADR-401).
   const [initial] = useState(() => ({
-    km: draft?.odometerKm != null ? String(draft.odometerKm) : '',
+    // Shown as the field shows a typed km («61'000»), which `parseMileage` reads back.
+    km: draft?.odometerKm != null ? formatNumber(draft.odometerKm) : '',
     keyCount: draft == null ? 2 : (draft.keyCount ?? ('' as const)),
     tyres: draft?.tyres ?? ('summer_mounted' as TakeOverTyres),
     condition: draft?.takeOverCondition ?? '',

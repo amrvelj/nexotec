@@ -186,7 +186,7 @@ describe('StockDetailPage — the purchase draft «Später weitermachen» (KAN-1
     expect(await within(region).findByTestId('purchase-supplier')).toHaveTextContent('Hans Muster')
     expect(textbox('stockDetail.purchase.fields.vin').value).toBe('WVWZZZ1KZAW0')
     expect(textbox('stockDetail.purchase.fields.purchaseInvoiceRef').value).toBe('R-77')
-    expect((screen.getByTestId('mileage-input') as HTMLInputElement).value).toBe('61000')
+    expect((screen.getByTestId('mileage-input') as HTMLInputElement).value).toBe("61'000")
     // The VAT tick as the draft was left with it, against the contact's prefill (not registered).
     expect(screen.getByRole('checkbox', { name: (n) => n.includes(t('stockDetail.purchase.fields.supplierIsVatRegistered')) })).toBeChecked()
 
