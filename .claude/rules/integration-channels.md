@@ -55,7 +55,8 @@ The registry, the call log and the sandbox rule are `vehicle-gateway.md`; the se
   author's own connected M365/Google mailbox in the Betrieb, else the Betrieb's shared one, else a
   409 naming both screens (`no_mailbox_connected`, `own_mailbox_in_error`,
   `business_mailbox_in_error`). An author whose own mailbox is in error is told so, never sent from the
-  shared one. Identities are `SendingIdentity` rows (a second live one of a kind is 409
+  shared one. A message **without a document** or **without a user as author** («automatisch», `author_user_id`
+  None, stored NULL) leaves from the shared mailbox only (409 `no_business_mailbox_connected`; KAN-1547, ADR-458). Identities are `SendingIdentity` rows (a second live one of a kind is 409
   `mailbox_already_connected`); the link round trip (`mail_link`) stores only the `state`'s hash.
 - The mail providers are **platform-only** connections (Nexotec's app; 422 `mail_provider_platform_only`
   otherwise). An own mailbox's grant is platform's connected account; its refresh token sits in the
@@ -78,6 +79,10 @@ The registry, the call log and the sandbox rule are `vehicle-gateway.md`; the se
   `whatsapp_template_not_approved`; free text never sent). It writes **exactly one
   `integration_message_delivery` row per send** on its own session (ADR-047), failure included, and
   never raises after its refusals.
+- **An outcome can be unknown** (KAN-1547, ADR-458): a read or write timeout on the request that sends
+  (`ProviderNoAnswerError`, raised by the mail and messaging adapters) is status `unknown`,
+  `provider_no_answer` — the message may have gone, so nothing sends it again by itself. A connect
+  timeout, a 5xx and every other error stay `failed`. Sales' chip reads «Ausgang unbekannt».
 
 ## Delivery reports (KAN-217 PR-8; Anto 2026-12-11, Q1 option 2, Q2 option 1; ADR-350)
 - The only routes a provider calls (`api/messaging_webhooks.py`, `services/delivery_reports.py`).
@@ -87,8 +92,10 @@ The registry, the call log and the sandbox rule are `vehicle-gateway.md`; the se
   connection's generated `webhook_verify_token`, each POST verified by `X-Hub-Signature-256` with the
   optional `app_secret` slot **before** parsing; a `wamid` matched within that connection only.
   Every refusal is the same bare 404; a body above 64 KiB is 422.
-- **Forward only**: sent → delivered → read (WhatsApp only); undelivered only from sent; a failed
-  send never moves. One call-log row per call that names a connection, a refused one within the bound
+- **Forward only**: sent → delivered → read (WhatsApp only); undelivered only from sent or unknown; a failed
+  send never moves. An `unknown` SMS keeps its callback token: Twilio's first report naming the
+  connection's account and a well-formed SID gives it that MessageSid and moves it (sent, delivered,
+  undelivered); an unknown WhatsApp message has no `wamid` and stays unknown. One call-log row per call that names a connection, a refused one within the bound
   below (no number, no text, no `cost_units`); `ScopedIdempotentRoute` keeps an `Idempotency-Key` under the authenticated Betrieb.
 - **Refused calls are bounded** (KAN-1137, ADR-355; `services/webhook_guard.py`, per process): 30 refused
   calls from one address on one connection or token in 60 s cut that pair off before any lookup; 300 over

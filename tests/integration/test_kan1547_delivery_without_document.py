@@ -12,6 +12,7 @@ written. Fake providers only (`tests/mail_fakes.py`, a Twilio `MockTransport`).
 
 import dataclasses
 import uuid
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import httpx
 import pytest
@@ -33,7 +34,13 @@ from app.integration.settings import get_integration_settings
 from app.platform.public import MessageChannel, MessagePurpose
 from tests.identapi_support import make_user
 from tests.integration.test_kan215_mail import _connect_own_ms, app_registrations, betrieb, fakes
-from tests.integration.test_kan217_messaging_providers import _SECRET, _TWILIO_ACCEPTED, Recorder, _connection
+from tests.integration.test_kan217_messaging_providers import (
+    _ACCOUNT_SID,
+    _SECRET,
+    _TWILIO_ACCEPTED,
+    Recorder,
+    _connection,
+)
 
 __all__ = ["app_registrations", "betrieb", "fakes"]  # the fixtures, used by name
 
@@ -265,3 +272,57 @@ def test_an_sms_whose_connection_never_opened_failed_and_asks_for_no_report(db_s
 )
 def test_a_report_settles_an_unknown_delivery_and_still_moves_nothing_back(current, reported, moved):
     assert delivery_reports.next_status(current, reported, DeliveryChannel.SMS) == moved
+
+
+# -- the report that settles an unknown SMS (review finding 1) -------------------------
+
+_TWILIO_PATH = "/v1/integrations/messaging/twilio-status"
+_TWILIO_SID = "SM" + "a" * 31 + "7"
+
+
+def _unknown_sms_and_its_callback(db_session, twilio, betrieb) -> tuple[MessageDelivery, str]:
+    _connection(db_session, "twilio", tenant_id=betrieb.id)
+    twilio["recorder"] = Recorder(raise_exc=httpx.ReadTimeout("no answer"))
+    _sms(db_session, betrieb.id)
+    (request,) = twilio["recorder"].requests
+    callback = parse_qs(request.content.decode())["StatusCallback"][0]
+    (delivery,) = _deliveries(db_session)
+    return delivery, parse_qs(urlsplit(callback).query)["token"][0]
+
+
+def _report(client, token, *, status, sid=_TWILIO_SID, account=_ACCOUNT_SID):
+    form = {"MessageSid": sid, "MessageStatus": status, "To": _BIANCHI}
+    if account is not None:
+        form["AccountSid"] = account
+    return client.post(
+        f"{_TWILIO_PATH}?{urlencode({'token': token})}",
+        content=urlencode(form),
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+
+
+def test_twilios_report_settles_an_unknown_sms_and_names_its_message(client, db_session, twilio, betrieb):
+    delivery, token = _unknown_sms_and_its_callback(db_session, twilio, betrieb)
+    assert delivery.status == DeliveryStatus.UNKNOWN and delivery.provider_message_id is None
+
+    sent = _report(client, token, status="sent")
+    assert sent.status_code == 200, sent.text
+    (row,) = _deliveries(db_session)
+    assert (row.status, row.provider_message_id) == (DeliveryStatus.SENT, _TWILIO_SID)
+
+    # From now on the message is the one Twilio named: another SID is refused.
+    assert _report(client, token, status="delivered", sid="SM" + "b" * 32).status_code == 404
+    delivered = _report(client, token, status="delivered")
+    assert delivered.status_code == 200
+    (row,) = _deliveries(db_session)
+    assert row.status == DeliveryStatus.DELIVERED and row.callback_token_hash is None
+
+
+def test_an_unknown_sms_takes_no_message_from_a_report_without_the_account(client, db_session, twilio, betrieb):
+    _, token = _unknown_sms_and_its_callback(db_session, twilio, betrieb)
+
+    assert _report(client, token, status="delivered", account=None).status_code == 404
+    assert _report(client, token, status="delivered", account="AC" + "9" * 32).status_code == 404
+    assert _report(client, token, status="delivered", sid="not-a-sid").status_code == 404
+    (row,) = _deliveries(db_session)
+    assert (row.status, row.provider_message_id) == (DeliveryStatus.UNKNOWN, None)

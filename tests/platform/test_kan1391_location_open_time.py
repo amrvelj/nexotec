@@ -193,3 +193,19 @@ def test_a_range_backwards_or_too_long_is_refused(client, db_session, calendars)
         _read(db_session, dealership_id, location, first=THURSDAY, last=THURSDAY + dt.timedelta(days=366))
     # 366 days is the longest range answered.
     assert len(_read(db_session, dealership_id, location, last=THURSDAY + dt.timedelta(days=365)).days) == 366
+
+
+def test_a_deactivated_location_or_a_day_outside_its_validity_is_closed(client, db_session, calendars):
+    dealership_id, location = _location(client, db_session)
+    _hours(db_session, location)
+    location.valid_to = THURSDAY
+    db_session.flush()
+    by_day = {day.day: day for day in _read(db_session, dealership_id, location).days}
+    assert by_day[THURSDAY].is_open
+    assert not by_day[TUESDAY].is_open
+    assert [p.reason for p in by_day[TUESDAY].closed] == [ClosedReason.LOCATION_INACTIVE]
+
+    location.valid_to = None
+    location.is_active = False
+    db_session.flush()
+    assert not any(day.is_open for day in _read(db_session, dealership_id, location).days)

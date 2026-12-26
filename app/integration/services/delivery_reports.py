@@ -32,8 +32,9 @@ on WhatsApp only, «Gelesen» (Anto, 2026-12-11, Q1 option 2).
 sent → delivered → read; «read» only on WhatsApp; undelivered (Twilio's
 `undelivered` and `failed`, Meta's `failed`) only from sent, so a failure
 reported after delivery is ignored. An SMS whose send got no answer
-(`unknown`, KAN-1547) kept its callback token: any report settles it, «sent»
-included (ADR-458). A repeated or late report changes
+(`unknown`, KAN-1547) kept its callback token but holds no MessageSid: the
+first report naming the connection's account and a well-formed SID gives it
+that SID, and any report settles it, «sent» included (ADR-458). A repeated or late report changes
 nothing. A failed send (no provider id) is never touched. The provider's
 own status word is kept in `provider_status`, its error **code** only on
 the call-log row: never its text, never the recipient's number.
@@ -270,6 +271,23 @@ def _form(body: bytes) -> Mapping[str, str]:
     return {key: values[0] for key, values in parsed.items() if values}
 
 
+_TWILIO_MESSAGE_SID = re.compile(r"(SM|MM)[0-9a-f]{32}")
+
+
+def _adopts_message_sid(delivery: MessageDelivery, form: Mapping[str, str], account_sid: object) -> bool:
+    """An `unknown` SMS without a MessageSid takes the report's own, when the
+    report names the connection's account (required here, not optional) and a
+    well-formed message SID."""
+
+    return (
+        delivery.status == DeliveryStatus.UNKNOWN
+        and delivery.provider_message_id is None
+        and isinstance(account_sid, str)
+        and form.get("AccountSid") == account_sid
+        and _TWILIO_MESSAGE_SID.fullmatch(form.get("MessageSid", "")) is not None
+    )
+
+
 def handle_twilio_report(
     db: Session, call: TwilioCall, body: bytes, *, client_address: str, token: str | None
 ) -> bool:
@@ -288,7 +306,13 @@ def handle_twilio_report(
         return False
     form = _form(body)
     account_sid = (connection.config or {}).get(TWILIO_ACCOUNT_SID_KEY)
-    if form.get("MessageSid") != delivery.provider_message_id or (
+    message_sid = form.get("MessageSid")
+    if _adopts_message_sid(delivery, form, account_sid):
+        # KAN-1547 (ADR-458): the send got no answer, so the delivery holds no
+        # MessageSid; the one-time token named this delivery and the account
+        # is the connection's, so Twilio's report names the message it took.
+        delivery.provider_message_id = message_sid
+    if message_sid != delivery.provider_message_id or (
         "AccountSid" in form and form["AccountSid"] != account_sid
     ):
         db.rollback()
