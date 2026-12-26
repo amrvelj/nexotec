@@ -172,6 +172,19 @@ describe('Contact 360 «Fahrzeuge» — views and filters (KAN-1106)', () => {
       .toBeInTheDocument()
   })
 
+  it('a filter that leaves no row says so; «Filter zurücksetzen» clears it, and «Alle» is current again', async () => {
+    const none: FilterPredicate = { id: 'f9', fieldId: 'vehicle', type: 'text', condition: 'contains', value: 'tesla' }
+    install()
+    renderDetail(`tab=vehicles&vehiclesFilters=${inUrl([none])}`)
+    expect(await screen.findByText(t('contactDetail.emptyFiltered.title'))).toBeInTheDocument()
+    expect(allTab()).toHaveAttribute('aria-pressed', 'false')
+
+    await userEvent.click(screen.getByRole('button', { name: t('contactDetail.emptyFiltered.action') }))
+    expect(await screen.findByText('WVWZZZ1JZXW000001')).toBeInTheDocument()
+    await waitFor(() => expect(urlParam('vehiclesFilters')).toBeNull())
+    expect(allTab()).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('a column header sorts the rows in the browser, the sort in the URL as vehiclesSort', async () => {
     install()
     renderDetail('tab=vehicles')
