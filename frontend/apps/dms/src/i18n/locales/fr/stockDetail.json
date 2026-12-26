@@ -279,7 +279,8 @@
         "delivery": "Livraison semaine {{week}}",
         "withDelivery": "{{ordered}}, livraison semaine {{week}}",
         "line": "{{facts}}. À l'arrivée de la voiture : vérifier la configuration, saisir le VIN et l'achat."
-      }
+      },
+      "resume": "Poursuivre l'achat"
     },
     "noPrice": {
       "title": "Pas de prix de vente",

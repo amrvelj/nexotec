@@ -3,6 +3,7 @@ paths:
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/CarPurchaseInPlace*"
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/StockDetailContent.tsx"
   - "frontend/apps/dms/src/modules/stock/pages/StockDetailPage.purchaseInPlace*"
+  - "frontend/apps/dms/src/modules/stock/pages/StockDetailPage.purchaseDraft*"
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/Purchase*"
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/usePurchase*"
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/purchase*"
@@ -26,7 +27,7 @@ over its budget). The rest of the car page stays there; the booking itself is in
   offers «Einkauf erfassen». The board's three parts as the kit's `ProcessParts`: «Konfiguration» (PR 11, below), «Technische
   Angaben» (PR 12b, below), «Einkauf» with today's fields, requests and refusals, its price
   label the board's (`inventory-purchase.md`). The kit's process bar (a process page, `process-pages-use-the-process-bar`):
-  «Abbrechen» (asks «Eingaben verwerfen?» once something was typed, ADR-401; «Später weitermachen» keeps the draft, below; its screen is PR 13b),
+  «Später weitermachen» and «Abbrechen» side by side (ss; below), the latter asking «Eingaben verwerfen?» once something was typed (ADR-401),
   «Noch offen: VIN, Lieferant, Einkaufspreis.» in the board's words and order (red «Es fehlt noch: …» on an early press,
   focusing the first field; «Alles da. Sie können den Einkauf buchen.»), «Einkauf buchen». A booking closes it; «Konfiguration
   bearbeiten» beside a VIN refusal follows the row menu's rule, and the purchase stays under the configurator; so does a
@@ -74,3 +75,11 @@ over its budget). The rest of the car page stays there; the booking itself is in
   deleted: its counter goes on, so a stale If-Match never matches the next draft. Exported; reconciled (a held one on a car
   bought or out of stock, its Betrieb, `started_by`, the supplier, actors). The stock read's `purchaseDraft` (version, who
   began it and when, the name as it stood: rr), not the group read.
+- **The draft on screen (KAN-1265 PR 13b; Anto, 26.12.2026, rulings ss, tt, uu):** «Später weitermachen» (left of «Abbrechen»)
+  saves the whole form — only on that press, never automatically (uu) — and closes; unchanged since it opened, it closes unsaved.
+  A typed Typenschein-Nr. is saved to the configuration first, as at booking. A car whose read names `purchaseDraft` opens the
+  purchase on it, read afresh each opening (`usePurchaseDraft.tsx`), the form starting from its fields (its VIN kept over the
+  known one) and its header saying «Einkauf begonnen von {Name}, {Datum}.» with «Entwurf verwerfen»; leaving it unchanged asks
+  nothing. A stale save (a colleague's meanwhile) is said, and the next press sends the version answered. The open point says
+  the same line above «Einkauf weiter erfassen», with «Entwurf verwerfen» for a role that may book (tt); both ask «Einkaufsentwurf
+  verwerfen?» first (the kit's `DiscardQuestion`). The row menu keeps «Einkauf erfassen».
