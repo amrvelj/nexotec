@@ -16,7 +16,8 @@ second VIN on purpose — it only lets a VIN arrive; the correction is this func
 4. the record the VIN is corrected from is refused (422 `vin_unchanged`), and so is a car in this
    Betrieb's own stock (409 `vin_already_in_stock`): the workshop's customer's car is not it;
 5. the configuration takes the VIN and the link, audited (`vin_corrected`, with the reason), and
-   `configuration.updated` is stated.
+   `configuration.updated` is stated;
+6. the plate the wrong VIN put into the group's register goes along (`corrected_plate.py`, KAN-1630).
 
 **On a session of its own** (ADR-047): Vehicle commits before the host moves its orders and stays
 in its own transaction. Unlike the arrival, a second half that fails leaves the wrong thing — a
@@ -43,6 +44,7 @@ from app.core.validators import normalise_vin, require_vin_or_pre_1981_chassis_n
 from app.vehicle.models.configuration import ConfigurationMode, VehicleConfiguration
 from app.vehicle.services.configuration import _ENTITY_TYPE, _publish
 from app.vehicle.services.configuration_vin_arrival import HOST, _link, _locked, _resolve, _vin
+from app.vehicle.services.corrected_plate import CorrectedPlate, move_plate, recorded_with_the_vin, take_back_plate
 from app.vehicle.services.host_configuration import RECORD, ConfigurationModeNotAllowedError
 from app.vehicle.services.merge import resolve_merged_id
 from app.vehicle.services.stock_holding import HeldStockItem, held_stock_item
@@ -60,6 +62,8 @@ class ConfigurationVinCorrected:
     previous_vehicle_id: uuid.UUID
     # False when the configuration already carried this VIN: nothing written, nothing to take back.
     written: bool
+    # The assignment of the register that went along (KAN-1630).
+    plate: CorrectedPlate | None = None
 
 
 def _vin_unchanged(vin: str) -> UnprocessableEntityError:
@@ -111,6 +115,8 @@ def _write(
     reason: str,
     actor_id: uuid.UUID | None,
 ) -> None:
+    """Flushes only."""
+
     before = {"vin": config.vin, "vehicleId": str(config.vehicle_id) if config.vehicle_id else None}
     config.vin = vin
     _link(own, config, record)
@@ -129,7 +135,6 @@ def _write(
         reason=reason,
     )
     _publish(own, config, "configuration.updated")
-    own.commit()
 
 
 def correct_record_configuration_vin(
@@ -170,14 +175,24 @@ def correct_record_configuration_vin(
         previous_vin = config.vin
         # Judged again: the row may have moved while the lock was let go.
         written = not _judge(own, config, vin=value, from_vehicle_id=wrong_id)
+        plate = None
         if written:
+            # The register's order: the plate's lock, then the group's row of the car that `_write` notes.
+            recorded = recorded_with_the_vin(
+                own, entity_type=_ENTITY_TYPE, configuration_id=config.id, tenant_id=tenant_id, vehicle_id=wrong_id
+            )
             _write(
                 own, config, vin=value, record=resolved, action="vin_corrected", reason=reason, actor_id=actor_id
             )
+            if recorded is not None and config.vehicle_id is not None:
+                plate = move_plate(
+                    own, recorded, vehicle_id=config.vehicle_id, tenant_id=tenant_id, actor_id=actor_id, reason=reason
+                )
+            own.commit()
         assert config.vehicle_id is not None, "the record was resolved above"
         return ConfigurationVinCorrected(
             configuration_id=config.id, vin=value, vehicle_id=config.vehicle_id,
-            previous_vin=previous_vin if written else None, previous_vehicle_id=wrong_id, written=written,
+            previous_vin=previous_vin if written else None, previous_vehicle_id=wrong_id, written=written, plate=plate,
         )
 
 
@@ -199,4 +214,7 @@ def revert_record_configuration_vin_correction(
             own, config, vin=corrected.previous_vin, record=previous, action="vin_correction_reverted",
             reason=reason, actor_id=actor_id,
         )
+        if corrected.plate is not None:
+            take_back_plate(own, corrected.plate, tenant_id=tenant_id, actor_id=actor_id, reason=reason)
+        own.commit()
         return True

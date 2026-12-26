@@ -230,14 +230,14 @@ _OWN_COMMIT_WRITES = {
     ),
     # KAN-935 (ruling 234) «VIN korrigieren» on the workshop order: Vehicle gives the configuration the
     # corrected VIN and its record on a session of its own, before the workshop moves its orders and stay
-    # in its own transaction; the revert is that half's compensation, compare-and-set like it. They
-    # share `_write`, which holds the commit.
+    # in its own transaction; the revert is that half's compensation, compare-and-set like it. Each
+    # commits once, the plate that went along with the VIN included (KAN-1630).
     "app.vehicle.public.correct_record_configuration_vin": (
-        "app.vehicle.services.configuration_vin_correction._write",
+        "app.vehicle.services.configuration_vin_correction.correct_record_configuration_vin",
         "aftersales: «VIN korrigieren», on Vehicle's own session; reversed by its revert when the orders cannot follow",
     ),
     "app.vehicle.public.revert_record_configuration_vin_correction": (
-        "app.vehicle.services.configuration_vin_correction._write",
+        "app.vehicle.services.configuration_vin_correction.revert_record_configuration_vin_correction",
         "aftersales: «VIN korrigieren»'s compensation, on Vehicle's own session",
     ),
     # KAN-535 (ADR-103 as amended): the same for a pre-1981 car's chassis number.

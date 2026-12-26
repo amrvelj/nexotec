@@ -3,7 +3,7 @@
   "title": "Correct VIN",
   "submit": "Correct VIN",
   "carNotHere": "The VIN is corrected while the car is in the house.",
-  "body": "The order, the stay, the planner bookings and the mileages move to the car with the new VIN. The car with the current VIN keeps what belongs to it.",
+  "body": "The order, the stay, the planner bookings, the mileages and the licence plate recorded with the current VIN move to the car with the new VIN. The car with the current VIN keeps what belongs to it.",
   "current": "Current VIN:",
   "newVin": "New VIN",
   "missing": "Please enter the new VIN.",

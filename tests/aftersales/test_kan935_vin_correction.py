@@ -154,7 +154,7 @@ def test_the_order_the_stay_and_the_mileage_move_to_the_corrected_car(
     record = _record(db_session, vin)
     assert corrected["vehicleId"] == str(record.id) != wrong_id
     assert corrected["vehicleConfigurationId"] == order["vehicleConfigurationId"]
-    assert corrected["vehicleLabel"].endswith(vin)
+    assert corrected["vehicleLabel"] == order["vehicleLabel"]  # KAN-1630: the customer's plate went along
     assert (order["vehicleVin"], corrected["vehicleVin"]) == (wrong_vin, vin)  # KAN-942: the VIN beside the name
     assert corrected["version"] == order["version"] + 1
     assert (corrected["stay"]["id"], corrected["stay"]["arrivalMileage"]) == (order["stay"]["id"], 42_000)

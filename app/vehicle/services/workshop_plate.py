@@ -179,15 +179,15 @@ def record_workshop_plate(
     shared_with_id: uuid.UUID | None = None,
     source: PlateSource = PlateSource.WORKSHOP_BEFORE_VIN,
     day: dt.date | None = None,
-) -> None:
+) -> VehiclePlate | None:
     """Records the typed plate on the car's record, in the caller's transaction (flushes only), or
-    nothing when it is no Kontrollschild or the car carries it already. Audited as every plate write
+    nothing (None) when it is no Kontrollschild or the car carries it already. Audited as every plate write
     (`plate.py::_audit_after`)."""
 
     spelled = typed_kontrollschild(typed)
     if spelled is None:
         logger.info("workshop_plate_not_registered", extra={"vehicleId": str(vehicle_id)})
-        return
+        return None
     canton, plate = spelled
     lock_plate(db, group_id=group_id, plate=plate, canton=canton)
     planned = _planned(
@@ -201,8 +201,8 @@ def record_workshop_plate(
         day=day,
     )
     if planned is None:
-        return
-    record_plate(
+        return None
+    return record_plate(
         db,
         vehicle_id=vehicle_id,
         group_id=group_id,

@@ -3,7 +3,7 @@
   "title": "Correggi il VIN",
   "submit": "Correggi il VIN",
   "carNotHere": "Il VIN si corregge finché il veicolo è in officina.",
-  "body": "L'ordine, la permanenza, gli appuntamenti nel planner e i chilometraggi passano al veicolo con il nuovo VIN. Il veicolo con il VIN attuale conserva ciò che gli appartiene.",
+  "body": "L'ordine, la permanenza, gli appuntamenti nel planner, i chilometraggi e la targa registrata con il VIN attuale passano al veicolo con il nuovo VIN. Il veicolo con il VIN attuale conserva ciò che gli appartiene.",
   "current": "VIN attuale:",
   "newVin": "Nuovo VIN",
   "missing": "Indichi il nuovo VIN.",

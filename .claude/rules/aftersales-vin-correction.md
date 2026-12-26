@@ -2,9 +2,11 @@
 paths:
   - "app/aftersales/services/vin_correction*.py"
   - "app/vehicle/services/configuration_vin_correction.py"
+  - "app/vehicle/services/corrected_plate.py"
   - "app/vehicle/services/service_stay_readings.py"
   - "tests/aftersales/test_kan935_*.py"
   - "tests/vehicle/test_kan935_*.py"
+  - "tests/*/test_kan1630_*.py"
   - "frontend/apps/dms/src/modules/aftersales/components/order-detail/VinCorrection*.tsx"
   - "frontend/apps/dms/src/modules/aftersales/components/order-detail/useVinCorrectionOrders.ts"
 ---
@@ -33,5 +35,6 @@ paths:
   since for this car that left with it. The facts name the cars left: `formerCarIds` (Planning's bookings),
   `correctedFromVehicleId` (Vehicle's readings, one per stay and moment: `services/service_stay_readings.py`).
 - **The corrected car's name**: each order and stay that moves is named afresh from the right record, an order with its VIN
-  beside the name (`services/car_names.py`, ADR-441). **The plate does not move yet**: what «VIN eintragen» wrote into the group's
-  register stays on the wrong car's record until KAN-1630.
+  beside the name (`services/car_names.py`, ADR-441). **The plate goes along** (KAN-1630, `app/vehicle/services/corrected_plate.py`):
+  the assignment «VIN eintragen» wrote into the group's register moves to the right record with its days, inside Vehicle's
+  half and taken back with it; one recorded by hand, or not at the entry, stays. Nothing is asked for it.

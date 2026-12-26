@@ -3,7 +3,7 @@
   "title": "Corriger le VIN",
   "submit": "Corriger le VIN",
   "carNotHere": "Le VIN se corrige tant que le véhicule est à l'atelier.",
-  "body": "L'ordre, le séjour, les rendez-vous du planning et les kilométrages passent au véhicule portant le nouveau VIN. Le véhicule portant le VIN actuel garde ce qui lui appartient.",
+  "body": "L'ordre, le séjour, les rendez-vous du planning, les kilométrages et la plaque enregistrée avec le VIN actuel passent au véhicule portant le nouveau VIN. Le véhicule portant le VIN actuel garde ce qui lui appartient.",
   "current": "VIN actuel :",
   "newVin": "Nouveau VIN",
   "missing": "Veuillez indiquer le nouveau VIN.",

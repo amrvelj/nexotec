@@ -3,7 +3,7 @@
   "title": "VIN korrigieren",
   "submit": "VIN korrigieren",
   "carNotHere": "Die VIN wird korrigiert, solange das Fahrzeug im Haus ist.",
-  "body": "Der Auftrag, der Aufenthalt, die Termine im Planer und die Kilometerstände gehen auf das Fahrzeug mit der neuen VIN über. Das Fahrzeug mit der bisherigen VIN behält, was ihm gehört.",
+  "body": "Der Auftrag, der Aufenthalt, die Termine im Planer, die Kilometerstände und das zur bisherigen VIN erfasste Kontrollschild gehen auf das Fahrzeug mit der neuen VIN über. Das Fahrzeug mit der bisherigen VIN behält, was ihm gehört.",
   "current": "Bisherige VIN:",
   "newVin": "Neue VIN",
   "missing": "Bitte geben Sie die neue VIN an.",

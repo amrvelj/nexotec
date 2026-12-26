@@ -59,6 +59,11 @@ _NOT_PLATE_LOOKUP_FUNCTIONS = {
     "assignments_named",
     # KAN-467: operates on the already-loaded row («beenden»).
     "end_plate",
+    # KAN-1630 («VIN korrigieren»): one assignment by its own id, under its plate's lock; the write on
+    # that loaded row; and whether a loaded row's days meet others — none looks for a plate.
+    "locked_assignment",
+    "correct_assignment",
+    "overlaps",
     # KAN-467: the Swiss calendar day a plate is "current" on — a clock,
     # it reads no row at all.
     "swiss_today",
