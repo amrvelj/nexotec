@@ -30,8 +30,8 @@
   "frozenStaffNotice": "Dieser Nummernkreis hat bereits Nummern vergeben und ist eingefroren. Eine Änderung ist ein Eingriff durch den Support und wird mit Ihrer Begründung protokolliert.",
   "example": "Nächste Nummer",
   "rule": {
-    "yearly": "Aufbau: {{parts}}. Sie beginnt jedes Jahr neu bei {{start}}.",
-    "running": "Aufbau: {{parts}}. Sie läuft über die Jahre weiter.",
+    "yearly": "Aufbau: {{parts}}. Die Nummer beginnt jedes Jahr neu bei {{start}}.",
+    "running": "Aufbau: {{parts}}. Die Nummer läuft über die Jahre weiter.",
     "then": "{{before}}, dann {{next}}",
     "literal": "«{{text}}»",
     "year": "das Jahr",

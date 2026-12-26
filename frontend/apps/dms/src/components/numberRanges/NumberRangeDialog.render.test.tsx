@@ -41,13 +41,13 @@ describe('NumberRangeDialog says the rule in words (KAN-1674)', () => {
   it('a range that starts again every year', async () => {
     open(SERVICE_ORDER)
     expect(await screen.findByText('SA-2026-00042')).toBeInTheDocument()
-    expect(words()).toBe('Aufbau: «SA», dann das Jahr, dann eine Nummer mit 5 Stellen. Sie beginnt jedes Jahr neu bei 1.')
+    expect(words()).toBe('Aufbau: «SA», dann das Jahr, dann eine Nummer mit 5 Stellen. Die Nummer beginnt jedes Jahr neu bei 1.')
   })
 
   it('a range that carries on over the years', async () => {
     open(OFFER)
     expect(await screen.findByText('O-000042')).toBeInTheDocument()
-    expect(words()).toBe('Aufbau: «O», dann eine Nummer mit 6 Stellen. Sie läuft über die Jahre weiter.')
+    expect(words()).toBe('Aufbau: «O», dann eine Nummer mit 6 Stellen. Die Nummer läuft über die Jahre weiter.')
   })
 
   it.each([
@@ -81,13 +81,13 @@ describe('NumberRangeDialog says the rule in words (KAN-1674)', () => {
 
     // Not answered yet: the words are still those of the example on screen.
     expect(screen.getByText('O-000042')).toBeInTheDocument()
-    expect(words()).toContain('mit 6 Stellen. Sie läuft über die Jahre weiter.')
+    expect(words()).toContain('mit 6 Stellen. Die Nummer läuft über die Jahre weiter.')
 
     await waitFor(() => {
       answer!()
       expect(screen.getByText('OF-2026-0500')).toBeInTheDocument()
     })
-    expect(words()).toBe('Aufbau: «OF», dann das Jahr, dann eine Nummer mit 4 Stellen. Sie beginnt jedes Jahr neu bei 500.')
+    expect(words()).toBe('Aufbau: «OF», dann das Jahr, dann eine Nummer mit 4 Stellen. Die Nummer beginnt jedes Jahr neu bei 500.')
   })
 
   it('a pattern the server refuses shows the refusal alone, an empty one its own error', async () => {
