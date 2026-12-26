@@ -255,6 +255,7 @@
   "reception": {
     "title": "Annahme",
     "notHere": "Das Fahrzeug ist noch nicht da.",
+    "notReceived": "Es wurde kein Fahrzeug angenommen.",
     "received": "Angenommen",
     "channel": {
       "desk": "am Schalter"

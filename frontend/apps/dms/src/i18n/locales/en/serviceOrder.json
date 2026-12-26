@@ -255,6 +255,7 @@
   "reception": {
     "title": "Reception",
     "notHere": "The car is not here yet.",
+    "notReceived": "No car was received.",
     "received": "Received",
     "channel": {
       "desk": "at the desk"
