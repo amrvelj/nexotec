@@ -5,6 +5,7 @@ handed out by Platform inside the calling module's transaction (ADR-109); the
 offer range alone numbers offers, a yearly reset restarting it (KAN-540).
 """
 
+import ast
 import importlib.util
 import threading
 import uuid
@@ -75,6 +76,23 @@ def test_the_migration_seeds_what_the_service_declares():
     declared = {(t.value, seed.pattern, seed.yearly_reset) for t, seed in service.SEEDS.items()}
     assert seeded == declared
     assert {t for t, _, _ in seeded} == {t.value for t in NumberRangeDocumentType}
+
+
+def test_the_ranges_in_use_are_the_ones_the_application_draws_from():
+    """KAN-1335: the screen says of a range nothing draws from that it is not in
+    use yet. `IN_USE` is what `app/` passes to `allocate_number`, no more, no less."""
+
+    drawn: set[NumberRangeDocumentType] = set()
+    for path in (Path(__file__).resolve().parents[2] / "app").rglob("*.py"):
+        text = path.read_text()
+        if "allocate_number(" not in text:
+            continue
+        for call in ast.walk(ast.parse(text)):
+            if isinstance(call, ast.Call) and getattr(call.func, "id", None) == "allocate_number":
+                [document_type] = [k.value for k in call.keywords if k.arg == "document_type"]
+                assert isinstance(document_type, ast.Attribute), f"{path}: name the document type at the call"
+                drawn.add(NumberRangeDocumentType[document_type.attr])
+    assert drawn == service.IN_USE
 
 
 def test_every_seed_is_a_valid_pattern_that_fits():
@@ -424,6 +442,17 @@ def test_api_a_betrieb_with_aftersales_and_without_the_switch_parts_holds_the_pa
         "parts_order",
         "workshop_job",
         "parts_write_off",
+    ]
+
+
+def test_api_says_which_ranges_are_in_use(client, db_session):
+    """KAN-1335: a range set up ahead of its module is never shown as a live one."""
+
+    dealership = _dealership(db_session, modules=(ModuleCode.SALES, ModuleCode.FINANCE, ModuleCode.AFTERSALES))
+    response = client.get(f"/v1/dealerships/{dealership.id}/number-ranges", headers=_headers(dealership))
+    assert response.status_code == 200, response.text
+    assert [r["documentType"] for r in response.json()["items"] if not r["inUse"]] == [
+        "order_confirmation", "purchase_contract", "invoice", "credit_note", "dunning", "workshop_job",
     ]
 
 

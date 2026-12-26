@@ -54,6 +54,17 @@ describe('the sales list without prices (KAN-872)', () => {
     expect(backend.callsTo(/^\/sales\/deals$/).map((call) => call.params.get('sort') ?? '').join()).not.toContain('margin')
   })
 
+  it('has no margin column either while the served columns have not answered (KAN-946)', async () => {
+    installFakeBackend([
+      readerSession({ stock: false, sales: false }),
+      { method: 'GET', match: /^\/sales\/deals\/grid-schema$/, handler: () => new Promise(() => {}) },
+      LIST,
+    ])
+    renderWithProviders(<SalesListPage />, { route: '/sales' })
+    await screen.findByRole('columnheader', { name: i18n.t('salesList.columns.contact') })
+    expect(headings()).not.toContain(i18n.t('salesList.columns.margin'))
+  })
+
   it('keeps the column for a reader with prices', async () => {
     installFakeBackend([LIST])
     renderWithProviders(<SalesListPage />, { route: '/sales' })

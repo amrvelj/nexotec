@@ -207,7 +207,7 @@ def test_a_car_not_yet_bought_is_shown_on_the_website_once_its_conditions_are_me
     )
     item = update_stock_item(
         db_session, item=item,
-        data=StockItemUpdate(effective_price=Decimal("52900.00"), exterior_colour="Weiss", body_style="SUV", odometer_km=10),
+        data=StockItemUpdate(effective_price=Decimal("52900.00"), exterior_colour="Weiss", odometer_km=10),
         actor_id=uuid.uuid4(),
     )
     add_media(db_session, item=item, url="https://example.com/id4.jpg", actor_id=None)

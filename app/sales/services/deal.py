@@ -8,7 +8,7 @@ stores status as a plain string rather than either entity's own enum type.
 import datetime as dt
 import uuid
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -40,6 +40,7 @@ def list_deals(
     vehicle_changed: bool | None = None,
     handovers: bool = False,
     updated_since: dt.datetime | None = None,
+    draft_by_number: bool = False,
 ) -> tuple[list[SalesDeal], str | None, int, bool]:
     """`owner_user_id` narrows to one seller's deals; `unassigned` to the
     queue FR-A-37 names — OPEN deals (an open offer, a pending contract) with
@@ -49,18 +50,25 @@ def list_deals(
     empty page, not an error. `vehicle_changed` (KAN-553): true keeps the
     deals flagged «Fahrzeug im Lager geändert», false the others. `handovers` (KAN-1375, H-11):
     the view «Übergaben», the signed contracts (confirmed or invoiced) — until HO-07 records a
-    handover, every signed contract is one not handed over yet."""
+    handover, every signed contract is one not handed over yet.
 
-    stmt = select(SalesDeal).where(
-        ~and_(SalesDeal.entity_type == _EXCLUDED_ENTITY_TYPE, SalesDeal.status == _EXCLUDED_STATUS),
-    )
+    The search `q` looks in the number, the number of the offer a contract was made from, the buyer
+    and the car (KAN-1332, FR-UI-08). `draft_by_number` is the global search's (ADR-445): a
+    draft whose whole number is `q` is listed too. The grid never asks for it."""
+
+    listed = ~and_(SalesDeal.entity_type == _EXCLUDED_ENTITY_TYPE, SalesDeal.status == _EXCLUDED_STATUS)
+    q = (q or "").strip()
+    if draft_by_number and q:
+        listed = or_(listed, func.lower(SalesDeal.number) == q.lower())
+    stmt = select(SalesDeal).where(listed)
     if q:
-        like = f"%{q}%"
+        # `%` and `_` typed into the search are letters, not wildcards.
         stmt = stmt.where(
             or_(
-                SalesDeal.number.ilike(like),
-                SalesDeal.contact_label.ilike(like),
-                SalesDeal.vehicle_label.ilike(like),
+                SalesDeal.number.icontains(q, autoescape=True),
+                SalesDeal.offer_number.icontains(q, autoescape=True),
+                SalesDeal.contact_label.icontains(q, autoescape=True),
+                SalesDeal.vehicle_label.icontains(q, autoescape=True),
             )
         )
     if entity_type is not None:

@@ -7,6 +7,7 @@ services/snapshot.py::freeze_vehicle_snapshot).
 
 import uuid
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import Field
 
@@ -24,8 +25,10 @@ class LineItemAccessoryInput(CamelModel):
     label: str
     unit_price: DecimalStr
     quantity: int = 1
-    discount_type: str | None = None  # "percent" | "amount"
-    discount_value: DecimalStr | None = None
+    # The deal's own discount's bounds (ContractUpdate, KAN-482); never more
+    # than the line it is taken off (KAN-1328, `require_discount_within`).
+    discount_type: Literal["percent", "amount"] | None = None
+    discount_value: DecimalStr | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     # Required to set a discount on this line when the vehicle is used
     # (see module docstring on services/line_items.py) — optional
     # otherwise.
@@ -40,8 +43,8 @@ class LineItemFactoryOptionPatch(CamelModel):
 
     id: uuid.UUID
     included: bool
-    discount_type: str | None = None
-    discount_value: DecimalStr | None = None
+    discount_type: Literal["percent", "amount"] | None = None
+    discount_value: DecimalStr | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     discount_suppressed_reason: str | None = None
 
 

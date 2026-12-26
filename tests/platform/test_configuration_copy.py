@@ -543,15 +543,16 @@ def test_a_refused_pattern_leaves_no_seeded_range_row(client, engine, standard_t
     finally:
         session.close()
     ranges = client.get(f"/v1/dealerships/{source}/number-ranges", headers=in_source).json()["items"]
-    contract = next(r for r in ranges if r["documentType"] == "sales_contract")
+    # A contract may not print {location_code} (KAN-1335); an order confirmation may.
+    confirmation = next(r for r in ranges if r["documentType"] == "order_confirmation")
     patched = client.patch(
-        f"/v1/dealerships/{source}/number-ranges/sales_contract",
-        json={"pattern": "{location_code}-{counter:4}"},
-        headers={**in_source, "If-Match": str(contract["version"])},
+        f"/v1/dealerships/{source}/number-ranges/order_confirmation",
+        json={"pattern": "{location_code}-{counter:4}", "yearlyReset": False},
+        headers={**in_source, "If-Match": str(confirmation["version"])},
     )
     assert patched.status_code == 200, patched.text
     report = _copy(client, target, in_target, source, dry_run=False, subsets=("number_ranges",)).json()
-    item = next(i for i in report["items"] if i["key"] == "sales_contract")
+    item = next(i for i in report["items"] if i["key"] == "order_confirmation")
     assert (item["outcome"], item["reason"]) == ("skipped", "number_pattern_location_code_missing")
     assert _rows(engine, NumberRange, tenant_id=uuid.UUID(target)) == []
 

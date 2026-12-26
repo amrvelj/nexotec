@@ -26,8 +26,7 @@ against d19b6a8 + PR 9a-2. The Stock list and the row menu stay in inventory-scr
   price — a fallback: under the looser setting a reader shown it is shown the cost basis too — then the valuation reference) or a reserved car asks a tick, an
   amount at or below zero or the price as it stands is said and nothing is sent. While it is open its save is the page
   body's one filled button: the box's steps go outline (the kit's `noFilledStep`, as the board draws it).
-- **Cost basis and margin on the car page (KAN-1265 PR 4; ADR-254, ADR-291; Anto, 22.12.2026: without VAT, as the
-  board):** the server's, never the screen's — the stock read's `costBasis`, `margin`, `marginPercent`
+- **Cost basis and margin on the car page (KAN-1265 PR 4; both incl. VAT, KAN-1327; Anto, 24.12.2026):** the server's, never the screen's — the stock read's `costBasis`, `margin`, `marginPercent`
   (`services/margin.py`, `MARGIN_FIGURE`) and, for a typed price, `GET /v1/inventory/stock-items/{id}/margin?price=`
   (`StockItemMarginRead`; 422 for a price not above zero). The hero's price box shows «Kostenbasis» and «Marge»
   (the amount alone, «CHF 4'625.34», red below zero; the percent is the price card's), «offen» while one is not known, and «intern, nie auf einem Kundendokument»; the price card
@@ -36,7 +35,7 @@ against d19b6a8 + PR 9a-2. The Stock list and the row menu stay in inventory-scr
   the footnote and those lines (and a car not bought's «Die Marge zeigt sich …») are drawn only for a session reading
   Bestand or Verkauf «mit Preisen» (`readableModules`, `auth/useReadsWithPrices.ts`; `MARGIN_FIGURE`'s rule, the looser setting deciding; the
   manager and staff read every module with prices), and not for a bought car whose cost basis arrives withheld — never
-  «offen» for a figure that exists (`carMargin.ts::useMarginFiguresShown`); the server's withholding stays the authority.
+  «offen» for a figure that exists (it is truly unknown only for a VAT-charging supplier's car with no VAT rate set) (`carMargin.ts::useMarginFiguresShown`); the server's withholding stays the authority.
   Present mode shows none of it.
 - **«Nicht inserieren» (KAN-1265 PR 6; Anto, 22.12.2026: one choice per car covering every listing, AutoScout24 and
   the website; publishing on either clears it, audited):** Stock's fact `stock_item.not_for_listing_at`/`_by`/`_by_label`

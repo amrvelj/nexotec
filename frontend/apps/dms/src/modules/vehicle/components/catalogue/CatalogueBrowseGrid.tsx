@@ -59,6 +59,7 @@ import { vehicleLabel } from '../../vehicleLabels'
 import { unmappedCodeText } from '../../unmappedCodes'
 import { UnmappedCodeValue } from '../UnmappedCodeValue'
 import { useSearchParamsPatch } from '../../../../shared/useSearchParamsPatch'
+import { defaultVisibilityOf } from '../../../../shared/gridDefaults'
 import { sortableFieldsOf } from '../../../../shared/gridSchema'
 import { parseFiltersParam } from '../../../../shared/filtersParam'
 
@@ -522,12 +523,12 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
     return longest
   }, [rows, t])
 
-  // The registry's default columns (the variant stays, locked); the cells are this grid's own.
+  // The registry's default columns (the variant stays, locked), its bundled copy's until the served
+  // one answers (KAN-946); the cells are this grid's own.
   const servedColumns: GridColumnDef<CatalogueVariantRead>[] = useMemo(() => {
-    const served = new Map((gridSchema?.fields ?? []).map((f) => [f.field, f]))
+    const defaults = defaultVisibilityOf(gridSchema, '/v1/catalogue/variants')
     return columns.map((c) => {
-      const field = served.get(String(c.id))
-      const defaultVisible = Boolean(c.meta?.locked) || (field?.defaultVisible ?? c.meta?.defaultVisible ?? true)
+      const defaultVisible = Boolean(c.meta?.locked) || (defaults.get(String(c.id)) ?? c.meta?.defaultVisible ?? true)
       return { ...c, meta: { ...c.meta, defaultVisible, fitChars: unmappedFitChars.get(String(c.id)) } }
     })
   }, [columns, gridSchema, unmappedFitChars])

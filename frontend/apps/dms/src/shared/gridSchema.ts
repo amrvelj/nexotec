@@ -53,9 +53,15 @@ export function filterFieldsFromGridSchema(
 
 /** KAN-872 (ADR-370) — the grid's columns without those whose figure the endpoint withholds from
  * this user («ohne Preise»): the served schema names them, no screen keeps a list of price
- * columns. A saved layout or view naming one keeps it; the grid shows it again once it is served. */
-export function shownColumns<C extends { id?: string }>(columns: C[], schema: GridSchemaRead | undefined): C[] {
-  const withheld = withheldFieldsOf(schema)
+ * columns. A saved layout or view naming one keeps it; the grid shows it again once it is served.
+ * `untilServed`: the default columns (KAN-946) this session is known not to read, left out while the
+ * schema has not answered, so that their heading does not stand there empty for a moment. */
+export function shownColumns<C extends { id?: string }>(
+  columns: C[],
+  schema: GridSchemaRead | undefined,
+  untilServed: readonly string[] = [],
+): C[] {
+  const withheld = schema ? withheldFieldsOf(schema) : new Set(untilServed)
   return withheld.size === 0 ? columns : columns.filter((column) => column.id === undefined || !withheld.has(column.id))
 }
 

@@ -206,4 +206,27 @@ describe('D3 «Arbeit & Zeit»: the desk finishes for a technician (KAN-1005, ru
     expect(within(position).getByRole('button', { name: t('serviceOrder.workTime.doneForAction') })).toBeDisabled()
     expect(within(position).getByRole('button', { name: t('serviceOrder.workTime.addTime') })).toBeDisabled()
   })
+
+  // KAN-1333: both opened with the technician list unfolded over the fields below it.
+  it.each([
+    ['doneForAction', 'doneForDialog'],
+    ['addTime', 'addTimeDialog'],
+  ])('KAN-1333: «%s» opens on the technician field with its list closed; a click still opens it', async (action, dialogKey) => {
+    const user = userEvent.setup()
+    install(order())
+    renderTab()
+    const position = await screen.findByTestId('work-time-position')
+    await user.click(within(position).getByRole('button', { name: t(`serviceOrder.workTime.${action}`) }))
+    const dialog = await screen.findByRole('dialog', { name: t(`serviceOrder.workTime.${dialogKey}.title`) })
+    const technician = within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t(`serviceOrder.workTime.${dialogKey}.technician`)) })
+    await waitFor(() => expect(technician).toHaveFocus())
+    // Past the dialog's second focus pass.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(technician).toHaveFocus()
+    expect(technician).not.toHaveAttribute('aria-expanded', 'true')
+    expect(screen.queryByRole('option')).not.toBeInTheDocument()
+
+    await user.click(technician)
+    expect(await screen.findByRole('option', { name: 'Marco Mechaniker' })).toBeInTheDocument()
+  })
 })

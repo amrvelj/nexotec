@@ -141,12 +141,12 @@ def test_the_seed_library_covers_the_starter_set_in_four_languages():
 
 
 def test_installing_the_seeds_is_idempotent_and_marks_them_platform_seeds(db_session):
-    # Both shipped editions: KAN-208's starter set and KAN-217's message texts.
-    assert service.install_platform_seeds(db_session) == len(service.SHIPPED_SEED_TEXTS) * 4 == 80
+    # The three shipped editions: KAN-208's starter set, KAN-217's message texts, KAN-1329's contract texts.
+    assert service.install_platform_seeds(db_session) == len(service.SHIPPED_SEED_TEXTS) * 4 == 112
     db_session.commit()
     assert service.install_platform_seeds(db_session) == 0
     rows = service.list_platform_seeds(db_session)
-    assert len(rows) == 80
+    assert len(rows) == 112
     assert {row.source for row in rows} == {StandardTextSource.PLATFORM_SEED}
     assert {row.dealership_id for row in rows} == {None}
 
@@ -414,13 +414,13 @@ def test_the_library_lists_seeds_and_the_betriebs_own_rows_only(client, standard
     assert created.status_code == 201, created.text
 
     items = _texts(client, home, manager)
-    # KAN-208's 12 codes and KAN-217's 8 message texts, four languages each;
+    # KAN-208's 12 codes, KAN-217's 8 message texts and KAN-1329's 8 contract texts, four languages each;
     # e-mail: four KAN-208 bodies and KAN-217's order confirmation and contract.
-    assert len(items) == 80 and {i["source"] for i in items} == {"platform_seed"}
+    assert len(items) == 112 and {i["source"] for i in items} == {"platform_seed"}
     assert len(_texts(client, home, manager, category="email")) == 24
     # Any role reads the library; another Betrieb's path is 404.
     seller = bearer(token(AccessRole.SALES, tenant_id=home))
-    assert len(_texts(client, home, seller)) == 80
+    assert len(_texts(client, home, seller)) == 112
     assert client.get(f"/v1/dealerships/{other}/standard-texts", headers=seller).status_code == 404
 
 

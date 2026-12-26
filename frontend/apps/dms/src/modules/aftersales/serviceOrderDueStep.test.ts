@@ -126,7 +126,7 @@ describe('dueStep: no button (KAN-1266)', () => {
     expect(dueStep(order({ state: 'cancelled', stay: HERE, carStillHere: true }))).toBe('carLeaves')
   })
 
-  it('a handed-over order has none', () => {
+  it('KAN-1333: the car handed over: the road has ended, no step is due', () => {
     expect(dueStep(order({ state: 'ready_for_billing', stay: LEFT, workshopStatus: 'handed_over' }))).toBeNull()
   })
 })

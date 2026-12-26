@@ -72,16 +72,7 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   action is not marked: a single key never fires a business step. `⌘K` is the global search's.
 - A module's sidebar entry follows the entitlement and the session's `readableModules`; a closed screen says so
   (KAN-872, `platform-read-access.md`).
-- **Global search (⌘K) covers every kind** (KAN-922, ADR-255): `layout/DmsShell.tsx::buildGlobalSearch` asks
-  each context's own list read in parallel — contacts, `/vehicle-mdm/search`, and, where the session reads the module,
-  `/inventory/stock-items`, `/sales/deals`, `/valuations` — one group per kind, each item opening its record. For
-  those three a 403 or 404 (closed since) drops the group; any other failure, and any
-  failure of contacts or vehicles, fails the search. No search endpoint or
-  projection joins contexts; a new kind is one more branch there. Stock's search, own and group view (KAN-941: a sister's car
-  by its vehicle record; a sister's pipeline car stays private), finds a whole VIN (KAN-1263), a Stammnummer (as `683.535.588` too) and a
-  Kontrollschild through `vehicle.public.search_targets` (ids only); naming a plate's car
-  is a plain read in the caller's group (ADR-361).
-  A valuation is found by its car's make or model too.
+- **Global search (⌘K) covers every kind the session reads:** `ui-shell-search.md`.
 - **ADR-084 — one environment-notice slot.** `AppShell`'s optional `notice` strip (ui-kit
   `shell/EnvironmentNotice.tsx`, between the top bar and the content, `role="status"`, no dismiss)
   is the only place for a persistent deployment-level notice — D-A-05's support-access banner
@@ -103,8 +94,9 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   `shared`, no language (KAN-992) (`chunkGroups.ts`, pinned by `src/architecture/chunk-groups.test.ts`); `experimental.chunkImportMap`
   stays off — an edited start-up file renames the files importing it (`vite.config.ts`, KAN-1020, ADR-299).
 - **The technician's phone is the one exception to the 1280 × 720 minimum** (Anto, 2026-11-30; KAN-814 part 4b):
-  `/workshop…` renders under the kit's `PhoneShell` (ADR-245; header with back and menu, one column ≤ 560 px, neutral —
-  purple stays for actions; the same notice slot), signed in like every screen, without the sidebar
+  `/workshop…` renders under the kit's `PhoneShell` (ADR-245; header with back and menu: notifications,
+  the user's UI language (KAN-1182), sign-out; one column ≤ 560 px, neutral — purple stays for actions; the same
+  notice slot), signed in like every screen, without the sidebar
   (`layout/PhoneLayout.tsx`). Every shell does the session's duties of `shared/sessionDuties.tsx` (the UI language,
   push bound to the session, the notice slot: support banner and deployment notice). On a
   phone-width screen (`shared/PhoneStart.tsx`, `(max-width: 767px)`) the start page opens `/workshop` for a session

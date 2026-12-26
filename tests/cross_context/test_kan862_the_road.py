@@ -33,9 +33,18 @@ from app.vehicle.models.vehicle_history import VehicleOdometerReading
 from app.vehicle.models.vehicle_mdm import VehicleMdm
 from app.worker import register_handlers
 from tests.aftersales.planner_support import make_planner
-from tests.aftersales.service_order_support import headers, labour_by_time, make_betrieb, make_contact
+from tests.aftersales.service_order_support import (
+    create_order,
+    headers,
+    labour_by_time,
+    make_betrieb,
+    make_car_before_vin,
+    make_contact,
+    make_vehicle,
+)
 from tests.configuration_test_support import MANUAL_CODED_JSON, seed_manual_coded_lists
 from tests.identity_support import create_user
+from tests.plate_support import seed_plate
 from tests.vin_support import unique_vin
 
 PLATE = "ZH 862 900"
@@ -237,6 +246,22 @@ def test_the_road_from_the_plate_to_the_running_clock(client, db_session, engine
     assert (order["vehicleId"], order["vinMissing"]) == (str(record.id), False)
     assert order["stay"]["id"] is not None
 
+    # 5b. KAN-942: the typed plate entered the group's register with the record, so the car keeps its name by
+    #     the plate in D1 and D3 and on the phone, and is found by the same plate; its VIN finds it as well.
+    [registered] = _ok(client.get(f"/v1/vehicle-mdm/{record.id}/plates", headers=desk))
+    assert (registered["plate"], registered["canton"], registered["validTo"]) == ("ZH 862900", "ZH", None)
+    assert registered["source"] == "workshop_before_vin"
+    assert order["vehicleLabel"] == "ZH 862900 · Subaru Justy G3X"
+    assert (order["vehiclePlate"], order["vehicleVin"]) == ("ZH 862900", vin)
+    for typed in (PLATE, "zh862900", vin, vin[-6:]):
+        found = _ok(client.get("/v1/service-orders", params={"q": typed}, headers=desk))["items"]
+        assert [(row["id"], row["vehicleLabel"]) for row in found] == [(order["id"], order["vehicleLabel"])], typed
+    [card] = _ok(client.get("/v1/technician/jobs", params={"q": PLATE}, headers=phone))
+    assert (card["jobId"], card["plate"], card["vehicleId"]) == (job_id, "ZH 862900", str(record.id))
+    assert card["vehicleLabel"] == order["vehicleLabel"]
+    job = _ok(client.get(f"/v1/technician/jobs/{job_id}", headers=phone))
+    assert (job["plate"], job["vehicleLabel"], job["vehicleVin"]) == ("ZH 862900", order["vehicleLabel"], vin)
+
     # The worker carries the VIN on: the booking moves to the record, the arrival's mileage reaches it.
     _deliver(engine, db_session)
     assert _booking(db_session, job_id).vehicle_id == record.id
@@ -258,3 +283,42 @@ def test_the_road_from_the_plate_to_the_running_clock(client, db_session, engine
     billing = _ok(client.get(f"/v1/service-orders/{order['id']}/billing", headers=desk))
     assert "service_order_billing_vin_missing" not in {stop["reason"] for stop in billing["stops"]}
     _deliver(engine, db_session)
+
+
+def test_a_new_car_on_a_known_cars_plate_takes_the_plate_and_the_name_with_it(client, db_session, engine, betrieb):
+    """KAN-942 (Anto, 2026-12-24): «Neuer Auftrag» says «Nein, neues Fahrzeug» about a plate the register
+    knows on another car. The worker ends it there, the older order of that car loses it from its name, and
+    the new car carries it before and after its VIN."""
+
+    desk = headers(betrieb)
+    contact = make_contact(db_session, betrieb)
+    known_id = make_vehicle(db_session)
+    held = seed_plate(db_session, vehicle_id=known_id, group_id=betrieb.group_id, plate="ZH 862900")
+    older = _ok(create_order(client, betrieb, contact.id, known_id), 201)
+    assert older["vehicleLabel"].startswith("ZH 862900 · ")
+
+    [car] = _ok(client.get("/v1/service-orders/known-cars", params={"plate": PLATE}, headers=desk))
+    new_car = str(make_car_before_vin(db_session, betrieb, plate=PLATE))
+    unanswered = create_order(client, betrieb, contact.id, None, vehicleConfigurationId=new_car)
+    _refused(unanswered, 409, "plate_current_on_other_vehicle")
+    answer = [{"plateId": car["plateId"], "version": car["version"]}]
+    order = _ok(
+        create_order(client, betrieb, contact.id, None, vehicleConfigurationId=new_car, plateMoveFrom=answer), 201
+    )
+    _deliver(engine, db_session)
+
+    db_session.refresh(held)
+    assert held.valid_to is not None
+    assert _ok(client.get(f"/v1/service-orders/{older['id']}", headers=desk))["vehicleLabel"] != older["vehicleLabel"]
+
+    order = _ok(
+        client.post(
+            f"/v1/service-orders/{order['id']}/vin",
+            json={"vin": unique_vin()},
+            headers=headers(betrieb, if_match=order["version"]),
+        )
+    )
+    _deliver(engine, db_session)
+    found = _ok(client.get("/v1/service-orders", params={"q": PLATE}, headers=desk))["items"]
+    assert [row["id"] for row in found] == [order["id"]]
+    assert found[0]["vehicleLabel"].startswith("ZH 862900 · ")

@@ -66,10 +66,17 @@ import { useCallback, useEffect, useRef, useState } from 'react'
  * an input that refuses it empties itself when its whole text is replaced
  * by one, and that '' would be committed as a clear (KAN-480's hazard).
  *
+ * KAN-1328 — a host whose figure has an upper bound passes `max` (a discount:
+ * 100 %, or the price it is taken from). A figure above it is held the same way
+ * and `invalid` is `'tooHigh'`; once the bound rises to take the figure in — the
+ * price was saved after the discount was typed — the held figure is committed. A
+ * saved figure the bound has fallen below is marked, not unsaved: nothing of the
+ * user's waits.
+ *
  * Returns `[value, setValue, unsaved, invalid, onBlur]` — `unsaved` is true
  * while a typed value waits out the delay or cannot be saved (KAN-288);
  * `invalid` is null, or why the field holds something it will not save —
- * `'notANumber'` or `'negative'` — for the host's `error`
+ * `'notANumber'`, `'negative'` or `'tooHigh'` — for the host's `error`
  * (`numberFieldError`); `onBlur` goes on the input.
  */
 export function useDebouncedNumberField(
@@ -78,7 +85,8 @@ export function useDebouncedNumberField(
   onCommit: (value: number | null) => void | Promise<unknown>,
   delay = 500,
   serverVersion?: number | null,
-  nonNegative = false
+  nonNegative = false,
+  max?: number
 ): [number | string, (value: number | string) => void, boolean, NumberFieldInvalid, () => void] {
   const next: number | '' = serverValue ?? ''
   // What the input shows: the server's figure, or what was typed as typed.
@@ -104,6 +112,8 @@ export function useDebouncedNumberField(
   onCommitRef.current = onCommit
   const nonNegativeRef = useRef(nonNegative)
   nonNegativeRef.current = nonNegative
+  const maxRef = useRef(max)
+  maxRef.current = max
 
   const show = (value: number | '') => {
     localRef.current = value
@@ -131,9 +141,9 @@ export function useDebouncedNumberField(
     timerRef.current = null
     const value = asFigure(localRef.current)
     if (Object.is(value, committedRef.current)) return
-    // Not yet a number (KAN-480), or negative where it may not be (KAN-493): kept in the
-    // field, never sent.
-    if (invalidReason(value, nonNegativeRef.current) !== null) return
+    // Not yet a number (KAN-480), negative where it may not be (KAN-493), or above its bound
+    // (KAN-1328): kept in the field, never sent.
+    if (invalidReason(value, nonNegativeRef.current, maxRef.current) !== null) return
     committedRef.current = value
     setCommitted(value)
     const saving = onCommitRef.current(value === '' ? null : value)
@@ -197,6 +207,12 @@ export function useDebouncedNumberField(
   // Runs when the server copy changes, never on a keystroke.
   useEffect(() => adoptServerCopy(), [next, serverVersion, adoptServerCopy])
 
+  // KAN-1328: a figure held as too high is saved once the bound takes it in. A value still
+  // in its delay is left to its timer.
+  useEffect(() => {
+    if (timerRef.current === null) commit()
+  }, [max, commit])
+
   // A value still waiting when the field goes away is dropped, as before:
   // a host that ends the edit waits for `unsaved` (KAN-288).
   useEffect(
@@ -212,20 +228,27 @@ export function useDebouncedNumberField(
   // Object.is: a value that is not a number reads as NaN, never equal to a
   // committed figure, so it stays "unsaved" until finished or emptied.
   const figure = asFigure(local)
-  return [local, setValue, !Object.is(figure, committed), invalidReason(figure, nonNegative), onBlur]
+  return [local, setValue, !Object.is(figure, committed), invalidReason(figure, nonNegative, max), onBlur]
 }
 
-/** Why a number field holds a figure it will not save, or null (KAN-480, KAN-493). */
-export type NumberFieldInvalid = null | 'notANumber' | 'negative'
+/** Why a number field holds a figure it will not save, or null (KAN-480, KAN-493, KAN-1328). */
+export type NumberFieldInvalid = null | 'notANumber' | 'negative' | 'tooHigh'
 
 const INVALID_KEYS: Record<Exclude<NumberFieldInvalid, null>, string> = {
   notANumber: 'common.notYetANumber',
   negative: 'common.notNegative',
+  tooHigh: 'common.notAbove',
 }
 
-/** The host's `error` for a number field: its reason in the UI language, or undefined. */
-export function numberFieldError(t: (key: string) => string, invalid: NumberFieldInvalid): string | undefined {
-  return invalid === null ? undefined : t(INVALID_KEYS[invalid])
+/** The host's `error` for a number field: its reason in the UI language, or undefined. A host
+ * with an upper bound passes it as the user reads it («CHF 27'900.00», «100 %»). */
+export function numberFieldError(
+  t: (key: string, values?: Record<string, unknown>) => string,
+  invalid: NumberFieldInvalid,
+  max?: string
+): string | undefined {
+  if (invalid === null) return undefined
+  return invalid === 'tooHigh' ? t(INVALID_KEYS[invalid], { limit: max }) : t(INVALID_KEYS[invalid])
 }
 
 /**
@@ -238,10 +261,12 @@ export function isNewerVersion(version: number | null, highest: number | null): 
   return version > highest
 }
 
-function invalidReason(figure: number | '', nonNegative: boolean): NumberFieldInvalid {
+/** Why `figure` may not be saved, or null. An empty field is always fine. */
+export function invalidReason(figure: number | '', nonNegative: boolean, max?: number): NumberFieldInvalid {
   if (figure === '') return null
   if (!Number.isFinite(figure)) return 'notANumber'
   if (nonNegative && figure < 0) return 'negative'
+  if (max !== undefined && figure > max) return 'tooHigh'
   return null
 }
 

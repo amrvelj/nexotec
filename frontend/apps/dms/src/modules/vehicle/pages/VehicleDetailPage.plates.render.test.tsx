@@ -22,17 +22,21 @@ const vehicle = {
 }
 const current = {
   id: 'p-1', plate: 'BE 4711', canton: 'BE', validFrom: '2024-03-01', validTo: null, isInterchangeable: false,
-  plateGroupId: null, version: 3,
+  plateGroupId: null, source: 'register', version: 3,
 }
 const holder = {
   plateId: 'p-old', vehicleId: 'veh-2', vehicleNumber: 'F-000002', vin: 'ZAR94000007123456', validFrom: '2024-03-01',
   isInterchangeable: false, version: 2,
 }
 
-function install(onPost: (body: Record<string, unknown>) => unknown, read: () => unknown = () => vehicle) {
+function install(
+  onPost: (body: Record<string, unknown>) => unknown,
+  read: () => unknown = () => vehicle,
+  plates: () => unknown[] = () => [current],
+) {
   return installFakeBackend([
     { match: new RegExp(`^/vehicle-mdm/${ID}$`), handler: read },
-    { method: 'GET', match: new RegExp(`^/vehicle-mdm/${ID}/plates$`), handler: () => [current] },
+    { method: 'GET', match: new RegExp(`^/vehicle-mdm/${ID}/plates$`), handler: plates },
     { method: 'POST', match: new RegExp(`^/vehicle-mdm/${ID}/plates$`), handler: (req) => onPost(req.body as Record<string, unknown>) },
     {
       method: 'POST',
@@ -250,6 +254,19 @@ describe('Vehicle 360 › header — the current Kontrollschild (KAN-1129, ADR-3
     const dialog = await fillThePlate(user)
     await user.click(within(dialog).getByRole('button', { name: i18n.t('vehicleDetail.plates.recordSubmit') }))
     await waitFor(() => expect(screen.getByTestId('vehicle-header-plate')).toHaveTextContent('ZH 123456'))
+  })
+
+  it('says of a plate the workshop typed before the VIN where it comes from, and of no other (KAN-942)', async () => {
+    install(() => ({}), () => vehicle, () => [
+      { ...current, id: 'p-2', plate: 'ZH 862002', canton: 'ZH', source: 'workshop_before_vin' },
+      current,
+    ])
+    render()
+
+    const taken = (await screen.findByText('ZH 862002')).closest('tr')!
+    expect(within(taken).getByText(i18n.t('vehicleDetail.plates.fromWorkshop'))).toBeInTheDocument()
+    const recorded = screen.getByText('BE 4711').closest('tr')!
+    expect(within(recorded).queryByText(i18n.t('vehicleDetail.plates.fromWorkshop'))).toBeNull()
   })
 
   it('shows no plate badge for a car without a current plate', async () => {

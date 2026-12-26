@@ -154,12 +154,14 @@ body {{ font-family: {_FONT_FAMILY}; font-size: 13px; color: {_SLATE_9}; margin:
 .doc-meta-row span {{ color: {_SLATE_5}; min-width: 28mm; }}
 .doc-title {{ font-size: 19px; font-weight: 700; letter-spacing: -0.3px; margin: 0 0 20px; }}
 .doc-kv {{ margin-bottom: 20px; }}
-.doc-kv.boxed {{ border: 1px solid {_SLATE_2}; border-radius: {_RADIUS_MD}; padding: 12px 14px; }}
+.doc-kv.boxed {{ page-break-inside: avoid; border: 1px solid {_SLATE_2}; border-radius: {_RADIUS_MD}; padding: 12px 14px; }}
 .doc-kv-heading {{ font-weight: 700; margin-bottom: 6px; }}
 .doc-kv-row {{ display: flex; justify-content: space-between; gap: 8px; font-size: 12px; padding: 2px 0; }}
 .doc-kv-row span {{ color: {_SLATE_5}; }}
 .doc-kv-row b {{ font-family: {_FONT_FAMILY_MONO}; font-size: 12.5px; }}
 .doc-paragraph {{ margin: 14px 0; line-height: 1.6; white-space: pre-line; }}
+.doc-paragraph.headed {{ margin: 8px 0; font-size: 12px; line-height: 1.5; }}
+.doc-paragraph-heading {{ font-weight: 700; page-break-after: avoid; }}
 .doc-lines {{ display: grid; margin: 14px 0; }}
 .doc-line {{
   display: flex; justify-content: space-between; gap: 16px; padding: 6px 0;
@@ -170,6 +172,8 @@ body {{ font-family: {_FONT_FAMILY}; font-size: 13px; color: {_SLATE_9}; margin:
 .doc-line.grand {{ font-size: 16px; border-bottom: 3px double {_SLATE_9}; }}
 .doc-line .amount {{ font-family: {_FONT_FAMILY_MONO}; font-size: 12.5px; text-align: right; }}
 .doc-sign {{ display: flex; gap: 40px; margin-top: 40px; page-break-inside: avoid; }}
+.doc-sign + .doc-sign {{ page-break-before: avoid; }}
+.doc-paragraph.headed + .doc-sign {{ page-break-before: avoid; }}
 .doc-sign > div {{ flex: 1; }}
 .doc-sign-image {{ height: 18mm; display: flex; align-items: flex-end; }}
 .doc-sign-image img {{ max-height: 18mm; max-width: 60mm; }}
@@ -233,7 +237,12 @@ def _render_key_value_block(block: KeyValueBlock) -> str:
 
 
 def _render_paragraph_block(block: ParagraphBlock) -> str:
-    return f'<div class="doc-paragraph">{_esc(block.text)}</div>'
+    if not block.heading:
+        return f'<div class="doc-paragraph">{_esc(block.text)}</div>'
+    return (
+        f'<div class="doc-paragraph headed"><div class="doc-paragraph-heading">{_esc(block.heading)}</div>'
+        f"{_esc(block.text)}</div>"
+    )
 
 
 def _render_line_items_block(block: LineItemsBlock) -> str:

@@ -29,8 +29,12 @@ from app.sales.models.line_item import SalesLineItem
 from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.models.version import VersionKind
 from app.sales.schemas.contract import ContractUpdate
-from app.sales.services import ownership
-from app.sales.services.configuration_reference import publish_held_configurations
+from app.sales.services import contract_terms, ownership
+from app.sales.services.car_facts import bring_car_facts_up_to_date
+from app.sales.services.configuration_reference import (
+    publish_held_configurations,
+    publish_trade_in_vehicle_linked,
+)
 from app.sales.services.contact_attach_lock import lock_contact_for_attach
 from app.sales.services.contract_compensation import ConfirmationIds, compensate_confirmation
 from app.sales.services.contract_completeness import (
@@ -44,14 +48,16 @@ from app.sales.services.contract_document import (
     write_document_at_creation,
     write_document_at_signing,
 )
-from app.sales.services.contract_events import confirmed_event_payload, contract_envelope, stock_item_named
+from app.sales.services.contract_events import confirmed_payload, contract_envelope, stock_item_named
 from app.sales.services.contract_handover import handover_of, write_handover
 from app.sales.services.deal_editing import apply_vehicle_and_pricing_changes, financing_of
+from app.sales.services.deal_margin import fix_margin, refresh_freed_offer
 from app.sales.services.deal_projection import upsert_deal_projection
 from app.sales.services.invoice_handover import HandoverPlate, handover_payload, swiss_today
 from app.sales.services.numbering import allocate_contract_number
 from app.sales.services.offer import apply_contact_change, refuse_unattachable_contact, resolve_contact_label
 from app.sales.services.priced_deal import require_editable, require_pending
+from app.sales.services.pricing import apply_margin
 from app.sales.services.valuation_carry import commit_carrying, record_signed_after_commit, release_after_cancel
 from app.sales.services.versions import actor_label, record_contract_version
 from app.valuation.public import consume_valuation_for_contract
@@ -256,6 +262,10 @@ def create_contract(
     db.flush()
     if offer is not None:
         _copy_line_items(db, offer=offer, contract=contract)
+        if contract.vehicle_snapshot is not None:
+            # KAN-1327: the price travels from the offer, the cost does not —
+            # a sent offer may be older than the car's purchase.
+            apply_margin(db, deal=contract)
     if stock_item_id is not None:
         apply_vehicle_and_pricing_changes(
             db,
@@ -282,6 +292,7 @@ def create_contract(
     )
     # KAN-270: a contract from an offer holds the offer's configurations too.
     publish_held_configurations(db, deal=contract)
+    publish_trade_in_vehicle_linked(db, deal=contract)  # KAN-1339
     write_document_at_creation(db, contract=contract, actor_id=actor_id)  # KAN-955
     upsert_deal_projection(db, contract=contract)
     # KAN-631: a contract from an offer carries the offer's trade-in
@@ -357,36 +368,23 @@ def update_contract(
     the buyer, bumps the version and touches no price figure; a buyer sent
     with any other field, an empty PATCH, and clearing or replacing a buyer
     it already has are still refused (`contract_priced_without_inputs`).
-    KAN-405: a PATCH of the responsible seller alone is accepted on it too.
+    KAN-405: a PATCH of the responsible seller alone is accepted on it too,
+    and one of the warranty and payment line alone (KAN-1329).
     """
 
     changes = data.model_dump(exclude_unset=True)
-    if changes.keys() == {"owner_user_id"} and is_priced_without_inputs(contract):
+    touches_no_price = is_priced_without_inputs(contract) and (
         # KAN-405 (Anto, 2026-10-28, option A): its price stands, but its
-        # responsible seller may change, as on an open offer — a PATCH of
-        # the seller alone, no price figure touched.
+        # responsible seller may change, as on an open offer.
+        changes.keys() == {"owner_user_id"}
+        or _gives_a_buyer_only(contract, changes)
+        # KAN-1329: it can still be signed, so its legal texts can be chosen.
+        or (bool(changes) and changes.keys() <= contract_terms.CHOICE_FIELDS)
+    )
+    if touches_no_price:
         require_pending(contract)
-        ownership.apply_owner(
-            contract,
-            ownership.resolve_owner_change(db, tenant_id=contract.tenant_id, owner_user_id=changes["owner_user_id"]),
-        )
-        contract.updated_by = actor_id
-        contract.version += 1
-        upsert_deal_projection(db, contract=contract)
-        db.commit()
-        db.refresh(contract)
-        return contract
-    if _gives_a_buyer_only(contract, changes):
-        require_pending(contract)
-        apply_contact_change(db, deal=contract, group_id=group_id, contact_id=changes["contact_id"], host="a contract")
-        contract.updated_by = actor_id
-        contract.version += 1
-        upsert_deal_projection(db, contract=contract)
-        db.commit()
-        db.refresh(contract)
-        return contract
-
-    require_editable(db, contract)
+    else:
+        require_editable(db, contract)
     if "contact_id" in changes:
         # KAN-307 (ADR-083 amended): the buyer, as on the offer.
         apply_contact_change(
@@ -400,7 +398,12 @@ def update_contract(
                 db, tenant_id=contract.tenant_id, owner_user_id=changes.pop("owner_user_id")
             ),
         )
-    apply_vehicle_and_pricing_changes(db, deal=contract, changes=changes, actor_id=actor_id, host="contract")
+    contract_terms.apply_choices(db, contract=contract, changes=changes)
+    if touches_no_price:
+        contract.updated_by = actor_id
+        contract.version += 1
+    else:
+        apply_vehicle_and_pricing_changes(db, deal=contract, changes=changes, actor_id=actor_id, host="contract")
     upsert_deal_projection(db, contract=contract)
     db.commit()
     db.refresh(contract)
@@ -412,8 +415,7 @@ def _gives_a_buyer_only(contract: SalesContract, changes: dict) -> bool:
     buyer for a contract that has none, and nothing else in the request."""
 
     return (
-        is_priced_without_inputs(contract)
-        and contract.contact_id is None
+        contract.contact_id is None
         and changes.keys() == {"contact_id"}
         and changes["contact_id"] is not None
     )
@@ -511,7 +513,8 @@ def confirm_contract(
     require_brand_and_model_for_stock(db, contract)  # KAN-955
     # KAN-1376 (HO-02, H-1): the deposit's limit and its due day, again, before anything is reserved.
     require_valid_deposit(contract)
-    require_printable(db, contract)  # KAN-955: 422 for a document that cannot be printed
+    # KAN-955, KAN-1329: a document or a legal text that cannot print refuses before any call below.
+    require_printable(db, contract)
 
     # Plain values for the compensating actions: after db.rollback() the
     # contract's attributes are expired, and reloading them could itself fail
@@ -586,12 +589,9 @@ def confirm_contract(
         reservation_id = uuid.UUID(result["reservationId"])
 
     try:
-        contract.status = ContractStatus.CONFIRMED
-        contract.signed_at = utcnow()
-        contract.reservation_id = reservation_id
-        contract.updated_by = actor_id
-        contract.version += 1
-        db.flush()
+        # KAN-1329: what is signed names the car as it is known now (a VIN that arrived since the
+        # freeze); snapshot keys only, no price.
+        bring_car_facts_up_to_date(db, deal=contract)
         if delivery_date is not None:
             # KAN-1563 (Anto, 24.12.2026, A): «Vertrag bestätigen» may name the agreed delivery day;
             # it fills the handover row beside the contract (ADR-408 (1)) in the signing's own
@@ -606,10 +606,17 @@ def confirm_contract(
                 actor_id=actor_id,
             )
         # KAN-955: the signed contract's document says what was signed. After the handover, so it
-        # is judged, and printed, with the day agreed at the signing.
-        write_document_at_signing(db, contract=contract, actor_id=actor_id)
+        # is judged, and printed, with the day agreed at the signing; before the status, because
+        # its legal texts are rendered while it is pending (KAN-1329: the words that are signed).
+        terms = write_document_at_signing(db, contract=contract, actor_id=actor_id)
+        contract.status = ContractStatus.CONFIRMED
+        contract.signed_at = utcnow()
+        contract.reservation_id = reservation_id
+        contract.updated_by = actor_id
+        contract.version += 1
+        db.flush()
         # FR-S-13 (KAN-928 PR-3): signing freezes the contract and writes its final version.
-        record_contract_version(db, contract=contract, actor_id=actor_id, kind=VersionKind.CONFIRMED)
+        record_contract_version(db, contract=contract, actor_id=actor_id, kind=VersionKind.CONFIRMED, terms=terms)
 
         publish(
             db,
@@ -619,7 +626,7 @@ def confirm_contract(
                 producer=_EVENT_PRODUCER,
                 aggregate_type="sales_contract",
                 aggregate_id=contract.id,
-                payload=confirmed_event_payload(contract),
+                payload=confirmed_payload(contract),
             ),
         )
         upsert_deal_projection(db, contract=contract)
@@ -696,6 +703,9 @@ def request_invoice(
     triggers for one sale, and the car never gets a second plate from a
     repeat. The route holds the contract's row lock (`for_update`), so two
     concurrent requests run one after the other and the second sees both.
+
+    KAN-1067 (Anto, 2026-12-15, option 1; ADR-434): the margin follows
+    the car's cost until here and is fixed here (`deal_margin.fix_margin`).
     """
 
     if contract.status != ContractStatus.CONFIRMED:
@@ -750,6 +760,8 @@ def request_invoice(
         },
     )
     contract.invoice_requested_at = utcnow()
+    # KAN-1067: the margin is fixed here, on the cost as Stock has it now.
+    fix_margin(db, contract=contract, at=contract.invoice_requested_at, actor_id=actor_id)
     # KAN-1176: who asked, by the name as it stood — shown in the contract's header.
     contract.invoice_requested_by = actor_id
     contract.invoice_requested_by_label = actor_label(db, actor_id)
@@ -860,6 +872,9 @@ def cancel_contract(
             contract_id=contract.id,
             actor_id=actor_id,
         )
+    if contract.offer_id is not None and contract.signed_at is not None:
+        # KAN-1067: the offer is work again and missed the costs of its signed time.
+        refresh_freed_offer(db, tenant_id=contract.tenant_id, offer_id=contract.offer_id)
     db.refresh(contract)
     return contract
 

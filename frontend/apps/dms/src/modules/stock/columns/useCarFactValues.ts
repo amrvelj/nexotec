@@ -5,24 +5,30 @@ import type { FilterEditorValue } from '@nexotec/ui-kit'
 import type { ReferenceValueRead } from '../../../api/types'
 import { LABEL_FIELD, fetchAllReferenceValues, resolveLanguage } from '../../../hooks/useReferenceValueOptions'
 
-/** KAN-1321: the reference lists behind «Treibstoff» and «Getriebe», by the Stock grid's field. */
-export const CAR_FACT_LISTS = { fuelType: 'fuel_type', transmission: 'transmission' } as const
+/** KAN-1321, KAN-1310: the reference lists behind «Treibstoff», «Getriebe» and «Karosserie», by the
+ * Stock grid's field. */
+export const CAR_FACT_LISTS = { fuelType: 'fuel_type', transmission: 'transmission', bodyStyle: 'body_style' } as const
 type CarFactField = keyof typeof CAR_FACT_LISTS
-const FIELDS: readonly CarFactField[] = ['fuelType', 'transmission']
+const FIELDS: readonly CarFactField[] = ['fuelType', 'transmission', 'bodyStyle']
+
+export function isCarFactField(id: string): id is CarFactField {
+  return id in CAR_FACT_LISTS
+}
 
 /** Shown while a list's labels are on their way — never the raw code (as `useReferenceLabelLookup`). */
 const PENDING = '…'
 
 export interface CarFactValues {
-  /** What each of the two columns offers to tick in its filter: the list's active values in the UI
+  /** What each of the three columns offers to tick in its filter: the list's active values in the UI
    * language, in the list's own order — the codes the server compares (ADR-044). */
   values: Record<CarFactField, FilterEditorValue[]>
   /** A stored code's label in the UI language; `⚠ <code>` for one its list lacks or does not name in
-   * that language (loud, never the raw code silently), «…» while the list loads. */
+   * that language (loud, never the raw code silently), «…» while the list loads. A body its loaded
+   * list lacks is the own text of a car without a configuration, shown as written (KAN-1310). */
   label: (field: CarFactField, code: string) => string
 }
 
-/** The two lists, read whole (retired values too, so an old code keeps its label) under the keys
+/** The three lists, read whole (retired values too, so an old code keeps its label) under the keys
  * `useReferenceLabelLookup` uses, so the screen shares one cached read. Stable between renders
  * until a list or the language changes, so the grid's columns are not rebuilt on every render. */
 export function useCarFactValues(): CarFactValues {
@@ -38,10 +44,13 @@ export function useCarFactValues(): CarFactValues {
   })
   const fuel = results[0]
   const gearbox = results[1]
+  const body = results[2]
   const fuelRows = fuel?.data
   const gearboxRows = gearbox?.data
+  const bodyRows = body?.data
   const fuelSettled = Boolean(fuel?.isSuccess || fuel?.isError)
   const gearboxSettled = Boolean(gearbox?.isSuccess || gearbox?.isError)
+  const bodySettled = Boolean(body?.isSuccess || body?.isError)
 
   return useMemo(() => {
     const text = (row: ReferenceValueRead) => {
@@ -53,15 +62,16 @@ export function useCarFactValues(): CarFactValues {
         .filter((row) => row.active)
         .sort((a, b) => a.sortOrder - b.sortOrder)
         .map((row) => ({ value: row.valueCode, label: text(row) }))
-    const byField = { fuelType: fuelRows, transmission: gearboxRows }
-    const settled = { fuelType: fuelSettled, transmission: gearboxSettled }
+    const byField = { fuelType: fuelRows, transmission: gearboxRows, bodyStyle: bodyRows }
+    const settled = { fuelType: fuelSettled, transmission: gearboxSettled, bodyStyle: bodySettled }
     return {
-      values: { fuelType: offered(fuelRows), transmission: offered(gearboxRows) },
+      values: { fuelType: offered(fuelRows), transmission: offered(gearboxRows), bodyStyle: offered(bodyRows) },
       label: (name: CarFactField, code: string) => {
         if (!settled[name]) return PENDING
         const row = byField[name]?.find((r) => r.valueCode === code)
-        return row ? text(row) : `⚠ ${code}`
+        if (row) return text(row)
+        return name === 'bodyStyle' && bodyRows ? code : `⚠ ${code}`
       },
     }
-  }, [field, fuelRows, gearboxRows, fuelSettled, gearboxSettled])
+  }, [field, fuelRows, gearboxRows, bodyRows, fuelSettled, gearboxSettled, bodySettled])
 }

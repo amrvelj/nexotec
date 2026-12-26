@@ -28,7 +28,7 @@ class StatusIncidentRead(CamelModel):
 
 
 class StatusItemRead(CamelModel):
-    key: str = Field(description="Stable per Betrieb: `integration.connection.<id>`, `number_range.offer`, …")
+    key: str = Field(description="Stable per Betrieb: `integration.connection.<id>`, `number_range.healthy`, …")
     source: str = Field(description="The source that contributed it: number_ranges, integration, nexotec.")
     state: StatusState
     message_key: str = Field(description="The SPA i18n key that says what is wrong (or that it is fine).")

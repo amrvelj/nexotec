@@ -40,9 +40,9 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
  * and driver, each changeable by contact search (`PATCH`, If-Match; table 3.1:
  * refused once the order is frozen, a «Gesperrt» contact refused with its
  * reason) — the cost ceiling and the payment terms (KAN-1266), the vehicle
- * with its Stammnummer beside the VIN (KAN-950), or «VIN eintragen» while
- * its VIN is missing (KAN-862), or «VIN korrigieren» where it was entered on this order (KAN-935) — and the order's location,
- * date and creation.
+ * named by its plate, with its VIN (KAN-942) and its Stammnummer (KAN-950) on lines of their own, or
+ * «VIN eintragen» while its VIN is missing (KAN-862), or «VIN korrigieren» where it was entered on this
+ * order (KAN-935) — and the order's location, date and creation.
  */
 export function OverviewTab({
   order,
@@ -189,6 +189,14 @@ export function OverviewTab({
               )}
             </Group>
           </Row>
+          {/* KAN-942: the car is named by its plate, so its VIN has a line of its own. */}
+          {order.vehicleVin && (
+            <Row label={t('serviceOrder.vin.field')}>
+              <Text size="sm" ff="monospace" data-testid="overview-vin">
+                {order.vehicleVin}
+              </Text>
+            </Row>
+          )}
           {/* KAN-950 (Anto, 2026-11-13): the vehicle record's Stammnummer; a car before its VIN has no record. */}
           {order.vehicleId && (
             <Row label={t('serviceOrder.overview.stammnummer')}>

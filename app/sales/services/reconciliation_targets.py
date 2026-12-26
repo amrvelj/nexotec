@@ -26,6 +26,9 @@ reconciliation run executes it:
 - `unprojected_contract_check` — a StateCheck whose rows are contracts,
   created more than a grace ago, for which the caller's select over its own
   table finds no row.
+- `offer_trade_in_vehicle_check` / `contract_trade_in_vehicle_check` — a
+  StateCheck whose rows are offers or contracts whose trade-in car Vehicle's
+  list of the cars a dealer group knows misses (KAN-1339).
 
 A contract is Betrieb-owned, and an EXISTS embedded in a live query would
 answer whether another Betrieb holds a contract, out of
@@ -45,8 +48,12 @@ from sqlalchemy.orm import DeclarativeBase, InstrumentedAttribute
 from app.core.base import utcnow
 from app.core.reconciliation import ReferenceCheck, StateCheck
 from app.sales.models.contract import ContractStatus, SalesContract
+from app.sales.models.offer import SalesOffer
 
 _Column = ColumnElement[Any] | InstrumentedAttribute[Any]
+
+# (vehicle record, the row's Betrieb or dealer group) -> the caller does not know it (KAN-1339).
+_Missing = Callable[[Any, Any], ColumnElement[bool]]
 
 
 class CarryState(enum.Enum):
@@ -208,4 +215,34 @@ def unprojected_contract_check(*, label: str, grace: dt.timedelta, projection: _
         source_row_id_column=SalesContract.id,
         where=lambda: (SalesContract.created_at < utcnow() - grace)
         & ~projection(SalesContract.id, SalesContract.tenant_id).correlate(SalesContract).exists(),
+    )
+
+
+def offer_trade_in_vehicle_check(*, label: str, grace: dt.timedelta, missing: _Missing) -> StateCheck:
+    """KAN-1339 (rule 10): an offer with a trade-in car naming a vehicle-mdm record, last changed
+    more than `grace` ago, for which `missing(vehicle_id, tenant_id)`, the caller's condition over
+    its own tables, holds. The finding names the offer."""
+
+    return StateCheck(
+        label=label,
+        source_model=SalesOffer,
+        source_row_id_column=SalesOffer.id,
+        where=lambda: SalesOffer.trade_in_vehicle_id.is_not(None)
+        & (SalesOffer.updated_at < utcnow() - grace)
+        & missing(SalesOffer.trade_in_vehicle_id, SalesOffer.tenant_id),
+    )
+
+
+def contract_trade_in_vehicle_check(*, label: str, grace: dt.timedelta, missing: _Missing) -> StateCheck:
+    """KAN-1339 (rule 10): a contract with a trade-in car naming a vehicle-mdm record, last changed
+    more than `grace` ago, for which `missing(vehicle_id, tenant_id)`, the caller's condition over
+    its own tables, holds. The finding names the contract."""
+
+    return StateCheck(
+        label=label,
+        source_model=SalesContract,
+        source_row_id_column=SalesContract.id,
+        where=lambda: SalesContract.trade_in_vehicle_id.is_not(None)
+        & (SalesContract.updated_at < utcnow() - grace)
+        & missing(SalesContract.trade_in_vehicle_id, SalesContract.tenant_id),
     )

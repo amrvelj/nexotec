@@ -103,6 +103,7 @@ function install(
     entered?: string | null
     perHour?: string | null
     locationEntered?: string | null
+    categories?: unknown[]
     extra?: FakeRoute[]
   } = {},
 ) {
@@ -111,7 +112,7 @@ function install(
     {
       method: 'GET',
       match: new RegExp(`${BASE.source}/labour-rate-categories$`),
-      handler: () => ({ today: '2026-11-25', items: [CATEGORY] }),
+      handler: () => ({ today: '2026-11-25', items: options.categories ?? [CATEGORY] }),
     },
     {
       method: 'GET',
@@ -177,6 +178,42 @@ describe('LabourRatesPage (KAN-806)', () => {
     renderWithProviders(<LabourRatesPage />, { route: '/administration/workshop/labour-rates' })
     expect(await screen.findByText(i18n.t('labourRates.settings.enteredNotSet'))).toBeInTheDocument()
     expect(screen.getByRole('button', { name: i18n.t('labourRates.rates.add') })).toBeDisabled()
+  })
+
+  // KAN-1336: a button that cannot be pressed says why, beside it.
+  it('says beside «Ansatz erfassen» that the net or incl. VAT choice comes first', async () => {
+    install({ entered: null })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/workshop/labour-rates' })
+    const add = await screen.findByRole('button', { name: i18n.t('labourRates.rates.add') })
+    expect(add).toBeDisabled()
+    expect(add).toHaveAccessibleDescription(
+      'Legen Sie zuerst oben fest, ob Stundenansätze netto oder inkl. MWST erfasst werden.',
+    )
+  })
+
+  it.each([
+    ['without a category', []],
+    ['with a deactivated category only', [{ ...CATEGORY, isActive: false }]],
+  ])('says beside «Vereinbarung erfassen» that it needs an active category: %s', async (_name, categories) => {
+    install({ entered: 'net', categories })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/workshop/labour-rates' })
+    const reason = await screen.findByText(
+      'Dafür braucht es zuerst eine aktive Arbeitskategorie: Eine Vereinbarung gilt immer für eine Kategorie.',
+    )
+    expect(reason).toBeVisible()
+    const add = screen.getByRole('button', { name: i18n.t('labourRates.agreements.add') })
+    expect(add).toBeDisabled()
+    expect(add).toHaveAccessibleDescription(reason.textContent ?? '')
+  })
+
+  it('gives no reason while both buttons can be pressed', async () => {
+    install({ entered: 'net' })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/workshop/labour-rates' })
+    await ratesTable()
+    expect(await screen.findByRole('button', { name: i18n.t('labourRates.agreements.add') })).toBeEnabled()
+    expect(screen.getByRole('button', { name: i18n.t('labourRates.rates.add') })).toBeEnabled()
+    expect(screen.queryByText(i18n.t('labourRates.rates.needsEntered'))).not.toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('labourRates.agreements.needsCategory'))).not.toBeInTheDocument()
   })
 
   it('enters a new rate from a date, typed as O16 says', async () => {

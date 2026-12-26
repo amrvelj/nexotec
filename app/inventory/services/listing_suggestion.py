@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from app.core.i18n import SwissLanguage, format_currency_chf, format_date_ch, format_number_ch
 from app.integration.public import AI_PROMPT_VEHICLE_LISTING, GeneratedText, generate
 from app.inventory.models.stock_item import StockItem, StockItemCondition
-from app.platform.public import get_dealership_default_correspondence_language
+from app.platform.public import get_dealership_default_correspondence_language, get_reference_value_label
 from app.vehicle.public import get_vehicle_equipment
 
 _CONDITION: dict[StockItemCondition, dict[SwissLanguage, str]] = {
@@ -41,6 +41,16 @@ def _price(item: StockItem) -> Decimal | None:
     if item.effective_price is not None:
         return item.effective_price
     return item.list_price
+
+
+def _body_style(db: Session, item: StockItem, language: SwissLanguage) -> str | None:
+    """KAN-1310: a configured car's body is a reference code — its label in the
+    prompt's language; the own text of a car without a configuration as typed."""
+
+    if not item.body_style:
+        return None
+    label = get_reference_value_label(db, list_code="body_style", value_code=item.body_style, language=language)
+    return label or item.body_style
 
 
 def _equipment(db: Session, item: StockItem, language: SwissLanguage) -> str | None:
@@ -59,7 +69,7 @@ def listing_variables(db: Session, item: StockItem, language: SwissLanguage) -> 
     return {
         "vehicle.label": item.vehicle_label,
         "vehicle.condition": _CONDITION[item.condition][language],
-        "vehicle.body_style": item.body_style,
+        "vehicle.body_style": _body_style(db, item, language),
         "vehicle.exterior_colour": item.exterior_colour,
         "vehicle.odometer_km": f"{format_number_ch(item.odometer_km)} km" if item.odometer_km is not None else None,
         "vehicle.first_registration": format_date_ch(item.first_registration_date) if item.first_registration_date else None,

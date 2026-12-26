@@ -8,7 +8,9 @@ import { TEXT_LANGUAGES, effective, entryKind, entryTitle, type EntryKind, type 
 const APPLIES_TO_SET: Record<StandardTextAppliesTo, true> = {
   offer: true, contract: true, order_confirmation: true, invoice: true, appointment_reminder: true, vehicle_ready: true, workshop_order: true, customer_note: true,
 }
-const SLOTS_SET: Record<StandardTextSlot, true> = { header: true, intro: true, body: true, footer: true, terms: true, closing: true }
+const SLOTS_SET: Record<StandardTextSlot, true> = {
+  header: true, intro: true, body: true, footer: true, terms: true, closing: true, warranty: true, payment: true, title_retention: true, general_terms: true,
+}
 const KINDS: EntryKind[] = ['template', 'adapted', 'own']
 /** Every use and every position a standard text can have, in the API's order. */
 export const STANDARD_TEXT_APPLIES_TO = Object.keys(APPLIES_TO_SET) as StandardTextAppliesTo[]

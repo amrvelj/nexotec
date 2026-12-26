@@ -102,12 +102,13 @@ class ProviderNotEntitledError(ProviderGatewayError):
     its public OpenAPI document describes every 403 as "request was declined"
     — never "not licensed" — so `gateway.test_connection`'s probes record it
     as "could not be checked" and leave the entitlement as it was. The
-    features' own readings of it read «Abfrage vom Anbieter abgelehnt» where
-    only a 403 leads there (KAN-933, Anto Q2 A): a detail's `not_in_contract`
-    with this error's name as its note, the residual table, the caption
-    refresh. The valuation's `not_entitled` and identification's notes are
-    also given without a call (a licence row not granted), so their wording
-    stays until Anto rules on telling the two apart (KAN-933).
+    features read it as «Abfrage vom Anbieter abgelehnt» (KAN-933, Anto Q2 A).
+    Where only a 403 leads to a reason, that reason says it: a detail's
+    `not_in_contract` with this error's name as its note, the residual table,
+    the caption refresh. Where the reason is also given without a call (a
+    licence row not granted), the 403 has one of its own: the valuation
+    quote's `provider_refused` beside `not_entitled`, identification's
+    `*_refused` notes beside `*_not_entitled`.
     `operation` is the provider's own name
     for what was asked; `provider_error` the provider's identifier for the
     refusal (json:api `title`), never its free text.

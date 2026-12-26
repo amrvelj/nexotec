@@ -324,10 +324,13 @@ def create_valuation(
             aggregate_id=valuation.id,
             # KAN-270: `configurationId`, only when the valuation has one (as
             # Stock's `inventory.stock_item.added` carries it) — vehicle keeps
-            # a configuration a host took for good. Additive.
+            # a configuration a host took for good. Additive. KAN-1339: `vehicleId`,
+            # only when the valuation names a vehicle-mdm record: the car is then
+            # one the Betrieb's group has dealt with, for the list «Fahrzeuge».
             payload={
                 "valuationNumber": valuation.valuation_number,
                 **({"configurationId": str(valuation.configuration_id)} if valuation.configuration_id is not None else {}),
+                **({"vehicleId": str(valuation.vehicle_id)} if valuation.vehicle_id is not None else {}),
             },
         ),
     )

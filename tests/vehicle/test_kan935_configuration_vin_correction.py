@@ -51,7 +51,8 @@ def _entered(db_session):
     dealership = _dealership(db_session)
     config = _record_configuration(db_session, dealership.id)
     assigned = public.assign_vin_to_record_configuration(
-        db_session, tenant_id=dealership.id, configuration_id=config.id, vin=unique_vin(), actor_id=None
+        db_session, tenant_id=dealership.id, group_id=dealership.dealer_group_id, configuration_id=config.id,
+        vin=unique_vin(), actor_id=None,
     )
     return dealership.id, config.id, assigned
 

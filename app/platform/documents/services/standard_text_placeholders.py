@@ -103,10 +103,12 @@ _WORKSHOP = frozenset(
 _NOTE = frozenset({_P.DEALERSHIP_NAME, _P.USER_FULL_NAME, _P.DOCUMENT_DATE})
 
 _DOC_SLOTS = (_S.HEADER, _S.INTRO, _S.TERMS, _S.CLOSING, _S.FOOTER)
+# KAN-1329: the Kaufvertrag's legal texts are places of the contract alone.
+_CONTRACT_SLOTS = (*_DOC_SLOTS, _S.WARRANTY, _S.PAYMENT, _S.TITLE_RETENTION, _S.GENERAL_TERMS)
 
 TARGETS: tuple[TextTarget, ...] = (
     TextTarget(_C.DOCUMENT, _A.OFFER, _DOC_SLOTS, _SALES_DOCUMENT),
-    TextTarget(_C.DOCUMENT, _A.CONTRACT, _DOC_SLOTS, _SALES_DOCUMENT),
+    TextTarget(_C.DOCUMENT, _A.CONTRACT, _CONTRACT_SLOTS, _SALES_DOCUMENT),
     TextTarget(_C.DOCUMENT, _A.INVOICE, _DOC_SLOTS, _INVOICE),
     TextTarget(_C.EMAIL, _A.OFFER, (_S.BODY,), _DOCUMENT_MESSAGE),
     # KAN-217: the send dialog's channels for Sales' three registered types

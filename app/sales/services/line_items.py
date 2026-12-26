@@ -36,7 +36,7 @@ from app.sales.services.priced_deal import (
     project,
     vehicle_condition,
 )
-from app.sales.services.pricing import apply_build_up, resolve_discount
+from app.sales.services.pricing import apply_build_up, require_discount_within, resolve_discount
 
 
 def list_line_items(db: Session, *, deal: PricedDeal) -> list[SalesLineItem]:
@@ -71,6 +71,10 @@ def _apply_discount(
             "supply discountSuppressedReason to override.",
             details={"reason": "discount_suppressed_on_used_vehicle", "lineItemId": str(row.id), "code": row.code},
         )
+    # KAN-1328: every save sends every accessory again; a line's discount as it stands is no
+    # new discount, so one from before the bound (or before a cheaper price) stays capped.
+    if (discount_type, discount_value) != (row.discount_type, row.discount_value):
+        require_discount_within(discount_type, discount_value, row.unit_price * row.quantity, code=row.code)
     row.discount_type = discount_type if wants_discount else None
     row.discount_value = discount_value if wants_discount else None
     row.discount_suppressed_reason = discount_suppressed_reason if wants_discount else None

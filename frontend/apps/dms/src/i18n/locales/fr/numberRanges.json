@@ -14,8 +14,10 @@
   },
   "status": {
     "open": "Ouverte",
-    "frozen": "Gelée"
+    "frozen": "Gelée",
+    "notInUse": "Pas encore utilisée"
   },
+  "notInUseHint": "Nexotec n'attribue pas encore de numéros de cette plage. Le modèle s'applique dès le premier document de ce type.",
   "frozenSince": "Gelée depuis le {{date}}",
   "yearlyResetShort": "Recommence chaque année",
   "edit": "Modifier",
@@ -37,9 +39,9 @@
     "invoice": "Facture",
     "credit_note": "Note de crédit",
     "dunning": "Rappel",
-    "service_order": "Ordre de service",
+    "service_order": "Ordre d'atelier",
     "parts_order": "Commande de pièces",
-    "workshop_job": "Ordre d'atelier",
+    "workshop_job": "Groupe d'un ordre d'atelier",
     "stock_number": "Numéro de stock",
     "parts_write_off": "Amortissement de pièces"
   },

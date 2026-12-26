@@ -349,7 +349,7 @@ def get_stock_item_margin(
     db: Session = Depends(get_db),
 ):
     """KAN-1265 PR 4: the price card's margin while the user types a sale price — computed where
-    the stock read's is (ADR-291 (4), `services/margin.py`), so the screen never works it out.
+    the stock read's is (KAN-1327, `services/margin.py`), so the screen never works it out.
     Reads nothing it writes; the same gates and the same withheld figures as the stock read."""
 
     item = stock_item_service.get_stock_item_or_404(db, principal.tenant_id, stock_item_id)

@@ -110,8 +110,10 @@ describe('the global shortcuts through the shell (KAN-946)', () => {
       expect(sheet).toHaveTextContent(i18n.t(`shell.shortcuts.${key}`))
     }
     expect(sheet).toHaveTextContent('Leertaste')
-    // KAN-1101: the Esc chain in its order — search, then the grid's selection, then the dialog.
-    expect(sheet).toHaveTextContent('Zuerst die Suche leeren, dann die Auswahl im Raster aufheben, dann den Dialog schliessen')
+    // KAN-1101: the Esc chain in its order — an open popup, then the search, the grid's selection, the dialog.
+    expect(sheet).toHaveTextContent(
+      'Zuerst ein offenes Menü oder eine Auswahlliste schliessen (auch «Filter» und «Ansicht»), dann die Suche leeren, dann die Auswahl im Raster aufheben, dann den Dialog schliessen',
+    )
     // KAN-1130: every form dialog answers ⌘↵ now (FormDialog and `submitShortcut`), so the sheet says so.
     expect(sheet).toHaveTextContent('Formular im Dialog absenden')
   })

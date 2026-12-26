@@ -82,6 +82,8 @@ def test_a_used_car_in_stock_shows_what_it_has_and_what_it_lacks(db_session):
         db_session, uuid.uuid4(), condition=StockItemCondition.USED,
         update=StockItemUpdate(effective_price=Decimal("19900.00"), exterior_colour="Blau metallic", odometer_km=42000),
     )
+    item.body_style = None  # its configuration names one (KAN-1310); a provider's with an unmapped code does not
+    db_session.commit()
 
     assert _pairs(listing_checks(db_session, item)) == [
         ("Bilder", False),
@@ -98,7 +100,7 @@ def test_a_ready_used_car_meets_every_check(db_session):
     item = _car_in_stock(
         db_session, uuid.uuid4(), condition=StockItemCondition.USED,
         update=StockItemUpdate(
-            effective_price=Decimal("19900.00"), exterior_colour="Blau", body_style="Kombi", odometer_km=42000,
+            effective_price=Decimal("19900.00"), exterior_colour="Blau", odometer_km=42000,
             first_registration_date=dt.date(2021, 3, 1),
         ),
     )
@@ -116,7 +118,7 @@ def test_a_ready_used_car_meets_every_check(db_session):
 def test_a_new_car_needs_no_first_registration_but_its_energy_label_under_2000_km(db_session):
     item = _car_in_stock(
         db_session, uuid.uuid4(), condition=StockItemCondition.NEW,
-        update=StockItemUpdate(effective_price=Decimal("39900.00"), exterior_colour="Weiss", body_style="SUV", odometer_km=12),
+        update=StockItemUpdate(effective_price=Decimal("39900.00"), exterior_colour="Weiss", odometer_km=12),
     )
 
     checks = _pairs(listing_checks(db_session, item))

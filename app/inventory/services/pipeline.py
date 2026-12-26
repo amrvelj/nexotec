@@ -40,7 +40,8 @@ trade-in's is not — the dealership is buying it, nobody has ordered it.
 
 Either car with a `configurationId` enters stock under that configuration's
 name as it stands then (ADR-117 (2), KAN-955), not under the event's
-`vehicleLabel`; without one, the event's label is its name.
+`vehicleLabel`, and with its colour and body (KAN-1310); without one, the
+event's label is its name.
 
 `vehicleSource == "manual"` and a non-empty `tradeIn` are independent —
 a contract can carry either, both, or neither (a manual configuration
@@ -62,13 +63,14 @@ from app.core.outbox import OutboxEvent, publish
 from app.core.validators import NormalisedVin, NormalisedVinOrChassisNumber, is_chassis_number
 from app.inventory.models.stock_item import LifecycleStatus, StockItem, StockItemCondition
 from app.inventory.schemas.stock_item import StockItemCreate
+from app.inventory.services.configuration_facts import ConfigurationFacts
 from app.inventory.services.configuration_holding import (
     configuration_holder,
     discard_copies,
     publish_reassigned,
     settle_ordered_configuration,
 )
-from app.inventory.services.configuration_label import take_configuration_label
+from app.inventory.services.configuration_label import take_configuration
 from app.inventory.services.reservation import contract_is_cancelled, lock_contract, reserve_and_flush
 from app.inventory.services.sales_contract import reopen_count_of
 from app.inventory.services.stock_item import (
@@ -117,15 +119,6 @@ def _normalised_vin(value: str, *, chassis_number_allowed: bool = False) -> str:
         ) from None
 
 
-def _configuration_label(db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.UUID, otherwise: str) -> str:
-    """What the configuration calls the car now (ADR-117 (2)): the contract's name for it is a copy
-    the seller last took, and signing does not renew it (KAN-955). `otherwise`, that copy, stands
-    for a configuration that names nothing in this Betrieb."""
-
-    found = get_configuration_labels(db, {configuration_id: tenant_id}).get(configuration_id)
-    return found.label if found is not None else otherwise
-
-
 def _create_pipeline_item_idempotent(
     db: Session,
     *,
@@ -152,6 +145,12 @@ def _create_pipeline_item_idempotent(
         return existing, False
 
     held = uuid.UUID(configuration_id) if configuration_id else None
+    # Read from its owner, never taken from Sales: the name the configuration gives the car now
+    # (ADR-117 (2); the contract's is a copy the seller last took, and signing does not renew it,
+    # KAN-955), its colour and its body (KAN-1310). `vehicle_label` stands for a configuration that
+    # names nothing in this Betrieb.
+    configured = get_configuration_labels(db, {held: tenant_id}).get(held) if held is not None else None
+    name = configured.label if configured is not None else vehicle_label
     try:
         # No commit here — this must land in the SAME transaction as the
         # outbox consumer harness's ProcessedEvent row (app.core.consumer's
@@ -165,11 +164,8 @@ def _create_pipeline_item_idempotent(
             pipeline_ref=pipeline_ref,
             origin=origin,
             # A configured car takes this as its `vehicle_label` too.
-            configuration_label=(
-                _configuration_label(db, tenant_id=tenant_id, configuration_id=held, otherwise=vehicle_label)
-                if held is not None
-                else None
-            ),
+            configuration_label=name if held is not None else None,
+            configuration_facts=ConfigurationFacts.of_label(configured) if configured is not None else ConfigurationFacts(),
         )
         return item, True
     except IntegrityError as exc:
@@ -255,11 +251,7 @@ def _handle_sales_contract_confirmed(
                 db, tenant_id=tenant_id, contract_id=uuid.UUID(contract_id), reopen_count=reopen_count
             ):
                 # KAN-955: the offer may have gone on to another model under this configuration since.
-                # Before the reservation, which restates the website listing.
-                name = _configuration_label(
-                    db, tenant_id=tenant_id, configuration_id=uuid.UUID(configuration_id), otherwise=reused.vehicle_label
-                )
-                take_configuration_label(db, item=reused, label=name)
+                take_configuration(db, item=reused)
                 reserve_and_flush(db, item=reused, contract_id=uuid.UUID(contract_id))
                 publish_reassigned(db, item=reused, contract_id=uuid.UUID(contract_id))
         else:

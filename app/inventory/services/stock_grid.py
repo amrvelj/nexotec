@@ -268,6 +268,10 @@ def _unbound_fact_filter(operator: str, value: Any) -> ColumnElement[bool]:
 # KAN-1321: the three facts Vehicle holds (`services/stock_car_facts.py`), each bound per request.
 CAR_FACT_FIELDS: tuple[str, ...] = ("fuelType", "transmission", "powerPs")
 _CODE_OPERATORS = ("equals", "notEquals", "isEmpty")
+_BODY_REASON = (
+    "KAN-1310: a configured car's body is its configuration's canonical reference code (ADR-044) — the "
+    "screen ticks the list's values, so «enthält» would match a code nobody sees"
+)
 _CODE_REASON = (
     "KAN-1321: a canonical reference code (ADR-044) — the screen ticks the list's values, so «enthält» "
     "would match a code nobody sees; «Nur leere» finds the cars Vehicle knows none for"
@@ -345,7 +349,7 @@ STOCK_ITEM_COLUMNS: Registry = (
         sort_column=StockItem.grid_plate, filter_builder=_unbound_plate_filter,  # type: ignore[attr-defined]
     ),
     # KAN-1322 (Anto, 22.12.2026, KAN-1205): «Marge», the first of the columns the list shows by
-    # itself as the width allows — the read's `margin` (services/margin.py, ADR-291), a private
+    # itself as the width allows — the read's `margin` (services/margin.py, KAN-1327), a private
     # figure of Bestand and Verkauf: withheld «ohne Preise», it neither sorts nor filters
     # (ADR-370). It needs the Betrieb's VAT rate, so it is bound per request (`stock_item_columns`);
     # this entry is the schema's.
@@ -403,7 +407,10 @@ STOCK_ITEM_COLUMNS: Registry = (
     ColumnSpec("configurationLabel", StockItem.configuration_label, "text", _L + "configuration"),
     # KAN-461: the persisted fields the grid did not offer yet.
     ColumnSpec("exteriorColour", StockItem.exterior_colour, "text", _L + "exteriorColour", default_visible=True),
-    ColumnSpec("bodyStyle", StockItem.body_style, "text", _L + "bodyStyle"),
+    ColumnSpec(
+        "bodyStyle", StockItem.body_style, "text", _L + "bodyStyle",
+        operators=_CODE_OPERATORS, operators_reason=_BODY_REASON,
+    ),
     ColumnSpec(
         "firstRegistrationDate",
         StockItem.first_registration_date,
@@ -465,6 +472,7 @@ STOCK_ITEM_EXCLUDED_COLUMNS: dict[str, str] = {
     "supplier_label_refreshed_at": "label-refresh bookkeeping (the three-column pattern)",
     "valuation_ref_id": "the valuation's id; its amount, source and date are columns",
     "left_stock_at": "always empty in this list: a car that left stock is not in it (FR-I-12)",
+    "ageing_checked_days": "the nightly ageing check's bookkeeping (KAN-926); the car shows `daysInStock`",
     "not_for_listing_at": "«Nicht inserieren» (KAN-1265 PR 6): the car page's line and badge say it; no list column asked",
     "not_for_listing_by": "the user id of «Nicht inserieren»; the car page names them by `notForListingByLabel`",
     "not_for_listing_by_label": "who chose «Nicht inserieren», on the car page's line only (KAN-1265 PR 6)",

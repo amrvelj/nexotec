@@ -15,6 +15,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import UnprocessableEntityError
+from app.core.outbox import publish
 from app.core.uuid7 import uuid7
 from app.inventory.models.stock_item import StockItem
 from app.inventory.models.stock_item_ledger import (
@@ -23,6 +24,9 @@ from app.inventory.models.stock_item_ledger import (
     LedgerCategory,
     StockItemLedger,
 )
+from app.inventory.services.stock_item_events import stock_item_event
+
+COST_CHANGED_EVENT = "inventory.stock_item.cost_changed"
 
 # KAN-146: the source_refs the purchase booking and its storno write. A hand
 # booking may not use them (record_cost refuses), so the reversal's key —
@@ -56,6 +60,13 @@ def record_cost(
     """Idempotent by (tenant_id, source_ref) — a duplicate submit (the same
     client-generated key resent) returns the EXISTING row, never a 422 and
     never a second entry.
+
+    A `landed_cost` is part of what the car cost (`services/margin.py`), so its
+    booking states `inventory.stock_item.cost_changed` in the same transaction
+    (KAN-1067, ADR-434): the car and no amount, a private figure (ADR-029);
+    a consumer re-reads the cost. Stated for a car not bought yet too — the
+    purchase may be booked beside it, and a reader of the cost sees none. The
+    purchase and its storno state their own facts.
     """
 
     # Before the replay lookup: a hand booking naming a purchase or storno key
@@ -88,6 +99,8 @@ def record_cost(
         actor_id=actor_id,
         is_auto=is_auto,
     )
+    if category == LedgerCategory.LANDED_COST:
+        publish(db, stock_item_event(item, COST_CHANGED_EVENT, {}))
     db.commit()
     db.refresh(entry)
     return entry
@@ -153,7 +166,7 @@ def post_purchase_entries(
     (Zoll, Transport, …) are posted with it as one `landed_cost` line, tagged
     automatic like the Einstandspreis, so its storno reverses it too. Every
     other `landed_cost` line stays hand-bookable (FR-I-15a). Together they
-    are the margin's cost basis (`landed_cost_total`); there is no
+    are the margin's cost basis (`services/margin.py`); there is no
     landed-cost figure on the stock item any more."""
 
     if item.purchase_price is None:
@@ -186,33 +199,29 @@ def post_purchase_entries(
     return entries
 
 
-def landed_cost_total(db: Session, *, item: StockItem) -> Decimal:
-    """KAN-920 (ADR-254): what the car cost to acquire beyond its
-    Einstandspreis — the sum of its Wagenbuch `landed_cost` lines, counter-
-    entries included (a storno nets the purchase's own out). CHF 0 when
-    there is none."""
-
-    return landed_cost_totals(db, tenant_id=item.tenant_id, stock_item_ids=[item.id])[item.id]
-
-
 def landed_cost_totals(
-    db: Session, *, tenant_id: uuid.UUID, stock_item_ids: list[uuid.UUID]
+    db: Session,
+    *,
+    tenant_id: uuid.UUID,
+    stock_item_ids: list[uuid.UUID],
+    booked_until: dt.datetime | None = None,
 ) -> dict[uuid.UUID, Decimal]:
-    """`landed_cost_total` for a page of cars in one query (KAN-1265 PR 4: the stock read's cost
-    basis), by stock item id; every id asked is in the answer, CHF 0 when it has no line."""
+    """KAN-920 (ADR-254): what each car cost to acquire beyond its Einstandspreis — the sum of its
+    Wagenbuch `landed_cost` lines, counter-entries included (a storno nets the purchase's own out).
+    One query for a page of cars, by stock item id; every id asked is in the answer, CHF 0 when it
+    has no line. With `booked_until`, only the lines written up to that moment."""
 
     totals: dict[uuid.UUID, Decimal] = dict.fromkeys(stock_item_ids, Decimal(0))
     if not stock_item_ids:
         return totals
-    rows = db.execute(
-        select(StockItemLedger.stock_item_id, func.sum(StockItemLedger.amount))
-        .where(
-            StockItemLedger.tenant_id == tenant_id,
-            StockItemLedger.stock_item_id.in_(stock_item_ids),
-            StockItemLedger.category == LedgerCategory.LANDED_COST,
-        )
-        .group_by(StockItemLedger.stock_item_id)
-    ).all()
+    lines = select(StockItemLedger.stock_item_id, func.sum(StockItemLedger.amount)).where(
+        StockItemLedger.tenant_id == tenant_id,
+        StockItemLedger.stock_item_id.in_(stock_item_ids),
+        StockItemLedger.category == LedgerCategory.LANDED_COST,
+    )
+    if booked_until is not None:
+        lines = lines.where(StockItemLedger.created_at <= booked_until)
+    rows = db.execute(lines.group_by(StockItemLedger.stock_item_id)).all()
     for stock_item_id, total in rows:
         totals[stock_item_id] = Decimal(total or 0)
     return totals

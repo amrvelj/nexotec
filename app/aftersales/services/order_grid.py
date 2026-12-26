@@ -36,6 +36,8 @@ _L = "serviceOrders.columns."
 SERVICE_ORDER_COLUMNS: Registry = (
     ColumnSpec("orderNumber", ServiceOrder.order_number, "text", _L + "orderNumber", default_visible=True),
     ColumnSpec("vehicleLabel", ServiceOrder.vehicle_label, "text", _L + "vehicle", default_visible=True),
+    # KAN-942: the car is named by its plate; its VIN is a column of its own, one click away.
+    ColumnSpec("vehicleVin", ServiceOrder.vehicle_vin, "text", _L + "vehicleVin"),
     # The composite «Fahrzeug · Auftraggeber» cell shows the ordering party; its own column is one click away.
     ColumnSpec("contactLabel", ServiceOrder.contact_label, "text", _L + "contact"),
     ColumnSpec(

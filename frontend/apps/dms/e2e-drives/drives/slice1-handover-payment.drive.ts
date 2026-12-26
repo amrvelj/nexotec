@@ -198,8 +198,9 @@ test('Übergabe mit Zahlung: eine Kundin mit Kreditsperre holt ihr Fahrzeug ab',
     await dialog.getByRole('button', { name: 'Übergabe bestätigen' }).click()
     await expect(dialog).toBeHidden()
     await expect(badges.getByText('Übergeben', { exact: true })).toBeVisible()
-    // KAN-1266: nothing is left to do, so the header has no button.
+    // KAN-1333, KAN-1266: the road has ended, so the header has no button, not even a greyed one.
     await expect(orderHeader(main).dueStep).toHaveCount(0)
+    await expect(orderHeader(main).button('Fahrzeug übergeben')).toHaveCount(0)
     await openSection(main, 'Annahme')
     // Check 52: the amount, how, who took it and when.
     const payment = main.getByTestId('departure-payment')

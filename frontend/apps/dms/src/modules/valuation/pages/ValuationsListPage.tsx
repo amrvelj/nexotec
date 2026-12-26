@@ -47,6 +47,8 @@ import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { formatCurrencyChf, formatDate, formatDateOnly, formatDateTime, formatKilometres } from '../../../utils/format'
 import { applyValuationFilters, buildValuationFilterFields, translatedValuationStatusLabel } from '../valuationOptions'
 import type { GridSchemaRead, ValuationPage, ValuationRead } from '../../../api/types'
+import { useReadsWithPrices } from '../../../auth/useReadsWithPrices'
+import { defaultVisibilityOf } from '../../../shared/gridDefaults'
 import { shownColumns, sortableFieldsOf } from '../../../shared/gridSchema'
 import { formatPlate } from '../../../shared/plate'
 import { apiRefusalText } from '../../../utils/apiRefusal'
@@ -183,6 +185,7 @@ export function ValuationsListPage() {
   })
 
   // KAN-872: a figure withheld from the user has no column.
+  const valuesShown = useReadsWithPrices('valuations')
   const columns: GridColumnDef<ValuationRead>[] = useMemo(
     () => shownColumns<GridColumnDef<ValuationRead>>([
       {
@@ -307,12 +310,13 @@ export function ValuationsListPage() {
         cell: ({ row }) => formatDateTime(row.original.updatedAt, locale),
         meta: { align: 'right' },
       },
-    ], gridSchema),
-    [t, locale, gridSchema]
+    ], gridSchema, valuesShown ? [] : ['finalOffer']),
+    [t, locale, gridSchema, valuesShown]
   )
 
-  // Default visibility is the served registry's — a column it does not show by default is one click away.
-  const defaultVisible = useMemo(() => new Map((gridSchema?.fields ?? []).map((f) => [f.field, f.defaultVisible])), [gridSchema])
+  // Default visibility is the registry's (its bundled copy until the served one answers, KAN-946) —
+  // a column it does not show by default is one click away.
+  const defaultVisible = useMemo(() => defaultVisibilityOf(gridSchema, '/v1/valuations'), [gridSchema])
   const columnRegistry: ColumnRegistryEntry[] = useMemo(
     () =>
       columns.map((c) => ({

@@ -162,10 +162,11 @@ describe('«Abschluss» (KAN-1266): D11 «Rechnungsbereit» (KAN-816)', () => {
     await waitFor(() => expect(backend.callsTo(BILLING_PATH, 'GET').length).toBeGreaterThan(reads))
   })
 
-  // A car before its VIN is named «plate · brand model type» (Anto, 2.12.2026: the plate first), any other by its VIN.
+  // Every car is named by its plate first (Anto, 2.12.2026; KAN-942), a name stored before that included.
   it.each([
     ['before its VIN', { vinMissing: true, vehicleId: null, vehicleLabel: 'VD 700202 · Seat Leon ST 1.5 TSI FR', vehiclePlate: 'VD 700202' }, 'VD 700202 · Seat Leon ST 1.5 TSI FR'],
-    ['with its VIN', { vehiclePlate: 'ZH 123456' }, 'Mercedes-Benz GLC · W1KBMRB80MN6DTN3X · ZH 123456'],
+    ['with its VIN', { vehiclePlate: 'ZH 123456', vehicleLabel: 'ZH 123456 · Mercedes-Benz GLC' }, 'ZH 123456 · Mercedes-Benz GLC'],
+    ['whose stored name has no plate yet', { vehiclePlate: 'ZH 123456' }, 'ZH 123456 · Mercedes-Benz GLC · W1KBMRB80MN6DTN3X'],
   ])('names a car %s with its plate once', async (_which, overrides, car) => {
     renderPage(billing(), [], doneOrder(overrides))
     expect(await screen.findByRole('heading', { name: `Abschluss: ${car}` })).toBeInTheDocument()
@@ -529,13 +530,14 @@ describe('«Abschluss» (KAN-1266): D11 «Rechnungsbereit» (KAN-816)', () => {
     expect(screen.queryByRole('button', { name: t('serviceOrderClosing.changeInOrder') })).not.toBeInTheDocument()
   })
 
-  it('a refused «Rechnungsbereit» is said above the bar, and what holds it is read again', async () => {
+  /** «Rechnungsbereit» confirmed and refused for its stops; `stops`: what the review answers from then on. */
+  const refusedFor = async (stops: BillingRead['stops']) => {
     let current = billing({ times: chosenTimes() })
-    renderPage(() => current, [
+    const backend = renderPage(() => current, [
       {
         method: 'POST', match: /\/ready-for-billing$/,
         handler: () => {
-          current = billing({ times: chosenTimes(), stops: [{ reason: 'service_order_billing_clock_running', message: 'x', jobIds: [], positionIds: [] }] })
+          current = billing({ times: chosenTimes(), stops })
           return status(409, { error: { code: 'conflict', message: 'x', details: { reason: 'service_order_not_ready_for_billing', stops: [] } } })
         },
       },
@@ -543,9 +545,30 @@ describe('«Abschluss» (KAN-1266): D11 «Rechnungsbereit» (KAN-816)', () => {
     const user = userEvent.setup()
     await user.click(await readyButton())
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: t('serviceOrderBilling.confirm.submit') }))
-    // Pinned as written: it names this page, not the former tab.
-    expect(await screen.findByText('Der Auftrag ist noch nicht rechnungsbereit. Was fehlt, steht auf der Seite «Abschluss».')).toBeInTheDocument()
+    await waitFor(() => expect(backend.callsTo(/\/ready-for-billing$/, 'POST')).toHaveLength(1))
+  }
+  // Pinned as written: it names this page, not the former tab.
+  const NOT_READY = 'Der Auftrag ist noch nicht rechnungsbereit. Was fehlt, steht auf der Seite «Abschluss».'
+
+  it('KAN-1333: refused for a stop that came up since: it stands in the one red box, which takes the focus, and in the bar', async () => {
+    await refusedFor([{ reason: 'service_order_billing_clock_running', message: 'x', jobIds: [], positionIds: [] }])
+    const stops = await screen.findByTestId('billing-stops')
+    expect(within(stops).getByText(t('serviceOrderBilling.reasons.service_order_billing_clock_running'))).toBeInTheDocument()
+    await waitFor(() => expect(stops).toHaveFocus())
     expect(await (await bar()).findByText('Noch offen: laufende Stempeluhr.')).toBeInTheDocument()
+    expect(screen.queryByText(NOT_READY)).not.toBeInTheDocument()
+  })
+
+  it('KAN-1333: refused for a stop one of the page\'s cards settles: that card takes the focus, no red box says so again', async () => {
+    await refusedFor([{ reason: 'service_order_billing_check_open', message: 'x', jobIds: [], positionIds: ['pos-1'] }])
+    await waitFor(async () => expect(await card('serviceOrder.qualityCheck.title')).toHaveFocus())
+    expect(screen.queryByTestId('billing-stops')).not.toBeInTheDocument()
+    expect(screen.queryByText(NOT_READY)).not.toBeInTheDocument()
+  })
+
+  it('KAN-1333: refused, but the stops are gone on the fresh read: the refusal is said, never silence', async () => {
+    await refusedFor([])
+    expect(await screen.findByText(NOT_READY)).toBeInTheDocument()
   })
 
   it('confirms once, naming the warnings, and then shows the package as it was made', async () => {

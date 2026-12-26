@@ -14,7 +14,6 @@ paths:
   - "frontend/apps/dms/src/hooks/useCountryOptions.ts"
   - "frontend/apps/dms/src/components/inlineEditRefusal*"
   - "frontend/apps/dms/src/architecture/no-api-error-message-render*"
-  - "frontend/apps/dms/src/architecture/language-endonyms*"
   - "frontend/packages/ui-kit/src/kitLabels*"
   - "frontend/packages/ui-kit/src/test/frenchLabels.ts"
   - "scripts/split_locale_bundles.py"
@@ -35,12 +34,7 @@ KAN-343, KAN-398, KAN-750. Split out of ui.md by KAN-615 (2026-11-13). Last veri
   the active locale falls back to English, never German (Anto, KAN-104); the marker shows till
   English is in. No hardcoded user-visible string, labels in dialogs and wizards included.
 - **A kit component ships no user-visible string**, accessible names included: `ui-i18n-kit.md`.
-- **The one exception: the four language endonyms** (Anto, KAN-343, KAN-750): where a language
-  names itself for every user (the reference-data screen's language fields, a contact's
-  correspondence language, a legal document's or a status incident's language) it reads
-  «Deutsch», «Français», «Italiano», «English» from the one list `i18n/languageEndonyms.ts`
-  (`architecture/language-endonyms-one-list.test.ts`). The UI-language picker and the other
-  per-language editors translate the names.
+- **The one exception, the four language endonyms** («Deutsch», «Français» …): `ui-i18n-endonyms.md`.
 - **An API refusal is shown in the UI language** (Anto, KAN-398), never `err.message`: `ui-i18n-refusals.md`.
 - **One form of address per language** (Anto, 2026-12-09, KAN-1077): German «Sie», French «vous», Italian «Lei»; the
   wording in full, Italian short imperatives included: `ui-i18n-address.md`.

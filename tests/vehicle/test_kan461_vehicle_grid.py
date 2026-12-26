@@ -36,6 +36,7 @@ from app.vehicle.models.vehicle_mdm import (
 from app.vehicle.schemas.vehicle_mdm import VehicleListItem
 from app.vehicle.services.vehicle_grid import VEHICLE_COLUMNS, VEHICLE_EXCLUDED_COLUMNS, plate_column
 from tests.cross_context.test_grid_exclusion_filters import _headers
+from tests.group_vehicle_support import known_to_group
 from tests.text_sort_support import text_sort_order
 from tests.token_support import dealer_group_of
 
@@ -274,6 +275,7 @@ def vehicles(db_session):
     )
     db_session.add(merged)
     db_session.commit()
+    known_to_group(db_session, group)  # every live car is one the caller's group dealt with (KAN-1339)
     return {vehicle_id: db_session.get(VehicleMdm, vehicle_id) for vehicle_id in ids}
 
 
@@ -605,16 +607,18 @@ def test_the_plate_filter_ignores_spaces_dots_dashes_and_case(client, vehicles, 
     assert set(contains.values()) == {"ZH 123456"} and len(contains) == 2
 
 
-def test_another_groups_plate_is_never_shown_sorted_or_matched(client, vehicles):
+def test_another_groups_plate_is_never_shown_sorted_or_matched(client, db_session, vehicles):
     """KAN-467: the register is the group's. A caller of another group sees none of TENANT's
     plates, and TENANT never finds a car by another group's plate."""
 
     ours = _headers(TENANT, AccessRole.SALES)
     assert _plates_of(client.get(SEARCH, params={"filter": "plate:equals:AG 777"}, headers=ours)) == {}
 
-    stranger = _headers(uuid.uuid4(), AccessRole.SALES)
+    other_betrieb = uuid.uuid4()
+    known_to_group(db_session, dealer_group_of(str(other_betrieb)))  # the same cars are in its list
+    stranger = _headers(other_betrieb, AccessRole.SALES)
     plates = _plates_of(client.get(SEARCH, params={"limit": 50, "sort": "plate:asc"}, headers=stranger))
-    assert set(plates.values()) == {None}
+    assert len(plates) == len(vehicles) and set(plates.values()) == {None}
     assert _plates_of(client.get(SEARCH, params={"filter": "plate:contains:ZH"}, headers=stranger)) == {}
 
 

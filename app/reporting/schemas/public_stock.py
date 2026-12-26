@@ -20,7 +20,13 @@ class PublicStockListingRead(CamelModel):
     first_registration_date: dt.date | None = None
     odometer_km: int | None = None
     exterior_colour: str | None = None
-    body_style: str | None = None
+    body_style: str | None = Field(
+        default=None,
+        description=(
+            "The canonical `body_style` reference code (`sedan`, `estate`, …) of a configured car (KAN-1310); the "
+            "dealer's own text on a car without a configuration."
+        ),
+    )
     price_chf: Decimal | None = None
     reserved: bool = False
     image_urls: list[str] = Field(default_factory=list)

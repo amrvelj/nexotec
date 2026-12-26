@@ -14,8 +14,10 @@
   },
   "status": {
     "open": "Offen",
-    "frozen": "Eingefroren"
+    "frozen": "Eingefroren",
+    "notInUse": "Noch nicht in Gebrauch"
   },
+  "notInUseHint": "Nexotec vergibt aus diesem Nummernkreis noch keine Nummern. Das Muster gilt ab dem ersten Dokument dieser Art.",
   "frozenSince": "Eingefroren seit {{date}}",
   "yearlyResetShort": "Beginnt jedes Jahr neu",
   "edit": "Bearbeiten",
@@ -37,9 +39,9 @@
     "invoice": "Rechnung",
     "credit_note": "Gutschrift",
     "dunning": "Mahnung",
-    "service_order": "Serviceauftrag",
+    "service_order": "Werkstattauftrag",
     "parts_order": "Teilebestellung",
-    "workshop_job": "Werkstattauftrag",
+    "workshop_job": "Gruppe im Werkstattauftrag",
     "stock_number": "Lagernummer",
     "parts_write_off": "Abschreibung"
   },

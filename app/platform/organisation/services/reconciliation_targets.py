@@ -15,6 +15,8 @@ a location (the three-column pattern). Their `reconciliation.py` asks:
 - `dealership_exists` — an EXISTS: the id names a Betrieb.
 - `dealership_group_of` — a scalar subquery: the dealer group of the Betrieb
   the id names.
+- `dealership_vat_rate_of` — a scalar subquery: that Betrieb's VAT rate
+  (KAN-1067: whether Stock can say what a car from a VAT-charging supplier cost).
 - `dealership_outside_group` — an EXISTS: the id names a Betrieb whose dealer
   group `IS DISTINCT FROM` the given one.
 - `find_dealer_group_ids` / `find_dealership_group_ids` — plain reads for
@@ -150,6 +152,15 @@ def dealership_group_of(dealership_id: _Column, *, correlate: type[DeclarativeBa
     return _correlated(
         select(Dealership.dealer_group_id).where(Dealership.id == dealership_id), correlate
     ).scalar_subquery()
+
+
+def dealership_vat_rate_of(
+    dealership_id: _Column, *, correlate: type[DeclarativeBase] | None = None
+) -> ScalarSelect[Any]:
+    """A scalar subquery: the VAT rate of the Betrieb `dealership_id` names
+    (NULL when it has set none, or the id names no Betrieb)."""
+
+    return _correlated(select(Dealership.vat_rate).where(Dealership.id == dealership_id), correlate).scalar_subquery()
 
 
 def dealership_outside_group(

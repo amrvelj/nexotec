@@ -13,7 +13,7 @@ Downgrade drops the table with its rows and the four columns. A signed deposit i
 in the contract's version row and in `sales.contract.confirmed`.
 
 Revision ID: 551b85fedc98
-Revises: f1c77774552b
+Revises: b5c2f8a6d419
 Create Date: 2026-12-25 20:12:44.118302
 
 """
@@ -28,7 +28,7 @@ from app.core.append_only import allow_changes, refuse_changes
 
 # revision identifiers, used by Alembic.
 revision: str = '551b85fedc98'
-down_revision: Union[str, Sequence[str], None] = 'f1c77774552b'
+down_revision: Union[str, Sequence[str], None] = 'b5c2f8a6d419'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

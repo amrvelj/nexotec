@@ -25,7 +25,8 @@ the type generator (scripts/generate_openapi_schema.py).
 `invoice_address` (KAN-964, D2 = A) is the address an invoice to a contact goes to: the
 billing address if usable, else the domicile, else none. SELECTs only. It takes the caller's
 group and 404s a contact of another (KAN-1098); `invoice_recipient` returns the contact's
-`ContactRef` beside it, on one read of the contact (KAN-1099).
+`ContactRef` beside it, on one read of the contact (KAN-1099). `domicile_address` (KAN-1329) is the
+buyer's address on an offer and a Kaufvertrag: the domicile alone (D-20), the same group check.
 """
 
 from app.contact.models.contact import ContactLifecycleStatus
@@ -45,7 +46,13 @@ from app.contact.services.contact_refs import (
     list_vehicle_party_holders,
 )
 from app.contact.services.data_export import ContactExporter
-from app.contact.services.invoice_address import InvoiceAddress, InvoiceRecipient, invoice_address, invoice_recipient
+from app.contact.services.invoice_address import (
+    InvoiceAddress,
+    InvoiceRecipient,
+    domicile_address,
+    invoice_address,
+    invoice_recipient,
+)
 from app.contact.services.key_rotation import rotate_encryption_key
 from app.contact.services.legal_basis import has_any_basis_for_group
 from app.contact.services.message_recipient import (
@@ -54,7 +61,11 @@ from app.contact.services.message_recipient import (
     preselected_message_channel,
 )
 from app.contact.services.projections import contact_phone_to_call
-from app.contact.services.reconciliation_targets import contact_exists, contact_reference_check
+from app.contact.services.reconciliation_targets import (
+    contact_exists,
+    contact_reference_check,
+    vehicle_party_vehicle_check,
+)
 from app.contact.services.supplier_contact import (
     SupplierBusiness,
     SupplierBusinessPage,
@@ -73,6 +84,7 @@ from app.contact.services.vehicle_party_reads import (
     contact_in_group,
     contact_is_merged,
     get_contact_sales_labels,
+    vehicles_named_by_vehicle_parties,
 )
 
 __all__ = [
@@ -101,6 +113,7 @@ __all__ = [
     "contact_phone_to_call",
     "contact_reference_check",
     "contact_vehicle_page",
+    "domicile_address",
     "get_contact_or_404",
     "get_contact_sales_labels",
     "has_any_basis_for_group",
@@ -118,4 +131,6 @@ __all__ = [
     "resolve_live_contact_id",
     "rotate_encryption_key",
     "supplier_contact",
+    "vehicle_party_vehicle_check",
+    "vehicles_named_by_vehicle_parties",
 ]

@@ -21,7 +21,8 @@
   "rates": {
     "empty": "Aucun taux horaire pour l'instant.",
     "title": "Taux horaires {{name}}",
-    "add": "Saisir un taux"
+    "add": "Saisir un taux",
+    "needsEntered": "Définissez d'abord ci-dessus si les taux sont saisis nets ou TVA incluse."
   },
   "members": {
     "title": "Personnes",
@@ -39,7 +40,8 @@
       "contact": "Contact",
       "category": "Catégorie"
     },
-    "more": "Charger la suite"
+    "more": "Charger la suite",
+    "needsCategory": "Il faut d'abord une catégorie de main-d'œuvre active : un accord vaut toujours pour une catégorie."
   },
   "columns": {
     "location": "Site",

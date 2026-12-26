@@ -13,6 +13,9 @@ import { DmsShell } from './DmsShell'
 // by kind, each opening its record. Each kind is its own context's list read;
 // a role that may not read one, or a Betrieb without `sales`, simply has no
 // group for it.
+// KAN-1332 — an offer by its number (a draft, and the contract made from it),
+// workshop orders and articles for a Betrieb with Aftersales.
+// KAN-872 — every kind but contacts and vehicles follows what the role may read.
 
 const tr = (key: string) => i18n.getFixedT('en')(key)
 
@@ -33,7 +36,15 @@ const VALUATION = {
   id: 'val-1', valuationNumber: 'B-000009', vehicleMake: 'Kia', vehicleModel: 'Niro', vehicleVin: null, contactLabel: 'Hans Kia',
 }
 
-type Answers = { stock?: unknown; deals?: unknown; valuations?: unknown; vehicles?: unknown }
+const ORDER = {
+  id: 'order-1', orderNumber: 'SA-2026-00002', contact: { contactId: 'cust-1', label: 'Hans Kia' }, vehicleLabel: 'Kia Ceed',
+}
+const ARTICLE = { id: 'art-1', number: '100', name: 'Ölfilter Kia', manufacturer: 'Mann', manufacturerNumber: 'W 712/94' }
+
+type Answers = {
+  stock?: unknown; deals?: unknown; valuations?: unknown; vehicles?: unknown
+  orders?: unknown; articles?: unknown; articleOfThatNumber?: unknown
+}
 
 function Where() {
   return <div>at {useLocation().pathname}</div>
@@ -42,7 +53,7 @@ function Where() {
 function renderShell(
   answers: Answers,
   entitlements: readonly string[] = ALL_ENTITLEMENTS,
-  readableModules: { module: string; withPrices: boolean }[] = readableModulesOf(entitlements),
+  readableModules: { module: string; withPrices: boolean; unreadableCapabilities?: string[] }[] = readableModulesOf(entitlements),
 ): FakeBackend {
   const backend = installFakeBackend([
     {
@@ -73,6 +84,13 @@ function renderShell(
     { method: 'GET', match: /\/inventory\/stock-items$/, handler: () => answers.stock ?? page([]) },
     { method: 'GET', match: /\/sales\/deals$/, handler: () => answers.deals ?? page([]) },
     { method: 'GET', match: /\/valuations$/, handler: () => answers.valuations ?? page([]) },
+    { method: 'GET', match: /\/service-orders$/, handler: () => answers.orders ?? page([]) },
+    {
+      method: 'GET',
+      match: /\/dealerships\/d-1\/parts\/articles$/,
+      handler: ({ params }) =>
+        (params.has('filter') ? answers.articleOfThatNumber : answers.articles) ?? page([]),
+    },
   ])
   renderWithProviders(
     <DmsShell>
@@ -95,14 +113,19 @@ afterEach(async () => {
 })
 
 describe('DmsShell global search covers every kind (KAN-922)', () => {
-  it('groups contacts, stock cars, offers and contracts, and valuations, in that order', async () => {
-    renderShell({ stock: page([STOCK]), deals: page([OFFER, CONTRACT]), valuations: page([VALUATION]) })
+  it('groups contacts, stock cars, offers and contracts, valuations, workshop orders and parts, in that order', async () => {
+    renderShell({
+      stock: page([STOCK]), deals: page([OFFER, CONTRACT]), valuations: page([VALUATION]), orders: page([ORDER]),
+      articles: page([ARTICLE]),
+    })
     await search('Kia')
 
-    expect(await screen.findAllByRole('option')).toHaveLength(5)
-    const headings = [tr('shell.nav.contacts'), tr('shell.nav.inventory'), tr('shell.nav.sales'), tr('shell.nav.valuations')].map(
-      (label) => screen.getByText(label),
-    )
+    expect(await screen.findAllByRole('option')).toHaveLength(7)
+    const list = within(screen.getByRole('dialog'))
+    const headings = [
+      tr('shell.nav.contacts'), tr('shell.nav.inventory'), tr('shell.nav.sales'), tr('shell.nav.valuations'),
+      tr('shell.globalSearch.serviceOrders'), tr('shell.nav.parts'),
+    ].map((label) => list.getByText(label))
     for (let i = 1; i < headings.length; i += 1) {
       expect(headings[i - 1].compareDocumentPosition(headings[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     }
@@ -178,6 +201,122 @@ describe('DmsShell global search covers every kind (KAN-922)', () => {
 
     await screen.findByRole('option', { name: new RegExp(VALUATION.valuationNumber) })
     expect(backend.callsTo(/\/(inventory\/stock-items|sales\/deals)$/)).toHaveLength(0)
+    expect(screen.queryByText(tr('shell.globalSearch.error'))).not.toBeInTheDocument()
+  })
+
+  it('Werkstatt closed to the role: neither its orders nor the articles are asked for (KAN-872)', async () => {
+    const readable = readableModulesOf(ALL_ENTITLEMENTS).filter(({ module }) => module !== 'workshop')
+    const backend = renderShell({ orders: page([ORDER]), articles: page([ARTICLE]), stock: page([STOCK]) }, ALL_ENTITLEMENTS, readable)
+    await search('Kia')
+
+    await screen.findByRole('option', { name: new RegExp(STOCK.stockNumber) })
+    expect(backend.callsTo(/\/(service-orders|parts\/articles)$/)).toHaveLength(0)
+  })
+
+  it('a role that reads only part of Werkstatt is asked for that part alone (KAN-872)', async () => {
+    const readable = readableModulesOf(ALL_ENTITLEMENTS).map((entry) =>
+      entry.module === 'workshop' ? { ...entry, unreadableCapabilities: ['service_orders'] } : entry,
+    )
+    const backend = renderShell({ orders: page([ORDER]), articles: page([ARTICLE]) }, ALL_ENTITLEMENTS, readable)
+    await search('Ölfilter')
+
+    await screen.findByRole('option', { name: /Ölfilter Kia/ })
+    expect(backend.callsTo(/\/service-orders$/)).toHaveLength(0)
+  })
+
+  it('KAN-1332: a draft offer is asked for by its number and says it is a draft', async () => {
+    const draft = { ...OFFER, number: 'O-000029', offerNumber: 'O-000029', status: 'draft' }
+    const backend = renderShell({ deals: page([draft]) })
+    await search(' O-000029 ')
+
+    const option = await screen.findByRole('option', { name: /O-000029/ })
+    expect(
+      within(option).getByText(`${tr('salesEnums.entityType.offer')} · ${tr('salesEnums.dealStatus.draft')} · ${OFFER.vehicleLabel}`),
+    ).toBeInTheDocument()
+    const asked = backend.callsTo(/\/sales\/deals$/).at(-1)?.params
+    expect(asked?.get('q')).toBe('O-000029')
+    expect(asked?.get('draftByNumber')).toBe('true')
+    await userEvent.click(option)
+    expect(await screen.findByText(`at /sales/offers/${OFFER.offerId}`)).toBeInTheDocument()
+  })
+
+  it('KAN-1332: a contract found by the number of the offer it came from names that offer', async () => {
+    renderShell({ deals: page([{ ...CONTRACT, offerNumber: 'O-000029', status: 'confirmed' }]) })
+    await search('o-000029')
+
+    const option = await screen.findByRole('option', { name: new RegExp(CONTRACT.number) })
+    expect(
+      within(option).getByText(
+        `${tr('salesEnums.entityType.contract')} · ${tr('salesEnums.entityType.offer')} O-000029 · ${CONTRACT.vehicleLabel}`,
+      ),
+    ).toBeInTheDocument()
+    await userEvent.click(option)
+    expect(await screen.findByText(`at /sales/contracts/${CONTRACT.contractId}`)).toBeInTheDocument()
+  })
+
+  it('KAN-1332: a workshop order shows its number, contact and car, and opens the order', async () => {
+    renderShell({ orders: page([ORDER]) })
+    await search(ORDER.orderNumber)
+
+    const option = await screen.findByRole('option', { name: new RegExp(ORDER.orderNumber) })
+    expect(within(option).getByText(ORDER.contact.label)).toBeInTheDocument()
+    expect(within(option).getByText(ORDER.vehicleLabel)).toBeInTheDocument()
+    await userEvent.click(option)
+    expect(await screen.findByText(`at /aftersales/orders/${ORDER.id}`)).toBeInTheDocument()
+  })
+
+  it('KAN-1332: an article shows its number, name and manufacturer, and opens the article', async () => {
+    renderShell({ articles: page([ARTICLE]) })
+    await search('Ölfilter')
+
+    const option = await screen.findByRole('option', { name: /Ölfilter Kia/ })
+    expect(within(option).getByText(ARTICLE.number)).toBeInTheDocument()
+    expect(within(option).getByText('Mann · W 712/94')).toBeInTheDocument()
+    await userEvent.click(option)
+    expect(await screen.findByText(`at /parts/articles/${ARTICLE.id}`)).toBeInTheDocument()
+  })
+
+  it('KAN-1332: the article whose number was typed stands first, once, however many others hold it', async () => {
+    const others = ['0100', 'A-100', 'B-100', 'C-100', 'D-100'].map((number, i) => ({ ...ARTICLE, id: `other-${i}`, number }))
+    const backend = renderShell({ articles: page(others), articleOfThatNumber: page([ARTICLE]) })
+    await search('100')
+
+    await screen.findByRole('option', { name: /0100/ })
+    const numbers = screen.getAllByRole('option').map((o) => o.textContent ?? '').filter((text) => text.includes(ARTICLE.name))
+    expect(numbers).toHaveLength(5)
+    expect(numbers[0]).toMatch(/^100/)
+    const asked = backend.callsTo(/\/parts\/articles$/).map((c) => c.params.get('filter'))
+    expect(asked).toContain('number:equals:100')
+  })
+
+  it('KAN-1332: a dash alone asks for no article, and spaces alone for nothing', async () => {
+    const backend = renderShell({ articles: page([ARTICLE]) })
+    await search('-')
+    await screen.findByRole('option', { name: new RegExp(CONTACT.contactNumber) })
+    expect(backend.callsTo(/\/parts\/articles$/)).toHaveLength(0)
+
+    const asked = backend.callsTo(/\/contacts$/).length
+    await userEvent.clear(screen.getByRole('combobox'))
+    await userEvent.type(screen.getByRole('combobox'), '  ')
+    expect(await screen.findByText(tr('shell.globalSearch.noResults'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/contacts$/)).toHaveLength(asked)
+  })
+
+  it('KAN-1332: a Betrieb without Aftersales is not asked for workshop orders or articles', async () => {
+    const backend = renderShell({ orders: page([ORDER]), articles: page([ARTICLE]) }, ALL_ENTITLEMENTS.filter((e) => e !== 'aftersales'))
+    await search('Kia')
+
+    await screen.findByRole('option', { name: new RegExp(CONTACT.contactNumber) })
+    expect(backend.callsTo(/\/(service-orders|parts\/articles)$/)).toHaveLength(0)
+  })
+
+  it('KAN-1332: workshop orders or articles closed since the session was read (403) keep the other groups', async () => {
+    const refused = status(403, { code: 'forbidden' })
+    renderShell({ orders: page([ORDER]), articles: refused, articleOfThatNumber: refused })
+    await search('Kia')
+
+    await screen.findByRole('option', { name: new RegExp(ORDER.orderNumber) })
+    expect(within(screen.getByRole('dialog')).queryByText(tr('shell.nav.parts'))).not.toBeInTheDocument()
     expect(screen.queryByText(tr('shell.globalSearch.error'))).not.toBeInTheDocument()
   })
 

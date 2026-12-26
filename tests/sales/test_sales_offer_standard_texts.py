@@ -6,6 +6,7 @@ Sales cannot fill fails the generation (A-RULE-4)."""
 
 import uuid
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import select
@@ -100,7 +101,9 @@ def test_the_offer_prints_the_seeded_intro_and_footer_in_the_contacts_language(
 
     lang = SwissLanguage(language)
     assert _paragraphs(document)[0] == _SEEDS["offer.intro.standard"].bodies[lang]
-    footer = _SEEDS["offer.footer.validity"].bodies[lang].replace("{{document.date}}", format_date_ch(utcnow().date()))
+    # The day in Switzerland (KAN-1329), not the UTC one: they differ for an hour or two after midnight.
+    printed = format_date_ch(utcnow().astimezone(ZoneInfo("Europe/Zurich")).date())
+    footer = _SEEDS["offer.footer.validity"].bodies[lang].replace("{{document.date}}", printed)
     assert document.content_definition["footer_text"] == footer
     assert "{{" not in document.content_definition["footer_text"]
 

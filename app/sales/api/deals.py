@@ -39,7 +39,10 @@ def get_deal_grid_schema():
 
 @router.get("/sales/deals", response_model=DealPage)
 def list_deals(
-    q: str | None = None,
+    q: str | None = Query(
+        default=None,
+        description="The deal's number, the number of the offer a contract was made from, the buyer or the car.",
+    ),
     entity_type: str | None = Query(default=None, alias="entityType"),
     owner_user_id: uuid.UUID | None = Query(default=None, alias="ownerUserId"),
     unassigned: bool = Query(default=False, description="KAN-200: deals handed to nobody when their seller left."),
@@ -53,6 +56,14 @@ def list_deals(
         description=(
             "KAN-1375 (HO-01): the view «Übergaben» — signed contracts (confirmed or invoiced); without a `sort`, "
             "by the agreed handover day and time, undated last."
+        ),
+    ),
+    draft_by_number: bool = Query(
+        default=False,
+        alias="draftByNumber",
+        description=(
+            "KAN-1332, the global search's: also list a draft offer whose whole number is `q`. Without it, drafts "
+            "never show here."
         ),
     ),
     filter: list[str] | None = Query(
@@ -86,6 +97,7 @@ def list_deals(
         vehicle_changed=vehicle_changed,
         handovers=handovers,
         updated_since=updated_since,
+        draft_by_number=draft_by_number,
     )
     return DealPage(
         items=[DealRead.model_validate(r, from_attributes=True) for r in rows],

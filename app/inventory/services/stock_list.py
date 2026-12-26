@@ -158,7 +158,7 @@ class StockFigures:
     """KAN-1322 «Marge»: the sum of the cars' margins (each as its row shows it; a car without one
     counts nothing); None when no car has one."""
     margin_percent: Decimal | None = None
-    """The summed margin in percent of the same cars' prices without VAT, to one decimal."""
+    """The summed margin in percent of the same cars' sale prices (incl. MWST), to one decimal."""
 
 
 def stock_figures(
@@ -174,7 +174,7 @@ def stock_figures(
     facts: StockFacts | None = None,
 ) -> StockFigures:
     """The list's own search and filters (`list_stock_items`), summed instead of paged. KAN-1322: the
-    margin is summed at the Betrieb's `vat_rate` (none set: no margin)."""
+    margin is summed with the Betrieb's `vat_rate` (`margin.grid_margin_expression`)."""
 
     listed = _listed(db, tenant_id=tenant_id, group_id=group_id, q=q, search_in=search_in, updated_since=None)
     if plates is not None and plates.table is not None:
@@ -192,7 +192,7 @@ def stock_figures(
             func.coalesce(func.sum(StockItem.effective_price), 0),
             func.count(StockItem.id).filter(on_lot_for_at_least(AGEING_AMBER_MAX_DAYS + 1, now)),
             func.sum(margin.margin),
-            func.sum(margin.price_without_vat),
+            func.sum(margin.price),
         ).where(StockItem.id.in_(select(rows.c.id)))
     ).one()
     margin_sum = Decimal(sums[4]).quantize(_CENT) if sums[4] is not None else None

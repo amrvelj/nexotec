@@ -21,7 +21,9 @@ platform's consumer of integration's `integration.connection.expiry_approaching`
 fact (ADR-047: integration never calls `notify`); a setup-checklist item that
 broke after activation (KAN-214, D-A-21), raised by platform's daily job; an
 item of the status page that is no longer green (KAN-223, D-A-38), raised by
-platform's daily job once per degradation.
+platform's daily job once per degradation; a car in stock that reached one of the
+Betrieb's ageing thresholds (KAN-926, FR-I-14), raised by platform's consumer of
+Stock's `inventory.stock_item.ageing_threshold_crossed` fact (ADR-172).
 `assignment`'s first event: a workshop job stopped while the person's clock
 ran on it (KAN-861, ruling 48), raised by platform's consumer of Aftersales'
 `aftersales.service_order_job.stopped` fact (ADR-172: a context's staff
@@ -77,6 +79,9 @@ class NotificationEventCode(str, enum.Enum):
     # degradation notice — Nexotec's connection is interrupted, nothing to do
     # on the Betrieb's side. Named by the item (`StatusItem.notification_event`).
     BUSINESS_PROFILE_INTERRUPTED = "administration.business_profile_interrupted"
+    # KAN-926 (FR-I-14; Anto, 2026-12-11; ADR-172): a car in stock reached one of the Betrieb's
+    # ageing thresholds. Raised by `consumers.handle_stock_ageing_threshold_crossed_message`.
+    STOCK_AGEING = "administration.stock_ageing"
     # KAN-861 (ruling 48, ADR-172): the customer stopped a workshop job while the
     # person's clock ran on it — stop working on it. Raised by
     # `consumers.handle_service_order_job_stopped_message` for each person named.
@@ -316,6 +321,16 @@ CATALOGUE: tuple[NotificationEventSpec, ...] = (
             "fr": "Google Business Profile : connexion de Nexotec interrompue",
             "it": "Google Business Profile: connessione di Nexotec interrotta",
             "en": "Google Business Profile: Nexotec's connection interrupted",
+        },
+    ),
+    _administration(
+        NotificationEventCode.STOCK_AGEING,
+        "stockAgeing",
+        {
+            "de": "Ein Fahrzeug steht lange an Lager",
+            "fr": "Un véhicule est en stock depuis longtemps",
+            "it": "Un veicolo è a magazzino da molto tempo",
+            "en": "A vehicle has been in stock for a long time",
         },
     ),
     _assignment(

@@ -42,7 +42,11 @@
   },
   "media": {
     "title": "Pictures",
-    "addPrompt": "Image URL",
+    "addDialog": {
+      "url": "Image URL",
+      "urlRequired": "Please enter the image URL.",
+      "submit": "Add"
+    },
     "mainImage": "Main image",
     "moveLeft": "Move left",
     "moveRight": "Move right",

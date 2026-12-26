@@ -35,10 +35,12 @@ from tests.aftersales.test_kan935_vin_correction import (
     _deliver_stay_facts,
     _history,
     _mileages,
+    _new_car,
     _order_for,
     _other_car_with_an_order,
     _read,
     _scope,
+    _typed_order,
 )
 from tests.postgres_only import NEEDS_ITS_OWN_CONNECTION
 from tests.vin_support import unique_vin
@@ -54,7 +56,7 @@ def betrieb(client, db_session):
 
 
 def _typed(client, db_session, betrieb, plate: str) -> dict:
-    return _order_before_vin(client, db_session, betrieb, make_car_before_vin(db_session, betrieb, plate=plate))
+    return _typed_order(client, db_session, betrieb, plate=plate)
 
 
 def _two_orders_of_one_car(client, db_session, betrieb) -> tuple[dict, dict]:
@@ -288,7 +290,10 @@ def test_a_mileage_read_on_the_other_car_does_not_go_with_the_order_told_apart(c
     first = _arrive(client, betrieb, first)  # written on both orders
     first = _ok(_enter_vin_with(client, betrieb, first, vin, []))  # the second is another car's
     second = _arrive_at(client, betrieb, second, 7_000)
-    second = _ok(_enter_vin(client, betrieb, second, unique_vin()))
+    second = _ok(client.post(
+        f"/v1/service-orders/{second['id']}/vin", json={"vin": unique_vin(), **_new_car(client, betrieb, OURS)},
+        headers=headers(betrieb, if_match=second["version"]),
+    ))  # both cars typed with one plate: it goes to the second
 
     corrected = _ok(_correct(client, betrieb, second, unique_vin()))
 
@@ -344,7 +349,7 @@ def test_an_order_told_apart_is_not_proposed_although_its_plate_is_the_same(clie
     if in_the_house == "the other car's stay":  # the entry ends our stay in it
         theirs = _arrive_at(client, betrieb, theirs, 90_000)
     first = _ok(_enter_vin_with(client, betrieb, _arrive(client, betrieb, first), vin, []))
-    third = _order_before_vin(client, db_session, betrieb, second["vehicleConfigurationId"])
+    third = _typed_order(client, db_session, betrieb, second["vehicleConfigurationId"], plate=OURS)
     second = _ok(_enter_vin(client, betrieb, _read(client, betrieb, second), vin))
     assert first["stay"]["id"] == second["stay"]["id"] == _read(client, betrieb, third)["stay"]["id"]
 

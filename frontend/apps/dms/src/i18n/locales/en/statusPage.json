@@ -31,7 +31,8 @@
   "until": "until {{date}}",
   "items": {
     "numberRange": {
-      "ok": "{{documentType}}: {{percent, number}} % used",
+      "allHealthy": "All number ranges have enough free numbers.",
+      "othersHealthy": "All other number ranges have enough free numbers.",
       "nearlyExhausted": "{{documentType}}: {{percent, number}} % used – the range is nearly full. Widen the pattern.",
       "exhausted": "{{documentType}}: full – no number can be handed out any more. Widen the pattern."
     },

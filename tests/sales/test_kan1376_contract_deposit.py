@@ -260,6 +260,22 @@ def test_a_price_and_a_deposit_sent_together_are_judged_together(client, db_sess
     assert (together.json()["payable"], together.json()["depositAmount"]) == ("29000.00", "29000.00")
 
 
+def test_a_discount_larger_than_the_price_is_refused_as_that_not_as_the_deposit(client, db_session):
+    """KAN-1328 (ADR-435) beside the deposit's limit: the refusal names the figure the seller typed.
+    One within the price that leaves less than the deposit is still the deposit's refusal."""
+
+    contract_id, headers = _pending(db_session)
+    assert _patch(client, contract_id, headers, depositAmount="5000.00").status_code == 200
+    before = _read(client, contract_id, headers)
+
+    for discount in ({"discountType": "amount", "discountValue": "38000.01"}, {"discountType": "percent", "discountValue": "101"}):
+        assert _reason(_patch(client, contract_id, headers, **discount)) == "discount_exceeds_price"
+    within = _patch(client, contract_id, headers, discountType="amount", discountValue="33000.01")
+    assert _reason(within) == "deposit_above_payable"
+    assert _read(client, contract_id, headers) == before
+    assert _patch(client, contract_id, headers, discountType="amount", discountValue="33000.00").status_code == 200
+
+
 def test_a_leasing_contract_keeps_its_down_payment_beside_a_deposit(client, db_session):
     contract_id, headers = _pending(db_session)
     leasing = {"leasingDownPayment": "8000.00", "leasingTermMonths": 48, "leasingKmPerYear": 15000}

@@ -148,10 +148,10 @@ def test_offer_renders_in_all_four_languages_and_the_body_changes_not_just_the_l
     assert len(set(rendered.values())) == 4, "all four languages must produce distinct body content"
 
     # Spot-check the actual label text, not just "the strings differ somehow".
-    assert "Grundpreis" in rendered[SwissLanguage.DE]
-    assert "Prix de base" in rendered[SwissLanguage.FR]
-    assert "Prezzo base" in rendered[SwissLanguage.IT]
-    assert "Base price" in rendered[SwissLanguage.EN]
+    assert "Fahrzeugpreis" in rendered[SwissLanguage.DE]
+    assert "Prix du véhicule" in rendered[SwissLanguage.FR]
+    assert "Prezzo del veicolo" in rendered[SwissLanguage.IT]
+    assert "Vehicle price" in rendered[SwissLanguage.EN]
     # The introduction paragraph is the Betrieb's standard text since
     # KAN-208, resolved per language through platform's resolver —
     # tests/sales/test_sales_offer_standard_texts.py proves it changes with it.
@@ -169,7 +169,7 @@ def test_a_french_offer_never_shows_a_german_label():
     offer = _bare_offer()
     content = build_offer_content(offer, language=SwissLanguage.FR, vat_rate=Decimal("8.10"))
     dumped = _dump_text(content)
-    for german_label in ("Grundpreis", "Listenpreis", "Verkaufspreis", "Zu bezahlen", "Rabatt"):
+    for german_label in ("Fahrzeugpreis", "Bezeichnung", "Grundpreis", "Listenpreis", "Verkaufspreis", "Zu bezahlen", "Rabatt"):
         assert german_label not in dumped
 
 

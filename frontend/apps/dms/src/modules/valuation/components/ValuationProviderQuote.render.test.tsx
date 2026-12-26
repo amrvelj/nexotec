@@ -128,20 +128,23 @@ describe('ValuationCreateDialog — the auto-i-dat valuation (KAN-552)', () => {
     await waitFor(() => expect(within(dialog).queryByTestId('provider-quote-section')).toBeNull())
   })
 
-  it('says «nicht im Vertrag» when the provider refuses at call time, and «derzeit nicht verfügbar» on an outage', async () => {
+  it('says «nicht im Vertrag» when nothing was sent, «vom Anbieter abgelehnt» on its 403 (KAN-933), «derzeit nicht verfügbar» on an outage', async () => {
     const user = userEvent.setup()
-    let answer = 409
+    let answer: [number, string] = [409, 'not_entitled']
     install({
-      quote: () =>
-        answer === 409
-          ? status(409, { error: { code: 'conflict', message: 'x', details: { reason: 'not_entitled' } } })
-          : status(422, { error: { code: 'unprocessable_entity', message: 'x', details: { reason: 'provider_unavailable' } } }),
+      quote: () => status(answer[0], { error: { code: 'x', message: 'x', details: { reason: answer[1] } } }),
     })
     const dialog = await openDialog()
     await user.click(await within(dialog).findByRole('button', { name: i18n.t('valuationCreate.quote.fetch') }))
     expect(await within(dialog).findByText(i18n.t('valuationCreate.quote.notInContract'))).toBeInTheDocument()
 
-    answer = 422
+    answer = [409, 'provider_refused']
+    await user.click(within(dialog).getByRole('button', { name: i18n.t('valuationCreate.quote.fetch') }))
+    const refused = await within(dialog).findByText(i18n.t('valuationCreate.quote.refused'))
+    expect(refused).toHaveTextContent(/^Abfrage vom Anbieter abgelehnt/)
+    expect(within(dialog).queryByText(i18n.t('valuationCreate.quote.notInContract'))).toBeNull()
+
+    answer = [422, 'provider_unavailable']
     await user.click(within(dialog).getByRole('button', { name: i18n.t('valuationCreate.quote.fetch') }))
     expect(await within(dialog).findByText(i18n.t('valuationCreate.quote.unavailable'))).toBeInTheDocument()
   })

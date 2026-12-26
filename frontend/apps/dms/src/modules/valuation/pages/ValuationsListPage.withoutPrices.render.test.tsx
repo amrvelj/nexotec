@@ -50,3 +50,14 @@ it('the valuations list without prices has neither value column (KAN-872)', asyn
   expect(headings).not.toContain(i18n.t('valuationsList.columns.providerValue'))
   expect(headings).toContain(i18n.t('valuationsList.columns.mileage'))
 })
+
+it('nor while the served columns have not answered (KAN-946)', async () => {
+  installFakeBackend([
+    readerSession({ stock: false, sales: false, valuations: false }),
+    { method: 'GET', match: /^\/valuations\/grid-schema$/, handler: () => new Promise(() => {}) },
+    { method: 'GET', match: /^\/valuations$/, handler: () => ({ items: [VALUATION], nextCursor: null, total: 1, totalIsEstimate: false }) },
+  ])
+  renderWithProviders(<ValuationsListPage />, { route: '/valuations' })
+  await screen.findByRole('columnheader', { name: i18n.t('valuationsList.columns.mileage') })
+  expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).not.toContain(i18n.t('valuationsList.columns.finalOffer'))
+})

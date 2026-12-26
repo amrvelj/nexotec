@@ -336,11 +336,13 @@ describe('D12 «Fahrzeug übergeben» (KAN-817)', () => {
     ).toBeInTheDocument()
   })
 
-  it('an order whose car left offers no handover, and nothing else, in the header (KAN-1266)', async () => {
+  it('KAN-1333, KAN-1266: an order whose car left offers no handover in the header, not even greyed, and nothing else, nor by its address', async () => {
     install(ready({ workshopStatus: 'handed_over', stay: { ...STAY, departedAt: '2026-11-27T10:00:00Z' } }))
-    renderPage()
+    renderPage('?dialog=handover')
     const buttons = (await orderHeader()).getAllByRole('button')
     expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([t('common.moreActions')])
+    expect(screen.queryByRole('button', { name: t('serviceOrder.handover.title') })).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('a company as the order\'s contact is never offered as who takes the car; the driver is chosen first (criterion 3)', async () => {

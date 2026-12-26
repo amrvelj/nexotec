@@ -13,7 +13,7 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { DetailTabs, focusRefusedEntry, StickyActionFooter } from '@nexotec/ui-kit'
+import { DetailTabs, focusRefusedEntry, hasOpenEntry, StickyActionFooter } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import { ConfigurationSummaryCard } from './ConfigurationSummaryCard'
 import { OptionsTab } from './OptionsTab'
@@ -32,6 +32,7 @@ import { HostCommitError, saveRefusalText } from './hostCommitError'
 import {
   draftFromRead,
   draftFromVariant,
+  draftText,
   emptyManualDraft,
   finalOptionsPayload,
   fullSpec,
@@ -89,15 +90,6 @@ const SPEC_REF_FIELDS = ALL_SPEC_FIELDS.filter((f) => f.kind === 'ref')
 
 const ALL_MODES: ConfiguratorMode[] = ['build', 'record']
 
-/** A draft as text, so «differs from what was opened» is one comparison (its options are a Map, its
- * overridden fields a Set). */
-const draftText = (draft: Draft | null): string =>
-  draft === null
-    ? ''
-    : JSON.stringify(draft, (_key, value: unknown) =>
-        value instanceof Map ? [...value.entries()] : value instanceof Set ? [...value].sort() : value,
-      )
-
 /** The coded fields a manual configuration still needs (Anto, 2026-10-12); a provider one's are
  * the catalogue's and never missing. */
 const missingCodedFieldsOf = (draft: Draft) =>
@@ -123,6 +115,7 @@ export function ConfiguratorOverlay({
   findPhase: FindPhase = ConfiguratorFindPhase,
   commitLabel,
   unsavedAtHost = false,
+  hostEntries,
   hostStep,
   onClose,
 }: ConfiguratorOverlayProps) {
@@ -243,6 +236,7 @@ export function ConfiguratorOverlay({
     setResyncOpen(false)
     setSection('specification')
     setError(null)
+    hostEntries?.discard()
     setPhase('find')
   }
 
@@ -600,6 +594,11 @@ export function ConfiguratorOverlay({
   // A host that still holds something unsaved (KAN-1263) is asked about on every way out, too.
   const discard = useDiscardQuestion(typed || unsavedAtHost, onClose, pageRef)
   const leave = () => discard.leave(onClose)
+  // KAN-1296 (Anto, 24.12.2026): Back empties the draft too, so it asks the same question — about
+  // typed values only, a date still in its field included (KAN-1045): it is no way out, so a saved
+  // configuration (`unsavedAtHost`) is no reason to ask.
+  const goBack = () =>
+    typed || hostEntries?.typed || hasOpenEntry(pageRef.current) ? discard.leave(backToFind) : backToFind()
   // A host with a step of its own (KAN-1263): the configurator hides under the step instead of
   // unmounting, and the question is drawn beside both — outside what is hidden.
   const step = hostStep?.(discard.leave) ?? null
@@ -863,7 +862,7 @@ export function ConfiguratorOverlay({
             </Button>
           )}
           {!existing && (
-            <Button variant="subtle" size="xs" onClick={backToFind} disabled={saving}>
+            <Button variant="subtle" size="xs" onClick={goBack} disabled={saving}>
               {t('configurator.configure.back')}
             </Button>
           )}

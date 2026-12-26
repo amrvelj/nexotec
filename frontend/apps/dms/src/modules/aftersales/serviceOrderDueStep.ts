@@ -26,7 +26,8 @@ export type DueStep = 'addJob' | 'answer' | 'arrival' | 'closing' | 'handover' |
  * 3. none while the work runs (`workRuns`): the workshop's turn;
  * 4. «Abschluss» once the work is done: the page with the quality check, the time to bill and
  *    «Rechnungsbereit» (KAN-1266) — never held back by a stop (KAN-847): that page says what holds it;
- * 5. «Fahrzeug übergeben» once the order is ready for billing (KAN-817), none once the car left.
+ * 5. «Fahrzeug übergeben» once the order is ready for billing (KAN-817), none once the car left: the
+ *    road has ended (KAN-1333), and the row menu keeps the entry with its reason.
  *
  * A cancelled order has none, except «Fahrzeug geht: festhalten» while its car is still here. The
  * step that loses stays where it is (section, outlined button, overflow); the rules of each step

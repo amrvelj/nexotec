@@ -1,18 +1,18 @@
-"""Offer/contract number allocation (WP-8 PR-1). Row-lock-then-increment,
-one counter per (tenant_id, series) — the same idiom as
-app.inventory.services.stock_item.allocate_stock_number,
-app.vehicle.services.vehicle_mdm.allocate_vehicle_number, and
-app.contact.services.contact._allocate_contact_number. Scoped per
-TENANT (dealership), like stock numbers, since offers and contracts are
-this dealership's own paperwork, not a group or global fact.
+"""Offer and contract numbers (WP-8 PR-1; KAN-207, KAN-540, KAN-1335).
 
-KAN-207 (ADR-109): the offer's number comes from the Betrieb's `offer` number
-range in Platform, handed out inside this transaction
-(`platform.public.allocate_number`) — a rolled back offer gives its number
-back. KAN-540 (Anto, 2026-11-13: no productive data) retired this module's
-own `offer` counter, which floored the range during the switch: the range
-alone numbers offers, and a yearly reset restarts it. Contracts keep this
-module's counter until they switch in their own ticket.
+Both come from the Betrieb's own number ranges in Platform (ADR-109), handed
+out inside the caller's transaction (`platform.public.allocate_number`): a
+rolled back offer or contract gives its number back, and concurrent callers
+wait on the range's row lock.
+
+Offers draw from the `offer` range alone since KAN-540 (ADR-159). Contracts
+switched with KAN-1335 (ADR-443): the `sales_contract` range continues
+each Betrieb's sequence, and until every environment runs this code the
+counter Sales numbered contracts with before (`sales_number_sequence`, series
+`contract`) is locked first, passed as `continue_after` and kept in step — an
+instance still on the old code during a rolling deploy, or after a rollback,
+takes the same row lock and numbers after the range, and the range after it.
+Lock order everywhere: Sales' counter row, then Platform's range row.
 
 This module is not the WP-9 numbering kernel (ADR-032, `.claude/rules/finance.md`):
 the gapless legal numbers are the invoice's, drawn from Platform's ranges; never grow
@@ -21,6 +21,7 @@ this counter into that kernel.
 
 import uuid
 
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -51,14 +52,6 @@ def _locked_counter(db: Session, *, tenant_id: uuid.UUID, series: str) -> SalesN
     return row
 
 
-def _allocate(db: Session, *, tenant_id: uuid.UUID, series: str, prefix: str) -> str:
-    row = _locked_counter(db, tenant_id=tenant_id, series=series)
-    value = row.next_value
-    row.next_value += 1
-    db.flush()
-    return f"{prefix}-{value:06d}"
-
-
 def allocate_offer_number(db: Session, tenant_id: uuid.UUID) -> str:
     """From the Betrieb's `offer` range in Platform (KAN-207, ADR-109), inside
     the caller's transaction."""
@@ -67,4 +60,29 @@ def allocate_offer_number(db: Session, tenant_id: uuid.UUID) -> str:
 
 
 def allocate_contract_number(db: Session, tenant_id: uuid.UUID) -> str:
-    return _allocate(db, tenant_id=tenant_id, series=_CONTRACT_SERIES, prefix="C")
+    """From the Betrieb's `sales_contract` range in Platform, continuing after
+    Sales' own counter while that is kept (ADR-443; the module docstring)."""
+
+    counter = _locked_counter(db, tenant_id=tenant_id, series=_CONTRACT_SERIES)
+    allocated = allocate_number(
+        db,
+        dealership_id=tenant_id,
+        document_type=NumberRangeDocumentType.SALES_CONTRACT,
+        continue_after=counter.next_value - 1,
+    )
+    counter.next_value = max(counter.next_value, allocated.counter + 1)  # a yearly restart never lowers it
+    db.flush()
+    return allocated.number
+
+
+def last_contract_counters(db: Session) -> dict[uuid.UUID, int]:
+    """The last contract counter each Betrieb's own sequence handed out — what
+    `scripts/continue_contract_and_stock_number_ranges.py` hands to Platform.
+    A SELECT only."""
+
+    rows = db.execute(
+        select(SalesNumberSequence.tenant_id, SalesNumberSequence.next_value).where(
+            SalesNumberSequence.series == _CONTRACT_SERIES, SalesNumberSequence.next_value > 1
+        )
+    ).all()
+    return {tenant_id: next_value - 1 for tenant_id, next_value in rows}

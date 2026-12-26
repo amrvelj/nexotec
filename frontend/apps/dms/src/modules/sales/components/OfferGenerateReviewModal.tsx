@@ -8,6 +8,7 @@ import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { formatCurrencyChf } from '../../../utils/format'
 import type { SalesDocumentRead, SalesOfferRead } from '../../../api/types'
 import { apiRefusalText, isStaleVersion } from '../../../utils/apiRefusal'
+import { NegativeMarginNotice } from './NegativeMarginNotice'
 
 export interface OfferGenerateReviewModalProps {
   opened: boolean
@@ -170,16 +171,19 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
       </Group>
       {offer.discountAmount != null && Number(offer.discountAmount) > 0 && (
         <Group justify="space-between">
-          <Text size="sm" c="dimmed">{t('offerWorkspace.pricing.discount')}</Text>
+          <Text size="sm" c="dimmed">{t('offerWorkspace.pricing.discountScope')}</Text>
           <Text size="sm">− {formatCurrencyChf(Number(offer.discountAmount))}</Text>
         </Group>
       )}
+      <NegativeMarginNotice deal={offer} />
     </Stack>
   )
 
   return (
     <Modal opened={opened} onClose={onClose} title={t('offerWorkspace.generate.title')} size={1280}>
       <Stack gap="md" ref={content} tabIndex={-1} data-autofocus style={{ outline: 'none' }}>
+        {/* KAN-1328: also before the document is on screen, then in the panel beside it; it stops nothing (D-A-18). */}
+        {!pdfUrl && <NegativeMarginNotice deal={offer} />}
         {!document && !buildError && (
           <Group gap="sm" role="status">
             <Loader size="sm" />

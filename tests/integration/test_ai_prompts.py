@@ -34,6 +34,7 @@ from app.integration.services import resilience, secrets_backend
 from app.integration.services.ai_prompt_registry import NOT_STATED, VEHICLE_LISTING, render, require_code
 from app.integration.services.ai_prompt_seed import SEED_PROMPTS
 from app.inventory.models.stock_item_publishing import StockItemPublishing
+from app.platform.reference.models.reference_data import ReferenceList, ReferenceValue
 from tests.inventory.test_inventory_invoicing_gate import _make_dealership
 from tests.inventory.test_inventory_marketplace_transmission import _make_ready_item
 from tests.membership_support import bearer, token
@@ -282,6 +283,15 @@ def test_text_vorschlagen_sends_the_cars_facts_and_stores_nothing(client, db_ses
     connection = _ai_connection(db_session, dealership.id)
     item = _make_ready_item(db_session, dealership.id, vin=unique_vin())
     publishing_rows = db_session.scalar(select(func.count()).select_from(StockItemPublishing))
+    # KAN-1310: the car's body is its configuration's code; the prompt is given the code's word.
+    # (The configuration fixture seeds the list with its codes as labels.)
+    sedan = db_session.scalars(
+        select(ReferenceValue).join(ReferenceValue.list)
+        .where(ReferenceList.list_code == "body_style", ReferenceValue.value_code == "sedan")
+    ).one()
+    sedan.label_de = "Limousine"
+    db_session.commit()
+    assert item.body_style == "sedan"
 
     response = _suggest(client, item, _role(dealership.id, AccessRole.INVENTORY), language="de")
 
@@ -295,7 +305,7 @@ def test_text_vorschlagen_sends_the_cars_facts_and_stores_nothing(client, db_ses
     sent = provider.requests[0]["messages"]
     assert sent[0]["role"] == "system" and "Schweizer Rechtschreibung" in sent[0]["content"]
     facts = sent[1]["content"]
-    for fact in ("Škoda Octavia", "Occasion", "Kombi", "Blau metallic", "42'000 km", "01.03.2021", "CHF 19'900.00"):
+    for fact in ("Škoda Octavia", "Occasion", "Limousine", "Blau metallic", "42'000 km", "01.03.2021", "CHF 19'900.00"):
         assert fact in facts, fact
     assert "{{" not in facts
     # A suggestion only: no listing text written, no publishing row created.

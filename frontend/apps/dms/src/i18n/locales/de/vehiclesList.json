@@ -52,11 +52,11 @@
   },
   "emptyState": {
     "title": "Noch keine Fahrzeuge",
-    "description": "Erstellte oder migrierte Fahrzeuge erscheinen hier."
+    "description": "Hier stehen die Fahrzeuge, mit denen Ihr Betrieb oder Ihre Gruppe zu tun hatte. Jedes andere finden Sie mit der ganzen VIN."
   },
   "emptyFilteredState": {
     "title": "Keine passenden Fahrzeuge",
-    "description": "Kein Fahrzeug entspricht Ihrer Suche oder Ihren Filtern.",
+    "description": "Kein Fahrzeug Ihres Betriebs oder Ihrer Gruppe entspricht Ihrer Suche oder Ihren Filtern. Ein anderes finden Sie mit der ganzen VIN.",
     "action": "Suche und Filter zurücksetzen"
   },
   "selection": {

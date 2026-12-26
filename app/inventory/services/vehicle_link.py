@@ -115,3 +115,21 @@ def list_promoted_stock_items(db: Session, *, after: uuid.UUID | None, limit: in
         )
         for row in db.execute(stmt).all()
     ]
+
+
+def vehicles_named_by_stock_items(
+    db: Session, *, after: uuid.UUID | None, limit: int
+) -> list[tuple[uuid.UUID, uuid.UUID, uuid.UUID]]:
+    """KAN-1339: (stock item, Betrieb, vehicle-mdm record) of every Betrieb's stock items that name
+    one, in stock or gone, by id, a page of `limit` after `after`: for the daily fill of the cars a
+    dealer group knows (`app/group_vehicle_fill.py`). Ids only, a SELECT only."""
+
+    stmt = (
+        select(StockItem.id, StockItem.tenant_id, StockItem.vehicle_id)
+        .where(StockItem.vehicle_id.is_not(None))
+        .order_by(StockItem.id)
+        .limit(limit)
+    )
+    if after is not None:
+        stmt = stmt.where(StockItem.id > after)
+    return [(row_id, tenant_id, vehicle_id) for row_id, tenant_id, vehicle_id in db.execute(stmt) if vehicle_id]

@@ -3,6 +3,7 @@ import { AlertTriangle, Clock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge, semantic } from '@nexotec/ui-kit'
 import type { WorkshopJobCardRead } from '../../../api/types'
+import { carNameBesidePlate } from '../carName'
 import { jobTitleOf } from '../jobTitle'
 import { clockTime } from './workshopTime'
 
@@ -42,7 +43,7 @@ export function JobCard({ card, onOpen }: { card: WorkshopJobCardRead; onOpen: (
             {headline}
           </Text>
           <Text size="sm" c="dimmed">
-            {card.plate ? `${card.vehicleLabel} · ${card.orderNumber}` : card.orderNumber}
+            {card.plate ? `${carNameBesidePlate(card.vehicleLabel, card.plate)} · ${card.orderNumber}` : card.orderNumber}
           </Text>
           <Text size="sm">{[jobTitleOf(t, card), planned].filter(Boolean).join(' · ')}</Text>
           {card.stopped ? (

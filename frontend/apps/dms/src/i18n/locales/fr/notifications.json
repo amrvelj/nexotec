@@ -23,7 +23,7 @@
     },
     "administration": {
       "name": "Administration",
-      "description": "Avis sur l'entreprise pour les managers, par exemple des accès qui expirent."
+      "description": "Avis sur l'entreprise pour les managers, par exemple des accès qui expirent ou des véhicules en stock depuis longtemps."
     },
     "assignment": {
       "name": "Attributions",
@@ -129,6 +129,10 @@
     "businessProfileInterrupted": {
       "title": "Google Business Profile : connexion de Nexotec interrompue",
       "body": "La connexion de Nexotec à Google Business Profile est interrompue – nous nous en occupons. Vous n'avez rien à faire."
+    },
+    "stockAgeing": {
+      "title": "Un véhicule est en stock depuis longtemps",
+      "body": "{{vehicle}} (numéro de stock {{stockNumber}}) est en stock depuis {{days, number}} jours et a ainsi atteint le seuil de {{threshold, number}} jours. Vérifiez si le prix est toujours adapté."
     },
     "workshopJobStopped": {
       "title": "Un groupe a été arrêté",

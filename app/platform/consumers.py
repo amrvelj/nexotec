@@ -28,6 +28,13 @@ staging delivers the inbox but never a push. `app/consumer_registry.py`
   (ADR-047); the inbox rows commit with the processed-event row, so a
   redelivery raises nothing twice.
 
+- `inventory.stock_item.ageing_threshold_crossed` ->
+  `platform.administration_notification_on_stock_ageing`
+  (`handle_stock_ageing_threshold_crossed_message`, KAN-926, FR-I-14): one
+  `administration.stock_ageing` notification to each active manager of the
+  Betrieb, linking to the car. Stock states the fact once per threshold and
+  never calls `notify` (ADR-172).
+
 - `aftersales.service_order_job.stopped` ->
   `platform.assignment_notification_on_workshop_job_stopped`
   (`handle_service_order_job_stopped_message`, KAN-861, ruling 48): one
@@ -157,6 +164,36 @@ def handle_connection_expiry_approaching_message(db: Session, message: OutboxMes
                 "days": int(message.payload["thresholdDays"]),
                 # A message written before the name joined the payload names the code.
                 "provider": str(message.payload.get("providerName") or message.payload["providerCode"])[:64],
+            },
+        )
+
+
+def handle_stock_ageing_threshold_crossed_message(db: Session, message: OutboxMessage) -> None:
+    """KAN-926 (FR-I-14; Anto, 2026-12-11): Stock's fact that a car in stock
+    reached one of its Betrieb's ageing thresholds becomes the managers'
+    `administration` notification, opening the car. The payload is trusted for
+    the car's id, number and name, and the two day counts only."""
+
+    dealership_id = message.tenant_id
+    if dealership_id is None:
+        raise ValueError(f"{message.event_type} message {message.id} names no business.")
+    payload = message.payload
+    stock_item_id = uuid.UUID(payload["stockItemId"])
+    for user_id in user_reads.list_dealer_manager_ids(db, dealership_id=dealership_id):
+        notifications.notify(
+            db,
+            NotificationEventCode.STOCK_AGEING,
+            user_id=user_id,
+            subject=notifications.NotificationSubject(
+                type="stock_item", id=stock_item_id, link=f"/stock/{stock_item_id}"
+            ),
+            dealership_id=dealership_id,
+            params={
+                # The car's name, cut to the parameter bound (FR-A-50: the push carries the title only).
+                "vehicle": _bounded(str(payload["vehicleLabel"])),
+                "stockNumber": str(payload["stockNumber"])[:64],
+                "days": int(payload["daysInStock"]),
+                "threshold": int(payload["thresholdDays"]),
             },
         )
 

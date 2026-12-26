@@ -7,8 +7,9 @@ confirmed contract without one cannot arise and «Bestätigen» needs no gate of
   from a contact, or from an offer that was not complete, is completed first and signed later.
   When one exists and the contract changed since: `test_kan955_document_says_what_was_signed.py`.
 
-A document the Betrieb's standard text cannot fill (A-RULE-4) never stops a contract from being
-created; it holds the signing, before anything is reserved."""
+A document the Betrieb's standard text cannot fill (A-RULE-4), or that lacks a legal text every
+contract states (KAN-1329), never stops a contract from being created; it holds the signing, before
+anything is reserved."""
 
 import datetime as dt
 import uuid
@@ -17,11 +18,12 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import select
 
-from app.core.errors import UnprocessableEntityError
+from app.core.errors import ConflictError, UnprocessableEntityError
 from app.core.i18n import format_date_ch
 from app.core.outbox_model import OutboxMessage
 from app.inventory.models.stock_item import ReservationState, StockItem
-from app.platform.public import StandardTextAppliesTo
+from app.platform.documents.models.standard_text import StandardText
+from app.platform.public import StandardTextAppliesTo, StandardTextSlot
 from app.sales.models.contract import ContractStatus, SalesContract
 from app.sales.models.deal import SalesDeal
 from app.sales.models.document import SalesDocument
@@ -63,6 +65,16 @@ def _versions(db_session, contract) -> list[tuple[int, VersionKind, uuid.UUID | 
         .order_by(SalesContractVersion.version_number)
     )
     return [(row.version_number, row.kind, row.document_id) for row in rows]
+
+
+def _terms(db_session, contract, kind: VersionKind) -> dict[str, dict[str, str]]:
+    """The legal texts of the contract's newest version of that kind (KAN-1329)."""
+
+    return db_session.scalars(
+        select(SalesContractVersion.terms)
+        .where(SalesContractVersion.contract_id == contract.id, SalesContractVersion.kind == kind)
+        .order_by(SalesContractVersion.version_number.desc())
+    ).first()
 
 
 def _deal(db_session, contract) -> SalesDeal:
@@ -200,7 +212,7 @@ def test_a_signing_that_fails_leaves_no_document_behind(db_session, engine, monk
     def fails(*args, **kwargs):
         raise RuntimeError("the signing failed")
 
-    monkeypatch.setattr(contract_service, "confirmed_event_payload", fails)
+    monkeypatch.setattr(contract_service, "confirmed_payload", fails)
     with pytest.raises(RuntimeError, match="the signing failed"):
         _confirm(db_session, engine, contract, group_id)
 
@@ -250,3 +262,40 @@ def test_a_footer_that_cannot_be_filled_holds_the_signing_but_not_the_contract(d
     contract = _confirm(db_session, engine, db_session.get(SalesContract, contract.id), group_id)
     [document] = _documents(db_session, contract)
     assert document.content_definition["footer_text"] == "Vielen Dank für Ihr Vertrauen."
+
+
+@pytest.mark.parametrize("slot", [StandardTextSlot.TITLE_RETENTION, StandardTextSlot.GENERAL_TERMS])
+def test_a_legal_text_the_betrieb_lacks_holds_the_signing_but_not_the_contract(db_session, engine, slot):
+    """KAN-1329: the reservation of ownership and the general terms are always on the contract. A
+    Betrieb without one makes its contract, as before, and signs it once it has the text again."""
+
+    dealership, group_id = _dealership(db_session), uuid.uuid4()
+    rows = db_session.scalars(select(StandardText).where(StandardText.slot == slot)).all()
+    assert rows
+    for row in rows:
+        row.active = False
+    db_session.commit()
+    item = _stock_item(db_session, dealership.id, with_option=False)
+    offer = update_offer(
+        db_session, offer=_offer(db_session, dealership.id, group_id), group_id=group_id, actor_id=ACTOR,
+        data=OfferUpdate(vehicle_source="stock", stock_item_id=item.id, vehicle_label=item.vehicle_label),
+    )
+
+    contract = create_contract(db_session, tenant_id=dealership.id, offer=offer, actor_id=ACTOR)
+    assert contract.status == ContractStatus.PENDING
+    assert _documents(db_session, contract) == [] and _versions(db_session, contract) == []
+
+    with pytest.raises(ConflictError) as refused:
+        _confirm(db_session, engine, contract, group_id)
+    assert refused.value.details == {"reason": "contract_text_missing", "slot": slot.value}
+    db_session.expire_all()
+    assert db_session.get(SalesContract, contract.id).status == ContractStatus.PENDING
+    assert db_session.get(StockItem, item.id).reservation_state == ReservationState.NONE
+
+    for row in db_session.scalars(select(StandardText).where(StandardText.slot == slot)):
+        row.active = True
+    db_session.commit()
+    contract = _confirm(db_session, engine, db_session.get(SalesContract, contract.id), group_id)
+    [document] = _documents(db_session, contract)
+    assert slot.value in _terms(db_session, contract, VersionKind.CONFIRMED)
+    assert _terms(db_session, contract, VersionKind.CONFIRMED)[slot.value]["text"] in str(document.content_definition)

@@ -82,6 +82,24 @@ def _wrongly_entered(client, db_session, betrieb, vin: str | None = None, *, arr
     return order if arrive_first else _arrive(client, betrieb, order)
 
 
+def _new_car(client, betrieb, plate: str) -> dict:
+    """KAN-942 (ADR-441): once a VIN is entered the plate stands on that car's record, so the same plate
+    typed again is asked about; the desk's answer «Nein, neues Fahrzeug». Nothing for an unknown plate."""
+
+    known = _ok(client.get("/v1/service-orders/known-cars", params={"plate": plate}, headers=headers(betrieb)))
+    return {"plateMoveFrom": [{"plateId": car["plateId"], "version": car["version"]} for car in known]} if known else {}
+
+
+def _typed_order(client, db_session, betrieb, configuration_id=None, *, plate: str = PLATE) -> dict:
+    """An order for a car typed at the desk, whether or not a car on record carries its plate already."""
+
+    configuration_id = configuration_id or make_car_before_vin(db_session, betrieb, plate=plate)
+    return _ok(create_order(
+        client, betrieb, make_contact(db_session, betrieb).id, None, vehicleConfigurationId=str(configuration_id),
+        **_new_car(client, betrieb, plate),
+    ), 201)
+
+
 def _order_for(client, db_session, betrieb, vehicle_id) -> dict:
     return _ok(create_order(client, betrieb, make_contact(db_session, betrieb).id, uuid.UUID(str(vehicle_id))), 201)
 
@@ -137,6 +155,7 @@ def test_the_order_the_stay_and_the_mileage_move_to_the_corrected_car(
     assert corrected["vehicleId"] == str(record.id) != wrong_id
     assert corrected["vehicleConfigurationId"] == order["vehicleConfigurationId"]
     assert corrected["vehicleLabel"].endswith(vin)
+    assert (order["vehicleVin"], corrected["vehicleVin"]) == (wrong_vin, vin)  # KAN-942: the VIN beside the name
     assert corrected["version"] == order["version"] + 1
     assert (corrected["stay"]["id"], corrected["stay"]["arrivalMileage"]) == (order["stay"]["id"], 42_000)
     stay = db_session.get(ServiceStay, uuid.UUID(order["stay"]["id"]))
@@ -158,6 +177,7 @@ def test_the_history_and_the_fact_say_what_was_corrected(client, db_session, bet
     assert row["reason"] == REASON
     assert row["before"]["vehicleLabel"] == order["vehicleLabel"]
     assert row["after"]["vehicleLabel"] == corrected["vehicleLabel"]
+    assert (row["before"]["vehicleVin"], row["after"]["vehicleVin"]) == (order["vehicleVin"], corrected["vehicleVin"])
     fact = [m for m in _facts(db_session, order["id"]) if m.event_type.endswith("vehicle_identified")][-1]
     assert fact.payload["vehicleId"] == corrected["vehicleId"]
     assert fact.payload["fromCarId"] == order["vehicleId"]

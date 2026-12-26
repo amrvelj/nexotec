@@ -46,21 +46,21 @@ def test_no_other_entry_on_the_car_can_start_inside_the_window(client, db_sessio
     seen: dict[str, bool] = {}
 
     real_assign = vin_arrival.assign_vin_to_record_configuration
-    real_summaries = vin_arrival.get_vehicle_summaries
+    real_names = vin_arrival.names_of_recorded_cars
 
     def assign(db, **kwargs):
         seen["during Vehicle's half"] = _another_desk_could_start(engine, configuration_id)
         return real_assign(db, **kwargs)
 
-    def summaries(db, ids):
+    def names(db, cars):
         seen["after the under-lock check"] = _another_desk_could_start(engine, configuration_id)
-        return real_summaries(db, ids)
+        return real_names(db, cars)
 
     monkeypatch.setattr(vin_arrival, "assign_vin_to_record_configuration", assign)
-    monkeypatch.setattr(vin_arrival, "get_vehicle_summaries", summaries)
+    monkeypatch.setattr(vin_arrival, "names_of_recorded_cars", names)
     vin_arrival.enter_vin(
-        db_session, tenant_id=betrieb.id, order_id=uuid.UUID(order["id"]), expected_version=order["version"],
-        vin=unique_vin(), actor_id=betrieb.user_id, also_order_ids=[] if told_apart else None,
+        db_session, tenant_id=betrieb.id, group_id=betrieb.group_id, order_id=uuid.UUID(order["id"]),
+        expected_version=order["version"], vin=unique_vin(), actor_id=betrieb.user_id, also_order_ids=[] if told_apart else None,
     )
 
     assert seen == {"during Vehicle's half": False, "after the under-lock check": False}

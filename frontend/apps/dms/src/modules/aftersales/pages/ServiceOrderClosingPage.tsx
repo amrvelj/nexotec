@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Alert, Anchor, Button, Grid, Group, List, Loader, Stack, Text, Title } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -28,6 +28,7 @@ import { useOrderBilling } from '../components/order-closing/useOrderBilling'
 import { HandoverDialog } from '../components/order-detail/HandoverDialog'
 import { RefusalAlert } from '../components/order-detail/RefusalAlert'
 import { WorkTimeTab } from '../components/order-detail/WorkTimeTab'
+import { carNameBesidePlate } from '../carName'
 import { clockDateTime } from '../phone/workshopTime'
 import { carIsHere } from '../serviceOrderDueStep'
 import { OPEN_STATES, decimal, serviceOrderHref } from '../serviceOrderOptions'
@@ -69,6 +70,14 @@ function goToPart(part: ClosingPart) {
   element?.focus({ preventScroll: true })
 }
 
+/** The refusal of «Rechnungsbereit» that names the open stops (check 35, `billing.py`). */
+function namesTheStops(error: unknown): boolean {
+  return error instanceof ApiError && error.details?.reason === 'service_order_not_ready_for_billing'
+}
+
+/** Later than a closed dialog gives the focus back to the button that opened it (Mantine: 10 ms). */
+const FOCUS_IS_BACK_MS = 50
+
 function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onOrder: (order: ServiceOrderRead) => void; reloadOrder: () => Promise<unknown> }) {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
@@ -101,6 +110,21 @@ function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onO
 
   const points = billing && open ? openPoints(t, order, billing, { typed: new Set(Object.keys(typed)), check: checkTouched }) : []
   const words = points.map((point) => point.words).join(', ')
+
+  // KAN-1333: refused for the open stops, the page lists them itself (`write` has read the review again),
+  // so no second red box says so: the user is taken to the first one, once per refusal. Nothing open any
+  // more on the fresh read: the refusal is said, never silence.
+  const readyError = review.errorAt('ready')
+  const heldBy = namesTheStops(readyError) ? points[0]?.part : undefined
+  const takenThere = useRef<unknown>(null)
+  useEffect(() => {
+    if (heldBy === undefined || confirmOpen || takenThere.current === readyError) return
+    const timer = window.setTimeout(() => {
+      takenThere.current = readyError
+      goToPart(heldBy)
+    }, FOCUS_IS_BACK_MS)
+    return () => window.clearTimeout(timer)
+  }, [heldBy, confirmOpen, readyError])
   let mainAction: ProcessMainAction | undefined
   if (canWrite && billing && open) {
     mainAction = {
@@ -128,9 +152,8 @@ function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onO
   const { stay } = order
   const versions = billing?.packageVersions ?? []
   const lastVersion = versions.at(-1)
-  const readyError = review.errorAt('ready')
-  // The label of a car before its VIN leads with its plate already (ADR-242).
-  const car = [order.vehicleLabel, order.vinMissing ? null : order.vehiclePlate].filter(Boolean).join(' · ')
+  // The plate first, and once: the workshop's name for a car leads with it (ADR-242, KAN-942), one stored before may not yet.
+  const car = [order.vehiclePlate, carNameBesidePlate(order.vehicleLabel, order.vehiclePlate)].filter(Boolean).join(' · ')
 
   return (
     // ADR-378: the page is a column filling the window, so the process bar sits at its bottom.
@@ -243,7 +266,7 @@ function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onO
         </Grid>
       )}
 
-      {readyError !== null && (
+      {readyError !== null && heldBy === undefined && review.busy !== 'ready' && (
         <RefusalAlert error={readyError} fallbackKey="serviceOrder.saveError" onReload={() => void review.reload()} onDismiss={review.clearError} />
       )}
 
@@ -297,7 +320,8 @@ function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onO
  *
  * What is open is the server's one review (`GET …/billing`), said on the cards and in the process
  * bar; what only the order can settle (the VIN, an answer, the work) stands on top with the way
- * there. Pressed too early, «Rechnungsbereit» says what is missing and goes to it. It asks once,
+ * there. Pressed too early, «Rechnungsbereit» says what is missing and goes to it, and so it does when
+ * the server refuses it for a stop that came up since (KAN-1333: one red box, never two). It asks once,
  * naming the warnings. Afterwards the page shows the package, «Rechnungsbereit zurücknehmen»
  * (KAN-964) and the handover. A role that may not write reads the page without its actions (ADR-104).
  */

@@ -48,7 +48,11 @@ from app.core.validators import (
     normalise_vin,
 )
 from app.sales.models.contract import SalesContract
-from app.sales.services.configuration_reference import SLOT_TRADE_IN, publish_configuration_attached
+from app.sales.services.configuration_reference import (
+    SLOT_TRADE_IN,
+    publish_configuration_attached,
+    publish_trade_in_vehicle_linked,
+)
 from app.sales.services.contract_deposit import require_deposit_within_payable
 from app.sales.services.priced_deal import DealT, PricedDeal, has_trade_in, lock_editable, project, require_editable
 from app.sales.services.valuation_carry import SessionFactory, commit_carrying
@@ -114,6 +118,7 @@ def set_trade_in(
     require_editable(db, deal)
     version_seen = deal.version
     previous_valuation_id = deal.trade_in_valuation_id
+    previous_vehicle_id = deal.trade_in_vehicle_id
 
     # KAN-99: the body's contact, if any, is resolved in the caller's group
     # (a contactId from another group is a 404). Since KAN-189 no party is
@@ -162,6 +167,8 @@ def set_trade_in(
     deal.version += 1
     _recompute_payable(deal)
     db.flush()
+    if deal.trade_in_vehicle_id != previous_vehicle_id:
+        publish_trade_in_vehicle_linked(db, deal=deal)  # KAN-1339
     project(db, deal)
     _commit(db, deal, previous_valuation_id=previous_valuation_id, actor_id=actor_id, session_factory=session_factory)
     db.refresh(deal)
@@ -309,6 +316,7 @@ def attach_trade_in_valuation(
 
     require_editable(db, deal)
     previous_valuation_id = deal.trade_in_valuation_id
+    previous_vehicle_id = deal.trade_in_vehicle_id
 
     valuation = get_valuation_or_404(db, deal.tenant_id, valuation_id)
     # KAN-574 (Anto, 2026-11-07, option A): a trade-in is a car, and older
@@ -334,6 +342,8 @@ def attach_trade_in_valuation(
     deal.version += 1
     _recompute_payable(deal)
     db.flush()
+    if deal.trade_in_vehicle_id != previous_vehicle_id:
+        publish_trade_in_vehicle_linked(db, deal=deal)  # KAN-1339
     project(db, deal)
     _commit(db, deal, previous_valuation_id=previous_valuation_id, actor_id=actor_id, session_factory=session_factory)
     db.refresh(deal)

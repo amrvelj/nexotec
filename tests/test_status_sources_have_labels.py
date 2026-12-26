@@ -25,3 +25,11 @@ def test_every_status_source_has_a_label(language):
     labels = json.loads((_LOCALES / language / "statusPage.json").read_text(encoding="utf-8"))["sources"]
     missing = sorted((_registered_sources() | _PLATFORM_SOURCES) - set(labels))
     assert missing == [], f"statusPage.sources lacks {missing} in {language}"
+
+
+@pytest.mark.parametrize("language", ["de", "en", "fr", "it"])
+def test_every_number_range_message_has_its_text(language):
+    """KAN-1336: the messages platform derives itself for the number ranges."""
+
+    texts = json.loads((_LOCALES / language / "statusPage.json").read_text(encoding="utf-8"))["items"]["numberRange"]
+    assert set(texts) == {"allHealthy", "othersHealthy", "nearlyExhausted", "exhausted"}

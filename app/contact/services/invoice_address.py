@@ -15,6 +15,9 @@ through `contact_common.get_contact_or_404` in the caller's group, and another g
 none, is 404 (never 403, never «keine Adresse») — whatever order a caller reads things in.
 `invoice_recipient` hands the caller that same read as a `ContactRef` beside the address, so a
 caller that needs both (the workshop's «Rechnungsbereit») reads the contact once (KAN-1099).
+
+`domicile_address` (KAN-1329) is the other question: where the contact lives, for the offer and the
+Kaufvertrag, which name the buyer by his domicile (D-20), never by a billing address.
 """
 
 from __future__ import annotations
@@ -37,7 +40,7 @@ _PREFERENCE = (AddressType.BILLING, AddressType.DOMICILE)
 
 @dataclasses.dataclass(frozen=True)
 class InvoiceAddress:
-    """A postal address as an invoice prints it, and which of the contact's addresses it is."""
+    """A postal address as a document prints it, and which of the contact's addresses it is."""
 
     kind: str  # "billing" | "domicile"
     street: str
@@ -84,7 +87,18 @@ def invoice_address(db: Session, *, group_id: uuid.UUID, contact_id: uuid.UUID) 
     return invoice_recipient(db, group_id=group_id, contact_id=contact_id).address
 
 
-def _address_of(db: Session, contact_id: uuid.UUID) -> InvoiceAddress | None:
+def domicile_address(db: Session, *, group_id: uuid.UUID, contact_id: uuid.UUID) -> InvoiceAddress | None:
+    """The contact's usable domicile address, or None (KAN-1329, D-20: a sales document names the
+    buyer by his domicile; `has_usable_domicile_address` is the confirmation gate over the same
+    rows). A contact not of `group_id`, or none, is 404 (rule 7)."""
+
+    contact = contact_common.get_contact_or_404(db, group_id, contact_id)
+    return _address_of(db, contact.id, preference=(AddressType.DOMICILE,))
+
+
+def _address_of(
+    db: Session, contact_id: uuid.UUID, *, preference: tuple[AddressType, ...] = _PREFERENCE
+) -> InvoiceAddress | None:
     rows = [
         row
         for row in db.scalars(
@@ -94,7 +108,7 @@ def _address_of(db: Session, contact_id: uuid.UUID) -> InvoiceAddress | None:
         )
         if _is_usable_row(row)
     ]
-    for kind in _PREFERENCE:
+    for kind in preference:
         row = primary_of_type(rows, "address_type", kind)
         if row is None:
             continue

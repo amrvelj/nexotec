@@ -7,7 +7,8 @@ lets a cancellation of the first life close the second (ADR-347). Additive
 only — consumers never require the keys (rows written before lack them; a
 missing `reopenCount` means 0).
 
-And the payload of `sales.contract.confirmed`, the one that carries the frozen contract."""
+`confirmed_payload` is `sales.contract.confirmed`'s own content, the one that carries the
+frozen contract (moved here from `contract.py`; KAN-617's size limit)."""
 
 from app.sales.models.contract import FinancingKind, SalesContract
 from app.sales.services.priced_deal import has_trade_in
@@ -78,7 +79,7 @@ def _deposit(contract: SalesContract) -> dict[str, str | None] | None:
     return {"amount": str(contract.deposit_amount), "dueDate": due_date.isoformat() if due_date else None}
 
 
-def confirmed_event_payload(contract: SalesContract) -> dict:
+def confirmed_payload(contract: SalesContract) -> dict:
     """The four keys inventory's handle_sales_contract_confirmed reads
     (WP-7, plus `tradeIn.valuationId` since KAN-101) — "existing"/"manual" (not "stock"/"manual", SalesContract's own
     vocabulary) is the one translation this function exists to make —

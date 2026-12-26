@@ -21,7 +21,8 @@
   "rates": {
     "empty": "Noch kein Stundenansatz.",
     "title": "Stundenansätze {{name}}",
-    "add": "Ansatz erfassen"
+    "add": "Ansatz erfassen",
+    "needsEntered": "Legen Sie zuerst oben fest, ob Stundenansätze netto oder inkl. MWST erfasst werden."
   },
   "members": {
     "title": "Personen",
@@ -39,7 +40,8 @@
       "contact": "Kontakt",
       "category": "Kategorie"
     },
-    "more": "Weitere laden"
+    "more": "Weitere laden",
+    "needsCategory": "Dafür braucht es zuerst eine aktive Arbeitskategorie: Eine Vereinbarung gilt immer für eine Kategorie."
   },
   "columns": {
     "location": "Standort",

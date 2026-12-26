@@ -71,7 +71,9 @@ describe('P1 «Meine Arbeiten» (KAN-814 part 4b)', () => {
     const cards = screen.getAllByTestId('workshop-job-card')
     expect(cards).toHaveLength(2)
     expect(cards[0]).toHaveTextContent('VD 498605')
-    expect(cards[0]).toHaveTextContent('Skoda Kodiaq · TMBJJ7NS0K8000001 · SA-2026-00019')
+    // KAN-942: the car is named by its plate, which stands once, as the headline.
+    expect(cards[0]).toHaveTextContent('Skoda Kodiaq · SA-2026-00019')
+    expect(cards[0].textContent?.match(/VD 498605/g)).toHaveLength(1)
     expect(cards[0]).toHaveTextContent(`Klimaservice · ${t('workshop.card.planned', { from: '07:30', to: '09:30' })} · Bühne 2`)
     expect(cards[1]).toHaveTextContent(t('workshop.running.chip', { time: '09:32' }))
     expect(cards[1]).toHaveTextContent(t('workshop.card.notAccepted'))

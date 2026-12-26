@@ -5,6 +5,14 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../i18n'
 import { renderWithProviders } from '../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, type FakeRequest, type FakeRoute } from '../test/fakeBackend'
+import deRanges from '../i18n/locales/de/numberRanges.json'
+import deShell from '../i18n/locales/de/shell.json'
+import enRanges from '../i18n/locales/en/numberRanges.json'
+import enShell from '../i18n/locales/en/shell.json'
+import frRanges from '../i18n/locales/fr/numberRanges.json'
+import frShell from '../i18n/locales/fr/shell.json'
+import itRanges from '../i18n/locales/it/numberRanges.json'
+import itShell from '../i18n/locales/it/shell.json'
 import { NumberRangesPage } from './NumberRangesPage'
 
 // KAN-207 — Dealer Administration › Number ranges: one row per document type
@@ -22,6 +30,7 @@ const range = (overrides: Record<string, unknown> = {}) => ({
   lastValue: 123,
   nextNumber: 'O-000124',
   frozenAt: null,
+  inUse: true,
   version: 2,
   ...overrides,
 })
@@ -64,6 +73,58 @@ describe('NumberRangesPage (KAN-207)', () => {
     // A frozen range offers the manager no edit (A-RULE-3).
     expect(within(invoice).queryByRole('button', { name: i18n.t('numberRanges.edit') })).not.toBeInTheDocument()
     expect(within(offer).getByRole('button', { name: i18n.t('numberRanges.edit') })).toBeInTheDocument()
+  })
+
+  // KAN-1335 (staging, 22.12.2026): a kind of record that already had numbers read «Offen», next
+  // number …-000001; and a range nothing draws from yet read like a live one.
+  it('says of a range no module draws from that it is not in use yet, never «Offen»', async () => {
+    const contract = range({
+      documentType: 'sales_contract', pattern: 'C-{counter:6}', lastValue: 3, nextNumber: 'C-000004', frozenAt: '2026-12-22T08:00:00Z',
+    })
+    const unused = { inUse: false, lastValue: null }
+    installFakeBackend([
+      {
+        method: 'GET',
+        match: /^\/dealerships\/dealership-1\/number-ranges$/,
+        handler: () => ({
+          items: [
+            contract,
+            range({ documentType: 'order_confirmation', nextNumber: 'AB-2026-00001', ...unused }),
+            { ...INVOICE, ...unused },
+          ],
+          mayChangeFrozen: false,
+        }),
+      },
+    ])
+    renderWithProviders(<NumberRangesPage />, { route: '/administration/number-ranges' })
+    const table = await screen.findByRole('table', { name: i18n.t('numberRanges.title') })
+    const row = (type: string) =>
+      within(table).getByRole('row', { name: (n) => n.startsWith(i18n.t(`numberRanges.documentType.${type}`)) })
+
+    // The contract range as the records stand: its true last number, frozen, no edit.
+    expect(within(row('sales_contract')).getByText('3')).toBeInTheDocument()
+    expect(within(row('sales_contract')).getByText('C-000004')).toBeInTheDocument()
+    expect(within(row('sales_contract')).getByText(i18n.t('numberRanges.status.frozen'))).toBeInTheDocument()
+    expect(within(row('sales_contract')).queryByText(i18n.t('numberRanges.status.notInUse'))).not.toBeInTheDocument()
+
+    // Set up ahead of its module: said so, and still editable before activation freezes it.
+    expect(within(row('order_confirmation')).getByText(i18n.t('numberRanges.status.notInUse'))).toBeInTheDocument()
+    expect(within(row('order_confirmation')).getByRole('button', { name: i18n.t('numberRanges.edit') })).toBeInTheDocument()
+    expect(within(row('invoice')).getByText(i18n.t('numberRanges.status.notInUse'))).toBeInTheDocument()
+    expect(within(row('invoice')).getByText(i18n.t('numberRanges.status.frozen'))).toBeInTheDocument()
+    expect(within(table).queryByText(i18n.t('numberRanges.status.open'))).not.toBeInTheDocument()
+  })
+
+  // KAN-1335: one range per kind of record, named as the app names the record.
+  it.each([
+    ['de', deRanges, deShell],
+    ['fr', frRanges, frShell],
+    ['it', itRanges, itShell],
+    ['en', enRanges, enShell],
+  ])('names every range apart, the workshop order as the app names it (%s)', (_, ranges, shell) => {
+    const names = Object.values(ranges.documentType)
+    expect(new Set(names).size).toBe(names.length)
+    expect(ranges.documentType.service_order).toBe(shell.newMenu.choices.serviceOrder)
   })
 
   it('the manager edits an open range with a live example and saves under If-Match', async () => {

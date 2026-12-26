@@ -378,4 +378,20 @@ describe('the corrected VIN in the order history (KAN-935)', () => {
     expect(screen.queryByText(t('serviceOrder.history.vin.correctedOn', { order: 'SA-2026-00003' }))).toBeNull()
     expect(screen.queryByText(t('serviceOrder.history.otherAction'))).toBeNull()
   })
+
+  it('names the VIN before and after beside a car named by its plate (KAN-942)', async () => {
+    const car = { vehicleLabel: 'ZH 862 002 · Volkswagen Golf' }
+    const history: ServiceOrderHistoryRead = {
+      items: [
+        {
+          id: 'h-1', action: 'service_order_vin_corrected', actorId: 'user-1', actorLabel: 'Sandra Keller', reason: 'Zahlendreher',
+          before: { ...car, vehicleVin: WRONG }, after: { ...car, vehicleVin: RIGHT }, createdAt: '2026-12-10T10:00:00Z',
+        },
+      ],
+    }
+    install(ENTERED, [{ method: 'GET', match: /\/history$/, handler: () => history }])
+    renderPage('history')
+
+    expect(await screen.findByTestId('history-entry')).toHaveTextContent(`${t('serviceOrder.history.fields.vehicleVin')}: ${WRONG} → ${RIGHT}`)
+  })
 })

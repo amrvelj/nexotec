@@ -15,7 +15,7 @@ car, Betrieb, day and value, and names the stay then
 stay they came from is lost.
 
 Revision ID: 7d3f1b9a4c62
-Revises: 20e812c01588
+Revises: 7d1f4b9e2c36
 Create Date: 2026-12-25 20:10:00.000000
 
 """
@@ -29,7 +29,7 @@ from alembic import op
 from app.core.enum_type import enum_check_condition, enum_check_name
 
 revision: str = "7d3f1b9a4c62"
-down_revision: str | Sequence[str] | None = "20e812c01588"
+down_revision: str | Sequence[str] | None = "7d1f4b9e2c36"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

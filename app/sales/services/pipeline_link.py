@@ -21,6 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.sales.models.contract import SalesContract
+from app.sales.services.deal_margin import refresh_linked_contract
 
 logger = logging.getLogger(__name__)
 
@@ -37,10 +38,13 @@ def link_manual_configuration_to_pipeline_item(
     """Flushes only: consume_once commits it with its processed_event row.
     Idempotent: the same link again changes nothing (no version bump). The
     tenant comes from the event (rule 7) — another dealership's item never
-    attaches to this contract."""
+    attaches to this contract. KAN-1067: the car may be bought already, so the
+    contract takes its cost here, under its row lock."""
 
     contract = db.scalar(
-        select(SalesContract).where(SalesContract.tenant_id == tenant_id, SalesContract.id == contract_id)
+        select(SalesContract)
+        .where(SalesContract.tenant_id == tenant_id, SalesContract.id == contract_id)
+        .with_for_update()
     )
     if contract is None or contract.vehicle_source != "manual":
         logger.warning(
@@ -69,3 +73,4 @@ def link_manual_configuration_to_pipeline_item(
     contract.stock_item_denorm_refreshed_at = refreshed_at
     contract.version += 1
     db.flush()
+    refresh_linked_contract(db, contract=contract, reason="sales.contract.stock_item_linked")

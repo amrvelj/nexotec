@@ -23,7 +23,7 @@ def stock_item_reads(db: Session, items: list[StockItem], *, group_id: uuid.UUID
     KAN-1129 PR-4b (ADR-361): so is each car's current Kontrollschild, Vehicle's answer for the
     page's cars in the caller's group's register (`vehicle.public.current_plates`, one query,
     plain values; rule 2) — never stored on the item.
-    KAN-1265 PR 4 (ADR-254, ADR-291): so are each car's cost basis and margin (`services/margin.py`:
+    KAN-1265 PR 4 (KAN-1327): so are each car's cost basis and margin (`services/margin.py`:
     one query for the page's landed costs, one read of the Betrieb).
     KAN-1321: so are each car's «Treibstoff», «Getriebe» and «PS», Vehicle's answer for the page's
     cars (`services/stock_car_facts.py`, one call, plain values) — never stored on the item.

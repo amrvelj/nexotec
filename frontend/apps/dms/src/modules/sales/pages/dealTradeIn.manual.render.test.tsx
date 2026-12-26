@@ -48,6 +48,7 @@ function install(kind: Kind, start: object = {}, remove?: FakeHandler, extra: Fa
     { method: 'GET', match: new RegExp(`${path}$`), handler: () => deal },
     { method: 'GET', match: new RegExp(`${path}/line-items$`), handler: () => ({ items: [] }) },
     { method: 'GET', match: new RegExp(`${path}/documents$`), handler: () => ({ items: [], nextCursor: null }) },
+    { method: 'GET', match: new RegExp(`${path}/terms$`), handler: () => ({ contractId: 'd1', terms: [] }) },
     { method: 'GET', match: /^\/integrations\/capabilities\//, handler: () => ({ capabilityCode: 'x', granted: false }) },
     {
       method: 'GET', match: /^\/valuations\/v1$/,

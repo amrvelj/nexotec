@@ -23,7 +23,7 @@ client cannot show the new value either: the list or the order goes blank until 
 Downgrade: `not_planned` and the empty status read `planned` again, as before this revision.
 
 Revision ID: a6d2f9c4b815
-Revises: c5e1a7d3f902
+Revises: 8a2e6f4c9d13
 Create Date: 2026-12-25 10:00:00.000000
 
 """
@@ -36,7 +36,7 @@ from app.core.enum_type import enum_check_condition, enum_check_name
 
 # revision identifiers, used by Alembic.
 revision: str = 'a6d2f9c4b815'
-down_revision: str | Sequence[str] | None = 'c5e1a7d3f902'
+down_revision: str | Sequence[str] | None = '8a2e6f4c9d13'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

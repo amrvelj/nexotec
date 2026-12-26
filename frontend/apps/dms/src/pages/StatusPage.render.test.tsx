@@ -25,18 +25,21 @@ const item = (overrides: Record<string, unknown>) => ({
   key: 'number_range.offer',
   source: 'number_ranges',
   state: 'ok',
-  messageKey: 'statusPage.items.numberRange.ok',
-  params: { documentType: 'offer', percent: 12 },
+  messageKey: 'statusPage.items.numberRange.nearlyExhausted',
+  params: { documentType: 'offer', percent: 93 },
   link: '/administration/number-ranges',
   incident: null,
   ...overrides,
 })
 
+// KAN-1336: every range with room left, as one line.
+const HEALTHY = item({ key: 'number_range.healthy', messageKey: 'statusPage.items.numberRange.allHealthy', params: {} })
+
 const GREEN = {
   dealershipId: 'dealership-1',
   state: 'ok',
   attentionCount: 0,
-  items: [item({}), item({ key: 'nexotec.platform', source: 'nexotec', messageKey: 'statusPage.items.nexotec.ok', params: {}, link: null })],
+  items: [HEALTHY, item({ key: 'nexotec.platform', source: 'nexotec', messageKey: 'statusPage.items.nexotec.ok', params: {}, link: null })],
 }
 
 const DEGRADED = {
@@ -87,7 +90,9 @@ describe('StatusPage (KAN-223)', () => {
     expect(await screen.findByText(t('statusPage.overall.ok'))).toBeInTheDocument()
     expect(screen.getByText(t('statusPage.overallDetail.ok'))).toBeInTheDocument()
     const ranges = screen.getByRole('table', { name: t('statusPage.sources.number_ranges') })
-    expect(within(ranges).getByText(t('statusPage.items.numberRange.ok', { documentType: 'Offerte', percent: 12 }))).toBeInTheDocument()
+    // KAN-1336: one line, not one «0 % belegt» per range.
+    expect(within(ranges).getByText('Alle Nummernkreise haben genügend freie Nummern.')).toBeInTheDocument()
+    expect(within(ranges).getAllByRole('row')).toHaveLength(2) // the heading and the one line
     // a green item offers no «Open»
     expect(within(ranges).queryByRole('link')).not.toBeInTheDocument()
     expect(screen.getByText(t('statusPage.items.nexotec.ok'))).toBeInTheDocument()

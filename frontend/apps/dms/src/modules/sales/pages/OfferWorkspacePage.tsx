@@ -14,6 +14,7 @@ import {
   useDealContact,
 } from '../components/deal-workspace/DealWorkspaceContainers'
 import { DealOwnerSelect } from '../components/deal-workspace/DealOwnerSelect'
+import { goToDealPart } from '../components/deal-workspace/goToDealPart'
 import { buildDealRowActions, useCancelOffer, useCreateContractRowMenu, useTakeOverDeal } from '../components/dealRowMenu'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { LockedWhile } from '../components/deal-workspace/LockedWhile'
@@ -150,6 +151,10 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
     // container offers the survivor.
     if (err instanceof ApiError && err.status === 409 && err.details?.reason === 'contact_merged') {
       return t('offerWorkspace.contact.mergedRefused')
+    }
+    // KAN-1328: the field holds such a discount; this is a price that fell meanwhile.
+    if (err instanceof ApiError && err.details?.reason === 'discount_exceeds_price') {
+      return apiRefusalText(t, err, 'offerWorkspace.errors.saveRefused.generic')
     }
     return t('offerWorkspace.errors.saveRefused.generic')
   }
@@ -441,11 +446,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
 
 /** Scrolls `part` into view and focuses the first thing in it the user can act on. */
 function focusPart(part: string): void {
-  const element = document.querySelector<HTMLElement>(`[data-offer-part="${part}"]`)
-  if (!element) return
-  element.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
-  const focusable = element.querySelector<HTMLElement>('input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])')
-  ;(focusable ?? element).focus({ preventScroll: true })
+  goToDealPart(document.querySelector<HTMLElement>(`[data-offer-part="${part}"]`))
 }
 
 /** Takes the user to the figure a field of `part` holds and will not save (its error says why), or

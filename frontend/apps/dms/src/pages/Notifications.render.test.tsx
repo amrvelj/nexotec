@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { renderWithProviders } from '../test/renderWithProviders'
@@ -106,6 +106,48 @@ describe('the inbox (KAN-216)', () => {
       await screen.findByText('Der Punkt «Bankkonto» der Einrichtungs-Checkliste ist nicht erfüllt.'),
     ).toBeInTheDocument()
     expect(screen.getByText(/Der Zugang für AutoScout24 läuft in 14 Tagen ab\./)).toBeInTheDocument()
+  })
+
+  it('names the car that stands long, its days and the threshold, in every language (KAN-926)', async () => {
+    const ageing = notification({
+      id: 'n-926',
+      eventCode: 'administration.stock_ageing',
+      family: 'administration',
+      titleKey: 'notifications.events.stockAgeing.title',
+      bodyKey: 'notifications.events.stockAgeing.body',
+      params: { vehicle: 'VW Golf VIII «R»', stockNumber: 'S-000123', days: 61, threshold: 60 },
+      link: '/stock/item-1',
+    })
+    const expected: Record<string, [string, string]> = {
+      de: [
+        'Ein Fahrzeug steht lange an Lager',
+        'VW Golf VIII «R» (Lagernummer S-000123) steht seit 61 Tagen an Lager und hat damit die Schwelle von 60 Tagen erreicht. Prüfen Sie, ob der Preis noch stimmt.',
+      ],
+      fr: [
+        'Un véhicule est en stock depuis longtemps',
+        'VW Golf VIII «R» (numéro de stock S-000123) est en stock depuis 61 jours et a ainsi atteint le seuil de 60 jours. Vérifiez si le prix est toujours adapté.',
+      ],
+      it: [
+        'Un veicolo è a magazzino da molto tempo',
+        'VW Golf VIII «R» (numero di magazzino S-000123) è a magazzino da 61 giorni e ha così raggiunto la soglia di 60 giorni. Verifichi se il prezzo è ancora adeguato.',
+      ],
+      en: [
+        'A vehicle has been in stock for a long time',
+        'VW Golf VIII «R» (stock number S-000123) has been in stock for 61 days and has reached the threshold of 60 days. Check whether the price is still right.',
+      ],
+    }
+    renderInbox([
+      { method: 'GET', match: /\/me\/notifications$/, handler: () => ({ items: [ageing], nextCursor: null }) },
+    ])
+    try {
+      for (const [language, [title, body]] of Object.entries(expected)) {
+        await act(() => i18n.changeLanguage(language))
+        expect(await screen.findByText(title)).toBeInTheDocument()
+        expect(screen.getByText(body)).toBeInTheDocument()
+      }
+    } finally {
+      await act(() => i18n.changeLanguage('de'))
+    }
   })
 
   it('says an action is blocked only when the item blocks one, and names a setting by its label (KAN-805)', async () => {

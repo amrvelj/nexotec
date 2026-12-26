@@ -38,7 +38,8 @@ class SetupChecklistItemRead(CamelModel):
             "no action — the checklist says so instead of «blocks nothing». Any kind of item: a setting whose «not "
             "set» refuses what reads it (the planner's grid and slot, P7), a platform item (labour_rates: a "
             "rate-priced position is refused without a rate) or an item another module contributes "
-            "(parts_article_groups: the article dialog refuses without a group)."
+            "(parts_article_groups: the article dialog refuses without a group; planner_resources: the planner "
+            "plans no work without a workplace)."
         ),
     )
 

@@ -60,4 +60,5 @@ def test_the_migrated_catalogue_is_the_declared_one(migrated_url):
     # KAN-815: its fifth, a quality check of an order the person clocked on failed (decision 58).
     # KAN-1005 (ruling 211): its sixth and seventh, a position the desk marked done for the person and
     # worked time the desk added for him.
-    assert len(rows) == 23
+    # KAN-926 (FR-I-14): the administration family's event of a car that reached an ageing threshold.
+    assert len(rows) == 24

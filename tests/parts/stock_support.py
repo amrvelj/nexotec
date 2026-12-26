@@ -21,6 +21,7 @@ from app.parts.models.stock import Stock
 from app.parts.services import stock as shelf
 from app.parts.services import suppliers
 from tests import parts_support as p
+from tests.number_range_support import parts_order_number
 from tests.parts import article_support as a
 from tests.stock_support import supplier_contact
 from tests.token_support import dealer_group_of
@@ -63,15 +64,12 @@ def make_shelf(client, db: Session, *, number: str = "FI-OEL-2241", name: str = 
     return Shelf(shop=shop, article_id=uuid.UUID(article["id"]), parts_location_id=location.id, supplier_id=supplier.id)
 
 
-_NUMBERS = iter(range(1, 1_000_000))
-
-
 def stock_line(db: Session, s: Shelf, quantity, unit_price) -> uuid.UUID:
     """A Stock-kind purchase order with one line, as the goods receipt will make it (ADR-356 (1))."""
 
     order = PurchaseOrder(
         tenant_id=s.dealership_id,
-        number=f"TB-T-{next(_NUMBERS)}",
+        number=parts_order_number(db, s.dealership_id),
         supplier_id=s.supplier_id,
         parts_location_id=s.parts_location_id,
         kind=PurchaseOrderKind.STOCK,

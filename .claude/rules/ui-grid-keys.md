@@ -20,8 +20,9 @@ Every grid's rules: `ui-grid.md`.
 
 - **Grid keys** (KAN-1101, `datagrid/DataGridRow.tsx`): one row in the tab order (roving tabindex); ↑ ↓ move;
   Enter follows or activates the row; ⌘↵ / Ctrl+↵ opens a linked row in a new tab; Space toggles the selection,
-  never opens; a cell's own control keeps its keys. Esc chain: clear the search → clear the selection → close the
-  panel → close the dialog. A selecting grid hands `ActionBar` (or `GridToolbar`) its `selection`
+  never opens; a cell's own control keeps its keys. Esc chain: an open popup (menu, dropdown, panel) always closes
+  first, wherever the focus is (`shell/escapeOwnership.ts`); then clear the search → clear the selection → close the
+  dialog. A selecting grid hands `ActionBar` (or `GridToolbar`) its `selection`
   (`architecture/action-bar-knows-the-grid-selection.test.ts`). No `Modal`, `FormDialog` or `Drawer` holds a
   `DataGrid` (`architecture/no-grid-inside-a-modal.test.ts`, KAN-1145): needing one is a kit change, not an
   allow-list entry.

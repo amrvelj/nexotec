@@ -5,9 +5,11 @@ both must exist in the SPA — KAN-963 added the first item owned above platform
 
 Pinned for a Betrieb holding every module: every item that is not a setting (a setting is
 titled by its declaration's label — `test_declared_settings_have_labels.py`) has
-`setup.items.<code>.title` and `.description` in the four bundles; every link into a menu of
-«Verwaltung» names a tab of `shared/administrationMenus.ts` that `App.tsx` routes (KAN-910 PR-2:
-«Betrieb» and «Verkauf» beside «Werkstatt»), so no item leads to an address that only redirects."""
+`setup.items.<code>.title` and `.description` in the four bundles; every setting on the
+checklist has its own `setup.settingItems.<key>.title` and `.description` there, no two alike
+(KAN-1336: three rows shared one sentence that said neither what to do nor why); every link into a
+menu of «Verwaltung» names a tab of `shared/administrationMenus.ts` that `App.tsx` routes (KAN-910
+PR-2: «Betrieb» and «Verkauf» beside «Werkstatt»), so no item leads to an address that only redirects."""
 
 import json
 import re
@@ -44,6 +46,20 @@ def test_every_item_that_is_not_a_setting_has_its_title_and_description_in_four_
     assert missing == []
 
 
+@pytest.mark.parametrize("language", ["de", "fr", "it", "en"])
+def test_every_setting_on_the_checklist_has_words_of_its_own(items, language):
+    codes = sorted(item.code for item in items if "." in item.code and not item.code.startswith("testarea."))
+    assert {"labour_rates.rates_entered", "planning.grid_minutes", "planning.slot_minutes"} <= set(codes)
+    setup = json.loads((_LOCALES / language / "setup.json").read_text())
+    descriptions = [setup["settingItem"]["description"]]
+    for code in codes:
+        area, name = code.split(".", 1)
+        words = setup.get("settingItems", {}).get(area, {}).get(name, {})
+        assert words.get("title") and words.get("description"), f"{language}: setup.settingItems.{code}"
+        descriptions.append(words["description"])
+    assert len(set(descriptions)) == len(descriptions), "each setting says what to do and why in words of its own"
+
+
 def _menu_tabs() -> dict[str, set[str]]:
     """Each menu's address and its tabs, as the SPA declares them (`ADMINISTRATION_MENUS`)."""
     source = (_DMS / "shared" / "administrationMenus.ts").read_text()
@@ -74,6 +90,7 @@ def test_every_link_into_a_menu_of_verwaltung_names_a_tab_the_app_routes(items):
         "users",
         "labour_rates",
         "parts_article_groups",
+        "planner_resources",
     }
     assert {code for code, link in links.items() if link in addresses} >= in_a_menu
     # A link elsewhere names a screen the app serves at that very address, never one that redirects.

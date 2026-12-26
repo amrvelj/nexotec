@@ -1,0 +1,27 @@
+---
+paths:
+  - "frontend/packages/ui-kit/src/datagrid/**"
+  - "frontend/packages/ui-kit/src/components/KeyFigureLine*"
+  - "frontend/apps/dms/src/pages/*ListPage*"
+  - "frontend/apps/dms/src/modules/*/pages/*ListPage*"
+  - "frontend/apps/dms/src/hooks/useGridToolbarLabels*"
+  - "frontend/apps/dms/src/**/*Grid.tsx"
+  - "frontend/apps/dms/src/modules/vehicle/components/MappingGapsQueue*"
+  - "frontend/apps/dms/src/modules/vehicle/components/catalogue/BrandsAdmin.tsx"
+  - "frontend/apps/dms/src/components/translations/**"
+  - "frontend/apps/dms/src/pages/ReferenceDataPage*"
+  - "frontend/apps/dms/src/pages/StandardTextsPage*"
+  - "frontend/apps/dms/src/pages/IntegrationPlatformView.tsx"
+  - "frontend/apps/dms/src/pages/AccountRecoveryPage.tsx"
+  - "frontend/apps/dms/src/architecture/action-bar-knows-the-grid-selection.test.ts"
+---
+<!-- Maintainer note. ADR-377, ADR-396, ADR-404, ADR-418. Split out of ui-grid.md (which loads beside this file)
+by KAN-1601: a grid without the line (a Contact 360 tab) does not need it. Last verified against main@29d1b5e (2026-12-25). -->
+
+# The grid's toolbar line
+
+- **The toolbar line** (ADR-377 (1), ADR-396; kit `GridToolbar`, labels `useGridToolbarLabels`): `DataGrid`'s
+  `toolbar` — view tabs with counts, search (`search`, left out where the endpoint does not search, ADR-418), «Filter» (the caller's panel), «Ansicht» (switches, row height
+  Kompakt/Luftig; `ColumnChooser`), export, refresh. The lists moved so far are on it (KAN-1205, KAN-1206, KAN-1207; `StockListPage` the pattern); the
+  others move in UIR-04 (KAN-1207); `ownViews` (KAN-1284): ★, «⋯», «+ Ansicht speichern» — an own view the grid narrowed is no
+  tab's (ADR-102 on the line, ADR-404); key figures: kit `KeyFigureLine`.

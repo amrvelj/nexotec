@@ -123,11 +123,13 @@ def test_a_second_contract_on_the_same_offer_reuses_the_free_pipeline_car(db_ses
 def test_a_reused_car_takes_the_name_its_configuration_has_by_then(db_session, engine):
     """KAN-955, ADR-117 (2): between the two contracts the offer went on to another model under the
     same configuration. The car is named as the second contract names it at once, not from the
-    nightly refresh on, and the offers that chose it from stock are told, as the refresh tells them."""
+    nightly refresh on, and the offers that chose it from stock are told, as the refresh tells them.
+    So is its colour, and its body (KAN-1310)."""
 
     _, config, group_id, offer, car = _first_contract_cancelled(db_session, engine)
     old_name = car.vehicle_label
     config.model_group_name = "Superb"
+    config.exterior_colour, config.body_style = "Tornadorot", "estate"
     db_session.commit()
     offer = update_offer(db_session, offer=offer, group_id=group_id, data=OfferUpdate(configuration_id=config.id), actor_id=None)
 
@@ -137,10 +139,13 @@ def test_a_reused_car_takes_the_name_its_configuration_has_by_then(db_session, e
     assert car.reserved_by_contract_id == second.id
     assert "Superb" in second.vehicle_label and second.vehicle_label != old_name
     assert (car.vehicle_label, car.configuration_label) == (second.vehicle_label, second.vehicle_label)
+    assert (car.exterior_colour, car.body_style) == ("Tornadorot", "estate")
     (reassigned,) = _messages(db_session, "inventory.stock_item.reassigned", car.id)
     assert reassigned.payload["vehicleLabel"] == second.vehicle_label
     (told,) = _messages(db_session, "inventory.stock_item.commercial_changed", car.id)
-    assert (told.payload["changedFields"], told.payload["vehicleLabel"]) == (["configurationLabel"], second.vehicle_label)
+    assert (told.payload["changedFields"], told.payload["vehicleLabel"]) == (
+        ["exteriorColour", "configurationLabel"], second.vehicle_label,
+    )
     assert refresh_configuration_labels(db_session) == 0  # nothing left for the night
 
 

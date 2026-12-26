@@ -13,6 +13,7 @@ from pydantic import Field, field_validator, model_validator
 
 from app.core.schemas import CamelModel
 from app.core.validators import NormalisedStammnummer, Vin
+from app.vehicle.models.plate import PlateSource
 from app.vehicle.models.vehicle_history import OdometerSource
 from app.vehicle.models.vehicle_mdm import CatalogueMatchStatus, VehicleIdentifierKind, VehicleStatus
 from app.vehicle.schemas.localised import ProviderTextsRead
@@ -171,6 +172,10 @@ class VehiclePlateRead(CamelModel):
     valid_to: dt.date | None
     is_interchangeable: bool
     plate_group_id: uuid.UUID | None
+    # KAN-942: `workshop_before_vin` is «Werkstatt, vor der VIN», typed by the workshop's desk and
+    # recorded unverified when the VIN gave the car its record; `register` was recorded
+    # on a car with its record, «Neuer Auftrag»'s answer included.
+    source: PlateSource
     # KAN-467: «beenden» takes If-Match on the assignment.
     version: int
 

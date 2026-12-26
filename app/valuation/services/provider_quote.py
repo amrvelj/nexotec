@@ -16,8 +16,9 @@ purchase and sale prices are kept beside it (Anto, 2026-11-09).
 Refusals, each before anything is stored:
 - no enabled vehicle-data connection → 409 `no_provider_connection`;
 - the connection's `bewertung` option not granted (read strictly: never
-  probed is not granted) or refused by the provider at call time (403) →
-  409 `not_entitled`;
+  probed is not granted), so nothing is sent → 409 `not_entitled`;
+- the request sent and refused by the provider (its 403, no licence
+  statement: ADR-251) → 409 `provider_refused` (KAN-933);
 - a failure, a timeout, an open breaker, or the provider's own «offline
   (maintenance)» state → 422 `provider_unavailable`;
 - a connection without its client id or secret → 409 `provider_not_configured`;
@@ -73,6 +74,12 @@ def _not_entitled() -> ConflictError:
     )
 
 
+def _refused() -> ConflictError:
+    return ConflictError(
+        "The provider refused the valuation request.", details={"reason": "provider_refused"}
+    )
+
+
 def _cannot_value(*, state: int | None, message: str | None) -> UnprocessableEntityError:
     return UnprocessableEntityError(
         "The provider cannot value this car.",
@@ -117,7 +124,7 @@ def request_provider_quote(
                 option_keys=option_keys,
             )
     except ProviderNotEntitledError:
-        raise _not_entitled() from None
+        raise _refused() from None
     except ProviderRequestError:
         # A 400/422: the provider's coherent refusal of this car's inputs.
         raise _cannot_value(state=None, message=None) from None

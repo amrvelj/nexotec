@@ -33,8 +33,10 @@ paths:
   - "tests/sales/test_kan943_contract_*.py"
   - "tests/sales/test_kan955_*.py"
   - "tests/sales/test_kan1176_*.py"
+  - "tests/sales/test_kan1375_contract_*.py"
   - "tests/sales/test_kan1376_*.py"
   - "tests/sales/test_kan1378_*.py"
+  - "tests/sales/test_kan1563_*.py"
   - "app/finance/**"
 ---
 <!-- Maintainer note. PRD-Sales v2; ADR-046, ADR-050, ADR-052, ADR-347, ADR-361. Split out of sales.md by
@@ -59,8 +61,8 @@ pending/frozen contract, do-not-contact) stays in sales.md, which loads beside t
   the invoicing path; `SalesContract.is_invoiceable` is **derived on read**.
   `inventory.stock_item.storno` deletes the replica row (locked first) unless Stock holds the car as
   bought again — re-read through `inventory.public.is_stock_item_purchased`, since delivery is
-  unordered; only that consumer reads asynchronously, `request_invoice` reads the replica alone
-  (ADR-052 addendum).
+  unordered; only that consumer reads asynchronously, `request_invoice` reads the replica alone for its gate
+  (ADR-052 addendum); the margin it fixes reads Stock (`sales-pricing.md`).
 - **ADR-050 — `sales_contract` superseded the legacy `transaction` table**, dropped (KAN-555,
   ADR-117). A legacy contract stays `CONFIRMED`; `request_invoice` and `cancel_contract`
   refuse it (`legacy_sale`: the old system invoiced it), so its offer never frees
@@ -71,13 +73,15 @@ pending/frozen contract, do-not-contact) stays in sales.md, which loads beside t
   From a car it is a pending contract with that car (Path A, in the creating transaction); its
   buyer is picked as an offer's is (`sales.md`).
 - **No contract is signed without a buyer** (`missing_contact`, before the vehicle and price
-  gates). A pending contract priced without inputs takes a PATCH carrying `contactId` alone or
-  `ownerUserId` alone, price untouched, and can still be confirmed or cancelled; any other field is
+  gates). A pending contract priced without inputs takes a PATCH carrying `contactId` alone,
+  `ownerUserId` alone or the legal-text picks alone (KAN-1329), price untouched, and can still be confirmed or cancelled; any other field is
   `contract_priced_without_inputs`.
 - **A contract cancelled before signing reopens to pending** (Anto, KAN-928 option 1; ADR-347;
   `contract_reopen.py`): offer locked first; refused when signed, its offer cancelled or
   contracted again, its buyer do-not-contact or merged. Every `sales.contract.*` fact carries
   `reopenCount` (`contract_events.py`); the deal row's `contract_signed_at` disables it early.
+- **What is agreed after signing** lives in rows beside the contract with their own version and `If-Match`
+  (ADR-408 (1); the handover appointment `sales_contract_handover`, KAN-1375, ADR-414; a deposit, the registration): they never move the contract's version.
 - **Signing is today** (KAN-1563, Anto, A): `signed_at` is the server's stamp, no field sets it. The
   confirm body's optional `deliveryDate` fills the handover row in the signing's own transaction
   (`contract_handover.write_handover`); the Kaufvertrag prints that day and a blank «Ort, Datum» line
@@ -104,9 +108,10 @@ pending/frozen contract, do-not-contact) stays in sales.md, which loads beside t
   once it has a buyer, a car and an entered price. **The signed contract's document says what was signed**: a
   new version is written at signing, when what is printed has changed (KAN-955), in the signing's transaction,
   before its version row. Compared is the whole print with the newest document, dated as that one: its content
-  (the confirm body's delivery day included), language and letterhead location. After signing none is written by itself.
-  A standard text nobody can fill leaves the new contract without one and refuses the signing (422) before
-  anything is reserved.
+  (the confirm body's delivery day, the buyer's address and the legal texts included), language and letterhead
+  location. The version row freezes the legal texts of that paper. After signing none is written by itself.
+  A standard text nobody can fill (422) or a legal text the Betrieb lacks (409 `contract_text_missing`) leaves the
+  new contract without one and refuses the signing before anything is reserved.
 - **What signing puts into stock names brand and model** (Anto, KAN-955): the ordered car and a configured trade-in,
   by their configurations as they stand (422 `configuration_needs_brand_and_model`, `trade_in_needs_brand_and_model`).
   It renames nothing: the contract keeps its names; Stock takes the configuration's (`inventory.md`).

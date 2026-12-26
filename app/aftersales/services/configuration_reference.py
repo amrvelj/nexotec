@@ -24,3 +24,21 @@ def referenced_configuration_ids(db: Session, configuration_ids: Iterable[uuid.U
     for column in (ServiceOrder.vehicle_configuration_id, ServiceStay.vehicle_configuration_id):
         held.update(value for value in db.scalars(select(column).where(column.in_(ids))) if value is not None)
     return held
+
+
+def vehicles_named_by_service_orders(
+    db: Session, *, after: uuid.UUID | None, limit: int
+) -> list[tuple[uuid.UUID, uuid.UUID, uuid.UUID]]:
+    """KAN-1339: (order, Betrieb, vehicle-mdm record) of every Betrieb's workshop orders that name
+    one, whatever their state, by id, a page of `limit` after `after`: for the daily fill of the
+    cars a dealer group knows (`app/group_vehicle_fill.py`). Ids only, a SELECT only."""
+
+    stmt = (
+        select(ServiceOrder.id, ServiceOrder.tenant_id, ServiceOrder.vehicle_id)
+        .where(ServiceOrder.vehicle_id.is_not(None))
+        .order_by(ServiceOrder.id)
+        .limit(limit)
+    )
+    if after is not None:
+        stmt = stmt.where(ServiceOrder.id > after)
+    return [(row_id, tenant_id, vehicle_id) for row_id, tenant_id, vehicle_id in db.execute(stmt) if vehicle_id]

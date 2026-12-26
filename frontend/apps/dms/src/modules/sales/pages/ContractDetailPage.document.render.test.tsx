@@ -7,6 +7,7 @@ import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, status } from '../../../test/fakeBackend'
 import type { SalesContractRead } from '../../../api/types'
+import { openCancelDialog, submitCancelDialog } from '../test/cancelContract'
 import { confirmInDialog } from '../test/confirmContract'
 import { ContractDetailPage } from './ContractDetailPage'
 
@@ -89,7 +90,7 @@ describe('ContractDetailPage: the document written at the signing (KAN-955)', ()
     await confirmContract()
 
     await waitFor(() => expect(backend.callsTo(/\/k1\/documents$/, 'GET').length).toBeGreaterThan(1))
-    expect((await screen.findAllByText(i18n.t('salesDocuments.version', { version: 1 }))).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText(i18n.t('salesDocuments.documentNumber', { n: 1 }))).length).toBeGreaterThan(0)
   })
 
   // The contract changed after its document was printed (its price, or the delivery day the dialog
@@ -111,11 +112,11 @@ describe('ContractDetailPage: the document written at the signing (KAN-955)', ()
       after: [{ ...SIGNED_DOCUMENT, id: 'd3', version: 3 }, SIGNED_DOCUMENT, DOCUMENT],
     })
     await confirmContract(async (user) => {
-      await user.click(await screen.findByRole('button', { name: new RegExp(`^${i18n.t('salesDocuments.version', { version: 1 })}`) }))
+      await user.click(await screen.findByRole('button', { name: new RegExp(`^${i18n.t('salesDocuments.documentNumber', { n: 1 })}`) }))
       await waitFor(() => expect(backend.callsTo(/\/documents\/d1\/pdf$/, 'GET').length).toBeGreaterThan(0))
     })
 
-    expect(await screen.findByText(i18n.t('salesDocuments.version', { version: 3 }))).toBeInTheDocument()
+    expect(await screen.findByText(i18n.t('salesDocuments.documentNumber', { n: 3 }))).toBeInTheDocument()
     expect(backend.callsTo(/\/documents\/d3\/pdf$/, 'GET')).toHaveLength(0)
   })
 
@@ -181,17 +182,24 @@ describe('ContractDetailPage: the document written at the signing (KAN-955)', ()
       await sendsTheSignedDocument(backend)
     })
 
+    type User = ReturnType<typeof userEvent.setup>
+    const takeOver = async (user: User) => {
+      await user.click(screen.getByRole('button', { name: i18n.t('common.moreActions') }))
+      await user.click(await screen.findByRole('menuitem', { name: new RegExp(i18n.t('dealOwner.takeOver')) }))
+    }
+    // KAN-1330: «Stornieren …» asks for its reason in a dialog.
+    const cancel = async (user: User) =>
+      submitCancelDialog(user, await openCancelDialog(user, CONTRACT.contractNumber), 'Kunde storniert.')
+
     it.each([
-      ['an edit', 'dealOwner.takeOver', elsewhere(409, { reason: 'contract_not_pending', status: 'confirmed' }), 'apiRefusal.reasons.contract_not_pending'],
-      ['a cancellation', 'contractDetail.actions.cancel', elsewhere(409, { currentVersion: 4, ifMatchVersion: 3 }), 'contractDetail.errors.cancelRefused.staleVersion'],
-    ])('sends the new document after %s refused, a colleague having signed', async (_what, action, answer, key) => {
-      vi.spyOn(window, 'prompt').mockReturnValue('Kunde storniert.')
+      ['an edit', takeOver, elsewhere(409, { reason: 'contract_not_pending', status: 'confirmed' }), 'apiRefusal.reasons.contract_not_pending'],
+      ['a cancellation', cancel, elsewhere(409, { currentVersion: 4, ifMatchVersion: 3 }), 'contractDetail.errors.cancelRefused.staleVersion'],
+    ])('sends the new document after %s refused, a colleague having signed', async (_what, act, answer, key) => {
       const backend = install(answer, versions)
       const user = userEvent.setup()
       renderPage()
       await sendable()
-      await user.click(screen.getByRole('button', { name: i18n.t('common.moreActions') }))
-      await user.click(await screen.findByRole('menuitem', { name: new RegExp(i18n.t(action)) }))
+      await act(user)
 
       expect(await screen.findByText(i18n.t(key))).toBeInTheDocument()
       await sendsTheSignedDocument(backend)
@@ -230,7 +238,7 @@ describe('ContractDetailPage: a signing the page learns of late (KAN-955)', () =
     discountType: null, discountValue: null, discountResolvedAmount: null, discountSuppressedReason: null, position: 0,
   }
   const send = () => screen.findByRole('button', { name: i18n.t('salesDocuments.send.action') })
-  const listed = (version: number) => screen.findAllByText(i18n.t('salesDocuments.version', { version }))
+  const listed = (version: number) => screen.findAllByText(i18n.t('salesDocuments.documentNumber', { n: version }))
 
   it('an option changed after a colleague signed: his document is listed, and the one «Senden» takes', async () => {
     let signed = false

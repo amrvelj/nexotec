@@ -17,8 +17,15 @@ because their IdempotentRoute holds the client's key (KAN-266).
 a plain dict, never an ORM row, matching app.vehicle.public's own
 "getter returns a dict" posture for exactly the same reason: the caller
 must not be able to hold or mutate an inventory object across a context
-boundary. `get_stock_item_vehicle` (KAN-523) is a third: which vehicle-mdm
+boundary. `get_stock_item_cost_basis` and `margin_amount` (KAN-1327,
+ADR-433) are the one margin formula: what the car cost as it is now, and
+the margin at a price, so Sales' offer and contract show the car page's
+figure. Private figures (ADR-029). Sales re-reads the cost when Stock states a
+purchase, its storno or `inventory.stock_item.cost_changed` (KAN-1067).
+`get_stock_item_vehicle` (KAN-523) is a third: which vehicle-mdm
 record (and VIN) a stock item is, so Sales can hand the sold car's plate on.
+`get_stock_item_document_facts` (KAN-1329) is a fourth: which car it is, its
+mileage, colour and chosen options, for Sales to freeze and print; plain values.
 `referenced_configuration_ids` (KAN-270) is vehicle's: which of the
 configurations it names a stock item holds, for its daily purge of the
 configurations no host ever took. A SELECT only. `get_stock_numbers`
@@ -40,11 +47,14 @@ every item with a record that has not left stock, plain data, a SELECT only.
 learns from the purchase (scripts/backfill_vehicle_record_from_stock_purchase.py):
 every promoted item with its configuration, mileage and promotion moment, plain
 data, a SELECT only.
+`last_stock_counters` (KAN-1335) is the number ranges' take-over of Stock's own
+counter (scripts/continue_contract_and_stock_number_ranges.py): a SELECT only.
 
 No mapped class leaves this module (KAN-123 step 3, ADR-162). What Sales',
 Contacts' and Vehicle's nightly reconciliation checks against Stock's
 `stock_item` table is built here (`stock_item_reference_check`,
 `stock_item_exists`, `stock_item_reservation_exists`, `stock_item_prices_moved`,
+`stock_item_cost_known`,
 `stock_item_differs_from_holding`, `purchased_stock_item_check`,
 `held_stock_item_check`, and since KAN-225 the public stock projection's
 `website_listing_exists`, `listed_on_website_check` and
@@ -62,21 +72,25 @@ from app.inventory.services.configuration_label import (
 )
 from app.inventory.services.configuration_reference import referenced_configuration_ids
 from app.inventory.services.data_export import InventoryExporter
+from app.inventory.services.document_car_facts import get_stock_item_document_facts
 from app.inventory.services.group_listing import get_stock_items_for_vehicles
 from app.inventory.services.location_labels import (
     oldest_location_label_age_seconds as oldest_stock_location_label_age_seconds,
 )
 from app.inventory.services.location_labels import refresh_location_labels as refresh_stock_location_labels
+from app.inventory.services.margin import get_stock_item_cost_basis, margin_amount
 from app.inventory.services.pricing import get_stock_item_pricing
 from app.inventory.services.reconciliation_targets import (
     held_stock_item_check,
     listed_on_website_check,
     purchased_stock_item_check,
+    stock_item_cost_known,
     stock_item_differs_from_holding,
     stock_item_exists,
     stock_item_prices_moved,
     stock_item_reference_check,
     stock_item_reservation_exists,
+    stock_item_vehicle_check,
     website_listing_exists,
     website_listing_revision_ahead,
 )
@@ -85,6 +99,7 @@ from app.inventory.services.sales_contract import CONSUMERS as SALES_CONTRACT_PR
 from app.inventory.services.sales_contract import apply_backfilled_contract, backfill_recorded, record_backfill
 from app.inventory.services.stock_grid import stock_item_grid_schema
 from app.inventory.services.stock_item import get_stock_numbers, is_stock_item_purchased
+from app.inventory.services.stock_number import last_stock_counters
 from app.inventory.services.supplier_labels import oldest_supplier_label_age_seconds, refresh_supplier_labels
 from app.inventory.services.valuation import set_valuation_ref
 from app.inventory.services.vehicle_link import (
@@ -93,6 +108,7 @@ from app.inventory.services.vehicle_link import (
     get_stock_item_vehicle,
     list_held_vehicle_records,
     list_promoted_stock_items,
+    vehicles_named_by_stock_items,
 )
 
 __all__ = [
@@ -108,15 +124,19 @@ __all__ = [
     "apply_backfilled_contract",
     "backfill_recorded",
     "commercial_changes_since",
+    "get_stock_item_cost_basis",
+    "get_stock_item_document_facts",
     "get_stock_item_pricing",
     "get_stock_item_vehicle",
     "get_stock_items_for_vehicles",
     "get_stock_numbers",
     "held_stock_item_check",
     "is_stock_item_purchased",
+    "last_stock_counters",
     "list_held_vehicle_records",
     "list_promoted_stock_items",
     "listed_on_website_check",
+    "margin_amount",
     "oldest_configuration_label_age_seconds",
     "oldest_stock_location_label_age_seconds",
     "oldest_supplier_label_age_seconds",
@@ -130,12 +150,15 @@ __all__ = [
     "reserve",
     "reserve_for_contract",
     "set_valuation_ref",
+    "stock_item_cost_known",
     "stock_item_differs_from_holding",
     "stock_item_exists",
     "stock_item_grid_schema",
     "stock_item_prices_moved",
     "stock_item_reference_check",
     "stock_item_reservation_exists",
+    "stock_item_vehicle_check",
+    "vehicles_named_by_stock_items",
     "website_listing_exists",
     "website_listing_revision_ahead",
 ]

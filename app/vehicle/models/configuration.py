@@ -142,6 +142,13 @@ class VehicleConfiguration(
     type_approval_number: Mapped[str | None] = mapped_column(String(6), nullable=True)
     first_registration_date: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
     licence_plate: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # KAN-942 (Anto, 2026-12-24; ADR-441): «Wechselschild», answered in «Neuer Auftrag» for a car
+    # before its VIN — the other car's assignment in the group's register that `licence_plate` is to be
+    # shared with. The VIN forms the pair (`services/workshop_plate.py`); a wish the register no longer
+    # bears out (that car lost the plate, or a third carries it) is asked about again then.
+    plate_shared_with_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), ForeignKey("vehicle_plate.id"), nullable=True
+    )
     mileage_km: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     # --- the vehicle link, set ONLY on a VIN → existing MDM hit (ADR-070) ---

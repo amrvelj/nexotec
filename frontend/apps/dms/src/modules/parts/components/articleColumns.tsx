@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge, type ColumnRegistryEntry, type GridColumnDef } from '@nexotec/ui-kit'
 import type { GridSchemaRead, PartsArticleSummary } from '../../../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
+import { defaultVisibilityOf } from '../../../shared/gridDefaults'
 import { formatDateTime, formatNumber } from '../../../utils/format'
 import { articleHref } from '../partsOptions'
 import type { ArticleRowMenuHandlers } from './articleRowMenu'
@@ -132,9 +133,10 @@ export function useArticleColumns(): GridColumnDef<PartsArticleSummary>[] {
   )
 }
 
-/** The column panel's entries: a column shows by default where the schema says so (ADR-060). */
+/** The column panel's entries: a column shows by default where the schema says so (ADR-060), its
+ * bundled copy until the served one has answered (KAN-946). */
 export function articleColumnRegistry(columns: GridColumnDef<PartsArticleSummary>[], schema: GridSchemaRead | undefined): ColumnRegistryEntry[] {
-  const defaultVisible = new Map((schema?.fields ?? []).map((f) => [f.field, f.defaultVisible]))
+  const defaultVisible = defaultVisibilityOf(schema, '/v1/dealerships/{dealership_id}/parts/articles')
   return columns.map((c) => ({
     id: String(c.id),
     label: typeof c.header === 'string' ? c.header : String(c.id),

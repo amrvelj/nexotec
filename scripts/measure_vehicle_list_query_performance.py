@@ -2,9 +2,10 @@
 timed as the Stock grid is (`list_query_measure.py` says how), on `--items`
 vehicle records (default 200'000 — ten times a large group's 20'000 cars)
 with the catalogue they match (brands, model groups, variants), their
-odometer readings and equipment lists. vehicle-mdm is global (ADR-043): the
-list reads every live record, so the measured scope is the whole register
-and `--other-tenants` defaults to 0. The worked-out columns (make, model,
+odometer readings and equipment lists. The list shows the cars the caller's
+dealer group knows (KAN-1339, `vehicle_group_vehicle`): `--items` is that
+group's cars, and `--other-tenants` (default 1) as many again of a group the
+list must not read. The worked-out columns (make, model,
 variant, mileage, the equipment lists' first value) are subqueries.
 KAN-1168: the Kontrollschild column reads the caller's group's register, so
 the run is scoped by that group: ~60% of the cars carry a current plate in
@@ -29,7 +30,7 @@ _BRANDS = ["Audi", "BMW", "Citroën", "Dacia", "Fiat", "Ford", "Honda", "Hyundai
 _CODES = ["A01", "B12", "C3X", "D44", "E50", "F6", "G7Z", "H80", "J9", "K10"]
 _EXTRAS = ["Sitzheizung", "Navigationssystem", "Anhängerkupplung", "Panoramadach", "Rückfahrkamera", "Tempomat"]
 _TRAITS = ["Unfallfrei", "Nichtraucher", "Garagenfahrzeug", "Unfallwagen", "Erstbesitz"]
-_SEEDED = False
+_SEEDED = 0  # how many groups the run has seeded
 
 
 def _catalogue(db, rng: random.Random) -> list[uuid.UUID]:
@@ -75,14 +76,18 @@ def _seed_vehicles(session_factory, scope: uuid.UUID, count: int, rng: random.Ra
 
     from app.core.base import utcnow
     from app.core.uuid7 import uuid7
+    from app.vehicle.models.group_vehicle import GroupVehicle, GroupVehicleFill
     from app.vehicle.models.plate import VehiclePlate
     from app.vehicle.models.vehicle_history import OdometerSource, VehicleOdometerReading
     from app.vehicle.models.vehicle_mdm import CatalogueMatchStatus, VehicleIdentifierKind, VehicleMdm, VehicleStatus
 
     now = utcnow()
-    offset = 0 if not _SEEDED else 10_000_000
-    _SEEDED = True
+    offset = _SEEDED * 10_000_000
+    _SEEDED += 1
     with session_factory() as db:
+        # The migration records the fill on an empty register; the schema may also come without it.
+        if db.query(GroupVehicleFill).first() is None:
+            db.add(GroupVehicleFill(completed_at=now, rows_added=0))
         variants = _catalogue(db, rng)
         vehicles: list[dict] = []
         readings: list[dict] = []
@@ -92,6 +97,9 @@ def _seed_vehicles(session_factory, scope: uuid.UUID, count: int, rng: random.Ra
         def flush() -> None:
             if vehicles:
                 db.execute(insert(VehicleMdm), vehicles)
+                db.execute(insert(GroupVehicle), [
+                    {"id": uuid7(), "group_id": scope, "vehicle_id": row["id"], "known_since": now} for row in vehicles
+                ])
                 vehicles.clear()
             if readings:
                 db.execute(insert(VehicleOdometerReading), readings)
@@ -160,9 +168,9 @@ def _registry():
 
 
 VEHICLE_GRID = Grid(
-    path="/v1/vehicle-mdm/search", registry=_registry, seed=_seed_vehicles, items=200_000, other_tenants=0,
+    path="/v1/vehicle-mdm/search", registry=_registry, seed=_seed_vehicles, items=200_000, other_tenants=1,
     tables=(
-        "vehicle_mdm", "vehicle_odometer_reading", "vehicle_plate", "vehicle_model_variant", "vehicle_model_group",
+        "vehicle_mdm", "vehicle_group_vehicle", "vehicle_odometer_reading", "vehicle_plate", "vehicle_model_variant", "vehicle_model_group",
         "vehicle_brand",
     ),
     role="sales", items_path=("filtered", "items"), scoped_by_group=True,

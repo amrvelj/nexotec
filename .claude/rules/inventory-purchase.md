@@ -46,8 +46,8 @@ Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@e3
   (a storno leaves it) and gets the same upkeep: the same lock, nightly job and merge move; one left on a merged contact is
   reported by reconciliation, never moved by the job.
 - **The price is stored as typed** (ADR-380 (3), KAN-1261): from a supplier who charges VAT it is typed without VAT
-  (the field says so while «Lieferant ist MWST-pflichtig» is ticked; one stored `purchasePrice`), so the cost basis is net; Stock
-  stores no VAT. A dealer under margin taxation is VAT-registered and prefills the tick (ADR-380 (7);
+  (the field says so while «Lieferant ist MWST-pflichtig» is ticked; one stored `purchasePrice`); the margin's cost basis adds it
+  (KAN-1327, `services/margin.py`); Stock stores no VAT. A dealer under margin taxation is VAT-registered and prefills the tick (ADR-380 (7);
   `tests/cross_context/test_kan1261_purchase_price_basis.py`). Its label is the board's (KAN-1265 PR 10, ruling v;
   `purchasePriceLabel.ts`, also the bought car's purchase card): «Einkaufspreis» while no seller is picked, «Einkaufspreis
   exkl. MWST» from a VAT seller («Einkaufspreis laut Rechnung, ohne MWST» on a used car), «Einkaufspreis (Verkäufer ohne

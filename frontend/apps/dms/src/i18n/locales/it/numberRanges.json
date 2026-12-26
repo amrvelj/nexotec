@@ -14,8 +14,10 @@
   },
   "status": {
     "open": "Aperta",
-    "frozen": "Congelata"
+    "frozen": "Congelata",
+    "notInUse": "Non ancora in uso"
   },
+  "notInUseHint": "Nexotec non assegna ancora numeri da questa serie. Il modello vale dal primo documento di questo tipo.",
   "frozenSince": "Congelata dal {{date}}",
   "yearlyResetShort": "Riparte ogni anno",
   "edit": "Modifica",
@@ -37,9 +39,9 @@
     "invoice": "Fattura",
     "credit_note": "Nota di credito",
     "dunning": "Sollecito",
-    "service_order": "Ordine di servizio",
+    "service_order": "Ordine d'officina",
     "parts_order": "Ordine ricambi",
-    "workshop_job": "Ordine di officina",
+    "workshop_job": "Gruppo di un ordine d'officina",
     "stock_number": "Numero di stock",
     "parts_write_off": "Ammortamento ricambi"
   },

@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session, aliased
 
 from app.contact.public import contact_is_merged, contact_reference_check
 from app.core.base import utcnow
-from app.core.reconciliation import ReconciliationRun, ReferenceCheck, StateCheck, run_reconciliation
+from app.core.reconciliation import ReconciliationRun, ReferenceCheck, RowsCheck, StateCheck, run_reconciliation
 from app.inventory.models.cancelled_contract import InventoryCancelledContract
 from app.inventory.models.marketplace_feed_due import MarketplaceFeedDue
 from app.inventory.models.sales_contract import InventorySalesContract
@@ -29,9 +29,11 @@ from app.inventory.models.website_listing import StockItemWebsiteListing
 from app.inventory.services.feed_window import CAP as FEED_WINDOW_CAP
 from app.inventory.services.feed_window import OVERDUE as FEED_OVERDUE
 from app.platform.public import (
+    NumberRangeDocumentType,
     actor_reference_checks,
     dealership_reference_check,
     location_reference_check,
+    number_known_to_range_check,
     user_reference_check,
 )
 from app.sales.public import contract_differs_from_projection, contract_reference_check, unprojected_contract_check
@@ -270,7 +272,7 @@ def _contract_missing_from_the_projection() -> StateCheck:
     )
 
 
-CHECKS: list[ReferenceCheck | StateCheck] = [
+CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
     _names_an_untaken_configuration(),
     _unpublished_listing_still_at_marketplace(),
     _vin_differs_from_its_vehicle(),
@@ -397,6 +399,15 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         nullable=True,
     ),
     *actor_reference_checks(*ACTOR_TABLES),
+    # --- every number is one the business's number range has handed out (KAN-1335) ---
+    number_known_to_range_check(
+        label="stock_item.stock_number is not a number the business's range has handed out",
+        source_model=StockItem,
+        source_row_id_column=StockItem.id,
+        tenant_column=StockItem.tenant_id,
+        number_column=StockItem.stock_number,
+        document_type=NumberRangeDocumentType.STOCK_NUMBER,
+    ),
 ]
 
 

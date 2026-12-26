@@ -47,7 +47,9 @@ def _search_predicate(group_id: uuid.UUID, q: str):
     search reached the number staff actually quote (D-06). Phone matching
     goes through the normalised column so '079 123 45 67' finds a number
     stored as '+41791234567'. A whole UID finds its business contact through
-    the blind index (KAN-819).
+    the blind index (KAN-819). A person is found by the whole name too, in
+    either order, with or without a comma (KAN-1332): «Regula Ärni» is in
+    neither name column alone.
     """
 
     pattern = f"%{q}%"
@@ -63,6 +65,13 @@ def _search_predicate(group_id: uuid.UUID, q: str):
             )
         ),
     ]
+    name_words = q.replace(",", " ").split()
+    if len(name_words) > 1:
+        whole_name = " ".join(name_words)
+        conditions += [
+            (Contact.first_name + " " + Contact.last_name).icontains(whole_name, autoescape=True),
+            (Contact.last_name + " " + Contact.first_name).icontains(whole_name, autoescape=True),
+        ]
     # KAN-819: a whole UID in any common spelling (CHE-123.456.789,
     # CHE123456789, with or without MWST/TVA/IVA) finds the business contact
     # holding it — one indexed equality on the keyed blind index, since

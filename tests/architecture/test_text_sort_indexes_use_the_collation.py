@@ -25,9 +25,9 @@ from app.core.text_collation import TextSortKey, is_identifier_text, is_plain_te
 # with why that is acceptable. A new one fails until someone decides.
 _VEHICLE_GRID_REASON = (
     "KAN-461 PR-3: {what}, worked out from {source} and never stored on the record; it sorts as a word under the "
-    "collation. The whole register's live records are sorted (vehicle-mdm is global, ADR-043); no index serves it. "
-    "At 200'000 records the worked-out columns take 760–2'560 ms p95, over the 250 ms budget — KAN-1112 decides the "
-    "list's scope and the read model that indexes them"
+    "collation. The cars the caller's dealer group knows are sorted (KAN-1339); no index serves it. At 200'000 "
+    "records the worked-out columns take 760–2'560 ms p95, over the 250 ms budget — KAN-1112 decides the read model "
+    "that indexes them"
 )
 _CONTACT_GRID_REASON = (
     "KAN-461 PR-2 (ADR-067): {what}, worked out from `{table}` and never stored on the contact; it sorts as a word "

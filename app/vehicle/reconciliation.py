@@ -10,23 +10,30 @@ this PR.
 """
 
 import datetime as dt
+from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, exists, select
 from sqlalchemy.orm import Session
 
+from app.aftersales.public import service_order_vehicle_check
+from app.contact.public import vehicle_party_vehicle_check
 from app.core.base import utcnow
 from app.core.reconciliation import ReconciliationRun, ReferenceCheck, StateCheck, run_reconciliation
 from app.inventory.public import (
     held_stock_item_check,
     stock_item_differs_from_holding,
     stock_item_reference_check,
+    stock_item_vehicle_check,
 )
 from app.platform.public import (
     actor_reference_checks,
     dealer_group_reference_check,
+    dealership_group_of,
     dealership_outside_group,
     dealership_reference_check,
 )
+from app.sales.public import contract_trade_in_vehicle_check, offer_trade_in_vehicle_check
+from app.valuation.public import valuation_vehicle_check
 from app.vehicle.models.catalogue import (
     Brand,
     ModelGroup,
@@ -46,6 +53,7 @@ from app.vehicle.models.configuration import (
     VehicleConfigurationOptionFeature,
 )
 from app.vehicle.models.energy_rating import ModelVariantEnergyLabel, ModelVariantEnergyRating
+from app.vehicle.models.group_vehicle import GroupVehicle, GroupVehicleFill
 from app.vehicle.models.plate import DealerPlate, DealerPlateAssignment, VehiclePlate
 from app.vehicle.models.provider import (
     MappingGap,
@@ -58,6 +66,7 @@ from app.vehicle.models.stock_holding import VehicleStockHolding
 from app.vehicle.models.vehicle_history import VehicleAccessory, VehicleOdometerReading
 from app.vehicle.models.vehicle_history import VehicleCustodyEvent as VehicleMdmCustodyEvent
 from app.vehicle.models.vehicle_mdm import VehicleMdm
+from app.vehicle.services.group_vehicle import known_to_group
 
 CONTEXT = "vehicle"
 
@@ -104,7 +113,7 @@ ACTOR_TABLES = (
 
 # CatalogueTreeVersion (KAN-892) carries no actor column: its snapshot's store writes it.
 # VehicleStockHolding (KAN-667) carries no actor column: consumers and a
-# backfill write it, never a user.
+# backfill write it, never a user. GroupVehicle and its fill (KAN-1339) neither.
 
 # KAN-667: how long one of Stock's facts may be in flight before a projection
 # row that disagrees with its stock item is a finding (KAN-630's grace).
@@ -152,7 +161,71 @@ def _held_stock_item_missing_from_the_projection() -> StateCheck:
     )
 
 
+def _unknown_to_its_group(vehicle_id: Any, group_id: Any) -> ColumnElement[bool]:
+    """KAN-1339 (rule 10): the live record `vehicle_id` names is not among the cars the group knows.
+    Judged only once the projection was filled in this environment (before that every car is missing
+    and the fill is on its way); a merged or missing record is another check's finding."""
+
+    return (
+        exists().where(VehicleMdm.id == vehicle_id, VehicleMdm.merged_into_vehicle_id.is_(None))
+        & exists(select(GroupVehicleFill.id))
+        & ~known_to_group(vehicle_id, group_id)
+    )
+
+
+def _unknown_to_the_betriebs_group(vehicle_id: Any, tenant_id: Any) -> ColumnElement[bool]:
+    return _unknown_to_its_group(vehicle_id, dealership_group_of(tenant_id))
+
+
 CHECKS: list[ReferenceCheck | StateCheck] = [
+    # --- KAN-1339: a car a Betrieb or its group has dealt with, missing from the group's list: its
+    # fact was dead-lettered or the consumer is stuck. The daily fill after this run adds the car.
+    stock_item_vehicle_check(
+        label="stock item's car missing from vehicle_group_vehicle",
+        grace=_OUTBOX_LAG_GRACE,
+        missing=_unknown_to_the_betriebs_group,
+    ),
+    service_order_vehicle_check(
+        label="workshop order's car missing from vehicle_group_vehicle",
+        grace=_OUTBOX_LAG_GRACE,
+        missing=_unknown_to_the_betriebs_group,
+    ),
+    valuation_vehicle_check(
+        label="valuation's car missing from vehicle_group_vehicle",
+        grace=_OUTBOX_LAG_GRACE,
+        missing=_unknown_to_the_betriebs_group,
+    ),
+    offer_trade_in_vehicle_check(
+        label="offer's trade-in car missing from vehicle_group_vehicle",
+        grace=_OUTBOX_LAG_GRACE,
+        missing=_unknown_to_the_betriebs_group,
+    ),
+    contract_trade_in_vehicle_check(
+        label="contract's trade-in car missing from vehicle_group_vehicle",
+        grace=_OUTBOX_LAG_GRACE,
+        missing=_unknown_to_the_betriebs_group,
+    ),
+    vehicle_party_vehicle_check(
+        label="contact's car missing from vehicle_group_vehicle",
+        grace=_OUTBOX_LAG_GRACE,
+        missing=_unknown_to_its_group,
+    ),
+    StateCheck(
+        label="vehicle_group_vehicle names a merged vehicle_mdm record",
+        source_model=GroupVehicle,
+        source_row_id_column=GroupVehicle.id,
+        where=lambda: exists().where(
+            VehicleMdm.id == GroupVehicle.vehicle_id,
+            VehicleMdm.merged_into_vehicle_id.is_not(None),
+            VehicleMdm.updated_at < utcnow() - _OUTBOX_LAG_GRACE,
+        ),
+    ),
+    dealer_group_reference_check(
+        label="vehicle_group_vehicle.group_id -> dealer_group.id",
+        source_model=GroupVehicle,
+        source_row_id_column=GroupVehicle.id,
+        source_fk_column=GroupVehicle.group_id,
+    ),
     # --- KAN-667: Vehicle's projection of the records a Betrieb holds in stock.
     _stock_holding_differs_from_its_stock_item(),
     _held_stock_item_missing_from_the_projection(),

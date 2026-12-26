@@ -27,6 +27,7 @@ _BUILDERS = (
     "stock_item_exists",
     "stock_item_reservation_exists",
     "stock_item_prices_moved",
+    "stock_item_cost_known",
     "stock_item_differs_from_holding",
     "purchased_stock_item_check",
     "held_stock_item_check",
@@ -75,6 +76,7 @@ def test_the_builders_are_still_used_by_the_three_reconciliation_modules():
             "stock_item_exists",
             "stock_item_reservation_exists",
             "stock_item_prices_moved",
+            "stock_item_cost_known",
             "purchased_stock_item_check",
         )
     )

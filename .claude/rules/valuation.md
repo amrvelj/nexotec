@@ -69,7 +69,8 @@ valuation is valuation-trade-in.md and valuation-trade-in-contract.md. Last veri
   quote's trade-in price when no other figure is sent, `manual` for the advisor's own figure with
   the quote beside it; a typed `auto_i_dat` without a quote, a quote of another configuration, or
   of another first registration or mileage is refused. Provider refusals are delivered as the
-  provider worded them (ADR-044). Nothing asks the provider on opening a valuation. **Not
+  provider worded them (ADR-044); 409 `not_entitled` = nothing sent (no granted `bewertung` row), 409
+  `provider_refused` = its own 403 (KAN-933). Nothing asks the provider on opening a valuation. **Not
   verified against a real answer:** whether `vehicleExchangePrice` already includes the km
   correction (mock and fake transport only).
 - **Provider quotes: no maximum age; unused ones go after ten years** (Anto, KAN-599 A): a quote a

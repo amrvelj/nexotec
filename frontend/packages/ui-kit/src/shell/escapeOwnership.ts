@@ -18,8 +18,8 @@ import { useEffect, type RefObject } from "react";
  * and `data-mantine-stop-propagation`, the flag Mantine's own Modal honours).
  * A plain disclosure (`aria-expanded` without `aria-haspopup`) is not a
  * popup: Escape never closes it, so it never takes the Escape. */
-export const OPEN_POPUP_TRIGGER =
-  '[aria-haspopup][aria-expanded="true"], [aria-haspopup][data-expanded="true"], [data-mantine-stop-propagation="true"]';
+const EXPANDED_TRIGGER = '[aria-haspopup][aria-expanded="true"], [aria-haspopup][data-expanded="true"]';
+export const OPEN_POPUP_TRIGGER = `${EXPANDED_TRIGGER}, [data-mantine-stop-propagation="true"]`;
 
 /** Whether an Escape on `target` is the dismissal of a popup opened inside
  * `container` (an overlay layer, a kit panel's dropdown) rather than a
@@ -53,13 +53,29 @@ export function escapeBelongsToAPopupInside(target: EventTarget | null, containe
  * Firefox on macOS focus no button on click) or on `<body>` (a click that
  * unmounts the focused control, «Neuer Filter…»), the Escape would otherwise
  * reach the Overlay and close it. An Escape that belongs to a popup opened
- * inside the panel (a condition Select, a modal) is left to that popup. */
+ * inside the panel (a condition Select, a modal) is left to that popup.
+ *
+ * KAN-1101 — an open panel always closes first (UI/UX Specification § Keyboard; Anto,
+ * 2026-12-15). With focus outside the panel (Tab moved on to the bar's next button, or to a row)
+ * the grid's own steps would run before a bubble listener on the document and clear the search or
+ * the selection with the panel still open. So that Escape is taken in the capture phase, before
+ * any of them. */
 export function useEscapeClosesPanel(opened: boolean, close: () => void, dropdownRef: RefObject<HTMLElement | null>) {
   useEffect(() => {
     if (!opened) return;
     let ownedByInnerPopup = false;
     const onKeyDownCapture = (event: KeyboardEvent) => {
-      if (event.key === "Escape") ownedByInnerPopup = escapeBelongsToAPopupInside(event.target, dropdownRef.current);
+      if (event.key !== "Escape") return;
+      const dropdown = dropdownRef.current;
+      ownedByInnerPopup = escapeBelongsToAPopupInside(event.target, dropdown);
+      if (ownedByInnerPopup || event.isComposing || event.defaultPrevented || !(event.target instanceof Element)) return;
+      // Inside the panel its content comes first (the filter editor's own Escape); on the button of
+      // an open popup, this panel's included, the bubble listener decides as before. A selecting
+      // grid's row carries Mantine's flag without being a popup, so the flag does not count here.
+      if (dropdown?.contains(event.target) || event.target.closest(EXPANDED_TRIGGER)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      close();
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.isComposing) return;

@@ -77,8 +77,10 @@ def _item(db, tenant_id, *, vin: str, configuration_id: uuid.UUID | None, label:
     item = update_stock_item(
         db, item=item,
         data=StockItemUpdate(
-            effective_price=Decimal("31900.00"), exterior_colour="Rosso Etna", body_style="Limousine",
+            effective_price=Decimal("31900.00"), exterior_colour="Rosso Etna",
             odometer_km=18000, first_registration_date=dt.date(2023, 5, 1),
+            # A configured car's body is its configuration's (KAN-1310); a car without one has its own text.
+            **({} if configuration_id else {"body_style": "Limousine"}),
         ),
         actor_id=uuid.uuid4(),
     )
@@ -132,6 +134,8 @@ def test_the_file_names_the_configurations_car_whole_with_its_kind_and_the_publi
     assert {k: rows[str(alfa.id)][k] for k in ("VehicleType", "Marke", "Typ", "ModellBez")} == {
         "VehicleType": "10", "Marke": "Alfa Romeo", "Typ": "Giulia", "ModellBez": "2.0 Veloce Q4",
     }
+    # KAN-1310: the configuration's body, a code, as AutoScout24's German word.
+    assert (alfa.body_style, rows[str(alfa.id)]["Aufbau"]) == ("sedan", "Limousine")
     assert rows[str(alfa.id)]["Zusatztitel"] == "Erstbesitz, Service neu"
     assert rows[str(alfa.id)]["Bemerkungen"] == "Gepflegt. Nichtraucher."
     assert rows[str(alfa.id)]["Zustandsbeschreibung"] == "Steinschlag Frontscheibe."

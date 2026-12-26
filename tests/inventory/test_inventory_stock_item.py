@@ -8,11 +8,11 @@ from app.core.outbox_model import OutboxMessage
 from app.inventory.models.stock_item import LifecycleStatus, ReservationState, StockItem, StockItemCondition
 from app.inventory.schemas.stock_item import StockItemCreate, StockItemUpdate
 from app.inventory.services.stock_item import (
-    allocate_stock_number,
     create_stock_item,
     update_stock_item,
 )
 from app.inventory.services.stock_item_condition import change_condition
+from app.inventory.services.stock_number import allocate_stock_number
 
 
 def test_lifecycle_status_has_exactly_three_values():

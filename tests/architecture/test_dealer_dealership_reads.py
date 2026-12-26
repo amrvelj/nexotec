@@ -63,9 +63,13 @@ _ALLOWED: dict[str, str] = {
     "app/platform/organisation/services/dealership.py::list_dealerships_by_ids": (
         "a user's home and memberships by id, for the session's Betrieb list — staff's home is the platform tenant"
     ),
+    "app/platform/organisation/services/dealership.py::dealer_group_ids_of": (
+        "KAN-1339: the groups of the Betriebe a fact or a row names, by id; the platform tenant deals with no car"
+    ),
     "app/platform/organisation/services/entitlement.py::read_entitlements_version": _BY_ID,
     "app/platform/organisation/services/reconciliation_targets.py::dealership_exists": _REFERENCE,
     "app/platform/organisation/services/reconciliation_targets.py::dealership_group_of": _REFERENCE,
+    "app/platform/organisation/services/reconciliation_targets.py::dealership_vat_rate_of": _REFERENCE,
     "app/platform/organisation/services/reconciliation_targets.py::dealership_outside_group": _REFERENCE,
     "app/platform/organisation/services/reconciliation_targets.py::find_dealer_group_ids": _REFERENCE,
     "app/platform/organisation/services/reconciliation_targets.py::find_dealership_group_ids": _REFERENCE,

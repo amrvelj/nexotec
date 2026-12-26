@@ -49,7 +49,9 @@ It blocks the action its declaration names, or none: a setting declared after a 
 never by calling up the layers; `app/checklist_registry.py` registers them.
 Today: Parts' `parts_article_groups` — a Betrieb holding `aftersales` has at
 least one article group; it blocks nothing after activation (KAN-963,
-ADR-266). The publishing profile joins the same way when it ships (Q5 A).
+ADR-266) — and Planning's `planner_resources`: one active location has a person
+and a workplace in the planner (KAN-1336). The publishing profile joins the
+same way when it ships (Q5 A).
 """
 
 import dataclasses

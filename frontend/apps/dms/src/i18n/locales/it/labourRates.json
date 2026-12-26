@@ -21,7 +21,8 @@
   "rates": {
     "empty": "Ancora nessuna tariffa oraria.",
     "title": "Tariffe orarie {{name}}",
-    "add": "Inserisci tariffa"
+    "add": "Inserisci tariffa",
+    "needsEntered": "Stabilisca prima qui sopra se le tariffe si inseriscono al netto o IVA inclusa."
   },
   "members": {
     "title": "Persone",
@@ -39,7 +40,8 @@
       "contact": "Contatto",
       "category": "Categoria"
     },
-    "more": "Carica altro"
+    "more": "Carica altro",
+    "needsCategory": "Serve prima una categoria di manodopera attiva: un accordo vale sempre per una categoria."
   },
   "columns": {
     "location": "Sede",

@@ -48,6 +48,7 @@ def _read(db: Session, row: NumberRange) -> NumberRangeRead:
         last_value=row.last_value,
         next_number=number_range_service.next_number_example(db, row),
         frozen_at=row.frozen_at,
+        in_use=row.document_type in number_range_service.IN_USE,
         version=row.version,
     )
 

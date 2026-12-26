@@ -24,6 +24,7 @@ from app.core.pagination import SortCursorPosition, encode_sort_cursor
 from app.core.sorting import SortField, cursor_column_supported, decode_cursor_for_sort, parse_sort
 from app.platform.organisation.models.dealership import DealerGroup
 from app.vehicle.models.vehicle_mdm import CatalogueMatchStatus, VehicleMdm, VehicleStatus
+from tests.group_vehicle_support import known_to_group
 from tests.identity_support import platform_admin_headers
 from tests.token_support import dealer_group_of
 
@@ -182,7 +183,9 @@ def test_the_tickets_reproduction_a_default_cursor_replayed_under_an_enum_sort(c
             )
         )
     db_session.commit()
-    headers = _manager_headers()
+    tenant_id = uuid.uuid4()
+    known_to_group(db_session, dealer_group_of(str(tenant_id)))
+    headers = _manager_headers(tenant_id)
 
     first = client.get("/v1/vehicle-mdm/search", params={"q": "K182", "limit": 1}, headers=headers)
     assert first.status_code == 200, first.text

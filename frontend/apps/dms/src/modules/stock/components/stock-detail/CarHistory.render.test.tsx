@@ -534,8 +534,9 @@ describe('CarHistory — read again after the Publikation tab\'s other writes (K
       await user.click(await screen.findByRole('button', { name: 'Von der Website nehmen' }))
     }],
     ['adding a photo', media, async (user: ReturnType<typeof userEvent.setup>) => {
-      vi.spyOn(window, 'prompt').mockReturnValue('https://cdn.example.ch/3.jpg')
       await user.click(await screen.findByRole('button', { name: 'Foto hinzufügen' }))
+      await user.type(await screen.findByRole('textbox', { name: /URL des Bildes/ }), 'https://cdn.example.ch/3.jpg')
+      await user.click(screen.getByRole('button', { name: 'Hinzufügen' }))
     }],
     ['removing a photo', media, async (user: ReturnType<typeof userEvent.setup>) => {
       await user.click((await screen.findAllByRole('button', { name: 'Entfernen' }))[0])

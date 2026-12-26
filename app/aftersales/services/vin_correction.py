@@ -43,6 +43,7 @@ from sqlalchemy.orm import Session
 from app.aftersales.models.service_order import ServiceOrder, ServiceOrderState
 from app.aftersales.models.service_stay import ArrivalChannel, ServiceOrderStay, ServiceStay
 from app.aftersales.services import service_order as orders
+from app.aftersales.services.car_names import CarName, name_of_recorded_car
 from app.aftersales.services.vin_arrival import (
     VEHICLE_IDENTIFIED_EVENT,
     _end_stay_in,
@@ -67,7 +68,6 @@ from app.vehicle.public import (
     ConfigurationVinCorrected,
     correct_record_configuration_vin,
     current_mileage,
-    get_vehicle_summaries,
     resolve_merged_vehicle_id,
     revert_record_configuration_vin_correction,
 )
@@ -363,17 +363,17 @@ def _follow(
         raise _orders_changed()  # Vehicle's half was done for another list of the car's orders
     moving_ids = {row.id for row in moving}
 
-    summary = get_vehicle_summaries(db, [vehicle_id]).get(vehicle_id)
-    label = orders.vehicle_label(summary) if summary is not None else order.vehicle_label
     left, theirs = _move_stays(
-        db, car=car, moving=moving, vehicle_id=vehicle_id, wrong_id=wrong_id, label=label, actor_id=actor_id
+        db, car=car, moving=moving, vehicle_id=vehicle_id, wrong_id=wrong_id, actor_id=actor_id
     )
     on_this_order = {"vinCorrectedOn": order.order_number}
     now = utcnow()
     for row in moving:
         before, left_car_id, history = orders.snapshot(row), orders.planner_car_id(row), order_history(db, row)
+        name = _name(db, row, vehicle_id)
         row.vehicle_id = vehicle_id
-        row.vehicle_label, row.vehicle_label_refreshed_at = label, now
+        if name is not None:
+            row.vehicle_label, row.vehicle_vin, row.vehicle_label_refreshed_at = name.label, name.vin, now
         db.flush()
         joined = _hold_in_running_stay(db, row, vehicle_id=vehicle_id, actor_id=actor_id)
         orders.record_order_change(
@@ -428,6 +428,15 @@ def _follow(
     return order
 
 
+def _name(db: Session, row: ServiceOrder | ServiceStay, vehicle_id: uuid.UUID) -> CarName | None:
+    """What the row is called once it names this record (KAN-942, ADR-441): its plate in the register,
+    make and model; the VIN is kept beside it on an order."""
+
+    return name_of_recorded_car(
+        db, tenant_id=row.tenant_id, vehicle_id=vehicle_id, configuration_id=row.vehicle_configuration_id
+    )
+
+
 def _former_car_ids(history: Iterable[AuditEvent], left_car_id: uuid.UUID) -> set[uuid.UUID]:
     """Every car the order named before this correction (`planner_car_id` then), from its history."""
 
@@ -453,7 +462,6 @@ def _move_stays(
     moving: list[ServiceOrder],
     vehicle_id: uuid.UUID,
     wrong_id: uuid.UUID,
-    label: str,
     actor_id: uuid.UUID,
 ) -> tuple[dict[uuid.UUID, uuid.UUID], ServiceStay | None]:
     """The two cars' stays are told apart (module docstring). Flushes only; returns the running stay each
@@ -470,7 +478,7 @@ def _move_stays(
         )
         .with_for_update()
     )
-    ended = _ended_arrivals(db, car=car, rows=moving, vehicle_id=vehicle_id, label=label)
+    ended = _ended_arrivals(db, car=car, rows=moving, vehicle_id=vehicle_id)
     for stay in ended:
         _publish_stay(db, stay, vehicle_id=vehicle_id, corrected_from=wrong_id)
     assert car.running is not None  # `_orders_that_move`
@@ -509,8 +517,10 @@ def _move_stays(
         if stay.departed_at is None and kept is not None:
             _end_stay_in(db, stay, kept=kept)
             continue
+        name = _name(db, stay, vehicle_id)
         stay.vehicle_id = vehicle_id
-        stay.vehicle_label, stay.vehicle_label_refreshed_at = label, utcnow()
+        if name is not None:
+            stay.vehicle_label, stay.vehicle_label_refreshed_at = name.label, utcnow()
         if stay.departed_at is None:
             stay.previous_mileage = current_mileage(db, vehicle_id)
         db.flush()
@@ -526,7 +536,7 @@ def _other_car_here_again(
     apart = [row for row in car.others if row.id in left]
     if not apart:
         return None
-    ended = _ended_arrivals(db, car=car, rows=apart, vehicle_id=wrong_id, label=apart[0].vehicle_label)
+    ended = _ended_arrivals(db, car=car, rows=apart, vehicle_id=wrong_id)
     theirs = _here_again(db, car=car, ended=ended)
     if theirs is None:
         return None
@@ -554,7 +564,7 @@ def _here_again(db: Session, *, car: Car, ended: Sequence[ServiceStay]) -> Servi
 
 
 def _ended_arrivals(
-    db: Session, *, car: Car, rows: list[ServiceOrder], vehicle_id: uuid.UUID, label: str
+    db: Session, *, car: Car, rows: list[ServiceOrder], vehicle_id: uuid.UUID
 ) -> list[ServiceStay]:
     """The stays the arrivals of the car whose orders are `rows` began, which an entry ended in another
     running stay of the wrong record (`_end_stay_in`): each as the history recorded it and under its own
@@ -566,6 +576,7 @@ def _ended_arrivals(
     ended = []
     for stay_id, event in sorted(gone.items(), key=lambda item: (item[1].created_at, item[0])):
         received = next(row for row in rows if row.id in began[stay_id].received_for)
+        name = _name(db, received, vehicle_id)
         after, by = event.after or {}, event.actor_id
         ended.append(
             ServiceStay(
@@ -573,7 +584,7 @@ def _ended_arrivals(
                 tenant_id=received.tenant_id,
                 vehicle_id=vehicle_id,
                 vehicle_configuration_id=received.vehicle_configuration_id,
-                vehicle_label=label,
+                vehicle_label=name.label if name is not None else received.vehicle_label,
                 vehicle_label_refreshed_at=utcnow(),
                 location_id=received.location_id,
                 location_label=received.location_label,

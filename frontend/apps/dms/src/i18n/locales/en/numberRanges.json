@@ -14,8 +14,10 @@
   },
   "status": {
     "open": "Open",
-    "frozen": "Frozen"
+    "frozen": "Frozen",
+    "notInUse": "Not in use yet"
   },
+  "notInUseHint": "Nexotec does not hand out numbers from this range yet. The pattern applies from the first document of this type.",
   "frozenSince": "Frozen since {{date}}",
   "yearlyResetShort": "Starts again every year",
   "edit": "Edit",
@@ -37,9 +39,9 @@
     "invoice": "Invoice",
     "credit_note": "Credit note",
     "dunning": "Dunning letter",
-    "service_order": "Service order",
+    "service_order": "Workshop order",
     "parts_order": "Parts order",
-    "workshop_job": "Workshop order",
+    "workshop_job": "Workshop order group",
     "stock_number": "Stock number",
     "parts_write_off": "Parts write-off"
   },

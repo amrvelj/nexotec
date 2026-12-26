@@ -5,9 +5,10 @@ import userEvent from "@testing-library/user-event";
 import { MantineProvider } from "@mantine/core";
 import { useEffect, useState, type ReactNode } from "react";
 import { testTheme } from "../test/testTheme";
-import { FR_ACTION_BAR_LABELS, FR_DATA_GRID_LABELS, FR_VIEWS_AND_FILTERS_LABELS } from "../test/frenchLabels";
+import { FR_ACTION_BAR_LABELS, FR_DATA_GRID_LABELS, FR_GRID_TOOLBAR_LABELS, FR_VIEWS_AND_FILTERS_LABELS } from "../test/frenchLabels";
 import { ActionBar } from "../datagrid/ActionBar";
 import { DataGrid } from "../datagrid/DataGrid";
+import { GridToolbar } from "../datagrid/GridToolbar";
 import { ViewsAndFilters } from "../datagrid/ViewsAndFilters";
 import type { GridColumnDef } from "../datagrid/types";
 import { OverlayProvider, useOverlay } from "./Overlay";
@@ -24,8 +25,9 @@ vi.mock("@tanstack/react-virtual", () => ({
   },
 }));
 
-// KAN-1101 — UI/UX Specification § Keyboard: Esc runs clear search → clear selection → close
-// panel → close dialog, checked end to end on a grid screen inside an Overlay layer (the
+// KAN-1101 — UI/UX Specification § Keyboard: an open popup (menu, dropdown, panel) always closes
+// first (Anto, 2026-12-15, option 1; KAN-605); then Esc runs clear search → clear selection →
+// close dialog, checked end to end on a grid screen inside an Overlay layer (the
 // configurator's catalogue browse is one). Before the fix, the selection step held only while
 // focus was in the search box or on a row: with focus on one of the Action Bar's own buttons
 // (density, refresh, a panel's trigger once the panel had closed) or on the grid's
@@ -99,6 +101,28 @@ function GridScreen() {
   );
 }
 
+/** The toolbar line the lists moved onto (ADR-377), its two panels over a selection. */
+function ToolbarScreen() {
+  const [selected, setSelected] = useState(2);
+  return (
+    <div>
+      <GridToolbar
+        views={[]}
+        activeViewId={null}
+        onSelectView={() => {}}
+        search={{ value: "", onChange: () => {}, placeholder: "Rechercher…" }}
+        filter={{ count: 0, panel: <button type="button">Canton</button> }}
+        density="default"
+        onDensityChange={() => {}}
+        onRefresh={() => {}}
+        selection={{ count: selected, onClear: () => setSelected(0) }}
+        labels={FR_GRID_TOOLBAR_LABELS}
+      />
+      <output data-testid="selected">{selected}</output>
+    </div>
+  );
+}
+
 function OpensOnMount({ content, onClose }: { content: ReactNode; onClose: () => void }) {
   const overlay = useOverlay();
   useEffect(() => {
@@ -109,12 +133,12 @@ function OpensOnMount({ content, onClose }: { content: ReactNode; onClose: () =>
   return null;
 }
 
-async function mount() {
+async function mount(content: ReactNode = <GridScreen />) {
   const onClose = vi.fn();
   render(
     <MantineProvider theme={testTheme}>
       <OverlayProvider closeLabel="Fermer">
-        <OpensOnMount content={<GridScreen />} onClose={onClose} />
+        <OpensOnMount content={content} onClose={onClose} />
       </OverlayProvider>
     </MantineProvider>,
   );
@@ -174,6 +198,84 @@ describe("§ Keyboard's Esc chain, end to end inside an Overlay (KAN-1101)", () 
         expect(layerOpen()).toBe(true);
       }
 
+      await user.keyboard("{Escape}");
+      expect(selectedCount()).toBe("0");
+      expect(layerOpen()).toBe(true);
+      expect(onClose).not.toHaveBeenCalled();
+
+      await user.keyboard("{Escape}");
+      expect(layerOpen()).toBe(false);
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  // Anto, 2026-12-15 (option 1): the panel closes first, the selection stands until the next Esc.
+  // «Tab moved on» is the keyboard's way out of a panel that does not hold the focus: the panel
+  // is still open, so the Esc is still its.
+  for (const [where, afterOpening] of [
+    ["the focus still on its button", async () => {}],
+    ["Tab moved on to the bar's next button", async (user: ReturnType<typeof userEvent.setup>) => user.tab()],
+    ["the focus on a row", async () => screen.getByRole("row", { name: /Alfa/ }).focus()],
+  ] as const) {
+    it(`the views panel open over a selection, ${where}: panel, then selection, then the layer`, async () => {
+      const user = userEvent.setup();
+      const onClose = await mount();
+      await user.clear(screen.getByPlaceholderText("Rechercher…"));
+      const trigger = screen.getByRole("button", { name: /Tous les véhicules/ });
+      await user.click(trigger);
+      await screen.findByText(FR_VIEWS_AND_FILTERS_LABELS.viewsHeading);
+      await afterOpening(user);
+
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(panelOpen()).toBe(false));
+      expect(selectedCount()).toBe("2");
+      expect(layerOpen()).toBe(true);
+
+      trigger.focus();
+      await user.keyboard("{Escape}");
+      expect(selectedCount()).toBe("0");
+      expect(layerOpen()).toBe(true);
+      expect(onClose).not.toHaveBeenCalled();
+
+      await user.keyboard("{Escape}");
+      expect(layerOpen()).toBe(false);
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  it("the views panel open, the focus moved back to a typed search: the panel closes, the search stands", async () => {
+    const user = userEvent.setup();
+    await mount();
+    await user.click(screen.getByRole("button", { name: /Tous les véhicules/ }));
+    await screen.findByText(FR_VIEWS_AND_FILTERS_LABELS.viewsHeading);
+    await user.tab({ shift: true });
+    const search = screen.getByPlaceholderText("Rechercher…");
+    expect(search).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(panelOpen()).toBe(false));
+    expect(search).toHaveValue("golf");
+
+    await user.keyboard("{Escape}");
+    expect(search).toHaveValue("");
+    expect(selectedCount()).toBe("2");
+    expect(layerOpen()).toBe(true);
+  });
+
+  for (const name of [FR_GRID_TOOLBAR_LABELS.filter, FR_GRID_TOOLBAR_LABELS.view]) {
+    it(`the toolbar's «${name}» open over a selection: panel, then selection, then the layer`, async () => {
+      const user = userEvent.setup();
+      const onClose = await mount(<ToolbarScreen />);
+      const trigger = screen.getByRole("button", { name });
+      await user.click(trigger);
+      await waitFor(() => expect(trigger).toHaveAttribute("aria-expanded", "true"));
+
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(trigger).toHaveAttribute("aria-expanded", "false"));
+      expect(selectedCount()).toBe("2");
+      expect(layerOpen()).toBe(true);
+
+      await waitFor(() => expect(trigger).toHaveFocus());
       await user.keyboard("{Escape}");
       expect(selectedCount()).toBe("0");
       expect(layerOpen()).toBe(true);

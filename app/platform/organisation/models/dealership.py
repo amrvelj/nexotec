@@ -283,7 +283,8 @@ class Dealership(PrimaryKeyMixin, VersionedMixin, TimestampMixin, Base):
     # WP-7 PR-7 (FR-I-14) — genuinely dealer-configurable, unlike the
     # fixed 0-60/61-120/121+ ageingBucket grid colour cue: a notification-
     # only consumer of the same "days in stock" number. None means "use
-    # the default (30/60/90)," resolved by the caller, not baked in here.
+    # the default (30/60/90)," resolved by services/ageing_alerts.py for
+    # Stock's nightly check (KAN-926), not baked in here.
     ageing_alert_thresholds: Mapped[list[int] | None] = mapped_column(JSON, nullable=True)
 
     # KAN-198 (D-A-04): bumped by every change to this dealership's module

@@ -26,10 +26,11 @@ export interface ActionBarProps {
   exportSlot?: ReactNode;
   extraActions?: ReactNode;
   /** KAN-1101 — the grid's selection, on a screen whose grid selects rows.
-   * § Keyboard's Esc chain runs clear search → clear selection → close
-   * panel → close dialog: Escape in the search box clears a typed search
-   * first; on an empty search it clears the selection next, and only then
-   * is it left to whatever encloses the grid. The selection step holds
+   * § Keyboard's Esc chain closes an open popup (menu, dropdown, panel)
+   * first, then runs clear search → clear selection → close dialog:
+   * Escape in the search box clears a typed search first; on an empty
+   * search it clears the selection next, and only then is it left to
+   * whatever encloses the grid. The selection step holds
    * wherever focus is in the bar (its density, refresh and panel buttons
    * too), never for an Escape that closes a popup opened from the bar. */
   selection?: { count: number; onClear: () => void };

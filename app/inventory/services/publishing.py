@@ -180,9 +180,10 @@ def _state_listing_changed(db: Session, item: StockItem, channels: list[Marketpl
         publish_event(db, stock_item_event(item, LISTING_CHANGED_EVENT, {"channel": channel.value}))
 
 
-def _state_media_changed(db: Session, item: StockItem) -> None:
-    """Photos are shared by every channel: each one the item is published on
-    learns of the change (KAN-957)."""
+def state_car_changed_on_its_channels(db: Session, item: StockItem) -> None:
+    """The photos, and the colour and body that follow the configuration
+    (KAN-1310), are shared by every channel: each one the item is published
+    on learns of the change (KAN-957)."""
 
     _state_listing_changed(db, item, published_channels(db, item))
 
@@ -345,7 +346,7 @@ def add_media(db: Session, *, item: StockItem, url: str, actor_id: uuid.UUID | N
     db.flush()
     _audit(db, item, StockItemAuditAction.PHOTOS_ADDED, actor_id, after={"mediaId": str(media.id), "position": next_position})
     website_listing.restate_if_listed(db, item)  # KAN-225: the website shows the photos
-    _state_media_changed(db, item)  # KAN-957: so does each marketplace feed
+    state_car_changed_on_its_channels(db, item)  # KAN-957: so does each marketplace feed
     db.commit()
     db.refresh(media)
     return media
@@ -376,7 +377,7 @@ def reorder_media(
     for new_position, media_id in enumerate(ordered_media_ids, start=1):
         existing[media_id].position = new_position
     website_listing.restate_if_listed(db, item)
-    _state_media_changed(db, item)
+    state_car_changed_on_its_channels(db, item)
     db.commit()
     return list_media(db, tenant_id=item.tenant_id, stock_item_id=item.id)
 
@@ -394,5 +395,5 @@ def remove_media(db: Session, *, item: StockItem, media_id: uuid.UUID, actor_id:
         if m.position > removed_position:
             m.position -= 1
     website_listing.restate_if_listed(db, item)
-    _state_media_changed(db, item)
+    state_car_changed_on_its_channels(db, item)
     db.commit()

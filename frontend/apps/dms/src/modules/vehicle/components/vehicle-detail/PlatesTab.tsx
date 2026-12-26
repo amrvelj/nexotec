@@ -19,7 +19,8 @@ interface PlatesTabProps {
  * group's register (KAN-467). A Wechselschild pair (shared plateGroupId) is
  * shown as a normal pair of rows, not flagged — the overlap is expected
  * (ADR-039). «Kontrollschild erfassen» records one; «beenden» ends a current
- * one (the row stays).
+ * one (the row stays). A plate the workshop typed before the car's VIN says so
+ * (KAN-942): it was taken over unverified.
  */
 export function PlatesTab({ plates, loading, onRecord, onEnd }: PlatesTabProps) {
   const { t, i18n } = useTranslation()
@@ -60,7 +61,10 @@ export function PlatesTab({ plates, loading, onRecord, onEnd }: PlatesTabProps) 
             <Table.Td>{formatDateOnly(p.validFrom, locale)}</Table.Td>
             <Table.Td>{p.validTo ? formatDateOnly(p.validTo, locale) : <em>{t('vehicleDetail.plates.current')}</em>}</Table.Td>
             <Table.Td>
-              {p.isInterchangeable && <Badge tone="purple">{t('vehicleDetail.plates.wechselschild')}</Badge>}
+              <Group gap="xs">
+                {p.isInterchangeable && <Badge tone="purple">{t('vehicleDetail.plates.wechselschild')}</Badge>}
+                {p.source === 'workshop_before_vin' && <Badge tone="informational">{t('vehicleDetail.plates.fromWorkshop')}</Badge>}
+              </Group>
             </Table.Td>
             <Table.Td>
               {(p.validTo === null || p.validTo >= today) && (

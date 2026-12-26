@@ -29,6 +29,10 @@ and `consumer_name` of each:
   merged contact moves to the survivor, with its name
   (app.inventory.services.supplier_labels). KAN-464 PR-5 retired its
   pre-rename twin on `customer.merged` (ADR-210).
+- `configuration.updated` -> `inventory.configuration_on_updated`
+  (`handle_configuration_updated_message`, KAN-1310): the stock item holding the
+  configuration takes its name, colour and body
+  (app.inventory.services.configuration_label).
 - `inventory.stock_item.listing_changed` / `.commercial_changed` ->
   `inventory.marketplace_transmission_on_listing_changed` /
   `_on_commercial_changed` (KAN-957): record that the channel's feed is due;
@@ -52,6 +56,7 @@ from app.inventory.models.stock_item_publishing import (
     TransmissionStatus,
 )
 from app.inventory.services import feed_window, listing_withdrawal, marketplace_transmission, vehicle_merge
+from app.inventory.services.configuration_label import follow_updated_configuration
 from app.inventory.services.pipeline import handle_sales_contract_confirmed
 from app.inventory.services.reservation import record_contract_cancelled
 from app.inventory.services.sales_contract import apply_contract_message, reopen_count_of
@@ -231,6 +236,16 @@ def handle_dealership_offboarded_message(db: Session, message: OutboxMessage) ->
     listing_withdrawal.withdraw_live_listings(
         db, tenant_id=dealership_id, causation_id=message.id, correlation_id=message.correlation_id
     )
+
+
+def handle_configuration_updated_message(db: Session, message: OutboxMessage) -> None:
+    """KAN-1310: a configuration changed (its aggregate); the stock car it
+    describes follows it. Most configurations belong to no stock item, and
+    then nothing happens."""
+
+    if message.tenant_id is None:
+        raise ValueError(f"configuration.updated message {message.id} has no tenant_id.")
+    follow_updated_configuration(db, tenant_id=message.tenant_id, configuration_id=message.aggregate_id)
 
 
 def handle_vehicle_merged_message(db: Session, message: OutboxMessage) -> None:

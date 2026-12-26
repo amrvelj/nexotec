@@ -3,7 +3,8 @@ through the real registered adapter over the fake authorization server and
 identAPI (`tests/identapi_support.py`, bodies from `tests/identapi_fixtures.py`).
 
 Per rung: the happy path, an empty answer (404 → no match, falls through),
-a 403 → «not entitled» note, a timeout → «unavailable» note; a Wechselschild
+a 403 → «refused» note, a licence row not granted → no call and the «not
+entitled» note (KAN-933), a timeout → «unavailable» note; a Wechselschild
 yields the picker; the second lookup of the same plate within 30 days makes
 no call. Every variant a rung returns is stored with its spec block (ADR-075,
 PR 1), so a repeated lookup finds it without the provider.
@@ -268,7 +269,7 @@ def test_a_plate_nobody_is_registered_under_says_so_and_caches_nothing(db_sessio
 def test_a_plate_refused_or_unreachable_is_a_note_never_an_error(db_session, monkeypatch):
     fake = FakeAutoi(api_status={PLATE_PATH: 403})
     s = _connected(db_session, monkeypatch, fake)
-    assert _identify(db_session, s, PLATE).notes == [IdentificationNote.PLATE_LOOKUP_NOT_ENTITLED]
+    assert _identify(db_session, s, PLATE).notes == [IdentificationNote.PLATE_LOOKUP_REFUSED]
 
     fake.api_status.clear()
     fake.raise_on_api = httpx.ReadTimeout("slow")
@@ -333,7 +334,7 @@ def test_a_stammnummer_the_provider_does_not_know_falls_through_to_the_cache_the
 def test_a_refused_or_unreachable_stammnummer_rung_is_noted_and_falls_through(db_session, monkeypatch):
     fake = FakeAutoi(api_status={VRN_PATH: 403})
     s = _connected(db_session, monkeypatch, fake)
-    assert _identify(db_session, s, STAMMNUMMER).notes == [IdentificationNote.PROVIDER_NOT_ENTITLED]
+    assert _identify(db_session, s, STAMMNUMMER).notes == [IdentificationNote.PROVIDER_REFUSED]
 
     fake.api_status.clear()
     fake.raise_on_api = httpx.ReadTimeout("slow")
@@ -403,7 +404,8 @@ def test_a_vin_refused_or_unreachable_at_call_time_is_a_note_never_an_error(db_s
     fake = FakeAutoi(api_status={VIN_PATH: 403})
     s = _connected(db_session, monkeypatch, fake)
     _vin_option(db_session, s, granted=True)
-    assert _identify(db_session, s, VIN).notes == [IdentificationNote.VIN_DECODE_NOT_ENTITLED]
+    assert _identify(db_session, s, VIN).notes == [IdentificationNote.VIN_DECODE_REFUSED]
+    assert _calls(db_session, "vehicle_vin") == 1, "«refused» is said of a request that was sent"
 
     fake.api_status.clear()
     fake.raise_on_api = httpx.ReadTimeout("slow")
@@ -442,7 +444,7 @@ def test_a_typenschein_the_provider_cannot_answer_falls_back_to_the_stored_varia
     fake.api_status[TYPENSCHEIN_PATH] = 403
     refused = _identify(db_session, s, fix.DEMO_TYPE_APPROVAL)
     assert [v.variant_name for v in refused.variants] == ["2.0 TDI Avant quattro"]
-    assert refused.notes == [IdentificationNote.PROVIDER_NOT_ENTITLED]
+    assert refused.notes == [IdentificationNote.PROVIDER_REFUSED]
 
     fake.api_status[TYPENSCHEIN_PATH] = 404
     empty = _identify(db_session, s, fix.DEMO_TYPE_APPROVAL)
@@ -477,7 +479,7 @@ def test_a_werkscode_the_provider_cannot_answer_falls_back_to_the_stored_variant
 
     fake.api_status[WERKSCODE_PATH] = 403
     refused = _identify(db_session, s, fix.DEMO_WERKSCODE)
-    assert len(refused.variants) == 1 and refused.notes == [IdentificationNote.PROVIDER_NOT_ENTITLED]
+    assert len(refused.variants) == 1 and refused.notes == [IdentificationNote.PROVIDER_REFUSED]
 
     fake.api_status.clear()
     fake.raise_on_api = httpx.ReadTimeout("slow")
@@ -486,6 +488,32 @@ def test_a_werkscode_the_provider_cannot_answer_falls_back_to_the_stored_variant
 
     unknown = _identify(db_session, s, "ZZ99UNKNOWN")
     assert unknown.kind is IdentifierKind.WERKSCODE and unknown.outcome is IdentificationOutcome.NONE
+
+
+# --- never asked, as opposed to asked and refused (KAN-933) ----------------------------------
+
+
+@pytest.mark.parametrize(
+    ("query", "note"),
+    [
+        (PLATE, IdentificationNote.PLATE_LOOKUP_NOT_ENTITLED),
+        (STAMMNUMMER, IdentificationNote.PROVIDER_NOT_ENTITLED),
+        (fix.DEMO_TYPE_APPROVAL, IdentificationNote.PROVIDER_NOT_ENTITLED),
+        (fix.DEMO_WERKSCODE, IdentificationNote.PROVIDER_NOT_ENTITLED),
+    ],
+    ids=["plate", "stammnummer", "typenschein", "werkscode"],
+)
+def test_a_rung_whose_licence_row_is_not_granted_sends_nothing_and_never_reads_refused(
+    db_session, monkeypatch, query, note
+):
+    s = _connected(db_session, monkeypatch, FakeAutoi())
+    connection_service.record_probed_entitlement(
+        db_session, connection_id=s.connection.id, capability_code="ident_basis", granted=False
+    )
+    db_session.commit()
+
+    assert _identify(db_session, s, query).notes == [note]
+    assert s.fake.api_requests() == []
 
 
 def test_the_api_carries_the_trim_and_the_notes(client, db_session, monkeypatch):
@@ -503,4 +531,4 @@ def test_the_api_carries_the_trim_and_the_notes(client, db_session, monkeypatch)
 
     s.fake.api_status["/vehiclebuild/licenseplate/ZH911002"] = 403
     refused = client.get("/v1/vehicle-identification", params={"q": "ZH 911 002"}, headers={"Authorization": f"Bearer {token}"})
-    assert refused.status_code == 200 and refused.json()["notes"] == ["plate_lookup_not_entitled"]
+    assert refused.status_code == 200 and refused.json()["notes"] == ["plate_lookup_refused"]

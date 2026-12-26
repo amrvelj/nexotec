@@ -84,8 +84,9 @@ screen hint and check by KAN-808 PR-2; the check made the store's exactly (newly
   (`platform.public.register_setting` refuses an unknown one at start-up); otherwise an active
   Betrieb is only notified by the daily regression job, whose notice carries `blocks` only for an
   item blocking one — the SPA then says the action is blocked (`body_blocked`; Anto, 2026-11-24).
-  The SPA names it by the setting's label (`settings.keys.<area>.<name>.label`,
-  `utils/checklistItem.ts`); `test_declared_settings_have_labels.py` fails on a declared setting
+  In the guide it has words of its own, what to do and why (`setup.settingItems.<area>.<name>.title|description`,
+  KAN-1336; `utils/checklistItem.ts`; `test_checklist_items_have_labels_and_screens.py` fails without them); a refusal
+  names it by its label (`settings.keys.<area>.<name>.label`, `settingLabel`). `test_declared_settings_have_labels.py` fails on a declared setting
   without its label in the four languages, on a shipped checklist setting while the SPA does not
   serve `/administration/settings/:area`, and on a static `/administration/settings/<area>` route
   that would hide an area from the generic screen (criterion 6; KAN-806's topic screen lives at its

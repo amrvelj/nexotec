@@ -32,7 +32,8 @@
   "until": "jusqu'au {{date}}",
   "items": {
     "numberRange": {
-      "ok": "{{documentType}} : {{percent, number}} % utilisés",
+      "allHealthy": "Toutes les plages de numéros ont assez de numéros libres.",
+      "othersHealthy": "Toutes les autres plages de numéros ont assez de numéros libres.",
       "nearlyExhausted": "{{documentType}} : {{percent, number}} % utilisés – la plage sera bientôt pleine. Élargissez le modèle.",
       "exhausted": "{{documentType}} : pleine – plus aucun numéro ne peut être attribué. Élargissez le modèle."
     },

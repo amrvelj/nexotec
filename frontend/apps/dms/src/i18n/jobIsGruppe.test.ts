@@ -25,6 +25,8 @@ const NAMES_A_JOB: Array<[bundle: string, key: string]> = [
   ['notifications', 'events.workshopBookingsReleased.body_job_declined'],
   ['notifications', 'events.workshopBookingsReleased.body_job_deleted'],
   ['notifications', 'events.workshopBookingsReleased.body_job_stopped'],
+  // KAN-1335: the range set up for the job, which «Werkstattauftrag» (the order's own range) named before.
+  ['numberRanges', 'documentType.workshop_job'],
   ['planner', 'booking.job'],
   ['plannerResources', 'entryDialog.mandatoryHint'],
   ['serviceCatalogue', 'subtitle'],
@@ -76,7 +78,7 @@ describe('an order’s job is «Gruppe» on screen (KAN-850)', () => {
 // a group of people. DE, FR and IT were already right and are not touched here.
 describe('English names the workshop order «order» (KAN-854)', () => {
   it('the number range and the assignment notice say «order»', () => {
-    expect(text('en', 'numberRanges', 'documentType.workshop_job')).toBe('Workshop order')
+    expect(text('en', 'numberRanges', 'documentType.service_order')).toBe('Workshop order')
     const notice = text('en', 'notifications', 'families.assignment.description')
     expect(notice).toMatch(/\border\b/)
     expect(notice).not.toMatch(/\bjobs?\b/i)

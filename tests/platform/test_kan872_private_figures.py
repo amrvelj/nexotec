@@ -150,6 +150,8 @@ UNTYPED = {
     "BillingPackageRead.lines": "the route drops each line's cost without «Einkaufspreise sehen» (`_COST_KEYS`)",
     "HistoryEntryRead.before": "the order history drops the cost without it (`order_read._without_cost`)",
     "HistoryEntryRead.after": "the order history drops the cost without it (`order_read._without_cost`)",
+    "ContractTermChoiceRead.titles": "texts",
+    "VersionRead.terms": "the legal texts as printed on the customer's contract, no money (KAN-1329)",
     "EquipmentRead.provider_ausstattung": "the provider's equipment codes and texts, no money",
     "PartsArticleGroupRead.name_translations": "texts",
     "PartsReasonRead.name_translations": "texts",

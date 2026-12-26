@@ -6,8 +6,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-// KAN-1101 — UI/UX Specification § Keyboard: Esc runs clear search → clear selection → close
-// panel → close dialog. The kit's ActionBar clears a typed search on the first Esc and, given the
+// KAN-1101 — UI/UX Specification § Keyboard: an open popup closes first, then Esc runs clear
+// search → clear selection → close dialog. The kit's ActionBar clears a typed search on the first Esc and, given the
 // grid's `selection`, clears the selection on the next one. A screen whose DataGrid selects rows
 // and which renders an ActionBar must hand the bar that selection, or the second Esc goes past it.
 // The toolbar line that replaces the bar (GridToolbar, KAN-1204) runs the same chain and is held

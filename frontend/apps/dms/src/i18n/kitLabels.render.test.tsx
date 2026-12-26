@@ -358,7 +358,7 @@ describe('the rest of the kit speaks the UI language on the app\'s screens (KAN-
     ])
     renderWithProviders(<SalesDocumentsSection ownerType="contract" ownerId="k1" />)
 
-    await user.click(await screen.findByText('Version 1'))
+    await user.click(await screen.findByRole('button', { name: /^Document 1/ }))
 
     expect(await screen.findByText('Chargement…')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Télécharger' })).toBeInTheDocument()

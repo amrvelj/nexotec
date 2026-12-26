@@ -65,6 +65,7 @@
     "current": "aktuell",
     "none": "Keine Kontrollschilder erfasst",
     "wechselschild": "Wechselschild",
+    "fromWorkshop": "Werkstatt, vor der VIN",
     "number": "Nummer",
     "recordTitle": "Kontrollschild erfassen",
     "recordSubmit": "Erfassen",

@@ -1,7 +1,8 @@
 """The daily jobs `app/daily_job_registry.py` registers for inventory: the
-orphan-reservation sweep (KAN-122, app.inventory.services.reservation_sweep)
-and the repair of stock items left on a merged vehicle record (KAN-724,
-app.inventory.services.vehicle_merge). A
+orphan-reservation sweep (KAN-122, app.inventory.services.reservation_sweep),
+the repair of stock items left on a merged vehicle record (KAN-724,
+app.inventory.services.vehicle_merge) and the ageing alert (KAN-926,
+app.inventory.services.ageing_alert). A
 context-level module, like app.integration.daily_jobs, so the worker never
 reaches into this context's services.
 
@@ -19,6 +20,7 @@ import logging
 
 from sqlalchemy.orm import Session
 
+from app.inventory.services.ageing_alert import state_crossed_thresholds
 from app.inventory.services.reservation_sweep import release_orphaned_reservations
 from app.inventory.services.vehicle_merge import repair_items_left_on_merged_records
 
@@ -76,3 +78,17 @@ def run_daily_merged_record_repair(db: Session) -> None:
         )
         return
     logger.info("inventory.merged_record_items.repair: %s", summary, extra=counts)
+
+
+def run_daily_ageing_alerts(db: Session) -> None:
+    """KAN-926: one log line per run with its counts. A failure raises: every
+    batch done is committed with its stamp, so the scheduler's retry goes on
+    from there and tells nothing twice."""
+
+    result = state_crossed_thresholds(db)
+    logger.info(
+        "inventory.ageing_alerts: checked=%d stated=%d",
+        result.checked,
+        result.stated,
+        extra={"checked": result.checked, "stated": result.stated},
+    )

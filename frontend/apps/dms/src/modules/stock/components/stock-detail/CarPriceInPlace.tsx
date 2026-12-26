@@ -5,7 +5,7 @@
 // Effektivpreis editor sends (`effectivePrice`, If-Match) and asks about an odd
 // price as that editor does (KAN-920, `pricePlausibility.ts`), in place: a
 // sentence and a tick, never a refusal. PR 4: on a bought car the margin at the
-// typed price beside the buttons, the server's (ADR-291; `GET …/margin`), and the
+// typed price beside the buttons, the server's (KAN-1327; `GET …/margin`), and the
 // board's amber line when the price is below the cost basis — saving still goes.
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Anchor, Button, Card, Checkbox, Group, Stack } from '@mantine/core'
@@ -174,7 +174,7 @@ export function CarPriceInPlace({ item, onSave, onReload, onClose, focusRequest 
   }
 
   // The board shows the margin beside the buttons once the car is bought: the server's
-  // (ADR-254, ADR-291 — the screen never computes it), asked for the typed amount once it
+  // (KAN-1327 — the screen never computes it), asked for the typed amount once it
   // rests. A reader without the margin's figures («ohne Preise») gets no line, as the hero.
   const bought = purchaseBooked(item)
   const figuresShown = useMarginFiguresShown(item)
@@ -184,7 +184,7 @@ export function CarPriceInPlace({ item, onSave, onReload, onClose, focusRequest 
   const preview = useQuery({
     queryKey: ['stock-item', item.id, 'margin', asked],
     queryFn: () => api.get<StockItemMarginRead>(`/inventory/stock-items/${item.id}/margin?price=${asked}`),
-    enabled: showsMargin && asked != null,
+    enabled: showsMargin && item.costBasis != null && asked != null,
   })
   // Only the answer for the amount in the field counts: an older one is not this price's margin.
   const answered = preview.isSuccess && asked === typed ? preview.data : null
@@ -205,9 +205,9 @@ export function CarPriceInPlace({ item, onSave, onReload, onClose, focusRequest 
     const costBasis = formatCurrencyChf(item.costBasis)
     beside = margin
       ? t('stockDetail.priceInPlace.margin', margin)
-      : answered
-        ? // Answered without a margin (the Betrieb has no VAT rate): no promise it is coming.
-          t('stockDetail.priceInPlace.costBasisOnly', { costBasis })
+      : // Answered without a margin (the cost basis is gone since the car was read): no promise it is coming.
+        answered
+        ? null
         : t('stockDetail.priceInPlace.marginPending', { costBasis })
   }
 

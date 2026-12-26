@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
@@ -182,6 +182,33 @@ describe('OfferWorkspace — «Hinzufügen» says what the accessory still needs
 
     await user.type(screen.getByLabelText(i18n.t('offerWorkspace.lineItems.accessoryPrice')), '120')
     await user.click(add)
+    await waitFor(() => expect(backend.callsTo(/\/line-items$/, 'PUT')).toHaveLength(1))
+  })
+})
+
+describe('OfferWorkspace — an accessory discount is at most its line (KAN-1328)', () => {
+  it.each([
+    ['300.01', () => i18n.t('common.notAbove', { limit: 'CHF 300.00' })],
+    ['-5', () => i18n.t('common.notNegative')],
+  ])('%s says why beside the field and sends nothing; the line\'s own price goes', async (typed, sentence) => {
+    const user = userEvent.setup()
+    const backend = installBackend([
+      { method: 'PUT', match: /^\/sales\/offers\/o1\/line-items$/, handler: () => offerAt(2) },
+    ])
+    renderWorkspace()
+
+    await user.type(await screen.findByLabelText(i18n.t('offerWorkspace.lineItems.accessoryLabel')), 'Fussmatten')
+    fireEvent.change(screen.getByLabelText(i18n.t('offerWorkspace.lineItems.accessoryPrice')), { target: { value: '150' } })
+    fireEvent.change(screen.getByLabelText(i18n.t('offerWorkspace.lineItems.accessoryQuantity')), { target: { value: '2' } })
+    const discount = screen.getByLabelText(i18n.t('offerWorkspace.lineItems.accessoryDiscount'))
+    fireEvent.change(discount, { target: { value: typed } })
+    await user.click(screen.getByRole('button', { name: i18n.t('offerWorkspace.lineItems.add') }))
+
+    expect(await screen.findByText(sentence())).toBeInTheDocument()
+    expect(backend.callsTo(/\/line-items$/, 'PUT')).toHaveLength(0)
+
+    fireEvent.change(discount, { target: { value: '300' } })
+    await user.click(screen.getByRole('button', { name: i18n.t('offerWorkspace.lineItems.add') }))
     await waitFor(() => expect(backend.callsTo(/\/line-items$/, 'PUT')).toHaveLength(1))
   })
 })

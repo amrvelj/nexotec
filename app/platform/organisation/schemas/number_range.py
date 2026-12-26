@@ -23,6 +23,9 @@ class NumberRangeRead(CamelModel):
     # Set by the first number handed out (A-RULE-3): from then on only a
     # platform admin changes the range, with a reason.
     frozen_at: dt.datetime | None
+    # KAN-1335: whether a module draws its numbers from this range today. False:
+    # the range is set up ahead of its module, and no document is numbered from it.
+    in_use: bool
     version: int
 
 

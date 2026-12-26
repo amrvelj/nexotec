@@ -28,8 +28,13 @@ import { SalesDocumentsSection } from '../components/SalesDocumentsSection'
 import { SalesVersionsSection } from '../components/SalesVersionsSection'
 import { RequestInvoiceDialog, type RequestInvoiceBody } from '../components/contract-detail/RequestInvoiceDialog'
 import { HandoverSection } from '../components/contract-detail/HandoverSection'
+import { ContractTermsSection } from '../components/contract-detail/ContractTermsSection'
+import { contractTermsBlocked, isContractTextRefusal, useContractTerms } from '../components/contract-detail/useContractTerms'
 import { ConfirmContractDialog, type ConfirmContractBody } from '../components/contract-detail/ConfirmContractDialog'
+import { CancelContractDialog } from '../components/contract-detail/CancelContractDialog'
+import { ContractMissingLine, type ContractMissingItem } from '../components/contract-detail/ContractMissingLine'
 import { DealDepositFields } from '../components/deal-workspace/DealDepositFields'
+import { goToDealPart } from '../components/deal-workspace/goToDealPart'
 import { DealOwnerSelect } from '../components/deal-workspace/DealOwnerSelect'
 import { DealLeasingContainer } from '../components/deal-workspace/DealLeasingContainer'
 import { InventoryNumberLink } from '../components/deal-workspace/InventoryNumberLink'
@@ -88,9 +93,9 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   // KAN-1563: «Vertrag bestätigen» asks once, in a dialog, before it signs.
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false)
   const [cancelError, setCancelError] = useState<string | null>(null)
-  // A failed cancel keeps its reason: the next prompt offers it again, and
-  // sent unchanged it is the same request under the same key.
-  const [unsentCancelReason, setUnsentCancelReason] = useState<string | null>(null)
+  // KAN-1330: «Stornieren …» asks in a dialog what it undoes and why. A failed cancel keeps its
+  // reason there; sent unchanged it is the same request under the same key.
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false)
   // KAN-266 — one key per kind: a confirm retried after a lost response
   // gets its success replayed instead of a version conflict. Each success
   // renews its kind's key.
@@ -106,12 +111,15 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   const [leasingUnsaved, setLeasingUnsaved] = useState(false)
   // KAN-1376 — and a deposit or its due day.
   const [depositUnsaved, setDepositUnsaved] = useState(false)
-  // Unsaved, and no save will come: a figure or a deposit entry the seller must correct first, so
-  // «Vertrag bestätigen» says that instead of «wird noch gespeichert» (as the offer does, KAN-1208).
+  // KAN-1328 — unsaved, and no save will come: a figure or a deposit entry the seller must correct
+  // first, so the reason names that instead of «wird noch gespeichert» (as the offer does, KAN-1208).
   const [pricingHeld, setPricingHeld] = useState(false)
   const [leasingHeld, setLeasingHeld] = useState(false)
   const [depositHeld, setDepositHeld] = useState<string | null>(null)
   const editRef = useRef<HTMLDivElement>(null)
+  // KAN-1330: the cards a «still open» link goes to, looked up in this contract alone (another
+  // may lie under it as an overlay, ADR-059).
+  const pageRef = useRef<HTMLDivElement>(null)
   const overlay = useOverlay()
   // KAN-928 — «Wieder öffnen» on a cancelled contract.
   const canWriteContracts = useCanWrite('sales_contracts')
@@ -141,6 +149,9 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
     if (knownStatus.current !== undefined && knownStatus.current !== contractStatus) void rereadDocuments()
     knownStatus.current = contractStatus
   }, [contractStatus, rereadDocuments])
+
+  // KAN-1329 — the legal texts: what would print now, or what was signed.
+  const termsQuery = useContractTerms(id, contractQuery.data)
 
   // KAN-101 — the trade-in figure is marked manual where it is (ADR-048).
   const readsValuations = useReadsScreen('/valuations')
@@ -182,10 +193,17 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       if (details.reason === 'contract_not_pending') return t('apiRefusal.reasons.contract_not_pending')
       if (details.reason === 'contract_priced_without_inputs') return t('apiRefusal.reasons.contract_priced_without_inputs')
     }
+    if (err instanceof ApiError && err.details?.reason === 'contract_text_unknown') {
+      return t('apiRefusal.reasons.contract_text_unknown')
+    }
     // KAN-656: the buyer chosen was merged into another; the contact
     // container offers the survivor.
     if (err instanceof ApiError && err.status === 409 && err.details?.reason === 'contact_merged') {
       return t('offerWorkspace.contact.mergedRefused')
+    }
+    // KAN-1328: the field holds such a discount; this is a price that fell meanwhile.
+    if (err instanceof ApiError && err.details?.reason === 'discount_exceeds_price') {
+      return apiRefusalText(t, err, 'contractDetail.errors.editRefused.generic')
     }
     return depositRefusalText(t, err) ?? t('contractDetail.errors.editRefused.generic')
   }
@@ -201,6 +219,9 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       if (!saidAtField) setEditError(editRefusalMessage(err))
       void contractQuery.refetch()
       void rereadDocuments()
+      // KAN-1329: the picked text left the Betrieb's list; the contract's version, and with it the
+      // texts' key, has not moved.
+      if (err instanceof ApiError && err.details?.reason === 'contract_text_unknown') void termsQuery.refetch()
       throw err
     }
   }
@@ -213,6 +234,12 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   // — the localised sentence is built here, and an unknown 409 falls back
   // to the localised generic, never the backend string.
   const confirmRefusalMessage = (err: unknown): string => {
+    // KAN-1329: a legal text that cannot print — a 409, or a 422 naming its placeholder without a
+    // value. The Betrieb changed it after this page loaded, so the texts are read again.
+    if (isContractTextRefusal(err)) {
+      void termsQuery.refetch()
+      return apiRefusalText(t, err, 'contractDetail.errors.confirmRefused.generic')
+    }
     if (!(err instanceof ApiError) || err.status !== 409) {
       // KAN-955: the ordered car enters stock, so its configuration names brand and model.
       if (err instanceof ApiError && err.details?.reason === 'configuration_needs_brand_and_model') {
@@ -308,13 +335,10 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
     return t('contractDetail.errors.cancelRefused.generic')
   }
 
-  const cancel = async () => {
+  const cancel = async (reason: string): Promise<boolean> => {
     const contract = contractQuery.data
-    if (!contract) return
-    const reason = window.prompt(t('contractDetail.cancelReasonPrompt'), unsentCancelReason ?? undefined)
-    if (!reason) return
+    if (!contract) return false
     setCancelError(null)
-    setUnsentCancelReason(reason)
     try {
       const path = `/sales/contracts/${id}/cancel`
       const body = { reason }
@@ -323,10 +347,11 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
         ...cancelKey.headers([path, body]),
       })
       cancelKey.renew()
-      setUnsentCancelReason(null)
       queryClient.setQueryData(['sales-contract', id], updated)
+      return true
     } catch (err) {
       setCancelError(cancelRefusalMessage(err))
+      return false
     }
   }
 
@@ -366,8 +391,8 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   const pricedWithoutInputs = contract.vehicleSnapshotFrozenAt == null && contract.grossPrice != null
   const heldReason = pricingHeld || leasingHeld ? t('offerWorkspace.continueDisabled.heldFigure') : depositHeld
   const isSaving = pricingUnsaved || leasingUnsaved || depositUnsaved || saves.pending > 0
-  // ADR-063: neither signed nor printed while a figure on screen is not on the contract.
-  const unsavedReason = !isPending
+  // ADR-063, KAN-1328: neither signed nor printed while an entry on screen is not on the contract.
+  const editPendingReason = !isPending
     ? undefined
     : heldReason
       ? heldReason
@@ -376,6 +401,8 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
         : tradeInUnsaved
           ? t('offerWorkspace.tradeIn.unsaved')
           : undefined
+  // KAN-1329 — the server refuses to sign a contract one of whose texts cannot print.
+  const termsBlocked = isPending && contractTermsBlocked(termsQuery.data)
   const confirmDisabledReason = !isPending
     ? t('contractDetail.actions.confirmDisabledReason')
     : hasNoBuyer
@@ -386,7 +413,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
           ? t('apiRefusal.reasons.missing_address')
           : isEmpty
           ? t('contractDetail.actions.confirmDisabledReasonEmpty')
-          : unsavedReason
+          : (editPendingReason ?? (termsBlocked ? t('contractDetail.terms.confirmBlocked') : undefined))
 
   // KAN-523 — a confirmed contract's primary action is «Rechnung anfordern»
   // (ADR-061: one primary action); the server's gates are mirrored so the
@@ -439,6 +466,22 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
     })
   }
 
+  // KAN-1330: everything that keeps «Vertrag bestätigen» back, said on the page at once, each with
+  // the way to settle it. The button's own reason names the first only; a save on its way is no gap.
+  const goTo = (part: string) => () =>
+    goToDealPart(pageRef.current?.querySelector<HTMLElement>(`[data-contract-part="${part}"]`))
+  const missingItems: ContractMissingItem[] = !isPending
+    ? []
+    : [
+        ...(hasNoBuyer ? [{ id: 'buyer', onGo: goTo('contact') } as const] : []),
+        ...(buyerDoNotContact ? [{ id: 'doNotContact', onGo: goTo('contact') } as const] : []),
+        ...(buyerMissingAddress ? [{ id: 'address', onGo: openContactOverlay } as const] : []),
+        // Priced without inputs, it has no vehicle card and the server takes no car: named, no link.
+        ...(contract.vehicleSource == null ? [{ id: 'vehicle', onGo: pricedWithoutInputs ? undefined : goTo('vehicle') } as const] : []),
+        ...(contract.grossPrice == null ? [{ id: 'price', onGo: goTo('pricing') } as const] : []),
+        ...(termsBlocked ? [{ id: 'terms', onGo: goTo('terms') } as const] : []),
+      ]
+
   // KAN-405: «Übernehmen» — the deal's one definition, shared with the Sales
   // list's row menu (ADR-061); sent through this page's save queue.
   const takeOverAction = buildDealTakeOverAction(t, { entityType: 'contract', ...contract }, currentUserId, () => {
@@ -464,7 +507,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       {
         label: t('contractDetail.actions.cancel'),
         icon: <Ban size={16} />,
-        onClick: cancel,
+        onClick: () => setCancelDialogOpen(true),
         // KAN-147 — a sale migrated from the legacy system is history; the
         // backend refuses its cancellation (409 legacy_sale).
         disabled: isTerminal || contract.isLegacy,
@@ -478,7 +521,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <div ref={pageRef} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {confirmError && (
         <Alert color="red" title={t('contractDetail.errors.confirmRefused.title')} withCloseButton closeButtonLabel={t('common.dismiss')} onClose={() => setConfirmError(null)}>
           {confirmError}
@@ -536,11 +579,13 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
           onClick: runPrimaryAction,
           disabled: isConfirmed
             ? requestInvoiceDisabledReason !== undefined
-            : !isPending || hasNoBuyer || buyerDoNotContact || buyerMissingAddress || isEmpty || isSaving || tradeInUnsaved,
+            : !isPending || hasNoBuyer || buyerDoNotContact || buyerMissingAddress || isEmpty || isSaving || tradeInUnsaved || termsBlocked,
           disabledReason: isConfirmed ? requestInvoiceDisabledReason : confirmDisabledReason,
         }}
         overflowActions={overflowActions}
       />
+
+      <ContractMissingLine items={missingItems} />
 
       <StatRow
         stats={[
@@ -594,7 +639,9 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
             </Alert>
           )}
           {ownerSelect}
-          <DealContactContainer ownerType="contract" deal={contract} patch={patchContract} onOpenContact={openContactOverlay} />
+          <div data-contract-part="contact" tabIndex={-1}>
+            <DealContactContainer ownerType="contract" deal={contract} patch={patchContract} onOpenContact={openContactOverlay} />
+          </div>
         </Stack>
       )}
 
@@ -626,11 +673,17 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
             </Alert>
           )}
           {ownerSelect}
-          <DealContactContainer ownerType="contract" deal={contract} patch={patchContract} onOpenContact={openContactOverlay} />
-          <DealVehicleContainer {...containerProps} onOpenStockItem={openStockItemOverlay} />
-          <DealPricingContainer {...containerProps} onOpenStockItem={openStockItemOverlay} onUnsavedChange={setPricingUnsaved} onHeldChange={setPricingHeld}>
-            <DealDepositFields deal={contract} patch={patchContract} onUnsavedChange={setDepositUnsaved} onHeldChange={setDepositHeld} />
-          </DealPricingContainer>
+          <div data-contract-part="contact" tabIndex={-1}>
+            <DealContactContainer ownerType="contract" deal={contract} patch={patchContract} onOpenContact={openContactOverlay} />
+          </div>
+          <div data-contract-part="vehicle" tabIndex={-1}>
+            <DealVehicleContainer {...containerProps} onOpenStockItem={openStockItemOverlay} />
+          </div>
+          <div data-contract-part="pricing" tabIndex={-1}>
+            <DealPricingContainer {...containerProps} onOpenStockItem={openStockItemOverlay} onUnsavedChange={setPricingUnsaved} onHeldChange={setPricingHeld}>
+              <DealDepositFields deal={contract} patch={patchContract} onUnsavedChange={setDepositUnsaved} onHeldChange={setDepositHeld} />
+            </DealPricingContainer>
+          </div>
           <DealTradeInContainer {...containerProps} onUnsavedChange={setTradeInUnsaved} />
           {/* KAN-943 — the offer's leasing figures, edited here while pending. */}
           <DealLeasingContainer deal={contract} patch={patchContract} onUnsavedChange={setLeasingUnsaved} onHeldChange={setLeasingHeld} />
@@ -642,15 +695,27 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
         <DealLeasingContainer deal={contract} patch={patchContract} readOnly />
       )}
 
+      {/* KAN-1329 (FR-S-15): the warranty and payment line the seller picks, with the two fixed
+          texts, also on a contract priced without inputs; afterwards the words that were signed. */}
+      <ContractTermsSection query={termsQuery} isPending={isPending} canWrite={canWriteContracts} onPick={patchContract} />
+
       {/* KAN-1375 (HO-01, H-11): the region «Übergabe» of a signed contract, a section of its own. */}
       {(contract.status === 'confirmed' || contract.status === 'invoiced') && (
         <HandoverSection contract={contract} canWrite={canWriteContracts} />
       )}
 
-      <SalesDocumentsSection ownerType="contract" ownerId={id} contractCancelled={contract.status === 'cancelled'} unsavedReason={unsavedReason} />
-      <SalesVersionsSection ownerType="contract" ownerId={id} current={contract} />
+      <SalesDocumentsSection
+        ownerType="contract"
+        ownerId={id}
+        contractCancelled={contract.status === 'cancelled'}
+        contractTextsBlocked={termsBlocked}
+        editPendingReason={editPendingReason}
+      />
+      <SalesVersionsSection ownerType="contract" ownerId={id} current={contract} currentTerms={termsQuery.data?.terms} />
 
       <ConfirmContractDialog opened={confirmDialogOpen} onClose={() => setConfirmDialogOpen(false)} onConfirm={confirm} />
+      {/* Keyed: another contract's dialog starts without this one's reason. */}
+      <CancelContractDialog key={id} contract={contract} opened={cancelDialogOpen} onClose={() => setCancelDialogOpen(false)} onCancelContract={cancel} />
       <RequestInvoiceDialog opened={invoiceDialogOpen} onClose={() => setInvoiceDialogOpen(false)} onRequest={requestInvoice} />
     </div>
   )

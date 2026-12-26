@@ -33,6 +33,7 @@ from tests.aftersales.test_kan935_vin_correction import (
     _other_car_with_an_order,
     _read,
     _scope,
+    _typed_order,
     _wrongly_entered,
 )
 from tests.postgres_only import NEEDS_ITS_OWN_CONNECTION
@@ -90,12 +91,12 @@ def _typed_twice(client, db_session, betrieb, *, received_twice: bool = False) -
 
     wrong_vin = unique_vin()
     first = _arrive(client, betrieb, _order_before_vin(client, db_session, betrieb))
-    if not received_twice:
-        first = _ok(_enter_vin(client, betrieb, first, wrong_vin))
-    second = _order_before_vin(client, db_session, betrieb)
     if received_twice:
-        second = _arrive_at(client, betrieb, second, 42_005)
+        second = _arrive_at(client, betrieb, _order_before_vin(client, db_session, betrieb), 42_005)
         first = _ok(_enter_vin(client, betrieb, first, wrong_vin))
+    else:
+        first = _ok(_enter_vin(client, betrieb, first, wrong_vin))
+        second = _typed_order(client, db_session, betrieb)
     second = _ok(_enter_vin(client, betrieb, second, wrong_vin))
     assert first["vehicleConfigurationId"] != second["vehicleConfigurationId"]
     assert (first["vehicleId"], first["stay"]["id"]) == (second["vehicleId"], second["stay"]["id"])
@@ -144,8 +145,8 @@ def test_left_with_the_other_car_it_keeps_its_configuration_and_is_corrected_on_
 def test_the_orders_of_one_further_configuration_follow_together(client, db_session, betrieb):
     first = _wrongly_entered(client, db_session, betrieb, wrong_vin := unique_vin())
     configuration_id = make_car_before_vin(db_session, betrieb, plate=PLATE)
-    second = _order_before_vin(client, db_session, betrieb, configuration_id)
-    third = _order_before_vin(client, db_session, betrieb, configuration_id)
+    second = _typed_order(client, db_session, betrieb, configuration_id)
+    third = _typed_order(client, db_session, betrieb, configuration_id)
     _ok(_enter_vin(client, betrieb, second, wrong_vin))
     shown = [row["id"] for row in _scope(client, betrieb, first)["orders"]]
     assert shown == [second["id"], third["id"]]
@@ -428,7 +429,7 @@ def test_the_visit_of_the_car_typed_again_is_shown_for_the_desk_to_say(client, d
 
     first = _wrongly_entered(client, db_session, betrieb, wrong_vin := unique_vin())
     _hand_over(client, db_session, betrieb, first, mileage=42_010)
-    second = _arrive_at(client, betrieb, _order_before_vin(client, db_session, betrieb), 43_000)
+    second = _arrive_at(client, betrieb, _typed_order(client, db_session, betrieb), 43_000)
     second = _ok(_enter_vin(client, betrieb, second, wrong_vin))
     _hand_over(client, db_session, betrieb, second, mileage=43_010)
     _state(db_session, ServiceOrderState.ACCEPTED, first)

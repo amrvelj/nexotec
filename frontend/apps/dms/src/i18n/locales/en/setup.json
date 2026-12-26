@@ -11,27 +11,27 @@
   "items": {
     "branding": {
       "title": "Logo and brand colour",
-      "description": "The main logo is uploaded and the brand colour is set."
+      "description": "Upload your logo and choose your brand colour. The logo heads your offers and contracts; without a logo only your business's initial appears there, in the brand colour."
     },
     "vat_and_rounding": {
       "title": "VAT and rounding",
-      "description": "The VAT rate (and, when VAT-registered, the VAT number) and cash rounding."
+      "description": "Enter the VAT rate, the VAT number (if your business is VAT-registered) and the cash rounding. Without them no invoice can be issued."
     },
     "bank_account": {
       "title": "Bank account",
-      "description": "A validated IBAN or QR-IBAN account is chosen as the default account."
+      "description": "Enter an account with an IBAN or QR-IBAN and choose it as the default account. Payments for your invoices arrive in this account."
     },
     "number_ranges": {
       "title": "Number ranges confirmed",
-      "description": "You have checked and confirmed the number ranges. They freeze at activation."
+      "description": "Check how your offers, contracts and invoices are numbered, then confirm the number ranges. From activation at the latest, only Nexotec support can change them."
     },
     "location_opening_hours": {
       "title": "Location with opening hours",
-      "description": "At least one active location has opening hours."
+      "description": "Enter the opening hours of at least one active location. Without them no vehicle can be published on marketplaces."
     },
     "users": {
       "title": "Users invited",
-      "description": "At least one manager is active – in a one-person business, you are enough."
+      "description": "Invite the people who work with Nexotec, so that each has their own access. This item is done as soon as one manager is active – in a one-person business, you are enough."
     },
     "publishing_profile": {
       "title": "Publishing profile",
@@ -39,11 +39,15 @@
     },
     "labour_rates": {
       "title": "Labour category with a rate",
-      "description": "At least one active labour category has an hourly rate at an active location – one that starts later counts too."
+      "description": "Enter at least one labour category, such as Mechanics, and its hourly rate at an active location – it may also start later. Without an hourly rate the labour on a workshop order has no price."
     },
     "parts_article_groups": {
       "title": "Article group",
-      "description": "At least one article group is entered – without one no article can be entered."
+      "description": "Enter at least one article group, such as wear parts. Every article belongs to a group – without one no article can be entered."
+    },
+    "planner_resources": {
+      "title": "People and workplaces in the planner",
+      "description": "Enter at least one person and one workplace, such as a vehicle lift, at an active location. Without them no workshop order can be planned."
     }
   },
   "blocks": {
@@ -136,6 +140,24 @@
   },
   "settingItem": {
     "description": "The setting has a value for the business. A location's value applies there but does not complete this item."
+  },
+  "settingItems": {
+    "labour_rates": {
+      "rates_entered": {
+        "title": "Labour rates net or with VAT",
+        "description": "Set whether you enter your labour rates net or with VAT. Without it no labour rate can be entered. The value must be set for the whole business; a location's own value is not enough."
+      }
+    },
+    "planning": {
+      "grid_minutes": {
+        "title": "Planner's grid",
+        "description": "Set the steps the planner works in, for example every 15 minutes. Without a grid neither work nor appointments can be planned. The value must be set for the whole business; a location's own value is not enough."
+      },
+      "slot_minutes": {
+        "title": "Length of a drop-off or pick-up slot",
+        "description": "Set how much time the planner keeps free for dropping off or picking up a vehicle – a multiple of the grid. Without this length no such slot can be planned. The value must be set for the whole business; a location's own value is not enough."
+      }
+    }
   },
   "canWait": "Can wait",
   "reminders": {

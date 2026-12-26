@@ -261,6 +261,41 @@ describe('ContractDetailPage — the deposit of a pending contract (KAN-1376, H-
     await waitFor(() => expect(confirmButton()).toBeEnabled(), { timeout: 2000 })
   })
 
+  it('a contract text that cannot print holds the signing beside the deposit, each with its own reason (KAN-1329)', async () => {
+    const missing = { slot: 'general_terms', code: null, text: null, chosenCode: null, chosenUnavailable: false, choices: [] }
+    const backend = installFakeBackend([
+      { match: /^\/sales\/contracts\/k1\/terms$/, handler: () => ({ contractId: 'k1', terms: [missing] }) },
+      ...routes(() => PENDING),
+    ])
+    renderPage()
+    const deposit = await fields()
+    const generate = () => screen.getByRole('button', { name: tr('salesDocuments.generate') })
+    await waitFor(async () => expect(await confirmReason()).toBe(tr('contractDetail.terms.confirmBlocked')))
+    expect(generate()).toBeDisabled()
+    expect(within(screen.getByTestId('contract-missing')).getByText(tr('contractDetail.missing.terms'))).toBeInTheDocument()
+
+    // What the seller typed here and can correct is named first; corrected, the text still holds it.
+    enterDate(dueDayIn(deposit), '2099-01-15')
+    await waitFor(async () => expect(await confirmReason()).toBe(tr('apiRefusal.reasons.deposit_due_date_without_amount')))
+    enterDate(dueDayIn(deposit), '')
+    await waitFor(async () => expect(await confirmReason()).toBe(tr('contractDetail.terms.confirmBlocked')))
+    expect(generate()).toBeDisabled()
+    expect(backend.callsTo(CONTRACT, 'PATCH')).toHaveLength(0)
+  })
+
+  it('a discount refused as higher than its price is said as that, on a contract with a deposit too (KAN-1328)', async () => {
+    const saved = { ...PENDING, depositAmount: '3000.00', discountType: 'amount', discountValue: '100.00' } as SalesContractRead
+    installFakeBackend([
+      { method: 'PATCH', match: CONTRACT, handler: () => refusal({ reason: 'discount_exceeds_price', maximum: '40000.00' }) },
+      ...routes(() => saved),
+    ])
+    renderPage()
+    await fields()
+    fireEvent.change(screen.getByRole('textbox', { name: tr('offerWorkspace.pricing.discountValue') }), { target: { value: '45000' } })
+    expect(await screen.findByText(/^Der Rabatt ist höher als der Preis/, undefined, { timeout: 2000 })).toBeInTheDocument()
+    expect(screen.queryByText(tr('contractDetail.errors.editRefused.generic'))).toBeNull()
+  })
+
   it('is not shown where nothing is left to pay', async () => {
     for (const payable of ['0.00', '-500.00', null]) {
       installFakeBackend(routes(() => ({ ...PENDING, payable }) as SalesContractRead))

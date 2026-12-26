@@ -20,7 +20,7 @@ from app.core.base import utcnow
 from tests.aftersales.service_order_support import insert_order
 from tests.migration_support import migrated_copy, run_alembic
 
-_BEFORE = "c5e1a7d3f902"  # the aftersales head before KAN-950
+_BEFORE = "8a2e6f4c9d13"  # the aftersales head before KAN-950
 _AFTER = "a6d2f9c4b815"
 
 pytestmark = pytest.mark.skipif(not os.environ.get("DMS_TEST_DATABASE_URL"), reason="Postgres-only (ADR-011)")

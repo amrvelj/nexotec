@@ -230,7 +230,8 @@ describe('OfferGenerateReviewModal — straight to the review (KAN-1331)', () =>
     const discounted = { ...OFFER, discountAmount: '500.00' } as SalesOfferRead
     renderWithProviders(<OfferGenerateReviewModal opened offer={discounted} onClose={() => {}} onFinalized={() => {}} />)
     expect(await screen.findByText(/^− CHF\s500\.00$/)).toBeInTheDocument()
-    expect(screen.getByText('Rabatt')).toBeInTheDocument()
+    // «Rabatt», as the document says, with what it is taken off (KAN-1328).
+    expect(screen.getByText('Rabatt auf Fahrzeug und Zubehör')).toBeInTheDocument()
     expect(screen.queryByText('Betrag')).toBeNull()
   })
 
@@ -365,5 +366,34 @@ describe('OfferGenerateReviewModal — a refusal in the UI language (KAN-437)', 
     await user.click(await confirmButton())
     expect(await screen.findByText(i18n.t('apiRefusal.reasons.offer_has_contract', { contractNumber: 'V-000003' }))).toBeInTheDocument()
     expect(screen.queryByText(/edit the contract/)).not.toBeInTheDocument()
+  })
+})
+
+describe('OfferGenerateReviewModal — a negative margin is said before the document exists (KAN-1328)', () => {
+  const LOSS = { ...OFFER, costBasis: '21850.00', margin: '-2750.00', discountAmount: '10000.00' } as SalesOfferRead
+
+  // KAN-1331: the dialog builds at once, so it says so while the document is on its way.
+  it('stands there while the document is built and in the review, and blocks neither step', async () => {
+    const user = userEvent.setup()
+    const onFinalized = vi.fn()
+    install()
+    renderWithProviders(<OfferGenerateReviewModal opened offer={LOSS} onClose={() => {}} onFinalized={onFinalized} />)
+
+    expect(screen.getByText(i18n.t('offerWorkspace.generate.building'))).toBeInTheDocument()
+    expect(screen.getByTestId('negative-margin')).toHaveTextContent(i18n.t('offerWorkspace.pricing.marginNegativeByDiscount'))
+
+    const confirm = await confirmButton()
+    // Said once, beside the document.
+    expect(screen.getByTestId('negative-margin')).toHaveTextContent(i18n.t('offerWorkspace.pricing.marginNegativeByDiscount'))
+    expect(screen.getByText(i18n.t('offerWorkspace.pricing.discountScope'))).toBeInTheDocument()
+    await user.click(confirm)
+    await waitFor(() => expect(onFinalized).toHaveBeenCalled())
+  })
+
+  it('is absent when the margin is not known', async () => {
+    install()
+    renderWithProviders(<OfferGenerateReviewModal opened offer={OFFER} onClose={() => {}} onFinalized={() => {}} />)
+    await confirmButton()
+    expect(screen.queryByTestId('negative-margin')).not.toBeInTheDocument()
   })
 })

@@ -6,14 +6,16 @@ paths:
   - "tests/aftersales/test_kan862_*.py"
   - "tests/cross_context/test_kan862_*.py"
   - "app/aftersales/services/vin_arrival.py"
-  - "app/aftersales/services/vin_correction*.py"
-  - "tests/aftersales/test_kan935_*.py"
+  - "app/aftersales/services/car_names.py"
+  - "tests/aftersales/test_kan942_*.py"
+  - "frontend/apps/dms/src/modules/aftersales/components/order-detail/*Plate*"
   - "frontend/apps/dms/src/modules/aftersales/components/order-detail/Vin*.tsx"
-  - "frontend/apps/dms/src/modules/aftersales/components/order-detail/useVin*.ts"
+  - "frontend/apps/dms/src/modules/aftersales/components/order-detail/useVinOtherOrders.ts"
   - "frontend/apps/dms/src/modules/aftersales/components/ServiceOrderCreateDialog*"
+  - "frontend/apps/dms/src/modules/aftersales/components/useKnownCars.ts"
   - "frontend/apps/dms/src/modules/aftersales/components/order-detail/ArrivalDialog*"
 ---
-<!-- Maintainer note. KAN-862 (Anto, 2026-12-02, «record only»); ADR-242 as amended, ADR-085 (superseded by ADR-361, KAN-1129); ruling 185 of
+<!-- Maintainer note. KAN-862 (Anto, 2026-12-02, «record only»); ADR-242 as amended (ADR-441), ADR-085 (superseded by ADR-361, KAN-1129); ruling 185 of
 «Build slice 1 - the order backbone». Written by KAN-862, given its note by KAN-1044 (drift audit 2026-12-07).
 Last verified against main@e3ef324 (2026-12-21). -->
 
@@ -30,11 +32,13 @@ Last verified against main@e3ef324 (2026-12-21). -->
   `vehicle.public.has_vehicle_data_connection`, `GET /service-orders/car-before-vin` → `typedCarAllowed`), else 422
   `service_order_configuration_not_identified`; one with a VIN or a record
   `…_configuration_has_vin`; no plate `…_plate_required`; `build` `configuration_mode_not_allowed`; one Sales,
-  Stock or Valuation holds `…_configuration_held` (shared, an edit would change their car); another Betrieb's 404.
-- **The plate first** (Anto, 2026-12-02: Aftersales works with the plate): the car's label is
-  `«plate» · «brand model type»` (`configuration_car_label`), refreshed nightly from the configuration
-  (`order_references`); the plate is the configuration's — the workshop's own data, read through
-  `get_configuration_labels` in the row's Betrieb, **never the plate register**.
+  Stock or Valuation holds `…_configuration_held` (shared, an edit would change their car); another Betrieb's 404. A plate on another car: below.
+- **The plate first** (Anto, 2026-12-02: Aftersales works with the plate): before the VIN the car's label is
+  `«plate» · «brand model type»` (`configuration_car_label`), the plate the configuration's (`get_configuration_labels`),
+  never the register's. **With its record** (Anto, 2026-12-24; ADR-441): «Kontrollschild · Marke Modell», the plate
+  from the group's register; without one, make, model and VIN — one writer, `services/car_names.py`. The VIN is a copy
+  beside it (`service_order.vehicle_vin`: D1's search and hidden column, D3, P2). Names follow a plate by its fact
+  (`aftersales.car_names_on_plate_*`), then nightly (`order_references`).
   The phone shows it and finds the car by it (`technician_day`, `workshop_read`); the desk finds the car in the
   house by its exact plate (`GET /service-orders/car-in-house?plate=`, spaces and case ignored) so a second order
   joins its stay.
@@ -61,7 +65,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
 - **The configurator keeps that car's identity** (KAN-916): whoever writes, `PATCH /configurations/{id}` on a configuration
   a workshop order or stay names refuses an empty plate (422 `configuration_plate_required`) and any VIN (409
   `configuration_vin_through_workshop`; once the car has its VIN `configuration_vin_corrected_in_workshop`, which names
-  «VIN korrigieren», below) — `HOSTS_KEEPING_CAR_IDENTITY` in
+  «VIN korrigieren») — `HOSTS_KEEPING_CAR_IDENTITY` in
   `app/configuration_host_registry.py`, `record_writer_fence.car_identity_kept_by_host`.
 - **The VIN arrives** (`services/vin_arrival.py::enter_vin`; criteria 3, 4): `POST /service-orders/{id}/vin` (If-Match),
   or `vin` on «Fahrzeug ist da» (`enter_vin_on_arrival`: what the desk typed, a car already here and — through Vehicle's
@@ -85,31 +89,23 @@ Last verified against main@e3ef324 (2026-12-21). -->
   mileage, each with its day). 409 `service_order_vin_present`, `…_vin_orders_changed`, `…_vin_entry_unfinished` (an
   earlier entry wrote the VIN and did not finish: no order can be told apart then), `…_car_changed`, `service_order_frozen`;
   reconciliation reports a row still before its VIN whose configuration has had its record for the outbox grace.
+- **Its plate enters the register with the VIN** (ADR-441; `vehicle/services/workshop_plate.py`), in Vehicle's half,
+  source `workshop_before_vin` (typed, unverified; nothing else takes it); it stays there when the workshop's half is
+  refused. On another car of the group: 409 `plate_current_on_other_vehicle` before anything is written; the desk answers (`PlateQuestion`): «Ja, dieses Fahrzeug» = that car's VIN, «Nein, neues Fahrzeug» =
+  `plateMoveFrom`, «Wechselschild» = `plateWechselschildWith`. No Swiss plate: not recorded, the VIN goes in.
+- **The same question in D2, before the order is saved** (ADR-441; `useKnownCars`, `GET /service-orders/known-cars?plate=`):
+  at the car the search found by its plate and under «Kontrollschild». `POST /service-orders` with `plateMoveFrom` /
+  `plateWechselschildWith`; a car before its VIN whose plate is on another car is 409 without an answer. The order states it
+  (`aftersales.service_order.plate_answered`, `plateAnswer`: assignments, never the plate) and `vehicle.plate_on_order_answered`
+  writes the register: a car with its record takes the plate (source `register`; alone, if the other's ended meanwhile), one before its VIN ends the other's, and a
+  Wechselschild waits on the configuration (`plate_shared_with_id`) for the VIN, which then asks nothing.
 - **The screens** (PR-3b): D3 «Übersicht» offers «VIN eintragen» beside «VIN fehlt» (`VinEntryDialog`), and D14 «Fahrzeug
   ist da» an optional VIN field (`ArrivalDialog`); both list the car's other orders before its VIN, each ticked
   (`GET /service-orders/{id}/vin/other-orders` = `vin_arrival.other_orders_before_vin`, the very list `alsoOrderIds` is
   judged against; `useVinOtherOrders`, `VinOtherOrdersChecklist`; ticked afresh on every opening and on a re-read after
   that 409 or a failed read, never refetched on focus or reconnect; an unticked order stays unticked while listed), and always send the ticked ids and the list shown (`shownOrderIds`): any other list of the car's orders now is
   409 `…_vin_orders_changed`, so no order is told apart or taken along unseen (ADR-242 T22). That 409 reads the list again.
-- **«VIN korrigieren»** (KAN-935, ruling 234; `services/vin_correction.py`, `GET`/`POST …/{id}/vin-correction`, If-Match,
-  `VinCorrectionDialog`): the role aftersales and the manager, with a reason (audited), on an order whose VIN was entered on
-  it (it names the configuration too, else 409 `…_vin_not_entered_here`), while the car is in the house. Vehicle's half
-  first (`correct_record_configuration_vin`, once per configuration that moves), all taken back if a part fails; the
-  entry's locks for each, then both records' merge locks. Every order naming the configuration follows, a further one
-  naming the wrong record when ticked; unticked it is the other car's and leaves the running stay. **An order with its own
-  configuration has that corrected with it**, and all orders naming it follow together or not at all (409
-  `…_vin_correction_orders_together`); a refusal on it names them (`carOfOrderNumbers`).
-- **Whose arrival it is: one rule** (`vin_correction_car.py`, `own_arrivals`): a car has the arrivals received for no order but
-  its own: the orders of the configuration the stay names (received before the VIN), else the one received on
-  (`receivedOnOrderId` in the history), never one told apart from it since. So go all its stays with both mileages; the other
-  car's orders leave the running one for that car's own arrival, if it ended there, unless the car left since. Without the
-  key (older history) a past visit goes only with all orders.
-- **Listed**: the orders of the running stay, and of this car's past visits those opened since the entry or with a typed car;
-  **proposed**: those opened since on a stay of this car or typed with its plate in the running one; none with another plate
-  or told apart, unless moved along before.
-  «Rechnungsbereit» stops the correction, by order number, on an order that follows, one of the running stay, and one opened
-  since for this car that left with it. The facts name the cars left: `formerCarIds` (Planning's bookings),
-  `correctedFromVehicleId` (Vehicle's readings, one per stay and moment: `services/service_stay_readings.py`).
+- **«VIN korrigieren»** (KAN-935, ruling 234): `aftersales-vin-correction.md`.
 - **The road end to end** (criterion 6, PR-4): `tests/cross_context/test_kan862_the_road.py` — typed car by plate and
-  model, order, booking, «Fahrzeug ist da», «Fertig», clock and «Rechnungsbereit» refused, «VIN eintragen», the clock
-  started — every fact delivered by the worker's own registry (`register_handlers` + `poll_once`), none retried or dead.
+  model, order, booking, «Fahrzeug ist da», «Fertig», clock and «Rechnungsbereit» refused, «VIN eintragen», the plate in the
+  register with the search and the name by it, the clock started — every fact delivered by the worker's own registry (`register_handlers` + `poll_once`), none retried or dead.

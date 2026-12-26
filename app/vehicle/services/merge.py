@@ -30,6 +30,7 @@ from app.vehicle.models.plate import VehiclePlate
 from app.vehicle.models.stock_holding import VehicleStockHolding
 from app.vehicle.models.vehicle_history import VehicleAccessory, VehicleCustodyEvent, VehicleOdometerReading
 from app.vehicle.models.vehicle_mdm import VehicleIdentifierKind, VehicleMdm
+from app.vehicle.services.group_vehicle import follow_merge
 from app.vehicle.services.vehicle_mdm import get_vehicle_mdm_or_404
 
 MERGED_EVENT = "vehicle.vehicle_mdm.merged"
@@ -186,6 +187,8 @@ def merge_vehicles(db: Session, *, survivor_id: uuid.UUID, duplicate_id: uuid.UU
         "vehicle_stock_holding": _repoint(
             db, VehicleStockHolding, VehicleStockHolding.vehicle_id, duplicate_id, survivor_id
         ),
+        # KAN-1339: a group that knew the duplicate has the survivor in its list.
+        "vehicle_group_vehicle": follow_merge(db, duplicate_id=duplicate_id, survivor_id=survivor_id),
     }
 
     duplicate.merged_into_vehicle_id = survivor_id

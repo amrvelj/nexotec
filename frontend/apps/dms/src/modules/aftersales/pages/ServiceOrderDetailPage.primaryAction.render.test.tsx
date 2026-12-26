@@ -227,6 +227,19 @@ describe('KAN-1266: the header\'s button and the page\'s one filled button, per 
     await press(t('serviceOrder.carLeaves.action'))
     expect(await screen.findByRole('dialog')).toHaveTextContent(t('serviceOrder.carLeaves.intro'))
   })
+
+  it('KAN-1333: the car handed over: no step is left, so no filled or greyed «Fahrzeug übergeben»; the menu says why', async () => {
+    const user = userEvent.setup()
+    install(order({ state: 'ready_for_billing', stay: LEFT, workshopStatus: 'handed_over' }))
+    renderPage()
+
+    await loaded()
+    expect(filled()).toHaveLength(0)
+    expect(screen.queryAllByRole('button', { name: t('serviceOrder.handover.title') })).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: t('common.moreActions') }))
+    expect(await screen.findByRole('menuitem', { name: (n) => n.startsWith(t('serviceOrder.handover.title')) })).toBeDisabled()
+    expect(screen.getByText(t('serviceOrder.handover.alreadyLeft'))).toBeInTheDocument()
+  })
 })
 
 // KAN-1277: a step the header leads with keeps its section's own button of the same name, so a drive

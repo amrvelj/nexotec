@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Button, Group, MantineProvider, Modal, TextInput } from "@mantine/core";
+import { Button, Group, MantineProvider, Modal, Select, TextInput } from "@mantine/core";
 import { OverlayProvider, useOverlay } from "./Overlay";
 import { DialogInitialFocus } from "./DialogInitialFocus";
 import { Picker } from "../components/Picker";
@@ -98,6 +98,67 @@ describe("a Mantine dialog opens on its first field (DialogInitialFocus)", () =>
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(document.activeElement).toBe(close);
   });
+
+  // KAN-1333: a searchable Select unfolds its list on focus, so a dialog that opened on one covered
+  // the fields below it before the user did anything.
+  it.each([
+    ["the first field", false],
+    ["marked data-autofocus", true],
+  ])("opens on a searchable Select with its list closed (%s)", async (_, marked) => {
+    const user = userEvent.setup();
+    render(
+      <OpenModal>
+        {marked && <TextInput label="Vorher" />}
+        <Select label="Techniker" searchable data={["Marco", "Lea"]} data-autofocus={marked || undefined} />
+        <TextInput label="Grund" />
+      </OpenModal>,
+    );
+    await user.click(screen.getByRole("button", { name: "open" }));
+    const field = screen.getByRole("textbox", { name: "Techniker" });
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    // Past the trap's second pass.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(document.activeElement).toBe(field);
+    expect(screen.queryByRole("option")).toBeNull();
+
+    await user.keyboard("{ArrowDown}");
+    expect(await screen.findByRole("option", { name: "Marco" })).toBeTruthy();
+  });
+
+  it("a click or typing opens that Select's list, and so does reaching it by Tab inside the dialog", async () => {
+    const user = userEvent.setup();
+    render(
+      <OpenModal>
+        <Select label="Techniker" searchable data={["Marco", "Lea"]} />
+        <TextInput label="Grund" />
+      </OpenModal>,
+    );
+    await user.click(screen.getByRole("button", { name: "open" }));
+    const field = screen.getByRole("textbox", { name: "Techniker" });
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    await user.click(field);
+    expect(await screen.findByRole("option", { name: "Marco" })).toBeTruthy();
+
+    await user.tab();
+    await waitFor(() => expect(screen.queryByRole("option")).toBeNull());
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(field);
+    expect(await screen.findByRole("option", { name: "Marco" })).toBeTruthy();
+  });
+
+  it("typing opens the list of the Select the dialog opened on", async () => {
+    const user = userEvent.setup();
+    render(
+      <OpenModal>
+        <Select label="Techniker" searchable data={["Marco", "Lea"]} />
+      </OpenModal>,
+    );
+    await user.click(screen.getByRole("button", { name: "open" }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Techniker" })));
+    await user.keyboard("L");
+    expect(await screen.findByRole("option", { name: "Lea" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "Marco" })).toBeNull();
+  });
 });
 
 /** Like the grid's Action Bar: focuses its search on mount. */
@@ -150,6 +211,24 @@ describe("an overlay layer opens on its first field (OverlayProvider)", () => {
     );
     await user.click(screen.getByRole("button", { name: "open layer" }));
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Suche" }));
+  });
+
+  it("opens on a searchable Select with its list closed (KAN-1333)", async () => {
+    const user = userEvent.setup();
+    render(
+      <MantineProvider theme={testTheme}>
+        <DialogInitialFocus />
+        <OverlayProvider closeLabel="Schliessen">
+          <Host content={<Select label="Techniker" searchable data={["Marco", "Lea"]} />} />
+        </OverlayProvider>
+      </MantineProvider>,
+    );
+    await user.click(screen.getByRole("button", { name: "open layer" }));
+    const field = screen.getByRole("textbox", { name: "Techniker" });
+    expect(document.activeElement).toBe(field);
+    expect(screen.queryByRole("option")).toBeNull();
+    await user.click(field);
+    expect(await screen.findByRole("option", { name: "Marco" })).toBeTruthy();
   });
 
   it("keeps a focus the content placed itself when nothing is marked", async () => {

@@ -2,9 +2,9 @@
 
 The contract's document is written when it is created, and the contract is edited until it is
 signed. At «Vertrag bestätigen» a new version is written when what is printed has changed since the
-newest document: price, buyer, car, trade-in, language, letterhead, and the delivery day the
-confirmation itself names (KAN-1563: the Kaufvertrag prints that day). An unchanged contract gets
-none. The write is the signing's own: refused before anything is reserved when it cannot be
+newest document: price, buyer and his address, car, trade-in, legal texts (KAN-1329), language,
+letterhead, and the delivery day the confirmation itself names (KAN-1563: the Kaufvertrag prints
+that day). An unchanged contract gets none. The write is the signing's own: refused before anything is reserved when it cannot be
 printed, gone with a signing that fails, written once by a retry, and never after the signature."""
 
 import datetime as dt
@@ -14,12 +14,13 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import select
 
-from app.contact.models.contact import Contact
+from app.contact.models.contact import Contact, ContactAddress
 from app.core.base import utcnow
 from app.core.errors import UnprocessableEntityError
 from app.core.i18n import format_date_ch
 from app.inventory.models.stock_item import ReservationState, StockItem
-from app.platform.public import StandardTextAppliesTo
+from app.platform.organisation.models.dealership import Dealership
+from app.platform.public import StandardTextAppliesTo, StandardTextSlot
 from app.sales.models.contract import ContractStatus, SalesContract
 from app.sales.models.contract_handover import SalesContractHandover
 from app.sales.models.version import VersionKind
@@ -31,6 +32,7 @@ from app.sales.services.contact_label import refresh_contact_labels
 from app.sales.services.contract import create_contract, update_contract
 from app.sales.services.contract_handover import agree_deposit, set_handover
 from app.sales.services.document import generate_contract_document
+from app.sales.services.document_basics import printed_day
 from app.sales.services.offer import create_offer, update_offer
 from app.sales.services.trade_in import set_trade_in
 from tests.sales.test_kan717_sales_document_location import _seller, _site, _works_at
@@ -42,8 +44,10 @@ from tests.sales.test_kan955_contract_document_written import (
     _documents,
     _from_a_contact,
     _offer,
+    _terms,
     _versions,
 )
+from tests.sales.test_kan1329_contract_terms import _own_text
 from tests.sales.test_sales_idempotency import (  # noqa: F401 - the fixture is used by name
     app_sessions_on_the_test_engine,
 )
@@ -111,16 +115,38 @@ def _leasing(db_session, contract, group_id):
     return _edit(db_session, contract, group_id, leasing_term_months=48)
 
 
+def _another_warranty(db_session, contract, group_id):
+    """KAN-1329: the seller picks one of the Betrieb's lines."""
+
+    _own_text(
+        db_session, db_session.get(Dealership, contract.tenant_id), code="contract.warranty.own",
+        slot=StandardTextSlot.WARRANTY, body="Zwei Jahre Garantie.", is_default=False,
+    )
+    return _edit(db_session, contract, group_id, warranty_text_code="contract.warranty.own")
+
+
+def _other_general_terms(db_session, contract, group_id):
+    """KAN-1329: the Betrieb words its general terms itself; nobody touched the contract."""
+
+    _own_text(
+        db_session, db_session.get(Dealership, contract.tenant_id), code="contract.general_terms.standard",
+        slot=StandardTextSlot.GENERAL_TERMS, body="Gerichtsstand Zürich.",
+    )
+    return contract
+
+
 @pytest.mark.parametrize(
     ("change", "says"),
     [
         (_another_price, lambda document: Decimal(35000) in _amounts(document) and Decimal(38000) not in _amounts(document)),
-        (_another_buyer, lambda document: document.content_definition["addressee"] == {"lines": ["Didier Neukäufer"]}),
+        (_another_buyer, lambda document: document.content_definition["addressee"]["lines"][0] == "Didier Neukäufer"),
         (_another_car, lambda document: "VW Golf R" in str(document.content_definition)),
         (_a_trade_in, lambda document: {Decimal(-5000), Decimal(33000)} <= set(_amounts(document))),
         (_leasing, lambda document: "48" in str(document.content_definition)),
+        (_another_warranty, lambda document: "Zwei Jahre Garantie." in str(document.content_definition)),
+        (_other_general_terms, lambda document: "Gerichtsstand Zürich." in str(document.content_definition)),
     ],
-    ids=["price", "buyer", "car", "trade-in", "leasing"],
+    ids=["price", "buyer", "car", "trade-in", "leasing", "warranty", "general-terms"],
 )
 def test_an_edit_after_the_creation_is_on_the_signed_contracts_document(db_session, engine, change, says):
     group_id = uuid.uuid4()
@@ -155,6 +181,25 @@ def test_the_delivery_day_of_the_confirmation_alone_is_printed(db_session, engin
     assert format_date_ch(DAY) not in str(first.content_definition)
     assert format_date_ch(DAY) in str(signed.content_definition)
     assert [kind for _, kind, _ in _versions(db_session, contract)] == [GENERATED, GENERATED, CONFIRMED]
+
+
+def test_the_buyers_new_address_prints_it_again(db_session, engine):
+    """KAN-1329: his domicile stands under his name, read when the document is made."""
+
+    dealership = _dealership(db_session)
+    group_id = dealership.dealer_group_id
+    contract = create_contract(
+        db_session, tenant_id=dealership.id, offer=_offer(db_session, dealership.id, group_id), actor_id=ACTOR
+    )
+    address = db_session.scalars(select(ContactAddress).where(ContactAddress.contact_id == contract.contact_id)).one()
+    address.address_street = "Seestrasse"
+    db_session.commit()
+
+    contract = _confirm(db_session, engine, db_session.get(SalesContract, contract.id), group_id)
+
+    assert [row.content_definition["addressee"]["lines"][1] for row in _documents(db_session, contract)] == [
+        "Bahnhofstrasse 1", "Seestrasse 1",
+    ]
 
 
 def test_the_buyers_other_language_prints_it_again(db_session, engine):
@@ -235,13 +280,18 @@ def test_a_contract_that_would_print_the_same_gets_no_new_document(db_session, e
 
 
 def test_the_day_it_was_printed_is_no_change(db_session, engine, monkeypatch):
-    """Signed three weeks after it was printed: the date in the head, and the one a footer names
-    (`{{document.date}}`), say when it was printed, not what was agreed."""
+    """Signed three weeks after it was printed: the date in the head, and the one a footer or a legal
+    text names (`{{document.date}}`), say when it was printed, not what was agreed. The words the
+    signature freezes are the ones on that paper (KAN-1329)."""
 
     dealership, group_id = _dealership(db_session), uuid.uuid4()
     _own_default_footer(
         db_session, dealership, applies_to=StandardTextAppliesTo.CONTRACT, code="contract.footer.own",
         body="Gedruckt am {{document.date}}.",
+    )
+    _own_text(
+        db_session, dealership, code="contract.general_terms.standard", slot=StandardTextSlot.GENERAL_TERMS,
+        body="AGB, Stand {{document.date}}.",
     )
     offer = _offer(db_session, dealership.id, group_id)
     printed_on = utcnow() - dt.timedelta(days=21)
@@ -249,11 +299,13 @@ def test_the_day_it_was_printed_is_no_change(db_session, engine, monkeypatch):
         three_weeks_ago.setattr(document_service, "utcnow", lambda: printed_on)
         contract = create_contract(db_session, tenant_id=dealership.id, offer=offer, actor_id=ACTOR)
     [at_creation] = _documents(db_session, contract)
-    assert at_creation.content_definition["footer_text"] == f"Gedruckt am {format_date_ch(printed_on.date())}."
+    day = printed_day(printed_on)
+    assert at_creation.content_definition["footer_text"] == f"Gedruckt am {day}."
 
     contract = _confirm(db_session, engine, db_session.get(SalesContract, contract.id), group_id)
 
     assert [row.id for row in _documents(db_session, contract)] == [at_creation.id]
+    assert _terms(db_session, contract, CONFIRMED)["general_terms"]["text"] == f"AGB, Stand {day}."
 
 
 @pytest.mark.parametrize("edited_after", [False, True])
@@ -307,7 +359,7 @@ def test_a_signing_that_fails_leaves_the_earlier_document_alone_and_a_retry_writ
         raise RuntimeError("the signing failed")
 
     with monkeypatch.context() as broken:
-        broken.setattr(contract_service, "confirmed_event_payload", fails)
+        broken.setattr(contract_service, "confirmed_payload", fails)
         with pytest.raises(RuntimeError, match="the signing failed"):
             _confirm(db_session, engine, contract, group_id, delivery_date=DAY)
 
