@@ -19,7 +19,7 @@ from app.vehicle.models.configuration import VehicleConfiguration
 from app.vehicle.models.plate import VehiclePlate
 from app.vehicle.models.vehicle_mdm import VehicleIdentifierKind, VehicleMdm
 from app.vehicle.schemas.vehicle_mdm import VehiclePickerCandidate
-from app.vehicle.services.group_vehicle import known_vehicles_only
+from app.vehicle.services.group_vehicle import known_vehicle_by_number, known_vehicles_only
 from app.vehicle.services.merge import resolve_merged_id
 from app.vehicle.services.plate import resolve_plate
 
@@ -154,10 +154,10 @@ def resolve_identifier(db: Session, query: str, *, group_id: uuid.UUID) -> Searc
     the shapes are loose, so "no identifier hit" is not "no vehicle".
 
     A plate resolves in the caller's group's register only (`group_id`,
-    from the token; KAN-467, ADR-039 as amended). A whole VIN, a
-    Stammnummer and a whole vehicle number name any car, as
-    `/vehicle-mdm/lookup` does (ADR-043, FR-V-14): KAN-1339 narrowed the
-    list, not the lookup.
+    from the token; KAN-467, ADR-039 as amended), and a whole vehicle number
+    only for a car that group knows (KAN-1672): another car's answers like a
+    number that does not exist. A whole VIN and a Stammnummer name any car.
+    `/vehicle-mdm/lookup` holds the same rules (ADR-043 as amended, FR-V-14).
     """
 
     q = query.strip()
@@ -172,7 +172,7 @@ def resolve_identifier(db: Session, query: str, *, group_id: uuid.UUID) -> Searc
         return SearchResolution(resolved=vehicle, picker_candidates=[])
 
     if _VEHICLE_NUMBER_RE.fullmatch(q):
-        vehicle = db.scalar(select(VehicleMdm).where(VehicleMdm.vehicle_number == q.upper()))
+        vehicle = known_vehicle_by_number(db, q.upper(), group_id=group_id)
         return SearchResolution(resolved=vehicle, picker_candidates=[])
 
     stammnummer = normalise_stammnummer(q)
@@ -280,7 +280,7 @@ def filter_vehicles(
         *(undefer(getattr(VehicleMdm, column.key)) for column in worked_out),
         with_expression(VehicleMdm.grid_plate, plate),  # type: ignore[attr-defined]
     )
-    # No tenant or group owns a vehicle-mdm record, and any dealer may look one up (ADR-043);
+    # No tenant or group owns a vehicle-mdm record, and any dealer may look one up by its VIN (ADR-043);
     # listing them is another matter (KAN-1339, ADR-043 as amended): the list holds the cars the
     # caller's group has dealt with, never the platform's. And only live records — a
     # merged-away duplicate is a tombstone, never a row (FR-V-12).
