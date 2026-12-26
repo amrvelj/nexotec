@@ -52,11 +52,11 @@
   },
   "emptyState": {
     "title": "Ancora nessun veicolo",
-    "description": "Qui figurano i veicoli di cui si è occupata la sua azienda o il suo gruppo. Trova ogni altro veicolo con il VIN completo."
+    "description": "Qui figurano i veicoli di cui si è occupata la sua azienda o il suo gruppo. Trova ogni altro veicolo con il VIN completo, il numero base o il numero di veicolo completo."
   },
   "emptyFilteredState": {
     "title": "Nessun veicolo corrispondente",
-    "description": "Nessun veicolo della sua azienda o del suo gruppo corrisponde alla sua ricerca o ai suoi filtri. Trova un altro veicolo con il VIN completo.",
+    "description": "Nessun veicolo della sua azienda o del suo gruppo corrisponde alla sua ricerca o ai suoi filtri. Trova un altro veicolo con il VIN completo, il numero base o il numero di veicolo completo.",
     "action": "Cancella ricerca e filtri"
   },
   "selection": {

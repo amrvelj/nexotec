@@ -12,7 +12,8 @@ type CarFactField = keyof typeof CAR_FACT_LISTS
 const FIELDS: readonly CarFactField[] = ['fuelType', 'transmission', 'bodyStyle']
 
 export function isCarFactField(id: string): id is CarFactField {
-  return id in CAR_FACT_LISTS
+  // Own keys only: `in` would also take an inherited name such as `toString` (KAN-1644).
+  return Object.hasOwn(CAR_FACT_LISTS, id)
 }
 
 /** Shown while a list's labels are on their way — never the raw code (as `useReferenceLabelLookup`). */
