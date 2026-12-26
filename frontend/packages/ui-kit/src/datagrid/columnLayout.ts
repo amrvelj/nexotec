@@ -124,6 +124,18 @@ export function applyColumnPreset(registry: ColumnRegistryEntry[], layout: Colum
   };
 }
 
+/** «Alle» (FR-UI-02, KAN-946): every column shown, the automatic ones whatever the width. */
+export function showAllColumns(registry: ColumnRegistryEntry[], layout: ColumnLayoutState): ColumnLayoutState {
+  return applyColumnPreset(registry, layout, registry.map((c) => c.id));
+}
+
+/** «Keine»: the locked columns only. A grid that locks none keeps the first column in the user's order: a
+ * grid without columns would show rows nobody can read. */
+export function hideAllColumns(registry: ColumnRegistryEntry[], layout: ColumnLayoutState): ColumnLayoutState {
+  const kept = registry.some((c) => c.locked) ? [] : resolveColumnLayout(registry, { ...layout, hidden: [] }).visibleOrder.slice(0, 1);
+  return applyColumnPreset(registry, layout, kept);
+}
+
 /** Moves `id` to sit immediately before `beforeId` (or to the end when
  * `beforeId` is null) — used by the panel's drag-reorder. */
 export function reorderColumn(layout: ColumnLayoutState, id: string, beforeId: string | null): ColumnLayoutState {
@@ -168,7 +180,7 @@ export function hasOwnColumnChoice(registry: ColumnRegistryEntry[], layout: Colu
   return pinned || own.size !== base.size || [...own].some((id) => !base.has(id));
 }
 
-/** «Wieder automatisch»: the columns shown and hidden as by default again, the automatic ones no
+/** «Wieder automatisch», and the preset «Standard» (KAN-946): the columns shown and hidden as by default again, the automatic ones no
  * longer pinned on; order, widths and pins kept — only the user's on/off choice goes (ADR-377 (6)). */
 export function resetColumnChoice(registry: ColumnRegistryEntry[], layout: ColumnLayoutState): ColumnLayoutState {
   return { ...layout, hidden: [...defaultHidden(registry)], shown: [] };

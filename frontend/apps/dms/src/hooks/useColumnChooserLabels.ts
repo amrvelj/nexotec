@@ -12,7 +12,13 @@ export function useColumnChooserLabels(): ColumnChooserLabels {
     () => ({
       search: t('common.columnPanel.search'),
       reset: t('common.columnPanel.reset'),
-      presets: t('common.columnPanel.presets'),
+      // KAN-946 (FR-UI-02): the three presets on every list.
+      presets: {
+        group: t('common.columnPanel.presets'),
+        all: t('common.columnPanel.preset.all'),
+        none: t('common.columnPanel.preset.none'),
+        default: t('common.columnPanel.preset.default'),
+      },
       lockedTooltip: t('common.columnPanel.lockedTooltip'),
       pin: t('common.columnPanel.pin'),
       unpin: t('common.columnPanel.unpin'),

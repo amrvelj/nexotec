@@ -124,7 +124,7 @@ export const FR_GRID_TOOLBAR_LABELS: GridToolbarLabels = {
   columnChooser: {
     search: 'Rechercher une colonne',
     reset: 'Réinitialiser',
-    presets: 'Préréglages',
+    presets: { group: 'Préréglages', all: 'Toutes', none: 'Aucune', default: 'Par défaut' },
     lockedTooltip: 'Toujours affichée',
     pin: 'Épingler',
     unpin: 'Détacher',

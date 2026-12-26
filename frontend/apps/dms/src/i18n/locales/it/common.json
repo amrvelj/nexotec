@@ -39,6 +39,11 @@
     "search": "Cerca una colonna…",
     "reset": "Ripristina predefinito",
     "presets": "Modelli",
+    "preset": {
+      "all": "Tutte",
+      "none": "Nessuna",
+      "default": "Predefinite"
+    },
     "lockedTooltip": "Sempre visibile",
     "pin": "Fissa la colonna",
     "unpin": "Rimuovi il fissaggio",

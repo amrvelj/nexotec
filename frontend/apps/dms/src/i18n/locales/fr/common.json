@@ -39,6 +39,11 @@
     "search": "Rechercher une colonne…",
     "reset": "Rétablir par défaut",
     "presets": "Modèles",
+    "preset": {
+      "all": "Toutes",
+      "none": "Aucune",
+      "default": "Par défaut"
+    },
     "lockedTooltip": "Toujours affichée",
     "pin": "Épingler la colonne",
     "unpin": "Désépingler la colonne",

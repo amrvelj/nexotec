@@ -39,6 +39,11 @@
     "search": "Find a column…",
     "reset": "Reset to default",
     "presets": "Presets",
+    "preset": {
+      "all": "All",
+      "none": "None",
+      "default": "Default"
+    },
     "lockedTooltip": "Always shown",
     "pin": "Pin column",
     "unpin": "Unpin column",
