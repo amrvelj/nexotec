@@ -386,7 +386,7 @@ function BoundsEditor({
     kind === "date" ? (
       <DayInput key={`${which}-${cleared[which]}`} label={label} initial={which === "low" ? low : high} upper={which === "high"} onChange={(v) => set(which, v)} />
     ) : (
-      <NumberBound field={field} label={label} value={which === "low" ? low : high} onChange={(v) => set(which, v)} />
+      <NumberBound key={`${which}-${cleared[which]}`} field={field} label={label} initial={which === "low" ? low : high} onChange={(v) => set(which, v)} />
     );
   return (
     <>
@@ -409,13 +409,18 @@ function BoundsEditor({
   );
 }
 
-/** A number bound; a CHF amount through `ChfInput` (ui-grid-filters). */
-function NumberBound({ field, label, value, onChange }: { field: FilterFieldDef; label: string; value: Bound; onChange: (v: Bound) => void }) {
-  const shown = typeof value === "number" && Number.isFinite(value) ? value : "";
-  const emit = (v: string | number) => onChange(typeof v === "number" && Number.isFinite(v) ? v : undefined);
-  const on = shown !== "";
+/** A number bound; a CHF amount through `ChfInput` (ui-grid-filters). The typed text is the editor's
+ * own, as a day bound's: a half-typed amount («0.», «12.») stays in the box and applies no bound until
+ * it reads as a number (KAN-454). */
+function NumberBound({ field, label, initial, onChange }: { field: FilterFieldDef; label: string; initial: Bound; onChange: (v: Bound) => void }) {
+  const [typed, setTyped] = useState<string | number>(typeof initial === "number" && Number.isFinite(initial) ? initial : "");
+  const emit = (v: string | number) => {
+    setTyped(v);
+    onChange(typeof v === "number" && Number.isFinite(v) ? v : undefined);
+  };
+  const on = typeof typed === "number" && Number.isFinite(typed);
   const common = {
-    "aria-label": label, placeholder: label, value: shown, onChange: emit, hideControls: true, size: "xs" as const,
+    "aria-label": label, placeholder: label, value: typed, onChange: emit, hideControls: true, size: "xs" as const,
     style: { flex: "1 1 0" }, styles: { input: on ? { borderColor: purple[6] } : {} },
   };
   return field.numberFormat === "chf" ? <ChfInput {...common} /> : <NumberInput {...common} thousandSeparator="'" decimalSeparator="." />;

@@ -4,7 +4,7 @@ import { renderHook } from '@testing-library/react'
 import i18n from '../i18n'
 import { useFilterEditorLabels } from './useFilterEditorLabels'
 import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from './useGridFilterLabels'
-import { useColumnPanelLabels } from './useColumnPanelLabels'
+import { useColumnChooserLabels } from './useColumnChooserLabels'
 import { useGridToolbarLabels } from './useGridToolbarLabels'
 
 // KAN-1204 PR 3d/3e (ADR-377 (2)): the chips line, the heading's sign, «Filter»'s field list and a rank-sorted column's
@@ -22,7 +22,7 @@ function words() {
   const editor = renderHook(() => useFilterEditorLabels()).result.current
   const toolbar = renderHook(() => useGridToolbarLabels()).result.current
   const sortedBy = renderHook(() => useGridSortedByLabel()).result.current
-  const automatic = renderHook(() => useColumnPanelLabels()).result.current.automatic!
+  const automatic = renderHook(() => useColumnChooserLabels()).result.current.automatic!
   return [
     automatic.auto,
     automatic.own,

@@ -165,3 +165,23 @@ test('«Kundenansicht» and the key figures folded (screenshots)', async ({ page
   expect(await cutValues(page)).toEqual([])
   await shot(page, 'kan1205-stock-list-kundenansicht-1600')
 })
+
+// KAN-1207 (the last UIR-04 PR; KAN-454): a CHF bound of the one filter editor keeps a half-typed amount — «0.» stays
+// «CHF 0.» while it is typed, then «CHF 0.5» — where it emptied before (the bound was held as a number only).
+// `KAN1207_SHOTS=<dir>` writes the ticket's screenshot.
+test('a CHF bound in the filter editor keeps a half-typed amount', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await serveStock(page)
+  await page.goto('/stock')
+  await expect(page.getByText('S-000006')).toBeVisible()
+  await page.getByRole('button', { name: 'Filtern, sortieren, ausblenden: Effektivpreis' }).click()
+  const editor = page.getByRole('dialog')
+  const low = editor.getByRole('textbox', { name: 'mindestens' })
+  await low.pressSequentially('0.')
+  await expect(low).toHaveValue('CHF 0.')
+  await low.pressSequentially('5')
+  await expect(low).toHaveValue('CHF 0.5')
+  await expect(low).toBeFocused()
+  await page.waitForTimeout(300)
+  if (process.env.KAN1207_SHOTS) await page.screenshot({ path: `${process.env.KAN1207_SHOTS}/kan1207-chf-bound-1600.png` })
+})

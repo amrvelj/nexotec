@@ -14,7 +14,7 @@ export interface OverviewShellRegionProps {
    * problem in the product that CSS makes genuinely hard" that's allowed
    * to move. */
   header: ReactNode;
-  /** Search, views-and-filters, density/columns/export/refresh. Docks at
+  /** The line above the grid (a list's toolbar line, a screen's own controls). Docks at
    * the top of the sticky region once the header has scrolled past it. */
   actionBar: ReactNode;
   /** The grid (or equivalent). Owns both scroll axes inside the region;

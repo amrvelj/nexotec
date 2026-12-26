@@ -3,7 +3,7 @@ import type { GridColumnDef } from "./types";
 
 /**
  * § ADR-058 — "a view is a named set of filters, sorts and columns"; they
- * cannot be two hand-maintained lists. The Filter Builder's field list IS
+ * cannot be two hand-maintained lists. A grid's filter field list IS
  * the column registry: every column that declares `meta.filter` becomes
  * one filter field, in registry order, and a column without it is simply
  * not filterable. Adding a filterable column is one edit — the column def

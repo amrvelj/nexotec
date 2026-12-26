@@ -17,7 +17,7 @@ export function seedSavedView(gridKey: string, view: SavedView) {
   window.localStorage.setItem(`dms.preferences.views.${gridKey}`, JSON.stringify({ schemaVersion: 1, views: [view] }))
 }
 
-/** Opens the views-and-filters control (named by the current view) and applies `viewName`. */
+/** Opens the toolbar's view control named `controlName` and applies the view `viewName`. */
 export async function applySavedView(user: UserEvent, controlName: string, viewName: string) {
   await user.click(await screen.findByRole('button', { name: new RegExp(controlName) }))
   await user.click(await screen.findByText(viewName))

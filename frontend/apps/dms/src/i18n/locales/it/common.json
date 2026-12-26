@@ -16,13 +16,6 @@
   "showing": "{{count, number}} visualizzati",
   "showingOfTotal": "{{count, number}} di {{total}} visualizzati",
   "removeFilter": "Rimuovi filtro: {{label}}",
-  "density": {
-    "compact": "Compatta",
-    "default": "Standard",
-    "comfortable": "Confortevole",
-    "tooltip": "Densità: {{label}}",
-    "ariaLabel": "Cambia densità righe"
-  },
   "cancel": "Annulla",
   "notSet": "Non impostato",
   "editField": "Modifica {{field}}",
@@ -43,7 +36,6 @@
   "invalidVin": "VIN non valido: 17 caratteri, solo lettere e cifre, senza I, O e Q.",
   "chassisNumberNeedsPre1981": "Non è un VIN valido. Un numero di telaio che non è un VIN di 17 caratteri è accettato solo per un veicolo immatricolato per la prima volta prima del 1981 – inserisca questa prima immatricolazione.",
   "columnPanel": {
-    "trigger": "Colonne",
     "search": "Cerca una colonna…",
     "reset": "Ripristina predefinito",
     "presets": "Modelli",
@@ -83,24 +75,10 @@
     "clearAllFilters": "Rimuovi tutti"
   },
   "viewsAndFilters": {
-    "viewsHeading": "Viste",
-    "saveCurrentView": "Salva la vista attuale come…",
     "savePlaceholder": "Nome della vista",
-    "confirmSaveView": "Salva vista",
-    "manageFiltersHeading": "Gestisci filtri",
-    "reset": "Reimposta",
-    "setDefault": "Imposta come predefinita",
-    "unsetDefault": "Rimuovi come predefinita",
-    "deleteView": "Elimina vista",
-    "viewChanged": "Modificata rispetto alla vista salvata"
+    "confirmSaveView": "Salva vista"
   },
   "filterBuilder": {
-    "addFilter": "Nuovo filtro…",
-    "matchCount_one": "{{count, number}} risultato",
-    "matchCount_other": "{{count, number}} risultati",
-    "matchCount_many": "{{count, number}} risultati",
-    "editFilter": "Modifica filtro",
-    "deleteFilter": "Elimina filtro",
     "conditions": {
       "contains": "contiene",
       "equals": "è esattamente",
@@ -157,15 +135,10 @@
     },
     "booleanTrue": "{{field}}: sì",
     "booleanFalse": "{{field}}: no",
-    "dayCount": "Numero di giorni",
-    "invalidDayCount": "Inserisca un numero intero di giorni tra {{min, number}} e {{max, number}}.",
     "selectedCount_one": "{{count, number}} selezionato",
     "selectedCount_other": "{{count, number}} selezionati",
     "selectedCount_many": "{{count, number}} selezionati",
     "emptyValue": "(vuoto)",
-    "day": "Data",
-    "rangeFrom": "da",
-    "rangeTo": "a",
     "invalidRange": "Il primo valore deve essere minore o uguale al secondo."
   },
   "dateInput": {

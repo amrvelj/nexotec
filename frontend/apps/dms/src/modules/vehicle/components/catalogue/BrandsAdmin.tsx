@@ -26,7 +26,7 @@ import { useDataGridLabels } from '../../../../hooks/useDataGridLabels'
 import { useGridToolbarLabels } from '../../../../hooks/useGridToolbarLabels'
 import { useFilterEditorLabels } from '../../../../hooks/useFilterEditorLabels'
 import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../../hooks/useGridFilterLabels'
-import { useViewsAndFiltersLabels } from '../../../../hooks/useViewsAndFiltersLabels'
+import { useFilterConditionLabels } from '../../../../hooks/useFilterConditionLabels'
 import { useSavedViews } from '../../../../hooks/useSavedViews'
 import { useGridPreferences } from '../../../../hooks/useGridPreferences'
 import { useSortInUrl } from '../../../../hooks/useSortInUrl'
@@ -73,7 +73,7 @@ export function BrandsAdmin() {
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const dataGridLabels = useDataGridLabels()
   const toolbarLabels = useGridToolbarLabels()
-  const conditionLabels = useViewsAndFiltersLabels().filters
+  const conditionLabels = useFilterConditionLabels()
   const editorLabels = useFilterEditorLabels()
   const filterPanelLabels = useGridFilterPanelLabels()
   const headingFilterLabels = useHeadingFilterLabels()

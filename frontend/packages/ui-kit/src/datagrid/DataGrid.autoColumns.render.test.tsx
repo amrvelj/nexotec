@@ -5,7 +5,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MantineProvider } from "@mantine/core";
 import { DataGrid, type DataGridProps } from "./DataGrid";
-import { ColumnChooser } from "./ColumnConfigPanel";
+import { ColumnChooser } from "./ColumnChooser";
 import { defaultColumnLayout, registryFromColumns, type ColumnLayoutState } from "./columnLayout";
 import type { GridColumnDef } from "./types";
 import { FR_DATA_GRID_LABELS, FR_GRID_TOOLBAR_LABELS } from "../test/frenchLabels";

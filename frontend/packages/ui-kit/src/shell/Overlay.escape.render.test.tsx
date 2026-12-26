@@ -5,10 +5,9 @@ import userEvent from "@testing-library/user-event";
 import { MantineProvider, Modal, Popover, Select } from "@mantine/core";
 import { useEffect, useState, type ReactNode } from "react";
 import { testTheme } from "../test/testTheme";
-import { FR_ACTION_BAR_LABELS, FR_VIEWS_AND_FILTERS_LABELS } from "../test/frenchLabels";
-import { ActionBar } from "../datagrid/ActionBar";
-import { ColumnConfigPanel } from "../datagrid/ColumnConfigPanel";
-import { ViewsAndFilters } from "../datagrid/ViewsAndFilters";
+import { FR_GRID_FILTER_PANEL_LABELS, FR_GRID_TOOLBAR_LABELS } from "../test/frenchLabels";
+import { GridToolbar, type GridToolbarProps } from "../datagrid/GridToolbar";
+import { GridFilterPanel } from "../datagrid/GridFilterPanel";
 import { OverlayProvider, useOverlay } from "./Overlay";
 
 // KAN-605 — the overlay popped its top layer on every Escape. Mantine's
@@ -84,24 +83,37 @@ describe("Overlay — Escape closes the innermost open thing (KAN-605)", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  function viewsPanel() {
+  function Toolbar(props: Partial<GridToolbarProps>) {
+    const [search, setSearch] = useState("");
     return (
-      <ViewsAndFilters
-        currentViewName="Tous les véhicules"
+      <GridToolbar
         views={[]}
-        onApplyView={() => {}}
-        onSaveCurrentAsView={() => {}}
-        onDeleteView={() => {}}
-        onSetDefaultView={() => {}}
-        fields={[{ id: "canton", label: "Canton", type: "text" }]}
-        predicates={[]}
-        onPredicatesChange={() => {}}
-        onResetFilters={() => {}}
-        labels={FR_VIEWS_AND_FILTERS_LABELS}
+        activeViewId={null}
+        onSelectView={() => {}}
+        search={{ value: search, onChange: setSearch, placeholder: "Rechercher…" }}
+        filter={{
+          count: 0,
+          panel: (close) => (
+            <GridFilterPanel
+              fields={[{ id: "canton", label: "Canton", type: "text", conditions: ["contains"] }]}
+              predicates={[]}
+              renderEditor={(fieldId) => <input aria-label={`Filtre ${fieldId}`} />}
+              onClose={close}
+              labels={FR_GRID_FILTER_PANEL_LABELS}
+            />
+          ),
+        }}
+        density="default"
+        onDensityChange={() => {}}
+        columns={{ registry: [{ id: "vin", label: "NIV", defaultVisible: true }], layout: { order: ["vin"], hidden: [], widths: {}, pinnedLeft: [] }, onLayoutChange: () => {} }}
+        onRefresh={() => {}}
+        labels={FR_GRID_TOOLBAR_LABELS}
+        {...props}
       />
     );
   }
-  const panelOpen = () => screen.queryByText(FR_VIEWS_AND_FILTERS_LABELS.viewsHeading) !== null;
+  const filterButton = () => screen.getByRole("button", { name: FR_GRID_TOOLBAR_LABELS.filter });
+  const panelOpen = () => filterButton().getAttribute("aria-expanded") === "true";
 
   // Wherever focus is once the panel is open — on its trigger (Chrome
   // focuses a clicked button), nowhere (Safari and Firefox on macOS do not),
@@ -110,15 +122,15 @@ describe("Overlay — Escape closes the innermost open thing (KAN-605)", () => {
   for (const [where, moveFocus] of [
     ["on its trigger", (trigger: HTMLElement) => trigger.focus()],
     ["on <body>", () => (document.activeElement as HTMLElement | null)?.blur()],
-    ["inside the panel", () => (screen.getByText(FR_VIEWS_AND_FILTERS_LABELS.viewsHeading).closest(".mantine-Popover-dropdown")!.querySelector("button") as HTMLElement).focus()],
+    ["inside the panel", () => screen.getByRole("button", { name: /Canton/ }).focus()],
   ] as const) {
-    it(`an open views-and-filters panel, focus ${where}: Escape closes the panel only, the next Escape the layer`, async () => {
+    it(`an open «Filtre» panel, focus ${where}: Escape closes the panel only, the next Escape the layer`, async () => {
       const user = userEvent.setup();
-      const onClose = mount(viewsPanel());
+      const onClose = mount(<Toolbar />);
       await screen.findByRole("button", { name: "Fermer" });
-      const trigger = screen.getByRole("button", { name: /Tous les véhicules/ });
+      const trigger = filterButton();
       await user.click(trigger);
-      await screen.findByText(FR_VIEWS_AND_FILTERS_LABELS.viewsHeading);
+      await screen.findByRole("button", { name: /Canton/ });
       moveFocus(trigger);
 
       await user.keyboard("{Escape}");
@@ -132,12 +144,14 @@ describe("Overlay — Escape closes the innermost open thing (KAN-605)", () => {
     });
   }
 
-  it("after «Nouveau filtre…» (its button unmounts on click, focus falls to <body>): Escape closes the panel, never the layer", async () => {
+  it("after a field is chosen (its button unmounts on click, the editor replaces the list): Escape closes the panel, never the layer", async () => {
     const user = userEvent.setup();
-    const onClose = mount(viewsPanel());
+    const onClose = mount(<Toolbar />);
     await screen.findByRole("button", { name: "Fermer" });
-    await user.click(screen.getByRole("button", { name: /Tous les véhicules/ }));
-    await user.click(await screen.findByRole("button", { name: FR_VIEWS_AND_FILTERS_LABELS.filters.addFilter }));
+    await user.click(filterButton());
+    await user.click(await screen.findByRole("button", { name: /Canton/ }));
+    await screen.findByLabelText("Filtre canton");
+    (document.activeElement as HTMLElement | null)?.blur();
 
     await user.keyboard("{Escape}");
     await waitFor(() => expect(panelOpen()).toBe(false));
@@ -145,33 +159,16 @@ describe("Overlay — Escape closes the innermost open thing (KAN-605)", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("the Columns panel: Escape closes it only, focus anywhere", async () => {
+  it("«Affichage» with the column chooser: Escape closes it only, focus anywhere", async () => {
     const user = userEvent.setup();
-    const onClose = mount(
-      <ColumnConfigPanel
-        registry={[{ id: "vin", label: "NIV", defaultVisible: true }]}
-        layout={{ order: ["vin"], hidden: [], widths: {}, pinnedLeft: [] }}
-        onLayoutChange={() => {}}
-        labels={{
-          trigger: "Colonnes",
-          search: "Rechercher une colonne",
-          reset: "Réinitialiser",
-          presets: "Préréglages",
-          lockedTooltip: "Verrouillée",
-          pin: "Épingler",
-          unpin: "Désépingler",
-          moveUp: (c) => `Monter ${c}`,
-          moveDown: (c) => `Descendre ${c}`,
-        }}
-      />,
-    );
+    const onClose = mount(<Toolbar />);
     await screen.findByRole("button", { name: "Fermer" });
-    await user.click(screen.getByRole("button", { name: "Colonnes" }));
-    expect(await screen.findByPlaceholderText("Rechercher une colonne")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: FR_GRID_TOOLBAR_LABELS.view }));
+    expect(await screen.findByPlaceholderText(FR_GRID_TOOLBAR_LABELS.columnChooser.search)).toBeInTheDocument();
     (document.activeElement as HTMLElement | null)?.blur();
 
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByPlaceholderText("Rechercher une colonne")).toBeNull());
+    await waitFor(() => expect(screen.queryByPlaceholderText(FR_GRID_TOOLBAR_LABELS.columnChooser.search)).toBeNull());
     expect(layerOpen()).toBe(true);
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -204,23 +201,9 @@ describe("Overlay — Escape closes the innermost open thing (KAN-605)", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("a typed search in a grid's Action Bar: Escape clears it, the next Escape closes the layer", async () => {
+  it("a typed search on a grid's toolbar line: Escape clears it, the next Escape closes the layer", async () => {
     const user = userEvent.setup();
-    function SearchBar() {
-      const [search, setSearch] = useState("");
-      return (
-        <ActionBar
-          searchValue={search}
-          onSearchChange={setSearch}
-          searchPlaceholder="Rechercher…"
-          density="default"
-          onDensityChange={() => {}}
-          onRefresh={() => {}}
-          labels={FR_ACTION_BAR_LABELS}
-        />
-      );
-    }
-    const onClose = mount(<SearchBar />);
+    const onClose = mount(<Toolbar />);
     await screen.findByRole("button", { name: "Fermer" });
     const search = screen.getByPlaceholderText("Rechercher…");
     await user.type(search, "Golf");

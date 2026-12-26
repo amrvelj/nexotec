@@ -7,10 +7,8 @@ import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import {
-  builderConditionsForField,
   conditionsForField,
   editorConditionsForField,
-  isEditorOnlyCondition,
   type FilterFieldDef,
   type FilterPredicate,
 } from '@nexotec/ui-kit'
@@ -89,8 +87,8 @@ import type { LocationRead } from '../api/types'
 //    schema or its options module.
 // 2. Shape: no mapper contains a `continue` — the statement the original
 //    mappers dropped an offered predicate with.
-// 3. Coverage: every file that renders a filter control (`ViewsAndFilters`,
-//    `FilterBuilder`, `FilterChips`) with anything but an empty field list
+// 3. Coverage: every file that renders a filter control (`GridFilterPanel`,
+//    or `DataGrid`'s `headingFilters`) with anything but an empty field list
 //    must be one of the grids check 1 runs, and must call its mapper and
 //    `offeredPredicates` (so a predicate from the URL or a saved view that
 //    the grid cannot send is neither sent nor shown). A new filterable grid
@@ -239,22 +237,32 @@ function samplePredicate(field: FilterFieldDef, condition: string): FilterPredic
 }
 
 /**
+ * The served conditions the one filter editor does not set, by type (KAN-1204, ADR-377 (2), Anto «A»):
+ * the older ones a link or a saved view still carries — an exact text, a select's exclusion, a number's
+ * strict bounds, a date's relative and single-day conditions. A grid narrowed to them shows them as
+ * chips; the editor, opened on one, replaces or removes it (ADR-102). Named here, not worked out, so a newly served condition
+ * the editor does not offer fails until it is ruled one of these.
+ */
+const SET_ONLY_BY_A_LINK_OR_VIEW: Record<FilterFieldDef['type'], readonly string[]> = {
+  text: ['equals', 'notEquals'],
+  select: ['isNot'],
+  number: ['equals', 'greaterThan', 'lessThan'],
+  date: ['today', 'thisWeek', 'thisMonth', 'thisYear', 'inTheLastDays', 'moreThanDaysAgo', 'on', 'before', 'after'],
+  boolean: [],
+}
+
+/**
  * KAN-1204 (ADR-397): the conditions ADR-377 (3) adds (a set, a day's bounds, «Nur leere») are served
  * since UIR-01 PR 3e (a text's set aside, `NOT_YET_SERVED`: the editor offers it only with values to
- * tick). A field carries exactly what is served. Two screens offer it: the Filter Builder exactly the
- * served conditions but the editor's own (`isEditorOnlyCondition`, named here: a list still on the
- * builder offers those from a link or a saved view only, shown and removable, until it moves to the
- * editor in UIR-02…04), and the kit's one filter editor every one of those (`editorConditionsForField`),
- * so no served condition is one no screen offers.
+ * tick). A field carries exactly what is served; the kit's one filter editor offers every one of them
+ * (`editorConditionsForField`) but those only a link or a saved view sets, so no served condition is
+ * one nothing explains. The older Filter Builder, which offered the rest, left the kit with KAN-1207.
  */
 function expectOffered(field: FilterFieldDef, served: string[], label: string): void {
   expect([...conditionsForField(field)].sort(), label).toEqual([...served].sort())
-  const editorOnly = served.filter((op) => isEditorOnlyCondition(field.type, op))
-  expect([...builderConditionsForField(field)].sort(), `${label} (Filter Builder)`).toEqual(
-    served.filter((op) => !editorOnly.includes(op)).sort(),
-  )
   const editor = new Set<string>(editorConditionsForField(field))
-  expect(editorOnly.filter((op) => !editor.has(op)), `${label} (filter editor)`).toEqual([])
+  const unexplained = served.filter((op) => !editor.has(op) && !SET_ONLY_BY_A_LINK_OR_VIEW[field.type].includes(op))
+  expect(unexplained, `${label} (filter editor)`).toEqual([])
 }
 
 /** Every offered `field:condition` the mapper sends nothing for, or sends
@@ -371,10 +379,10 @@ function calls(file: ts.SourceFile, name: string): boolean {
   return found
 }
 
-// KAN-1204 PR 3e: the new grid's surfaces too — «Filter»'s field list and the headings' filter signs
-// (`DataGrid`'s `headingFilters`), so a list moved onto them (UIR-02…04) cannot escape this check.
-const FILTER_CONTROLS = new Set(['ViewsAndFilters', 'FilterBuilder', 'FilterChips', 'GridFilterPanel'])
-const FILTER_CONTROL_PATTERN = /<(ViewsAndFilters|FilterBuilder|FilterChips|GridFilterPanel)\b|\bheadingFilters=/
+// The grid's filter surfaces (KAN-1204 PR 3e): «Filter»'s field list and the headings' filter signs
+// (`DataGrid`'s `headingFilters`). The older controls they replaced left the kit with KAN-1207.
+const FILTER_CONTROLS = new Set(['GridFilterPanel'])
+const FILTER_CONTROL_PATTERN = /<GridFilterPanel\b|\bheadingFilters=/
 
 /** Problems with one file's filter controls; `covered` names its mapper. */
 function coverageProblems(fileName: string, text: string, covered: Record<string, string>): string[] {
@@ -408,7 +416,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     const schema = (gridSchemas as Record<string, GridSchemaRead>)['/v1/inventory/stock-items']
     const fields = buildStockFilterFields(t, schema)
     expect(fields.map((f) => f.id)).toEqual(schema.fields.map((f) => f.field))
-    // Every condition the endpoint serves is offered: by the Filter Builder or the one filter editor.
+    // Every condition the endpoint serves is offered by the one filter editor, or set only by a link or a view.
     for (const field of schema.fields) {
       expectOffered(fields.find((f) => f.id === field.field)!, field.operators, field.field)
     }
@@ -514,7 +522,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     expect(fields.map((f) => f.id)).toEqual(schema.fields.map((f) => f.field))
     // KAN-1168 (Anto, 2026-12-15): the Kontrollschild is a filter like the others.
     expect(fields.map((f) => f.id)).toContain('plate')
-    // Every condition the endpoint serves is offered: by the Filter Builder or the one filter editor.
+    // Every condition the endpoint serves is offered by the one filter editor, or set only by a link or a view.
     for (const field of schema.fields) {
       expectOffered(fields.find((f) => f.id === field.field)!, field.operators, field.field)
     }
@@ -1221,7 +1229,7 @@ describe('the guard itself', () => {
   it('flags an uncovered grid, and is not satisfied by a comment naming the calls', () => {
     const page = `
       // applyStockFilters(params, predicates); offeredPredicates(p, f)
-      export function P() { return <ViewsAndFilters fields={fields} predicates={predicates} /> }`
+      export function P() { return <GridFilterPanel fields={fields} predicates={predicates} /> }`
     expect(coverageProblems('pages/New.tsx', page, {})).toEqual([
       'pages/New.tsx offers filter fields but is not covered by grid-filters-are-applied.test.ts',
     ])
@@ -1246,12 +1254,6 @@ describe('the guard itself', () => {
     expect(continuesIn('x.ts', mapper, 'applyX')).toEqual(['x.ts:2 — applyX drops a predicate with continue'])
   })
 
-  it('finds a FilterBuilder rendered directly, not only ViewsAndFilters', () => {
-    expect(coverageProblems('pages/Y.tsx', 'const y = <FilterBuilder fields={fields} />', {})).toEqual([
-      'pages/Y.tsx offers filter fields but is not covered by grid-filters-are-applied.test.ts',
-    ])
-  })
-
   it('finds the new grid\'s surfaces: «Filter»\'s field list and the headings\' filter signs (KAN-1204 PR 3e)', () => {
     const uncovered = (f: string) => [`${f} offers filter fields but is not covered by grid-filters-are-applied.test.ts`]
     expect(coverageProblems('pages/P.tsx', 'const p = <GridFilterPanel fields={fields} predicates={ps} />', {})).toEqual(uncovered('pages/P.tsx'))
@@ -1259,7 +1261,7 @@ describe('the guard itself', () => {
   })
 
   it('judges a filter control fed by a spread as offering fields', () => {
-    expect(coverageProblems('pages/Z.tsx', 'const z = <ViewsAndFilters {...filterProps} />', {})).toEqual([
+    expect(coverageProblems('pages/Z.tsx', 'const z = <GridFilterPanel {...filterProps} />', {})).toEqual([
       'pages/Z.tsx offers filter fields but is not covered by grid-filters-are-applied.test.ts',
     ])
   })
@@ -1270,7 +1272,7 @@ describe('the guard itself', () => {
   })
 
   it('leaves a grid with an empty field list alone', () => {
-    expect(coverageProblems('pages/X.tsx', 'const x = <ViewsAndFilters fields={[]} predicates={[]} />', {})).toEqual([])
+    expect(coverageProblems('pages/X.tsx', 'const x = <GridFilterPanel fields={[]} predicates={[]} />', {})).toEqual([])
   })
 
   it('reports a column filter without a conditions list, and one that is not a literal', () => {

@@ -19,7 +19,7 @@ import {
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
 import { useGridPreferences } from '../../../hooks/useGridPreferences'
 import { useSavedViews } from '../../../hooks/useSavedViews'
-import { useViewsAndFiltersLabels } from '../../../hooks/useViewsAndFiltersLabels'
+import { useFilterConditionLabels } from '../../../hooks/useFilterConditionLabels'
 import { applyGroupStockFilters, buildGroupStockFilterFields } from '../stockOptions'
 import { api } from '../../../api/client'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
@@ -142,7 +142,7 @@ export function GroupStockGrid({
   const editorLabels = useFilterEditorLabels()
   const filterPanelLabels = useGridFilterPanelLabels()
   const sortedBy = useGridSortedByLabel()
-  const conditionLabels = useViewsAndFiltersLabels().filters
+  const conditionLabels = useFilterConditionLabels()
 
   const applyView = (view: SavedView) => {
     setAppliedViewId(view.id)

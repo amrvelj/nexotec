@@ -31,7 +31,7 @@ import {
 } from '@nexotec/ui-kit'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
 import { useGridPreferences } from '../../../hooks/useGridPreferences'
-import { useViewsAndFiltersLabels } from '../../../hooks/useViewsAndFiltersLabels'
+import { useFilterConditionLabels } from '../../../hooks/useFilterConditionLabels'
 import { useGridToolbarLabels } from '../../../hooks/useGridToolbarLabels'
 import { useFilterEditorLabels } from '../../../hooks/useFilterEditorLabels'
 import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../hooks/useGridFilterLabels'
@@ -88,7 +88,7 @@ export function VehiclesListPage() {
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const dataGridLabels = useDataGridLabels()
   const rowMenuLinkLabels = useRowMenuLinkLabels()
-  const conditionLabels = useViewsAndFiltersLabels().filters
+  const conditionLabels = useFilterConditionLabels()
   const toolbarLabels = useGridToolbarLabels()
   const editorLabels = useFilterEditorLabels()
   const filterPanelLabels = useGridFilterPanelLabels()
@@ -293,7 +293,7 @@ export function VehiclesListPage() {
     [columns, defaultVisible]
   )
   // The effective layout: the user's saved one, or the schema's default —
-  // DataGrid and the Columns panel read the SAME value (ADR-060, ADR-092).
+  // DataGrid and the toolbar's column chooser read the SAME value (ADR-060, ADR-092).
   const columnLayout = useMemo(
     () => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry),
     [gridPrefs.columnLayout, columnRegistry]

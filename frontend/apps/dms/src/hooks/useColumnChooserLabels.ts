@@ -1,17 +1,15 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { ColumnConfigPanelLabels } from '@nexotec/ui-kit'
+import type { ColumnChooserLabels } from '@nexotec/ui-kit'
 
 /**
- * The Columns panel's strings in the user's UI language — every grid's
- * `ColumnConfigPanel` takes these, so the kit ships no English of its own
- * (KAN-362).
+ * The column chooser's strings in the user's UI language — the toolbar line's «Ansicht» holds the
+ * kit's `ColumnChooser` and takes these, so the kit ships no English of its own (KAN-362).
  */
-export function useColumnPanelLabels(): ColumnConfigPanelLabels {
+export function useColumnChooserLabels(): ColumnChooserLabels {
   const { t } = useTranslation()
   return useMemo(
     () => ({
-      trigger: t('common.columnPanel.trigger'),
       search: t('common.columnPanel.search'),
       reset: t('common.columnPanel.reset'),
       presets: t('common.columnPanel.presets'),

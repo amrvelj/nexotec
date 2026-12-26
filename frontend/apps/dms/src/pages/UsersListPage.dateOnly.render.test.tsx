@@ -67,7 +67,7 @@ describe('UsersListPage — validity dates keep their day west of Greenwich (KAN
       { method: 'GET', match: /\/dealerships\/dealership-1\/locations$/, handler: () => ({ items: [] }) },
     ])
     // The two columns are hidden by default (ADR-060: available, not visible); the
-    // grid preference the Columns panel writes shows them.
+    // grid preference the column chooser writes shows them.
     window.localStorage.setItem(
       'dms.preferences.grid.administration.users.list',
       JSON.stringify({ schemaVersion: 1, sort: [], columnLayout: { order: ['name', 'validFrom', 'validTo'], hidden: [], widths: {}, pinnedLeft: [] } }),

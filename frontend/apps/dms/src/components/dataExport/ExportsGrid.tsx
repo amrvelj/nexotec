@@ -25,7 +25,7 @@ import { useDataGridLabels } from '../../hooks/useDataGridLabels'
 import { useGridToolbarLabels } from '../../hooks/useGridToolbarLabels'
 import { useFilterEditorLabels } from '../../hooks/useFilterEditorLabels'
 import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../hooks/useGridFilterLabels'
-import { useViewsAndFiltersLabels } from '../../hooks/useViewsAndFiltersLabels'
+import { useFilterConditionLabels } from '../../hooks/useFilterConditionLabels'
 import { useSavedViews } from '../../hooks/useSavedViews'
 import { parseFiltersParam } from '../../shared/filtersParam'
 import { useSearchParamsPatch } from '../../shared/useSearchParamsPatch'
@@ -87,7 +87,7 @@ export function ExportsGrid({ gridKey, ariaLabel, exports, loading, showKind = f
   const { t, i18n } = useTranslation()
   const labels = useDataGridLabels()
   const toolbarLabels = useGridToolbarLabels()
-  const conditionLabels = useViewsAndFiltersLabels().filters
+  const conditionLabels = useFilterConditionLabels()
   const editorLabels = useFilterEditorLabels()
   const filterPanelLabels = useGridFilterPanelLabels()
   const headingFilterLabels = useHeadingFilterLabels()

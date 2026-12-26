@@ -82,7 +82,6 @@ describe('the users list on the toolbar line (KAN-1207)', () => {
     }
     expect(tab('all')).toHaveAttribute('aria-pressed', 'true')
     expect(countReads(backend).every((c) => c.params.get('q') === null && c.params.getAll('filter').length === 0)).toBe(true)
-    expect(screen.queryByRole('button', { name: new RegExp(t('common.columnPanel.trigger')) })).toBeNull()
     expect(document.querySelector('[data-views-trigger-label]')).toBeNull()
     expect(screen.getByRole('button', { name: t('common.gridToolbar.view') })).toBeInTheDocument()
   })

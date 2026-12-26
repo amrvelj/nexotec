@@ -67,7 +67,7 @@ export interface GridColumnMeta<T> {
   /** A second fact beside the primary cell content, on the same line as «Primary · secondary»
    * at both heights (§ Composite cells; ADR-377 (6): rows are one line). */
   secondary?: (row: T) => ReactNode;
-  /** Plain-string display name for `ColumnConfigPanel`'s row (`header` can
+  /** Plain-string display name for `ColumnChooser`'s row (`header` can
    * be a render function, unusable as list text). Falls back to the
    * column's own `id` when omitted. */
   columnLabel?: string;
@@ -76,7 +76,7 @@ export interface GridColumnMeta<T> {
    * def written before this existed keeps behaving exactly as it did. */
   defaultVisible?: boolean;
   /** An identifying, primary, or action column — cannot be hidden via
-   * `ColumnConfigPanel`, and is re-asserted visible against a stale saved
+   * `ColumnChooser`, and is re-asserted visible against a stale saved
    * layout (`resolveColumnLayout`). */
   locked?: boolean;
   /** § ADR-058 — "a view is a named set of filters, sorts and columns";

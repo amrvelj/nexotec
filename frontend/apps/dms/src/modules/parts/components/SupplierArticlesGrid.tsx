@@ -35,7 +35,7 @@ import { useSavedViews } from '../../../hooks/useSavedViews'
 import { useSortInUrl } from '../../../hooks/useSortInUrl'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
-import { useViewsAndFiltersLabels } from '../../../hooks/useViewsAndFiltersLabels'
+import { useFilterConditionLabels } from '../../../hooks/useFilterConditionLabels'
 import { sortableFieldsOf } from '../../../shared/gridSchema'
 import { applyArticleFilters, articleHref, buildArticleFilterFields } from '../partsOptions'
 import { articleChangesOnItsPage, articleColumnRegistry, useArticleColumns } from './articleColumns'
@@ -49,7 +49,7 @@ const DEFAULT_SORT: SortSpec[] = [{ field: 'number', direction: 'asc' }]
 /**
  * T15 «Artikel» (KAN-963; section 3.2): the articles with a number of this supplier. A collection
  * tab is the same data grid as a list (UI/UX Specification, «Overviews — The Data Grid»): T2's
- * columns and Columns panel, the server's search, sorted on the server over the served grid schema
+ * columns and column choice, the server's search, sorted on the server over the served grid schema
  * (ADR-179), read page by page, search and sort in the URL (ADR-056), layout and density the
  * user's; each row opens its article, its row menu is T2's (ADR-061). Its filters are T2's, from the
  * same served schema and sent the same way (KAN-1070); the filters sit in the URL as `articlesFilters`, beside the
@@ -69,7 +69,7 @@ export function SupplierArticlesGrid({ contactId }: { contactId: string }) {
   const labels = useDataGridLabels()
   const rowMenuLinkLabels = useRowMenuLinkLabels()
   const toolbarLabels = useGridToolbarLabels()
-  const conditionLabels = useViewsAndFiltersLabels().filters
+  const conditionLabels = useFilterConditionLabels()
   const editorLabels = useFilterEditorLabels()
   const filterPanelLabels = useGridFilterPanelLabels()
   const headingFilterLabels = useHeadingFilterLabels()

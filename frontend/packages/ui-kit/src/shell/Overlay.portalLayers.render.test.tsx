@@ -5,11 +5,10 @@ import userEvent from "@testing-library/user-event";
 import { getDefaultZIndex, MantineProvider } from "@mantine/core";
 import { useEffect } from "react";
 import { testTheme } from "../test/testTheme";
-import { FR_ACTION_BAR_LABELS, FR_DATA_GRID_LABELS, FR_VIEWS_AND_FILTERS_LABELS } from "../test/frenchLabels";
-import { ActionBar } from "../datagrid/ActionBar";
+import { FR_DATA_GRID_LABELS, FR_GRID_TOOLBAR_LABELS } from "../test/frenchLabels";
 import { DataGrid } from "../datagrid/DataGrid";
+import { GridToolbar } from "../datagrid/GridToolbar";
 import type { GridColumnDef } from "../datagrid/types";
-import { ViewsAndFilters } from "../datagrid/ViewsAndFilters";
 import { zIndex } from "../tokens";
 import { OverlayProvider, useOverlay } from "./Overlay";
 
@@ -28,8 +27,8 @@ vi.mock("@tanstack/react-virtual", () => ({
 }));
 
 // KAN-594 — the Overlay (ADR-059) sat at z-index 1000, above every Mantine
-// layer, so a popover a grid opened from inside it (the views-and-filters
-// control in the configurator's catalogue browse) rendered in Mantine's
+// layer, so a popover a grid opened from inside it (the filter control in the
+// configurator's catalogue browse) rendered in Mantine's
 // portal *behind* the overlay and could not be used. The kit now settles the
 // order once (`zIndex.overlay`, below Mantine's modal and popover layers).
 
@@ -43,35 +42,11 @@ interface Row {
 
 const columns: GridColumnDef<Row>[] = [{ id: "id", header: "VARIANTE", cell: ({ row }) => row.original.id }];
 
-/** A grid as a screen composes it (`CatalogueBrowseGrid`): the Action Bar
- * carrying the views-and-filters control, then the DataGrid with row menus. */
+/** A grid as a screen composes it (`CatalogueBrowseGrid`): the toolbar line with «Filter» on
+ * the grid's card, the DataGrid with row menus. */
 function BrowseGrid() {
   return (
     <>
-      <ActionBar
-        searchValue=""
-        onSearchChange={() => {}}
-        searchPlaceholder="Rechercher…"
-        density="default"
-        onDensityChange={() => {}}
-        onRefresh={() => {}}
-        labels={FR_ACTION_BAR_LABELS}
-        filterSlot={
-          <ViewsAndFilters
-            currentViewName="Tous les véhicules"
-            views={[{ id: "v1", name: "Mes véhicules", snapshot: {} }]}
-            onApplyView={() => {}}
-            onSaveCurrentAsView={() => {}}
-            onDeleteView={() => {}}
-            onSetDefaultView={() => {}}
-            fields={[{ id: "canton", label: "Canton", type: "text" }]}
-            predicates={[]}
-            onPredicatesChange={() => {}}
-            onResetFilters={() => {}}
-            labels={FR_VIEWS_AND_FILTERS_LABELS}
-          />
-        }
-      />
       <DataGrid<Row>
         columns={columns}
         rows={[{ id: "Golf GTI" }]}
@@ -89,6 +64,19 @@ function BrowseGrid() {
         labels={FR_DATA_GRID_LABELS}
         emptyState={{ icon: null, title: "", description: "" }}
         rowActions={() => ({ navigate: [{ label: "Ouvrir la variante", icon: null, onClick: () => {} }] })}
+        toolbar={
+          <GridToolbar
+            views={[{ id: "all", label: "Tous les véhicules", count: 1 }]}
+            activeViewId="all"
+            onSelectView={() => {}}
+            search={{ value: "", onChange: () => {}, placeholder: "Rechercher…" }}
+            filter={{ count: 0, panel: <p>Filtrer par</p> }}
+            density="default"
+            onDensityChange={() => {}}
+            onRefresh={() => {}}
+            labels={FR_GRID_TOOLBAR_LABELS}
+          />
+        }
       />
     </>
   );
@@ -116,11 +104,11 @@ async function openOverlayWithGrid() {
 }
 
 describe("Overlay — what its content opens in Mantine's portal paints above it (KAN-594)", () => {
-  it("a grid's views-and-filters popover opened inside an overlay sits above the overlay layer", async () => {
+  it("a grid's «Filtre» popover opened inside an overlay sits above the overlay layer", async () => {
     const user = userEvent.setup();
     const layer = await openOverlayWithGrid();
-    await user.click(screen.getByRole("button", { name: /Tous les véhicules/ }));
-    const panel = await screen.findByText(FR_VIEWS_AND_FILTERS_LABELS.viewsHeading);
+    await user.click(screen.getByRole("button", { name: FR_GRID_TOOLBAR_LABELS.filter }));
+    const panel = await screen.findByText("Filtrer par");
     // The popover's dropdown is portalled out of the overlay layer: it is not
     // the layer's descendant, so only z-index decides which one paints on top.
     const dropdown = panel.closest(".mantine-Popover-dropdown") as HTMLElement;

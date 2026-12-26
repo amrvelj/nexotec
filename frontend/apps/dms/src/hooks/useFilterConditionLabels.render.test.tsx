@@ -6,7 +6,7 @@ import i18n from '../i18n'
 import gridSchemas from '../api/gridSchemas.json'
 import type { GridSchemaRead } from '../api/types'
 import { buildCatalogueFilterFields } from '../modules/vehicle/catalogueOptions'
-import { useViewsAndFiltersLabels } from './useViewsAndFiltersLabels'
+import { useFilterConditionLabels } from './useFilterConditionLabels'
 
 // KAN-415 — a saved filter's text comes from the bundles, one template per
 // condition. Hardcoded expectations, not i18n.t(): a wrong or missing key must
@@ -22,11 +22,11 @@ const CHANGED: FilterFieldDef = { id: 'updatedAt', label: 'Geändert', type: 'da
 const CONSENT: FilterFieldDef = { id: 'consent', label: 'Einwilligung', type: 'boolean' }
 
 function text(predicate: Omit<FilterPredicate, 'id' | 'fieldId'>, field: FilterFieldDef): string {
-  const { result } = renderHook(() => useViewsAndFiltersLabels())
-  return describePredicate({ id: 'p', fieldId: field.id, ...predicate }, field, result.current.filters)
+  const { result } = renderHook(() => useFilterConditionLabels())
+  return describePredicate({ id: 'p', fieldId: field.id, ...predicate }, field, result.current)
 }
 
-describe('useViewsAndFiltersLabels: saved-filter text from the bundles (KAN-415)', () => {
+describe('useFilterConditionLabels: a filter text from the bundles (KAN-415)', () => {
   it('German: a number comparison reads whatever the field label\'s number or gender', async () => {
     await i18n.changeLanguage('de')
     expect(text({ type: 'number', condition: 'greaterThan', value: 3 }, DOORS)).toBe('Türen: mehr als 3')
@@ -68,8 +68,8 @@ describe('useViewsAndFiltersLabels: saved-filter text from the bundles (KAN-415)
   it('every condition has a name in every language', async () => {
     for (const lng of ['de', 'fr', 'it', 'en']) {
       await i18n.changeLanguage(lng)
-      const { result } = renderHook(() => useViewsAndFiltersLabels())
-      for (const name of Object.values(result.current.filters.conditions)) {
+      const { result } = renderHook(() => useFilterConditionLabels())
+      for (const name of Object.values(result.current.conditions)) {
         expect(name).not.toMatch(/MISSING|common\.filterBuilder/)
       }
     }

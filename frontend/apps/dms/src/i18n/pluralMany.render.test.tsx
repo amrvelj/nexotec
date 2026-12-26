@@ -34,7 +34,7 @@ async function pageLoad(language: 'fr' | 'it') {
 
 function Count({ count }: { count: number }) {
   const { t } = useTranslation()
-  return <span data-testid="count">{t('common.filterBuilder.matchCount', { count })}</span>
+  return <span data-testid="count">{t('common.filterBuilder.selectedCount', { count })}</span>
 }
 
 const EXACT_MILLIONS = [1_000_000, 3_000_000]
@@ -53,8 +53,8 @@ describe.each(['fr', 'it'] as const)('exact millions in %s (KAN-1025)', (languag
     )
     const shown = screen.getByTestId('count').textContent ?? ''
     expect(shown).not.toContain('MISSING')
-    expect(shown).toContain(language === 'fr' ? 'résultats' : 'risultati')
-    expect(shown).not.toContain('matches')
+    expect(shown).toContain(language === 'fr' ? 'sélectionnées' : 'selezionati')
+    expect(shown).not.toContain('selected')
     expect(i18n.hasResourceBundle('en', 'translation')).toBe(false)
   })
 
@@ -73,7 +73,7 @@ describe.each(['fr', 'it'] as const)('exact millions in %s (KAN-1025)', (languag
       }),
     )
     expect(wrong).toEqual([])
-    expect(english('common.filterBuilder.matchCount', { count: 1_000_000 })).toContain('MISSING') // English truly absent
+    expect(english('common.filterBuilder.selectedCount', { count: 1_000_000 })).toContain('MISSING') // English truly absent
     expect(i18n.hasResourceBundle('en', 'translation')).toBe(false)
   })
 })

@@ -53,7 +53,6 @@ describe('ArticlesListPage — the toolbar line (KAN-1207)', () => {
     const ids = Array.from(document.querySelectorAll('[data-view-tab]')).map((el) => el.getAttribute('data-view-tab'))
     expect(ids).toEqual(['all', 'without_stock', 'unchecked', 'list_price_old', 'inactive'])
     expect(tab('all')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.queryByRole('button', { name: i18n.t('common.columnPanel.trigger') })).toBeNull()
     expect(screen.getByRole('button', { name: i18n.t('common.gridToolbar.view') })).toBeInTheDocument()
   })
 
