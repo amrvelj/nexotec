@@ -6,7 +6,7 @@ import datetime as dt
 import uuid
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy import ColumnElement, and_, false, func, or_, select
 from sqlalchemy.orm import Session, load_only
 
 from app.contact.models.contact import (
@@ -39,7 +39,7 @@ from app.core.validators import normalise_phone
 
 def _search_predicate(group_id: uuid.UUID, q: str):
     """The FR-01 "one search box" predicate, shared by list and duplicate
-    check. Group-wide since WP-3 PR-2 (ADR-014) — search operates across
+    check; the list adds the town (`_town_predicate`, KAN-1676). Group-wide since WP-3 PR-2 (ADR-014) — search operates across
     every dealership in the group, not just one.
 
     Covers company_name and contact_number, which the pre-Phase-B version
@@ -92,6 +92,60 @@ def _search_predicate(group_id: uuid.UUID, q: str):
             )
         )
     return or_(*conditions)
+
+
+# The most words a typed town is read as («La Tour de Peilz»): bounds the split points of a long search.
+_MAX_TOWN_WORDS = 4
+
+
+def _town_predicate(group_id: uuid.UUID, q: str) -> ColumnElement[bool]:
+    """KAN-1676: a contact by its town, and by name and town together in either
+    order. The list's alone: the duplicate check would report everybody from
+    one town.
+
+    The town is what the column «Ort» shows, `grid_address_locality`: the
+    usable domicile address (ADR-067), never the frozen mirror on `contact`.
+    A name or a town may have several words, so each split point is tried,
+    with one part against the names and the other against the town.
+
+    One subquery that does not depend on the outer row: it scans the addresses
+    once, and works out the column only for those with such a town. Asked of
+    every contact, the column made the search three to seven times slower at
+    200'000 contacts.
+    """
+
+    words = q.replace(",", " ").split()
+    if not words:
+        return false()
+    town = ContactAddress.address_locality
+    # «Hans Meier Hans» holds the first name, the last name and the whole name in either order.
+    person = func.concat_ws(" ", Contact.first_name, Contact.last_name, Contact.first_name)
+
+    def _name_and_town(name_words: list[str], town_words: list[str]) -> ColumnElement[bool]:
+        name = " ".join(name_words)
+        return and_(
+            town.icontains(" ".join(town_words), autoescape=True),
+            or_(person.icontains(name, autoescape=True), Contact.company_name.icontains(name, autoescape=True)),
+        )
+
+    matches: list[ColumnElement[bool]] = [town.icontains(" ".join(words), autoescape=True)]
+    for size in range(1, min(len(words) - 1, _MAX_TOWN_WORDS) + 1):
+        matches += [_name_and_town(words[:-size], words[-size:]), _name_and_town(words[size:], words[:size])]
+    found = (
+        select(Contact.id)
+        .join(ContactAddress, ContactAddress.contact_id == Contact.id)
+        .where(
+            ContactAddress.group_id == group_id,
+            ContactAddress.address_type == AddressType.DOMICILE,
+            # Implied by `matches`: it spares most addresses the trial of every split point.
+            or_(town.icontains(words[0], autoescape=True), town.icontains(words[-1], autoescape=True)),
+            or_(*matches),
+            # Not `==`: Postgres would hash that, working out the column for every contact.
+            Contact.grid_address_locality.is_not_distinct_from(town),  # type: ignore[attr-defined]
+        )
+        .correlate(None)
+    )
+    return Contact.id.in_(found)
 
 
 def _start_of_day_days_ago(days: int, now: dt.datetime | None = None) -> dt.datetime:
@@ -187,7 +241,7 @@ def list_contacts(
         # FR-A-37's queue is the contacts nobody advises; a supplier has no advisor to give.
         stmt = stmt.where(Contact.advisor_id.is_(None), holds_role(ContactRole.CUSTOMER))
     if q:
-        stmt = stmt.where(_search_predicate(group_id, q))
+        stmt = stmt.where(or_(_search_predicate(group_id, q), _town_predicate(group_id, q)))
     if lifecycle_status is not None:
         stmt = stmt.where(Contact.lifecycle_status == lifecycle_status)
         if lifecycle_status in CUSTOMER_LIFECYCLE_STATUSES:
