@@ -70,6 +70,7 @@ from app.inventory.models.stock_item import StockItem, StockNumberSequence
 from app.inventory.models.stock_item_ledger import StockItemLedger
 from app.inventory.models.stock_item_option import StockItemOption
 from app.inventory.models.stock_item_publishing import StockItemMedia, StockItemPublishing
+from app.inventory.models.stock_item_purchase_draft import StockItemPurchaseDraft
 from app.inventory.models.website_listing import StockItemWebsiteListing
 from app.parts.models.article import Article as PartsArticle
 from app.parts.models.article import ArticleAlternative as PartsArticleAlternative
@@ -359,6 +360,7 @@ __all__ = [
     "StockItemMedia",
     "StockItemOption",
     "StockItemPublishing",
+    "StockItemPurchaseDraft",
     "StockItemWebsiteListing",
     "StockNumberSequence",
     "SupportSession",

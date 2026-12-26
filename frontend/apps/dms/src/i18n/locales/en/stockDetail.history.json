@@ -115,5 +115,8 @@
       "removed": "Tyres removed"
     },
     "condition": "Condition at take-over changed"
+  },
+  "purchaseDraft": {
+    "discarded": "Purchase draft discarded"
   }
 }

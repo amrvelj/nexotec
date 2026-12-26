@@ -696,6 +696,8 @@ describe('CarHistory — the take-over\'s entries (KAN-1265 PR 12)', () => {
     entry('t-6', '2026-11-04T09:00:00Z', 'tyres_changed', 'u-peter', 'Peter Keller', { tyres: 'winter_mounted' }),
     entry('t-7', '2026-11-04T09:00:00Z', 'tyres_changed', 'u-peter', 'Peter Keller', { fromTyres: 'winter_mounted' }),
     entry('t-8', '2026-11-05T09:00:00Z', 'take_over_condition_changed', 'u-peter', 'Peter Keller'),
+    // KAN-1265 PR 13a (ruling qq): a purchase draft discarded — only who did it.
+    entry('t-9', '2026-11-06T09:00:00Z', 'purchase_draft_discarded', 'u-peter', 'Peter Keller'),
   ]
 
   async function sentences(language: string): Promise<(string | undefined)[]> {
@@ -721,6 +723,7 @@ describe('CarHistory — the take-over\'s entries (KAN-1265 PR 12)', () => {
       'Reifen dabei: Winterreifen montiert (Peter Keller)',
       'Reifen dabei entfernt (Peter Keller)',
       'Zustand bei der Übernahme geändert (Peter Keller)',
+      'Einkaufsentwurf verworfen (Peter Keller)',
     ]],
     ['it', [
       "Ripreso a 48'000 km, meno che alla valutazione (50'000 km) (Peter Keller)",
@@ -731,6 +734,7 @@ describe('CarHistory — the take-over\'s entries (KAN-1265 PR 12)', () => {
       'Pneumatici forniti: Pneumatici invernali montati (Peter Keller)',
       'Pneumatici forniti rimossi (Peter Keller)',
       'Stato alla presa in carico modificato (Peter Keller)',
+      "Bozza d'acquisto scartata (Peter Keller)",
     ]],
   ])('words the low km, the keys, the tyres and the condition in %s', async (language, expected) => {
     expect(await sentences(language)).toEqual(expected)

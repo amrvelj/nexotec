@@ -1065,6 +1065,10 @@ def test_no_hard_delete_endpoint_exists_for_fk_target_entities(client):
         # KAN-1265 PR 6: «Rückgängig» on «Nicht inserieren» — deletes no row: it clears the stock
         # item's own `not_for_listing_*` columns, moves its version and is audited on it.
         "/v1/inventory/stock-items/{stock_item_id}/not-for-listing",
+        # KAN-1265 PR 13a: «Entwurf verwerfen» — deletes no row: it empties the car's purchase draft
+        # (`stock_item_purchase_draft`, Stock's own; no other context holds its id), keeping its row and
+        # version counter (ADR-456), and is audited on the stock item.
+        "/v1/inventory/stock-items/{stock_item_id}/purchase-draft",
         # KAN-196: sessions are revoked (`revoked_at`), never deleted — the
         # user's own revoke (platform staff's revoke-all and MFA reset are
         # POSTs at the recovery door since KAN-202). The second

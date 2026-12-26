@@ -229,6 +229,9 @@ function historyText(t: Translate, entry: StockItemHistoryEntryRead, locale: str
     }
     case 'take_over_condition_changed':
       return sentence(t, entry, t(`${K}.takeOver.condition`))
+    // KAN-1265 PR 13a (ruling qq): «Entwurf verwerfen», the one trace a purchase draft leaves.
+    case 'purchase_draft_discarded':
+      return sentence(t, entry, t(`${K}.purchaseDraft.discarded`))
   }
 }
 

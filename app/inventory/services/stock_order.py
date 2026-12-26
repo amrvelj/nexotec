@@ -9,7 +9,7 @@ Rules held here:
   409 `order_trade_in` for a car a contract took in as a trade-in — by its `pipeline_ref`, or by the
   VIN its contract holds (`trade_in_vin`). Both before anything is read or written.
 - **The supplier is a contact of the group, not merged** — the booking's 422s
-  (`purchase.supplier_contact_or_422`) — but needs no supplier role: a dealer orders from an
+  (`supplier_contact.supplier_contact_or_422`) — but needs no supplier role: a dealer orders from an
   importer, a brand or another dealer as they are. Judged only when the id changes, so a save of
   the other fields never trips over a contact merged since.
 - A field left out is kept, an explicit null clears it. No date is checked against another (Anto).
@@ -31,9 +31,9 @@ from app.core.base import utcnow
 from app.core.errors import ConflictError
 from app.inventory.models.stock_item import LifecycleStatus, StockItem
 from app.inventory.schemas.stock_item import StockItemOrderUpdate
-from app.inventory.services.purchase import supplier_contact_or_422
 from app.inventory.services.stock_item import pipeline_origin
 from app.inventory.services.stock_item_audit import StockItemAuditAction, record_stock_item_audit
+from app.inventory.services.supplier_contact import supplier_contact_or_422
 from app.inventory.services.supplier_lock import lock_supplier_contact
 from app.platform.public import get_dealership_or_404
 

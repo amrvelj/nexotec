@@ -23,6 +23,8 @@
   "order_purchase_booked": "L'acquisto di questo veicolo è già registrato — l'ordine non può più essere modificato.",
   "order_trade_in": "Questo veicolo è una permuta e non è stato ordinato — non ha un ordine.",
   "take_over_needs_purchase": "L'acquisto di questo veicolo non è ancora registrato — chiavi, pneumatici e stato si registrano con l'acquisto.",
+  "purchase_draft_purchase_booked": "L'acquisto di questo veicolo è già registrato — una bozza non viene più salvata.",
+  "purchase_draft_left_stock": "Il veicolo ha lasciato lo stock — una bozza d'acquisto non viene più salvata.",
   "vin_correction_left_stock": "Non possibile: il veicolo ha lasciato lo stock.",
   "vin_correction_needs_vehicle": "Questo veicolo non è ancora acquistato — il VIN si corregge nella configurazione.",
   "chassis_number_requires_configuration": "Un veicolo con un numero di telaio al posto del VIN viene acquistato tramite la sua configurazione: assegni la configurazione con numero di telaio, marca e prima immatricolazione («Assegna configurazione»).",

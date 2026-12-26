@@ -52,6 +52,9 @@ class StockItemHistoryKind(str, enum.Enum):
     KEY_COUNT_CHANGED = "key_count_changed"
     TYRES_CHANGED = "tyres_changed"
     TAKE_OVER_CONDITION_CHANGED = "take_over_condition_changed"
+    # KAN-1265 PR 13a (Anto, 26.12.2026, ruling qq): «Entwurf verwerfen» — the one trace a purchase draft
+    # leaves (a save is not audited; `services/purchase_draft.py`).
+    PURCHASE_DRAFT_DISCARDED = "purchase_draft_discarded"
 
 
 class StockItemIntakeKind(str, enum.Enum):
