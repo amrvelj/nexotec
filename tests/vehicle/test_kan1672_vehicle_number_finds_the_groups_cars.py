@@ -66,9 +66,17 @@ def test_the_number_of_a_car_the_group_does_not_know_answers_like_no_such_number
 
 
 def test_another_cars_number_costs_the_same_reads_as_no_such_number(client, db_session, garages):
-    """Nor does the answer's time tell the two apart by a read more or less."""
+    """Nor does the answer's time tell the two apart by a read more or less: a live car's number, or one
+    merged away, once or through a chain."""
 
     ours, _theirs, _our_car, their_car = garages
+    first, second = (
+        create_vehicle_mdm(db_session, vin=vin, catalogue_variant_id=None)
+        for vin in ("WVWZZZ1KZAW167205", "WVWZZZ1KZAW167206")
+    )
+    for duplicate, survivor in ((first, second), (second, their_car)):
+        merge_vehicles(db_session, survivor_id=survivor.id, duplicate_id=duplicate.id, actor_id=uuid.uuid4())
+    numbers = [vehicle.vehicle_number for vehicle in (their_car, second, first)]
     reads: list[str] = []
 
     def count(_conn, _cursor, statement, *_rest) -> None:
@@ -85,7 +93,8 @@ def test_another_cars_number_costs_the_same_reads_as_no_such_number(client, db_s
         for path, parameter in (("lookup", "vehicle_number"), ("search", "q")):
             no_such_number = reads_of(path, parameter, NO_SUCH_NUMBER)
             assert no_such_number > 0
-            assert reads_of(path, parameter, their_car.vehicle_number) == no_such_number, path
+            for number in numbers:
+                assert reads_of(path, parameter, number) == no_such_number, (path, number)
     finally:
         event.remove(engine, "before_cursor_execute", count)
 
@@ -130,9 +139,13 @@ def test_a_merged_away_number_still_finds_its_record_for_a_group_that_knows_the_
     """FR-V-12: the merge moved the group's knowledge onto the survivor; the paper still says the old number."""
 
     ours, theirs, our_car, _their_car = garages
-    survivor = create_vehicle_mdm(db_session, vin="WVWZZZ1KZAW167204", catalogue_variant_id=None)
+    survivor, last = (
+        create_vehicle_mdm(db_session, vin=vin, catalogue_variant_id=None)
+        for vin in ("WVWZZZ1KZAW167204", "WVWZZZ1KZAW167207")
+    )
     merge_vehicles(db_session, survivor_id=survivor.id, duplicate_id=our_car.id, actor_id=uuid.uuid4())
+    merge_vehicles(db_session, survivor_id=last.id, duplicate_id=survivor.id, actor_id=uuid.uuid4())
 
-    _assert_found(client, ours, our_car)
-    _assert_found(client, ours, survivor)
-    _assert_like_no_such_number(client, theirs, our_car)
+    for vehicle in (our_car, survivor, last):
+        _assert_found(client, ours, vehicle)
+        _assert_like_no_such_number(client, theirs, vehicle)

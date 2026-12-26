@@ -53,7 +53,7 @@ from app.vehicle.models.plate import VehiclePlate
 from app.vehicle.models.stock_holding import VehicleStockHolding
 from app.vehicle.models.vehicle_history import VehicleAccessory, VehicleOdometerReading
 from app.vehicle.models.vehicle_mdm import VehicleMdm
-from app.vehicle.services.merge_chain import find_merged_vehicle_ids, merged_vehicle_chain
+from app.vehicle.services.merge_chain import find_merged_vehicle_ids, live_record_id_of, merged_vehicle_chain
 
 # Contact stamps its facts with the contact's dealer group; every other producer with its Betrieb.
 PARTY_LINKED = "contact.vehicle_party.linked"
@@ -215,13 +215,15 @@ def known_vehicles_only(db: Session, *, group_id: uuid.UUID) -> ColumnElement[bo
 
 def known_vehicle_by_number(db: Session, vehicle_number: str, *, group_id: uuid.UUID) -> VehicleMdm | None:
     """KAN-1672: the record of this whole vehicle number, if the caller's group knows the car; None for
-    another car as for a number that does not exist, after the same reads. A merged-away number gives its
-    own record, known when the record the car lives on is: a merge moves the group's row there (FR-V-12)."""
+    another car as for a number that does not exist, after the same two reads and the rule's own. A
+    merged-away number gives its own record, known when the record the car lives on is: a merge moves the
+    group's row there (FR-V-12). That record is read with the number, not by a walk of its own, whose
+    extra reads would tell another group's merged number from one that does not exist."""
 
-    found = db.scalar(select(VehicleMdm).where(VehicleMdm.vehicle_number == vehicle_number))
-    live_id = found.id if found is not None else None
-    if found is not None and found.merged_into_vehicle_id is not None:
-        live_id = merged_vehicle_chain(db, found.id)[-1]
+    is_the_number = VehicleMdm.vehicle_number == vehicle_number
+    found, live_id = db.execute(
+        select(VehicleMdm, live_record_id_of(is_the_number)).where(is_the_number)
+    ).one_or_none() or (None, None)
     known = db.scalar(
         select(VehicleMdm.id).where(VehicleMdm.id == live_id, known_vehicles_only(db, group_id=group_id))
     )
