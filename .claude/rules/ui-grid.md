@@ -36,7 +36,8 @@ paths:
 ---
 <!-- Maintainer note. ADR-060, ADR-092; UI/UX Core Principles (grids).
 Split out of ui.md by KAN-615 (2026-11-13); filters, views and URL state split out to
-ui-grid-filters.md by KAN-743 (2026-11-17), so a plain grid (a Contact 360 tab) loads only this.
+ui-grid-filters.md by KAN-743 (2026-11-17), so a plain grid loads only this (Contact 360's tabs
+moved onto the toolbar line, KAN-1207: their shared `useBrowserTabGrid` loads ui-grid-filters.md).
 Last verified against main@e3ef324 (2026-12-21). -->
 
 # Data grids

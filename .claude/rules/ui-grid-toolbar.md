@@ -13,11 +13,13 @@ paths:
   - "frontend/apps/dms/src/pages/StandardTextsPage*"
   - "frontend/apps/dms/src/pages/IntegrationPlatformView.tsx"
   - "frontend/apps/dms/src/pages/AccountRecoveryPage.tsx"
+  - "frontend/apps/dms/src/modules/contact/components/contact-detail/useBrowserTabGrid*"
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/WagenbuchTab.tsx"
   - "frontend/apps/dms/src/architecture/action-bar-knows-the-grid-selection.test.ts"
 ---
 <!-- Maintainer note. ADR-377, ADR-396, ADR-404, ADR-418. Split out of ui-grid.md (which loads beside this file)
-by KAN-1601: a grid without the line (a Contact 360 tab) does not need it. Last verified against main@29d1b5e (2026-12-25). -->
+by KAN-1601: a grid without the line does not need it. Contact 360's tabs moved onto it (KAN-1207, 2026-12-26).
+Last verified against main@29d1b5e (2026-12-25). -->
 
 # The grid's toolbar line
 
@@ -26,3 +28,6 @@ by KAN-1601: a grid without the line (a Contact 360 tab) does not need it. Last 
   Kompakt/Luftig; `ColumnChooser`), export, refresh. The lists moved so far are on it (KAN-1205, KAN-1206, KAN-1207; `StockListPage` the pattern); the
   others move in UIR-04 (KAN-1207); `ownViews` (KAN-1284): ★, «⋯», «+ Ansicht speichern» — an own view the grid narrowed is no
   tab's (ADR-102 on the line, ADR-404); key figures: kit `KeyFigureLine`.
+- **Contact 360's four collection tabs** share `contact-detail/useBrowserTabGrid` (the line, «Alle» counting the tab, the
+  heading editors); each tab draws its own `GridFilterPanel` and passes its `offeredPredicates` (the filter guard reads
+  them). «Verlauf» puts the line over its cards; Stock's detail draws the deal grid without it (KAN-927).
