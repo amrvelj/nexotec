@@ -75,7 +75,7 @@
   "financing": "Financement",
   "cancelDialog": {
     "title": "Annuler le contrat {{contractNumber}} ?",
-    "whatPending": "Le contrat est annulé. Il peut ensuite être rouvert.",
+    "whatPending": "Le contrat est annulé. Il peut ensuite être rouvert, tant que son offre n’est ni annulée ni reprise dans un autre contrat et que l’acheteur n’est ni marqué « ne pas contacter » ni fusionné.",
     "whatSigned": "Le contrat signé est annulé. Il ne peut plus être rouvert ensuite.",
     "whatReservation": "La réservation du véhicule est levée.",
     "whatValuationFreed": "L'évaluation du véhicule de reprise redevient disponible.",

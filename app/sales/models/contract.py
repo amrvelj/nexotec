@@ -24,7 +24,7 @@ import uuid
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import DECIMAL, JSON, Date, Integer, String, exists
+from sqlalchemy import DECIMAL, JSON, Date, Integer, String, UniqueConstraint, exists
 from sqlalchemy.orm import Mapped, column_property, declared_attr, mapped_column
 
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, VersionedMixin
@@ -54,6 +54,10 @@ SIGNED_STATUSES = (ContractStatus.CONFIRMED, ContractStatus.INVOICED)
 
 class SalesContract(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMixin, Base):
     __tablename__ = "sales_contract"
+    # One number per Betrieb, held by the database too, not only by the number range's row lock (KAN-1636).
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "contract_number", name="uq_sales_contract_tenant_id_contract_number"),
+    )
 
     contract_number: Mapped[str] = mapped_column(String(16), nullable=False, index=True, info=IDENTIFIER_TEXT)
 

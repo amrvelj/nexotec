@@ -75,7 +75,7 @@
   "financing": "Finanzierung",
   "cancelDialog": {
     "title": "Vertrag {{contractNumber}} stornieren?",
-    "whatPending": "Der Vertrag wird storniert. Danach kann er wieder geöffnet werden.",
+    "whatPending": "Der Vertrag wird storniert. Danach kann er wieder geöffnet werden, solange seine Offerte weder storniert noch neu unter Vertrag ist und der Käufer weder als «nicht kontaktieren» markiert noch zusammengeführt ist.",
     "whatSigned": "Der unterzeichnete Vertrag wird storniert. Er kann danach nicht wieder geöffnet werden.",
     "whatReservation": "Die Reservation des Fahrzeugs wird aufgehoben.",
     "whatValuationFreed": "Die Bewertung des Eintauschfahrzeugs wird wieder frei.",

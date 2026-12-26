@@ -87,7 +87,17 @@ function install() {
   ])
 }
 
-function Host({ existing, mode, onClose }: { existing?: ConfigurationRead; mode: ConfiguratorMode; onClose: () => void }) {
+function Host({
+  existing,
+  hostEntries,
+  mode,
+  onClose,
+}: {
+  existing?: ConfigurationRead
+  hostEntries?: { typed: boolean; discard: () => void }
+  mode: ConfiguratorMode
+  onClose: () => void
+}) {
   const overlay = useOverlay()
   return (
     <button
@@ -99,6 +109,7 @@ function Host({ existing, mode, onClose }: { existing?: ConfigurationRead; mode:
             <ConfiguratorOverlay
               allowedModes={[mode]}
               existing={existing}
+              hostEntries={hostEntries}
               onCommitted={() => {}}
               onClose={() => {
                 onClose()
@@ -114,11 +125,15 @@ function Host({ existing, mode, onClose }: { existing?: ConfigurationRead; mode:
   )
 }
 
-async function open(existing?: ConfigurationRead, mode: ConfiguratorMode = 'build') {
+async function open(
+  existing?: ConfigurationRead,
+  hostEntries?: { typed: boolean; discard: () => void },
+  mode: ConfiguratorMode = 'build',
+) {
   const user = userEvent.setup()
   install()
   const onClose = vi.fn()
-  renderWithProviders(<Host existing={existing} mode={mode} onClose={onClose} />)
+  renderWithProviders(<Host existing={existing} hostEntries={hostEntries} mode={mode} onClose={onClose} />)
   await user.click(screen.getByRole('button', { name: 'open configurator' }))
   return { user, onClose }
 }
@@ -200,6 +215,14 @@ describe('ConfiguratorOverlay — «Eingaben verwerfen?» (KAN-1286)', () => {
     )
     await waitFor(() => expect(configuratorOpen()).toBe(false))
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('what the host typed in its own step asks too, though nothing here changed (KAN-1644)', async () => {
+    const { user, onClose } = await open(configurationRead(), { typed: true, discard: () => {} })
+    await screen.findByRole('button', { name: i18n.t('configurator.save') })
+    await user.click(cancel())
+    expect(await screen.findByRole('dialog', { name: i18n.t('common.discardQuestion.title') })).toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
   })
 
   it('changed back to what it opened with: closes at once', async () => {
@@ -371,7 +394,7 @@ describe('ConfiguratorOverlay — «Zurück zur Auswahl» asks before it discard
   })
 
   it('a date still in its field asks too, half typed or refused (KAN-1045)', async () => {
-    const { user } = await open(undefined, 'record')
+    const { user } = await open(undefined, undefined, 'record')
     await user.click(await manual())
     await configuring()
     const field = await screen.findByLabelText(i18n.t('configurator.summary.firstRegistration'))

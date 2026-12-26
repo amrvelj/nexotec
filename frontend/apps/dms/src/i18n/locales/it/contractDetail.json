@@ -75,7 +75,7 @@
   "financing": "Finanziamento",
   "cancelDialog": {
     "title": "Annullare il contratto {{contractNumber}}?",
-    "whatPending": "Il contratto viene annullato. In seguito può essere riaperto.",
+    "whatPending": "Il contratto viene annullato. In seguito può essere riaperto, purché la sua offerta non sia annullata né ripresa in un altro contratto e l’acquirente non sia contrassegnato «non contattare» né unito a un altro.",
     "whatSigned": "Il contratto firmato viene annullato. In seguito non può più essere riaperto.",
     "whatReservation": "La prenotazione del veicolo viene annullata.",
     "whatValuationFreed": "La valutazione del veicolo in permuta torna disponibile.",

@@ -126,7 +126,7 @@ have their own inventory-*.md. Last verified against main@e3ef324 (2026-12-21). 
   `inventory.stock_item.ageing_threshold_crossed` once per threshold of the Betrieb (`ageing_alert_thresholds`, default
   30/60/90; `get_ageing_alert_thresholds`); platform tells the managers. Reserved cars wait (KAN-1671). `ageing_checked_days` is its
   memory, no change of the car. The colour cue stays fixed (0–60/61–120/121+).
-- **Marketplaces and the website** (AutoScout24, the feed, the website, which car may be listed): `inventory-publishing.md`.
+- **Marketplaces and the website** (which car may be listed): `inventory-publishing.md`.
 - **Every persisted `stock_item` field is a grid column or excluded with its reason**
   (`services/stock_grid.py`, ADR-179; `test_kan461_stock_grid.py` fails on a new one). «Standort» is a three-column copy of platform's location
   (`services/location_labels.py`, KAN-739).

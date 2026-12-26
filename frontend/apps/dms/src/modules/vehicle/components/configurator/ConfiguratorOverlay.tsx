@@ -591,8 +591,9 @@ export function ConfiguratorOverlay({
 
   const typed =
     phase === 'find' || draft === null ? findTyped : identificationTyped || draftText(draft) !== savedDraftText
-  // A host that still holds something unsaved (KAN-1263) is asked about on every way out, too.
-  const discard = useDiscardQuestion(typed || unsavedAtHost, onClose, pageRef)
+  // A host that still holds something unsaved (KAN-1263), or what was typed in its own step (KAN-1296),
+  // is asked about on every way out, too (KAN-1644): leaving would throw the host's entries away as well.
+  const discard = useDiscardQuestion(typed || Boolean(hostEntries?.typed) || unsavedAtHost, onClose, pageRef)
   const leave = () => discard.leave(onClose)
   // KAN-1296 (Anto, 24.12.2026): Back empties the draft too, so it asks the same question — about
   // typed values only, a date still in its field included (KAN-1045): it is no way out, so a saved

@@ -75,7 +75,7 @@
   "financing": "Financing",
   "cancelDialog": {
     "title": "Cancel contract {{contractNumber}}?",
-    "whatPending": "The contract is cancelled. It can then be reopened.",
+    "whatPending": "The contract is cancelled. It can then be reopened, as long as its offer is neither cancelled nor under another contract and the buyer is neither marked «do not contact» nor merged.",
     "whatSigned": "The signed contract is cancelled. It cannot be reopened afterwards.",
     "whatReservation": "The car's reservation is released.",
     "whatValuationFreed": "The valuation of the trade-in vehicle becomes available again.",

@@ -111,8 +111,7 @@ the invariants. Last verified against main@e3ef324 (2026-12-21). -->
 - `source` (`register`, `workshop_before_vin`) and «Neuer Auftrag»: `aftersales-car-before-vin.md`.
 - Audit rows of a plate write carry the plate, validity and plate group (KAN-1169); its facts
   `vehicle.vehicle_plate.recorded` / `.ended` carry car and validity, **never the plate value**. Every write
-  service in `app/vehicle/services` has a production caller
-  (`test_vehicle_write_services_have_a_caller.py`).
+  service of Vehicle has a production caller (`test_vehicle_write_services_have_a_caller.py`).
 
 ## A bought stock car's record learns the car (KAN-949)
 - `vehicle.record_on_stock_purchase` (ADR-325) consumes `inventory.pipeline_vehicle.vin_assigned` (payload since
