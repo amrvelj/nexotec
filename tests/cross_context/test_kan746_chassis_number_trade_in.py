@@ -323,7 +323,7 @@ def test_a_chassis_number_trade_in_is_bought_onto_stock_under_its_number(client,
     bought = client.post(
         f"/v1/inventory/stock-items/{item.id}/purchase",
         json={
-            "supplierContactId": supplier_for_item(db_session, item.id), "supplierIsVatRegistered": False,
+            "supplierContactId": supplier_for_item(db_session, item.id), "supplierIsVatRegistered": False, "odometerKm": 42_000, "keyCount": 2,
             "purchasePrice": "60000.00",
             "purchaseDate": "2026-11-20", "vin": CHASSIS,
         },

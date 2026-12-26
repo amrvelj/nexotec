@@ -109,11 +109,9 @@ def record_purchase(
     # set before promotion, whose `vin_assigned` hands it to Vehicle as the record's reading. Below
     # the km known before (`odometer_mark.py`) it is booked and marked, never refused (ruling hh:
     # every car). A changed km is a commercial change (ADR-115): open offers learn it.
-    commercial_before = earlier = None
-    if data.odometer_km is not None:
-        commercial_before = commercial_change.commercial_state(db, item)
-        earlier = earlier_odometer(db, item)
-        item.odometer_km = data.odometer_km
+    commercial_before = commercial_change.commercial_state(db, item)
+    earlier = earlier_odometer(db, item)
+    item.odometer_km = data.odometer_km
 
     if item.lifecycle_status == LifecycleStatus.PIPELINE and item.vehicle_id is not None:
         # A stornoed car (KAN-146): it kept its VIN and its vehicle-mdm record
@@ -240,7 +238,7 @@ def record_purchase(
     item.key_count = data.key_count
     item.tyres = data.tyres
     item.take_over_condition = blank_is_none(data.take_over_condition)
-    below = earlier is not None and data.odometer_km is not None and data.odometer_km < earlier[0]
+    below = earlier is not None and data.odometer_km < earlier[0]
     item.odometer_earlier_km, item.odometer_earlier_source = earlier if below and earlier else (None, None)
     item.notional_input_tax_applicable = applicable
     item.notional_input_tax_rate = dealership.vat_rate if applicable else None
@@ -304,10 +302,9 @@ def record_purchase(
             before={"supplierContactId": str(supplier.id), "supplierIsVatRegistered": supplier.vat_registered_prefill},
             after={"supplierContactId": str(supplier.id), "supplierIsVatRegistered": data.supplier_is_vat_registered},
         )
-    if commercial_before is not None:
-        commercial_change.publish_if_changed(db, item=item, before=commercial_before, actor_id=actor_id)
-        # The website's snapshot carries the km too (a car not yet bought may be listed, KAN-1264).
-        website_listing.restate_if_listed(db, item)
+    commercial_change.publish_if_changed(db, item=item, before=commercial_before, actor_id=actor_id)
+    # The website's snapshot carries the km too (a car not yet bought may be listed, KAN-1264).
+    website_listing.restate_if_listed(db, item)
     mark_purchased_if_ready(db, item)
     db.commit()
     db.refresh(item)

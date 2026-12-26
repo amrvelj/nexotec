@@ -8,7 +8,7 @@ import i18n from '../../../i18n'
 import { ApiError } from '../../../api/client'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, installFakeBackend, type FakeRoute } from '../../../test/fakeBackend'
-import { confirmConfiguration, pickSupplier, SUPPLIER, supplierSearchRoute } from '../../../test/purchaseSupplier'
+import { confirmConfiguration, pickSupplier, SUPPLIER, supplierSearchRoute, fillTakeOver, TAKE_OVER_SENT } from '../../../test/purchaseSupplier'
 import { contact } from '../../../test/fixtures'
 import { CODED_REFERENCE_ROUTES, PICKED_CODED_VALUES, configurationRead } from '../../vehicle/test/configuratorFixtures'
 import { OverlayContent, useOverlay } from '@nexotec/ui-kit'
@@ -132,7 +132,7 @@ afterEach(async () => {
 })
 
 describe('StockDetailPage — «Einkauf erfassen» on the car page (KAN-1265 PR 10)', () => {
-  it('opens in place of the open points and the tabs, the hero kept, with three tiles of which one is not usable yet', async () => {
+  it('opens in place of the open points and the tabs, the hero kept, with its three tiles, each usable', async () => {
     const user = userEvent.setup()
     install(PIPELINE)
     renderPage()
@@ -146,10 +146,10 @@ describe('StockDetailPage — «Einkauf erfassen» on the car page (KAN-1265 PR 
     const tiles = within(screen.getByRole('navigation', { name: t('stockDetail.purchase.inPlace.partsLabel') })).getAllByRole('button')
     expect(tiles.map((tile) => tile.getAttribute('aria-label'))).toEqual([
       `${t('stockDetail.purchase.inPlace.part.configuration')}: ${t('stockDetail.purchase.inPlace.part.open')}`,
-      `${t('stockDetail.purchase.inPlace.part.technical')}: ${t('stockDetail.purchase.inPlace.part.later')}`,
+      `${t('stockDetail.purchase.inPlace.part.technical')}: ${t('stockDetail.purchase.inPlace.part.open')}`,
       `${t('stockDetail.purchase.inPlace.part.purchase')}: ${t('stockDetail.purchase.inPlace.part.open')}`,
     ])
-    expect(tiles.map((tile) => tile.getAttribute('aria-disabled'))).toEqual([null, 'true', null])
+    expect(tiles.map((tile) => tile.getAttribute('aria-disabled'))).toEqual([null, null, null])
   })
 
   it('says what is still open, says it red on an early press and sends nothing, then books and goes back to the page', async () => {
@@ -158,10 +158,10 @@ describe('StockDetailPage — «Einkauf erfassen» on the car page (KAN-1265 PR 
     renderPage()
     await openFromOpenPoint(user)
 
-    expect(bar()).toHaveTextContent(t('stockDetail.purchase.inPlace.stillOpen', { fields: words('vin', 'supplier', 'purchasePrice') }))
+    expect(bar()).toHaveTextContent(t('stockDetail.purchase.inPlace.stillOpen', { fields: words('vin', 'odometerKm', 'supplier', 'purchasePrice') }))
     await user.click(bookButton())
     expect(within(bar()).getByRole('alert')).toHaveTextContent(
-      t('stockDetail.purchase.inPlace.missing', { fields: words('vin', 'supplier', 'purchasePrice') }),
+      t('stockDetail.purchase.inPlace.missing', { fields: words('vin', 'odometerKm', 'supplier', 'purchasePrice') }),
     )
     // Beside each field too, and the first open one takes the focus.
     expect(screen.getByText(t('stockDetail.purchase.missing.vin'))).toBeInTheDocument()
@@ -169,10 +169,11 @@ describe('StockDetailPage — «Einkauf erfassen» on the car page (KAN-1265 PR 
     expect(posts).toHaveLength(0)
 
     await user.type(textbox('stockDetail.purchase.fields.vin'), 'ABC')
-    expect(bar()).toHaveTextContent(words('vinInvalid', 'supplier', 'purchasePrice'))
+    expect(bar()).toHaveTextContent(words('vinInvalid', 'odometerKm', 'supplier', 'purchasePrice'))
     await user.clear(textbox('stockDetail.purchase.fields.vin'))
     await user.type(textbox('stockDetail.purchase.fields.vin'), VIN)
     await pickSupplier()
+    fillTakeOver()
     await user.type(textbox('stockDetail.purchase.fields.purchasePrice'), '18000')
     expect(bar()).toHaveTextContent(t('stockDetail.purchase.inPlace.ready'))
     const tiles = screen.getByRole('navigation', { name: t('stockDetail.purchase.inPlace.partsLabel') })
@@ -184,7 +185,13 @@ describe('StockDetailPage — «Einkauf erfassen» on the car page (KAN-1265 PR 
     await user.click(bookButton())
     await waitFor(() => expect(posts).toHaveLength(1))
     expect(posts[0].ifMatch).toBe('4')
-    expect(posts[0].body).toMatchObject({ vin: VIN, supplierContactId: SUPPLIER.id, supplierIsVatRegistered: false, purchasePrice: '18000' })
+    expect(posts[0].body).toMatchObject({
+      vin: VIN,
+      supplierContactId: SUPPLIER.id,
+      supplierIsVatRegistered: false,
+      purchasePrice: '18000',
+      ...TAKE_OVER_SENT,
+    })
     await waitFor(() => expect(purchase()).toBeNull())
     expect(screen.getByRole('tablist')).toBeInTheDocument()
   })
@@ -275,6 +282,7 @@ describe('StockDetailPage — «Einkauf erfassen» on the car page (KAN-1265 PR 
       await openFromOpenPoint(user)
       await waitFor(() => expect(textbox('stockDetail.purchase.fields.vin').value).toBe(VIN))
       await pickSupplier()
+      fillTakeOver()
       await user.type(textbox('stockDetail.purchase.fields.purchasePrice'), '18000')
       await confirmConfiguration()
       await user.click(bookButton())
@@ -307,6 +315,7 @@ describe('StockDetailPage — «Einkauf erfassen» on the car page (KAN-1265 PR 
     renderPage()
     await openFromOpenPoint(user)
     await pickSupplier()
+    fillTakeOver()
     const date = screen.getByLabelText((n) => n.startsWith(t('stockDetail.purchase.fields.purchaseDate'))) as HTMLInputElement
     await user.clear(date)
     expect(bar()).toHaveTextContent(words('purchasePrice', 'purchaseDate'))
@@ -497,10 +506,11 @@ describe('StockDetailPage — the purchase\'s part «Konfiguration prüfen» (KA
     expect(part()).toHaveTextContent(t('configurator.summary.listPriceInclVat', { price: "CHF 45'000.00" }))
     expect(within(part()).getByRole('button', { name: t('stockDetail.purchase.inPlace.configuration.change.open') })).toBeEnabled()
     expect(tile('configuration')).toHaveAttribute('aria-label', `${t('stockDetail.purchase.inPlace.part.configuration')}: ${t('stockDetail.purchase.inPlace.part.open')}`)
-    expect(bar()).toHaveTextContent(words('vin', 'configuration', 'supplier', 'purchasePrice'))
+    expect(bar()).toHaveTextContent(words('vin', 'configuration', 'odometerKm', 'supplier', 'purchasePrice'))
 
     await user.type(textbox('stockDetail.purchase.fields.vin'), VIN)
     await pickSupplier()
+    fillTakeOver()
     await user.type(textbox('stockDetail.purchase.fields.purchasePrice'), '18000')
     expect(bar()).toHaveTextContent(t('stockDetail.purchase.inPlace.stillOpen', { fields: words('configuration') }))
     await user.click(bookButton())
@@ -549,7 +559,7 @@ describe('StockDetailPage — the purchase\'s part «Konfiguration prüfen» (KA
 
     expect(within(part()).getByRole('button', { name: t('stockDetail.purchase.inPlace.configuration.change.open') })).toBeDisabled()
     expect(part()).toHaveTextContent(t('stockDetail.configuration.reservedByContract'))
-    expect(bar()).toHaveTextContent(words('vin', 'configuration', 'supplier', 'purchasePrice'))
+    expect(bar()).toHaveTextContent(words('vin', 'configuration', 'odometerKm', 'supplier', 'purchasePrice'))
   })
 
   it('a car without a configuration offers «Konfiguration zuordnen» and needs no tick', async () => {

@@ -50,6 +50,8 @@ def _book(db_session, item: StockItem, contact_id: uuid.UUID, *, vat_registered:
         item=item,
         data=RecordPurchaseRequest(
             supplier_contact_id=contact_id,
+            odometer_km=42_000,
+            key_count=2,
             supplier_is_vat_registered=vat_registered,
             purchase_price=_TYPED,
             purchase_date=dt.date(2026, 12, 1),

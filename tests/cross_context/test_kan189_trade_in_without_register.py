@@ -232,7 +232,7 @@ def _bought_trade_in(db_session, engine, *, purchase_date=dt.date(2026, 10, 20))
     record_purchase(
         db_session, item=item,
         data=RecordPurchaseRequest(
-            supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="Privat"), supplier_is_vat_registered=False, purchase_price=Decimal("9000.00"),
+            supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="Privat"), odometer_km=42_000, key_count=2, supplier_is_vat_registered=False, purchase_price=Decimal("9000.00"),
             purchase_date=purchase_date, vin=_TRADE_IN_VIN,
         ),
         actor_id=_BUYER_ACTOR,
@@ -390,7 +390,7 @@ def test_a_purchase_that_is_not_a_trade_in_links_nobody(db_session, engine):
     record_purchase(
         db_session, item=item,
         data=RecordPurchaseRequest(
-            supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="AMAG", business=True), supplier_is_vat_registered=True, purchase_price=Decimal("12000.00"),
+            supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="AMAG", business=True), odometer_km=42_000, key_count=2, supplier_is_vat_registered=True, purchase_price=Decimal("12000.00"),
             purchase_date=dt.date(2026, 10, 1), vin="WVWZZZ6JZ8W189011",
         ),
         actor_id=uuid.uuid4(),

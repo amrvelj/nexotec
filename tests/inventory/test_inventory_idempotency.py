@@ -150,6 +150,8 @@ def test_condition_change_with_a_reused_key_and_another_condition_is_a_409(clien
 
 
 _PURCHASE = {
+    "odometerKm": 42_000,
+    "keyCount": 2,
     "supplierIsVatRegistered": True,
     "purchasePrice": "18500.00",
     "purchaseDate": "2026-09-01",

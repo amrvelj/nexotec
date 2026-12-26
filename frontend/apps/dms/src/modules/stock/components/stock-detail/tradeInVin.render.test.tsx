@@ -9,7 +9,7 @@ import { installFakeBackend } from '../../../../test/fakeBackend'
 import { CODED_REFERENCE_ROUTES, PICKED_CODED_VALUES, configurationRead } from '../../../vehicle/test/configuratorFixtures'
 import type { ConfigurationRead } from '../../../../api/types'
 import { CarPurchaseInPlace } from './CarPurchaseInPlace'
-import { pickSupplier, supplierSearchRoute } from '../../../../test/purchaseSupplier'
+import { pickSupplier, supplierSearchRoute, fillTakeOver } from '../../../../test/purchaseSupplier'
 
 // KAN-536 (Anto, 2026-11-12, option A) — a trade-in's pipeline item keeps the
 // VIN its contract holds (`tradeInVin`). «Einkauf buchen» prefills it, and a
@@ -50,13 +50,15 @@ describe('CarPurchaseInPlace — the VIN a trade-in\'s contract holds (KAN-536)'
     const backend = installFakeBackend([supplierSearchRoute()])
     const onSubmit = vi.fn().mockResolvedValue(undefined)
     renderWithProviders(
-      <CarPurchaseInPlace requiresVin tradeInVin={CONTRACT_VIN} onClose={() => {}} onSubmit={onSubmit} />,
+      <CarPurchaseInPlace stockItemId="item-1" requiresVin tradeInVin={CONTRACT_VIN} onClose={() => {}} onSubmit={onSubmit} />,
     )
 
     await waitFor(() => expect(vinField().value).toBe(CONTRACT_VIN))
     expect(backend.callsTo(/^\/configurations\//, 'GET')).toHaveLength(0)
 
     await pickSupplier()
+
+    fillTakeOver()
     await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
     await user.click(submit())
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
@@ -65,7 +67,7 @@ describe('CarPurchaseInPlace — the VIN a trade-in\'s contract holds (KAN-536)'
 
   it('leaves the field empty for an item that keeps none (created before KAN-536)', () => {
     installFakeBackend([supplierSearchRoute()])
-    renderWithProviders(<CarPurchaseInPlace requiresVin tradeInVin={null} onClose={() => {}} onSubmit={async () => {}} />)
+    renderWithProviders(<CarPurchaseInPlace stockItemId="item-1" requiresVin tradeInVin={null} onClose={() => {}} onSubmit={async () => {}} />)
 
     expect(vinField().value).toBe('')
   })
@@ -73,7 +75,7 @@ describe('CarPurchaseInPlace — the VIN a trade-in\'s contract holds (KAN-536)'
   it('prefills it when the configuration carries no VIN', async () => {
     const backend = configurationBackend(configurationRead({ ...RECORDED, vin: null }))
     renderWithProviders(
-      <CarPurchaseInPlace requiresVin configurationId="cfg-1" tradeInVin={CONTRACT_VIN} onClose={() => {}} onSubmit={async () => {}} />,
+      <CarPurchaseInPlace stockItemId="item-1" requiresVin configurationId="cfg-1" tradeInVin={CONTRACT_VIN} onClose={() => {}} onSubmit={async () => {}} />,
     )
 
     await waitFor(() => expect(backend.callsTo(/^\/configurations\/cfg-1$/, 'GET')).toHaveLength(1))
@@ -83,7 +85,7 @@ describe('CarPurchaseInPlace — the VIN a trade-in\'s contract holds (KAN-536)'
   it('lets the configuration\'s VIN decide when it carries one', async () => {
     configurationBackend(configurationRead({ ...RECORDED, vin: CONFIGURED_VIN }))
     renderWithProviders(
-      <CarPurchaseInPlace requiresVin configurationId="cfg-1" tradeInVin={CONTRACT_VIN} onClose={() => {}} onSubmit={async () => {}} />,
+      <CarPurchaseInPlace stockItemId="item-1" requiresVin configurationId="cfg-1" tradeInVin={CONTRACT_VIN} onClose={() => {}} onSubmit={async () => {}} />,
     )
 
     await waitFor(() => expect(vinField().value).toBe(CONFIGURED_VIN))
@@ -99,6 +101,7 @@ describe('CarPurchaseInPlace — the VIN a trade-in\'s contract holds (KAN-536)'
     const onClose = vi.fn()
     renderWithProviders(
       <CarPurchaseInPlace
+        stockItemId="item-1"
         requiresVin
         tradeInVin={CONTRACT_VIN}
         onClose={onClose}
@@ -111,6 +114,7 @@ describe('CarPurchaseInPlace — the VIN a trade-in\'s contract holds (KAN-536)'
     await user.clear(vinField())
     await user.type(vinField(), OTHER_VIN)
     await pickSupplier()
+    fillTakeOver()
     await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
     await user.click(submit())
 
@@ -129,10 +133,12 @@ describe('CarPurchaseInPlace — the VIN a trade-in\'s contract holds (KAN-536)'
     const user = userEvent.setup()
     const refused = new ApiError(422, 'unprocessable_entity', 'refused', { field: 'vin', reason: 'trade_in_vin_differs' })
     renderWithProviders(
-      <CarPurchaseInPlace requiresVin tradeInVin={CONTRACT_VIN} onClose={() => {}} onSubmit={() => Promise.reject(refused)} />,
+      <CarPurchaseInPlace stockItemId="item-1" requiresVin tradeInVin={CONTRACT_VIN} onClose={() => {}} onSubmit={() => Promise.reject(refused)} />,
     )
 
     await pickSupplier()
+
+    fillTakeOver()
     await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
     await user.click(submit())
 

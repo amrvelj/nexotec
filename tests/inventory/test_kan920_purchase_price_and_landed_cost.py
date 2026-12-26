@@ -67,6 +67,8 @@ def _purchase(client, token: str, item: dict, **body):
     return client.post(
         f"/v1/inventory/stock-items/{item['id']}/purchase",
         json={
+            "odometerKm": 42_000,
+            "keyCount": 2,
             "supplierIsVatRegistered": False,
             "purchasePrice": "8000.00",
             "purchaseDate": "2026-10-30",
