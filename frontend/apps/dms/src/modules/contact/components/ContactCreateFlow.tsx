@@ -76,6 +76,7 @@ interface FormValues {
   lifecycleStatus: ContactLifecycleStatus
   source: ContactSource | ''
   marketingConsent: boolean
+  noAdvertising: boolean
   hasAddress: boolean
   street: string
   line2: string
@@ -117,6 +118,7 @@ const EMPTY_VALUES: FormValues = {
   lifecycleStatus: 'prospect',
   source: '',
   marketingConsent: false,
+  noAdvertising: false,
   hasAddress: false,
   street: '',
   line2: '',
@@ -350,6 +352,8 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
         ...(holdsCustomer && chosenAdvisor !== undefined ? { advisorId: chosenAdvisor } : {}),
         source: values.source || null,
         marketingConsent: values.marketingConsent,
+        // KAN-1683: only the mark; the server stamps the day and who.
+        ...(values.noAdvertising ? { noAdvertising: true } : {}),
         website: values.website.trim() || null,
         newsletter: values.newsletter,
         paymentTerms: values.paymentTerms || null,
@@ -533,6 +537,7 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
             )}
             <Select label={t('contactCreate.fields.source')} data={translatedSourceOptions(t)} clearable {...form.getInputProps('source')} />
             <Checkbox label={t('contactCreate.fields.marketingConsent')} {...form.getInputProps('marketingConsent', { type: 'checkbox' })} />
+            <Checkbox label={f('noAdvertising')} {...form.getInputProps('noAdvertising', { type: 'checkbox' })} />
 
             {section('commercialStanding')}
             <Select label={f('paymentTerms')} data={translatedPaymentTermsOptions(t)} clearable {...form.getInputProps('paymentTerms')} />

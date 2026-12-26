@@ -30,6 +30,7 @@ import { ContactPointsEditor, type ContactPointUpdatePatch } from './ContactPoin
 import { ContactChannelsSummary, PreferredChannelBadge } from './ContactChannelsSummary'
 import { ContactGroupsField } from './ContactGroupsField'
 import { ContactRolesField } from './ContactRolesField'
+import { NoAdvertisingField } from './NoAdvertisingField'
 import { AddressSearchField } from '../../../../components/AddressSearchField'
 import { PHONE_INPUT_MIN_WIDTH, PhoneInput } from '../../../../components/PhoneInput'
 import type { ContactEmailRead, ContactPhoneRead, ContactRead, ContactUpdateInput, EmailType, PhoneType } from '../../../../api/types'
@@ -625,6 +626,7 @@ export function OverviewTab({
             styles={{ root: { display: 'inline-flex' } }}
           />
         </KeyValueRow>
+        <NoAdvertisingField contact={contact} locale={locale} onSaveField={onSaveField} />
       </OverviewCard>
 
       {/* FR-18 region 4 — "on what terms may I sell to them?". Finance's

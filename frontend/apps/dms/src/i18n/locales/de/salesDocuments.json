@@ -46,6 +46,7 @@
     "refusal": {
       "contact_merged": "Dieser Kontakt wurde mit einem anderen zusammengeführt.",
       "contact_do_not_contact": "Der Kontakt ist als «Nicht kontaktieren» markiert.",
+      "contact_no_advertising": "Der Kontakt ist als «Keine Werbung» markiert.",
       "no_usable_contact": "Der Kontakt hat auf diesem Kanal keine verwendbare Kontaktangabe.",
       "marketing_consent_missing": "Es fehlt die Einwilligung des Kontakts in Werbung.",
       "channel_consent_missing": "Für diese Kontaktangabe fehlt die Einwilligung in Werbung.",

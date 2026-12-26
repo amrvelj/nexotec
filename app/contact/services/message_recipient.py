@@ -22,11 +22,14 @@ projections use: not closed, not «nicht verwenden».
    **marketing** send (`contact_do_not_contact`) and never a transactional
    one: a contact who asked for an offer, an order confirmation or a
    contract gets it (Anto, 2026-11-19, KAN-217 option 2);
-3. no usable row on the channel (`no_usable_contact`);
-4. a **transactional** send (an offer, an order confirmation, a contract)
+3. «Keine Werbung» (KAN-1683) refuses a **marketing** send
+   (`contact_no_advertising`), whatever the three gates below say, and never a
+   transactional one;
+4. no usable row on the channel (`no_usable_contact`);
+5. a **transactional** send (an offer, an order confirmation, a contract)
    needs nothing more (Anto, 2026-11-14, Q1 A: contract preparation, not
    marketing; no consent grant);
-5. a **marketing** send needs D-17's three gates: the legal basis
+6. a **marketing** send needs D-17's three gates: the legal basis
    (`marketing_consent`, else `marketing_consent_missing`), the row's own
    grant scoped to marketing (`channel_authorises_marketing`, else
    `channel_consent_missing`) and the newsletter subscription
@@ -69,6 +72,7 @@ from app.platform.public import MessageChannel, MessagePurpose
 
 CONTACT_MERGED = "contact_merged"
 CONTACT_DO_NOT_CONTACT = "contact_do_not_contact"
+CONTACT_NO_ADVERTISING = "contact_no_advertising"
 NO_USABLE_CONTACT = "no_usable_contact"
 MARKETING_CONSENT_MISSING = "marketing_consent_missing"
 CHANNEL_CONSENT_MISSING = "channel_consent_missing"
@@ -149,6 +153,8 @@ def _refusal(contact: Contact, row: Any | None, purpose: MessagePurpose) -> str 
         return CONTACT_MERGED
     if purpose == MessagePurpose.MARKETING and contact.lifecycle_status == ContactLifecycleStatus.DO_NOT_CONTACT:
         return CONTACT_DO_NOT_CONTACT
+    if purpose == MessagePurpose.MARKETING and contact.no_advertising:
+        return CONTACT_NO_ADVERTISING
     if row is None:
         return NO_USABLE_CONTACT
     if purpose == MessagePurpose.TRANSACTIONAL:

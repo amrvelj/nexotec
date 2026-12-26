@@ -11840,6 +11840,11 @@ export interface components {
             newsletter?: boolean;
             /** Nextfollowup */
             nextFollowUp?: string | null;
+            /**
+             * Noadvertising
+             * @default false
+             */
+            noAdvertising?: boolean;
             /** Notes */
             notes?: string | null;
             paymentTerms?: components["schemas"]["PaymentTerms"] | null;
@@ -12308,6 +12313,14 @@ export interface components {
             newsletter: boolean;
             /** Nextfollowup */
             nextFollowUp: string | null;
+            /** Noadvertising */
+            noAdvertising: boolean;
+            /** Noadvertisingat */
+            noAdvertisingAt: string | null;
+            /** Noadvertisingbyid */
+            noAdvertisingById: string | null;
+            /** Noadvertisingbylabel */
+            noAdvertisingByLabel?: string | null;
             /** Notes */
             notes: string | null;
             paymentTerms: components["schemas"]["PaymentTerms"] | null;
@@ -12413,6 +12426,8 @@ export interface components {
             newsletter?: boolean | null;
             /** Nextfollowup */
             nextFollowUp?: string | null;
+            /** Noadvertising */
+            noAdvertising?: boolean | null;
             /** Notes */
             notes?: string | null;
             paymentTerms?: components["schemas"]["PaymentTerms"] | null;

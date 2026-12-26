@@ -46,6 +46,7 @@
     "refusal": {
       "contact_merged": "Questo contatto è stato unito a un altro.",
       "contact_do_not_contact": "Il contatto è contrassegnato come «Non contattare».",
+      "contact_no_advertising": "Il contatto è contrassegnato come «Nessuna pubblicità».",
       "no_usable_contact": "Il contatto non ha un recapito utilizzabile su questo canale.",
       "marketing_consent_missing": "Manca il consenso del contatto alla pubblicità.",
       "channel_consent_missing": "Per questo recapito manca il consenso alla pubblicità.",

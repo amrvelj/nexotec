@@ -46,6 +46,7 @@
     "refusal": {
       "contact_merged": "This contact was merged into another.",
       "contact_do_not_contact": "The contact is marked «Do not contact».",
+      "contact_no_advertising": "The contact is marked «No advertising».",
       "no_usable_contact": "The contact has no usable contact detail on this channel.",
       "marketing_consent_missing": "The contact's consent to marketing is missing.",
       "channel_consent_missing": "The consent to marketing is missing for this contact detail.",
