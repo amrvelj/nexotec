@@ -20,6 +20,11 @@ Audit rows of a write carry the validity and the plate group, never the plate
 value: the audit log is listable by a manager, and plate values in it would
 make the register enumerable through the back door (ADR-039).
 
+Every write states its fact in the same transaction (KAN-942, ADR-441):
+`vehicle.vehicle_plate.recorded` and `vehicle.vehicle_plate.ended`, naming the car and the
+group, never the plate value — a consumer (the workshop names its cars by their plate) reads
+the plate through `vehicle.public.current_plates`.
+
 Nothing here commits: the route does, so a refusal leaves nothing behind.
 """
 
@@ -41,14 +46,19 @@ from app.core.config import get_settings
 from app.core.constants import CANTON_CODES
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
 from app.core.export import ExportedTable, ExportScope, table_of
+from app.core.outbox import OutboxEvent, publish
 from app.core.uuid7 import uuid7
-from app.vehicle.models.plate import KontrollschildText, VehiclePlate
+from app.vehicle.models.plate import KontrollschildText, PlateSource, VehiclePlate
 from app.vehicle.models.vehicle_mdm import VehicleMdm
+from app.vehicle.services.group_vehicle import note_group_knows
 
 PLATE_ENTITY_TYPE = "vehicle_plate"
 ACTION_PLATE_RECORDED = "plate_recorded"
 ACTION_PLATE_ENDED = "plate_ended"
 ACTION_PLATE_GROUPED = "plate_wechselschild_formed"
+PLATE_RECORDED_EVENT = "vehicle.vehicle_plate.recorded"
+PLATE_ENDED_EVENT = "vehicle.vehicle_plate.ended"
+
 
 def _clock() -> dt.datetime:
     return dt.datetime.now(dt.UTC)
@@ -110,7 +120,7 @@ def _overlaps(row: VehiclePlate, *, valid_from: dt.date, valid_to: dt.date | Non
     return starts_before_new_ends and ends_after_new_starts
 
 
-def _lock_plate(db: Session, *, group_id: uuid.UUID, plate: str, canton: str) -> None:
+def lock_plate(db: Session, *, group_id: uuid.UUID, plate: str, canton: str) -> None:
     """Serialises writers of one plate in one group (pg_advisory_xact_lock,
     released at commit), so two concurrent recordings cannot both see the
     plate free. SQLite (the fast lane, ADR-011) serialises writers itself."""
@@ -129,6 +139,30 @@ def _audit_after(row: VehiclePlate) -> dict[str, object]:
         "isInterchangeable": row.is_interchangeable,
         "plateGroupId": str(row.plate_group_id) if row.plate_group_id else None,
     }
+
+
+def _publish_fact(db: Session, row: VehiclePlate, event_type: str, *, tenant_id: uuid.UUID) -> None:
+    """An assignment began or ended (KAN-942): which car of which group, and its validity — never
+    the plate value, as the audit row. In the caller's transaction (rule 4)."""
+
+    publish(
+        db,
+        OutboxEvent(
+            event_type=event_type,
+            tenant_id=tenant_id,
+            producer="vehicle",
+            aggregate_type=PLATE_ENTITY_TYPE,
+            aggregate_id=row.id,
+            payload={
+                "plateId": str(row.id),
+                "vehicleId": str(row.vehicle_id),
+                "groupId": str(row.group_id),
+                "validFrom": row.valid_from.isoformat(),
+                "validTo": row.valid_to.isoformat() if row.valid_to else None,
+                "source": row.source.value,
+            },
+        ),
+    )
 
 
 def _holder_details(db: Session, rows: Sequence[VehiclePlate]) -> list[dict[str, object]]:
@@ -179,6 +213,40 @@ def _refuse_unanswered_move(
     return ends_on
 
 
+def _wechselschild_partner(
+    db: Session, *, holders: Sequence[VehiclePlate], wechselschild_with: PlateVersionRef
+) -> VehiclePlate:
+    """The one other car's assignment a Wechselschild is formed with, at the version it was shown."""
+
+    partner = next((h for h in holders if h.id == wechselschild_with.plate_id), None)
+    if partner is None:
+        # Not the car the refusal named: say nothing about who holds the
+        # plate (a guessed id must never become a plate lookup).
+        raise ConflictError(
+            "A Wechselschild joins this vehicle to the other vehicle the plate is current on.",
+            details={"reason": "plate_wechselschild_not_possible"},
+        )
+    if len(holders) != 1:
+        # A Wechselschild is one plate on two cars: the plate is already
+        # on two.
+        raise ConflictError(
+            "A Wechselschild joins this vehicle to the one other vehicle the plate is current on.",
+            details={"reason": "plate_wechselschild_not_possible", "holders": _holder_details(db, holders)},
+        )
+    check_version(partner.version, wechselschild_with.version, entity_name="Plate assignment")
+    return partner
+
+
+def _refuse_move_and_wechselschild(
+    *, move_from: Sequence[PlateVersionRef], wechselschild_with: PlateVersionRef | None
+) -> None:
+    if move_from and wechselschild_with is not None:
+        raise UnprocessableEntityError(
+            "A plate either moves or forms a Wechselschild, not both.",
+            details={"reason": "plate_move_and_wechselschild"},
+        )
+
+
 @dataclass(frozen=True)
 class PlateRecordingCheck:
     """What `check_plate_recording` found: the plate in the register's one
@@ -193,12 +261,14 @@ class PlateRecordingCheck:
 def check_plate_recording(
     db: Session,
     *,
-    vehicle_id: uuid.UUID,
+    vehicle_id: uuid.UUID | None,
     group_id: uuid.UUID,
     plate: str,
     canton: str,
     valid_from: dt.date,
+    valid_to: dt.date | None = None,
     move_from: Sequence[PlateVersionRef] = (),
+    wechselschild_with: PlateVersionRef | None = None,
 ) -> PlateRecordingCheck:
     """KAN-523 — `record_plate`'s refusals, asked before a caller commits to
     a recording it will only make later (Sales' «Rechnung anfordern»: the
@@ -208,20 +278,24 @@ def check_plate_recording(
     `plate_current_on_other_vehicle` naming it until `move_from` answers
     for exactly those cars at their versions. A plate this car already
     carries over the validity is no refusal here — the recording would be a
-    no-op, as a second invoice request for the same car is. No Wechselschild:
-    a car handed over leaves with its own plate."""
+    no-op, as a second invoice request for the same car is. Sales names no
+    Wechselschild (a car handed over leaves with its own plate); the workshop
+    may, and asks before the car has a record (`vehicle_id` None, KAN-942)."""
 
+    _refuse_move_and_wechselschild(move_from=move_from, wechselschild_with=wechselschild_with)
     canton, plate = normalise_kontrollschild(canton=canton, plate=plate)
     rows = db.scalars(
         select(VehiclePlate).where(
             VehiclePlate.group_id == group_id, VehiclePlate.plate == plate, VehiclePlate.canton == canton
         )
     ).all()
-    overlapping = [r for r in rows if _overlaps(r, valid_from=valid_from, valid_to=None)]
+    overlapping = [r for r in rows if _overlaps(r, valid_from=valid_from, valid_to=valid_to)]
     if any(r.vehicle_id == vehicle_id for r in overlapping):
         return PlateRecordingCheck(canton=canton, plate=plate, already_on_vehicle=True)
     holders = sorted((r for r in overlapping if r.vehicle_id != vehicle_id), key=lambda r: r.valid_from)
-    if holders:
+    if wechselschild_with is not None:
+        _wechselschild_partner(db, holders=holders, wechselschild_with=wechselschild_with)
+    elif holders:
         _refuse_unanswered_move(db, holders=holders, move_from=move_from, valid_from=valid_from)
     return PlateRecordingCheck(canton=canton, plate=plate, already_on_vehicle=False)
 
@@ -239,6 +313,7 @@ def record_plate(
     valid_to: dt.date | None = None,
     move_from: Sequence[PlateVersionRef] = (),
     wechselschild_with: PlateVersionRef | None = None,
+    source: PlateSource = PlateSource.REGISTER,
 ) -> VehiclePlate:
     """Records a Kontrollschild on a vehicle in the group's register.
 
@@ -261,12 +336,8 @@ def record_plate(
         raise UnprocessableEntityError(
             "An assignment cannot end before it starts.", details={"reason": "plate_validity_invalid"}
         )
-    if move_from and wechselschild_with is not None:
-        raise UnprocessableEntityError(
-            "A plate either moves or forms a Wechselschild, not both.",
-            details={"reason": "plate_move_and_wechselschild"},
-        )
-    _lock_plate(db, group_id=group_id, plate=plate, canton=canton)
+    _refuse_move_and_wechselschild(move_from=move_from, wechselschild_with=wechselschild_with)
+    lock_plate(db, group_id=group_id, plate=plate, canton=canton)
 
     rows = db.scalars(
         select(VehiclePlate).where(
@@ -291,25 +362,11 @@ def record_plate(
         is_interchangeable=False,
         plate_group_id=None,
         recording_tenant_id=recording_tenant_id,
+        source=source,
     )
 
     if wechselschild_with is not None:
-        partner = next((h for h in holders if h.id == wechselschild_with.plate_id), None)
-        if partner is None:
-            # Not the car the refusal named: say nothing about who holds the
-            # plate (a guessed id must never become a plate lookup).
-            raise ConflictError(
-                "A Wechselschild joins this vehicle to the other vehicle the plate is current on.",
-                details={"reason": "plate_wechselschild_not_possible"},
-            )
-        if len(holders) != 1:
-            # A Wechselschild is one plate on two cars: the plate is already
-            # on two.
-            raise ConflictError(
-                "A Wechselschild joins this vehicle to the one other vehicle the plate is current on.",
-                details={"reason": "plate_wechselschild_not_possible", "holders": _holder_details(db, holders)},
-            )
-        check_version(partner.version, wechselschild_with.version, entity_name="Plate assignment")
+        partner = _wechselschild_partner(db, holders=holders, wechselschild_with=wechselschild_with)
         before = _audit_after(partner)
         partner.plate_group_id = partner.plate_group_id or uuid7()
         partner.is_interchangeable = True
@@ -331,6 +388,7 @@ def record_plate(
                 action=ACTION_PLATE_ENDED, actor_id=actor_id, before=before, after=_audit_after(holder),
                 reason=f"moved to vehicle {vehicle_id}",
             )
+            _publish_fact(db, holder, PLATE_ENDED_EVENT, tenant_id=recording_tenant_id)
 
     db.add(row)
     db.flush()
@@ -338,6 +396,8 @@ def record_plate(
         db, entity_type=PLATE_ENTITY_TYPE, entity_id=row.id, tenant_id=recording_tenant_id,
         action=ACTION_PLATE_RECORDED, actor_id=actor_id, after=_audit_after(row),
     )
+    note_group_knows(db, group_id=group_id, vehicle_id=vehicle_id)  # KAN-1339: its own register names the car
+    _publish_fact(db, row, PLATE_RECORDED_EVENT, tenant_id=recording_tenant_id)
     return row
 
 
@@ -353,6 +413,17 @@ def get_vehicle_plate_or_404(
     return row
 
 
+def assignments_named(db: Session, *, group_id: uuid.UUID, plate_ids: Sequence[uuid.UUID]) -> list[VehiclePlate]:
+    """The assignments a user answered about (KAN-942), by their own ids in the caller's group's
+    register, each once; 404 for one of another group, as for one that does not exist."""
+
+    rows = [db.get(VehiclePlate, plate_id) for plate_id in dict.fromkeys(plate_ids)]
+    found = [row for row in rows if row is not None and row.group_id == group_id]
+    if len(found) != len(rows):
+        raise NotFoundError("The plate assignment was not found.")
+    return found
+
+
 def end_plate(
     db: Session,
     *,
@@ -361,13 +432,14 @@ def end_plate(
     expected_version: int,
     actor_id: uuid.UUID | None,
     tenant_id: uuid.UUID,
+    reason: str | None = None,
 ) -> VehiclePlate:
     """Ends an assignment on `valid_to` (FR-V-16 «beenden»); the row stays.
     A Wechselschild partner keeps its own assignment. Under the plate's lock,
     re-read: a move of the same plate committing meanwhile is seen here, and
     the version check below refuses the stale «beenden»."""
 
-    _lock_plate(db, group_id=row.group_id, plate=row.plate, canton=row.canton)
+    lock_plate(db, group_id=row.group_id, plate=row.plate, canton=row.canton)
     db.refresh(row)
     check_version(row.version, expected_version, entity_name="Plate assignment")
     if valid_to < row.valid_from:
@@ -381,8 +453,9 @@ def end_plate(
     row.version += 1
     record_audit_event(
         db, entity_type=PLATE_ENTITY_TYPE, entity_id=row.id, tenant_id=tenant_id,
-        action=ACTION_PLATE_ENDED, actor_id=actor_id, before=before, after=_audit_after(row),
+        action=ACTION_PLATE_ENDED, actor_id=actor_id, before=before, after=_audit_after(row), reason=reason,
     )
+    _publish_fact(db, row, PLATE_ENDED_EVENT, tenant_id=tenant_id)
     db.flush()
     return row
 

@@ -11,6 +11,13 @@ option C; `app/vehicle/services/configuration_retention.py`).
   offer's) or its trade-in (the valuation's configuration, KAN-10). Payload
   `configurationId`, `slot` (`vehicle` | `trade_in`) and the deal's number.
   Detaching publishes nothing: a configuration once taken is kept.
+- `publish_trade_in_vehicle_linked` (KAN-1339) — the past-tense fact, in the
+  same transaction: `sales.offer.trade_in_vehicle_linked` /
+  `sales.contract.trade_in_vehicle_linked`, published whenever an offer or a
+  contract starts naming a vehicle-mdm record as its trade-in car (typed, taken
+  from the valuation, or written with a copy or a contract from an offer).
+  Payload the envelope and `vehicleId`. Vehicle keeps from it that the
+  Betrieb's group has dealt with the car.
 - `referenced_configuration_ids` — the read-only safety net vehicle's daily job
   asks: which of these ids any offer or contract names now, in either slot,
   whatever its status or Betrieb (a reference is never deleted under its
@@ -87,6 +94,32 @@ def publish_held_configurations(db: Session, *, deal: SalesOffer | SalesContract
         )
 
 
+def publish_trade_in_vehicle_linked(db: Session, *, deal: SalesOffer | SalesContract) -> None:
+    """KAN-1339: the deal names its trade-in car's vehicle-mdm record; a deal
+    naming none publishes nothing. In the caller's transaction (rule 4); the
+    caller has flushed the deal, knows the record is new to it and commits."""
+
+    if deal.trade_in_vehicle_id is None:
+        return
+    if isinstance(deal, SalesContract):
+        event_type, aggregate_type = "sales.contract.trade_in_vehicle_linked", "sales_contract"
+        envelope = dict(contract_envelope(deal))
+    else:
+        event_type, aggregate_type = "sales.offer.trade_in_vehicle_linked", "sales_offer"
+        envelope = dict(offer_envelope(deal))
+    publish(
+        db,
+        OutboxEvent(
+            event_type=event_type,
+            tenant_id=deal.tenant_id,
+            producer=_EVENT_PRODUCER,
+            aggregate_type=aggregate_type,
+            aggregate_id=deal.id,
+            payload={**envelope, "vehicleId": str(deal.trade_in_vehicle_id)},
+        ),
+    )
+
+
 def referenced_configuration_ids(db: Session, configuration_ids: Iterable[uuid.UUID]) -> set[uuid.UUID]:
     """A SELECT per slot column; the caller batches the ids."""
 
@@ -97,3 +130,35 @@ def referenced_configuration_ids(db: Session, configuration_ids: Iterable[uuid.U
     for column in _HELD_COLUMNS:
         held.update(value for value in db.scalars(select(column).where(column.in_(ids))) if value is not None)
     return held
+
+
+def vehicles_named_by_offers(
+    db: Session, *, after: uuid.UUID | None, limit: int
+) -> list[tuple[uuid.UUID, uuid.UUID, uuid.UUID]]:
+    """KAN-1339: (offer, Betrieb, vehicle-mdm record) of every Betrieb's offers whose trade-in car
+    names one, by offer id, a page of `limit` after `after`: for the daily fill of the cars a dealer
+    group knows (`app/group_vehicle_fill.py`). Ids only, a SELECT only."""
+
+    return _trade_in_vehicles(db, SalesOffer, after=after, limit=limit)
+
+
+def vehicles_named_by_contracts(
+    db: Session, *, after: uuid.UUID | None, limit: int
+) -> list[tuple[uuid.UUID, uuid.UUID, uuid.UUID]]:
+    """`vehicles_named_by_offers`, for contracts."""
+
+    return _trade_in_vehicles(db, SalesContract, after=after, limit=limit)
+
+
+def _trade_in_vehicles(
+    db: Session, model: type[SalesOffer] | type[SalesContract], *, after: uuid.UUID | None, limit: int
+) -> list[tuple[uuid.UUID, uuid.UUID, uuid.UUID]]:
+    stmt = (
+        select(model.id, model.tenant_id, model.trade_in_vehicle_id)
+        .where(model.trade_in_vehicle_id.is_not(None))
+        .order_by(model.id)
+        .limit(limit)
+    )
+    if after is not None:
+        stmt = stmt.where(model.id > after)
+    return [(row_id, tenant_id, vehicle_id) for row_id, tenant_id, vehicle_id in db.execute(stmt) if vehicle_id]

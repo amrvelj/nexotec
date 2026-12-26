@@ -48,6 +48,7 @@
     "optionsTotal": "Optionen total",
     "listPrice": "Listenpreis",
     "accessoriesTotal": "Zubehör total",
+    "discountScope": "Rabatt auf Fahrzeug und Zubehör",
     "discountType": "Rabattart",
     "noDiscount": "Kein Rabatt",
     "discountPercent": "Prozent",
@@ -55,8 +56,10 @@
     "discountValue": "Rabattwert",
     "grossPrice": "Verkaufspreis",
     "internalOnly": "NUR INTERN — NICHT AUF DEM DOKUMENT",
-    "costBasis": "Einstandspreis",
-    "margin": "Marge"
+    "costBasis": "Kostenbasis",
+    "margin": "Marge",
+    "marginNegative": "Die Marge ist negativ: Der Verkaufspreis liegt unter der Kostenbasis.",
+    "marginNegativeByDiscount": "Dieser Rabatt macht die Marge negativ: Der Verkaufspreis liegt unter der Kostenbasis."
   },
   "tradeIn": {
     "value": "Eintauschangebot",
@@ -93,7 +96,7 @@
   "continueDisabled": {
     "doNotContact": "Dieser Kontakt ist als „nicht kontaktieren“ markiert: Es kann keine Offerte generiert werden.",
     "saving": "Ihre letzten Änderungen werden noch gespeichert. „Offerte generieren“ ist verfügbar, sobald sie gespeichert sind.",
-    "heldFigure": "Ein Betrag ist keine gültige Zahl oder negativ: korrigieren oder leeren."
+    "heldFigure": "Ein Betrag ist keine gültige Zahl, negativ oder zu hoch: korrigieren oder leeren."
   },
   "generate": {
     "title": "Offerte generieren",

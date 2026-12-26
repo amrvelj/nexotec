@@ -58,7 +58,7 @@ const NOT_A_HELD_BACK_REQUEST: Record<string, string> = {
   'modules/aftersales/components/order-detail/OverviewTab.tsx: !editable':
     'the role may not write the order, or the order is frozen — said by the tooltip on the button (serviceOrder.actions.frozen)',
   'modules/sales/components/SalesDocumentsSection.tsx: documentRefused':
-    "the offer refuses a new document — its live contract or (KAN-1034) its cancellation; the section says which beneath it (salesDocuments.liveContract / .offerCancelled)",
+    "the offer refuses a new document — its live contract or (KAN-1034) its cancellation — or the contract does: cancelled (KAN-1047), a legal text that cannot print (KAN-1329), or a figure held in its field or still being saved (KAN-1328); the section says which beneath it (salesDocuments.liveContract / .offerCancelled / .contractCancelled, contractDetail.terms.confirmBlocked, offerWorkspace.continueDisabled.heldFigure, contractDetail.actions.confirmDisabledReasonSaving)",
   'modules/sales/components/deal-workspace/InventoryChangedBanner.tsx: busy || running !== null':
     "the banner's other action or the deal's own save is in flight, or a price edit waits out the 500 ms before its auto-save (KAN-327) — a save about to be sent, which a refresh would race; not a form held back",
   'modules/stock/components/stock-detail/WebsiteListingCard.tsx: conditions.length > 0': "publish to the website: the server's blocking conditions, listed in the card above the button",

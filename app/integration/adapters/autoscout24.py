@@ -41,8 +41,11 @@ from KAN-925 on — the picture columns `Hauptbild` and `Zusatzbilder`
   Anhang 5.2's codes is KAN-925 PR-2. AS24i reports unreadable records only
   by a later e-mail (§3.4/§4.4), never in the FTP answer, so nothing here
   can see a rejection.
-- `Aufbau` is the dealer's body-style text (`StockItem.body_style`), not
-  checked against AutoScout24's own list.
+- `Aufbau` (KAN-1310) is text (§4.8.1), whose accepted words AutoScout24 keeps
+  on its own site, not in the interface: the canonical `body_style` code is
+  sent as the German word of `_AUFBAU_BY_BODY_STYLE`; a text of a car without
+  a configuration goes as typed. Both are to be confirmed with AutoScout24 at
+  onboarding, where it maps the sender's values (§3.2).
 
 **Free text in a `;`-separated file** (§4.3 rule 3; `_sanitise`): the
 separator may not appear inside a value and the format has no quoting, so
@@ -85,6 +88,21 @@ _FAHRZEUGART_BY_CONDITION = {
     "used": "Occasion",
     "demo": "Vorführmodell",
     "tagesz": "Tageszulassung",
+}
+
+# KAN-1310: the canonical `body_style` codes (the platform's reference list) in AutoScout24's German
+# words. A hatchback goes as «Limousine», what auto-i-dat calls one too (its codes name no hatchback; a Golf is
+# a «Limousine»).
+# A body added to that list needs its word here: an unmapped code would go out as it is.
+_AUFBAU_BY_BODY_STYLE = {
+    "sedan": "Limousine",
+    "hatchback": "Limousine",
+    "suv": "SUV",
+    "estate": "Kombi",
+    "convertible": "Cabriolet",
+    "coupe": "Coupé",
+    "van": "Van",
+    "pickup": "Pick-up",
 }
 
 # Chosen once and kept (§4.3 rules 1 and 6): a change is an explicit,
@@ -208,7 +226,7 @@ def _field_row(listing: MarketplaceListing, *, kundennummer: str) -> dict[str, s
         "Marke": _sanitise(listing.make),
         "Typ": _sanitise(listing.model),
         "ModellBez": _sanitise(listing.model_detail),
-        "Aufbau": _sanitise(listing.body_style),
+        "Aufbau": _sanitise(_AUFBAU_BY_BODY_STYLE.get(listing.body_style, listing.body_style)),
         "Aussenfarbe": _sanitise(listing.exterior_colour),
         "Fahrzeugart": fahrzeugart,
         "InvSetzJahr": inv_setz_jahr,

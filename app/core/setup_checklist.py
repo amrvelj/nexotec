@@ -12,8 +12,9 @@ the registered contributions through `checklist_contributions()` and derives
 them like its own items — never stored, never ticked.
 
 Registered today: Parts' «at least one article group» for a Betrieb holding
-Aftersales (KAN-963, ADR-266). The publishing profile does not exist yet, and
-its item joins the checklist when it ships (Anto, 2026-11-14, KAN-214 Q5 A).
+Aftersales (KAN-963, ADR-266), and Planning's «a person and a workplace in the
+planner» for the same Betrieb (KAN-1336). The publishing profile does not
+exist yet, and its item joins the checklist when it ships (Anto, 2026-11-14, KAN-214 Q5 A).
 Until then a Betrieb holding `sales` activates without it; once it is
 registered, an active Betrieb whose profile is missing is refused only the
 action the item blocks (marketplace publishing), like any regression after

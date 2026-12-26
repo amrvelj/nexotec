@@ -8,7 +8,7 @@ import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, status } from '../../../test/fakeBackend'
 import type { StockItemRead } from '../../../api/types'
 import { StockDetailPage } from './StockDetailPage'
-import { pickSupplier, supplierSearchRoute } from '../../../test/purchaseSupplier'
+import { pickSupplier, supplierSearchRoute, fillTakeOver } from '../../../test/purchaseSupplier'
 
 // KAN-266 — the stock detail page's POSTs (the purchase, a Wagenbuch cost)
 // carry one Idempotency-Key per submission, and a successful write retires
@@ -106,6 +106,7 @@ describe('StockDetailPage — one Idempotency-Key per submission (KAN-266)', () 
     const field = (key: string) =>
       within(purchase).getAllByLabelText(i18n.t(`stockDetail.purchase.fields.${key}`), { exact: false })[0]
     await pickSupplier()
+    fillTakeOver()
     await user.type(field('purchasePrice'), '18500')
     fireEvent.change(field('purchaseDate'), { target: { value: '2026-09-01' } })
     await user.click(within(purchase).getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') }))
@@ -129,6 +130,7 @@ describe('StockDetailPage — one Idempotency-Key per submission (KAN-266)', () 
     const field = (key: string) =>
       within(purchase).getAllByLabelText<HTMLInputElement>(i18n.t(`stockDetail.purchase.fields.${key}`), { exact: false })[0]
     await pickSupplier()
+    fillTakeOver()
     await user.type(field('purchasePrice'), '18500')
     fireEvent.change(field('purchaseDate'), { target: { value: '2026-09-01' } })
     const submit = within(purchase).getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') })

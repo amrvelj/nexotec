@@ -1,5 +1,8 @@
 """ADR-041 — freeze the vehicle specification once, at generation time,
 never re-read from live catalogue/stock data afterward (WP-8 PR-3).
+What the car cost is no part of it (KAN-1327): `pricing.py` reads the cost
+basis from Stock. A snapshot frozen before KAN-1327 still carries the cost's
+parts; nothing reads them (`schemas/version.py` withholds them).
 
 KAN-67 (ADR-083): the same freeze serves a pending contract — `deal` is an
 offer or a contract, and a contract's factory-option lines hang off
@@ -16,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.core.base import utcnow
 from app.inventory.public import get_stock_item_pricing
 from app.sales.models.line_item import LineItemKind, SalesLineItem
+from app.sales.services.car_facts import snapshot_car_facts
 from app.sales.services.priced_deal import PricedDeal, line_item_owner, line_item_owner_clause
 from app.sales.services.pricing import resolve_discount
 from app.vehicle.public import HostConfiguration, get_configuration_for_host
@@ -143,23 +147,6 @@ def freeze_vehicle_snapshot(db: Session, *, deal: PricedDeal, force: bool = Fals
             # supplying basePrice.
             "listPrice": str(pricing["listPrice"]) if pricing["listPrice"] is not None else None,
             "effectivePrice": str(pricing["effectivePrice"]) if pricing["effectivePrice"] is not None else None,
-            "purchasePrice": str(pricing["purchasePrice"]) if pricing["purchasePrice"] is not None else None,
-            # KAN-25: frozen alongside purchasePrice, same ADR-041 posture
-            # — a later purchase-booking correction never changes an
-            # already-generated offer. notionalInputTaxAmount stays a
-            # positive credit here too; build_up() is where it gets
-            # subtracted. KAN-920 (ADR-254): the sum of the car's Wagenbuch
-            # `landed_cost` lines, which replaced the item's `landedCost`
-            # figure — a snapshot frozen before keeps that key, and build_up()
-            # reads it as it always did.
-            "landedCostTotal": str(pricing["landedCostTotal"]) if pricing["landedCostTotal"] is not None else None,
-            "notionalInputTaxApplicable": pricing["notionalInputTaxApplicable"],
-            "notionalInputTaxRate": (
-                str(pricing["notionalInputTaxRate"]) if pricing["notionalInputTaxRate"] is not None else None
-            ),
-            "notionalInputTaxAmount": (
-                str(pricing["notionalInputTaxAmount"]) if pricing["notionalInputTaxAmount"] is not None else None
-            ),
         }
         for position, option in enumerate(pricing["options"]):
             row = SalesLineItem(
@@ -197,11 +184,6 @@ def freeze_vehicle_snapshot(db: Session, *, deal: PricedDeal, force: bool = Fals
             "configurationVersion": configuration.version,
             "basePrice": None,
             "basePriceYear": configuration.base_price_year,
-            "purchasePrice": None,
-            "landedCostTotal": None,
-            "notionalInputTaxApplicable": None,
-            "notionalInputTaxRate": None,
-            "notionalInputTaxAmount": None,
             "spec": configuration.spec,
         }
         for position, line in enumerate(configuration.price_lines):
@@ -230,14 +212,10 @@ def freeze_vehicle_snapshot(db: Session, *, deal: PricedDeal, force: bool = Fals
             "vehicleLabel": deal.vehicle_label,
             "condition": deal.manual_vehicle_condition,
             "basePrice": None,
-            "purchasePrice": None,
-            "landedCostTotal": None,
-            "notionalInputTaxApplicable": None,
-            "notionalInputTaxRate": None,
-            "notionalInputTaxAmount": None,
         }
 
-    deal.vehicle_snapshot = snapshot
+    # KAN-1329 (ADR-436): which car it is, for the printed offer and Kaufvertrag.
+    deal.vehicle_snapshot = {**snapshot, **snapshot_car_facts(db, deal=deal)}
     deal.vehicle_snapshot_frozen_at = utcnow()
     # KAN-553: whatever Stock changed concerned the car frozen before; a
     # fresh freeze (another car, or «Aktualisieren») starts clean.

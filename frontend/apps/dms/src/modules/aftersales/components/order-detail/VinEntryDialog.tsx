@@ -6,8 +6,10 @@ import { ApiError, api } from '../../../../api/client'
 import type { ServiceOrderRead, VinEntry } from '../../../../api/types'
 import { useFieldHint } from '../../../../hooks/useFieldHint'
 import { normalisedVinOrChassisNumber } from '../../../../utils/vin'
+import { PlateQuestion } from './PlateQuestion'
 import { RefusalAlert } from './RefusalAlert'
 import { VinOtherOrdersChecklist } from './VinOtherOrders'
+import { usePlateAnswer } from './usePlateAnswer'
 import { useVinOtherOrders } from './useVinOtherOrders'
 
 /**
@@ -16,7 +18,8 @@ import { useVinOtherOrders } from './useVinOtherOrders'
  * desk leaves ticked point to it (`POST /service-orders/{id}/vin`, If-Match; `alsoOrderIds` always
  * sent, with the list shown as `shownOrderIds`: the server refuses any other list, so no order is told
  * apart unseen — ADR-242 T22). The server judges the number; the dialog only says an empty field or a
- * shape no VIN or chassis number has.
+ * shape no VIN or chassis number has. KAN-942: a plate that is on another car is asked about here
+ * (`PlateQuestion`); the VIN edited, the question is asked afresh.
  */
 export function VinEntryDialog({
   opened,
@@ -38,14 +41,17 @@ export function VinEntryDialog({
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const others = useVinOtherOrders(order, opened)
+  const plate = usePlateAnswer()
+  const resetPlate = plate.reset
 
   useEffect(() => {
     if (opened) {
       setVin('')
       setFieldError(null)
       setError(null)
+      resetPlate()
     }
-  }, [opened])
+  }, [opened, resetPlate])
 
   const submit = async () => {
     if (vin.trim() === '') {
@@ -58,15 +64,23 @@ export function VinEntryDialog({
       return
     }
     if (others.ticked === null || others.shown === null) return // the list is not there yet: nothing is sent unseen
+    const answered = plate.request(value)
+    if (answered === null) return // the question about the plate is not answered yet
     setSubmitting(true)
     setError(null)
     try {
-      const body: VinEntry = { vin: value, alsoOrderIds: [...others.ticked], shownOrderIds: others.shown }
+      const body: VinEntry = {
+        vin: answered.vin,
+        alsoOrderIds: [...others.ticked],
+        shownOrderIds: others.shown,
+        ...answered.fields,
+      }
       const updated = await api.post<ServiceOrderRead>(`/service-orders/${order.id}/vin`, body, {
         'If-Match': String(order.version),
       })
       onSaved(updated)
     } catch (err) {
+      if (plate.take(err)) return
       setError(err)
       // The car's orders changed meanwhile: the list is read again, ticked afresh, before another try.
       if (err instanceof ApiError && err.details?.reason === 'service_order_vin_orders_changed') {
@@ -96,6 +110,7 @@ export function VinEntryDialog({
           onChange={(e) => {
             setVin(e.currentTarget.value)
             setFieldError(null)
+            plate.reset()
           }}
           maxLength={40}
           required
@@ -111,6 +126,7 @@ export function VinEntryDialog({
           onToggle={others.toggle}
           onRetry={others.reread}
         />
+        <PlateQuestion plate={order.vehiclePlate ?? ''} question={plate} />
         {error !== null && (
           <RefusalAlert
             error={error}

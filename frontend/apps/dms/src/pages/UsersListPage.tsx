@@ -57,6 +57,7 @@ import {
 } from '../userOptions'
 import { formatDateOnly, formatDateTime, todayLocalIsoDate } from '../utils/format'
 import { useDataGridLabels } from '../hooks/useDataGridLabels'
+import { defaultVisibilityOf } from '../shared/gridDefaults'
 import { sortableFieldsOf } from '../shared/gridSchema'
 import { useSearchParamsPatch } from '../shared/useSearchParamsPatch'
 import { parseFiltersParam } from '../shared/filtersParam'
@@ -438,22 +439,22 @@ export function UsersListPage() {
   }, [t, locale, locationName, colleagueName, dealershipId])
 
   // A header sorts when the served registry sorts its field, and every column names one (U-10);
-  // its default visibility is the registry's.
+  // its default visibility is the registry's, from the bundled copy until the served one answers (KAN-946).
   const servedColumns: GridColumnDef<UserAdminRead>[] = useMemo(() => {
-    const served = new Map((gridSchema?.fields ?? []).map((f) => [f.field, f]))
+    const defaults = defaultVisibilityOf(gridSchema, '/v1/dealerships/{dealership_id}/users')
     return columns.map((c) => {
-      const field = c.meta?.sortField ? served.get(c.meta.sortField) : undefined
-      if (!c.meta?.sortField) return c
+      const field = c.meta?.sortField
+      if (!field) return c
       return {
         ...c,
         meta: {
           ...c.meta,
-          sortField: field?.sortable ? c.meta.sortField : undefined,
-          defaultVisible: c.meta.locked || (field?.defaultVisible ?? false),
+          sortField: sortableFields.has(field) ? field : undefined,
+          defaultVisible: c.meta?.locked || (defaults.get(field) ?? false),
         },
       }
     })
-  }, [columns, gridSchema])
+  }, [columns, gridSchema, sortableFields])
   const columnRegistry: ColumnRegistryEntry[] = useMemo(
     () =>
       servedColumns.map((c) => ({

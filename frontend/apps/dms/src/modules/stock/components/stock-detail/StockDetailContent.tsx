@@ -18,7 +18,7 @@ import { CarBadges } from './CarBadges'
 import { CarOpenPoints } from './CarOpenPoints'
 import { CarPriceInPlace } from './CarPriceInPlace'
 import { CarHistory } from './CarHistory'
-import { CarPurchaseInPlace } from './CarPurchaseInPlace'
+import { CarPurchaseInPlace, type PurchaseBooking } from './CarPurchaseInPlace'
 import { useStockConfigurationEditor } from './useStockConfigurationEditor'
 import { isTradeInStockItem } from './tradeIn'
 import { ChangeConditionDialog } from './ChangeConditionDialog'
@@ -231,15 +231,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
     }
   }
 
-  const recordPurchase = async (data: {
-    supplierContactId: string
-    supplierIsVatRegistered: boolean
-    purchasePrice: string
-    purchaseDate: string
-    purchaseInvoiceRef?: string
-    vin?: string
-    additionalCosts?: string
-  }) => {
+  const recordPurchase = async (data: PurchaseBooking) => {
     const item = itemQuery.data
     if (!item) return
     const path = `/inventory/stock-items/${id}/purchase`
@@ -361,7 +353,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   ]
 
   // KAN-1265 PR 9a-2 (ruling f): the order card's line on cost basis and margin, for a reader shown them.
-  const marginFiguresShown = useMarginFiguresShown(itemQuery.data ?? { purchaseDate: null, purchasePrice: null, costBasis: null })
+  const marginFiguresShown = useMarginFiguresShown(itemQuery.data ?? { purchaseDate: null, purchasePrice: null, costBasis: null, supplierIsVatRegistered: null })
 
   if (itemQuery.isLoading) return <Loader />
   if (itemQuery.isError || !itemQuery.data) {
@@ -418,6 +410,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
       {purchasing && (
         <div hidden={presenting}>
           <CarPurchaseInPlace
+            stockItemId={item.id}
             onClose={() => setPurchaseOpen(false)}
             closeOverlay={embedded ? overlay.pop : undefined}
             opener={purchaseOpener}

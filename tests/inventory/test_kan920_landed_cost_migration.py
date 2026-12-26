@@ -33,7 +33,7 @@ from app.inventory.models.stock_item import StockItemCondition
 from app.inventory.models.stock_item_ledger import LedgerCategory, StockItemLedger
 from app.inventory.schemas.purchase import PurchaseStornoRequest, RecordPurchaseRequest
 from app.inventory.schemas.stock_item import StockItemCreate
-from app.inventory.services.ledger import landed_cost_total
+from app.inventory.services.ledger import landed_cost_totals
 from app.inventory.services.purchase import record_purchase, storno_purchase
 from app.inventory.services.stock_item import create_stock_item
 from app.platform.organisation.models.dealership import DealerGroup, Dealership, FranchiseType
@@ -45,6 +45,10 @@ from tests.vin_support import unique_vin
 
 _PATH = Path(__file__).resolve().parents[2] / "alembic" / "versions" / "inventory" / "5080210c58cf_kan920_landed_cost_becomes_wagenbuch_lines.py"
 _PREFIX = "purchase:kan920-landed-cost:"
+
+
+def _landed(db_session, item) -> Decimal:
+    return landed_cost_totals(db_session, tenant_id=item.tenant_id, stock_item_ids=[item.id])[item.id]
 
 
 def _load():
@@ -103,7 +107,7 @@ def _item(db_session, tenant_id, *, price: str | None):
             db_session, item=item,
             data=RecordPurchaseRequest(
                 supplier_contact_id=supplier_contact(db_session, tenant_id=tenant_id),
-                supplier_is_vat_registered=False, purchase_price=Decimal(price), purchase_date=dt.date(2026, 3, 15),
+                odometer_km=42_000, key_count=2, supplier_is_vat_registered=False, purchase_price=Decimal(price), purchase_date=dt.date(2026, 3, 15),
             ),
             actor_id=uuid.uuid4(),
         )
@@ -163,15 +167,15 @@ def test_the_figure_becomes_a_wagenbuch_line_that_keeps_the_margin_and_the_downg
     # The margin's basis is what it was: purchase price + lines = the old figure.
     for item, old_figure in ((with_extras, "30800.00"), (same_as_price, "20000.00"), (below_price, "9500.00")):
         db_session.refresh(item)
-        assert item.purchase_price + landed_cost_total(db_session, item=item) == Decimal(old_figure)
+        assert item.purchase_price + _landed(db_session, item) == Decimal(old_figure)
     db_session.refresh(no_figure)
-    assert landed_cost_total(db_session, item=no_figure) == 0
+    assert _landed(db_session, no_figure) == 0
 
     # «Einkauf stornieren» reverses the migrated line, as it cleared the figure.
     db_session.refresh(with_extras)
     storno_purchase(db_session, item=with_extras, data=PurchaseStornoRequest(reason="Test"), actor_id=uuid.uuid4())
     db_session.commit()
-    assert landed_cost_total(db_session, item=with_extras) == 0
+    assert _landed(db_session, with_extras) == 0
     db_session.close()
 
     _run(engine, _MIGRATION.downgrade)

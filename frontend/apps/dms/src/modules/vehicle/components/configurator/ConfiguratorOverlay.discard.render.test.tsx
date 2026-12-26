@@ -271,3 +271,65 @@ describe('ConfiguratorOverlay — «Eingaben verwerfen?» (KAN-1286)', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 })
+
+// KAN-1296 (Anto, 24.12.2026) — «Zurück zur Auswahl» throws the draft away as the way out does, so
+// it asks the same question. It leads back to the first step; the configurator stays open.
+describe('ConfiguratorOverlay — «Zurück zur Auswahl» asks before it discards (KAN-1296)', () => {
+  const back = () => screen.getByRole('button', { name: i18n.t('configurator.configure.back') })
+  const manual = () => screen.findByRole('button', { name: i18n.t('configurator.find.manual') })
+  const idField = () =>
+    screen.findByRole('textbox', { name: (n) => n.startsWith(i18n.t('configurator.find.idLabel')) })
+  const askedQuestion = () => screen.findByRole('dialog', { name: i18n.t('common.discardQuestion.title') })
+  const keep = () => screen.getByRole('button', { name: i18n.t('common.discardQuestion.keep') })
+  const discard = () => screen.getByRole('button', { name: i18n.t('common.discardQuestion.discard') })
+  const configuring = () => screen.findByText(i18n.t('configurator.spec.groups.vehicleType'))
+
+  it('a value typed while configuring: «Weiter bearbeiten» keeps it, «Verwerfen» leads to an empty first step', async () => {
+    const { user, onClose } = await open()
+    await user.click(await manual())
+    await configuring()
+    await user.type(vinField(), SAVED_VIN)
+
+    await user.click(back())
+    expect(await askedQuestion()).toBeInTheDocument()
+    await user.click(keep())
+    await waitFor(() => expect(question()).toBeNull())
+    expect(vinField()).toHaveValue(SAVED_VIN)
+
+    await user.click(back())
+    await askedQuestion()
+    await user.click(discard())
+    expect(await idField()).toHaveValue('')
+    await waitFor(() => expect(question()).toBeNull())
+    expect(onClose).not.toHaveBeenCalled()
+
+    // The draft is gone: the next car starts empty, and nothing is left to ask about.
+    await user.click(await manual())
+    await configuring()
+    expect(vinField()).toHaveValue('')
+    await user.click(back())
+    expect(question()).toBeNull()
+    expect(await idField()).toBeInTheDocument()
+  })
+
+  it('an identification typed in the first step asks too: going back empties it', async () => {
+    const { user, onClose } = await open()
+    await user.type(await idField(), 'WVWZZZ1KZAW000001')
+    await user.click(await manual())
+    await configuring()
+    await user.click(back())
+    expect(await askedQuestion()).toBeInTheDocument()
+    await user.click(discard())
+    expect(await idField()).toHaveValue('')
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('nothing typed: goes back at once', async () => {
+    const { user } = await open()
+    await user.click(await manual())
+    await configuring()
+    await user.click(back())
+    expect(question()).toBeNull()
+    expect(await idField()).toBeInTheDocument()
+  })
+})

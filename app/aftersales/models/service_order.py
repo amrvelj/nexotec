@@ -256,6 +256,9 @@ class ServiceOrder(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, Timestamp
     )
     vehicle_label: Mapped[str] = mapped_column(String(LABEL_LENGTH), nullable=False)
     vehicle_label_refreshed_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
+    # KAN-942: the car is named by its plate, so its VIN (or a pre-1981 chassis number) is a copy of its
+    # own beside the label, written and refreshed with it; null before the VIN.
+    vehicle_vin: Mapped[str | None] = mapped_column(String(17), nullable=True, info=IDENTIFIER_TEXT)
 
     # The responsible advisor (KAN-866): a user who acts in the Betrieb — the creator by
     # default, a colleague after a change or a hand-over, nobody once a leaver's open orders

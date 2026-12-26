@@ -32,7 +32,7 @@ class RecordPurchaseRequest(CamelModel):
     purchase_price: DecimalStr = Field(
         description=(
             "The Einstandspreis in CHF, as typed: without VAT when `supplierIsVatRegistered` (the supplier charges VAT; "
-            "ADR-380 (3), KAN-1261), else the price paid. It is the margin's cost basis as it stands. KAN-920: above "
+            "ADR-380 (3), KAN-1261), else the price paid. The margin's cost basis counts it with its VAT (KAN-1327). KAN-920: above "
             "zero (422 `price_not_positive`, `field: purchasePrice`)."
         )
     )
@@ -45,8 +45,7 @@ class RecordPurchaseRequest(CamelModel):
             "acquire the car. Optional; booked as one Wagenbuch `landed_cost` line with the purchase (automatic, "
             "key `purchase:…`, reversed by «Einkauf stornieren»). Zero books nothing; below zero is 422 "
             "`amount_negative`. Replaces `landedCost`, the stock item's single landed-cost figure, which is "
-            "retired: the margin's cost basis is the Einstandspreis plus every Wagenbuch `landed_cost` line, net of "
-            "the fiktiver Vorsteuerabzug."
+            "retired: every Wagenbuch `landed_cost` line counts towards the margin's cost basis, as booked."
         ),
     )
     vin: NormalisedVinOrChassisNumber | None = Field(
@@ -70,22 +69,21 @@ class RecordPurchaseRequest(CamelModel):
         ),
     )
 
-    # KAN-1265 PR 12 «Technische Angaben» (Anto, 25.12.2026, rulings bb–dd). Optional here until the
-    # purchase's part on screen ships (PR 12b), which makes the km and the keys required (ruling bb).
-    odometer_km: int | None = Field(
-        default=None,
+    # KAN-1265 PR 12 «Technische Angaben» (Anto, 25.12.2026, rulings bb–dd): the km and the keys are needed
+    # to book, on every car (ruling bb; required since PR 12b, which sends them — ADR-432, addendum (6)).
+    odometer_km: int = Field(
         ge=0,
-        le=2_000_000,
+        # The SPA's one mileage bound (`shared/mileage.ts::MAX_MILEAGE_KM`, the workshop's `stays.MAX_MILEAGE`).
+        le=9_999_999,
         description=(
-            "KAN-1265 PR 12: «Kilometerstand bei der Übernahme» — the car's km, set on it with the booking (its "
-            "inline edit later). Below the trade-in's valuation's km, else the one recorded before (the car's km, "
-            "else its configuration's), it is booked and marked, never refused, on every car: the read's "
-            "`odometerBelowEarlier` and the audit `odometer_below_at_purchase` (rulings cc, hh). Left out: the car "
-            "keeps its km."
+            "KAN-1265 PR 12: «Kilometerstand bei der Übernahme», required — the car's km, set on it with the "
+            "booking (its inline edit later). Below the trade-in's valuation's km, else the one recorded before "
+            "(the car's km, else its configuration's), it is booked and marked, never refused, on every car: the "
+            "read's `odometerBelowEarlier` and the audit `odometer_below_at_purchase` (rulings cc, hh)."
         ),
     )
-    key_count: int | None = Field(
-        default=None, ge=0, le=20, description="KAN-1265 PR 12: «Anzahl Schlüssel» handed over (0 to 20)."
+    key_count: int = Field(
+        ge=0, le=20, description="KAN-1265 PR 12: «Anzahl Schlüssel» handed over (0 to 20), required."
     )
     tyres: TakeOverTyres | None = Field(default=None, description="KAN-1265 PR 12: «Reifen dabei».")
     take_over_condition: str | None = Field(

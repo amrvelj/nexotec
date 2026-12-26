@@ -244,7 +244,7 @@ def _stock_item_purchased(db_session, engine, monkeypatch):
     record_purchase(
         db_session, item=item,
         data=RecordPurchaseRequest(
-            supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="AMAG Import AG", business=True), supplier_is_vat_registered=True,
+            supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="AMAG Import AG", business=True), odometer_km=42_000, key_count=2, supplier_is_vat_registered=True,
             purchase_price=Decimal("44000.00"), purchase_date=dt.date(2026, 10, 1),
         ),
         actor_id=uuid.uuid4(),
@@ -270,7 +270,7 @@ def _stock_item_storno(db_session, engine, monkeypatch):
     record_purchase(
         db_session, item=item,
         data=RecordPurchaseRequest(
-            supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="AMAG Import AG", business=True), supplier_is_vat_registered=True,
+            supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="AMAG Import AG", business=True), odometer_km=42_000, key_count=2, supplier_is_vat_registered=True,
             purchase_price=Decimal("44000.00"), purchase_date=dt.date(2026, 10, 1),
         ),
         actor_id=uuid.uuid4(),
@@ -290,6 +290,44 @@ def _stock_item_storno(db_session, engine, monkeypatch):
         )
 
     return message, removed_replicas
+
+
+def _stock_item_cost_changed(db_session, engine, monkeypatch):
+    """KAN-1067 — a Nebenkosten on a bought car: the signed contract's margin
+    moves once (one `margin_refreshed` audit row)."""
+
+    from app.core.audit_model import AuditEvent
+    from app.inventory.models.stock_item_ledger import LedgerCategory
+    from app.inventory.services.ledger import record_cost
+
+    contract = _confirmed_manual_contract(db_session, engine, _dealership(db_session))
+    item = _stock_creates_the_pipeline_item(db_session, contract)
+    contract.stock_item_id = item.id
+    promote_to_vehicle_mdm(db_session, item=item, vin="WVGZZZE2ZNP000029")
+    record_purchase(
+        db_session, item=item,
+        data=RecordPurchaseRequest(
+            supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="Hans Muster"),
+            odometer_km=42_000,
+            key_count=2,
+            supplier_is_vat_registered=False, purchase_price=Decimal("44000.00"), purchase_date=dt.date(2026, 10, 1),
+        ),
+        actor_id=uuid.uuid4(),
+    )
+    record_cost(
+        db_session, item=item, category=LedgerCategory.LANDED_COST, amount=Decimal("350.00"),
+        occurred_at=dt.datetime.now(dt.UTC), source_ref="kan1067-redelivery", actor_id=uuid.uuid4(),
+    )
+    message = _message(db_session, "inventory.stock_item.cost_changed", item.id)
+
+    def refreshes(db: Session) -> int:
+        return db.scalar(
+            select(func.count())
+            .select_from(AuditEvent)
+            .where(AuditEvent.entity_id == contract.id, AuditEvent.action == "margin_refreshed")
+        )
+
+    return message, refreshes
 
 
 def _stock_item_commercial_changed(db_session, engine, monkeypatch):
@@ -539,6 +577,49 @@ def _workshop_orders_on_vehicle_merged(db_session, engine, monkeypatch):
         return db.scalar(select(func.count()).select_from(ServiceOrder).where(ServiceOrder.vehicle_id == survivor.id))
 
     return message, on_survivor
+
+
+def _workshop_cars_on_plate_fact(ended: bool):
+    """KAN-942 — a plate recorded on, or ended for, a workshop order's car, from the real producer: the
+    order takes the car's name by its plate, once."""
+
+    def produce(db_session, engine, monkeypatch):
+        import datetime as dt_
+
+        from app.aftersales.models.service_order import ServiceOrder
+        from app.vehicle.services.plate import PLATE_ENDED_EVENT, PLATE_RECORDED_EVENT, end_plate, swiss_today
+        from app.vehicle.services.vehicle_mdm import create_vehicle_mdm
+        from tests.aftersales.service_order_support import insert_order
+        from tests.cross_context.test_configurator_hosts import _dealership as _hosts_dealership
+        from tests.plate_support import seed_plate
+
+        dealership = _hosts_dealership(db_session)
+        vin = "WVWZZZ1KZAW942001"
+        car = create_vehicle_mdm(db_session, vin=vin, catalogue_variant_id=None)
+        db_session.commit()
+        insert_order(db_session, tenant_id=dealership.id, contact_id=uuid.uuid4(), vehicle_id=car.id)
+        plate = seed_plate(
+            db_session, vehicle_id=car.id, group_id=dealership.dealer_group_id, plate="ZH 942001"
+        )
+        name = f"ZH 942001 · {vin}"
+        if ended:
+            end_plate(
+                db_session, row=plate, expected_version=plate.version, actor_id=None, tenant_id=dealership.id,
+                valid_to=swiss_today() - dt_.timedelta(days=1),
+            )
+            db_session.commit()
+            name = vin
+        message = _message(db_session, PLATE_ENDED_EVENT if ended else PLATE_RECORDED_EVENT, plate.id)
+
+        def named(db: Session) -> int:
+            return db.scalar(
+                select(func.count()).select_from(ServiceOrder)
+                .where(ServiceOrder.vehicle_id == car.id, ServiceOrder.vehicle_label == name)
+            )
+
+        return message, named
+
+    return produce
 
 
 def _odometer_from_service_visit(db_session, engine, monkeypatch):
@@ -805,6 +886,33 @@ def _stock_item_listing_changed(db_session, engine, monkeypatch):
     return message, _feed_due_changes
 
 
+def _configuration_updated(db_session, engine, monkeypatch):
+    """KAN-1310: a stock car's configuration got another colour — the car takes it, and says so once."""
+
+    from app.vehicle.schemas.configuration import ConfigurationUpdate
+    from app.vehicle.services.configuration import get_configuration_or_404, update_configuration
+    from tests.configuration_test_support import listing_configuration_id
+
+    dealership = _dealership(db_session)
+    configuration_id = listing_configuration_id(db_session, dealership.id)
+    item = create_stock_item(
+        db_session, tenant_id=dealership.id, actor_id=None,
+        data=StockItemCreate(vehicle_label="Car", condition=StockItemCondition.USED, configuration_id=configuration_id),
+    )
+    update_configuration(
+        db_session, actor_id=uuid.uuid4(), data=ConfigurationUpdate(exterior_colour="Tornadorot"),
+        configuration=get_configuration_or_404(db_session, tenant_id=dealership.id, configuration_id=configuration_id),
+    )
+    message = _message(db_session, "configuration.updated", configuration_id)
+    return message, lambda db: db.scalar(
+        select(func.count())
+        .select_from(OutboxMessage)
+        .where(
+            OutboxMessage.event_type == "inventory.stock_item.commercial_changed", OutboxMessage.aggregate_id == item.id
+        )
+    )
+
+
 def _stock_item_commercial_changed_for_feed(db_session, engine, monkeypatch):
     """KAN-957: a published car's price changed — its feed is due again."""
 
@@ -1007,6 +1115,24 @@ def _connection_expiry_approaching(db_session, engine, monkeypatch):
         )
 
     return _message(db_session, expiry_service.EXPIRY_APPROACHING_EVENT, connection.id), raised
+
+
+def _stock_ageing_threshold_crossed(db_session, engine, monkeypatch):
+    """KAN-926 — Stock's fact from the real producer (the nightly check, a car that has stood
+    30 days): platform tells the manager once."""
+
+    from app.platform.identity.models.notification import Notification
+    from tests.integration.test_integration_expiry_administration_notification import _user
+    from tests.platform.test_kan926_stock_ageing_notification import _betrieb, _fact
+
+    dealership = _betrieb(db_session)
+    manager = _user(db_session, dealership.id, manager=True)
+    message = _fact(db_session, dealership.id)
+
+    def told(db: Session) -> int:
+        return db.scalar(select(func.count()).select_from(Notification).where(Notification.user_id == manager.id))
+
+    return message, told
 
 
 def _workshop_job_stopped(db_session, engine, monkeypatch):
@@ -1266,7 +1392,7 @@ def _valuation_takes(db_session, dealership):
     return config.id, _valuation(db_session, dealership.id, config.id).id
 
 
-def _service_order_takes(db_session, dealership):
+def _service_order_takes(db_session, dealership, *, plate_answer=None):
     """KAN-862 — a workshop order for a car before its VIN, through the real `create_order`."""
 
     from app.aftersales.services.service_order import create_order
@@ -1288,7 +1414,7 @@ def _service_order_takes(db_session, dealership):
     order = create_order(
         db_session, tenant_id=dealership.id, group_id=dealership.dealer_group_id, actor_id=actor_id,
         location_id=location.id, contact_id=contact.id, invoice_recipient_contact_id=None, driver_contact_id=None,
-        vehicle_id=None, vehicle_configuration_id=configuration_id,
+        vehicle_id=None, vehicle_configuration_id=configuration_id, plate_answer=plate_answer,
     )
     return configuration_id, order.id
 
@@ -1312,10 +1438,41 @@ def _vin_entered(db_session, *, arrive: bool):
         )
         db_session.refresh(order)
     order = vin_arrival.enter_vin(
-        db_session, tenant_id=order.tenant_id, order_id=order.id, expected_version=order.version,
+        db_session, tenant_id=order.tenant_id, group_id=dealership.dealer_group_id, order_id=order.id,
+        expected_version=order.version,
         vin="WVWZZZ1KZAW862301", actor_id=uuid.uuid4(),
     )
     return configuration_id, order, stay
+
+
+def _order_plate_answered(db_session, engine, monkeypatch):
+    """KAN-942 — «Neuer Auftrag» took in a new car on another car's plate: that car loses it, once."""
+
+    from app.aftersales.services.service_order import PLATE_ANSWERED_EVENT
+    from app.core.audit_model import AuditEvent
+    from app.vehicle.services.plate import PlateVersionRef
+    from app.vehicle.services.workshop_plate import PlateAnswer
+    from tests.aftersales.service_order_support import make_vehicle
+    from tests.cross_context.test_configurator_hosts import _dealership as _hosts_dealership
+    from tests.plate_support import seed_plate
+
+    dealership = _hosts_dealership(db_session)
+    held = seed_plate(
+        db_session, vehicle_id=make_vehicle(db_session), group_id=dealership.dealer_group_id, plate="ZH 862270"
+    )
+    plate_id = held.id
+    _, order_id = _service_order_takes(
+        db_session, dealership, plate_answer=PlateAnswer(move_from=[PlateVersionRef(plate_id, held.version)])
+    )
+
+    def ended(db: Session) -> int:
+        return db.scalar(
+            select(func.count())
+            .select_from(AuditEvent)
+            .where(AuditEvent.entity_id == plate_id, AuditEvent.action == "plate_ended")
+        )
+
+    return _message(db_session, PLATE_ANSWERED_EVENT, order_id), ended
 
 
 def _odometer_on_vin_entered(db_session, engine, monkeypatch):
@@ -1364,7 +1521,8 @@ def _order_bookings_on_vehicle_identified(db_session, engine, monkeypatch):
     order = db_session.get(ServiceOrder, order_id)
     booked(configuration_id, order)
     order = vin_arrival.enter_vin(
-        db_session, tenant_id=order.tenant_id, order_id=order.id, expected_version=order.version,
+        db_session, tenant_id=order.tenant_id, group_id=dealership.dealer_group_id, order_id=order.id,
+        expected_version=order.version,
         vin="WVWZZZ1KZAW862302", actor_id=uuid.uuid4(),
     )
 
@@ -1418,7 +1576,7 @@ def _stock_holding_item(db_session) -> StockItem:
     item = record_purchase(
         db_session, item=item,
         data=RecordPurchaseRequest(
-            supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="Hans Muster"), supplier_is_vat_registered=False,
+            supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="Hans Muster"), odometer_km=42_000, key_count=2, supplier_is_vat_registered=False,
             purchase_price=Decimal("20000.00"), purchase_date=dt.date(2026, 11, 1),
         ),
         actor_id=uuid.uuid4(),
@@ -1795,6 +1953,39 @@ def _unit_sample_names_on_dealership_updated(db_session, engine, monkeypatch):
     return _message(db_session, dealership_facts.DEALERSHIP_UPDATED_EVENT, dealership.id), renames
 
 
+def _group_vehicle(event_type: str) -> Fixture:
+    """KAN-1339 — a fact naming a car a dealer group has dealt with, from its real producer: the car
+    is in the group's list once."""
+
+    def fixture(db_session, engine, monkeypatch):
+        from sqlalchemy import delete
+
+        from app.vehicle.models.group_vehicle import GroupVehicle
+        from tests.group_vehicle_facts import PRODUCERS
+
+        garage = _make_dealership(db_session)
+        fact = PRODUCERS[event_type](db_session, garage)
+        db_session.execute(delete(GroupVehicle))  # what Vehicle's own writes of the setup noted
+        db_session.commit()
+        message = db_session.scalars(
+            select(OutboxMessage).where(
+                OutboxMessage.event_type == event_type,
+                OutboxMessage.payload["vehicleId"].as_string() == str(fact.vehicle_id),
+            )
+        ).one()
+
+        def known(db: Session) -> int:
+            return db.scalar(
+                select(func.count())
+                .select_from(GroupVehicle)
+                .where(GroupVehicle.vehicle_id == fact.vehicle_id, GroupVehicle.group_id == garage.dealer_group_id)
+            )
+
+        return message, known
+
+    return fixture
+
+
 _FIXTURES: dict[str, Fixture] = {
     "integration.business_profile_push_on_dealership_updated": _business_profile_push_on_dealership_updated,
     "integration.business_profile_push_on_location_updated": _business_profile_push_on("platform.location.updated"),
@@ -1813,6 +2004,7 @@ _FIXTURES: dict[str, Fixture] = {
     ),
     "platform.connected_account_provider_revocation": _connected_account_revoked,
     "platform.administration_notification_on_connection_expiry": _connection_expiry_approaching,
+    "platform.administration_notification_on_stock_ageing": _stock_ageing_threshold_crossed,
     "platform.assignment_notification_on_workshop_job_stopped": _workshop_job_stopped,
     "platform.assignment_notification_on_workshop_position_done": _workshop_position_done,
     "platform.assignment_notification_on_workshop_clock_corrected": _workshop_clock_corrected,
@@ -1842,6 +2034,7 @@ _FIXTURES: dict[str, Fixture] = {
     "sales.stock_item_added": _stock_item_added,
     "sales.stock_item_purchased": _stock_item_purchased,
     "sales.stock_item_storno": _stock_item_storno,
+    "sales.stock_item_cost_changed": _stock_item_cost_changed,
     "sales.stock_item_commercial_changed": _stock_item_commercial_changed,
     "contact.stock_item_bookings_on_purchased": _booking_on_purchased,
     "contact.stock_item_bookings_on_storno": _booking_on_storno,
@@ -1853,6 +2046,8 @@ _FIXTURES: dict[str, Fixture] = {
     "parts.contact_merged": _parts_suppliers_on_contact_merged,
     "valuation.contact_merged": _valuations_on_contact_merged,
     "aftersales.vehicle_merged": _workshop_orders_on_vehicle_merged,
+    "aftersales.car_names_on_plate_recorded": _workshop_cars_on_plate_fact(ended=False),
+    "aftersales.car_names_on_plate_ended": _workshop_cars_on_plate_fact(ended=True),
     "aftersales.order_bookings_on_booked": _order_booking_fact("planning.booking.booked", "booked", 1),
     "aftersales.order_bookings_on_moved": _order_booking_fact("planning.booking.moved", "booked", 2),
     "aftersales.order_bookings_on_released": _order_booking_fact("planning.booking.released", "released", 3),
@@ -1874,6 +2069,7 @@ _FIXTURES: dict[str, Fixture] = {
     "contact.vehicle_party_labels_on_summary_changed": _vehicle_summary_changed,
     "contact.vehicle_parties_on_vehicle_merged": _vehicle_merged,
     "inventory.stock_items_on_vehicle_merged": _stock_items_on_vehicle_merged,
+    "inventory.configuration_on_updated": _configuration_updated,
     "vehicle.configuration_taken_by_offer": _configuration_taken("sales.offer.configuration_attached", _offer_takes),
     "vehicle.configuration_taken_by_contract": _configuration_taken(
         "sales.contract.configuration_attached", _contract_takes
@@ -1885,6 +2081,7 @@ _FIXTURES: dict[str, Fixture] = {
         "inventory.stock_item.configuration_attached", _stock_item_attach_takes
     ),
     "vehicle.configuration_taken_by_valuation": _configuration_taken("valuation.created", _valuation_takes),
+    "vehicle.plate_on_order_answered": _order_plate_answered,
     "vehicle.odometer_on_vin_entered": _odometer_on_vin_entered,
     "planning.order_bookings_on_vehicle_identified": _order_bookings_on_vehicle_identified,
     "planning.bookings_on_vehicle_merged": _planner_bookings_on_vehicle_merged,
@@ -1893,6 +2090,15 @@ _FIXTURES: dict[str, Fixture] = {
     ),
     "vehicle.stock_holding_on_vin_assigned": _stock_holding_on_vin_assigned,
     "vehicle.stock_holding_on_sold": _stock_holding_on_sold,
+    "vehicle.group_vehicle_on_vin_assigned": _group_vehicle("inventory.pipeline_vehicle.vin_assigned"),
+    "vehicle.group_vehicle_on_service_order_created": _group_vehicle("aftersales.service_order.created"),
+    "vehicle.group_vehicle_on_service_order_vehicle_identified": _group_vehicle(
+        "aftersales.service_order.vehicle_identified"
+    ),
+    "vehicle.group_vehicle_on_valuation_created": _group_vehicle("valuation.created"),
+    "vehicle.group_vehicle_on_offer_trade_in": _group_vehicle("sales.offer.trade_in_vehicle_linked"),
+    "vehicle.group_vehicle_on_contract_trade_in": _group_vehicle("sales.contract.trade_in_vehicle_linked"),
+    "vehicle.group_vehicle_on_vehicle_party_linked": _group_vehicle("contact.vehicle_party.linked"),
     "vehicle.record_on_stock_purchase": _record_on_stock_purchase,
     "planning.starting_sets_on_module_granted": _starting_sets_on_module_granted,
     "parts.starting_units_on_module_granted": _starting_units_on_module_granted,

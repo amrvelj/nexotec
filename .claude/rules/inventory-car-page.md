@@ -26,8 +26,7 @@ against d19b6a8 + PR 9a-2. The Stock list and the row menu stay in inventory-scr
   price — a fallback: under the looser setting a reader shown it is shown the cost basis too — then the valuation reference) or a reserved car asks a tick, an
   amount at or below zero or the price as it stands is said and nothing is sent. While it is open its save is the page
   body's one filled button: the box's steps go outline (the kit's `noFilledStep`, as the board draws it).
-- **Cost basis and margin on the car page (KAN-1265 PR 4; ADR-254, ADR-291; Anto, 22.12.2026: without VAT, as the
-  board):** the server's, never the screen's — the stock read's `costBasis`, `margin`, `marginPercent`
+- **Cost basis and margin on the car page (KAN-1265 PR 4; both incl. VAT, KAN-1327; Anto, 24.12.2026):** the server's, never the screen's — the stock read's `costBasis`, `margin`, `marginPercent`
   (`services/margin.py`, `MARGIN_FIGURE`) and, for a typed price, `GET /v1/inventory/stock-items/{id}/margin?price=`
   (`StockItemMarginRead`; 422 for a price not above zero). The hero's price box shows «Kostenbasis» and «Marge»
   (the amount alone, «CHF 4'625.34», red below zero; the percent is the price card's), «offen» while one is not known, and «intern, nie auf einem Kundendokument»; the price card
@@ -36,7 +35,7 @@ against d19b6a8 + PR 9a-2. The Stock list and the row menu stay in inventory-scr
   the footnote and those lines (and a car not bought's «Die Marge zeigt sich …») are drawn only for a session reading
   Bestand or Verkauf «mit Preisen» (`readableModules`, `auth/useReadsWithPrices.ts`; `MARGIN_FIGURE`'s rule, the looser setting deciding; the
   manager and staff read every module with prices), and not for a bought car whose cost basis arrives withheld — never
-  «offen» for a figure that exists (`carMargin.ts::useMarginFiguresShown`); the server's withholding stays the authority.
+  «offen» for a figure that exists (it is truly unknown only for a VAT-charging supplier's car with no VAT rate set) (`carMargin.ts::useMarginFiguresShown`); the server's withholding stays the authority.
   Present mode shows none of it.
 - **«Nicht inserieren» (KAN-1265 PR 6; Anto, 22.12.2026: one choice per car covering every listing, AutoScout24 and
   the website; publishing on either clears it, audited):** Stock's fact `stock_item.not_for_listing_at`/`_by`/`_by_label`
@@ -74,33 +73,6 @@ against d19b6a8 + PR 9a-2. The Stock list and the row menu stay in inventory-scr
   draws the read's `priceLines` — the lines an offer itemises (`configuration_host.price_lines`) — the colours and the
   rims first, then the options, a credit «− CHF …», then «Listenpreis CHF … inkl. MWST»; a list in a card of the host's,
   not a second configuration card (`configurationHosts.test.ts`).
-- **«Einkauf erfassen» on the page (KAN-1265 PR 10, ADR-429; Anto, 24.12.2026, rulings v, w, x):** no dialog — the
-  open point, the row menu (here or from the Stock list) and the Details tab's purchase card open `CarPurchaseInPlace`
-  under the hero, in place of the open points, the price card (hidden, its draft kept) and the tabs; only where the menu
-  offers «Einkauf erfassen». The board's three parts as the kit's `ProcessParts`: «Konfiguration» (PR 11, below), «Technische
-  Angaben» shown as «kommt bald» (the kit's `later` state: muted, focusable, `aria-disabled`, no action; PR 12),
-  «Einkauf» with today's fields, requests and refusals, its price
-  label the board's (`inventory-purchase.md`). The kit's process bar (a process page, `process-pages-use-the-process-bar`):
-  «Abbrechen» (asks «Eingaben verwerfen?» once something was typed, ADR-401; «Später weitermachen» with the draft, PR 13),
-  «Noch offen: VIN, Lieferant, Einkaufspreis.» in the board's words and order (red «Es fehlt noch: …» on an early press,
-  focusing the first field; «Alles da. Sie können den Einkauf buchen.»), «Einkauf buchen». A booking closes it; «Konfiguration
-  bearbeiten» beside a VIN refusal follows the row menu's rule, and the purchase stays under the configurator; so does a
-  header action run on the Details tab (kept mounted, hidden; the tab left open stays). Its title takes the focus on
-  opening; closing gives it back to the opener if still there, else «Preis ändern» or the selected tab. Hidden, not unmounted, under the present overlay; inside an
-  overlay layer its ✕ and Escape ask first too. Not yet: «INS WAGENBUCH», the done line, the odd price inline.
-- **«Konfiguration prüfen» (KAN-1265 PR 11; Anto, 25.12.2026, rulings y, z, aa):** the purchase's first part
-  (`PurchaseConfigurationPart`), on every car with a configuration: an intro by origin (ordered, naming «Bestellt bei»;
-  trade-in; used), the configuration read-only — «Aussenfarbe» (unless a price line carries it), the vehicle module's
-  `ConfigurationPaidExtras`, the stock list price (not on a used car, a used trade-in included; it does not follow a
-  configuration change) — and
-  «Konfiguration ändern», today's configurator over the page (the row menu's rule: disabled with its reason on a car a
-  contract reserves, hidden for a role that may not), never inline pills or checkboxes (y). The VIN is typed here. Under it,
-  what changed since the purchase opened (`purchaseConfigurationChanges.ts`: the colour, options added or dropped, the
-  configuration's VIN saved anew — a VIN only typed differently is no change but refused at booking),
-  «Geändert gegenüber der Bestellung|der Bewertung|der Aufnahme: …»; no stored as-ordered snapshot (z). «Konfiguration
-  stimmt» is needed to book («Konfiguration bestätigen» in «Noch offen», after the VIN); it holds for the configuration's
-  version and the VIN it was pressed on, so any save or another VIN takes it back (aa). It is a draft, never sent: the
-  booking is audited, each configuration save by Vehicle. A car without a configuration says so, offers «Konfiguration
-  zuordnen» where the row menu does, and books without it.
+- **The purchase on the page** (PR 10–12b): `inventory-car-purchase.md`.
 - **Ruled, not built (ADR-380 (6), (8), (12)):** the rest of the one car page for every car (regrouped tabs,
   the price asked against a market value, which the stock read does not carry; KAN-1265's later PRs).

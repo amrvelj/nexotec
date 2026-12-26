@@ -76,7 +76,8 @@ def configuration_label(config: VehicleConfiguration) -> str:
 def get_configuration_labels(
     db: Session, tenant_by_configuration: dict[uuid.UUID, uuid.UUID]
 ) -> dict[uuid.UUID, ConfigurationLabel]:
-    """KAN-534 — the current label of each configuration named, read only in
+    """KAN-534 — the current label of each configuration named (KAN-1310:
+    with its exterior colour and its canonical body code), read only in
     the Betrieb its host says it belongs to (`configuration id -> tenant id`):
     a configuration of another Betrieb is absent, as is an id naming nothing.
     The caller passes the tenant its own host row carries — the same trust
@@ -90,7 +91,11 @@ def get_configuration_labels(
     ).all()
     return {
         row.id: ConfigurationLabel(
-            tenant_id=row.tenant_id, label=configuration_label(row), licence_plate=row.licence_plate
+            tenant_id=row.tenant_id,
+            label=configuration_label(row),
+            licence_plate=row.licence_plate,
+            exterior_colour=row.exterior_colour,
+            body_style=row.body_style,
         )
         for row in rows
         if tenant_by_configuration.get(row.id) == row.tenant_id
@@ -231,6 +236,7 @@ def _host_view(config: VehicleConfiguration) -> HostConfiguration:
         base_price=config.base_price,
         base_price_year=config.base_price_year,
         price_lines=price_lines(config),
+        exterior_colour=config.exterior_colour,
         spec={
             **{k: _audit_value(v) for k, v in spec_block_as_dict(config).items()},
             "vehicleKind": config.vehicle_kind,

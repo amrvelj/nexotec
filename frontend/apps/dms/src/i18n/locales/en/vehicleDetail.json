@@ -65,6 +65,7 @@
     "current": "current",
     "none": "No plates recorded",
     "wechselschild": "Wechselschild",
+    "fromWorkshop": "Workshop, before the VIN",
     "number": "Number",
     "recordTitle": "Record plate",
     "recordSubmit": "Record",

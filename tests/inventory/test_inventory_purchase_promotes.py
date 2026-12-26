@@ -20,6 +20,8 @@ from tests.token_support import dealer_group_of
 VIN = "WVWZZZ1KZAW004461"
 
 _PURCHASE = {
+    "odometerKm": 42_000,
+    "keyCount": 2,
     "supplierIsVatRegistered": False,
     "purchasePrice": "8000.00",
     "purchaseDate": "2026-10-30",
@@ -59,7 +61,7 @@ def _create(client, db_session, token: str, **body: str) -> dict:
     return response.json()
 
 
-def _purchase(client, token: str, item: dict, **extra: str):
+def _purchase(client, token: str, item: dict, **extra: object):
     headers = _auth(token, **{"If-Match": str(item["version"])})
     return client.post(
         f"/v1/inventory/stock-items/{item['id']}/purchase",

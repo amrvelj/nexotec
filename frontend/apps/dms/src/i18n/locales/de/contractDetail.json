@@ -39,6 +39,15 @@
     "requestInvoiceDisabledLegacy": "Aus dem Altsystem übernommener Verkauf — dort bereits fakturiert.",
     "reopen": "Wieder öffnen"
   },
+  "missing": {
+    "title": "Noch offen vor der Bestätigung",
+    "buyer": "Käufer",
+    "doNotContact": "Käufer ist als «nicht kontaktieren» markiert",
+    "address": "Wohnadresse des Käufers",
+    "vehicle": "Fahrzeug",
+    "price": "Preis",
+    "terms": "Vertragstexte"
+  },
   "requestInvoice": {
     "title": "Rechnung anfordern",
     "hint": "Mit welchem Kontrollschild übergeben Sie das Fahrzeug? Es wird beim Fahrzeug erfasst und ist in der Suche auffindbar.",
@@ -63,7 +72,17 @@
     "margin": "Marge"
   },
   "financing": "Finanzierung",
-  "cancelReasonPrompt": "Grund für die Stornierung:",
+  "cancelDialog": {
+    "title": "Vertrag {{contractNumber}} stornieren?",
+    "whatPending": "Der Vertrag wird storniert. Danach kann er wieder geöffnet werden.",
+    "whatSigned": "Der unterzeichnete Vertrag wird storniert. Er kann danach nicht wieder geöffnet werden.",
+    "whatReservation": "Die Reservation des Fahrzeugs wird aufgehoben.",
+    "whatValuationFreed": "Die Bewertung des Eintauschfahrzeugs wird wieder frei.",
+    "whatValuationUsed": "Die Bewertung des Eintauschfahrzeugs bleibt verwendet.",
+    "reason": "Grund",
+    "reasonRequired": "Bitte einen Grund angeben.",
+    "submit": "Vertrag stornieren"
+  },
   "edit": {
     "title": "Vertrag vervollständigen",
     "hint": "Solange der Vertrag nicht bestätigt ist, lassen sich Kontakt, Fahrzeug, Preisaufbau und Eintauschfahrzeug hier ergänzen oder anpassen. Mit der Bestätigung wird er eingefroren.",
@@ -89,6 +108,25 @@
     "saveFailed": "Der Übergabetermin konnte nicht gespeichert werden.",
     "saved": "Gespeichert.",
     "loadFailed": "Der Übergabetermin konnte nicht geladen werden."
+  },
+  "terms": {
+    "title": "Vertragstexte",
+    "hint": "Diese Texte stehen auf dem Kaufvertrag über den Unterschriften. Wählen Sie Garantie und Zahlung; Eigentumsvorbehalt und AGB werden immer gedruckt.",
+    "signedHint": "Mit diesem Wortlaut wurde der Vertrag unterzeichnet.",
+    "sample": "Vorlage — bitte prüfen",
+    "sampleHint": "Vorlagen von Nexotec, keine Rechtsberatung. Den eigenen Wortlaut Ihres Betriebs erfassen Sie unter Verwaltung › Standardtexte.",
+    "none": "Kein Text vorhanden; der Vertrag druckt hier nichts.",
+    "missing": "Kein Text vorhanden. Dieser Text steht immer auf dem Vertrag: Ohne ihn kann der Vertrag weder gedruckt noch bestätigt werden. Schalten Sie ihn unter Verwaltung › Standardtexte ein.",
+    "noValue": "Dieser Text enthält einen Platzhalter, der für diesen Vertrag keinen Wert hat, und kann nicht gedruckt werden.",
+    "unavailable": "Der gewählte Text steht nicht mehr in der Liste des Betriebs. Wählen Sie einen anderen.",
+    "loadFailed": "Die Vertragstexte konnten nicht geladen werden.",
+    "confirmBlocked": "Ein Vertragstext kann nicht gedruckt werden. Prüfen Sie die Vertragstexte.",
+    "slot": {
+      "warranty": "Garantie",
+      "payment": "Zahlung",
+      "title_retention": "Eigentumsvorbehalt",
+      "general_terms": "Allgemeine Geschäftsbedingungen (AGB)"
+    }
   },
   "confirmDialog": {
     "title": "Vertrag bestätigen?",

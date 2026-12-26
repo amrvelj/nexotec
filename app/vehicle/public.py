@@ -10,6 +10,8 @@ consumers of Stock's facts of which records a Betrieb holds in stock;
 Stock's purchase fact (KAN-949) for a car bought before that fact carried its
 configuration and mileage (scripts/backfill_vehicle_record_from_stock_purchase.py),
 commit-free; it answers `StockPurchaseLearned`, plain data.
+The `note_vehicles_*` writes and the `group_vehicle_fill` pair (KAN-1339) are the fill of the cars a
+dealer group knows (app/group_vehicle_fill.py, its only caller), commit-free.
 """
 
 import dataclasses
@@ -36,6 +38,15 @@ from app.vehicle.services.configuration_vin_arrival import (
     find_record_for_configuration_vin as _find_record_for_configuration_vin,
 )
 from app.vehicle.services.data_export import VehicleExporter
+from app.vehicle.services.document_car_facts import CarEquipment, DocumentCarFacts
+from app.vehicle.services.document_car_facts import document_car_facts as _document_car_facts
+from app.vehicle.services.group_vehicle import (
+    group_vehicle_fill_recorded,
+    note_vehicles_known_to_betriebe,
+    note_vehicles_known_to_groups,
+    note_vehicles_vehicle_holds,
+    record_group_vehicle_fill,
+)
 from app.vehicle.services.host_configuration import BUILD as CONFIGURATION_MODE_BUILD
 from app.vehicle.services.host_configuration import RECORD as CONFIGURATION_MODE_RECORD
 from app.vehicle.services.host_configuration import (
@@ -51,7 +62,10 @@ from app.vehicle.services.merge import MERGED_EVENT as VEHICLE_MERGED_EVENT
 from app.vehicle.services.merge import follow_vehicle_merge_on_configuration
 from app.vehicle.services.merge import resolve_merged_id as _resolve_merged_id
 from app.vehicle.services.merge_chain import find_merged_vehicle_ids, merged_vehicle_chain
-from app.vehicle.services.plate import PlateRecordingCheck, PlateVersionRef
+from app.vehicle.services.order_plate import KnownCar, OrderPlate
+from app.vehicle.services.order_plate import check_order_plate as _check_order_plate
+from app.vehicle.services.order_plate import known_cars_by_plate as _known_cars_by_plate
+from app.vehicle.services.plate import PLATE_ENDED_EVENT, PLATE_RECORDED_EVENT, PlateRecordingCheck, PlateVersionRef
 from app.vehicle.services.plate_lookup_cache import purge_expired_plate_lookups
 from app.vehicle.services.reconciliation_targets import (
     configuration_exists,
@@ -90,6 +104,7 @@ from app.vehicle.services.vin_resolution import (
     resolve_vehicle_mdm_by_chassis_number as _resolve_vehicle_mdm_by_chassis_number,
 )
 from app.vehicle.services.vin_resolution import resolve_vehicle_mdm_by_vin as _resolve_vehicle_mdm_by_vin
+from app.vehicle.services.workshop_plate import PlateAnswer
 
 logger = logging.getLogger(__name__)
 
@@ -255,7 +270,14 @@ def create_or_get_vehicle_mdm(
 
 
 def assign_vin_to_record_configuration(
-    db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.UUID, vin: str, actor_id: uuid.UUID | None
+    db: Session,
+    *,
+    tenant_id: uuid.UUID,
+    group_id: uuid.UUID,
+    configuration_id: uuid.UUID,
+    vin: str,
+    actor_id: uuid.UUID | None,
+    plate_answer: PlateAnswer | None = None,
 ) -> ConfigurationVinAssigned:
     """KAN-862 (ADR-242 (4)): a car before its VIN gets its VIN — the `record` configuration a
     workshop order names takes the VIN (normalised; an ISO 3779 VIN, or a pre-1981 car's chassis
@@ -266,10 +288,22 @@ def assign_vin_to_record_configuration(
     same number. 404 another Betrieb's configuration; 422 `vin_invalid`,
     `chassis_number_requires_pre_1981_registration`, `chassis_number_requires_make`,
     `configuration_mode_not_allowed` (another mode), `configuration_vin_differs` (it carries
-    another VIN); 409 `vin_names_merged_vehicle`."""
+    another VIN); 409 `vin_names_merged_vehicle`.
+
+    KAN-942 (ADR-441): the plate the desk typed on the configuration enters the register of
+    `group_id` (from the token) on that record, source «Werkstatt, vor der VIN»; one that is no
+    Swiss plate is left out. On another car of the group: 409 `plate_current_on_other_vehicle`
+    (`details.holders`) before anything is written, until `plate_answer` moves it from exactly
+    those cars or forms the Wechselschild."""
 
     return _assign_vin_to_record_configuration(
-        db, tenant_id=tenant_id, configuration_id=configuration_id, vin=vin, actor_id=actor_id
+        db,
+        tenant_id=tenant_id,
+        group_id=group_id,
+        configuration_id=configuration_id,
+        vin=vin,
+        actor_id=actor_id,
+        plate_answer=plate_answer,
     )
 
 
@@ -489,6 +523,16 @@ def stock_list_facts(
     return _stock_list_facts(db, tenant_id=tenant_id, configuration_ids=configuration_ids, vehicle_ids=vehicle_ids)
 
 
+def document_car_facts(
+    db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.UUID | None, vehicle_id: uuid.UUID | None
+) -> DocumentCarFacts:
+    """KAN-1329: VIN, Stammnummer, first registration, mileage, colour and chosen options of one car,
+    for a sales document: from its vehicle record and its configuration (the caller's Betrieb's
+    only). Plain values (rule 3); a read."""
+
+    return _document_car_facts(db, tenant_id=tenant_id, configuration_id=configuration_id, vehicle_id=vehicle_id)
+
+
 def current_plate_for_billing_package(db: Session, *, group_id: uuid.UUID, vehicle_id: uuid.UUID) -> str | None:
     """KAN-964 (ADR-278 (4), ADR-327): the current plate of the one car a workshop order of the
     caller's Betrieb names, read when «Rechnungsbereit» makes the order's package — also after
@@ -528,6 +572,44 @@ def check_plate_handover(
         canton=canton,
         valid_from=valid_from,
         move_from=move_from,
+    )
+
+
+def known_cars_by_plate(
+    db: Session, *, tenant_id: uuid.UUID, group_id: uuid.UUID, typed: str, configuration_id: uuid.UUID | None = None
+) -> list[KnownCar]:
+    """KAN-942 (ADR-441) — the one or two cars of the caller's group (from the token) that carry
+    exactly the typed plate today, for «Neuer Auftrag» to ask which car it is; none for a text that is
+    no Swiss plate, and none for a car before its VIN (`configuration_id`, the caller's Betrieb's, else
+    404) whose Wechselschild was answered before. Plain values; reads only."""
+
+    return _known_cars_by_plate(
+        db, tenant_id=tenant_id, group_id=group_id, typed=typed, configuration_id=configuration_id
+    )
+
+
+def check_order_plate(
+    db: Session,
+    *,
+    tenant_id: uuid.UUID,
+    group_id: uuid.UUID,
+    answer: PlateAnswer,
+    vehicle_id: uuid.UUID | None = None,
+    configuration_id: uuid.UUID | None = None,
+) -> OrderPlate:
+    """KAN-942 (ADR-441) — the register's refusals for a workshop order's car before the order is
+    saved: 409 `plate_current_on_other_vehicle` while a car before its VIN (`configuration_id`) carries
+    a plate another car of the group has and `answer` does not settle it; for a car with its record
+    (`vehicle_id`) the answer names the plate it takes over. What comes back is what the order states in
+    `aftersales.service_order.plate_answered`, whose consumer here writes the register. Reads only."""
+
+    return _check_order_plate(
+        db,
+        tenant_id=tenant_id,
+        group_id=group_id,
+        answer=answer,
+        vehicle_id=vehicle_id,
+        configuration_id=configuration_id,
     )
 
 
@@ -583,8 +665,9 @@ def get_provider_valuation_input(
 def get_configuration_labels(
     db: Session, tenant_by_configuration: dict[uuid.UUID, uuid.UUID]
 ) -> dict[uuid.UUID, ConfigurationLabel]:
-    """KAN-534 — each configuration's current label, for Stock's nightly
-    refresh of `stock_item.configuration_label` (rule 2), read only in the
+    """KAN-534 — each configuration's current label (KAN-1310: with its
+    exterior colour and body code), for Stock's copies of them on
+    `stock_item` (rule 2), read only in the
     Betrieb each host row names (configuration id -> tenant id). A read;
     deferred import as above."""
 
@@ -717,10 +800,13 @@ def run_daily_plate_lookup_purge(db: Session) -> None:
 __all__ = [
     "CONFIGURATION_MODE_BUILD",
     "CONFIGURATION_MODE_RECORD",
+    "PLATE_ENDED_EVENT",
+    "PLATE_RECORDED_EVENT",
     "SPEC_BLOCK_ALL_FIELDS",
     "STOCK_HOLDING_CONSUMERS",
     "VEHICLE_MERGED_EVENT",
     "VIN_CORRECTED_EVENT",
+    "CarEquipment",
     "CarListFacts",
     "ConfigurationLabel",
     "ConfigurationListingFacts",
@@ -728,8 +814,12 @@ __all__ = [
     "ConfigurationPriceLine",
     "ConfigurationVinAssigned",
     "CorrectedVehicleVin",
+    "DocumentCarFacts",
     "HostConfiguration",
+    "KnownCar",
     "NoCatalogueVariantError",
+    "OrderPlate",
+    "PlateAnswer",
     "PlateRecordingCheck",
     "PlateVersionRef",
     "ProviderValuationInput",
@@ -745,6 +835,7 @@ __all__ = [
     "assign_vin_to_record_configuration",
     "backfill_from_stock_purchase",
     "catalogue_variant_grid_schema",
+    "check_order_plate",
     "check_plate_handover",
     "configuration_exists",
     "configuration_has_record",
@@ -759,6 +850,7 @@ __all__ = [
     "current_plate_for_billing_package",
     "current_plates",
     "discard_configuration_copy",
+    "document_car_facts",
     "find_merged_vehicle_ids",
     "find_vehicle_mdm_by_chassis_number",
     "find_vehicle_mdm_carrying_corrected_vin",
@@ -771,10 +863,16 @@ __all__ = [
     "get_vehicle_listing_facts",
     "get_vehicle_mdm_or_404",
     "get_vehicle_summaries",
+    "group_vehicle_fill_recorded",
     "has_current_energy_rating",
     "has_vehicle_data_connection",
+    "known_cars_by_plate",
     "match_vehicle",
     "merged_vehicle_chain",
+    "note_vehicles_known_to_betriebe",
+    "note_vehicles_known_to_groups",
+    "note_vehicles_vehicle_holds",
+    "record_group_vehicle_fill",
     "register_hosts_fencing_record_writers",
     "register_hosts_keeping_car_identity",
     "resolve_merged_vehicle_id",

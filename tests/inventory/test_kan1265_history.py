@@ -122,6 +122,8 @@ def _buy(engine, item_id: uuid.UUID, *, actor_id: uuid.UUID, supplier: str = "Au
             item=item,
             data=RecordPurchaseRequest(
                 supplier_contact_id=contact_id,
+                odometer_km=42_000,
+                key_count=2,
                 supplier_is_vat_registered=False,
                 purchase_price=Decimal("20000.00"),
                 purchase_date=dt.date(2026, 11, 2),
@@ -169,8 +171,8 @@ def test_intake_then_purchase_oldest_first_with_names_and_the_cost_basis(client,
     assert (intake["actorId"], intake["actorLabel"]) == (str(peter), "Peter Keller")
     assert intake["params"]["intakeKind"] == "manual"
     assert (booked["actorId"], booked["actorLabel"]) == (str(marco), "Marco Bernasconi")
-    # 20,000 + 650 Nebenkosten − 1,498.61 fiktiver Vorsteuerabzug (20,000 × 8.1 / 108.1).
-    assert booked["params"]["costBasis"] == "19151.39"
+    # 20,000 paid to a private seller + 650 Nebenkosten (KAN-1327: the fiktiver Vorsteuerabzug does not count).
+    assert booked["params"]["costBasis"] == "20650.00"
     assert booked["params"]["purchaseDate"] == "2026-11-02"
     assert booked["params"]["supplierLabel"] == "Auto Zentrum Aarau AG"
     assert intake["occurredAt"] <= booked["occurredAt"]
@@ -351,13 +353,13 @@ def test_a_reader_without_prices_sees_the_entry_without_the_cost_basis(client, e
     def booked() -> dict:
         return next(e for e in _history(client, reader, item_id) if e["kind"] == "purchase_booked")
 
-    assert booked()["params"]["costBasis"] == "19151.39"
+    assert booked()["params"]["costBasis"] == "20650.00"
     # The cost basis is a MARGIN_FIGURE, Bestand's and Verkauf's: one of them «ohne Preise» alone
     # keeps it (the looser setting decides, KAN-872 Q2); both withhold it.
     for module in ("stock", "sales"):
         stored = _set(client, betrieb, manager, "auditor", module, may_read=True, with_prices=False)
         assert stored.status_code == 200, stored.text
-        assert booked()["params"]["costBasis"] == "19151.39", module
+        assert booked()["params"]["costBasis"] == "20650.00", module
         _set(client, betrieb, manager, "auditor", module, may_read=True, with_prices=True)
     for module in ("stock", "sales"):
         assert _set(client, betrieb, manager, "auditor", module, may_read=True, with_prices=False).status_code == 200
@@ -524,7 +526,7 @@ def test_a_booking_against_the_contacts_vat_status_is_its_own_entry(client, engi
             session, item=item, actor_id=marco,
             data=RecordPurchaseRequest(
                 supplier_contact_id=supplier_contact(session, tenant_id=item.tenant_id, name="Peter Graf"),
-                supplier_is_vat_registered=True, purchase_price=Decimal("20000.00"), purchase_date=dt.date(2026, 11, 2),
+                odometer_km=42_000, key_count=2, supplier_is_vat_registered=True, purchase_price=Decimal("20000.00"), purchase_date=dt.date(2026, 11, 2),
             ),
         )
 

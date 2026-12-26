@@ -75,17 +75,24 @@ class IdentificationNote(str, enum.Enum):
     """Why the waterfall did what it did — rendered as a hint, never as an
     error. `VIN_DECODE_NOT_ENTITLED` (KAN-549): the connection's `vin`
     licence option is not granted, so no VIN query was sent — the advisor
-    is told to identify by plate, Stammnummer or Typenschein."""
+    is told to identify by plate, Stammnummer or Typenschein.
+
+    `*_not_entitled` means never asked: the recorded licence row is not
+    granted. `*_refused` means asked, and the provider declined that request
+    (403), which is no licence statement (KAN-933, ADR-251)."""
 
     VIN_DECODE_NOT_ENTITLED = "vin_decode_not_entitled"
+    VIN_DECODE_REFUSED = "vin_decode_refused"
     NO_PROVIDER_CONNECTION = "no_provider_connection"
     PLATE_LOOKUP_NOT_ENTITLED = "plate_lookup_not_entitled"
+    PLATE_LOOKUP_REFUSED = "plate_lookup_refused"
     PLATE_LOOKUP_FAILED = "plate_lookup_failed"
     PLATE_CACHE_HIT = "plate_cache_hit"
     PLATE_NOT_FOUND = "plate_not_found"
-    # KAN-547: the Stammnummer, Typenschein and Werkscode rungs are live; the
-    # provider's refusal of the option, and a failure or timeout, are said.
+    # KAN-547: the Stammnummer, Typenschein and Werkscode rungs are live; an
+    # option not granted, the provider's refusal, and a failure or timeout are said.
     PROVIDER_NOT_ENTITLED = "provider_not_entitled"
+    PROVIDER_REFUSED = "provider_refused"
     PROVIDER_UNAVAILABLE = "provider_unavailable"
 
 

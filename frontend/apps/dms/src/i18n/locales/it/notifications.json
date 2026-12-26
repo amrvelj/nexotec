@@ -23,7 +23,7 @@
     },
     "administration": {
       "name": "Amministrazione",
-      "description": "Avvisi sull'azienda per i manager, per esempio accessi in scadenza."
+      "description": "Avvisi sull'azienda per i manager, per esempio accessi in scadenza o veicoli a magazzino da molto tempo."
     },
     "assignment": {
       "name": "Assegnazioni",
@@ -129,6 +129,10 @@
     "businessProfileInterrupted": {
       "title": "Google Business Profile: connessione di Nexotec interrotta",
       "body": "La connessione di Nexotec a Google Business Profile è interrotta – ce ne stiamo occupando. Non deve fare nulla."
+    },
+    "stockAgeing": {
+      "title": "Un veicolo è a magazzino da molto tempo",
+      "body": "{{vehicle}} (numero di magazzino {{stockNumber}}) è a magazzino da {{days, number}} giorni e ha così raggiunto la soglia di {{threshold, number}} giorni. Verifichi se il prezzo è ancora adeguato."
     },
     "workshopJobStopped": {
       "title": "Un gruppo è stato fermato",

@@ -360,6 +360,23 @@ def test_an_offer_has_one_live_contract_until_that_one_is_cancelled(client):
     assert again.status_code == 201, again.text
 
 
+def test_a_contracts_cancel_reason_is_bounded_like_its_column(client):
+    """KAN-1330: `cancelled_reason` holds 500 characters; a longer one is the caller's 422, never a database error."""
+
+    token = _token(role=AccessRole.SALES)
+    offer = client.post("/v1/sales/offers", headers=_bearer(token)).json()
+    contract = client.post("/v1/sales/contracts", json={"offerId": offer["id"]}, headers=_bearer(token)).json()
+    path = f"/v1/sales/contracts/{contract['id']}/cancel"
+    headers = {**_bearer(token), "If-Match": str(contract["version"])}
+
+    refused = client.post(path, json={"reason": "x" * 501}, headers=headers)
+    assert refused.status_code == 422, refused.text
+
+    cancelled = client.post(path, json={"reason": "x" * 500}, headers=headers)
+    assert cancelled.status_code == 200, cancelled.text
+    assert cancelled.json()["cancelledReason"] == "x" * 500
+
+
 # --- KAN-307: POST /sales/contracts { stockItemId } — "Vertrag erstellen" on a
 # stock car starts the contract with that car, like "Offerte erstellen". ------
 

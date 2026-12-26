@@ -37,6 +37,7 @@
     "needsInputs": "Enter the first registration and the mileage to get the valuation.",
     "stale": "First registration or mileage changed — this auto-i-dat valuation no longer applies. Please get it again.",
     "notInContract": "Valuation not in the contract with auto-i-dat.",
+    "refused": "Query refused by the provider – enter the trade-in value manually below.",
     "noConnection": "No vehicle-data provider is connected.",
     "unavailable": "The auto-i-dat valuation is currently unavailable. Please try again later.",
     "noCatalogueVariant": "auto-i-dat cannot value a vehicle without a catalogue variant.",

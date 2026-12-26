@@ -250,11 +250,13 @@ describe('the workshop order list (KAN-810, D1)', () => {
     renderList()
     await screen.findByText('WA-2026-0406')
     const shown = screen.getAllByRole('columnheader').map((h) => h.textContent ?? '')
+    // KAN-942: the car's VIN, compared whole («VIN fehlt» is a column shown).
+    expect(shown.map((text) => text.trim())).not.toContain(i18n.t('serviceOrders.columns.vehicleVin'))
     for (const key of ['invoiceRecipient', 'driver', 'costCeiling', 'cancelReason', 'updatedAt']) {
       expect(shown.some((text) => text.includes(i18n.t(`serviceOrders.columns.${key}`))), key).toBe(false)
     }
     await userEvent.click(screen.getByRole('button', { name: i18n.t('common.gridToolbar.view') }))
-    for (const key of ['invoiceRecipient', 'driver', 'dropOffAt', 'pickUpAt', 'costCeiling', 'readyForBillingAt', 'cancelledAt', 'cancelReason', 'updatedAt']) {
+    for (const key of ['vehicleVin', 'invoiceRecipient', 'driver', 'dropOffAt', 'pickUpAt', 'costCeiling', 'readyForBillingAt', 'cancelledAt', 'cancelReason', 'updatedAt']) {
       expect(await screen.findByText(i18n.t(`serviceOrders.columns.${key}`)), key).toBeInTheDocument()
     }
   })

@@ -41,6 +41,9 @@ from tests.cross_context.test_kan189_trade_in_without_register import (
 from tests.sales.test_sales_lifecycle_reservation import _contact, _dealership
 from tests.stock_support import supplier_contact
 
+# KAN-1329: every test here signs a Kaufvertrag (`_bought_trade_in`); see the fixture.
+pytestmark = pytest.mark.usefixtures("contract_fixed_texts")
+
 _STORNO_ACTOR = uuid.uuid4()
 # KAN-189: the 2026-10-20 purchase closes the rows at the start of that day in Switzerland.
 _FIRST_PURCHASE_END = dt.datetime(2026, 10, 19, 22, 0, tzinfo=dt.UTC)
@@ -84,7 +87,7 @@ def _buy_again(db_session, item, purchase_date: dt.date) -> OutboxMessage:
     record_purchase(
         db_session, item=item,
         data=RecordPurchaseRequest(
-            supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="Privat"), supplier_is_vat_registered=False, purchase_price=Decimal("8800.00"),
+            supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="Privat"), odometer_km=42_000, key_count=2, supplier_is_vat_registered=False, purchase_price=Decimal("8800.00"),
             purchase_date=purchase_date, vin=_TRADE_IN_VIN,
         ),
         actor_id=uuid.uuid4(),
@@ -395,7 +398,7 @@ def test_only_a_trade_in_can_go_back_to_a_contact(db_session):
     record_purchase(
         db_session, item=item,
         data=RecordPurchaseRequest(
-            supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="AMAG", business=True), supplier_is_vat_registered=True, purchase_price=Decimal("12000.00"),
+            supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="AMAG", business=True), odometer_km=42_000, key_count=2, supplier_is_vat_registered=True, purchase_price=Decimal("12000.00"),
             purchase_date=dt.date(2026, 10, 1), vin="WVWZZZ6JZ8W572011",
         ),
         actor_id=uuid.uuid4(),

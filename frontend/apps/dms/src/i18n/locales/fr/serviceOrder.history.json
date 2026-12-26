@@ -7,6 +7,8 @@
   "otherAction": "Modification",
   "withSubject": "{{action}} : {{subject}}",
   "reason": "Motif : {{reason}}",
+  "fact": "{{label}} : {{value}}",
+  "arrivalRemark": "Remarque",
   "actions": {
     "service_order_created": "Ordre saisi",
     "service_order_cancelled": "Ordre annulé",

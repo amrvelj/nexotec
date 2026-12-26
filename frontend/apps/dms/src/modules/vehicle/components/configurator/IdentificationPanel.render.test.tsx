@@ -333,6 +333,28 @@ describe('IdentificationPanel', () => {
     expect(screen.getByTestId('identification-result').textContent).toMatch(/nicht im Vertrag/)
   })
 
+  // KAN-933: asked and refused with the provider's own 403 — never «nicht im Vertrag».
+  it.each([
+    ['vin', 'WVWZZZ1KZAW000099', 'vin_decode_refused', /Stammnummer oder Typenschein identifizieren/],
+    ['kontrollschild', 'ZH911002', 'plate_lookup_refused', /Stammnummer oder Typenschein identifizieren/],
+    ['stammnummer', '900911001', 'provider_refused', /im Katalog suchen oder manuell konfigurieren/],
+  ] as const)('says the provider refused a %s query and how to go on (KAN-933)', async (kind, query, note, wayOn) => {
+    const user = userEvent.setup()
+    setup([
+      {
+        method: 'GET',
+        match: /^\/vehicle-identification$/,
+        handler: () => identification({ kind, matchMethod: kind, notes: [note] }),
+      },
+    ])
+
+    await identify(user, query)
+    const line = await screen.findByText(i18n.t(`configurator.identify.notes.${note}`))
+    expect(line).toHaveTextContent(/^Abfrage vom Anbieter abgelehnt/)
+    expect(line).toHaveTextContent(wayOn)
+    expect(screen.getByTestId('identification-result')).not.toHaveTextContent(/Vertrag|freigeschaltet/)
+  })
+
   it('refuses to reuse a configuration in a mode this host does not allow', async () => {
     const user = userEvent.setup()
     const { onReuse } = setup(

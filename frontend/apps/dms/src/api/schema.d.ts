@@ -4766,6 +4766,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/inventory/stock-items/{stock_item_id}/earlier-odometer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Earlier Odometer
+         * @description KAN-1265 PR 12b: the km the purchase's take-over km is compared with, from the one place that works it
+         *     out (`odometer_mark.earlier_odometer`), so the form's hint and amber line say what the booking will mark.
+         *     Reads only; another Betrieb's car is 404.
+         */
+        get: operations["get_earlier_odometer_v1_inventory_stock_items__stock_item_id__earlier_odometer_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/inventory/stock-items/{stock_item_id}/equipment": {
         parameters: {
             query?: never;
@@ -4861,7 +4883,7 @@ export interface paths {
         /**
          * Get Stock Item Margin
          * @description KAN-1265 PR 4: the price card's margin while the user types a sale price — computed where
-         *     the stock read's is (ADR-291 (4), `services/margin.py`), so the screen never works it out.
+         *     the stock read's is (KAN-1327, `services/margin.py`), so the screen never works it out.
          *     Reads nothing it writes; the same gates and the same withheld figures as the stock read.
          */
         get: operations["get_stock_item_margin_v1_inventory_stock_items__stock_item_id__margin_get"];
@@ -6544,6 +6566,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sales/contracts/{contract_id}/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Contract Terms
+         * @description KAN-1329 (FR-S-15): the contract's legal texts — while it is pending the Betrieb's lists
+         *     and what would print now, afterwards the words it was signed with.
+         */
+        get: operations["get_contract_terms_v1_sales_contracts__contract_id__terms_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sales/contracts/{contract_id}/trade-in": {
         parameters: {
             query?: never;
@@ -7078,6 +7121,26 @@ export interface paths {
          * @description KAN-848: the order list's column registry — every field, its type, the conditions `filter` takes on it, whether it sorts, its label key, whether the grid shows it by default and (an enum) its options. The SPA takes the sortable headers from it.
          */
         get: operations["get_service_order_grid_schema_v1_service_orders_grid_schema_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/service-orders/known-cars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Known Cars
+         * @description KAN-942: the one or two cars of the dealer group that carry exactly `plate` today (spaces, dots and case ignored; a text that is no Swiss plate names none), for «Neuer Auftrag» to ask which car it is before the order is saved. With `vehicleConfigurationId`, a car before its VIN, none once its Wechselschild was answered. Never a list of plates: a part of one finds nothing.
+         */
+        get: operations["get_known_cars_v1_service_orders_known_cars_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7675,7 +7738,9 @@ export interface paths {
          * Enter Vin
          * @description KAN-862 (criterion 3) «VIN eintragen»: the car finds or gets its record in Vehicles, and the order
          *     and the other orders of that car the desk confirmed (`alsoOrderIds`), with their stays, point to it;
-         *     a running stay joins the record's (check 23).
+         *     a running stay joins the record's (check 23). KAN-942: its plate enters the group's register, source
+         *     «Werkstatt, vor der VIN»; one current on another car is asked about first (409
+         *     `plate_current_on_other_vehicle`, `VinEntry`).
          */
         post: operations["enter_vin_v1_service_orders__order_id__vin_post"];
         delete?: never;
@@ -8109,6 +8174,7 @@ export interface paths {
          * @description Always 200, never 422/409 on a duplicate VIN (FR-V-15) — `created`
          *     tells the caller which case they're in; `vehicle` is a real, complete
          *     record either way, so the UI can offer to open it without a second call.
+         *     Either way the car is in the caller's group's list from now on (KAN-1339).
          */
         post: operations["create_vehicle_v1_vehicle_mdm_post"];
         delete?: never;
@@ -8245,6 +8311,12 @@ export interface paths {
          *     matches nothing filters to an empty page, i.e. "no such vehicle".
          *     `sort`, `filter`, the cursor and the count apply to `filtered` only;
          *     a malformed `sort` or `filter` is 422 even when `q` resolves.
+         *
+         *     KAN-1339 (Anto, 2026-12-22): `filtered` holds only the cars the caller's
+         *     dealer group has dealt with; it never browses the platform's cars. Any
+         *     other car is found by its full VIN, its Stammnummer or its whole vehicle
+         *     number (F-000123), as `resolved` (ADR-043); a plate resolves in the
+         *     group's register.
          *
          *     The Vehicles screen keeps its grid where it was under a hit (FR-V-06,
          *     "resolves above the grid") by reading the unfiltered page itself.
@@ -8885,6 +8957,9 @@ export interface components {
             mileage: number;
             /** Parkingplace */
             parkingPlace?: string | null;
+            /** Platemovefrom */
+            plateMoveFrom?: components["schemas"]["PlateAssignmentRef"][];
+            plateWechselschildWith?: components["schemas"]["PlateAssignmentRef"] | null;
             /** Remark */
             remark?: string | null;
             /** Shownorderids */
@@ -12459,6 +12534,8 @@ export interface components {
             ownerUserId?: string | null;
             /** Payable */
             payable: string | null;
+            /** Paymenttextcode */
+            paymentTextCode?: string | null;
             /** Reservationid */
             reservationId: string | null;
             /** Signedat */
@@ -12503,12 +12580,59 @@ export interface components {
             vehicleSource: string | null;
             /** Version */
             version: number;
+            /** Warrantytextcode */
+            warrantyTextCode?: string | null;
         };
         /**
          * ContractStatus
          * @enum {string}
          */
         ContractStatus: "pending" | "confirmed" | "cancelled" | "invoiced";
+        /**
+         * ContractTermChoiceRead
+         * @description One text of the Betrieb's list, as it would print on this contract.
+         */
+        ContractTermChoiceRead: {
+            /** Code */
+            code: string;
+            /** Isdefault */
+            isDefault: boolean;
+            /** Issample */
+            isSample: boolean;
+            /** Text */
+            text: string | null;
+            /** Titles */
+            titles: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * ContractTermRead
+         * @description One of the contract's legal texts (KAN-1329, FR-S-15), in the order they print.
+         */
+        ContractTermRead: {
+            /** Choices */
+            choices: components["schemas"]["ContractTermChoiceRead"][];
+            /** Chosencode */
+            chosenCode: string | null;
+            /** Chosenunavailable */
+            chosenUnavailable: boolean;
+            /** Code */
+            code: string | null;
+            slot: components["schemas"]["StandardTextSlot"];
+            /** Text */
+            text: string | null;
+        };
+        /** ContractTermsRead */
+        ContractTermsRead: {
+            /**
+             * Contractid
+             * Format: uuid
+             */
+            contractId: string;
+            /** Terms */
+            terms: components["schemas"]["ContractTermRead"][];
+        };
         /**
          * ContractUpdate
          * @description KAN-67 (ADR-083) — completes or adjusts a PENDING contract: its
@@ -12549,12 +12673,16 @@ export interface components {
             manualVehicleCondition?: string | null;
             /** Owneruserid */
             ownerUserId?: string | null;
+            /** Paymenttextcode */
+            paymentTextCode?: string | null;
             /** Stockitemid */
             stockItemId?: string | null;
             /** Vehiclelabel */
             vehicleLabel?: string | null;
             /** Vehiclesource */
             vehicleSource?: ("stock" | "manual") | null;
+            /** Warrantytextcode */
+            warrantyTextCode?: string | null;
         };
         /**
          * ContrastCheckRead
@@ -13304,6 +13432,21 @@ export interface components {
             pageNumbers?: boolean | null;
         };
         /**
+         * EarlierOdometerRead
+         * @description KAN-1265 PR 12b (Anto, 25.12.2026, rulings ii, jj): the km known of the car before its booking, as the
+         *     booking will compare it (`services/odometer_mark.py`) — the purchase's hint «Zuletzt erfasst: … km» and its
+         *     amber line while a lower km is typed. Both null when none is known.
+         */
+        EarlierOdometerRead: {
+            /**
+             * Km
+             * @description The km known before: the trade-in's valuation's, else the one recorded.
+             */
+            km: number | null;
+            /** @description Where it came from; null with no km. */
+            source: components["schemas"]["EarlierOdometerSource"] | null;
+        };
+        /**
          * EarlierOdometerSource
          * @description KAN-1265 PR 12 (rulings cc, gg): where the km a booking went below came from — the trade-in's
          *     valuation, else what was recorded of the car before (its own km, else its configuration's).
@@ -13878,9 +14021,13 @@ export interface components {
          *     error. `VIN_DECODE_NOT_ENTITLED` (KAN-549): the connection's `vin`
          *     licence option is not granted, so no VIN query was sent — the advisor
          *     is told to identify by plate, Stammnummer or Typenschein.
+         *
+         *     `*_not_entitled` means never asked: the recorded licence row is not
+         *     granted. `*_refused` means asked, and the provider declined that request
+         *     (403), which is no licence statement (KAN-933, ADR-251).
          * @enum {string}
          */
-        IdentificationNote: "vin_decode_not_entitled" | "no_provider_connection" | "plate_lookup_not_entitled" | "plate_lookup_failed" | "plate_cache_hit" | "plate_not_found" | "provider_not_entitled" | "provider_unavailable";
+        IdentificationNote: "vin_decode_not_entitled" | "vin_decode_refused" | "no_provider_connection" | "plate_lookup_not_entitled" | "plate_lookup_refused" | "plate_lookup_failed" | "plate_cache_hit" | "plate_not_found" | "provider_not_entitled" | "provider_refused" | "provider_unavailable";
         /**
          * IdentificationOutcome
          * @description What the overlay renders next. `variants` with exactly one entry is
@@ -14124,6 +14271,40 @@ export interface components {
         JobUpdate: {
             /** Name */
             name: string;
+        };
+        /**
+         * KnownCarRead
+         * @description KAN-942: a car of the dealer group that carries the typed plate today, and the assignment
+         *     (`plateId`, `version`) an answer in `POST /service-orders` names.
+         */
+        KnownCarRead: {
+            /** Make */
+            make: string | null;
+            /** Model */
+            model: string | null;
+            /** Plate */
+            plate: string;
+            /**
+             * Plateid
+             * Format: uuid
+             */
+            plateId: string;
+            /**
+             * Validfrom
+             * Format: date
+             */
+            validFrom: string;
+            /**
+             * Vehicleid
+             * Format: uuid
+             */
+            vehicleId: string;
+            /** Vehiclenumber */
+            vehicleNumber: string;
+            /** Version */
+            version: number;
+            /** Vin */
+            vin: string;
         };
         /** LabelledIdRead */
         LabelledIdRead: {
@@ -14759,7 +14940,7 @@ export interface components {
             /** Discountsuppressedreason */
             discountSuppressedReason?: string | null;
             /** Discounttype */
-            discountType?: string | null;
+            discountType?: ("percent" | "amount") | null;
             /** Discountvalue */
             discountValue?: string | null;
             /** Id */
@@ -14788,7 +14969,7 @@ export interface components {
             /** Discountsuppressedreason */
             discountSuppressedReason?: string | null;
             /** Discounttype */
-            discountType?: string | null;
+            discountType?: ("percent" | "amount") | null;
             /** Discountvalue */
             discountValue?: string | null;
             /**
@@ -15936,6 +16117,8 @@ export interface components {
             documentType: components["schemas"]["NumberRangeDocumentType"];
             /** Frozenat */
             frozenAt: string | null;
+            /** Inuse */
+            inUse: boolean;
             /** Lastvalue */
             lastValue: number | null;
             module: components["schemas"]["ModuleCode"];
@@ -18059,6 +18242,21 @@ export interface components {
             resourceId?: string | null;
         };
         /**
+         * PlateAssignmentRef
+         * @description KAN-942: one other car's plate assignment the desk answered about, at the `version` the refusal
+         *     (`details.holders[]`) or `GET /service-orders/known-cars` showed: the If-Match of the row the
+         *     answer changes.
+         */
+        PlateAssignmentRef: {
+            /**
+             * Plateid
+             * Format: uuid
+             */
+            plateId: string;
+            /** Version */
+            version: number;
+        };
+        /**
          * PlateMoveAnswer
          * @description One other car's plate assignment the user confirmed moving the plate
          *     from, at the version the refusal showed (its If-Match).
@@ -18096,6 +18294,12 @@ export interface components {
             /** Vin */
             vin: string | null;
         };
+        /**
+         * PlateSource
+         * @description Where an assignment of the register comes from (KAN-942).
+         * @enum {string}
+         */
+        PlateSource: "register" | "workshop_before_vin";
         /**
          * PlateVersionRefIn
          * @description KAN-467 — one other car's assignment the user answered about, at the
@@ -18651,7 +18855,10 @@ export interface components {
          *     only (ADR-029).
          */
         PublicStockListingRead: {
-            /** Bodystyle */
+            /**
+             * Bodystyle
+             * @description The canonical `body_style` reference code (`sedan`, `estate`, …) of a configured car (KAN-1310); the dealer's own text on a car without a configuration.
+             */
             bodyStyle?: string | null;
             /** Condition */
             condition?: string | null;
@@ -18947,7 +19154,10 @@ export interface components {
             ageingBucket?: components["schemas"]["AgeingBucket"] | null;
             /** Baseprice */
             basePrice: string | null;
-            /** Bodystyle */
+            /**
+             * Bodystyle
+             * @description «Karosserie» (KAN-1310): on a configured car the canonical `body_style` reference code (ADR-044) of its configuration, which it follows; else the stock item's own text.
+             */
             bodyStyle: string | null;
             condition: components["schemas"]["StockItemCondition"];
             /**
@@ -18962,7 +19172,7 @@ export interface components {
             configurationLabel?: string | null;
             /**
              * Costbasis
-             * @description The car's cost basis (ADR-254): Einstandspreis + every Wagenbuch landed-cost line − the fiktiver Vorsteuerabzug. Null for a car whose purchase is not booked, and for a reader without the figure.
+             * @description The car's cost basis (KAN-1327): what was paid, VAT included — the purchase price, with its VAT at the Betrieb's rate where the supplier charges it, plus every Wagenbuch landed-cost line; the fiktiver Vorsteuerabzug does not lower it. Null for a car whose purchase is not booked, for a VAT-charging supplier's car while the Betrieb has no VAT rate, and for a reader without the figure.
              */
             costBasis?: string | null;
             /**
@@ -18976,7 +19186,10 @@ export interface components {
             effectivePrice: string | null;
             /** Expecteddelivery */
             expectedDelivery: string | null;
-            /** Exteriorcolour */
+            /**
+             * Exteriorcolour
+             * @description «Aussenfarbe» (KAN-1310): the configuration's own text on a configured car, which it follows; the stock item's own text on a car without a configuration, or while its configuration names none.
+             */
             exteriorColour: string | null;
             /** Firstregistrationdate */
             firstRegistrationDate: string | null;
@@ -19022,12 +19235,12 @@ export interface components {
             locationLabel: string | null;
             /**
              * Margin
-             * @description ADR-291: the sale price (`effectivePrice`) without VAT at the Betrieb's VAT rate, minus `costBasis`. Null without a cost basis, a sale price or a VAT rate, and for a reader without the figure.
+             * @description KAN-1327: the sale price (`effectivePrice`, incl. MWST) minus `costBasis`. Null without a cost basis or a sale price, and for a reader without the figure.
              */
             margin?: string | null;
             /**
              * Marginpercent
-             * @description `margin` in percent of the sale price without VAT, to one decimal; null with `margin`.
+             * @description `margin` in percent of the sale price (incl. MWST), to one decimal; null with `margin`.
              */
             marginPercent?: string | null;
             /** Notforlistingat */
@@ -19444,19 +19657,19 @@ export interface components {
         RecordPurchaseRequest: {
             /**
              * Additionalcosts
-             * @description KAN-920 (Anto, 2026-12-03, Q2 = B; ADR-254): «Nebenkosten» — Zoll, Transport and the like paid to acquire the car. Optional; booked as one Wagenbuch `landed_cost` line with the purchase (automatic, key `purchase:…`, reversed by «Einkauf stornieren»). Zero books nothing; below zero is 422 `amount_negative`. Replaces `landedCost`, the stock item's single landed-cost figure, which is retired: the margin's cost basis is the Einstandspreis plus every Wagenbuch `landed_cost` line, net of the fiktiver Vorsteuerabzug.
+             * @description KAN-920 (Anto, 2026-12-03, Q2 = B; ADR-254): «Nebenkosten» — Zoll, Transport and the like paid to acquire the car. Optional; booked as one Wagenbuch `landed_cost` line with the purchase (automatic, key `purchase:…`, reversed by «Einkauf stornieren»). Zero books nothing; below zero is 422 `amount_negative`. Replaces `landedCost`, the stock item's single landed-cost figure, which is retired: every Wagenbuch `landed_cost` line counts towards the margin's cost basis, as booked.
              */
             additionalCosts?: string | null;
             /**
              * Keycount
-             * @description KAN-1265 PR 12: «Anzahl Schlüssel» handed over (0 to 20).
+             * @description KAN-1265 PR 12: «Anzahl Schlüssel» handed over (0 to 20), required.
              */
-            keyCount?: number | null;
+            keyCount: number;
             /**
              * Odometerkm
-             * @description KAN-1265 PR 12: «Kilometerstand bei der Übernahme» — the car's km, set on it with the booking (its inline edit later). Below the trade-in's valuation's km, else the one recorded before (the car's km, else its configuration's), it is booked and marked, never refused, on every car: the read's `odometerBelowEarlier` and the audit `odometer_below_at_purchase` (rulings cc, hh). Left out: the car keeps its km.
+             * @description KAN-1265 PR 12: «Kilometerstand bei der Übernahme», required — the car's km, set on it with the booking (its inline edit later). Below the trade-in's valuation's km, else the one recorded before (the car's km, else its configuration's), it is booked and marked, never refused, on every car: the read's `odometerBelowEarlier` and the audit `odometer_below_at_purchase` (rulings cc, hh).
              */
-            odometerKm?: number | null;
+            odometerKm: number;
             /**
              * Purchasedate
              * Format: date
@@ -19467,7 +19680,7 @@ export interface components {
             /**
              * Purchaseprice
              * Format: decimal
-             * @description The Einstandspreis in CHF, as typed: without VAT when `supplierIsVatRegistered` (the supplier charges VAT; ADR-380 (3), KAN-1261), else the price paid. It is the margin's cost basis as it stands. KAN-920: above zero (422 `price_not_positive`, `field: purchasePrice`).
+             * @description The Einstandspreis in CHF, as typed: without VAT when `supplierIsVatRegistered` (the supplier charges VAT; ADR-380 (3), KAN-1261), else the price paid. The margin's cost basis counts it with its VAT (KAN-1327). KAN-920: above zero (422 `price_not_positive`, `field: purchasePrice`).
              */
             purchasePrice: string;
             /**
@@ -20045,6 +20258,9 @@ export interface components {
              * Format: uuid
              */
             locationId: string;
+            /** Platemovefrom */
+            plateMoveFrom?: components["schemas"]["PlateAssignmentRef"][];
+            plateWechselschildWith?: components["schemas"]["PlateAssignmentRef"] | null;
             /** Vehicleconfigurationid */
             vehicleConfigurationId?: string | null;
             /** Vehicleid */
@@ -20169,6 +20385,8 @@ export interface components {
             vehicleMileage?: number | null;
             /** Vehicleplate */
             vehiclePlate?: string | null;
+            /** Vehiclevin */
+            vehicleVin?: string | null;
             /** Version */
             version: number;
             /**
@@ -20266,6 +20484,8 @@ export interface components {
             vehicleId?: string | null;
             /** Vehiclelabel */
             vehicleLabel: string;
+            /** Vehiclevin */
+            vehicleVin?: string | null;
             /** Version */
             version: number;
             /**
@@ -20566,7 +20786,7 @@ export interface components {
             link: string;
             /**
              * Refusesitsuse
-             * @description KAN-1267: an item whose absence makes its own area refuse the work that needs it, though `blocks` names no action — the checklist says so instead of «blocks nothing». Any kind of item: a setting whose «not set» refuses what reads it (the planner's grid and slot, P7), a platform item (labour_rates: a rate-priced position is refused without a rate) or an item another module contributes (parts_article_groups: the article dialog refuses without a group).
+             * @description KAN-1267: an item whose absence makes its own area refuse the work that needs it, though `blocks` names no action — the checklist says so instead of «blocks nothing». Any kind of item: a setting whose «not set» refuses what reads it (the planner's grid and slot, P7), a platform item (labour_rates: a rate-priced position is refused without a rate) or an item another module contributes (parts_article_groups: the article dialog refuses without a group; planner_resources: the planner plans no work without a workplace).
              * @default false
              */
             refusesItsUse?: boolean;
@@ -20861,7 +21081,7 @@ export interface components {
          * @description Where on the document or message the text sits (PRD).
          * @enum {string}
          */
-        StandardTextSlot: "header" | "intro" | "body" | "footer" | "terms" | "closing";
+        StandardTextSlot: "header" | "intro" | "body" | "footer" | "terms" | "closing" | "warranty" | "payment" | "title_retention" | "general_terms";
         /**
          * StandardTextSource
          * @enum {string}
@@ -20957,7 +21177,7 @@ export interface components {
             incident?: components["schemas"]["StatusIncidentRead"] | null;
             /**
              * Key
-             * @description Stable per Betrieb: `integration.connection.<id>`, `number_range.offer`, …
+             * @description Stable per Betrieb: `integration.connection.<id>`, `number_range.healthy`, …
              */
             key: string;
             /**
@@ -21154,7 +21374,7 @@ export interface components {
             margin: string | null;
             /**
              * Marginpercent
-             * @description `margin` in percent of the same cars' sale prices without VAT, to one decimal; null with `margin`.
+             * @description `margin` in percent of the same cars' sale prices (incl. MWST), to one decimal; null with `margin`.
              */
             marginPercent: string | null;
             /**
@@ -21408,7 +21628,7 @@ export interface components {
             configurationLabel?: string | null;
             /**
              * Costbasis
-             * @description `purchase_booked`: the booking's cost basis (ADR-254: purchase price + Nebenkosten − fiktiver Vorsteuerabzug, as booked); null for a reader without the figure.
+             * @description `purchase_booked`: the booking's cost basis (KAN-1327: the purchase price, with its VAT from a supplier who charges it, + Nebenkosten, as booked); null while not known (as `StockItemRead.costBasis`) and for a reader without the figure.
              */
             costBasis?: string | null;
             /**
@@ -21554,23 +21774,23 @@ export interface components {
         /**
          * StockItemMarginRead
          * @description KAN-1265 PR 4: the price card's preview — the cost basis and the margin the car would make at
-         *     a typed sale price (ADR-291, computed where the stock read's is: `services/margin.py`). The same
+         *     a typed sale price (KAN-1327, computed where the stock read's is: `services/margin.py`). The same
          *     figures, withheld the same way, as on the stock read.
          */
         StockItemMarginRead: {
             /**
              * Costbasis
-             * @description As `StockItemRead.costBasis`: null for a car not bought, and for a reader without the figure.
+             * @description As `StockItemRead.costBasis`, null as there.
              */
             costBasis: string | null;
             /**
              * Margin
-             * @description The typed price without VAT at the Betrieb's VAT rate, minus `costBasis`; null without a cost basis or a VAT rate, and for a reader without the figure.
+             * @description The typed price (incl. MWST) minus `costBasis`; null without a cost basis, and for a reader without the figure.
              */
             margin: string | null;
             /**
              * Marginpercent
-             * @description `margin` in percent of the price without VAT, to one decimal; null with `margin`.
+             * @description `margin` in percent of the typed price (incl. MWST), to one decimal; null with `margin`.
              */
             marginPercent: string | null;
         };
@@ -21613,7 +21833,10 @@ export interface components {
             ageingBucket?: components["schemas"]["AgeingBucket"] | null;
             /** Baseprice */
             basePrice: string | null;
-            /** Bodystyle */
+            /**
+             * Bodystyle
+             * @description «Karosserie» (KAN-1310): on a configured car the canonical `body_style` reference code (ADR-044) of its configuration, which it follows; else the stock item's own text.
+             */
             bodyStyle: string | null;
             condition: components["schemas"]["StockItemCondition"];
             /**
@@ -21628,7 +21851,7 @@ export interface components {
             configurationLabel?: string | null;
             /**
              * Costbasis
-             * @description The car's cost basis (ADR-254): Einstandspreis + every Wagenbuch landed-cost line − the fiktiver Vorsteuerabzug. Null for a car whose purchase is not booked, and for a reader without the figure.
+             * @description The car's cost basis (KAN-1327): what was paid, VAT included — the purchase price, with its VAT at the Betrieb's rate where the supplier charges it, plus every Wagenbuch landed-cost line; the fiktiver Vorsteuerabzug does not lower it. Null for a car whose purchase is not booked, for a VAT-charging supplier's car while the Betrieb has no VAT rate, and for a reader without the figure.
              */
             costBasis?: string | null;
             /**
@@ -21642,7 +21865,10 @@ export interface components {
             effectivePrice: string | null;
             /** Expecteddelivery */
             expectedDelivery: string | null;
-            /** Exteriorcolour */
+            /**
+             * Exteriorcolour
+             * @description «Aussenfarbe» (KAN-1310): the configuration's own text on a configured car, which it follows; the stock item's own text on a car without a configuration, or while its configuration names none.
+             */
             exteriorColour: string | null;
             /** Firstregistrationdate */
             firstRegistrationDate: string | null;
@@ -21683,12 +21909,12 @@ export interface components {
             locationLabel: string | null;
             /**
              * Margin
-             * @description ADR-291: the sale price (`effectivePrice`) without VAT at the Betrieb's VAT rate, minus `costBasis`. Null without a cost basis, a sale price or a VAT rate, and for a reader without the figure.
+             * @description KAN-1327: the sale price (`effectivePrice`, incl. MWST) minus `costBasis`. Null without a cost basis or a sale price, and for a reader without the figure.
              */
             margin?: string | null;
             /**
              * Marginpercent
-             * @description `margin` in percent of the sale price without VAT, to one decimal; null with `margin`.
+             * @description `margin` in percent of the sale price (incl. MWST), to one decimal; null with `margin`.
              */
             marginPercent?: string | null;
             /** Notforlistingat */
@@ -21841,13 +22067,19 @@ export interface components {
         };
         /** StockItemUpdate */
         StockItemUpdate: {
-            /** Bodystyle */
+            /**
+             * Bodystyle
+             * @description As `exteriorColour`, for the configuration's body: 422 `body_style_follows_configuration`.
+             */
             bodyStyle?: string | null;
             /** @description Only the current condition may be resent (KAN-926): a different one is 422 `condition_change_needs_reason` — the condition changes through `POST …/condition` with a reason, along K-11's path. */
             condition?: components["schemas"]["StockItemCondition"] | null;
             /** Effectiveprice */
             effectivePrice?: string | null;
-            /** Exteriorcolour */
+            /**
+             * Exteriorcolour
+             * @description On a car whose configuration names a colour, only that colour may be resent (KAN-1310): another one is 422 `exterior_colour_follows_configuration` — change the configuration.
+             */
             exteriorColour?: string | null;
             /** Firstregistrationdate */
             firstRegistrationDate?: string | null;
@@ -23612,6 +23844,7 @@ export interface components {
             plate: string;
             /** Plategroupid */
             plateGroupId: string | null;
+            source: components["schemas"]["PlateSource"];
             /**
              * Validfrom
              * Format: date
@@ -23935,6 +24168,10 @@ export interface components {
             pricing: {
                 [key: string]: unknown;
             };
+            /** Terms */
+            terms?: {
+                [key: string]: unknown;
+            } | null;
             /** Tradein */
             tradeIn: {
                 [key: string]: unknown;
@@ -23954,10 +24191,19 @@ export interface components {
          *     (Anto, 2026-12-03); the others are told apart and keep «VIN fehlt». Absent: all of them follow.
          *     `shownOrderIds`: the list the screen showed (`GET …/vin/other-orders`); any other list of the car's
          *     orders now is 409 `service_order_vin_orders_changed`, so no order is told apart unseen (ADR-242 T22).
+         *
+         *     KAN-942: with the VIN the car's plate enters the group's register. Current on another car, it is
+         *     409 `plate_current_on_other_vehicle` naming the car(s) in `details.holders`, and nothing is written;
+         *     the desk's answer comes back on the same POST: `plateMoveFrom` (exactly the listed assignments: a
+         *     new car, the other loses the plate) or `plateWechselschildWith` (the one other car's: both keep it).
+         *     «That is the car» is the listed car's own `vin`.
          */
         VinEntry: {
             /** Alsoorderids */
             alsoOrderIds?: string[] | null;
+            /** Platemovefrom */
+            plateMoveFrom?: components["schemas"]["PlateAssignmentRef"][];
+            plateWechselschildWith?: components["schemas"]["PlateAssignmentRef"] | null;
             /** Shownorderids */
             shownOrderIds?: string[] | null;
             /** Vin */
@@ -24266,6 +24512,8 @@ export interface components {
             vehicleId: string | null;
             /** Vehiclelabel */
             vehicleLabel: string;
+            /** Vehiclevin */
+            vehicleVin?: string | null;
         };
         /** WorkshopPositionRead */
         WorkshopPositionRead: {
@@ -36538,6 +36786,41 @@ export interface operations {
             };
         };
     };
+    get_earlier_odometer_v1_inventory_stock_items__stock_item_id__earlier_odometer_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                stock_item_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EarlierOdometerRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_equipment_v1_inventory_stock_items__stock_item_id__equipment_get: {
         parameters: {
             query?: never;
@@ -40729,6 +41012,41 @@ export interface operations {
             };
         };
     };
+    get_contract_terms_v1_sales_contracts__contract_id__terms_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                contract_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractTermsRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_contract_trade_in_v1_sales_contracts__contract_id__trade_in_post: {
         parameters: {
             query?: never;
@@ -40927,6 +41245,7 @@ export interface operations {
     list_deals_v1_sales_deals_get: {
         parameters: {
             query?: {
+                /** @description The deal's number, the number of the offer a contract was made from, the buyer or the car. */
                 q?: string | null;
                 entityType?: string | null;
                 ownerUserId?: string | null;
@@ -40936,6 +41255,8 @@ export interface operations {
                 vehicleChanged?: boolean | null;
                 /** @description KAN-1375 (HO-01): the view «Übergaben» — signed contracts (confirmed or invoiced); without a `sort`, by the agreed handover day and time, undated last. */
                 handovers?: boolean;
+                /** @description KAN-1332, the global search's: also list a draft offer whose whole number is `q`. Without it, drafts never show here. */
+                draftByNumber?: boolean;
                 /** @description Repeatable, ANDed: `field:operator[:value]` over the fields of `GET /v1/sales/deals/grid-schema` (KAN-461 PR-4c); anything else is 422 (`details.reason`: unknown_field, operator_not_allowed, filter_malformed, invalid_filter_value, field_withheld). */
                 filter?: string[] | null;
                 /** @description Any grid-schema field that sorts, e.g. 'status:asc,updatedAt:desc' */
@@ -41973,6 +42294,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GridSchemaRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_known_cars_v1_service_orders_known_cars_get: {
+        parameters: {
+            query: {
+                plate: string;
+                vehicleConfigurationId?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnownCarRead"][];
                 };
             };
             /** @description Validation Error */

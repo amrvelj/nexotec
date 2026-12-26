@@ -48,6 +48,7 @@
     "optionsTotal": "Totale opzioni",
     "listPrice": "Prezzo di listino",
     "accessoriesTotal": "Totale accessori",
+    "discountScope": "Sconto su veicolo e accessori",
     "discountType": "Tipo di sconto",
     "noDiscount": "Nessuno sconto",
     "discountPercent": "Percentuale",
@@ -56,7 +57,9 @@
     "grossPrice": "Prezzo di vendita",
     "internalOnly": "SOLO INTERNO — NON SUL DOCUMENTO",
     "costBasis": "Prezzo di costo",
-    "margin": "Margine"
+    "margin": "Margine",
+    "marginNegative": "Il margine è negativo: il prezzo di vendita è inferiore al prezzo di costo.",
+    "marginNegativeByDiscount": "Questo sconto rende negativo il margine: il prezzo di vendita è inferiore al prezzo di costo."
   },
   "tradeIn": {
     "value": "Offerta di permuta",
@@ -93,7 +96,7 @@
   "continueDisabled": {
     "doNotContact": "Questo contatto è contrassegnato come «non contattare»: non è possibile generare un’offerta.",
     "saving": "Le ultime modifiche sono ancora in fase di salvataggio. «Genera offerta» sarà disponibile non appena saranno salvate.",
-    "heldFigure": "Un importo non è un numero valido o è negativo: correggerlo o svuotarlo."
+    "heldFigure": "Un importo non è un numero valido, è negativo o troppo alto: correggerlo o svuotarlo."
   },
   "generate": {
     "title": "Genera offerta",

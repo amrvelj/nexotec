@@ -64,6 +64,7 @@ from app.valuation.services.reconciliation_targets import (
     valuation_final_offer_differs,
     valuation_not_used,
     valuation_reference_check,
+    valuation_vehicle_check,
 )
 from app.valuation.services.valuation import consume_for_contract as _consume_for_contract
 from app.valuation.services.valuation import derive_status
@@ -79,6 +80,7 @@ from app.valuation.services.valuation_refs import (
     list_valuations_for_car,
     summarise,
     valuation_mileage,
+    vehicles_named_by_valuations,
 )
 
 
@@ -186,4 +188,6 @@ __all__ = [
     "valuation_mileage",
     "valuation_not_used",
     "valuation_reference_check",
+    "valuation_vehicle_check",
+    "vehicles_named_by_valuations",
 ]

@@ -38,6 +38,7 @@ const NOT_MONEY_LABELS = new Set([
   "t('business.security.idleMinutes')", // minutes (KAN-229)
   "t('business.security.absoluteHours')", // hours (KAN-229)
   "t('setup.platform.publish.grace')", // days (KAN-214)
+  "t('stockDetail.purchase.technical.keyCount')", // the keys handed over, a count (KAN-1265 PR 12b)
   "t('publishing.fields.financingTermMonths')", // months (KAN-225)
   "t('publishing.fields.financingNominalRatePct')", // a percentage (KAN-225)
   "t('publishing.fields.financingEffectiveRatePct')", // a percentage (KAN-225)

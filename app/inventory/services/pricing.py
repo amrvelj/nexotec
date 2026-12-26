@@ -11,7 +11,6 @@ from app.inventory.models.stock_item import StockItem, StockItemCondition
 from app.inventory.models.stock_item_option import StockItemOption
 from app.inventory.schemas.pricing import OptionInput
 from app.inventory.services import commercial_change
-from app.inventory.services.ledger import landed_cost_total
 from app.inventory.services.price_rules import refuse_price_not_positive
 from app.inventory.services.stock_item import get_stock_item_or_404
 from app.vehicle.public import get_configuration_for_host
@@ -110,26 +109,10 @@ def get_stock_item_pricing(db: Session, *, tenant_id: uuid.UUID, stock_item_id: 
     own "plain dict, not an ORM row" posture so Sales cannot hold or
     mutate an inventory object).
 
-    `purchasePrice` (Einstandspreis) is the one field here Sales must
-    never surface to a contact — it feeds only the seller-only margin
-    calculation (ADR-049/029), never the printed price build-up.
-
-    KAN-25: the `notionalInputTax*` fields (Art. 28a MWSTG) are read
-    straight off the stock item, unchanged — no sign applied here.
-    KAN-920 (Anto, 2026-12-03, Q2 = B; ADR-254): `landedCostTotal` is the
-    sum of the car's Wagenbuch `landed_cost` lines (the purchase dialog's
-    «Nebenkosten» and every one booked by hand; a storno's counter-entries
-    net theirs out), CHF 0 when there is none. It replaces `landedCost`,
-    the stock item's single figure, now retired. Sales' margin takes
-    Einstandspreis + landedCostTotal − credit as its cost basis. `notionalInputTaxAmount` is stored as a positive CREDIT
-    amount; it is the caller's job (app.sales.services.pricing.build_up)
-    to subtract it from landed cost, never add it. Stock's own cost basis for the
-    car page (KAN-1265 PR 4) is `services/margin.py::cost_basis`, over the same
-    landed-cost sum (`ledger.landed_cost_totals`); what Sales receives here is
-    unchanged. Same visibility
-    posture as purchasePrice: entity-private (ADR-029), absent from
-    StockItemGroupRead (tests/inventory/test_inventory_group_listing.py asserts
-    this by name).
+    No cost here (KAN-1327): what the car cost, and the margin on it, are
+    `services/margin.py`'s — Sales reads the finished cost basis through
+    `inventory.public.get_stock_item_cost_basis` and never its parts (the
+    purchase price, the landed costs, the fiktiver Vorsteuerabzug).
     """
 
     item = get_stock_item_or_404(db, tenant_id, stock_item_id)
@@ -162,11 +145,6 @@ def get_stock_item_pricing(db: Session, *, tenant_id: uuid.UUID, stock_item_id: 
         "basePrice": base_price,
         "listPrice": item.list_price,
         "effectivePrice": item.effective_price,
-        "purchasePrice": item.purchase_price,
-        "landedCostTotal": landed_cost_total(db, item=item),
-        "notionalInputTaxApplicable": item.notional_input_tax_applicable,
-        "notionalInputTaxRate": item.notional_input_tax_rate,
-        "notionalInputTaxAmount": item.notional_input_tax_amount,
         "condition": item.condition.value,
         # KAN-665: `labels` — the option's four texts from the configuration
         # ({} when it has none); `label` stays the one text it was priced with.

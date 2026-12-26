@@ -57,6 +57,7 @@ from app.vehicle.schemas.configuration import (
     ConfigurationOptionInput,
     ConfigurationUpdate,
 )
+from app.vehicle.services.group_vehicle import note_betrieb_knows
 from app.vehicle.services.reference_codes import validate_reference_codes
 from app.vehicle.services.vehicle_mdm import get_vehicle_mdm_by_vin, live_vehicle_mdm
 
@@ -304,7 +305,9 @@ def _link_vehicle_if_vin_resolves(db: Session, config: VehicleConfiguration) -> 
     (ADR-070). Called only when the VIN is written: on create, and on a
     PATCH that carries `vin` (an absent `vin` leaves the link alone,
     KAN-247). The link is derived from the VIN, so the audit records the VIN
-    change and not the link (KAN-319)."""
+    change and not the link (KAN-319). The Betrieb's group knows a car its
+    own configuration is linked to (KAN-1339, in the same transaction): Anto
+    counts such a configuration as taken (KAN-567)."""
 
     vehicle = vehicle_linked_by_vin(db, config.vin)
     if vehicle is None:
@@ -315,6 +318,7 @@ def _link_vehicle_if_vin_resolves(db: Session, config: VehicleConfiguration) -> 
     config.vehicle_id = vehicle.id
     config.vehicle_label = vehicle.vehicle_number
     config.vehicle_label_refreshed_at = utcnow()
+    note_betrieb_knows(db, tenant_id=config.tenant_id, vehicle_id=vehicle.id)
 
 
 def follow_vehicle_vin_correction(
@@ -641,6 +645,7 @@ def copy_configuration(
         type_approval_number=source.type_approval_number,
         first_registration_date=source.first_registration_date,
         licence_plate=source.licence_plate,
+        plate_shared_with_id=source.plate_shared_with_id,
         mileage_km=source.mileage_km,
         vehicle_id=source.vehicle_id,
         vehicle_label=source.vehicle_label,

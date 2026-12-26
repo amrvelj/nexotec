@@ -5,7 +5,9 @@ both must exist in the SPA — KAN-963 added the first item owned above platform
 
 Pinned for a Betrieb holding every module: every item that is not a setting (a setting is
 titled by its declaration's label — `test_declared_settings_have_labels.py`) has
-`setup.items.<code>.title` and `.description` in the four bundles; every link into the menu
+`setup.items.<code>.title` and `.description` in the four bundles; every setting on the
+checklist has its own `setup.settingItems.<key>.title` and `.description` there, no two alike
+(KAN-1336: three rows shared one sentence that said neither what to do nor why); every link into the menu
 «Werkstatt» names a tab of `pages/workshop/workshopTabs.ts` that `App.tsx` routes."""
 
 import json
@@ -43,6 +45,20 @@ def test_every_item_that_is_not_a_setting_has_its_title_and_description_in_four_
     assert missing == []
 
 
+@pytest.mark.parametrize("language", ["de", "fr", "it", "en"])
+def test_every_setting_on_the_checklist_has_words_of_its_own(items, language):
+    codes = sorted(item.code for item in items if "." in item.code and not item.code.startswith("testarea."))
+    assert {"labour_rates.rates_entered", "planning.grid_minutes", "planning.slot_minutes"} <= set(codes)
+    setup = json.loads((_LOCALES / language / "setup.json").read_text())
+    descriptions = [setup["settingItem"]["description"]]
+    for code in codes:
+        area, name = code.split(".", 1)
+        words = setup.get("settingItems", {}).get(area, {}).get(name, {})
+        assert words.get("title") and words.get("description"), f"{language}: setup.settingItems.{code}"
+        descriptions.append(words["description"])
+    assert len(set(descriptions)) == len(descriptions), "each setting says what to do and why in words of its own"
+
+
 def test_every_link_into_the_menu_werkstatt_names_a_tab_the_app_routes(items):
     tabs = set(re.findall(r"\{ id: '([a-z-]+)', labelKey:", (_DMS / "pages" / "workshop" / "workshopTabs.ts").read_text()))
     assert {"labour-rates", "article-groups"} <= tabs
@@ -53,6 +69,6 @@ def test_every_link_into_the_menu_werkstatt_names_a_tab_the_app_routes(items):
     assert routed == tabs, "every tab of workshopTabs.ts is a child route of the layout, and no other"
 
     links = {item.code: item.link for item in items if item.link and item.link.startswith("/administration/workshop")}
-    assert set(links) >= {"labour_rates", "parts_article_groups"}
+    assert set(links) >= {"labour_rates", "parts_article_groups", "planner_resources"}
     for code, link in links.items():
         assert link.startswith(_WORKSHOP) and link[len(_WORKSHOP) :] in tabs, (code, link)

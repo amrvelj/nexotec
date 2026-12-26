@@ -207,6 +207,7 @@
   },
   "notYetANumber": "Noch keine gültige Zahl",
   "notNegative": "Darf nicht negativ sein",
+  "notAbove": "Darf nicht höher als {{limit}} sein",
   "noMatches": "Keine Treffer",
   "typeToSearch": "Suchbegriff eingeben",
   "searchFailed": "Die Suche ist fehlgeschlagen.",

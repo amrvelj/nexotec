@@ -39,3 +39,13 @@ export async function confirmConfiguration(): Promise<void> {
   await vi.waitFor(() => expect(button).toBeEnabled())
   fireEvent.click(button)
 }
+
+/** KAN-1265 PR 12b (ruling bb): the take-over km the booking needs, typed into «Technische Angaben»;
+ * the keys (2) and the tyres («Sommerreifen montiert») stay at their defaults. What it sends:
+ * `TAKE_OVER_SENT`. */
+export function fillTakeOver(km = "42'000"): void {
+  fireEvent.change(screen.getByTestId('mileage-input'), { target: { value: km } })
+}
+
+/** The «Technische Angaben» a booking after `fillTakeOver()` sends. */
+export const TAKE_OVER_SENT = { odometerKm: 42_000, keyCount: 2, tyres: 'summer_mounted' } as const

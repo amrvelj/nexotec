@@ -46,6 +46,7 @@ import {
 } from '../salesOptions'
 import { formatDate, formatDateOnly, formatDateTime, formatCurrencyChf } from '../../../utils/format'
 import type { GridSchemaRead, SalesDealPage, SalesDealRead } from '../../../api/types'
+import { defaultVisibilityOf } from '../../../shared/gridDefaults'
 import { sortableFieldsOf } from '../../../shared/gridSchema'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
@@ -333,9 +334,10 @@ export function SalesListPage() {
   )
 
   // Each column's header sorts only when the served schema sorts its field (a withheld margin does
-  // not, ADR-370), and shows by default as the schema says; the rest is one click away (ADR-060).
+  // not, ADR-370), and shows by default as the schema says, its bundled copy until the served one
+  // answers (KAN-946); the rest is one click away (ADR-060).
   const servedColumns: GridColumnDef<SalesDealRead>[] = useMemo(() => {
-    const served = new Map((gridSchema?.fields ?? []).map((f) => [f.field, f]))
+    const defaults = defaultVisibilityOf(gridSchema, '/v1/sales/deals')
     // In the view «Übergaben» its three columns show by default, beside the car.
     const ordered = handovers
       ? (() => {
@@ -346,20 +348,20 @@ export function SalesListPage() {
         })()
       : columns
     return ordered.map((c) => {
-      const field = c.meta?.sortField ? served.get(c.meta.sortField) : undefined
+      const field = c.meta?.sortField
       return {
         ...c,
         meta: {
           ...c.meta,
-          sortField: field?.sortable ? c.meta?.sortField : undefined,
+          sortField: field && sortableFields.has(field) ? field : undefined,
           defaultVisible:
             Boolean(c.meta?.locked) ||
             (handovers && HANDOVER_COLUMNS.includes(String(c.id))) ||
-            (field?.defaultVisible ?? false),
+            (field !== undefined && (defaults.get(field) ?? false)),
         },
       }
     })
-  }, [columns, gridSchema, handovers])
+  }, [columns, gridSchema, sortableFields, handovers])
   const columnRegistry: ColumnRegistryEntry[] = useMemo(
     () =>
       servedColumns.map((c) => ({

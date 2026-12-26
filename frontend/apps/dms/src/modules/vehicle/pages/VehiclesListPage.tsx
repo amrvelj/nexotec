@@ -46,6 +46,7 @@ import { buildVehicleRowMenu, vehicleOpenState, type VehicleOpenAction } from '.
 import type { GridSchemaRead, VehicleListItem, VehicleSearchResult } from '../../../api/types'
 import { formatDate, formatDateOnly, formatKilometres, formatStammnummer } from '../../../utils/format'
 import { VIN_LENGTH } from '../../../utils/vin'
+import { defaultVisibilityOf } from '../../../shared/gridDefaults'
 import { sortableFieldsOf } from '../../../shared/gridSchema'
 import {
   applyVehicleFilters,
@@ -276,9 +277,9 @@ export function VehiclesListPage() {
   }, [t, i18n.language, locale])
 
   // KAN-461 PR-3 (ADR-179): which columns show by default is the endpoint's
-  // served registry — no hand list here.
+  // registry — no hand list here; the bundled copy until the served one answers (KAN-946).
   const defaultVisible = useMemo(
-    () => new Map((gridSchema?.fields ?? []).map((f) => [f.field, f.defaultVisible])),
+    () => defaultVisibilityOf(gridSchema, '/v1/vehicle-mdm/search'),
     [gridSchema]
   )
   const columnRegistry: ColumnRegistryEntry[] = useMemo(
@@ -300,8 +301,8 @@ export function VehiclesListPage() {
 
   const isFiltered = (debouncedQuery.length > 0 && !showsHit) || predicates.length > 0
 
-  // KAN-1207 (UIR-04; ADR-377 (1)): the toolbar line. The register has one standard view, «Alle», counted
-  // by a one-row read of the whole register (no search, no filter); the user's own views follow (KAN-1284).
+  // KAN-1207 (UIR-04; ADR-377 (1)): the toolbar line. The list has one standard view, «Alle», counted
+  // by a one-row read of all the group's cars (KAN-1339; no search, no filter); the user's own views follow (KAN-1284).
   const { data: allCount, refetch: refetchAllCount } = useQuery({
     queryKey: [GRID_KEY, 'view-count', 'all'],
     queryFn: () => api.get<VehicleSearchResult>('/vehicle-mdm/search?q=&limit=1'),

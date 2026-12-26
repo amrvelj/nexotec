@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
@@ -233,7 +233,9 @@ describe('KAN-1173: the filled button is the step that is due', () => {
     renderPage(true)
 
     await user.click((await primaryNamed(t('serviceOrderBilling.confirm.button'))) as HTMLElement)
-    expect(await screen.findByText(t('apiRefusal.reasons.service_order_not_ready_for_billing'))).toBeInTheDocument()
+    // KAN-1333: the red box on «Verrechnung» lists the stops and takes the focus; no second one.
+    await waitFor(() => expect(screen.getByTestId('billing-stops')).toHaveFocus())
+    expect(screen.queryByText(t('apiRefusal.reasons.service_order_not_ready_for_billing'))).not.toBeInTheDocument()
     expect(backend.callsTo(/\/ready-for-billing$/, 'POST')).toHaveLength(1)
     expect(screen.queryByText(t('serviceOrderBilling.confirm.title'))).not.toBeInTheDocument()
   })
@@ -287,6 +289,19 @@ describe('KAN-1173: the filled button is the step that is due', () => {
 
     expect(await primaryNamed(t('serviceOrder.handover.title'))).toBeEnabled()
     expect(screen.queryAllByRole('button', { name: t('serviceOrder.arrival.title') })).toHaveLength(0)
+  })
+
+  it('KAN-1333: the car handed over: no step is left, so no filled or greyed «Fahrzeug übergeben»; the menu says why', async () => {
+    const user = userEvent.setup()
+    install(order({ state: 'ready_for_billing', stay: { ...HERE, departedAt: '2026-11-27T17:00:00Z' }, workshopStatus: 'handed_over' }))
+    renderPage()
+
+    await screen.findByText('WA-2026-0406')
+    expect(filled()).toHaveLength(0)
+    expect(screen.queryAllByRole('button', { name: t('serviceOrder.handover.title') })).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: t('common.moreActions') }))
+    expect(await screen.findByRole('menuitem', { name: (n) => n.startsWith(t('serviceOrder.handover.title')) })).toBeDisabled()
+    expect(screen.getByText(t('serviceOrder.handover.alreadyLeft'))).toBeInTheDocument()
   })
 })
 

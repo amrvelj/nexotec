@@ -264,11 +264,11 @@ describe('CarHero — the car page\'s top (KAN-1265)', () => {
   })
 })
 
-// KAN-1265 PR 4 (ADR-254, ADR-291; Anto, 22.12.2026): under the price, the server's cost basis and
-// margin without VAT, «offen» while not known, «intern, nie auf einem Kundendokument» — and nothing of
+// KAN-1265 PR 4, KAN-1327 (Anto, 24.12.2026): under the price, the server's cost basis and
+// margin, both incl. VAT, «offen» while not known, «intern, nie auf einem Kundendokument» — and nothing of
 // it for a reader without the figures.
 describe('CarHero — the cost basis and the margin (KAN-1265 PR 4)', () => {
-  const FIGURES: StockItemRead = { ...BOUGHT, costBasis: '27500.00', margin: '21436.17', marginPercent: '43.8' }
+  const FIGURES: StockItemRead = { ...BOUGHT, costBasis: '27500.00', margin: '25400.00', marginPercent: '48.0' }
   const NOT_BOUGHT: StockItemRead = { ...ORDERED, costBasis: null, margin: null, marginPercent: null }
   const rows = async () => ({
     basis: await screen.findByTestId('car-hero-cost-basis'),
@@ -290,15 +290,15 @@ describe('CarHero — the cost basis and the margin (KAN-1265 PR 4)', () => {
     const { basis, margin } = await rows()
     expect(basis).toHaveTextContent("KostenbasisCHF 27'500.00")
     // The board's hero shows the amount alone; the percent is the price card's.
-    expect(margin).toHaveTextContent(/^MargeCHF 21'436\.17$/)
+    expect(margin).toHaveTextContent(/^MargeCHF 25'400\.00$/)
     expect(screen.getByTestId('car-hero-price')).toHaveTextContent('intern, nie auf einem Kundendokument')
     expect(screen.getByTestId('car-hero-price')).toHaveTextContent("CHF 52'900.00")
   })
 
   it('a margin below zero reads with the minus sign', async () => {
-    renderHero({ ...FIGURES, effectivePrice: '20000.00', costBasis: '20000.00', margin: '-1498.61', marginPercent: '-8.1' })
+    renderHero({ ...FIGURES, effectivePrice: '20000.00', costBasis: '21620.00', margin: '-1620.00', marginPercent: '-8.1' })
 
-    expect((await rows()).margin).toHaveTextContent(/^Marge− CHF 1'498\.61$/)
+    expect((await rows()).margin).toHaveTextContent(/^Marge− CHF 1'620\.00$/)
   })
 
   it('«offen» while a figure is not known: a car not bought, a bought car without a sale price', async () => {
@@ -320,7 +320,7 @@ describe('CarHero — the cost basis and the margin (KAN-1265 PR 4)', () => {
     renderHero(FIGURES, { readableModules: without(...modules) })
     const { basis, margin } = await rows()
     expect(basis).toHaveTextContent("KostenbasisCHF 27'500.00")
-    expect(margin).toHaveTextContent(/^MargeCHF 21'436\.17$/)
+    expect(margin).toHaveTextContent(/^MargeCHF 25'400\.00$/)
   })
 
   it('a reader of Bestand and Verkauf «ohne Preise» sees neither row nor the footnote, on a car not bought or bought', async () => {
@@ -351,12 +351,18 @@ describe('CarHero — the cost basis and the margin (KAN-1265 PR 4)', () => {
     expect(screen.getByTestId('car-hero-price')).not.toHaveTextContent('offen')
   })
 
+  it('a VAT-charging supplier\'s car while the Betrieb has no VAT rate reads «offen» (KAN-1327)', async () => {
+    renderHero({ ...FIGURES, purchasePrice: '27500.00', supplierIsVatRegistered: true, costBasis: null, margin: null, marginPercent: null })
+    expect((await rows()).basis).toHaveTextContent('Kostenbasisoffen')
+    expect((await rows()).margin).toHaveTextContent('Margeoffen')
+  })
+
   it('speaks the UI language', async () => {
     await i18n.changeLanguage('fr')
     try {
       renderHero(FIGURES)
       expect((await rows()).basis).toHaveTextContent("Prix de revientCHF 27'500.00")
-      expect((await rows()).margin).toHaveTextContent("MargeCHF 21'436.17")
+      expect((await rows()).margin).toHaveTextContent("MargeCHF 25'400.00")
       expect(screen.getByTestId('car-hero-price')).toHaveTextContent("interne, jamais sur un document remis à l'acheteur")
     } finally {
       await i18n.changeLanguage('de')

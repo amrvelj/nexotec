@@ -109,6 +109,10 @@ describe('dueStep (KAN-1173)', () => {
     expect(dueStep(order({ state: 'ready_for_billing', stay: HERE }))).toBe('handover')
   })
 
+  it('KAN-1333: the car handed over: the road has ended, no step is due', () => {
+    expect(dueStep(order({ state: 'ready_for_billing', stay: LEFT, workshopStatus: 'handed_over' }))).toBeNull()
+  })
+
   it('a cancelled order keeps «Antwort erfassen» (disabled by the page)', () => {
     expect(dueStep(order({ state: 'cancelled', jobs: [] }))).toBe('answer')
   })

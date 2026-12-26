@@ -460,6 +460,30 @@ describe('«Fahrzeug aufnehmen» — the second step ends the take-in on the car
     expect(backend.callsTo(/^\/inventory\/stock-items$/, 'POST')).toHaveLength(0)
   })
 
+  // KAN-1296 (Anto, 24.12.2026): «Zurück zur Auswahl» leads to another car, and what was typed here
+  // was typed for this one. Typed → asked; nothing typed → back at once, saved configuration or not.
+  it('«Zurück zur Auswahl» asks about what was typed in the second step; «Verwerfen» forgets it', async () => {
+    const user = userEvent.setup()
+    installTakeIn(() => ({ __status: 201, body: { id: 'si-9' } }))
+    const overlay = await toSecondStep(user, 'Occasion')
+    await user.type(within(overlay).getByRole('textbox', { name: 'Interne Bemerkung (freiwillig)' }), 'Kratzer Heckklappe')
+    await user.click(within(overlay).getByRole('button', { name: 'Zurück' }))
+
+    const toSelection = () => within(overlay).findByRole('button', { name: i18n.t('configurator.configure.back') })
+    const discard = () => screen.findByRole('button', { name: i18n.t('common.discardQuestion.discard') })
+    const manual = () => within(overlay).findByRole('button', { name: i18n.t('configurator.find.manual') })
+    await user.click(await toSelection())
+    await asksAndStays(overlay, () => within(overlay).getByRole('button', { name: 'Weiter' }))
+    await user.click(await toSelection())
+    await user.click(await discard())
+    await user.click(await manual())
+
+    // Forgotten: the next car's configurator has nothing typed, so going back asks nothing.
+    await user.click(await toSelection())
+    expect(screen.queryByRole('button', { name: i18n.t('common.discardQuestion.discard') })).not.toBeInTheDocument()
+    expect(await manual()).toBeInTheDocument()
+  })
+
   it('the layer\'s ✕ asks in the second step, and after «Zurück»', async () => {
     const user = userEvent.setup()
     installTakeIn(() => ({ __status: 201, body: { id: 'si-9' } }))

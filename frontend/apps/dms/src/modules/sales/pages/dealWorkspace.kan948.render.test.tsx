@@ -27,7 +27,7 @@ const draft = (overrides: Partial<SalesOfferRead> = {}) =>
     id: 'o1', offerNumber: 'O-000021', status: 'draft', contactId: 'cust-1', contactLabel: 'Hans Müller',
     vehicleSource: 'stock', stockItemId: 'si-4', stockItemLabel: 'S-000004', vehicleLabel: 'Kia Ceed',
     configurationId: null, vehicleSnapshotFrozenAt: '2026-12-03T10:00:00Z',
-    basePrice: '24900.00', listPrice: '24900.00', grossPrice: '24900.00', costBasis: '19426.46', margin: '5473.54',
+    basePrice: '24900.00', listPrice: '24900.00', grossPrice: '24900.00', costBasis: '21000.00', margin: '3900.00',
     discountType: null, discountValue: null,
     tradeInVehicleId: null, tradeInConfigurationId: null, tradeInLabel: null, tradeInVin: null,
     tradeInValuationId: null, tradeInValue: null,
@@ -202,7 +202,7 @@ describe('no developer text, internal cost closed (KAN-948)', () => {
     }
   })
 
-  it('Einstandspreis and Marge are behind a closed disclosure on every load, openable read-only too', async () => {
+  it('Kostenbasis and Marge are behind a closed disclosure on every load, openable read-only too', async () => {
     const user = userEvent.setup()
     installWorkspace(draft({ liveContractId: 'k7', liveContractNumber: 'V-000007' } as Partial<SalesOfferRead>))
     renderWorkspace()

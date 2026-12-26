@@ -603,6 +603,9 @@ def _stock_cars(
                     "supplierIsVatRegistered": True,
                     "purchasePrice": _purchase_price(spec, item, _new_price(configuration, vat_rate)),
                     "purchaseDate": bought_on.isoformat(),
+                    # KAN-1265 PR 12b (ruling bb): the take-over km and the keys are needed to book.
+                    "odometerKm": item["odometerKm"] if item.get("odometerKm") is not None else (spec.odometer_km or 0),
+                    "keyCount": 2,
                 },
                 headers={"If-Match": str(item["version"])},
             )

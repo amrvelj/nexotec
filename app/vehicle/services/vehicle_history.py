@@ -12,6 +12,7 @@ from app.vehicle.models.vehicle_history import (
     VehicleAccessory,
     VehicleOdometerReading,
 )
+from app.vehicle.services.group_vehicle import note_betrieb_knows
 
 
 def record_odometer_reading(
@@ -54,6 +55,7 @@ def record_odometer_reading(
         recording_tenant_id=recording_tenant_id,
     )
     db.add(reading)
+    note_betrieb_knows(db, tenant_id=recording_tenant_id, vehicle_id=vehicle_id)  # KAN-1339
     if not commit:
         db.flush()
         return reading
@@ -111,6 +113,7 @@ def add_accessory(
         recording_tenant_id=recording_tenant_id,
     )
     db.add(accessory)
+    note_betrieb_knows(db, tenant_id=recording_tenant_id, vehicle_id=vehicle_id)  # KAN-1339
     db.commit()
     db.refresh(accessory)
     return accessory
