@@ -283,13 +283,14 @@ describe('ContractDetailPage — the deposit of a pending contract (KAN-1376, H-
   })
 
   /** As the server judges a deposit: whole, whichever of the two figures was sent. */
-  function backendThatJudges(saved: Partial<SalesContractRead> = {}) {
+  function backendThatJudges(saved: Partial<SalesContractRead> = {}, answersAfter = 0) {
     let current = { ...PENDING, ...saved } as SalesContractRead
     const backend = installFakeBackend([
       {
         method: 'PATCH',
         match: CONTRACT,
-        handler: (req) => {
+        handler: async (req) => {
+          if (answersAfter) await new Promise((resolve) => setTimeout(resolve, answersAfter))
           const next = { ...current, ...(req.body as object), version: current.version + 1 } as SalesContractRead
           next.payable = next.manualBasePrice ?? null
           const { depositAmount, depositDueDate: dueDate, payable } = next
@@ -374,6 +375,34 @@ describe('ContractDetailPage — the deposit of a pending contract (KAN-1376, H-
     fireEvent.change(amountIn(deposit), { target: { value: '6000' } })
     await waitFor(() => expect(confirmButton()).toBeEnabled(), { timeout: 2000 })
     expect(backend.sent().at(-1)).toEqual({ depositAmount: '6000', depositDueDate: '2099-01-15' })
+  })
+
+  it('a due day entered while the amount is still being saved waits for the corrected one', async () => {
+    const backend = backendThatJudges({}, 300)
+    renderPage()
+    const deposit = await fields()
+    fireEvent.change(amountIn(deposit), { target: { value: '60000' } })
+    await waitFor(() => expect(backend.sent()).toEqual([{ depositAmount: '60000' }]), { timeout: 2000 })
+    enterDate(dueDayIn(deposit), '2099-01-15')
+    await saidAt(() => amountIn(deposit), TOO_HIGH)
+    await waitFor(() => expect(backend.sent()).toEqual([{ depositAmount: '60000' }, { depositDueDate: '2099-01-15' }]))
+
+    fireEvent.change(amountIn(deposit), { target: { value: '6000' } })
+    await waitFor(() => expect(confirmButton()).toBeEnabled(), { timeout: 3000 })
+    expect(backend.sent().at(-1)).toEqual({ depositAmount: '6000', depositDueDate: '2099-01-15' })
+    expect(dueDayIn(deposit)).toBeValid()
+  })
+
+  it('a refused amount leaves «Fahrzeug im Lager geändert» usable: the new price may let it through', async () => {
+    backendThatJudges({ vehicleChangedAt: '2026-12-10T08:00:00Z', vehicleChangedFields: ['listPrice'] })
+    renderPage()
+    const deposit = await fields()
+    fireEvent.change(amountIn(deposit), { target: { value: '60000' } })
+    await saidAt(() => amountIn(deposit), TOO_HIGH)
+    for (const action of ['refresh', 'dismiss']) {
+      const button = () => screen.getByRole('button', { name: tr(`offerWorkspace.vehicleChanged.${action}`) })
+      await waitFor(() => expect(button()).toBeEnabled())
+    }
   })
 
   it('an amount refused over the saved due day, passed since, stays typed until the day is new', async () => {

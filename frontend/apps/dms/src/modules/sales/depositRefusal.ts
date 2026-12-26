@@ -12,6 +12,11 @@ export function depositRefusalText(t: TFunction, err: unknown): string | null {
     : null
 }
 
+/** Whether a due day was refused only because no amount is saved yet: it waits for one. */
+export function isDayWithoutAmount(err: unknown): boolean {
+  return err instanceof ApiError && err.details?.reason === 'deposit_due_date_without_amount'
+}
+
 /** Whether a deposit is refused over its amount; any other `deposit_*` reason is over its due day. */
 export function isOverDepositAmount(err: unknown): boolean {
   return err instanceof ApiError && err.details?.reason === 'deposit_above_payable'

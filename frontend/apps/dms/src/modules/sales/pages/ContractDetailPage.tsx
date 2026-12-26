@@ -585,7 +585,8 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
         <VehicleChangedBanner
           vehicleChangedAt={contract.vehicleChangedAt}
           vehicleChangedFields={contract.vehicleChangedFields}
-          busy={isSaving}
+          // An entry held for the seller is no save under way: a new price may be what lets it through.
+          busy={saves.pending > 0 || (isSaving && !heldReason)}
           {...(pricedWithoutInputs
             ? {}
             : {

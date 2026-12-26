@@ -6,7 +6,7 @@ import { asFigure, numberFieldError, useDebouncedNumberField } from '../../../..
 import { useFieldHint } from '../../../../hooks/useFieldHint'
 import { DateField } from '../../../../shared/DateField'
 import type { SalesContractRead } from '../../../../api/types'
-import { depositRefusalText, isOverDepositAmount } from '../../depositRefusal'
+import { depositRefusalText, isDayWithoutAmount, isOverDepositAmount } from '../../depositRefusal'
 
 interface DealDepositFieldsProps {
   deal: SalesContractRead
@@ -64,7 +64,8 @@ function DepositFields({ deal, patch, onUnsavedChange, onHeldChange }: DealDepos
         settleDay(sentDay ? { value: sentDay, waits: true } : null)
         if (figure !== null && typedAmount.current === figure) setRefused({ figure, error })
       } else if (sentDay) {
-        settleDay({ value: sentDay, waits: false, error })
+        // Entered while its amount was being saved, and that one was refused: it waits for the next.
+        settleDay(isDayWithoutAmount(err) ? { value: sentDay, waits: true } : { value: sentDay, waits: false, error })
         // The amount was not what was refused: it is saved without the day.
         if (figure !== null) return save({ depositAmount: changes.depositAmount })
       } else if (figure !== null && typedAmount.current === figure) {
