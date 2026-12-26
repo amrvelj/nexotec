@@ -155,8 +155,7 @@
     "save": "Speichern",
     "cancel": "Abbrechen",
     "systemLabel": "System",
-    "externalIdLabel": "Externe ID",
-    "allView": "Alle externen IDs"
+    "externalIdLabel": "Externe ID"
   },
   "vehicles": {
     "columns": {
@@ -183,15 +182,13 @@
     "plannedNeverStarted": "Geplant, nie begonnen",
     "openVehicle": "Fahrzeug öffnen",
     "endEntry": "Eintrag beenden",
-    "endEntryError": "Der Eintrag konnte nicht beendet werden.",
-    "allView": "Alle Fahrzeuge"
+    "endEntryError": "Der Eintrag konnte nicht beendet werden."
   },
   "offersContracts": {
     "emptyState": {
       "title": "Noch keine Offerten oder Verträge",
       "description": "Für diesen Kontakt gibt es bei diesem Betrieb noch keine Offerten oder Verträge."
-    },
-    "allView": "Alle Offerten & Verträge"
+    }
   },
   "history": {
     "emptyState": {
@@ -269,7 +266,6 @@
       "blockedCarried": "Sperre übernommen",
       "blockedReasonCarried": "Grund der übernommenen Sperre"
     },
-    "allView": "Alle Einträge",
     "filterFields": {
       "action": "Art der Änderung",
       "actor": "Erfasst von",
@@ -315,5 +311,13 @@
   "mergeRefused": {
     "staleVersion": "Dieser Kontakt wurde inzwischen geändert. Laden Sie die Seite neu und versuchen Sie es erneut.",
     "customerRoleNotPermitted": "Einen Kontakt mit der Rolle Kunde führen Verkauf und Kundendienst zusammen. Ihre Rolle führt nur Kontakte ohne diese Rolle zusammen."
+  },
+  "views": {
+    "all": "Alle"
+  },
+  "emptyFiltered": {
+    "title": "Keine Treffer",
+    "description": "Kein Eintrag passt zu den Filtern.",
+    "action": "Filter zurücksetzen"
   }
 }

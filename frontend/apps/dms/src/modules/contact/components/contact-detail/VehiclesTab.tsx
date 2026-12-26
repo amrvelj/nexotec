@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Alert, Button, Group } from '@mantine/core'
 import { CalendarX, Car, ExternalLink, FileText, Plus, Warehouse } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge, DataGrid, DG_CELL_LINK_CLASS, offeredPredicates, sortRowsInBrowser, ViewsAndFilters, type GridColumnDef } from '@nexotec/ui-kit'
+import { Badge, DataGrid, DG_CELL_LINK_CLASS, GridFilterPanel, offeredPredicates, sortRowsInBrowser, type FilterPredicate, type GridColumnDef } from '@nexotec/ui-kit'
 import { useUiPreferencesContext } from '../../../../hooks/UiPreferencesContext'
 import { formatDate } from '../../../../utils/format'
 import { VIN_LENGTH } from '../../../../utils/vin'
@@ -12,7 +12,8 @@ import type { ContactVehicleRead } from '../../../../api/types'
 import { vehicleLabel } from './vehicleLabel'
 import { useDataGridLabels } from '../../../../hooks/useDataGridLabels'
 import { useRowMenuLinkLabels } from '../../../../hooks/useRowMenuLinkLabels'
-import { useViewsAndFiltersLabels } from '../../../../hooks/useViewsAndFiltersLabels'
+import { useGridSortedByLabel } from '../../../../hooks/useGridFilterLabels'
+import { tabEmptyFiltered } from './tabEmptyFiltered'
 import { useBrowserTabGrid } from './useBrowserTabGrid'
 import { holdsNowOrLater, isPlannedNeverStarted, isUpcoming } from '../../../../shared/partyPeriod'
 
@@ -23,7 +24,7 @@ import { holdsNowOrLater, isPlannedNeverStarted, isUpcoming } from '../../../../
 // handful of rows.
 // KAN-1106: read whole (include_closed), so every column sorts and filters in the browser (the two
 // dates «ab» / «bis» a day, ADR-389) (ADR-338, ADR-158); filters and sort in the URL as `vehiclesFilters` and
-// `vehiclesSort`, saved views in the one control (ADR-058).
+// `vehiclesSort`, saved views on the toolbar line (ADR-058; KAN-1207: «Alle», own views, «Filter», «Ansicht», refresh).
 // KAN-947 (FR-UI-05): a row opens the car's Vehicle 360 — the record it lives on now when a vehicle
 // merge kept this row as history (KAN-680) — and its row menu leads with «Fahrzeug öffnen», then
 // «In neuem Tab öffnen» and «Link kopieren». Every link inside a cell carries the kit's
@@ -40,6 +41,8 @@ export function VehiclesTab({
   onAdd,
   canEndEntry = false,
   onEndEntry,
+  onRefresh,
+  refreshing,
 }: {
   vehicles: ContactVehicleRead[]
   loading: boolean
@@ -55,6 +58,9 @@ export function VehiclesTab({
    * only when the session may write vehicle links (KAN-430). */
   canEndEntry?: boolean
   onEndEntry?: (row: ContactVehicleRead) => Promise<void>
+  /** The toolbar's refresh: the host reads the tab's rows again. */
+  onRefresh?: () => void
+  refreshing?: boolean
 }) {
   const { t } = useTranslation()
   const dataGridLabels = useDataGridLabels()
@@ -63,12 +69,12 @@ export function VehiclesTab({
   const { density } = useUiPreferencesContext()
   const [endingId, setEndingId] = useState<string | null>(null)
   const [endError, setEndError] = useState<string | null>(null)
-  const viewsAndFiltersLabels = useViewsAndFiltersLabels()
+  const sortedBy = useGridSortedByLabel()
   const filterFields = useMemo(() => buildContactVehicleFilterFields(t), [t])
   const grid = useBrowserTabGrid(
     { gridKey: 'contact.vehicles', filtersParam: 'vehiclesFilters', sortParam: 'vehiclesSort' },
     filterFields,
-    t('contactDetail.vehicles.allView'),
+    useCallback((stored: FilterPredicate[]) => offeredPredicates(stored, filterFields), [filterFields]),
   )
 
   const endEntry = async (row: ContactVehicleRead) => {
@@ -244,6 +250,7 @@ export function VehiclesTab({
     [t, locale, hasVehicleMergeCopy]
   )
   const { sort, predicates } = grid
+  const sortableIds = useMemo(() => new Set(columns.map((c) => c.id as string)), [columns])
   const rows = useMemo(
     () => sortRowsInBrowser(filterContactVehicles(vehicles, predicates, filterFields, locale), sort, columns, locale),
     [vehicles, predicates, filterFields, sort, columns, locale],
@@ -256,13 +263,7 @@ export function VehiclesTab({
           {endError}
         </Alert>
       )}
-      <Group justify="space-between" mb="xs">
-        <ViewsAndFilters
-          labels={viewsAndFiltersLabels}
-          {...grid.control}
-          fields={filterFields}
-          narrowPredicates={(stored) => offeredPredicates(stored, filterFields)}
-        />
+      <Group justify="flex-end" mb="xs">
         <Button size="xs" variant="default" leftSection={<Plus size={14} />} onClick={onAdd}>
           {t('contactDetail.vehicles.addAction')}
         </Button>
@@ -307,7 +308,10 @@ export function VehiclesTab({
         total={rows.length}
         totalIsEstimate={false}
         isFiltered={predicates.length > 0}
-        labels={dataGridLabels}
+        labels={{ ...dataGridLabels, sortedBy }}
+        toolbar={grid.toolbar({ count: loading ? null : vehicles.length, onRefresh, refreshing, sortableIds, panel: (close, fieldId) => <GridFilterPanel fields={filterFields} onClose={close} initialFieldId={fieldId} {...grid.panelProps(sortableIds)} /> })}
+        headingFilters={grid.headingFilters(sortableIds)}
+        emptyFilteredState={tabEmptyFiltered(t, { icon: <Car size={24} />, onClear: grid.clearFilters })}
         emptyState={{
           icon: <Car size={24} />,
           title: t('contactDetail.vehicles.emptyState.title'),

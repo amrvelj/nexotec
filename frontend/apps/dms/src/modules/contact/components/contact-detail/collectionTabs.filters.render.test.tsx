@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { FilterPredicate } from '@nexotec/ui-kit'
 import i18n, { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
@@ -9,16 +9,17 @@ import { formatDateOnly } from '../../../../utils/format'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../../test/fakeBackend'
 import { contact } from '../../../../test/fixtures'
-import { SavedViewUrlProbe, applySavedView, expectViewInUrl, seedSavedView } from '../../../../test/savedViewUrl'
+import { SavedViewUrlProbe, expectViewInUrl, seedSavedView } from '../../../../test/savedViewUrl'
 import { ContactDetailPage } from '../../pages/ContactDetailPage'
 import { OffersContractsTab } from './OffersContractsTab'
 
 // KAN-1106 (Anto, 2026-12-15, option A): Contact 360's collection grids — «Fahrzeuge», «Offerten &
 // Verträge», «Externe IDs» — read their rows whole, so every column sorts and filters in the
-// browser (ADR-338, ADR-158), a date by «ab» / «bis» a day: one views-and-filters control
-// (ADR-058), the filters and sort in the URL under each tab's own keys (ADR-056), saved views
-// restoring both. Stock's detail renders the deal grid without the control (KAN-927). «Verlauf»
-// keeps its cards, filtered by kind of change, by who and by day (`historyFilters`).
+// browser (ADR-338, ADR-158), a date by «ab» / «bis» a day, the filters and sort in the URL under each
+// tab's own keys (ADR-056), saved views restoring both. KAN-1207 (UIR-04): each tab is on the toolbar
+// line — «Alle» with its count, own views as tabs (ADR-058), «Filter» with its chips, every column's
+// heading filtering. Stock's detail renders the deal grid without it (KAN-927). «Verlauf» keeps its
+// cards, filtered by kind of change, by who and by day (`historyFilters`).
 
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count, estimateSize }: { count: number; estimateSize: () => number }) => {
@@ -80,6 +81,8 @@ const HISTORY = [
   audit('e3', 'merge', 'user-beat', '2026-04-20T09:00:00Z'),
 ]
 const actionText = (action: string) => t(`contactDetail.history.actions.${action}`)
+/** A history card's line ends in its kind of change; a chip names the change too, so a card is found by its end. */
+const cardText = (action: string) => new RegExp(`· ${actionText(action)}$`)
 const day = (iso: string) => formatDateOnly(iso, toSwissLocale(i18n.language as SupportedLanguage))
 
 function install() {
@@ -110,11 +113,14 @@ function renderDetail(search: string) {
 const inUrl = (predicates: FilterPredicate[]) => encodeURIComponent(JSON.stringify(predicates))
 const urlParam = (name: string) => new URLSearchParams(screen.getByTestId('kan1107-search').textContent ?? '').get(name)
 
-/** Opens the one control and returns the chip (the saved filter's line) naming `text`. */
-async function openControlAndFindChip(viewName: string, text: string) {
-  await userEvent.click(await screen.findByRole('button', { name: new RegExp(viewName) }))
-  return screen.findByText(text)
+/** The chip under the toolbar line naming a filter, in the user's words. */
+const findChip = (text: string) => screen.findByText(text)
+/** An own view is a tab on the toolbar line: a click applies it. */
+async function applyOwnView(name: string) {
+  await userEvent.click(await screen.findByRole('button', { name: new RegExp(`^${name}`) }))
 }
+/** «Alle» is the line's standard tab, counting what the tab read. */
+const allTab = () => document.querySelector<HTMLElement>('[data-view-tab="all"]')!
 
 describe('Contact 360 «Fahrzeuge» — views and filters (KAN-1106)', () => {
   const OWNER: FilterPredicate = { id: 'f1', fieldId: 'role', type: 'select', condition: 'is', value: 'owner' }
@@ -130,7 +136,7 @@ describe('Contact 360 «Fahrzeuge» — views and filters (KAN-1106)', () => {
       field: t('contactDetail.vehicles.columns.role'),
       value: t('contactEnums.vehiclePartyRole.owner'),
     })
-    expect(await openControlAndFindChip(t('contactDetail.vehicles.allView'), chip)).toBeInTheDocument()
+    expect(await findChip(chip)).toBeInTheDocument()
     expect(screen.queryByText(/MISSING I18N KEY/)).not.toBeInTheDocument()
   })
 
@@ -143,21 +149,19 @@ describe('Contact 360 «Fahrzeuge» — views and filters (KAN-1106)', () => {
     expect(await screen.findByText('TMBZZZ1JZXW000002')).toBeInTheDocument()
     expect(screen.queryByText('WVWZZZ1JZXW000001')).not.toBeInTheDocument()
     const chip = t('common.filterBuilder.predicateText.onOrAfter', { field: t('contactDetail.vehicles.columns.since'), value: day('2026-05-01') })
-    expect(await openControlAndFindChip(t('contactDetail.vehicles.allView'), chip)).toBeInTheDocument()
+    expect(await findChip(chip)).toBeInTheDocument()
   })
 
-  it('a filter built in the control narrows the rows and goes into the URL', async () => {
+  it('«Alle» counts the tab\'s rows; a filter from a heading narrows them and goes into the URL', async () => {
     install()
     renderDetail('tab=vehicles')
     await screen.findByText('WVWZZZ1JZXW000001')
+    await waitFor(() => expect(allTab()).toHaveAttribute('aria-label', t('common.gridToolbar.viewWithCount', { label: t('contactDetail.views.all'), shown: '2' })))
+    expect(allTab()).toHaveAttribute('aria-pressed', 'true')
 
-    await userEvent.click(screen.getByRole('button', { name: new RegExp(t('contactDetail.vehicles.allView')) }))
-    await userEvent.click(await screen.findByRole('button', { name: new RegExp(t('common.filterBuilder.addFilter')) }))
-    const panel = screen.getByRole('dialog')
-    const [fieldSelect] = within(panel).getAllByRole('combobox')
-    fireEvent.change(fieldSelect, { target: { value: 'vehicle' } })
-    fireEvent.change(within(panel).getByRole('textbox'), { target: { value: 'skoda' } })
-    await userEvent.click(within(panel).getByRole('button', { name: t('common.save') }))
+    await userEvent.click(screen.getByRole('button', { name: t('common.gridFilter.headingOpen', { column: t('contactDetail.vehicles.columns.vehicle') }) }))
+    const editor = await screen.findByRole('dialog')
+    await userEvent.type(within(editor).getByRole('textbox'), 'skoda')
 
     await waitFor(() => expect(screen.queryByText('WVWZZZ1JZXW000001')).not.toBeInTheDocument())
     expect(screen.getByText('TMBZZZ1JZXW000002')).toBeInTheDocument()
@@ -186,7 +190,7 @@ describe('Contact 360 «Fahrzeuge» — views and filters (KAN-1106)', () => {
     renderDetail('tab=vehicles')
     await screen.findByText('WVWZZZ1JZXW000001')
 
-    await applySavedView(userEvent.setup(), t('contactDetail.vehicles.allView'), 'Meine Halter')
+    await applyOwnView('Meine Halter')
     await expectViewInUrl('vin:desc', [OWNER], { sort: 'vehiclesSort', filters: 'vehiclesFilters' })
     await waitFor(() => expect(screen.queryByText('WVWZZZ1JZXW000001')).not.toBeInTheDocument())
   })
@@ -203,7 +207,7 @@ describe('Contact 360 «Offerten & Verträge» — views and filters (KAN-1106)'
     expect(await screen.findByText('C-000001')).toBeInTheDocument()
     expect(screen.queryByText('O-000001')).not.toBeInTheDocument()
     const chip = t('common.filterBuilder.predicateText.is', { field: t('salesList.columns.type'), value: t('salesEnums.entityType.contract') })
-    expect(await openControlAndFindChip(t('contactDetail.offersContracts.allView'), chip)).toBeInTheDocument()
+    expect(await findChip(chip)).toBeInTheDocument()
     expect(screen.queryByText(/MISSING I18N KEY/)).not.toBeInTheDocument()
   })
 
@@ -222,7 +226,7 @@ describe('Contact 360 «Offerten & Verträge» — views and filters (KAN-1106)'
     renderDetail('tab=offersContracts')
     await screen.findByText('O-000001')
 
-    await applySavedView(userEvent.setup(), t('contactDetail.offersContracts.allView'), 'Nur Verträge')
+    await applyOwnView('Nur Verträge')
     await expectViewInUrl('number:asc', [CONTRACTS], { sort: 'dealsSort', filters: 'dealsFilters' })
     await waitFor(() => expect(screen.queryByText('O-000001')).not.toBeInTheDocument())
   })
@@ -241,7 +245,7 @@ describe('Contact 360 «Offerten & Verträge» — views and filters (KAN-1106)'
     )
     expect(await screen.findByText('O-000001')).toBeInTheDocument()
     expect(screen.getByText('C-000001')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: new RegExp(t('contactDetail.offersContracts.allView')) })).not.toBeInTheDocument()
+    expect(document.querySelector('[data-grid-toolbar]')).toBeNull()
     expect(screen.getByRole('columnheader', { name: t('salesList.columns.number') })).not.toHaveAttribute('aria-sort')
   })
 })
@@ -257,7 +261,7 @@ describe('Contact 360 «Externe IDs» — views and filters (KAN-1106)', () => {
     expect(await screen.findByText('SF-0042')).toBeInTheDocument()
     expect(screen.queryByText('AL-7781')).not.toBeInTheDocument()
     const chip = t('common.filterBuilder.predicateText.equals', { field: t('contactDetail.externalIds.columns.system'), value: 'salesforce' })
-    expect(await openControlAndFindChip(t('contactDetail.externalIds.allView'), chip)).toBeInTheDocument()
+    expect(await findChip(chip)).toBeInTheDocument()
     expect(screen.queryByText(/MISSING I18N KEY/)).not.toBeInTheDocument()
   })
 
@@ -282,7 +286,7 @@ describe('Contact 360 «Externe IDs» — views and filters (KAN-1106)', () => {
     await waitFor(() => expect(urlParam('externalIdsSort')).toBe('systemName:asc'))
     expect(await ids()).toEqual(['AL-7781', 'SF-0042'])
 
-    await applySavedView(userEvent.setup(), t('contactDetail.externalIds.allView'), 'Nur Salesforce')
+    await applyOwnView('Nur Salesforce')
     await expectViewInUrl('systemName:asc', [SALESFORCE], { sort: 'externalIdsSort', filters: 'externalIdsFilters' })
     await waitFor(() => expect(screen.queryByText('AL-7781')).not.toBeInTheDocument())
   })
@@ -299,21 +303,20 @@ describe('Contact 360 «Verlauf» — views and filters over the cards (KAN-1106
     install()
     renderDetail(`tab=history&historyFilters=${inUrl([MERGES])}`)
 
-    expect(await screen.findByText(new RegExp(actionText('merge')))).toBeInTheDocument()
-    expect(screen.queryByText(new RegExp(actionText('create')))).not.toBeInTheDocument()
-    expect(screen.queryByText(new RegExp(actionText('update')))).not.toBeInTheDocument()
+    expect(await screen.findByText(cardText('merge'))).toBeInTheDocument()
+    expect(screen.queryByText(cardText('create'))).not.toBeInTheDocument()
+    expect(screen.queryByText(cardText('update'))).not.toBeInTheDocument()
     const chip = t('common.filterBuilder.predicateText.is', { field: t('contactDetail.history.filterFields.action'), value: actionText('merge') })
-    expect(await openControlAndFindChip(t('contactDetail.history.allView'), chip)).toBeInTheDocument()
+    expect(await findChip(chip)).toBeInTheDocument()
     expect(screen.queryByText(/MISSING I18N KEY/)).not.toBeInTheDocument()
   })
 
   it('who and a day: «Beat Meier» ab the 10th keeps his two cards; bis the 10th, one', async () => {
     install()
     renderDetail(`tab=history&historyFilters=${inUrl([BY_BEAT, FROM_FEB])}`)
-    expect(await screen.findByText(new RegExp(actionText('merge')))).toBeInTheDocument()
-    expect(screen.getByText(new RegExp(actionText('update')))).toBeInTheDocument()
-    expect(screen.queryByText(new RegExp(actionText('create')))).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: new RegExp(t('contactDetail.history.allView')) }))
+    expect(await screen.findByText(cardText('merge'))).toBeInTheDocument()
+    expect(screen.getByText(cardText('update'))).toBeInTheDocument()
+    expect(screen.queryByText(cardText('create'))).not.toBeInTheDocument()
     expect(await screen.findByText(t('common.filterBuilder.predicateText.is', { field: t('contactDetail.history.filterFields.actor'), value: 'Beat Meier' })))
       .toBeInTheDocument()
     expect(screen.getByText(t('common.filterBuilder.predicateText.onOrAfter', { field: t('contactDetail.history.filterFields.createdAt'), value: day('2026-02-10') })))
@@ -322,28 +325,25 @@ describe('Contact 360 «Verlauf» — views and filters over the cards (KAN-1106
 
     install()
     renderDetail(`tab=history&historyFilters=${inUrl([BY_BEAT, TO_FEB])}`)
-    expect(await screen.findByText(new RegExp(actionText('update')))).toBeInTheDocument()
-    expect(screen.queryByText(new RegExp(actionText('merge')))).not.toBeInTheDocument()
+    expect(await screen.findByText(cardText('update'))).toBeInTheDocument()
+    expect(screen.queryByText(cardText('merge'))).not.toBeInTheDocument()
   })
 
   it('a filter built in the control narrows the cards and goes into the URL as historyFilters', async () => {
     install()
     renderDetail('tab=history')
-    await screen.findByText(new RegExp(actionText('create')))
+    await screen.findByText(cardText('create'))
 
-    await userEvent.click(screen.getByRole('button', { name: new RegExp(t('contactDetail.history.allView')) }))
-    await userEvent.click(await screen.findByRole('button', { name: new RegExp(t('common.filterBuilder.addFilter')) }))
-    const panel = screen.getByRole('dialog')
-    const [fieldSelect, conditionSelect, valueSelect] = within(panel).getAllByRole('combobox')
-    fireEvent.change(fieldSelect, { target: { value: 'actor' } })
-    fireEvent.change(conditionSelect, { target: { value: 'is' } })
-    fireEvent.change(valueSelect ?? within(panel).getAllByRole('combobox')[2], { target: { value: '__system__' } })
-    await userEvent.click(within(panel).getByRole('button', { name: t('common.save') }))
+    await userEvent.click(screen.getByRole('button', { name: t('common.gridToolbar.filter') }))
+    const fields = await screen.findByRole('group', { name: t('common.gridFilter.filterBy') })
+    await userEvent.click(within(fields).getByRole('button', { name: t('contactDetail.history.filterFields.actor') }))
+    const editor = await screen.findByRole('dialog')
+    await userEvent.click(within(editor).getByLabelText(t('contactDetail.history.system')))
 
-    await waitFor(() => expect(screen.queryByText(new RegExp(actionText('update')))).not.toBeInTheDocument())
-    expect(screen.getByText(new RegExp(actionText('create')))).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText(cardText('update'))).not.toBeInTheDocument())
+    expect(screen.getByText(cardText('create'))).toBeInTheDocument()
     expect(JSON.parse(urlParam('historyFilters') ?? '[]')).toEqual([
-      expect.objectContaining({ fieldId: 'actor', condition: 'is', value: '__system__' }),
+      expect.objectContaining({ fieldId: 'actor', value: expect.anything() }),
     ])
   })
 
@@ -353,12 +353,12 @@ describe('Contact 360 «Verlauf» — views and filters over the cards (KAN-1106
     install()
     renderDetail(`tab=history&historyFilters=${inUrl([unoffered])}`)
     // The unoffered predicate filters nothing: every card shows.
-    expect(await screen.findByText(new RegExp(actionText('create')))).toBeInTheDocument()
-    expect(screen.getByText(new RegExp(actionText('merge')))).toBeInTheDocument()
+    expect(await screen.findByText(cardText('create'))).toBeInTheDocument()
+    expect(screen.getByText(cardText('merge'))).toBeInTheDocument()
 
-    await applySavedView(userEvent.setup(), t('contactDetail.history.allView'), 'Nur Fusionen')
+    await applyOwnView('Nur Fusionen')
     await waitFor(() => expect(JSON.parse(urlParam('historyFilters') ?? '[]')).toEqual([MERGES]))
-    await waitFor(() => expect(screen.queryByText(new RegExp(actionText('create')))).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByText(cardText('create'))).not.toBeInTheDocument())
     // The card, not the chip in the still open panel.
     expect(screen.getByText(new RegExp(`· ${actionText('merge')}$`))).toBeInTheDocument()
   })

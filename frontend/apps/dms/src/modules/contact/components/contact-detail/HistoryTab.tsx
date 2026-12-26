@@ -1,13 +1,12 @@
-import { useMemo } from 'react'
-import { Group, Loader, Stack, Text } from '@mantine/core'
+import { useCallback, useMemo } from 'react'
+import { Loader, Stack, Text } from '@mantine/core'
 import { History } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { offeredPredicates, slate, ViewsAndFilters } from '@nexotec/ui-kit'
+import { GridFilterPanel, offeredPredicates, slate, type FilterPredicate } from '@nexotec/ui-kit'
 import { useAuth } from '../../../../auth/AuthContext'
 import { formatCurrencyChf, formatDateOnly, formatDateTime, formatNumber } from '../../../../utils/format'
 import type { AuditEventRead } from '../../../../api/types'
 import { languageEndonym } from '../../../../i18n/languageEndonyms'
-import { useViewsAndFiltersLabels } from '../../../../hooks/useViewsAndFiltersLabels'
 import {
   buildContactHistoryFilterFields,
   contactHistoryActionLabel,
@@ -365,6 +364,8 @@ export function HistoryTab({
   idLabels = {},
   countryLabels = {},
   contactGroupLabel,
+  onRefresh,
+  refreshing,
 }: {
   events: AuditEventRead[]
   loading: boolean
@@ -378,13 +379,16 @@ export function HistoryTab({
   countryLabels?: Record<string, string>
   // KAN-466 — a contact-group code → its label in the UI language.
   contactGroupLabel?: (code: string) => string
+  /** The toolbar's refresh: the host reads the audit log again. */
+  onRefresh?: () => void
+  refreshing?: boolean
 }) {
   const { t } = useTranslation()
   const { user } = useAuth()
-  const viewsAndFiltersLabels = useViewsAndFiltersLabels()
-  // KAN-1106 (Anto, 2026-12-15, option A): the cards stay; one control filters them by kind of
-  // change, by who and by day, in the browser (the tab reads the whole audit log, ADR-338), the
-  // filters in the URL as `historyFilters` (ADR-056), saved views in the one control (ADR-058).
+  // KAN-1106 (Anto, 2026-12-15, option A): the cards stay; they filter by kind of change, by who and
+  // by day, in the browser (the tab reads the whole audit log, ADR-338), the filters in the URL as
+  // `historyFilters` (ADR-056). KAN-1207 (UIR-04): above the cards, the toolbar line — «Alle» with the
+  // count, own views (ADR-058), «Filter», «Ansicht», refresh; no sort (the cards are newest first).
   // «Who» offers the people on this timeline, named as its cards name them.
   const actorOptions = useMemo(() => {
     const options = new Map<string, string>()
@@ -405,7 +409,7 @@ export function HistoryTab({
   const grid = useBrowserTabGrid(
     { gridKey: 'contact.history', filtersParam: 'historyFilters', sortParam: 'historySort' },
     filterFields,
-    t('contactDetail.history.allView'),
+    useCallback((stored: FilterPredicate[]) => offeredPredicates(stored, filterFields), [filterFields]),
   )
   const { predicates } = grid
   // Newest first — audit-log doesn't guarantee order server-side.
@@ -438,14 +442,12 @@ export function HistoryTab({
 
   return (
     <div>
-      <Group mb="sm">
-        <ViewsAndFilters
-          labels={viewsAndFiltersLabels}
-          {...grid.control}
-          fields={filterFields}
-          narrowPredicates={(stored) => offeredPredicates(stored, filterFields)}
-        />
-      </Group>
+      <div style={{ marginBottom: 12 }}>{grid.toolbar({
+        count: events.length,
+        onRefresh,
+        refreshing,
+        panel: (close, fieldId) => <GridFilterPanel fields={filterFields} onClose={close} initialFieldId={fieldId} {...grid.panelProps()} />,
+      })}</div>
       {shown.length === 0 && (
         <Text size="sm" c="dimmed" py="md">
           {t('common.noMatches')}

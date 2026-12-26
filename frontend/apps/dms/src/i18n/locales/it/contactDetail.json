@@ -155,8 +155,7 @@
     "save": "Salva",
     "cancel": "Annulla",
     "systemLabel": "Sistema",
-    "externalIdLabel": "ID esterno",
-    "allView": "Tutti gli ID esterni"
+    "externalIdLabel": "ID esterno"
   },
   "vehicles": {
     "columns": {
@@ -183,15 +182,13 @@
     "plannedNeverStarted": "Previsto, mai iniziato",
     "openVehicle": "Apri il veicolo",
     "endEntry": "Termina voce",
-    "endEntryError": "Impossibile terminare la voce.",
-    "allView": "Tutti i veicoli"
+    "endEntryError": "Impossibile terminare la voce."
   },
   "offersContracts": {
     "emptyState": {
       "title": "Nessuna offerta o contratto",
       "description": "Questo contatto non ha ancora offerte o contratti presso questa azienda."
-    },
-    "allView": "Tutte le offerte e contratti"
+    }
   },
   "history": {
     "emptyState": {
@@ -269,7 +266,6 @@
       "blockedCarried": "Blocco ripreso",
       "blockedReasonCarried": "Motivo del blocco ripreso"
     },
-    "allView": "Tutte le voci",
     "filterFields": {
       "action": "Tipo di modifica",
       "actor": "Registrato da",
@@ -315,5 +311,13 @@
   "mergeRefused": {
     "staleVersion": "Questo contatto è stato modificato nel frattempo. Ricarichi la pagina e riprovi.",
     "customerRoleNotPermitted": "Un contatto con il ruolo cliente viene unito dalla vendita o dall’assistenza. Il suo ruolo unisce solo contatti senza questo ruolo."
+  },
+  "views": {
+    "all": "Tutti"
+  },
+  "emptyFiltered": {
+    "title": "Nessun risultato",
+    "description": "Nessuna voce corrisponde ai filtri.",
+    "action": "Reimposta i filtri"
   }
 }
