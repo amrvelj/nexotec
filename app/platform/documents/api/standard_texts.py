@@ -87,6 +87,7 @@ def get_standard_text_registry(_principal: Principal = Depends(get_current_princ
                 category=target.category,
                 applies_to=target.applies_to,
                 slots=list(target.slots),
+                always_on_slots=list(target.always_on),
                 placeholders=[token.value for token in Placeholder if token in target.placeholders],
             )
             for target in TARGETS
