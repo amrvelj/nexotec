@@ -64,6 +64,8 @@ export function useOrderBilling(order: ServiceOrderRead, reloadOrder: () => Prom
     await Promise.all([refetch(), reloadOrder()])
   }, [refetch, reloadOrder])
 
+  const clearError = useCallback(() => setError(null), [])
+
   return {
     billing,
     loadError: query.isError && !billing ? query.error : null,
@@ -71,7 +73,7 @@ export function useOrderBilling(order: ServiceOrderRead, reloadOrder: () => Prom
     settling: query.isPlaceholderData,
     busy,
     errorAt: (part: string): unknown => (error?.part === part ? error.cause : null),
-    clearError: () => setError(null),
+    clearError,
     write,
     reload,
     refetch,

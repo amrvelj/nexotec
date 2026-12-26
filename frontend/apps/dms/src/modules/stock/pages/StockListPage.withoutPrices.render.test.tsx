@@ -91,6 +91,22 @@ describe('the stock list without prices (KAN-872)', () => {
     }
   })
 
+  // Lager «ohne Preise» with Verkauf «mit Preisen»: the margin is served, the purchase price is not (the looser setting decides).
+  it.each([
+    { reader: 'without prices in Verkauf', closed: { sales: false }, margin: false },
+    { reader: 'with prices in Verkauf', closed: {}, margin: true },
+  ] as const)('has no withheld column either while the served columns have not answered (KAN-946): a reader $reader', async ({ closed, margin }) => {
+    installFakeBackend([
+      readerSession({ stock: false, valuations: false, ...closed }),
+      { match: /^\/inventory\/stock-items\/grid-schema$/, handler: () => new Promise(() => {}) },
+    ])
+    renderWithProviders(<StockListPage />, { route: '/stock' })
+    await screen.findByRole('columnheader', { name: column('effectivePrice') })
+
+    await waitFor(() => expect(headings().some((h) => h.startsWith(column('margin')))).toBe(margin))
+    expect(headings().some((h) => h.startsWith(column('purchasePrice')))).toBe(false)
+  })
+
   it('a reader with prices keeps both columns', async () => {
     installFakeBackend([
       { match: /^\/inventory\/stock-items$/, handler: () => ({ items: [CAR], nextCursor: null, total: 1, totalIsEstimate: false }) },

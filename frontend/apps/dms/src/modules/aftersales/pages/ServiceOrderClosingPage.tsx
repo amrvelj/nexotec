@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Alert, Anchor, Button, Grid, Group, List, Loader, Stack, Text, Title } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -112,19 +112,20 @@ function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onO
   const words = points.map((point) => point.words).join(', ')
 
   // KAN-1333: refused for the open stops, the page lists them itself (`write` has read the review again),
-  // so no second red box says so: the user is taken to the first one, once per refusal. Nothing open any
-  // more on the fresh read: the refusal is said, never silence.
+  // so no second red box says so: the user is taken to the first one, and with that the refusal is dealt
+  // with — kept, it would come up as a red box once the last point is settled. Nothing open any more on
+  // the fresh read: the refusal is said, never silence.
   const readyError = review.errorAt('ready')
   const heldBy = namesTheStops(readyError) ? points[0]?.part : undefined
-  const takenThere = useRef<unknown>(null)
+  const { clearError } = review
   useEffect(() => {
-    if (heldBy === undefined || confirmOpen || takenThere.current === readyError) return
+    if (heldBy === undefined || confirmOpen) return
     const timer = window.setTimeout(() => {
-      takenThere.current = readyError
       goToPart(heldBy)
+      clearError()
     }, FOCUS_IS_BACK_MS)
     return () => window.clearTimeout(timer)
-  }, [heldBy, confirmOpen, readyError])
+  }, [heldBy, confirmOpen, clearError])
   let mainAction: ProcessMainAction | undefined
   if (canWrite && billing && open) {
     mainAction = {

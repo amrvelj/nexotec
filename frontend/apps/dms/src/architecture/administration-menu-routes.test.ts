@@ -95,3 +95,28 @@ describe('the addresses the screens had before (FR-A-57)', () => {
     expect(offenders).toEqual([])
   })
 })
+
+// A sentence that sends the user to a tab names its menu too («Verwaltung › Betrieb › Standardtexte»): the
+// sidebar has no entry for the tab itself. KAN-1329's texts came from the time before the menus.
+describe.each(['de', 'fr', 'it', 'en'])('the ways the %s texts name', (language) => {
+  const locale = join(SRC, 'i18n', 'locales', language)
+  const nav = (JSON.parse(readFileSync(join(locale, 'shell.json'), 'utf8')) as { nav: Record<string, string> }).nav
+  const label = (key: string) => {
+    if (!key.startsWith('shell.nav.')) return undefined
+    const words = nav[key.slice('shell.nav.'.length)]
+    expect(words, key).toBeTruthy()
+    return words
+  }
+
+  it('lead to a tab of «Verwaltung» through its menu', () => {
+    const menus = ADMINISTRATION_MENUS.map((menu) => label(menu.labelKey))
+    const tabs = ADMINISTRATION_MENUS.flatMap((menu) => menu.tabs.map((tab) => label(tab.labelKey))).filter((words) => words && !menus.includes(words))
+    expect(tabs.length).toBeGreaterThan(5)
+    const offenders = readdirSync(locale).flatMap((file) =>
+      readFileSync(join(locale, file), 'utf8')
+        .split('\n')
+        .flatMap((line, i) => (tabs.some((tab) => line.includes(`${nav.administration} › ${tab}`)) ? [`${file}:${i + 1}: ${line.trim()}`] : [])),
+    )
+    expect(offenders).toEqual([])
+  })
+})

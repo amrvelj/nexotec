@@ -38,7 +38,8 @@ Last verified against main@e3ef324 (2026-12-21). -->
   (`contact.public.domicile_address`, D-20), the trade-in car, the leasing figures (`financing_of`), each accessory by
   name, the Swiss day. One «Fahrzeugpreis» where the car has one price; «Grundpreis» and «Listenpreis» only where
   they differ. An option prints once: in the price lines, or under «Ausstattung». `services/car_facts.py` completes an
-  unsigned deal's snapshot at each print and at signing: VIN, Stammnummer and first registration follow the car;
+  unsigned deal's snapshot at each print and at signing: VIN, Stammnummer and first registration follow the car
+  while its configuration still bears the frozen name (KAN-955: never one car's name with another's VIN);
   mileage, colour and options wait for «Aktualisieren» (ADR-115). No version bump; a missing snapshot stays missing.
 - **The Kaufvertrag's legal texts** (KAN-1329, Anto 2026-12-22, A; FR-S-15, ADR-437; `services/contract_terms.py`)
   print above the signatures: the seller's warranty and payment line, reservation of ownership, AGB, all the Betrieb's

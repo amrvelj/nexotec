@@ -37,4 +37,5 @@ paths:
 - **The corrected car's name**: each order and stay that moves is named afresh from the right record, an order with its VIN
   beside the name (`services/car_names.py`, ADR-441). **The plate goes along** (KAN-1630, `app/vehicle/services/corrected_plate.py`):
   the assignment «VIN eintragen» wrote into the group's register moves to the right record with its days, inside Vehicle's
-  half and taken back with it; one recorded by hand, or not at the entry, stays. Nothing is asked for it.
+  half and taken back with it; one recorded by hand, or not at the entry, stays. Nothing is asked for it. A right car that
+  carries the plate itself keeps its own; corrected on from there, the first assignment goes along with its former days.

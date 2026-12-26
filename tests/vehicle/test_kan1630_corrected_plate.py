@@ -17,6 +17,7 @@ from app.vehicle.models.plate import PlateSource, VehiclePlate
 from app.vehicle.models.vehicle_mdm import VehicleMdm
 from app.vehicle.public import PlateAnswer, PlateVersionRef
 from app.vehicle.services import vehicle_mdm as vehicle_mdm_service
+from app.vehicle.services.merge import merge_vehicles
 from app.vehicle.services.plate import end_plate, swiss_today
 from tests.cross_context.test_configurator_hosts import _dealership, _record_configuration
 from tests.plate_support import seed_plate
@@ -152,6 +153,83 @@ def test_a_corrected_car_that_carries_the_plate_by_itself_keeps_its_own_assignme
     assert left.valid_to == swiss_today()  # it began today: the register ends an assignment by the day
 
 
+@pytest.fixture()
+def through_the_partner(db_session, dealership):
+    """The entry answered «Wechselschild» with the partner's car, and the first correction named that car:
+    it keeps its own assignment, the first car's ended today. Returns the entry and that correction."""
+
+    partner = _car(db_session)
+    vin = partner.vin
+    held = seed_plate(
+        db_session, vehicle_id=partner.id, group_id=dealership.dealer_group_id, plate=PLATE,
+        valid_from=swiss_today() - 30 * A_DAY,
+    )
+    wrong = _entered(
+        db_session, dealership, answer=PlateAnswer(wechselschild_with=PlateVersionRef(held.id, held.version))
+    )
+    return wrong, _correct(db_session, dealership, wrong, vin)
+
+
+def _open(db_session, vehicle_id) -> list[tuple[str, dt.date | None]]:
+    return [(row.plate, row.valid_to) for row in _plates(db_session, vehicle_id)]
+
+
+def test_corrected_back_from_the_partner_the_first_car_has_the_plate_as_before(
+    db_session, dealership, through_the_partner
+):
+    wrong, partner = through_the_partner
+    first_vin = db_session.get(VehicleMdm, wrong.vehicle_id).vin
+
+    back = _correct(db_session, dealership, partner, first_vin)
+
+    assert back.vehicle_id == wrong.vehicle_id
+    assert _open(db_session, wrong.vehicle_id) == [(PLATE, None)]
+    assert _open(db_session, partner.vehicle_id) == [(PLATE, None)]
+
+
+def test_corrected_on_from_the_partner_the_third_car_gets_the_plate(db_session, dealership, through_the_partner):
+    wrong, partner = through_the_partner
+
+    third = _correct(db_session, dealership, partner, unique_vin())
+
+    assert _open(db_session, third.vehicle_id) == [(PLATE, None)]
+    assert _plates(db_session, wrong.vehicle_id) == []
+    assert _open(db_session, partner.vehicle_id) == [(PLATE, None)]
+
+
+def test_corrected_on_from_the_partner_taken_back_and_done_again(db_session, dealership, through_the_partner):
+    wrong, partner = through_the_partner
+    third = _correct(db_session, dealership, partner, unique_vin())
+    assert public.revert_record_configuration_vin_correction(
+        db_session, tenant_id=dealership.id, corrected=third, reason="zurück", actor_id=None
+    )
+    db_session.expire_all()
+    assert _open(db_session, wrong.vehicle_id) == [(PLATE, swiss_today())]
+
+    again = _correct(db_session, dealership, partner, unique_vin())
+
+    assert _open(db_session, again.vehicle_id) == [(PLATE, None)]
+
+
+def test_a_plate_on_two_other_cars_by_now_is_not_taken_up_again(db_session, dealership, through_the_partner):
+    """The register was changed after the correction: another car carries the plate beside the partner."""
+
+    wrong, partner = through_the_partner
+    another = _car(db_session)
+    another_id = another.id
+    [held] = _plates(db_session, partner.vehicle_id)
+    seed_plate(
+        db_session, vehicle_id=another_id, group_id=dealership.dealer_group_id, plate=PLATE,
+        valid_from=swiss_today() + A_DAY, wechselschild_with=held,
+    )
+
+    third = _correct(db_session, dealership, partner, unique_vin())
+
+    assert third.plate is None
+    assert _plates(db_session, third.vehicle_id) == []  # a plate is on two cars at most
+    assert _open(db_session, wrong.vehicle_id) == [(PLATE, swiss_today())]
+
+
 def test_what_the_entry_did_not_record_stays_where_it_is(db_session, dealership):
     """The wrong car carries the plate in the register on purpose: the entry recorded nothing."""
 
@@ -215,3 +293,22 @@ def test_taking_the_correction_back_leaves_a_plate_changed_since_alone(db_sessio
 
     assert _plates(db_session, wrong.vehicle_id) == []
     assert [each.valid_to for each in _plates(db_session, corrected.vehicle_id)] == [swiss_today()]
+
+
+def test_taking_the_correction_back_finds_the_survivor_of_a_wrong_record_merged_away(db_session, dealership):
+    """Between the two halves of the correction the wrong record was merged into another one."""
+
+    wrong = _entered(db_session, dealership)
+    corrected = _correct(db_session, dealership, wrong, unique_vin())
+    survivor = _car(db_session)
+    survivor_id = survivor.id
+    merge_vehicles(db_session, survivor_id=survivor_id, duplicate_id=wrong.vehicle_id, actor_id=uuid.uuid4())
+    db_session.commit()
+
+    assert public.revert_record_configuration_vin_correction(
+        db_session, tenant_id=dealership.id, corrected=corrected, reason="zurück", actor_id=None
+    )
+    db_session.expire_all()
+
+    assert _plates(db_session, wrong.vehicle_id) == []
+    assert _open(db_session, survivor_id) == [(PLATE, None)]

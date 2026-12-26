@@ -24,7 +24,8 @@ ADR-043 as amended. -->
   what ADR-043 allows. A Kontrollschild resolves in the group's register (KAN-467). Narrowing a lookup is
   Anto's to rule («looking a car up stays as it is», 2026-12-22), and then on both routes.
 - «Dealt with» is `vehicle_group_vehicle` (group, record), Vehicle's own table, only ever added to: a sold
-  car stays. Written in the same transaction by Vehicle's own writes (create, plate, mileage, accessory,
+  car stays, and so does a car named by a VIN typed wrong and corrected since (KAN-935): Vehicle cannot ask
+  whether another context still names it. Written in the same transaction by Vehicle's own writes (create, plate, mileage, accessory,
   configuration link) and by seven idempotent consumers of the other contexts' facts
   (`group_vehicle.CONSUMERS`): bought into stock, workshop order, valuation, trade-in on an offer or
   contract, a contact's vehicle link. **A new way a context comes to name a record needs its fact there and

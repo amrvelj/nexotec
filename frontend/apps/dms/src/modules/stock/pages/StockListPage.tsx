@@ -60,6 +60,7 @@ import { isCarFactField, useCarFactValues } from '../columns/useCarFactValues'
 import { carFactColumns } from '../columns/carFactColumns'
 import { formatMarginPercent } from '../components/stock-detail/carMargin'
 import { useCanWrite } from '../../../auth/useCanWrite'
+import { MARGIN_FIGURE_MODULES, useReadsWithPrices } from '../../../auth/useReadsWithPrices'
 import { ScopeSwitchMenu, type StockScope } from '../components/ScopeSwitchMenu'
 import type { GridSchemaRead, StockFiguresRead, StockItemPage, StockItemRead } from '../../../api/types'
 import { defaultVisibilityOf } from '../../../shared/gridDefaults'
@@ -132,6 +133,9 @@ export function StockListPage() {
   })
   const sortableFields = useMemo(() => sortableFieldsOf(gridSchema), [gridSchema])
   const withheld = useMemo(() => withheldFieldsOf(gridSchema), [gridSchema])
+  // Until the schema answers: the figures shown by default that this session is known not to read.
+  const marginShown = useReadsWithPrices(...MARGIN_FIGURE_MODULES)
+  const stockPricesShown = useReadsWithPrices('stock')
 
   const storedSort = searchParams.get('sort') ? sortSpecFromQueryParam(searchParams.get('sort')) : gridPrefs.sort
   // KAN-458: a predicate from the URL or a saved view that this grid does
@@ -576,8 +580,8 @@ export function StockListPage() {
         cell: ({ row }) => formatDate(row.original.createdAt, locale),
         meta: { align: 'right' },
       },
-    ], gridSchema)
-  }, [t, locale, carFacts, gridSchema])
+    ], gridSchema, [...(marginShown ? [] : ['margin']), ...(stockPricesShown ? [] : ['purchasePrice'])])
+  }, [t, locale, carFacts, gridSchema, marginShown, stockPricesShown])
 
   // KAN-1205: «Kundenansicht»'s own fixed set, its price named for the customer and «auf Anfrage»
   // where the car has none yet.

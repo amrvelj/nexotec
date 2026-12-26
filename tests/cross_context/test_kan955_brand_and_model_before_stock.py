@@ -52,6 +52,7 @@ from tests.inventory.test_inventory_configuration_intake import _headers
 from tests.sales.test_sales_lifecycle_reservation import _contact, _dealership, _session_factory
 
 VIN = "WAUZZZ8K9BA000955"
+ANOTHER_VIN = "WAUZZZ4M0LD000002"
 
 
 def _configuration(db_session, tenant_id, mode: ConfigurationMode, *, model: str | None, vin: str | None = None):
@@ -114,7 +115,7 @@ def _signed_version(db_session, contract) -> SalesContractVersion:
     ).one()
 
 
-def _assert_signed_as(db_session, contract, name: str, *, price: str) -> None:
+def _assert_signed_as(db_session, contract, name: str, *, price: str, vin: str | None = None) -> None:
     """Every place that says which car was signed, and at what price."""
 
     db_session.refresh(contract)
@@ -124,13 +125,14 @@ def _assert_signed_as(db_session, contract, name: str, *, price: str) -> None:
     assert contract.gross_price == Decimal(price)
     # The history compares the signed version with the contract: a frozen contract shows no change.
     signed = _signed_version(db_session, contract)
-    assert signed.vehicle_snapshot["vehicleLabel"] == name
+    assert (signed.vehicle_snapshot["vehicleLabel"], signed.vehicle_snapshot["vin"]) == (name, vin)
     assert Decimal(signed.pricing["grossPrice"]) == Decimal(price)
     assert db_session.scalars(select(SalesDeal).where(SalesDeal.contract_id == contract.id)).one().vehicle_label == name
     # Its document was written when it was created, and says the same: the signing prints no other.
     [document] = db_session.scalars(select(SalesDocument).where(SalesDocument.owner_id == contract.id))
     vehicle, prices = document.content_definition["blocks"][:2]
-    assert name in [row["value"] for row in vehicle["rows"]]
+    printed = [row["value"] for row in vehicle["rows"]]
+    assert name in printed and (vin is None or vin in printed)
     assert Decimal(price) in [Decimal(line["amount"]) for line in prices["lines"]]
 
 
@@ -205,7 +207,7 @@ def test_a_car_the_contract_refused_to_take_is_not_on_the_signed_contract(client
     refuses it, its deposit being above the cheaper car's price: it stays what the buyer agreed to."""
 
     dealership, group_id = _dealership(db_session), uuid.uuid4()
-    configuration = _configuration(db_session, dealership.id, ConfigurationMode.BUILD, model="Q8")
+    configuration = _configuration(db_session, dealership.id, ConfigurationMode.BUILD, model="Q8", vin=VIN)
     red = {"exteriorColour": "Rot", "exteriorColourSurcharge": "5000.00"}
     assert _patch(client, db_session, dealership.id, configuration.id, red).status_code == 200
     contract = _contract(db_session, dealership.id, group_id, configuration=configuration)
@@ -214,7 +216,7 @@ def test_a_car_the_contract_refused_to_take_is_not_on_the_signed_contract(client
         data=ContractUpdate(deposit_amount=Decimal("55000.00")),
     )
 
-    another_car = {"modelGroupName": "A1", "exteriorColour": None, "exteriorColourSurcharge": None}
+    another_car = {"modelGroupName": "A1", "exteriorColour": None, "exteriorColourSurcharge": None, "vin": ANOTHER_VIN}
     assert _patch(client, db_session, dealership.id, configuration.id, another_car).status_code == 200
     contract_id = contract.id
     with pytest.raises(UnprocessableEntityError) as refused:
@@ -226,7 +228,7 @@ def test_a_car_the_contract_refused_to_take_is_not_on_the_signed_contract(client
     db_session.rollback()
 
     contract = _confirm(db_session, engine, db_session.get(SalesContract, contract_id), group_id)
-    _assert_signed_as(db_session, contract, "Audi Q8", price="57000.00")
+    _assert_signed_as(db_session, contract, "Audi Q8", price="57000.00", vin=VIN)
 
 
 def test_a_reopened_contract_is_signed_for_its_own_car_not_the_one_its_offer_went_on_to(client, db_session, engine):
@@ -234,14 +236,17 @@ def test_a_reopened_contract_is_signed_for_its_own_car_not_the_one_its_offer_wen
     under the same configuration. Reopened, the contract has the car and price it had (ADR-347)."""
 
     dealership, group_id = _dealership(db_session), uuid.uuid4()
-    configuration = _configuration(db_session, dealership.id, ConfigurationMode.BUILD, model="A3")
+    configuration = _configuration(db_session, dealership.id, ConfigurationMode.BUILD, model="A3", vin=VIN)
     contract = _contract(db_session, dealership.id, group_id, configuration=configuration)
     contract = cancel_contract(
         db_session, contract=contract, actor_id=uuid.uuid4(), reason="Kunde überlegt",
         session_factory=_session_factory(engine),
     )
     contract_id, offer_id = contract.id, contract.offer_id
-    assert _patch(client, db_session, dealership.id, configuration.id, {"modelGroupName": "Q8"}).status_code == 200
+    another_car = {
+        "modelGroupName": "Q8", "vin": ANOTHER_VIN, "stammnummer": "123.456.789", "firstRegistrationDate": "2024-05-06"
+    }
+    assert _patch(client, db_session, dealership.id, configuration.id, another_car).status_code == 200
     offer = update_offer(
         db_session, offer=db_session.get(SalesOffer, offer_id), group_id=group_id, actor_id=uuid.uuid4(),
         data=OfferUpdate(configuration_id=configuration.id, manual_base_price=Decimal("118000.00")),
@@ -254,7 +259,30 @@ def test_a_reopened_contract_is_signed_for_its_own_car_not_the_one_its_offer_wen
         session_factory=_session_factory(engine),
     )
     contract = _confirm(db_session, engine, contract, group_id)
-    _assert_signed_as(db_session, contract, "Audi A3", price="52000.00")
+    _assert_signed_as(db_session, contract, "Audi A3", price="52000.00", vin=VIN)
+    signed = _signed_version(db_session, contract).vehicle_snapshot
+    assert (signed["stammnummer"], signed["firstRegistrationDate"]) == (None, None)
+
+
+def test_a_vin_entered_with_the_missing_model_reaches_the_signed_contract(client, db_session, engine):
+    """The same car, its name completed: what says which car it is still follows it (KAN-1329)."""
+
+    dealership, group_id = _dealership(db_session), uuid.uuid4()
+    configuration = _configuration(db_session, dealership.id, ConfigurationMode.BUILD, model=None)
+    contract = _contract(db_session, dealership.id, group_id, configuration=configuration)
+    completed = {"modelGroupName": "A4", "vin": VIN}
+    assert _patch(client, db_session, dealership.id, configuration.id, completed).status_code == 200
+
+    contract = _confirm(db_session, engine, db_session.get(SalesContract, contract.id), group_id)
+
+    signed = _signed_version(db_session, contract).vehicle_snapshot
+    assert (signed["vehicleLabel"], signed["vin"]) == ("Audi", VIN)
+    paper = list(
+        db_session.scalars(
+            select(SalesDocument).where(SalesDocument.owner_id == contract.id).order_by(SalesDocument.version)
+        )
+    )[-1]
+    assert VIN in [row["value"] for row in paper.content_definition["blocks"][0]["rows"]]
 
 
 # --- «Konfiguration bearbeiten» ----------------------------------------------------------------------

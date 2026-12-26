@@ -566,6 +566,43 @@ describe('«Abschluss» (KAN-1266): D11 «Rechnungsbereit» (KAN-816)', () => {
     expect(screen.queryByText(NOT_READY)).not.toBeInTheDocument()
   })
 
+  it('KAN-1333: the point settled on this page afterwards: the refusal does not come up again beside «Alles erledigt.»', async () => {
+    let current = billing({ times: chosenTimes() })
+    let shown = doneOrder()
+    renderPage(
+      () => current,
+      [
+        {
+          method: 'POST', match: /\/ready-for-billing$/,
+          handler: () => {
+            current = billing({ times: chosenTimes(), stops: [{ reason: 'service_order_billing_check_open', message: 'x', jobIds: [], positionIds: ['pos-1'] }] })
+            shown = doneOrder({ qualityCheckRefusal: null })
+            return status(409, { error: { code: 'conflict', message: 'x', details: { reason: 'service_order_not_ready_for_billing', stops: [] } } })
+          },
+        },
+        {
+          method: 'POST', match: /\/quality-checks$/,
+          handler: () => {
+            current = billing({ version: 8, times: chosenTimes() })
+            return (shown = doneOrder({ version: 8 }))
+          },
+        },
+      ],
+      () => shown,
+    )
+    const user = userEvent.setup()
+    await user.click(await readyButton())
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: t('serviceOrderBilling.confirm.submit') }))
+    const check = await card('serviceOrder.qualityCheck.title')
+    await waitFor(() => expect(check).toHaveFocus())
+
+    await user.click(await within(check).findByRole('button', { name: t('serviceOrder.qualityCheck.passed') }))
+    await user.click(within(check).getByTestId('quality-check-save'))
+
+    expect(await (await bar()).findByText(t('serviceOrderClosing.bar.ready'))).toBeInTheDocument()
+    expect(screen.queryByText(NOT_READY)).not.toBeInTheDocument()
+  })
+
   it('KAN-1333: refused, but the stops are gone on the fresh read: the refusal is said, never silence', async () => {
     await refusedFor([])
     expect(await screen.findByText(NOT_READY)).toBeInTheDocument()

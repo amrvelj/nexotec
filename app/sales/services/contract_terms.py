@@ -1,7 +1,7 @@
 """The Kaufvertrag's legal texts (KAN-1329; Anto, 2026-12-22, option A; PRD-Sales FR-S-15;
 ADR-437).
 
-Four texts, all the Betrieb's standard texts (Verwaltung › Standardtexte, A-RULE-0; Nexotec ships
+Four texts, all the Betrieb's standard texts (Verwaltung › Betrieb › Standardtexte, A-RULE-0; Nexotec ships
 neutral samples): the seller picks one **warranty** line and one **payment** line from the Betrieb's
 short lists; the **reservation of ownership** and the **general terms** always print.
 
