@@ -95,7 +95,7 @@ The registry, the call log and the sandbox rule are `vehicle-gateway.md`; the se
 - **Forward only**: sent → delivered → read (WhatsApp only); undelivered only from sent or unknown; a failed
   send never moves. An `unknown` SMS keeps its callback token: Twilio's first report naming the
   connection's account and a well-formed SID gives it that MessageSid and moves it (sent, delivered,
-  undelivered); an unknown WhatsApp message has no `wamid` and stays unknown. One call-log row per call that names a connection, a refused one within the bound
+  undelivered); a report naming no SID is refused; an unknown WhatsApp message has no `wamid` and stays unknown. One call-log row per call that names a connection, a refused one within the bound
   below (no number, no text, no `cost_units`); `ScopedIdempotentRoute` keeps an `Idempotency-Key` under the authenticated Betrieb.
 - **Refused calls are bounded** (KAN-1137, ADR-355; `services/webhook_guard.py`, per process): 30 refused
   calls from one address on one connection or token in 60 s cut that pair off before any lookup; 300 over

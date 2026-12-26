@@ -144,7 +144,7 @@ def test_without_a_shared_mailbox_the_send_is_refused_by_that_name_and_writes_no
     assert _deliveries(db_session) == [] and providers.sent == []
 
 
-def test_an_email_whose_send_gets_no_answer_is_unknown_and_never_sent_again(
+def test_an_email_whose_send_gets_no_answer_is_unknown(
     db_session, fakes, app_registrations, betrieb
 ):
     providers, _ = fakes
@@ -290,8 +290,10 @@ def _unknown_sms_and_its_callback(db_session, twilio, betrieb) -> tuple[MessageD
     return delivery, parse_qs(urlsplit(callback).query)["token"][0]
 
 
-def _report(client, token, *, status, sid=_TWILIO_SID, account=_ACCOUNT_SID):
-    form = {"MessageSid": sid, "MessageStatus": status, "To": _BIANCHI}
+def _report(client, token, *, status, sid: str | None = _TWILIO_SID, account=_ACCOUNT_SID):
+    form = {"MessageStatus": status, "To": _BIANCHI}
+    if sid is not None:
+        form["MessageSid"] = sid
     if account is not None:
         form["AccountSid"] = account
     return client.post(
@@ -324,5 +326,8 @@ def test_an_unknown_sms_takes_no_message_from_a_report_without_the_account(clien
     assert _report(client, token, status="delivered", account=None).status_code == 404
     assert _report(client, token, status="delivered", account="AC" + "9" * 32).status_code == 404
     assert _report(client, token, status="delivered", sid="not-a-sid").status_code == 404
+    # A report naming no message at all, with or without the account (review finding A).
+    assert _report(client, token, status="delivered", sid=None, account=None).status_code == 404
+    assert _report(client, token, status="sent", sid=None).status_code == 404
     (row,) = _deliveries(db_session)
     assert (row.status, row.provider_message_id) == (DeliveryStatus.UNKNOWN, None)

@@ -206,6 +206,13 @@ def test_a_deactivated_location_or_a_day_outside_its_validity_is_closed(client, 
     assert [p.reason for p in by_day[TUESDAY].closed] == [ClosedReason.LOCATION_INACTIVE]
 
     location.valid_to = None
+    location.valid_from = TUESDAY
+    db_session.flush()
+    by_day = {day.day: day for day in _read(db_session, dealership_id, location).days}
+    assert [p.reason for p in by_day[THURSDAY].closed] == [ClosedReason.LOCATION_INACTIVE]
+    assert by_day[TUESDAY].is_open
+
+    location.valid_from = None
     location.is_active = False
     db_session.flush()
     assert not any(day.is_open for day in _read(db_session, dealership_id, location).days)

@@ -312,7 +312,7 @@ def handle_twilio_report(
         # MessageSid; the one-time token named this delivery and the account
         # is the connection's, so Twilio's report names the message it took.
         delivery.provider_message_id = message_sid
-    if message_sid != delivery.provider_message_id or (
+    if message_sid is None or message_sid != delivery.provider_message_id or (
         "AccountSid" in form and form["AccountSid"] != account_sid
     ):
         db.rollback()
