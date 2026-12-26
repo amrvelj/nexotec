@@ -32,8 +32,8 @@ function renderAt(path: string, entitlements: string[]) {
     },
   ])
   return render(
-    <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={[path]}>
+    <MemoryRouter initialEntries={[path]}>
+      <QueryClientProvider client={new QueryClient()}>
         <AuthProvider>
           <Routes>
             <Route path="/" element={<div>dashboard</div>} />
@@ -42,8 +42,8 @@ function renderAt(path: string, entitlements: string[]) {
             </Route>
           </Routes>
         </AuthProvider>
-      </MemoryRouter>
-    </QueryClientProvider>,
+      </QueryClientProvider>
+    </MemoryRouter>,
   )
 }
 

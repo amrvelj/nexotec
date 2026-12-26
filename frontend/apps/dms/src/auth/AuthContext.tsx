@@ -60,7 +60,8 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 /**
  * KAN-1613, KAN-872: every loaded answer — rows, figures, a list's column registry — belongs to one
  * person in one Betrieb, and few query keys name either. So when the holder changes, however it
- * changes (switch, sign-out, a 401, another sign-in), nothing loaded before stays.
+ * changes (switch, sign-out, a 401, another sign-in), nothing loaded before stays, and an answer
+ * still in flight for the last one is cancelled. A refused switch changes no holder, so nothing.
  *
  * On a change of Betrieb or user the screens stay mounted: the answers go first, and only once the
  * screens have rendered without them do they ask again. `resetQueries` does both at once and would

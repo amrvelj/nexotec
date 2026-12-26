@@ -23,8 +23,12 @@ class LineItemAccessoryInput(CamelModel):
     id: uuid.UUID | None = None
     code: str
     label: str
-    unit_price: DecimalStr
-    quantity: int = 1
+    # KAN-1620: no negative price and no quantity below 1 — a negative line
+    # would lower the deal's price without showing as a discount, around the
+    # no-negatives ruling (KAN-482) and the bounded discount (KAN-1328).
+    # The bounds match the column, DECIMAL(12, 2) (models/line_item.py).
+    unit_price: DecimalStr = Field(ge=0, max_digits=12, decimal_places=2)
+    quantity: int = Field(default=1, ge=1)
     # The deal's own discount's bounds (ContractUpdate, KAN-482); never more
     # than the line it is taken off (KAN-1328, `require_discount_within`).
     discount_type: Literal["percent", "amount"] | None = None
