@@ -100,12 +100,13 @@ Last verified against main@e3ef324 (2026-12-21). -->
   configuration has that corrected with it**, and all orders naming it follow together or not at all (409
   `…_vin_correction_orders_together`); a refusal on it names them (`carOfOrderNumbers`).
 - **Whose arrival it is: one rule** (`vin_correction_car.py`, `own_arrivals`): a car has the arrivals received for no order but
-  its own — received on (`receivedOnOrderId` in the history), before the VIN every order of the configuration, never one told
-  apart from that stay since. So go the stays, running or past, with both mileages; the running stay keeps the car it was
-  received for, and the other one's orders leave it for that car's own arrival, if an entry ended it there and the car has not
-  left since. An older history without the key: a past visit goes only with all its orders.
+  its own: the orders of the configuration the stay names (received before the VIN), else the one received on
+  (`receivedOnOrderId` in the history), never one told apart from it since. So go all its stays with both mileages; the other
+  car's orders leave the running one for that car's own arrival, if it ended there, unless the car left since. Without the
+  key (older history) a past visit goes only with all orders.
 - **Listed**: the orders of the running stay, and of this car's past visits those opened since the entry or with a typed car;
-  **proposed**: those opened since on a stay of this car, never one typed with another plate unless it moved along before.
+  **proposed**: those opened since on a stay of this car or typed with its plate in the running one; none with another plate
+  or told apart, unless moved along before.
   «Rechnungsbereit» stops the correction, by order number, on an order that follows, one of the running stay, and one opened
   since for this car that left with it. The facts name the cars left: `formerCarIds` (Planning's bookings),
   `correctedFromVehicleId` (Vehicle's readings, one per stay and moment: `services/service_stay_readings.py`).

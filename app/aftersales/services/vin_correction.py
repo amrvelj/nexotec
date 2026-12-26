@@ -562,12 +562,11 @@ def _ended_arrivals(
 
     began = own_arrivals(car.arrivals, rows)
     known = set(db.scalars(select(ServiceStay.id).where(ServiceStay.id.in_(began))))
+    gone = {stay_id: arrival.event for stay_id, arrival in began.items() if arrival.event and stay_id not in known}
     ended = []
-    for stay_id, arrival in sorted(began.items(), key=lambda item: (item[1].event.created_at, item[0])):
-        if stay_id in known:
-            continue
-        received = next(row for row in rows if row.id in arrival.received_for)
-        after, by = arrival.event.after or {}, arrival.event.actor_id
+    for stay_id, event in sorted(gone.items(), key=lambda item: (item[1].created_at, item[0])):
+        received = next(row for row in rows if row.id in began[stay_id].received_for)
+        after, by = event.after or {}, event.actor_id
         ended.append(
             ServiceStay(
                 id=stay_id,
@@ -581,7 +580,7 @@ def _ended_arrivals(
                 location_label_refreshed_at=received.location_label_refreshed_at,
                 parking_place=after.get("parkingPlace"),
                 key_tag=after.get("keyTag"),
-                arrived_at=arrival.event.created_at,
+                arrived_at=event.created_at,
                 arrived_by=by,
                 arrival_channel=ArrivalChannel(after.get("channel", ArrivalChannel.DESK)),
                 arrival_mileage=after["mileage"],

@@ -4,7 +4,8 @@ One VIN on two cars: papers mixed up at the desk, or the car the VIN really name
 arrival belongs to the orders the car was received for, never to an order the desk told apart from it
 since. So the car that stays with the wrong VIN keeps or gets back its own arrival as the corrected
 one does, no visit goes with an order it was told apart from, and a car that has left is never shown
-as in the house again. The plate typed for a car says which of the two an order is proposed for.
+as in the house again. The plate typed for a car says which of the two an order is proposed for, unless
+the desk told that order apart.
 """
 
 import datetime as dt
@@ -27,6 +28,7 @@ from tests.aftersales.test_kan935_orders_that_follow import (
     _on,
     _state,
     _stay_facts,
+    _typed_twice,
 )
 from tests.aftersales.test_kan935_vin_correction import (
     _correct,
@@ -181,6 +183,40 @@ def test_the_same_plate_however_it_is_spelled_is_this_car_typed_again(client, db
     assert _listed(client, betrieb, ours) == {again["id"]: True}
 
 
+def test_a_car_typed_again_in_the_same_stay_is_proposed(client, db_session, betrieb):
+    """The VIN was entered with the appointment; at the reception the car is typed again and received there."""
+
+    vin = unique_vin()
+    first = _ok(_enter_vin(client, betrieb, _typed(client, db_session, betrieb, OURS), vin))
+    again = _arrive(client, betrieb, _typed(client, db_session, betrieb, OURS))
+    again = _ok(_enter_vin(client, betrieb, again, vin))
+    since = _order_for(client, db_session, betrieb, first["vehicleId"])
+    assert _read(client, betrieb, first)["stay"]["id"] == again["stay"]["id"]
+    assert _listed(client, betrieb, again) == {first["id"]: True, since["id"]: True}
+    assert _listed(client, betrieb, first) == {again["id"]: True, since["id"]: True}
+
+    corrected = _ok(_correct(client, betrieb, first, vin := unique_vin()))  # as proposed
+
+    assert corrected["stay"]["id"] == again["stay"]["id"]
+    assert _on(db_session, first, again) == [(vin, corrected["vehicleId"])] * 2
+    assert _all_mileages(db_session, betrieb, first["vehicleId"], corrected["vehicleId"]) == [[], [42_000]]
+    _nothing_came_apart(db_session)
+
+
+@pytest.mark.parametrize("received_twice", [False, True])
+def test_a_car_typed_twice_moves_whole_from_the_later_order_too(client, db_session, betrieb, received_twice):
+    _vin, first, second = _typed_twice(client, db_session, betrieb, received_twice=received_twice)
+    assert _listed(client, betrieb, second) == {first["id"]: True}
+
+    corrected = _ok(_correct(client, betrieb, second, unique_vin()))  # as proposed
+
+    assert _read(client, betrieb, first)["vehicleId"] == corrected["vehicleId"]
+    assert _running(db_session, betrieb) == {corrected["stay"]["id"]} == {first["stay"]["id"]}
+    received = [42_000, 42_005] if received_twice else [42_000]
+    assert _all_mileages(db_session, betrieb, first["vehicleId"], corrected["vehicleId"]) == [[], received]
+    _nothing_came_apart(db_session)
+
+
 def test_a_car_the_desk_took_along_once_is_proposed_again_whatever_its_plate(client, db_session, betrieb):
     _vin, ours, since = _the_real_car_came_after(client, db_session, betrieb, plate=THEIRS)
     _ok(_correct(client, betrieb, ours, unique_vin(), alsoOrderIds=[since["id"]], shownOrderIds=[since["id"]]))
@@ -295,6 +331,97 @@ def test_a_past_visit_of_the_car_it_was_told_apart_from_stays_with_that_car(clie
     assert _all_mileages(db_session, betrieb, first["vehicleId"], corrected["vehicleId"]) == [
         [42_000, 42_010], [42_050]
     ]
+    _nothing_came_apart(db_session)
+
+
+@pytest.mark.parametrize("in_the_house", ["the car's own stay", "the other car's stay"])
+def test_an_order_told_apart_is_not_proposed_although_its_plate_is_the_same(client, db_session, betrieb, in_the_house):
+    """Two orders of one typed car, and the desk said at the entry that the second is another car: so is the
+    order opened for that one since."""
+
+    first, second = _two_orders_of_one_car(client, db_session, betrieb)
+    vin, theirs = _other_car_with_an_order(client, db_session, betrieb)
+    if in_the_house == "the other car's stay":  # the entry ends our stay in it
+        theirs = _arrive_at(client, betrieb, theirs, 90_000)
+    first = _ok(_enter_vin_with(client, betrieb, _arrive(client, betrieb, first), vin, []))
+    third = _order_before_vin(client, db_session, betrieb, second["vehicleConfigurationId"])
+    second = _ok(_enter_vin(client, betrieb, _read(client, betrieb, second), vin))
+    assert first["stay"]["id"] == second["stay"]["id"] == _read(client, betrieb, third)["stay"]["id"]
+
+    assert _listed(client, betrieb, first) == {theirs["id"]: False, second["id"]: False, third["id"]: False}
+    assert _listed(client, betrieb, second) == {theirs["id"]: False, first["id"]: False, third["id"]: True}
+
+
+def test_an_order_told_apart_by_a_correction_is_not_proposed_either(client, db_session, betrieb):
+    vin, first, second = _typed_twice(client, db_session, betrieb)
+    _ok(_correct(client, betrieb, first, unique_vin(), alsoOrderIds=[], shownOrderIds=[second["id"]]))
+    _ok(_correct(client, betrieb, first, vin))  # there and back: the open order of that record joins our stay
+    assert _read(client, betrieb, second)["stay"]["id"] == first["stay"]["id"]
+
+    assert _listed(client, betrieb, first) == {second["id"]: False}
+    assert _listed(client, betrieb, second) == {first["id"]: False}
+
+
+# --- the order the car was received on is not this car's any more ---------------------------------------------
+
+
+def _received_on_an_order_left_out(client, db_session, betrieb, *, cancelled: bool = False) -> tuple[dict, dict]:
+    """The car is received on the first order, the second is opened for the car in the house and gets the
+    VIN without the first (another car's, or cancelled): the stay goes with the second (ADR-242 T16)."""
+
+    configuration_id = make_car_before_vin(db_session, betrieb, plate=OURS)
+    first = _arrive(client, betrieb, _order_before_vin(client, db_session, betrieb, configuration_id))
+    second = _order_before_vin(client, db_session, betrieb, configuration_id)
+    if cancelled:
+        _state(db_session, ServiceOrderState.CANCELLED, first)
+    second = _ok(_enter_vin_with(client, betrieb, _read(client, betrieb, second), unique_vin(), []))
+    assert second["stay"]["id"] == first["stay"]["id"]
+    return first, second
+
+
+@pytest.mark.parametrize("cancelled", [False, True], ids=["told apart", "cancelled"])
+def test_the_stay_an_order_joined_after_the_arrival_goes_with_it(client, db_session, betrieb, cancelled):
+    first, second = _received_on_an_order_left_out(client, db_session, betrieb, cancelled=cancelled)
+    assert _listed(client, betrieb, second) == {}
+
+    corrected = _ok(_correct(client, betrieb, second, unique_vin()))
+
+    assert corrected["stay"] and corrected["stay"]["id"] == first["stay"]["id"]
+    assert corrected["workshopStatus"] == second["workshopStatus"]
+    assert _running(db_session, betrieb) == {first["stay"]["id"]}
+    assert _all_mileages(db_session, betrieb, second["vehicleId"], corrected["vehicleId"]) == [[], [42_000]]
+    _nothing_came_apart(db_session)
+
+
+def test_a_past_visit_an_order_joined_after_the_arrival_goes_with_it(client, db_session, betrieb):
+    _first, second = _received_on_an_order_left_out(client, db_session, betrieb)
+    _hand_over(client, db_session, betrieb, second, mileage=42_010)
+    _state(db_session, ServiceOrderState.ACCEPTED, second)
+    second = _arrive_at(client, betrieb, second, 42_050)
+
+    corrected = _ok(_correct(client, betrieb, second, unique_vin()))
+
+    assert corrected["stay"]["id"] == second["stay"]["id"]
+    assert _all_mileages(db_session, betrieb, second["vehicleId"], corrected["vehicleId"]) == [
+        [], [42_000, 42_010, 42_050]
+    ]
+    _nothing_came_apart(db_session)
+
+
+def test_after_it_the_car_is_corrected_again_and_the_real_one_received(client, db_session, betrieb):
+    """No stay without an order stays behind on the wrong record."""
+
+    first, second = _received_on_an_order_left_out(client, db_session, betrieb)
+    _ok(_correct(client, betrieb, second, unique_vin()))
+
+    again = _ok(_correct(client, betrieb, second, unique_vin()))
+    real = _order_for(client, db_session, betrieb, second["vehicleId"])
+    assert real["stay"] is None
+    real = _arrive_at(client, betrieb, real, 90_000)
+
+    assert _running(db_session, betrieb) == {again["stay"]["id"], real["stay"]["id"]}
+    assert again["stay"]["id"] == first["stay"]["id"]
+    assert _all_mileages(db_session, betrieb, real["vehicleId"], again["vehicleId"]) == [[90_000], [42_000]]
     _nothing_came_apart(db_session)
 
 
