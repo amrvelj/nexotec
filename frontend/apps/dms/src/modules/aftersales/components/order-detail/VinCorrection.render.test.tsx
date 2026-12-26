@@ -199,6 +199,39 @@ describe('«VIN korrigieren» on the overview (KAN-935)', () => {
     ).toBeInTheDocument()
   })
 
+  it('says only what stands in the field now: a refusal goes with the VIN it was about, and with the next try', async () => {
+    const backend = install(ENTERED, [
+      { method: 'POST', match: PATH, handler: () => status(422, { error: { code: 'unprocessable_entity', message: 'x', details: { reason: 'chassis_number_requires_pre_1981_registration' } } }) },
+    ])
+    const user = userEvent.setup()
+    renderPage()
+    const dialog = await openDialog(user)
+    const vin = field(dialog, 'serviceOrder.vinCorrection.newVin')
+    const reason = field(dialog, 'serviceOrder.vinCorrection.reason')
+    const refusal = () => within(dialog).queryByRole('alert')
+    await user.type(vin, 'WPRBTSTVEN')
+    await user.type(reason, 'Zahlendreher')
+    await user.click(submit(dialog))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(t('common.chassisNumberNeedsPre1981'))
+
+    // The next try is stopped beside another field: the last answer does not stay under it.
+    await user.clear(reason)
+    await user.click(submit(dialog))
+    expect(within(dialog).getByText(t('serviceOrder.vinCorrection.reasonMissing'))).toBeInTheDocument()
+    expect(refusal()).toBeNull()
+
+    await user.type(reason, 'Zahlendreher')
+    await user.click(submit(dialog))
+    await waitFor(() => expect(refusal()).not.toBeNull())
+    await user.clear(vin)
+    expect(refusal()).toBeNull()
+    await user.type(vin, WRONG)
+    await user.click(submit(dialog))
+    expect(await within(dialog).findByText(t('apiRefusal.reasons.vin_unchanged'))).toBeInTheDocument()
+    expect(refusal()).toBeNull()
+    expect(backend.callsTo(PATH, 'POST')).toHaveLength(2)
+  })
+
   it('reads the orders again when they changed meanwhile, and sends the new list', async () => {
     let reads = 0
     const later = { ...SCOPE, orders: SCOPE.orders.slice(0, 2) }
