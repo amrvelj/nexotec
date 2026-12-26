@@ -159,6 +159,15 @@ describe('«Abschluss» (KAN-1266): D11 «Rechnungsbereit» (KAN-816)', () => {
     await waitFor(() => expect(backend.callsTo(BILLING_PATH, 'GET').length).toBeGreaterThan(reads))
   })
 
+  // A car before its VIN is named «plate · brand model type» (Anto, 2.12.2026: the plate first), any other by its VIN.
+  it.each([
+    ['before its VIN', { vinMissing: true, vehicleId: null, vehicleLabel: 'VD 700202 · Seat Leon ST 1.5 TSI FR', vehiclePlate: 'VD 700202' }, 'VD 700202 · Seat Leon ST 1.5 TSI FR'],
+    ['with its VIN', { vehiclePlate: 'ZH 123456' }, 'Mercedes-Benz GLC · W1KBMRB80MN6DTN3X · ZH 123456'],
+  ])('names a car %s with its plate once', async (_which, overrides, car) => {
+    renderPage(billing(), [], doneOrder(overrides))
+    expect(await screen.findByRole('heading', { name: `Abschluss: ${car}` })).toBeInTheDocument()
+  })
+
   it('what only the order can settle stands on top, in the bar too, with the way to the order', async () => {
     renderPage(
       billing({ times: [], stops: [

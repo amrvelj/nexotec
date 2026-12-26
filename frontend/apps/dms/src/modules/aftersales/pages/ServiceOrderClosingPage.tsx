@@ -128,7 +128,8 @@ function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onO
   const versions = billing?.packageVersions ?? []
   const lastVersion = versions.at(-1)
   const readyError = review.errorAt('ready')
-  const car = [order.vehicleLabel, order.vehiclePlate].filter(Boolean).join(' · ')
+  // The label of a car before its VIN leads with its plate already (ADR-242).
+  const car = [order.vehicleLabel, order.vinMissing ? null : order.vehiclePlate].filter(Boolean).join(' · ')
 
   return (
     // ADR-378: the page is a column filling the window, so the process bar sits at its bottom.
