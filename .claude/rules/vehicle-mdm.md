@@ -132,8 +132,8 @@ the invariants. Last verified against main@e3ef324 (2026-12-21). -->
   caller's group (`test_the_plate_table_is_read_only_in_plate_py`; its named exceptions hand out no
   plate); the plate routes read through it
   (`test_plate_lookup_is_not_enumerable.py::test_every_plate_read_route_reads_through_plate_py`).
-  The Vehicles grid shows each car's current plate (Anto, 2026-12-15, KAN-1168): `plate.current_plate_column`, a correlated expression,
-  and its filter's `current_plate_candidates` - never the register listed alone.
+  The Vehicles grid shows each car's current plate (Anto, 2026-12-15, KAN-1168), kept on the group's own list row
+  (`plate.current_plate_of`; `vehicle-list-values.md`) - never the register listed alone.
   Other contexts read a car's current plate through `vehicle.public.current_plates` (plain values,
   the caller's group): the workshop (`car_names.py`, `technician_day`, `workshop_read`), the billing package (`current_plate_for_billing_package`), and
   Stock's grid, item reads (the detail header) and group stock row (ADR-384: Stock binds its sort and filter per

@@ -6,10 +6,9 @@ filters the grid — never a second field, never a mode the user picks.
 import re
 import uuid
 from dataclasses import dataclass
-from typing import Any
 
-from sqlalchemy import or_, select
-from sqlalchemy.orm import Session, joinedload, undefer, with_expression
+from sqlalchemy import exists, func, or_, select
+from sqlalchemy.orm import Session, joinedload, selectinload, with_expression
 
 from app.core.config import get_settings
 from app.core.list_query import ListQuery, run_list_query
@@ -19,7 +18,7 @@ from app.vehicle.models.configuration import VehicleConfiguration
 from app.vehicle.models.plate import VehiclePlate
 from app.vehicle.models.vehicle_mdm import VehicleIdentifierKind, VehicleMdm
 from app.vehicle.schemas.vehicle_mdm import VehiclePickerCandidate
-from app.vehicle.services.group_vehicle import known_vehicle_by_number, known_vehicles_only
+from app.vehicle.services.group_vehicle import KnownRows, known_vehicle_by_number
 from app.vehicle.services.merge import resolve_merged_id
 from app.vehicle.services.plate import resolve_plate
 
@@ -222,8 +221,7 @@ def _candidate(db: Session, row: VehiclePlate, *, is_conflict: bool) -> VehicleP
 def _variants_named(like: str):
     """KAN-950: the catalogue variants whose make or model matches `like` — the names
     `VehicleMdm.make`/`.model` show. Uncorrelated, so Postgres reads the catalogue once per
-    search (a hashed subplan), never once per `vehicle_mdm` row as the grid's worked-out
-    `grid_make`/`grid_model` columns would."""
+    search (a hashed subplan), never once per car."""
 
     return (
         select(ModelVariant.id)
@@ -234,7 +232,7 @@ def _variants_named(like: str):
 
 
 def filter_vehicles(
-    db: Session, *, text: str | None, query: ListQuery, plate: Any, group_id: uuid.UUID
+    db: Session, *, text: str | None, query: ListQuery, known: KnownRows
 ) -> tuple[list[VehicleMdm], str | None, int, bool]:
     """The ordinary grid filter path — anything that didn't resolve as an
     identifier. `text` matches the vehicle's own VIN and vehicle number,
@@ -245,40 +243,45 @@ def filter_vehicles(
 
     KAN-461 PR-3: `query` carries the grid's predicates and sort over the
     column registry (`services/vehicle_grid.py`), ANDed with `text`.
-    KAN-1168: `plate` is the Kontrollschild expression that registry was bound
-    to (`vehicle_grid.plate_column`); each row carries it as `grid_plate`.
 
-    KAN-1339: only the cars the caller's dealer group (`group_id`, from the
-    token) knows, whatever `text` and the predicates say.
+    KAN-1339: only the cars the caller's dealer group knows, whatever `text`
+    and the predicates say. KAN-1112: `known` (`group_vehicle.known_rows`)
+    is that group's list rows, which the query sorts and filters on; the
+    registry was bound to the same ones (`vehicle_grid.vehicle_columns`).
 
     Returns (page, next_cursor, total, total_is_estimate): sorted by the
     query's sort fields and counted before the page is cut.
     """
 
-    stmt = select(VehicleMdm)
+    rows = known.rows
+    stmt = select(VehicleMdm).join(rows, rows.vehicle_id == VehicleMdm.id)
+    # The same cars by their id alone (`run_list_query`), on the group's rows without the join.
+    is_merged_away = exists().where(
+        VehicleMdm.id == rows.vehicle_id, VehicleMdm.merged_into_vehicle_id.is_not(None)
+    )
+    keys = select(rows.vehicle_id).where(*known.counted, ~is_merged_away)
     if text:
         like = f"%{text}%"
-        stmt = stmt.where(
-            or_(
-                VehicleMdm.vin.ilike(like),
-                VehicleMdm.vehicle_number.ilike(like),
-                VehicleMdm.catalogue_variant_id.in_(_variants_named(like)),
-            )
-        )
-    # KAN-949: each row names its make, model and variant — the catalogue chain is loaded with
-    # the page, never lazily per row; so is the mileage cell (KAN-461 PR-3) and every worked-out
-    # column the page sorts on, which the next page's cursor reads from the last row.
-    worked_out = {VehicleMdm.grid_mileage} | {  # type: ignore[attr-defined]
-        field.column
-        for field in query.sort_fields
-        if field.column.key.startswith("grid_") and field.column.key != "grid_plate"
+        # `lower() LIKE`, which reads a row in half the time of ILIKE (KAN-1112).
+        matches = [func.lower(value).like(func.lower(like)) for value in (rows.vin, rows.vehicle_number)]
+        # Asked only when a name has the text: Postgres expects half the cars to match a set of variants
+        # it cannot see, and reads the list for part of a number accordingly.
+        named = _variants_named(like)
+        if db.scalar(select(named.exists())):
+            matches.append(rows.catalogue_variant_id.in_(named))
+        stmt, keys = stmt.where(or_(*matches)), keys.where(or_(*matches))
+    # The mileage and plate cells, and every worked-out value the page sorts on, which the next
+    # page's cursor reads from the last row (KAN-461 PR-3), come from the row the car was ordered by.
+    carried = {"grid_mileage", "grid_plate"} | {
+        field.column.key for field in query.sort_fields if field.column.key.startswith("grid_")
     }
     stmt = stmt.options(
-        joinedload(VehicleMdm.catalogue_variant).options(
+        # KAN-949: each row names its make, model and variant. A second read for the page's cars, never
+        # a join the whole list goes through before it is cut (KAN-1112), nor one read per row.
+        selectinload(VehicleMdm.catalogue_variant).options(
             joinedload(ModelVariant.model_group).options(joinedload(ModelGroup.brand))
         ),
-        *(undefer(getattr(VehicleMdm, column.key)) for column in worked_out),
-        with_expression(VehicleMdm.grid_plate, plate),  # type: ignore[attr-defined]
+        *(with_expression(getattr(VehicleMdm, key), getattr(rows, key)) for key in sorted(carried)),
     )
     # No tenant or group owns a vehicle-mdm record, and any dealer may look one up by its VIN (ADR-043);
     # listing them is another matter (KAN-1339, ADR-043 as amended): the list holds the cars the
@@ -288,7 +291,8 @@ def filter_vehicles(
         db,
         stmt,
         model=VehicleMdm,
-        scope=[VehicleMdm.merged_into_vehicle_id.is_(None), known_vehicles_only(db, group_id=group_id)],
+        scope=[*known.scope, VehicleMdm.merged_into_vehicle_id.is_(None)],
         query=query,
         count_threshold=get_settings().count_exact_threshold,
+        keys=keys,
     )

@@ -35,13 +35,15 @@ import datetime as dt
 import hashlib
 import re
 import uuid
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import ColumnElement, Label, Select, or_, select, text, type_coerce
+from sqlalchemy import ColumnElement, Date, case, func, or_, select, text
+from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.visitors import InternalTraversal
 
 from app.core.audit import record_audit_event
 from app.core.concurrency import check_version
@@ -51,9 +53,9 @@ from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityErr
 from app.core.export import ExportedTable, ExportScope, table_of
 from app.core.outbox import OutboxEvent, publish
 from app.core.uuid7 import uuid7
-from app.vehicle.models.plate import KontrollschildText, PlateSource, VehiclePlate
+from app.vehicle.models.plate import PlateSource, VehiclePlate
 from app.vehicle.models.vehicle_mdm import VehicleMdm
-from app.vehicle.services.group_vehicle import note_group_knows
+from app.vehicle.services import group_vehicle, list_values  # the modules: both need this one's plate rules
 
 PLATE_ENTITY_TYPE = "vehicle_plate"
 ACTION_PLATE_RECORDED = "plate_recorded"
@@ -360,6 +362,8 @@ def record_plate(
             details={"reason": "plate_already_on_vehicle"},
         )
     holders = sorted((r for r in overlapping if r.vehicle_id != vehicle_id), key=lambda r: r.valid_from)
+    cars = [vehicle_id, *(holder.vehicle_id for holder in holders)]
+    list_values.lock_cars(db, cars)  # KAN-1112: before the assignments below are written, as a merge does
 
     row = VehiclePlate(
         vehicle_id=vehicle_id,
@@ -405,7 +409,8 @@ def record_plate(
         db, entity_type=PLATE_ENTITY_TYPE, entity_id=row.id, tenant_id=recording_tenant_id,
         action=ACTION_PLATE_RECORDED, actor_id=actor_id, after=_audit_after(row),
     )
-    note_group_knows(db, group_id=group_id, vehicle_id=vehicle_id)  # KAN-1339: its own register names the car
+    group_vehicle.note_group_knows(db, group_id=group_id, vehicle_id=vehicle_id)  # KAN-1339: its own register names the car
+    list_values.refresh_list_rows(db, cars)  # KAN-1112: the car's plate, and each one it was moved from
     _publish_fact(db, row, PLATE_RECORDED_EVENT, tenant_id=recording_tenant_id)
     return row
 
@@ -457,6 +462,7 @@ def end_plate(
         )
     if row.valid_to is not None and row.valid_to <= valid_to:
         raise ConflictError("This assignment has already ended.", details={"reason": "plate_already_ended"})
+    list_values.lock_cars(db, [row.vehicle_id])  # KAN-1112: before the assignment is written, as a merge does
     before = _audit_after(row)
     row.valid_to = valid_to
     row.version += 1
@@ -466,6 +472,7 @@ def end_plate(
     )
     _publish_fact(db, row, PLATE_ENDED_EVENT, tenant_id=tenant_id)
     db.flush()
+    list_values.refresh_list_rows(db, [row.vehicle_id])  # KAN-1112
     return row
 
 
@@ -493,9 +500,11 @@ def correct_assignment(
     Under the plate's lock (`locked_assignment`); `corrected_plate.py` decides which and when."""
 
     before, left = _audit_after(row), row.vehicle_id
+    list_values.lock_cars(db, [left, vehicle_id])  # KAN-1112: before the assignment is written, as a merge does
     row.vehicle_id, row.valid_to = vehicle_id, valid_to
     row.version += 1
     db.flush()
+    list_values.refresh_list_rows(db, [left, vehicle_id])  # KAN-1112
     record_audit_event(
         db, entity_type=PLATE_ENTITY_TYPE, entity_id=row.id, tenant_id=tenant_id,
         action=ACTION_PLATE_VEHICLE_CORRECTED, actor_id=actor_id, before=before, after=_audit_after(row), reason=reason,
@@ -586,24 +595,41 @@ def current_plates(db: Session, *, group_id: uuid.UUID, vehicle_ids: Iterable[uu
     return newest
 
 
-def current_plate_column(*, group_id: uuid.UUID) -> Label[str]:
-    """KAN-1168 (Anto, 2026-12-15; ADR-039 as amended): the Vehicles grid's «Kontrollschild» —
-    `current_plates`' rule as one SQL expression correlated to the list's `VehicleMdm` row, so the
-    grid shows, sorts and filters it in SQL and its keyset cursor reads the value a row was
-    ordered by (the list loads it into `VehicleMdm.grid_plate`). The current plate on the Swiss
-    day in the caller's group's register only — another group's plate-to-car link is never read
-    (KAN-467) — the newest of two (the Plates tab's order). A Wechselschild's plate shows on both
-    of its cars, each row being its own car's assignment. A plain read (KAN-1129): neither
-    limited per user nor audited, as every plate read since ADR-361. Targeted from the vehicle
-    side like `current_plates`: it reads the plates of the rows the list holds, never the
-    register on its own."""
+class _DayAfter(ColumnElement[dt.date]):
+    """The calendar day after a date column, on Postgres and on the fast SQLite lane."""
 
-    today = swiss_today()
-    current = (
+    inherit_cache = True
+    _traverse_internals = [("column", InternalTraversal.dp_clauseelement)]  # noqa: RUF012 - SQLAlchemy reads it per instance
+
+    def __init__(self, column: Any) -> None:
+        self.column = column.expression if hasattr(column, "expression") else column
+        self.type = Date()
+
+
+@compiles(_DayAfter)
+def _compile_day_after(element: _DayAfter, compiler: Any, **kw: Any) -> str:
+    return f"({compiler.process(element.column, **kw)} + 1)"
+
+
+@compiles(_DayAfter, "sqlite")
+def _compile_day_after_sqlite(element: _DayAfter, compiler: Any, **kw: Any) -> str:
+    return f"date({compiler.process(element.column, **kw)}, '+1 day')"
+
+
+def current_plate_of(vehicle_id: Any, *, group_id: Any, today: dt.date) -> ColumnElement[Any]:
+    """KAN-1168 (Anto, 2026-12-15; ADR-039 as amended): `current_plates`' rule as one SQL expression over
+    a car's id, for the group's own list row (`list_values.py`, KAN-1112), which the Vehicles grid
+    shows, sorts and filters. The plate current on the Swiss day `today` in this group's register only -
+    another group's plate-to-car link is never read (KAN-467) - the newest of two (the Plates tab's
+    order). A Wechselschild's plate is on both of its cars, each row being its own car's assignment. A
+    plain read (ADR-361). Targeted from the vehicle side like `current_plates`: it reads the plates of
+    a car it is given, never the register on its own."""
+
+    return (
         select(VehiclePlate.plate)
         .where(
             VehiclePlate.group_id == group_id,
-            VehiclePlate.vehicle_id == VehicleMdm.id,
+            VehiclePlate.vehicle_id == vehicle_id,
             VehiclePlate.valid_from <= today,
             or_(VehiclePlate.valid_to.is_(None), VehiclePlate.valid_to >= today),
         )
@@ -612,25 +638,23 @@ def current_plate_column(*, group_id: uuid.UUID) -> Label[str]:
         .correlate_except(VehiclePlate)
         .scalar_subquery()
     )
-    return type_coerce(current, KontrollschildText()).label("grid_plate")
 
 
-def current_plate_candidates(
-    *, group_id: uuid.UUID, matches: Callable[[Any], ColumnElement[bool]]
-) -> Select[tuple[uuid.UUID]]:
-    """KAN-1168: the cars of the caller's group with a plate current on the Swiss day that
-    `matches` - the Vehicles grid's plate filter narrows to them first, so a filter reads the
-    group's plate rows once instead of working out every car's plate (200'000 at the planning
-    size; `scripts/measure_vehicle_list_query_performance.py`). A candidate is checked against
-    the plate the grid shows (`current_plate_column`) after, so the filter stays exact. A plain
-    read in the caller's group only (ADR-361, KAN-467)."""
+def next_plate_change_of(vehicle_id: Any, *, group_id: Any, today: dt.date) -> ColumnElement[Any]:
+    """KAN-1112: the next Swiss day after `today` on which an assignment of this car in this group's
+    register starts or has ended, so `current_plate_of` may answer otherwise with nobody writing; NULL
+    when none is ahead. A day, never a plate."""
 
-    today = swiss_today()
-    return select(VehiclePlate.vehicle_id).where(
-        VehiclePlate.group_id == group_id,
-        VehiclePlate.valid_from <= today,
-        or_(VehiclePlate.valid_to.is_(None), VehiclePlate.valid_to >= today),
-        matches(VehiclePlate.plate),
+    ahead = VehiclePlate.valid_from > today
+    return (
+        select(func.min(case((ahead, VehiclePlate.valid_from), else_=_DayAfter(VehiclePlate.valid_to))))
+        .where(
+            VehiclePlate.group_id == group_id,
+            VehiclePlate.vehicle_id == vehicle_id,
+            or_(ahead, VehiclePlate.valid_to >= today),
+        )
+        .correlate_except(VehiclePlate)
+        .scalar_subquery()
     )
 
 

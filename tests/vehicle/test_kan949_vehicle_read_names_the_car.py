@@ -9,7 +9,7 @@ from sqlalchemy import event
 from app.core.auth import create_access_token
 from app.vehicle.models.catalogue import Brand, ModelGroup, ModelVariant
 from app.vehicle.public import create_or_get_vehicle_mdm
-from tests.group_vehicle_support import known_to_group
+from tests.group_vehicle_support import known_to_group, projection_filled
 from tests.token_support import dealer_group_of
 
 # The caller's Betrieb: its group knows the cars the list tests make (KAN-1339).
@@ -58,6 +58,7 @@ def test_the_list_names_each_car_and_reads_the_catalogue_with_the_page(client, d
         variant = _variant(db_session, f"Marke {n}", f"Modell {n}")
         create_or_get_vehicle_mdm(db_session, vin=f"U5YH2G1AAKL00096{n}", catalogue_variant_id=variant.id)
     known_to_group(db_session, dealer_group_of(str(TENANT)))
+    projection_filled(db_session)
     headers = _headers()
 
     statements: list[str] = []
@@ -75,5 +76,6 @@ def test_the_list_names_each_car_and_reads_the_catalogue_with_the_page(client, d
     assert page.status_code == 200, page.text
     items = page.json()["filtered"]["items"]
     assert {(i["make"], i["model"]) for i in items} == {(f"Marke {n}", f"Modell {n}") for n in range(4)}
-    # One page query joins the chain; no read per row.
+    # One read for the page's cars (KAN-1112: beside the page query, which sorts and counts without the
+    # catalogue); no read per row.
     assert len(statements) == 1, statements

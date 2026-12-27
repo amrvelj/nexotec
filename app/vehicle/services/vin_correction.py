@@ -283,6 +283,7 @@ def _correct_record(
 ) -> bool:
     """The record half, on Vehicle's own session; True when it wrote."""
 
+    from app.vehicle.services.list_values import refresh_list_rows
     from app.vehicle.services.vehicle_mdm import publish_summary_changed_if_changed, summary_fields
 
     if vehicle.merged_into_vehicle_id is not None:
@@ -370,6 +371,7 @@ def _correct_record(
         ),
     )
     publish_summary_changed_if_changed(own, vehicle=vehicle, before=summary_before)
+    refresh_list_rows(own, [vehicle.id])  # KAN-1112; a merged duplicate has no list row
     if duplicate is not None:
         _take_over_vin(
             own,

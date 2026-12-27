@@ -41,6 +41,7 @@ def render(report: GroupVehicleFillReport, *, committed: bool) -> str:
             f"KAN-1339 the cars each dealer group knows - fill ({mode})",
             *(f"  {name}: {count}" for name, count in report.added.items()),
             f"cars {'added' if committed else 'to add'} to a group's list: {report.total}",
+            f"cars whose list values {'were' if committed else 'would be'} worked out again: {report.refreshed}",
         ]
     )
 

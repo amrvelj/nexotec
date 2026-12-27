@@ -51,6 +51,7 @@ from app.vehicle.services.group_vehicle import (
     note_vehicles_known_to_groups,
     note_vehicles_vehicle_holds,
     record_group_vehicle_fill,
+    refresh_stale_list_rows,
 )
 from app.vehicle.services.host_configuration import BUILD as CONFIGURATION_MODE_BUILD
 from app.vehicle.services.host_configuration import RECORD as CONFIGURATION_MODE_RECORD
@@ -905,6 +906,7 @@ __all__ = [
     "note_vehicles_known_to_groups",
     "note_vehicles_vehicle_holds",
     "record_group_vehicle_fill",
+    "refresh_stale_list_rows",
     "register_hosts_fencing_record_writers",
     "register_hosts_keeping_car_identity",
     "register_hosts_naming_stock_cars",

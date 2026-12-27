@@ -18,19 +18,13 @@ from sqlalchemy.orm.attributes import InstrumentedAttribute
 import app.main  # noqa: F401  imports every router, so every list's declaration
 from app.core.list_query import ColumnSpec
 from app.core.sorting import SortField
-from app.core.text_collation import TextSortKey, is_identifier_text, is_plain_text_column
+from app.core.text_collation import TextSortKey, is_identifier_text, is_plain_text_column, undirected
 
 # A word a list sorts on that is no column of the list's own table: a read-only expression
 # mapped on the model (`column_property`, or the query a read-only class is mapped to, KAN-914),
 # read where the word lives. It has no index of its own
 # to build under the collation — the sort runs over the Betrieb's rows — so each is named here
 # with why that is acceptable. A new one fails until someone decides.
-_VEHICLE_GRID_REASON = (
-    "KAN-461 PR-3: {what}, worked out from {source} and never stored on the record; it sorts as a word under the "
-    "collation. The cars the caller's dealer group knows are sorted (KAN-1339); no index serves it. At 200'000 "
-    "records the worked-out columns take 760–2'560 ms p95, over the 250 ms budget — KAN-1112 decides the read model "
-    "that indexes them"
-)
 _CONTACT_GRID_REASON = (
     "KAN-461 PR-2 (ADR-067): {what}, worked out from `{table}` and never stored on the contact; it sorts as a word "
     "under the collation, as its source column would. One group's contacts are sorted; no index serves it. At 50'000 "
@@ -118,27 +112,6 @@ _DERIVED_WORD_SORTS: dict[tuple[str, str], str] = {
     ("app.contact.services.contact_grid.CONTACT_COLUMNS", "grid_contact_groups_sort"): _CONTACT_GRID_REASON.format(
         what="the first contact-group code", table="contact_group_assignment"
     ),
-    ("app.vehicle.services.vehicle_grid.VEHICLE_COLUMNS", "grid_make"): _VEHICLE_GRID_REASON.format(
-        what="the catalogue match's brand name", source="`vehicle_brand`"
-    ),
-    ("app.vehicle.services.vehicle_grid.VEHICLE_COLUMNS", "grid_model"): _VEHICLE_GRID_REASON.format(
-        what="the catalogue match's model group name", source="`vehicle_model_group`"
-    ),
-    ("app.vehicle.services.vehicle_grid.VEHICLE_COLUMNS", "grid_variant"): _VEHICLE_GRID_REASON.format(
-        what="the catalogue match's variant name", source="`vehicle_model_variant`"
-    ),
-    ("app.vehicle.services.vehicle_grid.VEHICLE_COLUMNS", "grid_ausstattung_codes_sort"): _VEHICLE_GRID_REASON.format(
-        what="the first equipment code in collation order", source="the JSON list `vehicle_mdm.ausstattung_codes`"
-    ),
-    ("app.vehicle.services.vehicle_grid.VEHICLE_COLUMNS", "grid_extras_sort"): _VEHICLE_GRID_REASON.format(
-        what="the first extra in collation order", source="the JSON list `vehicle_mdm.extras`"
-    ),
-    ("app.vehicle.services.vehicle_grid.VEHICLE_COLUMNS", "grid_eigenschaften_sort"): _VEHICLE_GRID_REASON.format(
-        what="the first Eigenschaft in collation order", source="the JSON list `vehicle_mdm.eigenschaften`"
-    ),
-    ("app.vehicle.services.vehicle_grid.VEHICLE_COLUMNS", "grid_provider_ausstattung_sort"): _VEHICLE_GRID_REASON.format(
-        what="the provider's equipment texts, the first of all languages in collation order", source="the JSON object `vehicle_mdm.provider_ausstattung` (one text per language)"
-    ),
     ("app.platform.identity.services.user_grid.USER_COLUMNS", "grid_primary_location"): _USER_GRID_REASON.format(
         what="the primary site's name", table="location"
     ),
@@ -218,7 +191,10 @@ def test_a_word_sort_that_is_no_column_of_its_table_is_named_with_its_reason():
 
 def test_the_scan_finds_the_lists_it_guards():
     columns = _sort_columns()
-    for expected in (("contact", "last_name"), ("contact", "company_name"), ("sales_deal", "owner_label"), ("stock_item", "vehicle_label")):
+    for expected in (
+        ("contact", "last_name"), ("contact", "company_name"), ("sales_deal", "owner_label"),
+        ("stock_item", "vehicle_label"), ("vehicle_group_vehicle", "grid_make"),
+    ):
         assert expected in columns, expected
 
 
@@ -230,7 +206,7 @@ def test_every_index_behind_a_word_sort_is_built_under_the_collation():
         table = Base.metadata.tables[table_name]
         column = table.c[column_name]
         for index in table.indexes:
-            plain = [e for e in index.expressions if e is column]
+            plain = [e for e in index.expressions if undirected(e) is column]
             if plain:
                 offending.append(f"{index.name} on {table_name}.{column_name} (sorted by {where})")
         if column.index:
@@ -250,7 +226,7 @@ def test_an_identifier_column_has_no_collated_index():
         f"{index.name} on {table.name}"
         for table in Base.metadata.tables.values()
         for index in table.indexes
-        for expression in index.expressions
+        for expression in map(undirected, index.expressions)
         if isinstance(expression, TextSortKey) and is_identifier_text(expression.column)
     ]
     assert not offending, offending

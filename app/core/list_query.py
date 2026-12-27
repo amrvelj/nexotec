@@ -57,7 +57,7 @@ import uuid
 from collections.abc import Callable, Sequence
 from typing import Any, Literal
 
-from sqlalchemy import Column, ColumnElement, Select, and_, false, func, or_, true
+from sqlalchemy import Column, ColumnElement, Select, and_, false, func, or_, select, true
 from sqlalchemy.orm import Session
 
 from app.core.auth import AccessRole, Principal
@@ -526,7 +526,8 @@ def filter_clause(item: Filter) -> ColumnElement[bool]:
         if operator == "in":
             return func.lower(column).in_([v.lower() for v in value])
         if operator == "contains":
-            return column.icontains(value, autoescape=True)
+            # `lower() LIKE`: ILIKE folds the value and the pattern anew on every row, twice the time (KAN-1112).
+            return func.lower(column).contains(value.lower(), autoescape=True)
         same = func.lower(column) == value.lower()
         return same if operator == "equals" else _not_or_null(column, same)
     if kind == "enum":
@@ -699,6 +700,23 @@ def platform_staff_scope(principal: Principal) -> PlatformStaffScope:
     return PlatformStaffScope(staff_user_id=principal.user_id, _token=_STAFF_SCOPE_TOKEN)
 
 
+# `run_list_query(keys=…)`: so few matches are read by their ids.
+FEW_MATCHES = 200
+
+
+def _count_and_few(
+    db: Session, keys: Select[tuple[uuid.UUID]], *, threshold: int
+) -> tuple[int, bool, list[uuid.UUID] | None]:
+    """`count_capped`'s answer for `keys`, and the ids themselves when there are few: one statement, so
+    the records are looked for once."""
+
+    capped = keys.limit(threshold + 1).subquery()
+    rows = db.execute(select(capped.c[0], func.count().over()).limit(FEW_MATCHES + 1)).all()
+    n = rows[0][1] if rows else 0
+    few = [key for key, _n in rows] if n <= FEW_MATCHES else None
+    return (threshold, True, few) if n > threshold else (n, False, few)
+
+
 def run_list_query(
     db: Session,
     stmt: Select,
@@ -707,11 +725,18 @@ def run_list_query(
     scope: Sequence[ColumnElement[bool]] | PlatformStaffScope,
     query: ListQuery,
     count_threshold: int,
+    keys: Select[tuple[uuid.UUID]] | None = None,
 ) -> tuple[list[Any], str | None, int, bool]:
     """The page, the next cursor, the capped count and whether it is an
     estimate. `scope` is the entity's own tenant (or group) predicates — a
     required, non-empty argument: no list runs unscoped — or, for a list
-    that spans every Betrieb, the named `PlatformStaffScope` (KAN-1231)."""
+    that spans every Betrieb, the named `PlatformStaffScope` (KAN-1231).
+
+    `keys` (KAN-1112) is for a list whose columns all stand on one table that
+    is not `model`'s: the ids of `stmt`'s records, read there alone, scoped by
+    the caller. The records are counted on it, without `stmt`'s join; and when
+    there are at most `FEW_MATCHES`, those are the page's only candidates, so
+    the table is read through once, not a second time in the sort's order."""
 
     if isinstance(scope, PlatformStaffScope):
         predicates: Sequence[ColumnElement[bool]] = ()
@@ -719,8 +744,14 @@ def run_list_query(
         raise ValueError("a list query runs inside its scope (rule 7)")
     else:
         predicates = scope
-    stmt = stmt.where(*predicates, *filter_clauses(query.filters))
-    total, is_estimate = count_capped(db, stmt, threshold=count_threshold)
+    clauses = filter_clauses(query.filters)
+    stmt = stmt.where(*predicates, *clauses)
+    if keys is None:
+        total, is_estimate = count_capped(db, stmt, threshold=count_threshold)
+    else:
+        total, is_estimate, few = _count_and_few(db, keys.where(*clauses), threshold=count_threshold)
+        if few is not None:
+            stmt = stmt.where(model.id.in_(few))  # type: ignore[attr-defined]
     params = SortPageParams(
         limit=query.limit, cursor=decode_cursor_for_sort(query.cursor, query.sort_fields), sort_fields=query.sort_fields
     )

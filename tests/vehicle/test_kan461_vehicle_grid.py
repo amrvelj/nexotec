@@ -34,9 +34,9 @@ from app.vehicle.models.vehicle_mdm import (
     VehicleStatus,
 )
 from app.vehicle.schemas.vehicle_mdm import VehicleListItem
-from app.vehicle.services.vehicle_grid import VEHICLE_COLUMNS, VEHICLE_EXCLUDED_COLUMNS, plate_column
+from app.vehicle.services.vehicle_grid import VEHICLE_COLUMNS, VEHICLE_EXCLUDED_COLUMNS
 from tests.cross_context.test_grid_exclusion_filters import _headers
-from tests.group_vehicle_support import known_to_group
+from tests.group_vehicle_support import forget_list_values, known_to_group
 from tests.text_sort_support import text_sort_order
 from tests.token_support import dealer_group_of
 
@@ -107,13 +107,11 @@ def test_the_kontrollschild_is_a_default_visible_column_that_sorts_and_filters()
 
 
 def test_the_schemas_plate_entry_refuses_to_run_unbound():
-    """`VEHICLE_COLUMNS`' plate reads no register: which one is the caller's, so a list runs on
-    `vehicle_columns(group_id=…)`. The unbound entry refuses rather than filter on nothing."""
+    """`VEHICLE_COLUMNS`' plate is the stored one, of any group and perhaps yesterday's: a list runs on
+    `vehicle_columns(known_rows(…).rows)` (KAN-1112). The schema's entry refuses rather than filter on it."""
 
     with pytest.raises(AssertionError):
         SPECS["plate"].filter_builder("equals", "ZH 1")
-    with pytest.raises(AssertionError):
-        plate_column(VEHICLE_COLUMNS)
 
 
 # --- The served schema ------------------------------------------------------------------------
@@ -212,10 +210,13 @@ _READINGS = [
 ]
 
 
-@pytest.fixture
-def vehicles(db_session):
+@pytest.fixture(params=["stored", "live"])
+def vehicles(db_session, request):
     """Seven live records with every grid column filled with values that tie,
-    differ in case, and are missing; a merged-away record beside them."""
+    differ in case, and are missing; a merged-away record beside them.
+
+    KAN-1112: the list reads a car's values from its stored row, or works them out live while that row
+    cannot be read. Every test here runs both ways, and asks the same of both."""
 
     now = utcnow()
     today = now.astimezone(ZURICH).date()
@@ -276,6 +277,8 @@ def vehicles(db_session):
     db_session.add(merged)
     db_session.commit()
     known_to_group(db_session, group)  # every live car is one the caller's group dealt with (KAN-1339)
+    if request.param == "live":
+        forget_list_values(db_session)
     return {vehicle_id: db_session.get(VehicleMdm, vehicle_id) for vehicle_id in ids}
 
 

@@ -50,6 +50,7 @@ from app.vehicle.models.plate import VehiclePlate
 from app.vehicle.models.vehicle_history import CustodyEventType, VehicleCustodyEvent
 from app.vehicle.schemas.configuration import ConfigurationCreate
 from app.vehicle.services.configuration import create_configuration
+from app.vehicle.services.list_values import refresh_list_rows
 from tests.configuration_test_support import MANUAL_CODED, seed_manual_coded_lists
 from tests.dealership_support import valid_uid
 from tests.number_range_support import contract_number, offer_number
@@ -352,6 +353,7 @@ def test_vehicle_reconciliation_reports_a_plate_in_a_group_that_does_not_exist(c
 
     row = _plate_in_the_register(db_session, _create_dealer(client))
     db_session.execute(update(VehiclePlate).where(VehiclePlate.id == row.id).values(group_id=uuid.uuid4()))
+    refresh_list_rows(db_session, [row.vehicle_id])  # the register alone is wrong, not the list's copy (KAN-1112)
     db_session.commit()
     db_session.expire_all()
 

@@ -41,7 +41,7 @@ KAN-672, KAN-673, KAN-680, KAN-706, KAN-724, KAN-733; ADR-131, ADR-160, ADR-182,
   a stale version, either merged (409 `vehicle_merged`), a live item of the **caller's** Betrieb on
   each (409 `vehicle_merge_both_in_stock`, both stock numbers; another Betrieb's never refuses — Q4 A).
   It changes no summary field and never calls contact or Stock (ADR-131): in its own transaction it
-  re-points plates, accessories, odometer readings, custody events, `vehicle_stock_holding` and `vehicle_group_vehicle`, bumps
+  re-points plates, accessories, odometer readings, custody events, `vehicle_stock_holding` and `vehicle_group_vehicle` (the survivor's list values worked out again, KAN-1112), bumps
   the duplicate's version, audits `merge` and publishes `vehicle.vehicle_mdm.merged` (aggregate the
   duplicate, `tenant_id` null, payload `vehicleId` + `mergedIntoVehicleId`). Stock's
   `inventory.stock_items_on_vehicle_merged` moves every item on the duplicate (sold rows too) to the
