@@ -31,7 +31,7 @@ function renderSection(route: string) {
 describe('a section of «Erweitert» (criterion 24)', () => {
   it('stands under «← Erweitert» with its title, one subtitle and the breadcrumb', async () => {
     const crumbs = renderSection('/administration/advanced/company-data')
-    expect(await screen.findByRole('heading', { level: 2, name: 'Firmendaten' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Firmendaten' })).toBeInTheDocument()
     expect(screen.getByText(/^Die rechtlichen und kaufmännischen Angaben Ihres Betriebs\./)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Erweitert' })).toHaveAttribute('href', '/administration/advanced')
     expect(screen.getByText('the section’s screen')).toBeInTheDocument()
@@ -40,7 +40,7 @@ describe('a section of «Erweitert» (criterion 24)', () => {
 
   it.each(ADVANCED_SECTIONS.map((section) => [section.id, section] as const))('has a title and a subtitle for %s', async (_id, section) => {
     renderSection(advancedSectionPath(section))
-    const title = await screen.findByRole('heading', { level: 2 })
+    const title = await screen.findByRole('heading', { level: 1 })
     expect(title.textContent).not.toMatch(/MISSING|\./)
     expect(title.nextElementSibling?.textContent).toMatch(/\S/)
     expect(document.body.textContent).not.toMatch(/MISSING I18N KEY/)

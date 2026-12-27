@@ -182,10 +182,12 @@ describe('the real route table (KAN-910 criteria 8, 9, 34)', () => {
       signedIn(true)
       renderApp(advancedSectionPath(section))
       const name = i18n.t(section.labelKey)
-      expect(await screen.findByRole('heading', { level: 2, name })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { level: 1, name })).toBeInTheDocument()
       const main = screen.getByRole('main')
       expect(within(main).getByRole('link', { name: 'Erweitert' })).toHaveAttribute('href', ADVANCED_MENU.path)
-      expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(1)
+      // The layout's title alone: no page below it names itself a second time.
+      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+      expect(screen.getAllByRole('heading', { name })).toHaveLength(1)
       await waitFor(() => expect(document.title).toBe(`${name} · Nexotec`))
       expect(window.location.pathname).toBe(advancedSectionPath(section))
     },
@@ -199,7 +201,7 @@ describe('the real route table (KAN-910 criteria 8, 9, 34)', () => {
   ])('opens the screen that shows the settings of the area %s', async (area, title, address) => {
     signedIn(true)
     renderApp(`/administration/settings/${area}?from=checklist#row`)
-    expect(await screen.findByRole('heading', { level: 2, name: title })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument()
     expect(window.location.pathname + window.location.search + window.location.hash).toBe(`${address}?from=checklist#row`)
   })
 
