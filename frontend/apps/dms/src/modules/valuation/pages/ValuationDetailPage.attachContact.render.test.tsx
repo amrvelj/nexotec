@@ -112,12 +112,14 @@ describe('ValuationDetailPage — «Kontakt zuordnen» (KAN-928)', () => {
 
   it('is hidden for a session that may not write valuations', async () => {
     const user = userEvent.setup()
-    install([])
+    // Its vehicle: the one entry such a session keeps, since «Als verwendet markieren» asks the same
+    // right (KAN-1649).
+    install([], { ...WALK_IN, vehicleId: 'v-1' } as ValuationRead)
     renderPage()
 
     await screen.findByText('B-000009')
     await user.click(screen.getByRole('button', { name: i18n.t('common.moreActions') }))
-    await screen.findByRole('menuitem', { name: new RegExp(i18n.t('valuationDetail.actions.markUsed')) })
+    await screen.findByRole('menuitem', { name: new RegExp(i18n.t('valuationDetail.actions.openVehicle')) })
     expect(screen.queryByRole('menuitem', attachItem())).toBeNull()
   })
 

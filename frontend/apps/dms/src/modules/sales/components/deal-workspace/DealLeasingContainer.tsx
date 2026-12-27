@@ -1,8 +1,9 @@
 import { useEffect } from 'react'
 import { Group, NumberInput, Stack } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { ChfInput, OverviewCard } from '@nexotec/ui-kit'
+import { ChfInput, EmptyFieldLabel, KeyValueRow, OverviewCard } from '@nexotec/ui-kit'
 import { numberFieldError, useDebouncedNumberField } from '../../../../shared/useDebouncedNumberField'
+import { formatCurrencyChf, formatNumber } from '../../../../shared/format'
 import type { SalesPricedDealRead } from '../../../../api/types'
 import { RequirementBadge } from './DealWorkspaceContainers'
 
@@ -18,6 +19,8 @@ interface DealLeasingContainerProps {
   /** Told whether a field holds a figure it will not save (KAN-1208; `PriceBuildUp`'s). */
   onHeldChange?: (held: boolean) => void
   readOnly?: boolean
+  /** KAN-1649 (ADR-104): without the right to write the deal the figures are text; none, no card. */
+  canWrite?: boolean
 }
 
 /**
@@ -28,7 +31,27 @@ interface DealLeasingContainerProps {
  * as the other deal containers (ADR-083): the same three fields, PATCHed
  * with the same names to either host. A signed contract shows it read-only.
  */
-export function DealLeasingContainer({ deal, patch, onUnsavedChange, onHeldChange, readOnly = false }: DealLeasingContainerProps) {
+export function DealLeasingContainer({ canWrite = true, ...props }: DealLeasingContainerProps) {
+  return canWrite ? <LeasingFields {...props} /> : <LeasingFigures deal={props.deal} />
+}
+
+function LeasingFigures({ deal }: Pick<DealLeasingContainerProps, 'deal'>) {
+  const { t } = useTranslation()
+  const { leasingDownPayment: downPayment, leasingTermMonths: termMonths, leasingKmPerYear: kmPerYear } = deal
+  if (downPayment == null && termMonths == null && kmPerYear == null) return null
+  const notSet = <EmptyFieldLabel>{t('common.notSet')}</EmptyFieldLabel>
+  return (
+    <OverviewCard title={t('offerContainers.leasing')} badge={<RequirementBadge requirement="optional" />}>
+      <KeyValueRow label={t('offerWorkspace.leasing.downPayment')}>
+        {downPayment != null ? formatCurrencyChf(Number(downPayment)) : notSet}
+      </KeyValueRow>
+      <KeyValueRow label={t('offerWorkspace.leasing.termMonths')}>{termMonths ?? notSet}</KeyValueRow>
+      <KeyValueRow label={t('offerWorkspace.leasing.kmPerYear')}>{kmPerYear != null ? formatNumber(kmPerYear) : notSet}</KeyValueRow>
+    </OverviewCard>
+  )
+}
+
+function LeasingFields({ deal, patch, onUnsavedChange, onHeldChange, readOnly = false }: Omit<DealLeasingContainerProps, 'canWrite'>) {
   const { t } = useTranslation()
 
   // KAN-8 — a NumberInput bound straight to a per-keystroke autosave PATCH
