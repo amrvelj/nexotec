@@ -295,5 +295,4 @@ def filter_vehicles(
         query=query,
         count_threshold=get_settings().count_exact_threshold,
         keys=keys,
-        searched=bool(text),
     )

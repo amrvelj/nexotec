@@ -57,7 +57,7 @@ import uuid
 from collections.abc import Callable, Sequence
 from typing import Any, Literal
 
-from sqlalchemy import Column, ColumnElement, Select, and_, false, func, or_, true
+from sqlalchemy import Column, ColumnElement, Select, and_, false, func, or_, select, true
 from sqlalchemy.orm import Session
 
 from app.core.auth import AccessRole, Principal
@@ -704,6 +704,19 @@ def platform_staff_scope(principal: Principal) -> PlatformStaffScope:
 FEW_MATCHES = 200
 
 
+def _count_and_few(
+    db: Session, keys: Select[tuple[uuid.UUID]], *, threshold: int
+) -> tuple[int, bool, list[uuid.UUID] | None]:
+    """`count_capped`'s answer for `keys`, and the ids themselves when there are few: one statement, so
+    the records are looked for once."""
+
+    capped = keys.limit(threshold + 1).subquery()
+    rows = db.execute(select(capped.c[0], func.count().over()).limit(FEW_MATCHES + 1)).all()
+    n = rows[0][1] if rows else 0
+    few = [key for key, _n in rows] if n <= FEW_MATCHES else None
+    return (threshold, True, few) if n > threshold else (n, False, few)
+
+
 def run_list_query(
     db: Session,
     stmt: Select,
@@ -713,7 +726,6 @@ def run_list_query(
     query: ListQuery,
     count_threshold: int,
     keys: Select[tuple[uuid.UUID]] | None = None,
-    searched: bool = False,
 ) -> tuple[list[Any], str | None, int, bool]:
     """The page, the next cursor, the capped count and whether it is an
     estimate. `scope` is the entity's own tenant (or group) predicates — a
@@ -723,9 +735,8 @@ def run_list_query(
     `keys` (KAN-1112) is for a list whose columns all stand on one table that
     is not `model`'s: the ids of `stmt`'s records, read there alone, scoped by
     the caller. The records are counted on it, without `stmt`'s join; and when
-    the filters (or the caller's search text, `searched`) leave at most
-    `FEW_MATCHES`, those are the page's only candidates, so the group's rows
-    are read through once, not a second time in the order of the sort."""
+    there are at most `FEW_MATCHES`, those are the page's only candidates, so
+    the table is read through once, not a second time in the sort's order."""
 
     if isinstance(scope, PlatformStaffScope):
         predicates: Sequence[ColumnElement[bool]] = ()
@@ -738,13 +749,9 @@ def run_list_query(
     if keys is None:
         total, is_estimate = count_capped(db, stmt, threshold=count_threshold)
     else:
-        keys = keys.where(*clauses)
-        few = db.scalars(keys.limit(FEW_MATCHES + 1)).all() if clauses or searched else None
-        if few is not None and len(few) <= FEW_MATCHES:
-            total, is_estimate = len(few), False
+        total, is_estimate, few = _count_and_few(db, keys.where(*clauses), threshold=count_threshold)
+        if few is not None:
             stmt = stmt.where(model.id.in_(few))  # type: ignore[attr-defined]
-        else:
-            total, is_estimate = count_capped(db, keys, threshold=count_threshold)
     params = SortPageParams(
         limit=query.limit, cursor=decode_cursor_for_sort(query.cursor, query.sort_fields), sort_fields=query.sort_fields
     )
