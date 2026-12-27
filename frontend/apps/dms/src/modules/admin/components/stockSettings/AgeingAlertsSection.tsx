@@ -66,7 +66,6 @@ export function AgeingAlertsSection({ dealership }: { dealership: DealershipRead
       onSave={save}
       dirty={dirty && (changed || problem !== null)}
       saveBlocked={problem !== null}
-      saveBlockedReason={problem ? t(`business.ageingAlerts.problems.${problem}`) : null}
       saving={patch.saving}
       error={patch.error}
       onDismissError={patch.clearError}
