@@ -92,10 +92,17 @@ function answer(method: string, path: string, search: URLSearchParams, writableC
   if (path.startsWith('/me/preferences/')) return { payload: {} }
   if (path === '/me/notifications/unread-count') return { count: 0 }
   if (path === '/me/support-session') return { session: null }
+  // KAN-1668's «Werkstattaufträge: …» line asks the contacts' order counts, an array (one entry per
+  // contact asked); the list answer below made `counts.data.find` throw on every contact and
+  // order page, failing the lane on main (found by the daily Feature run, 27.12.2026).
+  if (path === '/service-orders/contact-counts') return search.getAll('contactId').map((contactId) => ({ contactId, open: 0, done: 0 }))
   // Every list the screen behind the sidebar reads: empty.
   const empty = { items: [], nextCursor: null, total: 0, totalIsEstimate: false }
   // The vehicle register's one search box answers in its own shape (`VehicleSearchResult`).
   if (path === '/vehicle-mdm/search') return { filtered: empty, pickerCandidates: [], resolved: null }
+  // KAN-1667: the service catalogue answers its «Schnellwahl» beside the packages; the order page's
+  // quick choice read `quickChoice.packageIds` off the plain list answer and threw.
+  if (path.endsWith('/aftersales/service-packages')) return { items: [], quickChoice: { maximum: 8, packageIds: [], version: 1 } }
   return empty
 }
 

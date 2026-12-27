@@ -134,7 +134,7 @@ test('«Offerte generieren» holds the focus from the opening to the review, and
   await press(page.getByRole('button', { name: 'Offerte generieren' }))
   const dialog = page.getByRole('dialog')
   const building = dialog.getByText(/^Das Dokument wird/)
-  const confirm = dialog.getByRole('button', { name: 'Bestätigen' })
+  const confirm = dialog.getByRole('button', { name: 'Bestätigen', exact: true })
   /** In the dialog's content, not on its close button and not on the page behind it. */
   const inside = () => dialog.evaluate((element) => element.querySelector('[data-autofocus]')?.contains(document.activeElement) ?? false)
   await expect(building).toBeVisible()
