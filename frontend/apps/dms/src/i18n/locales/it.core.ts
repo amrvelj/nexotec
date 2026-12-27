@@ -26,6 +26,7 @@ import ns_integrationEnums from './it/integrationEnums.json'
 import ns_legal from './it/legal.json'
 import ns_notifications from './it/notifications.json'
 import ns_offerContainers from './it/offerContainers.json'
+import ns_packageTime from './it/packageTime.json'
 import ns_publishingValidation from './it/publishingValidation.json'
 import ns_salesEnums from './it/salesEnums.json'
 import ns_settings from './it/settings.json'
@@ -54,6 +55,7 @@ const bundle = {
   legal: ns_legal,
   notifications: ns_notifications,
   offerContainers: ns_offerContainers,
+  packageTime: ns_packageTime,
   publishingValidation: ns_publishingValidation,
   salesEnums: ns_salesEnums,
   settings: ns_settings,

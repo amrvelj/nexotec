@@ -56,6 +56,7 @@ import ns_offerContainers from './en/offerContainers.json'
 import ns_offerDetail from './en/offerDetail.json'
 import ns_offerWorkspace from './en/offerWorkspace.json'
 import ns_onboarding from './en/onboarding.json'
+import ns_packageTime from './en/packageTime.json'
 import ns_parts from './en/parts.json'
 import ns_partsAdmin from './en/partsAdmin.json'
 import ns_planner from './en/planner.json'
@@ -63,6 +64,7 @@ import ns_plannerResources from './en/plannerResources.json'
 import ns_providerCaptions from './en/providerCaptions.json'
 import ns_publishing from './en/publishing.json'
 import ns_publishingValidation from './en/publishingValidation.json'
+import ns_quickChoice from './en/quickChoice.json'
 import ns_readAccess from './en/readAccess.json'
 import ns_recovery from './en/recovery.json'
 import ns_referenceData from './en/referenceData.json'
@@ -149,6 +151,7 @@ const bundle = {
   offerDetail: ns_offerDetail,
   offerWorkspace: ns_offerWorkspace,
   onboarding: ns_onboarding,
+  packageTime: ns_packageTime,
   parts: ns_parts,
   partsAdmin: ns_partsAdmin,
   planner: ns_planner,
@@ -156,6 +159,7 @@ const bundle = {
   providerCaptions: ns_providerCaptions,
   publishing: ns_publishing,
   publishingValidation: ns_publishingValidation,
+  quickChoice: ns_quickChoice,
   readAccess: ns_readAccess,
   recovery: ns_recovery,
   referenceData: ns_referenceData,

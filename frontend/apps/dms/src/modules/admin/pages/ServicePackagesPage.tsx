@@ -14,11 +14,15 @@ import type {
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { RefusalAlert } from '../components/plannerResources/RefusalAlert'
 import { entryName, useRefusal } from '../components/plannerResources/refusal'
+import { QuickChoiceBox } from '../components/serviceCatalogue/QuickChoiceBox'
+import { QuickChoiceCell } from '../components/serviceCatalogue/QuickChoiceCell'
+import { useQuickChoice } from '../components/serviceCatalogue/useQuickChoice'
 import { ServicePackageDialog, type TimeUnitInForce } from '../components/serviceCatalogue/ServicePackageDialog'
 import { useSettingArea } from '../components/settings/useSettings'
 import { useAdministeredDealership } from '../../../shared/useAdministeredDealership'
 import { apiRefusalText } from '../../../shared/apiRefusal'
 import { formatNumber } from '../../../shared/format'
+import { packageTimeText } from '../../../shared/packageTime'
 
 const TIME_UNIT = 'labour_rates.time_unit'
 const WORK_UNITS_PER_HOUR = 'labour_rates.work_units_per_hour'
@@ -50,6 +54,9 @@ function unitOf(settings: AreaSettingsRead | undefined): TimeUnitInForce {
  * (`service_packages`). A package is never deleted: set inactive, it is not
  * offered for a new job, and no order that holds its positions changes
  * (check 45). Nexotec ships no package (ruling 174).
+ *
+ * KAN-1667: the box above the table and its column «Schnellwahl» hold the packages a workshop order
+ * offers as buttons, in their order: at most twelve, none marked by Nexotec. A click saves at once.
  */
 export function ServicePackagesPage() {
   const { t, i18n } = useTranslation()
@@ -59,8 +66,9 @@ export function ServicePackagesPage() {
   const base = `/dealerships/${dealershipId}`
   const enabled = dealershipId !== ''
 
+  const packagesKey = [...catalogueKey(dealershipId), 'packages']
   const packages = useQuery({
-    queryKey: [...catalogueKey(dealershipId), 'packages'],
+    queryKey: packagesKey,
     queryFn: () => api.get<ServicePackageList>(`${base}/aftersales/service-packages`),
     enabled,
   })
@@ -74,6 +82,10 @@ export function ServicePackagesPage() {
 
   const { refusal, refuse, clear, reloadLabel } = useRefusal('serviceCatalogue.saveError')
   const [dialog, setDialog] = useState<{ pkg: ServicePackageRead | null } | null>(null)
+  const quickChoice = useQuickChoice(dealershipId, packagesKey, packages.data)
+  // A package set inactive leaves the «Schnellwahl», whose version moves with it: no change of the list
+  // until the catalogue is read again.
+  const [savingPackage, setSavingPackage] = useState(false)
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: catalogueKey(dealershipId) })
   const reload = () => {
@@ -82,13 +94,18 @@ export function ServicePackagesPage() {
     void refresh()
   }
   const save = async (pkg: ServicePackageRead | null, body: ServicePackageWrite) => {
-    if (pkg) {
-      await api.put(`${base}/aftersales/service-packages/${pkg.id}`, body, { 'If-Match': String(pkg.version) })
-    } else {
-      await api.post(`${base}/aftersales/service-packages`, body)
+    setSavingPackage(true)
+    try {
+      if (pkg) {
+        await api.put(`${base}/aftersales/service-packages/${pkg.id}`, body, { 'If-Match': String(pkg.version) })
+      } else {
+        await api.post(`${base}/aftersales/service-packages`, body)
+      }
+      setDialog(null)
+      await refresh()
+    } finally {
+      setSavingPackage(false)
     }
-    setDialog(null)
-    await refresh()
   }
   const toggleActive = async (pkg: ServicePackageRead) => {
     clear()
@@ -117,17 +134,12 @@ export function ServicePackagesPage() {
   const loadError = [packages, categories].find((query) => query.isError)
   const loading = [packages, categories, settings].some((query) => query.isLoading)
   const rows = packages.data?.items ?? []
-  const timeText = (pkg: ServicePackageRead) => {
-    const labour = pkg.positions.filter((position) => position.time)
-    if (labour.length === 0) return '–'
-    const units = new Set(labour.map((position) => position.time?.unit))
-    if (units.size > 1) return t('serviceCatalogue.mixedUnits')
-    const total = labour.reduce((sum, position) => sum + Number(position.time?.quantity ?? 0), 0)
-    const unit = labour[0].time?.unit ?? 'hours'
-    // KAN-1366: written as the order writes a time (`formatLabourTime`: «1 h», «0.75 h», «9 AW»),
-    // never «1.00 h»; in the catalogue's own unit words, which this page's text part carries.
-    return `${formatNumber(total)} ${t(`serviceCatalogue.unitShort.${unit}`)}`
+  const nameOf = (packageId: string) => {
+    const pkg = rows.find((row) => row.id === packageId)
+    return pkg ? entryName(pkg, i18n.language) : ''
   }
+  const changeQuickChoice = canWrite ? quickChoice.change : undefined
+  const quickChoiceHeld = quickChoice.held || savingPackage
 
   return (
     <Stack gap="md">
@@ -147,6 +159,7 @@ export function ServicePackagesPage() {
         </Alert>
       )}
       <RefusalAlert refusal={refusal} reloadLabel={reloadLabel} onReload={reload} onClose={clear} />
+      <RefusalAlert refusal={quickChoice.refusal} reloadLabel={reloadLabel} onReload={reload} onClose={quickChoice.clearRefusal} />
       {loading && <Skeleton height={240} radius="md" />}
       {!loading && !canWrite && (
         <Text c="dimmed" fz="sm">
@@ -166,6 +179,15 @@ export function ServicePackagesPage() {
         </Text>
       )}
       {rows.length > 0 && (
+        <QuickChoiceBox
+          packageIds={quickChoice.packageIds}
+          maximum={quickChoice.maximum}
+          nameOf={nameOf}
+          onChange={changeQuickChoice}
+          held={quickChoiceHeld}
+        />
+      )}
+      {rows.length > 0 && (
         <Paper withBorder radius="md">
           <Table aria-label={t('serviceCatalogue.title')} verticalSpacing="xs">
             <Table.Thead>
@@ -175,6 +197,7 @@ export function ServicePackagesPage() {
                 <Table.Th>{t('serviceCatalogue.columns.time')}</Table.Th>
                 <Table.Th>{t('serviceCatalogue.columns.check')}</Table.Th>
                 <Table.Th>{t('serviceCatalogue.columns.status')}</Table.Th>
+                <Table.Th>{t('serviceCatalogue.columns.quickChoice')}</Table.Th>
                 <Table.Th aria-label={t('serviceCatalogue.columns.actions')} />
               </Table.Tr>
             </Table.Thead>
@@ -202,7 +225,7 @@ export function ServicePackagesPage() {
                         </Text>
                       )}
                     </Table.Td>
-                    <Table.Td>{timeText(pkg)}</Table.Td>
+                    <Table.Td>{packageTimeText(t, pkg)}</Table.Td>
                     <Table.Td>{checks > 0 ? <Badge tone="purple">{t('serviceCatalogue.checkBadge')}</Badge> : '–'}</Table.Td>
                     <Table.Td>
                       {pkg.isActive ? (
@@ -210,6 +233,17 @@ export function ServicePackagesPage() {
                       ) : (
                         <Badge tone="slate">{t('serviceCatalogue.status.inactive')}</Badge>
                       )}
+                    </Table.Td>
+                    <Table.Td>
+                      <QuickChoiceCell
+                        name={name}
+                        isActive={pkg.isActive}
+                        packageId={pkg.id}
+                        packageIds={quickChoice.packageIds}
+                        maximum={quickChoice.maximum}
+                        onChange={changeQuickChoice}
+                        held={quickChoiceHeld}
+                      />
                     </Table.Td>
                     <Table.Td>
                       {canWrite && (

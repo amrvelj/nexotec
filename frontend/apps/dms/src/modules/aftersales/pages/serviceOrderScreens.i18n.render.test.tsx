@@ -25,9 +25,9 @@ vi.mock('@tanstack/react-virtual', () => ({
 }))
 
 const EXPECTED = {
-  fr: { title: "Ordres d'atelier", state: 'Accepté', newOrder: 'Nouvel ordre', section: 'Aperçu', totals: "Total de l'ordre par payeur", billing: 'Client', addJob: 'Ajouter un groupe', rounding: 'Arrondi' },
-  it: { title: "Ordini d'officina", state: 'Accettato', newOrder: 'Nuovo ordine', section: 'Panoramica', totals: "Totale dell'ordine per pagatore", billing: 'Cliente', addJob: 'Aggiungi gruppo', rounding: 'Arrotondamento' },
-  en: { title: 'Workshop orders', state: 'Accepted', newOrder: 'New order', section: 'Overview', totals: 'Order total per payer', billing: 'Customer', addJob: 'Add group', rounding: 'Rounding' },
+  fr: { title: "Ordres d'atelier", state: 'Accepté', newOrder: 'Nouvel ordre', section: 'Aperçu', totals: "Total de l'ordre par payeur", billing: 'Client', ownGroup: 'Groupe libre', rounding: 'Arrondi' },
+  it: { title: "Ordini d'officina", state: 'Accettato', newOrder: 'Nuovo ordine', section: 'Panoramica', totals: "Totale dell'ordine per pagatore", billing: 'Cliente', ownGroup: 'Gruppo libero', rounding: 'Arrotondamento' },
+  en: { title: 'Workshop orders', state: 'Accepted', newOrder: 'New order', section: 'Overview', totals: 'Order total per payer', billing: 'Customer', ownGroup: 'Own group', rounding: 'Rounding' },
 } as const
 
 function install() {
@@ -64,7 +64,7 @@ describe.each(Object.entries(EXPECTED))('the workshop order screens in %s', (lan
     expect(await screen.findByRole('region', { name: expected.section })).toBeInTheDocument()
     expect(screen.getByText(expected.totals)).toBeInTheDocument()
     expect(screen.getByText(expected.billing)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: expected.addJob })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: expected.ownGroup })).toBeInTheDocument()
     expect(screen.getAllByText(expected.rounding).length).toBeGreaterThan(0)
   })
 })

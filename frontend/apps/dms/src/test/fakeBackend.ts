@@ -257,6 +257,13 @@ const INFRA_ROUTES: FakeRoute[] = [
       }
     },
   },
+  // KAN-1667 — the workshop order's «Schnellwahl» reads the Betrieb's active packages; none by
+  // default. A test about them shadows this route.
+  {
+    method: 'GET',
+    match: /\/dealerships\/[^/]+\/aftersales\/service-packages$/,
+    handler: () => ({ items: [], quickChoice: { packageIds: [], version: 1, maximum: 12 } }),
+  },
   // KAN-45 — the Contact 360's "Offers & contracts" tab fetches both,
   // filtered by contactId. A test that cares shadows these with its own.
   {

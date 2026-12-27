@@ -12,7 +12,6 @@
   "readOnly": "Seul un Betriebs-Admin modifie le catalogue de services.",
   "loadError": "Le catalogue de services n'a pas pu être chargé.",
   "saveError": "Le forfait n'a pas pu être enregistré.",
-  "mixedUnits": "Heures et UT mélangées",
   "checkBadge": "Contrôle requis",
   "positionCount_one": "{{count, number}} position ({{labour, number}} travail)",
   "positionCount_other": "{{count, number}} positions ({{labour, number}} travail)",
@@ -26,6 +25,7 @@
     "time": "Temps",
     "check": "Contrôle",
     "status": "Statut",
+    "quickChoice": "Sélection rapide",
     "actions": "Actions"
   },
   "status": {
@@ -39,10 +39,6 @@
   "units": {
     "hours": "heures",
     "work_units": "unités de travail (UT)"
-  },
-  "unitShort": {
-    "hours": "h",
-    "work_units": "UT"
   },
   "kinds": {
     "labour": "Travail",
@@ -95,5 +91,23 @@
     "time": "Saisissez le temps.",
     "article": "Choisissez un article.",
     "quantity": "Saisissez la quantité."
+  },
+  "quickChoice": {
+    "title": "Sélection rapide sur l'ordre d'atelier",
+    "count": "{{count, number}} sur {{maximum, number}} au maximum",
+    "body": "Ces forfaits figurent sur l'ordre d'atelier comme boutons, dans cet ordre. Un clic met le forfait sur l'ordre. La recherche trouve tous les autres forfaits.",
+    "order": "Ordre de la sélection rapide",
+    "forward": "Avancer {{name}}",
+    "back": "Reculer {{name}}",
+    "takeOut": "Retirer {{name}} de la sélection rapide",
+    "takeIn": "Ajouter {{name}} à la sélection rapide",
+    "empty": "Aucun forfait dans la sélection rapide.",
+    "emptyHint": "Un clic sur l'étoile dans la liste en met un ici.",
+    "add": "Ajouter",
+    "place": "Place {{place, number}}",
+    "inactive": "inactif",
+    "full": "complet ({{maximum, number}})",
+    "saveError": "La sélection rapide n'a pas pu être enregistrée.",
+    "changedMeanwhile": "Quelqu'un a modifié la sélection rapide entre-temps. Le nouvel état figure ici ; votre dernière modification n'a pas été enregistrée."
   }
 }

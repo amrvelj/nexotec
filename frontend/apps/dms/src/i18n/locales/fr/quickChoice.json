@@ -1,0 +1,28 @@
+{
+  "title": "Sélection rapide",
+  "hint": "Un clic met le forfait sur l'ordre.",
+  "search": "Chercher un forfait",
+  "ownGroup": "Groupe libre",
+  "ownWork": "Saisir un travail libre",
+  "onOrder": "sur l'ordre",
+  "added": "<name/> figure plus bas sur l'ordre comme nouveau groupe et attend la réponse.",
+  "addedShort": "<name/> est sur l'ordre.",
+  "already": "{{name}} est déjà sur l'ordre.",
+  "undo": "Annuler",
+  "saveError": "Le forfait n'a pas pu être mis sur l'ordre.",
+  "undoError": "Le groupe n'a pas pu être retiré.",
+  "loadError": "La liste des forfaits n'a pas pu être chargée.",
+  "noneMarked": "Aucun forfait n'est encore marqué pour la sélection rapide. Dans le catalogue de services, l'entreprise définit quels forfaits figurent ici comme boutons.",
+  "noPackage": "Le catalogue de services ne contient encore aucun forfait.",
+  "openCatalogue": "Ouvrir le catalogue de services",
+  "find": {
+    "label": "Chercher un autre forfait",
+    "placeholder": "Chercher un autre forfait, p. ex. freins, courroie, embrayage",
+    "hits": "Forfaits trouvés",
+    "inQuickChoice": "dans la sélection rapide",
+    "add": "Mettre sur l'ordre",
+    "already": "déjà sur l'ordre",
+    "enter": "La touche Entrée met le premier résultat sur l'ordre.",
+    "none": "Aucun forfait trouvé."
+  }
+}

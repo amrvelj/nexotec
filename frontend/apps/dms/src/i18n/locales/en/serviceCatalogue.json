@@ -12,7 +12,6 @@
   "readOnly": "Only a Betriebs-Admin changes the service catalogue.",
   "loadError": "The service catalogue could not be loaded.",
   "saveError": "The package could not be saved.",
-  "mixedUnits": "Hours and work units mixed",
   "checkBadge": "Check needed",
   "positionCount_one": "{{count, number}} position ({{labour, number}} labour)",
   "positionCount_other": "{{count, number}} positions ({{labour, number}} labour)",
@@ -24,6 +23,7 @@
     "time": "Time",
     "check": "Check",
     "status": "Status",
+    "quickChoice": "Quick choice",
     "actions": "Actions"
   },
   "status": {
@@ -37,10 +37,6 @@
   "units": {
     "hours": "hours",
     "work_units": "work units (WU)"
-  },
-  "unitShort": {
-    "hours": "h",
-    "work_units": "WU"
   },
   "kinds": {
     "labour": "Labour",
@@ -93,5 +89,23 @@
     "time": "Enter the time.",
     "article": "Choose an article.",
     "quantity": "Enter the quantity."
+  },
+  "quickChoice": {
+    "title": "Quick choice on the workshop order",
+    "count": "{{count, number}} of at most {{maximum, number}}",
+    "body": "These packages are shown on the workshop order as buttons, in this order. One click puts the package onto the order. The search finds every other package.",
+    "order": "Order of the quick choice",
+    "forward": "Move {{name}} forward",
+    "back": "Move {{name}} back",
+    "takeOut": "Take {{name}} out of the quick choice",
+    "takeIn": "Add {{name}} to the quick choice",
+    "empty": "No package in the quick choice yet.",
+    "emptyHint": "A click on the star in the list puts one here.",
+    "add": "Add",
+    "place": "Place {{place, number}}",
+    "inactive": "inactive",
+    "full": "full ({{maximum, number}})",
+    "saveError": "The quick choice could not be saved.",
+    "changedMeanwhile": "Somebody changed the quick choice in the meantime. The new state is shown here now; your last change was not saved."
   }
 }

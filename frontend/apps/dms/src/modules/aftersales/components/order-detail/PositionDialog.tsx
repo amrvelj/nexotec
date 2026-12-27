@@ -17,10 +17,10 @@ import type {
   ServiceOrderPositionUpdate,
   ServiceOrderRead,
   ServicePackageList,
-  ServicePackageRead,
 } from '../../../../api/types'
 import { useAuth } from '../../../../auth/AuthContext'
 import { useMayAdministerBetrieb } from '../../../../auth/administrationAccess'
+import { entryName } from '../../../../shared/displayNames'
 import { figureOf, type NumberEntry } from '../../../../shared/numberEntry'
 import { useFieldHint } from '../../../../shared/useFieldHint'
 import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
@@ -171,11 +171,7 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
     queryFn: () => api.get<ServicePackageList>(`/dealerships/${dealershipId}/aftersales/service-packages?active=true`),
     enabled: opened && fromCatalogue && dealershipId !== '',
   })
-  const packageName = (pkg: ServicePackageRead) => {
-    const translated = pkg.nameTranslations[i18n.language.slice(0, 2)]
-    return translated && translated.trim() !== '' ? translated : pkg.name
-  }
-  const packageOptions = (packages.data?.items ?? []).map((pkg) => ({ value: pkg.id, label: packageName(pkg) }))
+  const packageOptions = (packages.data?.items ?? []).map((pkg) => ({ value: pkg.id, label: entryName(pkg, i18n.language) }))
   const chosenPackage = (packages.data?.items ?? []).find((pkg) => pkg.id === packageId) ?? null
   const dealership = useQuery({
     queryKey: ['dealership', dealershipId],
