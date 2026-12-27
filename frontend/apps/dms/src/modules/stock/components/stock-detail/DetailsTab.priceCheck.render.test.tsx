@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MantineProvider } from '@mantine/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -59,20 +59,22 @@ function renderTab(item: StockItemRead, onSaveField = vi.fn().mockResolvedValue(
   return onSaveField
 }
 
-/** Opens the effective price's inline editor, types `value` and presses Enter. */
-async function editEffectivePrice(value: string) {
+/** Opens the list price's inline editor in «Fahrzeugdaten», types `value` and presses Enter. KAN-1265 PR 14b
+ * (ruling ww): the Effektivpreis is changed only in the hero's price card (`CarPriceInPlace`, its own checks);
+ * on «Übersicht» the same checks guard the «Listenpreis». */
+async function editListPrice(value: string) {
   const user = userEvent.setup()
-  await user.click(screen.getAllByText("CHF 41'900.00").at(-1)!)
+  await user.click(within(screen.getByTestId('vehicle-data-listPrice')).getByText("CHF 42'500.00"))
   const editor = screen.getByRole('textbox')
   fireEvent.change(editor, { target: { value } })
   fireEvent.keyDown(editor, { key: 'Enter' })
 }
 
 describe('DetailsTab — a stock price is asked about, never refused (KAN-920)', () => {
-  it('asks about an Effektivpreis far above the list price and saves it once confirmed', async () => {
+  it('asks about a Listenpreis far from the list price it had and saves it once confirmed', async () => {
     const onSaveField = renderTab(ITEM)
 
-    await editEffectivePrice('5490055900')
+    await editListPrice('5490055900')
 
     expect((await screen.findByTestId('price-check')).textContent).toBe(
       i18n.t('stockDetail.priceCheck.farFrom.listPrice', { price: "CHF 5'490'055'900.00", reference: "CHF 42'500.00" }),
@@ -80,13 +82,13 @@ describe('DetailsTab — a stock price is asked about, never refused (KAN-920)',
     expect(onSaveField).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: i18n.t('stockDetail.priceCheck.confirm') }))
 
-    await vi.waitFor(() => expect(onSaveField).toHaveBeenCalledWith({ effectivePrice: '5490055900' }))
+    await vi.waitFor(() => expect(onSaveField).toHaveBeenCalledWith({ listPrice: '5490055900' }))
   })
 
   it('saves nothing when the dealer goes back, and says so at the field', async () => {
     const onSaveField = renderTab(ITEM)
 
-    await editEffectivePrice('100')
+    await editListPrice('100')
     await screen.findByTestId('price-check')
     fireEvent.click(screen.getByRole('button', { name: i18n.t('stockDetail.priceCheck.back') }))
 
@@ -97,28 +99,28 @@ describe('DetailsTab — a stock price is asked about, never refused (KAN-920)',
   it('asks nothing about a price near the list price', async () => {
     const onSaveField = renderTab(ITEM)
 
-    await editEffectivePrice('39900')
+    await editListPrice('39900')
 
-    await vi.waitFor(() => expect(onSaveField).toHaveBeenCalledWith({ effectivePrice: '39900' }))
+    await vi.waitFor(() => expect(onSaveField).toHaveBeenCalledWith({ listPrice: '39900' }))
     expect(screen.queryByTestId('price-check')).toBeNull()
   })
 
   it('names the contract that reserves the car, even for a plausible price', async () => {
     const onSaveField = renderTab({ ...ITEM, reservationState: 'reserved', reservedByContractId: 'k1', reservedByContractNumber: 'V-2026-0042' })
 
-    await editEffectivePrice('39900')
+    await editListPrice('39900')
 
     expect((await screen.findByTestId('price-check')).textContent).toBe(
       i18n.t('stockDetail.priceCheck.reservedBy', { contract: 'V-2026-0042' }),
     )
     fireEvent.click(screen.getByRole('button', { name: i18n.t('stockDetail.priceCheck.confirm') }))
-    await vi.waitFor(() => expect(onSaveField).toHaveBeenCalledWith({ effectivePrice: '39900' }))
+    await vi.waitFor(() => expect(onSaveField).toHaveBeenCalledWith({ listPrice: '39900' }))
   })
 
   it('says a price at or below zero at the field and sends nothing', async () => {
     const onSaveField = renderTab(ITEM)
 
-    await editEffectivePrice('-500')
+    await editListPrice('-500')
 
     expect(await screen.findByText(i18n.t('apiRefusal.reasons.price_not_positive'))).toBeInTheDocument()
     expect(screen.queryByTestId('price-check')).toBeNull()

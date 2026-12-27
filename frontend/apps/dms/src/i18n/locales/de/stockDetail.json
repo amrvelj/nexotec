@@ -19,11 +19,6 @@
     "createContract": "Vertrag erstellen",
     "leftStock": "Dieses Fahrzeug hat den Bestand am {{date}} verlassen (verkauft)."
   },
-  "headline": {
-    "listPriceCaption": "Verkaufspreis noch nicht aufgebaut",
-    "tradeInValueCaption": "Eintauschwert",
-    "label": "{{label}}:"
-  },
   "spec": {
     "firstRegistrationDate": "Erstinverkehrsetzung",
     "odometerKm": "Kilometerstand",
@@ -43,16 +38,10 @@
     "internalNoteTooLong": "Die Bemerkung ist zu lang: höchstens {{max, number}} Zeichen."
   },
   "commercial": {
-    "title": "Kommerziell",
-    "listPrice": "Listenpreis",
-    "effectivePrice": "Effektivpreis",
     "enterPrice": "Preis erfassen"
   },
   "identity": {
-    "title": "Fahrzeug",
-    "vehicleLabel": "Bezeichnung",
     "vehicleLabelFollowsConfiguration": "Die Bezeichnung folgt der Konfiguration des Fahrzeugs.",
-    "vehicleNumber": "Fahrzeugnr.",
     "openVehicle": "Fahrzeugstamm öffnen"
   },
   "errors": {
@@ -375,7 +364,13 @@
       "outsideRange": "Der Preis liegt ausserhalb des üblichen Bereichs von {{floor}} bis {{ceiling}}. Ein Tippfehler?"
     },
     "confirm": "Ja, der Preis stimmt",
-    "saveFailed": "Der Verkaufspreis konnte nicht gespeichert werden."
+    "saveFailed": "Der Verkaufspreis konnte nicht gespeichert werden.",
+    "remove": {
+      "action": "Verkaufspreis entfernen",
+      "question": "Verkaufspreis entfernen? Der Wagen hat dann keinen Verkaufspreis.",
+      "confirm": "Entfernen",
+      "keep": "Behalten"
+    }
   },
   "tyres": {
     "summer_mounted": "Sommerreifen montiert",

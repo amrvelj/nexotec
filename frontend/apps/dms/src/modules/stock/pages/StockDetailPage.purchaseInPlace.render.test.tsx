@@ -449,7 +449,7 @@ describe('StockDetailPage — «Einkauf erfassen» on the car page (KAN-1265 PR 
     // The open point's button was unmounted with the box: the focus goes to the page, never to nothing.
     await waitFor(() => expect(document.activeElement).not.toBe(document.body))
 
-    await user.click(screen.getByRole('button', { name: t('stockDetail.purchase.title') }))
+    await screen.findByTestId('car-purchase-card') // PR 14b: the card is open, no fold
     const card = (await screen.findAllByRole('button', { name: t('stockDetail.purchase.recordButton') })).find((b) => !b.closest('[data-open-points-box]'))!
     await user.click(card)
     expect(await screen.findByRole('heading', { name: t('stockDetail.purchase.inPlace.title') })).toHaveFocus()

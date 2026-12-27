@@ -118,22 +118,24 @@ describe('DetailsTab — the order of a car not yet bought', () => {
 
   it('has no order on a trade-in: its purchase is booked as before', async () => {
     renderTab({ ...ORDERED, pipelineRef: 'contract:k-1:trade_in' })
-    fireEvent.click(await screen.findByRole('button', { name: t('stockDetail.purchase.title') }))
+    await screen.findByTestId('car-purchase-card') // PR 14b: the card is open, no fold
     expect(await screen.findByText(t('stockDetail.purchase.recordButton'))).toBeInTheDocument()
     expect(screen.queryByTestId('order-card')).toBeNull()
   })
 
   it('a bought car has no order card', async () => {
     renderTab({ ...FILLED, lifecycleStatus: 'in_stock', purchasePrice: '30000.00', purchaseDate: '2026-11-20', vin: 'WVWZZZE2ZPP000001' })
-    fireEvent.click(await screen.findByRole('button', { name: t('stockDetail.purchase.title') }))
-    expect(await screen.findByText(t('stockDetail.purchase.fields.purchaseDate'))).toBeInTheDocument()
+    await screen.findByTestId('car-purchase-card') // PR 14b: the card is open, no fold
+    // Ruling yy: a bought car's card is «Einkauf · intern», the board's «Eingekauft am» first.
+    expect(await screen.findByText(t('stockDetail.overview.purchase.boughtOn'))).toBeInTheDocument()
     expect(screen.queryByTestId('order-card')).toBeNull()
     expect(screen.queryByText(t('stockDetail.order.costLater'))).toBeNull()
   })
 
   it('says when cost basis and margin come, to a reader with prices', async () => {
     renderTab(ORDERED)
-    expect(await within(card()).findByText(t('stockDetail.order.costLater'))).toBeInTheDocument()
+    // PR 14b (ruling m): the order is in «Einkauf · noch offen», which ends with the line.
+    expect(await within(screen.getByTestId('car-purchase-card')).findByText(t('stockDetail.order.costLater'))).toBeInTheDocument()
   })
 
   it('keeps the cost-basis line from a reader not shown cost basis and margin («ohne Preise»)', async () => {
@@ -147,7 +149,7 @@ describe('DetailsTab — the order of a car not yet bought', () => {
   it('«Einkauf erfassen» starts the purchase on the car page', async () => {
     const onStartPurchase = vi.fn()
     renderTab(FILLED, { onStartPurchase })
-    fireEvent.click(await screen.findByRole('button', { name: t('stockDetail.purchase.title') }))
+    await screen.findByTestId('car-purchase-card') // PR 14b: the card is open, no fold
     fireEvent.click(await screen.findByRole('button', { name: t('stockDetail.purchase.recordButton') }))
     expect(onStartPurchase).toHaveBeenCalledOnce()
   })

@@ -9,13 +9,14 @@ import { useQuery } from '@tanstack/react-query'
 import { Anchor, AspectRatio, Box, Card, Center, Grid, Image, Paper, SimpleGrid, Stack } from '@mantine/core'
 import { Car } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge, semantic, slate, slate25, typography } from '@nexotec/ui-kit'
+import { Badge, semantic, slate, slate25, typography, usePresentMode } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import { formatCurrencyChf, formatDateOnly, formatKilometres, formatNumber } from '../../../../shared/format'
 import { UnmappedCodeValue, useReferenceLabelLookup } from '../../../vehicle'
 import { useCarReadings } from './useCarReadings'
 import { useCatalogueCarPhotos } from './useCatalogueCarPhotos'
 import { isLoss, useMarginFiguresShown } from './carMargin'
+import { translatedStockConditionLabel } from '../../stockOptions'
 import type { MediaRead, StockItemRead } from '../../../../api/types'
 
 const FACT_LISTS = ['fuel_type', 'transmission'] as const
@@ -49,6 +50,9 @@ export interface CarHeroProps {
  */
 export function CarHero({ item, locale, onChangePrice }: CarHeroProps) {
   const { t } = useTranslation()
+  // KAN-1265 PR 14b (rulings zz, aaa): under the presentation boundary — «Kundenansicht», present mode — the
+  // customer's top: no Standort or Standtage (the colour and the condition in their place), no cost or margin.
+  const presenting = usePresentMode()
   const { configuration, configurationSettled, firstRegistrationDate, odometerKm } = useCarReadings(item)
   // Asked once the configuration names a code, so the lists travel with the
   // configuration card's in one request (KAN-940).
@@ -79,8 +83,11 @@ export function CarHero({ item, locale, onChangePrice }: CarHeroProps) {
   // A trade-in not here yet («Noch bei der Kundin, kommt am …») needs its handover date,
   // which the stock read lacks: «—» until KAN-1265 PR 8 brings it.
   const onTheWay = isNew && item.lifecycleStatus === 'pipeline' && !item.locationLabel
-  // KAN-1604: a fact the provider sent and Nexotec has not mapped is told apart from one it did not send.
-  const absentFact = (field: 'fuelType' | 'transmission') => <UnmappedCodeValue codes={configuration?.unmappedCodes} field={field} absent="—" />
+  // KAN-1604: a fact the provider sent and Nexotec has not mapped is told apart from one it did not send —
+  // on the working page only: to the customer it is not set (the configurator rule, «except … under PresentMode»).
+  const absentFact = (field: 'fuelType' | 'transmission') => (
+    <UnmappedCodeValue codes={presenting ? undefined : configuration?.unmappedCodes} field={field} absent="—" />
+  )
   const facts: Array<{ id: string; label: string; value: ReactNode }> = [
     {
       id: 'firstRegistration',
@@ -102,16 +109,23 @@ export function CarHero({ item, locale, onChangePrice }: CarHeroProps) {
       label: t('stockDetail.hero.facts.transmission'),
       value: configuration?.transmission ? labels.label('transmission', configuration.transmission) : absentFact('transmission'),
     },
-    {
-      id: 'location',
-      label: t('stockDetail.hero.facts.location'),
-      value: item.locationLabel ?? (onTheWay ? t('stockDetail.hero.facts.onTheWay') : '—'),
-    },
-    {
-      id: 'daysInStock',
-      label: t('stockDetail.hero.facts.daysInStock'),
-      value: item.daysInStock != null ? formatNumber(item.daysInStock) : '—',
-    },
+    ...(presenting
+      ? [
+          { id: 'colour', label: t('stockDetail.present.colour'), value: item.exteriorColour ?? '—' },
+          { id: 'condition', label: t('stockDetail.present.condition'), value: translatedStockConditionLabel(t, item.condition) },
+        ]
+      : [
+          {
+            id: 'location',
+            label: t('stockDetail.hero.facts.location'),
+            value: item.locationLabel ?? (onTheWay ? t('stockDetail.hero.facts.onTheWay') : '—'),
+          },
+          {
+            id: 'daysInStock',
+            label: t('stockDetail.hero.facts.daysInStock'),
+            value: item.daysInStock != null ? formatNumber(item.daysInStock) : '—',
+          },
+        ]),
   ]
 
   return (
@@ -120,6 +134,8 @@ export function CarHero({ item, locale, onChangePrice }: CarHeroProps) {
         <Grid.Col span={{ base: 12, sm: 5, lg: 3 }}>
           <HeroPhoto
             {...heroPhoto}
+            // «Noch keine Fotos» is an open point of the working page, never said to the customer.
+            empty={heroPhoto.empty && !presenting}
             alt={heroPhoto.kind === 'catalogue' ? t('stockDetail.hero.catalogueAlt', { car: item.vehicleLabel }) : item.vehicleLabel}
           />
         </Grid.Col>
@@ -136,7 +152,7 @@ export function CarHero({ item, locale, onChangePrice }: CarHeroProps) {
           </SimpleGrid>
         </Grid.Col>
         <Grid.Col span={{ base: 12, lg: 3 }}>
-          <PriceBox item={item} onChangePrice={onChangePrice} />
+          {presenting ? <CustomerPriceBox item={item} /> : <PriceBox item={item} onChangePrice={onChangePrice} />}
         </Grid.Col>
       </Grid>
     </Card>
@@ -242,6 +258,45 @@ function PriceBox({ item, onChangePrice }: { item: StockItemRead; onChangePrice?
             </div>
             <span style={{ fontSize: typography.meta.size, color: slate[4] }}>{t('stockDetail.hero.price.internal')}</span>
           </>
+        )}
+      </Stack>
+    </Paper>
+  )
+}
+
+/**
+ * The customer's price (present mode's since KAN-927, the page's «Kundenansicht» since KAN-1265 PR 14b): the
+ * Effektivpreis, else the list price; the list price struck through beside a lower one, with what is saved;
+ * «Preis auf Anfrage» without either. Nothing internal, no «Preis ändern».
+ */
+function CustomerPriceBox({ item }: { item: StockItemRead }) {
+  const { t } = useTranslation()
+  const price = item.effectivePrice ?? item.listPrice
+  const discounted = item.listPrice != null && item.effectivePrice != null && Number(item.effectivePrice) < Number(item.listPrice)
+  return (
+    <Paper data-testid="car-hero-price" withBorder radius="md" p="md" style={{ backgroundColor: slate25 }}>
+      <Stack gap="xs" align="flex-start">
+        <span style={MICRO_LABEL}>{t('stockDetail.overview.vehicleData.price')}</span>
+        <span
+          data-testid="present-price"
+          // Each amount stays whole; the struck list price goes to the next line when the box is narrow.
+          style={{
+            display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10,
+            fontSize: typography.pageTitle.size, fontWeight: typography.pageTitle.weight, letterSpacing: typography.pageTitle.letterSpacing, color: slate[9],
+          }}
+        >
+          <span style={{ whiteSpace: 'nowrap' }}>{price != null ? formatCurrencyChf(Number(price)) : t('stockDetail.present.priceOnRequest')}</span>
+          {discounted && (
+            <span style={{ fontSize: typography.bodyStrong.size, fontWeight: 400, color: slate[4], textDecoration: 'line-through', whiteSpace: 'nowrap' }}>
+              {formatCurrencyChf(Number(item.listPrice))}
+            </span>
+          )}
+        </span>
+        {price != null && <span style={{ fontSize: typography.meta.size, color: typography.meta.color }}>{t('stockDetail.hero.price.inclVat')}</span>}
+        {discounted && (
+          <span data-testid="present-discount" style={{ fontSize: typography.secondary.size, color: slate[6] }}>
+            {t('stockDetail.present.discount', { amount: formatCurrencyChf(Number(item.listPrice) - Number(item.effectivePrice)) })}
+          </span>
         )}
       </Stack>
     </Paper>

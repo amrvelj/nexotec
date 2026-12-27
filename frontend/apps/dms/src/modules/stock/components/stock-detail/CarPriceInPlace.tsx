@@ -34,7 +34,8 @@ export const MARGIN_PREVIEW_DEBOUNCE_MS = 300
 export interface CarPriceInPlaceProps {
   item: StockItemRead
   /** The page's own save (If-Match on the item's version). */
-  onSave: (patch: { effectivePrice: string }) => Promise<void>
+  /** A price, or null to remove it (ruling ccc). */
+  onSave: (patch: { effectivePrice: string | null }) => Promise<void>
   /** Re-reads the item after a stale If-Match. */
   onReload: () => void
   /** Closes the card: «Abbrechen», Escape, and after a save. */
@@ -93,6 +94,8 @@ export function CarPriceInPlace({ item, onSave, onReload, onClose, focusRequest 
   // A save pressed on the price as it stands: said (the forms rule, KAN-868), nothing sent.
   const [pressedUnchanged, setPressedUnchanged] = useState(false)
   const [confirmed, setConfirmed] = useState(false)
+  // KAN-1265 PR 14b (Anto, 27.12.2026, ruling ccc): «Verkaufspreis entfernen» asks once, here in the card.
+  const [askingRemove, setAskingRemove] = useState(false)
   // A save pressed on an asked-about price without the tick: said, nothing sent.
   const [pressedUnconfirmed, setPressedUnconfirmed] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -147,6 +150,20 @@ export function CarPriceInPlace({ item, onSave, onReload, onClose, focusRequest 
     setSaving(true)
     try {
       await onSave({ effectivePrice: price.toFixed(2) })
+    } catch (err) {
+      setRefusal(err)
+      setSaving(false)
+      return
+    }
+    close()
+  }
+
+  const remove = async () => {
+    if (saving) return
+    setRefusal(null)
+    setSaving(true)
+    try {
+      await onSave({ effectivePrice: null })
     } catch (err) {
       setRefusal(err)
       setSaving(false)
@@ -250,12 +267,28 @@ export function CarPriceInPlace({ item, onSave, onReload, onClose, focusRequest 
             <Anchor component="button" type="button" fz="sm" onClick={close}>
               {t('common.cancel')}
             </Anchor>
+            {item.effectivePrice != null && !askingRemove && (
+              <Anchor component="button" type="button" fz="sm" c="red" onClick={() => setAskingRemove(true)} data-testid="car-price-remove">
+                {t('stockDetail.priceInPlace.remove.action')}
+              </Anchor>
+            )}
             {beside && (
               <span data-testid="car-price-in-place-beside" style={{ fontSize: typography.secondary.size, color: typography.secondary.color }}>
                 {beside}
               </span>
             )}
           </Group>
+          {askingRemove && (
+            <Group gap="sm" align="center" data-testid="car-price-remove-question">
+              <span style={{ fontSize: typography.secondary.size }}>{t('stockDetail.priceInPlace.remove.question')}</span>
+              <Button variant="default" color="red" size="xs" loading={saving} onClick={() => void remove()}>
+                {t('stockDetail.priceInPlace.remove.confirm')}
+              </Button>
+              <Anchor component="button" type="button" fz="sm" onClick={() => setAskingRemove(false)}>
+                {t('stockDetail.priceInPlace.remove.keep')}
+              </Anchor>
+            </Group>
+          )}
           {showInvalid && (
             <div role="alert" style={{ color: semantic.destructive.text, fontSize: typography.secondary.size, fontWeight: 600 }}>
               {t('stockDetail.priceInPlace.notPositive')}

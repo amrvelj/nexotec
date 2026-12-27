@@ -5,9 +5,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Anchor, Button, Group, Loader, Stack } from '@mantine/core'
-import { Warehouse } from 'lucide-react'
+import { Presentation, Warehouse } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { DetailHeader, DetailTabs, typography, useOverlay, useSetBreadcrumb, type DetailTab } from '@nexotec/ui-kit'
+import { DetailHeader, DetailTabs, PresentationBoundary, typography, useOverlay, useSetBreadcrumb, type DetailTab } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../../api/client'
 import { fetchEveryPage } from '../../../../api/fetchEveryPage'
 import { isRefused } from '../../../../shared/refusal'
@@ -33,6 +33,9 @@ import { EvaluationTab } from './EvaluationTab'
 import { PublishingTab } from './PublishingTab'
 import { WagenbuchTab } from './WagenbuchTab'
 import { StockPresentMode } from './StockPresentMode'
+import { CarCustomerView } from './CarCustomerView'
+import { isCustomerTab } from './customerTabs'
+import { useCustomerView } from '../useCustomerView'
 import { OffersContractsTab, toContactDealRows } from '../../../contact'
 import type { LedgerCategory, LedgerEntryPage, MediaRead, PurchaseDraftRead, SalesContractRead, SalesOfferRead, StockItemRead, StockItemValuationList } from '../../../../api/types'
 import { useAuth } from '../../../../auth/AuthContext'
@@ -115,12 +118,18 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   const showsWagenbuch = readsCostAndMargin
   const showsValuations = readsValuations && readsCostAndMargin
   const requestedTab = embedded ? embeddedTab : (searchParams.get('tab') ?? DEFAULT_TAB)
+  // KAN-1265 PR 14b (Anto, 27.12.2026, ruling zz): «Kundenansicht» is the Stock list's switch for the session, here
+  // too: while it is on, the page shows the customer's three tabs in place, until «Kundenansicht beenden». Never in
+  // an overlay (an offer workspace's car, ADR-059): the switch is the Stock screens'.
+  const [customerViewOn, setCustomerView] = useCustomerView()
+  const customerView = customerViewOn && !embedded
   // KAN-927, as Contact 360 (KAN-377): a pasted address of a tab the user does
   // not have opens the default tab, not an empty pane.
   const closedTab =
     (requestedTab === 'offersContracts' && !readsSales) ||
     (requestedTab === 'evaluation' && !showsValuations) ||
-    (requestedTab === 'wagenbuch' && !showsWagenbuch)
+    (requestedTab === 'wagenbuch' && !showsWagenbuch) ||
+    (customerView && !isCustomerTab(requestedTab))
   const activeTab = closedTab ? DEFAULT_TAB : requestedTab
 
   const setActiveTab = (tab: string) => {
@@ -141,8 +150,14 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   // the raw route param (that used to leak the UUIDv7 primary key into the
   // most prominent chrome on the page). KAN-1265 (the design board): its
   // last segment is the S-number; the car's name is the hero's heading.
+  // In «Kundenansicht» the topbar names the car, not its S-number: the customer reads the screen (ruling aaa).
   useSetBreadcrumb(
-    embedded ? null : [{ label: t('stockList.title'), href: '/stock' }, itemQuery.data?.stockNumber ?? t('stockDetail.header.stockFallback')]
+    embedded
+      ? null
+      : [
+          { label: t('stockList.title'), href: '/stock' },
+          customerView ? (itemQuery.data?.vehicleLabel ?? t('stockDetail.header.stockFallback')) : (itemQuery.data?.stockNumber ?? t('stockDetail.header.stockFallback')),
+        ]
   )
   const ledgerQuery = useQuery({
     queryKey: ['stock-item', id, 'ledger-entries'],
@@ -486,33 +501,58 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {/* KAN-1265: the board's «Zuletzt geändert» sits right of the breadcrumb; the kit's
           topbar takes no text there, so it heads the page on the right. The item's own
-          last write (`updatedAt`): its photos, listing and Wagenbuch are written elsewhere. */}
-      <div
-        data-testid="stock-last-changed"
-        style={{ alignSelf: 'flex-end', fontSize: typography.meta.size, color: typography.meta.color }}
-      >
-        {t('stockDetail.hero.lastChanged', { date: formatDate(item.updatedAt, locale) })}
-      </div>
-      <DetailHeader
-        labels={{ moreActions: t('common.moreActions') }}
-        entityMark={<Warehouse size={24} />}
-        title={item.vehicleLabel}
-        businessKey={item.vin ? `${item.stockNumber} · ${item.vin}` : item.stockNumber}
-        // KAN-1265: the car page's badges, the board's three first, under the car's name.
-        badges={<CarBadges item={item} locale={locale} />}
-        alternativeAction={rowMenu.alternative}
-        primaryAction={rowMenu.primary}
-        overflowActions={rowMenu.overflow}
-      />
+          last write (`updatedAt`): its photos, listing and Wagenbuch are written elsewhere.
+          PR 14b (ruling zz): beside it «Kundenansicht», the list's switch; in the customer's view it alone. */}
+      <Group justify="flex-end" gap="md" wrap="wrap">
+        {!customerView && (
+          <div data-testid="stock-last-changed" style={{ fontSize: typography.meta.size, color: typography.meta.color }}>
+            {t('stockDetail.hero.lastChanged', { date: formatDate(item.updatedAt, locale) })}
+          </div>
+        )}
+        {!embedded && (
+          <Button
+            size="xs"
+            variant={customerView ? 'filled' : 'default'}
+            leftSection={<Presentation size={14} />}
+            onClick={() => setCustomerView(!customerView)}
+            aria-pressed={customerView}
+          >
+            {t(customerView ? 'stockList.customerView.end' : 'stockList.customerView.start')}
+          </Button>
+        )}
+      </Group>
+      {customerView ? (
+        // The customer's head: the car's name, no S-number, VIN, badge or action (ADR-061's header stays the
+        // working page's; nothing of its action contract changes).
+        <DetailHeader labels={{ moreActions: t('common.moreActions') }} entityMark={<Warehouse size={24} />} title={item.vehicleLabel} businessKey="" />
+      ) : (
+        <DetailHeader
+          labels={{ moreActions: t('common.moreActions') }}
+          entityMark={<Warehouse size={24} />}
+          title={item.vehicleLabel}
+          businessKey={item.vin ? `${item.stockNumber} · ${item.vin}` : item.stockNumber}
+          // KAN-1265: the car page's badges, the board's three first, under the car's name.
+          badges={<CarBadges item={item} locale={locale} />}
+          alternativeAction={rowMenu.alternative}
+          primaryAction={rowMenu.primary}
+          overflowActions={rowMenu.overflow}
+        />
+      )}
 
-      {draftDiscard.refusal != null && (
+      {customerView && (
+        <PresentationBoundary>
+          <CarCustomerView item={item} locale={locale} activeTab={isCustomerTab(activeTab) ? activeTab : 'details'} onTabChange={setActiveTab} />
+        </PresentationBoundary>
+      )}
+
+      {!customerView && draftDiscard.refusal != null && (
         <Alert color="red" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={draftDiscard.clearRefusal}>
           {apiRefusalText(t, draftDiscard.refusal, 'stockDetail.purchase.draft.discardFailed')}
         </Alert>
       )}
       {draftDiscard.question}
 
-      {createError && (
+      {!customerView && createError && (
         <Alert color="red" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={() => setCreateError(null)}>
           {createError}
         </Alert>
@@ -520,17 +560,17 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
 
       {/* KAN-1265: the drawn top — photo, key facts and sale price box — always visible
           above the tabs, under the header (name, S-number, badges, its actions: ADR-061). */}
-      <CarHero item={item} locale={locale} onChangePrice={canWriteStockItems && !purchasing ? openPriceCard : undefined} />
+      {!customerView && <CarHero item={item} locale={locale} onChangePrice={canWriteStockItems && !purchasing ? openPriceCard : undefined} />}
 
       {/* KAN-1265 PR 10: the purchase in place, under the hero. Hidden, not unmounted, while
           presenting: what was typed survives the customer's view. */}
       {/* KAN-1265 PR 13b: a draft named by the car is read before the purchase opens on it. */}
-      {purchasing && openedOn === undefined && draftQuery.isPending && (
+      {purchasing && !customerView && openedOn === undefined && draftQuery.isPending && (
         <Group justify="center" p="lg" data-purchase-draft-loading="">
           <Loader size="sm" />
         </Group>
       )}
-      {purchasing && openedOn === undefined && draftQuery.isError && (
+      {purchasing && !customerView && openedOn === undefined && draftQuery.isError && (
         <Alert color="red">
           <Stack gap="xs" align="flex-start">
             <span>{t('stockDetail.purchase.draft.loadFailed')}</span>
@@ -546,7 +586,8 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
         </Alert>
       )}
       {purchasing && openedOn !== undefined && (
-        <div hidden={presenting}>
+        // Hidden, not unmounted, in the customer's view too: what was typed survives it.
+        <div hidden={presenting || customerView}>
           <CarPurchaseInPlace
             stockItemId={item.id}
             onClose={() => setPurchaseOpen(false)}
@@ -580,7 +621,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
           role that may write the stock item; never in present mode (its own screen over the page). */}
       {/* Hidden, not unmounted, while presenting: a half-typed amount survives the customer's view. */}
       {priceCardOpen && canWriteStockItems && (
-        <div hidden={presenting || purchasing}>
+        <div hidden={presenting || purchasing || customerView}>
           <CarPriceInPlace
             item={item}
             onSave={saveField}
@@ -598,7 +639,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
           deal being created (offer or contract) is that request in flight, as the row menu's
           `creatingDeal` makes both deal actions wait (one car, one deal at a time). Inside the offer workspace (`embedded`)
           no «Offerte erstellen»: it would leave it (ADR-059). */}
-      {!purchasing && (
+      {!purchasing && !customerView && (
         <CarOpenPoints
           item={item}
           locale={locale}
@@ -626,11 +667,11 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
         />
       )}
 
-      {!purchasing && <DetailTabs tabs={tabs} activeTab={activeTab} onTabChange={setActiveTab} />}
+      {!purchasing && !customerView && <DetailTabs tabs={tabs} activeTab={activeTab} onTabChange={setActiveTab} />}
 
       {/* Hidden, not unmounted, while purchasing: a header action that runs on this tab («Konfiguration
           bearbeiten», «Konfiguration zuordnen») runs at the click, over the purchase, never later, whichever tab was open. */}
-      {(activeTab === 'details' || purchasing) && (
+      {!customerView && (activeTab === 'details' || purchasing) && (
         <div hidden={purchasing}>
           <DetailsTab
             part="overview"
@@ -650,12 +691,17 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
             onPurchaseStornoed={purchaseStornoed}
             requestedAction={detailsAction}
             onRequestedActionHandled={() => setDetailsAction(null)}
+            // KAN-1265 PR 14b: «Verlauf» under the purchase card — also for a car that left stock, never while
+            // presenting or purchasing (PR 7).
+            history={!presenting && !purchasing ? <CarHistory stockItemId={item.id} locale={locale} /> : null}
+            onOpenPhotos={() => setActiveTab('publishing')}
+            onAddPhotos={canPublish ? () => setActiveTab('publishing') : undefined}
           />
         </div>
       )}
       {/* KAN-1265 PR 14: «Technik & Ausstattung» — the configuration (kept mounted, hidden, while purchasing, as the
           overview: a configuration action from the header runs over the purchase) and the equipment summary. */}
-      {(activeTab === TECHNICAL_TAB || purchasing) && (
+      {!customerView && (activeTab === TECHNICAL_TAB || purchasing) && (
         <div hidden={purchasing}>
           <DetailsTab
             part="technical"
@@ -678,10 +724,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
           />
         </div>
       )}
-      {activeTab === TECHNICAL_TAB && !purchasing && <CarEquipmentCard stockItemId={item.id} />}
-      {/* KAN-1265 PR 7: the «Verlauf», «Übersicht»'s last block (PR 14) — also for a car that left stock,
-          never under the present overlay. */}
-      {activeTab === 'details' && !presenting && !purchasing && <CarHistory stockItemId={item.id} locale={locale} />}
+      {!customerView && activeTab === TECHNICAL_TAB && !purchasing && <CarEquipmentCard stockItemId={item.id} />}
       <ChangeConditionDialog
         opened={conditionOpen}
         onClose={() => setConditionOpen(false)}
@@ -693,7 +736,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
       <VinCorrectionDialog opened={vinCorrectionOpen} onClose={() => setVinCorrectionOpen(false)} item={item} />
       <DeleteStockItemDialog opened={deleteOpen} onClose={() => setDeleteOpen(false)} item={item} onDeleted={leaveDeleted} onReload={reload} />
       {presenting && <StockPresentMode item={item} locale={locale} onExit={() => setPresenting(false)} />}
-      {activeTab === 'publishing' && !purchasing && (
+      {!customerView && activeTab === 'publishing' && !purchasing && (
         <PublishingTab
           stockItemId={item.id}
           locale={locale}
@@ -702,7 +745,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
           identityAction={rowMenu.offered.attachConfiguration ?? rowMenu.offered.editConfiguration}
         />
       )}
-      {activeTab === 'wagenbuch' && showsWagenbuch && !purchasing && (
+      {!customerView && activeTab === 'wagenbuch' && showsWagenbuch && !purchasing && (
         <WagenbuchTab
           entries={ledgerEntries}
           locale={locale}
@@ -713,7 +756,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
           refreshing={ledgerQuery.isRefetching}
         />
       )}
-      {activeTab === 'evaluation' && showsValuations && !purchasing && (
+      {!customerView && activeTab === 'evaluation' && showsValuations && !purchasing && (
         <EvaluationTab
           stockItemId={item.id}
           locale={locale}
@@ -722,7 +765,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
           firstRegistrationDate={item.firstRegistrationDate}
         />
       )}
-      {activeTab === 'offersContracts' && readsSales && !purchasing && (
+      {!customerView && activeTab === 'offersContracts' && readsSales && !purchasing && (
         <OffersContractsTab
           offers={offersQuery.data?.items ?? []}
           contracts={contractsQuery.data?.items ?? []}

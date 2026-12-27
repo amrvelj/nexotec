@@ -19,11 +19,6 @@
     "createContract": "Create contract",
     "leftStock": "This vehicle left stock on {{date}} (sold)."
   },
-  "headline": {
-    "listPriceCaption": "Selling price not built yet",
-    "tradeInValueCaption": "Trade-in value",
-    "label": "{{label}}:"
-  },
   "spec": {
     "firstRegistrationDate": "First registration",
     "odometerKm": "Mileage",
@@ -43,16 +38,10 @@
     "internalNoteTooLong": "The remark is too long: {{max, number}} characters at most."
   },
   "commercial": {
-    "title": "Commercial",
-    "listPrice": "List price",
-    "effectivePrice": "Effective price",
     "enterPrice": "Enter price"
   },
   "identity": {
-    "title": "Vehicle",
-    "vehicleLabel": "Label",
     "vehicleLabelFollowsConfiguration": "The label follows the vehicle's configuration.",
-    "vehicleNumber": "Vehicle no.",
     "openVehicle": "Open vehicle record"
   },
   "errors": {
@@ -375,7 +364,13 @@
       "outsideRange": "The price is outside the usual range of {{floor}} to {{ceiling}}. A typo?"
     },
     "confirm": "Yes, the price is right",
-    "saveFailed": "The selling price could not be saved."
+    "saveFailed": "The selling price could not be saved.",
+    "remove": {
+      "action": "Remove sale price",
+      "question": "Remove the sale price? The car will then have no sale price.",
+      "confirm": "Remove",
+      "keep": "Keep"
+    }
   },
   "tyres": {
     "summer_mounted": "Summer tyres fitted",

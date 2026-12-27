@@ -51,7 +51,7 @@ describe('StockDetailPage — the «Einkauf» card changes a take-over fact (KAN
       { route: `/stock/${ID}` },
     )
 
-    await user.click(await screen.findByRole('button', { name: i18n.t('stockDetail.purchase.title') }))
+    await screen.findByTestId('car-purchase-card') // PR 14b: the card is open, no fold
     const keysLabel = i18n.t('stockDetail.purchase.technical.keyCount')
     await user.click(screen.getByRole('button', { name: i18n.t('common.editField', { field: keysLabel }) }))
     const field = screen.getByRole('textbox', { name: keysLabel })

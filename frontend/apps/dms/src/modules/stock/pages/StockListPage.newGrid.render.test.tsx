@@ -199,6 +199,8 @@ describe('«Kundenansicht» (KAN-1205)', () => {
     // A car without a price is «auf Anfrage».
     const audi = screen.getByText('S-000007').closest('[role="row"]') as HTMLElement
     expect(within(audi).getByText(i18n.t('stockList.customerView.priceOnRequest'))).toBeInTheDocument()
+    // KAN-1265 PR 14b (ruling zz): a row opens the car — its page in «Kundenansicht», the same switch.
+    expect(audi.querySelector(':scope > a.dg-row-link')?.getAttribute('href')).toMatch(/^\/stock\/[^/]+$/)
 
     await userEvent.click(screen.getByRole('button', { name: i18n.t('stockList.customerView.end') }))
     await waitFor(() => expect(listCalls(backend).at(-1)!.params.getAll('filter')).toEqual(['condition:is:used']))
