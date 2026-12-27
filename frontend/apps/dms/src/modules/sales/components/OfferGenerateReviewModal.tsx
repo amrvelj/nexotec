@@ -18,6 +18,9 @@ export interface OfferGenerateReviewModalProps {
    * (now `status: 'open'`) and closes this modal from its own success
    * path, since a fresh If-Match is needed for the next mutation anyway. */
   onFinalized: (offer: SalesOfferRead) => void
+  /** KAN-1564 (FR-S-23): «Bestätigen und kopieren» confirmed the offer and copied it into a new
+   * draft for the next variant; the caller opens the copy. Without it the button is not offered. */
+  onCopied?: (copy: SalesOfferRead) => void
 }
 
 /** Fills the dialog (its own ceiling is 90% of the screen) less the title, the toolbar and the
@@ -35,7 +38,7 @@ const PREVIEW_HEIGHT = 'max(480px, calc(90dvh - 240px))'
  * only THEN offers the explicit "Bestätigen" action that transitions the
  * offer out of draft (POST .../finalize).
  */
-export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }: OfferGenerateReviewModalProps) {
+export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized, onCopied }: OfferGenerateReviewModalProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [buildError, setBuildError] = useState<string | null>(null)
@@ -53,6 +56,12 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
   // closing, renews the key.
   const documentKey = useIdempotencyKey()
   const finalizeKey = useIdempotencyKey()
+  // KAN-1564: the copy that follows the confirmation has its own key, so a retried copy replays.
+  const copyKey = useIdempotencyKey()
+  // The offer the confirmation saved, while its copy has not been made (a refused copy): it stays
+  // saved, the dialog says so and offers the copy again, or to go to the saved offer.
+  const [savedUncopied, setSavedUncopied] = useState<SalesOfferRead | null>(null)
+  const [copyPending, setCopyPending] = useState(false)
   // Which opening a build belongs to: an answer landing after the dialog was closed is dropped.
   const opening = useRef(0)
   const built = useRef(false)
@@ -95,6 +104,8 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
       built.current = false
       documentKey.renew()
       finalizeKey.renew()
+      copyKey.renew()
+      setSavedUncopied(null)
       setDocument(null)
       setPdfUrl(null)
       setBuildError(null)
@@ -104,7 +115,7 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
       built.current = true
       void buildRef.current()
     }
-  }, [opened, documentKey, finalizeKey])
+  }, [opened, documentKey, finalizeKey, copyKey])
 
   useEffect(() => {
     setPreviewFailed(false)
@@ -130,7 +141,28 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
     }
   }, [document, previewRead])
 
-  const confirm = async () => {
+  // KAN-1564: the saved offer copied into a new draft. A refusal leaves the saved offer as it is
+  // (the server discards the configuration it copied) and is said here.
+  const copySaved = async (saved: SalesOfferRead) => {
+    keepFocus()
+    setCopyPending(true)
+    setFinalizeError(null)
+    try {
+      const path = `/sales/offers/${saved.id}/copy`
+      const copy = await api.post<SalesOfferRead>(path, undefined, copyKey.headers([path]))
+      copyKey.renew()
+      setSavedUncopied(null)
+      queryClient.setQueryData(['sales-offer', saved.id], saved)
+      onCopied?.(copy)
+    } catch (err) {
+      setSavedUncopied(saved)
+      setFinalizeError(apiRefusalText(t, err, 'offerWorkspace.generate.copyError'))
+    } finally {
+      setCopyPending(false)
+    }
+  }
+
+  const confirm = async ({ thenCopy = false }: { thenCopy?: boolean } = {}) => {
     // A button that loads gives the focus up, and a refusal would leave it on the page behind.
     keepFocus()
     setFinalizePending(true)
@@ -142,6 +174,11 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
         ...finalizeKey.headers([path]),
       })
       finalizeKey.renew()
+      if (thenCopy) {
+        setFinalizePending(false)
+        await copySaved(finalized)
+        return
+      }
       onFinalized(finalized)
     } catch (err) {
       if (isStaleVersion(err)) {
@@ -225,17 +262,35 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
               />
             )}
             {finalizeError && <Alert color="red">{finalizeError}</Alert>}
+            {savedUncopied ? (
+              <Group justify="space-between">
+                <Button variant="default" disabled={copyPending} onClick={() => onFinalized(savedUncopied)}>
+                  {t('offerWorkspace.generate.toSavedOffer')}
+                </Button>
+                <Button loading={copyPending} onClick={() => void copySaved(savedUncopied)}>
+                  {t('offerWorkspace.generate.copyAgain')}
+                </Button>
+              </Group>
+            ) : (
             <Group justify="space-between">
               <Button variant="default" disabled={finalizePending} onClick={rebuild}>
                 {t('offerWorkspace.generate.regenerate')}
               </Button>
               {/* ADR-063: only a document that is on screen can be confirmed. */}
               {pdfUrl && (
-                <Button loading={finalizePending} onClick={() => void confirm()}>
-                  {t('offerWorkspace.generate.confirm')}
-                </Button>
+                <Group gap="sm">
+                  {onCopied && (
+                    <Button variant="default" loading={finalizePending || copyPending} onClick={() => void confirm({ thenCopy: true })}>
+                      {t('offerWorkspace.generate.confirmAndCopy')}
+                    </Button>
+                  )}
+                  <Button loading={finalizePending} disabled={copyPending} onClick={() => void confirm()}>
+                    {t('offerWorkspace.generate.confirm')}
+                  </Button>
+                </Group>
               )}
             </Group>
+            )}
           </Stack>
         )}
       </Stack>
