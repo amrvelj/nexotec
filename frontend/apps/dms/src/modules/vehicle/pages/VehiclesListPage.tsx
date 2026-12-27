@@ -196,8 +196,8 @@ export function VehiclesListPage() {
   const gridPage = gridQuery.data?.pages[0]
   const rows = useMemo(() => gridQuery.data?.pages.flatMap((page) => page.filtered.items) ?? [], [gridQuery.data])
 
-  // ADR-060: every field of the served schema is a column. A cell without a
-  // value says so (common.notSet).
+  // ADR-060: every field of the served schema is a column. An empty cell
+  // is «—», as in every list (Anto, 26.12.2026, KAN-946).
   const columns: GridColumnDef<VehicleListItem>[] = useMemo(() => {
     const text = (
       id: string,
@@ -207,7 +207,7 @@ export function VehiclesListPage() {
     ): GridColumnDef<VehicleListItem> => ({
       id,
       header,
-      cell: ({ row }) => pick(row.original) || <NotSet />,
+      cell: ({ row }) => pick(row.original) || '—',
       meta: { mono: opts.mono, align: opts.align },
     })
 
@@ -594,11 +594,6 @@ export function VehiclesListPage() {
       />
     </Stack>
   )
-}
-
-function NotSet() {
-  const { t } = useTranslation()
-  return <span style={{ fontStyle: 'italic', color: 'var(--mantine-color-gray-5)' }}>{t('common.notSet')}</span>
 }
 
 function isWechselschild(result: VehicleSearchResult): boolean {
