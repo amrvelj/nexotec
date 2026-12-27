@@ -5,7 +5,10 @@ import type { ServicePackageRead } from '../../../../api/types'
 import { entryName } from '../../../../shared/displayNames'
 import { packageTimeText } from '../../../../shared/packageTime'
 import { findPackages } from './findPackages'
-import './packageSearch.css'
+
+/** Quieter than the name beside it, and in the hit's own colour: the marked hit is filled with the primary
+ * colour, where a grey of its own could not be read. */
+const ASIDE = { opacity: 0.8 } as const
 
 /**
  * «Anderes Paket suchen» (KAN-1667, criterion 13): searches the active packages already loaded, so it
@@ -21,6 +24,7 @@ export function PackageSearch({
   query,
   onQueryChange,
   onPick,
+  held = false,
   autoFocus = false,
 }: {
   packages: readonly ServicePackageRead[]
@@ -29,6 +33,8 @@ export function PackageSearch({
   query: string
   onQueryChange: (query: string) => void
   onPick: (pkg: ServicePackageRead) => void
+  /** While a change of the order is on its way: a hit shows that it waits, as the other buttons do. */
+  held?: boolean
   autoFocus?: boolean
 }) {
   const { t, i18n } = useTranslation()
@@ -37,13 +43,13 @@ export function PackageSearch({
   const hits = findPackages(packages, quickChoice, query, i18n.language)
   const hitIds = hits.map((pkg) => pkg.id).join()
 
-  // The Enter key takes the top hit of what is typed now.
+  // The Enter key takes the top hit of what is typed now; none while the hits are held.
   useEffect(() => {
-    if (hitIds === '') combobox.resetSelectedOption()
+    if (hitIds === '' || held) combobox.resetSelectedOption()
     else combobox.selectFirstOption()
     // `combobox` is a stable store.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hitIds, query])
+  }, [hitIds, query, held])
 
   return (
     <Combobox
@@ -72,22 +78,22 @@ export function PackageSearch({
       <Combobox.Dropdown hidden={!typed}>
         <Combobox.Options aria-label={t('quickChoice.find.hits')} mah={320} style={{ overflowY: 'auto' }}>
           {hits.map((pkg) => (
-            <Combobox.Option key={pkg.id} value={pkg.id}>
+            <Combobox.Option key={pkg.id} value={pkg.id} disabled={held}>
               <Group justify="space-between" wrap="nowrap" gap="sm">
                 <div style={{ minWidth: 0 }}>
                   <Text size="sm" fw={600}>
                     {entryName(pkg, i18n.language)}
                   </Text>
-                  <Text size="xs" className="package-hit-aside">
+                  <Text size="xs" c="inherit" style={ASIDE}>
                     {[packageTimeText(t, pkg), quickChoice.includes(pkg.id) ? t('quickChoice.find.inQuickChoice') : null].filter(Boolean).join(' · ')}
                   </Text>
                 </div>
                 {isOnOrder(pkg) ? (
-                  <Text size="sm" className="package-hit-aside" style={{ flexShrink: 0 }}>
+                  <Text size="sm" c="inherit" style={{ ...ASIDE, flexShrink: 0 }}>
                     {t('quickChoice.find.already')}
                   </Text>
                 ) : (
-                  <Text size="sm" fw={600} className="package-hit-add" style={{ flexShrink: 0 }}>
+                  <Text size="sm" fw={600} c="inherit" style={{ flexShrink: 0 }}>
                     + {t('quickChoice.find.add')}
                   </Text>
                 )}

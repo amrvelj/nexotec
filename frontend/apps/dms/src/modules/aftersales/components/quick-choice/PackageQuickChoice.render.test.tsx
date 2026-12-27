@@ -291,6 +291,24 @@ describe('«Paket suchen» (KAN-1667, criterion 13)', () => {
     expect(server.writes()).toEqual([])
   })
 
+  it('while a change of the order is on its way a hit shows that it waits; then the Enter key takes it', async () => {
+    let answer = () => {}
+    const { user, server } = await openSearch({
+      extra: [{ method: 'POST', match: PACKAGE_JOBS, handler: () => new Promise((resolve) => (answer = () => resolve(status(500, { error: { code: 'x', message: 'x' } })))) }],
+    })
+    await user.type(field(), 'kupp')
+    await user.click((await hits())[0])
+    await waitFor(async () => expect((await hits())[0]).toHaveAttribute('data-combobox-disabled'))
+    await user.click((await hits())[0])
+    await user.keyboard('{Enter}')
+    expect(server.writes()).toHaveLength(1)
+    answer()
+    await waitFor(async () => expect((await hits())[0]).not.toHaveAttribute('data-combobox-disabled'))
+    await user.click(field())
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(server.writes()).toHaveLength(2))
+  })
+
   it('says when nothing is found', async () => {
     const { user, server } = await openSearch()
     await user.type(field(), 'zahnriemen')

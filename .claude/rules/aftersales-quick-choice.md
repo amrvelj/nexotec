@@ -3,10 +3,14 @@ paths:
   - "app/aftersales/models/service_quick_choice.py"
   - "app/aftersales/services/package_quick_choice.py"
   - "app/aftersales/services/service_packages.py"
+  - "app/aftersales/services/positions.py"
   - "app/aftersales/api/service_packages.py"
+  - "app/aftersales/api/service_orders.py"
   - "tests/aftersales/test_kan1667_quick_choice.py"
   - "frontend/apps/dms/src/modules/aftersales/components/quick-choice/**"
   - "frontend/apps/dms/src/modules/admin/components/serviceCatalogue/**"
+  - "frontend/apps/dms/src/modules/admin/pages/ServicePackagesPage*"
+  - "frontend/apps/dms/src/modules/aftersales/components/order-detail/PositionsTab.tsx"
   - "frontend/apps/dms/src/shared/packageTime.ts"
 ---
 <!-- Maintainer note. KAN-1667 https://app.notion.com/p/4423e79334dd8148bfd6d572c1caccb6 (pictures 1-7); check 45,

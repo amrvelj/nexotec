@@ -1,7 +1,7 @@
 """Aftersales' export declaration (KAN-218; FR-A-44): the Betrieb's workshop
 orders with their jobs, the customer's answers (KAN-811) and positions (KAN-810), the stays of
 the cars with the workshop status (KAN-813), and the service catalogue's
-packages with their positions (KAN-818) and the «Schnellwahl» (KAN-1667). All three are the Betrieb's
+packages with their positions (KAN-818) and the «Schnellwahl» (KAN-1667). They are all the Betrieb's
 own (`tenant_id`); the contacts they name are exported for the Betrieb's
 relationship through `references`."""
 

@@ -59,8 +59,13 @@ function unitOf(settings: AreaSettingsRead | undefined): TimeUnitInForce {
  * offers as buttons, in their order: at most twelve, none marked by Nexotec. A click saves at once.
  */
 export function ServicePackagesPage() {
-  const { t, i18n } = useTranslation()
   const { dealershipId } = useAdministeredDealership()
+  // Another Betrieb is another catalogue: nothing opened, clicked or refused in the one before stays.
+  return <ServiceCatalogue key={dealershipId} dealershipId={dealershipId} />
+}
+
+function ServiceCatalogue({ dealershipId }: { dealershipId: string }) {
+  const { t, i18n } = useTranslation()
   const canWrite = useCanWrite('service_packages')
   const queryClient = useQueryClient()
   const base = `/dealerships/${dealershipId}`

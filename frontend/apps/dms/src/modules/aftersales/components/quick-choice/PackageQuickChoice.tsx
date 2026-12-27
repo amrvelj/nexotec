@@ -113,7 +113,7 @@ export function PackageQuickChoice({ form, order, onOrder, onReload, onOwnWork }
     }
   }
 
-  // The line is said only while it is true: a group deleted, answered or renamed below takes it away.
+  // The line is said only while it is true: a group deleted or answered below takes it away.
   const madeGroup = said?.kind === 'added' ? order.jobs.find((job) => job.id === said.jobId) : undefined
   const added = madeGroup?.answerState === 'draft' || madeGroup?.answerState === 'waiting' ? madeGroup : undefined
   const already = said?.kind === 'already' ? packages.find((pkg) => pkg.id === said.packageId && isOnOrder(pkg)) : undefined
@@ -223,6 +223,7 @@ export function PackageQuickChoice({ form, order, onOrder, onReload, onOwnWork }
       query={query}
       onQueryChange={setQuery}
       onPick={(pkg) => void add(pkg)}
+      held={turns.pending}
       autoFocus={form === 'chips'}
     />
   )

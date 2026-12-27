@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
@@ -35,12 +35,17 @@ interface Options {
   canWrite?: boolean
   extra?: FakeRoute[]
   slow?: (request: FakeRequest) => boolean
+  /** A reading of the catalogue that answers late, with the list as it was when it was asked. */
+  slowRead?: () => boolean
+  /** A save that lands and whose answer is late. */
+  slowAnswer?: () => boolean
 }
 
-function open({ marked = ['Räderwechsel', 'Ölwechsel', 'Diagnose'], packages = CATALOGUE, canWrite = true, extra = [], slow = () => false }: Options = {}) {
+function open({ marked = ['Räderwechsel', 'Ölwechsel', 'Diagnose'], packages = CATALOGUE, canWrite = true, extra = [], slow = () => false, slowRead = () => false, slowAnswer = () => false }: Options = {}) {
   let list = { packageIds: marked.map((name) => packages.find((each) => each.name === name)!.id), version: 1, maximum: 12 }
   let shown = packages
   const waiting: (() => void)[] = []
+  const reading: (() => void)[] = []
   const backend = installFakeBackend([
     ...extra,
     {
@@ -54,7 +59,15 @@ function open({ marked = ['Räderwechsel', 'Ölwechsel', 'Diagnose'], packages =
         writableCapabilities: canWrite ? ALL_GATED_CAPABILITIES : ALL_GATED_CAPABILITIES.filter((each) => each !== 'service_packages'),
       }),
     },
-    { method: 'GET', match: new RegExp(`^${PACKAGES}$`), handler: () => ({ items: shown, quickChoice: list }) },
+    {
+      method: 'GET',
+      match: new RegExp(`^${PACKAGES}$`),
+      handler: async () => {
+        const answer = { items: shown, quickChoice: list }
+        if (slowRead()) await new Promise<void>((resolve) => reading.push(resolve))
+        return answer
+      },
+    },
     { method: 'GET', match: /\/labour-rate-categories$/, handler: () => ({ items: [] }) },
     {
       method: 'GET',
@@ -70,7 +83,9 @@ function open({ marked = ['Räderwechsel', 'Ölwechsel', 'Diagnose'], packages =
           return status(409, { error: { code: 'conflict', message: 'stale', details: { currentVersion: list.version } } })
         }
         list = { ...list, packageIds: (request.body as { packageIds: string[] }).packageIds, version: list.version + 1 }
-        return list
+        const answer = list
+        if (slowAnswer()) await new Promise<void>((resolve) => waiting.push(resolve))
+        return answer
       },
     },
     {
@@ -88,9 +103,12 @@ function open({ marked = ['Räderwechsel', 'Ölwechsel', 'Diagnose'], packages =
       },
     },
   ])
-  renderWithProviders(<ServicePackagesPage />, { route: '/administration/workshop/service-catalogue' })
+  const { queryClient } = renderWithProviders(<ServicePackagesPage />, { route: '/administration/workshop/service-catalogue' })
   return {
+    queryClient,
     waiting,
+    reading,
+    reads: () => backend.callsTo(new RegExp(`^${PACKAGES}$`), 'GET').length,
     go: () => waiting.splice(0).forEach((answer) => answer()),
     changeElsewhere: (names: string[]) => {
       list = { ...list, packageIds: names.map(id), version: list.version + 1 }
@@ -181,6 +199,48 @@ describe('the «Schnellwahl» in the Servicekatalog (KAN-1667)', () => {
     expect(server.sent()[1]).toEqual([[id('Ölwechsel'), id('Diagnose'), id('Klimaservice')], '2'])
     expect(await order()).toEqual(['1Ölwechsel', '2Diagnose', '3Klimaservice'])
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('a reading that left before a save and lands after it brings nothing back: neither the list nor, with the next click, the change', async () => {
+    let late = false
+    const server = open({ slowRead: () => late })
+    await order()
+    await press('takeIn', 'Klimaservice')
+    await waitFor(() => expect(server.sent()).toHaveLength(1))
+    late = true
+    // As when the browser tab gets the focus back: the catalogue, stale since the write, is asked for again.
+    act(() => void server.queryClient.refetchQueries())
+    await waitFor(() => expect(server.reading).toHaveLength(1))
+    // Asked with Klimaservice on the list; the next click takes Räderwechsel off it before the answer is here.
+    await press('takeOut', 'Räderwechsel')
+    await waitFor(() => expect(server.sent()).toHaveLength(2))
+    late = false
+    await act(async () => server.reading.splice(0).forEach((answer) => answer()))
+    expect(await order()).toEqual(['1Ölwechsel', '2Diagnose', '3Klimaservice'])
+
+    await press('takeOut', 'Diagnose')
+    await waitFor(() => expect(server.sent()[2]).toEqual([[id('Ölwechsel'), id('Klimaservice')], '3']))
+    expect(await order()).toEqual(['1Ölwechsel', '2Klimaservice'])
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('somebody else’s newer list read while a save is on its way does not lend its version to the clicks before it', async () => {
+    let first = true
+    const server = open({ slowAnswer: () => first })
+    await order()
+    await press('takeIn', 'Klimaservice')
+    await waitFor(() => expect(server.waiting).toHaveLength(1))
+    await press('takeOut', 'Räderwechsel')
+    // Saved, not answered yet; somebody else changes the list, and a reading brings theirs.
+    server.changeElsewhere(['Diagnose'])
+    const reads = server.reads()
+    await act(() => server.queryClient.refetchQueries())
+    expect(server.reads()).toBeGreaterThan(reads)
+    first = false
+    server.go()
+    expect(await screen.findByRole('alert')).toHaveTextContent(words('changedMeanwhile'))
+    expect(server.sent().map(([, version]) => version)).toEqual(['1', '2'])
+    await waitFor(async () => expect(await order()).toEqual(['1Diagnose']))
   })
 
   it('a refused write puts the screen back and shows the server’s sentence', async () => {
