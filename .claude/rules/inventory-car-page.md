@@ -28,7 +28,7 @@ against d19b6a8 + PR 9a-2. The Stock list and the row menu stay in inventory-scr
   body's one filled button: the box's steps go outline (the kit's `noFilledStep`, as the board draws it).
 - **Cost basis and margin on the car page (KAN-1265 PR 4; both incl. VAT, KAN-1327; Anto, 24.12.2026):** the server's, never the screen's — the stock read's `costBasis`, `margin`, `marginPercent`
   (`services/margin.py`, `MARGIN_FIGURE`) and, for a typed price, `GET /v1/inventory/stock-items/{id}/margin?price=`
-  (`StockItemMarginRead`; 422 for a price not above zero). The hero's price box shows «Kostenbasis» and «Marge»
+  (`StockItemMarginRead`; 422 for a price not above zero). «Nebenkosten» are the read's `landedCostTotal` (PR 14b-1): the car's `landed_cost` lines as the cost basis adds them, from its query, a `STOCK_FIGURE`, null for a car not bought. The hero's price box shows «Kostenbasis» and «Marge»
   (the amount alone, «CHF 4'625.34», red below zero; the percent is the price card's), «offen» while one is not known, and «intern, nie auf einem Kundendokument»; the price card
   of a bought car the margin at the typed price (debounced 300 ms; «Kostenbasis CHF …, die Marge wird gleich gerechnet»
   while it is asked) and, below the cost basis, the amber «Unter der Kostenbasis: …» — no tick, saving goes. The rows,

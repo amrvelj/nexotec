@@ -501,6 +501,17 @@ class StockItemRead(CamelModel):
         default=None,
         description="`margin` in percent of the sale price (incl. MWST), to one decimal; null with `margin`.",
     )
+    # KAN-1265 PR 14b-1 (Anto, 27.12.2026, ruling yy): «Einkauf · intern»'s «Nebenkosten». Computed on read with the
+    # cost basis (services/margin.py, one query), never stored (ADR-254: landed cost is Wagenbuch lines). A Bestand
+    # figure, as the Wagenbuch's amounts and the purchase price. Not on the group read (ADR-029, ADR-055).
+    landed_cost_total: Annotated[Decimal | None, STOCK_FIGURE] = Field(
+        default=None,
+        description=(
+            "The sum of the car's Wagenbuch landed-cost lines as booked (the purchase's Nebenkosten and any booked by "
+            "hand, counter-entries included): what `costBasis` adds to the purchase price. Null for a car whose "
+            "purchase is not booked, and for a reader of Bestand without prices."
+        ),
+    )
     version: int
     created_at: dt.datetime
     updated_at: dt.datetime
