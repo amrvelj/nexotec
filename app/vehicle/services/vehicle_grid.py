@@ -35,7 +35,7 @@ from typing import Any
 
 from sqlalchemy import ColumnElement, false, func, literal, not_, or_, select, true
 
-from app.core.list_query import OPERATORS_BY_TYPE, ColumnSpec, GridSchemaRead, Registry, grid_schema
+from app.core.list_query import OPERATORS_BY_TYPE, ColumnSpec, GridSchemaRead, Registry, contains_pattern, grid_schema
 from app.vehicle.models.catalogue import Brand, ModelGroup, ModelVariant
 from app.vehicle.models.group_vehicle import GroupVehicle
 from app.vehicle.models.vehicle_mdm import CatalogueMatchStatus, VehicleIdentifierKind, VehicleMdm, VehicleStatus
@@ -43,10 +43,6 @@ from app.vehicle.services.list_values import VALUE_SEPARATOR
 
 _L = "vehiclesList.columns."
 _E = "vehiclesList."
-
-
-def _like(needle: str) -> str:
-    return "%" + needle.replace("/", "//").replace("%", "/%").replace("_", "/_") + "%"
 
 
 def _equipment_filter(search: Any) -> Any:
@@ -58,8 +54,8 @@ def _equipment_filter(search: Any) -> Any:
         if VALUE_SEPARATOR in value:  # no value holds one
             return true() if operator == "notEquals" else false()
         if operator == "contains":
-            return search.like(func.lower(literal(_like(value))), escape="/")
-        carries = search.like(_like(f"{VALUE_SEPARATOR}{value.lower()}{VALUE_SEPARATOR}"), escape="/")
+            return search.like(func.lower(literal(contains_pattern(value))), escape="/")
+        carries = search.like(contains_pattern(f"{VALUE_SEPARATOR}{value.lower()}{VALUE_SEPARATOR}"), escape="/")
         return or_(search.is_(None), not_(carries)) if operator == "notEquals" else carries
 
     return build

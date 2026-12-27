@@ -611,6 +611,24 @@ def test_a_text_filter_takes_wildcards_and_colons_literally(client, contacts):
         assert response.status_code == 200 and response.json()["items"] == [], value
 
 
+@pytest.mark.parametrize(
+    ("notes", "typed"),
+    [("Geboren in İstanbul", "İ"), ("ΟΔΟΣ ΑΘΗΝΩΝ", "ΟΣ"), ("ΟΔΟΣ ΑΘΗΝΩΝ", "οδοσ"), ("50% auf A/B_C", "0% AUF a/b_")],
+)
+def test_a_text_filter_finds_what_the_database_folds_alike(client, db_session, contacts, notes, typed):
+    """Both sides are folded by Postgres (KAN-1112): Python writes a small «İ» as two characters and a last
+    «Σ» as «ς», and a text typed as it stands in the record was not found."""
+
+    tenant_id, items, _merged = contacts
+    contact = next(iter(items.values()))
+    contact.notes = notes
+    db_session.commit()
+    response = client.get(
+        "/v1/contacts", params={"filter": f"notes:contains:{typed}"}, headers=_headers(tenant_id, AccessRole.SALES)
+    )
+    assert [item["id"] for item in response.json()["items"]] == [str(contact.id)], response.text
+
+
 # --- 422 outside the registry ------------------------------------------------------------
 
 

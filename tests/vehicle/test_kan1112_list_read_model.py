@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.core import list_query
 from app.core.auth import create_access_token
 from app.core.base import utcnow
+from app.core.config import get_settings
 from app.core.outbox import OutboxEvent, publish
 from app.core.outbox_model import OutboxMessage
 from app.core.reconciliation import ReconciliationAlarm, run_reconciliation
@@ -50,6 +51,7 @@ from app.vehicle.services.vin_correction import correct_vehicle_vin
 from tests.group_vehicle_support import forget_list_values, projection_filled
 from tests.inventory.test_inventory_invoicing_gate import _make_dealership
 from tests.plate_support import seed_plate
+from tests.race_support import LOCK_WAIT_SECONDS
 from tests.vin_support import unique_vin
 
 pytestmark = pytest.mark.skipif(
@@ -57,11 +59,17 @@ pytestmark = pytest.mark.skipif(
 )
 
 SEARCH = "/v1/vehicle-mdm/search"
-TODAY = plate_service.swiss_today()
 DAY = dt.timedelta(days=1)
 
 
 # --- helpers -----------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def today() -> dt.date:
+    """The Swiss day the test begins on; `_on` moves the application's, not this one."""
+
+    return plate_service.swiss_today()
 
 
 @pytest.fixture
@@ -110,13 +118,13 @@ def _rows(db: Session, car: VehicleMdm | uuid.UUID, column: str) -> dict[uuid.UU
 
 def _reading(db: Session, car: VehicleMdm, garage: Dealership, value: int, *, days_ago: int = 0, commit: bool = True):
     return record_odometer_reading(
-        db, vehicle_id=car.id, value=value, reading_date=TODAY - days_ago * DAY, source=OdometerSource.MANUAL,
+        db, vehicle_id=car.id, value=value, reading_date=plate_service.swiss_today() - days_ago * DAY, source=OdometerSource.MANUAL,
         recording_tenant_id=garage.id, commit=commit,
     )
 
 
-def _items(client, garage: Dealership, **params) -> list[dict]:
-    """The whole list, read page by page."""
+def _items(client, garage: Dealership, *, counted_to: int = 10_000, **params) -> list[dict]:
+    """The whole list, read page by page; its total is what the pages held, counted no further than `counted_to`."""
 
     token = create_access_token(
         user_id=uuid.uuid4(), tenant_id=garage.id, group_id=garage.dealer_group_id, roles=frozenset(),
@@ -132,7 +140,7 @@ def _items(client, garage: Dealership, **params) -> list[dict]:
         items += page["items"]
         cursor = page["nextCursor"]
         if cursor is None:
-            assert page["total"] == len(items)
+            assert (page["total"], page["totalIsEstimate"]) == (min(len(items), counted_to), len(items) > counted_to)
             return items
 
 
@@ -189,7 +197,7 @@ def test_a_mileage_reaches_the_row_of_every_group_that_knows_the_car(db_session,
     assert stale_list_rows(db_session) == []
 
 
-def test_a_mileage_moved_to_the_corrected_car_leaves_the_wrong_ones_row(db_session, groups):
+def test_a_mileage_moved_to_the_corrected_car_leaves_the_wrong_ones_row(db_session, groups, today):
     ours, _theirs = groups
     wrong, right = _car(db_session, ours), _car(db_session, ours)
     stay = uuid.uuid4()
@@ -198,7 +206,7 @@ def test_a_mileage_moved_to_the_corrected_car_leaves_the_wrong_ones_row(db_sessi
         return OutboxMessage(
             id=uuid.uuid4(), event_type="aftersales.service_stay.began", tenant_id=ours.id, aggregate_id=stay,
             occurred_at=utcnow() + dt.timedelta(minutes=minutes),
-            payload={"vehicleId": str(car.id), "arrivalMileage": 61_000, "arrivedOn": TODAY.isoformat(), **more},
+            payload={"vehicleId": str(car.id), "arrivalMileage": 61_000, "arrivedOn": today.isoformat(), **more},
         )
 
     apply_stay_message(db_session, fact(wrong, 0), moments=[ServiceStayMoment.ARRIVAL])
@@ -253,16 +261,16 @@ def test_a_corrected_vin_is_the_rows_vin(db_session, groups):
     assert stale_list_rows(db_session) == []
 
 
-def test_a_plate_recorded_moved_and_ended_is_so_on_every_cars_row(db_session, groups):
+def test_a_plate_recorded_moved_and_ended_is_so_on_every_cars_row(db_session, groups, today):
     ours, _theirs = groups
     first, second = _car(db_session, ours), _car(db_session, ours)
     group = ours.dealer_group_id
-    row = seed_plate(db_session, vehicle_id=first.id, group_id=group, plate="ZH 111200", valid_from=TODAY - 10 * DAY)
+    row = seed_plate(db_session, vehicle_id=first.id, group_id=group, plate="ZH 111200", valid_from=today - 10 * DAY)
     assert _rows(db_session, first, "grid_plate") == {group: "ZH 111200"}
 
     moved = plate_service.record_plate(
         db_session, vehicle_id=second.id, group_id=group, recording_tenant_id=ours.id, actor_id=None, plate="ZH 111200",
-        canton="ZH", valid_from=TODAY, move_from=[plate_service.PlateVersionRef(row.id, row.version)],
+        canton="ZH", valid_from=today, move_from=[plate_service.PlateVersionRef(row.id, row.version)],
     )
     db_session.commit()
     assert (_rows(db_session, first, "grid_plate"), _rows(db_session, second, "grid_plate")) == (
@@ -280,11 +288,11 @@ def test_a_plate_recorded_moved_and_ended_is_so_on_every_cars_row(db_session, gr
     assert stale_list_rows(db_session) == []
 
     plate_service.end_plate(
-        db_session, row=moved, valid_to=TODAY, expected_version=moved.version, actor_id=None, tenant_id=ours.id
+        db_session, row=moved, valid_to=today, expected_version=moved.version, actor_id=None, tenant_id=ours.id
     )
     db_session.commit()
     assert _rows(db_session, first, "grid_plate") == {group: "ZH 111200"}  # current until midnight
-    assert _rows(db_session, first, "refresh_due_on") == {group: TODAY + DAY}
+    assert _rows(db_session, first, "refresh_due_on") == {group: today + DAY}
     assert stale_list_rows(db_session) == []
 
 
@@ -348,7 +356,7 @@ def test_a_mileage_and_a_new_groups_row_written_at_once_leave_both_rows_right(db
         thread.start()
         assert not waited.wait(0.5), "the second writer waits for the car"
         db.commit()
-    thread.join(timeout=20)
+    thread.join(timeout=LOCK_WAIT_SECONDS)
     assert not thread.is_alive()
 
     db_session.expire_all()
@@ -373,18 +381,18 @@ def test_naming_a_car_the_group_already_knows_waits_for_nobody(db_session, engin
 
 
 def test_a_plate_that_starts_or_ends_at_midnight_is_right_the_next_morning_without_the_job(
-    client, db_session, groups, monkeypatch
+    client, db_session, groups, monkeypatch, today
 ):
     ours, _theirs = groups
     starts, ends, stays = (_car(db_session, ours) for _ in range(3))
     group = ours.dealer_group_id
-    seed_plate(db_session, vehicle_id=starts.id, group_id=group, plate="ZH 300", valid_from=TODAY + DAY)
-    seed_plate(db_session, vehicle_id=ends.id, group_id=group, plate="ZH 100", valid_from=TODAY - DAY, valid_to=TODAY)
-    seed_plate(db_session, vehicle_id=stays.id, group_id=group, plate="ZH 200", valid_from=TODAY - DAY)
+    seed_plate(db_session, vehicle_id=starts.id, group_id=group, plate="ZH 300", valid_from=today + DAY)
+    seed_plate(db_session, vehicle_id=ends.id, group_id=group, plate="ZH 100", valid_from=today - DAY, valid_to=today)
+    seed_plate(db_session, vehicle_id=stays.id, group_id=group, plate="ZH 200", valid_from=today - DAY)
     assert _plates(client, ours, sort="plate:asc") == ["ZH 100", "ZH 200", None]
     assert known_rows(db_session, group_id=group).rows is GroupVehicle
 
-    _on(monkeypatch, TODAY + DAY)
+    _on(monkeypatch, today + DAY)
 
     assert known_rows(db_session, group_id=group).rows is not GroupVehicle
     assert _plates(client, ours, sort="plate:asc") == ["ZH 200", "ZH 300", None]
@@ -501,11 +509,15 @@ def _findings(db: Session) -> list[uuid.UUID]:
     return list(db.scalars(select(ReconciliationOrphan.source_row_id)))
 
 
-@pytest.mark.parametrize("few", [2, 200])
-def test_a_condition_many_or_few_cars_match_counts_and_pages_the_same(client, db_session, groups, monkeypatch, few):
-    """Few matches are read once and then by their ids; more are counted, then read in the sort's order."""
+@pytest.mark.parametrize(("few", "threshold"), [(2, 10_000), (200, 10_000), (200, 2), (2, 2)])
+def test_a_condition_many_or_few_cars_match_counts_and_pages_the_same(
+    client, db_session, groups, monkeypatch, few, threshold
+):
+    """Few matches are read once and then by their ids; more are counted, then read in the sort's order. With
+    more than the count goes to, the ids at hand are some of the matches: the page is never cut from them."""
 
     monkeypatch.setattr(list_query, "FEW_MATCHES", few)
+    monkeypatch.setattr(get_settings(), "count_exact_threshold", threshold)
     ours, theirs = groups
     kia, seat = _variant(db_session, "Kia", "Sportage"), _variant(db_session, "Seat", "Leon")
     cars = [_car(db_session, ours, variant=kia) for _ in range(3)] + [_car(db_session, ours, variant=seat)]
@@ -518,7 +530,7 @@ def test_a_condition_many_or_few_cars_match_counts_and_pages_the_same(client, db
     newest_first = [str(car.id) for car in reversed(cars)]
 
     def ids(**params) -> list[str]:  # `_items` holds the total to the cars paged through
-        return [item["id"] for item in _items(client, ours, sort="vehicleNumber:desc", **params)]
+        return [item["id"] for item in _items(client, ours, sort="vehicleNumber:desc", counted_to=threshold, **params)]
 
     assert ids() == newest_first
     assert ids(filter="make:equals:kia") == newest_first[1:]
@@ -545,16 +557,16 @@ def test_a_row_a_writer_missed_is_reported_and_left_to_the_fill(db_session, grou
     assert _rows(db_session, right, "grid_mileage") == {ours.dealer_group_id: None}
 
 
-def test_a_due_plate_and_a_renamed_brand_are_no_finding(db_session, groups, monkeypatch):
+def test_a_due_plate_and_a_renamed_brand_are_no_finding(db_session, groups, monkeypatch, today):
     ours, _theirs = groups
     variant = _variant(db_session, "Kia")
     car = _car(db_session, ours, variant=variant)
-    seed_plate(db_session, vehicle_id=car.id, group_id=ours.dealer_group_id, plate="ZH 111203", valid_to=TODAY)
+    seed_plate(db_session, vehicle_id=car.id, group_id=ours.dealer_group_id, plate="ZH 111203", valid_to=today)
     db_session.get(ModelGroup, variant.model_group_id).brand.display_name = "Zeekr"
     db_session.commit()
     assert _findings(db_session) == []
 
-    _on(monkeypatch, TODAY + DAY)
-    assert db_session.scalar(select(VehiclePlate.valid_to)) == TODAY
+    _on(monkeypatch, today + DAY)
+    assert db_session.scalar(select(VehiclePlate.valid_to)) == today
     assert _findings(db_session) == []
     assert stale_list_rows(db_session) == [car.id]

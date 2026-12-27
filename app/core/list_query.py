@@ -57,7 +57,7 @@ import uuid
 from collections.abc import Callable, Sequence
 from typing import Any, Literal
 
-from sqlalchemy import Column, ColumnElement, Select, and_, false, func, or_, select, true
+from sqlalchemy import Column, ColumnElement, Select, and_, false, func, literal, or_, select, true
 from sqlalchemy.orm import Session
 
 from app.core.auth import AccessRole, Principal
@@ -508,6 +508,12 @@ def _is_empty(spec: ColumnSpec) -> ColumnElement[bool]:
     return column.is_(None)
 
 
+def contains_pattern(needle: str) -> str:
+    """The LIKE pattern of a text that contains `needle` as typed; the escape character is «/»."""
+
+    return "%" + needle.replace("/", "//").replace("%", "/%").replace("_", "/_") + "%"
+
+
 def filter_clause(item: Filter) -> ColumnElement[bool]:
     spec, operator, value = item.spec, item.operator, item.value
     if spec.filter_builder is not None:
@@ -527,7 +533,8 @@ def filter_clause(item: Filter) -> ColumnElement[bool]:
             return func.lower(column).in_([v.lower() for v in value])
         if operator == "contains":
             # `lower() LIKE`: ILIKE folds the value and the pattern anew on every row, twice the time (KAN-1112).
-            return func.lower(column).contains(value.lower(), autoescape=True)
+            # Postgres folds both sides, as ILIKE did: Python's `lower()` writes «İ» and a last «Σ» another way.
+            return func.lower(column).like(func.lower(literal(contains_pattern(value))), escape="/")
         same = func.lower(column) == value.lower()
         return same if operator == "equals" else _not_or_null(column, same)
     if kind == "enum":
@@ -707,14 +714,16 @@ FEW_MATCHES = 200
 def _count_and_few(
     db: Session, keys: Select[tuple[uuid.UUID]], *, threshold: int
 ) -> tuple[int, bool, list[uuid.UUID] | None]:
-    """`count_capped`'s answer for `keys`, and the ids themselves when there are few: one statement, so
-    the records are looked for once."""
+    """`count_capped`'s answer for `keys`, and the ids themselves when there are few and none is left out:
+    one statement, so the records are looked for once. Past the threshold the ids are some of the matches,
+    in no order, and no page may be cut from them."""
 
     capped = keys.limit(threshold + 1).subquery()
     rows = db.execute(select(capped.c[0], func.count().over()).limit(FEW_MATCHES + 1)).all()
     n = rows[0][1] if rows else 0
-    few = [key for key, _n in rows] if n <= FEW_MATCHES else None
-    return (threshold, True, few) if n > threshold else (n, False, few)
+    if n > threshold:
+        return threshold, True, None
+    return n, False, [key for key, _n in rows] if n <= FEW_MATCHES else None
 
 
 def run_list_query(
