@@ -61,7 +61,9 @@ import { useNavGroupsOpen } from './useNavGroupsOpen'
 import { useUnreadNotificationCount } from '../shared/useNotifications'
 import { useCommissioning } from '../shared/commissioning/useCommissioning'
 import { useAdministeredDealership } from '../shared/useAdministeredDealership'
-import { useApplyUiLanguage, useRebindPush, useSessionNotice } from '../shared/sessionDuties'
+import { PerSession, useApplyUiLanguage, useRebindPush, useSessionNotice } from '../shared/sessionDuties'
+import { isAnythingTyped } from '../shared/typedEntries'
+import { useQuestionBefore } from '../shared/useDiscardQuestion'
 import { formatDocumentTitle } from '../shared/documentTitle'
 import { ResetGridLayoutsDialog } from './ResetGridLayoutsDialog'
 import { NewMenu } from './NewMenu'
@@ -534,6 +536,7 @@ function DmsShellInner({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
   const { sidebarCollapsed, uiLanguage, setSidebarCollapsed, setUiLanguage } = useUiPreferencesContext()
   const [switchError, setSwitchError] = useState<string | null>(null)
+  const beforeSwitch = useQuestionBefore(isAnythingTyped)
   // KAN-946 — «Alle Grid-Layouts zurücksetzen» asks first (UI/UX Specification, «Global reset»).
   const [resetGridsOpen, setResetGridsOpen] = useState(false)
 
@@ -691,18 +694,21 @@ function DmsShellInner({ children }: { children: ReactNode }) {
             }
           : undefined,
         onSwitchDealership: (dealershipId) => {
-          setSwitchError(null)
-          // KAN-237 — a refused switch is said, in the UI language, and
-          // the active dealership stays as it was. A 401 has already ended
-          // the session (AuthProvider) and routes to the login screen, so
-          // it gets no message here.
-          switchDealership(dealershipId).catch((err: unknown) => {
-            if (err instanceof ApiError && err.status === 401) return
-            setSwitchError(
-              err instanceof ApiError && err.status === 403
-                ? t('shell.switchDealershipError.notAMember')
-                : t('shell.switchDealershipError.failed')
-            )
+          // KAN-1655: the page is mounted anew (`PerSession`), so typed entries are asked about first (ADR-401).
+          beforeSwitch.leave(() => {
+            setSwitchError(null)
+            // KAN-237 — a refused switch is said, in the UI language, and
+            // the active dealership stays as it was. A 401 has already ended
+            // the session (AuthProvider) and routes to the login screen, so
+            // it gets no message here.
+            switchDealership(dealershipId).catch((err: unknown) => {
+              if (err instanceof ApiError && err.status === 401) return
+              setSwitchError(
+                err instanceof ApiError && err.status === 403
+                  ? t('shell.switchDealershipError.notAMember')
+                  : t('shell.switchDealershipError.failed')
+              )
+            })
           })
         },
         // KAN-452 — the public Terms of Use and Privacy Policy, at the foot
@@ -747,26 +753,29 @@ function DmsShellInner({ children }: { children: ReactNode }) {
           content still renders within the same BreadcrumbProvider —
           useSetBreadcrumb(null) on the embedded side is what stops that
           from being a problem, not moving the provider around it. */}
-      <OverlayProvider closeLabel={t('common.overlay.close')}>
-        {/* KAN-237 — the DMS's refused-action pattern: an inline red
-            alert above the content, dismissable, never the ADR-084
-            notice strip (that slot is for deployment-level notices). */}
-        {switchError && (
-          <Alert
-            color="red"
-            role="alert"
-            mb="md"
-            withCloseButton
-            closeButtonLabel={t('shell.switchDealershipError.dismiss')}
-            onClose={() => setSwitchError(null)}
-          >
-            {switchError}
-          </Alert>
-        )}
-        {/* KAN-946: what the breadcrumb says while the screen's code is on its way. */}
-        <PendingTrailContext.Provider value={pendingTrail(visibleGroups, activeHref, t)}>{children}</PendingTrailContext.Provider>
-        <ResetGridLayoutsDialog opened={resetGridsOpen} onClose={() => setResetGridsOpen(false)} />
-      </OverlayProvider>
+      <PerSession>
+        <OverlayProvider closeLabel={t('common.overlay.close')}>
+          {/* KAN-237 — the DMS's refused-action pattern: an inline red
+              alert above the content, dismissable, never the ADR-084
+              notice strip (that slot is for deployment-level notices). */}
+          {switchError && (
+            <Alert
+              color="red"
+              role="alert"
+              mb="md"
+              withCloseButton
+              closeButtonLabel={t('shell.switchDealershipError.dismiss')}
+              onClose={() => setSwitchError(null)}
+            >
+              {switchError}
+            </Alert>
+          )}
+          {/* KAN-946: what the breadcrumb says while the screen's code is on its way. */}
+          <PendingTrailContext.Provider value={pendingTrail(visibleGroups, activeHref, t)}>{children}</PendingTrailContext.Provider>
+          <ResetGridLayoutsDialog opened={resetGridsOpen} onClose={() => setResetGridsOpen(false)} />
+        </OverlayProvider>
+      </PerSession>
+      {beforeSwitch.question}
     </AppShell>
   )
 }

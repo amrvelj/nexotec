@@ -4,6 +4,7 @@ import { RotateCcw, Send, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { semantic, slate } from '@nexotec/ui-kit'
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '../../../../i18n'
+import { useTypedEntries } from '../../../../shared/typedEntries'
 import { diffAgainstSeed } from './seedDiff'
 
 /**
@@ -123,6 +124,7 @@ export function FourLanguageEditor({
   }, [title, initialDrafts])
 
   const changed = SUPPORTED_LANGUAGES.filter((lang) => rows[lang] && drafts[lang] !== rows[lang]!.value)
+  useTypedEntries(changed.length > 0)
 
   const publish = async () => {
     if (changed.length === 0) {

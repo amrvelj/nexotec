@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../../test/renderWithProviders'
+import { mirrorKey } from '../../../test/SignedIn'
 import i18n from '../../../i18n'
 import { installFakeBackend, status, type FakeBackend } from '../../../test/fakeBackend'
 import { StandardTextsPage } from './StandardTextsPage'
@@ -105,7 +106,7 @@ describe('Standardtexte on the toolbar line (KAN-1207)', () => {
   it('an own view opens the category it was saved on; one whose filter the grid does not offer is no tab\'s (ADR-102)', async () => {
     // Both views at once: the helper stores one, so the second is written beside it in the same record.
     window.localStorage.setItem(
-      'dms.preferences.views.administration.standardTexts.list',
+      mirrorKey('dms.preferences.views.administration.standardTexts.list'),
       JSON.stringify({
         schemaVersion: 1,
         views: [

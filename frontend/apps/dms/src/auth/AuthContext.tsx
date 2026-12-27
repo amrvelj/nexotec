@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { api, ApiError, onUnauthorized } from '../api/client'
 import type { DealershipMembershipSummary, LegalAcceptanceDue, LoginResponse, LoginStepResponse, ReadableModule, UserRead } from '../api/types'
 import { useHolderOfTheCache } from './holderOfTheCache'
+import { setSignedInUser } from './signedInUser'
 
 interface AuthContextValue {
   user: UserRead | null
@@ -75,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const applySession = useCallback((res: LoginResponse) => {
     holdCacheFor(`${res.user.id}/${res.activeDealership.id}`)
+    setSignedInUser(res.user.id)
     setUser(res.user)
     setActiveDealership(res.activeDealership)
     setMemberships(res.memberships)
@@ -89,6 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const clearSession = useCallback(() => {
     holdCacheFor(null)
+    setSignedInUser(null)
     setUser(null)
     setActiveDealership(null)
     setMemberships([])

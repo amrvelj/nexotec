@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useSetBreadcrumb } from '@nexotec/ui-kit'
 import { useFieldHint } from '../../../shared/useFieldHint'
+import { useTypedEntries } from '../../../shared/typedEntries'
 import { api, ApiError } from '../../../api/client'
 import type { MeRead, MeUpdate } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
@@ -103,12 +104,13 @@ export function AccountProfilePage() {
     },
   })
 
+  const changes = loaded && form ? changesOf(loaded, form) : {}
+  const dirty = Object.keys(changes).length > 0
+  useTypedEntries(dirty)
   if (me.isError) {
     return <Alert color="red" role="alert">{t('common.requestFailed')}</Alert>
   }
   if (!loaded || !form) return null
-  const changes = changesOf(loaded, form)
-  const dirty = Object.keys(changes).length > 0
   const set = (field: keyof ProfileForm, value: string) => {
     setForm({ ...form, [field]: value })
     setSaved(false)

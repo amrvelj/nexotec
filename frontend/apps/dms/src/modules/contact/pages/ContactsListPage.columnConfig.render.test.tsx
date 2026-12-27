@@ -4,6 +4,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
+import { mirrorKey } from '../../../test/SignedIn'
 import { installFakeBackend, type FakeRoute } from '../../../test/fakeBackend'
 import { contact, contactPage } from '../../../test/fixtures'
 import { ContactsListPage } from './ContactsListPage'
@@ -58,7 +59,7 @@ describe('ContactsListPage — column configuration survives a reload', () => {
     await waitFor(() => expect(backend.callsTo(GRID_PREF_PATH, 'PUT').length).toBeGreaterThan(0), { timeout: 2000 })
     const put = backend.callsTo(GRID_PREF_PATH, 'PUT').at(-1)!
     expect((put.body as { columnLayout: { hidden: string[] } }).columnLayout.hidden).toContain('language')
-    expect(window.localStorage.getItem('dms.preferences.grid.mdm.contacts.list')).toContain('"hidden"')
+    expect(window.localStorage.getItem(mirrorKey('dms.preferences.grid.mdm.contacts.list'))).toContain('"hidden"')
 
     first.unmount()
 

@@ -40,6 +40,7 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   segments: `ui-detail.md`. Account chrome lives only in the sidebar footer; the top bar carries
   the breadcrumb, search and, at its right end, the kit's `actions` slot — the DMS puts «+ Neu» there
   and nothing else (ADR-380 (1), ADR-393, KAN-1259).
+- What a change of the user or the Betrieb takes away, and what it asks first: `ui-session.md`.
 - **«+ Neu»** (`layout/NewMenu.tsx`, KAN-1259): Mantine's menu with three groups — Verkauf (Offerte,
   Eintausch bewerten), Fahrzeuge und Kontakte (Lagerfahrzeug, Kontakt; «Kunden» is «Kontakte», ADR-210),
   Arbeit (Werkstattauftrag; «Aufgabe» joins when a task module exists). A choice is left out without its

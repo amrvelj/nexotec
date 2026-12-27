@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Alert, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
+import { useAuth } from '../auth/AuthContext'
 import { resetAllGridLayouts } from '../shared/grid/useGridPreferences'
 
 /**
@@ -13,6 +14,7 @@ import { resetAllGridLayouts } from '../shared/grid/useGridPreferences'
  */
 export function ResetGridLayoutsDialog({ opened, onClose }: { opened: boolean; onClose: () => void }) {
   const { t } = useTranslation()
+  const { user } = useAuth()
   const [submitting, setSubmitting] = useState(false)
   const [failed, setFailed] = useState(false)
 
@@ -22,10 +24,11 @@ export function ResetGridLayoutsDialog({ opened, onClose }: { opened: boolean; o
   }
 
   const confirm = async () => {
+    if (!user) return
     setSubmitting(true)
     setFailed(false)
     try {
-      await resetAllGridLayouts()
+      await resetAllGridLayouts(user.id)
       close()
     } catch {
       setFailed(true)

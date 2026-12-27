@@ -56,6 +56,7 @@ export * from "./shell/AppShell";
 export * from "./shell/shortcuts";
 export * from "./shell/ShortcutSheet";
 export * from "./components/PrimaryActionButton";
+export * from "./components/BusyButton";
 export * from "./shell/EnvironmentNotice";
 export * from "./shell/PageTitle";
 export * from "./shell/PhoneShell";

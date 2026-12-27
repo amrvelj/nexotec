@@ -4,7 +4,7 @@ import { UiPreferencesProvider, useUiPreferencesContext } from '../shared/UiPref
 import { useAuth } from '../auth/AuthContext'
 import { RouteSuspense } from './RouteSuspense'
 import { useReturnToDesktopStart } from '../shared/PhoneStart'
-import { useApplyUiLanguage, useRebindPush } from '../shared/sessionDuties'
+import { PerSession, useApplyUiLanguage, useRebindPush } from '../shared/sessionDuties'
 
 /**
  * KAN-814 part 4b (Anto, 2026-11-30; ADR-245): the technician's phone screens — signed in like
@@ -30,8 +30,10 @@ function PhoneSession() {
   useRebindPush(!mfaEnrolmentRequired)
   useReturnToDesktopStart()
   return (
-    <RouteSuspense fill>
-      <Outlet />
-    </RouteSuspense>
+    <PerSession>
+      <RouteSuspense fill>
+        <Outlet />
+      </RouteSuspense>
+    </PerSession>
   )
 }
