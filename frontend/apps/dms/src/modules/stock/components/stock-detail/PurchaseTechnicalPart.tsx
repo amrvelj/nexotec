@@ -1,6 +1,6 @@
-import { NumberInput, Paper, Select, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core'
+import { Paper, Select, SimpleGrid, Stack, Text, TextInput, Title } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { semantic } from '@nexotec/ui-kit'
+import { NumberInput, semantic } from '@nexotec/ui-kit'
 import type { TakeOverTyres } from '../../../../api/types'
 import { MileageField } from '../../../../shared/MileageField'
 import { formatKilometres } from '../../../../shared/format'

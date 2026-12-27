@@ -1,15 +1,17 @@
 import { useState } from 'react'
 import type { TFunction } from 'i18next'
-import { ActionIcon, Button, Group, NumberInput, Select, Stack, Text, TextInput, Tooltip } from '@mantine/core'
+import { ActionIcon, Button, Group, Select, Stack, Text, TextInput, Tooltip } from '@mantine/core'
 import { Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge, FormDialog, InlineEditField, VISUALLY_HIDDEN, chfInlineEditor, type EditorRenderProps } from '@nexotec/ui-kit'
+import { Badge, ChfInput, FormDialog, InlineEditField, NumberInput, VISUALLY_HIDDEN, type EditorRenderProps } from '@nexotec/ui-kit'
 import type { SettingDeclarationRead, SettingSlotRead, SettingValueBody } from '../../../../api/types'
 import { useFieldHint } from '../../../../shared/useFieldHint'
 import { useInlineEditRefusal } from '../../../../shared/useInlineEditRefusal'
 import { LANGUAGE_ENDONYMS, LANGUAGE_ORDER } from '../../../../i18n/languageEndonyms'
 import { apiRefusalText, isStaleVersion } from '../../../../shared/apiRefusal'
 import { useMissingFields } from '../../../../shared/useMissingFields'
+import { entryText } from '../../../../shared/numberEntry'
+import { useOptionalNumberEntry } from '../../../../shared/useOptionalNumberEntry'
 import { formatNumber } from '../../../../shared/format'
 import { allowedDivisors, declarationDivisorViolation, type NumberRule, type RuleViolation } from './numberRules'
 import { SWITCH_OFF, SWITCH_ON, formatSettingValue, fromDraft, settingLabel, toDraft, type SettingKind } from './settingValue'
@@ -281,7 +283,6 @@ function editorFor(
 ): ((editor: EditorRenderProps) => React.ReactNode) | undefined {
   const kind = declaration.kind as SettingKind
   const description = hintText ? <span style={VISUALLY_HIDDEN}>{hintText}</span> : undefined
-  if (kind === 'amount') return chfInlineEditor({ 'aria-label': ariaLabel })
   if (kind === 'switch' || kind === 'choice' || (kind === 'number' && divisorOptions)) {
     // A stored value reads as «20», an option as «20» — never «20.0».
     const optionValue = (value: string) => (kind === 'number' && value !== '' ? String(Number(value)) : value)
@@ -316,33 +317,70 @@ function editorFor(
       )
     }
   }
-  if (kind === 'number') {
-    // Not money: an amount setting renders `chfInlineEditor` above (KAN-168).
-    const settingNumberLabel = ariaLabel
-    return function NumberEditor({ value, onChange, onKeyDown, onBlur }: EditorRenderProps) {
-      return (
-        <NumberInput
-          size="xs"
-          aria-label={settingNumberLabel}
-          description={description}
-          placeholder={placeholder}
-          value={value}
-          autoFocus
-          decimalScale={declaration.decimals}
-          allowDecimal={declaration.decimals > 0}
-          thousandSeparator="'"
-          min={declaration.minimum !== null ? Number(declaration.minimum) : undefined}
-          max={declaration.maximum !== null ? Number(declaration.maximum) : undefined}
-          rightSection={declaration.unit ? <Text size="xs">{t(`settings.units.${declaration.unit}`)}</Text> : undefined}
-          rightSectionWidth={declaration.unit ? 'auto' : undefined}
-          onChange={(next) => onChange(next === '' ? '' : String(next))}
-          onKeyDown={onKeyDown}
-          onBlur={onBlur}
-        />
-      )
+  if (kind === 'number' || kind === 'amount') {
+    return function FigureEditor(editor: EditorRenderProps) {
+      return <SettingFigureEditor declaration={declaration} editor={editor} label={ariaLabel} placeholder={placeholder} description={description} />
     }
   }
   return undefined
+}
+
+/**
+ * A number or an amount in its cell (KAN-1712). The draft holds the entry as typed, and one that is no
+ * figure for this setting is refused here: a fraction of a whole number («0.5» was saved as 5), a lone
+ * «-» or «.» (the input takes it out as it is left, and an emptied cell clears the setting). A figure
+ * outside the setting's bounds stays as typed too, and the store says so.
+ */
+function SettingFigureEditor({
+  declaration,
+  editor,
+  label: settingNumberLabel,
+  placeholder,
+  description,
+}: {
+  declaration: SettingDeclarationRead
+  editor: EditorRenderProps
+  label: string
+  placeholder: string
+  description?: React.ReactNode
+}) {
+  const { t } = useTranslation()
+  const isAmount = declaration.kind === 'amount'
+  const entry = useOptionalNumberEntry(editor.value, (next) => editor.onChange(entryText(next)), {
+    whole: !isAmount && declaration.decimals === 0,
+  }).field()
+  const shared = {
+    ...entry,
+    size: 'xs',
+    autoFocus: true,
+    // A refused entry ends neither with Enter nor by leaving the cell: the editor stays open with it.
+    onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
+      entry.onKeyDown(event)
+      if (!event.isPropagationStopped()) editor.onKeyDown(event)
+    },
+    onBlur: (event: React.FocusEvent) => {
+      if (entry.onBlur()) event.stopPropagation()
+      else editor.onBlur()
+    },
+  } as const
+  if (isAmount) return <ChfInput aria-label={settingNumberLabel} {...shared} />
+  return (
+    <NumberInput
+      aria-label={settingNumberLabel}
+      description={description}
+      placeholder={placeholder}
+      {...shared}
+      decimalScale={declaration.decimals > 0 ? declaration.decimals : undefined}
+      thousandSeparator="'"
+      min={declaration.minimum !== null ? Number(declaration.minimum) : undefined}
+      max={declaration.maximum !== null ? Number(declaration.maximum) : undefined}
+      // Both: with a text for its value, as a draft is, Mantine moves the figure to the bound in the second.
+      clampBehavior="none"
+      trimLeadingZeroesOnBlur={false}
+      rightSection={declaration.unit ? <Text size="xs">{t(`settings.units.${declaration.unit}`)}</Text> : undefined}
+      rightSectionWidth={declaration.unit ? 'auto' : undefined}
+    />
+  )
 }
 
 /** The rules in force in a column, in one sentence each (KAN-808). */

@@ -215,6 +215,10 @@
   "wholeNumber": "Solo numeri interi",
   "notNegative": "Non può essere negativo",
   "notAbove": "Non può superare {{limit}}",
+  "paste": {
+    "noFigure": "Il testo incollato non è un numero univoco e non è stato ripreso. Inserisca il numero.",
+    "twoReadings": "«{{text}}» può significare {{asDecimal, number}} o {{asThousands, number}} e non è stato ripreso. Inserisca il numero."
+  },
   "noMatches": "Nessun risultato",
   "typeToSearch": "Inserisca un termine di ricerca",
   "searchFailed": "La ricerca non è riuscita.",
