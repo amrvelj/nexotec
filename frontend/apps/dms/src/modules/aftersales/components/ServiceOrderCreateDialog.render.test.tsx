@@ -241,6 +241,23 @@ describe('«Neuer Auftrag» (KAN-810, D2)', () => {
     expect(backend.callsTo(/^\/service-orders$/, 'POST')[0].body).toEqual({ locationId: 'loc-1', contactId: 'contact-9', vehicleId: 'vehicle-9' })
   })
 
+  it('KAN-1668: the chosen contact’s orders stand under them, before and after the car; the links open a new tab', async () => {
+    const user = userEvent.setup()
+    const backend = install([{ method: 'GET', match: /^\/service-orders\/contact-counts$/, handler: () => [{ contactId: 'contact-9', open: 1, done: 6 }] }])
+    renderDialog()
+    expect(screen.queryByTestId('contact-orders')).toBeNull()
+    await user.type(await screen.findByRole('textbox', { name: i18n.t('serviceOrders.create.searchLabel') }), 'Croci')
+    await user.click(await screen.findByText('Marta Croci'))
+    const words = 'Werkstattaufträge von Marta Croci: 1 offen · 6 erledigt'
+    expect((await screen.findByTestId('contact-orders')).textContent).toBe(words)
+
+    await user.click(await screen.findByText(/TMBJJ7NS0K8000001/))
+    expect(await screen.findByTestId('head-contact')).toBeInTheDocument()
+    expect(screen.getByTestId('contact-orders').textContent).toBe(words)
+    for (const name of ['1 offen', '6 erledigt']) expect(screen.getByRole('link', { name }).getAttribute('target')).toBe('_blank')
+    expect(backend.callsTo(/^\/service-orders\/contact-counts$/, 'GET').map((c) => c.params.toString())).toEqual(['contactId=contact-9'])
+  })
+
   it('a contact’s car whose model repeats its make names the make once (KAN-1028, KAN-919)', async () => {
     const user = userEvent.setup()
     install([

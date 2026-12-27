@@ -98,7 +98,7 @@ describe('Stock detail — technical data (KAN-459, PRD-Stock FR-I-07 block 2)',
   it('shows the towing capacity «1\'600 kg» beside its label, and every stored figure formatted', async () => {
     backend()
     renderWithProviders(
-      <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />,
+      <DetailsTab part="technical" item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />,
     )
 
     const block = await screen.findByTestId('configuration-technical-data')
@@ -124,7 +124,7 @@ describe('Stock detail — technical data (KAN-459, PRD-Stock FR-I-07 block 2)',
   it('renders an absent value as italic «Nicht angegeben», never zero or blank', async () => {
     backend()
     renderWithProviders(
-      <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />,
+      <DetailsTab part="technical" item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />,
     )
 
     const block = await screen.findByTestId('configuration-technical-data')
@@ -136,7 +136,7 @@ describe('Stock detail — technical data (KAN-459, PRD-Stock FR-I-07 block 2)',
   it('keeps the commercial price group out of the technical block', async () => {
     backend()
     renderWithProviders(
-      <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />,
+      <DetailsTab part="technical" item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />,
     )
 
     const block = await screen.findByTestId('configuration-technical-data')
@@ -145,22 +145,27 @@ describe('Stock detail — technical data (KAN-459, PRD-Stock FR-I-07 block 2)',
     expect(within(block).queryByText("CHF 48'900.00")).not.toBeInTheDocument()
   })
 
-  it('puts the technical data straight after the hero band, before the commercial card (block 2)', async () => {
+  // KAN-1265 PR 14 (Anto, 21.12.2026): block 2 is its own tab, «Technik & Ausstattung» — the
+  // commercial card stays on «Übersicht», which draws no technical data.
+  it('is on «Technik & Ausstattung», apart from the commercial card on «Übersicht»', async () => {
     backend()
-    renderWithProviders(
-      <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />,
+    const { unmount } = renderWithProviders(
+      <DetailsTab part="technical" item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />,
     )
+    await screen.findByTestId('configuration-technical-data')
+    expect(screen.queryByText(i18n.t('stockDetail.commercial.title'))).not.toBeInTheDocument()
+    unmount()
 
-    const block = await screen.findByTestId('configuration-technical-data')
-    const commercial = screen.getByText(i18n.t('stockDetail.commercial.title'))
-    expect(block.compareDocumentPosition(commercial) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    renderWithProviders(<DetailsTab part="overview" item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />)
+    expect(await screen.findByText(i18n.t('stockDetail.commercial.title'))).toBeInTheDocument()
+    expect(screen.queryByTestId('configuration-summary-card')).not.toBeInTheDocument()
   })
 
   it('follows the UI language', async () => {
     await i18n.changeLanguage('fr')
     backend()
     renderWithProviders(
-      <DetailsTab item={ITEM} locale="fr-CH" onSaveField={vi.fn()} onReload={vi.fn()} />,
+      <DetailsTab part="technical" item={ITEM} locale="fr-CH" onSaveField={vi.fn()} onReload={vi.fn()} />,
     )
 
     const block = await screen.findByTestId('configuration-technical-data')
@@ -175,7 +180,7 @@ describe('One technical section in every host (KAN-459 exit criterion 2)', () =>
     renderWithProviders(
       <>
         <div data-testid="stock">
-          <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />
+          <DetailsTab part="technical" item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />
         </div>
         <div data-testid="vehicle-360">
           <SpecificationTab vehicleId="veh-1" />
@@ -210,11 +215,10 @@ describe('Stock detail — a configured car\'s name follows its configuration (K
     backend()
     const onSaveField = vi.fn()
     renderWithProviders(
-      <DetailsTab item={ITEM} locale="de-CH" onSaveField={onSaveField} onReload={vi.fn()} />,
+      <DetailsTab part="overview" item={ITEM} locale="de-CH" onSaveField={onSaveField} onReload={vi.fn()} />,
     )
 
-    await screen.findByTestId('configuration-technical-data')
-    const name = screen.getByTestId('vehicle-label-read-only')
+    const name = await screen.findByTestId('vehicle-label-read-only')
     expect(name).toHaveTextContent('VW Golf 8 GTI')
     // The reason is the kit's info icon beside it (KAN-443), named «Hinweis».
     expect(within(name.parentElement as HTMLElement).getByRole('img', { name: i18n.t('common.fieldHintIcon') })).toBeInTheDocument()
@@ -226,7 +230,7 @@ describe('Stock detail — a configured car\'s name follows its configuration (K
   it('keeps the inline editor for a car without a configuration', async () => {
     backend()
     renderWithProviders(
-      <DetailsTab
+      <DetailsTab part="overview"
         item={{ ...ITEM, configurationId: null }}
         locale="de-CH"
         onSaveField={vi.fn()}
@@ -261,7 +265,7 @@ describe('Stock detail — «Neu laden» of the catalogue details (KAN-211)', ()
       { method: 'POST', match: /^\/catalogue\/variants\/v1\/details\/reload$/, handler: () => reloaded },
     ])
     renderWithProviders(
-      <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} canReloadCatalogueDetails />,
+      <DetailsTab part="technical" item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} canReloadCatalogueDetails />,
     )
 
     await screen.findByTestId('configuration-technical-data')
@@ -280,7 +284,7 @@ describe('Stock detail — «Neu laden» of the catalogue details (KAN-211)', ()
   it('is not offered to anyone else', async () => {
     backend()
     renderWithProviders(
-      <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />,
+      <DetailsTab part="technical" item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />,
     )
     await screen.findByTestId('configuration-technical-data')
     expect(screen.queryByRole('button', { name: i18n.t('stockDetail.configuration.reloadDetails') })).not.toBeInTheDocument()
@@ -295,7 +299,7 @@ describe('Stock detail — «Neu laden» of the catalogue details (KAN-211)', ()
       { method: 'POST', match: /^\/catalogue\/variants\/v1\/details\/reload$/, handler: () => status(503, { error: { code: 'provider_unavailable', message: 'down' } }) },
     ])
     renderWithProviders(
-      <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} canReloadCatalogueDetails />,
+      <DetailsTab part="technical" item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} canReloadCatalogueDetails />,
     )
     await screen.findByTestId('configuration-technical-data')
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.configuration.reloadDetails') }))
@@ -316,7 +320,7 @@ describe('Stock detail — «Energieetikette abrufen» (KAN-927)', () => {
       { method: 'POST', match: /^\/catalogue\/variants\/v1\/details\/energy-label\/reload$/, handler: () => answer },
     ])
     renderWithProviders(
-      <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} canReloadCatalogueDetails />,
+      <DetailsTab part="technical" item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} canReloadCatalogueDetails />,
     )
     return backend
   }
@@ -385,7 +389,7 @@ describe('Stock detail — «Energieetikette abrufen» (KAN-927)', () => {
   it('is not offered to anyone else', async () => {
     backend()
     renderWithProviders(
-      <DetailsTab item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />,
+      <DetailsTab part="technical" item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />,
     )
     await screen.findByTestId('configuration-technical-data')
     expect(screen.queryByRole('button', { name: i18n.t('stockDetail.configuration.energyLabelFetch') })).not.toBeInTheDocument()

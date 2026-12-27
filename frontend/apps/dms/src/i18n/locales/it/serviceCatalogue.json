@@ -12,7 +12,6 @@
   "readOnly": "Solo un Betriebs-Admin modifica il catalogo dei servizi.",
   "loadError": "Non è stato possibile caricare il catalogo dei servizi.",
   "saveError": "Non è stato possibile salvare il pacchetto.",
-  "mixedUnits": "Ore e UL miste",
   "checkBadge": "Controllo necessario",
   "positionCount_one": "{{count, number}} posizione ({{labour, number}} lavoro)",
   "positionCount_other": "{{count, number}} posizioni ({{labour, number}} lavoro)",
@@ -26,6 +25,7 @@
     "time": "Tempo",
     "check": "Controllo",
     "status": "Stato",
+    "quickChoice": "Scelta rapida",
     "actions": "Azioni"
   },
   "status": {
@@ -39,10 +39,6 @@
   "units": {
     "hours": "ore",
     "work_units": "unità di lavoro (UL)"
-  },
-  "unitShort": {
-    "hours": "h",
-    "work_units": "UL"
   },
   "kinds": {
     "labour": "Lavoro",
@@ -95,5 +91,23 @@
     "time": "Inserisca il tempo.",
     "article": "Scelga un articolo.",
     "quantity": "Inserisca la quantità."
+  },
+  "quickChoice": {
+    "title": "Scelta rapida sull'ordine d'officina",
+    "count": "{{count, number}} su {{maximum, number}} al massimo",
+    "body": "Questi pacchetti figurano sull'ordine d'officina come pulsanti, in questo ordine. Un clic mette il pacchetto sull'ordine. La ricerca trova tutti gli altri pacchetti.",
+    "order": "Ordine della scelta rapida",
+    "forward": "Sposta {{name}} in avanti",
+    "back": "Sposta {{name}} indietro",
+    "takeOut": "Togli {{name}} dalla scelta rapida",
+    "takeIn": "Aggiungi {{name}} alla scelta rapida",
+    "empty": "Ancora nessun pacchetto nella scelta rapida.",
+    "emptyHint": "Un clic sulla stella nell'elenco ne mette uno qui.",
+    "add": "Aggiungi",
+    "place": "Posto {{place, number}}",
+    "inactive": "inattivo",
+    "full": "completa ({{maximum, number}})",
+    "saveError": "Non è stato possibile salvare la scelta rapida.",
+    "changedMeanwhile": "Qualcuno ha modificato la scelta rapida nel frattempo. Qui figura ora il nuovo stato; la sua modifica non è stata salvata."
   }
 }

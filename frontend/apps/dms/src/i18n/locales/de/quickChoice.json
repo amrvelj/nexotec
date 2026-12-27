@@ -1,0 +1,28 @@
+{
+  "title": "Schnellwahl",
+  "hint": "Ein Klick setzt das Paket auf den Auftrag.",
+  "search": "Paket suchen",
+  "ownGroup": "Eigene Gruppe",
+  "ownWork": "Eigene Arbeit erfassen",
+  "onOrder": "auf dem Auftrag",
+  "added": "<name/> steht als neue Gruppe unten auf dem Auftrag und wartet auf die Antwort.",
+  "addedShort": "<name/> ist auf dem Auftrag.",
+  "already": "{{name}} ist schon auf dem Auftrag.",
+  "undo": "Rückgängig",
+  "saveError": "Das Paket konnte nicht auf den Auftrag gesetzt werden.",
+  "undoError": "Die Gruppe konnte nicht entfernt werden.",
+  "loadError": "Die Paketliste konnte nicht geladen werden.",
+  "noneMarked": "Noch kein Paket ist für die Schnellwahl markiert. Im Servicekatalog legt der Betrieb fest, welche Pakete hier als Knöpfe stehen.",
+  "noPackage": "Der Servicekatalog enthält noch kein Paket.",
+  "openCatalogue": "Servicekatalog öffnen",
+  "find": {
+    "label": "Anderes Paket suchen",
+    "placeholder": "Anderes Paket suchen, z. B. Bremsen, Zahnriemen, Kupplung",
+    "hits": "Gefundene Pakete",
+    "inQuickChoice": "in der Schnellwahl",
+    "add": "Auf den Auftrag",
+    "already": "schon auf dem Auftrag",
+    "enter": "Die Eingabetaste setzt den obersten Treffer auf den Auftrag.",
+    "none": "Kein Paket gefunden."
+  }
+}

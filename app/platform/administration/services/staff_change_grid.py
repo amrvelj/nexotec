@@ -80,6 +80,7 @@ AREA_OF_ENTITY: dict[str, StaffChangeArea] = {
     "planning_qualification": StaffChangeArea.PLANNER,
     "planning_resource": StaffChangeArea.PLANNER,
     "service_package": StaffChangeArea.SERVICE_CATALOGUE,
+    "service_quick_choice": StaffChangeArea.SERVICE_CATALOGUE,
     "parts_unit": StaffChangeArea.PARTS,
     "parts_article_group": StaffChangeArea.PARTS,
     "parts_reason": StaffChangeArea.PARTS,

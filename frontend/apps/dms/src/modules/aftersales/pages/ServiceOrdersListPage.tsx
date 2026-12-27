@@ -52,6 +52,7 @@ import { WorkshopStatusBadge } from '../components/WorkshopStatusBadge'
 import { ServiceOrderCreateDialog } from '../components/ServiceOrderCreateDialog'
 import { buildServiceOrderRowMenu } from '../components/serviceOrderRowMenu'
 import { applyServiceOrderFilters, buildServiceOrderFilterFields, serviceOrderClosingHref, serviceOrderHref } from '../serviceOrderOptions'
+import { useContactOrdersFilter } from '../useContactOrdersFilter'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { parseFiltersParam } from '../../../shared/grid/filtersParam'
 import { useOpenOnCreateRequest } from '../../../shared/createRequest'
@@ -91,6 +92,7 @@ type ViewId = (typeof VIEWS)[number]
  * a column's id is its schema field. KAN-858: the filter fields are the
  * served schema's too (`filterFieldsFromGridSchema`), each sent as
  * `filter=field:op[:value]`; every fact of the order is a column (ADR-060).
+ * KAN-1668: a contact's number opens it narrowed to that contact's orders (`useContactOrdersFilter`).
  */
 export function ServiceOrdersListPage() {
   const { t, i18n } = useTranslation()
@@ -112,6 +114,7 @@ export function ServiceOrdersListPage() {
   const savedViews = useSavedViews(GRID_KEY)
   // KAN-1107: every URL write patches the params; several in one handler compose.
   const [searchParams, updateUrl] = useSearchParamsPatch()
+  const narrowing = useContactOrdersFilter(searchParams, updateUrl)
   const [createOpen, setCreateOpen] = useState(false)
   // KAN-1259: «+ Neu» › «Werkstattauftrag» opens this list's own create dialog.
   const openCreate = useCallback(() => setCreateOpen(true), [])
@@ -330,10 +333,12 @@ export function ServiceOrdersListPage() {
 
   const sortParam = sortSpecToQueryParam(sort)
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, error: listError, refetch, isRefetching } = useInfiniteQuery({
-    queryKey: ['service-orders', GRID_KEY, debouncedQuery, sortParam, predicates, chip],
+    queryKey: ['service-orders', GRID_KEY, debouncedQuery, sortParam, predicates, chip, narrowing.contactId, narrowing.orders],
     queryFn: async ({ pageParam }: { pageParam: string | null }) => {
       const params = new URLSearchParams()
       if (chip) params.set('chip', chip)
+      if (narrowing.contactId) params.set('contactId', narrowing.contactId)
+      if (narrowing.orders) params.set('contactOrders', narrowing.orders)
       if (debouncedQuery) params.set('q', debouncedQuery)
       if (sortParam) params.set('sort', sortParam)
       applyServiceOrderFilters(params, predicates, filterFields)
@@ -349,7 +354,7 @@ export function ServiceOrdersListPage() {
   const rows = useMemo(() => data?.pages.flatMap((page) => page.items) ?? [], [data])
   const total = data?.pages[0]?.total ?? null
   const totalIsEstimate = data?.pages[0]?.totalIsEstimate ?? false
-  const isFiltered = debouncedQuery.length > 0 || predicates.length > 0 || chip !== null
+  const isFiltered = debouncedQuery.length > 0 || predicates.length > 0 || chip !== null || narrowing.chip !== null
 
   // Each tab's count, a one-row read of its queue alone — never the current search or filters.
   const viewCounts = useQueries({
@@ -464,9 +469,13 @@ export function ServiceOrdersListPage() {
       }}
       search={{ value: query, onChange: setQuery, placeholder: t('serviceOrders.searchPlaceholder') }}
       filter={{
-        count: predicates.length,
-        chips: gridFilterChips(predicates, filterFields, conditionLabels, (fieldId) => setFieldFilter(fieldId, null)),
+        count: predicates.length + (narrowing.chip ? 1 : 0),
+        chips: [
+          ...(narrowing.chip ? [narrowing.chip] : []),
+          ...gridFilterChips(predicates, filterFields, conditionLabels, (fieldId) => setFieldFilter(fieldId, null)),
+        ],
         onClearAll: () => {
+          narrowing.clear()
           setPredicates([])
           setAppliedViewId(null)
         },
@@ -563,6 +572,7 @@ export function ServiceOrdersListPage() {
                 setPredicates([])
                 setAppliedViewId(null)
                 updateUrl({ chip: null })
+                narrowing.clear()
               }}
             >
               {t('serviceOrders.emptyFilteredState.action')}

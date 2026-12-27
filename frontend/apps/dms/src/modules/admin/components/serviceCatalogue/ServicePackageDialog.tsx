@@ -342,7 +342,7 @@ export function ServicePackageDialog({
                       min={0.01}
                       decimalScale={2}
                       allowNegative={false}
-                      rightSection={<Text fz="xs">{t(`serviceCatalogue.unitShort.${unit}`)}</Text>}
+                      rightSection={<Text fz="xs">{t(`packageTime.${unit}`)}</Text>}
                       rightSectionWidth={40}
                       value={row.time}
                       // A changed time is typed in the unit in force (ruling 183); the API refuses another.

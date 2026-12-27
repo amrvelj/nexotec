@@ -53,7 +53,7 @@ function renderTab(item: StockItemRead, props: Partial<Parameters<typeof Details
           {/* KAN-872: whether the trade-in's valuation is read follows the session. */}
           <AuthProvider>
             <TranslatedOverlayProvider>
-              <DetailsTab item={item} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} {...props} />
+              <DetailsTab part="overview" item={item} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} {...props} />
             </TranslatedOverlayProvider>
           </AuthProvider>
         </QueryClientProvider>

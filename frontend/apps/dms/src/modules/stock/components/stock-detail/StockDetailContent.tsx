@@ -12,7 +12,9 @@ import { api, ApiError } from '../../../../api/client'
 import { fetchEveryPage } from '../../../../api/fetchEveryPage'
 import { isRefused } from '../../../../shared/refusal'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { DetailsTab, type DetailsTabAction } from './DetailsTab'
+import { CarEquipmentCard } from './CarEquipmentCard'
+import { DetailsTab } from './DetailsTab'
+import { DETAILS_ACTION_PART, type DetailsTabAction } from './detailsTabPart'
 import type { TakeOverPatch } from './TakeOverFactRows'
 import { CarHero } from './CarHero'
 import { CarBadges } from './CarBadges'
@@ -32,10 +34,11 @@ import { PublishingTab } from './PublishingTab'
 import { WagenbuchTab } from './WagenbuchTab'
 import { StockPresentMode } from './StockPresentMode'
 import { OffersContractsTab, toContactDealRows } from '../../../contact'
-import type { LedgerCategory, LedgerEntryPage, PurchaseDraftRead, SalesContractRead, SalesOfferRead, StockItemRead } from '../../../../api/types'
+import type { LedgerCategory, LedgerEntryPage, MediaRead, PurchaseDraftRead, SalesContractRead, SalesOfferRead, StockItemRead, StockItemValuationList } from '../../../../api/types'
 import { useAuth } from '../../../../auth/AuthContext'
 import { useCanWrite } from '../../../../auth/useCanWrite'
 import { useReadsScreen } from '../../../../auth/useReadsScreen'
+import { MARGIN_FIGURE_MODULES, useReadsWithPrices } from '../../../../auth/useReadsWithPrices'
 import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
 import { formatDate } from '../../../../shared/format'
 import { apiRefusalText } from '../../../../shared/apiRefusal'
@@ -45,6 +48,9 @@ import { stockItemDeleted, stockItemWritten } from './stockItemWritten'
 import { useMarginFiguresShown } from './carMargin'
 
 const DEFAULT_TAB = 'details'
+/** KAN-1265 PR 14 (Anto, 21.12.2026): «a count follows a tab name where there are entries» — none, no count. */
+const entries = (count: number | undefined) => (count ? count : undefined)
+const TECHNICAL_TAB = 'technical'
 
 /** The menu is built on every render, before the car has loaded too (hooks
  * run before the loading state returns); until then it is built on this and
@@ -103,10 +109,18 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   // KAN-872: another module's readings only for a user who reads that module in this Betrieb.
   const readsSales = useReadsScreen('/sales')
   const readsValuations = useReadsScreen('/valuations')
+  // KAN-1265 PR 14 (Anto, 21.12.2026): «Wagenbuch», «Bewertungen» and the internal figures only for a role that
+  // reads cost and margin (`MARGIN_FIGURE`'s rule, the looser setting deciding); the API's withholding stays the authority.
+  const readsCostAndMargin = useReadsWithPrices(...MARGIN_FIGURE_MODULES)
+  const showsWagenbuch = readsCostAndMargin
+  const showsValuations = readsValuations && readsCostAndMargin
   const requestedTab = embedded ? embeddedTab : (searchParams.get('tab') ?? DEFAULT_TAB)
   // KAN-927, as Contact 360 (KAN-377): a pasted address of a tab the user does
   // not have opens the default tab, not an empty pane.
-  const closedTab = (requestedTab === 'offersContracts' && !readsSales) || (requestedTab === 'evaluation' && !readsValuations)
+  const closedTab =
+    (requestedTab === 'offersContracts' && !readsSales) ||
+    (requestedTab === 'evaluation' && !showsValuations) ||
+    (requestedTab === 'wagenbuch' && !showsWagenbuch)
   const activeTab = closedTab ? DEFAULT_TAB : requestedTab
 
   const setActiveTab = (tab: string) => {
@@ -133,8 +147,23 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   const ledgerQuery = useQuery({
     queryKey: ['stock-item', id, 'ledger-entries'],
     queryFn: () => api.get<LedgerEntryPage>(`/inventory/stock-items/${id}/ledger-entries`),
+    // KAN-1265 PR 14: read only for a role shown the Wagenbuch.
+    enabled: Boolean(id) && showsWagenbuch,
+  })
+  // KAN-1265 PR 14: the counts of «Fotos & Inserat» (the media read the hero and that tab make) and «Bewertungen»
+  // (that tab's read, now on every page load for a role shown it, to count).
+  const mediaQuery = useQuery({
+    queryKey: ['stock-item', id, 'media'],
+    queryFn: () => api.get<MediaRead[]>(`/inventory/stock-items/${id}/media`),
     enabled: Boolean(id),
   })
+  const photoCount = mediaQuery.data?.length
+  const valuationsQuery = useQuery({
+    queryKey: ['stock-item', id, 'valuations'],
+    queryFn: () => api.get<StockItemValuationList>(`/inventory/stock-items/${id}/valuations`),
+    enabled: Boolean(id) && showsValuations,
+  })
+  const valuationCount = valuationsQuery.data?.items.length
 
   const saveField = async (patch: Record<string, unknown>) => {
     const item = itemQuery.data
@@ -323,8 +352,9 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   }
 
   const onDetails = (action: DetailsTabAction) => () => {
-    // While purchasing the Details tab is mounted anyway (hidden): the tab left open stays.
-    if (!purchaseOpen) setActiveTab(DEFAULT_TAB)
+    // KAN-1265 PR 14: the tab the action runs on — «Übersicht» or «Technik & Ausstattung». While purchasing
+    // both are mounted anyway (hidden): the tab left open stays.
+    if (!purchaseOpen) setActiveTab(DETAILS_ACTION_PART[action] === 'technical' ? TECHNICAL_TAB : DEFAULT_TAB)
     setDetailsAction(action)
   }
 
@@ -407,13 +437,16 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
     offersQuery.data && contractsQuery.data ? toContactDealRows(offersQuery.data.items, contractsQuery.data.items).length : undefined
 
   const ledgerEntries = ledgerQuery.data?.items ?? []
+  // KAN-1265 PR 14 (Anto, 21.12.2026): six tabs below the drawn top, in his order, each with its count where it
+  // has entries; the ids are today's (the tab is in the address, so links keep working), «technical» new.
   const tabs: DetailTab[] = [
     { id: 'details', label: t('stockDetail.tabs.details') },
-    { id: 'publishing', label: t('stockDetail.tabs.publishing') },
-    { id: 'wagenbuch', label: t('stockDetail.tabs.wagenbuch'), count: ledgerEntries.length },
+    { id: 'publishing', label: t('stockDetail.tabs.publishing'), count: entries(photoCount) },
+    { id: TECHNICAL_TAB, label: t('stockDetail.tabs.technical') },
+    ...(showsWagenbuch ? [{ id: 'wagenbuch', label: t('stockDetail.tabs.wagenbuch'), count: entries(ledgerEntries.length) }] : []),
     // The car's valuations are read under Bewertungen's own row (KAN-927 PR-2).
-    ...(readsValuations ? [{ id: 'evaluation', label: t('stockDetail.tabs.evaluation') }] : []),
-    ...(readsSales ? [{ id: 'offersContracts', label: t('stockDetail.tabs.offersContracts'), count: dealCount }] : []),
+    ...(showsValuations ? [{ id: 'evaluation', label: t('stockDetail.tabs.evaluation'), count: entries(valuationCount) }] : []),
+    ...(readsSales ? [{ id: 'offersContracts', label: t('stockDetail.tabs.offersContracts'), count: entries(dealCount) }] : []),
   ]
 
   // KAN-1265 PR 9a-2 (ruling f): the order card's line on cost basis and margin, for a reader shown them.
@@ -600,6 +633,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
       {(activeTab === 'details' || purchasing) && (
         <div hidden={purchasing}>
           <DetailsTab
+            part="overview"
             item={item}
             locale={locale}
             onSaveField={saveField}
@@ -619,7 +653,33 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
           />
         </div>
       )}
-      {/* KAN-1265 PR 7: the «Verlauf», the Details tab's last block — also for a car that left stock,
+      {/* KAN-1265 PR 14: «Technik & Ausstattung» — the configuration (kept mounted, hidden, while purchasing, as the
+          overview: a configuration action from the header runs over the purchase) and the equipment summary. */}
+      {(activeTab === TECHNICAL_TAB || purchasing) && (
+        <div hidden={purchasing}>
+          <DetailsTab
+            part="technical"
+            item={item}
+            locale={locale}
+            onSaveField={saveField}
+            onSaveTakeOver={saveTakeOver}
+            onReload={reload}
+            canEditStockItem={canWriteStockItems}
+            canRecordPurchase={canBookPurchase}
+            marginFiguresShown={marginFiguresShown}
+            canAttachConfiguration={canWriteStockItems && canWriteConfigurations}
+            canEditConfiguration={canWriteConfigurations}
+            canCorrectVin={canCorrectVin}
+            canReloadCatalogueDetails={canReloadCatalogueDetails}
+            onStartPurchase={openPurchase}
+            onPurchaseStornoed={purchaseStornoed}
+            requestedAction={detailsAction}
+            onRequestedActionHandled={() => setDetailsAction(null)}
+          />
+        </div>
+      )}
+      {activeTab === TECHNICAL_TAB && !purchasing && <CarEquipmentCard stockItemId={item.id} />}
+      {/* KAN-1265 PR 7: the «Verlauf», «Übersicht»'s last block (PR 14) — also for a car that left stock,
           never under the present overlay. */}
       {activeTab === 'details' && !presenting && !purchasing && <CarHistory stockItemId={item.id} locale={locale} />}
       <ChangeConditionDialog
@@ -642,7 +702,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
           identityAction={rowMenu.offered.attachConfiguration ?? rowMenu.offered.editConfiguration}
         />
       )}
-      {activeTab === 'wagenbuch' && !purchasing && (
+      {activeTab === 'wagenbuch' && showsWagenbuch && !purchasing && (
         <WagenbuchTab
           entries={ledgerEntries}
           locale={locale}
@@ -653,7 +713,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
           refreshing={ledgerQuery.isRefetching}
         />
       )}
-      {activeTab === 'evaluation' && !purchasing && (
+      {activeTab === 'evaluation' && showsValuations && !purchasing && (
         <EvaluationTab
           stockItemId={item.id}
           locale={locale}

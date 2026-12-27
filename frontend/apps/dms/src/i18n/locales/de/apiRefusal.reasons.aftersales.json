@@ -148,5 +148,9 @@
   "service_package_article_unknown": "Dieser Artikel gehört nicht zu diesem Betrieb.",
   "service_package_article_inactive": "Ein Artikel dieses Pakets ist nicht mehr aktiv; er wird nicht in ein Paket oder auf einen Auftrag übernommen.",
   "service_package_article_price_missing": "Für einen Artikel dieses Pakets ist an diesem Standort kein Preis erfasst; das Paket kann nicht übernommen werden.",
-  "service_package_article_quantity_unfit": "Die Einheit eines Artikels dieses Pakets nimmt dessen Menge nicht mehr an. Korrigieren Sie das Paket im Servicekatalog."
+  "service_package_article_quantity_unfit": "Die Einheit eines Artikels dieses Pakets nimmt dessen Menge nicht mehr an. Korrigieren Sie das Paket im Servicekatalog.",
+  "service_quick_choice_too_many": "Die Schnellwahl nimmt höchstens {{maximum}} Pakete auf.",
+  "service_quick_choice_named_twice": "Ein Paket steht nur einmal in der Schnellwahl.",
+  "service_quick_choice_package_unknown": "Ein Paket dieser Schnellwahl gehört nicht zu diesem Betrieb.",
+  "service_quick_choice_package_inactive": "Ein Paket dieser Schnellwahl ist inaktiv und wird nicht mehr angeboten. Laden Sie die Liste neu."
 }

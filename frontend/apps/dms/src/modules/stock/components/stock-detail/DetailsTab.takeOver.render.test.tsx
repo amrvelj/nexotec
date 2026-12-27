@@ -49,7 +49,7 @@ function renderTab({
         <QueryClientProvider client={new QueryClient()}>
           <AuthProvider>
             <TranslatedOverlayProvider>
-              <DetailsTab
+              <DetailsTab part="overview"
                 item={item}
                 locale="de-CH"
                 onSaveField={vi.fn(async () => {})}

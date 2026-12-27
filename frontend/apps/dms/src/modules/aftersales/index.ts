@@ -5,3 +5,5 @@
 // what they test. A door never names a page and holds re-exports only.
 // architecture/module-boundaries.test.ts enforces it.
 export { OrderStateBadge } from './components/OrderStateBadge'
+// KAN-1668: how many workshop orders a contact has, a line on the contact's page.
+export { ContactOrdersLine } from './components/ContactOrdersLine'
