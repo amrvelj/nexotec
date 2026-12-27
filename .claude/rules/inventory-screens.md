@@ -17,7 +17,7 @@ paths:
   definition the Stock list's ⋯ menu and the stock detail's header (primary «Vertrag erstellen»,
   alternative «Offerte erstellen», overflow) render from. Both purchase actions («Einkauf
   erfassen», «Einkauf stornieren») are always listed, the one that does not apply disabled with its
-  reason (Anto); a role's unusable action is hidden; a car that left stock, or a configuration a
+  reason (Anto); «Löschen» is last (`inventory-deletion.md`); a role's unusable action is hidden; a car that left stock, or a configuration a
   contract's reservation freezes, is disabled with its reason. The list opens the car with the
   action in the router state; the detail runs it once and drops it.
   `StockRowMenu.render.test.tsx` compares the two menus item by item.

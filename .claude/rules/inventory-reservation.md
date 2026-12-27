@@ -31,7 +31,7 @@ KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21). -->
   `reserve_for_contract` and `release`. `reserve_for_contract` is idempotent by (item, contract):
   the contract's live reservation if it holds one, a fresh one if the item is free (a compensation
   released the first), else 409. `reserve` and `reserve_for_contract` refuse a car that has left
-  stock (409 `vehicle_left_stock`), after the same-contract replay. Each compensating release is
+  stock (409 `vehicle_left_stock`) or was deleted (409 `vehicle_removed_from_stock`, KAN-926), after the same-contract replay. Each compensating release is
   keyed per reservation.
 - **The HTTP reserve and release endpoints** sit on the matrix's «Stock reservation» row — no user
   write, so only platform staff — and are `IdempotentRoute`s: the route holds the client's

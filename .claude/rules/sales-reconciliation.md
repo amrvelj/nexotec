@@ -31,7 +31,7 @@ Last verified against main@e3ef324 (2026-12-21). Reconciliation reports; it neve
 - **A merged contact:** a Sales row (a registration's keeper too) naming one, last written over an hour ago, is a missed
   `contact.merged` → `sales.contact_merged` (an attach waits on it).
 - **The deal row:** a row whose number, status, buyer, locality, car, stock number, seller,
-  vehicle-changed flag, document count, contract signature (`contract_signed_at`, KAN-928) or agreed
+  vehicle-changed flag, removed-from-stock stamp (KAN-926), document count, contract signature (`contract_signed_at`, KAN-928) or agreed
   handover (day, «HH:MM», «voraussichtlich»; KAN-1375) or deposit (the latest agreed after signing, else
   the contract's; KAN-1376) or «Papiere offen» (`_registration_differs`, the SQL twin of
   `is_registration_open`; KAN-1378) differs from its live entity, or whose shape is wrong; a handover, deposit
@@ -41,6 +41,7 @@ Last verified against main@e3ef324 (2026-12-21). Reconciliation reports; it neve
 - **The stock price:** an open deal on a stock car whose price changed after the freeze, without
   the «Fahrzeug im Lager geändert» flag (a lost `commercial_changed`, KAN-553;
   `events-stock-sales.md`).
+- **The deleted car:** an open deal on a stock car deleted over an hour ago without the stamp (a lost `deleted`, KAN-926).
 - **The margin:** a contract that still follows its car's cost and has none an hour after Stock could state it (KAN-1067).
 - **The pipeline item:** a confirmed manual-configuration contract with no stock item an hour after
   signing (KAN-144).

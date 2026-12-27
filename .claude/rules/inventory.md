@@ -19,10 +19,11 @@ paths:
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/usePriceConfirmation.tsx"
 ---
 <!-- Maintainer note. PRD-Stock; ADR-045/049/052/054/055/057/062/070/074/087/103/116/117/174/179.
-KAN-615 (2026-11-13) cut it to the invariants: purchase/storno, reservations, VINs and screens
-have their own inventory-*.md. Last verified against main@e3ef324 (2026-12-21). -->
+Its sub-areas have their own inventory-*.md. Last verified against main@e3ef324 (2026-12-21). -->
 
 # Stock and inventory
+
+**Every `StockItem` read says `not_deleted()` or why not** (`inventory-deletion.md`).
 
 ## The car's way onto stock
 - **ADR-045 — pre-VIN vehicles are pipeline stock items here, never vehicle-mdm records.** A Sales
