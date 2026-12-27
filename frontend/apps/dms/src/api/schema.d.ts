@@ -7308,6 +7308,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/service-orders/contact-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Contact Order Counts
+         * @description KAN-1668: for each contact, how many of the Betrieb's workshop orders naming it as ordering party, invoice recipient or driver are open (not yet «Rechnungsbereit») and how many are done (from «Rechnungsbereit» on). An order naming it twice counts once, a cancelled one not at all. A contact no order names answers 0 and 0. `contactId` of `GET /v1/service-orders` lists the same orders.
+         */
+        get: operations["get_contact_order_counts_v1_service_orders_contact_counts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/service-orders/grid-schema": {
         parameters: {
             query?: never;
@@ -12266,6 +12286,23 @@ export interface components {
              */
             duplicateOfContactId: string;
         };
+        /** ContactOrderCounts */
+        ContactOrderCounts: {
+            /**
+             * Contactid
+             * Format: uuid
+             */
+            contactId: string;
+            /** Done */
+            done: number;
+            /** Open */
+            open: number;
+        };
+        /**
+         * ContactOrders
+         * @enum {string}
+         */
+        ContactOrders: "open" | "done";
         /** ContactPage */
         ContactPage: {
             /** Items */
@@ -43481,6 +43518,10 @@ export interface operations {
                 /** @description The order's state — the same as `filter=state:is:<code>`. */
                 state?: components["schemas"]["ServiceOrderState"] | null;
                 q?: string | null;
+                /** @description KAN-1668: the orders naming this contact in any of its three roles. */
+                contactId?: string | null;
+                /** @description KAN-1668: only that contact's open or done orders. */
+                contactOrders?: components["schemas"]["ContactOrders"] | null;
                 /** @description Any grid-schema field that sorts, e.g. 'contactLabel:asc,orderDate:desc' */
                 sort?: string | null;
                 limit?: number;
@@ -43610,6 +43651,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CarInHouseRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_contact_order_counts_v1_service_orders_contact_counts_get: {
+        parameters: {
+            query: {
+                contactId: string[];
+                /** @description An order left out, so its page can speak of the others. */
+                exceptOrderId?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactOrderCounts"][];
                 };
             };
             /** @description Validation Error */

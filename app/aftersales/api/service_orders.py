@@ -72,6 +72,7 @@ from app.aftersales.services import (
 )
 from app.aftersales.services import service_order as service
 from app.aftersales.services.car_before_vin import cars_in_house_by_plate
+from app.aftersales.services.contact_orders import ContactOrders, orders_of
 from app.aftersales.services.order_grid import (
     DEFAULT_SERVICE_ORDER_SORT,
     SERVICE_ORDER_COLUMNS,
@@ -193,6 +194,12 @@ def list_service_orders(
         default=None, description="The order's state — the same as `filter=state:is:<code>`."
     ),
     q: str | None = None,
+    contact_id: uuid.UUID | None = Query(
+        default=None, alias="contactId", description="KAN-1668: the orders naming this contact in any of its three roles."
+    ),
+    contact_orders: ContactOrders | None = Query(
+        default=None, alias="contactOrders", description="KAN-1668: only that contact's open or done orders."
+    ),
     sort: str | None = Query(
         default=None, description="Any grid-schema field that sorts, e.g. 'contactLabel:asc,orderDate:desc'"
     ),
@@ -203,6 +210,8 @@ def list_service_orders(
 ):
     if chip is not None and chip not in service.CHIPS:
         raise BadRequestError(f"Unknown chip '{chip}'.", details={"chips": list(service.CHIPS)})
+    if contact_orders is not None and contact_id is None:
+        raise BadRequestError("`contactOrders` narrows the orders of a contact: name it in `contactId`.")
     query = parse_list_query(
         SERVICE_ORDER_COLUMNS,
         filters=[*([f"state:is:{state.value}"] if state is not None else []), *(filter or [])],
@@ -212,7 +221,8 @@ def list_service_orders(
         cursor=cursor,
     )
     rows, next_cursor, total, total_is_estimate = service.list_orders(
-        db, tenant_id=principal.tenant_id, chip=chip, q=q, query=query
+        db, tenant_id=principal.tenant_id, chip=chip, q=q, query=query,
+        narrowed_to=orders_of(contact_id, contact_orders) if contact_id is not None else (),
     )
     return ServiceOrderPage(
         items=order_read.summaries(db, rows), next_cursor=next_cursor, total=total, total_is_estimate=total_is_estimate

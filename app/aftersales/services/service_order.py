@@ -35,7 +35,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import uuid
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -199,12 +199,14 @@ def list_orders(
     chip: str | None,
     q: str | None,
     query: ListQuery,
+    narrowed_to: Sequence[ColumnElement[bool]] = (),
 ) -> tuple[list[ServiceOrder], str | None, int, bool]:
     """The order list (D1) on the list-query layer (KAN-848): the chip and
     the search narrow it, `query` filters and sorts over
-    `order_grid.SERVICE_ORDER_COLUMNS`, scoped to the Betrieb."""
+    `order_grid.SERVICE_ORDER_COLUMNS`, scoped to the Betrieb. `narrowed_to`: one
+    contact's orders (`contact_orders.orders_of`, KAN-1668)."""
 
-    stmt: Select = select(ServiceOrder)
+    stmt: Select = select(ServiceOrder).where(*narrowed_to)
     if chip == "in_workshop":
         stmt = stmt.where(
             exists().where(
