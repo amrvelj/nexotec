@@ -357,7 +357,8 @@ function buildGlobalSearch(
         groups.push({
           key: 'deals',
           label: t('shell.nav.sales'),
-          items: [...withoutARow, ...deals.items].slice(0, limit).map((d) => ({
+          // An offer listed only for its cancelled contract (KAN-1788) is that contract's answer, given above it.
+          items: [...withoutARow, ...deals.items.filter((d) => !d.cancelledContractNumber)].slice(0, limit).map((d) => ({
             id: d.id,
             identifier: d.number,
             label: d.contactLabel ?? d.vehicleLabel ?? d.number,
@@ -369,7 +370,7 @@ function buildGlobalSearch(
                 ? `${t('salesEnums.entityType.offer')} ${d.offerNumber}`
                 : null,
               d.status === 'draft' ? t('salesEnums.dealStatus.draft') : null,
-              d.entityType === 'contract' && d.status === 'cancelled' ? t('salesEnums.dealStatus.cancelled') : null,
+              d.status === 'cancelled' ? t('salesEnums.dealStatus.cancelled') : null,
               d.contactLabel ? d.vehicleLabel : null,
             ]
               .filter(Boolean)

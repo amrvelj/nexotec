@@ -315,6 +315,33 @@ describe('DmsShell global search covers every kind (KAN-922)', () => {
     expect(backend.callsTo(/\/sales\/(deals|contracts)$/)).toHaveLength(0)
   })
 
+  // KAN-1788 (Anto, 2026-12-27, 2 A).
+  it('KAN-1788: a cancelled offer says that it is cancelled, as a contract does; an open one does not', async () => {
+    const cancelled = { ...OFFER, id: 'deal-8', number: 'O-000032', offerId: 'offer-8', offerNumber: 'O-000032', status: 'cancelled' }
+    renderShell({ deals: page([cancelled, { ...OFFER, status: 'open' }]) })
+    await search('Kia')
+
+    const option = await screen.findByRole('option', { name: /O-000032/ })
+    expect(
+      within(option).getByText(
+        `${tr('salesEnums.entityType.offer')} · ${tr('salesEnums.dealStatus.cancelled')} · ${OFFER.vehicleLabel}`,
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /O-2026-0007/ })).not.toHaveTextContent(tr('salesEnums.dealStatus.cancelled'))
+  })
+
+  it('KAN-1788: an offer listed only for its cancelled contract does not stand beside that contract', async () => {
+    const offer = {
+      ...OFFER, id: 'offer-7', offerId: 'offer-7', number: 'O-000031', offerNumber: 'O-000031', status: 'open',
+      cancelledContractNumber: CANCELLED.contractNumber,
+    }
+    renderShell({ deals: page([offer]), contractOfThatNumber: page([CANCELLED]) })
+    await search(CANCELLED.contractNumber)
+
+    expect(await screen.findByRole('option', { name: /V-000007/ })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /O-000031/ })).toBeNull()
+  })
+
   it('KAN-1332: a workshop order shows its number, contact and car, and opens the order', async () => {
     renderShell({ orders: page([ORDER]) })
     await search(ORDER.orderNumber)

@@ -13301,6 +13301,11 @@ export interface components {
         };
         /** DealRead */
         DealRead: {
+            /**
+             * Cancelledcontractnumber
+             * @description KAN-1788: the deal's cancelled contract whose whole number was typed as `q`, set only when that number is why the row is listed.
+             */
+            cancelledContractNumber?: string | null;
             /** Contactid */
             contactId: string | null;
             /** Contactlabel */
@@ -42619,7 +42624,7 @@ export interface operations {
     list_deals_v1_sales_deals_get: {
         parameters: {
             query?: {
-                /** @description The deal's number, the number of the offer a contract was made from, the buyer or the car. */
+                /** @description The deal's number, the number of the offer a contract was made from, the buyer or the car; or the whole number of a cancelled contract, which lists the offer it was made from (`cancelledContractNumber`). */
                 q?: string | null;
                 entityType?: string | null;
                 ownerUserId?: string | null;

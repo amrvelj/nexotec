@@ -10,7 +10,9 @@ import uuid
 import pytest
 
 from app.core.auth import AccessRole, create_access_token
+from app.sales.models.offer import OfferStatus
 from app.sales.services.contract import cancel_contract, create_contract
+from app.sales.services.deal_projection import upsert_deal_projection
 from app.sales.services.offer import create_offer
 from tests.token_support import dealer_group_of
 
@@ -50,14 +52,17 @@ def test_a_cancelled_contract_made_from_an_offer_is_found_by_its_whole_number(cl
 
 
 def test_the_sales_list_keeps_one_row_and_it_is_the_offers(client, db_session):
+    """By either number. Until KAN-1788 (Anto, 2026-12-27) the cancelled contract's found no row here."""
+
     tenant = uuid.uuid4()
     offer, contract = _cancelled(db_session, tenant)
-    offer.status = "open"
+    offer.status = OfferStatus.OPEN
+    upsert_deal_projection(db_session, offer=offer)
     db_session.commit()
 
-    (row,) = _get(client, tenant, "deals", draftByNumber="true", q=offer.offer_number)
-    assert (row["entityType"], row["number"], row["contractId"]) == ("offer", offer.offer_number, None)
-    assert _get(client, tenant, "deals", draftByNumber="true", q=contract.contract_number) == []
+    for number in (offer.offer_number, contract.contract_number):
+        (row,) = _get(client, tenant, "deals", draftByNumber="true", q=number)
+        assert (row["entityType"], row["number"], row["contractId"]) == ("offer", offer.offer_number, None)
 
 
 def test_the_first_contract_is_still_found_when_the_offer_was_contracted_again(client, db_session):
