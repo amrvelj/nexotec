@@ -115,6 +115,7 @@ _AUDITED_OUTSIDE_THE_LOOP = {
     "tags": "full replace against the child table, audited as `tags`",
     "contact_groups": f"full replace, audited as `{contact_groups_service.AUDIT_FIELD}`",
     "roles": f"full replace, audited as `{roles_service.AUDIT_FIELD}`",
+    "no_advertising": "KAN-1683: the mark, its day and its person, audited by no_advertising.set_mark",
 }
 
 
