@@ -24,7 +24,8 @@ import { TradeInChangedError, useOpenedTradeIn } from './useOpenedTradeIn'
 import type { DealSaveQueue } from '../../../../shared/useSaveQueue'
 import { contactName } from '../../../../shared/displayNames'
 import { useMissingFields } from '../../../../shared/useMissingFields'
-import { formatCurrencyChf } from '../../../../shared/format'
+import { formatCurrencyChf, formatDate } from '../../../../shared/format'
+import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { apiRefusalText } from '../../../../shared/apiRefusal'
 import { isVinRefusal } from '../../../../shared/vin'
 import type {
@@ -483,7 +484,7 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
   onUnsavedChange,
   askToSave = false,
 }: DealContainerProps<D> & { onUnsavedChange?: (unsaved: boolean) => void; askToSave?: boolean }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const overlay = useOverlay()
   const basePath = `/sales/${routeSegment(ownerType)}/${deal.id}`
   const [tradeInMode, setTradeInMode] = useState(false)
@@ -755,8 +756,13 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
             {tradeInValuationQuery.data && <ValuationSourceMarker source={tradeInValuationQuery.data.source} />}
           </Group>
           {deal.tradeInValuationId && (
-            <Text size="xs" c="dimmed">
-              {t('offerWorkspace.tradeIn.fromExistingValuation')}
+            <Text size="xs" c="dimmed" data-testid="trade-in-from-valuation">
+              {/* KAN-1696 (Anto, 11.12.2026, KAN-929 Q1 A): a valuation is an opinion of one day — its date is said. */}
+              {tradeInValuationQuery.data
+                ? t('offerWorkspace.tradeIn.fromExistingValuationOn', {
+                    date: formatDate(tradeInValuationQuery.data.createdAt, toSwissLocale(i18n.language as SupportedLanguage)),
+                  })
+                : t('offerWorkspace.tradeIn.fromExistingValuation')}
             </Text>
           )}
           {valuationOfOtherContact && (

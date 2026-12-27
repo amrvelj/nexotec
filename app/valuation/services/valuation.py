@@ -592,9 +592,10 @@ def attach_contact(
     re-entry.
 
     Only a valuation **without** a contact takes one (409
-    `valuation_has_contact` otherwise): whether a valuation may follow the
-    car to another contact is Anto's open question (KAN-929, Q1), so nothing
-    here moves one. A **used** valuation is refused too (409
+    `valuation_has_contact` otherwise): Anto ruled on KAN-929 Q1
+    (11.12.2026, A; KAN-1696): within the Betrieb a valuation belongs to the
+    car, and one that names a contact keeps it — an offer finds it by the car
+    and says whose valuation it was and its date — so nothing here moves one. A **used** valuation is refused too (409
     `valuation_used`): a signed contract carries it, and a contact set now
     could differ from that contract's buyer; the signing hands the buyer over
     itself (Anto, KAN-928: `contract_carry.take_buyer_as_contact`). So is one
