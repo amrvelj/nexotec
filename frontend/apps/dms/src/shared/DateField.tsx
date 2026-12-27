@@ -1,5 +1,5 @@
 import { DateInput, TimeInput, type DateInputProps, type TimeInputProps } from '@nexotec/ui-kit'
-import { useDateInputLabels, useTimeInputLabels } from '../hooks/useDateInputLabels'
+import { useDateInputLabels, useTimeInputLabels } from './useDateInputLabels'
 
 interface DateFieldProps extends Omit<DateInputProps, 'labels' | 'onReadable'> {
   /** For a field whose `onChange` saves to the server: it hears of the day on Enter, on a pick or

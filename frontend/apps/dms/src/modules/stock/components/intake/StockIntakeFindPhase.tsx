@@ -18,8 +18,8 @@ import { useTranslation } from 'react-i18next'
 import { StickyActionFooter, purple, radius, semantic, slate, spacing, typography, useOverlay, white } from '@nexotec/ui-kit'
 import { CatalogueBrowseGrid, IdentificationPanel, type ConfiguratorFindPhaseProps, type IdentificationGate } from '../../../vehicle'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { formatDate, formatDateOnly, formatStammnummer } from '../../../../utils/format'
-import { normalisedVin } from '../../../../utils/vin'
+import { formatDate, formatDateOnly, formatStammnummer } from '../../../../shared/format'
+import { normalisedVin } from '../../../../shared/vin'
 import { INTAKE_SEARCH_MIN_LENGTH, useIntakeSearch, type IntakeHeldCar, type IntakeRegisterHit, type IntakeSearch } from './useIntakeSearch'
 
 type Mode = ConfiguratorFindPhaseProps['mode']

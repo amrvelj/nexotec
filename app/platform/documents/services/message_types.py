@@ -7,9 +7,13 @@ contract …) and **reminder type** (an appointment reminder, «vehicle ready»
 …) it lets a user send to a contact, and the dialog — and the send service
 behind it (later PRs) — read everything type-specific from here:
 
-- **purpose** — transactional or marketing (FR-A-53): a property of the type,
-  never a choice at send time. Transactional needs a usable contact row on the
-  channel; marketing keeps D-17's three consent gates (Anto, 2026-11-14, Q1 A).
+- **purpose** — transactional, service or marketing (FR-A-53, ADR-465): a
+  property of the type, never a choice at send time. Transactional needs a
+  usable contact row on the channel; a service message (a reminder that the
+  service or the MFK is due) is refused by «kein Kontakt» and goes to a contact
+  marked «keine Werbung» only after his yes (ruling 366); marketing keeps
+  D-17's three consent gates (Anto, 2026-11-14, Q1 A). Contacts decides
+  (`contact.public.message_recipient`).
 - **whether it carries a document** — a document type has a rendered PDF; a
   reminder has none. The PDF travels as an attachment where the channel
   carries one (e-mail) and as a secure link where it does not (SMS, WhatsApp)
@@ -39,15 +43,17 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
-from app.platform.documents.models.standard_text import StandardTextAppliesTo, StandardTextSlot
+from app.platform.documents.models.standard_text import StandardTextAppliesTo, StandardTextCategory, StandardTextSlot
 from app.platform.documents.services.standard_text_placeholders import target_for
-from app.platform.identity.models.standard_text_delegation import StandardTextCategory
 
 
 class MessagePurpose(str, enum.Enum):
-    """FR-A-53: what consent a send of this type needs."""
+    """FR-A-53: what consent a send of this type needs. `SERVICE` (KAN-1546,
+    F-8) is no softer word for marketing: a type whose text sells anything
+    is `MARKETING`."""
 
     TRANSACTIONAL = "transactional"
+    SERVICE = "service"
     MARKETING = "marketing"
 
 

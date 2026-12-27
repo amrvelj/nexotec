@@ -1,5 +1,4 @@
 {
-  "title": "E-mails aux contacts",
   "subtitle": "Les offres, contrats et autres e-mails aux contacts partent uniquement d'une boîte de votre entreprise – Microsoft 365 ou Google Workspace. Si une personne a connecté sa propre boîte, ses e-mails partent de celle-ci ; sinon de la boîte de l'entreprise. Si aucune n'est connectée, l'application ne peut envoyer aucun e-mail aux contacts.",
   "loadError": "Les réglages des e-mails aux contacts n'ont pas pu être chargés.",
   "providers": {
@@ -29,7 +28,7 @@
     "confirmDisconnect": "Oui, déconnecter",
     "disconnectNote": "La déconnexion ne vaut que dans Nexotec. Le consentement dans votre organisation reste valable jusqu'à ce que votre service informatique y supprime l'application « Nexotec ».",
     "providerNotConfigured": "Nexotec n'a pas encore configuré ce fournisseur.",
-    "readOnly": "Seul un manager peut connecter ou déconnecter la boîte de l'entreprise.",
+    "readOnly": "Seul un Betriebs-Admin peut connecter ou déconnecter la boîte de l'entreprise.",
     "grantedTitle": "Ce que vous autorisez",
     "granted": {
       "microsoft_365_mail": "Vous autorisez l'application « Nexotec » à envoyer des e-mails dans votre organisation Microsoft 365. Microsoft donne cette autorisation pour toutes les boîtes de votre organisation. Nexotec n'envoie que depuis la boîte que vous connectez ici. Nexotec ne lit aucun e-mail.",
@@ -53,11 +52,11 @@
       "user_mailbox": "votre propre boîte : {{address}}",
       "business_mailbox": "la boîte de l'entreprise : {{address}}"
     },
-    "privacy": "Nexotec envoie uniquement en votre nom et ne lit aucun e-mail. Votre manager ne voit pas votre adresse."
+    "privacy": "Nexotec envoie uniquement en votre nom et ne lit aucun e-mail. Votre Betriebs-Admin ne voit pas votre adresse."
   },
   "links": {
     "ownScreen": "Ma boîte",
-    "businessScreen": "Administration › E-mails aux contacts"
+    "businessScreen": "Administration › Avancé › E-mails aux contacts"
   },
   "callback": {
     "working": "Votre boîte est en cours de connexion …",

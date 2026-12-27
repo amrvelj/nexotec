@@ -3,7 +3,7 @@ import { Scale } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { slate, typography } from '@nexotec/ui-kit'
 import type { ServiceOrderPayerTotalRead, ServiceOrderTotalsRead } from '../../../../api/types'
-import { formatCurrencyChf } from '../../../../utils/format'
+import { formatCurrencyChf } from '../../../../shared/format'
 import { decimal, formatVatRate } from '../../serviceOrderOptions'
 
 function Line({ label, amount, strong, testId }: { label: string; amount: string; strong?: boolean; testId?: string }) {

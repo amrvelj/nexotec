@@ -4,6 +4,7 @@ import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { installFakeBackend } from '../../../../test/fakeBackend'
+import { beginningsLost, keyByKey } from '../../../../test/keyByKey'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { RecordCostDialog } from './RecordCostDialog'
 
@@ -124,5 +125,23 @@ describe('RecordCostDialog — submit-then-say (KAN-847)', () => {
 
     expect(screen.queryByText(i18n.t('stockDetail.wagenbuch.missing.amount'))).not.toBeInTheDocument()
     expect(screen.getByText(i18n.t('stockDetail.wagenbuch.missing.category'))).toBeInTheDocument()
+  })
+})
+
+describe('RecordCostDialog — the amount keeps what is typed (KAN-1652)', () => {
+  it('key by key; a lone «-» is no amount and nothing is sent; «0,5» is 0.5', async () => {
+    const user = userEvent.setup()
+    const { submitted } = renderDialog()
+    await fill(user, '1')
+    const amount = screen.getByRole('textbox', { name: i18n.t('stockDetail.wagenbuch.fields.amount') })
+    expect(await beginningsLost(user, amount, { prefix: 'CHF ' })).toEqual([])
+    await submit(user)
+    expect(submitted).toHaveLength(0)
+    expect(amount).toHaveAttribute('aria-invalid', 'true')
+
+    await keyByKey(user, amount, '0,5')
+    await submit(user)
+    await waitFor(() => expect(submitted).toHaveLength(1))
+    expect(submitted[0].amount).toBe('0.5')
   })
 })

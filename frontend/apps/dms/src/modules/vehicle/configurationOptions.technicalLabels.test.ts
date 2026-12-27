@@ -4,7 +4,7 @@ import en from '../../i18n/locales/en'
 import fr from '../../i18n/locales/fr'
 import it_ from '../../i18n/locales/it'
 import { ALL_SPEC_FIELDS, SPEC_REF_LIST_CODES, SPEC_SECTIONS, specFieldLabelKey } from './configurationOptions'
-import { isReferenceListCode } from '../../referenceLists'
+import { isReferenceListCode } from '../admin/referenceLists'
 
 // KAN-459 — the read-only technical block renders every field of the
 // technical registry with a label in the UI language: a key missing from a

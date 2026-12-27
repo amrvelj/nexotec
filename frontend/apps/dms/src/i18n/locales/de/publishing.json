@@ -82,11 +82,10 @@
   "leadRouting": {
     "hint": "Wohin Anfragen zu Fahrzeugen dieses Standorts gehen.",
     "leadEmail": "E-Mail für Anfragen",
-    "leadEmailManagerOnlyHint": "Nur die Geschäftsführung ändert die E-Mail für Anfragen – hier und unter Standorte.",
     "leadPhone": "Telefon für Anfragen",
     "createsTask": "Anfrage legt auch eine Aufgabe im DMS an",
     "recipientRole": "Empfänger",
-    "recipientRoleHint": "Wer die Anfrage erhält. Leer: die Geschäftsführung des Betriebs."
+    "recipientRoleHint": "Wer die Anfrage erhält. Leer: die Betriebs-Admins des Betriebs."
   },
   "imagery": {
     "hint": "JPEG oder PNG, mindestens 800 px an der langen Seite. Das erste Foto mit Stern erscheint zuerst.",

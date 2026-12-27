@@ -20,23 +20,25 @@ paths:
   - "tests/platform/test_configuration_copy.py"
   - "tests/setup_checklist_support.py"
   - "tests/data_export_support.py"
-  - "frontend/apps/dms/src/pages/OnboardingPage*"
-  - "frontend/apps/dms/src/pages/Setup*"
-  - "frontend/apps/dms/src/pages/PublishingPage*"
-  - "frontend/apps/dms/src/pages/DataExportPage*"
-  - "frontend/apps/dms/src/pages/PlatformOffboardingPage*"
-  - "frontend/apps/dms/src/pages/LegalAcceptancePage.tsx"
-  - "frontend/apps/dms/src/pages/PlatformLegalDocumentsPage*"
-  - "frontend/apps/dms/src/pages/StatusPage*"
-  - "frontend/apps/dms/src/pages/PlatformStatusPage*"
-  - "frontend/apps/dms/src/hooks/useStatusPage.ts"
-  - "frontend/apps/dms/src/components/business/CopyConfigurationSection*"
-  - "frontend/apps/dms/src/components/publishing/**"
-  - "frontend/apps/dms/src/components/dataExport/**"
-  - "frontend/apps/dms/src/components/setup/**"
+  - "frontend/apps/dms/src/modules/admin/pages/OnboardingPage*"
+  - "frontend/apps/dms/src/modules/admin/pages/Setup*"
+  - "frontend/apps/dms/src/modules/admin/pages/PublishingPage*"
+  - "frontend/apps/dms/src/modules/admin/pages/DataExportPage*"
+  - "frontend/apps/dms/src/modules/admin/pages/PlatformOffboardingPage*"
+  - "frontend/apps/dms/src/modules/admin/pages/LegalAcceptancePage.tsx"
+  - "frontend/apps/dms/src/modules/admin/pages/PlatformLegalDocumentsPage*"
+  - "frontend/apps/dms/src/modules/admin/pages/StatusPage*"
+  - "frontend/apps/dms/src/modules/admin/pages/PlatformStatusPage*"
+  - "frontend/apps/dms/src/shared/useStatusPage.ts"
+  - "frontend/apps/dms/src/modules/admin/components/business/CopyConfigurationSection*"
+  - "frontend/apps/dms/src/modules/admin/components/publishing/**"
+  - "frontend/apps/dms/src/modules/admin/components/dataExport/**"
+  - "frontend/apps/dms/src/modules/admin/components/setup/**"
   - "tests/platform/test_kan962_*.py"
   - "tests/test_seed_test_betrieb_reset.py"
   - "tests/architecture/test_test_dealership_archive_has_one_caller.py"
+  - "frontend/apps/dms/src/shared/routes/LegalAcceptancePrompt.tsx"
+  - "frontend/apps/dms/src/shared/routes/activationGate*"
 ---
 <!-- Maintainer note. Dealer Administration D-A-01, D-A-06, D-A-21, D-A-34, D-A-38; ADR-156, ADR-165,
 ADR-174, ADR-175, ADR-180. Split out of platform-admin.md (and the status page out of
@@ -46,12 +48,13 @@ platform-notifications.md) by KAN-751, 2026-11-18, for platform's `administratio
 # A Betrieb's lifecycle: onboarding, activation, copy, export, offboarding, status
 
 - **Onboarding (D-A-06) — built (KAN-210):** staff enter group, legal entity (UID unique),
-  entitlements and one manager; the wizard seeds **nothing commercial** — no VAT rate, no bank details (staff may later enter UID, VAT, bank and number ranges on the Betrieb's own Verwaltung, D-A-47, D-A-52; KAN-910, not built).
+  entitlements and one manager; **the wizard enters no VAT rate, no bank details and nothing derived from the UID**, and the
+  shipped defaults stay. Staff enter them afterwards in the Betrieb's own Verwaltung (D-A-47, D-A-52; KAN-914, `platform-commissioning.md`).
   `POST /v1/platform/onboarding` (`identity/services/onboarding.py`; staff with a factor) runs the
   create services with `commit=False` in one transaction — group, `create_dealership` (seat
   location, number ranges, settings), entitlements, the first manager invited, one
   `platform.dealership.onboarded` row — 409 `uid_already_onboarded`; texts, template and MFA-on
-  come from the platform defaults. Screen: `/platform/onboarding` (five steps).
+  come from the platform defaults. Screen: `/platform/dealerships/onboarding` (five steps).
   `POST /v1/dealerships` is deprecated in OpenAPI.
 - **Activation gate (D-A-21) — built (KAN-214):** `pending_onboarding` until every item of the
   derived checklist (`administration/services/setup_checklist.py`, no stored ticks) that activation
@@ -77,9 +80,7 @@ platform-notifications.md) by KAN-751, 2026-11-18, for platform's `administratio
   keeps archived ones out of staff lists.
 - **Publishing profile — built (KAN-225):** `administration/services/publishing_profile.py`,
   `/administration/sales/publishing`; the public stock projection is `reporting`'s (ADR-174, ADR-175).
-  **A location's lead e-mail is the manager's on both screens** (KAN-734): the lead-routing PUT
-  refuses a changed one unless the `locations` row lets them write (403 `lead_email_manager_only`);
-  the rest of lead routing stays on `publishing_profile`.
+  The whole profile, lead routing included, is the Betriebs-Admin's and staff's (D-A-49, KAN-914).
 - **Copy configuration from a sister Betrieb** (D-A-01, FR-A-01; ADR-156) — built (KAN-220): a
   manager of both Betriebe copies a chosen subset once (`POST /v1/dealerships/{id}/copy-configuration`:
   standard texts, the template's header notes, number-range patterns, contact groups, settings

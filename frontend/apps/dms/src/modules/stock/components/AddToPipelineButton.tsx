@@ -4,9 +4,9 @@ import { useTranslation } from 'react-i18next'
 import { useOverlay, PrimaryActionButton } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../api/client'
 import { ConfiguratorOverlay, HostCommitError } from '../../vehicle'
-import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
+import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { useOpenOnCreateRequest } from '../../../shared/createRequest'
-import { apiRefusalText } from '../../../utils/apiRefusal'
+import { apiRefusalText } from '../../../shared/apiRefusal'
 import { StockIntakeFindPhase } from './intake/StockIntakeFindPhase'
 import {
   NO_INTAKE_FACTS,

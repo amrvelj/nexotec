@@ -153,8 +153,9 @@ class VehicleExporter(TableExporter):
             },
             VehicleCustodyEvent.__tablename__: "The physical vehicle's custody history, recorded platform-wide.",
             GroupVehicle.__tablename__: (
-                "Which vehicle records the dealer group's list shows (KAN-1339), worked out from the rows the "
-                "business's own files carry."
+                "Which vehicle records the dealer group's list shows (KAN-1339), with a copy of what the list "
+                "sorts and filters by, the car's current plate in the group included (KAN-1112): worked out "
+                "from the rows the business's own files carry."
             ),
             GroupVehicleFill.__tablename__: "A one-off migration's bookkeeping, no business's data.",
             VehicleNumberSequence.__tablename__: "Nexotec's platform-wide vehicle-number counter.",

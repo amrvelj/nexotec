@@ -58,6 +58,7 @@
     "resultGroup": "Ergebnis der Kontrolle",
     "resultMissing": "Wählen Sie «Bestanden» oder «Nicht bestanden».",
     "failNote": "Was ist nicht in Ordnung?",
+    "waits": "Wartet, bis der Auftrag gespeichert und neu gelesen ist.",
     "rework": "Nicht bestanden: Die Arbeit geht zurück in die Werkstatt. Nach der Nacharbeit braucht es eine neue Kontrolle."
   },
   "invoiceTo": {

@@ -4,12 +4,13 @@ import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../../api/client'
 import type { ArrivalCreate, ServiceOrderRead } from '../../../../api/types'
-import { useFieldHint } from '../../../../hooks/useFieldHint'
-import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
+import { useFieldHint } from '../../../../shared/useFieldHint'
+import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
 import { MileageField } from '../../../../shared/MileageField'
 import { useMileageCheck } from '../../../../shared/useMileageCheck'
-import { formatNumber } from '../../../../utils/format'
-import { normalisedVinOrChassisNumber } from '../../../../utils/vin'
+import { formatNumber } from '../../../../shared/format'
+import { normalisedVinOrChassisNumber } from '../../../../shared/vin'
+import { useOrderTurns } from '../../orderTurns'
 import { PlateQuestion } from './PlateQuestion'
 import { RefusalAlert } from './RefusalAlert'
 import { VinOtherOrdersChecklist } from './VinOtherOrders'
@@ -43,6 +44,7 @@ export function ArrivalDialog({
   onReload: () => void
 }) {
   const { t } = useTranslation()
+  const turns = useOrderTurns()
   const hint = useFieldHint()
   const idempotency = useIdempotencyKey()
   const [mileage, setMileage] = useState('')
@@ -116,12 +118,14 @@ export function ArrivalDialog({
         Object.assign(body, answered.fields)
       }
       const path = `/service-orders/${order.id}/arrival`
-      const updated = await api.post<ServiceOrderRead>(path, body, {
-        'If-Match': String(order.version),
-        ...idempotency.headers([path, body]),
+      await turns.takeTurn('arrival', async () => {
+        const updated = await api.post<ServiceOrderRead>(path, body, {
+          'If-Match': String(order.version),
+          ...idempotency.headers([path, body]),
+        })
+        idempotency.renew()
+        onSaved(updated)
       })
-      idempotency.renew()
-      onSaved(updated)
     } catch (err) {
       if (plate.take(err)) return
       setError(err)
@@ -143,6 +147,7 @@ export function ArrivalDialog({
       submitLabel={t('serviceOrder.arrival.submit')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
+      submitDisabled={turns.pending}
       size="lg"
     >
       <SimpleGrid cols={{ base: 1, sm: 2 }}>

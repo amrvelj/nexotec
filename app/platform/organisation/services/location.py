@@ -57,9 +57,12 @@ from app.platform.organisation.schemas.location import (
 )
 from app.platform.organisation.services import holidays as holiday_service
 from app.platform.organisation.services import location_facts
-from app.platform.organisation.services.dealership import get_dealership_for_update_or_404
+from app.platform.organisation.services.dealership import get_dealership_for_update_or_404, get_dealership_or_404
+from app.platform.organisation.services.staff_reason import stated_reason
 
 _ENTITY = "location"
+# The audit reason of the location that comes with a new Betrieb: the system's sentence, nobody stated it.
+FIRST_LOCATION_REASON = "FR-A-03: the first location, from the registered seat"
 _HOURS_ENTITY = "location_opening_hours"
 _CLOSURE_ENTITY = "location_closure"
 
@@ -255,10 +258,24 @@ def _code_conflict(code: str | None) -> ConflictError:
 # --- Location writes -------------------------------------------------------------------
 
 
+def _bank_account_reason(
+    db: Session, *, dealership_id: uuid.UUID, changed: bool, actor_is_staff: bool, reason: str | None
+) -> str | None:
+    """D-A-53 (KAN-914): which account a site's invoices name is the Betrieb's bank account by another door;
+    after activation staff say why here too."""
+
+    return stated_reason(
+        get_dealership_or_404(db, dealership_id),
+        actor_is_staff=actor_is_staff and changed,
+        reason=reason,
+        fields=["bank_account_override_id"],
+    )
+
+
 def create_location(
-    db: Session, *, dealership_id: uuid.UUID, data: LocationCreate, actor_id: uuid.UUID
+    db: Session, *, dealership_id: uuid.UUID, data: LocationCreate, actor_id: uuid.UUID, actor_is_staff: bool
 ) -> Location:
-    values = data.model_dump()
+    values = data.model_dump(exclude={"reason"})
     values["location_types"] = [t.value for t in data.location_types]
     if "holiday_calendar_id" not in data.model_fields_set:
         default = holiday_service.default_calendar_for_canton(db, data.address_canton)
@@ -268,6 +285,10 @@ def create_location(
             "A new location needs its address.", details={"reason": "location_address_incomplete"}
         )
     _assert_consistent(db, dealership_id=dealership_id, values=values)
+    reason = _bank_account_reason(
+        db, dealership_id=dealership_id, changed=values["bank_account_override_id"] is not None,
+        actor_is_staff=actor_is_staff, reason=data.reason,
+    )
     location = Location(
         tenant_id=dealership_id,
         **{k: v for k, v in values.items() if k not in ("geo_lat", "geo_lng")},
@@ -291,6 +312,7 @@ def create_location(
         action="create",
         actor_id=actor_id,
         after=_snapshot(location),
+        reason=reason,
     )
     db.commit()
     db.refresh(location)
@@ -334,13 +356,15 @@ def new_first_location(
         actor_id=actor_id,
         after=_snapshot(location),
         reason=(f"{system_reason} — " if system_reason else "")
-        + "FR-A-03: the first location, from the registered seat",
+        + FIRST_LOCATION_REASON,
     )
     return location
 
 
-def update_location(db: Session, *, location: Location, data: LocationUpdate, actor_id: uuid.UUID) -> Location:
-    changes = data.model_dump(exclude_unset=True)
+def update_location(
+    db: Session, *, location: Location, data: LocationUpdate, actor_id: uuid.UUID, actor_is_staff: bool
+) -> Location:
+    changes = data.model_dump(exclude_unset=True, exclude={"reason"})
     if "code" in changes and changes["code"] != location.code and location.code is not None:
         raise UnprocessableEntityError(
             "A location's code is fixed once saved — documents and marketplace mappings carry it.",
@@ -371,6 +395,11 @@ def update_location(db: Session, *, location: Location, data: LocationUpdate, ac
         for field in _ADDRESS_FIELDS:
             changes[field] = merged[field]
 
+    reason = _bank_account_reason(
+        db, dealership_id=location.tenant_id,
+        changed=merged["bank_account_override_id"] != location.bank_account_override_id,
+        actor_is_staff=actor_is_staff, reason=data.reason,
+    )
     before = _snapshot(location)
     if changes.get("is_active") is False and location.is_active:
         _assert_not_last_active(db, location=location)
@@ -396,6 +425,7 @@ def update_location(db: Session, *, location: Location, data: LocationUpdate, ac
             actor_id=actor_id,
             before=diff_before or None,
             after=diff_after or None,
+            reason=reason,
         )
         location_facts.publish_location_changes(db, location=location, changed_fields=diff_after.keys())
     db.commit()

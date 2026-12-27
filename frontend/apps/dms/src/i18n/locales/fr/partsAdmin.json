@@ -1,5 +1,5 @@
 {
-  "readOnly": "Seule la direction modifie ces entrées ; vous pouvez les consulter.",
+  "readOnly": "Seul un Betriebs-Admin modifie ces entrées ; vous pouvez les consulter.",
   "loadError": "Les entrées n'ont pas pu être chargées.",
   "saveError": "La modification n'a pas pu être enregistrée.",
   "settings": {

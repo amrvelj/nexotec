@@ -49,7 +49,7 @@ def _first_location(client, dealership_id: str) -> dict:
 
 def test_a_betrieb_without_a_template_reads_the_shipped_layout(client):
     dealership = _create_dealership(client)
-    body = _template(client, dealership["id"], headers=_role(dealership["id"], AccessRole.SALES))
+    body = _template(client, dealership["id"], headers=_manager(dealership["id"]))
     assert body["version"] == 0
     assert {key: body[key] for key in _LAYOUT_DEFAULTS} == _LAYOUT_DEFAULTS
 
@@ -158,14 +158,13 @@ def test_the_preview_prints_the_saved_template_and_the_sample(client, object_sto
 
 @pytest.mark.parametrize("role", [AccessRole.SALES, AccessRole.FINANCE, AccessRole.AUDITOR])
 def test_only_those_who_edit_the_template_may_preview_it(client, role):
-    """The footer prints the Betrieb's real IBAN: readers of the template are
-    refused the preview."""
+    """The footer prints the Betrieb's real IBAN. Since KAN-914 (D-A-51) the
+    template itself is the Betriebs-Admin's to read as well."""
 
     dealership = _create_dealership(client)
-    response = client.get(
-        f"/v1/dealerships/{dealership['id']}/document-template/preview", headers=_role(dealership["id"], role)
-    )
-    assert response.status_code == 403
+    for path in ("document-template/preview", "document-template"):
+        response = client.get(f"/v1/dealerships/{dealership['id']}/{path}", headers=_role(dealership["id"], role))
+        assert response.status_code == 403, path
 
 
 def test_the_preview_of_another_betrieb_or_its_site_is_a_404(client):
@@ -217,7 +216,7 @@ def test_a_location_gets_its_own_letterhead_logo(client, object_store):  # noqa:
     assert {asset["kind"]: asset["source"] for asset in body["assets"]}["primary"] == "none"
 
     served = client.get(f"/v1/dealerships/{did}/branding/locations/{location['id']}/logo",
-                        headers=_role(did, AccessRole.SALES))
+                        headers=_manager(did))
     assert served.status_code == 200
     assert served.headers["content-type"].startswith("image/svg+xml")
     assert served.headers["cache-control"] == "private, no-store"

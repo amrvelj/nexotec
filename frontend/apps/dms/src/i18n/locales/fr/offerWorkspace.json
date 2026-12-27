@@ -140,6 +140,11 @@
       "dismiss": "Fermer le message"
     }
   },
+  "vehicleRemoved": {
+    "title": "Véhicule plus en stock",
+    "body": "Le véhicule a été supprimé du stock.",
+    "chooseAnother": "Le véhicule a été supprimé du stock. Choisissez un autre véhicule."
+  },
   "vehicleChanged": {
     "title": "Véhicule modifié en stock",
     "fieldsLine": "Modifié depuis ce calcul de prix : {{fields}}.",

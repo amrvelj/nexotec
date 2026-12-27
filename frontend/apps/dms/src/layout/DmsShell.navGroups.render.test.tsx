@@ -10,8 +10,8 @@ import { DmsShell } from './DmsShell'
 
 // KAN-910 PR-1 (D-A-42 … D-A-46): the collapsible groups «Verwaltung» and «Nexotec».
 // Who sees which group (criterion 7), the open/close rule (criterion 2) and the
-// narrow flyout (criterion 6), on the real shell. PR-2: the menus of «Verwaltung»
-// (criteria 13, 17 and 19).
+// narrow flyout (criterion 6), on the real shell; the menus of «Verwaltung»
+// (criteria 13, 17, 19 and 21).
 
 type Who = 'betriebsAdmin' | 'sales' | 'technician' | 'staff'
 
@@ -23,20 +23,7 @@ const SESSIONS: Record<Who, { role: UserRead['role']; accessRoles: string[]; man
 }
 
 /** The menus of «Verwaltung», in their order (KAN-910 criterion 13). */
-const MENUS = ['/administration/business', '/administration/sales', '/administration/workshop']
-
-/** With «Einrichtung», the entries KAN-910 PR-3 moves into the menu «Erweitert». */
-const WAITING_FOR_ERWEITERT = [
-  '/administration/branding',
-  '/administration/letterhead',
-  '/administration/support-sessions',
-  '/administration/ai',
-  '/administration/mail',
-  '/administration/number-ranges',
-  '/administration/settings',
-  '/administration/export',
-  '/administration/integrations',
-]
+const MENUS = ['/administration/business', '/administration/sales', '/administration/workshop', '/administration/advanced']
 
 const JSDOM_WIDTH = window.innerWidth
 
@@ -111,7 +98,7 @@ afterEach(() => {
 })
 
 describe('who sees which group (KAN-910 criterion 7)', () => {
-  it('the Betriebs-Admin of the active Betrieb sees «Verwaltung» with the dealer entries, and no «Nexotec»', async () => {
+  it('the Betriebs-Admin of the active Betrieb sees «Verwaltung» with its four menus, and no «Nexotec»', async () => {
     renderShell('betriebsAdmin')
     const nav = await sidebar()
     const verwaltung = await within(nav).findByRole('button', { name: 'Verwaltung' })
@@ -119,7 +106,7 @@ describe('who sees which group (KAN-910 criterion 7)', () => {
     await userEvent.click(verwaltung)
     const entries = document.getElementById(verwaltung.getAttribute('aria-controls')!)!
     const links = within(entries).getAllByRole('link')
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/administration/setup', ...MENUS, ...WAITING_FOR_ERWEITERT])
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(MENUS)
   })
 
   // Criterion 17: «Verkauf» is an entry of «Module» too, so a menu's name says its group —
@@ -131,6 +118,7 @@ describe('who sees which group (KAN-910 criterion 7)', () => {
       ['Betrieb', '/administration/business'],
       ['Verkauf', '/administration/sales'],
       ['Werkstatt', '/administration/workshop'],
+      ['Erweitert', '/administration/advanced'],
     ]) {
       const link = await within(nav).findByRole('link', { name: `Verwaltung: ${name}` })
       expect(link).toHaveAttribute('href', href)
@@ -140,17 +128,13 @@ describe('who sees which group (KAN-910 criterion 7)', () => {
   })
 
   // Criterion 19 (FR-A-60): a sixth menu for a dealer is a change of the specification first.
-  // Until PR-3 folds them into «Erweitert», the entries of before stand beside the menus:
-  // that list may only get shorter.
-  it('holds no more than five menus, and no entry beside them that was not there before', async () => {
+  it('holds no more than five menus, and no entry beside them', async () => {
     renderShell('betriebsAdmin', { route: '/administration/business/users' })
     const nav = await sidebar()
     const verwaltung = await within(nav).findByRole('button', { name: 'Verwaltung' })
-    const entries = document.getElementById(verwaltung.getAttribute('aria-controls')!)!
-    const hrefs = within(entries).getAllByRole('link').map((link) => link.getAttribute('href')!)
-    const waiting = new Set(['/administration/setup', ...WAITING_FOR_ERWEITERT])
-    expect(hrefs.filter((href) => !waiting.has(href)).length).toBeLessThanOrEqual(5)
-    expect(waiting.size).toBeLessThanOrEqual(10)
+    const links = within(document.getElementById(verwaltung.getAttribute('aria-controls')!)!).getAllByRole('link')
+    expect(links.length).toBeLessThanOrEqual(5)
+    expect(links.every((link) => link.getAttribute('aria-label')?.startsWith('Verwaltung: ') ?? false)).toBe(true)
   })
 
   it.each(['sales', 'technician'] as const)('a %s user without the flag sees neither group', async (who) => {
@@ -162,23 +146,19 @@ describe('who sees which group (KAN-910 criterion 7)', () => {
     expect(nav.querySelector('a[href^="/administration/"], a[href^="/platform/"]')).toBeNull()
   })
 
-  it('platform staff see «Verwaltung» and «Nexotec», the nine Nexotec entries in the second', async () => {
+  it('platform staff see «Verwaltung» and «Nexotec», its five menus in the second (criterion 31)', async () => {
     renderShell('staff')
     const nav = await sidebar()
     expect(await within(nav).findByRole('button', { name: 'Verwaltung' })).toBeInTheDocument()
     const nexotec = heading(nav, 'Nexotec')
     await userEvent.click(nexotec)
     const entries = document.getElementById(nexotec.getAttribute('aria-controls')!)!
-    expect(within(entries).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
-      '/administration/account-recovery',
-      '/settings/reference',
-      '/platform/translations',
-      '/platform/onboarding',
-      '/platform/users',
-      '/platform/offboarding',
-      '/platform/providers',
-      '/platform/legal-documents',
-      '/platform/status',
+    expect(within(entries).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Betriebe', '/platform/dealerships'],
+      ['Plattform-Benutzer', '/platform/users'],
+      ['Anbieter', '/platform/providers'],
+      ['Inhalte', '/platform/content'],
+      ['Nexotec-Status', '/platform/status'],
     ])
   })
 })
@@ -206,6 +186,9 @@ describe('a collapsible group opens and closes with the page (KAN-910 criterion 
     ['/administration/business/locations/loc-1', '/administration/business'],
     ['/administration/sales/publishing', '/administration/sales'],
     ['/administration/workshop/parts', '/administration/workshop'],
+    ['/administration/advanced', '/administration/advanced'],
+    // Criterion 23: where a Betriebs-Admin lands before activation.
+    ['/administration/advanced/setup', '/administration/advanced'],
   ])('opens on arrival at %s and marks its menu current', async (route, menu) => {
     renderShell('betriebsAdmin', { route })
     const nav = await sidebar()
@@ -213,6 +196,19 @@ describe('a collapsible group opens and closes with the page (KAN-910 criterion 
     await waitFor(() => expect(verwaltung).toHaveAttribute('aria-expanded', 'true'))
     const entries = document.getElementById(verwaltung.getAttribute('aria-controls')!)!
     const current = within(entries).getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page')
+    expect(current.map((link) => link.getAttribute('href'))).toEqual([menu])
+  })
+
+  it.each([
+    ['/platform/dealerships/account-recovery', '/platform/dealerships'],
+    ['/platform/content/reference', '/platform/content'],
+    ['/platform/status', '/platform/status'],
+  ])('opens «Nexotec» on arrival at %s and marks its menu current', async (route, menu) => {
+    renderShell('staff', { route })
+    const nav = await sidebar()
+    const nexotec = await within(nav).findByRole('button', { name: 'Nexotec' })
+    await waitFor(() => expect(nexotec).toHaveAttribute('aria-expanded', 'true'))
+    const current = within(nav).getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page')
     expect(current.map((link) => link.getAttribute('href'))).toEqual([menu])
   })
 
@@ -279,7 +275,7 @@ describe('the narrow sidebar (KAN-910 criterion 6)', () => {
     verwaltung.focus()
     await userEvent.keyboard('{Enter}')
     const flyout = await screen.findByRole('menu', { name: 'Verwaltung' })
-    expect(within(flyout).getAllByRole('menuitem')).toHaveLength(13)
+    expect(within(flyout).getAllByRole('menuitem')).toHaveLength(4)
     expect(within(flyout).getByRole('menuitem', { name: 'Verwaltung: Betrieb' })).toHaveAttribute('aria-current', 'page')
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('menu', { name: 'Verwaltung' })).not.toBeInTheDocument())

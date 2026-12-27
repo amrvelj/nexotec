@@ -1,8 +1,8 @@
 ---
 paths:
   - "app/planning/api/**"
-  - "frontend/apps/dms/src/pages/PlannerResourcesPage*"
-  - "frontend/apps/dms/src/components/plannerResources/**"
+  - "frontend/apps/dms/src/modules/admin/pages/PlannerResourcesPage*"
+  - "frontend/apps/dms/src/modules/admin/components/plannerResources/**"
   - "frontend/apps/dms/src/modules/planning/**"
   - "frontend/packages/ui-kit/src/planner/**"
 ---
@@ -13,9 +13,9 @@ Last verified against main@e3ef324 (2026-12-21). -->
 # Planning's screens: S7 resources and the planner page
 
 - **Built (KAN-808 PR-2): the S7 screen** `/administration/workshop/planner-resources` (`PlannerResourcesPage`,
-  `components/plannerResources/`; a «Werkstatt» tab since KAN-963, shown with `aftersales`, capability `planner_resources` — read-only
-  without the write). It embeds the shared `SettingRows` for O6 and O7 (the same rows as
-  `/administration/settings/planning`; their `divides`/`multipleOf` hinted and checked, `platform-settings.md`), then
+  `modules/admin/components/plannerResources/`; a «Werkstatt» tab since KAN-963, shown with `aftersales`, capability `planner_resources` — read-only
+  without the write). It shows O6 and O7 in one read-only line — they are set on Erweitert › Grundwerte (D-A-48,
+  `platform-settings.md`) —, then
   the three lists — a name in the UI language from `nameTranslations`, else `name`; a sample badge with «Bestätigen»;
   delete offered disabled while a resource uses the entry — and the resources per location (filter): a person added
   from `/person-candidates` with the kit's `Picker`, a workplace by name; type, qualifications, sort order, deactivate

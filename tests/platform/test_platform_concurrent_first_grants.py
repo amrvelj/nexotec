@@ -2,9 +2,9 @@
 
 A first grant reads the existing row, finds none and inserts one. Two at once
 both found none; the second insert hit the unique constraint at an unguarded
-flush and the request returned 500. The membership POST and the
-text-delegation PUT now lock the user row before they read (as the
-entitlement PUT locks the dealership row), so the second waits for the first
+flush and the request returned 500. The membership POST now locks the user
+row before it reads (as the entitlement PUT locks the dealership row), so the
+second waits for the first
 and is then refused like any later grant: 409, never a 500.
 """
 
@@ -17,10 +17,8 @@ from sqlalchemy import func, select
 
 from app.platform.identity.api import dealership_identity, dealership_memberships, dealership_users
 from app.platform.identity.models.dealership_membership import DealershipMembership
-from app.platform.identity.models.standard_text_delegation import StandardTextDelegation
 from app.platform.identity.services import auth_sessions
 from app.platform.identity.services import membership as membership_service
-from app.platform.identity.services import text_delegation as text_delegation_service
 from app.platform.organisation.models.module_entitlement import ModuleEntitlement
 from app.platform.organisation.services import entitlement as entitlement_service
 from tests.contact.test_contact_vehicle_party_close_rule import (
@@ -97,27 +95,9 @@ def test_two_first_membership_grants_at_once_are_a_201_and_a_409(engine, client,
     ) == 1
 
 
-def test_two_first_text_delegation_puts_at_once_are_a_200_and_a_409(engine, client, db_session, monkeypatch):
-    _postgres_only(engine)
-    dealership = create_dealership(client)
-    user = create_user(client, dealership, is_dealer_manager=False)
-
-    def _put():
-        return client.put(
-            f"/v1/dealerships/{dealership}/users/{user['id']}/text-delegations",
-            json={"categories": ["email"]},
-            headers={**platform_admin(), "If-Match": "1"},
-        )
-
-    codes = _race(engine, monkeypatch, text_delegation_service, _put)
-
-    assert codes == [200, 409]
-    assert _count(db_session, StandardTextDelegation, StandardTextDelegation.user_id == uuid.UUID(user["id"])) == 1
-
-
 def test_two_first_entitlement_puts_at_once_are_a_200_and_a_409(engine, client, db_session, monkeypatch):
     """Already serialised by the dealership row lock (KAN-198); pinned here
-    with the other two first grants."""
+    with the other first grant."""
 
     _postgres_only(engine)
     dealership = create_dealership(client)
@@ -134,32 +114,6 @@ def test_two_first_entitlement_puts_at_once_are_a_200_and_a_409(engine, client, 
 
     assert codes == [200, 409]
     assert _count(db_session, ModuleEntitlement, ModuleEntitlement.dealership_id == uuid.UUID(dealership)) == 1
-
-
-def test_a_delegation_put_racing_a_delegation_delete_is_a_409_never_a_deadlock(engine, client, db_session, monkeypatch):
-    """Every route that writes a user's delegations or memberships takes the
-    user row lock first. A DELETE that locked the delegation rows first and
-    the user row last (at its version bump) deadlocked against a PUT holding
-    the user row and waiting for a delegation row: a 500."""
-
-    _postgres_only(engine)
-    dealership = create_dealership(client)
-    user = create_user(client, dealership, is_dealer_manager=False)
-    path = f"/v1/dealerships/{dealership}/users/{user['id']}/text-delegations"
-    granted = client.put(path, json={"categories": ["email"]}, headers={**platform_admin(), "If-Match": "1"})
-    assert granted.status_code == 200, granted.text
-
-    def _delete():
-        return client.delete(path, headers={**platform_admin(), "If-Match": "2"})
-
-    def _put():
-        return client.put(path, json={"categories": ["document"]}, headers={**platform_admin(), "If-Match": "2"})
-
-    codes = _race(engine, monkeypatch, text_delegation_service, _delete, then=_put)
-
-    assert codes == [204, 409]
-    listed = client.get(path, headers=platform_admin()).json()
-    assert listed == {"categories": [], "userVersion": 3}
 
 
 def test_a_membership_grant_racing_a_membership_end_is_a_201_and_a_204_never_a_deadlock(
@@ -199,8 +153,6 @@ def test_a_membership_grant_racing_a_membership_end_is_a_201_and_a_204_never_a_d
         "end_membership",
         "set_membership_manager_flag",
         "set_home_manager_flag",
-        "set_text_delegations",
-        "end_text_delegations",
         # KAN-200: the deactivation step, the hand-over and the signature image.
         "deactivate_user",
         "transfer_user_ownership",
@@ -217,8 +169,8 @@ def test_a_membership_grant_racing_a_membership_end_is_a_201_and_a_204_never_a_d
     ],
 )
 def test_every_user_administration_write_takes_the_user_row_lock_first(route):
-    """One lock order for every route that writes a user's memberships,
-    delegations or the user row (KAN-380): the user row, then the child rows.
+    """One lock order for every route that writes a user's memberships or
+    the user row (KAN-380): the user row, then the child rows.
     A route on the plain read locks them the other way round and deadlocks
     against the others — only a few of those pairs have a race test."""
 

@@ -1,4 +1,4 @@
-import { Alert, Loader, Stack } from '@mantine/core'
+import { Alert, Stack } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Building2, Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -15,6 +15,7 @@ import { SupplierPartsCard } from '../components/SupplierPartsCard'
 import { buildSupplierRowMenu } from '../components/supplierRowMenu'
 import { contactHref, PARTS_PATH, partsTabPath } from '../partsOptions'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
+import { PageLoading } from '../../../shared/PageLoading'
 
 const TABS = ['parts', 'articles'] as const
 type Tab = (typeof TABS)[number]
@@ -57,7 +58,7 @@ export function SupplierDetailPage() {
   const setParam = (key: 'tab' | 'dialog', value: string | null) =>
     patchSearchParams({ [key]: value || null })
 
-  if (supplierQuery.isLoading) return <Loader />
+  if (supplierQuery.isLoading) return <PageLoading shape="record" />
   if (supplierQuery.isError || !supplier) {
     return (
       <Alert color="red" title={t('parts.supplier.loadError')}>

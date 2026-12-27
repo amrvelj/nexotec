@@ -104,6 +104,13 @@ class PartsArticleSalesPriceRead(CamelModel):
     since: dt.datetime
 
 
+class PartsPriceEntryRead(CamelModel):
+    """The side a list price and a price by hand are kept on at a location (P7), as the article
+    dialog needs it (KAN-914): the one value, never the settings store's area."""
+
+    entered: PriceEntry
+
+
 class PartsArticleShelfRead(CamelModel):
     storage_place: str
     minimum: Decimal | None

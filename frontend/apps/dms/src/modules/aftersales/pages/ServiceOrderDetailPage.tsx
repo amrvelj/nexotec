@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { Alert, Loader, Modal, Stack, Text } from '@mantine/core'
+import { Alert, Button, Modal, Stack, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Ban, CalendarCheck, Car, CarFront, KeyRound, Plus, ReceiptText, UserCheck, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -8,9 +8,9 @@ import { Badge, DetailHeader, useSetBreadcrumb, type DetailHeaderAction } from '
 import { ApiError, api } from '../../../api/client'
 import type { ServiceOrderJobCreate, ServiceOrderJobRead, ServiceOrderRead, StayPaymentRead } from '../../../api/types'
 import { useCanWrite } from '../../../auth/useCanWrite'
-import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
+import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
-import { apiRefusalText } from '../../../utils/apiRefusal'
+import { apiRefusalText } from '../../../shared/apiRefusal'
 import { clockDateTime } from '../phone/workshopTime'
 import { CancelServiceOrderDialog } from '../components/CancelServiceOrderDialog'
 import { jobTitle } from '../jobTitle'
@@ -40,8 +40,10 @@ import { buildServiceOrderRowMenu } from '../components/serviceOrderRowMenu'
 import { OPEN_STATES, serviceOrderClosingHref } from '../serviceOrderOptions'
 import { carIsHere, dueStep, type DueStep } from '../serviceOrderDueStep'
 import { dueSection, isOrderSection, sectionState, type OrderSectionId } from '../orderSections'
+import { OrderTurnsContext, usePageTurns } from '../orderTurns'
 import { useGoToSection } from '../useGoToSection'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
+import { PageLoading } from '../../../shared/PageLoading'
 
 /**
  * KAN-812 (criterion 3, check 20; «the advisor is told»): what a change of the order released
@@ -67,6 +69,9 @@ function releasedByChange(before: ServiceOrderRead, after: ServiceOrderRead): { 
   const kept = bookedBefore.filter((b) => b.jobId && ended.has(b.jobId) && statusAfter.get(b.bookingId) === 'booked').length
   return released + kept > 0 ? { released, kept } : null
 }
+
+/** The dialogs the page's address can name (`?dialog=`). */
+type AddressDialog = 'answer' | 'arrival' | 'no-show' | 'handover' | 'car-leaves'
 
 /**
  * D3 — the workshop order (KAN-810 criterion 6) on one page instead of tabs (KAN-1266, ADR-380
@@ -95,7 +100,8 @@ function releasedByChange(before: ServiceOrderRead, after: ServiceOrderRead): { 
  * überfällig» as the server works them out; the overflow «Einplanen» and «Nicht erschienen»; a
  * change that released bookings in the planner says so (check 20).
  * «Arbeit ohne Antwort» is the server's, worked out (section 3.9). Every change is sent with the order's version (If-Match) and
- * answers the order as it is now; a stale version offers «Neu laden». An
+ * answers the order as it is now; the page's changes take turns (KAN-1689, `orderTurns.ts`), so the
+ * version sent is the one on screen; a stale version offers «Neu laden». An
  * action the role may not write is hidden (ADR-104). The rules are the server's.
  */
 export function ServiceOrderDetailPage() {
@@ -118,20 +124,21 @@ export function ServiceOrderDetailPage() {
   const [correctedPayment, setCorrectedPayment] = useState<StayPaymentRead | null>(null)
   const [releaseNotice, setReleaseNotice] = useState<{ released: number; kept: number } | null>(null)
   const dialog = searchParams.get('dialog')
-  const setDialog = (name: 'answer' | 'arrival' | 'no-show' | 'handover' | 'car-leaves' | null) =>
-    patchSearchParams({ dialog: name || null })
+  const openDialog = (name: AddressDialog) => patchSearchParams({ dialog: name })
+  // A dialog closes itself, never the one opened after it. An answer later than the 30 seconds a dialog waits (KAN-1688)
+  // comes to the `onSaved` of the render it was sent from: the address is read as it is then.
+  const address = useRef({ dialog, patchSearchParams })
+  address.current = { dialog, patchSearchParams }
+  const closeDialog = (name: AddressDialog) => {
+    if (address.current.dialog === name) address.current.patchSearchParams({ dialog: null })
+  }
   const answerOpen = dialog === 'answer'
-  const setAnswerOpen = (open: boolean) => setDialog(open ? 'answer' : null)
   const arrivalOpen = dialog === 'arrival'
-  const setArrivalOpen = (open: boolean) => setDialog(open ? 'arrival' : null)
   // KAN-812: D16 «Nicht erschienen», also opened from the list's row menu (`?dialog=no-show`).
   const noShowOpen = dialog === 'no-show'
-  const setNoShowOpen = (open: boolean) => setDialog(open ? 'no-show' : null)
   // KAN-817: D12 «Fahrzeug übergeben» and «Fahrzeug geht: festhalten», also from the list's row menu.
   const handoverOpen = dialog === 'handover'
-  const setHandoverOpen = (open: boolean) => setDialog(open ? 'handover' : null)
   const carLeavesOpen = dialog === 'car-leaves'
-  const setCarLeavesOpen = (open: boolean) => setDialog(open ? 'car-leaves' : null)
 
   const orderQuery = useQuery({
     queryKey: ['service-order', id],
@@ -171,31 +178,52 @@ export function ServiceOrderDetailPage() {
   useEffect(() => {
     if (askedSection) goToSection(askedSection)
   }, [askedSection])
+  // KAN-1689: one change of the page at a time (`orderTurns.ts`). A reading asked for that failed holds the
+  // changes until the order is read: they would go under the version before.
+  const turns = usePageTurns()
+  const { whileReading } = turns
   const { refetch } = orderQuery
-  const reload = useCallback(() => refetch(), [refetch])
+  const [unreadSince, setUnreadSince] = useState<number | null>(null)
+  const unread = unreadSince !== null && unreadSince === orderQuery.dataUpdatedAt
+  const reload = useCallback(
+    () =>
+      whileReading(async () => {
+        const read = await refetch()
+        setUnreadSince(read.isError ? read.dataUpdatedAt : null)
+      }),
+    [refetch, whileReading],
+  )
+  // «Abschluss» sends changes of its own: asked for while one is being saved, it opens right after it.
+  const [closingAsked, setClosingAsked] = useState(false)
+  useEffect(() => {
+    if (closingAsked && !turns.pending) navigate(serviceOrderClosingHref(id))
+  }, [closingAsked, turns.pending, navigate, id])
 
   // KAN-1266 criterion 3: the former tab «Verrechnung» is the page «Abschluss».
   if (tabParam === 'billing') return <Navigate to={serviceOrderClosingHref(id)} replace />
-  if (orderQuery.isLoading) return <Loader />
-  if (orderQuery.isError || !order) {
+  if (orderQuery.isLoading) return <PageLoading shape="record" />
+  const refused = orderQuery.error instanceof ApiError ? orderQuery.error.status : null
+  // An order on screen that could not be read again stays, with what is typed, and the page says so (KAN-1689).
+  if (!order || refused === 403 || refused === 404) {
     return (
       // KAN-1238: a refused role reads the list's sentence as the title; the reason stays below.
-      <Alert color="red" title={orderQuery.error instanceof ApiError && orderQuery.error.status === 403 ? t('serviceOrders.forbidden') : t('serviceOrder.loadError')}>
+      <Alert color="red" title={refused === 403 ? t('serviceOrders.forbidden') : t('serviceOrder.loadError')}>
         {apiRefusalText(t, orderQuery.error, 'serviceOrder.loadError')}
       </Alert>
     )
   }
 
   const frozen = !OPEN_STATES.has(order.state)
+  const openClosing = () => setClosingAsked(true)
   const menu = buildServiceOrderRowMenu(t, order, {
     onHistory: () => patchSearchParams({ tab: 'history' }),
-    onClosing: () => navigate(serviceOrderClosingHref(id)),
-    onRecordAnswer: canWrite ? () => setAnswerOpen(true) : undefined,
-    onArrive: canWrite ? () => setArrivalOpen(true) : undefined,
+    onClosing: openClosing,
+    onRecordAnswer: canWrite ? () => openDialog('answer') : undefined,
+    onArrive: canWrite ? () => openDialog('arrival') : undefined,
     onPlan: canWrite ? () => goToSection('planning') : undefined,
-    onNoShow: canWrite ? () => setNoShowOpen(true) : undefined,
-    onHandOver: canWrite ? () => setHandoverOpen(true) : undefined,
-    onCarLeaves: canWrite ? () => setCarLeavesOpen(true) : undefined,
+    onNoShow: canWrite ? () => openDialog('no-show') : undefined,
+    onHandOver: canWrite ? () => openDialog('handover') : undefined,
+    onCarLeaves: canWrite ? () => openDialog('car-leaves') : undefined,
     onCancel: canWrite ? () => setCancelOpen(true) : undefined,
   })
   const frozenReason = frozen ? t('serviceOrder.actions.frozen') : undefined
@@ -216,11 +244,10 @@ export function ServiceOrderDetailPage() {
   // KAN-1173: the filled button runs the step that is due; the others stay where they are. Each is
   // open whenever it leads (`dueStep`), so none is ever drawn disabled (KAN-1266).
   const addJob = () => setAddJobOpen(true)
-  const recordAnswer = () => setAnswerOpen(true)
-  const arrive = () => setArrivalOpen(true)
-  const openClosing = () => navigate(serviceOrderClosingHref(id))
-  const handOver = () => setHandoverOpen(true)
-  const recordCarLeaves = () => setCarLeavesOpen(true)
+  const recordAnswer = () => openDialog('answer')
+  const arrive = () => openDialog('arrival')
+  const handOver = () => openDialog('handover')
+  const recordCarLeaves = () => openDialog('car-leaves')
   const actions: Record<DueStep, DetailHeaderAction> = {
     // KAN-950: an open order without a group has nothing to answer — its next step is a group.
     addJob: { label: t('serviceOrder.actions.addJob'), icon: <Plus size={16} />, onClick: addJob },
@@ -249,7 +276,7 @@ export function ServiceOrderDetailPage() {
     </OrderSection>
   )
 
-  return (
+  const content = (
     <Stack gap="lg" ref={page}>
       <DetailHeader
         labels={{ moreActions: t('common.moreActions') }}
@@ -290,6 +317,17 @@ export function ServiceOrderDetailPage() {
         alternativeAction={canWrite ? alternative : undefined}
         overflowActions={menu}
       />
+
+      {orderQuery.isError && (
+        <Alert color="red" role="alert" title={t('serviceOrderPage.notReadAgain.title')} data-testid="order-not-read-again">
+          <Stack gap="xs" align="flex-start">
+            <span>{t('serviceOrderPage.notReadAgain.body')}</span>
+            <Button size="xs" variant="default" loading={turns.pending} onClick={() => void reload()}>
+              {t('serviceOrder.reload')}
+            </Button>
+          </Stack>
+        </Alert>
+      )}
 
       <OrderProgressLine order={order} />
 
@@ -392,10 +430,10 @@ export function ServiceOrderDetailPage() {
         <ArrivalDialog
           opened={arrivalOpen && arrivalReason === undefined}
           order={order}
-          onClose={() => setArrivalOpen(false)}
+          onClose={() => closeDialog('arrival')}
           onSaved={(updated) => {
             setOrder(updated)
-            setArrivalOpen(false)
+            closeDialog('arrival')
           }}
           onReload={reload}
         />
@@ -404,10 +442,10 @@ export function ServiceOrderDetailPage() {
         <AnswerDialog
           opened={answerOpen && !frozen}
           order={order}
-          onClose={() => setAnswerOpen(false)}
+          onClose={() => closeDialog('answer')}
           onSaved={(updated) => {
             setOrder(updated)
-            setAnswerOpen(false)
+            closeDialog('answer')
           }}
           onReload={reload}
         />
@@ -420,7 +458,7 @@ export function ServiceOrderDetailPage() {
           onClose={() => setAppointmentKind(null)}
           onSaved={(updated) => {
             setOrder(updated)
-            setAppointmentKind(null)
+            setAppointmentKind((now) => (now === appointmentKind ? null : now))
           }}
           onReload={reload}
         />
@@ -432,7 +470,7 @@ export function ServiceOrderDetailPage() {
           onClose={() => setBookJob(null)}
           onSaved={(updated) => {
             setOrder(updated)
-            setBookJob(null)
+            setBookJob((now) => (now === bookJob ? null : now))
           }}
           onReload={reload}
         />
@@ -441,10 +479,10 @@ export function ServiceOrderDetailPage() {
         <NoShowDialog
           opened={noShowOpen && order.noShowRefusal == null}
           order={order}
-          onClose={() => setNoShowOpen(false)}
+          onClose={() => closeDialog('no-show')}
           onSaved={(updated) => {
             setOrder(updated)
-            setNoShowOpen(false)
+            closeDialog('no-show')
           }}
           onReload={reload}
         />
@@ -453,10 +491,10 @@ export function ServiceOrderDetailPage() {
         <HandoverDialog
           opened={handoverOpen && handoverPhase && handoverReason === undefined}
           order={order}
-          onClose={() => setHandoverOpen(false)}
+          onClose={() => closeDialog('handover')}
           onSaved={(updated) => {
             setOrder(updated)
-            setHandoverOpen(false)
+            closeDialog('handover')
           }}
           onReload={reload}
         />
@@ -468,7 +506,7 @@ export function ServiceOrderDetailPage() {
           onClose={() => setCorrectedPayment(null)}
           onSaved={(updated) => {
             setOrder(updated)
-            setCorrectedPayment(null)
+            setCorrectedPayment((now) => (now === correctedPayment ? null : now))
           }}
           onReload={reload}
         />
@@ -477,10 +515,10 @@ export function ServiceOrderDetailPage() {
         <CarLeavesDialog
           opened={carLeavesOpen && Boolean(order.carStillHere)}
           order={order}
-          onClose={() => setCarLeavesOpen(false)}
+          onClose={() => closeDialog('car-leaves')}
           onSaved={(updated) => {
             setOrder(updated)
-            setCarLeavesOpen(false)
+            closeDialog('car-leaves')
           }}
           onReload={reload}
         />
@@ -497,4 +535,5 @@ export function ServiceOrderDetailPage() {
       />
     </Stack>
   )
+  return <OrderTurnsContext.Provider value={{ ...turns, pending: turns.pending || unread }}>{content}</OrderTurnsContext.Provider>
 }

@@ -66,7 +66,7 @@ class StatusItem:
     # An SPA i18n key (`statusPage.items.integration.expired`); never English
     # text from the API.
     message_key: str
-    # The SPA path that fixes it (`/administration/integrations`), or None
+    # The SPA path that fixes it (`/administration/advanced/integrations`), or None
     # when nothing on the dealer side can (Nexotec's own incidents).
     link: str | None
     # Values the message interpolates (a provider's name, a percentage).

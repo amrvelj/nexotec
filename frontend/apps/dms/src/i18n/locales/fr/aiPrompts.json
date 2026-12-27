@@ -1,5 +1,4 @@
 {
-  "title": "Textes IA",
   "subtitle": "Quel fournisseur d'IA de votre entreprise propose des textes, et avec quelles instructions. Vous connectez votre propre fournisseur sous Intégrations ; il vous facture directement.",
   "loadError": "Les réglages IA n'ont pas pu être chargés.",
   "saveError": "Le prompt n'a pas pu être enregistré.",

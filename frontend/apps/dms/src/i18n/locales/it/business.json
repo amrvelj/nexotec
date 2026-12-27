@@ -1,14 +1,16 @@
 {
-  "subtitle": "I dati anagrafici della sua azienda: identità giuridica, indirizzi, coordinate bancarie, impostazioni commerciali, autorizzazioni e affiliazioni. Compaiono su contratti, fatture e QR-fattura.",
+  "addressAndContactSubtitle": "Dove raggiungere la sua azienda, e la lingua in cui scrive ai suoi contatti.",
+  "companyDataElsewhere": "IDI, IVA, conti bancari e autorizzazioni si trovano in",
+  "companyDataLink": "Avanzate › Dati aziendali",
   "loadError": "I dati dell'azienda non sono stati caricati.",
   "saved": "Salvato.",
   "errors": {
-    "managerOnly": "Solo un manager di questa azienda modifica i suoi dati anagrafici.",
+    "managerOnly": "Solo un Betriebs-Admin di questa azienda modifica i suoi dati anagrafici.",
     "conflict": "I dati sono stati modificati altrove nel frattempo. Ricarichi la pagina e inserisca di nuovo la modifica.",
     "invalid": "Verifichi i dati inseriti.",
     "uidTaken": "Questo IDI appartiene già a un'altra azienda.",
     "invalidField": "Verifichi il campo «{{field}}».",
-    "bankingManagerOnly": "Solo un manager di questa azienda modifica le coordinate bancarie."
+    "bankingManagerOnly": "Solo un Betriebs-Admin di questa azienda modifica le coordinate bancarie."
   },
   "legal": {
     "title": "Identità giuridica",
@@ -122,7 +124,7 @@
       "kaefer": "Piano dei conti Käfer"
     },
     "periodLock": "Blocco dei periodi",
-    "periodLockHint": "In un periodo bloccato nessuno scrive – neanche un manager.",
+    "periodLockHint": "In un periodo bloccato nessuno scrive – neanche un Betriebs-Admin.",
     "locks": {
       "month_end_close": "Bloccato dopo la chiusura mensile",
       "quarter_end_close": "Bloccato dopo la chiusura trimestrale",
@@ -249,5 +251,10 @@
     "title": "Corrispondenza",
     "language": "Lingua di corrispondenza dell'azienda",
     "languageHint": "Per documenti e testi standard quando il contatto non ha una lingua propria. Le voci di esempio del pianificatore che nessuno ha ancora modificato o confermato prendono il nome in questa lingua."
+  },
+  "staffReason": {
+    "label": "Motivo della modifica",
+    "hint": "L'azienda è attiva. Il suo Betriebs-Admin legge il motivo in «Modifiche di Nexotec».",
+    "missing": "Indichi perché lo modifica."
   }
 }

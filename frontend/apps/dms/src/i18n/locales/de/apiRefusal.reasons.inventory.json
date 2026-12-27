@@ -18,7 +18,7 @@
   "source_ref_reserved": "Diese Referenz ist für den Einkauf und seine Stornierung reserviert.",
   "storno_return_not_trade_in": "Nur ein Eintauschfahrzeug kann an den Kontakt zurückgehen.",
   "trade_in_vin_differs": "Diese VIN ist nicht die VIN, die im Vertrag für das Eintauschfahrzeug erfasst ist. Ist die VIN im Vertrag falsch, ordnen Sie dem Fahrzeug über «Konfiguration zuordnen» eine Konfiguration mit der richtigen VIN zu – hat es schon eine, tragen Sie die VIN dort über «Konfiguration bearbeiten» ein. Danach gilt deren VIN.",
-  "marketplace_connection_disabled": "Die Verbindung zu {{channel}} ist ausgeschaltet. {{channel}} zeigt das Fahrzeug weiterhin an, bis die Verbindung wieder eingeschaltet ist. Schalten Sie sie unter Verwaltung › Integrationen ein und depublizieren Sie das Fahrzeug dann.",
+  "marketplace_connection_disabled": "Die Verbindung zu {{channel}} ist ausgeschaltet. {{channel}} zeigt das Fahrzeug weiterhin an, bis die Verbindung wieder eingeschaltet ist. Schalten Sie sie unter Verwaltung › Erweitert › Integrationen ein und depublizieren Sie das Fahrzeug dann.",
   "not_for_listing_while_listed": "Das Fahrzeug ist noch inseriert ({{channels}}). «Nicht inserieren» geht, wenn das Inserat zurückgezogen ist und nicht mehr erscheint.",
   "order_purchase_booked": "Der Einkauf dieses Fahrzeugs ist bereits erfasst — die Bestellung lässt sich nicht mehr ändern.",
   "order_trade_in": "Dieses Fahrzeug ist ein Eintausch und wurde nicht bestellt — es hat keine Bestellung.",
@@ -36,5 +36,13 @@
   "condition_change_needs_reason": "Der Zustand wird über «Zustand ändern» mit einer Begründung geändert.",
   "price_not_positive": "Der Preis muss über CHF 0 liegen.",
   "amount_negative": "Der Betrag darf nicht unter CHF 0 liegen.",
-  "last_mfk_date_in_future": "Die letzte MFK kann nicht in der Zukunft liegen."
+  "last_mfk_date_in_future": "Die letzte MFK kann nicht in der Zukunft liegen.",
+  "stock_item_delete_left_stock": "Das Fahrzeug hat den Bestand verlassen. Es kann nicht gelöscht werden.",
+  "stock_item_delete_bought": "Der Einkauf dieses Fahrzeugs ist oder war erfasst. Es kann nicht gelöscht werden.",
+  "stock_item_delete_reserved": "Das Fahrzeug ist reserviert. Es kann erst gelöscht werden, wenn es nicht mehr reserviert ist.",
+  "stock_item_delete_contract_live": "Das Fahrzeug gehört zu einem laufenden Vertrag. Es kann erst gelöscht werden, wenn der Vertrag storniert ist.",
+  "stock_item_delete_listed": "Das Fahrzeug ist noch inseriert. Es kann erst gelöscht werden, wenn das Inserat zurückgezogen ist und nicht mehr erscheint.",
+  "stock_item_delete_ledger": "Im Wagenbuch dieses Fahrzeugs sind Beträge gebucht. Es kann nicht gelöscht werden.",
+  "stock_item_delete_purchase_draft": "Für dieses Fahrzeug gibt es einen Einkaufsentwurf. Verwerfen Sie ihn zuerst.",
+  "vehicle_removed_from_stock": "Das Fahrzeug wurde im Lager gelöscht. Wählen Sie ein anderes Fahrzeug."
 }

@@ -6,7 +6,7 @@ anyone opens the Business screen (FR-A-25).
 
 The shipped values are neutral and Swiss: CHF, Rappenrundung 0.05, 30 days
 net, fiscal year from 1 January, the KMU chart of accounts, periods locked
-after month-end close. Nothing commercial is set by Nexotec — no VAT rate
+after month-end close. Nothing commercial is shipped as a value — no VAT rate
 (it stays `dealership.vat_rate`, ADR-057's one figure; its semantics are
 not this table's) and no bank details (`dealership_bank_account`).
 

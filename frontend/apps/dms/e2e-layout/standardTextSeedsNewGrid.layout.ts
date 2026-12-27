@@ -35,10 +35,10 @@ async function shot(page: Page, name: string) {
 }
 
 for (const width of [1440, 1600]) {
-  test(`/platform/translations?source=standardTexts at ${width} px: «Alle», the search, «Filter», «Ansicht» and refresh on the line`, async ({ page }) => {
+  test(`/platform/content/translations?source=standardTexts at ${width} px: «Alle», the search, «Filter», «Ansicht» and refresh on the line`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await serve(page)
-    await page.goto('/platform/translations?source=standardTexts')
+    await page.goto('/platform/content/translations?source=standardTexts')
     await expect(page.getByText('offer.intro.standard').first()).toBeVisible()
     await expect(page.getByRole('button', { name: /^Alle, 4\b/ })).toBeVisible()
     await expect(page.locator('[data-grid-toolbar] input')).toHaveCount(1)
@@ -49,11 +49,11 @@ for (const width of [1440, 1600]) {
   })
 }
 
-test('/platform/translations?source=standardTexts: a link\'s category filter shows the documents, «Alle» keeps counting', async ({ page }) => {
+test('/platform/content/translations?source=standardTexts: a link\'s category filter shows the documents, «Alle» keeps counting', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 })
   await serve(page)
   const filters = JSON.stringify([{ id: 'p', fieldId: 'category', type: 'select', condition: 'is', value: 'document' }])
-  await page.goto(`/platform/translations?source=standardTexts&filters=${encodeURIComponent(filters)}`)
+  await page.goto(`/platform/content/translations?source=standardTexts&filters=${encodeURIComponent(filters)}`)
   await expect(page.getByText('offer.footer.validity').first()).toBeVisible()
   await expect(page.getByText('email.offer_sent')).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Alle, 4\b/ })).toBeVisible()

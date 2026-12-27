@@ -33,7 +33,7 @@
   "connected": {
     "emptyTitle": "Aucun compte connecté",
     "emptyBody": "Votre boîte Microsoft 365 et votre calendrier apparaîtront ici dès que vous les connecterez : vous enverrez les offres depuis votre propre boîte et les rendez-vous arriveront dans votre calendrier. La connexion sera disponible avec l'intégration Outlook.",
-    "privacy": "Un compte connecté sert uniquement à envoyer et à planifier en votre nom – jamais à se connecter. Votre manager voit qu'une connexion existe, jamais son contenu.",
+    "privacy": "Un compte connecté sert uniquement à envoyer et à planifier en votre nom – jamais à se connecter. Votre Betriebs-Admin voit qu'une connexion existe, jamais son contenu.",
     "columns": {
       "provider": "Fournisseur",
       "account": "Compte",
@@ -58,7 +58,7 @@
     "revokedBy": "{{when}} · {{who}}",
     "revokedReason": {
       "user": "par vous",
-      "manager": "par un manager",
+      "manager": "par un Betriebs-Admin",
       "deactivated": "lors de la désactivation"
     }
   },
@@ -80,7 +80,7 @@
   "photo": {
     "title": "Photo",
     "choose": "Choisir une photo",
-    "hint": "PNG ou JPEG, 5 Mo au plus. Votre manager la voit dans la liste des utilisateurs.",
+    "hint": "PNG ou JPEG, 5 Mo au plus. Votre Betriebs-Admin la voit dans la liste des utilisateurs.",
     "upload": "Téléverser",
     "remove": "Supprimer",
     "failed": "La photo n'a pas pu être enregistrée. Veuillez réessayer."

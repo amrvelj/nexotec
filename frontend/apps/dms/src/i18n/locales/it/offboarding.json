@@ -1,6 +1,5 @@
 {
-  "title": "Chiudi l'azienda",
-  "intro": "Un'azienda viene chiusa solo quando la sua direzione ha confermato un'esportazione creata dopo l'ultima modifica. In seguito tutti gli utenti sono disattivati, gli annunci sui marketplace ritirati e i collegamenti disattivati. I dati restano dieci anni nell'archivio; poi Nexotec li elimina manualmente.",
+  "intro": "Un'azienda viene chiusa solo quando il suo Betriebs-Admin ha confermato un'esportazione creata dopo l'ultima modifica. In seguito tutti gli utenti sono disattivati, gli annunci sui marketplace ritirati e i collegamenti disattivati. I dati restano dieci anni nell'archivio; poi Nexotec li elimina manualmente.",
   "forbidden": {
     "title": "Solo per il personale Nexotec",
     "body": "Questa pagina è riservata al team Nexotec, connesso con un secondo fattore."
@@ -25,13 +24,13 @@
   },
   "notYet": "Non ancora possibile",
   "refusal": {
-    "export_not_acknowledged": "La direzione non ha ancora confermato alcuna esportazione. La richiede in Amministrazione › Esportazione dei dati e ne conferma la ricezione.",
-    "export_out_of_date": "Dei dati sono stati modificati dopo l'esportazione confermata. La direzione crea una nuova esportazione e la conferma.",
+    "export_not_acknowledged": "Nessun Betriebs-Admin ha ancora confermato un'esportazione. La richiede in Amministrazione › Avanzate › Esportazione dei dati e ne conferma la ricezione.",
+    "export_out_of_date": "Dei dati sono stati modificati dopo l'esportazione confermata. Un Betriebs-Admin crea una nuova esportazione e la conferma.",
     "already_offboarded": "Questa azienda è già chiusa."
   },
   "archive": {
     "title": "Esportazione dall'archivio",
-    "intro": "Dopo la chiusura non c'è più alcun accesso. Se la direzione precedente chiede una copia, crei qui un'esportazione dall'archivio – con motivo, registrata.",
+    "intro": "Dopo la chiusura non c'è più alcun accesso. Se il precedente Betriebs-Admin chiede una copia, crei qui un'esportazione dall'archivio – con motivo, registrata.",
     "reason": "Motivo",
     "reasonPlaceholder": "Chi ha chiesto la copia, e quando?",
     "request": "Crea l'esportazione dall'archivio",

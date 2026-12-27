@@ -2,7 +2,7 @@
   "title": "Groupes de contacts",
   "subtitle": "Les groupes avec lesquels votre entreprise classe ses contacts. Nexotec tient la liste ; vous activez les groupes que vous utilisez.",
   "offNotice": "Un groupe désactivé reste sur les contacts qui le portent déjà. Il n’est plus proposé et ne peut plus leur être retiré ici.",
-  "readOnly": "Seule la direction peut activer et désactiver les groupes de contacts.",
+  "readOnly": "Seul un Betriebs-Admin peut activer et désactiver les groupes de contacts.",
   "loadError": "Les groupes de contacts n’ont pas pu être chargés.",
   "saveError": "La modification n’a pas pu être enregistrée.",
   "columns": {

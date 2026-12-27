@@ -1,7 +1,7 @@
 // KAN-1265 PR 4, KAN-1327 (Anto, 24.12.2026): how the car page shows the cost basis and
 // the margin the server computes (the stock read's `costBasis`, `margin`, `marginPercent`, and the
 // price card's preview `GET …/margin`). The screen never computes either: it formats them.
-import { formatCurrencyChf, formatNumber } from '../../../../utils/format'
+import { formatCurrencyChf, formatNumber } from '../../../../shared/format'
 import { MARGIN_FIGURE_MODULES, useReadsWithPrices } from '../../../../auth/useReadsWithPrices'
 import { purchaseBooked } from '../stockRowMenu'
 import type { StockItemRead } from '../../../../api/types'

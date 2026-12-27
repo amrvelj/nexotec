@@ -5,7 +5,9 @@ set), read by the session minting path (`list_active_modules`) and by the
 core gate through the version reader this module registers at import:
 app.core.permissions.require_entitlement compares the token's `ent_v` with
 `dealership.entitlements_version`, and core cannot import platform, so the
-read arrives as a callback. Importing this module is what registers it; the
+read arrives as a callback — and so does the set of modules itself, for the
+Verwaltung routers platform staff open by the Betrieb in the path
+(`require_administration_entitlement`, ADR-472). Importing this module is what registers both; the
 dealerships router imports it, so the API process always has it.
 """
 
@@ -18,7 +20,7 @@ from sqlalchemy.orm import Session
 from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.errors import UnprocessableEntityError
-from app.core.permissions import ModuleCode, set_entitlement_version_reader
+from app.core.permissions import ModuleCode, set_active_modules_reader, set_entitlement_version_reader
 from app.platform.organisation.models.dealership import Dealership, DealershipKind
 from app.platform.organisation.models.module_entitlement import ModuleEntitlement
 from app.platform.organisation.services.entitlement_facts import publish_module_granted
@@ -48,6 +50,7 @@ def read_entitlements_version(db: Session, dealership_id: uuid.UUID) -> int | No
 
 
 set_entitlement_version_reader(read_entitlements_version)
+set_active_modules_reader(list_active_modules)
 
 
 def set_entitlements(

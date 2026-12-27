@@ -201,12 +201,13 @@ def choose_time_to_bill(
 ):
     """Table 3.3 (check 43): the counted time or the counted time before the failed check —
     each rounded up to O17's step —, the offered time, or a typed `minutes`. 409
-    `service_order_time_to_bill_chosen` while a choice stands (reopen it first)."""
+    `service_order_time_to_bill_chosen` while a choice stands, unless `replace` says that this one
+    takes its place: one transaction, so either the new choice stands or the old one (KAN-1653)."""
 
     order = _locked(db, principal, order_id, if_match)
     billing.choose_time(
         db, order=order, position_id=position_id, choice=TimeToBillChoice(body.choice),
-        typed_minutes=body.minutes, actor_id=principal.user_id,
+        typed_minutes=body.minutes, actor_id=principal.user_id, replace=body.replace,
     )
     return _read(db, principal, order_id)
 

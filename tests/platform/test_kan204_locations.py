@@ -13,7 +13,7 @@ What is pinned here:
   delete, the code fixed once saved and unique per Betrieb, FR-A-03 (the
   first location made with the Betrieb, the last active one never
   deactivated), the matrix row (any role reads, the manager writes), 404
-  across tenants, the bank-account override existing only for banking roles;
+  across tenants, the bank-account override existing only for who reads banking;
 - opening hours stored per department always (the one-set mode writes three
   identical rows a day), closures, and user_location refusing a deactivated
   site for a new assignment.
@@ -431,7 +431,7 @@ def test_any_role_reads_only_the_manager_writes_and_another_betrieb_is_404(clien
     )
 
 
-def test_the_bank_account_override_exists_only_for_the_banking_roles(client):
+def test_the_bank_account_override_exists_only_for_who_reads_banking(client):
     dealership = _create_dealership(client)
     other = _create_dealership(client)
     account = client.post(
@@ -450,12 +450,15 @@ def test_the_bank_account_override_exists_only_for_the_banking_roles(client):
     saved = _patch(client, dealership["id"], location, {"bankAccountOverrideId": account["id"]})
     assert saved.status_code == 200 and saved.json()["bankAccountOverrideId"] == account["id"]
 
-    def override_for(role: AccessRole) -> str | None:
-        rows = _list(client, dealership["id"], headers=_role(dealership["id"], role))
+    def override_for(headers: dict[str, str]) -> str | None:
+        rows = _list(client, dealership["id"], headers=headers)
         return next(r for r in rows if r["id"] == location["id"])["bankAccountOverrideId"]
 
-    assert override_for(AccessRole.FINANCE) == account["id"]
-    assert override_for(AccessRole.SALES) is None
+    # The location stays every role's to read; the account on it is the Betriebs-Admin's (D-A-51,
+    # KAN-914 — finance read it until then).
+    assert override_for(_manager(dealership["id"])) == account["id"]
+    for role in (AccessRole.FINANCE, AccessRole.SALES):
+        assert override_for(_role(dealership["id"], role)) is None
 
     # The account cannot be deleted while a location names it.
     deleted = client.delete(

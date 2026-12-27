@@ -152,6 +152,22 @@ describe('the workshop order page: «Nicht eingeplant» (KAN-950)', () => {
     expect(within(job).getByText('Für diese Gruppe ist noch keine Arbeit eingeplant.')).toBeInTheDocument()
   })
 
+  // KAN-1653: a finished or cancelled order said «noch keine Arbeit», as if some were still to come.
+  it.each(['ready_for_billing', 'cancelled'] as const)('the planning tab of an order %s says that no work was planned', async (state) => {
+    installOrder(order({ state, workshopStatus: state === 'cancelled' ? null : 'handed_over' }))
+    renderOrder('?tab=planning')
+    const job = await screen.findByTestId(`planning-job-${JOB_ID}`)
+    expect(within(job).getByText('Für diese Gruppe war keine Arbeit eingeplant.')).toBeInTheDocument()
+    expect(within(job).queryByText(/noch keine Arbeit/)).toBeNull()
+  })
+
+  it('the planning tab of a cancelled order without a group says that no work was planned', async () => {
+    const cancelled = order({ state: 'cancelled', workshopStatus: null, jobs: [] })
+    installOrder({ ...cancelled, planning: { ...cancelled.planning, jobs: [] } })
+    renderOrder('?tab=planning')
+    expect(await screen.findByText('Der Auftrag hat keine Gruppe; es war keine Arbeit eingeplant.')).toBeInTheDocument()
+  })
+
   it('«Fahrzeug ist da» is offered while the order is not planned: a walk-in', () => {
     const menu = buildServiceOrderRowMenu(t, { state: 'accepted', workshopStatus: 'not_planned', hasAnswerableJob: true }, { onArrive: () => undefined })
     const arrive = menu.edit!.find((item) => item.label === t('serviceOrder.arrival.title'))!
@@ -173,5 +189,21 @@ describe('the words in every language (KAN-950)', () => {
     const words = i18n.getFixedT(lng)
     expect(words('serviceOrder.workshopStatus.not_planned')).toBe(status)
     expect(words('serviceOrder.planning.nothingPlanned')).toBe(nothingPlanned)
+  })
+
+  // KAN-1653: «Arbeitsposition» in one place, «Position» everywhere else.
+  it.each([
+    ['de', /Arbeitsposition/i],
+    ['fr', /positions? de travail/i],
+    ['it', /posizion[ei] di lavoro/i],
+    ['en', /labour positions?/i],
+  ])('%s: the order has one word for the position', (lng, second) => {
+    const texts = (node: unknown): string[] =>
+      typeof node === 'string' ? [node] : Object.values((node ?? {}) as Record<string, unknown>).flatMap(texts)
+    for (const namespace of ['serviceOrder', 'serviceOrderPage', 'serviceOrderBilling']) {
+      const all = texts(i18n.getResource(lng, 'translation', namespace))
+      expect(all.length, namespace).toBeGreaterThan(5)
+      expect(all.filter((text) => second.test(text)), namespace).toEqual([])
+    }
   })
 })

@@ -293,7 +293,11 @@ SCREENS: dict[str, list[str]] = {
     "Labour rates": ["Verwaltung: Stundenansätze"],
     "Service catalogue (S1)": ["Verwaltung: Servicekatalog"],
     "Planner resources (S7)": ["Verwaltung: Planer-Ressourcen"],
-    "Settings of the planner and of the order": ["Verwaltung: Einstellungen des Planers", "Verwaltung: Einstellungen des Auftrags"],
+    # KAN-910: the settings of the planner and of the order are values of «Erweitert».
+    "Settings of the planner and of the order": [
+        "Verwaltung: Erweitert, die Übersicht",
+        "Verwaltung: Grundwerte des Planers und des Auftrags",
+    ],
     # Changed.
     "X7 sidebar «Aufträge» and «Planer»": ["X7 Der Serviceberater meldet sich an: «Aufträge» und «Planer» in der Seitenleiste"],
 }

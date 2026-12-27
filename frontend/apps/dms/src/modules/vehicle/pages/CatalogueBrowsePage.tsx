@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
-import { Group, SegmentedControl, Stack, Text, Title } from '@mantine/core'
+import { Group, SegmentedControl, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { DetailTabs, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { DetailTabs, PageTitle, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { MappingGapsQueue } from '../components/MappingGapsQueue'
 import { BrandsAdmin } from '../components/catalogue/BrandsAdmin'
 import { ProviderCaptionsPanel } from '../components/catalogue/ProviderCaptionsPanel'
@@ -48,7 +48,7 @@ export function CatalogueBrowsePage() {
   return (
     <Stack gap="md">
       <Stack gap={2}>
-        <Title order={2}>{t('catalogueBrowse.title')}</Title>
+        <PageTitle>{t('catalogueBrowse.title')}</PageTitle>
         <Text c="dimmed" size="sm">
           {t('catalogueBrowse.subtitle')}
         </Text>

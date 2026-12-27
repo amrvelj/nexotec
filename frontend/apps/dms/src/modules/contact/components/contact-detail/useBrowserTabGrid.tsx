@@ -11,16 +11,16 @@ import {
   type SortSpec,
 } from '@nexotec/ui-kit'
 import { useTranslation } from 'react-i18next'
-import { useGridPreferences } from '../../../../hooks/useGridPreferences'
-import { useSavedViews } from '../../../../hooks/useSavedViews'
-import { useSortInUrl } from '../../../../hooks/useSortInUrl'
-import { useGridToolbarLabels } from '../../../../hooks/useGridToolbarLabels'
-import { useFilterEditorLabels } from '../../../../hooks/useFilterEditorLabels'
-import { useGridFilterPanelLabels, useHeadingFilterLabels } from '../../../../hooks/useGridFilterLabels'
-import { useFilterConditionLabels } from '../../../../hooks/useFilterConditionLabels'
-import { useUiPreferencesContext } from '../../../../hooks/UiPreferencesContext'
+import { useGridPreferences } from '../../../../shared/grid/useGridPreferences'
+import { useSavedViews } from '../../../../shared/grid/useSavedViews'
+import { useSortInUrl } from '../../../../shared/grid/useSortInUrl'
+import { useGridToolbarLabels } from '../../../../shared/grid/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../../../../shared/grid/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useHeadingFilterLabels } from '../../../../shared/grid/useGridFilterLabels'
+import { useFilterConditionLabels } from '../../../../shared/grid/useFilterConditionLabels'
+import { useUiPreferencesContext } from '../../../../shared/UiPreferencesContext'
 import { useSearchParamsPatch } from '../../../../shared/useSearchParamsPatch'
-import { parseFiltersParam } from '../../../../shared/filtersParam'
+import { parseFiltersParam } from '../../../../shared/grid/filtersParam'
 
 /** A tab's own names: its saved views' and layout's key, and its two URL parameters — the tabs
  * share the detail page's URL, so each carries its filters and sort under its own (ADR-056). */

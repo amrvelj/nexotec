@@ -9,7 +9,7 @@ import { installFakeBackend, status, type FakeRoute } from '../../../test/fakeBa
 import { contact } from '../../../test/fixtures'
 import { configurationRead } from '../../vehicle/test/configuratorFixtures'
 import { nameValuationCar } from '../../valuation/test/nameValuationCar'
-import { formatCurrencyChf } from '../../../utils/format'
+import { formatCurrencyChf } from '../../../shared/format'
 import type { ConfigurationRead, SalesOfferRead, ValuationRead } from '../../../api/types'
 import { OfferWorkspacePage } from './OfferWorkspacePage'
 

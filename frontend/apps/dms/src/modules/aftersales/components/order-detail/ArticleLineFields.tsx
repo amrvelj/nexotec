@@ -12,20 +12,21 @@ import type {
   ServiceOrderPositionRead,
   ServiceOrderPositionUpdate,
 } from '../../../../api/types'
-import { useFieldHint } from '../../../../hooks/useFieldHint'
-import { formatCurrencyChf } from '../../../../utils/format'
+import { figureOf, type NumberEntry } from '../../../../shared/numberEntry'
+import { useFieldHint } from '../../../../shared/useFieldHint'
+import { formatCurrencyChf } from '../../../../shared/format'
 import { decimal } from '../../serviceOrderOptions'
 
-/** A price as the advisor typed it, net or gross (decision 15, as for labour). '' while emptied. */
+/** A price as the advisor typed it, net or gross (decision 15, as for labour): what the field holds. */
 interface TypedPrice {
-  amount: number | ''
+  amount: NumberEntry
   entered: PriceEntry
 }
 
 const round2 = (value: number) => Math.round(value * 100) / 100
 
-function otherFigure(amount: number, entered: PriceEntry, vatRate: number | null): number | '' {
-  if (vatRate === null) return ''
+function otherFigure(amount: number | '', entered: PriceEntry, vatRate: number | null): number | '' {
+  if (vatRate === null || amount === '') return ''
   const factor = 1 + vatRate / 100
   return round2(entered === 'net' ? amount * factor : amount / factor)
 }
@@ -71,8 +72,10 @@ export function useArticleLine({ opened, orderId, position, vatRate, showMissing
   const [query, setQuery] = useState('')
   const [chosen, setChosen] = useState<OrderArticleRead | null>(null)
   const [text, setText] = useState('')
-  const [quantity, setQuantity] = useState<number | ''>(1)
+  const [quantityEntry, setQuantity] = useState<NumberEntry>(1)
+  const quantity = figureOf(quantityEntry)
   const [typed, setTyped] = useState<TypedPrice | null>(null)
+  const typedAmount = typed ? figureOf(typed.amount) : ''
   const [backToProposal, setBackToProposal] = useState(false)
 
   useEffect(() => {
@@ -98,18 +101,15 @@ export function useArticleLine({ opened, orderId, position, vatRate, showMissing
     setText(article.name)
     setTyped(null)
     // A unit without decimals takes whole numbers: a fraction typed before is rounded up, never down.
-    if (!article.unitTakesDecimals && typeof quantity === 'number') setQuantity(Math.max(1, Math.ceil(quantity)))
+    if (!article.unitTakesDecimals && quantity !== '') setQuantity(Math.max(1, Math.ceil(quantity)))
   }
 
   // What the price fields show: the typed price leads; else the proposal (a new line, or
   // «Vorschlag übernehmen»); else the line's own price as saved.
   const proposal = chosen?.proposal ?? null
   const saved = editing && !backToProposal && typed === null ? position?.unitPrice ?? null : null
-  const shown = (entered: PriceEntry): number | '' => {
-    if (typed) {
-      if (typed.amount === '') return ''
-      return entered === typed.entered ? typed.amount : otherFigure(typed.amount, typed.entered, vatRate)
-    }
+  const shown = (entered: PriceEntry): NumberEntry => {
+    if (typed) return entered === typed.entered ? typed.amount : otherFigure(typedAmount, typed.entered, vatRate)
     if (saved) return round2(decimal(entered === 'net' ? saved.net : saved.gross))
     if (!editing && proposal) {
       const amount = decimal(proposal.amount)
@@ -117,27 +117,33 @@ export function useArticleLine({ opened, orderId, position, vatRate, showMissing
     }
     return ''
   }
-  const typePrice = (entered: PriceEntry) => (value: number | string) => {
+  const typePrice = (entered: PriceEntry) => (amount: NumberEntry) => {
     setBackToProposal(false)
-    setTyped({ amount: typeof value === 'number' ? value : '', entered })
+    setTyped({ amount, entered })
   }
 
   const priceKnown =
     typed !== null
-      ? typed.amount !== ''
+      ? typedAmount !== ''
       : editing
         ? backToProposal || position?.unitPrice != null
         : proposal !== null
+  const takesDecimals = chosen ? chosen.unitTakesDecimals : true
+  // Typed and refused, not kept out of the field: without its point «0.5» was 5 pieces (KAN-1652).
+  const notWhole = !takesDecimals && quantity !== '' && !Number.isInteger(quantity)
   const missing = {
     article: !editing && chosen === null,
-    quantity: quantity === '' || quantity <= 0,
+    quantity: quantity === '' || quantity <= 0 || notWhole,
     price: (editing || chosen !== null) && !priceKnown,
   }
   const missingText = (field: keyof typeof missing) =>
-    showMissing && missing[field] ? t(`serviceOrder.positionDialog.missing.${field}`) : undefined
+    showMissing && missing[field]
+      ? field === 'quantity' && notWhole
+        ? t('common.wholeNumber')
+        : t(`serviceOrder.positionDialog.missing.${field}`)
+      : undefined
 
   const unit = chosen?.unit ?? position?.article?.unit ?? null
-  const takesDecimals = chosen ? chosen.unitTakesDecimals : true
   const number = chosen?.number ?? position?.article?.number ?? ''
 
   const createBody = (): ServiceOrderPositionCreate => {
@@ -147,8 +153,8 @@ export function useArticleLine({ opened, orderId, position, vatRate, showMissing
       articleId: chosen?.articleId ?? null,
       quantity: String(quantity),
     }
-    if (typed && typed.amount !== '') {
-      body.unitPrice = String(typed.amount)
+    if (typed && typedAmount !== '') {
+      body.unitPrice = String(typedAmount)
       body.priceEntered = typed.entered
     }
     return body
@@ -158,8 +164,8 @@ export function useArticleLine({ opened, orderId, position, vatRate, showMissing
     if (position && text.trim() !== position.text) body.text = text.trim()
     const before = position?.quantity != null ? decimal(position.quantity) : null
     if (quantity !== '' && quantity !== before) body.quantity = String(quantity)
-    if (typed && typed.amount !== '') {
-      body.unitPrice = String(typed.amount)
+    if (typed && typedAmount !== '') {
+      body.unitPrice = String(typedAmount)
       body.priceEntered = typed.entered
     } else if (backToProposal) {
       body.unitPrice = null
@@ -287,10 +293,10 @@ export function useArticleLine({ opened, orderId, position, vatRate, showMissing
           <SimpleGrid cols={4} spacing="sm">
             <NumberInput
               label={t('serviceOrder.positionDialog.quantity')}
-              value={quantity}
-              onChange={(value) => setQuantity(typeof value === 'number' ? value : '')}
+              value={quantityEntry}
+              onChange={setQuantity}
               min={0}
-              decimalScale={takesDecimals ? 3 : 0}
+              decimalScale={3}
               decimalSeparator="."
               thousandSeparator="'"
               required

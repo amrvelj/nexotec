@@ -1,5 +1,5 @@
 {
-  "_source": "Dealer Administration PRD v1.2, section 'Roles, permissions and limits' > 'Permission matrix', transcribed 2026-10-17 (KAN-198). Each row: the matrix label -> registry key(s), read roles (null = 'Any role'; [] = manager only unless manager_can_read is false), write roles ([] = manager / platform staff only), flags. Anto's rulings of 2026-10-17: 'Stock and pipeline vehicles' write = inventory + sales (the matrix; enforced since KAN-376 rewired the purchase, landed-cost, condition, publishing and reservation endpoints to their own rows), 'Valuation' read = any role (the code; the matrix row is corrected in Notion; the technician excluded since KAN-869). A new Notion row without an entry here, or a registry key without a row, fails tests/platform/test_permission_matrix_mirrors_prd.py. KAN-464 PR-2 (Anto's Q3 of 2026-11-14, A): 'Contacts' write adds inventory; new row 'Customer role on a contact' (sales, aftersales). KAN-869 (Anto, 2026-11-29/30): the money rows — stock, sales, valuations — read every role but technician.",
+  "_source": "Dealer Administration PRD v1.2, section 'Roles, permissions and limits' > 'Permission matrix', transcribed 2026-10-17 (KAN-198). Each row: the matrix label -> registry key(s), read roles (null = 'Any role'; [] = manager only unless manager_can_read is false), write roles ([] = manager / platform staff only), flags. Anto's rulings of 2026-10-17: 'Stock and pipeline vehicles' write = inventory + sales (the matrix; enforced since KAN-376 rewired the purchase, landed-cost, condition, publishing and reservation endpoints to their own rows), 'Valuation' read = any role (the code; the matrix row is corrected in Notion; the technician excluded since KAN-869). A new Notion row without an entry here, or a registry key without a row, fails tests/platform/test_permission_matrix_mirrors_prd.py. KAN-464 PR-2 (Anto's Q3 of 2026-11-14, A): 'Contacts' write adds inventory; new row 'Customer role on a contact' (sales, aftersales). KAN-869 (Anto, 2026-11-29/30): the money rows — stock, sales, valuations — read every role but technician. KAN-914 (D-A-46, D-A-49, D-A-51): the rows only a Verwaltung screen shows are the manager's to read — master data, legal identity, banking, publishing profile (its write too), branding, document templates, number ranges, standard texts, sending identities, AI prompts, integration usage; the row 'Standard-text delegations' is gone; new row 'Contact groups in use and address search', any role reads.",
   "rows": [
     {
       "label": "Contacts",
@@ -267,22 +267,25 @@
     {
       "label": "Dealership master data",
       "key": "dealership_settings",
+      "read": [],
+      "write": []
+    },
+    {
+      "label": "Contact groups in use and address search (row added with KAN-914)",
+      "key": "contact_entry_settings",
       "read": null,
       "write": []
     },
     {
       "label": "Dealership legal identity — UID, VAT, legal name",
       "key": "dealership_legal_identity",
-      "read": null,
+      "read": [],
       "write": []
     },
     {
       "label": "Banking details",
       "key": "banking_details",
-      "read": [
-        "finance",
-        "auditor"
-      ],
+      "read": [],
       "write": []
     },
     {
@@ -294,33 +297,31 @@
     {
       "label": "Publishing profile",
       "key": "publishing_profile",
-      "read": null,
-      "write": [
-        "inventory"
-      ]
+      "read": [],
+      "write": []
     },
     {
       "label": "Branding assets and logo",
       "key": "branding",
-      "read": null,
+      "read": [],
       "write": []
     },
     {
       "label": "Document templates",
       "key": "document_templates",
-      "read": null,
+      "read": [],
       "write": []
     },
     {
       "label": "Number ranges",
       "key": "number_ranges",
-      "read": null,
+      "read": [],
       "write": []
     },
     {
       "label": "Standard texts",
       "key": "standard_texts",
-      "read": null,
+      "read": [],
       "write": []
     },
     {
@@ -409,12 +410,6 @@
       "write": []
     },
     {
-      "label": "Standard-text delegations",
-      "key": "standard_text_delegations",
-      "read": [],
-      "write": []
-    },
-    {
       "label": "UI translations and seed library",
       "key": "ui_translations",
       "read": null,
@@ -452,18 +447,13 @@
     {
       "label": "Sending identities and policy",
       "key": "sending_identities",
-      "read": [
-        "finance"
-      ],
+      "read": [],
       "write": []
     },
     {
       "label": "AI provider connection and prompts",
       "key": "ai_prompts",
-      "read": [
-        "inventory",
-        "sales"
-      ],
+      "read": [],
       "write": []
     },
     {
@@ -504,6 +494,13 @@
       "write": []
     },
     {
+      "label": "Names of the Betriebs-Admins (row added with KAN-914; names only)",
+      "key": "betriebs_admin_names",
+      "read": null,
+      "write": [],
+      "manager_can_write": false
+    },
+    {
       "label": "Integrations and credentials",
       "key": "integration_connections",
       "read": [],
@@ -512,9 +509,7 @@
     {
       "label": "Integration usage and cost",
       "key": "integration_usage",
-      "read": [
-        "finance"
-      ],
+      "read": [],
       "write": [],
       "manager_can_write": false
     },
@@ -535,6 +530,13 @@
     {
       "label": "Support-session log",
       "key": "support_session_log",
+      "read": [],
+      "write": [],
+      "manager_can_write": false
+    },
+    {
+      "label": "Changes by Nexotec (KAN-914)",
+      "key": "staff_changes",
       "read": [],
       "write": [],
       "manager_can_write": false

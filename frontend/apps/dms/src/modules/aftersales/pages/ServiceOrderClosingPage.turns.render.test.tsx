@@ -106,8 +106,13 @@ describe('the page\'s changes take turns, each under the version the last one ma
     await waitFor(() => expect(orders.waiting.length).toBeGreaterThan(0))
 
     expect(await saveCheck()).toBeDisabled()
+    // KAN-1653: and it says why, beside the button and to a reader.
+    const waits = 'Wartet, bis der Auftrag gespeichert und neu gelesen ist.'
+    expect((await checkCard()).getByText(waits)).toBeVisible()
+    expect(await saveCheck()).toHaveAccessibleDescription(waits)
     orders.release()
     await waitFor(async () => expect(await saveCheck()).toBeEnabled())
+    expect((await checkCard()).queryByText(waits)).not.toBeInTheDocument()
     await user.click(await saveCheck())
     await waitFor(() => expect(backend.callsTo(/\/quality-checks$/, 'POST')).toHaveLength(1))
     expect(backend.callsTo(/\/quality-checks$/, 'POST')[0].headers.get('If-Match')).toBe('8')
@@ -160,7 +165,7 @@ describe('the page\'s changes take turns, each under the version the last one ma
       expect(backend.callsTo(DONE_FOR_PATH, 'POST')[0].headers.get('If-Match')).toBe('8')
     })
 
-    it('its dialog closed with Escape while it is being saved: the times wait for it all the same', async () => {
+    it('KAN-1688: Escape does not close its dialog while it is being saved, and the times wait for it', async () => {
       const answer = gate()
       let current = billing({ stops: [NOT_CHOSEN] })
       let shown = doneOrder(OPEN)
@@ -185,10 +190,11 @@ describe('the page\'s changes take turns, each under the version the last one ma
       await user.click(submitButton())
       await waitFor(() => expect(answer.waiting).toHaveLength(1))
       await user.keyboard('{Escape}')
-      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
       expect(await offered()).toBeDisabled()
 
       answer.release()
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
       await waitFor(async () => expect(await offered()).toBeEnabled())
       await user.click(await offered())
       await waitFor(() => expect(backend.callsTo(/time-to-bill$/, 'PUT')).toHaveLength(1))
@@ -196,7 +202,7 @@ describe('the page\'s changes take turns, each under the version the last one ma
     })
   })
 
-  it('the handover waits for the review of the order\'s newest version; its dialog closed while it is being saved, taking back waits for it', async () => {
+  it('the handover waits for the review of the order\'s newest version; its dialog stays while it is being saved (KAN-1688), and taking back waits for it', async () => {
     const reviews = gate()
     const answer = gate()
     let current = billing({ version: 9, readyForBilling: true, package: PACKAGE, packageVersions: VERSIONS })
@@ -235,9 +241,10 @@ describe('the page\'s changes take turns, each under the version the last one ma
     await waitFor(() => expect(answer.waiting).toHaveLength(1))
     expect(backend.callsTo(/\/handover$/, 'POST')[0].headers.get('If-Match')).toBe('10')
     await user.keyboard('{Escape}')
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(takeBack).toBeDisabled()
     act(() => answer.release())
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     await waitFor(() => expect(takeBack).toBeEnabled())
     expect(backend.callsTo(/\/handover$/, 'POST')).toHaveLength(1)
   })
@@ -284,6 +291,8 @@ describe('the page\'s changes take turns, each under the version the last one ma
     await pass(userEvent.setup())
     await waitFor(() => expect(answer.waiting).toHaveLength(1))
     expect(await saveCheck()).toHaveAttribute('data-loading', 'true')
+    // Its own saving is the spinner; it waits for nothing else.
+    expect((await checkCard()).queryByTestId('quality-check-waits')).not.toBeInTheDocument()
     expect(await offered()).toBeDisabled()
 
     answer.release()

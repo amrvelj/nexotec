@@ -7,7 +7,7 @@ context's exporter reports its latest write). In one platform transaction:
 the status, `offboarded_at`, the retention date (ten full years from the
 offboarding date, for everything — the archive is kept through
 `retention_until`), every user of the Betrieb deactivated (A-RULE-5: never
-deleted) with their sessions, delegations and connected accounts ended, every
+deleted) with their sessions and connected accounts ended, every
 membership into it ended, the audit row, and the fact
 `platform.dealership.offboarded` in the outbox. Operational access ends by
 construction: the gate (`app/platform/identity/session_guard.py::enforce_open_dealership`)
@@ -48,7 +48,7 @@ from app.platform.administration.models.export_job import ExportJob, ExportJobKi
 from app.platform.administration.services.data_export import scope_for
 from app.platform.identity.models.dealership_membership import DealershipMembership
 from app.platform.identity.models.user import User, UserStatus
-from app.platform.identity.services import connected_account, text_delegation
+from app.platform.identity.services import connected_account
 from app.platform.identity.services import user as user_service
 from app.platform.identity.services.user_common import membership_is_active
 from app.platform.organisation.models.dealership import Dealership, DealershipStatus
@@ -177,7 +177,7 @@ def _assert_no_sister_loses_its_last_manager(db: Session, *, dealership_id: uuid
 
 
 def deactivate_user(db: Session, user: User, *, actor_id: uuid.UUID | None, now: dt.datetime) -> None:
-    """A user of the leaving Betrieb deactivated (A-RULE-5: never deleted): their delegations, connected
+    """A user of the leaving Betrieb deactivated (A-RULE-5: never deleted): their connected
     accounts and sessions end, audited. `actor_id` None: the archive of Nexotec's test Betrieb, a system
     write (KAN-962 PR-7, `dealership_reset.py`). The caller commits."""
     before = {"status": user.status.value}
@@ -186,7 +186,6 @@ def deactivate_user(db: Session, user: User, *, actor_id: uuid.UUID | None, now:
     user.deactivation_reason = OFFBOARDING_REASON
     user.updated_by = actor_id
     user.version += 1
-    text_delegation.end_all(db, user=user, actor_id=actor_id, reason="deactivated")
     connected_account.revoke_all(db, user=user, actor_id=actor_id, reason=connected_account.REASON_DEACTIVATED)
     user_service.end_sessions(db, user=user, reason=OFFBOARDING_REASON, actor_id=actor_id)
     record_audit_event(

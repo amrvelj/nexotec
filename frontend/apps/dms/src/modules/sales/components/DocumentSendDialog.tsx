@@ -7,8 +7,9 @@ import type { TFunction } from 'i18next'
 import { SendMessageDialog, type SendMessageChannel } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import { useMayAdministerBetrieb } from '../../../auth/administrationAccess'
-import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
-import { apiRefusalText } from '../../../utils/apiRefusal'
+import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
+import { advancedSectionPath } from '../../../shared/administrationMenus'
+import { apiRefusalText } from '../../../shared/apiRefusal'
 import type { SalesMessageDeliveryRead, SalesSendChannelOption, SalesSendOptions } from '../../../api/types'
 
 export interface DocumentSendDialogProps {
@@ -87,8 +88,8 @@ function NoChannelText() {
       i18nKey="salesDocuments.send.noChannel"
       components={{
         mailbox: <ScreenLink to="/account/mailbox" />,
-        businessMailbox: mayAdminister ? <ScreenLink to="/administration/mail" /> : <span />,
-        integrations: mayAdminister ? <ScreenLink to="/administration/integrations" /> : <span />,
+        businessMailbox: mayAdminister ? <ScreenLink to={advancedSectionPath({ id: 'mail' })} /> : <span />,
+        integrations: mayAdminister ? <ScreenLink to={advancedSectionPath({ id: 'integrations' })} /> : <span />,
       }}
     />
   )

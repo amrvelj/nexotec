@@ -32,7 +32,6 @@
     "numberRanges": "Number ranges",
     "onboarding": "Onboard a business",
     "contactGroups": "Contact groups",
-    "settings": "Settings",
     "dataExport": "Data export",
     "offboarding": "Offboard a business",
     "providers": "Providers",
@@ -46,11 +45,20 @@
     "platformUsers": "Platform users",
     "workshop": "Workshop",
     "addressAndContact": "Address and contact",
-    "administrationMenu": "Administration: {{menu}}"
+    "administrationMenu": "Administration: {{menu}}",
+    "advanced": "Advanced",
+    "companyData": "Company data",
+    "security": "Security",
+    "baseValues": "Base values",
+    "dealerships": "Businesses",
+    "content": "Content",
+    "allDealerships": "All businesses"
   },
   "menuSubtitles": {
     "business": "What changes from day to day: address and contact, locations, users and their read access, contact groups and standard texts.",
-    "sales": "What is set up for sales: publishing the vehicles on the business's website."
+    "sales": "What is set up for sales: publishing the vehicles on the business's website.",
+    "dealerships": "Onboard and offboard businesses on the platform and recover their accounts.",
+    "content": "What Nexotec maintains for every business: translations, reference data and legal documents."
   },
   "signOut": "Sign out",
   "environmentNotice": {
@@ -96,13 +104,15 @@
   "documentTitle": "{{page}} · Nexotec",
   "productName": "Nexotec",
   "administrationRefusal": {
-    "title": "This page belongs to the business admin",
-    "body": "The business's administration is set up by its business admin. If you need a change here, please ask them.",
+    "title": "This page belongs to the Betriebs-Admin",
+    "body": "The business's administration is set up by its Betriebs-Admin. If you need a change here, please ask them.",
+    "holders_one": "Your Betriebs-Admin: {{names}}",
+    "holders_other": "Your Betriebs-Admins: {{names}}",
     "toDashboard": "Go to the dashboard"
   },
   "moduleRefusal": {
     "title": "No access to «{{module}}»",
-    "body": "Your role may not read this module in this business. If you need access, please ask your business admin."
+    "body": "Your role may not read this module in this business. If you need access, please ask your Betriebs-Admin."
   },
   "shortcuts": {
     "title": "Keyboard shortcuts",
@@ -143,5 +153,10 @@
       "contact": "Contact",
       "serviceOrder": "Workshop order"
     }
+  },
+  "commissioning": {
+    "banner": "You are working in the business {{name}}",
+    "end": "End",
+    "loadError": "The business {{name}} could not be loaded. Please try again."
   }
 }

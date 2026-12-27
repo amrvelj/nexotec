@@ -45,6 +45,7 @@
       "lifecycleStatus": "Lebenszyklusstatus",
       "source": "Quelle",
       "marketingConsent": "Marketing-Einwilligung",
+      "noAdvertising": "Keine Werbung",
       "address": "Adresse",
       "canton": "Kanton",
       "cantonDerived": "Kanton (abgeleitet)",
@@ -69,6 +70,7 @@
       "roles": "Rollen"
     },
     "addressRequiredForContract": "Keine Adresse hinterlegt — vor einem Vertragsabschluss erforderlich.",
+    "noAdvertisingSet": "Gesetzt am {{date}} von {{name}}",
     "addressForm": {
       "street": "Strasse",
       "line2": "Adresszusatz (c/o, Postfach, ...)",
@@ -264,7 +266,10 @@
       "creditBlockCarried": "Kreditsperre übernommen",
       "creditBlockReasonCarried": "Grund der übernommenen Kreditsperre",
       "blockedCarried": "Sperre übernommen",
-      "blockedReasonCarried": "Grund der übernommenen Sperre"
+      "blockedReasonCarried": "Grund der übernommenen Sperre",
+      "noAdvertisingAt": "Keine Werbung seit",
+      "noAdvertisingById": "Gesetzt von",
+      "noAdvertisingCarried": "«Keine Werbung» übernommen"
     },
     "filterFields": {
       "action": "Art der Änderung",

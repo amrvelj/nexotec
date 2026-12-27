@@ -49,7 +49,10 @@ def list_deals(
     vehicle_changed: bool | None = Query(
         default=None,
         alias="vehicleChanged",
-        description="KAN-553: true = deals whose stock car changed after they were priced; false = the others.",
+        description=(
+            "KAN-553: true = deals whose stock car changed after they were priced, or was deleted in Stock "
+            "(KAN-926); false = the others."
+        ),
     ),
     handovers: bool = Query(
         default=False,

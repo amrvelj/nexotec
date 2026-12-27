@@ -2,13 +2,13 @@
 // pages/StockDetailPage.tsx so other screens render it without importing a
 // page (ADR-161 amendment, KAN-636 step 3a: a module's door never names a page).
 import { useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Button, Group, Loader, Stack } from '@mantine/core'
+import { Alert, Anchor, Button, Group, Loader, Stack } from '@mantine/core'
 import { Warehouse } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { DetailHeader, DetailTabs, typography, useOverlay, useSetBreadcrumb, type DetailTab } from '@nexotec/ui-kit'
-import { api } from '../../../../api/client'
+import { api, ApiError } from '../../../../api/client'
 import { fetchEveryPage } from '../../../../api/fetchEveryPage'
 import { isRefused } from '../../../../shared/refusal'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
@@ -24,6 +24,7 @@ import { purchaseDraftKey, usePurchaseDraftDiscard, usePurchaseDraftRead, usePur
 import { useStockConfigurationEditor } from './useStockConfigurationEditor'
 import { isTradeInStockItem } from './tradeIn'
 import { ChangeConditionDialog } from './ChangeConditionDialog'
+import { DeleteStockItemDialog } from './DeleteStockItemDialog'
 import { VinCorrectionDialog } from './VinCorrectionDialog'
 import { buildStockRowMenu, purchaseBooked, readStockOpenAction, type StockRowMenuItem } from '../stockRowMenu'
 import { EvaluationTab } from './EvaluationTab'
@@ -35,11 +36,12 @@ import type { LedgerCategory, LedgerEntryPage, PurchaseDraftRead, SalesContractR
 import { useAuth } from '../../../../auth/AuthContext'
 import { useCanWrite } from '../../../../auth/useCanWrite'
 import { useReadsScreen } from '../../../../auth/useReadsScreen'
-import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
-import { formatDate } from '../../../../utils/format'
-import { apiRefusalText } from '../../../../utils/apiRefusal'
+import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
+import { formatDate } from '../../../../shared/format'
+import { apiRefusalText } from '../../../../shared/apiRefusal'
 import { useSearchParamsPatch } from '../../../../shared/useSearchParamsPatch'
-import { stockItemWritten } from './stockItemWritten'
+import { PageLoading } from '../../../../shared/PageLoading'
+import { stockItemDeleted, stockItemWritten } from './stockItemWritten'
 import { useMarginFiguresShown } from './carMargin'
 
 const DEFAULT_TAB = 'details'
@@ -47,7 +49,7 @@ const DEFAULT_TAB = 'details'
 /** The menu is built on every render, before the car has loaded too (hooks
  * run before the loading state returns); until then it is built on this and
  * never shown or run. */
-const NOT_LOADED: StockRowMenuItem = { purchasePrice: null, purchaseDate: null, leftStockAt: null, reservationState: 'none', configurationId: null, vehicleId: null, conditionChangeTargets: [] }
+const NOT_LOADED: StockRowMenuItem = { purchasePrice: null, purchaseDate: null, leftStockAt: null, reservationState: 'none', configurationId: null, vehicleId: null, conditionChangeTargets: [], deleteBlockedBy: [] }
 
 export interface StockDetailContentProps {
   stockItemId: string
@@ -171,6 +173,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   const [detailsAction, setDetailsAction] = useState<DetailsTabAction | null>(null)
   const [conditionOpen, setConditionOpen] = useState(false)
   const [vinCorrectionOpen, setVinCorrectionOpen] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
   // KAN-927 (FR-I-23): «Präsentieren» — the car full screen for the customer.
   // Not persisted: every load opens the full detail.
   const [presenting, setPresenting] = useState(false)
@@ -225,6 +228,21 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
     if (purchaseGone) setPurchaseOpen(false)
   }, [purchaseGone])
   const overlay = useOverlay()
+  // KAN-926: the car is gone. The page leaves first; its reads are dropped once it is unmounted, so
+  // no mounted query asks for a car that answers 404.
+  const deleted = useRef(false)
+  useEffect(
+    () => () => {
+      if (deleted.current) queryClient.removeQueries({ queryKey: ['stock-item', id] })
+    },
+    [queryClient, id],
+  )
+  const leaveDeleted = () => {
+    deleted.current = true
+    stockItemDeleted(queryClient)
+    if (embedded) overlay.pop()
+    else navigate('/stock', { replace: true })
+  }
   // KAN-510: beside the purchase's VIN refusal, the car's configuration opens for its correction.
   const editConfiguration = useStockConfigurationEditor(itemQuery.data, canCorrectVin)
 
@@ -300,6 +318,8 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
     await api.post(path, data, costKey.headers([path, data]))
     costKey.renew()
     void queryClient.invalidateQueries({ queryKey: ['stock-item', id, 'ledger-entries'] })
+    // KAN-926: a car with a booked amount cannot be deleted; its read says so.
+    void queryClient.invalidateQueries({ queryKey: ['stock-item', id], exact: true })
   }
 
   const onDetails = (action: DetailsTabAction) => () => {
@@ -324,6 +344,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
       editConfiguration: onDetails('editConfiguration'),
       correctVin: () => setVinCorrectionOpen(true),
       present: () => setPresenting(true),
+      delete: () => setDeleteOpen(true),
     },
     {
       canCreateContract,
@@ -333,6 +354,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
       canAttachConfiguration: canWriteStockItems && canWriteConfigurations,
       canEditConfiguration: canWriteConfigurations,
       canCorrectVin,
+      canDelete: canWriteStockItems,
     },
     itemQuery.data?.leftStockAt ? formatDate(itemQuery.data.leftStockAt, locale) : null,
     creating !== null,
@@ -397,7 +419,20 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   // KAN-1265 PR 9a-2 (ruling f): the order card's line on cost basis and margin, for a reader shown them.
   const marginFiguresShown = useMarginFiguresShown(itemQuery.data ?? { purchaseDate: null, purchasePrice: null, costBasis: null, supplierIsVatRegistered: null })
 
-  if (itemQuery.isLoading) return <Loader />
+  if (itemQuery.isLoading) return <PageLoading shape="record" />
+  // KAN-926: a deleted car reads as any unknown one (404) — an old link, Back after «Löschen».
+  if (itemQuery.error instanceof ApiError && itemQuery.error.status === 404) {
+    return (
+      <Alert color="blue" variant="light" title={t('stockDetail.notFound.title')}>
+        {t('stockDetail.notFound.body')}{' '}
+        {!embedded && (
+          <Anchor component={Link} to="/stock" inherit>
+            {t('stockDetail.notFound.toList')}
+          </Anchor>
+        )}
+      </Alert>
+    )
+  }
   if (itemQuery.isError || !itemQuery.data) {
     return (
       <Alert color="red" title={t('stockDetail.errors.failedToLoad')}>
@@ -596,6 +631,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
       {/* KAN-557 — the dialog updates the stock item's cache and re-reads the
           configuration and the vehicle-mdm record the correction rewrote. */}
       <VinCorrectionDialog opened={vinCorrectionOpen} onClose={() => setVinCorrectionOpen(false)} item={item} />
+      <DeleteStockItemDialog opened={deleteOpen} onClose={() => setDeleteOpen(false)} item={item} onDeleted={leaveDeleted} onReload={reload} />
       {presenting && <StockPresentMode item={item} locale={locale} onExit={() => setPresenting(false)} />}
       {activeTab === 'publishing' && !purchasing && (
         <PublishingTab

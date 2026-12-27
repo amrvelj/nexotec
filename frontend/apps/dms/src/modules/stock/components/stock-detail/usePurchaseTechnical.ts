@@ -3,8 +3,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../../../api/client'
 import type { ConfigurationRead, EarlierOdometerRead, PurchaseDraftRead, PurchaseDraftWrite, TakeOverTyres } from '../../../../api/types'
+import { figureOf, type NumberEntry } from '../../../../shared/numberEntry'
 import { parseMileage } from '../../../../shared/mileage'
-import { formatKilometres, formatNumber } from '../../../../utils/format'
+import { formatKilometres, formatNumber } from '../../../../shared/format'
 
 /** The booking's bound on the keys handed over (`RecordPurchaseRequest`); its km's is the shared
  * `MAX_MILEAGE_KM`, which `parseMileage` holds. */
@@ -52,7 +53,8 @@ export function usePurchaseTechnical({
     condition: draft?.takeOverCondition ?? '',
   }))
   const [km, setKm] = useState(initial.km)
-  const [keyCount, setKeyCount] = useState<number | ''>(initial.keyCount)
+  const [keyCountEntry, setKeyCount] = useState<NumberEntry>(initial.keyCount)
+  const keyCount = figureOf(keyCountEntry)
   const [tyres, setTyres] = useState<TakeOverTyres>(initial.tyres)
   const [condition, setCondition] = useState(initial.condition)
   // null while untouched: the field shows the configuration's own, and follows a save of it.
@@ -94,7 +96,7 @@ export function usePurchaseTechnical({
   return {
     km,
     setKm,
-    keyCount,
+    keyCount: keyCountEntry,
     setKeyCount,
     tyres,
     setTyres,

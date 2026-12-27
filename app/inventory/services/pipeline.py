@@ -135,7 +135,8 @@ def _create_pipeline_item_idempotent(
     message id, same business event) — the outbox harness's ProcessedEvent
     table already stops the SAME message id being handled twice; this
     catches the case that slips past it, via the (tenant_id, pipeline_ref)
-    unique index.
+    unique index. KAN-926: a car the dealer deleted counts as already there,
+    so a confirmation delivered again never takes it in anew.
     """
 
     existing = db.scalar(
@@ -320,7 +321,8 @@ def _handle_sales_contract_confirmed(
             apply_trade_in_vin(item, vin=trade_in.get("vin"))
             db.flush()
         valuation_id = trade_in.get("valuationId")
-        if valuation_id is not None:
+        # KAN-926: a confirmation delivered again after the dealer deleted the car changes nothing on it.
+        if valuation_id is not None and item.deleted_at is None:
             # KAN-101 (ADR-048) — Stock holds the pointer, never a copy of
             # the valuation's inputs; the valuation module stays its writer.
             valuation = get_valuation_or_404(db, tenant_id, uuid.UUID(valuation_id))

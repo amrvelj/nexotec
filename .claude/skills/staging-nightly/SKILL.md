@@ -21,10 +21,12 @@ ask and never wait for an answer. What needs a person goes into a ticket or into
   Render change or deploy of your own, no SQL on staging's database, no identAPI of auto-i-dat, no
   Betrieb but the test one.
 - Notion: create tickets on the Kanban board, add a dated line to an open «[Staging test]» ticket,
-  add the night's line to the log page. No other page, no status of an existing ticket.
+  add the night's line to the log page, set the one line of the claim page (steps 1.2 and 8). No
+  other page, no status of an existing ticket.
 - At most **five** new tickets a night.
 
 Log page: «Nightly staging test: log», https://app.notion.com/p/4373e79334dd815087defa82f6a66044.
+Claim page: «Nightly staging test: running now», https://app.notion.com/p/4423e79334dd81c9889ff506f961a4b8.
 Kanban data source: `collection://3cf3e793-34dd-805c-9017-000b5a24915f`.
 
 ## 1. Start
@@ -32,14 +34,38 @@ Kanban data source: `collection://3cf3e793-34dd-805c-9017-000b5a24915f`.
 1. `git fetch origin main && git checkout --detach origin/main`. The head
    (`git rev-parse --short=7 HEAD`) and the date in Zurich (`TZ=Europe/Zurich date +%F`) go into
    every ticket and the night's line.
-2. `for v in DMS_TEST_BETRIEB_MANAGER_PASSWORD DMS_TEST_BETRIEB_SELLER_PASSWORD DMS_TEST_BETRIEB_TECHNICIAN_PASSWORD DMS_STAGING_DEPLOY_HOOK_URL; do [ -n "${!v}" ] && echo "$v set" || echo "$v missing"; done`.
+2. **Is this night still this session's, and is nobody else on the test Betrieb?** (KAN-1647: on
+   26.12.2026 two sessions cut off by a usage limit started again at the same moment and broke each
+   other's runs.) Both checks come before anything touches staging.
+   1. **The night is not over.** The session's fire time is in its first system note («This task fired
+      at …», UTC); without one, the time this step began. Its date in Zurich is the session's night:
+      `python3 -c "from datetime import datetime as d; from zoneinfo import ZoneInfo as z; print(d.fromisoformat('<fire time as YYYY-MM-DD HH:MM>+00:00').astimezone(z('Europe/Zurich')).date())"`.
+      When today's date in Zurich is later than that night, the night's line (step 7) is
+      «<night> · no test this night: started late (on <today>)», and you stop.
+   2. **Claim the night.** The claim page ends with one line, `Running now: none.` when nobody is
+      there. `update_content` on it, `old_str` `Running now: none.`, `new_str` your claim:
+      `Running now: <night> · fired <fire time, UTC> · since <now, YYYY-MM-DD HH:MM> UTC.`
+      Then, whether the write succeeded or matched nothing, wait a minute (`sleep 60`) and **fetch the
+      claim page**; the line that stands there decides, never the write's own answer:
+      - **It is your claim, word for word**, or names your own fire time (you claimed before a usage limit
+        cut you off): go on.
+      - **It names another session, less than three hours old** (a night takes at most two and a half):
+        the night's line is «<night> · no test this night: another nightly session is running (fired
+        <its fire time>)», and you stop. The claim is not yours: leave it.
+      - **It names another session, three hours old or older** (one that never reached its end): take it
+        over the same way, `old_str` that line exactly as read, then wait, fetch and decide again, once.
+      - **`Running now: none.` still stands, or there is no such line:** claim once more; if yours does not
+        stand after that either, the night's line is «<night> · no test this night: the claim page
+        cannot be written», and you stop.
+   From here on every end, «could not start» included, goes through step 8, which hands the claim back.
+3. `for v in DMS_TEST_BETRIEB_MANAGER_PASSWORD DMS_TEST_BETRIEB_SELLER_PASSWORD DMS_TEST_BETRIEB_TECHNICIAN_PASSWORD DMS_STAGING_DEPLOY_HOOK_URL; do [ -n "${!v}" ] && echo "$v set" || echo "$v missing"; done`.
    One missing: the night's line says «could not start: <names> missing in the environment», and
    you stop.
-3. `scripts/dev/bootstrap` (a few minutes: `.venv`, `node_modules`). Failed: «could not start:
+4. `scripts/dev/bootstrap` (a few minutes: `.venv`, `node_modules`). Failed: «could not start:
    bootstrap failed (<its last line>)», stop.
-4. Staging answers when `curl -s -o /dev/null -w '%{http_code}' https://dms-staging-tb9w.onrender.com/v1/auth/me`
+5. Staging answers when `curl -s -o /dev/null -w '%{http_code}' https://dms-staging-tb9w.onrender.com/v1/auth/me`
    says 401. Try for up to ten minutes; still nothing: «could not start: staging does not answer», stop.
-5. The robot after each merge (KAN-1171, ADR-376, workflow `drives.yml`) uses the same Betrieb.
+6. The robot after each merge (KAN-1171, ADR-376, workflow `drives.yml`) uses the same Betrieb.
    Wait while it runs, in foreground calls with a timeout of 600000 ms, at most three:
    `timeout 540 bash -c 'while [ "$(gh api "repos/amrvelj/nexotec/actions/workflows/drives.yml/runs?status=in_progress&per_page=1" --jq .total_count 2>/dev/null)" -gt 0 ] 2>/dev/null || [ "$(gh api "repos/amrvelj/nexotec/actions/workflows/drives.yml/runs?status=queued&per_page=1" --jq .total_count 2>/dev/null)" -gt 0 ] 2>/dev/null; do sleep 30; done'`
    (a 404, while the workflow does not exist yet, ends the wait at once). Still running after 30
@@ -185,6 +211,10 @@ Nights — newest first, one line per night: date · main head · unattended run
 A night that stopped early writes its «could not start» or «stopped» line all the same.
 
 ## 8. End
+
+Hand the claim back: `update_content` on the claim page, `old_str` your own claim exactly as step 1.2
+wrote it, `new_str` `Running now: none.` If it matches nothing, another session took it over: leave it.
+A session that stopped in step 1.2 has no claim and changes nothing there.
 
 `git status --short` lists nothing. Reply with the night's line and the links of the tickets filed
 or seen again. The record, the screenshots and the logs end with this session; the tickets and the

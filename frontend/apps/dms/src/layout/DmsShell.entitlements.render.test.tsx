@@ -82,8 +82,8 @@ describe('DmsShell navigation follows the module entitlements (KAN-198)', () => 
     }
     // KAN-910 criterion 16 (FR-A-58): a menu of Verwaltung shows while the Betrieb is entitled
     // to one of its tabs — «Werkstatt» with aftersales, «Verkauf» not without sales, «Betrieb»
-    // always (its tabs belong to no module).
-    expect(await administrationMenus(nav)).toEqual(['/administration/business', '/administration/workshop'])
+    // and «Erweitert» always (some of what they hold belongs to no module).
+    expect(await administrationMenus(nav)).toEqual(['/administration/business', '/administration/workshop', '/administration/advanced'])
     // never entitlement-hidden: master data
     expect(within(nav).getByText(t('shell.nav.vehicles'))).toBeInTheDocument()
   })
@@ -93,16 +93,16 @@ describe('DmsShell navigation follows the module entitlements (KAN-198)', () => 
     const nav = await screen.findByRole('navigation', { name: t('shell.sidebar.mainNavigation') })
     // By its link: the menu «Verkauf» of the closed group «Verwaltung» holds the same word.
     expect(await within(nav).findByRole('link', { name: t('shell.nav.sales') })).toHaveAttribute('href', '/sales')
-    expect(await administrationMenus(nav)).toEqual(['/administration/business', '/administration/sales'])
+    expect(await administrationMenus(nav)).toEqual(['/administration/business', '/administration/sales', '/administration/advanced'])
     for (const hidden of ['shell.nav.orders', 'shell.nav.workshop', 'shell.nav.parts']) {
       expect(within(nav).queryByText(t(hidden))).not.toBeInTheDocument()
     }
   })
 
-  it('a Betrieb without any module keeps the menu «Betrieb» alone (KAN-910 criterion 16)', async () => {
+  it('a Betrieb without any module keeps the menus «Betrieb» and «Erweitert» (KAN-910 criterion 16)', async () => {
     renderShell([])
     const nav = await screen.findByRole('navigation', { name: t('shell.sidebar.mainNavigation') })
-    expect(await administrationMenus(nav)).toEqual(['/administration/business'])
+    expect(await administrationMenus(nav)).toEqual(['/administration/business', '/administration/advanced'])
   })
 
   it('a fully entitled Betrieb sees every module entry', async () => {
@@ -111,7 +111,7 @@ describe('DmsShell navigation follows the module entitlements (KAN-198)', () => 
     for (const shown of ['shell.nav.sales', 'shell.nav.inventory', 'shell.nav.valuations', 'shell.nav.orders']) {
       expect(await within(nav).findByRole('link', { name: t(shown) })).toBeInTheDocument()
     }
-    expect(await administrationMenus(nav)).toEqual(['/administration/business', '/administration/sales', '/administration/workshop'])
+    expect(await administrationMenus(nav)).toEqual(['/administration/business', '/administration/sales', '/administration/workshop', '/administration/advanced'])
   })
 })
 

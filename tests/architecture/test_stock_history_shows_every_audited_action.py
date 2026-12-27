@@ -36,6 +36,7 @@ _WRITER = "inventory/services/stock_item_audit.py"
 _AUDIT = "app.core.audit"
 
 EXCLUDED: dict[str, str] = {
+    "deleted": "a deleted car's page and its «Verlauf» answer 404 (KAN-926); the row stays in the log for the record",
     "invoicing_gate_alarm": "an internal alarm that Sales' invoicing gate was passed, not a change to the car (Anto, 23.12.2026)",
 }
 

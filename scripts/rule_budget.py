@@ -83,7 +83,8 @@ SCENARIOS: dict[str, list[tuple[str, ...]]] = {
          "frontend/apps/dms/src/components/contact-detail/OffersContractsTab.tsx"),
     ],
     "one-file frontend fix": [
-        ("frontend/apps/dms/src/hooks/useDataGridLabels.ts",),
+        ("frontend/apps/dms/src/shared/grid/useDataGridLabels.ts",
+         "frontend/apps/dms/src/hooks/useDataGridLabels.ts"),
     ],
 }
 

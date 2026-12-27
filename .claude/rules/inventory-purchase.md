@@ -84,8 +84,8 @@ Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@e3
 - **The storno leaves every listing as it is** (Anto, KAN-1264, 2026-12-22, option 1; ADR-380 (6): a car not bought
   may be listed): no unpublish, no website change; the answer (`PurchaseStornoRead.listedOn`: channel codes, then
   `website`) and the audit row name where the car stays listed, and `PurchaseStornoDialog` says «Das Fahrzeug bleibt
-  inseriert» in a pop-up. This replaces KAN-766's withdrawal and its `withdrawnFrom`/`stillShownOn`. There is no way
-  to delete a stock car; one would be its own ticket.
+  inseriert» in a pop-up. This replaces KAN-766's withdrawal and its `withdrawnFrom`/`stillShownOn`. A car once
+  booked is never deleted, stornoed or not (`inventory-deletion.md`).
 - **KAN-146's decisions, as Anto ruled them (KAN-747, 2026-11-18: A, C, A, A):** «Rechnung
   angefordert» counts as invoiced (1 A); a published car refused the storno (2 C) until KAN-766, whose withdrawal KAN-1264 replaced (above);
   `einstandspreis` stays closed to hand booking with the two keys reserved (3 A); the days in stock

@@ -14,7 +14,7 @@ import pytest
 from app.platform.documents.services.standard_text_placeholders import Placeholder
 
 _LOCALES = Path(__file__).resolve().parents[2] / "frontend" / "apps" / "dms" / "src" / "i18n" / "locales"
-_MODEL = Path(__file__).resolve().parents[2] / "frontend" / "apps" / "dms" / "src" / "components" / "standardTexts" / "standardTextModel.ts"
+_MODEL = _LOCALES.parents[1] / "modules" / "admin" / "components" / "standardTexts" / "standardTextModel.ts"
 
 
 def test_the_spa_builds_the_label_key_this_test_reads():

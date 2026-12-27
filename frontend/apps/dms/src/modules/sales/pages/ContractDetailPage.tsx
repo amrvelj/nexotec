@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Group, Loader, Stack, Text, Title } from '@mantine/core'
+import { Alert, Group, Stack, Text, Title } from '@mantine/core'
 import { Ban, FileSignature } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -45,14 +45,15 @@ import { MARGIN_FIGURE_MODULES, useReadsWithPrices } from '../../../auth/useRead
 import { useAuth } from '../../../auth/AuthContext'
 import { ContactDetailContent } from '../../contact'
 import { StockDetailContent } from '../../stock'
-import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
+import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { useDealSaveQueue } from '../../../shared/useSaveQueue'
+import { PageLoading } from '../../../shared/PageLoading'
 import { ValuationSourceMarker } from '../../valuation'
 import { depositRefusalText } from '../depositRefusal'
 import { translatedSalesDealStatusLabel, translatedSalesEntityTypeLabel } from '../salesOptions'
-import { formatCurrencyChf, formatDate } from '../../../utils/format'
+import { formatCurrencyChf, formatDate } from '../../../shared/format'
 import type { SalesContractRead, ValuationRead } from '../../../api/types'
-import { apiRefusalText } from '../../../utils/apiRefusal'
+import { apiRefusalText } from '../../../shared/apiRefusal'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { VehicleChangedBanner } from '../components/deal-workspace/InventoryChangedBanner'
 
@@ -269,6 +270,10 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
         return t('apiRefusal.reasons.trade_in_valuation_expired')
       case 'vehicle_left_stock':
         return t('contractDetail.errors.confirmRefused.vehicleLeftStock')
+      case 'vehicle_removed_from_stock':
+        // KAN-926: the car was deleted from stock; the re-read contract shows its notice too.
+        void contractQuery.refetch()
+        return t('apiRefusal.reasons.vehicle_removed_from_stock')
       case 'do_not_contact':
         return t('apiRefusal.reasons.do_not_contact')
       case 'credit_block':
@@ -355,7 +360,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
     }
   }
 
-  if (contractQuery.isLoading) return <Loader />
+  if (contractQuery.isLoading) return <PageLoading shape="record" />
   if (contractQuery.isError || !contractQuery.data) {
     return (
       <Alert color="red" title={t('contractDetail.errors.failedToLoad')}>
@@ -570,7 +575,10 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
             {/* KAN-570: beside the car (the title) once the vehicle container,
                 which shows it while the contract is edited, is gone. */}
             {!(isPending && !pricedWithoutInputs) && contract.stockItemId && contract.stockItemLabel && (
-              <InventoryNumberLink stockNumber={contract.stockItemLabel} onOpen={openStockItemOverlay} />
+              <InventoryNumberLink
+                stockNumber={contract.stockItemLabel}
+                onOpen={contract.vehicleRemovedFromStockAt ? undefined : openStockItemOverlay}
+              />
             )}
           </>
         }
@@ -648,6 +656,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       {/* KAN-553 (ADR-115): the stock car changed after this contract was priced. */}
       {isPending && (
         <VehicleChangedBanner
+          vehicleRemovedAt={contract.vehicleRemovedFromStockAt}
           vehicleChangedAt={contract.vehicleChangedAt}
           vehicleChangedFields={contract.vehicleChangedFields}
           // An entry held for the seller is no save under way: a new price may be what lets it through.

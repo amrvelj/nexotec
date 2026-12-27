@@ -19,8 +19,9 @@ paths:
   - "tests/integration/test_kan1243_*.py"
   - "tests/core/test_kan499_deployment_environment.py"
   - "app/core/deployment_environment.py"
-  - "frontend/apps/dms/src/**/*ntegration*"
-  - "frontend/apps/dms/src/components/connectionRowMenu.tsx"
+  - "frontend/apps/dms/src/modules/admin/**/*ntegration*"
+  - "frontend/apps/dms/src/modules/admin/components/connectionRowMenu.tsx"
+  - "frontend/apps/dms/src/i18n/locales/*/*ntegration*"
 ---
 <!-- Maintainer note (stripped before Claude sees it). Summarises the Integrations & API Credentials
 PRD, ADR-013/ADR-075, ADR-111 as amended, ADR-113, and the identAPI test agreement (§1-§12; it is

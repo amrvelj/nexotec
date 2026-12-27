@@ -1,0 +1,8 @@
+{
+  "module": "dashboard",
+  "ticket": "KAN-636",
+  "adr": "ADR-161",
+  "moves": [
+    ["src/pages/DashboardPage.tsx", "src/modules/dashboard/pages/DashboardPage.tsx"]
+  ]
+}

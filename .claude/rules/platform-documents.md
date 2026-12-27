@@ -6,7 +6,6 @@ paths:
   - "app/platform/documents/services/document_*.py"
   - "app/platform/documents/services/standard_text*.py"
   - "app/platform/services/standard_text_seed.py"
-  - "app/platform/identity/services/text_delegation.py"
   - "app/platform/organisation/services/number_range*.py"
   - "app/platform/documents/models/document_template.py"
   - "app/platform/documents/models/standard_text*.py"
@@ -15,7 +14,6 @@ paths:
   - "app/message_type_registry.py"
   - "app/sales/message_types.py"
   - "tests/platform/test_kan217_message_types.py"
-  - "app/platform/identity/models/standard_text*.py"
   - "app/platform/organisation/models/number_range.py"
   - "app/platform/public.py"
   - "app/platform/documents/schemas/document_*.py"
@@ -24,26 +22,25 @@ paths:
   - "tests/platform/test_document_*.py"
   - "tests/platform/test_standard_texts.py"
   - "tests/platform/test_platform_standard_text_seeds.py"
-  - "tests/platform/test_text_delegations.py"
   - "tests/platform/test_kan208_footer_migration.py"
   - "tests/platform/test_number_ranges.py"
   - "tests/architecture/test_no_layout_code_outside_document_render.py"
-  - "tests/architecture/test_standard_texts_write_honours_delegations.py"
-  - "frontend/apps/dms/src/pages/StandardTextsPage*"
-  - "frontend/apps/dms/src/components/standardTexts/**"
-  - "frontend/apps/dms/src/pages/NumberRangesPage*"
+  - "tests/architecture/test_standard_text_writes_are_the_managers.py"
+  - "frontend/apps/dms/src/modules/admin/pages/StandardTextsPage*"
+  - "frontend/apps/dms/src/modules/admin/components/standardTexts/**"
+  - "frontend/apps/dms/src/modules/admin/pages/NumberRangesPage*"
   - "frontend/packages/ui-kit/src/components/DocumentPreview.tsx"
-  - "frontend/apps/dms/src/pages/LetterheadPage*"
-  - "frontend/apps/dms/src/components/letterhead/**"
+  - "frontend/apps/dms/src/modules/admin/pages/LetterheadPage*"
+  - "frontend/apps/dms/src/modules/admin/components/letterhead/**"
   - "tests/sales/test_sales_document_letterhead.py"
   - "tests/sales/test_kan717_sales_document_location.py"
   - "app/platform/documents/api/document_links.py"
   - "app/platform/documents/models/document_link.py"
-  - "frontend/apps/dms/src/pages/DocumentLinkPage*"
+  - "frontend/apps/dms/src/modules/account/pages/DocumentLinkPage*"
   - "tests/cross_context/test_kan217_document_links.py"
 ---
 <!-- Maintainer note (stripped before Claude sees it). Summarises ADR-047, ADR-051, ADR-109, ADR-159 and
-the Dealer Administration PRD's standard texts (FR-A-28, D-A-23, A-RULE-4) and number ranges (D-A-17,
+the Dealer Administration PRD's standard texts (D-A-49, D-A-23, A-RULE-4) and number ranges (D-A-17,
 A-RULE-3). Last verified against main@e3ef324 (2026-12-21). -->
 
 # Documents, standard texts and number ranges
@@ -89,11 +86,10 @@ A-RULE-3). Last verified against main@e3ef324 (2026-12-21). -->
   dealership → seed inside. A dealership row masks its seed even switched off; a slot resolves to
   its default (narrowest scope, then `sort_order`, `code`) or to nothing. Other contexts call
   `platform.public.render_standard_text`.
-- **Delegable per category** (FR-A-28): `standard_text_delegation`, categories `document · email ·
-  sms · whatsapp · internal_note · workshop`, set by the manager or staff, ended by deactivation.
-  Writes go through `require_write_or_delegated("standard_texts")`, only on a route whose path
-  carries `{category}`, never the plain `require_write` (`test_standard_texts_write_honours_delegations.py`).
-  Every lookup is bound to the path's category; a seed is never written there.
+- **The Betriebs-Admin's and staff's to write, in every category** (`document · email · sms ·
+  whatsapp · internal_note · workshop`; D-A-49, KAN-914): `require_write("standard_texts")`
+  (`test_standard_text_writes_are_the_managers.py`). The per-category delegation of FR-A-28 is gone,
+  its table dropped (ADR-471). Every lookup is bound to the path's category; a seed is never written there.
 - The seed library and the UI strings are edited by `platform_admin` through the Translations panel
   (D-A-23), under the one matrix row `ui_translations`; every seed edit moves its version, so every
   override of it reads `seedChanged`; revert restores the shipped wording
@@ -105,7 +101,7 @@ A-RULE-3). Last verified against main@e3ef324 (2026-12-21). -->
   `general_terms`. Picked from `public.list_standard_text_choices`, printed by `code`.
   The last two never go off (`TextTarget.always_on`, KAN-1670).
 - **Message types (FR-A-52/53, KAN-217):** `documents/services/message_types.py` — a module
-  registers each document or reminder type it sends (purpose transactional | marketing, its text
+  registers each document or reminder type it sends (purpose transactional | service | marketing, text
   code per channel) through `platform.public.register_message_type`, from the composition root
   `app/message_type_registry.py`; a wrong or conflicting one fails at start-up. E-mail attaches the
   document, SMS and WhatsApp send a secure link the send service appends (ADR-192) — no text names it.

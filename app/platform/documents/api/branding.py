@@ -2,9 +2,9 @@
 
 Nested under /dealerships/{dealership_id} like every Business setting: the
 tenant comes from the token (`require_tenant_match`: another Betrieb's id is
-a 404, never a 403), any role reads (`branding` read — the logo prints on
-every document anyone generates) and only the manager or platform staff
-write (`branding` write). Every write takes If-Match on the dealership's
+a 404, never a 403), and only the manager or platform staff read and write
+(`branding`, KAN-914: the logo a document prints is read in-process, never
+through these routes). Every write takes If-Match on the dealership's
 version and moves it; every write is audited.
 
 The logo files are never public: the SPA reads them here (private,

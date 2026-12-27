@@ -5,7 +5,7 @@ import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../../../api/client'
 import { vehicleLabel } from '../../../vehicle'
-import { normalisedVin } from '../../../../utils/vin'
+import { normalisedVin } from '../../../../shared/vin'
 import type { StockHoldingList, StockItemPage, VehicleSearchResult } from '../../../../api/types'
 
 /** The search starts at two characters, after a pause in typing. */

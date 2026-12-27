@@ -4,17 +4,17 @@ paths:
   - "frontend/apps/dms/src/App.tsx"
   - "frontend/apps/dms/src/main.tsx"
   - "frontend/apps/dms/src/layout/**"
-  - "frontend/apps/dms/src/pages/workshop/**"
-  - "frontend/apps/dms/src/pages/administration/**"
+  - "frontend/apps/dms/src/modules/admin/pages/workshop/**"
+  - "frontend/apps/dms/src/modules/admin/pages/administration/**"
   - "frontend/apps/dms/src/shared/administrationMenus*"
   - "frontend/apps/dms/src/shared/useAdministeredDealership*"
   - "frontend/apps/dms/src/shared/PhoneStart*"
   - "frontend/apps/dms/src/shared/documentTitle*"
   - "frontend/apps/dms/src/config/**"
-  - "frontend/apps/dms/src/pages/Dashboard*"
-  - "frontend/apps/dms/src/pages/Legal*"
-  - "frontend/apps/dms/src/pages/legal/**"
-  - "frontend/apps/dms/src/pages/DetailBreadcrumb*"
+  - "frontend/apps/dms/src/modules/dashboard/**"
+  - "frontend/apps/dms/src/modules/account/pages/Legal*"
+  - "frontend/apps/dms/src/modules/account/components/LegalDocument*"
+  - "frontend/apps/dms/src/test/screens/DetailBreadcrumb*"
   - "frontend/apps/dms/src/architecture/lazy-routes*"
   - "frontend/apps/dms/src/architecture/chunk-groups*"
   - "frontend/apps/dms/chunkGroups.ts"
@@ -26,6 +26,7 @@ paths:
   - "frontend/apps/dms/src/architecture/admin-list-primary-answers-n*"
   - "frontend/apps/dms/src/architecture/edit-shortcut-marks*"
   - "frontend/apps/dms/src/shared/createRequest*"
+  - "frontend/apps/dms/src/modules/admin/pages/Legal*"
 ---
 <!-- Maintainer note. UI/UX Specification (Application Shell), FR-UI-07, ADR-084, ADR-108, ADR-245, ADR-280, ADR-299. Split out
 of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21). -->
@@ -58,7 +59,7 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
 - **The account menu takes the app's entries** (`SidebarProps.accountEntries`, a link `href` or an
   action `onSelect`, ADR-383): «Mein Konto», then «Status» (`/status`, every user's), then «Alle Grid-Layouts
   zurücksetzen» (KAN-946; spec «Global reset»): a confirmation, then `DELETE /v1/me/grid-layouts` (every
-  `grid:*` scope; saved views stay) and `hooks/usePersistedPreference.resetPersistedScopes` puts each open
+  `grid:*` scope; saved views stay) and `shared/usePersistedPreference.resetPersistedScopes` puts each open
   grid back to its default without a reload. **Its state marker sits on the account card**
   (`accountIndicator`: tone, count, label; KAN-223, moved by KAN-910): the status page's dot and count
   at the right of the user card, a dot on the avatar when collapsed, the label the account button's
@@ -76,20 +77,20 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
 - **ADR-084 — one environment-notice slot.** `AppShell`'s optional `notice` strip (ui-kit
   `shell/EnvironmentNotice.tsx`, between the top bar and the content, `role="status"`, no dismiss)
   is the only place for a persistent deployment-level notice — D-A-05's support-access banner
-  (`shared/supportSession/`, KAN-221) uses it with its one `action`, stacked above the deployment
-  notice, never a second banner. A build-time setting switches it on
+  (`shared/supportSession/`, KAN-221) uses it with its one `action`, then the customer's Betrieb a Nexotec employee has
+  open (`shared/commissioning/`, KAN-914), both stacked above the deployment notice, never a second banner. A build-time setting switches it on
   (`VITE_OUTBOX_WORKER_ABSENT=true` in `render.yaml`, `src/config/deployment.ts`), never the
   environment's name; its text is an i18n key in all four bundles.
 - **Every screen but the sign-in loads on demand:** a new route's page goes into `App.tsx` through
-  `lazyPage(() => import('./pages/X'), 'X')` — a module's page `import('./modules/<module>/pages/X')`
-  (ADR-161) — never a static import. `LoginPage`, `ProtectedRoute`,
+  `lazyPage(() => import('./modules/<module>/pages/X'), 'X')` (ADR-161), never a static import. `LoginPage`, `ProtectedRoute`,
   `RequireEntitlement`, `RequireModuleRead`, `RequireBetriebsAdmin`, `MovedAddress`, `AuthProvider`, `DmsShell`, `PhoneLayout`, `PhoneStart` and `RouteSuspense` stay eager, and
   `src/architecture/lazy-routes.test.ts` checks that none of them but the two phone ones (not yet in its
   `EAGER_MODULES`), nor `App.tsx` beyond
-  `LoginPage`, imports a page statically. `RouteSuspense` shows the loading state on a hard load
-  and a translated reload screen when a chunk cannot be fetched (a tab older than the deploy). On
-  in-app navigation the previous screen stays up until the next chunk arrives — never blank, no
-  loader (React Router 7's `startTransition`; no render test pins it).
+  `LoginPage`, imports a page statically. `RouteSuspense` shows a translated reload screen when a chunk cannot be
+  fetched (a tab older than the deploy). On in-app navigation the previous screen stays up until the next chunk arrives.
+- **A window that loads has the shape of what comes, never a spinner** (KAN-946; spec, Feedback): the kit's `ShellSkeleton`
+  while the session is read, `PageLoading` (`shared/`, `list` or `record`) while a page's code or its record is fetched, each
+  one `role="status"`. Meanwhile the breadcrumb and the tab name the sidebar's entry (`layout/pendingTrail.ts`), never «Dashboard».
 - **The production build groups the start-up code by kind** (KAN-991, ADR-280): `react`, `icons`, `vendor`,
   `shared`, no language (KAN-992) (`chunkGroups.ts`, pinned by `src/architecture/chunk-groups.test.ts`); `experimental.chunkImportMap`
   stays off — an edited start-up file renames the files importing it (`vite.config.ts`, KAN-1020, ADR-299).
@@ -101,18 +102,10 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   push bound to the session, the notice slot: support banner and deployment notice). On a
   phone-width screen (`shared/PhoneStart.tsx`, `(max-width: 767px)`) the start page opens `/workshop` for a session
   that may write `workshop_clock` in a Betrieb with Aftersales — by capability and width, never a role table; nothing
-  else redirects, and no menu entry leads there.
-- **A Verwaltung menu is one layout route with link tabs** (ADR-266; Dealer Administration, revision 1.3;
-  KAN-963, KAN-910 PR-2): `shared/administrationMenus.ts` names the menus (five at most, FR-A-60), their
-  tabs and a tab's module, for the sidebar, its entitlement filter and the page.
-  `pages/administration/AdministrationMenuLayout.tsx` owns the one title, the subtitle and the breadcrumb
-  group › menu › tab; each tab is a page with its own address, shown through the kit's `LinkTabs` — a
-  `<nav>` of links, the open one `aria-current="page"`, never `role="tab"` (`DetailTabs` stays the bar
-  that switches a panel; one look, `detail/tabStyles`); one tab alone is a section heading, no bar.
-  A tab's page carries no page title and no `useSetBreadcrumb` (a page beneath a tab sets its own); every
-  Verwaltung screen reads the Betrieb from `shared/useAdministeredDealership`. One sidebar entry per menu,
-  no sub-entries, the group in its `accessibleName`; an address a screen had before redirects for good
-  (`MovedAddress`). `architecture/administration-menu-routes.test.ts` reads `App.tsx` for all of it.
+  else redirects, and no menu entry leads there. Opened so, P1 gives way to the start page once the window is a desktop's with
+  a mouse (`useReturnToDesktopStart`, KAN-946); a phone on its side keeps it.
+- **The screens of «Verwaltung»** — menus with link tabs, «Erweitert», their one title and breadcrumb, moved
+  addresses: `platform-admin-access.md`.
 - **A module area with several screens** (KAN-963, «Teile», decision 185) is a layout route too
   (`modules/parts/pages/PartsLayout.tsx`): the tab bar first, each tab's page carrying its own title
   (as T2 draws it), a tab appearing when its screen ships; an entity page (T3) sits outside the layout.

@@ -25,8 +25,8 @@ vi.mock('@tanstack/react-virtual', () => ({
 
 // The export is verified by what it hands the (separately unit-tested) CSV builder.
 const { exportSpy, printSpy } = vi.hoisted(() => ({ exportSpy: vi.fn(), printSpy: vi.fn() }))
-vi.mock('../../../utils/gridExport', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../utils/gridExport')>()),
+vi.mock('../../../shared/grid/gridExport', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../shared/grid/gridExport')>()),
   exportRowsToCsv: exportSpy,
   printRows: printSpy,
 }))

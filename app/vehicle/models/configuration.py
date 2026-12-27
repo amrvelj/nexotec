@@ -183,6 +183,8 @@ class VehicleConfiguration(
     # Spec-block field names the advisor edited after a catalogue copy
     # (FR-C-03 — "marks that field as overridden, shown as such"). Audit
     # records who/when/what; this list drives the UI marker and re-sync.
+    # Stored by the model's names (`weight_empty_kg`), answered by the
+    # API's (`weightEmptyKg`; ADR-468).
     overridden_fields: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
 
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)

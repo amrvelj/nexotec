@@ -1,0 +1,52 @@
+{
+  "subtitle": "Was Sie einmal einrichten und danach selten ändern.",
+  "openSections_one": "{{count, number}} Bereich ist noch offen.",
+  "openSections_other": "{{count, number}} Bereiche sind noch offen.",
+  "open": "Offen",
+  "openItems": "Offen: {{items}}.",
+  "moreOpen_one": "{{count, number}} weiterer Punkt.",
+  "moreOpen_other": "{{count, number}} weitere Punkte.",
+  "loadError": "Was noch offen ist, konnte nicht geladen werden. Die Bereiche lassen sich trotzdem öffnen.",
+  "onThisPage": "Auf dieser Seite",
+  "groups": {
+    "business": "Betrieb",
+    "documents": "Dokumente",
+    "connections": "Anbindungen",
+    "workshop": "Werkstatt"
+  },
+  "setup": {
+    "active": "Betrieb aktiv",
+    "pendingLine": "Was Ihr Betrieb braucht, bevor er arbeitet.",
+    "progress": "{{done, number}} von {{total, number}} erledigt",
+    "continue": "Einrichtung fortsetzen"
+  },
+  "lines": {
+    "setup": "Die Checkliste, mit der Ihr Betrieb aktiviert wurde.",
+    "company-data": "Firma, UID, MWST, Bankkonten, Bewilligungen und Mitgliedschaften.",
+    "security": "Zwei-Faktor-Pflicht für alle Benutzer und Dauer einer Sitzung.",
+    "number-ranges": "Nummern für Offerten, Verträge, Aufträge und Rechnungen.",
+    "export": "Alle Daten und Dokumente des Betriebs als Paket herunterladen.",
+    "support-sessions": "Wann Nexotec in Ihrem Betrieb gearbeitet hat – und wozu.",
+    "branding": "Logo und Markenfarbe für Dokumente und Inserate.",
+    "letterhead": "Kopf, Fusszeile und Aufbau Ihrer Dokumente.",
+    "integrations": "Verbindungen zu anderen Diensten: verbinden, prüfen, Kosten sehen.",
+    "mail": "Absender und Postfach für Mails an Ihre Kontakte.",
+    "ai": "Vorgaben für Texte, die Nexotec für Sie entwirft.",
+    "base-values": "Zeiteinheit, Arbeitswerte pro Stunde, netto oder brutto, Verrechnungsschritt, Raster im Planer."
+  },
+  "subtitles": {
+    "company-data": "Die rechtlichen und kaufmännischen Angaben Ihres Betriebs. Sie erscheinen auf Verträgen, Rechnungen und der QR-Rechnung.",
+    "base-values": "Die Werte, mit denen Werkstatt und Planer rechnen. Eine Änderung gilt ab sofort; ein Standort ohne eigenen Wert übernimmt den Wert des Betriebs."
+  },
+  "baseValues": {
+    "change": "Grundwerte ändern",
+    "ratesEntered": "Ansätze werden <b>{{value}}</b> erfasst",
+    "timeUnit": "Arbeitszeit in <b>{{value}}</b>",
+    "workUnits": "1 Stunde = <b>{{number}} Arbeitswerte</b>",
+    "billingStep": "verrechnet in Schritten von <b>{{value}}</b>",
+    "grid": "Raster im Planer: <b>{{value}}</b>",
+    "slot": "Annahme- oder Abholtermin: <b>{{value}}</b>",
+    "notSet": "{{setting}}: <b>nicht angegeben</b>",
+    "locationsDiffer": "einzelne Standorte haben eigene Werte"
+  }
+}

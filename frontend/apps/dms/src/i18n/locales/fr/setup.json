@@ -1,5 +1,4 @@
 {
-  "title": "Mise en service",
   "subtitle": "Ce dont votre entreprise a besoin avant de travailler. Chaque point est déduit de vos données – réglez-le sur l'écran lié.",
   "pendingNotice": "Votre entreprise est en cours de configuration. Jusqu'à l'activation, seuls l'administration et « Mon compte » sont accessibles.",
   "activeNotice": "Votre entreprise est active. Si un point manque à nouveau plus tard, tout au plus l'action qui en a besoin est bloquée – certains points ne bloquent rien.",
@@ -31,7 +30,7 @@
     },
     "users": {
       "title": "Utilisateurs invités",
-      "description": "Invitez les personnes qui travaillent avec Nexotec, afin que chacune ait son propre accès. Ce point est rempli dès qu'un gérant est actif – dans une entreprise d'une personne, vous suffisez."
+      "description": "Invitez les personnes qui travaillent avec Nexotec, afin que chacune ait son propre accès. Ce point est rempli dès qu'un Betriebs-Admin est actif – dans une entreprise d'une personne, vous suffisez."
     },
     "publishing_profile": {
       "title": "Profil de publication",
@@ -81,17 +80,18 @@
     "missing": {
       "accept": "Veuillez confirmer que vous avez lu et acceptez « {{title}} ».",
       "documents": "Les documents ne sont pas encore chargés."
-    }
+    },
+    "byBetriebsAdmin": "Seul le Betriebs-Admin peut accepter les textes juridiques et activer l'entreprise."
   },
   "inProgress": {
     "title": "L'entreprise est en cours de configuration",
-    "body": "Votre entreprise est en cours de configuration. Dès que la direction l'aura activée, tous les domaines vous seront accessibles.",
+    "body": "Votre entreprise est en cours de configuration. Dès que un Betriebs-Admin l'aura activée, tous les domaines vous seront accessibles.",
     "account": "Ouvrir mon compte"
   },
   "acceptance": {
     "title": "Nouvelle version des textes juridiques",
     "intro": "Il existe une nouvelle version des conditions d'utilisation ou du contrat de sous-traitance. Lisez-la et acceptez-la au nom de l'entreprise.",
-    "dueBy": "Veuillez accepter au plus tard le {{date}}. Ensuite, les gérants n'accèdent plus qu'à cet écran ; vos collègues continuent de travailler.",
+    "dueBy": "Veuillez accepter au plus tard le {{date}}. Ensuite, les Betriebs-Admins n'accèdent plus qu'à cet écran ; vos collègues continuent de travailler.",
     "held": "Le délai est échu. Tant que vous n'acceptez pas, seul cet écran est accessible.",
     "submit": "Accepter",
     "error": "L'acceptation n'a pas pu être enregistrée.",
@@ -105,7 +105,6 @@
     "dpa": "Contrat de sous-traitance"
   },
   "platform": {
-    "title": "Textes juridiques",
     "subtitle": "Conditions d'utilisation et contrat de sous-traitance, versionnés par langue. Une version publiée n'est jamais modifiée – une correction est une nouvelle version.",
     "loadError": "Les textes juridiques n'ont pas pu être chargés.",
     "empty": "Aucune version publiée.",
@@ -134,7 +133,8 @@
         "version": "Saisissez une version.",
         "effectiveDate": "Saisissez la date « En vigueur dès ».",
         "title": "Saisissez un titre.",
-        "body": "Saisissez le texte."
+        "body": "Saisissez le texte.",
+        "grace": "Jours entiers, de 0 à {{max, number}}."
       }
     }
   },

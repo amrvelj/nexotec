@@ -33,10 +33,10 @@ async function shot(page: Page, name: string) {
 }
 
 for (const width of [1440, 1600]) {
-  test(`/settings/reference at ${width} px: «Alle» with the list's values, the search, «Filter», «Ansicht» and refresh on the line`, async ({ page }) => {
+  test(`/platform/content/reference at ${width} px: «Alle» with the list's values, the search, «Filter», «Ansicht» and refresh on the line`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await serve(page)
-    await page.goto('/settings/reference?list=fuel_type')
+    await page.goto('/platform/content/reference?list=fuel_type')
     await expect(page.getByText('petrol').first()).toBeVisible()
     await expect(page.getByRole('button', { name: /^Alle, 4\b/ })).toBeVisible()
     await expect(page.locator('[data-grid-toolbar] input')).toHaveCount(1)
@@ -49,11 +49,11 @@ for (const width of [1440, 1600]) {
   })
 }
 
-test('/settings/reference: a link\'s status filter shows the value missing a language, «Alle» keeps counting every value', async ({ page }) => {
+test('/platform/content/reference: a link\'s status filter shows the value missing a language, «Alle» keeps counting every value', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 })
   await serve(page)
   const filters = JSON.stringify([{ id: 'p', fieldId: 'status', type: 'select', condition: 'is', value: 'missing' }])
-  await page.goto(`/settings/reference?list=fuel_type&filters=${encodeURIComponent(filters)}`)
+  await page.goto(`/platform/content/reference?list=fuel_type&filters=${encodeURIComponent(filters)}`)
   await expect(page.getByText('electric').first()).toBeVisible()
   await expect(page.getByText('petrol')).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Alle, 4\b/ })).toBeVisible()

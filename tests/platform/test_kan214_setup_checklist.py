@@ -147,7 +147,7 @@ def test_the_checklist_endpoint_is_the_managers(client, db_session):
     assert body["mayActivate"] is False
     assert {item["code"] for item in body["items"]} == ALL_ITEMS
     links = {item["code"]: item["link"] for item in body["items"]}
-    assert links["number_ranges"] == "/administration/number-ranges"
+    assert links["number_ranges"] == "/administration/advanced/number-ranges"
     blocks = {item["code"]: item["blocks"] for item in body["items"]}
     assert blocks["bank_account"] == "invoice_issue"
     assert blocks["branding"] is None
@@ -197,7 +197,7 @@ def test_require_item_for_names_the_item_and_its_link(client, db_session):
     assert refused.value.details == {
         "reason": "setup_checklist_item_missing",
         "item": "vat_and_rounding",
-        "link": "/administration/business/company",
+        "link": "/administration/advanced/company-data",
         "action": "invoice_issue",
     }
     s.complete_vat(db_session, dealership_id)

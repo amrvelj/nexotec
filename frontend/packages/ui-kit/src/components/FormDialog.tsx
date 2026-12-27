@@ -2,6 +2,7 @@ import { useRef, type ReactNode } from "react";
 import { Modal, Button, Group, Stack, Alert } from "@mantine/core";
 import { AlertTriangle } from "lucide-react";
 import { purple, slate } from "../tokens";
+import { useHoldWhileSending } from "./holdWhileSending";
 import { focusRefusedEntry } from "./refusedEntry";
 import { submitShortcut } from "./submitShortcut";
 
@@ -23,8 +24,14 @@ export interface FormDialogProps {
   onSubmit: () => void | Promise<void>;
   submitLabel: string;
   cancelLabel: string;
+  /** The request is on its way. The dialog holds until it is answered: Escape, ✕, a click beside it
+   * and `cancelLabel` do not close it (KAN-1688, `useHoldWhileSending`). */
   submitting?: boolean;
   submitDisabled?: boolean;
+  /** Another dialog the form opened stands in front of it (KAN-1653). The
+   * form stays open beneath, so Mantine gives the focus back to the button
+   * it was opened from; Escape is the front dialog's alone. */
+  covered?: boolean;
   existingRecordNotice?: FormDialogExistingRecordNotice | null;
   /** `md` (the default) for a short form; `lg` for a sectioned one, such
    * as the user form's six sections (KAN-200). Never wider: a form that
@@ -61,6 +68,7 @@ export function FormDialog({
   cancelLabel,
   submitting,
   submitDisabled,
+  covered = false,
   existingRecordNotice,
   size = "md",
   destructive = false,
@@ -80,8 +88,20 @@ export function FormDialog({
   }, Boolean(submitting || submitDisabled));
   // KAN-1045: a date the form could not read is not submitted as the value from before.
   const contentRef = useRef<HTMLDivElement>(null);
+  const { stillSubmitting, close, closeButtonProps, noAnswer } = useHoldWhileSending({
+    opened,
+    submitting: Boolean(submitting),
+    onClose,
+  });
   return (
-    <Modal opened={opened} onClose={onClose} title={title} size={size}>
+    <Modal
+      opened={opened}
+      onClose={close}
+      title={title}
+      size={size}
+      closeButtonProps={closeButtonProps}
+      closeOnEscape={!covered}
+    >
       <Stack
         ref={contentRef}
         gap="md"
@@ -111,8 +131,10 @@ export function FormDialog({
           </Alert>
         )}
 
+        {noAnswer}
+
         <Group justify="flex-end">
-          <Button variant="default" onClick={onClose} disabled={submitting}>
+          <Button variant="default" onClick={close} disabled={stillSubmitting}>
             {cancelLabel}
           </Button>
           <Button

@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { ServiceOrderRead } from '../../../../api/types'
-import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
+import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
+import { useOrderTurns } from '../../orderTurns'
 import { RefusalAlert } from './RefusalAlert'
 
 /**
@@ -27,6 +28,7 @@ export function NoShowDialog({
   onReload: () => void
 }) {
   const { t } = useTranslation()
+  const turns = useOrderTurns()
   const idempotency = useIdempotencyKey()
   const [error, setError] = useState<unknown>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -43,12 +45,14 @@ export function NoShowDialog({
     setError(null)
     try {
       const path = `/service-orders/${order.id}/no-show`
-      const updated = await api.post<ServiceOrderRead>(path, undefined, {
-        'If-Match': String(order.version),
-        ...idempotency.headers([path]),
+      await turns.takeTurn('noShow', async () => {
+        const updated = await api.post<ServiceOrderRead>(path, undefined, {
+          'If-Match': String(order.version),
+          ...idempotency.headers([path]),
+        })
+        idempotency.renew()
+        onSaved(updated)
       })
-      idempotency.renew()
-      onSaved(updated)
     } catch (err) {
       setError(err)
     } finally {
@@ -65,6 +69,7 @@ export function NoShowDialog({
       submitLabel={t('serviceOrder.noShow.submit')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
+      submitDisabled={turns.pending}
     >
       <Text size="sm">{t('serviceOrder.noShow.body')}</Text>
       {error !== null && (

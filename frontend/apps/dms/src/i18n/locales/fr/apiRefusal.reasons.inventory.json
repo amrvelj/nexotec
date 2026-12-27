@@ -18,7 +18,7 @@
   "source_ref_reserved": "Cette référence est réservée à l'achat et à son annulation.",
   "storno_return_not_trade_in": "Seul un véhicule de reprise peut retourner au contact.",
   "trade_in_vin_differs": "Ce VIN n'est pas celui que le contrat indique pour le véhicule de reprise. Si le VIN du contrat est erroné, attribuez au véhicule, via « Attribuer une configuration », une configuration portant le bon VIN – s'il en a déjà une, saisissez-y le VIN via « Modifier la configuration ». Le VIN de la configuration fait alors foi.",
-  "marketplace_connection_disabled": "La connexion à {{channel}} est désactivée. {{channel}} affiche toujours le véhicule jusqu'à ce que la connexion soit réactivée. Activez-la sous Administration › Intégrations, puis dépubliez le véhicule.",
+  "marketplace_connection_disabled": "La connexion à {{channel}} est désactivée. {{channel}} affiche toujours le véhicule jusqu'à ce que la connexion soit réactivée. Activez-la sous Administration › Avancé › Intégrations, puis dépubliez le véhicule.",
   "not_for_listing_while_listed": "Le véhicule est encore en ligne ({{channels}}). «Ne pas mettre en annonce» est possible une fois l'annonce retirée et disparue.",
   "order_purchase_booked": "L'achat de ce véhicule est déjà saisi — la commande ne peut plus être modifiée.",
   "order_trade_in": "Ce véhicule est une reprise et n'a pas été commandé — il n'a pas de commande.",
@@ -36,5 +36,13 @@
   "condition_change_needs_reason": "L'état se modifie via «Modifier l'état», avec un motif.",
   "price_not_positive": "Le prix doit être supérieur à CHF 0.",
   "amount_negative": "Le montant ne peut pas être inférieur à CHF 0.",
-  "last_mfk_date_in_future": "La dernière expertise ne peut pas être dans le futur."
+  "last_mfk_date_in_future": "La dernière expertise ne peut pas être dans le futur.",
+  "stock_item_delete_left_stock": "Le véhicule a quitté le stock. Il ne peut pas être supprimé.",
+  "stock_item_delete_bought": "L'achat de ce véhicule est ou a été saisi. Il ne peut pas être supprimé.",
+  "stock_item_delete_reserved": "Le véhicule est réservé. Il ne peut être supprimé que lorsqu'il n'est plus réservé.",
+  "stock_item_delete_contract_live": "Le véhicule fait partie d'un contrat en cours. Il ne peut être supprimé qu'une fois le contrat annulé.",
+  "stock_item_delete_listed": "Le véhicule est encore en ligne. Il ne peut être supprimé qu'une fois l'annonce retirée et disparue.",
+  "stock_item_delete_ledger": "Des montants sont comptabilisés dans le livre de bord de ce véhicule. Il ne peut pas être supprimé.",
+  "stock_item_delete_purchase_draft": "Il existe un brouillon d'achat pour ce véhicule. Supprimez-le d'abord.",
+  "vehicle_removed_from_stock": "Le véhicule a été supprimé du stock. Choisissez un autre véhicule."
 }

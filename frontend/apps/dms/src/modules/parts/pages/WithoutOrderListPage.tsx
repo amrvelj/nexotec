@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, Stack, Text, Title } from '@mantine/core'
+import { Alert, Stack, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { PackageX } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigationType } from 'react-router-dom'
 import {
+  PageTitle,
   DataGrid,
   defaultColumnLayout,
   FilterEditor,
@@ -25,25 +26,25 @@ import type { PartsWithoutOrderList, PartWithoutOrderRead } from '../../../api/t
 import { useAuth } from '../../../auth/AuthContext'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { useReadsWithPrices } from '../../../auth/useReadsWithPrices'
-import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
-import { useGridPreferences } from '../../../hooks/useGridPreferences'
-import { useSavedViews } from '../../../hooks/useSavedViews'
-import { useSortInUrl } from '../../../hooks/useSortInUrl'
+import { useDataGridLabels } from '../../../shared/grid/useDataGridLabels'
+import { useGridPreferences } from '../../../shared/grid/useGridPreferences'
+import { useSavedViews } from '../../../shared/grid/useSavedViews'
+import { useSortInUrl } from '../../../shared/grid/useSortInUrl'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
-import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
-import { useFilterConditionLabels } from '../../../hooks/useFilterConditionLabels'
-import { useGridToolbarLabels } from '../../../hooks/useGridToolbarLabels'
-import { useFilterEditorLabels } from '../../../hooks/useFilterEditorLabels'
-import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../hooks/useGridFilterLabels'
+import { useUiPreferencesContext } from '../../../shared/UiPreferencesContext'
+import { useFilterConditionLabels } from '../../../shared/grid/useFilterConditionLabels'
+import { useGridToolbarLabels } from '../../../shared/grid/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../../../shared/grid/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../shared/grid/useGridFilterLabels'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
-import { apiRefusalText } from '../../../utils/apiRefusal'
-import { columnRegistryOf } from '../../../utils/columnRegistry'
-import { formatCurrencyChf, formatDateTime } from '../../../utils/format'
+import { apiRefusalText } from '../../../shared/apiRefusal'
+import { columnRegistryOf } from '../../../shared/grid/columnRegistry'
+import { formatCurrencyChf, formatDateTime } from '../../../shared/format'
 import { isRefused } from '../../../shared/refusal'
 import { buildWithoutOrderRowMenu } from '../components/withoutOrderRowMenu'
 import { WriteOffDialog } from '../components/WriteOffDialog'
 import { buildWithoutOrderFilterFields, filterPartsWithoutOrder, formatUnitPrice, plainQuantity } from '../partsOptions'
-import { parseFiltersParam } from '../../../shared/filtersParam'
+import { parseFiltersParam } from '../../../shared/grid/filtersParam'
 
 const GRID_KEY = 'parts.withoutOrder'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'since', direction: 'asc' }]
@@ -311,7 +312,7 @@ export function WithoutOrderListPage() {
   return (
     <Stack gap="md">
       <div>
-        <Title order={2}>{t('parts.withoutOrder.title')}</Title>
+        <PageTitle>{t('parts.withoutOrder.title')}</PageTitle>
         <Text c="dimmed" fz="sm">
           {t('parts.withoutOrder.subtitle')}
         </Text>

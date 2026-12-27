@@ -12,7 +12,7 @@ secondary colour set is not judged.
 
 The verdict is reported, never enforced here: whether a failing pair blocks
 the save is the caller's rule (`services/branding.py`). The SPA computes the
-same ratio while the manager picks (`components/branding/contrast.ts`); the
+same ratio while the manager picks (`modules/admin/components/branding/contrast.ts`); the
 two share their test vectors.
 """
 

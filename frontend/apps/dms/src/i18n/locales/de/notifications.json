@@ -23,7 +23,7 @@
     },
     "administration": {
       "name": "Verwaltung",
-      "description": "Hinweise zum Betrieb für Manager, etwa ablaufende Zugangsdaten oder Fahrzeuge, die lange an Lager stehen."
+      "description": "Hinweise zum Betrieb für Betriebs-Admins, etwa ablaufende Zugangsdaten oder Fahrzeuge, die lange an Lager stehen."
     },
     "assignment": {
       "name": "Zuweisungen",
@@ -109,7 +109,7 @@
     },
     "integrationExpiring": {
       "title": "Eine Integration läuft bald ab",
-      "body": "Der Zugang für {{provider}} läuft in {{days, number}} Tagen ab. Erneuern Sie ihn unter Verwaltung › Integrationen, damit die Verbindung nicht unterbricht."
+      "body": "Der Zugang für {{provider}} läuft in {{days, number}} Tagen ab. Erneuern Sie ihn unter Verwaltung › Erweitert › Integrationen, damit die Verbindung nicht unterbricht."
     },
     "checklistItemRegressed": {
       "title": "Ein Punkt der Einrichtung ist offen",
@@ -171,7 +171,7 @@
     "mfaReset": "zweiter Faktor zurückgesetzt",
     "lockoutCleared": "Sperre aufgehoben",
     "sessionsRevoked": "alle Sitzungen beendet",
-    "managerGranted": "Manager-Recht erteilt",
+    "managerGranted": "Recht als Betriebs-Admin erteilt",
     "emailChanged": "Anmeldeadresse geändert"
   }
 }

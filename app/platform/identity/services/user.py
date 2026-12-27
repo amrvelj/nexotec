@@ -23,7 +23,7 @@ from app.platform.identity.models.credential import Credential
 from app.platform.identity.models.dealership_membership import DealershipMembership
 from app.platform.identity.models.user import EmploymentStatus, User, UserStatus
 from app.platform.identity.schemas.user import UserCreate, UserUpdate
-from app.platform.identity.services import auth_events, auth_sessions, connected_account, text_delegation, user_location
+from app.platform.identity.services import auth_events, auth_sessions, connected_account, user_location
 from app.platform.identity.services.user_common import (
     _ACTIVE_USER_STATUSES,
     _TERMINAL_USER_STATUSES,
@@ -50,6 +50,11 @@ _AUDITED_FIELDS = {
     "valid_from",
     "valid_to",
 }
+# KAN-914 (criterion 21): what a Nexotec employee changes on a Betrieb's user is
+# recorded whole, so the Betriebs-Admin reads it in «Änderungen durch Nexotec».
+# These are named as changed, without their values: contact details (KAN-201's
+# rule, `me.py`; the sign-in address keeps both values in the sign-in log).
+_NAMED_WITHOUT_VALUES = {"email", "phone", "direct_dial"}
 # The one PATCH a deactivated user accepts: reactivation (with, when the
 # employment ended with them, its return in the same request).
 # KAN-200: a reactivation may bring the employment back and set a new validity
@@ -59,7 +64,7 @@ _REACTIVATION_FIELDS = {"status", "employment_status", "valid_from", "valid_to"}
 
 def assert_user_is_not_deactivated(user: User) -> None:
     """Nothing is granted to a deactivated user and no flag of theirs changes
-    (until a reactivation): a membership or delegation grant and every
+    (until a reactivation): a membership grant and every
     manager-flag change — the dedicated endpoints and PATCH alike — refuse
     with 409, like a status change on such a row. Ending a deactivated
     user's membership stays possible: cutting access is the safe direction."""
@@ -543,16 +548,22 @@ def update_user(
     primary_location_id = changes.pop("primary_location_id", user_location.UNSET)
     additional_location_ids = changes.pop("additional_location_ids", user_location.UNSET)
 
+    by_staff = AccessRole.PLATFORM_ADMIN in actor_roles
+    named: list[str] = []
     for field, value in changes.items():
         if field == "access_roles":
             value = _role_values(value)
         current = getattr(user, field)
         if current == value:
             continue
-        if field in _AUDITED_FIELDS:
+        if by_staff and field in _NAMED_WITHOUT_VALUES:
+            named.append(field)
+        elif by_staff or field in _AUDITED_FIELDS:
             before[field] = _plain(current)
             after[field] = _plain(value)
         setattr(user, field, value)
+    if named:
+        after["changed"] = sorted(named)
 
     if after.get("status") == UserStatus.DEACTIVATED.value:
         user.deactivated_at = utcnow()
@@ -628,9 +639,6 @@ def update_user(
             ) from exc
         on_email_change(user, old_email)
     if "status" in after and user.status == UserStatus.DEACTIVATED:
-        # FR-A-28: delegations end with deactivation — the terminal status,
-        # not a suspension, which keeps them for the user's return.
-        text_delegation.end_all(db, user=user, actor_id=actor_id, reason="deactivated")
         # FR-AU-24 (KAN-201): deactivating a user revokes every connected
         # account — a leaver's mailbox grant must not outlive the access. Each
         # revoke's event, committed with the status, asks the provider (KAN-412).

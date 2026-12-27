@@ -7,7 +7,7 @@ paths:
   - "frontend/apps/dms/src/modules/valuation/components/CreateOfferFromValuationAlert.tsx"
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/OffersContractsTab.tsx"
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/offersContracts*"
-  - "frontend/apps/dms/src/hooks/useDebouncedNumberField.ts"
+  - "frontend/apps/dms/src/shared/useDebouncedNumberField.ts"
   - "frontend/apps/dms/src/shared/useSaveQueue.ts"
   - "frontend/apps/dms/src/modules/valuation/hooks/useCreateOfferFromValuation.ts"
   - "frontend/packages/ui-kit/src/components/Sales*"

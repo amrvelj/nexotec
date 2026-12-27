@@ -82,11 +82,10 @@
   "leadRouting": {
     "hint": "Where enquiries about this location's vehicles go.",
     "leadEmail": "Enquiry e-mail",
-    "leadEmailManagerOnlyHint": "Only the business's managers change the enquiry e-mail – here and under Locations.",
     "leadPhone": "Enquiry phone",
     "createsTask": "An enquiry also creates a task in the DMS",
     "recipientRole": "Recipient",
-    "recipientRoleHint": "Who receives the enquiry. Empty: the business's managers."
+    "recipientRoleHint": "Who receives the enquiry. Empty: the business's Betriebs-Admins."
   },
   "imagery": {
     "hint": "JPEG or PNG, at least 800 px on the long edge. The starred photo shows first.",

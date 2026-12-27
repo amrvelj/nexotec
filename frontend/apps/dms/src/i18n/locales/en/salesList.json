@@ -15,6 +15,7 @@
     "owner": "Responsible",
     "stockNumber": "Stock number",
     "vehicleChanged": "Vehicle changed",
+    "vehicleRemovedFromStock": "Deleted from stock on",
     "offerNumber": "Offer number",
     "contractNumber": "Contract number",
     "contractSignedAt": "Signed",
@@ -54,5 +55,6 @@
     "clear": "Clear selection",
     "copyIds": "Copy IDs"
   },
-  "vehicleChangedMarker": "Vehicle changed"
+  "vehicleChangedMarker": "Vehicle changed",
+  "vehicleRemovedMarker": "No longer in stock"
 }

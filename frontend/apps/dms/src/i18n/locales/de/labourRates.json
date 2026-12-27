@@ -2,12 +2,12 @@
   "subtitle": "Arbeitskategorien des Betriebs, ihre Stundenansätze je Standort ab einem Datum, die Personen in jeder Kategorie und mit Kontakten vereinbarte Ansätze.",
   "loadError": "Die Stundenansätze konnten nicht geladen werden.",
   "saveError": "Die Änderung konnte nicht gespeichert werden.",
-  "readOnly": "Sie können die Stundenansätze ansehen; ändern kann sie der Geschäftsführer.",
+  "readOnly": "Sie können die Stundenansätze ansehen; ändern kann sie ein Betriebs-Admin.",
   "settings": {
-    "title": "Einstellungen",
     "enteredNotSet": "Legen Sie zuerst fest, ob der Betrieb Stundenansätze netto oder inkl. MWST erfasst. Ohne diese Angabe kann kein Ansatz erfasst werden.",
     "perHourNote": "Ein Ansatz gilt immer pro Stunde. Arbeitswerte sind nur eine Art, die Zeit anzuzeigen; der Betrag ist Stunden mal Stundenansatz.",
-    "enteredAtLocationsOnly": "Für den Betrieb ist nicht festgelegt, ob Stundenansätze netto oder inkl. MWST erfasst werden; nur einzelne Standorte haben einen eigenen Wert. Ansätze lassen sich nur an diesen Standorten erfassen, Vereinbarungen erst mit dem Wert des Betriebs."
+    "enteredAtLocationsOnly": "Für den Betrieb ist nicht festgelegt, ob Stundenansätze netto oder inkl. MWST erfasst werden; nur einzelne Standorte haben einen eigenen Wert. Ansätze lassen sich nur an diesen Standorten erfassen, Vereinbarungen erst mit dem Wert des Betriebs.",
+    "toBaseValues": "Zu den Grundwerten"
   },
   "categories": {
     "title": "Arbeitskategorien",
@@ -22,7 +22,7 @@
     "empty": "Noch kein Stundenansatz.",
     "title": "Stundenansätze {{name}}",
     "add": "Ansatz erfassen",
-    "needsEntered": "Legen Sie zuerst oben fest, ob Stundenansätze netto oder inkl. MWST erfasst werden."
+    "needsEntered": "Legen Sie zuerst in den Grundwerten fest, ob Stundenansätze netto oder inkl. MWST erfasst werden."
   },
   "members": {
     "title": "Personen",
@@ -41,7 +41,8 @@
       "category": "Kategorie"
     },
     "more": "Weitere laden",
-    "needsCategory": "Dafür braucht es zuerst eine aktive Arbeitskategorie: Eine Vereinbarung gilt immer für eine Kategorie."
+    "needsCategory": "Dafür braucht es zuerst eine aktive Arbeitskategorie: Eine Vereinbarung gilt immer für eine Kategorie.",
+    "byBetrieb": "Feste Ansätze mit einzelnen Kontakten vereinbart und erfasst der Betrieb selbst."
   },
   "columns": {
     "location": "Standort",

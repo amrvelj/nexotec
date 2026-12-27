@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../api/client'
 import type { MySupportSessionRead } from '../../api/types'
-import { BACKGROUND_REQUEST_HEADERS } from '../../hooks/useNotifications'
+import { BACKGROUND_REQUEST_HEADERS } from '../useNotifications'
 import { LIVE_QUERY } from '../../api/queryClient'
 
 export const MY_SUPPORT_SESSION_KEY = ['me', 'support-session'] as const

@@ -2,7 +2,7 @@
 // anything is sent — one set of rules for the car page (`useUsedCarFacts`) and the take-in's
 // second step (`StockIntakeFactsStep`). Mirrors of `app/inventory/schemas/stock_item.py`, never
 // rules of their own: the server still decides.
-import { todayLocalIsoDate } from '../../utils/format'
+import { todayLocalIsoDate } from '../../shared/format'
 
 /** The server's bound. */
 export const MAX_INTERNAL_NOTE_LENGTH = 1000

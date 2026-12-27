@@ -301,7 +301,7 @@ def test_option_relation_type_covers_aktion_plus_pack_and_exclusion():
 
 def test_new_lists_appear_in_the_frontend_admin_screen_constant():
     """The FR-V-11 screen drives off a hand-maintained constant
-    (frontend/apps/dms/src/referenceLists.ts). A list seeded server-side
+    (frontend/apps/dms/src/modules/admin/referenceLists.ts). A list seeded server-side
     but missing there is invisible to the admin — ADR-044 defeated."""
 
     ref_lists_ts = (
@@ -310,6 +310,8 @@ def test_new_lists_appear_in_the_frontend_admin_screen_constant():
         / "apps"
         / "dms"
         / "src"
+        / "modules"
+        / "admin"
         / "referenceLists.ts"
     ).read_text()
     for code in ("engine_cycle", "valuation_classification", "option_relation_type"):

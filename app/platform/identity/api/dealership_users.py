@@ -3,7 +3,7 @@
 Betrieb, the deactivation step with its ownership hand-over, the signature
 image and the photo.
 
-Memberships, the manager flag and text delegations are in
+Memberships and the manager flag are in
 `dealership_memberships.py`; invitations, connected accounts, the login
 status and the Betrieb's sign-in policy in `dealership_identity.py`. The
 routers are mounted one after the other in `app/api/v1/__init__.py`, in the
@@ -263,7 +263,7 @@ def deactivate_user(
     """FR-A-37 / D-A-35: deactivation with the reassignment step. Every
     open group needs a decision (422 names the missing ones); the last
     active manager cannot be deactivated (FR-A-13); access is cut first
-    (sessions, delegations, the stamps), then each module hands its records
+    (sessions, the stamps), then each module hands its records
     over in its own transaction. There is no delete (A-RULE-5)."""
 
     require_tenant_match(dealership_id, principal)

@@ -1,7 +1,7 @@
 import { Anchor, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import type { BillingRead, ServiceOrderRead } from '../../../../api/types'
-import { formatCurrencyChf } from '../../../../utils/format'
+import { formatCurrencyChf } from '../../../../shared/format'
 import { decimal } from '../../serviceOrderOptions'
 import { ClosingCard } from './ClosingCard'
 import { addressLine, termsText } from './billingText'

@@ -118,15 +118,16 @@ def test_a_body_with_only_mfa_leaves_the_policy_unchanged_and_null_resets_it(cli
     assert (body["sessionIdleMinutes"], body["sessionAbsoluteHours"]) == (None, 6)
 
 
-def test_only_the_manager_writes_the_policy_and_the_write_is_audited(client, login, db_session):
+def test_only_the_manager_reads_and_writes_the_policy_and_the_write_is_audited(client, login, db_session):
     dealership = create_dealership(client)
     manager = create_user(client, dealership)
     seller = create_user(client, dealership, isDealerManager=False)
     seller_headers = cookie_headers(login.session_cookie(seller))
     manager_headers = cookie_headers(login.session_cookie(manager))
 
-    # Any role reads.
-    assert _config(client, dealership, seller_headers)["sessionIdleMinutes"] is None
+    # The policy is the Betriebs-Admin's to read as well (D-A-51, KAN-914).
+    assert client.get(f"/v1/dealerships/{dealership}/auth-config", headers=seller_headers).status_code == 403
+    assert _config(client, dealership, manager_headers)["sessionIdleMinutes"] is None
     refused = _put(client, dealership, {"sessionIdleMinutes": 30}, headers=seller_headers)
     assert refused.status_code == 403, refused.text
 

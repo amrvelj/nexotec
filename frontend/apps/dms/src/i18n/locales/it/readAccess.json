@@ -4,7 +4,7 @@
     "prices": "«Senza prezzi» nasconde le cifre interne: prezzo d'acquisto, costi, margine, provvigione e valutazioni. Ciò che figura sull'offerta resta visibile. La scelta esiste solo per un ruolo che in questo modulo non modifica nulla.",
     "looser": "Se una cifra appartiene a più moduli, vale l'impostazione più ampia: chi legge uno di essi con i prezzi vede la cifra ovunque.",
     "closed": "Chi non può leggere un modulo non può nemmeno modificarvi qualcosa. La giornata di lavoro del tecnico sul telefono resta sempre aperta.",
-    "admin": "L'amministratore dell'azienda legge sempre tutto con i prezzi. Una modifica vale subito; il menu di un utente connesso si adegua appena ricarica la pagina."
+    "admin": "Il Betriebs-Admin legge sempre tutto con i prezzi. Una modifica vale subito; il menu di un utente connesso si adegua appena ricarica la pagina."
   },
   "tableLabel": "Diritti di lettura per ruolo e modulo",
   "columns": {
@@ -25,7 +25,7 @@
   "fixed": "impostazione fissa",
   "reset": "Allo standard",
   "resetLabel": "Riporta allo standard: {{role}}, {{module}}",
-  "readOnly": "Solo l'amministratore dell'azienda modifica i diritti di lettura.",
+  "readOnly": "Solo il Betriebs-Admin modifica i diritti di lettura.",
   "platformTenant": "I diritti di lettura esistono per un'azienda, non per Nexotec stessa.",
   "loadError": "Non è stato possibile caricare i diritti di lettura.",
   "saveError": "Non è stato possibile salvare l'impostazione."

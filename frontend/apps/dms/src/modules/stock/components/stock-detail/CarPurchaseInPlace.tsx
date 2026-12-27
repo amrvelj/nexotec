@@ -8,13 +8,13 @@ import { api, ApiError } from '../../../../api/client'
 import type { ConfigurationRead, ContactPage, ContactRead, PurchaseDraftRead, PurchaseDraftWrite } from '../../../../api/types'
 import { ContactCreateDialog } from '../../../contact'
 import { needsSupplierRole, sellerRolesForType, supplierLabel, supplierVatPrefill } from './supplierContact'
-import { formatKilometres, todayLocalIsoDate } from '../../../../utils/format'
+import { formatKilometres, todayLocalIsoDate } from '../../../../shared/format'
 import { MAX_MILEAGE_KM } from '../../../../shared/mileage'
-import { apiRefusalText, isStaleVersion } from '../../../../utils/apiRefusal'
-import { normalisedVin, normalisedVinOrChassisNumber, vinRefusalKey } from '../../../../utils/vin'
+import { apiRefusalText, isStaleVersion } from '../../../../shared/apiRefusal'
+import { normalisedVin, normalisedVinOrChassisNumber, vinRefusalKey } from '../../../../shared/vin'
 import { priceReference } from '../../pricePlausibility'
 import { usePriceConfirmation } from './usePriceConfirmation'
-import { useFieldHint } from '../../../../hooks/useFieldHint'
+import { useFieldHint } from '../../../../shared/useFieldHint'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { useDiscardQuestion } from '../../../../shared/useDiscardQuestion'
 import { purchasePriceLabelKey } from './purchasePriceLabel'
@@ -22,16 +22,10 @@ import { PurchaseConfigurationPart, type PurchaseConfigurationOrigin } from './P
 import { purchaseConfigurationChanges } from './purchaseConfigurationChanges'
 import { PurchaseTechnicalPart } from './PurchaseTechnicalPart'
 import { usePurchaseTechnical, type PurchaseTechnicalFacts } from './usePurchaseTechnical'
+import { figureOf, type NumberEntry } from '../../../../shared/numberEntry'
+import { useOptionalNumberEntry } from '../../../../shared/useOptionalNumberEntry'
 import { DateField } from '../../../../shared/DateField'
 import { draftStartedLine } from './purchaseDraftLine'
-
-/** A ChfInput's value as a number, or '' while it holds none. Mantine hands
- * some values over as text (KAN-920: «0» came as a string and read as empty). */
-function asAmount(value: string | number): number | '' {
-  if (typeof value === 'number') return value
-  const parsed = Number(value)
-  return value.trim() === '' || Number.isNaN(parsed) ? '' : parsed
-}
 
 /** What «Einkauf buchen» sends (`RecordPurchaseRequest`). */
 export type PurchaseBooking = PurchaseTechnicalFacts & {
@@ -263,16 +257,19 @@ export function CarPurchaseInPlace({
   // What the form starts with: the draft's fields (kept as typed, ADR-456), else empty and today.
   const [today] = useState(() => todayLocalIsoDate())
   const [initial] = useState(() => ({
-    purchasePrice: draft?.purchasePrice != null ? asAmount(draft.purchasePrice) : ('' as const),
-    additionalCosts: draft?.additionalCosts != null ? asAmount(draft.additionalCosts) : ('' as const),
+    purchasePrice: figureOf(draft?.purchasePrice ?? ''),
+    additionalCosts: figureOf(draft?.additionalCosts ?? ''),
     purchaseDate: draft?.purchaseDate ?? today,
     purchaseInvoiceRef: draft?.purchaseInvoiceRef ?? '',
     vin: draft?.vin ?? '',
   }))
-  const [purchasePrice, setPurchasePrice] = useState<number | ''>(initial.purchasePrice)
+  const [purchasePriceEntry, setPurchasePrice] = useState<NumberEntry>(initial.purchasePrice)
+  const purchasePrice = figureOf(purchasePriceEntry)
   const [purchaseDate, setPurchaseDate] = useState(initial.purchaseDate)
   const [purchaseInvoiceRef, setPurchaseInvoiceRef] = useState(initial.purchaseInvoiceRef)
-  const [additionalCosts, setAdditionalCosts] = useState<number | ''>(initial.additionalCosts)
+  const [additionalCostsEntry, setAdditionalCosts] = useState<NumberEntry>(initial.additionalCosts)
+  const additionalCosts = figureOf(additionalCostsEntry)
+  const additionalCostsInput = useOptionalNumberEntry(additionalCostsEntry, setAdditionalCosts)
   const [vin, setVin] = useState(initial.vin)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -753,17 +750,15 @@ export function CarPurchaseInPlace({
               <ChfInput
                 data-purchase-field="purchasePrice"
                 label={t(purchasePriceLabelKey({ vat: supplier ? supplierIsVatRegistered : null, used, tradeIn }))}
-                value={purchasePrice}
-                onChange={(v) => setPurchasePrice(asAmount(v))}
+                value={purchasePriceEntry}
+                onChange={setPurchasePrice}
                 error={missing.error('purchasePrice')}
                 required
               />
               <ChfInput
                 data-purchase-field="additionalCosts"
                 {...hint(t('stockDetail.purchase.fields.additionalCosts'), t('stockDetail.purchase.fields.additionalCostsHint'))}
-                value={additionalCosts}
-                onChange={(v) => setAdditionalCosts(asAmount(v))}
-                error={missing.error('additionalCosts')}
+                {...additionalCostsInput.field(missing.error('additionalCosts'))}
               />
               <DateField
                 data-purchase-field="purchaseDate"

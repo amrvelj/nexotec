@@ -48,7 +48,7 @@ from app.integration.settings import public_api_base_url
 
 SOURCE = "integration"
 EXPIRY_WARNING_DAYS = 30
-_LINK = "/administration/integrations"
+_LINK = "/administration/advanced/integrations"
 
 
 def _expiry_announced(connection: IntegrationConnection, last_warning_sent: dt.date | None) -> bool:

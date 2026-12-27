@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.config import get_settings
+from app.platform.organisation.models.dealership import Dealership
 from app.platform.organisation.models.dealership_settings import (
     SHIPPED_ADDRESS_AUTOCOMPLETE_ENABLED,
     SHIPPED_CASH_ROUNDING,
@@ -26,6 +27,7 @@ from app.platform.organisation.models.dealership_settings import (
     PeriodLockPolicy,
 )
 from app.platform.organisation.schemas.dealership_settings import DealershipSettingsUpdate
+from app.platform.organisation.services.staff_reason import stated_reason
 
 _FIELDS = (
     "currency",
@@ -38,6 +40,11 @@ _FIELDS = (
     "period_lock_policy",
     "address_autocomplete_enabled",
 )
+
+
+# The «VAT and fiscal defaults» of D-A-53: staff state a reason for changing one once the Betrieb is
+# activated (KAN-914). The address suggestions are a convenience of the forms, not a fiscal default.
+FISCAL_FIELDS = frozenset(_FIELDS) - {"address_autocomplete_enabled"}
 
 
 def _snapshot(settings: DealershipSettings) -> dict[str, Any]:
@@ -106,9 +113,19 @@ def settings_for(db: Session, dealership_id: uuid.UUID, *, for_update: bool = Fa
 
 
 def update_settings(
-    db: Session, *, settings: DealershipSettings, data: DealershipSettingsUpdate, actor_id: uuid.UUID
+    db: Session,
+    *,
+    dealership: Dealership,
+    settings: DealershipSettings,
+    data: DealershipSettingsUpdate,
+    actor_id: uuid.UUID,
+    actor_is_staff: bool,
 ) -> DealershipSettings:
-    changes = data.model_dump(exclude_unset=True)
+    changes = data.model_dump(exclude_unset=True, exclude={"reason"})
+    fiscal = {f for f, value in changes.items() if f in FISCAL_FIELDS and getattr(settings, f) != value}
+    reason = (
+        stated_reason(dealership, actor_is_staff=actor_is_staff, reason=data.reason, fields=fiscal) if fiscal else None
+    )
     before = _snapshot(settings)
     for field, value in changes.items():
         setattr(settings, field, value)
@@ -128,6 +145,7 @@ def update_settings(
             actor_id=actor_id,
             before=diff_before or None,
             after=diff_after or None,
+            reason=reason,
         )
     db.commit()
     db.refresh(settings)

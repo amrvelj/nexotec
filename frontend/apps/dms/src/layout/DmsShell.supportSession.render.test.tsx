@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../i18n'
 import { renderWithProviders } from '../test/renderWithProviders'
 import { installFakeBackend, status, type FakeRoute } from '../test/fakeBackend'
-import { formatTime } from '../utils/format'
+import { formatTime } from '../shared/format'
 import { DmsShell } from './DmsShell'
 
 // KAN-221 PR-6 (D-A-05, FR-A-18) — while a Nexotec staff member is in the

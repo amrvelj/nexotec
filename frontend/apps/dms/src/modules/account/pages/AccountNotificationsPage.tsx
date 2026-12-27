@@ -12,14 +12,14 @@ import type {
   NotificationTiming,
   PushConfigRead,
 } from '../../../api/types'
-import { NOTIFICATION_PREFERENCES_KEY, PUSH_CONFIG_KEY } from '../../../hooks/useNotifications'
+import { NOTIFICATION_PREFERENCES_KEY, PUSH_CONFIG_KEY } from '../../../shared/useNotifications'
 import {
   PushPermissionDenied,
   deviceSubscribed,
   disablePushOnThisDevice,
   enablePushOnThisDevice,
   pushSupported,
-} from '../../../utils/webPush'
+} from '../../../shared/webPush'
 
 const TIMINGS: NotificationTiming[] = ['immediate', 'digest', 'off']
 

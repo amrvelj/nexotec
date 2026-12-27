@@ -150,7 +150,8 @@ def test_the_fact_lands_in_the_rows_transaction(client, db_session):
     try:
         with pytest.raises(RuntimeError):
             location_service.update_location(
-                db_session, location=row, data=LocationUpdate(name="Nie gespeichert"), actor_id=uuid.uuid4()
+                db_session, location=row, data=LocationUpdate(name="Nie gespeichert"), actor_id=uuid.uuid4(),
+                actor_is_staff=False,
             )
     finally:
         db_session.commit = original  # type: ignore[method-assign]

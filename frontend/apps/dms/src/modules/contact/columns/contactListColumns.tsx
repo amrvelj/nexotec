@@ -5,7 +5,7 @@ import { Badge, ContactTypeBadge, type GridColumnDef, LanguageBadge, LifecycleSt
 import type { ContactRead } from '../../../api/types'
 import { languageEndonym } from '../../../i18n/languageEndonyms'
 import { contactName } from '../../../shared/displayNames'
-import { formatCurrencyChf, formatDate, formatDateOnly } from '../../../utils/format'
+import { formatCurrencyChf, formatDate, formatDateOnly } from '../../../shared/format'
 import {
   showsLifecycleStatus,
   translatedContactTypeLabel,
@@ -318,6 +318,17 @@ export function buildContactListColumns({ t, locale, countryLabel, contactGroupL
         exportValue: (row) => (row.marketingConsent ? t('common.yes') : t('common.no')),
       },
     },
+    // KAN-1683 — «Keine Werbung» and its day, hidden by default like the consent beside it.
+    {
+      id: 'noAdvertising',
+      header: t('contactsList.columns.noAdvertising'),
+      cell: ({ row }) => (row.original.noAdvertising ? '✓' : '—'),
+      meta: {
+        align: 'right',
+        exportValue: (row) => (row.noAdvertising ? t('common.yes') : t('common.no')),
+      },
+    },
+    date('noAdvertisingAt', t('contactsList.columns.noAdvertisingAt'), (row) => row.noAdvertisingAt),
     {
       id: 'newsletter',
       header: t('contactsList.columns.newsletter'),

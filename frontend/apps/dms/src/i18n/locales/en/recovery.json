@@ -1,6 +1,5 @@
 {
-  "title": "Account recovery",
-  "intro": "For Nexotec staff only. Find the account you were asked about by its exact e-mail address or by business, then choose the action from the row menu. Every action needs a reason: it is recorded with your name in the business's sign-in log, which its manager has access to. Nobody sets or sees a password here.",
+  "intro": "For Nexotec staff only. Find the account you were asked about by its exact e-mail address or by business, then choose the action from the row menu. Every action needs a reason: it is recorded with your name in the business's sign-in log, which its Betriebs-Admin has access to. Nobody sets or sees a password here.",
   "forbidden": {
     "title": "Not available",
     "body": "Account recovery is for Nexotec staff signed in with a second factor."
@@ -40,15 +39,15 @@
     "selfDisabled": "Your own account is managed in My account.",
     "deactivatedDisabled": "The user is deactivated — the business reactivates them first.",
     "notLocked": "The account is not locked out.",
-    "alreadyManager": "Already a manager of the business.",
-    "managerNeedsActive": "Only an active user can become manager."
+    "alreadyManager": "Already a Betriebs-Admin of the business.",
+    "managerNeedsActive": "Only an active user can become a Betriebs-Admin."
   },
   "dialog": {
-    "notice": "Notifying the user is not built yet — tell them yourself. The action, your name and the reason are recorded in the business's sign-in log, which its manager has access to.",
-    "noticeByMail": "The invitation goes to the user by e-mail. The action, your name and the reason are recorded in the business's sign-in log, which its manager has access to.",
+    "notice": "Notifying the user is not built yet — tell them yourself. The action, your name and the reason are recorded in the business's sign-in log, which its Betriebs-Admin has access to.",
+    "noticeByMail": "The invitation goes to the user by e-mail. The action, your name and the reason are recorded in the business's sign-in log, which its Betriebs-Admin has access to.",
     "reason": "Reason",
     "reasonHint": "Who asked, and why — for example the caller and the ticket number.",
-    "noticeChangeEmail": "The old address is told by e-mail. The action, your name and the reason are recorded in the business's sign-in log, which its manager has access to.",
+    "noticeChangeEmail": "The old address is told by e-mail. The action, your name and the reason are recorded in the business's sign-in log, which its Betriebs-Admin has access to.",
     "newEmail": "New e-mail address",
     "missing": {
       "reason": "Enter a reason.",
@@ -57,14 +56,14 @@
   },
   "errors": {
     "not_locked": "The account is not locked out — there is nothing to clear.",
-    "already_manager": "This user is already a manager of the business.",
+    "already_manager": "This user is already a Betriebs-Admin of the business.",
     "reason_required": "A recovery action needs a stated reason.",
     "search_criteria": "Search by e-mail address or business.",
     "generic": "The action was refused.",
     "forbidden": "This action needs a Nexotec staff session signed in with a second factor.",
     "self": "Your own account is managed in My account, not here.",
     "deactivated": "The user is deactivated — the business reactivates them first.",
-    "not_active": "Only an active user can become manager.",
+    "not_active": "Only an active user can become a Betriebs-Admin.",
     "same_email": "This is already the user's e-mail address.",
     "email_taken": "Another user already signs in with this address.",
     "notFound": "The account no longer exists — search again.",
@@ -102,11 +101,11 @@
       "done": "All of {{name}}'s sessions were ended."
     },
     "grant-manager": {
-      "menu": "Make manager",
-      "title": "Make {{name}} manager of {{betrieb}}",
-      "confirm": "Make manager",
-      "effect": "{{name}} becomes a manager of {{betrieb}} and signs in again.",
-      "done": "{{name}} is now a manager of the business."
+      "menu": "Make Betriebs-Admin",
+      "title": "Make {{name}} Betriebs-Admin of {{betrieb}}",
+      "confirm": "Make Betriebs-Admin",
+      "effect": "{{name}} becomes a Betriebs-Admin of {{betrieb}} and signs in again.",
+      "done": "{{name}} is now a Betriebs-Admin of the business."
     },
     "change-email": {
       "menu": "Change e-mail address",
@@ -126,7 +125,7 @@
       "attempts": "Failed attempts",
       "none": "None"
     },
-    "roleBoth": "Manager and Nexotec staff"
+    "roleBoth": "Betriebs-Admin and Nexotec staff"
   },
   "emptyFiltered": {
     "title": "No results",

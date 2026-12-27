@@ -5,8 +5,9 @@ import { FormDialog } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../api/client'
 import type { PartsSupplierRead, PartsSupplierUpdate } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
+import { useOptionalNumberEntry } from '../../../shared/useOptionalNumberEntry'
 import { useMissingFields } from '../../../shared/useMissingFields'
-import { refusedField } from '../../../utils/apiRefusal'
+import { refusedField } from '../../../shared/apiRefusal'
 import { ArticleRefusal } from './ArticleRefusal'
 
 interface SupplierDialogProps {
@@ -102,6 +103,8 @@ export function SupplierDialog({ opened, supplier, onClose, onSaved, onReload }:
     setForm((prev) => ({ ...prev, [key]: value }))
     if (refused === key) setRefused(null)
   }
+  const returnDaysInput = useOptionalNumberEntry(form.returnDays, (value) => set('returnDays', value), { whole: true })
+  const oldPartsReturnDaysInput = useOptionalNumberEntry(form.oldPartsReturnDays, (value) => set('oldPartsReturnDays', value), { whole: true })
   const was = fill(supplier)
   const days = t('parts.supplier.invalid.days', { max: PERIOD_DAYS_MAXIMUM })
   const MESSAGE: Record<(typeof FIELD_ERRORS)[number], string> = {
@@ -179,19 +182,13 @@ export function SupplierDialog({ opened, supplier, onClose, onSaved, onReload }:
           {/* Whole days, 1 to 3650: what the server allows; a figure outside it is refused there with its reason. */}
           <NumberInput
             label={t('parts.supplier.returnDays')}
-            error={errorOf('returnDays')}
-            value={form.returnDays}
-            onChange={(value) => set('returnDays', value)}
+            {...returnDaysInput.field(errorOf('returnDays'))}
             clampBehavior="none"
-            allowDecimal={false}
           />
           <NumberInput
             label={t('parts.supplier.oldPartsReturnDays')}
-            error={errorOf('oldPartsReturnDays')}
-            value={form.oldPartsReturnDays}
-            onChange={(value) => set('oldPartsReturnDays', value)}
+            {...oldPartsReturnDaysInput.field(errorOf('oldPartsReturnDays'))}
             clampBehavior="none"
-            allowDecimal={false}
           />
         </SimpleGrid>
         {unchanged && (

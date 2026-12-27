@@ -1,5 +1,4 @@
 {
-  "title": "E-mail ai contatti",
   "subtitle": "Offerte, contratti e altre e-mail ai contatti partono solo da una casella della sua azienda – Microsoft 365 o Google Workspace. Se una persona ha collegato la propria casella, le sue e-mail partono da lì; altrimenti dalla casella dell'azienda. Se nessuna è collegata, l'app non può inviare e-mail ai contatti.",
   "loadError": "Non è stato possibile caricare le impostazioni delle e-mail ai contatti.",
   "providers": {
@@ -29,7 +28,7 @@
     "confirmDisconnect": "Sì, scollega",
     "disconnectNote": "Lo scollegamento vale solo in Nexotec. Il consenso nella sua organizzazione resta valido finché il suo reparto IT non vi rimuove l'app «Nexotec».",
     "providerNotConfigured": "Nexotec non ha ancora configurato questo fornitore.",
-    "readOnly": "Solo un manager può collegare o scollegare la casella dell'azienda.",
+    "readOnly": "Solo un Betriebs-Admin può collegare o scollegare la casella dell'azienda.",
     "grantedTitle": "Che cosa autorizza",
     "granted": {
       "microsoft_365_mail": "Autorizza l'app «Nexotec» a inviare e-mail nella sua organizzazione Microsoft 365. Microsoft concede questa autorizzazione per tutte le caselle della sua organizzazione. Nexotec invia solo dalla casella che collega qui. Nexotec non legge e-mail.",
@@ -53,11 +52,11 @@
       "user_mailbox": "la sua casella: {{address}}",
       "business_mailbox": "la casella dell'azienda: {{address}}"
     },
-    "privacy": "Nexotec invia solo a suo nome e non legge e-mail. Il suo manager non vede il suo indirizzo."
+    "privacy": "Nexotec invia solo a suo nome e non legge e-mail. Il suo Betriebs-Admin non vede il suo indirizzo."
   },
   "links": {
     "ownScreen": "La mia casella",
-    "businessScreen": "Amministrazione › E-mail ai contatti"
+    "businessScreen": "Amministrazione › Avanzate › E-mail ai contatti"
   },
   "callback": {
     "working": "La sua casella viene collegata …",

@@ -4,7 +4,7 @@
     "prices": "«Without prices» hides the internal figures: purchase price, costs, margin, commission and valuations. What stands on the offer stays visible. It can be chosen only for a role that changes nothing in the module.",
     "looser": "Where a figure belongs to several modules, the more generous setting applies: whoever reads one of them with prices sees the figure everywhere.",
     "closed": "Whoever may not read a module cannot change anything there either. The technician's working day on the phone always stays open.",
-    "admin": "The business admin always reads everything with prices. A change applies at once; the menu of a user who is signed in follows when they reload the page."
+    "admin": "The Betriebs-Admin always reads everything with prices. A change applies at once; the menu of a user who is signed in follows when they reload the page."
   },
   "tableLabel": "Read access per role and module",
   "columns": {
@@ -25,7 +25,7 @@
   "fixed": "fixed",
   "reset": "To standard",
   "resetLabel": "Reset to standard: {{role}}, {{module}}",
-  "readOnly": "Only the business admin changes the read access.",
+  "readOnly": "Only the Betriebs-Admin changes the read access.",
   "platformTenant": "Read access is set for a business, not for Nexotec itself.",
   "loadError": "The read access could not be loaded.",
   "saveError": "The setting could not be saved."

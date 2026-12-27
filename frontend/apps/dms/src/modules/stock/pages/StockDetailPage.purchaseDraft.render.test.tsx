@@ -229,6 +229,29 @@ describe('StockDetailPage — the purchase draft «Später weitermachen» (KAN-1
     expect(calls).toHaveLength(0)
   })
 
+  // KAN-1652: a lone «-» is no figure; saved, it would clear the amount the draft holds.
+  it('a lone «-» over the resumed «Nebenkosten» is refused: nothing is saved, and the draft keeps its amount', async () => {
+    const user = userEvent.setup()
+    const { calls } = install(WITH_DRAFT, { draft: DRAFT })
+    renderPage()
+    await openFrom(user, 'stockDetail.openPoints.notBought.resume')
+    const costs = textbox('stockDetail.purchase.fields.additionalCosts')
+    expect(costs.value).toContain('450')
+    await user.clear(costs)
+    await user.type(costs, '-')
+    await user.click(within(bar()).getByRole('button', { name: t('stockDetail.purchase.draft.later') }))
+
+    expect(await screen.findByText(t('common.notYetANumber'))).toBeInTheDocument()
+    expect(purchase()).not.toBeNull()
+    expect(calls).toHaveLength(0)
+
+    await user.clear(costs)
+    await user.type(costs, '0.5')
+    await user.click(within(bar()).getByRole('button', { name: t('stockDetail.purchase.draft.later') }))
+    await waitFor(() => expect(purchase()).toBeNull())
+    expect(calls[0]).toMatchObject({ method: 'PUT', ifMatch: '3', body: { additionalCosts: '0.5', purchasePrice: '18500' } })
+  })
+
   it('a colleague\'s save meanwhile is said; the next press keeps this form with the version answered', async () => {
     const user = userEvent.setup()
     let first = true

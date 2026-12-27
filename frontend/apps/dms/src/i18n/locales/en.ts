@@ -4,7 +4,9 @@
 // The whole bundle: tests and types read it, the app fetches its parts (KAN-992).
 import ns_account from './en/account.json'
 import ns_addressSearch from './en/addressSearch.json'
+import ns_advanced from './en/advanced.json'
 import ns_aiPrompts from './en/aiPrompts.json'
+import ns_allDealerships from './en/allDealerships.json'
 import ns_apiRefusal__accessWindow from './en/apiRefusal.accessWindow.json'
 import ns_apiRefusal from './en/apiRefusal.json'
 import ns_apiRefusal__reasons__aftersales from './en/apiRefusal.reasons.aftersales.json'
@@ -78,6 +80,7 @@ import ns_serviceOrders from './en/serviceOrders.json'
 import ns_settings from './en/settings.json'
 import ns_setup from './en/setup.json'
 import ns_shell from './en/shell.json'
+import ns_staffChanges from './en/staffChanges.json'
 import ns_standardTexts from './en/standardTexts.json'
 import ns_statusPage from './en/statusPage.json'
 import ns_stockDetail__history from './en/stockDetail.history.json'
@@ -106,7 +109,9 @@ import ns_workshopAdmin from './en/workshopAdmin.json'
 const bundle = {
   account: ns_account,
   addressSearch: ns_addressSearch,
+  advanced: ns_advanced,
   aiPrompts: ns_aiPrompts,
+  allDealerships: ns_allDealerships,
   apiRefusal: { ...ns_apiRefusal, accessWindow: ns_apiRefusal__accessWindow, reasons: { ...ns_apiRefusal__reasons__aftersales, ...ns_apiRefusal__reasons__common, ...ns_apiRefusal__reasons__contact, ...ns_apiRefusal__reasons__integration, ...ns_apiRefusal__reasons__inventory, ...ns_apiRefusal__reasons__parts, ...ns_apiRefusal__reasons__planning, ...ns_apiRefusal__reasons__platform, ...ns_apiRefusal__reasons__sales, ...ns_apiRefusal__reasons__valuation, ...ns_apiRefusal__reasons__vehicle } },
   auth: ns_auth,
   branding: ns_branding,
@@ -166,6 +171,7 @@ const bundle = {
   settings: ns_settings,
   setup: ns_setup,
   shell: ns_shell,
+  staffChanges: ns_staffChanges,
   standardTexts: ns_standardTexts,
   statusPage: ns_statusPage,
   stockDetail: { ...ns_stockDetail, history: ns_stockDetail__history, publishing: ns_stockDetail__publishing, purchase: ns_stockDetail__purchase },

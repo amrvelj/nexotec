@@ -2,12 +2,12 @@
   "subtitle": "The business's labour categories, their hourly rates per location from a date, the people in each category, and rates agreed with contacts.",
   "loadError": "The labour rates could not be loaded.",
   "saveError": "The change could not be saved.",
-  "readOnly": "You can view the labour rates; the manager changes them.",
+  "readOnly": "You can view the labour rates; a Betriebs-Admin changes them.",
   "settings": {
-    "title": "Settings",
     "enteredNotSet": "First set whether the business enters labour rates net or with VAT. Without it no rate can be entered.",
     "perHourNote": "A rate is always per hour. Work units are only a way of showing time; the amount is hours times the hourly rate.",
-    "enteredAtLocationsOnly": "The business has not set whether labour rates are entered net or with VAT; only some locations have their own value. Rates can be entered at those locations only, agreements once the business has its value."
+    "enteredAtLocationsOnly": "The business has not set whether labour rates are entered net or with VAT; only some locations have their own value. Rates can be entered at those locations only, agreements once the business has its value.",
+    "toBaseValues": "To the base values"
   },
   "categories": {
     "title": "Labour categories",
@@ -22,7 +22,7 @@
     "empty": "No hourly rate yet.",
     "title": "Hourly rates {{name}}",
     "add": "Enter rate",
-    "needsEntered": "First set above whether labour rates are entered net or with VAT."
+    "needsEntered": "First set in the base values whether labour rates are entered net or with VAT."
   },
   "members": {
     "title": "People",
@@ -41,7 +41,8 @@
       "category": "Category"
     },
     "more": "Load more",
-    "needsCategory": "This needs an active labour category first: an agreement always applies to a category."
+    "needsCategory": "This needs an active labour category first: an agreement always applies to a category.",
+    "byBetrieb": "Fixed rates agreed with individual contacts are entered by the business itself."
   },
   "columns": {
     "location": "Location",

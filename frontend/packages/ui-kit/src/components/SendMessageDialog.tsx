@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Alert, Button, Chip, Group, Loader, Modal, Stack, Text, Textarea } from "@mantine/core";
+import { useHoldWhileSending } from "./holdWhileSending";
 import { submitShortcut } from "./submitShortcut";
 import { AlertTriangle, Send } from "lucide-react";
 import { slate } from "../tokens";
@@ -59,6 +60,7 @@ export interface SendMessageDialogProps {
    * only when the author changed the text — an unchanged text is never
    * sent back, so the server sends its own (KAN-217 PR-5's rule). */
   onSend: (channel: string, text: string | undefined) => void | Promise<void>;
+  /** The send is on its way: the dialog holds until it is answered (KAN-1688). */
   sending?: boolean;
   /** The send's refusal, translated; shown above the footer. */
   error?: string | null;
@@ -133,8 +135,16 @@ export function SendMessageDialog({
     void onSend(current.channel, edited ? drafts[current.channel] : undefined);
   };
 
+  const { stillSubmitting, close, closeButtonProps, noAnswer } = useHoldWhileSending({ opened, submitting: sending, onClose });
+
   return (
-    <Modal opened={opened} onClose={onClose} title={labels.title} size="lg" closeButtonProps={{ "aria-label": labels.close }}>
+    <Modal
+      opened={opened}
+      onClose={close}
+      title={labels.title}
+      size="lg"
+      closeButtonProps={{ ...closeButtonProps, "aria-label": labels.close }}
+    >
       {/* KAN-1130: ⌘↵ sends, by the «Senden» button's own path. */}
       <Stack gap="md" onKeyDown={submitShortcut(send, sending)}>
         {loading && <Loader size="sm" />}
@@ -208,8 +218,10 @@ export function SendMessageDialog({
           </Alert>
         )}
 
+        {noAnswer}
+
         <Group justify="flex-end" gap="sm">
-          <Button variant="default" onClick={onClose}>
+          <Button variant="default" onClick={close} disabled={stillSubmitting}>
             {labels.cancel}
           </Button>
           <Button leftSection={<Send size={14} />} loading={sending} disabled={stateBlocks} onClick={send}>

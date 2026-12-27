@@ -311,7 +311,7 @@ describe('the chunks of a production build', () => {
   })
 
   it('the bundled grid schemas are in no start-up file, and in one file only (KAN-946)', () => {
-    // 61 kB that only a screen with a grid reads (shared/gridDefaults.ts).
+    // 61 kB that only a screen with a grid reads (shared/grid/gridDefaults.ts).
     const holders = chunks.filter((chunk) => chunk.moduleIds.some((id) => /[\\/]api[\\/]gridSchemas\.json$/.test(id)))
     expect(holders).toHaveLength(1)
     expect(startUpChunks().has(holders[0])).toBe(false)

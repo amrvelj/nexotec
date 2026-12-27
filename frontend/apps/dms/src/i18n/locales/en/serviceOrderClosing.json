@@ -58,6 +58,7 @@
     "resultGroup": "Result of the check",
     "resultMissing": "Choose «Passed» or «Failed».",
     "failNote": "What is not in order?",
+    "waits": "Waits until the order is saved and read again.",
     "rework": "Failed: the work goes back to the workshop. After the rework a new check is needed."
   },
   "invoiceTo": {

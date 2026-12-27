@@ -23,7 +23,7 @@
     },
     "administration": {
       "name": "Administration",
-      "description": "Notices about the business for managers, expiring credentials or vehicles long in stock for example."
+      "description": "Notices about the business for Betriebs-Admins, expiring credentials or vehicles long in stock for example."
     },
     "assignment": {
       "name": "Assignments",
@@ -109,7 +109,7 @@
     },
     "integrationExpiring": {
       "title": "An integration expires soon",
-      "body": "Access for {{provider}} expires in {{days, number}} days. Renew it under Administration › Integrations so the connection is not interrupted."
+      "body": "Access for {{provider}} expires in {{days, number}} days. Renew it under Administration › Advanced › Integrations so the connection is not interrupted."
     },
     "checklistItemRegressed": {
       "title": "A setup item is open",
@@ -171,7 +171,7 @@
     "mfaReset": "second factor reset",
     "lockoutCleared": "lock cleared",
     "sessionsRevoked": "every session ended",
-    "managerGranted": "manager right granted",
+    "managerGranted": "Betriebs-Admin right granted",
     "emailChanged": "sign-in address changed"
   }
 }

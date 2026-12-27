@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../test/fakeBackend'
-import { formatCurrencyChf } from '../../../utils/format'
+import { formatCurrencyChf } from '../../../shared/format'
 import { SalesVersionsSection } from './SalesVersionsSection'
 
 // FR-S-13 (KAN-928 PR-3): the versions newest first, with when, who and the price incl. VAT;

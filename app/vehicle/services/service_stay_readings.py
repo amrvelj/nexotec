@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 from app.core.audit import record_audit_event
 from app.core.outbox_model import OutboxMessage
 from app.vehicle.models.vehicle_history import OdometerSource, ServiceStayMoment, VehicleOdometerReading
+from app.vehicle.services.list_values import lock_cars, refresh_list_rows
 from app.vehicle.services.merge import resolve_merged_id
 from app.vehicle.services.vehicle_history import current_mileage, record_odometer_reading
 
@@ -81,6 +82,8 @@ def _apply(
     tenant_id: uuid.UUID,
     corrected_from: uuid.UUID | None,
 ) -> None:
+    # KAN-1112: the cars before their readings, as a merge takes the two.
+    lock_cars(db, {vehicle_id} if corrected_from is None else {vehicle_id, resolve_merged_id(db, corrected_from)})
     reading = db.scalar(
         select(VehicleOdometerReading)
         .where(VehicleOdometerReading.service_stay_id == stay_id, VehicleOdometerReading.service_stay_moment == moment)
@@ -136,7 +139,7 @@ def _move(db: Session, reading: VehicleOdometerReading, *, vehicle_id: uuid.UUID
     current = current_mileage(db, vehicle_id=vehicle_id, on_or_before=reading.reading_date)
     reading.vehicle_id = vehicle_id
     reading.implausible = current is not None and reading.value < current.value
-    db.flush()
+    refresh_list_rows(db, [left_vehicle_id, vehicle_id])  # KAN-1112
     record_audit_event(
         db,
         entity_type=READING_ENTITY_TYPE,

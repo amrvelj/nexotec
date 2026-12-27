@@ -54,6 +54,7 @@ from app.inventory.services import (
     purchase_draft,
     stock_holding,
     stock_item_condition,
+    stock_item_deletion,
     stock_list,
     stock_order,
     take_over,
@@ -401,6 +402,30 @@ def update_stock_item(
     check_version(item.version, if_match, entity_name="StockItem")
     item = stock_item_service.update_stock_item(db, item=item, data=body, actor_id=principal.user_id)
     return _stock_item_read(db, item, group_id=principal.group_id)
+
+
+@router.delete(
+    "/inventory/stock-items/{stock_item_id}",
+    status_code=204,
+    description=(
+        "KAN-926 «Löschen» (FR-I-04): a pipeline car the business never bought and nothing holds. There is no undo: "
+        "the car is taken in again as a new stock item, and its VIN and configuration are free for it. Open offers "
+        "and pending contracts that name it are told it is gone. 409 with the first reason as `details.reason` and "
+        "every one in `details.reasons`: `stock_item_delete_left_stock`, `stock_item_delete_bought` (a stornoed car "
+        "too), `stock_item_delete_reserved`, `stock_item_delete_contract_live` (a trade-in whose contract is not "
+        "cancelled), `stock_item_delete_listed` (`details.channels`), `stock_item_delete_ledger`, "
+        "`stock_item_delete_purchase_draft` — the read's `deleteBlockedBy`. 404 once it is deleted."
+    ),
+)
+def delete_stock_item(
+    stock_item_id: uuid.UUID,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write("stock_items")),
+    db: Session = Depends(get_db),
+) -> None:
+    item = stock_item_service.get_stock_item_for_update_or_404(db, principal.tenant_id, stock_item_id)
+    check_version(item.version, if_match, entity_name="StockItem")
+    stock_item_deletion.delete_stock_item(db, item=item, actor_id=principal.user_id)
 
 
 @router.post("/inventory/stock-items/{stock_item_id}/configuration", response_model=StockItemRead)

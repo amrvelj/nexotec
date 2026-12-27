@@ -67,6 +67,7 @@ from app.inventory.public import (
     stock_item_prices_moved,
     stock_item_reference_check,
     stock_item_reservation_exists,
+    stock_item_was_deleted,
 )
 from app.platform.public import (
     NumberRangeDocumentType,
@@ -279,6 +280,7 @@ def _row_differs_from(entity: _Deal) -> ColumnElement[bool]:
         SalesDeal.stock_item_label.is_distinct_from(entity.stock_item_label),  # KAN-570
         SalesDeal.owner_user_id.is_distinct_from(entity.owner_user_id),
         SalesDeal.vehicle_changed_at.is_distinct_from(entity.vehicle_changed_at),  # KAN-553
+        SalesDeal.vehicle_removed_from_stock_at.is_distinct_from(entity.vehicle_removed_from_stock_at),  # KAN-926
         SalesDeal.documents_count != documents,
         signed,
         handover,
@@ -532,6 +534,26 @@ def _stock_price_moved_unflagged(deal: _Deal, is_open: Callable[[], ColumnElemen
 
     return StateCheck(
         label=f"{deal.__tablename__} on a stock car whose price changed after the freeze, without the vehicle-changed flag",
+        source_model=deal,
+        source_row_id_column=deal.id,
+        where=where,
+    )
+
+
+def _car_removed_from_stock_unflagged(deal: _Deal, is_open: Callable[[], ColumnElement[bool]]) -> StateCheck:
+    """KAN-926 (rule 10): an open deal on a stock car Stock deleted longer ago than the outbox-lag grace,
+    without «Fahrzeug nicht mehr im Lager». `inventory.stock_item.deleted` was lost or not consumed, or
+    the deal took the car in the moment it was deleted: the seller would offer a car that is gone.
+    Read-only, like every check here."""
+
+    def where() -> ColumnElement[bool]:
+        gone = stock_item_was_deleted(
+            deal.stock_item_id, tenant_id=deal.tenant_id, deleted_before=utcnow() - _OUTBOX_LAG_GRACE
+        ).correlate(deal)
+        return is_open() & (deal.vehicle_source == "stock") & deal.vehicle_removed_from_stock_at.is_(None) & gone
+
+    return StateCheck(
+        label=f"{deal.__tablename__} on a stock car deleted in Stock, without the removed-from-stock flag",
         source_model=deal,
         source_row_id_column=deal.id,
         where=where,
@@ -933,6 +955,11 @@ CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
     # --- a stock car's price moved under an open deal, unflagged (KAN-553) ---
     _stock_price_moved_unflagged(SalesOffer, lambda: SalesOffer.status.in_((OfferStatus.DRAFT, OfferStatus.OPEN))),
     _stock_price_moved_unflagged(SalesContract, lambda: SalesContract.status == ContractStatus.PENDING),
+    _car_removed_from_stock_unflagged(
+        SalesOffer,
+        lambda: SalesOffer.status.in_((OfferStatus.DRAFT, OfferStatus.OPEN)) & SalesOffer.deleted_at.is_(None),
+    ),
+    _car_removed_from_stock_unflagged(SalesContract, lambda: SalesContract.status == ContractStatus.PENDING),
     # --- the deal grid against its live entity (KAN-408, KAN-409) ---
     *deal_row_checks(),
     # --- a contact merge Sales never followed (KAN-581) ---

@@ -1,21 +1,26 @@
-import { Component, Suspense, type ErrorInfo, type ReactNode } from 'react'
+import { Component, Suspense, useContext, type ErrorInfo, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Button, Center, Loader, Stack, Text } from '@mantine/core'
+import { Button, Center, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { useSetBreadcrumb } from '@nexotec/ui-kit'
+import { PageTitle, PhoneSkeleton, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { PageLoading } from '../shared/PageLoading'
 import { ChunkLoadError } from './lazyPage'
+import { PendingTrailContext } from './pendingTrail'
 
 // KAN-233: the boundary the on-demand screens (lazyPage.ts) render under.
 
-/** The shell's loading state (ProtectedRoute's while the session loads),
- * shown while a screen's chunk is on its way. `fill` takes the viewport
- * outside the shell; inside it the shell stays and the content area waits. */
+/** An address that ends in a record's id opens a detail screen. */
+const RECORD_ADDRESS = /\/[0-9a-f]{8}-[0-9a-f-]{27}$/i
+
+/** What stands in while a screen's chunk is on its way (KAN-946): the page's shape inside the shell, which
+ * stays, its breadcrumb named after the sidebar's entry; the technician's phone or a public page outside it. */
 function RouteLoading({ fill }: { fill: boolean }) {
-  return (
-    <Center h={fill ? '100vh' : 240}>
-      <Loader />
-    </Center>
-  )
+  const { t } = useTranslation()
+  const { pathname } = useLocation()
+  const trail = useContext(PendingTrailContext)
+  useSetBreadcrumb(fill ? null : trail)
+  if (fill) return <PhoneSkeleton label={t('common.loading')} />
+  return <PageLoading shape={RECORD_ADDRESS.test(pathname) ? 'record' : 'list'} />
 }
 
 function ChunkLoadFailed({ fill }: { fill: boolean }) {
@@ -26,7 +31,7 @@ function ChunkLoadFailed({ fill }: { fill: boolean }) {
   return (
     <Center h={fill ? '100vh' : 240} px="md">
       <Stack align="center" gap="sm" maw={420} role="alert">
-        <Text fw={600}>{t('common.chunkLoadError.title')}</Text>
+        <PageTitle>{t('common.chunkLoadError.title')}</PageTitle>
         <Text size="sm" ta="center">
           {t('common.chunkLoadError.body')}
         </Text>

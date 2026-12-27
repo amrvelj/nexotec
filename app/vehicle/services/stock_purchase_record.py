@@ -56,6 +56,7 @@ from app.vehicle.models.vehicle_history import OdometerSource, VehicleOdometerRe
 from app.vehicle.models.vehicle_mdm import CatalogueMatchStatus, VehicleMdm
 from app.vehicle.services.configuration import _ENTITY_TYPE as _CONFIGURATION_ENTITY_TYPE
 from app.vehicle.services.configuration import _publish as _publish_configuration
+from app.vehicle.services.list_values import refresh_list_rows
 from app.vehicle.services.merge import resolve_merged_id
 from app.vehicle.services.vehicle_history import record_odometer_reading
 from app.vehicle.services.vehicle_mdm import publish_summary_changed_if_changed, summary_fields
@@ -266,6 +267,7 @@ def _fill_record_from_configuration(
         reason=reason,
     )
     publish_summary_changed_if_changed(db, vehicle=vehicle, before=summary_before)
+    refresh_list_rows(db, [vehicle.id])  # KAN-1112
     return True
 
 

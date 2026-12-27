@@ -22,6 +22,7 @@ from app.contact.models.contact import (
 )
 from app.contact.models.vehicle_party import VehicleParty, VehiclePartyRole
 from app.contact.services import contact_groups as contact_groups_service
+from app.contact.services import no_advertising as no_advertising_service
 from app.contact.services import roles as roles_service
 from app.contact.services.contact_common import (
     _CONTACT_TYPE_COLUMN,
@@ -589,6 +590,15 @@ def merge_contact(
     blocks_carried = _carry_blocks(
         db, duplicate=contact, target=target, actor_id=actor_id, acting_dealership_id=acting_dealership_id
     )
+    # KAN-1683: and «Keine Werbung», with the later day when both hold it.
+    no_advertising_carried = no_advertising_service.carry_to_survivor(
+        db,
+        duplicate=contact,
+        target=target,
+        actor_id=actor_id,
+        acting_dealership_id=acting_dealership_id,
+        reason=CONTACT_MERGED_REASON,
+    )
     earlier_merges_repointed, party_copies_repointed = _repoint_earlier_merges(
         db,
         duplicate_id=contact.id,
@@ -639,6 +649,8 @@ def merge_contact(
             "vehiclePartyCopiesRepointedIds": [str(party_id) for party_id in party_copies_repointed],
             # KAN-843: the duplicate's blocks the survivor now carries, with their reasons.
             **blocks_carried,
+            # KAN-1683: the duplicate held «Keine Werbung»; the survivor holds it now.
+            **({"noAdvertisingCarried": True} if no_advertising_carried else {}),
         },
     )
     # KAN-185 (ADR-047) — Sales moves its records of the duplicate (offers,

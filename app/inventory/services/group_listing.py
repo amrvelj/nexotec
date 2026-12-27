@@ -35,7 +35,7 @@ from app.core.errors import NotFoundError
 from app.core.pagination import SortPageParams, count_capped, paginate_query_sorted
 from app.core.sorting import build_page_for_sort
 from app.core.text_collation import sort_by_text
-from app.inventory.models.stock_item import StockItem
+from app.inventory.models.stock_item import StockItem, not_deleted
 from app.platform.public import DealershipRef, list_group_read_dealerships
 from app.vehicle.public import search_targets
 
@@ -116,7 +116,9 @@ def list_group_stock_items(
     if dealership_ids_not:
         selected -= set(dealership_ids_not)
 
-    stmt = select(StockItem).where(StockItem.tenant_id.in_(sorted(selected)), StockItem.left_stock_at.is_(None))
+    stmt = select(StockItem).where(
+        StockItem.tenant_id.in_(sorted(selected)), StockItem.left_stock_at.is_(None), not_deleted()
+    )
     if q:
         # `icontains(autoescape=True)` as the own view: a typed % or _ is a character, not a wildcard.
         matches: list[ColumnElement[bool]] = [

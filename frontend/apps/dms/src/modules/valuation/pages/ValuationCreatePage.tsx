@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Loader, Stack } from '@mantine/core'
+import { Alert, Stack, VisuallyHidden } from '@mantine/core'
 import { useSetBreadcrumb } from '@nexotec/ui-kit'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../../api/client'
-import { apiRefusalText } from '../../../utils/apiRefusal'
+import { apiRefusalText } from '../../../shared/apiRefusal'
 import { ValuationCreateDialog } from '../components/ValuationCreateDialog'
 import { ConfiguratorOverlay } from '../../vehicle'
 import type { CatalogueVariantRead, ConfigurationRead, ValuationRead, VehicleMdmRead } from '../../../api/types'
+import { PageLoading } from '../../../shared/PageLoading'
 
 /** `/valuations/new` (optionally `?supersedes=<id>` for "Neu bewerten", or
  * `?vehicle=<id>` for «Request valuation» on Vehicle 360, KAN-468) —
@@ -72,14 +73,16 @@ export function ValuationCreatePage() {
   const [step, setStep] = useState<'configure' | 'form'>(supersedesId || handedOver ? 'form' : 'configure')
   const [configuration, setConfiguration] = useState<ConfigurationRead | null>(handedOver)
 
-  if (supersedesId && supersedesQuery.isLoading) return <Loader />
-  if (vehicleId && (vehicleQuery.isLoading || (variantId && variantQuery.isLoading))) return <Loader />
+  if (supersedesId && supersedesQuery.isLoading) return <PageLoading shape="record" />
+  if (vehicleId && (vehicleQuery.isLoading || (variantId && variantQuery.isLoading))) return <PageLoading shape="record" />
 
   if (step === 'configure') {
     return (
       // ADR-378: the configurator's process bar sits at the window's bottom, so the page is a column
       // filling it (KAN-1208).
       <Stack gap="xs" style={{ minHeight: '100%' }}>
+        {/* KAN-946: the page's name; what is seen at its place is the configurator's own step. */}
+        <VisuallyHidden component="h1">{t('valuationCreate.title')}</VisuallyHidden>
         {vehicleId && vehicleQuery.isError && (
           <Alert color="yellow" role="alert">
             {apiRefusalText(t, vehicleQuery.error, 'valuationCreate.vehicleNotLoaded')}

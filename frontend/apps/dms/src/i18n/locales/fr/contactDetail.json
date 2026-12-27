@@ -45,6 +45,7 @@
       "lifecycleStatus": "Statut du cycle de vie",
       "source": "Source",
       "marketingConsent": "Consentement marketing",
+      "noAdvertising": "Pas de publicité",
       "address": "Adresse",
       "canton": "Canton",
       "cantonDerived": "Canton (dérivé)",
@@ -69,6 +70,7 @@
       "roles": "Rôles"
     },
     "addressRequiredForContract": "Aucune adresse enregistrée — requise avant de pouvoir confirmer un contrat.",
+    "noAdvertisingSet": "Défini le {{date}} par {{name}}",
     "addressForm": {
       "street": "Rue",
       "line2": "Complément d'adresse (c/o, case postale, ...)",
@@ -264,7 +266,10 @@
       "creditBlockCarried": "Blocage de crédit repris",
       "creditBlockReasonCarried": "Motif du blocage de crédit repris",
       "blockedCarried": "Blocage repris",
-      "blockedReasonCarried": "Motif du blocage repris"
+      "blockedReasonCarried": "Motif du blocage repris",
+      "noAdvertisingAt": "Pas de publicité depuis le",
+      "noAdvertisingById": "Défini par",
+      "noAdvertisingCarried": "Mention « Pas de publicité » reprise"
     },
     "filterFields": {
       "action": "Type de modification",

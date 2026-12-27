@@ -1,10 +1,10 @@
-"""Number ranges — `/administration/number-ranges` (KAN-207; Dealer
+"""Number ranges — `/administration/advanced/number-ranges` (KAN-207; Dealer
 Administration PRD "Number ranges", D-A-17, A-RULE-3).
 
 Nested under /dealerships/{dealership_id}: tenant from the token
-(`require_tenant_match`, 404-not-403 on another Betrieb's path id). Any role
-reads (`require_read("number_ranges")`); the manager writes before a range
-froze, a platform admin after, with a reason (the matrix row «Number ranges»:
+(`require_tenant_match`, 404-not-403 on another Betrieb's path id). The
+manager and platform staff read (`require_read("number_ranges")`, KAN-914);
+the manager writes before a range froze, a platform admin after, with a reason (the matrix row «Number ranges»:
 manager before first use, platform_admin only after). A Betrieb sees the
 ranges of the modules it holds. Numbers are never handed out here — modules
 draw them through `platform.public.allocate_number` (ADR-109).

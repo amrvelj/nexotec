@@ -95,12 +95,12 @@ describe('ConfiguratorOverlay — a Betrieb without an auto-i-dat connection (KA
     expect(screen.queryByRole('link', { name: 'Integrationen' })).not.toBeInTheDocument()
   })
 
-  it('links «Integrationen» to Verwaltung › Integrationen for the active Betrieb’s Betriebs-Admin', async () => {
+  it('links «Integrationen» to Verwaltung › Erweitert › Integrationen for the active Betrieb’s Betriebs-Admin', async () => {
     installFakeBackend(routes(spec({}), { manager: true }))
     open()
 
     const link = await screen.findByRole('link', { name: 'Integrationen' })
-    expect(link).toHaveAttribute('href', '/administration/integrations')
+    expect(link).toHaveAttribute('href', '/administration/advanced/integrations')
   })
 
   it('no tab promises a load: options, colours, tyres, images and the energy label stay quiet', async () => {

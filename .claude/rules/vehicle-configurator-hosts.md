@@ -16,7 +16,7 @@ paths:
   - "frontend/apps/dms/src/modules/sales/pages/OfferWorkspace.configuration*"
   - "frontend/apps/dms/src/modules/stock/**/*onfigurat*"
   - "frontend/apps/dms/src/modules/stock/components/AddToPipeline*"
-  - "frontend/apps/dms/src/**/DealWorkspaceContainers.tsx"
+  - "frontend/apps/dms/src/modules/sales/components/deal-workspace/DealWorkspaceContainers.tsx"
 ---
 <!-- Maintainer note. PRD-Configurator v1.4 (the host/mode matrix), ADR-083. Moved out of
 vehicle-configurator.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21). -->

@@ -26,7 +26,7 @@ paths:
   - "tests/architecture/test_sales_routers_carry_entitlement_gate.py"
   - "frontend/apps/dms/src/modules/vehicle/components/configurator/**"
   - "frontend/apps/dms/src/modules/vehicle/configurationOptions*"
-  - "frontend/apps/dms/src/pages/configurationLabelColumns*"
+  - "frontend/apps/dms/src/test/screens/configurationLabelColumns*"
   - "frontend/apps/dms/src/modules/vehicle/test/configuratorFixtures.ts"
   - "frontend/apps/dms/src/i18n/locales/*/configurator.json"
   - "frontend/apps/dms/src/modules/stock/**/*onfigurat*"
@@ -124,6 +124,14 @@ Which host offers which mode, and how a host reads and copies a configuration: `
 - Every other nullable field clears with an explicit `null` on PATCH; an absent field is left alone.
   The configure phase's VIN field, emptied, saves `vin: null`, which drops the vehicle link.
   `catalogueVariantId`, `catalogueMatchStatus` and `spec: null` still mean "leave alone".
+- **The advisor's own value stays theirs** (KAN-1612, ADR-468): a provider configuration's first save takes the
+  spec fields sent over the variant's copy, as every PATCH does; one that differs joins `overridden_fields` and the
+  audit. The column holds the model's names (`weight_empty_kg`), `overriddenFields` and the re-sync's `field` answer the
+  API's, as `spec` does; the screen sends back only names it has a field for (an unknown one as `null` would erase).
+- **An unsaved car shows what the save will copy** (KAN-1316, ADR-469): opening it stores the provider's full
+  data (ADR-123), so the configurator then reads the stored variant again (`useOpenedCatalogueValues`; no provider
+  call) into the draft, never over a field the advisor changed; those values do not count as typed. A saved one
+  changes only by re-sync.
 - **Re-sync (FR-C-16)** is only ever the advisor's request: disagreeing fields listed, overrides
   marked, only chosen fields applied.
 - Audit rows name a field by its camelCase API name; older rows keep their snake_case keys (the log

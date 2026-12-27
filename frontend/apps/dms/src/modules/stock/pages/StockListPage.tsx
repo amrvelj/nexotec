@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Alert, Anchor, Button, Group, Stack, Title } from '@mantine/core'
+import { Alert, Anchor, Button, Group, Stack } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query'
 import { ExternalLink, Presentation, Warehouse } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
+  PageTitle,
   type ColumnRegistryEntry,
   DataGrid,
   defaultColumnLayout,
@@ -29,14 +30,14 @@ import {
   toggleColumnVisibility,
   useSetBreadcrumb,
 } from '@nexotec/ui-kit'
-import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
+import { useUiPreferencesContext } from '../../../shared/UiPreferencesContext'
 import { AgeingDot } from '../components/AgeingDot'
-import { useGridPreferences } from '../../../hooks/useGridPreferences'
-import { useFilterConditionLabels } from '../../../hooks/useFilterConditionLabels'
-import { useSavedViews } from '../../../hooks/useSavedViews'
-import { useGridToolbarLabels } from '../../../hooks/useGridToolbarLabels'
-import { useFilterEditorLabels } from '../../../hooks/useFilterEditorLabels'
-import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../hooks/useGridFilterLabels'
+import { useGridPreferences } from '../../../shared/grid/useGridPreferences'
+import { useFilterConditionLabels } from '../../../shared/grid/useFilterConditionLabels'
+import { useSavedViews } from '../../../shared/grid/useSavedViews'
+import { useGridToolbarLabels } from '../../../shared/grid/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../../../shared/grid/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../shared/grid/useGridFilterLabels'
 import { api } from '../../../api/client'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import {
@@ -47,8 +48,8 @@ import {
   translatedStockReservationLabel,
 } from '../stockOptions'
 import { stockViewOf, stockViews, type StockViewId } from '../stockViews'
-import { calendarWeek, formatCurrencyChf, formatDate, formatDateOnly, formatNumber, formatKilometres } from '../../../utils/format'
-import { VIN_LENGTH } from '../../../utils/vin'
+import { calendarWeek, formatCurrencyChf, formatDate, formatDateOnly, formatNumber, formatKilometres } from '../../../shared/format'
+import { VIN_LENGTH } from '../../../shared/vin'
 import { GroupStockGrid } from '../components/GroupStockGrid'
 import { buildStockGroupColumns } from '../columns/stockGroupColumns'
 import { STOCK_LIST_VEHICLE_COLUMN_WIDTH } from '../columns/stockVehicleColumn'
@@ -63,12 +64,12 @@ import { useCanWrite } from '../../../auth/useCanWrite'
 import { MARGIN_FIGURE_MODULES, useReadsWithPrices } from '../../../auth/useReadsWithPrices'
 import { ScopeSwitchMenu, type StockScope } from '../components/ScopeSwitchMenu'
 import type { GridSchemaRead, StockFiguresRead, StockItemPage, StockItemRead } from '../../../api/types'
-import { defaultVisibilityOf } from '../../../shared/gridDefaults'
-import { shownColumns, sortableFieldsOf, withheldFieldsOf } from '../../../shared/gridSchema'
-import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
-import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
+import { defaultVisibilityOf } from '../../../shared/grid/gridDefaults'
+import { shownColumns, sortableFieldsOf, withheldFieldsOf } from '../../../shared/grid/gridSchema'
+import { useDataGridLabels } from '../../../shared/grid/useDataGridLabels'
+import { useRowMenuLinkLabels } from '../../../shared/grid/useRowMenuLinkLabels'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
-import { parseFiltersParam } from '../../../shared/filtersParam'
+import { parseFiltersParam } from '../../../shared/grid/filtersParam'
 
 const GRID_KEY = 'inventory.stock.list'
 // KAN-1205: the drawing's «sortiert nach Standtage ▼», the longest on the lot first.
@@ -824,7 +825,7 @@ export function StockListPage() {
   return (
     <Stack gap="md">
       <Group justify="space-between">
-        <Title order={2}>{t('stockList.title')}</Title>
+        <PageTitle>{t('stockList.title')}</PageTitle>
         <Group gap="sm">
           {scope === 'own' && (
             <Button
@@ -952,6 +953,7 @@ export function StockListPage() {
                         editConfiguration: openAt('editConfiguration'),
                         correctVin: openAt('correctVin'),
                         present: openAt('present'),
+                        delete: openAt('delete'),
                       },
                       {
                         canCreateContract,
@@ -961,6 +963,7 @@ export function StockListPage() {
                         canAttachConfiguration: canWriteStockItems && canWriteConfigurations,
                         canEditConfiguration: canWriteConfigurations,
                         canCorrectVin,
+                        canDelete: canWriteStockItems,
                       },
                       row.leftStockAt ? formatDate(row.leftStockAt, locale) : null,
                     )

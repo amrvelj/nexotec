@@ -68,6 +68,10 @@ DEAL_COLUMNS: Registry = (
     ColumnSpec("contractNumber", SalesDeal.contract_number, "text", _L + "contractNumber"),
     ColumnSpec("contractSignedAt", SalesDeal.contract_signed_at, "datetime", _L + "contractSignedAt"),
     ColumnSpec("documentsCount", SalesDeal.documents_count, "number", _L + "documentsCount"),
+    # KAN-926: when the deal's car was deleted in Stock.
+    ColumnSpec(
+        "vehicleRemovedFromStockAt", SalesDeal.vehicle_removed_from_stock_at, "datetime", _L + "vehicleRemovedFromStock"
+    ),
     # KAN-1375 (HO-01): the signed contract's agreed handover; the view «Übergaben» sorts by it.
     ColumnSpec("deliveryDate", SalesDeal.delivery_date, "date", _L + "deliveryDate"),
     ColumnSpec("deliveryTime", SalesDeal.delivery_time, "text", _L + "deliveryTime"),

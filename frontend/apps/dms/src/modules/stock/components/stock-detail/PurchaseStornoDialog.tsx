@@ -3,10 +3,10 @@ import { Button, Checkbox, Group, Modal, Stack, Text, Textarea } from '@mantine/
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
-import { useFieldHint } from '../../../../hooks/useFieldHint'
-import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
+import { useFieldHint } from '../../../../shared/useFieldHint'
+import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
 import type { PurchaseStornoRead, StockItemRead } from '../../../../api/types'
-import { apiRefusalText } from '../../../../utils/apiRefusal'
+import { apiRefusalText } from '../../../../shared/apiRefusal'
 import { isTradeInStockItem } from './tradeIn'
 
 interface PurchaseStornoDialogProps {

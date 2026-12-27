@@ -24,6 +24,8 @@ import ts from 'typescript'
 //    mapping in scripts/module-moves/ moved away from exists again. Every
 //    path a mapping moved to exists, unless a later mapping moved it on
 //    (step 3 renamed a Vehicle 360 test, step 4 moved it into vehicle).
+//    The last module moved on 2026-12-27, so the old roots themselves are
+//    gone: no file at all lies in src/pages/, components/, hooks/ or utils/.
 // 4. A module's index.ts never re-exports (or imports) from its own pages/.
 //    Rollup keeps a re-exported module even when its exports go unused, so a
 //    door that names a page pulls the page into every chunk that imports the
@@ -36,10 +38,9 @@ import ts from 'typescript'
 //    file the door names (KAN-636 step 2b); a door with code of its own would
 //    make that declaration false.
 //
-// Modules move one per PR (scripts/move-to-module.mjs). Until the last one, a
-// module may still import the old roots (pages/, components/, hooks/, utils/,
-// …); each later move points those imports at src/shared/ or at another
-// module's index.ts.
+// Modules moved one per PR (scripts/move-to-module.mjs), administration last.
+// What the shell or several modules use is in src/shared/ (shared.json); a test
+// of several modules' screens is in src/test/screens/.
 
 const SRC_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const APP_ROOT = join(SRC_ROOT, '..')
@@ -48,7 +49,8 @@ const MOVES_DIR = join(APP_ROOT, 'scripts', 'module-moves')
 /** Each module folder → the words its file names carry (camelCase, capitalised). */
 const MODULE_WORDS: Record<string, string[]> = {
   // Not «Account» or «ConnectedAccounts»: administration's BankAccountDialog, AccountRecoveryPage
-  // and UserConnectedAccountsSection carry them and stay where they are (KAN-636 step 6).
+  // and UserConnectedAccountsSection carry them (KAN-636 step 6). Not «LegalPages»: config/legalPages.ts
+  // holds the addresses the shell links too.
   account: [
     'AccountLayout',
     'AccountProfile',
@@ -65,19 +67,96 @@ const MODULE_WORDS: Record<string, string[]> = {
     'Password',
     'InvitationAccept',
     'AuthScreen',
+    'NotificationsPage',
+    'NotificationInbox',
+    'DocumentLink',
+    'LegalDocument',
+    'TermsOfUse',
+    'PrivacyPolicy',
+  ],
+  // Dealer administration, users, integrations and Nexotec's own screens. Not «Administration»,
+  // «Dealership» or «StatusPage» alone: shared/ holds the menu table, the administered Betrieb's hook
+  // and the status query, which the shell reads too.
+  admin: [
+    'AdministrationMenuLayout',
+    'AiAdministration',
+    'MailAdministration',
+    'Advanced',
+    'AllDealerships',
+    'DealershipFilters',
+    'DealershipPatch',
+    'BusinessProfile',
+    'BusinessAddress',
+    'BusinessOptions',
+    'BusinessScreens',
+    'CompanyData',
+    'CopyConfiguration',
+    'BankAccount',
+    'Branding',
+    'BrandColors',
+    'Letterhead',
+    'LogoSection',
+    'Location',
+    'OpeningHours',
+    'WorkingHours',
+    'NumberRange',
+    'NumberPattern',
+    'LabourRate',
+    'PlannerResources',
+    'PlannerDialogs',
+    'ServicePackage',
+    'ArticleGroups',
+    'PartsSettings',
+    'PartsAdmin',
+    'BaseValues',
+    'SettingRows',
+    'SettingCell',
+    'SettingHistory',
+    'Publishing',
+    'StandardText',
+    'UiStrings',
+    'Translation',
+    'ReferenceData',
+    'ReferenceLists',
+    'ReadAccess',
+    'SecurityPage',
+    'Onboarding',
+    'Offboarding',
+    'SetupChecklist',
+    'SetupInProgress',
+    'LegalAcceptancePage',
+    'UsersList',
+    'UserOptions',
+    'UserForm',
+    'UserDeactivate',
+    'UserMemberships',
+    'UserRowMenu',
+    'UserConnected',
+    'Recovery',
+    'DataExport',
+    'PlatformUsers',
+    'PlatformStatus',
+    'PlatformLegal',
+    'StaffChange',
+    'StaffFilters',
+    'SupportSessionLog',
+    'SupportSessionOptions',
+    'Integration',
+    'Connection',
   ],
   // KAN-810: the workshop order. Not «Aftersales»: that names the module switch,
   // the entitlement and the labour-rate administration outside the module.
   aftersales: ['ServiceOrder'],
   contact: ['Contact'],
+  dashboard: ['Dashboard'],
   // Not "Deal": admin's IntegrationDealerView and useDealershipPatch carry it
   // with another meaning; the deal-workspace files and the deal* tests move by
   // the mapping all the same (KAN-636 step 5).
   // KAN-809: the planner page. Not «Planner» — Dealer Administration's planner
-  // resources (S7, A-RULE-0) carry that word and stay where they are.
+  // resources (S7, A-RULE-0) carry that word and live in modules/admin/.
   planning: ['PlannerDay', 'Booking'],
   // KAN-963: «Teile». Not «Parts» or «Article» alone — Verwaltung › Werkstatt's parts settings
-  // (A-RULE-0: `components/partsAdmin/`, `pages/workshop/ArticleGroupsPage.tsx`) carry them and stay.
+  // (A-RULE-0: `modules/admin/components/partsAdmin/`, `pages/workshop/ArticleGroupsPage.tsx` there) carry them.
   parts: ['ArticlesList', 'ArticleDetail', 'PartsLayout', 'PartsIndex', 'SuppliersList', 'SupplierDetail'],
   sales: ['Offer', 'Contract', 'Sales'],
   stock: ['Stock'],
@@ -87,13 +166,8 @@ const MODULE_WORDS: Record<string, string[]> = {
 
 /** Outside src/modules/, these folders may carry a module's word: shared API types, bundles, the guards. */
 const NAME_CHECK_EXEMPT_DIRS = ['api/', 'i18n/', 'architecture/']
-/**
- * KAN-464 PR-3: the contact module's word is «Contact» since customers became
- * contacts. Dealer Administration's contact-group list (platform reference
- * data, A-RULE-0) carried the word before the rename, when the word was
- * «Customer» and the scan did not see it either; it stays where it is.
- */
-const NAME_CHECK_EXEMPT_FILES = ['hooks/useContactGroups.ts', 'pages/ContactGroupsPage.tsx', 'pages/ContactGroupsPage.render.test.tsx']
+/** The folders the modules and src/shared/ replaced: no file lies there any more. */
+const OLD_ROOTS = ['pages/', 'components/', 'hooks/', 'utils/']
 
 const RESOLVE_SUFFIXES = ['', '.ts', '.tsx', '/index.ts', '/index.tsx']
 
@@ -181,7 +255,7 @@ export function carriesWord(fileName: string, word: string): boolean {
 /** Rule 3, by name: a file outside src/modules/ carrying a moved module's word. */
 export function leftBehind(paths: string[], moduleWords: Record<string, string[]>): string[] {
   return paths
-    .filter((path) => !path.startsWith('modules/') && !NAME_CHECK_EXEMPT_DIRS.some((dir) => path.startsWith(dir)) && !NAME_CHECK_EXEMPT_FILES.includes(path))
+    .filter((path) => !path.startsWith('modules/') && !NAME_CHECK_EXEMPT_DIRS.some((dir) => path.startsWith(dir)))
     .flatMap((path) => {
       const name = path.split('/').pop()!
       return Object.entries(moduleWords)
@@ -189,6 +263,11 @@ export function leftBehind(paths: string[], moduleWords: Record<string, string[]
         .map(([module]) => `${path} belongs to modules/${module}/`)
     })
     .sort()
+}
+
+/** Rule 3, by place: every file in a folder that no longer exists. */
+export function inOldRoots(paths: string[]): string[] {
+  return paths.filter((path) => OLD_ROOTS.some((root) => path.startsWith(root))).sort()
 }
 
 /** Rule 4: every specifier a module's index.ts names that resolves into that module's pages/. */
@@ -247,11 +326,14 @@ describe('frontend modules keep their boundary (KAN-636, ADR-161)', () => {
     // And contact's: the Vehicle 360, the deal workspace, the contract page, the offer workspace, valuation,
     // the purchase's supplier (KAN-465), the workshop order's parties (KAN-810), the stock detail's deals
     // grid (KAN-927), the valuation's «Kontakt zuordnen» create path (KAN-928), the order's «Bestellt bei»
-    // (KAN-1265 PR 9a-2) and a sold car's «Halter, falls abweichend» (KAN-1378).
+    // (KAN-1265 PR 9a-2), a sold car's «Halter, falls abweichend» (KAN-1378) and Verwaltung's switches for the
+    // contact groups (KAN-466).
     const throughContactsDoor = [...realFiles].filter(
       ([path, source]) => moduleOf(path) !== 'contact' && !isTestCode(path) && importsOf(path, source).some(({ specifier }) => /(^|\/)(modules\/)?contact$/.test(specifier) && resolveImport(path, specifier, (p) => realFiles.has(p)) === 'modules/contact/index.ts'),
     )
     expect(throughContactsDoor.map(([path]) => path).sort()).toEqual([
+      'modules/admin/components/business/CopyConfigurationSection.tsx',
+      'modules/admin/pages/ContactGroupsPage.tsx',
       'modules/aftersales/components/ContactChooseDialog.tsx',
       'modules/sales/components/contract-detail/HandoverRegistration.tsx',
       'modules/sales/components/deal-workspace/DealWorkspaceContainers.tsx',
@@ -311,14 +393,14 @@ describe('frontend modules keep their boundary (KAN-636, ADR-161)', () => {
       'modules/contact/components/contact-detail/OffersContractsTab.tsx',
     ])
     // And account's: the router's eager sign-in (KAN-233), the Users screen's view of a user's
-    // connected accounts, and the frame of a contact's document link.
+    // connected accounts, and the notification inbox the technician's phone draws (KAN-1179).
     const throughAccountsDoor = [...realFiles].filter(
       ([path, source]) => moduleOf(path) !== 'account' && !isTestCode(path) && importsOf(path, source).some(({ specifier }) => resolveImport(path, specifier, (p) => realFiles.has(p)) === 'modules/account/index.ts'),
     )
     expect(throughAccountsDoor.map(([path]) => path).sort()).toEqual([
       'App.tsx',
-      'components/users/UserConnectedAccountsSection.tsx',
-      'pages/DocumentLinkPage.tsx',
+      'modules/admin/components/users/UserConnectedAccountsSection.tsx',
+      'modules/aftersales/pages/WorkshopNotificationsPage.tsx',
     ])
   })
 
@@ -337,10 +419,17 @@ describe('frontend modules keep their boundary (KAN-636, ADR-161)', () => {
     expect(doorHoldsMoreThanReExports(realFiles)).toEqual([])
   })
 
-  it('no file of a moved module stays in the old roots', () => {
+  it('the old roots hold no file at all', () => {
+    const everyFile = readdirSync(SRC_ROOT, { recursive: true, encoding: 'utf-8' }).map((path) => path.split('\\').join('/'))
+    expect(everyFile).toContain('modules/admin/index.ts')
+    expect(inOldRoots(everyFile)).toEqual([])
+  })
+
+  it('no file of a moved module stays outside it', () => {
     expect(leftBehind([...realFiles.keys()], MODULE_WORDS)).toEqual([])
     const mappings = moveMappings()
-    expect(mappings.map((m) => m.module).sort()).toEqual([...moduleFolders].sort())
+    // One mapping per module folder, and one for src/shared/ (what the shell or several modules use).
+    expect(mappings.map((m) => m.module).sort()).toEqual([...moduleFolders, 'shared'].sort())
     const backAgain = mappings.flatMap((m) => m.moves.filter(([from]) => existsSync(join(APP_ROOT, from))).map(([from]) => from))
     // A target a later mapping moved on is followed to the end of its chain, which must exist;
     // a chain that comes back on itself never ends at a file and fails.
@@ -435,6 +524,12 @@ describe('frontend modules keep their boundary (KAN-636, ADR-161)', () => {
 
     it('a comment or a string naming a path is not an import', () => {
       expect(importsOf('X.tsx', "// import { A } from './modules/valuation/components/A'\nconst s = \"from './modules/valuation/pages/B'\"\n")).toEqual([])
+    })
+
+    it('refuses any file in an old root, whatever its name, and no other', () => {
+      expect(
+        inOldRoots(['pages/X.tsx', 'components/a/b.ts', 'hooks/useX.ts', 'utils/reasons.json', 'modules/admin/pages/X.tsx', 'modules/admin/components/Y.tsx', 'shared/useX.ts', 'App.tsx']),
+      ).toEqual(['components/a/b.ts', 'hooks/useX.ts', 'pages/X.tsx', 'utils/reasons.json'])
     })
 
     it('finds a file left behind by its name, as a camelCase word only', () => {

@@ -29,9 +29,10 @@ text has changed, review yours" on every override of it.
 
 Every write is audited with before/after, flushes and commits here (the
 caller owns no transaction around it), and is gated by the route's
-`require_write_or_delegated("standard_texts")` on the path's `{category}`:
-every lookup and every create binds to that category, so a delegate of one
-category cannot write another's text by id.
+`require_write("standard_texts")`: the Betriebs-Admin and platform staff
+(D-A-49; the per-category delegation of FR-A-28 is gone, ADR-471).
+Every lookup and every create binds to the path's `{category}`, so a text is
+never reached under another category's address.
 """
 
 import datetime as dt
@@ -44,16 +45,15 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit_event
-from app.core.auth import Principal
 from app.core.base import utcnow
 from app.core.concurrency import check_version
 from app.core.errors import NotFoundError, UnprocessableEntityError
 from app.core.i18n import SwissLanguage
-from app.core.permissions import may_write
 from app.core.uuid7 import uuid7
 from app.platform.documents.models.standard_text import (
     StandardText,
     StandardTextAppliesTo,
+    StandardTextCategory,
     StandardTextScope,
     StandardTextSlot,
     StandardTextSource,
@@ -69,8 +69,6 @@ from app.platform.documents.services.standard_text_placeholders import (
     tokens_in,
     validate_body,
 )
-from app.platform.identity.models.standard_text_delegation import StandardTextCategory
-from app.platform.identity.services.text_delegation import holds_delegation
 from app.platform.organisation.models.dealership import Dealership, Location
 from app.platform.organisation.services.dealership import get_dealership_or_404
 from app.platform.services.standard_text_seed import SEED_TEXTS, SeedText
@@ -418,9 +416,8 @@ def get_dealer_text_or_404(
     text_id: uuid.UUID,
     for_update: bool = False,
 ) -> StandardText:
-    """A Betrieb's own row, looked up BY its category (the delegation gate
-    reads the path's category — core/permissions.require_write_or_delegated)
-    — a seed, another Betrieb's row or another category's is 404."""
+    """A Betrieb's own row, looked up BY its category — a seed, another
+    Betrieb's row or another category's is 404."""
 
     query = select(StandardText).where(
         StandardText.id == text_id,
@@ -433,23 +430,6 @@ def get_dealer_text_or_404(
     if row is None:
         raise NotFoundError(f"Standard text {text_id} was not found.")
     return row
-
-
-def writable_categories(db: Session, principal: Principal, dealership_id: uuid.UUID) -> list[StandardTextCategory]:
-    """What `require_write_or_delegated("standard_texts")` would let this
-    principal write here: every category for whoever holds the matrix's
-    write cell, else the delegated ones of the active Betrieb (never another
-    Betrieb's — a delegation does not travel)."""
-
-    if may_write("standard_texts", roles=principal.roles, is_dealer_manager=principal.is_dealer_manager):
-        return list(StandardTextCategory)
-    if principal.tenant_id != dealership_id:
-        return []
-    return [
-        category
-        for category in StandardTextCategory
-        if holds_delegation(db, principal, "standard_texts", category.value)
-    ]
 
 
 # --- dealer writes -----------------------------------------------------------------

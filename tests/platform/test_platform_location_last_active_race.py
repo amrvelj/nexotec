@@ -35,7 +35,7 @@ _FIRST = "deactivate-first"
 def _deactivate(db, location_id: uuid.UUID) -> None:
     location = db.get(Location, location_id)
     assert location is not None
-    location_service.update_location(db, location=location, data=LocationUpdate(is_active=False), actor_id=uuid.uuid4())
+    location_service.update_location(db, location=location, data=LocationUpdate(is_active=False), actor_id=uuid.uuid4(), actor_is_staff=False)
 
 
 def test_two_concurrent_deactivations_of_the_last_two_active_locations_cannot_both_win(

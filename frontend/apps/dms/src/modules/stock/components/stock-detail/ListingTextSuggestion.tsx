@@ -7,10 +7,11 @@ import { CounterTextarea, submitShortcut } from '@nexotec/ui-kit'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { api, ApiError } from '../../../../api/client'
 import type { ListingTextSuggestionRead } from '../../../../api/types'
-import { useFieldHint } from '../../../../hooks/useFieldHint'
+import { useFieldHint } from '../../../../shared/useFieldHint'
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '../../../../i18n'
-import { apiRefusalText } from '../../../../utils/apiRefusal'
+import { apiRefusalText } from '../../../../shared/apiRefusal'
 import { useMayAdministerBetrieb } from '../../../../auth/administrationAccess'
+import { advancedSectionPath } from '../../../../shared/administrationMenus'
 
 function refusalReason(err: unknown): string | undefined {
   if (!(err instanceof ApiError)) return undefined
@@ -145,7 +146,7 @@ export function ListingTextSuggestion({
               <Stack gap={4}>
                 <Text size="sm">{error.text}</Text>
                 {mayAdminister && (error.reason === 'ai_not_connected' || error.reason === 'ai_provider_not_configured') && (
-                  <Anchor component={Link} to="/administration/integrations" fz="sm">
+                  <Anchor component={Link} to={advancedSectionPath({ id: 'integrations' })} fz="sm">
                     {t('stockDetail.publishing.suggestion.connect')}
                   </Anchor>
                 )}

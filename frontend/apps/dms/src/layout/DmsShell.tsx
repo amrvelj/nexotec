@@ -5,38 +5,19 @@ import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import {
   Activity,
-  Archive,
-  Building2,
-  Cable,
   CalendarDays,
   Car,
   CarFront,
   ChartColumn,
   Cog,
   Database,
-  Globe,
-  FileArchive,
   Handshake,
-  Headset,
-  Hash,
-  Languages,
   LayoutDashboard,
-  LifeBuoy,
-  ListChecks,
-  Palette,
-  FileImage,
-  Plug,
   RotateCcw,
   Receipt,
-  Scale,
   ServerCog,
   Settings,
   ShieldCheck,
-  ShieldUser,
-  Siren,
-  SlidersHorizontal,
-  Sparkles,
-  Mail,
   Users,
   Warehouse,
   Wrench,
@@ -51,12 +32,12 @@ import {
   type NavGroupConfig,
   type SidebarIndicator,
 } from '@nexotec/ui-kit'
-import { useStatusPage } from '../hooks/useStatusPage'
+import { useStatusPage } from '../shared/useStatusPage'
 import { useAuth } from '../auth/AuthContext'
 import { isPlatformStaff, useMayAdministerBetrieb } from '../auth/administrationAccess'
-import { STATUS_PATH } from '../components/ProtectedRoute'
+import { STATUS_PATH } from '../shared/routes/ProtectedRoute'
 import { LEGAL_PRIVACY_PATH, LEGAL_TERMS_PATH } from '../config/legalPages'
-import { UiPreferencesProvider, useUiPreferencesContext } from '../hooks/UiPreferencesContext'
+import { UiPreferencesProvider, useUiPreferencesContext } from '../shared/UiPreferencesContext'
 import { api, ApiError } from '../api/client'
 import { contactName } from '../shared/displayNames'
 import type {
@@ -70,11 +51,16 @@ import type {
   ValuationPage,
   VehicleSearchResult,
 } from '../api/types'
-import { ADMINISTRATION_MENUS } from '../shared/administrationMenus'
+import { ADMINISTRATION_ENTRIES, NEXOTEC_ENTRIES } from '../shared/administrationMenus'
 import { readsScreen } from '../auth/moduleScreens'
 import { filterNavGroups } from './navEntitlements'
+import { PendingTrailContext, pendingTrail } from './pendingTrail'
+import { readRecents, useRememberOpened } from './recentRecords'
+import { findScreens } from './screenSearch'
 import { useNavGroupsOpen } from './useNavGroupsOpen'
-import { useUnreadNotificationCount } from '../hooks/useNotifications'
+import { useUnreadNotificationCount } from '../shared/useNotifications'
+import { useCommissioning } from '../shared/commissioning/useCommissioning'
+import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 import { useApplyUiLanguage, useRebindPush, useSessionNotice } from '../shared/sessionDuties'
 import { formatDocumentTitle } from '../shared/documentTitle'
 import { ResetGridLayoutsDialog } from './ResetGridLayoutsDialog'
@@ -88,6 +74,8 @@ interface NavAudience {
   /** The active Betrieb's Betriebs-Admin flag, or platform staff (`useMayAdministerBetrieb`). */
   mayAdminister: boolean
   isStaff: boolean
+  /** A Nexotec employee has a customer's Betrieb open (KAN-914): the menus are its Verwaltung and Nexotec's own. */
+  commissioning: boolean
 }
 
 /** Whether a collapsible group is open, and how the user toggles it — the app's state (`useNavGroupsOpen`). */
@@ -107,8 +95,12 @@ interface NavGroupState {
 // a permission: every endpoint keeps its own matrix row (FR-A-59, A-RULE-7), and
 // a Verwaltung address opened without the flag shows the refusal page
 // (`RequireBetriebsAdmin`).
+//
+// KAN-914 criterion 13: while a Nexotec employee has a customer's Betrieb open, «Verwaltung» is that
+// Betrieb's and nothing else of it is offered. The other groups are left out: what they show is
+// Nexotec's own tenant, under a banner that names the customer.
 function buildNavGroups(t: (key: string, options?: Record<string, unknown>) => string, audience: NavAudience, state: NavGroupState): NavGroupConfig[] {
-  const groups: NavGroupConfig[] = [
+  const groups: NavGroupConfig[] = audience.commissioning ? [] : [
     {
       // No `label` — a single top-level entry above Master Data, not its
       // own labelled group (§ Sidebar: "a sidebar entry above Master
@@ -167,50 +159,23 @@ function buildNavGroups(t: (key: string, options?: Record<string, unknown>) => s
       open: state.isOpen(ADMINISTRATION_GROUP),
       onOpenChange: (open) => state.setOpen(ADMINISTRATION_GROUP, open),
       items: [
-        // KAN-214 — Setup: the checklist and «Betrieb aktivieren» (D-A-21). The manager's at the API (`setup_checklist`).
-        { label: t('shell.nav.setup'), href: '/administration/setup', icon: ListChecks, status: 'active' },
-        // The menus of revision 1.3 (KAN-910): one entry each, its tabs on the page. Each tab's
-        // endpoints say who reads and who writes. «Verkauf» is an entry of «Module» too, so
-        // the accessible name carries the group (criterion 17).
-        ...ADMINISTRATION_MENUS.map((menu) => ({
+        // The menus of revision 1.3 (KAN-910): one entry each, its tabs — for «Erweitert» its
+        // sections — on the page. Each tab's endpoints say who reads and who writes. «Verkauf» is
+        // an entry of «Module» too, so the accessible name carries the group (criterion 17).
+        ...ADMINISTRATION_ENTRIES.map((menu) => ({
           label: t(menu.labelKey),
           accessibleName: t('shell.nav.administrationMenu', { menu: t(menu.labelKey) }),
           href: menu.path,
           icon: menu.icon,
           status: 'active' as const,
         })),
-        // The entries below wait for the menu «Erweitert» (KAN-910 PR-3).
-        // KAN-205 — Logo and colours (PRD «Logo and brand assets»). Any role reads, the manager writes.
-        { label: t('shell.nav.branding'), href: '/administration/branding', icon: Palette, status: 'active' },
-        // KAN-206 — Letterhead and template (PRD «Branding and documents»). Any role reads; the manager writes and previews.
-        { label: t('shell.nav.letterhead'), href: '/administration/letterhead', icon: FileImage, status: 'active' },
-        // KAN-221 PR-6 — Support sessions (FR-A-15): every session Nexotec staff held in
-        // the Betrieb. Manager-only at the API (`support_session_log`).
-        { label: t('shell.nav.supportSessions'), href: '/administration/support-sessions', icon: Headset, status: 'active' },
-        // KAN-227 — AI texts (D-A-33): the Betrieb's own AI provider in use and its prompts.
-        // Inventory and sales read, the manager writes.
-        { label: t('shell.nav.aiTexts'), href: '/administration/ai', icon: Sparkles, status: 'active' },
-        // KAN-215 — Mails an Kontakte (D-A-28 as re-cut 2026-11-14): the Betrieb's shared
-        // mailbox. Finance and the manager read, the manager connects.
-        { label: t('shell.nav.contactMail'), href: '/administration/mail', icon: Mail, status: 'active' },
-        // KAN-207 — Number ranges. Any role reads; the manager edits an open range, platform staff a frozen one (A-RULE-3).
-        { label: t('shell.nav.numberRanges'), href: '/administration/number-ranges', icon: Hash, status: 'active' },
-        // KAN-805 — Settings: the areas whose declared settings the Betrieb configures
-        // (A-RULE-0). Any role reads; the manager writes; an area of a module the Betrieb lacks is not listed.
-        { label: t('shell.nav.settings'), href: '/administration/settings', icon: SlidersHorizontal, status: 'active' },
-        // KAN-218 — Data export (D-A-31, FR-A-44). The manager's at the API (`data_export`).
-        { label: t('shell.nav.dataExport'), href: '/administration/export', icon: FileArchive, status: 'active' },
-        // KAN-222 — Integrations (FR-A-19…23, A-RULE-0). Manager-only at the API
-        // (`integration_connections`); platform staff are sent on to Anbieter.
-        { label: t('shell.nav.integrations'), href: '/administration/integrations', icon: Plug, status: 'active' },
       ],
     })
   }
 
   if (audience.isStaff) {
     groups.push({
-      // KAN-910 — Nexotec's own screens, platform staff's only. PR-1 keeps the nine
-      // entries as they were; PR-4 folds them into menus. The label is the product's
+      // KAN-910 — Nexotec's own screens, platform staff's only. The label is the product's
       // name, the same in every language.
       collapsible: true,
       id: NEXOTEC_GROUP,
@@ -219,25 +184,14 @@ function buildNavGroups(t: (key: string, options?: Record<string, unknown>) => s
       open: state.isOpen(NEXOTEC_GROUP),
       onOpenChange: (open) => state.setOpen(NEXOTEC_GROUP, open),
       items: [
-        // KAN-202 — account recovery (FR-AU-25…27). Staff-only at the API.
-        { label: t('shell.nav.accountRecovery'), href: '/administration/account-recovery', icon: LifeBuoy, status: 'active' },
-        // Reference data: platform staff write; a dealer user still reads it at its address (KAN-471).
-        { label: t('shell.nav.referenceData'), href: '/settings/reference', icon: Languages, status: 'active' },
-        // KAN-209 — Translations (D-A-23). Platform staff write at the API; anyone reads.
-        { label: t('shell.nav.translations'), href: '/platform/translations', icon: Globe, status: 'active' },
-        // KAN-210 — Onboarding. Staff-only at the API.
-        { label: t('shell.nav.onboarding'), href: '/platform/onboarding', icon: Building2, status: 'active' },
-        // KAN-221 PR-6 — Platform users: Nexotec staff, their second factor and support
-        // sessions, grant and revoke (ADR-188). Staff-only at the API.
-        { label: t('shell.nav.platformUsers'), href: '/platform/users', icon: ShieldUser, status: 'active' },
-        // KAN-218 — Offboarding (FR-A-45). Staff-only at the API.
-        { label: t('shell.nav.offboarding'), href: '/platform/offboarding', icon: Archive, status: 'active' },
-        // KAN-222 — Providers: every Betrieb's connections. Staff-only at the API.
-        { label: t('shell.nav.providers'), href: '/platform/providers', icon: Cable, status: 'active' },
-        // KAN-214 — Legal documents (FR-A-39): the ToS and DPA versions. Staff-only at the API.
-        { label: t('shell.nav.legalDocuments'), href: '/platform/legal-documents', icon: Scale, status: 'active' },
-        // KAN-223 — Nexotec status (D-A-38): the incidents every Betrieb's status page shows. Staff-only at the API.
-        { label: t('shell.nav.platformStatus'), href: '/platform/status', icon: Siren, status: 'active' },
+        // KAN-910 (criterion 31): five menus; the tabs of two of them are on their page. What each
+        // screen is and that the API refuses anyone but staff is said at its route in App.tsx.
+        ...NEXOTEC_ENTRIES.map((menu) => ({
+          label: t(menu.labelKey),
+          href: menu.path,
+          icon: menu.icon,
+          status: 'active' as const,
+        })),
       ],
     })
   }
@@ -306,22 +260,32 @@ async function readable<T>(read: () => Promise<T>): Promise<T | null> {
  * whole number, though the Sales list never shows one. An article's number is
  * free text, so many articles can hold what was typed: the one whose number it
  * is comes from a read of its own and stands first.
+ *
+ * KAN-910 criterion 33: the screens of «Verwaltung» and «Nexotec» the sidebar shows this user are
+ * found by name too, after the records (`screens`, `layout/screenSearch.ts`). `recordsAnswer` is
+ * false while the Betrieb is being set up: the API answers its users 404 outside its
+ * administration then (D-A-21), so only the screens are searched.
  */
 function buildGlobalSearch(
   t: (key: string) => string,
   navigate: (path: string) => void,
   readableModules: readonly ReadableModule[],
   dealershipId: string | undefined,
+  screens: (query: string) => GlobalSearchGroup[],
+  recordsAnswer: boolean,
 ): GlobalSearchProps {
   return {
     placeholder: t('shell.globalSearch.placeholder'),
     recentsLabel: t('shell.globalSearch.recents'),
     noResultsLabel: t('shell.globalSearch.noResults'),
     errorLabel: t('shell.globalSearch.error'),
+    // KAN-946 (FR-UI-08): the records opened last, while nothing is typed.
+    loadRecents: dealershipId ? () => readRecents({ dealershipId, readableModules, t }) : undefined,
     onSearch: async (typed) => {
       // A number pasted with a space around it is still that number.
       const query = typed.trim()
       if (query === '') return []
+      if (!recordsAnswer) return screens(query)
       const q = encodeURIComponent(query)
       const limit = GLOBAL_SEARCH_LIMIT_PER_ENTITY
       const articles =
@@ -443,7 +407,7 @@ function buildGlobalSearch(
           })),
         })
       }
-      return groups.filter((group) => group.items.length > 0)
+      return [...groups.filter((group) => group.items.length > 0), ...screens(query)]
     },
     onSelect: (item) => navigate(item.href),
   }
@@ -580,13 +544,15 @@ function DmsShellInner({ children }: { children: ReactNode }) {
     isActiveDealershipManager && !mfaEnrolmentRequired,
     t
   )
-  const audience = { mayAdminister: useMayAdministerBetrieb(), isStaff: isPlatformStaff(user) }
+  const commissioning = useCommissioning().chosen !== null
+  const administered = useAdministeredDealership()
+  const audience = { mayAdminister: useMayAdministerBetrieb(), isStaff: isPlatformStaff(user), commissioning }
 
   // The sidebar matches `item.href` exactly. Most nav routes are a single
   // segment (`/contacts`, `/stock`), but a couple are two
-  // (`/settings/reference`) — take the longest nav href that prefixes the
+  // (`/platform/dealerships`) — take the longest nav href that prefixes the
   // current path so those still light up.
-  const navSession = { entitlements, readableModules }
+  const navSession = { entitlements, readableModules, administeredEntitlements: administered.entitlements }
   const closedState: NavGroupState = { isOpen: () => false, setOpen: () => {} }
   const visibleGroups = filterNavGroups(buildNavGroups(t, audience, closedState), navSession)
   const activeHref =
@@ -637,6 +603,8 @@ function DmsShellInner({ children }: { children: ReactNode }) {
     enabled: !!user?.hasPhoto && !mfaEnrolmentRequired,
     staleTime: Infinity,
   })
+
+  useRememberOpened(location.pathname, mfaEnrolmentRequired ? undefined : activeDealership?.id)
 
   if (!user) return <>{children}</>
   // KAN-946: only the shortcuts that work (the review). KAN-1101 added the grid's ↑ ↓, ⌘↵ and
@@ -750,9 +718,17 @@ function DmsShellInner({ children }: { children: ReactNode }) {
       // KAN-104 item 1 (FR-UI-07): the dashboard is the breadcrumb's root,
       // a link on every other screen.
       topbar={{
-        search: buildGlobalSearch(t, navigate, readableModules, activeDealership?.id),
+        search: buildGlobalSearch(
+          t,
+          navigate,
+          readableModules,
+          activeDealership?.id,
+          (query) => findScreens(query, { ...audience, entitlements: administered.entitlements }, t),
+          // KAN-914: with a customer's Betrieb open no record is looked for — those found would be Nexotec's own.
+          !commissioning && (audience.isStaff || activeDealership?.status !== 'pending_onboarding'),
+        ),
         // KAN-1259 (ADR-380 (1)): «+ Neu», grouped choices from any screen.
-        actions: <NewMenu entitlements={entitlements} />,
+        actions: commissioning ? undefined : <NewMenu entitlements={entitlements} />,
         breadcrumbRoot: { label: t('shell.nav.dashboard'), href: '/', icon: <LayoutDashboard size={14} /> },
         linkComponent: Link,
       }}
@@ -787,7 +763,8 @@ function DmsShellInner({ children }: { children: ReactNode }) {
             {switchError}
           </Alert>
         )}
-        {children}
+        {/* KAN-946: what the breadcrumb says while the screen's code is on its way. */}
+        <PendingTrailContext.Provider value={pendingTrail(visibleGroups, activeHref, t)}>{children}</PendingTrailContext.Provider>
         <ResetGridLayoutsDialog opened={resetGridsOpen} onClose={() => setResetGridsOpen(false)} />
       </OverlayProvider>
     </AppShell>

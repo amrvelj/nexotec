@@ -3,30 +3,25 @@ import { GripVertical, Lock, Pin, PinOff, RotateCcw, Search } from "lucide-react
 import { purple, radius, slate, spacing, white } from "../tokens";
 import { AutoLeftOutContext } from "./autoLeftOut";
 import {
-  applyColumnPreset,
+  hideAllColumns,
   reorderColumn,
   hasOwnColumnChoice,
   resetColumnChoice,
   resetColumnLayout,
+  showAllColumns,
   toggleColumnVisibility,
   togglePinned,
   type ColumnLayoutState,
   type ColumnRegistryEntry,
 } from "./columnLayout";
 
-export interface ColumnPreset {
-  label: string;
-  /** Column ids visible when this preset is applied — everything else in
-   * the registry is hidden, order unchanged. */
-  visibleIds: string[];
-}
-
 /** Every visible and accessible string of the chooser. Required, with no defaults: a ui-kit
  * component never ships a user-visible string of its own (KAN-110/KAN-181, KAN-362). */
 export interface ColumnChooserLabels {
   search: string;
   reset: string;
-  presets: string;
+  /** FR-UI-02's three presets (KAN-946) and the name of their group. */
+  presets: { group: string; all: string; none: string; default: string };
   lockedTooltip: string;
   pin: string;
   unpin: string;
@@ -43,7 +38,6 @@ export interface ColumnChooserProps {
   registry: ColumnRegistryEntry[];
   layout: ColumnLayoutState;
   onLayoutChange: (layout: ColumnLayoutState) => void;
-  presets?: ColumnPreset[];
   labels: ColumnChooserLabels;
   /** The height the column list may take before it scrolls (default 320 px). */
   listMaxHeight?: number;
@@ -54,7 +48,7 @@ export interface ColumnChooserProps {
  * trigger of its own: the toolbar line's «Ansicht» menu holds it inline (ADR-377 (1); KAN-1204).
  * Resize lives on the header's own edge-drag, not here — see `HeaderCell` in DataGrid.tsx.
  */
-export function ColumnChooser({ registry, layout, onLayoutChange, presets, labels: L, listMaxHeight = 320 }: ColumnChooserProps) {
+export function ColumnChooser({ registry, layout, onLayoutChange, labels: L, listMaxHeight = 320 }: ColumnChooserProps) {
   const [query, setQuery] = useState("");
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const leftOutIds = useContext(AutoLeftOutContext);
@@ -128,28 +122,16 @@ export function ColumnChooser({ registry, layout, onLayoutChange, presets, label
         <AutomaticNote own={hasOwnColumnChoice(registry, layout)} onReset={() => onLayoutChange(resetColumnChoice(registry, layout))} labels={L.automatic} />
       )}
 
-      {presets && presets.length > 0 && (
-        <div style={{ padding: spacing.sm, borderBottom: `1px solid ${slate[2]}`, display: "flex", flexWrap: "wrap", gap: spacing.xs }}>
-          {presets.map((preset) => (
-            <button
-              key={preset.label}
-              type="button"
-              onClick={() => onLayoutChange(applyColumnPreset(registry, layout, preset.visibleIds))}
-              style={{
-                border: `1px solid ${slate[2]}`,
-                borderRadius: radius.full,
-                padding: `2px ${spacing.sm}`,
-                fontSize: 12,
-                background: white,
-                cursor: "pointer",
-                color: slate[6],
-              }}
-            >
-              {preset.label}
-            </button>
-          ))}
-        </div>
-      )}
+      {/* Which columns show, all at once; order, widths and pins stay (the reset below drops those too). */}
+      <div
+        role="group"
+        aria-label={L.presets.group}
+        style={{ padding: spacing.sm, borderBottom: `1px solid ${slate[2]}`, display: "flex", flexWrap: "wrap", gap: spacing.xs }}
+      >
+        <PresetButton label={L.presets.all} onClick={() => onLayoutChange(showAllColumns(registry, layout))} />
+        <PresetButton label={L.presets.none} onClick={() => onLayoutChange(hideAllColumns(registry, layout))} />
+        <PresetButton label={L.presets.default} onClick={() => onLayoutChange(resetColumnChoice(registry, layout))} />
+      </div>
 
       <div role="list" style={{ maxHeight: listMaxHeight, overflowY: "auto", padding: spacing.xs }}>
         {orderedEntries.map((entry, index) => (
@@ -189,6 +171,26 @@ export function ColumnChooser({ registry, layout, onLayoutChange, presets, label
         </button>
       </div>
     </>
+  );
+}
+
+function PresetButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      style={{
+        border: `1px solid ${slate[2]}`,
+        borderRadius: radius.full,
+        padding: `2px ${spacing.sm}`,
+        fontSize: 12,
+        background: white,
+        cursor: "pointer",
+        color: slate[6],
+      }}
+    >
+      {label}
+    </button>
   );
 }
 

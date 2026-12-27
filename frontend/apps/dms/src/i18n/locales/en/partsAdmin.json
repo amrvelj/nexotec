@@ -1,5 +1,5 @@
 {
-  "readOnly": "Only management changes these entries; you can view them.",
+  "readOnly": "Only a Betriebs-Admin changes these entries; you can view them.",
   "loadError": "The entries could not be loaded.",
   "saveError": "The change could not be saved.",
   "settings": {

@@ -284,7 +284,7 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
         "frontend/apps/dms/src/modules/aftersales/components/order-detail/PositionDialog.article.render.test.tsx::check 153: the cost shows where the server sent it, «Einstand fehlt» when none was kept",
         # KAN-964 PR-6: the catalogue's article rows and search carry no price and no cost at all.
         "tests/aftersales/test_kan964_package_articles.py::test_the_catalogue_searches_the_betriebs_active_articles_and_only_its_writer_may",
-        "frontend/apps/dms/src/pages/ServicePackagesPage.render.test.tsx::check 151: a package holds an article with its quantity",
+        "frontend/apps/dms/src/modules/admin/pages/ServicePackagesPage.render.test.tsx::check 151: a package holds an article with its quantity",
     ),
     # KAN-964 PR-5: D13 and D17 read the order, which the technician is refused.
     ("KAN-964", 152): (
@@ -299,7 +299,7 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
     ("KAN-964", 151): (
         "tests/aftersales/test_kan964_package_articles.py::test_check_151_a_package_puts_the_article_onto_the_job_with_its_quantity_and_the_price_of_that_day",
         "tests/aftersales/test_kan964_package_articles.py::test_check_151_an_article_without_a_price_or_inactive_since_refuses_the_whole_package",
-        "frontend/apps/dms/src/pages/ServicePackagesPage.render.test.tsx::check 151: a package holds an article with its quantity",
+        "frontend/apps/dms/src/modules/admin/pages/ServicePackagesPage.render.test.tsx::check 151: a package holds an article with its quantity",
     ),
     # KAN-964 PR-7 (criterion 6, P7): the job on the phone lists its parts with number and quantity
     # and no price. «State and place» are KAN-1006's and KAN-965's, which build them.

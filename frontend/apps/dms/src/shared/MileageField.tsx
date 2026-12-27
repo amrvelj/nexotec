@@ -3,7 +3,7 @@ import { Checkbox, Stack, Text, TextInput } from '@mantine/core'
 import { AlertTriangle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { EditorRenderProps } from '@nexotec/ui-kit'
-import { formatKilometres } from '../utils/format'
+import { formatKilometres } from './format'
 import { MAX_MILEAGE_KM, isBelowLastKnown, parseMileage } from './mileage'
 import { useMileageCheck } from './useMileageCheck'
 

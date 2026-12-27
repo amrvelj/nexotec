@@ -3,7 +3,7 @@ import { Button, Group, Table, Text } from '@mantine/core'
 import { Badge, type BadgeTone } from '@nexotec/ui-kit'
 import { useTranslation } from 'react-i18next'
 import type { ConnectedAccountManagerRead, ConnectedAccountRead } from '../../../api/types'
-import { formatDateTime } from '../../../utils/format'
+import { formatDateTime } from '../../../shared/format'
 
 const STATUS_TONE: Record<ConnectedAccountRead['status'], BadgeTone> = {
   active: 'success',

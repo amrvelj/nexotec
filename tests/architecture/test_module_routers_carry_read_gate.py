@@ -25,6 +25,12 @@ _MODULE_OF_PACKAGE = {
 _NOT_GATED = {"app.aftersales.api.workshop": "the technician's phone — his own work, not a read of the workshop"}
 
 
+# `require_administration_entitlement` is `require_entitlement` on a module's own Verwaltung router
+# (KAN-914 part 2, ADR-472): the same licence, asked of the Betrieb in the path for staff.
+_LICENCE_GATES = ("require_entitlement", "require_administration_entitlement")
+_GATES = (*_LICENCE_GATES, "require_any_entitlement", "require_module_read")
+
+
 def _expected(module_name: str) -> ReadModule | None:
     if module_name in _NOT_GATED:
         return None
@@ -36,7 +42,7 @@ def _order(route) -> list[tuple[str, object]]:
     for dependency in route.dependant.dependencies:
         name = getattr(dependency.call, "__qualname__", "")
         kind = name.split(".")[0]
-        if kind in ("require_entitlement", "require_any_entitlement", "require_module_read"):
+        if kind in _GATES:
             cells = dependency.call.__closure__ or ()
             env = dict(zip(dependency.call.__code__.co_freevars, (c.cell_contents for c in cells)))
             out.append((kind, env.get("module")))
@@ -84,7 +90,7 @@ def test_the_sessions_licence_of_a_module_is_its_routers():
     asked: dict[ReadModule, set] = {}
     for _path, route in api_routes(app.routes):
         gates = _order(route)
-        licences = {module for kind, module in gates if kind == "require_entitlement"}
+        licences = {module for kind, module in gates if kind in _LICENCE_GATES}
         for module in (module for kind, module in gates if kind == "require_module_read"):
             asked[module] = asked.get(module, licences) & licences
     assert asked == {module: {licence} for module, licence in READ_MODULE_ENTITLEMENT.items()}

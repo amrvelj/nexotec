@@ -53,6 +53,7 @@ export const HeaderCell = memo(function HeaderCell({
   width,
   grow,
   minWidth,
+  basis,
   minVar,
   minFloor,
   widthVar,
@@ -75,8 +76,11 @@ export const HeaderCell = memo(function HeaderCell({
   width?: number;
   /** A sized column that shares the spare width (`GridColumnMeta.grow`). */
   grow?: boolean;
-  /** An unsized column's minimum (KAN-578): its `minVar`, the floor until measured. */
+  /** An unsized column's minimum: its heading's (KAN-578; its `minVar`, the floor until measured) or
+   * its content's (KAN-946). */
   minWidth: string;
+  /** What an unsized column starts from before the spare width is shared (`contentBasis`). */
+  basis: string;
   /** Where the header writes the width the label and sort indicator need,
    * never less than `minFloor` (KAN-578, KAN-1158). */
   minVar?: string;
@@ -157,7 +161,7 @@ export const HeaderCell = memo(function HeaderCell({
         right: pinned === "right" ? 0 : undefined,
         zIndex: pinned ? PINNED_HEADING_Z : undefined,
         width: width ?? "1%",
-        flex: columnFlex(width, grow),
+        flex: columnFlex(width, grow, basis),
         minWidth: width ?? minWidth,
         textAlign: align ?? "left",
         padding: `${spacing.sm} ${spacing.md}`,
@@ -255,7 +259,9 @@ function FilterSign({
   }, []);
   const on = filtered || opened;
   return (
-    <Popover opened={opened} onChange={setOpened} position="bottom-start" shadow="md" trapFocus returnFocus withinPortal>
+    // `closeOnEscape` off: the dropdown's own handler (below) closes the editor, once a popup inside it
+    // (a day bound's calendar, KAN-1692) has left the key alone; Mantine's own would take both.
+    <Popover opened={opened} onChange={setOpened} position="bottom-start" shadow="md" trapFocus returnFocus withinPortal closeOnEscape={false}>
       <Popover.Target>
         <button
           ref={signRef}

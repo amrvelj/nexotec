@@ -29,7 +29,7 @@ which prints every file's size and the scenarios' totals and fails over any of t
 allowlist and no exception; under **3,000 bytes** of a scenario's headroom it prints a `WARN:` line and
 still passes (KAN-1051) — split then, moving what another audience needs into a file the scenario
 does not load. A file that outgrows its budget is split by sub-area, each part with
-globs for its own files only — in the frontend, a file list until it has module folders (KAN-611).
+globs for its own files only — in the frontend, its module's folder (ADR-161) or a list of files in it.
 `scripts/rule_budget.py scenarios` shows which rule files three typical tickets load, before and
 after a change.
 
@@ -287,4 +287,6 @@ unattended run and every recorded drive on staging (up to two staging deploys a 
 test Betrieb's reset), asks for the reset again after the drives so the robot after each merge
 (KAN-1171, ADR-376) finds a fresh Betrieb, looks at each step's screenshot and files what it finds straight into Backlog as
 «[Staging test]» tickets, at most five a night, with one line a night on the Notion page «Nightly
-staging test: log». Its limits are in the skill; ADR-367 as amended records the design.
+staging test: log». Before it touches staging a session stops when its night is already over, and
+claims the test Betrieb on the page «Nightly staging test: running now», so two sessions never run
+there at once (KAN-1647). Its limits are in the skill; ADR-367 as amended records the design.

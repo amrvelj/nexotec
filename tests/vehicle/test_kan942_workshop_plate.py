@@ -250,8 +250,8 @@ def test_an_assignment_that_ended_is_nobodys_question(db_session, dealership):
 def test_the_vin_and_a_recording_of_the_same_plate_on_the_same_car_never_deadlock(
     db_session, engine, dealership, monkeypatch
 ):
-    """The register takes the plate's lock, then writes the group's row of the car (KAN-1339); the VIN
-    entered at the desk takes them in the same order. The recording pauses between the two while the
+    """The register takes the plate's lock, then the car's, then writes the group's row of the car
+    (KAN-1339, KAN-1112); the VIN entered at the desk takes them in the same order. The recording pauses between the two while the
     VIN starts: the VIN waits for the plate and then finds it recorded, neither is aborted."""
 
     car = db_session.get(VehicleMdm, _car(db_session))
@@ -260,7 +260,7 @@ def test_the_vin_and_a_recording_of_the_same_plate_on_the_same_car_never_deadloc
     factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
     inside, release = threading.Event(), threading.Event()
     errors: list[Exception] = []
-    real_note = plate_service.note_group_knows
+    real_note = plate_service.group_vehicle.note_group_knows
 
     def pausing_note(db, **kwargs):
         if threading.current_thread().name == "register" and not inside.is_set():
@@ -268,7 +268,7 @@ def test_the_vin_and_a_recording_of_the_same_plate_on_the_same_car_never_deadloc
             hold_until_released(release)
         return real_note(db, **kwargs)
 
-    monkeypatch.setattr(plate_service, "note_group_knows", pausing_note)
+    monkeypatch.setattr(plate_service.group_vehicle, "note_group_knows", pausing_note)
 
     def run(work):
         with factory() as session:

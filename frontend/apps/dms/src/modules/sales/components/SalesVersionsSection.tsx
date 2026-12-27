@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Button, Group, Loader, Modal, Stack, Table, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../../api/client'
-import { formatCurrencyChf, formatDateOnly, formatDateTime, formatNumber } from '../../../utils/format'
+import { formatCurrencyChf, formatDateOnly, formatDateTime, formatNumber } from '../../../shared/format'
 import { useSalesDocuments } from './useSalesDocuments'
 import type { SalesContractTermRead, SalesDocumentOwnerType, SalesVersionPage, SalesVersionRead } from '../../../api/types'
 

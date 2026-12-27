@@ -387,7 +387,7 @@ def test_the_status_item_follows_the_check_and_names_the_location(db_session, go
     assert item.state == StatusState.OK and item.source == DRIFT_SOURCE
     assert item.key == f"google_business_profile.drift.{binding.id}" and len(item.key) <= 96
     assert item.message_key == "statusPage.items.googleBusinessProfileDrift.inSync"
-    assert item.link == "/administration/integrations" and item.params == {"location": "Zürich"}
+    assert item.link == "/administration/advanced/integrations" and item.params == {"location": "Zürich"}
 
     fake.location_bodies[LOCATION_1]["regularHours"] = {"periods": []}
     fake.location_bodies[LOCATION_1]["phoneNumbers"] = {"primaryPhone": "+41449999999"}

@@ -149,14 +149,19 @@ def test_a_text_and_a_switch_round_trip(client, db_session, declared):
     assert (switch.status_code, switch.json()["value"]["switch"]) == (200, False)
 
 
-def test_only_the_manager_writes_and_every_role_reads(client, db_session, declared):
+def test_only_the_manager_reads_and_writes(client, db_session, declared):
     dealership_id, boss, clerk = _betrieb(client, db_session)
     assert _put(client, boss, dealership_id, samples.WAIT.key, {"number": "5"}, 0).status_code == 200
 
     assert _put(client, clerk, dealership_id, samples.WAIT.key, {"number": "6"}, 1).status_code == 403
-    assert client.get(f"{_base(dealership_id)}/setting-areas/testarea", headers=clerk).status_code == 200
-    history = client.get(f"{_base(dealership_id)}/setting-values/{samples.WAIT.key}/history", headers=clerk)
-    assert (history.status_code, len(history.json()["items"])) == (200, 1)
+    # The values and their history are the Betriebs-Admin's to read (D-A-51, D-A-56, KAN-914); this
+    # supersedes «the history is read by every role» (Anto, 2026-11-24, KAN-805).
+    history_url = f"{_base(dealership_id)}/setting-values/{samples.WAIT.key}/history"
+    for url in (f"{_base(dealership_id)}/setting-areas", f"{_base(dealership_id)}/setting-areas/testarea", history_url):
+        assert client.get(url, headers=clerk).status_code == 403, url
+        assert client.get(url, headers=boss).status_code == 200, url
+    history = client.get(history_url, headers=boss)
+    assert len(history.json()["items"]) == 1
     change_id = history.json()["items"][0]["id"]
     restore = client.post(
         f"{_base(dealership_id)}/setting-changes/{change_id}/restore", headers={**clerk, "If-Match": "1"}
@@ -284,10 +289,7 @@ def test_a_restore_of_a_module_the_betrieb_no_longer_holds_is_not_found(client, 
     ).status_code == 404
 
 
-def test_every_role_reads_the_areas_and_the_platform_tenant_has_none(client, db_session, declared):
-    dealership_id, _, clerk = _betrieb(client, db_session)
-    assert client.get(f"{_base(dealership_id)}/setting-areas", headers=clerk).status_code == 200
-
+def test_the_platform_tenant_has_no_areas(client, db_session, declared):
     platform_id = uuid.UUID(ensure_platform_tenant(client))
     staff = platform_admin_headers(tenant_id=platform_id)
     assert client.get(f"{_base(platform_id)}/setting-areas", headers=staff).status_code == 404

@@ -416,9 +416,11 @@ def _staff(dealership):
 
 def test_api_lists_the_ranges_of_the_modules_the_betrieb_holds(client, db_session):
     dealership = _dealership(db_session, modules=(ModuleCode.SALES, ModuleCode.FINANCE))
-    response = client.get(
-        f"/v1/dealerships/{dealership.id}/number-ranges", headers=_headers(dealership, manager=False, roles=frozenset({AccessRole.SALES}))
-    )
+    url = f"/v1/dealerships/{dealership.id}/number-ranges"
+    # The Betriebs-Admin's to read (D-A-51, KAN-914); a document takes its number without this route.
+    refused = client.get(url, headers=_headers(dealership, manager=False, roles=frozenset({AccessRole.SALES})))
+    assert refused.status_code == 403, refused.text
+    response = client.get(url, headers=_headers(dealership))
     assert response.status_code == 200, response.text
     body = response.json()
     assert [r["documentType"] for r in body["items"]] == [

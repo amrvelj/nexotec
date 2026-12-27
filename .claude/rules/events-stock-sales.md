@@ -27,10 +27,12 @@ paths:
   - "scripts/backfill_vehicle_changed_flags.py"
   - "scripts/backfill_inventory_sales_contract_projection.py"
   - "tests/sales/test_sales_vehicle_changed_in_stock.py"
+  - "tests/cross_context/test_kan926_car_removed_from_stock.py"
   - "tests/inventory/test_inventory_sales_contract_projection.py"
   - "tests/sales_contract_projection_support.py"
   - "frontend/apps/dms/src/modules/sales/components/deal-workspace/InventoryChangedBanner*"
   - "frontend/apps/dms/src/modules/sales/pages/SalesListPage.inventoryChanged.render.test.tsx"
+  - "frontend/apps/dms/src/modules/sales/pages/dealVehicleRemoved.render.test.tsx"
 ---
 <!-- Maintainer note. ADR-115, ADR-131, ADR-145. Moved out of events.md by KAN-615 (2026-11-13).
 Last verified against main@e3ef324 (2026-12-21). -->
@@ -52,6 +54,13 @@ Last verified against main@e3ef324 (2026-12-21). -->
   and is flagged with those fields, plus a price that differs without one (KAN-928).
   Those `commercial_changed` outbox rows are history: a prune must keep them (ADR-271;
   tripwire `tests/architecture/test_commercial_change_history_is_kept.py`).
+- **«Fahrzeug nicht mehr im Lager»** (Anto, 2026-12-11; KAN-926, ADR-461): on `inventory.stock_item.deleted`,
+  `sales.stock_item_deleted` stamps `vehicle_removed_from_stock_at` on every draft and open offer and pending contract on the
+  car (audit row, deal row, **no version bump**; a contract from a stamped offer takes it). A column of its own, not a vehicle-changed
+  field: nothing to refresh from or ignore, only another car clears it. The screens show it instead of «geändert», and the
+  stock number is no link. A flagged contract's confirmation is 409 `vehicle_removed_from_stock` before its valuation is
+  consumed (Stock's reservation refuses it too). A reopened deal asks `inventory.public.stock_item_deleted_at`; a copied
+  offer starts without the car. Sending a stamped offer is not refused.
 - **What the car cost** (KAN-1067, ADR-434): Stock states `inventory.stock_item.cost_changed` with every booked
   `landed_cost` (`ledger.record_cost`), the car and no amount (ADR-029). On it, on `purchased` and on `storno`, Sales
   re-reads the cost through `inventory.public` for the deals that follow it (`sales-pricing.md`).

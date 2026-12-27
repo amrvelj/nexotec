@@ -76,7 +76,6 @@
     "attention_many": "Stato: {{count, number}} punti richiedono attenzione"
   },
   "platform": {
-    "title": "Stato di Nexotec",
     "subtitle": "I guasti di Nexotec stessa. Un guasto in corso appare sulla pagina di stato di ogni azienda.",
     "loadError": "Non è stato possibile caricare i guasti.",
     "new": "Registra un guasto",

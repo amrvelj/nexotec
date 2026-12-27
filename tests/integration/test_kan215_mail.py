@@ -404,7 +404,7 @@ def test_the_author_sends_from_their_own_mailbox_else_the_shared_one_else_nothin
     with pytest.raises(Exception) as caught:
         mail_sending.resolve_sender(db_session, dealership_id=betrieb.id, author_user_id=anna.id)
     assert caught.value.details["ownMailboxScreen"] == "/account/mailbox"
-    assert caught.value.details["businessMailboxScreen"] == "/administration/mail"
+    assert caught.value.details["businessMailboxScreen"] == "/administration/advanced/mail"
 
     _connect_business_ms(client, providers, anna)
     assert client.get(OWN, headers=_as(ben)).json()["sender"] == {

@@ -11,9 +11,9 @@ paths:
   - "tests/parts/test_kan963_starting_*.py"
   - "tests/parts/test_kan963_master_data_api.py"
   - "tests/parts/test_parts_settings.py"
-  - "frontend/apps/dms/src/components/partsAdmin/**"
-  - "frontend/apps/dms/src/pages/workshop/ArticleGroupsPage*"
-  - "frontend/apps/dms/src/pages/workshop/PartsSettingsPage*"
+  - "frontend/apps/dms/src/modules/admin/components/partsAdmin/**"
+  - "frontend/apps/dms/src/modules/admin/pages/workshop/ArticleGroupsPage*"
+  - "frontend/apps/dms/src/modules/admin/pages/workshop/PartsSettingsPage*"
   - "app/checklist_registry.py"
 ---
 <!-- Maintainer note. ADR-222, ADR-258, ADR-266 (KAN-963, 2026-12-04/05). Summarises section 5 of
@@ -75,6 +75,6 @@ Last verified against main@e3ef324 (2026-12-21). -->
   (ruling 202 — an empty list means the reason is typed).
 - **Where they are configured (A-RULE-0; ruling 203):** two tabs of Verwaltung › «Werkstatt» —
   `/administration/workshop/article-groups` and `…/parts` (P1 to P7 through the shared
-  `SettingRows`, the units, the four reason lists); `components/partsAdmin/`. The first article
+  `SettingRows`, the units, the four reason lists); `modules/admin/components/partsAdmin/`. The first article
   group is a setup-checklist item, `parts_article_groups` — a `ChecklistContribution` handed out by
   `parts.public` and registered in `app/checklist_registry.py` (ADR-266); P7 has no item since KAN-1268.

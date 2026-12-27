@@ -54,7 +54,7 @@ def _create_dealership(client) -> str:
 
 def test_reading_with_no_template_yet_returns_version_zero_not_404(client):
     dealership_id = _create_dealership(client)
-    token = _token(AccessRole.SALES, tenant_id=uuid.UUID(dealership_id))
+    token = _token(tenant_id=uuid.UUID(dealership_id), is_dealer_manager=True)
 
     response = client.get(f"/v1/dealerships/{dealership_id}/document-template", headers=_bearer(token))
 

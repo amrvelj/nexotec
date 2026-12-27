@@ -158,6 +158,7 @@ def _remove_vehicle(db: Session, *, deal: PricedDeal) -> None:
         setattr(deal, field, None)
     deal.vehicle_changed_at = None
     deal.vehicle_changed_fields = None
+    deal.vehicle_removed_from_stock_at = None
     deal.vehicle_change_dismissed_at = None
     deal.vehicle_change_dismissed_prices = None
 

@@ -1,0 +1,32 @@
+{
+  "intro": "Jeder Betrieb, der mit Nexotec arbeitet oder gearbeitet hat. «Verwaltung öffnen» führt in die Verwaltung des Betriebs, damit Sie seine Angaben erfassen können; Kontakte, Offerten, Lager und Aufträge sehen Sie nicht.",
+  "ariaLabel": "Alle Betriebe",
+  "searchPlaceholder": "Suchen: Name, Ort, UID …",
+  "open": "Verwaltung öffnen",
+  "offboarded": "Der Betrieb ist beendet; seine Verwaltung ist archiviert.",
+  "loadError": "Die Betriebe konnten nicht geladen werden.",
+  "views": {
+    "all": "Alle"
+  },
+  "columns": {
+    "name": "Betrieb",
+    "legalName": "Firma",
+    "place": "Ort",
+    "uid": "UID",
+    "status": "Status",
+    "createdAt": "Aufgenommen am"
+  },
+  "forbidden": {
+    "title": "Nur für Nexotec-Mitarbeiter",
+    "body": "Diese Liste steht nur Personen mit Plattformzugang offen."
+  },
+  "empty": {
+    "title": "Noch kein Betrieb",
+    "description": "Ein neuer Betrieb wird unter «Betrieb aufnehmen» erfasst."
+  },
+  "emptyFiltered": {
+    "title": "Kein Betrieb gefunden",
+    "description": "Kein Betrieb passt zu Suche und Filter.",
+    "action": "Suche und Filter zurücksetzen"
+  }
+}

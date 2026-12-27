@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge } from '@nexotec/ui-kit'
 import type { VinOtherOrderRead } from '../../../../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { formatDateOnly } from '../../../../utils/format'
+import { formatDateOnly } from '../../../../shared/format'
 import { OrderStateBadge } from '../OrderStateBadge'
 
 /** An order as «VIN eintragen» and «VIN korrigieren» list it: number, contact, date and state; the plate

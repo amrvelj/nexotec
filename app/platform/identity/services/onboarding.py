@@ -20,8 +20,10 @@ What a new Betrieb gets, and where it comes from:
   KAN-214).
 - Role presets: none to seed — permissions are platform-defined (D-A-03).
 
-Nexotec sets nothing commercial (D-A-06): no VAT rate, no bank account, the
-neutral payment terms of `dealership_settings` only.
+The wizard enters no VAT rate, no bank account and nothing derived from the
+UID, and leaves the neutral payment terms of `dealership_settings` as shipped
+(D-A-06). They are entered afterwards in the Betrieb's own Verwaltung, by its
+Betriebs-Admin or by Nexotec staff taking it on (D-A-47, D-A-52; KAN-914).
 """
 
 import uuid

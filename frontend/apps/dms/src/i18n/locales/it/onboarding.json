@@ -1,11 +1,10 @@
 {
-  "title": "Integra un'azienda",
-  "subtitle": "Gruppo, entità giuridica, moduli e primo responsabile – creati in un solo passo. Nexotec non stabilisce nulla di commerciale: IVA, banca e condizioni le inserisce il responsabile.",
+  "subtitle": "Gruppo, entità giuridica, moduli e primo Betriebs-Admin – creati in un solo passo. IVA, banca e condizioni non ne fanno parte: si inseriscono in seguito nell'amministrazione dell'azienda, dal suo Betriebs-Admin o da Nexotec.",
   "steps": {
     "group": "Gruppo",
     "legal": "Entità giuridica",
     "modules": "Moduli",
-    "manager": "Primo responsabile",
+    "manager": "Primo Betriebs-Admin",
     "review": "Verifica"
   },
   "actions": {
@@ -39,14 +38,14 @@
     "reporting": "Analisi"
   },
   "manager": {
-    "hint": "Il responsabile riceve un invito per e-mail e imposta lui stesso la password."
+    "hint": "Il Betriebs-Admin riceve un invito per e-mail e imposta lui stesso la password."
   },
   "review": {
     "group": "Gruppo",
     "seat": "Sede",
-    "manager": "Primo responsabile",
+    "manager": "Primo Betriebs-Admin",
     "noModules": "Nessuno",
-    "nothingCommercial": "L'azienda parte «in integrazione». Aliquota IVA, conto bancario e condizioni restano vuoti finché il responsabile non li inserisce nell'amministrazione."
+    "enteredLater": "L'azienda parte «in integrazione». Aliquota IVA, conto bancario e condizioni non sono ancora inseriti. Lo fa il Betriebs-Admin nell'amministrazione, oppure Nexotec tramite «Tutte le aziende» e «Apri l'amministrazione»."
   },
   "missing": {
     "newGroupName": "Inserisca il nome del gruppo.",
@@ -69,10 +68,10 @@
   "success": {
     "title": "{{name}} è integrata",
     "pending": "Stato: in integrazione – l'azienda diventa attiva non appena la configurazione è conclusa.",
-    "invited": "L'invito a {{email}} è stato inviato; il responsabile è invitato.",
-    "nextSteps": "Il responsabile configura IVA, banca, testi e intervalli di numeri nell'amministrazione.",
+    "invited": "L'invito a {{email}} è stato inviato; il Betriebs-Admin è invitato.",
+    "nextSteps": "Il Betriebs-Admin configura IVA, banca, testi e intervalli di numeri nell'amministrazione.",
     "another": "Integra un'altra azienda",
-    "invitationFailed": "L'invito a {{email}} non ha potuto essere recapitato. Il responsabile è creato; invii di nuovo l'invito dal ripristino dell'account."
+    "invitationFailed": "L'invito a {{email}} non ha potuto essere recapitato. Il Betriebs-Admin è creato; invii di nuovo l'invito dal ripristino dell'account."
   },
   "errors": {
     "generic": "Non è stato possibile integrare l'azienda."

@@ -5,11 +5,11 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../../../api/client'
 import { useAuth } from '../../../auth/AuthContext'
 import type { MeRead } from '../../../api/types'
-import { useFieldHint } from '../../../hooks/useFieldHint'
+import { useFieldHint } from '../../../shared/useFieldHint'
 import { ME_KEY } from '../accountKeys'
-import { apiRefusalText } from '../../../utils/apiRefusal'
+import { apiRefusalText } from '../../../shared/apiRefusal'
 import { useMissingFields } from '../../../shared/useMissingFields'
-import { UserAvatar } from '../../../components/users/UserAvatar'
+import { UserAvatar } from '../../../shared/UserAvatar'
 
 /**
  * KAN-401 — My account › Profile: the user's own photo, the same one the

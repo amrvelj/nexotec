@@ -37,8 +37,8 @@
     "where": "Personen und Arbeitsplätze werden in der Verwaltung unter «Planer-Ressourcen» erfasst.",
     "open": "Planer-Ressourcen öffnen"
   },
-  "gridNotSet": "Das Raster des Planers ist für diesen Standort nicht gesetzt. Arbeit und Termine können erst geplant werden, wenn es in den Einstellungen des Planers gesetzt ist.",
-  "openSettings": "Einstellungen öffnen",
+  "gridNotSet": "Das Raster des Planers ist für diesen Standort nicht gesetzt. Arbeit und Termine können erst geplant werden, wenn es in den Grundwerten gesetzt ist.",
+  "openSettings": "Grundwerte öffnen",
   "loadError": "Der Planer konnte nicht geladen werden.",
   "retry": "Erneut versuchen",
   "noLocation": "Der Betrieb hat keinen aktiven Standort. Standorte werden in der Verwaltung erfasst.",
@@ -92,7 +92,7 @@
     "endAfterStart": "Das Ende muss nach dem Beginn liegen.",
     "notBookable": "{{name}} (nicht mehr buchbar)",
     "otherLocation": "{{name}} (anderer Standort)",
-    "slotLength": "Ein Annahme- oder Abholtermin dauert so lange, wie in den Einstellungen des Planers festgelegt; sein Ende folgt seinem Beginn."
+    "slotLength": "Ein Annahme- oder Abholtermin dauert so lange, wie in den Grundwerten festgelegt; sein Ende folgt seinem Beginn."
   },
   "warnings": {
     "outside_working_hours": "{{resource}} arbeitet zu dieser Zeit nicht.",

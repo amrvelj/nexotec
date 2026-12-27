@@ -1,10 +1,10 @@
 import { useId, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ActionIcon, Alert, Button, Group, Select, Skeleton, Stack, Text, Title, Tooltip, VisuallyHidden } from '@mantine/core'
+import { ActionIcon, Alert, Button, Group, Select, Skeleton, Stack, Text, Tooltip, VisuallyHidden } from '@mantine/core'
 import { Ban, CalendarCog, ChevronLeft, ChevronRight, CircleAlert, Info, SlidersHorizontal } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ResourceDayGrid, useSetBreadcrumb, type DayGridGroup, type DayGridItem, type DayGridSpan } from '@nexotec/ui-kit'
+import { PageTitle, ResourceDayGrid, useSetBreadcrumb, type DayGridGroup, type DayGridItem, type DayGridSpan } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import type {
   BookingRead,
@@ -17,8 +17,9 @@ import type {
 } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
 import { useMayAdministerBetrieb } from '../../../auth/administrationAccess'
-import { formatLongDateOnly } from '../../../utils/format'
+import { formatLongDateOnly } from '../../../shared/format'
 import { useCanWrite } from '../../../auth/useCanWrite'
+import { BASE_VALUES_PATH } from '../../../shared/settingScreens'
 import { BlockResourceDialog } from '../components/BlockResourceDialog'
 import { BookingDialog, type PlannerOption } from '../components/BookingDialog'
 import { clockOf, isoWeekday, minuteOfDay, minutesOf, shiftDay, wallClock, zurichToday } from '../plannerTime'
@@ -240,7 +241,7 @@ export function PlannerDayPage() {
     <Stack gap="md">
       <Group justify="space-between" align="flex-start">
         <div>
-          <Title order={2}>{t('planner.title')}</Title>
+          <PageTitle>{t('planner.title')}</PageTitle>
           <Text c="dimmed" fz="sm">
             {t('planner.subtitle')}
           </Text>
@@ -324,7 +325,7 @@ export function PlannerDayPage() {
             <Text size="sm">{t('planner.gridNotSet')}</Text>
             {mayAdminister && (
               <Group>
-                <Button size="xs" variant="light" component={Link} to="/administration/settings/planning">
+                <Button size="xs" variant="light" component={Link} to={BASE_VALUES_PATH}>
                   {t('planner.openSettings')}
                 </Button>
               </Group>

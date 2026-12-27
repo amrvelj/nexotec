@@ -39,6 +39,11 @@
     "search": "Rechercher une colonne…",
     "reset": "Rétablir par défaut",
     "presets": "Modèles",
+    "preset": {
+      "all": "Toutes",
+      "none": "Aucune",
+      "default": "Par défaut"
+    },
     "lockedTooltip": "Toujours affichée",
     "pin": "Épingler la colonne",
     "unpin": "Désépingler la colonne",
@@ -193,7 +198,8 @@
     "sortedBy": "trié par {{column}} {{arrow}}"
   },
   "overlay": {
-    "close": "Fermer"
+    "close": "Fermer",
+    "noAnswer": "Toujours pas de réponse du serveur. Vous pouvez attendre ou fermer cette fenêtre. Vérifiez alors que la saisie a bien été transmise avant de réessayer."
   },
   "fieldHintIcon": "Indication",
   "inlineEdit": {
@@ -201,6 +207,7 @@
     "reload": "Recharger"
   },
   "notYetANumber": "Pas encore un nombre valide",
+  "wholeNumber": "Nombres entiers uniquement",
   "notNegative": "Ne peut pas être négatif",
   "notAbove": "Ne peut pas dépasser {{limit}}",
   "noMatches": "Aucun résultat",

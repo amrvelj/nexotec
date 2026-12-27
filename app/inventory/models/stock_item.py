@@ -28,6 +28,8 @@ from decimal import Decimal
 from sqlalchemy import (
     DECIMAL,
     Boolean,
+    CheckConstraint,
+    ColumnElement,
     Date,
     Index,
     Integer,
@@ -127,6 +129,20 @@ class AgeingBucket(str, enum.Enum):
     RED = "red"  # 121+ days
 
 
+class DeleteBlocker(str, enum.Enum):
+    """KAN-926 (FR-I-04): why a car cannot be deleted, in the order a refusal names them — each value is
+    the 409's `details.reason` and an entry of the read's `deleteBlockedBy`. Worked out on read and
+    again under the row lock (`services/stock_item_deletion.py`), never stored."""
+
+    LEFT_STOCK = "stock_item_delete_left_stock"
+    BOUGHT = "stock_item_delete_bought"
+    RESERVED = "stock_item_delete_reserved"
+    CONTRACT_LIVE = "stock_item_delete_contract_live"
+    LISTED = "stock_item_delete_listed"
+    LEDGER = "stock_item_delete_ledger"
+    PURCHASE_DRAFT = "stock_item_delete_purchase_draft"
+
+
 class StockNumberSequence(Base):
     """The counter Stock numbered with before KAN-1335, one row per tenant. It
     numbers nothing any more: a stock number comes from the Betrieb's
@@ -163,14 +179,15 @@ class StockItem(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
         # KAN-513: one configuration, one stock item (FR-C-11, KAN-509) — the
         # writers check under an advisory lock first (409
         # `configuration_held_by_stock_item`); this index holds for every
-        # writer, one that skips the lock included.
+        # writer, one that skips the lock included. KAN-926: a deleted car
+        # frees its configuration.
         Index(
             "uq_stock_item_tenant_id_configuration_id",
             "tenant_id",
             "configuration_id",
             unique=True,
-            postgresql_where=text("configuration_id IS NOT NULL"),
-            sqlite_where=text("configuration_id IS NOT NULL"),
+            postgresql_where=text("configuration_id IS NOT NULL AND deleted_at IS NULL"),
+            sqlite_where=text("configuration_id IS NOT NULL AND deleted_at IS NULL"),
         ),
         # KAN-535: the VIN index counts ISO 3779 VINs only — a pre-1981
         # car's chassis number is unique per make (Anto, option A), so two
@@ -178,14 +195,14 @@ class StockItem(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
         # stock at most once by its vehicle-mdm record instead. The pattern is
         # `app.core.validators._VIN_RE`'s (tests/inventory/test_kan535_chassis_number_purchase.py
         # keeps them equal). SQLite (the fast lane) has no `~`: it keeps the
-        # older, wider VIN predicate.
+        # older, wider VIN predicate. KAN-926: a deleted car frees its VIN.
         Index(
             "uq_stock_item_tenant_id_iso_vin_in_stock",
             "tenant_id",
             "vin",
             unique=True,
-            postgresql_where=text(f"vin ~ '{ISO_VIN_PATTERN}' AND left_stock_at IS NULL"),
-            sqlite_where=text("vin IS NOT NULL AND left_stock_at IS NULL"),
+            postgresql_where=text(f"vin ~ '{ISO_VIN_PATTERN}' AND left_stock_at IS NULL AND deleted_at IS NULL"),
+            sqlite_where=text("vin IS NOT NULL AND left_stock_at IS NULL AND deleted_at IS NULL"),
         ),
         Index(
             "uq_stock_item_tenant_id_chassis_vehicle_in_stock",
@@ -201,7 +218,9 @@ class StockItem(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
         # outbox harness's ProcessedEvent table already stops the SAME
         # message id from being handled twice, but this stops a genuinely
         # duplicate emission (a different message id, same business event)
-        # from double-creating a pipeline item.
+        # from double-creating a pipeline item. A deleted car keeps its
+        # `pipeline_ref` counted (KAN-926): a confirmation delivered again
+        # finds the row and never takes the car in anew.
         Index(
             "uq_stock_item_tenant_id_pipeline_ref",
             "tenant_id",
@@ -209,6 +228,15 @@ class StockItem(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
             unique=True,
             postgresql_where=text("pipeline_ref IS NOT NULL"),
             sqlite_where=text("pipeline_ref IS NOT NULL"),
+        ),
+        # KAN-926 (ADR-461): only a free car never bought is ever deleted, and nothing can
+        # reserve, buy or sell a deleted one, whichever writer tries. Reads keyed on a record, a
+        # reservation or a purchase rest on it (tests/architecture/test_stock_item_reads_say_deleted.py).
+        CheckConstraint(
+            "deleted_at IS NULL OR (lifecycle_status = 'pipeline' AND reservation_state = 'none' "
+            "AND active_reservation_id IS NULL AND reserved_by_contract_id IS NULL AND vehicle_id IS NULL "
+            "AND in_stock_at IS NULL AND purchase_price IS NULL AND left_stock_at IS NULL)",
+            name="ck_stock_item_deleted_is_a_free_pipeline_car",
         ),
     )
 
@@ -448,6 +476,17 @@ class StockItem(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
     )
     not_for_listing_by_label: Mapped[str | None] = mapped_column(String(200), nullable=True)
 
+    # KAN-926 (FR-I-04, ADR-461): a free pipeline car the dealer deleted. The row stays (Sales'
+    # offers and Stock's own redelivery check name it), every read leaves it out through
+    # `not_deleted()`, and there is no undo: the car is taken in again as a new item. Who deleted it:
+    # the user id and the name as it stood, as `not_for_listing_*`; no name for the system.
+    # `services/stock_item_deletion.py` is the one writer.
+    deleted_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    deleted_by: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, comment="Owned by the platform context (User.id). No DB-level FK."
+    )
+    deleted_by_label: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
     # WP-7 PR-9 (FR-I-22) — the base price a factory-option list adds on
     # top of. listPrice = basePrice + Σ options[].price when any options
     # exist; the plain typed-value listPrice above stands alone for the
@@ -463,6 +502,14 @@ class StockItem(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
     valuation_ref_amount: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
     valuation_ref_valued_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     valuation_ref_source: Mapped[str | None] = mapped_column(String(120), nullable=True)
+
+
+def not_deleted(item: type[StockItem] = StockItem) -> ColumnElement[bool]:
+    """The car was not deleted (KAN-926, ADR-461). Every read of `StockItem` carries it in its own
+    statement, or stands with its reason in `tests/architecture/test_stock_item_reads_say_deleted.py`.
+    `item` is an alias of the model where a statement reads it twice."""
+
+    return item.deleted_at.is_(None)
 
 
 class PlateText(TypeDecorator[str]):

@@ -8,8 +8,8 @@ paths:
   - "tests/platform/test_kan806_*.py"
   - "app/labour_rate_agreement_merge.py"
   - "tests/cross_context/test_kan831_*.py"
-  - "frontend/apps/dms/src/pages/LabourRatesPage*"
-  - "frontend/apps/dms/src/components/labourRates/**"
+  - "frontend/apps/dms/src/modules/admin/pages/LabourRatesPage*"
+  - "frontend/apps/dms/src/modules/admin/components/labourRates/**"
   - "tests/platform/test_kan832_*.py"
   - "tests/platform/test_kan856_*.py"
   - "tests/cross_context/test_kan806_*.py"
@@ -54,10 +54,9 @@ Last verified against main@e3ef324 (2026-12-21). -->
   the agreement's contact (exists, not merged, in the group), the rate's location, and an O18 slot on work units
   with no O19 in force (a location deactivated, the Betrieb's O19 cleared, the location reactivated).
 - **Screen** `/administration/workshop/labour-rates` (`LabourRatesPage`, a tab of Verwaltung › «Werkstatt» — the
-  Betriebs-Admin's and staff's, KAN-910, shown with `aftersales`; the API's matrix row stays the boundary): it embeds the
-  shared settings rows (`SettingRows` with `keys`) for O16, O18 and O19 — the same value, history and
-  per-location column as the generic screen `/administration/settings/labour_rates` (KAN-805 criterion 6;
-  ADR-219 addendum; no static settings route may shadow `:area`, a test says so) — then each category with its
+  Betriebs-Admin's and staff's, KAN-910, shown with `aftersales`; the API's matrix row stays the boundary): O16, O18,
+  O19 and the billing step in one read-only line — they are set on Erweitert › Grundwerte only (D-A-48, which
+  supersedes ADR-219's embedded rows; `platform-settings.md`) — then each category with its
   rates (status today, withdraw only when scheduled) and people, and the agreed rates (cursor-paged, withdrawn
   ones shown). The rate dialog enters a rate as O16 says at the chosen location (its own value, else the
   Betrieb's). Rates are typed to the Rappen (`ChfInput`); the API takes four decimals. The dialogs pre-fill

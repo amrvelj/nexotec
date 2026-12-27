@@ -9,6 +9,7 @@ never given direct table access.
 
 import datetime as dt
 import uuid
+from collections.abc import Collection
 from decimal import Decimal
 
 from sqlalchemy import and_, func, or_, select
@@ -197,6 +198,20 @@ def post_purchase_entries(
             )
         )
     return entries
+
+
+def cars_with_entries(db: Session, *, tenant_id: uuid.UUID, stock_item_ids: Collection[uuid.UUID]) -> set[uuid.UUID]:
+    """Which of the cars have a Wagenbuch line, reversed ones included (KAN-926): one query for a page."""
+
+    if not stock_item_ids:
+        return set()
+    return set(
+        db.scalars(
+            select(StockItemLedger.stock_item_id)
+            .where(StockItemLedger.tenant_id == tenant_id, StockItemLedger.stock_item_id.in_(stock_item_ids))
+            .distinct()
+        )
+    )
 
 
 def landed_cost_totals(

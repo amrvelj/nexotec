@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url'
 // fails, and a file that is converted must lower or drop its entry, so the
 // list only shrinks. The count is per file, so one conversion and one new
 // read in the same file pass together; a reviewer still sees the diff.
-// KAN-437 converted the listed sites (`utils/apiRefusal.ts`); what is left
+// KAN-437 converted the listed sites (`shared/apiRefusal.ts`); what is left
 // is a message the screens themselves built from t(...).
 //
 // KAN-473: the kit is scanned too (`packages/ui-kit/src`, its paths prefixed

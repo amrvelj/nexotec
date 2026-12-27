@@ -65,7 +65,7 @@ describe('the browser tab names the screen and «Nexotec» (KAN-924)', () => {
     it(`the stock list: breadcrumb, heading and tab agree (${lng})`, async () => {
       renderShell(lng, 'stock')
       await waitFor(() => expect(document.title).toBe(`${STOCK[lng]} · Nexotec`))
-      expect(await screen.findByRole('heading', { level: 2, name: STOCK[lng] })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { level: 1, name: STOCK[lng] })).toBeInTheDocument()
       const segments = Array.from(document.querySelectorAll('[data-breadcrumb-segment]')).map((s) => s.textContent?.replace(/^\//, '').trim())
       expect(segments[segments.length - 1]).toBe(STOCK[lng])
     })

@@ -15,8 +15,8 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { ChfInput, purple, semantic, typography } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
-import { apiRefusalText, isStaleVersion } from '../../../../utils/apiRefusal'
-import { formatCurrencyChf } from '../../../../utils/format'
+import { apiRefusalText, isStaleVersion } from '../../../../shared/apiRefusal'
+import { formatCurrencyChf } from '../../../../shared/format'
 import {
   judgePrice,
   PLAUSIBLE_CEILING_CHF,

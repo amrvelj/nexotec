@@ -41,7 +41,7 @@ const PROCESS_PAGES: Record<string, string> = {
     "the stock take-in's first step, the search: its way out only, no act of its own (KAN-1263)",
   'modules/stock/components/intake/StockIntakeFactsStep.tsx':
     "the stock take-in's second step, «Angaben fürs Lager», ending in «Ins Lager aufnehmen» (KAN-1263)",
-  'pages/OnboardingPage.tsx': 'staff onboard a Betrieb in five steps, ending in «Betrieb aufnehmen» (UIR-05 PR 5)',
+  'modules/admin/pages/OnboardingPage.tsx': 'staff onboard a Betrieb in five steps, ending in «Betrieb aufnehmen» (UIR-05 PR 5)',
   'modules/stock/components/stock-detail/CarPurchaseInPlace.tsx':
     "the car page's «Einkauf erfassen», its parts in place of the tabs, ending in «Einkauf buchen» (KAN-1265 PR 10)",
   'modules/aftersales/pages/ServiceOrderClosingPage.tsx':

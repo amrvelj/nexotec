@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { useState } from "react";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MantineProvider } from "@mantine/core";
@@ -8,7 +8,7 @@ import { GridFilterPanel, gridFilterChips } from "./GridFilterPanel";
 import { GridToolbar } from "./GridToolbar";
 import { FilterEditor } from "./FilterEditor";
 import type { FilterFieldDef, FilterPredicate } from "./filterPredicate";
-import { FR_CONDITION_LABELS, FR_FILTER_EDITOR_LABELS, FR_GRID_FILTER_PANEL_LABELS, FR_GRID_TOOLBAR_LABELS } from "../test/frenchLabels";
+import { FR_CONDITION_LABELS, FR_DATE_INPUT_LABELS, FR_FILTER_EDITOR_LABELS, FR_GRID_FILTER_PANEL_LABELS, FR_GRID_TOOLBAR_LABELS } from "../test/frenchLabels";
 import { testTheme } from "../test/testTheme";
 
 // KAN-1204 PR 3d (ADR-377 (2)): «Filter» lists the fields under «Filtern nach», a ● beside a
@@ -23,8 +23,9 @@ const STATUS: FilterFieldDef = {
   options: [{ value: "new", label: "Neuf" }],
 };
 const KM: FilterFieldDef = { id: "km", label: "km", type: "number", conditions: ["atLeast", "atMost", "between"] };
+const BOUGHT: FilterFieldDef = { id: "bought", label: "Acheté", type: "date", conditions: ["atLeast", "atMost", "between", "isEmpty"] };
 
-function Toolbar({ start = [] }: { start?: FilterPredicate[] }) {
+function Toolbar({ start = [], fields = [STATUS, KM] }: { start?: FilterPredicate[]; fields?: FilterFieldDef[] }) {
   const [predicates, setPredicates] = useState<FilterPredicate[]>(start);
   return (
     <GridToolbar
@@ -34,17 +35,17 @@ function Toolbar({ start = [] }: { start?: FilterPredicate[] }) {
       search={{ value: "", onChange: () => {}, placeholder: "Rechercher" }}
       filter={{
         count: predicates.length,
-        chips: gridFilterChips(predicates, [STATUS, KM], FR_CONDITION_LABELS, (id) => setPredicates((ps) => ps.filter((p) => p.fieldId !== id))),
+        chips: gridFilterChips(predicates, fields, FR_CONDITION_LABELS, (id) => setPredicates((ps) => ps.filter((p) => p.fieldId !== id))),
         onClearAll: () => setPredicates([]),
         panel: (close, fieldId) => (
           <GridFilterPanel
-            fields={[STATUS, KM]}
+            fields={fields}
             predicates={predicates}
             onClose={close}
             initialFieldId={fieldId}
             renderEditor={(fieldId, nav) => (
               <FilterEditor
-                field={fieldId === "km" ? KM : STATUS}
+                field={fields.find((f) => f.id === fieldId)!}
                 predicate={predicates.find((p) => p.fieldId === fieldId)}
                 onChange={(next) => setPredicates((ps) => [...ps.filter((p) => p.fieldId !== fieldId), ...(next ? [next] : [])])}
                 onBack={nav.onBack}
@@ -64,10 +65,10 @@ function Toolbar({ start = [] }: { start?: FilterPredicate[] }) {
   );
 }
 
-const renderToolbar = (start?: FilterPredicate[]) =>
+const renderToolbar = (start?: FilterPredicate[], fields?: FilterFieldDef[]) =>
   render(
     <MantineProvider theme={testTheme}>
-      <Toolbar start={start} />
+      <Toolbar start={start} fields={fields} />
     </MantineProvider>,
   );
 
@@ -182,5 +183,65 @@ describe("the chips line (KAN-1204 PR 3e)", () => {
     expect((screen.getByLabelText("au plus") as HTMLInputElement).value).toBe("50'000");
     await user.click(screen.getByRole("button", { name: "Tous les champs" }));
     expect(await screen.findByRole("group", { name: "Filtrer par" })).toBeTruthy();
+  });
+});
+
+// KAN-1692 (Anto, 26.12.2026: «yes give it the calendar»): a date bound is the kit's date field. The
+// calendar is a popup inside «Filter»'s popover: what closes it must not close the panel (KAN-605,
+// KAN-1045's case for the old filter panel, dropped with it in KAN-1207).
+describe("a day bound's calendar inside «Filter» (KAN-1692)", () => {
+  beforeAll(() => import("../components/DateCalendar"));
+
+  const openBought = async (start?: FilterPredicate[]) => {
+    const user = userEvent.setup();
+    renderToolbar(start, [STATUS, BOUGHT]);
+    await user.click(screen.getByRole("button", { name: /^Filtre/ }));
+    await user.click(await screen.findByRole("button", { name: /Acheté/ }));
+    return user;
+  };
+  const panel = () => screen.queryByRole("group", { name: "Acheté" });
+  const low = () => screen.getByLabelText<HTMLInputElement>("au moins");
+  const day = (name: string) => screen.findByRole("button", { name });
+  const chips = () => [...document.querySelectorAll("[data-chip-edit]")].map((c) => c.textContent);
+
+  it("picking a day applies the bound and leaves the panel open", async () => {
+    const user = await openBought();
+    await user.type(low(), "12.03.2026");
+    await user.click(screen.getAllByRole("button", { name: FR_DATE_INPUT_LABELS.openCalendar })[0]);
+    expect(await screen.findByRole("dialog", { name: FR_DATE_INPUT_LABELS.calendar })).toBeTruthy();
+    await user.click(await day("vendredi 20 mars 2026"));
+    expect(low().value).toBe("20.03.2026");
+    expect(chips()).toEqual([FR_CONDITION_LABELS.predicateText.atLeast({ field: "Acheté", value: "20.03.2026", days: 0 })]);
+    expect(panel()).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: FR_DATE_INPUT_LABELS.calendar })).toBeNull();
+  });
+
+  it("Escape closes the calendar first and gives the field the focus; the next one closes the panel", async () => {
+    const user = await openBought();
+    await user.type(low(), "12.03.2026{ArrowDown}");
+    await waitFor(async () => expect(document.activeElement).toBe(await day("jeudi 12 mars 2026")));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: FR_DATE_INPUT_LABELS.calendar })).toBeNull());
+    expect(panel()).toBeTruthy();
+    expect(document.activeElement).toBe(low());
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(panel()).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Filtre,/ })));
+  });
+
+  it("a press on the panel beside the calendar closes the calendar alone", async () => {
+    const user = await openBought();
+    await user.click(screen.getAllByRole("button", { name: FR_DATE_INPUT_LABELS.openCalendar })[1]);
+    await screen.findByRole("dialog", { name: FR_DATE_INPUT_LABELS.calendar });
+    await user.click(screen.getByText(FR_FILTER_EDITOR_LABELS.dateHint));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: FR_DATE_INPUT_LABELS.calendar })).toBeNull());
+    expect(panel()).toBeTruthy();
+  });
+
+  it("the two calendar buttons are told apart by their bound", async () => {
+    await openBought();
+    const [first, second] = screen.getAllByRole("button", { name: FR_DATE_INPUT_LABELS.openCalendar });
+    expect(first).toHaveAccessibleDescription("au moins");
+    expect(second).toHaveAccessibleDescription("au plus");
   });
 });
