@@ -206,6 +206,10 @@
   "wholeNumber": "Whole numbers only",
   "notNegative": "Must not be negative",
   "notAbove": "Must not exceed {{limit}}",
+  "paste": {
+    "noFigure": "The pasted text is not one clear number and was not taken over. Please type the number.",
+    "twoReadings": "“{{text}}” can mean {{asDecimal, number}} or {{asThousands, number}} and was not taken over. Please type the number."
+  },
   "noMatches": "No matches",
   "typeToSearch": "Enter a search term",
   "searchFailed": "The search failed.",

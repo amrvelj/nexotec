@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
-import { Group, NumberInput, Stack } from '@mantine/core'
+import { Group, Stack } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { ChfInput, OverviewCard } from '@nexotec/ui-kit'
+import { ChfInput, NumberInput, OverviewCard } from '@nexotec/ui-kit'
 import { numberFieldError, useDebouncedNumberField } from '../../../../shared/useDebouncedNumberField'
 import type { SalesPricedDealRead } from '../../../../api/types'
 import { RequirementBadge } from './DealWorkspaceContainers'
@@ -101,6 +101,7 @@ export function DealLeasingContainer({ deal, patch, onUnsavedChange, onHeldChang
             value={kmPerYear}
             error={numberFieldError(t, kmPerYearInvalid)}
             onChange={setKmPerYear}
+            pasteUnits={['km']}
             onBlur={onKmPerYearBlur}
           />
         </Group>

@@ -6,7 +6,6 @@ import {
   Group,
   Modal,
   MultiSelect,
-  NumberInput,
   Select,
   Stack,
   Table,
@@ -14,7 +13,7 @@ import {
   TextInput,
 } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { FormDialog, Picker, type PickerRow } from '@nexotec/ui-kit'
+import { FormDialog, NumberInput, Picker, type PickerRow } from '@nexotec/ui-kit'
 import type {
   LocationRead,
   PersonCandidateRead,

@@ -8,6 +8,7 @@ import { UiPreferencesProvider } from '../shared/UiPreferencesContext'
 import { CommissioningProvider } from '../shared/commissioning/CommissioningProvider'
 import '../i18n'
 import { OverlayCloseLabel } from '../shared/OverlayCloseLabel'
+import { PasteRefusals } from '../shared/PasteRefusals'
 import { TranslatedOverlayProvider } from './TranslatedOverlayProvider'
 import { testTheme } from './testTheme'
 import { DEFAULT_STALE_TIME_MS, staleOnWrite } from '../api/queryClient'
@@ -65,6 +66,7 @@ export function renderWithProviders(ui: ReactElement, options: RenderOptions = {
   const tree = (
     <MantineProvider theme={testTheme} env="test" withCssVariables={false} withGlobalClasses={false}>
       <OverlayCloseLabel>
+      <PasteRefusals>
       <QueryClientProvider client={queryClient}>
         <StaleOnWrite client={queryClient} />
         <MemoryRouter initialEntries={[options.routeState === undefined ? (options.route ?? '/') : { pathname: options.route ?? '/', state: options.routeState }]}>
@@ -77,6 +79,7 @@ export function renderWithProviders(ui: ReactElement, options: RenderOptions = {
           </AuthProvider>
         </MemoryRouter>
       </QueryClientProvider>
+      </PasteRefusals>
       </OverlayCloseLabel>
     </MantineProvider>
   )
