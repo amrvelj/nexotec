@@ -37,7 +37,7 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   `topbar.breadcrumbRoot` (`shell.nav.dashboard`, `/`) and its router `Link`; the kit's `Topbar`
   puts it first on every screen as a link — drawn as the dashboard icon alone, the label its
   accessible name and tooltip — and names the dashboard once on the dashboard itself. A page's own
-  segments: `ui-detail.md`. Account chrome lives only in the sidebar footer; the top bar carries
+  segments: `ui-detail.md`. With a customer's Betrieb open there is no root (`platform-commissioning.md`). Account chrome lives only in the sidebar footer; the top bar carries
   the breadcrumb, search and, at its right end, the kit's `actions` slot — the DMS puts «+ Neu» there
   and nothing else (ADR-380 (1), ADR-393, KAN-1259).
 - What a change of the user or the Betrieb takes away, and what it asks first: `ui-session.md`.
