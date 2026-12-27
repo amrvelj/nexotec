@@ -276,7 +276,8 @@
         "delivery": "Liefertermin KW {{week}}",
         "withDelivery": "{{ordered}}, Liefertermin KW {{week}}",
         "line": "{{facts}}. Wenn der Wagen kommt: Konfiguration prüfen, VIN und Einkauf erfassen."
-      }
+      },
+      "resume": "Einkauf weiter erfassen"
     },
     "noPrice": {
       "title": "Kein Verkaufspreis",

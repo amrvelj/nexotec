@@ -276,7 +276,8 @@
         "delivery": "Delivery week {{week}}",
         "withDelivery": "{{ordered}}, delivery week {{week}}",
         "line": "{{facts}}. When the car arrives: check the configuration, record the VIN and the purchase."
-      }
+      },
+      "resume": "Continue purchase"
     },
     "noPrice": {
       "title": "No selling price",

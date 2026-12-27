@@ -279,7 +279,8 @@
         "delivery": "Consegna settimana {{week}}",
         "withDelivery": "{{ordered}}, consegna settimana {{week}}",
         "line": "{{facts}}. Quando arriva l'auto: verificare la configurazione, registrare VIN e acquisto."
-      }
+      },
+      "resume": "Continua l'acquisto"
     },
     "noPrice": {
       "title": "Nessun prezzo di vendita",

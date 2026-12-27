@@ -3,14 +3,14 @@ import { Alert, Button, Checkbox, Group, Modal, Paper, Stack, Text, TextInput, T
 import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ChfInput, focusRefusedEntry, formatCurrencyChf, Picker, ProcessParts, StickyActionFooter, type PickerRow, type ProcessPart } from '@nexotec/ui-kit'
+import { ChfInput, focusRefusedEntry, formatCurrencyChf, hasOpenEntry, Picker, ProcessParts, StickyActionFooter, type PickerRow, type ProcessPart } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../../api/client'
-import type { ConfigurationRead, ContactPage, ContactRead } from '../../../../api/types'
+import type { ConfigurationRead, ContactPage, ContactRead, PurchaseDraftRead, PurchaseDraftWrite } from '../../../../api/types'
 import { ContactCreateDialog } from '../../../contact'
 import { needsSupplierRole, sellerRolesForType, supplierLabel, supplierVatPrefill } from './supplierContact'
 import { formatKilometres, todayLocalIsoDate } from '../../../../utils/format'
 import { MAX_MILEAGE_KM } from '../../../../shared/mileage'
-import { apiRefusalText } from '../../../../utils/apiRefusal'
+import { apiRefusalText, isStaleVersion } from '../../../../utils/apiRefusal'
 import { normalisedVin, normalisedVinOrChassisNumber, vinRefusalKey } from '../../../../utils/vin'
 import { priceReference } from '../../pricePlausibility'
 import { usePriceConfirmation } from './usePriceConfirmation'
@@ -23,6 +23,7 @@ import { purchaseConfigurationChanges } from './purchaseConfigurationChanges'
 import { PurchaseTechnicalPart } from './PurchaseTechnicalPart'
 import { usePurchaseTechnical, type PurchaseTechnicalFacts } from './usePurchaseTechnical'
 import { DateField } from '../../../../shared/DateField'
+import { draftStartedLine } from './purchaseDraftLine'
 
 /** A ChfInput's value as a number, or '' while it holds none. Mantine hands
  * some values over as text (KAN-920: «0» came as a string and read as empty). */
@@ -94,6 +95,16 @@ interface CarPurchaseInPlaceProps {
   used?: boolean
   tradeIn?: boolean
   onSubmit: (data: PurchaseBooking) => Promise<void>
+  /** KAN-1265 PR 13b (ADR-456, rulings oo, rr): the draft this purchase resumes, read before it opens; its
+   * fields start the form, and the header says who began it and when. */
+  draft?: PurchaseDraftRead | null
+  /** «Später weitermachen» (rulings ss, uu): saves the form as the car's draft (`PUT …/purchase-draft`);
+   * the purchase then closes. Absent: no draft is offered (a role that may not book never opens it). */
+  onSaveDraft?: (draft: PurchaseDraftWrite) => Promise<void>
+  /** «Entwurf verwerfen» in the resumed purchase: asks, discards, then calls `close` (the focus handed back). */
+  onDiscardDraft?: (close: () => void) => void
+  /** The page's language, for the date the draft was begun. */
+  locale?: string
 }
 
 /**
@@ -187,8 +198,14 @@ export function CarPurchaseInPlace({
   used = false,
   tradeIn = false,
   onSubmit,
+  draft: draftAtOpen = null,
+  onSaveDraft,
+  onDiscardDraft,
+  locale = 'de-CH',
 }: CarPurchaseInPlaceProps) {
   const { t } = useTranslation()
+  // The draft as the purchase opened on it: the form starts from it, never follows a later read.
+  const [draft] = useState(draftAtOpen)
   const priceConfirmation = usePriceConfirmation()
   const hint = useFieldHint()
   const [supplier, setSupplier] = useState<ContactRead | null>(null)
@@ -202,10 +219,15 @@ export function CarPurchaseInPlace({
     queryFn: () => api.get<ContactPage>(`/contacts?q=${encodeURIComponent(debouncedQuery)}&limit=10`),
     enabled: pickerOpen && debouncedQuery.length > 0,
   })
+  // KAN-1265 PR 13b: a resumed draft's supplier is the one it was left with (Contact names a merged one by
+  // its survivor), with the VAT tick as it was left; else the trade-in's or the order's (KAN-820, PR 9a-2).
+  const draftSupplierId = draft?.supplierContactId ?? null
+  const draftVat = draft?.supplierIsVatRegistered ?? null
+  const startingSupplierId = draftSupplierId ?? preselectedSupplierId
   const preselectedContact = useQuery({
-    queryKey: ['contact', preselectedSupplierId],
-    queryFn: () => api.get<ContactRead>(`/contacts/${preselectedSupplierId}`),
-    enabled: preselectedSupplierId != null,
+    queryKey: ['contact', startingSupplierId],
+    queryFn: () => api.get<ContactRead>(`/contacts/${startingSupplierId}`),
+    enabled: startingSupplierId != null,
   })
   // KAN-820: preselected once per purchase (it is mounted for one), so «Ändern» is not undone by it.
   const preselectedData = preselectedContact.data ?? null
@@ -219,9 +241,11 @@ export function CarPurchaseInPlace({
     setPreselectedFor(preselectedData.id)
     if (supplier == null) {
       setSupplier(preselectedData)
-      setSupplierIsVatRegistered(supplierVatPrefill(preselectedData) ?? false)
+      setSupplierIsVatRegistered(
+        preselectedData.id === draftSupplierId && draftVat != null ? draftVat : (supplierVatPrefill(preselectedData) ?? false),
+      )
     }
-  }, [preselectedData, preselectedFor, supplier])
+  }, [preselectedData, preselectedFor, supplier, draftSupplierId, draftVat])
   const vatPrefill = supplier ? supplierVatPrefill(supplier) : null
   const lacksSupplierRole = supplier != null && needsSupplierRole(supplier)
   // KAN-1262: a private seller is named «(privat)», never offered as a supplier.
@@ -236,12 +260,20 @@ export function CarPurchaseInPlace({
     // An unknown status starts unticked, never with the previous contact's value.
     setSupplierIsVatRegistered(supplierVatPrefill(contact) ?? false)
   }
-  const [purchasePrice, setPurchasePrice] = useState<number | ''>('')
+  // What the form starts with: the draft's fields (kept as typed, ADR-456), else empty and today.
   const [today] = useState(() => todayLocalIsoDate())
-  const [purchaseDate, setPurchaseDate] = useState(today)
-  const [purchaseInvoiceRef, setPurchaseInvoiceRef] = useState('')
-  const [additionalCosts, setAdditionalCosts] = useState<number | ''>('')
-  const [vin, setVin] = useState('')
+  const [initial] = useState(() => ({
+    purchasePrice: draft?.purchasePrice != null ? asAmount(draft.purchasePrice) : ('' as const),
+    additionalCosts: draft?.additionalCosts != null ? asAmount(draft.additionalCosts) : ('' as const),
+    purchaseDate: draft?.purchaseDate ?? today,
+    purchaseInvoiceRef: draft?.purchaseInvoiceRef ?? '',
+    vin: draft?.vin ?? '',
+  }))
+  const [purchasePrice, setPurchasePrice] = useState<number | ''>(initial.purchasePrice)
+  const [purchaseDate, setPurchaseDate] = useState(initial.purchaseDate)
+  const [purchaseInvoiceRef, setPurchaseInvoiceRef] = useState(initial.purchaseInvoiceRef)
+  const [additionalCosts, setAdditionalCosts] = useState<number | ''>(initial.additionalCosts)
+  const [vin, setVin] = useState(initial.vin)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [vinDiffers, setVinDiffers] = useState(false)
@@ -256,14 +288,15 @@ export function CarPurchaseInPlace({
   const configurationVin = configuration?.vin ?? null
 
   const knownVin = configurationVin ?? (requiresVin ? tradeInVin : null)
-  const technical = usePurchaseTechnical({ stockItemId, configuration })
+  const technical = usePurchaseTechnical({ stockItemId, configuration, draft })
   // Ruling ee: the Typenschein-Nr. is saved to the configuration, which only a role that may change the
   // configuration, on a car no contract freezes, may do; else the part shows it read-only.
   const typeApprovalEditable = onEditConfiguration != null && editConfigurationDisabledReason == null
 
+  // A VIN the draft was left with stays as typed (the booking judges it); else the known one prefills.
   useEffect(() => {
-    if (knownVin) setVin(knownVin)
-  }, [knownVin])
+    if (knownVin && !initial.vin) setVin(knownVin)
+  }, [knownVin, initial.vin])
 
   // KAN-920: the VIN the server would take — a VIN, or the configuration's
   // own pre-1981 chassis number — or null when it would refuse it.
@@ -373,16 +406,18 @@ export function CarPurchaseInPlace({
     })
   }
 
+  // Against what the form started with — the draft's fields, or empty: a resumed draft left unchanged
+  // leaves without a question and without a save.
   const typed =
     supplierChosen ||
     vatChosen ||
-    purchasePrice !== '' ||
-    additionalCosts !== '' ||
-    purchaseInvoiceRef.trim() !== '' ||
-    purchaseDate !== today ||
+    purchasePrice !== initial.purchasePrice ||
+    additionalCosts !== initial.additionalCosts ||
+    purchaseInvoiceRef.trim() !== initial.purchaseInvoiceRef.trim() ||
+    purchaseDate !== initial.purchaseDate ||
     confirmedOn != null ||
     technical.typed ||
-    (requiresVin && vin.trim() !== (knownVin ?? ''))
+    (requiresVin && vin.trim() !== (initial.vin || knownVin || ''))
   const purchaseRef = useRef<HTMLDivElement>(null)
   const discard = useDiscardQuestion(typed, closeOverlay, purchaseRef)
 
@@ -490,6 +525,58 @@ export function CarPurchaseInPlace({
     }
   }
 
+  // KAN-1265 PR 13b (rulings ss, uu): «Später weitermachen» keeps the form as the car's draft — only on this
+  // press, never automatically — and leaves. Nothing changed since it opened (nothing typed, or the draft
+  // resumed as it was): it leaves without a save. A typed Typenschein-Nr. is the configuration's and is
+  // saved there first, as the booking does (ruling ee: a fact of the car); the rest is kept as typed — a
+  // half-typed VIN, a price at zero — and judged by the booking (ADR-456). Supplier without the supplier
+  // role: the draft needs none (the booking gives it).
+  const saveForLater = async () => {
+    if (!onSaveDraft) return
+    // A date the kit could not read is said at its field, as at booking: never saved as empty unasked.
+    if (focusRefusedEntry(purchaseRef.current)) return
+    if (!typed && !hasOpenEntry(purchaseRef.current)) {
+      close()
+      return
+    }
+    setSubmitting(true)
+    setError(null)
+    setVinDiffers(false)
+    try {
+      const saved = await technical.saveTypeApproval()
+      if (saved != null && confirmed) setConfirmedOn(`${saved.id}:${saved.version}:${spelled(vin) ?? ''}`)
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        void configurationQuery.refetch()
+        setError(t('stockDetail.purchase.technical.typeApprovalStale'))
+      } else {
+        setError(apiRefusalText(t, err, 'stockDetail.purchase.technical.typeApprovalFailed'))
+      }
+      setSubmitting(false)
+      return
+    }
+    try {
+      await onSaveDraft({
+        ...technical.draft(),
+        supplierContactId: supplier?.id ?? null,
+        supplierIsVatRegistered: supplier ? supplierIsVatRegistered : null,
+        // Decimal strings, never JSON numbers (KAN-827).
+        purchasePrice: purchasePrice === '' ? null : String(purchasePrice),
+        additionalCosts: additionalCosts === '' ? null : String(additionalCosts),
+        purchaseDate: purchaseDate || null,
+        purchaseInvoiceRef: purchaseInvoiceRef.trim() || null,
+        vin: requiresVin ? vin.trim() || null : null,
+      })
+      setSubmitting(false)
+      close()
+    } catch (err) {
+      // A colleague saved or discarded the draft meanwhile: the next press keeps this form (the hook
+      // took the current version); a refusal is said in the UI language.
+      setError(isStaleVersion(err) ? t('stockDetail.purchase.draft.stale') : apiRefusalText(t, err, 'stockDetail.purchase.draft.saveFailed'))
+      setSubmitting(false)
+    }
+  }
+
   // The three parts of the board as tiles.
   const CONFIGURATION_PART = ['vin', 'vinInvalid', 'configuration']
   const TECHNICAL_PART: string[] = ['odometerKm', 'odometerKmInvalid', 'odometerKmTooHigh', 'keyCount']
@@ -545,6 +632,19 @@ export function CarPurchaseInPlace({
         </Title>
         <Text c="dimmed">{t('stockDetail.purchase.inPlace.partsHint')}</Text>
       </Group>
+      {draft != null && (
+        // Ruling rr: who began it and when; ruling tt: «Entwurf verwerfen» here too (asked first).
+        <Group gap="sm" data-purchase-draft="">
+          <Text size="sm" c="dimmed">
+            {draftStartedLine(t, draft, locale)}
+          </Text>
+          {onDiscardDraft && (
+            <Button variant="subtle" color="red" size="xs" onClick={() => onDiscardDraft(close)} disabled={submitting}>
+              {t('stockDetail.purchase.draft.discard')}
+            </Button>
+          )}
+        </Group>
+      )}
       <ProcessParts label={t('stockDetail.purchase.inPlace.partsLabel')} parts={parts} />
       <PurchaseConfigurationPart
         hasConfiguration={configurationId != null}
@@ -694,9 +794,19 @@ export function CarPurchaseInPlace({
       </Paper>
       <StickyActionFooter
         exitAction={
-          <Button variant="subtle" onClick={() => discard.leave(close)} disabled={submitting}>
-            {t('common.cancel')}
-          </Button>
+          // Ruling ss: both ways out — «Später weitermachen» keeps the form, «Abbrechen» asks «Eingaben
+          // verwerfen?» when something was typed and leaves a draft already held as it was.
+          <Group gap="xs">
+            {onSaveDraft && (
+              // Drawn as the offer workspace draws its «Später weitermachen» (one process bar, ADR-378).
+              <Button variant="subtle" onClick={() => void saveForLater()} disabled={submitting}>
+                {t('stockDetail.purchase.draft.later')}
+              </Button>
+            )}
+            <Button variant="subtle" onClick={() => discard.leave(close)} disabled={submitting}>
+              {t('common.cancel')}
+            </Button>
+          </Group>
         }
         mainAction={{
           label: t('stockDetail.purchase.inPlace.book'),

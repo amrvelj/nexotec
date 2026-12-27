@@ -162,5 +162,17 @@
     "conditionTooLong": "{{max, number}} caractères au maximum.",
     "odometerBelowRecorded": "Moins que le relevé précédent ({{km}}).",
     "odometerBelowValuation": "Moins que lors de l’évaluation ({{km}})."
+  },
+  "draft": {
+    "later": "Continuer plus tard",
+    "started": "Achat commencé par {{name}}, le {{date}}.",
+    "startedNoName": "Achat commencé le {{date}}.",
+    "discard": "Abandonner le brouillon",
+    "discardQuestion": "Abandonner le brouillon d'achat ?",
+    "keep": "Conserver",
+    "stale": "Quelqu'un a modifié ce brouillon entre-temps. Appuyez à nouveau sur «Continuer plus tard» pour le remplacer par vos saisies.",
+    "saveFailed": "Le brouillon n'a pas pu être enregistré. Vos saisies restent affichées.",
+    "discardFailed": "Le brouillon n'a pas pu être abandonné.",
+    "loadFailed": "L'achat commencé n'a pas pu être chargé."
   }
 }
