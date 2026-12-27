@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../../../api/client'
 import type { ConfigurationRead, EarlierOdometerRead, TakeOverTyres } from '../../../../api/types'
+import { figureOf, type NumberEntry } from '../../../../hooks/numberEntry'
 import { parseMileage } from '../../../../shared/mileage'
 import { formatKilometres } from '../../../../utils/format'
 
@@ -40,7 +41,8 @@ export function usePurchaseTechnical({
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [km, setKm] = useState('')
-  const [keyCount, setKeyCount] = useState<number | ''>(2)
+  const [keyCountEntry, setKeyCount] = useState<NumberEntry>(2)
+  const keyCount = figureOf(keyCountEntry)
   const [tyres, setTyres] = useState<TakeOverTyres>('summer_mounted')
   const [condition, setCondition] = useState('')
   // null while untouched: the field shows the configuration's own, and follows a save of it.
@@ -82,7 +84,7 @@ export function usePurchaseTechnical({
   return {
     km,
     setKm,
-    keyCount,
+    keyCount: keyCountEntry,
     setKeyCount,
     tyres,
     setTyres,

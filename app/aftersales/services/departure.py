@@ -44,13 +44,13 @@ from app.aftersales.models.service_stay import DepartureKind, ServiceOrderStay, 
 from app.aftersales.models.stay_payment import CORRECTION_REASON_LENGTH, PaymentMethod, ServiceStayPayment
 from app.aftersales.services import billing_package, stays
 from app.aftersales.services import service_order as orders
+from app.aftersales.services.car_mileage import mileage_now
 from app.contact.public import contact_display_name, get_contact_or_404
 from app.core.base import utcnow
 from app.core.concurrency import check_version
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
 from app.core.outbox import OutboxEvent, publish
 from app.platform.public import get_active_user_acting_in
-from app.vehicle.public import current_mileage
 
 DEPARTED_EVENT = "aftersales.service_stay.departed"
 _NAME_LENGTH = 200
@@ -232,16 +232,14 @@ class _Departure:
     record: dict[str, Any]
 
 
-def last_known_mileage(db: Session, stay: ServiceStay) -> int | None:
-    """The car's last known reading at its handover: the higher of the vehicle's own reading and this
-    stay's arrival reading (KAN-1232). The arrival's reading reaches `vehicle` only through the
-    `aftersales.service_stay…` event, delivered by the worker; until then the vehicle's reading is the
-    one before this visit, and a departure below the arrival went unflagged. The arrival reading is
-    aftersales' own data, so no read is added. KAN-862: a car before its VIN has no record yet, so
-    only its arrival reading counts."""
-    vehicle_reading = current_mileage(db, stay.vehicle_id) if stay.vehicle_id is not None else None
-    readings = [r for r in (vehicle_reading, stay.arrival_mileage) if r is not None]
-    return max(readings) if readings else None
+def last_known_mileage(db: Session, stay: ServiceStay) -> int:
+    """The car's last known reading at its handover, never below this stay's own arrival (KAN-1232).
+    The arrival's reading reaches `vehicle` only through the `aftersales.service_stay…` event,
+    delivered by the worker; until then the vehicle's reading is the one before this visit, and a
+    departure below the arrival went unflagged. KAN-1653: «last known» is `car_mileage.mileage_now`,
+    so the dialog says the same before the event and after it."""
+    now = mileage_now(db, vehicle_id=stay.vehicle_id, stays=[stay])
+    return stay.arrival_mileage if now is None else max(now, stay.arrival_mileage)
 
 
 def _depart(db: Session, *, stay: ServiceStay, held: list[ServiceOrder], actor_id: uuid.UUID,

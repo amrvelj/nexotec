@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { Button, Group, Loader, Select, Stack } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { ChfInput, OverviewCard } from '@nexotec/ui-kit'
+import { ChfInput, focusRefusedEntry, OverviewCard } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { BillingRead, BillingTermsUpdate, OrderPaymentTerms, ServiceOrderRead } from '../../../../api/types'
+import { figureOf, type NumberEntry } from '../../../../hooks/numberEntry'
+import { useOptionalNumberEntry } from '../../../../hooks/useOptionalNumberEntry'
 import { decimal } from '../../serviceOrderOptions'
 import { useOrderBilling, type OrderBilling } from '../order-closing/useOrderBilling'
 import { RefusalAlert } from './RefusalAlert'
@@ -12,7 +14,9 @@ const TERMS: OrderPaymentTerms[] = ['prepayment', 'net_10', 'net_30', 'net_60', 
 
 function TermsForm({ orderId, read, billing, editable }: { orderId: string; read: BillingRead; billing: OrderBilling; editable: boolean }) {
   const { t } = useTranslation()
-  const [ceiling, setCeiling] = useState<number | ''>(read.costCeiling != null ? decimal(read.costCeiling) : '')
+  const [ceilingEntry, setCeiling] = useState<NumberEntry>(read.costCeiling != null ? decimal(read.costCeiling) : '')
+  const ceiling = figureOf(ceilingEntry)
+  const ceilingInput = useOptionalNumberEntry(ceilingEntry, setCeiling)
   const [terms, setTerms] = useState<string>(read.paymentTerms.orderCode ?? '')
   const save = () => {
     const body: BillingTermsUpdate = {}
@@ -32,15 +36,14 @@ function TermsForm({ orderId, read, billing, editable }: { orderId: string; read
       noValidate
       onSubmit={(event) => {
         event.preventDefault()
-        save()
+        if (!focusRefusedEntry(event.currentTarget)) save()
       }}
     >
       <Stack gap="sm">
         <ChfInput
           label={t('serviceOrderBilling.costCeiling.label')}
           description={t('serviceOrderBilling.costCeiling.hint')}
-          value={ceiling}
-          onChange={(value) => setCeiling(typeof value === 'number' ? value : '')}
+          {...ceilingInput.field()}
           min={0}
           disabled={!editable}
           data-testid="billing-cost-ceiling"

@@ -14,6 +14,7 @@ import type {
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { formatCurrencyChf } from '../../../../utils/format'
 import { decimal } from '../../serviceOrderOptions'
+import { useOrderTurns } from '../../orderTurns'
 import { RefusalAlert } from './RefusalAlert'
 import { jobTitle } from '../../jobTitle'
 
@@ -61,6 +62,7 @@ export function AnswerDialog({
   onReload: () => void
 }) {
   const { t } = useTranslation()
+  const turns = useOrderTurns()
   const idempotency = useIdempotencyKey()
   const jobs = order.jobs.filter((job) => !job.stopped)
   const [channel, setChannel] = useState<AnswerChannel>('desk')
@@ -106,12 +108,14 @@ export function AnswerDialog({
         }),
       }
       const path = `/service-orders/${order.id}/answers`
-      const updated = await api.post<ServiceOrderRead>(path, body, {
-        'If-Match': String(order.version),
-        ...idempotency.headers([path, body]),
+      await turns.takeTurn('answer', async () => {
+        const updated = await api.post<ServiceOrderRead>(path, body, {
+          'If-Match': String(order.version),
+          ...idempotency.headers([path, body]),
+        })
+        idempotency.renew()
+        onSaved(updated)
       })
-      idempotency.renew()
-      onSaved(updated)
     } catch (err) {
       setError(err)
     } finally {
@@ -142,6 +146,7 @@ export function AnswerDialog({
       submitLabel={t('serviceOrder.answer.save')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
+      submitDisabled={turns.pending}
       size="lg"
     >
       <Stack gap="md">

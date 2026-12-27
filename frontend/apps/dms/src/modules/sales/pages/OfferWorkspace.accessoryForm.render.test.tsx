@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, status, type FakeRoute } from '../../../test/fakeBackend'
+import { beginningsLost, keyByKey } from '../../../test/keyByKey'
 import { contact } from '../../../test/fixtures'
 import type { SalesOfferRead } from '../../../api/types'
 import { OfferWorkspacePage } from './OfferWorkspacePage'
@@ -250,6 +251,39 @@ describe('OfferWorkspace — a negative price or a quantity below 1 is refused i
     await waitFor(() => expect(backend.callsTo(/\/line-items$/, 'PUT')).toHaveLength(1))
     expect((backend.callsTo(/\/line-items$/, 'PUT')[0].body as { accessories: unknown[] }).accessories).toEqual([
       expect.objectContaining({ unitPrice: '120', quantity: 2 }),
+    ])
+  })
+})
+
+describe('OfferWorkspace — the accessory line keeps a figure while it is typed (KAN-1652)', () => {
+  it('price, quantity and discount key by key; a lone «-» is no figure: said at the field, nothing sent, no NaN', async () => {
+    const user = userEvent.setup()
+    const backend = installBackend([{ method: 'PUT', match: /^\/sales\/offers\/o1\/line-items$/, handler: () => offerAt(2) }])
+    renderWorkspace()
+    await user.type(await screen.findByLabelText(i18n.t('offerWorkspace.lineItems.accessoryLabel')), 'Fussmatten')
+    const price = screen.getByLabelText(i18n.t('offerWorkspace.lineItems.accessoryPrice'))
+    const quantity = screen.getByLabelText(i18n.t('offerWorkspace.lineItems.accessoryQuantity'))
+    const discount = screen.getByLabelText(i18n.t('offerWorkspace.lineItems.accessoryDiscount'))
+    const add = screen.getByRole('button', { name: i18n.t('offerWorkspace.lineItems.add') })
+    expect(await beginningsLost(user, price, { prefix: 'CHF ' })).toEqual([])
+    await user.click(add)
+    expect(await screen.findByText(i18n.t('offerWorkspace.lineItems.accessoryPriceMissing'))).toBeInTheDocument()
+    await keyByKey(user, price, '150')
+
+    // Left empty the quantity is one and the discount none; a «-» is neither, so it is refused.
+    for (const field of [quantity, discount]) {
+      expect(await beginningsLost(user, field, field === discount ? { prefix: 'CHF ' } : {})).toEqual([])
+      await user.click(add)
+      expect(await screen.findByText(i18n.t('common.notYetANumber'))).toBeInTheDocument()
+      await waitFor(() => expect(field).toHaveValue('-'))
+      expect(document.body).not.toHaveTextContent('NaN')
+      expect(backend.callsTo(/\/line-items$/, 'PUT')).toHaveLength(0)
+      await keyByKey(user, field, field === discount ? '0,5' : '2')
+    }
+    await user.click(add)
+    await waitFor(() => expect(backend.callsTo(/\/line-items$/, 'PUT')).toHaveLength(1))
+    expect((backend.callsTo(/\/line-items$/, 'PUT')[0].body as { accessories: unknown[] }).accessories).toEqual([
+      expect.objectContaining({ unitPrice: '150', quantity: 2, discountValue: '0.5' }),
     ])
   })
 })

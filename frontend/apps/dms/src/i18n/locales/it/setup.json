@@ -133,7 +133,8 @@
         "version": "Inserisca una versione.",
         "effectiveDate": "Inserisca la data «Valido dal».",
         "title": "Inserisca un titolo.",
-        "body": "Inserisca il testo."
+        "body": "Inserisca il testo.",
+        "grace": "Giorni interi, da 0 a {{max, number}}."
       }
     }
   },

@@ -7,6 +7,7 @@ import { api } from '../../../../api/client'
 import type { ServiceOrderPartiesUpdate, ServiceOrderRead } from '../../../../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { formatDateOnly, formatStammnummer } from '../../../../utils/format'
+import { useOrderTurns } from '../../orderTurns'
 import { clockDateTime } from '../../phone/workshopTime'
 import { ContactChooseDialog } from '../ContactChooseDialog'
 import { BillingTermsCard } from './BillingTermsCard'
@@ -59,6 +60,7 @@ export function OverviewTab({
 }) {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
+  const turns = useOrderTurns()
   const [choosing, setChoosing] = useState<PartyRole | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [enteringVin, setEnteringVin] = useState(false)
@@ -87,10 +89,13 @@ export function OverviewTab({
     driver: t('serviceOrder.overview.driver'),
   }
 
-  const change = async (changes: ServiceOrderPartiesUpdate) => {
+  // KAN-1689: a change of the parties takes its turn among the page's; the button pressed shows it is being saved.
+  const change = async (key: PartyRole | 'removeDriver', changes: ServiceOrderPartiesUpdate) => {
     setError(null)
     try {
-      onOrder(await api.patch<ServiceOrderRead>(`/service-orders/${order.id}`, changes, { 'If-Match': String(order.version) }))
+      await turns.takeTurn(key, async () =>
+        onOrder(await api.patch<ServiceOrderRead>(`/service-orders/${order.id}`, changes, { 'If-Match': String(order.version) })),
+      )
     } catch (err) {
       setError(err)
     }
@@ -103,7 +108,8 @@ export function OverviewTab({
           <Button
             size="compact-xs"
             variant="subtle"
-            disabled={!editable}
+            disabled={!editable || turns.pending}
+            loading={turns.busy === role}
             onClick={() => setChoosing(role)}
             aria-label={t('serviceOrder.overview.changeTitle', { role: roleLabel[role] })}
           >
@@ -116,7 +122,15 @@ export function OverviewTab({
   return (
     <Stack gap="md">
       {error !== null && (
-        <RefusalAlert error={error} fallbackKey="serviceOrder.saveError" onReload={() => void onReload()} onDismiss={() => setError(null)} />
+        <RefusalAlert
+          error={error}
+          fallbackKey="serviceOrder.saveError"
+          onReload={() => {
+            setError(null)
+            void onReload()
+          }}
+          onDismiss={() => setError(null)}
+        />
       )}
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
         <OverviewCard title={t('serviceOrder.overview.parties')}>
@@ -140,7 +154,14 @@ export function OverviewTab({
             {canWrite && order.driver && (
               <Tooltip label={frozenReason} disabled={frozenReason === null}>
                 <span>
-                  <Button size="compact-xs" variant="subtle" color="gray" disabled={!editable} onClick={() => void change({ driverContactId: null })}>
+                  <Button
+                    size="compact-xs"
+                    variant="subtle"
+                    color="gray"
+                    disabled={!editable || turns.pending}
+                    loading={turns.busy === 'removeDriver'}
+                    onClick={() => void change('removeDriver', { driverContactId: null })}
+                  >
                     {t('serviceOrder.overview.removeDriver')}
                   </Button>
                 </span>
@@ -264,7 +285,7 @@ export function OverviewTab({
           if (role) {
             const changes: ServiceOrderPartiesUpdate = {}
             changes[FIELD[role]] = chosen.id
-            void change(changes)
+            void change(role, changes)
           }
         }}
       />

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { api } from '../../api/client'
 import type { NumberRangePreviewRead, NumberRangeRead } from '../../api/types'
+import { figureOf, type NumberEntry } from '../../hooks/numberEntry'
 import { useFieldHint } from '../../hooks/useFieldHint'
 import { apiRefusalText } from '../../utils/apiRefusal'
 import { useMissingFields } from '../../shared/useMissingFields'
@@ -65,7 +66,10 @@ export function NumberRangeDialog({
   const { t } = useTranslation()
   const hint = useFieldHint()
   const [pattern, setPattern] = useState('')
-  const [startValue, setStartValue] = useState<number>(1)
+  const [startEntry, setStartValue] = useState<NumberEntry>(1)
+  // '' while no whole number is typed: a fraction is refused, for without its point «1.5» was 15 (KAN-1652).
+  const typedStart = figureOf(startEntry)
+  const startValue = Number.isInteger(typedStart) ? typedStart : ''
   const [yearlyReset, setYearlyReset] = useState(false)
   const [reason, setReason] = useState('')
   const [example, setExample] = useState<Example | null>(null)
@@ -82,7 +86,7 @@ export function NumberRangeDialog({
   // preview refuses already says why below; it holds the save back too.
   const missing = useMissingFields({
     pattern: pattern.trim() === '' ? t('numberRanges.missing.pattern') : undefined,
-    startValue: startValue >= 1 ? undefined : t('numberRanges.missing.startValue'),
+    startValue: startValue !== '' && startValue >= 1 ? undefined : t('numberRanges.missing.startValue'),
     reason: frozen && reason.trim() === '' ? t('numberRanges.missing.reason') : undefined,
     preview: previewError ?? undefined,
   })
@@ -101,7 +105,7 @@ export function NumberRangeDialog({
   }, [range, resetMissing])
 
   useEffect(() => {
-    if (!range || pattern.trim() === '') return
+    if (!range || pattern.trim() === '' || startValue === '') return
     let cancelled = false
     const settings = { pattern: pattern.trim(), startValue, yearlyReset }
     const timer = setTimeout(() => {
@@ -136,7 +140,7 @@ export function NumberRangeDialog({
       cancelLabel={t('common.cancel')}
       submitting={submitting}
       onSubmit={async () => {
-        if (!missing.guard() || !range) return
+        if (!missing.guard() || !range || startValue === '') return
         setSubmitting(true)
         setError(null)
         try {
@@ -169,10 +173,9 @@ export function NumberRangeDialog({
         />
         <NumberInput
           label={t('numberRanges.startValue')}
-          value={startValue}
+          value={startEntry}
           min={1}
-          allowDecimal={false}
-          onChange={(value) => setStartValue(typeof value === 'number' ? value : Number(value) || 1)}
+          onChange={setStartValue}
           error={missing.error('startValue')}
           required
         />

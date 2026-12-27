@@ -4,12 +4,14 @@ import { useTranslation } from 'react-i18next'
 import { ChfInput, FormDialog } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { PaymentCorrectionCreate, PaymentMethod, ServiceOrderRead, StayPaymentRead } from '../../../../api/types'
+import { figureOf, type NumberEntry } from '../../../../hooks/numberEntry'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { formatCurrencyChf } from '../../../../utils/format'
 import { clockDateTime } from '../../phone/workshopTime'
 import { decimal } from '../../serviceOrderOptions'
+import { useOrderTurns } from '../../orderTurns'
 import { RefusalAlert } from './RefusalAlert'
 
 export const PAYMENT_METHODS: PaymentMethod[] = ['cash', 'card', 'twint', 'transfer']
@@ -30,9 +32,9 @@ export function PaymentFields({
   onMethod,
   amountError,
 }: {
-  amount: number | ''
+  amount: NumberEntry
   method: PaymentMethod
-  onAmount: (amount: number | '') => void
+  onAmount: (amount: NumberEntry) => void
   onMethod: (method: PaymentMethod) => void
   amountError?: string
 }) {
@@ -42,7 +44,7 @@ export function PaymentFields({
       <ChfInput
         label={t('serviceOrder.payment.amount')}
         value={amount}
-        onChange={(value) => onAmount(typeof value === 'number' ? value : value === '' ? '' : Number(value))}
+        onChange={onAmount}
         min={0}
         required
         error={amountError}
@@ -146,7 +148,9 @@ export function PaymentCorrectionDialog({
 }) {
   const { t } = useTranslation()
   const idempotency = useIdempotencyKey()
-  const [amount, setAmount] = useState<number | ''>('')
+  const turns = useOrderTurns()
+  const [amountEntry, setAmount] = useState<NumberEntry>('')
+  const amount = figureOf(amountEntry)
   const [method, setMethod] = useState<PaymentMethod>('cash')
   const [reason, setReason] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -173,12 +177,14 @@ export function PaymentCorrectionDialog({
     try {
       const body: PaymentCorrectionCreate = { amount: paymentAmount(amount), method, reason: reason.trim() }
       const path = `/service-orders/${order.id}/handover-payments/${payment.id}/corrections`
-      const updated = await api.post<ServiceOrderRead>(path, body, {
-        'If-Match': String(order.version),
-        ...idempotency.headers([path, body]),
+      await turns.takeTurn('paymentCorrection', async () => {
+        const updated = await api.post<ServiceOrderRead>(path, body, {
+          'If-Match': String(order.version),
+          ...idempotency.headers([path, body]),
+        })
+        idempotency.renew()
+        onSaved(updated)
       })
-      idempotency.renew()
-      onSaved(updated)
     } catch (err) {
       setError(err)
     } finally {
@@ -195,6 +201,7 @@ export function PaymentCorrectionDialog({
       submitLabel={t('serviceOrder.payment.correctSubmit')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
+      submitDisabled={turns.pending}
     >
       <Stack gap="sm">
         {payment && (
@@ -206,7 +213,7 @@ export function PaymentCorrectionDialog({
           </Text>
         )}
         <PaymentFields
-          amount={amount}
+          amount={amountEntry}
           method={method}
           onAmount={setAmount}
           onMethod={setMethod}

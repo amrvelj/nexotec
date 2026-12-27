@@ -17,6 +17,11 @@ from app.valuation.models.valuation import ResidualTableState, ValuationSource
 # Product-confirmed via the UI, not independently re-derived by
 # engineering — flagged per the build brief's own instruction.
 DEFAULT_VALIDITY_DAYS = 30
+# KAN-1652: a valuation valid for 0 or minus ten days had expired before it was made. The upper bound
+# is the one KAN-1555 names for the Betrieb's own default (Settings, not built). The dialog refuses the
+# same bounds at the field (`valuationValidity.ts`, held equal by `test_kan1652_validity_bounds.py`).
+MIN_VALIDITY_DAYS = 1
+MAX_VALIDITY_DAYS = 365
 
 
 class DeductionInput(CamelModel):
@@ -79,7 +84,7 @@ class ValuationCreate(CamelModel):
     deductions: list[DeductionInput] = Field(default_factory=list)
     note: str | None = None
 
-    valid_for_days: int = DEFAULT_VALIDITY_DAYS
+    valid_for_days: int = Field(default=DEFAULT_VALIDITY_DAYS, ge=MIN_VALIDITY_DAYS, le=MAX_VALIDITY_DAYS)
     is_draft: bool = False
 
     # Set when this valuation replaces an existing one ("Neu bewerten").

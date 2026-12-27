@@ -25,6 +25,7 @@ import type {
   WorkplaceTypeRead,
 } from '../../api/types'
 import { useFieldHint } from '../../hooks/useFieldHint'
+import { useOptionalNumberEntry } from '../../hooks/useOptionalNumberEntry'
 import { useMissingFields } from '../../shared/useMissingFields'
 import { RefusalAlert } from './RefusalAlert'
 import { entryName, useRefusal } from './refusal'
@@ -109,6 +110,8 @@ export function ListEntryDialog({
   const [factor, setFactor] = useState<number | string>(
     isTechnicianType(entry) && entry.countedTimeFactor !== null ? Number(entry.countedTimeFactor) : '',
   )
+  const rankInput = useOptionalNumberEntry(rank, setRank, { whole: true })
+  const factorInput = useOptionalNumberEntry(factor, setFactor)
   const [mandatory, setMandatory] = useState(isQualification(entry) ? entry.isMandatory : false)
   const { refusal, reloadLabel, submitting, submit } = useSave()
 
@@ -190,11 +193,8 @@ export function ListEntryDialog({
               {...hint(t('plannerResources.entryDialog.rank'), t('plannerResources.entryDialog.rankHint'))}
               min={1}
               max={99}
-              allowDecimal={false}
-              allowNegative={false}
-              value={rank}
-              onChange={setRank}
-              error={rankValid ? undefined : t('plannerResources.entryDialog.rankInvalid')}
+              clampBehavior="none"
+              {...rankInput.field(rankValid ? undefined : t('plannerResources.entryDialog.rankInvalid'))}
             />
             <NumberInput
               {...hint(t('plannerResources.entryDialog.factor'), t('plannerResources.entryDialog.factorHint'))}
@@ -202,10 +202,8 @@ export function ListEntryDialog({
               max={9.99}
               step={0.05}
               decimalScale={2}
-              allowNegative={false}
-              value={factor}
-              onChange={setFactor}
-              error={factorValid ? undefined : t('plannerResources.entryDialog.factorInvalid')}
+              clampBehavior="none"
+              {...factorInput.field(factorValid ? undefined : t('plannerResources.entryDialog.factorInvalid'))}
             />
           </>
         )}
@@ -325,6 +323,7 @@ export function ResourceDialog({
   )
   const [qualificationIds, setQualificationIds] = useState<string[]>(resource?.qualificationIds ?? [])
   const [sortOrder, setSortOrder] = useState<number | string>(resource?.sortOrder ?? 0)
+  const sortOrderInput = useOptionalNumberEntry(sortOrder, setSortOrder, { whole: true })
   const { refusal, reloadLabel, submitting, submit } = useSave()
 
   // A deactivated location the resource still stands at stays selectable as it is.
@@ -450,11 +449,8 @@ export function ResourceDialog({
             {...hint(t('plannerResources.resourceDialog.sortOrder'), t('plannerResources.resourceDialog.sortOrderHint'))}
             min={0}
             max={9999}
-            allowDecimal={false}
-            allowNegative={false}
-            value={sortOrder}
-            onChange={setSortOrder}
-            error={missing.error('sortOrder')}
+            clampBehavior="none"
+            {...sortOrderInput.field(missing.error('sortOrder'))}
           />
         </Stack>
       </FormDialog>

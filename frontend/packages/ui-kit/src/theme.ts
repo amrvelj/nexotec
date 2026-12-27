@@ -61,7 +61,9 @@ export const theme = createTheme({
   components: {
     TextInput: TextInput.extend({ defaultProps: { inputWrapperOrder: INPUT_WRAPPER_ORDER } }),
     PasswordInput: PasswordInput.extend({ defaultProps: { inputWrapperOrder: INPUT_WRAPPER_ORDER } }),
-    NumberInput: NumberInput.extend({ defaultProps: { inputWrapperOrder: INPUT_WRAPPER_ORDER } }),
+    // KAN-1652: a typed comma is the decimal point, as in a date (KAN-1045): it was dropped, so «0,5»
+    // became 5, and a phone's number pad has no «.» in every region.
+    NumberInput: NumberInput.extend({ defaultProps: { inputWrapperOrder: INPUT_WRAPPER_ORDER, allowedDecimalSeparators: [".", ","] } }),
     Textarea: Textarea.extend({ defaultProps: { inputWrapperOrder: INPUT_WRAPPER_ORDER } }),
     Select: Select.extend({ defaultProps: { inputWrapperOrder: INPUT_WRAPPER_ORDER } }),
     MultiSelect: MultiSelect.extend({ defaultProps: { inputWrapperOrder: INPUT_WRAPPER_ORDER } }),

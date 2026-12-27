@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../test/fakeBackend'
+import { beginningsLost, keyByKey } from '../../../test/keyByKey'
 import { ValuationCreateDialog, type ValuationCreateDialogProps } from './ValuationCreateDialog'
 import type { ConfigurationRead } from '../../../api/types'
 
@@ -198,5 +199,37 @@ describe('ValuationCreateDialog — «Marke» proposes the catalogue’s brands 
     await submit()
 
     expect((await sent()).vehicleMake).toBe('Volkswagen')
+  })
+})
+
+// KAN-1652: a valuation of no or minus ten days had expired before it was made.
+describe('ValuationCreateDialog — «Gültig für (Tage)» is 1 to 365 whole days (KAN-1652)', () => {
+  it.each(['0', '366', '0.5', '30,5'])('«%s» stands as typed, is refused at the field and sends nothing', async (typed) => {
+    const { user, fill, submit, sent, posted } = setup()
+    await fill('Studebaker')
+    const days = screen.getByRole('textbox', { name: i18n.t('valuationCreate.validForDays') })
+    expect((await keyByKey(user, days, typed)).at(-1)).toBe(typed.replace(',', '.'))
+    await submit()
+    expect(await screen.findByText(i18n.t('valuationCreate.missing.validForDays', { min: 1, max: 365 }))).toBeInTheDocument()
+    expect(posted()).toHaveLength(0)
+
+    await keyByKey(user, days, '365')
+    await submit()
+    expect(await sent()).toMatchObject({ validForDays: 365 })
+  })
+
+  it('left empty it is the default of 30 days again', async () => {
+    const { user } = setup()
+    const days = screen.getByRole('textbox', { name: i18n.t('valuationCreate.validForDays') })
+    expect(await keyByKey(user, days, '')).toEqual([])
+    expect(days).toHaveValue('')
+    await user.tab()
+    expect(days).toHaveValue('30')
+  })
+
+  it('the three amounts are typed key by key', async () => {
+    const { user, field } = setup()
+    for (const label of ['valuationCreate.providerValue', 'valuationCreate.finalOffer', 'valuationCreate.deductionAmount'])
+      expect(await beginningsLost(user, field(label), { prefix: 'CHF ' })).toEqual([])
   })
 })

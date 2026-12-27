@@ -29,6 +29,7 @@ export * from "./components/FormDialog";
 export { DialogNoAnswerMessage } from "./components/holdWhileSending";
 export * from "./components/submitShortcut";
 export * from "./components/refusedEntry";
+export * from "./components/pressUnderWay";
 export * from "./components/DateInput";
 export * from "./components/TimeInput";
 export * from "./components/SendMessageDialog";

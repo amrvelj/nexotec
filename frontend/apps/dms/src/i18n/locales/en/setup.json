@@ -133,7 +133,8 @@
         "version": "Enter a version.",
         "effectiveDate": "Enter the «Effective from» date.",
         "title": "Enter a title.",
-        "body": "Enter the text."
+        "body": "Enter the text.",
+        "grace": "Whole days, 0 to {{max, number}}."
       }
     }
   },

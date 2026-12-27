@@ -5,6 +5,7 @@ import { FormDialog } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../../api/client'
 import type { AppointmentSet, PlannerWarningConfirmation, ServiceOrderRead } from '../../../../api/types'
 import { unconfirmedWarnings, wallClock, zurichInstant } from '../../../planning'
+import { useOrderTurns } from '../../orderTurns'
 import { PlannerWarnings } from './PlannerWarnings'
 import { RefusalAlert } from './RefusalAlert'
 import { usePlannerResources } from './usePlannerResources'
@@ -37,6 +38,7 @@ export function AppointmentDialog({
   onReload: () => void
 }) {
   const { t } = useTranslation()
+  const turns = useOrderTurns()
   const resources = usePlannerResources(order.locationId, opened)
   const slot = kind === 'drop_off' ? order.planning.dropOff : order.planning.pickUp
   const [date, setDate] = useState('')
@@ -78,10 +80,12 @@ export function AppointmentDialog({
     setError(null)
     try {
       const body: AppointmentSet = { at: zurichInstant(date, time), resourceIds, confirmedWarnings: warnings ?? [] }
-      const updated = await api.put<ServiceOrderRead>(`/service-orders/${order.id}/appointment/${kind}`, body, {
-        'If-Match': String(order.version),
+      await turns.takeTurn('appointment', async () => {
+        const updated = await api.put<ServiceOrderRead>(`/service-orders/${order.id}/appointment/${kind}`, body, {
+          'If-Match': String(order.version),
+        })
+        onSaved(updated)
       })
-      onSaved(updated)
     } catch (err) {
       const shown = err instanceof ApiError ? unconfirmedWarnings(err.details) : null
       if (shown) setWarnings(shown)
@@ -105,6 +109,7 @@ export function AppointmentDialog({
       submitLabel={warnings ? t('planner.booking.saveAnyway') : t('serviceOrder.planning.save')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
+      submitDisabled={turns.pending}
       size="lg"
     >
       <SimpleGrid cols={{ base: 1, sm: 2 }}>

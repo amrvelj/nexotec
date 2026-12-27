@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { installFakeBackend, status, type FakeRoute } from '../../../../test/fakeBackend'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
+import { beginningsLost, keyByKey } from '../../../../test/keyByKey'
 import { confirmConfiguration, fillTakeOver, pickSupplier, supplierSearchRoute, TAKE_OVER_SENT } from '../../../../test/purchaseSupplier'
 import { pickOptionWithoutOpening } from '../../../../test/pickOption'
 import type { ConfigurationRead, EarlierOdometerRead } from '../../../../api/types'
@@ -331,5 +333,47 @@ describe('CarPurchaseInPlace — the Typenschein-Nr. is the configuration\'s (ru
 
     renderWithProviders(<CarPurchaseInPlace stockItemId="item-1" onClose={() => {}} onSubmit={async () => {}} />)
     expect(screen.queryByRole('textbox', { name: (n) => n.startsWith(t('stockDetail.purchase.technical.typeApproval')) })).toBeNull()
+  })
+})
+
+describe('CarPurchaseInPlace — its figures keep what is typed (KAN-1652)', () => {
+  it('price and additional costs key by key; a lone «-» in either sends nothing', async () => {
+    installFakeBackend([supplierSearchRoute()])
+    const user = userEvent.setup()
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    renderWithProviders(<CarPurchaseInPlace stockItemId="item-1" onClose={() => {}} onSubmit={onSubmit} />)
+    await pickSupplier()
+    fillTakeOver()
+    const price = textbox('stockDetail.purchase.fields.purchasePrice')
+    const costs = textbox('stockDetail.purchase.fields.additionalCosts')
+    expect(await beginningsLost(user, price, { prefix: 'CHF ' })).toEqual([])
+    fireEvent.click(submitButton())
+    expect(screen.getByText(t('stockDetail.purchase.missing.purchasePrice'))).toBeInTheDocument()
+    await keyByKey(user, price, '8000,5')
+    // The costs may stay empty: a lone «-» in them is refused, not booked as none.
+    expect(await beginningsLost(user, costs, { prefix: 'CHF ' })).toEqual([])
+    await user.click(submitButton())
+    expect(await screen.findByText(t('common.notYetANumber'))).toBeInTheDocument()
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    await keyByKey(user, costs, '0.5')
+    await user.click(submitButton())
+    await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledOnce())
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ purchasePrice: '8000.5', additionalCosts: '0.5' })
+  })
+
+  it('the keys refuse «1.5» instead of making it 15', async () => {
+    installFakeBackend([supplierSearchRoute()])
+    const user = userEvent.setup()
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    renderWithProviders(<CarPurchaseInPlace stockItemId="item-1" onClose={() => {}} onSubmit={onSubmit} />)
+    await pickSupplier()
+    // Typed, not `fireEvent.change`: that has the caret set into the price a moment later.
+    await keyByKey(user, textbox('stockDetail.purchase.fields.purchasePrice'), '8000')
+    fillTakeOver()
+    expect(await keyByKey(user, keysField(), '1.5')).toEqual(['1', '1.', '1.5'])
+    await user.click(submitButton())
+    expect(within(part()).getByText(t('stockDetail.purchase.technical.missing.keyCount', { max: 20 }))).toBeInTheDocument()
+    expect(onSubmit).not.toHaveBeenCalled()
   })
 })

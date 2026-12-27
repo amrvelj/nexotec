@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { isValidIsoDay } from "../datagrid/filterPredicate";
+import { usePressUnderWay } from "./pressUnderWay";
 
 /** «31.12.2026», «1.2.2026», the same with `,` `/` `-` (a phone's number pad has no `.` in every
  * region), or eight digits. The year in full: «26» could be 1926 as well. */
@@ -65,32 +66,9 @@ export function useTypedEntry({ value, onChange, read, show, invalid, onReadable
   };
   const shown = draft !== null && draft.over === value ? draft : null;
 
-  const pressed = useRef(false);
-  const typing = shown !== null;
-  useEffect(() => {
-    if (!typing) return;
-    let after: number | undefined;
-    const press = (event: MouseEvent) => {
-      pressed.current = event.button === 0;
-    };
-    const release = () => {
-      // The click follows the release in the same task, so the sentence comes after it.
-      after = window.setTimeout(() => {
-        pressed.current = false;
-        if (latest.current?.waits) update({ ...latest.current, waits: false });
-      });
-    };
-    // A press that becomes a drag ends without a `mouseup`.
-    const ends = ["mouseup", "dragend"] as const;
-    window.addEventListener("mousedown", press, true);
-    for (const end of ends) window.addEventListener(end, release, true);
-    return () => {
-      window.clearTimeout(after);
-      pressed.current = false;
-      window.removeEventListener("mousedown", press, true);
-      for (const end of ends) window.removeEventListener(end, release, true);
-    };
-  }, [typing]);
+  const pressed = usePressUnderWay(shown !== null, () => {
+    if (latest.current?.waits) update({ ...latest.current, waits: false });
+  });
 
   const type = (text: string) => {
     const readable = onReadable ? read(text) : null;

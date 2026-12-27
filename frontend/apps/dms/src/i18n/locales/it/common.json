@@ -207,6 +207,7 @@
     "reload": "Ricarica"
   },
   "notYetANumber": "Non è ancora un numero valido",
+  "wholeNumber": "Solo numeri interi",
   "notNegative": "Non può essere negativo",
   "notAbove": "Non può superare {{limit}}",
   "noMatches": "Nessun risultato",

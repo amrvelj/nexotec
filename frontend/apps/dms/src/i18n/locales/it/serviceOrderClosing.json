@@ -59,6 +59,7 @@
     "resultGroup": "Risultato del controllo",
     "resultMissing": "Scelga «Superato» o «Non superato».",
     "failNote": "Che cosa non è in ordine?",
+    "waits": "Attende che l'ordine sia salvato e riletto.",
     "rework": "Non superato: il lavoro torna in officina. Dopo la rilavorazione serve un nuovo controllo."
   },
   "invoiceTo": {

@@ -580,6 +580,7 @@ _READS = {
     "app.vehicle.public.get_vehicle_mdm_or_404",
     # KAN-813: the car's current mileage beside «Fahrzeug ist da» and on the stay; a SELECT only.
     "app.vehicle.public.current_mileage",
+    "app.vehicle.public.latest_odometer_reading",  # KAN-1653: the same reading with its date, a SELECT
     # KAN-84: vehicle labels for contact's VehicleParty, batched.
     "app.vehicle.public.get_vehicle_summaries",
     # KAN-706: the trade-in consumers read the contact's rows on every record of a

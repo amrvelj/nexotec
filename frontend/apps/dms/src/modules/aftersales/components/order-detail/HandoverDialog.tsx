@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { BillingRead, HandoverCreate, PaymentMethod, ServiceOrderRead, TakerKind } from '../../../../api/types'
+import { figureOf, type NumberEntry } from '../../../../hooks/numberEntry'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { MileageField } from '../../../../shared/MileageField'
@@ -14,7 +15,7 @@ import { useMissingFields } from '../../../../shared/useMissingFields'
 import { formatCurrencyChf, formatNumber } from '../../../../utils/format'
 import { clockDateTime } from '../../phone/workshopTime'
 import { decimal } from '../../serviceOrderOptions'
-import type { ChangeTurns } from '../order-closing/useOrderBilling'
+import { useOrderTurns } from '../../orderTurns'
 import { PaymentFields, paymentAmount } from './HandoverPayment'
 import { RefusalAlert } from './RefusalAlert'
 
@@ -41,15 +42,12 @@ function termsText(
 export function HandoverDialog({
   opened,
   order,
-  turns,
   onClose,
   onSaved,
   onReload,
 }: {
   opened: boolean
   order: ServiceOrderRead
-  /** On «Abschluss» the page's changes take turns (KAN-1686); the order page has none. */
-  turns?: ChangeTurns
   onClose: () => void
   onSaved: (order: ServiceOrderRead) => void
   onReload: () => void
@@ -57,11 +55,13 @@ export function HandoverDialog({
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const idempotency = useIdempotencyKey()
+  const turns = useOrderTurns()
   const [takenBy, setTakenBy] = useState<TakerKind>('contact')
   const [otherName, setOtherName] = useState('')
   const [keyHandedOver, setKeyHandedOver] = useState(false)
   const [mileage, setMileage] = useState('')
-  const [paymentAmountValue, setPaymentAmountValue] = useState<number | ''>('')
+  const [paymentEntry, setPaymentEntry] = useState<NumberEntry>('')
+  const paymentAmountValue = figureOf(paymentEntry)
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<unknown>(null)
@@ -88,8 +88,8 @@ export function HandoverDialog({
     enabled: opened,
   })
   const pkg = billingQuery.data?.package ?? null
-  // KAN-1232: the server's own «last reading» for the handover — the higher of the vehicle's reading
-  // and this stay's arrival reading, which reaches the vehicle only by event — so the dialog warns
+  // KAN-1232: the server's own «last reading» for the handover — the car's mileage now, never below
+  // this stay's arrival reading, which reaches the vehicle only by event — so the dialog warns
   // against the value the departure is flagged against.
   const last = stay?.handoverPreviousMileage ?? order.vehicleMileage ?? null
   const mileageCheck = useMileageCheck(mileage, setMileage, last)
@@ -101,7 +101,7 @@ export function HandoverDialog({
       setOtherName('')
       setKeyHandedOver(false)
       setMileage('')
-      setPaymentAmountValue('')
+      setPaymentEntry('')
       setPaymentMethod('cash')
       setError(null)
       missing.reset()
@@ -110,7 +110,6 @@ export function HandoverDialog({
   }, [opened, firstTaker, missing.reset, resetMileageCheck])
 
   if (!stay) return null
-  const pending = turns?.pending ?? false
   const others = stay.orders.filter((held) => held.id !== order.id && held.state !== 'cancelled')
 
   const submit = async () => {
@@ -137,7 +136,7 @@ export function HandoverDialog({
       onSaved(updated)
     }
     try {
-      await (turns ? turns.takeTurn('handover', send) : send())
+      await turns.takeTurn('handover', send)
     } catch (err) {
       setError(err)
     } finally {
@@ -154,7 +153,7 @@ export function HandoverDialog({
       submitLabel={t('serviceOrder.handover.submit')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
-      submitDisabled={pending}
+      submitDisabled={turns.pending}
       size="lg"
     >
       <Stack gap="sm">
@@ -229,9 +228,9 @@ export function HandoverDialog({
             <Stack gap="xs">
               <span>{t('serviceOrder.handover.creditBlock')}</span>
               <PaymentFields
-                amount={paymentAmountValue}
+                amount={paymentEntry}
                 method={paymentMethod}
-                onAmount={setPaymentAmountValue}
+                onAmount={setPaymentEntry}
                 onMethod={setPaymentMethod}
                 amountError={missing.error('payment')}
               />
