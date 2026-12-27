@@ -43,7 +43,10 @@ async function reach<T>(request: Promise<T>, ms: number): Promise<T> {
     timer = setTimeout(() => reject(new NoConnection('no answer in time')), ms)
   })
   try {
-    return await Promise.race([request, late])
+    const answer = await Promise.race([request, late])
+    // The client reads an answer that was cut off as null.
+    if (!answer) throw new NoConnection('no whole answer')
+    return answer
   } catch (error) {
     // `fetch` says «no connection» with a TypeError; 502 to 504 come from in front of the server.
     const unreachable = error instanceof ApiError ? [502, 503, 504].includes(error.status) : error instanceof TypeError

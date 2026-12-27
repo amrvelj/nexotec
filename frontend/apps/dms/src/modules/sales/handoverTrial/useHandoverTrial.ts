@@ -29,22 +29,9 @@ function problemOf(error: unknown): TrialProblem {
   return { kind: 'fault', name: String(error) }
 }
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
-/** What starts by itself waits while the browser says there is no connection, and tries three times:
- * one that has just come back is often not usable yet. */
-async function patiently<T>(by: SentBy, run: () => Promise<T>): Promise<T> {
-  if (by !== 'button' && !navigator.onLine) throw new NoConnection('no connection')
-  for (const pause of by === 'button' ? [] : [2000, 5000]) {
-    try {
-      return await run()
-    } catch (error) {
-      if (!(error instanceof NoConnection)) throw error
-      await wait(pause)
-    }
-  }
-  return run()
-}
+/** How often an open page tries again while the server cannot be reached: a connection that has just
+ * come back can stay unusable for minutes, and the browser says so only once. */
+const RETRY_MS = 5000
 
 async function storageFacts(): Promise<StorageFacts> {
   const { usage, quota } = (await navigator.storage?.estimate?.()) ?? {}
@@ -57,8 +44,8 @@ async function storageFacts(): Promise<StorageFacts> {
 
 /**
  * The state of the handover trial (KAN-1777): what this phone keeps, and what sends it. A sample is
- * sent by the button; by itself only when the connection was lost since it was saved or the page was
- * opened again — a sample saved with reception stays unsent, which is what the trial needs.
+ * sent by the button; by itself only when the connection was lost since it was saved, then until it
+ * has arrived, or when the page was opened again — a sample saved with reception stays unsent, which is what the trial needs.
  */
 export function useHandoverTrial() {
   const [samples, setSamples] = useState<KeptSample[] | null>(null)
@@ -68,6 +55,8 @@ export function useHandoverTrial() {
   const [submitting, setSubmitting] = useState(false)
   const [problem, setProblem] = useState<TrialProblem | null>(null)
   const [answersWaiting, setAnswersWaiting] = useState(false)
+  const answersDue = useRef(false)
+  const busy = useRef(false)
   const openings = useRef<string[]>([])
   const savedHere = useRef(new Set<string>())
   const connectionLost = useRef(!navigator.onLine)
@@ -89,16 +78,19 @@ export function useHandoverTrial() {
     const done = queue.current.then(async () => {
       // After «Test beenden» nothing may open the store again: that alone would create it anew.
       if (ended.current) return false
+      busy.current = true
       setSubmitting(true)
       try {
         await run()
         return true
       } catch (error) {
-        const found = problemOf(error)
-        if (found.kind === 'offline') connectionLost.current = true
-        setProblem(found)
+        // An answer, even a refusal, means the server was reached: trying again would not help.
+        if (error instanceof NoConnection) connectionLost.current = true
+        else if (error instanceof ApiError) connectionLost.current = false
+        setProblem(problemOf(error))
         return false
       } finally {
+        busy.current = false
         setSubmitting(false)
       }
     })
@@ -106,34 +98,39 @@ export function useHandoverTrial() {
     return done
   }, [])
 
+  const noteAnswersDue = useCallback((due: boolean) => {
+    answersDue.current = due
+    setAnswersWaiting(due)
+  }, [])
+
   /** The ticks alone, on the latest sample the server has, or for a phone that holds none. */
   const sendAnswers = useCallback(async (kept: KeptSample[]) => {
     const latest = kept.findLast(({ sent }) => sent) ?? null
     if (kept.length > 0 && !latest) return // They go with the sample.
-    setAnswersWaiting(true)
+    noteAnswersDue(true)
     const phone = { steps: await readSteps(), openings: openings.current }
     await sendReport(latest, latest?.id ?? emptyId.current, phone, latest?.sent ?? null)
-    setAnswersWaiting(false)
-  }, [])
+    noteAnswersDue(false)
+  }, [noteAnswersDue])
 
   const send = useCallback(
     (by: SentBy) =>
       enqueue(async () => {
+        if (by !== 'button' && !navigator.onLine) throw new NoConnection('no connection')
         const kept = await keptSamples()
         const due = by === 'button' ? kept : kept.filter(({ sent }) => !sent)
         const phone = { steps: await readSteps(), openings: openings.current }
         for (const sample of due) {
-          const sent = await patiently(by, () => sendSample(sample, phone, by, savedHere.current.has(sample.id)))
+          const sent = await sendSample(sample, phone, by, savedHere.current.has(sample.id))
           await markSent(sample, sent)
           await reread()
         }
+        if (due.length > 0) noteAnswersDue(false)
+        else if (by === 'button' || answersDue.current) await sendAnswers(kept)
         connectionLost.current = false
-        if (due.length > 0) setAnswersWaiting(false)
-        else if (by === 'button') await sendAnswers(kept)
-        else return
         setProblem(null)
       }),
-    [enqueue, reread, sendAnswers],
+    [enqueue, noteAnswersDue, reread, sendAnswers],
   )
 
   useEffect(() => {
@@ -152,11 +149,15 @@ export function useHandoverTrial() {
     const visible = () => {
       if (document.visibilityState === 'visible' && connectionLost.current) void send('visible')
     }
+    const again = setInterval(() => {
+      if (connectionLost.current && navigator.onLine && !busy.current && !ended.current) void send('online')
+    }, RETRY_MS)
     window.addEventListener('online', online)
     window.addEventListener('offline', offline)
     document.addEventListener('visibilitychange', visible)
     return () => {
       gone = true
+      clearInterval(again)
       window.removeEventListener('online', online)
       window.removeEventListener('offline', offline)
       document.removeEventListener('visibilitychange', visible)
