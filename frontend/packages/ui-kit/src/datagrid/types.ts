@@ -20,9 +20,9 @@ export function drawnDensity(density: Density): "compact" | "default" {
 }
 
 /** A column's flex: a fixed width stays as it is; with `grow` it shares the spare width from that
- * width up; an unsized column shares it from nothing (its measured minimum holds it open). */
-export function columnFlex(width: number | undefined, grow: boolean | undefined): string {
-  if (!width) return "1 1 0";
+ * width up; an unsized column shares it from what its content needs (`contentBasis`, KAN-946). */
+export function columnFlex(width: number | undefined, grow: boolean | undefined, basis: string): string {
+  if (!width) return `1 1 ${basis}`;
   return grow ? `1 1 ${width}px` : `0 0 ${width}px`;
 }
 
@@ -57,7 +57,8 @@ export interface GridColumnMeta<T> {
   /** Pixel width for an ordinary (non-pinned-synthetic) column — set by a
    * user's own resize drag via `ColumnLayoutState.widths`, applied by
    * `DataGrid` on top of whatever a column def declares here at design
-   * time. Omit for the default flexible (`flex: 1 1 0`) sizing. */
+   * time. Omit for a column as wide as its content that shares
+   * the spare width (`useContentWidths`, KAN-946). */
   width?: number;
   /** An unsized column's minimum, in characters of its cell font (KAN-1178):
    * an identifier that must never be cut — a VIN is 17 — names its length
