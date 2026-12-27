@@ -8,6 +8,7 @@ import { QueryClient } from '@tanstack/react-query'
 import { installFakeBackend, status, type FakeRoute } from '../../../../test/fakeBackend'
 import { CODED_REFERENCE_ROUTES, configurationRead } from '../../../vehicle/test/configuratorFixtures'
 import type { MediaRead, PublishingRead, StockItemRead } from '../../../../api/types'
+import { PresentationBoundary } from '@nexotec/ui-kit'
 import { CarHero } from './CarHero'
 import { CarBadges } from './CarBadges'
 
@@ -61,6 +62,7 @@ function renderHero(
     readableModules,
     specification,
     configuration,
+    presenting = false,
   }: {
     media?: MediaAnswer
     /** The catalogue's specification of variant v1 (its pictures); unanswered routes fail the test. */
@@ -72,6 +74,8 @@ function renderHero(
     queryClient?: QueryClient
     /** The session's modules (KAN-872); every module with prices by default, as the manager's. */
     readableModules?: Array<{ module: string; withPrices: boolean }>
+    /** Under the kit's presentation boundary: the customer's hero (KAN-1265 PR 14b). */
+    presenting?: boolean
   } = {},
 ) {
   const backend = installFakeBackend([
@@ -102,7 +106,13 @@ function renderHero(
       <div data-testid="header-badges">
         <CarBadges item={item} locale="de-CH" />
       </div>
-      <CarHero item={item} locale="de-CH" onChangePrice={onChangePrice} />
+      {presenting ? (
+        <PresentationBoundary>
+          <CarHero item={item} locale="de-CH" onChangePrice={onChangePrice} />
+        </PresentationBoundary>
+      ) : (
+        <CarHero item={item} locale="de-CH" onChangePrice={onChangePrice} />
+      )}
     </>,
     { queryClient },
   )
@@ -492,5 +502,20 @@ describe('CarHero — a code Nexotec has not mapped (KAN-1604)', () => {
     await waitFor(() => expect(fact('transmission')).toHaveTextContent(/^GetriebeUnbekannt \(Code 77\)$/))
     await waitFor(() => expect(fact('fuel')).toHaveTextContent(/^TreibstoffBenzin$/))
     expect(within(fact('fuel')).queryByRole('img')).not.toBeInTheDocument()
+  })
+
+  // The rule (vehicle-configurator.md, «except … under PresentMode»), as `ConfigurationSummaryCard` does: to the
+  // customer an unmapped fact is not set — no «Unbekannt», no hint (KAN-1265 PR 14b, the customer's hero).
+  it('says nothing of it to the customer: a dash, no hint', async () => {
+    renderHero(BOUGHT, {
+      presenting: true,
+      configuration: () => configurationRead({ fuelType: null, unmappedCodes: [{ field: 'fuelType', code: '11' }, { field: 'transmission', code: '77' }] }),
+    })
+    await waitFor(() => expect(screen.getByTestId('present-price')).toBeInTheDocument())
+    await waitFor(() => expect(fact('transmission')).toHaveTextContent(/^Getriebe/))
+    for (const id of ['fuel', 'transmission']) {
+      expect(fact(id)).not.toHaveTextContent('Unbekannt')
+      expect(within(fact(id)).queryByRole('img')).not.toBeInTheDocument()
+    }
   })
 })

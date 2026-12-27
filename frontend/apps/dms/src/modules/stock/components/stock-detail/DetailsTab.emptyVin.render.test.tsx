@@ -50,19 +50,29 @@ function renderTab(item: StockItemRead) {
 // item without a VIN shows the kit's italic «Nicht angegeben», as every other empty value does —
 // not the same words in plain text.
 describe('DetailsTab — an empty VIN (KAN-1123)', () => {
+  // A bought car (KAN-1265 PR 14b: one not bought says the board's «noch offen, kommt mit dem Einkauf», below).
+  const BOUGHT = { ...ITEM, purchaseDate: '2026-09-20', purchasePrice: '30000.00' }
+
   it('renders the kit empty-field label, italic', () => {
-    renderTab({ ...ITEM, vin: null, tradeInVin: null })
-    const vinLabel = screen.getByText(i18n.t('stockDetail.spec.vin'))
-    const value = within(vinLabel.parentElement as HTMLElement).getByText(i18n.t('common.notSet'))
+    renderTab({ ...BOUGHT, vin: null, tradeInVin: null })
+    const value = within(screen.getByTestId('vehicle-data-identifier')).getByText(i18n.t('common.notSet'))
     expect(value).toHaveAttribute('data-empty-field')
     expect(value.style.fontStyle).toBe('italic')
   })
 
+  it('says on a car not bought that the VIN comes with the purchase, as the board draws it (KAN-1265 PR 14b)', () => {
+    renderTab({ ...ITEM, vin: null, tradeInVin: null })
+    const row = screen.getByTestId('vehicle-data-identifier')
+    expect(row).toHaveTextContent(i18n.t('stockDetail.spec.vin'))
+    const value = within(row).getByText('noch offen, kommt mit dem Einkauf')
+    expect(value).toHaveAttribute('data-empty-field')
+  })
+
   it('renders an absent vehicle number the same way (found on the same tab)', () => {
     renderTab({ ...ITEM, vin: null, tradeInVin: null, vehicleId: null })
-    const label = screen.getByText(i18n.t('stockDetail.identity.vehicleNumber'))
-    const value = within(label.parentElement as HTMLElement).getByText(i18n.t('common.notSet'))
-    expect(value).toHaveAttribute('data-empty-field')
+    const row = screen.getByTestId('vehicle-data-vehicleNumber')
+    expect(row).toHaveTextContent(i18n.t('stockDetail.overview.vehicleData.vehicleNumber'))
+    expect(within(row).getByText(i18n.t('common.notSet'))).toHaveAttribute('data-empty-field')
   })
 
   it('shows a VIN that is there as plain text', () => {

@@ -61,7 +61,8 @@ describe('DetailsTab commercial card', () => {
     const mileages = screen.getAllByText("12'500 km")
     expect(mileages).toHaveLength(1)
     expect(screen.getAllByText("CHF 42'500.00").length).toBeGreaterThan(0)
-    expect(screen.getAllByText("CHF 41'900.50").length).toBeGreaterThan(0)
+    // KAN-1265 PR 14b (ruling ww): the Effektivpreis is the hero's, said once — not on «Übersicht».
+    expect(screen.queryByText("CHF 41'900.50")).toBeNull()
 
     await user.click(mileages[0])
     expect(screen.getByDisplayValue('12500')).toBeInTheDocument()
@@ -82,7 +83,6 @@ describe('DetailsTab — date-only fields keep their day west of Greenwich (KAN-
   })
 
   it('renders the first registration and purchase dates as the recorded day', async () => {
-    const user = userEvent.setup()
     render(
       <MantineProvider theme={testTheme} env="test">
         <QueryClientProvider client={new QueryClient()}>
@@ -102,7 +102,7 @@ describe('DetailsTab — date-only fields keep their day west of Greenwich (KAN-
 
     expect(screen.getByText('01.04.2021')).toBeInTheDocument()
     // The purchase card sits behind the commercial-data disclosure.
-    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.title') }))
+    await screen.findByTestId('car-purchase-card') // PR 14b: the card is open, no fold
     expect(screen.getByText('15.09.2026')).toBeInTheDocument()
     expect(screen.queryByText('31.03.2021')).not.toBeInTheDocument()
     expect(screen.queryByText('14.09.2026')).not.toBeInTheDocument()
@@ -110,9 +110,9 @@ describe('DetailsTab — date-only fields keep their day west of Greenwich (KAN-
 })
 
 // KAN-359 (Anto, option A) — a car with a list price but no selling price
-// yet showed a 28-px "not set" headline; it now shows the list price,
-// captioned as such, and the selling price once one is built.
-describe('DetailsTab — the headline before a selling price is built (KAN-359)', () => {
+// yet showed a 28-px "not set" headline. KAN-1265 PR 14b (ruling ww): the headline
+// is gone, the hero says the selling price; the list price is «Fahrzeugdaten»'s row.
+describe('DetailsTab — the list price before a selling price is built (KAN-359, KAN-1265 PR 14b)', () => {
   function renderItem(item: StockItemRead) {
     return render(
       <MantineProvider theme={testTheme} env="test">
@@ -127,28 +127,15 @@ describe('DetailsTab — the headline before a selling price is built (KAN-359)'
     )
   }
 
-  it('shows the list price with its caption, never "not set", in fr', async () => {
+  it('shows the list price in its row, never "not set", in fr', async () => {
     await i18n.changeLanguage('fr')
     renderItem({ ...ITEM, listPrice: '24900.00', effectivePrice: null })
 
-    const caption = screen.getByText(i18n.t('stockDetail.headline.listPriceCaption'))
-    const headline = caption.parentElement as HTMLElement
-    expect(headline).toHaveTextContent("CHF 24'900.00")
-    expect(headline).not.toHaveTextContent(i18n.t('common.notSet'))
-  })
-
-  it('shows the selling price without the caption once one is built', async () => {
-    await i18n.changeLanguage('fr')
-    const { container } = renderItem(ITEM)
-
-    expect(screen.queryByText(i18n.t('stockDetail.headline.listPriceCaption'))).toBeNull()
-    // The headline leads with the built selling price under its label
-    // (KAN-923: «Prix effectif : CHF 41'900.50»); the list price follows it
-    // struck through.
-    const headline = container.querySelector('div > div') as HTMLElement
-    const label = i18n.t('stockDetail.headline.label', { label: i18n.t('stockDetail.commercial.effectivePrice') })
-    expect(label).toBe('Prix effectif :')
-    expect(headline.textContent?.startsWith(`${label} CHF 41'900.50`)).toBe(true)
+    const row = screen.getByTestId('vehicle-data-listPrice')
+    expect(row).toHaveTextContent('Prix catalogue')
+    expect(row).toHaveTextContent("CHF 24'900.00")
+    expect(row).not.toHaveTextContent(i18n.t('common.notSet'))
+    expect(screen.queryByText('Prix de vente pas encore établi')).toBeNull()
   })
 })
 
@@ -205,17 +192,15 @@ describe('DetailsTab — the supplier on the purchase card (KAN-465)', () => {
     )
 
   it('links the supplier contact', async () => {
-    const user = userEvent.setup()
     renderBooked({ supplierContactId: 'c-amag', supplierLabel: 'AMAG Import AG' })
-    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.title') }))
+    await screen.findByTestId('car-purchase-card') // PR 14b: the card is open, no fold
 
     expect(screen.getByRole('link', { name: 'AMAG Import AG' })).toHaveAttribute('href', '/contacts/c-amag')
   })
 
   it('shows a typed name from before as text', async () => {
-    const user = userEvent.setup()
     renderBooked({ supplierContactId: null, supplierLabel: 'Privat, Hans Muster' })
-    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.title') }))
+    await screen.findByTestId('car-purchase-card') // PR 14b: the card is open, no fold
 
     expect(screen.getByText('Privat, Hans Muster')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Privat, Hans Muster' })).toBeNull()

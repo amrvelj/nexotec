@@ -59,7 +59,7 @@ describe('Stock detail — the vehicle record by its number (KAN-949)', () => {
 
     const link = await screen.findByRole('link', { name: 'F-000004' })
     expect(link).toHaveAttribute('href', `/vehicles/${VEHICLE_ID}`)
-    expect(screen.getByText(i18n.t('stockDetail.identity.vehicleNumber'))).toBeInTheDocument()
+    expect(screen.getByTestId('vehicle-data-vehicleNumber')).toHaveTextContent(i18n.t('stockDetail.overview.vehicleData.vehicleNumber'))
     expect(screen.queryByText(VEHICLE_ID)).toBeNull()
   })
 
