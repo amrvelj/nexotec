@@ -8,7 +8,7 @@ import { installFakeBackend, status } from '../../../test/fakeBackend'
 import { configurationRead } from '../../vehicle/test/configuratorFixtures'
 import { ValuationCreateDialog } from './ValuationCreateDialog'
 import { ProviderQuoteCard } from './ProviderQuoteCard'
-import { formatCurrencyChf } from '../../../utils/format'
+import { formatCurrencyChf } from '../../../shared/format'
 import type { ProviderQuoteRead } from '../../../api/types'
 
 // KAN-552 — «Bewertung von auto-i-dat holen»: the advisor's click asks the

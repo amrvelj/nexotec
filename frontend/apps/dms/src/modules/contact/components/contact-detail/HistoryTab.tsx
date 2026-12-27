@@ -4,7 +4,7 @@ import { History } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { GridFilterPanel, offeredPredicates, slate, type FilterPredicate } from '@nexotec/ui-kit'
 import { useAuth } from '../../../../auth/AuthContext'
-import { formatCurrencyChf, formatDateOnly, formatDateTime, formatNumber } from '../../../../utils/format'
+import { formatCurrencyChf, formatDateOnly, formatDateTime, formatNumber } from '../../../../shared/format'
 import type { AuditEventRead } from '../../../../api/types'
 import { languageEndonym } from '../../../../i18n/languageEndonyms'
 import {
@@ -60,6 +60,7 @@ const OVERVIEW_FIELD_LABEL: Record<string, string> = {
   tags: 'contactDetail.overview.fields.tags',
   contactGroups: 'contactDetail.overview.fields.contactGroups',
   roles: 'contactDetail.overview.fields.roles',
+  noAdvertising: 'contactDetail.overview.fields.noAdvertising',
   notes: 'contactDetail.overview.fields.notes',
   contactNumber: 'contactDetail.overview.fields.contactNumber',
   addressStreet: 'contactDetail.overview.addressForm.street',
@@ -122,6 +123,10 @@ const HISTORY_FIELDS = new Set([
   'creditBlockReasonCarried',
   'blockedCarried',
   'blockedReasonCarried',
+  // KAN-1683: «Keine Werbung» — its day, its person, and a merge that carried it over.
+  'noAdvertisingAt',
+  'noAdvertisingById',
+  'noAdvertisingCarried',
 ])
 
 // A field this tab does not know yet is shown under its key exactly as
@@ -199,6 +204,7 @@ function fieldKind(entityType: string, key: string): FieldKind | null {
   // Contact-channel consent and vehicle-party events write their own
   // camelCase dicts with `datetime` columns.
   if (k === 'consentTimestamp' || k === 'effectiveFrom' || k === 'effectiveTo') return 'timestamp'
+  if (k === 'noAdvertisingAt') return 'timestamp'
   return null
 }
 
@@ -221,6 +227,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const REFERENCE_KEYS = new Set([
   'dealershipId',
   'advisorId',
+  'noAdvertisingById',
   'contactId',
   'mergedIntoContactId',
   'mergedIntoVehicleId',

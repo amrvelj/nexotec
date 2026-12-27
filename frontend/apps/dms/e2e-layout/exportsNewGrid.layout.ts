@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import { serveStaffSession, test } from './fixtures'
 
-// KAN-1207 (UIR-04): the exports list on the toolbar line in a real browser — on Verwaltung › Datenexport and on the
+// KAN-1207 (UIR-04): the exports list on the toolbar line in a real browser — on Verwaltung › Erweitert › Datenexport and on the
 // platform's offboarding page: «Alle», «Filter», «Ansicht» and refresh, no search (ADR-418), every heading's filter
 // sign. `KAN1207_SHOTS=<dir>` also writes the ticket's screenshots.
 
@@ -40,10 +40,10 @@ async function shot(page: Page, name: string) {
 }
 
 for (const width of [1440, 1600]) {
-  test(`/administration/export at ${width} px: «Alle», «Filter», «Ansicht» and refresh on the line, no search`, async ({ page }) => {
+  test(`/administration/advanced/export at ${width} px: «Alle», «Filter», «Ansicht» and refresh on the line, no search`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await serve(page)
-    await page.goto('/administration/export')
+    await page.goto('/administration/advanced/export')
     await expect(page.getByText('Fehlgeschlagen')).toBeVisible()
     await expect(page.getByRole('button', { name: /^Alle, 3\b/ })).toBeVisible()
     await expect(page.locator('[data-grid-toolbar] input')).toHaveCount(0)
@@ -57,21 +57,21 @@ for (const width of [1440, 1600]) {
   })
 }
 
-test('/administration/export: a link\'s «Status ist Bereit», «Alle» keeps counting', async ({ page }) => {
+test('/administration/advanced/export: a link\'s «Status ist Bereit», «Alle» keeps counting', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 })
   await serve(page)
   const filters = JSON.stringify([{ id: 'p', fieldId: 'status', type: 'select', condition: 'is', value: 'ready' }])
-  await page.goto(`/administration/export?dataExportsFilters=${encodeURIComponent(filters)}`)
+  await page.goto(`/administration/advanced/export?dataExportsFilters=${encodeURIComponent(filters)}`)
   await expect(page.getByText('Bereit').first()).toBeVisible()
   await expect(page.getByText('Fehlgeschlagen')).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Alle, 3\b/ })).toBeVisible()
   await shot(page, 'kan1207-exports-filtered-1600')
 })
 
-test('/platform/offboarding at 1600 px: the kind and the reason on the line too', async ({ page }) => {
+test('/platform/dealerships/offboarding at 1600 px: the kind and the reason on the line too', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 })
   await serve(page)
-  await page.goto('/platform/offboarding?dealershipId=dealership-1')
+  await page.goto('/platform/dealerships/offboarding?dealershipId=dealership-1')
   await expect(page.getByText('Frühere Geschäftsführung, Ticket 4711')).toBeVisible()
   await expect(page.getByRole('button', { name: /^Alle, 4\b/ })).toBeVisible()
   // Every value but the reason whole: no cell of the other columns ends in «…» (`ui-grid-keys.md`).

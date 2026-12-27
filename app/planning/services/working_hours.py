@@ -156,7 +156,8 @@ def replace_working_hours(
         tenant_id=dealership_id,
         action="working_hours_replaced",
         actor_id=actor_id,
-        before={"workingHours": before},
-        after={"workingHours": after},
+        # Whose hours they are, on both sides: the audit log is read without the planner (KAN-914).
+        before={"userId": str(resource.user_id), "workingHours": before},
+        after={"userId": str(resource.user_id), "workingHours": after},
     )
     return resource

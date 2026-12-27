@@ -5,10 +5,10 @@ import { RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../../../../api/client'
 import type { CaptionFetchList } from '../../../../api/types'
-import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
+import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { apiRefusalText } from '../../../../utils/apiRefusal'
-import { formatDateTime } from '../../../../utils/format'
+import { apiRefusalText } from '../../../../shared/apiRefusal'
+import { formatDateTime } from '../../../../shared/format'
 
 const QUERY_KEY = ['integrations', 'captions', 'fetches']
 const LANGUAGES = ['de', 'fr', 'it', 'en'] as const

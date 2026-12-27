@@ -38,7 +38,21 @@ from app.core.i18n import SwissLanguage
 from app.core.text_collation import IDENTIFIER_TEXT
 from app.core.types import GUID
 from app.db import Base
-from app.platform.identity.models.standard_text_delegation import StandardTextCategory
+
+
+class StandardTextCategory(str, enum.Enum):
+    """The PRD's standard-text categories (Dealer Administration, "Standard
+    texts" data model): document texts · e-mail bodies · SMS · internal note
+    templates · workshop job texts — and WhatsApp (FR-A-52/54, added by
+    KAN-208: the send dialog's third channel, its texts carry the provider's
+    template approval)."""
+
+    DOCUMENT = "document"
+    EMAIL = "email"
+    SMS = "sms"
+    WHATSAPP = "whatsapp"
+    INTERNAL_NOTE = "internal_note"
+    WORKSHOP = "workshop"
 
 
 class StandardTextAppliesTo(str, enum.Enum):

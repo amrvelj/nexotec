@@ -157,6 +157,7 @@ def _project_contract(db: Session, contract: SalesContract) -> SalesDeal:
     deal.gross_price = contract.gross_price
     deal.margin = contract.margin
     deal.vehicle_changed_at = contract.vehicle_changed_at
+    deal.vehicle_removed_from_stock_at = contract.vehicle_removed_from_stock_at
     deal.contract_signed_at = contract.signed_at  # KAN-928
     # KAN-1375 (HO-01): the agreed handover, for the view «Übergaben».
     handover = db.scalar(
@@ -220,6 +221,7 @@ def _project_offer(db: Session, offer: SalesOffer) -> SalesDeal:
     deal.owner_label_refreshed_at = offer.owner_label_refreshed_at
     deal.gross_price = offer.gross_price
     deal.vehicle_changed_at = offer.vehicle_changed_at
+    deal.vehicle_removed_from_stock_at = offer.vehicle_removed_from_stock_at
     # An offer's row has never carried a margin (the grid's margin is the
     # contract's); one handed back by a cancelled contract drops its figure.
     deal.margin = None

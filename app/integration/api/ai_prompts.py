@@ -1,11 +1,12 @@
 """The AI prompt library (KAN-227, D-A-33, FR-A-38) — the dealer side at
-`/administration/ai` and the seed side in Platform Administration ›
+`/administration/advanced/ai` and the seed side in Platform Administration ›
 Translations.
 
 Dealer routes nest under `/dealerships/{dealership_id}` like the standard
 texts: the tenant from the token (`require_tenant_match`, 404-not-403 on
-another Betrieb's path id). The matrix row `ai_prompts`: inventory and sales
-read (they use the prompt through «Text vorschlagen»), the manager writes.
+another Betrieb's path id). The matrix row `ai_prompts`: the manager and
+platform staff read and write (KAN-914; «Text vorschlagen» uses the prompt on
+the server, its user never reads it here).
 Seeds are written only under `ui_translations` (the one matrix row "UI
 translations and seed library": `platform_admin`), as the standard-text seeds
 are; a seed is never written through the dealer routes.

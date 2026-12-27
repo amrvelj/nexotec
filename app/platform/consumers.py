@@ -157,7 +157,7 @@ def handle_connection_expiry_approaching_message(db: Session, message: OutboxMes
             NotificationEventCode.INTEGRATION_EXPIRING,
             user_id=user_id,
             subject=notifications.NotificationSubject(
-                type="integration_connection", id=connection_id, link="/administration/integrations"
+                type="integration_connection", id=connection_id, link="/administration/advanced/integrations"
             ),
             dealership_id=dealership_id,
             params={

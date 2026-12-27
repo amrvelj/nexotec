@@ -18,6 +18,10 @@ It runs without anyone's hand:
 It only adds rows, and moves the rows of a record merged since; so it may run at any time, beside
 the consumers, and twice. The first run that ends is recorded; until then the list also reads
 Vehicle's own rows of the caller's group.
+
+Last it works out again the rows whose values the list may no longer read (KAN-1112, ADR-474): a
+plate that started or ended at midnight, a renamed brand, a row nobody has worked out yet. The list is
+right without it, for all but the renamed brand's place in the order: it works such a car out live.
 """
 
 import dataclasses
@@ -38,6 +42,7 @@ from app.vehicle.public import (
     note_vehicles_known_to_groups,
     note_vehicles_vehicle_holds,
     record_group_vehicle_fill,
+    refresh_stale_list_rows,
 )
 
 logger = logging.getLogger(__name__)
@@ -63,6 +68,8 @@ class GroupVehicleFillReport:
     # What added how many cars to a group: "vehicle's own rows", "stock items", ...
     added: dict[str, int]
     first: bool
+    # Cars whose list values were worked out again (KAN-1112).
+    refreshed: int = 0
 
     @property
     def total(self) -> int:
@@ -90,10 +97,9 @@ def fill_group_vehicles(db: Session, *, commit: bool = True) -> GroupVehicleFill
                 added[name] += note(db, [(owner_id, vehicle_id) for _row_id, owner_id, vehicle_id in page])
                 step()
                 after = page[-1][0]
-    report = GroupVehicleFillReport(added=added, first=first)
-    record_group_vehicle_fill(db, rows_added=report.total)
+    record_group_vehicle_fill(db, rows_added=sum(added.values()))
     step()
-    return report
+    return GroupVehicleFillReport(added=added, first=first, refreshed=refresh_stale_list_rows(db, step=step))
 
 
 def run_daily_group_vehicle_fill(db: Session) -> None:
@@ -105,8 +111,12 @@ def run_daily_group_vehicle_fill(db: Session) -> None:
     per_source = ", ".join(f"{name}: {count}" for name, count in report.added.items() if count) or "none"
     if report.total and not report.first:
         logger.warning(
-            "vehicle.group_vehicles.fill: %d car(s) no fact had brought yet to their dealer group's list (%s)",
-            report.total, per_source,
+            "vehicle.group_vehicles.fill: %d car(s) no fact had brought yet to their dealer group's list (%s); "
+            "list values of %d car(s) worked out again",
+            report.total, per_source, report.refreshed,
         )
     else:
-        logger.info("vehicle.group_vehicles.fill: %d car(s) added (%s)", report.total, per_source)
+        logger.info(
+            "vehicle.group_vehicles.fill: %d car(s) added (%s); list values of %d car(s) worked out again",
+            report.total, per_source, report.refreshed,
+        )

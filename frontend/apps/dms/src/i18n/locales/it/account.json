@@ -33,7 +33,7 @@
   "connected": {
     "emptyTitle": "Nessun account collegato",
     "emptyBody": "Qui compariranno la sua casella Microsoft 365 e il suo calendario non appena li collegherà: invierà le offerte dalla sua casella e gli appuntamenti finiranno nel suo calendario. Il collegamento sarà disponibile con l'integrazione Outlook.",
-    "privacy": "Un account collegato serve solo a inviare e pianificare a suo nome – mai ad accedere. Il suo manager vede che esiste un collegamento, mai il contenuto.",
+    "privacy": "Un account collegato serve solo a inviare e pianificare a suo nome – mai ad accedere. Il suo Betriebs-Admin vede che esiste un collegamento, mai il contenuto.",
     "columns": {
       "provider": "Fornitore",
       "account": "Account",
@@ -58,7 +58,7 @@
     "revokedBy": "{{when}} · {{who}}",
     "revokedReason": {
       "user": "da lei",
-      "manager": "da un manager",
+      "manager": "da un Betriebs-Admin",
       "deactivated": "alla disattivazione"
     }
   },
@@ -80,7 +80,7 @@
   "photo": {
     "title": "Foto",
     "choose": "Scegli foto",
-    "hint": "PNG o JPEG, al massimo 5 MB. Il suo manager la vede nell'elenco utenti.",
+    "hint": "PNG o JPEG, al massimo 5 MB. Il suo Betriebs-Admin la vede nell'elenco utenti.",
     "upload": "Carica",
     "remove": "Rimuovi",
     "failed": "Non è stato possibile salvare la foto. Riprovi."

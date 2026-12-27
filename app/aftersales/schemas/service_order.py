@@ -616,7 +616,7 @@ class StayRead(CamelModel):
     departure_previous_mileage: int | None = None
     departure_mileage_below_previous: bool = False
     # KAN-1232: what the handover compares a departure mileage against while the car is here — the
-    # higher of the vehicle's reading and this stay's arrival reading (`departure.last_known_mileage`),
+    # car's mileage now, never below this stay's arrival reading (`departure.last_known_mileage`),
     # so the dialog and the stored «lower» flag read one value. None once the car has left.
     handover_previous_mileage: int | None = None
     payment_received: bool | None = None
@@ -887,7 +887,8 @@ class ServiceOrderRead(ServiceOrderSummary):
     cancellation: CancellationRead | None
     # «Arbeit ohne Antwort» on the order (section 3.9): a job of it has work without an answer.
     work_without_answer: bool = False
-    # KAN-813: the car's stay (running, else the last), and the car's mileage now (vehicle's).
+    # KAN-813: the car's stay (running, else the last), and the car's mileage now: vehicle's latest
+    # reading, or this order's own stay's while that is the newer one (KAN-1653, `car_mileage.py`).
     stay: StayRead | None = None
     vehicle_mileage: int | None = None
     # KAN-1334: the top of the order — the car's plate (a known car's current one in the caller's

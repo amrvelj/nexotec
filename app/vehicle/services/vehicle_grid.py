@@ -2,20 +2,28 @@
 ADR-179): every persisted `vehicle_mdm` field a column, each sortable and filterable
 through `app.core.list_query`, or on `VEHICLE_EXCLUDED_COLUMNS` with the reason it is not
 one; beside them the worked-out columns FR-V-16 names — the catalogue match's brand, model
-and variant, and the current mileage (`models/vehicle_history.py`, `grid_*`, never stored).
-`tests/vehicle/test_kan461_vehicle_grid.py` holds the lists to the model: a new column fails
-until someone decides.
+and variant, the current mileage and the Kontrollschild. `tests/vehicle/test_kan461_vehicle_grid.py`
+holds the lists to the model: a new column fails until someone decides.
+
+**Every column sorts and filters on the list's own row** (KAN-1112, ADR-474):
+`vehicle_group_vehicle`, one per dealer group and car, carries each value
+(`services/list_values.py`), so an index on (group, value, car) can serve a sort. Which rows a
+request reads is `group_vehicle.known_rows`' answer: the list runs on `vehicle_columns(rows)`, never
+on `VEHICLE_COLUMNS`, which serves the schema and the guards. The conditions a column offers are
+those of the record's own column, whose copy it reads.
 
 The default-visible set is FR-V-16's — vehicle number, Kontrollschild, VIN, brand, model,
 variant, first registration, mileage, status. The plate is not a field of the record but a row
 of the dealer group's register (ADR-039 as amended), read only through `services/plate.py`;
 since Anto's ruling of 2026-12-15 (KAN-1168: «the most searched info on all the vehicles») it is
-a column like any other, sorting and filtering in SQL. Which register it reads is the caller's
-group's, so its expression is bound per request: the list runs on `vehicle_columns(group_id=…)`,
-never on `VEHICLE_COLUMNS` itself, whose plate entry serves the schema and the guards and refuses
-to filter. Its text conditions ignore spaces, dots and dashes and the letter case («zh123456»,
-«ZH 123 456» and «ZH 123456» are one plate), as the search box spells a typed plate
-(`normalise_kontrollschild`). The search box still resolves an exact plate to its car (FR-V-06).
+a column like any other. The row carries the one current in its own group, and one that changed at
+midnight is worked out live, so the registry of the schema refuses to filter on it. Its text
+conditions ignore spaces, dots and dashes and the letter case («zh123456», «ZH 123 456» and
+«ZH 123456» are one plate), as the search box spells a typed plate (`normalise_kontrollschild`).
+The search box still resolves an exact plate to its car (FR-V-06).
+
+Brand, model and variant filter by the catalogue itself, read once per request, so a renamed brand
+is found by its new name at once; its place in the order follows with the daily fill.
 
 The equipment lists (ADR-062) filter as text over their values — a car matches when one of
 its codes or texts does — and sort by their first value; the provider's free text holds
@@ -23,38 +31,52 @@ one text per language and is matched in any of them."""
 
 import dataclasses
 import re
-import uuid
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, exists, func, not_, or_, select
+from sqlalchemy import ColumnElement, false, func, literal, not_, or_, select, true
 
-from app.core.list_query import OPERATORS_BY_TYPE, ColumnSpec, GridSchemaRead, Registry, grid_schema
-from app.vehicle.models.vehicle_history import grid_json_values
+from app.core.list_query import OPERATORS_BY_TYPE, ColumnSpec, GridSchemaRead, Registry, contains_pattern, grid_schema
+from app.vehicle.models.catalogue import Brand, ModelGroup, ModelVariant
+from app.vehicle.models.group_vehicle import GroupVehicle
 from app.vehicle.models.vehicle_mdm import CatalogueMatchStatus, VehicleIdentifierKind, VehicleMdm, VehicleStatus
-from app.vehicle.services import plate as plate_service
+from app.vehicle.services.list_values import VALUE_SEPARATOR
 
 _L = "vehiclesList.columns."
 _E = "vehiclesList."
 
 
-def _grid(name: str) -> Any:
-    """A worked-out column of `VehicleMdm` (`models/vehicle_history.py`, `grid_*`)."""
-
-    return getattr(VehicleMdm, name)
-
-
-def _json_text_filter(column: Any) -> Any:
-    """Text conditions over an equipment list: a car matches when one of its values does;
-    «ist nicht gleich» keeps the cars with no such value, an empty list included (ADR-102)."""
+def _equipment_filter(search: Any) -> Any:
+    """Text conditions over an equipment list's search text (`list_values.VALUE_SEPARATOR` around each
+    value, in lower case): a car matches when one of its values does; «ist nicht gleich» keeps the cars
+    with no such value, an empty list included (ADR-102)."""
 
     def build(operator: str, value: Any) -> ColumnElement[bool]:
-        values = grid_json_values(column)
+        if VALUE_SEPARATOR in value:  # no value holds one
+            return true() if operator == "notEquals" else false()
         if operator == "contains":
-            match = values.c.value.icontains(value, autoescape=True)
-        else:
-            match = func.lower(values.c.value) == value.lower()
-        carries = exists(select(1).select_from(values).where(match))
-        return not_(carries) if operator == "notEquals" else carries
+            return search.like(func.lower(literal(contains_pattern(value))), escape="/")
+        carries = search.like(contains_pattern(f"{VALUE_SEPARATOR}{value.lower()}{VALUE_SEPARATOR}"), escape="/")
+        return or_(search.is_(None), not_(carries)) if operator == "notEquals" else carries
+
+    return build
+
+
+def _catalogue_name_filter(variant_id: Any, name: Any) -> Any:
+    """Text conditions over a name of the catalogue match: the variants it names, read once per request,
+    then the cars matched to one of them. «ist nicht gleich» keeps the cars without a match (ADR-102)."""
+
+    def build(operator: str, value: Any) -> ColumnElement[bool]:
+        match = name.icontains(value, autoescape=True) if operator == "contains" else func.lower(name) == value.lower()
+        named = variant_id.in_(
+            select(ModelVariant.id)
+            .join(ModelGroup, ModelGroup.id == ModelVariant.model_group_id)
+            .join(Brand, Brand.id == ModelGroup.brand_id)
+            .where(match)
+        )
+        # A bare IN becomes a join, which looks each car's variant up in turn when many are expected to
+        # match; inside a function it stays one read of the catalogue, asked as a set (KAN-1112).
+        named = func.coalesce(named, false())
+        return not_(named) if operator == "notEquals" else named
 
     return build
 
@@ -62,90 +84,102 @@ def _json_text_filter(column: Any) -> Any:
 _PLATE_SEPARATORS = re.compile(r"[\s.\-]")
 
 
-def _plate_filter(column: Any, *, group_id: uuid.UUID) -> Any:
+def _plate_filter(plate: Any) -> Any:
     """Text conditions over the current plate, compared without spaces, dots or dashes and
     without case on both sides (the register stores «ZH 123456»); «ist nicht gleich» keeps the
-    cars with no current plate (ADR-102). «enthält» and «ist gleich» first narrow to the cars
-    whose current plate in the group matches (`plate.current_plate_candidates`), then hold
-    each to the plate the row shows - the same answer, without working out every car's plate."""
+    cars with no current plate (ADR-102)."""
 
-    def compact(plate: Any) -> Any:
-        return func.replace(func.upper(plate), " ", "")
+    compact = func.replace(func.upper(plate), " ", "")
 
     def build(operator: str, value: Any) -> ColumnElement[bool]:
         wanted = _PLATE_SEPARATORS.sub("", value.upper())
-
-        def matches(plate: Any) -> ColumnElement[bool]:
-            if operator == "contains":
-                return compact(plate).contains(wanted, autoescape=True)
-            return compact(plate) == wanted
-
-        if operator == "notEquals":
-            return or_(column.is_(None), not_(matches(column)))
-        candidates = plate_service.current_plate_candidates(group_id=group_id, matches=matches)
-        return and_(VehicleMdm.id.in_(candidates), matches(column))
+        if operator == "contains":
+            return compact.contains(wanted, autoescape=True)
+        same = compact == wanted
+        return or_(plate.is_(None), not_(same)) if operator == "notEquals" else same
 
     return build
 
 
 def _unbound_plate_filter(operator: str, value: Any) -> ColumnElement[bool]:
     raise AssertionError(
-        "the plate column reads the caller's group's register: run the list on vehicle_columns(group_id=…)"
+        "a stored plate may be yesterday's: run the list on vehicle_columns(known_rows(…).rows)"
     )
 
 
-def _equipment(api_name: str, attribute: str) -> ColumnSpec:
-    column = VehicleMdm.__table__.c[attribute]  # type: ignore[attr-defined]
+def _field(rows: Any, api_name: str, attribute: str, value_type: Any, label: str = "", **kw: Any) -> ColumnSpec:
+    """A field of the record, read from its copy on the list's row. The copy is nullable whatever the
+    record's column is (a row nobody has worked out holds none), so the conditions are the record's."""
+
+    of_the_record = ColumnSpec(api_name, getattr(VehicleMdm, attribute), value_type, _L + (label or api_name), **kw)
+    return dataclasses.replace(
+        of_the_record,
+        column=getattr(rows, attribute),
+        operators=of_the_record.allowed_operators,
+        operators_reason="KAN-1112: the conditions of the record's own column, which this one is a copy of",
+    )
+
+
+def _catalogue_name(rows: Any, api_name: str, name: Any) -> ColumnSpec:
+    return ColumnSpec(
+        api_name, None, "text", _L + api_name, default_visible=True,
+        sort_column=getattr(rows, f"grid_{api_name}"),
+        filter_builder=_catalogue_name_filter(rows.catalogue_variant_id, name),
+    )
+
+
+def _equipment(rows: Any, api_name: str, attribute: str) -> ColumnSpec:
     return ColumnSpec(
         api_name, None, "text", _L + api_name,
-        sort_column=_grid(f"grid_{attribute}_sort"), filter_builder=_json_text_filter(column),
+        sort_column=getattr(rows, f"grid_{attribute}_sort"),
+        filter_builder=_equipment_filter(getattr(rows, f"{attribute}_search")),
     )
 
 
-VEHICLE_COLUMNS: Registry = (
-    # FR-V-16's default-visible cells.
-    ColumnSpec("vehicleNumber", VehicleMdm.vehicle_number, "text", _L + "vehicleNumber", default_visible=True),
-    # Bound to the caller's group per request (`vehicle_columns`); this entry is the schema's.
-    ColumnSpec(
-        "plate", None, "text", _L + "plate", default_visible=True,
-        sort_column=_grid("grid_plate"), filter_builder=_unbound_plate_filter,
-    ),
-    ColumnSpec("vin", VehicleMdm.vin, "text", _L + "vin", default_visible=True),
-    ColumnSpec("make", _grid("grid_make"), "text", _L + "make", default_visible=True),
-    ColumnSpec("model", _grid("grid_model"), "text", _L + "model", default_visible=True),
-    ColumnSpec("variant", _grid("grid_variant"), "text", _L + "variant", default_visible=True),
-    ColumnSpec(
-        "firstRegistrationDate", VehicleMdm.first_registration_date, "date", _L + "firstRegistrationDate",
-        default_visible=True,
-    ),
-    ColumnSpec(
-        "mileage", _grid("grid_mileage"), "number", _L + "mileage", default_visible=True,
-        operators=OPERATORS_BY_TYPE["number"],
-        operators_reason="KAN-1287: every number condition, «Nur leere» included — a car without an odometer "
-        "reading has no mileage, and the expression's IS NULL finds it",
-    ),
-    ColumnSpec(
-        "vehicleStatus", VehicleMdm.vehicle_status, "enum", _L + "status", default_visible=True,
-        enum=VehicleStatus, enum_label_prefix=_E + "status",
-    ),
-    # Every other field, one click away.
-    ColumnSpec("stammnummer", VehicleMdm.stammnummer, "text", _L + "stammnummer"),
-    ColumnSpec("typeApprovalNumber", VehicleMdm.type_approval_number, "text", _L + "typeApprovalNumber"),
-    ColumnSpec(
-        "catalogueMatchStatus", VehicleMdm.catalogue_match_status, "enum", _L + "matchStatus",
-        enum=CatalogueMatchStatus, enum_label_prefix=_E + "matchStatus",
-    ),
-    ColumnSpec(
-        "identifierKind", VehicleMdm.identifier_kind, "enum", _L + "identifierKind",
-        enum=VehicleIdentifierKind, enum_label_prefix=_E + "identifierKind",
-    ),
-    _equipment("ausstattungCodes", "ausstattung_codes"),
-    _equipment("extras", "extras"),
-    _equipment("eigenschaften", "eigenschaften"),
-    _equipment("providerAusstattung", "provider_ausstattung"),
-    ColumnSpec("createdAt", VehicleMdm.created_at, "datetime", _L + "createdAt"),
-    ColumnSpec("updatedAt", VehicleMdm.updated_at, "datetime", _L + "updatedAt"),
-)
+def _registry(rows: Any, *, plate_filter: Any) -> Registry:
+    return (
+        # FR-V-16's default-visible cells.
+        _field(rows, "vehicleNumber", "vehicle_number", "text", default_visible=True),
+        ColumnSpec(
+            "plate", None, "text", _L + "plate", default_visible=True,
+            sort_column=rows.grid_plate, filter_builder=plate_filter,
+        ),
+        _field(rows, "vin", "vin", "text", default_visible=True),
+        _catalogue_name(rows, "make", Brand.display_name),
+        _catalogue_name(rows, "model", ModelGroup.name),
+        _catalogue_name(rows, "variant", ModelVariant.name),
+        _field(rows, "firstRegistrationDate", "first_registration_date", "date", default_visible=True),
+        ColumnSpec(
+            "mileage", rows.grid_mileage, "number", _L + "mileage", default_visible=True,
+            operators=OPERATORS_BY_TYPE["number"],
+            operators_reason="KAN-1287: every number condition, «Nur leere» included — a car without an odometer "
+            "reading has no mileage",
+        ),
+        _field(
+            rows, "vehicleStatus", "vehicle_status", "enum", "status", default_visible=True,
+            enum=VehicleStatus, enum_label_prefix=_E + "status",
+        ),
+        # Every other field, one click away.
+        _field(rows, "stammnummer", "stammnummer", "text"),
+        _field(rows, "typeApprovalNumber", "type_approval_number", "text"),
+        _field(
+            rows, "catalogueMatchStatus", "catalogue_match_status", "enum", "matchStatus",
+            enum=CatalogueMatchStatus, enum_label_prefix=_E + "matchStatus",
+        ),
+        _field(
+            rows, "identifierKind", "identifier_kind", "enum",
+            enum=VehicleIdentifierKind, enum_label_prefix=_E + "identifierKind",
+        ),
+        _equipment(rows, "ausstattungCodes", "ausstattung_codes"),
+        _equipment(rows, "extras", "extras"),
+        _equipment(rows, "eigenschaften", "eigenschaften"),
+        _equipment(rows, "providerAusstattung", "provider_ausstattung"),
+        _field(rows, "createdAt", "created_at", "datetime"),
+        _field(rows, "updatedAt", "updated_at", "datetime"),
+    )
+
+
+VEHICLE_COLUMNS: Registry = _registry(GroupVehicle, plate_filter=_unbound_plate_filter)
 
 # Each persisted `vehicle_mdm` column that is not a grid column, and why (ADR-060: ids,
 # bookkeeping, a comparison key or a pointer — no business fact of their own on a grid).
@@ -169,27 +203,11 @@ VEHICLE_EXCLUDED_COLUMNS: dict[str, str] = {
 DEFAULT_VEHICLE_SORT: tuple[tuple[str, str], ...] = (("vehicleNumber", "asc"),)
 
 
-def vehicle_columns(*, group_id: uuid.UUID) -> Registry:
-    """The registry a list request runs on: `VEHICLE_COLUMNS` with the plate bound to the
-    caller's group's register (KAN-1168). The plate's expression is the registry's
-    `plate_column(…)`, which the list also loads into each row (`search.filter_vehicles`)."""
+def vehicle_columns(rows: Any) -> Registry:
+    """The registry a list request runs on: `VEHICLE_COLUMNS` over the rows the caller's group may read
+    and that hold today (`group_vehicle.known_rows`)."""
 
-    plate = plate_service.current_plate_column(group_id=group_id)
-    return tuple(
-        dataclasses.replace(spec, sort_column=plate, filter_builder=_plate_filter(plate, group_id=group_id))
-        if spec.api_name == "plate"
-        else spec
-        for spec in VEHICLE_COLUMNS
-    )
-
-
-def plate_column(registry: Registry) -> Any:
-    """The plate expression a `vehicle_columns` registry is bound to."""
-
-    (spec,) = (spec for spec in registry if spec.api_name == "plate")
-    if spec.filter_builder is _unbound_plate_filter:
-        raise AssertionError("an unbound registry: run the list on vehicle_columns(group_id=…)")
-    return spec.sort_column
+    return _registry(rows, plate_filter=_plate_filter(rows.grid_plate))
 
 
 def vehicle_grid_schema() -> GridSchemaRead:

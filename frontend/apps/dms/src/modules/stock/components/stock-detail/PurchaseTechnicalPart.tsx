@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { semantic } from '@nexotec/ui-kit'
 import type { TakeOverTyres } from '../../../../api/types'
 import { MileageField } from '../../../../shared/MileageField'
-import { formatKilometres } from '../../../../utils/format'
+import { formatKilometres } from '../../../../shared/format'
 import { MAX_KEYS, TYRES, type PurchaseTechnical } from './usePurchaseTechnical'
 
 /**
@@ -85,10 +85,9 @@ export function PurchaseTechnicalPart({
             data-purchase-field="keyCount"
             label={t('stockDetail.purchase.technical.keyCount')}
             value={technical.keyCount}
-            onChange={(v) => technical.setKeyCount(typeof v === 'number' ? v : v.trim() === '' ? '' : Number(v))}
+            onChange={technical.setKeyCount}
             min={0}
             max={MAX_KEYS}
-            allowDecimal={false}
             allowNegative={false}
             clampBehavior="none"
             error={errors.keyCount}

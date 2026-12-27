@@ -2,7 +2,7 @@ import { Paper, Stack, Table, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@nexotec/ui-kit'
 import type { ServiceOrderJobRead, ServiceOrderPositionRead, ServiceOrderRead } from '../../../../api/types'
-import { formatCurrencyChf, formatNumber } from '../../../../utils/format'
+import { formatCurrencyChf, formatNumber } from '../../../../shared/format'
 import { jobTitle } from '../../jobTitle'
 import { decimal } from '../../serviceOrderOptions'
 

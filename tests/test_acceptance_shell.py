@@ -261,12 +261,20 @@ def test_ac5_audit_trail_covers_all_four_entities(client):
     contact = _create_contact(client, dealer_token)
 
     # Dealer: legal-identity change (KAN-197: legal name, UID, VAT are the audited
-    # fields; KAN-203: saved only with the confirmation).
-    client.patch(
+    # fields; KAN-203: saved only with the confirmation; KAN-914, D-A-53: the
+    # Betrieb is trading and the writer is Nexotec staff, so with a reason).
+    rename = {"legalName": "Garage Umbenannt AG", "confirmation": True}
+    refused = client.patch(
+        f"/v1/dealerships/{dealer_id}", json=rename, headers={**admin_token, "If-Match": "1"}
+    )
+    assert refused.status_code == 422
+    assert refused.json()["error"]["details"]["reason"] == "staff_reason_required"
+    renamed = client.patch(
         f"/v1/dealerships/{dealer_id}",
-        json={"legalName": "Garage Umbenannt AG", "confirmation": True},
+        json={**rename, "auditNote": "Umfirmierung laut Handelsregister"},
         headers={**admin_token, "If-Match": "1"},
     )
+    assert renamed.status_code == 200, renamed.text
     dealer_log = client.get(f"/v1/dealerships/{dealer_id}/audit-log", headers=admin_token).json()["items"]
     assert any(
         e["action"] == "update" and e["after"].get("legal_name") == "Garage Umbenannt AG" for e in dealer_log

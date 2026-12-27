@@ -1,9 +1,9 @@
 import { Fragment, useCallback, useEffect, useState, type ReactElement } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Anchor, Button, Group, Loader, Stack, Text, Title } from '@mantine/core'
+import { Alert, Anchor, Button, Group, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { ProcessParts, RowMenu, StickyActionFooter, OverlayContent, useOverlay, useSetBreadcrumb, type ProcessPart, type ProcessPartState, type ProcessWords } from '@nexotec/ui-kit'
+import { PageTitle, ProcessParts, RowMenu, StickyActionFooter, OverlayContent, useOverlay, useSetBreadcrumb, type ProcessPart, type ProcessPartState, type ProcessWords } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../api/client'
 import { OfferGenerateReviewModal } from '../components/OfferGenerateReviewModal'
 import {
@@ -20,11 +20,12 @@ import { useCanWrite } from '../../../auth/useCanWrite'
 import { LockedWhile } from '../components/deal-workspace/LockedWhile'
 import { DealLeasingContainer } from '../components/deal-workspace/DealLeasingContainer'
 import { useDealSaveQueue } from '../../../shared/useSaveQueue'
+import { PageLoading } from '../../../shared/PageLoading'
 import { ContactDetailContent } from '../../contact'
 import { StockDetailContent } from '../../stock'
 import type { SalesOfferRead } from '../../../api/types'
-import { apiRefusalText } from '../../../utils/apiRefusal'
-import { formatCurrencyChf } from '../../../utils/format'
+import { apiRefusalText } from '../../../shared/apiRefusal'
+import { formatCurrencyChf } from '../../../shared/format'
 import { VehicleChangedBanner } from '../components/deal-workspace/InventoryChangedBanner'
 
 /**
@@ -191,7 +192,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
     else navigate('/sales')
   }, [leaving, heldPart, editPending, saveError, location.key, navigate])
 
-  if (offerQuery.isLoading) return <Loader />
+  if (offerQuery.isLoading) return <PageLoading shape="record" />
   if (offerQuery.isError || !offerQuery.data) {
     return (
       <Alert color="red" title={t('offerDetail.errors.failedToLoad')}>
@@ -308,7 +309,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
     // ADR-378: the page is a column filling the window, so the process bar sits at its bottom.
     <Stack gap="lg" style={{ minHeight: '100%' }}>
       <Group justify="space-between">
-        <Title order={2}>{t('offerWorkspace.title')}</Title>
+        <PageTitle>{t('offerWorkspace.title')}</PageTitle>
         <Group gap="sm" wrap="nowrap">
           <Text c="dimmed">{offer.offerNumber} · {t(`salesEnums.dealStatus.${offer.status}`)}</Text>
           <RowMenu
@@ -352,6 +353,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
 
       {/* KAN-553 (ADR-115): the stock car changed after this offer was priced. */}
       <VehicleChangedBanner
+        vehicleRemovedAt={offer.vehicleRemovedFromStockAt}
         vehicleChangedAt={offer.vehicleChangedAt}
         vehicleChangedFields={offer.vehicleChangedFields}
         busy={pricingUnsaved || saves.pending > 0}

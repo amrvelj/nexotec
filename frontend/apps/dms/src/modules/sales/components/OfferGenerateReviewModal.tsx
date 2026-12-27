@@ -4,10 +4,10 @@ import { Alert, Button, Group, Loader, Modal, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { DocumentPreview } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
-import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
-import { formatCurrencyChf } from '../../../utils/format'
+import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
+import { formatCurrencyChf } from '../../../shared/format'
 import type { SalesDocumentRead, SalesOfferRead } from '../../../api/types'
-import { apiRefusalText, isStaleVersion } from '../../../utils/apiRefusal'
+import { apiRefusalText, isStaleVersion } from '../../../shared/apiRefusal'
 import { NegativeMarginNotice } from './NegativeMarginNotice'
 
 export interface OfferGenerateReviewModalProps {

@@ -74,22 +74,12 @@
     "months": "mois",
     "hours": "heures"
   },
-  "title": "Réglages",
-  "subtitle": "Les réglages des domaines que cette entreprise utilise. Chaque valeur vaut pour l'entreprise et peut différer selon le site.",
-  "areaSubtitle": "Une modification s'applique immédiatement. Un site sans valeur propre reprend la valeur de l'entreprise.",
   "areaNotFound": "Ce domaine n'existe pas pour cette entreprise.",
   "loadError": "Les réglages n'ont pas pu être chargés.",
-  "readOnly": "Seule la direction modifie les réglages. Vous voyez les valeurs et leur historique.",
+  "readOnly": "Seul un Betriebs-Admin modifie les réglages. Vous voyez les valeurs et leur historique.",
   "saveError": "Le réglage n'a pas pu être enregistré.",
   "tableLabel": "Réglages",
-  "areasLabel": "Domaines",
-  "empty": {
-    "title": "Aucun réglage pour l'instant",
-    "description": "Dès qu'un domaine utilisé par cette entreprise apporte des réglages, ils apparaissent ici."
-  },
   "columns": {
-    "area": "Domaine",
-    "count": "Réglages",
     "setting": "Réglage",
     "dealership": "Entreprise",
     "inactive": "(inactif)"

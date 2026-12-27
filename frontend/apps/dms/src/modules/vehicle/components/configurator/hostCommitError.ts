@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import { ApiError } from '../../../../api/client'
-import { apiRefusalText } from '../../../../utils/apiRefusal'
+import { apiRefusalText } from '../../../../shared/apiRefusal'
 
 /** Thrown by a host's `onCommitted` when its own step after the save fails
  * (attaching to the offer, creating the pipeline item). The configuration

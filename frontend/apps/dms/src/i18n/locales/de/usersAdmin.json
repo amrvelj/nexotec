@@ -2,13 +2,13 @@
   "invite": "Benutzer einladen",
   "searchPlaceholder": "Name oder E-Mail …",
   "loadError": "Benutzer konnten nicht geladen werden.",
-  "managerBadge": "Manager",
+  "managerBadge": "Betriebs-Admin",
   "views": {
     "all": "Alle"
   },
   "forbidden": {
-    "title": "Nur für Manager",
-    "body": "Nur ein Manager dieses Betriebs verwaltet dessen Benutzer. Wenden Sie sich an Ihren Manager, wenn Sie eine Änderung brauchen."
+    "title": "Nur für Betriebs-Admins",
+    "body": "Nur ein Betriebs-Admin dieses Betriebs verwaltet dessen Benutzer. Wenden Sie sich an Ihren Betriebs-Admin, wenn Sie eine Änderung brauchen."
   },
   "status": {
     "invited": "Eingeladen",
@@ -32,14 +32,6 @@
     "on_leave": "Abwesend",
     "terminated": "Ausgetreten"
   },
-  "textCategory": {
-    "document": "Dokumente",
-    "email": "E-Mail",
-    "sms": "SMS",
-    "internal_note": "Interne Notizen",
-    "workshop": "Werkstatt",
-    "whatsapp": "WhatsApp"
-  },
   "ownedGroup": {
     "contact": {
       "contacts": "Betreute Kontakte"
@@ -60,7 +52,7 @@
     "status": "Status",
     "jobTitle": "Funktion",
     "access": "Zugriff",
-    "manager": "Manager",
+    "manager": "Betriebs-Admin",
     "primaryLocation": "Standort",
     "lastLogin": "Letzte Anmeldung",
     "validTo": "Zugang bis",
@@ -156,11 +148,9 @@
     "primaryRole": "Hauptrolle",
     "primaryRoleHint": "Gibt den Standardzugriff des Moduls.",
     "alsoHasAccessTo": "Hat zusätzlich Zugriff auf",
-    "isDealerManager": "Manager dieses Betriebs",
-    "managerHint": "Verwaltet Benutzer, Einstellungen und Integrationen. Der Betrieb behält immer mindestens einen aktiven Manager.",
-    "managerSelfHint": "Ihr eigenes Manager-Kennzeichen ändert ein anderer Manager.",
-    "delegations": "Darf Textbausteine bearbeiten für",
-    "delegationsHint": "Delegation pro Kategorie; der Manager darf sie immer bearbeiten.",
+    "isDealerManager": "Betriebs-Admin dieses Betriebs",
+    "managerHint": "Sieht und ändert die Verwaltung des Betriebs. Der Betrieb behält immer mindestens einen aktiven Betriebs-Admin.",
+    "managerSelfHint": "Ihr eigenes Kennzeichen «Betriebs-Admin» ändert ein anderer Betriebs-Admin.",
     "validFrom": "Zugang ab",
     "validTo": "Zugang bis",
     "validToHint": "Nach diesem Tag endet der Zugang automatisch, offene Vorgänge gehen in die Warteschlange.",
@@ -221,18 +211,18 @@
   "memberships": {
     "tableLabel": "Zugänge zu weiteren Betrieben",
     "betrieb": "Betrieb",
-    "manager": "Manager",
-    "managerIn": "Manager in {{betrieb}}",
+    "manager": "Betriebs-Admin",
+    "managerIn": "Betriebs-Admin in {{betrieb}}",
     "status": "Status",
     "active": "Aktiv",
     "endedOn": "Beendet am {{date}}",
     "end": "Zugang zu {{betrieb}} beenden",
     "grantTarget": "Zugang gewähren zu",
-    "grantAsManager": "Als Manager",
+    "grantAsManager": "Als Betriebs-Admin",
     "grant": "Zugang gewähren",
     "none": "Kein Zugang zu einem weiteren Betrieb.",
-    "noneYouManage": "Hier stehen nur Betriebe, in denen Sie selbst Manager sind. Zugänge zu anderen Betrieben sehen Sie nicht.",
-    "notYours": "In diesem Betrieb sind Sie nicht Manager – den Zugang dort können Sie nicht ändern.",
+    "noneYouManage": "Hier stehen nur Betriebe, in denen Sie selbst Betriebs-Admin sind. Zugänge zu anderen Betrieben sehen Sie nicht.",
+    "notYours": "In diesem Betrieb sind Sie nicht Betriebs-Admin – den Zugang dort können Sie nicht ändern.",
     "failed": "Der Zugang konnte nicht geändert werden. Bitte erneut versuchen.",
     "targetMissing": "Wählen Sie den Betrieb, zu dem der Zugang gewährt wird."
   }

@@ -1,5 +1,4 @@
 {
-  "title": "Translations",
   "subtitle": "The texts Nexotec ships in four languages: the user interface, served at runtime, and the standard-text seeds. A publish applies to every business at once; businesses cannot change UI strings.",
   "badge": "Platform",
   "sourcesLabel": "Source",

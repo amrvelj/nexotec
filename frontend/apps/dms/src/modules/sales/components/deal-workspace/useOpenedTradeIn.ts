@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../../../../api/client'
 import type { SalesDealOwnerType, SalesPricedDealRead } from '../../../../api/types'
 import type { DealSaveQueue } from '../../../../shared/useSaveQueue'
-import { isStaleVersion } from '../../../../utils/apiRefusal'
+import { isStaleVersion } from '../../../../shared/apiRefusal'
 
 /** The trade-in is not the one the seller was looking at any more; `deal` is the deal as it now is. */
 export class TradeInChangedError<D> extends Error {

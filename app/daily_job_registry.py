@@ -277,7 +277,9 @@ def register_daily_jobs() -> None:
        group's list «Fahrzeuge» (app/group_vehicle_fill.py). Its first run,
        on the first poll after the deploy, fills the list for the cars older
        than the consumers; after that it repairs a missed fact, so after
-       reconciliation, whose report names the row first.
+       reconciliation, whose report names the row first. Its last step works
+       every row's list values out again (KAN-1112, ADR-474): a plate that
+       started or ended today, a renamed make or model.
     9h. ``inventory.ageing_alerts`` — KAN-926 (FR-I-14): a car in stock, not
        reserved, that reached one of its Betrieb's ageing thresholds states it once
        (app.inventory.services.ageing_alert); platform's consumer tells the

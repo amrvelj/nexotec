@@ -9,7 +9,7 @@ import { serveStaffSession, test } from './fixtures'
 
 async function openOnboarding(page: Page): Promise<void> {
   await serveStaffSession(page)
-  await page.goto('/platform/onboarding')
+  await page.goto('/platform/dealerships/onboarding')
   await expect(page.locator('[data-process-bar]')).toBeVisible()
 }
 

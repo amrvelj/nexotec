@@ -62,6 +62,7 @@ from app.contact.services import contact_merge as contact_merge_service
 from app.contact.services import contact_search as contact_search_service
 from app.contact.services import external_ids as external_ids_service
 from app.contact.services import legal_basis as legal_basis_service
+from app.contact.services import no_advertising as no_advertising_service
 from app.contact.services import projections as projections_service
 from app.contact.services import roles as roles_service
 from app.contact.services import vehicle_party as vehicle_party_service
@@ -90,15 +91,26 @@ def _may_write_customer_role(principal: Principal) -> bool:
     )
 
 
-def _contact_read(db: Session, contact: Contact) -> ContactRead:
-    """ContactRead plus the ADR-067 contact projections and the KAN-50
-    `tags` list, all computed here (never stored) and layered on with
-    model_copy — the base model_validate leaves them at their schema
-    default.
+def _contact_read(db: Session, contact: Contact, principal: Principal) -> ContactRead:
+    """ContactRead plus the ADR-067 contact projections, the KAN-50 `tags`
+    list and the name of who set «Keine Werbung» (KAN-1683), all computed here
+    (never stored) and layered on with model_copy — the base model_validate
+    leaves them at their schema default.
     """
 
     base = ContactRead.model_validate(contact, from_attributes=True)
-    return base.model_copy(update=projections_service.compute_contact_projections(db, contact.id))
+    return base.model_copy(
+        update={
+            **projections_service.compute_contact_projections(db, contact.id),
+            **_mark_labels(db, [contact], principal).get(contact.id, {}),
+        }
+    )
+
+
+def _mark_labels(db: Session, contacts: list[Contact], principal: Principal) -> dict[uuid.UUID, dict[str, str]]:
+    return no_advertising_service.labels_by_contact(
+        db, contacts, group_id=principal.group_id, dealership_id=principal.tenant_id
+    )
 
 
 @router.post("/contacts", response_model=ContactRead, status_code=201)
@@ -124,7 +136,7 @@ def create_contact(
         may_write_customer_role=_may_write_customer_role(principal),
         dealership_id=principal.tenant_id,
     )
-    return _contact_read(db, contact)
+    return _contact_read(db, contact, principal)
 
 
 @router.get("/contacts/duplicate-check", response_model=ContactDuplicateCandidateList)
@@ -179,7 +191,7 @@ def get_contact(
     db: Session = Depends(get_db),
 ):
     contact = contact_common_service.get_contact_or_404(db, principal.group_id, contact_id)
-    return _contact_read(db, contact)
+    return _contact_read(db, contact, principal)
 
 
 @router.patch("/contacts/{contact_id}", response_model=ContactRead)
@@ -201,7 +213,7 @@ def update_contact(
         may_write_customer_role=_may_write_customer_role(principal),
         dealership_id=principal.tenant_id,
     )
-    return _contact_read(db, contact)
+    return _contact_read(db, contact, principal)
 
 
 @router.post("/contacts/{contact_id}/credit-block", response_model=ContactRead)
@@ -225,7 +237,7 @@ def set_credit_block(
         acting_dealership_id=principal.tenant_id,
         may_write_customer_role=_may_write_customer_role(principal),
     )
-    return _contact_read(db, contact)
+    return _contact_read(db, contact, principal)
 
 
 @router.post("/contacts/{contact_id}/block", response_model=ContactRead)
@@ -249,7 +261,7 @@ def set_block(
         acting_dealership_id=principal.tenant_id,
         may_write_customer_role=_may_write_customer_role(principal),
     )
-    return _contact_read(db, contact)
+    return _contact_read(db, contact, principal)
 
 
 @router.post("/contacts/{contact_id}/merge", response_model=ContactRead)
@@ -270,7 +282,7 @@ def merge_contact(
         acting_dealership_id=principal.tenant_id,
         may_write_customer_role=_may_write_customer_role(principal),
     )
-    return _contact_read(db, contact)
+    return _contact_read(db, contact, principal)
 
 
 @router.get("/contacts", response_model=ContactPage)
@@ -401,8 +413,11 @@ def list_contacts(
         town_hits_last=not sort,
     )
     projections_by_id = projections_service.compute_contact_projections_batch(db, [c.id for c in rows])
+    mark_labels_by_id = _mark_labels(db, rows, principal)
     items = [
-        ContactRead.model_validate(c, from_attributes=True).model_copy(update=projections_by_id.get(c.id, {}))
+        ContactRead.model_validate(c, from_attributes=True).model_copy(
+            update={**projections_by_id.get(c.id, {}), **mark_labels_by_id.get(c.id, {})}
+        )
         for c in rows
     ]
     return ContactPage(

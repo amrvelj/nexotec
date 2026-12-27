@@ -131,6 +131,10 @@ class ContractRead(CamelModel):
     # effectivePrice, options, exteriorColour, odometerKm, configurationLabel).
     vehicle_changed_at: dt.datetime | None = None
     vehicle_changed_fields: list[str] | None = None
+    # KAN-926: «Fahrzeug nicht mehr im Lager» — when the stock car was deleted in Stock. While it is
+    # set, `vehicle-refresh`, its `dismiss` and a contract's confirmation are 409
+    # `vehicle_removed_from_stock`; another car clears it.
+    vehicle_removed_from_stock_at: dt.datetime | None = None
     base_price: Decimal | None = None
     options_total: Decimal | None = None
     list_price: Decimal | None = None

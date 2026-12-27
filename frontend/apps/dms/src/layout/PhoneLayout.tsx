@@ -1,8 +1,9 @@
 import { Outlet } from 'react-router-dom'
-import { ProtectedRoute } from '../components/ProtectedRoute'
-import { UiPreferencesProvider, useUiPreferencesContext } from '../hooks/UiPreferencesContext'
+import { ProtectedRoute } from '../shared/routes/ProtectedRoute'
+import { UiPreferencesProvider, useUiPreferencesContext } from '../shared/UiPreferencesContext'
 import { useAuth } from '../auth/AuthContext'
 import { RouteSuspense } from './RouteSuspense'
+import { useReturnToDesktopStart } from '../shared/PhoneStart'
 import { useApplyUiLanguage, useRebindPush } from '../shared/sessionDuties'
 
 /**
@@ -14,7 +15,7 @@ import { useApplyUiLanguage, useRebindPush } from '../shared/sessionDuties'
  */
 export function PhoneLayout() {
   return (
-    <ProtectedRoute>
+    <ProtectedRoute shell="phone">
       <UiPreferencesProvider>
         <PhoneSession />
       </UiPreferencesProvider>
@@ -27,6 +28,7 @@ function PhoneSession() {
   const { uiLanguage } = useUiPreferencesContext()
   useApplyUiLanguage(uiLanguage)
   useRebindPush(!mfaEnrolmentRequired)
+  useReturnToDesktopStart()
   return (
     <RouteSuspense fill>
       <Outlet />

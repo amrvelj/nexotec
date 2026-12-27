@@ -15,6 +15,7 @@
     "owner": "Responsabile",
     "stockNumber": "N. di magazzino",
     "vehicleChanged": "Veicolo modificato",
+    "vehicleRemovedFromStock": "Eliminato dallo stock il",
     "offerNumber": "N. offerta",
     "contractNumber": "N. contratto",
     "contractSignedAt": "Firmato",
@@ -54,5 +55,6 @@
     "clear": "Deseleziona",
     "copyIds": "Copia ID"
   },
-  "vehicleChangedMarker": "Veicolo modificato"
+  "vehicleChangedMarker": "Veicolo modificato",
+  "vehicleRemovedMarker": "Non più in stock"
 }

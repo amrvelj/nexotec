@@ -6,8 +6,8 @@ paths:
   - "tests/architecture/test_module_routers_carry_read_gate.py"
   - "frontend/apps/dms/src/auth/*Reads*.ts"
   - "frontend/apps/dms/src/auth/moduleScreens.ts"
-  - "frontend/apps/dms/src/components/RequireModuleRead.tsx"
-  - "frontend/apps/dms/src/pages/ReadAccessPage.tsx"
+  - "frontend/apps/dms/src/shared/routes/RequireModuleRead.tsx"
+  - "frontend/apps/dms/src/modules/admin/pages/ReadAccessPage.tsx"
 ---
 <!-- Maintainer note. KAN-872 PR-2 to PR-4; ADR-348, ADR-349, ADR-370. Split out of platform-permissions.md (KAN-872,
 2026-12-11). Last verified against main@baa16f5 (2026-12-25). -->
@@ -57,7 +57,7 @@ paths:
 - **A withheld figure neither sorts nor filters:** a grid column carries its field's mark
   (`ColumnSpec(figure=…)`), and `app/core/list_query.py` refuses it while withheld (422
   `field_withheld`) — a sort, a bracketing filter and the cursor's sorted value would give it back. The served
-  schema says `withheld`, and the grid leaves the column out (`shared/gridSchema.ts::shownColumns`).
+  schema says `withheld`, and the grid leaves the column out (`shared/grid/gridSchema.ts::shownColumns`).
 - The session's `readableModules` (`session_modules`) sits beside `writableCapabilities`, which drops a closed
   module's rows. It leaves out a module the Betrieb does not hold (`READ_MODULE_ENTITLEMENT`) and names the rows a
   partial default does not read (`unreadableCapabilities`).

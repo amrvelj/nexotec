@@ -181,6 +181,8 @@ CONTACT_COLUMNS: Registry = (
     _text("sourceRef", Contact.source_ref, "sourceRef"),
     _text("notes", Contact.notes, "notes"),
     ColumnSpec("marketingConsent", Contact.marketing_consent, "boolean", _L + "marketingConsent"),
+    ColumnSpec("noAdvertising", Contact.grid_no_advertising, "boolean", _L + "noAdvertising"),  # type: ignore[attr-defined]
+    ColumnSpec("noAdvertisingAt", Contact.no_advertising_at, "datetime", _L + "noAdvertisingAt"),
     ColumnSpec("newsletter", Contact.newsletter, "boolean", _L + "newsletter"),
     _enum("paymentTerms", Contact.payment_terms, "paymentTerms", PaymentTerms, "paymentTerms"),
     ColumnSpec("creditLimit", Contact.credit_limit, "money", _L + "creditLimit"),
@@ -212,6 +214,7 @@ CONTACT_EXCLUDED_COLUMNS: dict[str, str] = {
     "dealership_id": "the creating business's id, provenance only (ADR-014), with no label column",
     "tax_id": "encrypted, write-only, never returned (EncryptedString); a whole UID is found by the search box (KAN-819)",
     "tax_id_search_key": "the UID's keyed blind index (ADR-218), no value of its own",
+    "no_advertising_by_id": "a user id with no label column; the contact's page and its History tab name it",
     "duplicate_of_contact_id": "a merged record's survivor id; the merged record names its survivor on its own screen",
     "advisor_id": "the advisor's user id; shown by `advisor`, filtered by the advisor select",
     "advisor_label_refreshed_at": "label-refresh bookkeeping (the three-column pattern)",

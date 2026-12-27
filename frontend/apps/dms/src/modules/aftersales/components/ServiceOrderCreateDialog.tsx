@@ -20,10 +20,10 @@ import type {
   VehicleSearchResult,
 } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
-import { useFieldHint } from '../../../hooks/useFieldHint'
-import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
+import { useFieldHint } from '../../../shared/useFieldHint'
+import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { contactName } from '../../../shared/displayNames'
-import { apiRefusalText } from '../../../utils/apiRefusal'
+import { apiRefusalText } from '../../../shared/apiRefusal'
 import { ConfiguratorOverlay, HostCommitError, VehicleCreateDialog, holdersOf, vehicleLabel } from '../../vehicle'
 import { WholeWords } from './WholeWords'
 import { ContactChooseDialog, type ChosenContact } from './ContactChooseDialog'
@@ -517,7 +517,10 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
   return (
     <>
       <FormDialog
-        opened={opened && choosing === null && !vehicleCreateOpen && !configuring}
+        opened={opened && !vehicleCreateOpen && !configuring}
+        // KAN-1653: the contact is chosen in a dialog in front of this one, which stays open beneath:
+        // the focus is in the front dialog, then back on the «Ändern» it came from.
+        covered={choosing !== null}
         onClose={onClose}
         title={t('serviceOrders.create.title')}
         onSubmit={submit}

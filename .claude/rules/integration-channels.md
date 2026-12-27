@@ -30,16 +30,15 @@ paths:
   - "tests/integration/test_kan821_*.py"
   - "tests/architecture/test_kan217_delivery_takes_contacts_verdict.py"
   - "tests/architecture/test_notifications_never_reach_the_mail_port.py"
-  - "frontend/apps/dms/src/pages/businessProfile/**"
-  - "frontend/apps/dms/src/pages/BusinessProfileLinkCallbackPage*"
-  - "frontend/apps/dms/src/pages/mail/**"
-  - "frontend/apps/dms/src/pages/MailAdministrationPage*"
-  - "frontend/apps/dms/src/pages/MailLinkCallbackPage*"
+  - "frontend/apps/dms/src/modules/admin/components/businessProfile/**"
+  - "frontend/apps/dms/src/modules/admin/pages/BusinessProfileLinkCallbackPage*"
+  - "frontend/apps/dms/src/modules/admin/pages/Mail*"
   - "frontend/apps/dms/src/modules/account/pages/AccountMailboxPage*"
   - "app/integration/services/webhook_guard.py"
   - "app/integration/settings.py"
   - "tests/integration/test_kan1137_*.py"
   - "tests/cross_context/test_kan217_*.py"
+  - "frontend/apps/dms/src/shared/mailLink.ts"
 ---
 <!-- Maintainer note. ADR-187, ADR-191, ADR-195, ADR-196, ADR-197, ADR-198, ADR-199, ADR-204, ADR-205,
 ADR-209; Dealer Administration D-A-28, D-A-32, D-A-41, FR-A-35, FR-A-40–54. Written by KAN-800 (drift

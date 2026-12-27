@@ -13,34 +13,33 @@ paths:
   - "tests/platform/test_*location*.py"
   - "tests/architecture/test_sales_routers_carry_entitlement_gate.py"
   - "scripts/migrate_logo_urls_to_branding_assets.py"
-  - "frontend/apps/dms/src/pages/BusinessPage*"
-  - "frontend/apps/dms/src/pages/BrandingPage*"
-  - "frontend/apps/dms/src/pages/MailAdministrationPage*"
-  - "frontend/apps/dms/src/pages/Location*"
-  - "frontend/apps/dms/src/components/business/**"
-  - "frontend/apps/dms/src/components/branding/**"
-  - "frontend/apps/dms/src/components/locations/**"
-  - "frontend/apps/dms/src/**/RequireEntitlement*"
+  - "frontend/apps/dms/src/modules/admin/pages/administration/**"
+  - "frontend/apps/dms/src/modules/admin/pages/BrandingPage*"
+  - "frontend/apps/dms/src/modules/admin/pages/MailAdministrationPage*"
+  - "frontend/apps/dms/src/modules/admin/pages/Location*"
+  - "frontend/apps/dms/src/modules/admin/components/business/**"
+  - "frontend/apps/dms/src/modules/admin/components/branding/**"
+  - "frontend/apps/dms/src/modules/admin/components/locations/**"
+  - "frontend/apps/dms/src/shared/routes/RequireEntitlement*"
   - "frontend/apps/dms/src/layout/navEntitlements.ts"
-  - "frontend/apps/dms/src/**/ReferenceDataPage*"
-  - "frontend/apps/dms/src/utils/googlePlaces.ts"
-  - "frontend/apps/dms/src/components/AddressSearchField.tsx"
-  - "frontend/apps/dms/src/hooks/useAddressAutocompleteConfig.ts"
+  - "frontend/apps/dms/src/modules/admin/pages/ReferenceDataPage*"
+  - "frontend/apps/dms/src/shared/address/**"
   - "frontend/apps/dms/src/architecture/address-autocomplete-never-reaches-the-api.test.ts"
   - "tests/platform/test_kan37_address_autocomplete.py"
-  - "frontend/apps/dms/src/pages/ContactGroupsPage*"
-  - "frontend/apps/dms/src/hooks/useContactGroups.ts"
+  - "frontend/apps/dms/src/modules/admin/pages/ContactGroupsPage*"
+  - "frontend/apps/dms/src/modules/contact/hooks/useContactGroups.ts"
   - "tests/contact/test_contact_groups.py"
   - "tests/architecture/test_contact_group_setting_is_administrations.py"
   - "scripts/restate_module_entitlements.py"
   - "tests/platform/test_kan808_module_entitlement_granted.py"
   - "tests/platform/test_kan940_*.py"
+  - "frontend/apps/dms/src/shared/dealershipQueryKeys.ts"
 ---
 <!-- Maintainer note. Summarises the Dealer Administration PRD v1.2
 (D-A-01…D-A-41, A-RULE-0…10) and ADR-100, ADR-101, ADR-165. Cut from platform.md by KAN-614
 (2026-11-10); the lifecycle moved to platform-administration.md (KAN-751). Last verified against main@e3ef324 (2026-12-21). -->
 
-# Dealer Administration (PRD v1.2; rulings D-A-01…D-A-41)
+# Dealer Administration (PRD v1.2, D-A-01…D-A-41)
 
 Decided rulings live in the PRD; built only where a bullet says so — check the code.
 
@@ -49,16 +48,16 @@ Decided rulings live in the PRD; built only where a bullet says so — check the
   module reads configuration, never owns it. The same for mail (A-RULE-9) and contact messaging
   (A-RULE-10): no module composes a sender or calls a messaging provider; it registers a document
   type with the platform.
-- **Who sees Verwaltung** (KAN-910): `platform-admin-access.md`.
+- **Who sees Verwaltung, its menus and addresses**: `platform-admin-access.md`.
 - **Access = entitlement × role (D-A-04) — built.** `module_entitlement` per Betrieb (`sales`,
   `aftersales`, `parts`, `finance`, `reporting`), written by `platform_admin` only, read by the
   manager; claims `entitlements` + `ent_v`. `require_entitlement(ModuleCode.X)`, a
   **router-level** dependency on every sales, inventory and valuation router (`aftersales`
-  on planning's, ADR-221, Aftersales' own, KAN-810, and every Parts route, `parts/api/article_shelf.py` also `parts`, ADR-258; the configurator `require_any_entitlement(SALES, AFTERSALES)`, KAN-862; another two-module gate is an ADR), runs
-  before any role check and answers **404 for everyone**, staff included
+  on planning's, ADR-221, Aftersales' own, KAN-810, and every Parts route, `parts/api/article_shelf.py` also `parts`, ADR-258; the configurator `require_any_entitlement(SALES, AFTERSALES)`, KAN-862; another is an ADR), runs
+  before any role check and answers **404 for everyone**, staff too (Verwaltung: `platform-commissioning.md`)
   (`test_sales_routers_carry_entitlement_gate.py`). A changed set bumps
   `dealership.entitlements_version`; a token with another `ent_v` gets 401 and signs in again.
-  Each module becoming active (onboarding included) states `platform.module_entitlement.granted`
+  Each module becoming active states `platform.module_entitlement.granted`
   in the same transaction (`entitlement_facts.py`, ADR-222; planning's and Parts' starting sets consume it);
   `scripts/restate_module_entitlements.py` restates it, dry run by default.
   Sales-licensed data inside another module's response is gated per field with
@@ -83,7 +82,7 @@ Decided rulings live in the PRD; built only where a bullet says so — check the
 ## Contact groups (KAN-466) — built
 - Nexotec's list `contact_group` (reference data, staff-maintained); each Betrieb switches groups on at
   `/administration/business/contact-groups` (`dealership_contact_group`, a row = on, none by default; matrix row
-  `dealership_settings`); copied from a sister by the `contact_groups` subset (switches on, never off).
+  `contact_entry_settings`: any role reads); copied from a sister by the `contact_groups` subset (switches on, never off).
   A group staff withdrew cannot be switched on. Guard: `test_contact_group_setting_is_administrations.py`.
 
 ## Settings store (KAN-805, ADR-214, ADR-216) — built, screen too
@@ -93,14 +92,13 @@ Declarations, read, history, restore, API, checklist, copy, screen: `platform-se
 Categories, rates per location from a date, agreed rates, allocations, «which rate applies here»:
 `platform-labour-rates.md`.
 
-## Planner resources (KAN-808, S7) — built, screen too
-The planner's lists, a tab of `/administration/workshop` (owned by `planning`, configured
-here, A-RULE-0): `planning-screens.md`.
+## Planner resources (KAN-808, S7) — built
+The planner's lists, a «Werkstatt» tab (owned by `planning`): `planning-screens.md`.
 
 ## Business master data (D-A-22, D-A-25, D-A-27, FR-A-25) — built
-- `/administration/business/company` is the one screen for the Betrieb's own data: legal identity,
-  addresses (with the Betrieb's `email` and `website`, KAN-206, for the documents' footer), address
-  entry, banking, commercial and fiscal defaults, licences and memberships.
+- Three screens (D-A-43): «Adresse und Kontakt» (addresses, `email` and `website` for the documents' footer,
+  correspondence language), Erweitert › Firmendaten (legal identity, banking, fiscal defaults, licences,
+  address entry, copy) and Erweitert › Sicherheit.
 - `dealership.uid` is plain, public, checksum-validated (`validate_swiss_uid`) and unique; required
   on create, a duplicate is 409. There is no `tax_id`, `dealer_license_number` or `license_state`.
   `vat_rate` stays on `dealership` (ADR-057); `dealership_settings` holds the fiscal defaults and
@@ -110,15 +108,15 @@ here, A-RULE-0): `planning-screens.md`.
   and settings write is audited with before/after.
 - Bank accounts (D-A-27): IBAN mod-97 on save; a QR-IBAN (IID 30000–31999) only with `qrr`; at most
   one `is_default`, chosen explicitly — **never promoted** (Anto).
-- **Banking is refused with 404, not 403 (ADR-100):** a read answers 404 to everyone but manager,
-  finance, auditor and staff; a write 404 to everyone but manager and staff
+- **Banking is refused with 404, not 403 (ADR-100):** read and write answer 404 to everyone but the
+  manager and staff (D-A-51, KAN-914)
   (`require_banking_read` / `require_banking_write`); the SPA then shows no Banking section.
 - **Address entry (ADR-101):** `dealership_settings.address_autocomplete_enabled` (on by default,
   the manager switches it off) turns Google Places Autocomplete on for every address form. The key
   (`DMS_GOOGLE_PLACES_BROWSER_KEY`) is **public configuration, not a secret** — a plain env var,
   handed to the SPA only while the switch is on and the key set; Google's restriction to our
   origins and to Places API (New) protects it (verified on staging; production's own key is still
-  to come). The SPA calls Places API (New) directly (`utils/googlePlaces.ts`); the
+  to come). The SPA calls Places API (New) directly (`shared/address/googlePlaces.ts`); the
   suggestion list is never persisted, logged or sent to our API (an architecture scan pins it);
   only the picked address is written; canton is never taken from Google. `AddressSearchField` is an
   app-level input on Mantine's Combobox, not the kit's `Picker`.
@@ -131,7 +129,7 @@ here, A-RULE-0): `planning-screens.md`.
   is never a scoping boundary: nothing filters by it.
 - `letterhead_address_override` is the site's letterhead address block, printed as written when a
   document is printed for it (KAN-206); its logo is a `branding_asset` row with its `location_id`
-  (Letterhead screen). `bank_account_override_id` is read only by the banking roles (ADR-100). No
+  (Letterhead screen). `bank_account_override_id` is read only by those who read banking (ADR-100). No
   `vat_override` — open with Anto (ADR-057's one VAT figure). `calendar_ref`/`warehouse_ref` stay
   empty for Aftersales and Parts.
 - Opening hours are stored **per department always** (a `perDepartment: false` PUT is written for
@@ -148,13 +146,13 @@ here, A-RULE-0): `planning-screens.md`.
   nothing. A channel reads current state through `platform.public.location_channel_facts`.
 
 ## Branding (PRD Logo and brand assets) — built
-- `/administration/branding`: one `branding_asset` row per variant (`primary`, `mono_dark`,
+- Erweitert › Logo und Farben: one `branding_asset` row per variant (`primary`, `mono_dark`,
   `favicon`; a missing variant falls back to `primary`) holding an object-store key, never bytes; a
   replaced file gets a new key. Files are judged by their bytes (`services/logo_validation.py`): SVG
   sanitised with the standard library (no entity declaration, an element allowlist, no CSS escape
   or nested `style`), or PNG within size limits; JPEG refused.
 - Every write takes If-Match on the **dealership's** version and is audited. The WCAG AA contrast
-  check (`services/brand_colors.py`, mirrored by `components/branding/contrast.ts`) **warns, it does
+  check (`services/brand_colors.py`, mirrored by `modules/admin/components/branding/contrast.ts`) **warns, it does
   not block** — block vs. warn is open with Anto.
 - No public or signed URL: the SPA reads the file through the authenticated GET (private,
   no-store, CSP sandbox); a signed URL comes with the S3-compatible bucket (KAN-874). The old `logo_url` is never

@@ -3,7 +3,7 @@ import { Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { formatDateOnly, todayLocalIsoDate } from '../../../../utils/format'
+import { formatDateOnly, todayLocalIsoDate } from '../../../../shared/format'
 import { DateField } from '../../../../shared/DateField'
 
 /** What «Vertrag bestätigen» sends (`POST /sales/contracts/{id}/confirm`): the agreed

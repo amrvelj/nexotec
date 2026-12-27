@@ -20,7 +20,7 @@
     "channels": "Channel",
     "text": "Text",
     "textFixed": "WhatsApp sends the approved template as it is; its text cannot be changed here.",
-    "noChannel": "No channel is connected. Connect your own mailbox under «<mailbox>My mailbox</mailbox>». A manager connects the business's mailbox under <businessMailbox>Administration › Mail to contacts</businessMailbox> and an SMS or WhatsApp provider under <integrations>Administration › Integrations</integrations>.",
+    "noChannel": "No channel is connected. Connect your own mailbox under «<mailbox>My mailbox</mailbox>». A Betriebs-Admin connects the business's mailbox under <businessMailbox>Administration › Advanced › Mail to contacts</businessMailbox> and an SMS or WhatsApp provider under <integrations>Administration › Advanced › Integrations</integrations>.",
     "chooseChannel": "Choose a channel.",
     "textMissing": "Enter the message text.",
     "submit": "Send",
@@ -37,7 +37,7 @@
     },
     "blocked": {
       "own_mailbox_in_error": "Your own mailbox cannot send right now. Reconnect it under «My mailbox».",
-      "business_mailbox_in_error": "The business's mailbox cannot send right now. A manager reconnects it.",
+      "business_mailbox_in_error": "The business's mailbox cannot send right now. A Betriebs-Admin reconnects it.",
       "whatsapp_template_not_approved": "This WhatsApp text is not approved as a template by the provider. Check it under Administration › Business › Standard texts.",
       "message_text_missing": "There is no standard text for this channel. Write a text or create a standard text.",
       "generic": "The document cannot be sent on this channel.",
@@ -46,6 +46,7 @@
     "refusal": {
       "contact_merged": "This contact was merged into another.",
       "contact_do_not_contact": "The contact is marked «Do not contact».",
+      "contact_no_advertising": "The contact is marked «No advertising».",
       "no_usable_contact": "The contact has no usable contact detail on this channel.",
       "marketing_consent_missing": "The contact's consent to marketing is missing.",
       "channel_consent_missing": "The consent to marketing is missing for this contact detail.",

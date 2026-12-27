@@ -8,7 +8,7 @@ import type {
   SalesContractRegistrationRead,
   SalesContractRegistrationUpdate,
 } from '../../../../api/types'
-import { apiRefusalText } from '../../../../utils/apiRefusal'
+import { apiRefusalText } from '../../../../shared/apiRefusal'
 
 type Code = SalesContractRegistrationPointRead['code']
 

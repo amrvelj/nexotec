@@ -1,8 +1,8 @@
 import { filterRowsInBrowser, type BrowserFilterValue, type FilterFieldDef, type FilterPredicate } from '@nexotec/ui-kit'
 import { LANGUAGE_OPTIONS } from '../../i18n/languageEndonyms'
 import { CANTON_OPTIONS } from '../../shared/cantons'
-import { wallClockIn } from '../../utils/format'
-import { filterFieldsFromGridSchema, listQueryFilter } from '../../shared/gridSchema'
+import { wallClockIn } from '../../shared/format'
+import { filterFieldsFromGridSchema, listQueryFilter } from '../../shared/grid/gridSchema'
 import { vehicleLabel } from './components/contact-detail/vehicleLabel'
 import type { ContactDealRow } from './components/contact-detail/OffersContractsTab'
 import type {
@@ -222,7 +222,7 @@ export const CONTACT_OWN_OPTIONS: Readonly<Record<string, FieldOption[]>> = {
 }
 
 /** The Contacts grid's filter fields (KAN-461 PR-2): one per field the served
- * schema gives conditions to (`shared/gridSchema.ts`), in schema order, sent
+ * schema gives conditions to (`shared/grid/gridSchema.ts`), in schema order, sent
  * as `filter` predicates. Two fields filter through their own parameters,
  * because their values are no fixed code set the schema can serve: the
  * advisor (a person, or «Nicht zugewiesen» — FR-A-37's queue) and the

@@ -408,6 +408,9 @@ class ContactCreate(CamelModel):
     source: ContactSource | None = None
     source_ref: str | None = Field(default=None, max_length=255)
     marketing_consent: bool = False
+    # KAN-1683: «Keine Werbung», for a person who objects at the counter (the
+    # create form is the edit form, KAN-951); the day and who are the server's.
+    no_advertising: bool = False
 
     # --- FR-17 / FR-18 stored fields (KAN-50) ---
     title: str | None = Field(default=None, max_length=50)  # individual-only, free text
@@ -579,6 +582,9 @@ class ContactUpdate(CamelModel):
     source: ContactSource | None = None
     source_ref: str | None = Field(default=None, max_length=255)
     marketing_consent: bool | None = None
+    # KAN-1683: «Keine Werbung». Only the mark: the day it was set and who
+    # set it are the server's (services/no_advertising.py), never the client's.
+    no_advertising: bool | None = None
 
     # --- FR-17 / FR-18 stored fields (KAN-50) ---
     # A key present with `null` clears the value (the service reads
@@ -640,6 +646,7 @@ class ContactUpdate(CamelModel):
         "language",
         "lifecycle_status",
         "marketing_consent",
+        "no_advertising",
         "gender",
         "newsletter",
         "vat_registered",
@@ -651,7 +658,8 @@ class ContactUpdate(CamelModel):
         # validator runs only for a key the body sends, so `None` here is an
         # explicit null — a malformed request (422 naming the field), not a
         # conflict the database would report after the write. Leaving the
-        # key out keeps the value.
+        # key out keeps the value. `no_advertising` is no column of its own
+        # (KAN-1683: the mark is its time), and a mark is set or it is not.
         if value is not None:
             return value
         if info.field_name == "gender":
@@ -701,6 +709,13 @@ class ContactRead(CamelModel):
     source_ref: str | None
     duplicate_of_contact_id: uuid.UUID | None
     marketing_consent: bool
+    # KAN-1683 — «Keine Werbung»: refuses every marketing send. The label is
+    # named on read (ADR-093): None for a sister Betrieb's user while the
+    # group's read is off, the screen then says «unknown user».
+    no_advertising: bool
+    no_advertising_at: dt.datetime | None
+    no_advertising_by_id: uuid.UUID | None
+    no_advertising_by_label: str | None = None
     # WP-8 PR-6 (ADR-065/S-D19) — stops a contract, never an offer; see
     # app.contact.services.contact.set_credit_block.
     credit_block: bool

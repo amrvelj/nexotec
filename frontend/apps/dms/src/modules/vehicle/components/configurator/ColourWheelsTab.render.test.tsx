@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MantineProvider } from '@mantine/core'
 import { testTheme } from '../../../../test/testTheme'
+import { beginningsLost, keyByKey } from '../../../../test/keyByKey'
 import i18n from '../../../../i18n'
-import { ColourWheelsTab, type ColourWheelsTabProps } from './ColourWheelsTab'
+import { ColourWheelsTab, type ColourWheelsFields, type ColourWheelsTabProps } from './ColourWheelsTab'
 import type { CatalogueSpecificationRead } from '../../../../api/types'
 import { detailsPresent } from '../../test/catalogueDetails'
 
@@ -441,5 +443,43 @@ describe('ColourWheelsTab — a Betrieb without an auto-i-dat connection (KAN-10
       spec: buildSpec({ tyreSpecs: [], details: { ...detailsPresent, tyreSpecs: { state: 'notLoaded', note: 'type_approval_required' } } }),
     })
     expect(screen.getByTestId('detail-state-tyreSpecs')).toHaveTextContent('Kein Typenschein')
+  })
+})
+
+// KAN-1652: «0.5» became 5 and a lone «-» went into the draft as «-».
+describe('ColourWheelsTab keeps a surcharge while it is typed (KAN-1652)', () => {
+  it('each of the three, key by key; the draft holds figures only; a picked colour brings its price', async () => {
+    const user = userEvent.setup()
+    const patches: Partial<ColourWheelsFields>[] = []
+    function Draft() {
+      const [fields, setFields] = useState<Partial<ColourWheelsFields>>({})
+      return (
+        <ColourWheelsTab
+          {...defaultProps({ ...fields, onChange: (patch) => (patches.push(patch), setFields((now) => ({ ...now, ...patch }))) })}
+        />
+      )
+    }
+    render(
+      <MantineProvider theme={testTheme}>
+        <Draft />
+      </MantineProvider>,
+    )
+    const surcharges = screen.getAllByLabelText(i18n.t('configurator.colour.surcharge'))
+    expect(surcharges).toHaveLength(3)
+    for (const surcharge of surcharges) {
+      expect(await beginningsLost(user, surcharge, { prefix: 'CHF ' })).toEqual([])
+      await user.tab()
+      expect(await screen.findByText(i18n.t('common.notYetANumber'))).toBeInTheDocument()
+      expect(surcharge).toHaveAttribute('data-refused-entry')
+      await keyByKey(user, surcharge, '0,5')
+      await user.tab()
+      expect(screen.queryByText(i18n.t('common.notYetANumber'))).not.toBeInTheDocument()
+      expect(Object.values(patches.at(-1)!)).toEqual(['0.5'])
+    }
+    expect(patches.flatMap((patch) => Object.values(patch)).filter((value) => value !== '' && Number.isNaN(Number(value)))).toEqual([])
+
+    await user.click(screen.getAllByRole('textbox', { name: i18n.t('configurator.colour.pickFromCatalogue') })[0])
+    await user.click(await screen.findByRole('option', { name: 'Rosso competizione' }))
+    expect(surcharges[0]).toHaveValue("CHF 1'100.00")
   })
 })

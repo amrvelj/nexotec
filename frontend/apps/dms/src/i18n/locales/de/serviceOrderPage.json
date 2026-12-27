@@ -1,4 +1,8 @@
 {
+  "notReadAgain": {
+    "title": "Der Auftrag konnte nicht neu gelesen werden",
+    "body": "Was hier steht, ist vielleicht nicht mehr der neuste Stand. Laden Sie den Auftrag neu, bevor Sie weiter ändern."
+  },
   "progress": {
     "label": "Stand des Auftrags",
     "steps": {

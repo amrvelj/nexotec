@@ -4,6 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
+import { beginningsLost, keyByKey } from '../../../../test/keyByKey'
 import { installFakeBackend, status, type FakeRoute } from '../../../../test/fakeBackend'
 import { GOLF_CANDIDATE, catalogueVariant, configurationRead, identification } from '../../test/configuratorFixtures'
 import { IdentificationPanel } from './IdentificationPanel'
@@ -222,7 +223,13 @@ describe('IdentificationPanel', () => {
     await identify(user, '9ZZ001')
     await screen.findByText(i18n.t('configurator.identify.variantsTitle'))
     const bestMatch = screen.getByTestId('best-match')
-    await user.type(within(bestMatch).getByLabelText(i18n.t('configurator.bestMatch.newPrice')), '48900')
+    // KAN-1652: the price is typed key by key, and a lone «-» asks nothing.
+    const newPrice = within(bestMatch).getByLabelText(i18n.t('configurator.bestMatch.newPrice'))
+    expect(await beginningsLost(user, newPrice, { prefix: 'CHF ' })).toEqual([])
+    await user.click(within(bestMatch).getByRole('button', { name: i18n.t('configurator.bestMatch.ask') }))
+    expect(within(bestMatch).getByText(i18n.t('configurator.bestMatch.missing.newPrice'))).toBeInTheDocument()
+    expect(backend.calls.some((c) => c.pathname === '/vehicle-identification/best-match')).toBe(false)
+    await keyByKey(user, newPrice, '48900')
     await user.click(within(bestMatch).getByRole('textbox', { name: i18n.t('configurator.bestMatch.source.label') }))
     await user.click(await screen.findByText(i18n.t('configurator.bestMatch.source.document')))
     await user.click(within(bestMatch).getByRole('button', { name: i18n.t('configurator.bestMatch.ask') }))

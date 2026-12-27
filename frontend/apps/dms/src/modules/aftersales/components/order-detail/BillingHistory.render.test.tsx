@@ -8,7 +8,7 @@ import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, type Fake
 import type { ServiceOrderHistoryRead } from '../../../../api/types'
 import { ServiceOrderDetailPage } from '../../pages/ServiceOrderDetailPage'
 import { JOB_ID, LABOUR_BY_TIME, ORDER_ID, TEXT_POSITION, order } from '../../test/serviceOrderFixtures'
-import { formatCurrencyChf } from '../../../../utils/format'
+import { formatCurrencyChf } from '../../../../shared/format'
 import { formatBillMinutes } from './billingTime'
 
 // KAN-816: what «Rechnungsbereit» leaves elsewhere on the order — the position's «Zu verrechnen»

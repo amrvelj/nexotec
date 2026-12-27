@@ -1,0 +1,39 @@
+---
+paths:
+  - "app/inventory/services/stock_item_deletion.py"
+  - "app/inventory/services/stock_item.py"
+  - "app/inventory/services/reconciliation_targets.py"
+  - "app/inventory/models/stock_item.py"
+  - "app/inventory/api/stock_items.py"
+  - "app/inventory/reconciliation.py"
+  - "app/inventory/public.py"
+  - "tests/architecture/test_stock_item_reads_say_deleted.py"
+  - "tests/inventory/test_kan926_delete*.py"
+  - "tests/cross_context/test_kan926_car_removed_from_stock.py"
+  - "frontend/apps/dms/src/modules/stock/components/stockRowMenu.tsx"
+  - "frontend/apps/dms/src/modules/stock/components/stock-detail/DeleteStockItemDialog.tsx"
+  - "frontend/apps/dms/src/modules/stock/pages/StockDetailPage.delete.render.test.tsx"
+---
+<!-- Maintainer note. KAN-926; PRD-Stock FR-I-04; ADR-461. What Sales does with it: events-stock-sales.md. -->
+
+# Deleting a stock car
+
+- **«Löschen» takes out a pipeline car never bought and free, nothing else** (Anto, 2026-12-11: open deals do not
+  stop it): `DELETE /v1/inventory/stock-items/{id}` (`stock_items`, If-Match, 204; a second one is 404). The one rule is
+  `stock_item_deletion.deletion_blockers`: left stock, bought now or ever (a stornoed car too), reserved, a trade-in whose
+  contract is not cancelled, listed on any channel (a feed still showing it too), any ledger line, a purchase draft. The read's
+  `deleteBlockedBy` is that rule for the row menu; the DELETE judges it again under the row lock (409, the first
+  code as `details.reason`, all in `details.reasons`). The ledger books under the same lock, so neither slips past the other.
+- **It is soft:** `deleted_at`, `deleted_by`, audited `deleted`, `inventory.stock_item.deleted` in the same transaction.
+  The number is never given again; its VIN and configuration are free at once (the two partial unique indexes leave deleted
+  rows out). The CHECK `ck_stock_item_deleted_is_a_free_pipeline_car` keeps a deleted row free: a new write path
+  cannot buy, reserve or restock one.
+- **Every statement that reads `StockItem` says whether it sees a deleted car** (ADR-461): `not_deleted()` in the same
+  statement, or the function on one of the two lists of `test_stock_item_reads_say_deleted.py` with its count and reason.
+  Never a session-wide filter (`do_orm_execute`, `with_loader_criteria`): it would hide the row from reconciliation and
+  exports without a word. Raw SQL on the table is refused.
+- **`delete_and_flush(db, item, actor_id, reason)` commits nothing and takes no user**: for a consumer
+  (FR-I-02b, a cancelled contract's unbought trade-in; Anto, KAN-929 question 4; not wired yet).
+- **On screen:** «Löschen» is the row menu's last entry, disabled with the first blocker's words, hidden without
+  `stock_items`; `DeleteStockItemDialog` asks once and counts a 404 as done. The address of a deleted car says «Fahrzeug
+  nicht im Lager» and leads to the list.

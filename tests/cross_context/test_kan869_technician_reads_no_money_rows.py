@@ -1,7 +1,8 @@
 """KAN-869 (decision 7, KAN-814 criterion 2; Anto, 2026-11-29 and 2026-11-30): a user whose only
 role is `technician` reads no stock item, sales deal, offer or contract, and no valuation — each
 route answers 403 — while every other role, a technician who also sells, and the manager read them
-as before; contacts, vehicle MDM, configurations and the publishing profile stay open to him.
+as before; contacts, vehicle MDM and configurations stay open to him. The publishing profile,
+open to him until KAN-914, is the Betriebs-Admin's to read (D-A-51).
 End to end through the real routes (the route walk is
 `tests/architecture/test_technician_reads_no_money.py`)."""
 
@@ -56,6 +57,6 @@ def test_the_technician_keeps_contacts_and_vehicle_mdm(client, betrieb, path):
     assert response.status_code == 200, response.text
 
 
-def test_the_technician_keeps_the_publishing_profile(client, betrieb):
+def test_the_publishing_profile_is_no_longer_the_technicians_to_read(client, betrieb):
     response = client.get(f"/v1/dealerships/{betrieb.id}/publishing-profile/effective", headers=headers(betrieb, AccessRole.TECHNICIAN))
-    assert response.status_code == 200, response.text
+    assert response.status_code == 403, response.text

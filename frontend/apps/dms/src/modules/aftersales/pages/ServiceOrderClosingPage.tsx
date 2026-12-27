@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Alert, Anchor, Button, Grid, Group, List, Loader, Stack, Text, Title } from '@mantine/core'
+import { Alert, Anchor, Button, Grid, Group, List, Loader, Stack, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ban, CircleAlert, KeyRound, OctagonX, ReceiptText, Undo2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge, FormDialog, StickyActionFooter, useSetBreadcrumb, type ProcessMainAction } from '@nexotec/ui-kit'
+import { Badge, FormDialog, PageTitle, StickyActionFooter, useSetBreadcrumb, type ProcessMainAction } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../api/client'
 import type { BillingFindingRead, BillingRead, ServiceOrderRead } from '../../../api/types'
 import { useCanWrite } from '../../../auth/useCanWrite'
-import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
+import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { useDiscardQuestion } from '../../../shared/useDiscardQuestion'
-import { apiRefusalText } from '../../../utils/apiRefusal'
-import { formatCurrencyChf, formatKilometres } from '../../../utils/format'
+import { PageLoading } from '../../../shared/PageLoading'
+import { apiRefusalText } from '../../../shared/apiRefusal'
+import { formatCurrencyChf, formatKilometres } from '../../../shared/format'
 import { OrderStateBadge } from '../components/OrderStateBadge'
 import { WorkshopStatusBadge } from '../components/WorkshopStatusBadge'
 import { ClosingTotals } from '../components/order-closing/ClosingTotals'
@@ -29,6 +30,7 @@ import { HandoverDialog } from '../components/order-detail/HandoverDialog'
 import { RefusalAlert } from '../components/order-detail/RefusalAlert'
 import { WorkTimeTab } from '../components/order-detail/WorkTimeTab'
 import { carNameBesidePlate } from '../carName'
+import { OrderTurnsContext } from '../orderTurns'
 import { clockDateTime } from '../phone/workshopTime'
 import { carIsHere } from '../serviceOrderDueStep'
 import { OPEN_STATES, decimal, serviceOrderHref } from '../serviceOrderOptions'
@@ -155,12 +157,12 @@ function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onO
   // The plate first, and once: the workshop's name for a car leads with it (ADR-242, KAN-942), one stored before may not yet.
   const car = [order.vehiclePlate, carNameBesidePlate(order.vehicleLabel, order.vehiclePlate)].filter(Boolean).join(' · ')
 
-  return (
+  const page = (
     // ADR-378: the page is a column filling the window, so the process bar sits at its bottom.
     <Stack gap="lg" style={{ minHeight: '100%' }}>
       <Group justify="space-between" align="flex-start" data-testid="closing-header">
         <Stack gap={4}>
-          <Title order={2}>{t('serviceOrderClosing.heading', { car })}</Title>
+          <PageTitle>{t('serviceOrderClosing.heading', { car })}</PageTitle>
           <Group gap="sm">
             <Text c="dimmed">
               {order.contact.label} · {order.orderNumber}
@@ -212,11 +214,10 @@ function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onO
                       would push the row away under the pointer. */}
                   <Findings kind="warnings" findings={otherWarnings(billing)} />
                   {/* The order's own list of clocks, so a forgotten clock-out is corrected here too (Anto, 24.12.2026). */}
-                  <WorkTimeTab order={order} canWrite={canWrite} frozen={false} turns={review} onOrder={onOrder} onReload={() => void review.reload()} />
+                  <WorkTimeTab order={order} canWrite={canWrite} frozen={false} onOrder={onOrder} onReload={() => void review.reload()} />
                   <QualityCheckCard
                     number={2}
                     order={order}
-                    turns={review}
                     open={checkIsOpen(billing)}
                     canWrite={canWrite}
                     draft={check}
@@ -302,7 +303,6 @@ function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onO
         <HandoverDialog
           opened={handoverOpen && order.state === 'ready_for_billing' && carIsHere(order)}
           order={order}
-          turns={review}
           onClose={() => setHandoverOpen(false)}
           onSaved={(updated) => {
             onOrder(updated)
@@ -313,6 +313,8 @@ function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onO
       )}
     </Stack>
   )
+  // KAN-1686: the page's changes take turns, those of its cards and dialogs too.
+  return <OrderTurnsContext.Provider value={review}>{page}</OrderTurnsContext.Provider>
 }
 
 /**
@@ -349,7 +351,7 @@ export function ServiceOrderClosingPage() {
     t('serviceOrderClosing.title'),
   ])
 
-  if (orderQuery.isLoading) return <Loader />
+  if (orderQuery.isLoading) return <PageLoading shape="record" />
   if (!order) {
     return (
       <Alert color="red" title={orderQuery.error instanceof ApiError && orderQuery.error.status === 403 ? t('serviceOrders.forbidden') : t('serviceOrder.loadError')}>

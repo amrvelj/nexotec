@@ -6,6 +6,7 @@ entity + grid; PR-2 adds `update_offer`'s container-completeness contract.
 import datetime as dt
 import logging
 import uuid
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -20,6 +21,7 @@ from app.core.own_session import own_session
 from app.core.pagination import SortPageParams, count_capped, paginate_query_sorted
 from app.core.sorting import build_page_for_sort
 from app.core.updated_since import updated_since_clause
+from app.inventory.public import stock_item_deleted_at
 from app.sales.models.contract import SalesContract
 from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.schemas.offer import OfferUpdate
@@ -37,7 +39,7 @@ from app.sales.services.offer_events import offer_envelope
 from app.sales.services.priced_deal import PricedDeal, compute_containers, require_editable, require_no_live_contract
 from app.sales.services.pricing import apply_build_up
 from app.sales.services.snapshot import freeze_vehicle_snapshot
-from app.sales.services.vehicle_change import flag_if_moved_since_freeze
+from app.sales.services.vehicle_change import flag_reopened_deal
 from app.vehicle.public import HostConfiguration, copy_configuration_for_host, discard_configuration_copy
 
 _EVENT_PRODUCER = "sales"
@@ -248,6 +250,27 @@ def _copy_configuration(db: Session, *, source: SalesOffer, actor_id: uuid.UUID 
         )
 
 
+def _copied_car(db: Session, source: SalesOffer) -> dict[str, Any]:
+    """The source's car, for the copy to freeze anew. None of it for a stock car that Stock deleted
+    since (KAN-926): there is no such car to offer, so the copy starts without one, and a sent offer
+    is taken up again with another car through its copy."""
+
+    if (
+        source.vehicle_source == "stock"
+        and source.stock_item_id is not None
+        and stock_item_deleted_at(db, tenant_id=source.tenant_id, stock_item_id=source.stock_item_id) is not None
+    ):
+        return {}
+    return {
+        "vehicle_source": source.vehicle_source,
+        "stock_item_id": source.stock_item_id,
+        "stock_item_label": source.stock_item_label,
+        "stock_item_denorm_refreshed_at": source.stock_item_denorm_refreshed_at,
+        "vehicle_label": source.vehicle_label,
+        "manual_vehicle_condition": source.manual_vehicle_condition,
+    }
+
+
 def _discard_configuration(
     db: Session,
     *,
@@ -325,12 +348,7 @@ def copy_offer(db: Session, *, source: SalesOffer, actor_id: uuid.UUID | None) -
             contact_locality=source.contact_locality,
             contact_language=source.contact_language,
             contact_denorm_refreshed_at=source.contact_denorm_refreshed_at,
-            vehicle_source=source.vehicle_source,
-            stock_item_id=source.stock_item_id,
-            stock_item_label=source.stock_item_label,
-            stock_item_denorm_refreshed_at=source.stock_item_denorm_refreshed_at,
-            vehicle_label=source.vehicle_label,
-            manual_vehicle_condition=source.manual_vehicle_condition,
+            **_copied_car(db, source),
             manual_base_price=source.manual_base_price,
             # C-F (KAN-10): a configured car stays configured on the copy, re-frozen
             # below like everything else — on a configuration of its own (KAN-188).
@@ -505,9 +523,9 @@ def reopen_offer(db: Session, *, offer: SalesOffer, group_id: uuid.UUID, actor_i
     offer.updated_by = actor_id
     offer.version += 1
     db.flush()
-    # ADR-115: a price the car took while the offer was closed is flagged now
-    # (open deals only were flagged by Stock's event meanwhile).
-    flag_if_moved_since_freeze(db, deal=offer, reason="sales.offer.reopened")
+    # ADR-115: what became of the car while the offer was closed — another price, or gone from
+    # stock (KAN-926) — is flagged now (Stock's events flagged open deals only meanwhile).
+    flag_reopened_deal(db, deal=offer, reason="sales.offer.reopened")
     refresh_reopened_deal(db, deal=offer, reason="sales.offer.reopened")  # KAN-1067
 
     record_audit_event(

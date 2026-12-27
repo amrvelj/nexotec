@@ -39,6 +39,11 @@
     "search": "Spalte suchen…",
     "reset": "Standard wiederherstellen",
     "presets": "Vorlagen",
+    "preset": {
+      "all": "Alle",
+      "none": "Keine",
+      "default": "Standard"
+    },
     "lockedTooltip": "Immer sichtbar",
     "pin": "Spalte fixieren",
     "unpin": "Fixierung aufheben",
@@ -189,7 +194,8 @@
     "sortedBy": "sortiert nach {{column}} {{arrow}}"
   },
   "overlay": {
-    "close": "Schliessen"
+    "close": "Schliessen",
+    "noAnswer": "Noch keine Antwort vom Server. Sie können warten oder dieses Fenster schliessen. Prüfen Sie dann zuerst, ob die Eingabe angekommen ist, bevor Sie es noch einmal versuchen."
   },
   "fieldHintIcon": "Hinweis",
   "inlineEdit": {
@@ -197,6 +203,7 @@
     "reload": "Neu laden"
   },
   "notYetANumber": "Noch keine gültige Zahl",
+  "wholeNumber": "Nur ganze Zahlen",
   "notNegative": "Darf nicht negativ sein",
   "notAbove": "Darf nicht höher als {{limit}} sein",
   "noMatches": "Keine Treffer",

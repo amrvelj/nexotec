@@ -1,7 +1,7 @@
-import { Stack, Title } from '@mantine/core'
+import { Stack } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { DetailTabs } from '@nexotec/ui-kit'
+import { DetailTabs, PageTitle } from '@nexotec/ui-kit'
 import { useAuth } from '../../../auth/AuthContext'
 import { ACCOUNT_TABS, type AccountTab } from '../accountKeys'
 
@@ -32,7 +32,7 @@ export function AccountLayout() {
 
   return (
     <Stack gap="lg" p="md" maw={880}>
-      <Title order={2}>{t('account.title')}</Title>
+      <PageTitle>{t('account.title')}</PageTitle>
       <DetailTabs
         tabs={tabs.map((id) => ({ id, label: t(TAB_LABEL_KEY[id]) }))}
         activeTab={active}

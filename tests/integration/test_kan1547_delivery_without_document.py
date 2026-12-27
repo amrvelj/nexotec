@@ -140,7 +140,7 @@ def test_without_a_shared_mailbox_the_send_is_refused_by_that_name_and_writes_no
         with pytest.raises(ConflictError) as caught:
             _email(db_session, betrieb.id, author_user_id=author)
         assert caught.value.details["reason"] == "no_business_mailbox_connected"
-        assert caught.value.details["businessMailboxScreen"] == "/administration/mail"
+        assert caught.value.details["businessMailboxScreen"] == "/administration/advanced/mail"
     assert _deliveries(db_session) == [] and providers.sent == []
 
 

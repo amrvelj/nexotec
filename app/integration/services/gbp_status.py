@@ -278,7 +278,7 @@ class GbpStatusProvider:
 
 DRIFT_SOURCE = "google_business_profile_drift"
 DRIFT_ITEM_PREFIX = "google_business_profile.drift."
-DRIFT_LINK = "/administration/integrations"
+DRIFT_LINK = "/administration/advanced/integrations"
 _DRIFT_MESSAGE = {
     GbpDriftOutcome.IN_SYNC: "inSync",
     GbpDriftOutcome.DRIFT: "drift",

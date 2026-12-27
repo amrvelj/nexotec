@@ -124,7 +124,7 @@ export const FR_GRID_TOOLBAR_LABELS: GridToolbarLabels = {
   columnChooser: {
     search: 'Rechercher une colonne',
     reset: 'Réinitialiser',
-    presets: 'Préréglages',
+    presets: { group: 'Préréglages', all: 'Toutes', none: 'Aucune', default: 'Par défaut' },
     lockedTooltip: 'Toujours affichée',
     pin: 'Épingler',
     unpin: 'Détacher',
@@ -164,6 +164,7 @@ export const FR_FILTER_EDITOR_LABELS: FilterEditorLabels = {
   atMost: 'au plus',
   rangeTo: 'à',
   dateHint: 'Date (JJ.MM.AAAA) ou seulement l’année.',
+  dateInput: FR_DATE_INPUT_LABELS,
   invalidRange: 'La première valeur doit être inférieure ou égale à la seconde.',
   contains: 'contient …',
   containsLabel: (field) => `${field} contient`,

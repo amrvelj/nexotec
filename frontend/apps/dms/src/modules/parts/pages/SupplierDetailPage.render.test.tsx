@@ -5,6 +5,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import type { FilterPredicate } from '@nexotec/ui-kit'
+import { beginningsLost, keyByKey } from '../../../test/keyByKey'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { SavedViewUrlProbe, expectViewInUrl, seedSavedView } from '../../../test/savedViewUrl'
 import { ALL_ENTITLEMENTS, installFakeBackend, status } from '../../../test/fakeBackend'
@@ -155,6 +156,21 @@ describe('the supplier (KAN-963, T15)', () => {
     const [call] = backend.callsTo(SUPPLIER, 'PATCH')
     expect(call.headers.get('If-Match')).toBe('2')
     expect(call.body).toEqual({ orderCutoff: 'Bis 10:00', returnDays: 21 })
+  })
+
+  it.each(['returnDays', 'oldPartsReturnDays'] as const)('«%s» keeps what is typed; a fraction and a lone «-» are refused, not read as another figure (KAN-1652)', async (name) => {
+    const user = userEvent.setup()
+    const backend = install(supplier())
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: t('parts.supplier.edit') }))
+    const days = await screen.findByRole('textbox', { name: t(`parts.supplier.${name}`) })
+    expect(await beginningsLost(user, days)).toEqual([])
+    await user.click(screen.getByRole('button', { name: t('common.save') }))
+    expect(await screen.findByText(t('common.notYetANumber'))).toBeTruthy()
+    expect(await keyByKey(user, days, '0.5')).toEqual(['0', '0.', '0.5'])
+    await user.click(screen.getByRole('button', { name: t('common.save') }))
+    expect(await screen.findByText(t('common.wholeNumber'))).toBeTruthy()
+    expect(backend.callsTo(SUPPLIER, 'PATCH')).toHaveLength(0)
   })
 
   it('Parts keeping nothing yet: the first save carries If-Match 0', async () => {

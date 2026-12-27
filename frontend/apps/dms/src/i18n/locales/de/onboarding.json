@@ -1,11 +1,10 @@
 {
-  "title": "Betrieb aufnehmen",
-  "subtitle": "Gruppe, Rechtsträger, Module und erster Manager – in einem Schritt angelegt. Nexotec legt nichts Kaufmännisches fest: Mehrwertsteuer, Bank und Konditionen erfasst der Manager selbst.",
+  "subtitle": "Gruppe, Rechtsträger, Module und erster Betriebs-Admin – in einem Schritt angelegt. Mehrwertsteuer, Bank und Konditionen gehören nicht dazu: Sie werden danach in der Verwaltung des Betriebs erfasst, vom Betriebs-Admin oder von Nexotec.",
   "steps": {
     "group": "Gruppe",
     "legal": "Rechtsträger",
     "modules": "Module",
-    "manager": "Erster Manager",
+    "manager": "Erster Betriebs-Admin",
     "review": "Prüfen"
   },
   "actions": {
@@ -39,14 +38,14 @@
     "reporting": "Auswertungen"
   },
   "manager": {
-    "hint": "Der Manager erhält eine Einladung per E-Mail und setzt sein Passwort selbst."
+    "hint": "Der Betriebs-Admin erhält eine Einladung per E-Mail und setzt sein Passwort selbst."
   },
   "review": {
     "group": "Gruppe",
     "seat": "Sitz",
-    "manager": "Erster Manager",
+    "manager": "Erster Betriebs-Admin",
     "noModules": "Keine",
-    "nothingCommercial": "Der Betrieb startet als «in Aufnahme». Mehrwertsteuersatz, Bankverbindung und Konditionen bleiben leer, bis der Manager sie in der Verwaltung erfasst."
+    "enteredLater": "Der Betrieb startet als «in Aufnahme». Mehrwertsteuersatz, Bankverbindung und Konditionen sind noch nicht erfasst. Das macht der Betriebs-Admin in der Verwaltung oder Nexotec über «Alle Betriebe» und «Verwaltung öffnen»."
   },
   "missing": {
     "newGroupName": "Geben Sie den Namen der Gruppe ein.",
@@ -69,10 +68,10 @@
   "success": {
     "title": "{{name}} ist aufgenommen",
     "pending": "Status: in Aufnahme – der Betrieb wird aktiv, sobald die Einrichtung abgeschlossen ist.",
-    "invited": "Die Einladung an {{email}} ist verschickt; der Manager ist eingeladen.",
-    "nextSteps": "Mehrwertsteuer, Bank, Texte und Nummernkreise richtet der Manager in der Verwaltung ein.",
+    "invited": "Die Einladung an {{email}} ist verschickt; der Betriebs-Admin ist eingeladen.",
+    "nextSteps": "Mehrwertsteuer, Bank, Texte und Nummernkreise richtet der Betriebs-Admin in der Verwaltung ein.",
     "another": "Weiteren Betrieb aufnehmen",
-    "invitationFailed": "Die Einladung an {{email}} konnte nicht zugestellt werden. Der Manager ist angelegt; senden Sie die Einladung in der Kontowiederherstellung erneut."
+    "invitationFailed": "Die Einladung an {{email}} konnte nicht zugestellt werden. Der Betriebs-Admin ist angelegt; senden Sie die Einladung in der Kontowiederherstellung erneut."
   },
   "errors": {
     "generic": "Der Betrieb konnte nicht aufgenommen werden."

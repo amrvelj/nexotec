@@ -25,7 +25,7 @@ from app.core.concurrency import require_if_match
 from app.core.idempotent_route import IdempotentRoute
 from app.core.permissions import require_read, require_write
 from app.db import get_db
-from app.platform.documents.models.standard_text import StandardText
+from app.platform.documents.models.standard_text import StandardText, StandardTextCategory
 from app.platform.documents.schemas.standard_text import (
     StandardTextSeedGroup,
     StandardTextSeedList,
@@ -33,7 +33,6 @@ from app.platform.documents.schemas.standard_text import (
     StandardTextSeedUpdate,
 )
 from app.platform.documents.services import standard_text as standard_text_service
-from app.platform.identity.models.standard_text_delegation import StandardTextCategory
 
 router = APIRouter(tags=["standard-text-seeds"], route_class=IdempotentRoute)
 

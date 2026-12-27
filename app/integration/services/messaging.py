@@ -60,7 +60,7 @@ def not_connected(channel: MessagingChannel) -> ConflictError:
         details={
             "reason": "messaging_not_connected",
             "channel": channel.value,
-            "link": "/administration/integrations",
+            "link": "/administration/advanced/integrations",
         },
     )
 

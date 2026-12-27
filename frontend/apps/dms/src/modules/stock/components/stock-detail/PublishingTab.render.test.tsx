@@ -344,10 +344,10 @@ describe('PublishingTab — a failed save says so and keeps its key (KAN-272)', 
   // connection is off — the refusal says so and names the way out, where the
   // dealer acted, and the listing stays published.
   it.each([
-    ['de', 'Verwaltung › Integrationen'],
-    ['fr', 'Administration › Intégrations'],
-    ['it', 'Amministrazione › Integrazioni'],
-    ['en', 'Administration › Integrations'],
+    ['de', 'Verwaltung › Erweitert › Integrationen'],
+    ['fr', 'Administration › Avancé › Intégrations'],
+    ['it', 'Amministrazione › Avanzate › Integrazioni'],
+    ['en', 'Administration › Advanced › Integrations'],
   ])('says an unpublish refused while the connection is off, in %s, inside the confirmation', async (lng, wayOut) => {
     await i18n.changeLanguage(lng)
     const user = userEvent.setup()
@@ -935,7 +935,7 @@ describe('PublishingTab — «Text vorschlagen» (KAN-227)', () => {
     await user.click(await screen.findByRole('button', { name: t('generate') }))
 
     expect(await screen.findByText(i18n.t('apiRefusal.reasons.ai_not_connected'))).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: t('connect') })).toHaveAttribute('href', '/administration/integrations')
+    expect(screen.getByRole('link', { name: t('connect') })).toHaveAttribute('href', '/administration/advanced/integrations')
     expect(backend.callsTo(/\/publishing\/autoscout24$/, 'PATCH')).toHaveLength(0)
   })
 

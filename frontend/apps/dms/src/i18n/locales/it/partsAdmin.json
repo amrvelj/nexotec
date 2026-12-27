@@ -1,5 +1,5 @@
 {
-  "readOnly": "Solo la direzione modifica queste voci; può consultarle.",
+  "readOnly": "Solo un Betriebs-Admin modifica queste voci; può consultarle.",
   "loadError": "Non è stato possibile caricare le voci.",
   "saveError": "Non è stato possibile salvare la modifica.",
   "settings": {

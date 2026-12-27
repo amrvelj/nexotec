@@ -3,7 +3,7 @@ import { AlertTriangle, PencilRuler } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { formatCurrencyChf, formatDateOnly, formatNumber } from '../../../../utils/format'
+import { formatCurrencyChf, formatDateOnly, formatNumber } from '../../../../shared/format'
 import { Badge as KitBadge, EmptyFieldLabel, FieldGrid, FoldableSection, SpecGrid, SpecValue, usePresentMode } from '@nexotec/ui-kit'
 import type { ConfigurationRead } from '../../../../api/types'
 import {
@@ -19,7 +19,7 @@ import {
 import { SpecSheet } from './SpecSheet'
 import { useReferenceLabelLookup } from '../../hooks/useReferenceLabelLookup'
 import { UnmappedCodeValue } from '../UnmappedCodeValue'
-import { providerText } from '../../../../utils/providerText'
+import { providerText } from '../../../../shared/providerText'
 import { axleLabel, rimLabel } from './wheelLabels'
 import { vehicleLabelParts, withoutLeadingWords } from '../../vehicleLabels'
 

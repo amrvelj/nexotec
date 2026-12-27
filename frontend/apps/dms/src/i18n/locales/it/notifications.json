@@ -23,7 +23,7 @@
     },
     "administration": {
       "name": "Amministrazione",
-      "description": "Avvisi sull'azienda per i manager, per esempio accessi in scadenza o veicoli a magazzino da molto tempo."
+      "description": "Avvisi sull'azienda per i Betriebs-Admin, per esempio accessi in scadenza o veicoli a magazzino da molto tempo."
     },
     "assignment": {
       "name": "Assegnazioni",
@@ -109,7 +109,7 @@
     },
     "integrationExpiring": {
       "title": "Un'integrazione scade a breve",
-      "body": "L'accesso per {{provider}} scade tra {{days, number}} giorni. Lo rinnovi in Amministrazione › Integrazioni, così che il collegamento non si interrompa."
+      "body": "L'accesso per {{provider}} scade tra {{days, number}} giorni. Lo rinnovi in Amministrazione › Avanzate › Integrazioni, così che il collegamento non si interrompa."
     },
     "checklistItemRegressed": {
       "title": "Un punto della configurazione è aperto",
@@ -171,7 +171,7 @@
     "mfaReset": "secondo fattore reimpostato",
     "lockoutCleared": "blocco rimosso",
     "sessionsRevoked": "tutte le sessioni terminate",
-    "managerGranted": "diritto di manager concesso",
+    "managerGranted": "diritto di Betriebs-Admin concesso",
     "emailChanged": "indirizzo di accesso modificato"
   }
 }

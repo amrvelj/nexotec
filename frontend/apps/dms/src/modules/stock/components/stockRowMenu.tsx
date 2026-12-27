@@ -1,6 +1,7 @@
-import { FileSignature, FingerprintPattern, Handshake, PackagePlus, Presentation, RefreshCcw, Undo2, Workflow } from 'lucide-react'
+import { FileSignature, FingerprintPattern, Handshake, PackagePlus, Presentation, RefreshCcw, Trash2, Undo2, Workflow } from 'lucide-react'
 import type { DetailHeaderAction, RowMenuAction, RowMenuGroups } from '@nexotec/ui-kit'
 import type { StockItemRead } from '../../../api/types'
+import { refusalReasonKey } from '../../../shared/apiRefusal'
 
 /**
  * KAN-571 (ADR-061; PRD-Stock FR-I-07: the detail header carries "the same
@@ -22,6 +23,8 @@ import type { StockItemRead } from '../../../api/types'
  *   configuration together. Disabled on a car that left stock, and on one
  *   without a vehicle-mdm record (never bought) — that car's VIN is
  *   corrected in its configuration.
+ * - «Löschen» (KAN-926; FR-I-04), last: a pipeline car never bought and free. Any other car shows
+ *   it disabled with the server's own reason (`deleteBlockedBy`, the DELETE's refusal codes).
  *
  * What the user's role may never use is hidden (KAN-430) — «Vertrag
  * erstellen» and «Offerte erstellen» too (`sales_contracts`, `sales_offers`),
@@ -40,6 +43,7 @@ export type StockOpenAction =
   | 'editConfiguration'
   | 'correctVin'
   | 'present'
+  | 'delete'
 
 const OPEN_ACTIONS: readonly StockOpenAction[] = [
   'createContract',
@@ -51,6 +55,7 @@ const OPEN_ACTIONS: readonly StockOpenAction[] = [
   'editConfiguration',
   'correctVin',
   'present',
+  'delete',
 ]
 
 /** The Stock list opens the car with the action picked there in the router
@@ -77,7 +82,14 @@ export function purchaseBooked(item: Pick<StockItemRead, 'purchaseDate' | 'purch
 
 export type StockRowMenuItem = Pick<
   StockItemRead,
-  'purchasePrice' | 'purchaseDate' | 'leftStockAt' | 'reservationState' | 'configurationId' | 'vehicleId' | 'conditionChangeTargets'
+  | 'purchasePrice'
+  | 'purchaseDate'
+  | 'leftStockAt'
+  | 'reservationState'
+  | 'configurationId'
+  | 'vehicleId'
+  | 'conditionChangeTargets'
+  | 'deleteBlockedBy'
 >
 
 export interface StockRowMenuPermissions {
@@ -95,6 +107,8 @@ export interface StockRowMenuPermissions {
   canEditConfiguration: boolean
   /** `stock_vin_correction` — the dealer manager only (KAN-557). */
   canCorrectVin: boolean
+  /** `stock_items` (KAN-926). */
+  canDelete: boolean
 }
 
 export type StockRowMenuHandlers = Record<StockOpenAction, () => void>
@@ -224,6 +238,18 @@ export function buildStockRowMenu(
       label: t('stockDetail.purchase.storno.button'),
       icon: <Undo2 size={16} />,
       onClick: handlers.stornoPurchase,
+      disabled: reason !== undefined,
+      disabledReason: reason,
+    }))
+  }
+  if (permissions.canDelete) {
+    // The first blocker is the one the DELETE would name (`details.reason`).
+    const blocker = item.deleteBlockedBy?.[0]
+    const reason = blocker ? t(refusalReasonKey(blocker) ?? 'stockDetail.delete.failed') : undefined
+    destructive.push(register('delete', {
+      label: t('stockDetail.delete.action'),
+      icon: <Trash2 size={16} />,
+      onClick: handlers.delete,
       disabled: reason !== undefined,
       disabledReason: reason,
     }))

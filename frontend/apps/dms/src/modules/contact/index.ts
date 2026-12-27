@@ -12,3 +12,5 @@ export { ContactPickerDialog } from './components/ContactPickerDialog'
 export { ContactDetailContent } from './components/contact-detail/ContactDetailContent'
 // KAN-927 — the deals grid Contact 360 shows, rendered by the Stock detail for one car.
 export { OffersContractsTab, toContactDealRows } from './components/contact-detail/OffersContractsTab'
+// KAN-466 — the contact groups a Betrieb offers: the contact's own pickers, and Verwaltung's switches for them.
+export { contactGroupsKey, useContactGroups } from './hooks/useContactGroups'

@@ -4,8 +4,8 @@ paths:
   - "alembic/versions/aftersales/**"
   - "tests/aftersales/**"
   - "frontend/apps/dms/src/modules/aftersales/**"
-  - "frontend/apps/dms/src/pages/ServicePackagesPage*"
-  - "frontend/apps/dms/src/components/serviceCatalogue/**"
+  - "frontend/apps/dms/src/modules/admin/pages/ServicePackagesPage*"
+  - "frontend/apps/dms/src/modules/admin/components/serviceCatalogue/**"
 ---
 <!-- Maintainer note. ADR-211 to ADR-215 (KAN-804, 2026-11-24), ADR-276, ADR-278, ADR-302. Summarises the Aftersales PRD page
 «Build slice 1 - the order backbone» (version 0.4, approved by Anto 2026-11-24)
@@ -119,3 +119,4 @@ Last verified against main@e3ef324 (2026-12-21). -->
   line (`serviceOrderProgress.ts`); each former tab a section (`orderSections.ts`: the positions and the next step's
   open, the others one line), `?tab=…` its address; «Verlauf» in «⋯». A section's step buttons are outlined. «Abschluss» is its own process page
   (`ServiceOrderClosingPage`: times, quality check, «Rechnungsbereit», handover); cost ceiling and terms change in «Übersicht».
+  Each page's changes take turns (`orderTurns.ts`, KAN-1689).

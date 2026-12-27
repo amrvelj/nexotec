@@ -128,4 +128,4 @@ pending/frozen contract, do-not-contact) stays in sales.md, which loads beside t
   contract's row lock on its own session, after ending its transactions; nothing once signed or
   without the row's lock (logged, left to the nightly run). Confirmation consumes the trade-in valuation first, then reserves the car
   (`valuation-trade-in-contract.md`); an expired one refuses it, and a car that left stock cannot be signed
-  again (`vehicle_left_stock`).
+  again (`vehicle_left_stock`), nor one deleted from it (`vehicle_removed_from_stock`, refused before either; KAN-926).

@@ -1,19 +1,5 @@
-import type { ComponentType, CSSProperties, ReactNode } from "react";
 import { tabRowStyle, tabStyle } from "../detail/tabStyles";
-
-/** What the tab bar needs of a router's link: react-router's `Link` fits. */
-export type TabLinkLike = ComponentType<{
-  to: string;
-  children?: ReactNode;
-  style?: CSSProperties;
-  "aria-current"?: "page";
-}>;
-
-const DefaultLink: TabLinkLike = ({ to, children, style, "aria-current": ariaCurrent }) => (
-  <a href={to} style={style} aria-current={ariaCurrent}>
-    {children}
-  </a>
-);
+import { PlainLink, type LinkLike } from "./linkLike";
 
 export interface LinkTab {
   /** The page the tab opens — its own address, so a link can name the tab. */
@@ -28,7 +14,7 @@ export interface LinkTabsProps {
   /** The landmark's name («Werkstatt»). Required: the kit ships no string. */
   label: string;
   /** The host app's router link; a plain `<a>` without one. */
-  linkComponent?: TabLinkLike;
+  linkComponent?: LinkLike;
 }
 
 /**
@@ -40,7 +26,7 @@ export interface LinkTabsProps {
  * (`role="tablist"`). The kit knows no router: the host passes its link.
  */
 export function LinkTabs({ tabs, activeHref, label, linkComponent }: LinkTabsProps) {
-  const Link = linkComponent ?? DefaultLink;
+  const Link = linkComponent ?? PlainLink;
   return (
     <nav aria-label={label} style={tabRowStyle}>
       {tabs.map((tab) => {

@@ -52,7 +52,7 @@ describe('the planner route (KAN-809)', () => {
   it('a Betrieb with Aftersales and without Sales opens /planner', async () => {
     signedIn(['aftersales'])
     renderApp('/planner')
-    expect(await screen.findByRole('heading', { level: 2, name: i18n.t('planner.title') })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: i18n.t('planner.title') })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/planner')
   })
 
@@ -60,6 +60,6 @@ describe('the planner route (KAN-809)', () => {
     signedIn(['sales'])
     renderApp('/planner')
     await waitFor(() => expect(window.location.pathname).toBe('/'))
-    expect(screen.queryByRole('heading', { level: 2, name: i18n.t('planner.title') })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: i18n.t('planner.title') })).not.toBeInTheDocument()
   })
 })

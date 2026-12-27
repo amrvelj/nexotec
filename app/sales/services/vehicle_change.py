@@ -20,6 +20,14 @@
 
 Both actions need the deal editable (an offer draft, a pending contract,
 `priced_deal.lock_editable`); a sent offer shows the banner without them.
+
+«Fahrzeug nicht mehr im Lager» (KAN-926; Anto, 11.12.2026, Q2 A: Stock deletes
+the car anyway, and the open deals say so) is the same path with an end of its
+own: `vehicle_removed_from_stock_at`, set by `record_stock_item_deleted` on
+`inventory.stock_item.deleted`. No freeze is compared: a deletion is final.
+There is nothing to refresh and nothing to ignore, so both actions, and a
+contract's confirmation, are 409 `vehicle_removed_from_stock`
+(`refuse_removed_vehicle`); another car on the deal, or none, clears it.
 """
 
 import datetime as dt
@@ -33,7 +41,7 @@ from sqlalchemy.orm import Session
 from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.errors import ConflictError, NotFoundError
-from app.inventory.public import commercial_changes_since, get_stock_item_pricing
+from app.inventory.public import commercial_changes_since, get_stock_item_pricing, stock_item_deleted_at
 from app.sales.models.contract import ContractStatus, SalesContract
 from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.services.deal_projection import upsert_deal_projection
@@ -63,6 +71,35 @@ def _project(db: Session, deal: PricedDeal) -> None:
         upsert_deal_projection(db, offer=deal)
 
 
+def _lock_open_deals_on(db: Session, *, tenant_id: uuid.UUID, stock_item_id: uuid.UUID) -> list[PricedDeal]:
+    """The draft and open offers, then the pending contracts, that sell this
+    stock car, locked in that order and by id."""
+
+    offers = db.scalars(
+        select(SalesOffer)
+        .where(
+            SalesOffer.tenant_id == tenant_id,
+            SalesOffer.stock_item_id == stock_item_id,
+            SalesOffer.vehicle_source == "stock",
+            SalesOffer.status.in_(_OPEN_OFFER_STATUSES),
+        )
+        .order_by(SalesOffer.id)
+        .with_for_update()
+    ).all()
+    contracts = db.scalars(
+        select(SalesContract)
+        .where(
+            SalesContract.tenant_id == tenant_id,
+            SalesContract.stock_item_id == stock_item_id,
+            SalesContract.vehicle_source == "stock",
+            SalesContract.status == ContractStatus.PENDING,
+        )
+        .order_by(SalesContract.id)
+        .with_for_update()
+    ).all()
+    return [*offers, *contracts]
+
+
 def record_stock_commercial_change(
     db: Session,
     *,
@@ -74,30 +111,9 @@ def record_stock_commercial_change(
     """Flags every open deal on the car. Flushes only (the consumer harness
     commits with the processed-event row). Returns how many were flagged."""
 
-    offers = db.scalars(
-        select(SalesOffer)
-        .where(
-            SalesOffer.tenant_id == tenant_id,
-            SalesOffer.stock_item_id == stock_item_id,
-            SalesOffer.status.in_(_OPEN_OFFER_STATUSES),
-        )
-        .order_by(SalesOffer.id)
-        .with_for_update()
-    ).all()
-    contracts = db.scalars(
-        select(SalesContract)
-        .where(
-            SalesContract.tenant_id == tenant_id,
-            SalesContract.stock_item_id == stock_item_id,
-            SalesContract.status == ContractStatus.PENDING,
-        )
-        .order_by(SalesContract.id)
-        .with_for_update()
-    ).all()
     flagged = 0
-    deals: list[PricedDeal] = [*offers, *contracts]
-    for deal in deals:
-        if deal.vehicle_source != "stock" or deal.vehicle_snapshot_frozen_at is None:
+    for deal in _lock_open_deals_on(db, tenant_id=tenant_id, stock_item_id=stock_item_id):
+        if deal.vehicle_snapshot_frozen_at is None:
             continue
         if changed_at <= deal.vehicle_snapshot_frozen_at:
             continue
@@ -139,6 +155,70 @@ def flag_deal(
     )
     _project(db, deal)
     return True
+
+
+DELETED_REASON = "inventory.stock_item.deleted"
+
+
+def record_stock_item_deleted(
+    db: Session, *, tenant_id: uuid.UUID, stock_item_id: uuid.UUID, deleted_at: dt.datetime
+) -> int:
+    """KAN-926: marks every open deal on the car Stock deleted. Flushes only
+    (the consumer harness commits). An offer its seller deleted is no deal any
+    more and stays as it is. Returns how many were marked."""
+
+    marked = 0
+    for deal in _lock_open_deals_on(db, tenant_id=tenant_id, stock_item_id=stock_item_id):
+        if isinstance(deal, SalesOffer) and deal.deleted_at is not None:
+            continue
+        if _mark_removed(db, deal=deal, deleted_at=deleted_at, reason=DELETED_REASON):
+            marked += 1
+    db.flush()
+    return marked
+
+
+def _mark_removed(db: Session, *, deal: PricedDeal, deleted_at: dt.datetime, reason: str) -> bool:
+    """Once per deal and car. No new version, as for `flag_deal`."""
+
+    if deal.vehicle_removed_from_stock_at is not None:
+        return False
+    deal.vehicle_removed_from_stock_at = deleted_at
+    record_audit_event(
+        db,
+        entity_type=_entity_type(deal),
+        entity_id=deal.id,
+        tenant_id=deal.tenant_id,
+        action="vehicle_removed_from_stock",
+        actor_id=None,
+        before={"vehicleRemovedFromStockAt": None},
+        after={"vehicleRemovedFromStockAt": deleted_at.isoformat(), "stockItemId": str(deal.stock_item_id)},
+        reason=reason,
+    )
+    _project(db, deal)
+    return True
+
+
+def flag_reopened_deal(db: Session, *, deal: PricedDeal, reason: str) -> None:
+    """A deal that comes back to work missed what Stock stated meanwhile (its
+    consumers mark open deals only): the car was deleted, or it changed. The
+    caller holds the deal's lock and commits."""
+
+    if deal.vehicle_source == "stock" and deal.stock_item_id is not None:
+        deleted_at = stock_item_deleted_at(db, tenant_id=deal.tenant_id, stock_item_id=deal.stock_item_id)
+        if deleted_at is not None:
+            _mark_removed(db, deal=deal, deleted_at=deleted_at, reason=reason)
+            return
+    flag_if_moved_since_freeze(db, deal=deal, reason=reason)
+
+
+def refuse_removed_vehicle(deal: PricedDeal) -> None:
+    """409 while the deal's car is one Stock deleted."""
+
+    if deal.vehicle_removed_from_stock_at is not None:
+        raise ConflictError(
+            "The vehicle of this deal was deleted from stock. Choose another vehicle.",
+            details={"reason": "vehicle_removed_from_stock", "stockItemId": str(deal.stock_item_id)},
+        )
 
 
 def _current_prices(db: Session, deal: PricedDeal) -> dict[str, str | None] | None:
@@ -197,6 +277,7 @@ def flag_if_moved_since_freeze(db: Session, *, deal: PricedDeal, reason: str) ->
 
 
 def _require_flag(deal: PricedDeal) -> None:
+    refuse_removed_vehicle(deal)
     if deal.vehicle_changed_at is None:
         raise ConflictError(
             "The stock vehicle has not changed since this deal was priced.",

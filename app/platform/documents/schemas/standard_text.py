@@ -9,11 +9,11 @@ from app.core.i18n import SwissLanguage
 from app.core.schemas import CamelModel
 from app.platform.documents.models.standard_text import (
     StandardTextAppliesTo,
+    StandardTextCategory,
     StandardTextScope,
     StandardTextSlot,
     StandardTextSource,
 )
-from app.platform.identity.models.standard_text_delegation import StandardTextCategory
 from app.platform.reference.schemas.patch import refuse_null_on_not_null_fields
 
 _BODY_MAX = 20_000
@@ -47,10 +47,6 @@ class StandardTextRead(CamelModel):
 
 class StandardTextList(CamelModel):
     items: list[StandardTextRead]
-    # The categories the caller may write in this Betrieb — every one for the
-    # manager and platform staff, a delegate's own (FR-A-28) — so the editor
-    # offers what the gate will let through. The gate stays the authority.
-    writable_categories: list[StandardTextCategory]
 
 
 class StandardTextCreate(CamelModel):

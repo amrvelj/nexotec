@@ -2,7 +2,7 @@ import { Group, MultiSelect, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { Badge, KeyValueRow } from '@nexotec/ui-kit'
 import type { ContactUpdateInput } from '../../../../api/types'
-import { useContactGroups } from '../../../../hooks/useContactGroups'
+import { useContactGroups } from '../../hooks/useContactGroups'
 
 /**
  * KAN-466 — the contact groups picker (full replace, like tags). It offers

@@ -59,6 +59,7 @@ from app.sales.services.offer import apply_contact_change, refuse_unattachable_c
 from app.sales.services.priced_deal import require_editable, require_pending
 from app.sales.services.pricing import apply_margin
 from app.sales.services.valuation_carry import commit_carrying, record_signed_after_commit, release_after_cancel
+from app.sales.services.vehicle_change import refuse_removed_vehicle
 from app.sales.services.versions import actor_label, record_contract_version
 from app.valuation.public import consume_valuation_for_contract
 
@@ -210,6 +211,8 @@ def create_contract(
         # KAN-553: the offer's frozen car comes with what Stock changed since.
         vehicle_changed_at=offer.vehicle_changed_at if offer is not None else None,
         vehicle_changed_fields=list(offer.vehicle_changed_fields or []) or None if offer is not None else None,
+        # KAN-926: and with the notice that Stock deleted it.
+        vehicle_removed_from_stock_at=offer.vehicle_removed_from_stock_at if offer is not None else None,
         vehicle_change_dismissed_at=offer.vehicle_change_dismissed_at if offer is not None else None,
         vehicle_change_dismissed_prices=(
             dict(offer.vehicle_change_dismissed_prices)
@@ -510,6 +513,9 @@ def confirm_contract(
     # the contract is for, so that is named first when both are true.
     # KAN-67: the one definition, shared with contract document generation.
     require_complete(contract, action="confirmed")
+    # KAN-926: before the valuation is used. A deletion Sales has not heard of yet is refused by the
+    # reservation below, with the same reason.
+    refuse_removed_vehicle(contract)
     require_brand_and_model_for_stock(db, contract)  # KAN-955
     # KAN-1376 (HO-02, H-1): the deposit's limit and its due day, again, before anything is reserved.
     require_valid_deposit(contract)

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MantineProvider } from "@mantine/core";
@@ -9,7 +9,7 @@ import { FILTER_SIGN_Z, PINNED_HEADING_Z } from "./DataGridHeader";
 import { FilterEditor } from "./FilterEditor";
 import type { FilterFieldDef, FilterPredicate } from "./filterPredicate";
 import type { GridColumnDef, SortSpec } from "./types";
-import { FR_DATA_GRID_LABELS, FR_FILTER_EDITOR_LABELS, FR_HEADING_FILTER_LABELS } from "../test/frenchLabels";
+import { FR_DATA_GRID_LABELS, FR_DATE_INPUT_LABELS, FR_FILTER_EDITOR_LABELS, FR_HEADING_FILTER_LABELS } from "../test/frenchLabels";
 import { testTheme } from "../test/testTheme";
 
 // KAN-1204 PR 3d (ADR-377 (2)): each filterable heading's slim sign opens the one filter editor in a
@@ -56,16 +56,27 @@ const STATUS: FilterFieldDef = {
 const KM: FilterFieldDef = { id: "km", label: "km", type: "number", conditions: ["atLeast", "atMost", "between"] };
 const MODEL: FilterFieldDef = { id: "model", label: "Modèle", type: "text", conditions: ["contains"] };
 const FIELDS = [STATUS, KM, MODEL];
+const BOUGHT: FilterFieldDef = { id: "model", label: "Acheté", type: "date", conditions: ["atLeast", "atMost", "between"] };
 
-function Grid({ onSort, start = [], seen }: { onSort: (s: SortSpec[]) => void; start?: FilterPredicate[]; seen?: (p: FilterPredicate[]) => void }) {
+function Grid({
+  onSort,
+  start = [],
+  seen,
+  fields = FIELDS,
+}: {
+  onSort: (s: SortSpec[]) => void;
+  start?: FilterPredicate[];
+  seen?: (p: FilterPredicate[]) => void;
+  fields?: FilterFieldDef[];
+}) {
   const [predicates, setPredicates] = useState<FilterPredicate[]>(start);
   seen?.(predicates);
   const [sort, setSort] = useState<SortSpec[]>([]);
   const headingFilters: HeadingFilters = {
-    columnIds: new Set(FIELDS.map((f) => f.id)),
+    columnIds: new Set(fields.map((f) => f.id)),
     filteredIds: new Set(predicates.map((p) => p.fieldId)),
     renderEditor: (columnId, onClose) => {
-      const field = FIELDS.find((f) => f.id === columnId)!;
+      const field = fields.find((f) => f.id === columnId)!;
       return (
         <FilterEditor
           field={field}
@@ -104,12 +115,12 @@ function Grid({ onSort, start = [], seen }: { onSort: (s: SortSpec[]) => void; s
   );
 }
 
-function renderGrid(start?: FilterPredicate[]) {
+function renderGrid(start?: FilterPredicate[], fields?: FilterFieldDef[]) {
   const onSort = vi.fn();
   let latest: FilterPredicate[] = [];
   render(
     <MantineProvider theme={testTheme}>
-      <Grid onSort={onSort} start={start} seen={(p) => (latest = p)} />
+      <Grid onSort={onSort} start={start} fields={fields} seen={(p) => (latest = p)} />
     </MantineProvider>,
   );
   return { onSort, filters: () => latest };
@@ -203,5 +214,31 @@ describe("DataGrid — a heading's filter sign (KAN-1204 PR 3d)", () => {
     expect([right.style.left, right.style.right]).toEqual(["0px", ""]);
     expect(heading("STATUT").style.paddingRight).toContain("19px");
     expect(heading("KM").style.paddingLeft).toContain("19px");
+  });
+});
+
+describe("a day bound's calendar inside a heading's editor (KAN-1692)", () => {
+  beforeAll(() => import("../components/DateCalendar"));
+
+  it("a pick and an Escape stay in the calendar; the next Escape closes the editor and returns to the sign", async () => {
+    const user = userEvent.setup();
+    const { onSort, filters } = renderGrid([], [BOUGHT]);
+    const sign = () => within(heading("MODÈLE")).getByRole("button");
+    await user.click(sign());
+    const low = await screen.findByLabelText<HTMLInputElement>("au moins");
+    await user.type(low, "12.03.2026{ArrowDown}");
+    await user.click(await screen.findByRole("button", { name: "vendredi 20 mars 2026" }));
+    expect(filters()).toMatchObject([{ condition: "atLeast", value: "2026-03-20" }]);
+    expect(screen.getByRole("group", { name: "Acheté" })).toBeTruthy();
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() => expect(document.activeElement?.closest('[role="dialog"]')?.getAttribute("aria-label")).toBe(FR_DATE_INPUT_LABELS.calendar));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: FR_DATE_INPUT_LABELS.calendar })).toBeNull());
+    expect(screen.getByRole("group", { name: "Acheté" })).toBeTruthy();
+    expect(document.activeElement).toBe(low);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("group", { name: "Acheté" })).toBeNull());
+    expect(document.activeElement).toBe(sign());
+    expect(onSort).not.toHaveBeenCalled();
   });
 });

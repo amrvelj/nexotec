@@ -449,6 +449,14 @@ CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
         nullable=True,
     ),
     user_reference_check(
+        # KAN-926: who deleted the car; null while it is not deleted, and for one the system deleted.
+        label="stock_item.deleted_by -> user.id",
+        source_model=StockItem,
+        source_row_id_column=StockItem.id,
+        source_fk_column=StockItem.deleted_by,
+        nullable=True,
+    ),
+    user_reference_check(
         # KAN-1265 PR 13a: who began a purchase draft (rr); null for one a system wrote.
         label="stock_item_purchase_draft.started_by -> user.id",
         source_model=StockItemPurchaseDraft,

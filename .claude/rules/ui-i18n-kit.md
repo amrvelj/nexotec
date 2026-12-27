@@ -1,6 +1,6 @@
 ---
 paths:
-  - "frontend/apps/dms/src/hooks/use*Labels*"
+  - "frontend/apps/dms/src/shared/**/use*Labels*"
   - "frontend/apps/dms/src/i18n/kitLabels*"
   - "frontend/packages/ui-kit/src/kitLabels*"
   - "frontend/packages/ui-kit/src/test/frenchLabels.ts"

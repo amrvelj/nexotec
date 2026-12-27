@@ -8,7 +8,7 @@ import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, type FakeBackend, type FakeRoute } from '../../../test/fakeBackend'
 import gridSchemas from '../../../api/gridSchemas.json'
 import type { GridSchemaRead, VehicleListItem, VehicleSearchResult } from '../../../api/types'
-import { formatKilometres } from '../../../utils/format'
+import { formatKilometres } from '../../../shared/format'
 import { VehiclesListPage } from './VehiclesListPage'
 
 // KAN-461 PR-3 (ADR-179, ADR-060): the Vehicles grid takes its columns,
@@ -257,7 +257,7 @@ describe('Vehicles grid — cells (KAN-461 PR-3)', () => {
 
   const rowOf = (vehicleNumber: string) => screen.getByText(vehicleNumber).closest('[role="row"]') as HTMLElement
 
-  it('renders each field formatted, translated and joined, and an empty one as «Nicht angegeben»', async () => {
+  it('renders each field formatted, translated and joined, and an empty one as «—»', async () => {
     showEveryColumn()
     installFakeBackend([searchRoute([CAR, BARE])])
     renderWithProviders(<VehiclesListPage />, { route: '/vehicles' })
@@ -286,7 +286,8 @@ describe('Vehicles grid — cells (KAN-461 PR-3)', () => {
     expect(bare.getByText(tr('vehiclesList.identifierKind.chassis_number'))).toBeInTheDocument()
     // plate, make, model, variant, first registration, mileage, Stammnummer,
     // type approval, three equipment lists.
-    expect(bare.getAllByText(tr('common.notSet'))).toHaveLength(11)
+    expect(bare.getAllByText('—')).toHaveLength(11)
+    expect(bare.queryByText(tr('common.notSet'))).not.toBeInTheDocument()
     // No German, French or English text: the one it delivered.
     expect(bare.getByText('Tetto apribile')).toBeInTheDocument()
   })

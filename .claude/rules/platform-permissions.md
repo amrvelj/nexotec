@@ -15,9 +15,10 @@ paths:
   - "tests/platform/test_report_platform_admins_homed_in_dealerships.py"
   - "scripts/*_platform_admins_*.py"
   - "frontend/apps/dms/src/auth/gatedCapabilities.ts"
-  - "frontend/apps/dms/src/**/useCanWrite*"
-  - "frontend/apps/dms/src/pages/UsersListPage*"
-  - "frontend/apps/dms/src/components/users/**"
+  - "frontend/apps/dms/src/auth/useCanWrite*"
+  - "frontend/apps/dms/src/modules/admin/pages/UsersListPage*"
+  - "frontend/apps/dms/src/modules/admin/components/users/**"
+  - "frontend/apps/dms/src/shared/UserAvatar.tsx"
 ---
 <!-- Maintainer note. D-A-03, D-A-18, the PRD's permission matrix; ADR-061, ADR-104. From
 platform-users.md (KAN-615). Last verified against main@e3ef324 (2026-12-21). -->
@@ -38,6 +39,7 @@ platform-users.md (KAN-615). Last verified against main@e3ef324 (2026-12-21). --
   **hides** an action outside it (disabled-with-reason stays for state, ADR-061) — the action only,
   never what the role may read. Screens ask by row name (`src/auth/gatedCapabilities.ts`), never a
   role table.
+- **What only a Verwaltung screen shows is the flag's to read and write, no role's** (KAN-914): `platform-admin-access.md`.
 - **Money rows exclude the technician** (KAN-869): stock, sales, valuation rows read `_NOT_TECHNICIAN`; routers
   gate with `require_read` (`test_technician_reads_no_money.py`).
 - Reading is the Betrieb's setting: `platform-read-access.md`.

@@ -14,6 +14,7 @@ from app.core.i18n import SwissLanguage
 from app.platform.documents.models.standard_text import (
     StandardText,
     StandardTextAppliesTo,
+    StandardTextCategory,
     StandardTextScope,
     StandardTextSlot,
     StandardTextSource,
@@ -27,7 +28,6 @@ from app.platform.documents.services.standard_text_placeholders import (
     target_for,
     validate_body,
 )
-from app.platform.identity.models.standard_text_delegation import StandardTextCategory
 from app.platform.public import list_standard_text_choices, render_standard_text
 from tests.platform.test_standard_texts import _dealership, _seed
 

@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import { ApiError } from '../../api/client'
-import { apiRefusalText } from '../../utils/apiRefusal'
+import { apiRefusalText } from '../../shared/apiRefusal'
 
 /** KAN-1376: the agreed deposit limits every edit of a pending contract — a lower price, a dearer
  * trade-in or another car is refused over it (422 `deposit_*`), and so is the confirmation. Such a

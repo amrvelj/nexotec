@@ -27,10 +27,10 @@ async function shot(page: Page, name: string) {
 const logLine = (page: Page) => page.locator('[data-grid-toolbar]').nth(1)
 
 for (const width of [1440, 1600]) {
-  test(`/platform/translations at ${width} px: the missing-key log's line has «Alle», «Filter», «Ansicht» and refresh`, async ({ page }) => {
+  test(`/platform/content/translations at ${width} px: the missing-key log's line has «Alle», «Filter», «Ansicht» and refresh`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await serve(page)
-    await page.goto('/platform/translations')
+    await page.goto('/platform/content/translations')
     await expect(page.getByText('contact.merge.title').first()).toBeVisible()
     await expect(logLine(page).getByRole('button', { name: /^Alle, 4\b/ })).toBeVisible()
     await expect(logLine(page).locator('input')).toHaveCount(0)
@@ -41,11 +41,11 @@ for (const width of [1440, 1600]) {
   })
 }
 
-test('/platform/translations: a link\'s language filter on the log shows the French reports, «Alle» keeps counting', async ({ page }) => {
+test('/platform/content/translations: a link\'s language filter on the log shows the French reports, «Alle» keeps counting', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 })
   await serve(page)
   const filters = JSON.stringify([{ id: 'p', fieldId: 'language', type: 'select', condition: 'is', value: 'fr' }])
-  await page.goto(`/platform/translations?missingFilters=${encodeURIComponent(filters)}`)
+  await page.goto(`/platform/content/translations?missingFilters=${encodeURIComponent(filters)}`)
   await expect(page.getByText('stock.list.margin.hint').first()).toBeVisible()
   await expect(page.getByText('contact.merge.title')).toHaveCount(0)
   await expect(logLine(page).getByRole('button', { name: /^Alle, 4\b/ })).toBeVisible()

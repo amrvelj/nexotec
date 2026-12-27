@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { EnvironmentNotice } from '@nexotec/ui-kit'
 import { useAuth } from '../auth/AuthContext'
 import { outboxWorkerAbsent } from '../config/deployment'
+import { CommissioningBanner } from '../shared/commissioning/CommissioningBanner'
+import { useCommissioning } from '../shared/commissioning/useCommissioning'
 import { SupportSessionBanner } from '../shared/supportSession/SupportSessionBanner'
 import { useSupportSession } from '../shared/supportSession/useSupportSession'
-import { rebindPushToThisSession } from '../utils/webPush'
+import { rebindPushToThisSession } from './webPush'
 import { OutboxDrainAction } from './OutboxDrainAction'
 
 /**
@@ -32,16 +34,19 @@ export function useRebindPush(inboxReachable: boolean) {
   }, [inboxReachable, user?.id])
 }
 
-/** The notice slot's content (ADR-084): KAN-221's support-access banner stacked above KAN-275's
- * deployment notice when both apply — never a second banner; undefined when there is none. */
+/** The notice slot's content (ADR-084), what applies stacked in one slot — never a second banner:
+ * KAN-221's support-access banner first (someone acts in a person's account), then the Betrieb a
+ * Nexotec employee has open (KAN-914), then KAN-275's deployment notice; undefined when there is none. */
 export function useSessionNotice(): ReactNode | undefined {
   const { t } = useTranslation()
   const { user, mayDeliverEventsOnDemand } = useAuth()
   const supportSession = useSupportSession(Boolean(user)).data?.session ?? null
-  if (!supportSession && !outboxWorkerAbsent()) return undefined
+  const { chosen } = useCommissioning()
+  if (!supportSession && !chosen && !outboxWorkerAbsent()) return undefined
   return (
     <>
       {supportSession && <SupportSessionBanner session={supportSession} />}
+      {chosen && <CommissioningBanner betrieb={chosen} />}
       {outboxWorkerAbsent() && (
         // KAN-952: the pending events are delivered from here, once (drain on demand), by whom the
         // session says may: a platform admin, or the test Betrieb's manager (KAN-962 PR-6).

@@ -74,6 +74,7 @@
       "planner"
     ],
     "admin": [
+      "advanced",
       "branding",
       "letterhead",
       "locations",
@@ -94,7 +95,9 @@
       "onboarding",
       "offboarding",
       "dataExport",
-      "aiPrompts"
+      "aiPrompts",
+      "staffChanges",
+      "allDealerships"
     ],
     "account": [
       "account",

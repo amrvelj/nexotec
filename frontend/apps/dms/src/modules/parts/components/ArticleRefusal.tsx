@@ -1,6 +1,6 @@
 import { Alert, Button, Stack } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { apiRefusalText, isStaleVersion } from '../../../utils/apiRefusal'
+import { apiRefusalText, isStaleVersion } from '../../../shared/apiRefusal'
 
 /**
  * A refused change of an article in one sentence, in the UI language (`apiRefusalText`). A stale

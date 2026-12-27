@@ -1,5 +1,4 @@
 {
-  "title": "AI texts",
   "subtitle": "Which of your business's AI providers suggests texts, and with which instructions. You connect your own provider under Integrations; it bills you directly.",
   "loadError": "The AI settings could not be loaded.",
   "saveError": "The prompt could not be saved.",

@@ -2,7 +2,7 @@
 
 The connect dialog labels each of a provider's `required_config_keys` with
 `integrationEnums.configKey.<key>` (`IntegrationDealerView.tsx`), and the
-`missing_config_fields` refusal names them the same way (`utils/apiRefusal.ts`). The
+`missing_config_fields` refusal names them the same way (`shared/apiRefusal.ts`). The
 provider rows are seeded by integration migrations with literal values (ADR-133), so
 nothing tied them to the bundles: AutoScout24's `kundennummer`, `ftpHost` and
 `ftpUsername` rendered «⚠ MISSING I18N KEY», and DAT's `accountNumber` too.

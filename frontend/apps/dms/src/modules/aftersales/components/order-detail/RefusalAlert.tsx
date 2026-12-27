@@ -1,7 +1,7 @@
 import { Alert, Button, Stack } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '../../../../api/client'
-import { apiRefusalText, isStaleVersion } from '../../../../utils/apiRefusal'
+import { apiRefusalText, isStaleVersion } from '../../../../shared/apiRefusal'
 
 /** Ruling 49, check 6 (KAN-811): somebody is clocked on the accepted job — the change is asked first. */
 function asksClockedConfirm(error: unknown): boolean {

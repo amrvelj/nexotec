@@ -1,8 +1,7 @@
 {
-  "title": "Letterhead and template",
   "subtitle": "How every document of your business prints: letterhead, address window, footer. Each change is saved at once and shown in the preview.",
   "loadError": "The template could not be loaded.",
-  "readOnly": "Only the management changes the template.",
+  "readOnly": "Only a Betriebs-Admin changes the template.",
   "saving": "Saving …",
   "saved": "Saved",
   "saveError": "The change could not be saved.",
@@ -76,6 +75,6 @@
     "loading": "Creating the preview …",
     "error": "The preview could not be created.",
     "note": "A sample document with your business's real data, marked «SAMPLE» across the page.",
-    "notAllowed": "The preview shows the business's bank details and is available to the management only."
+    "notAllowed": "The preview shows the business's bank details and is available to the Betriebs-Admin only."
   }
 }

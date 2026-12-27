@@ -3,6 +3,7 @@ import { ActionIcon, Button, Group, Tooltip } from "@mantine/core";
 import { MoreHorizontal } from "lucide-react";
 import { purple, radius, shadow, slate, spacing, typography, white } from "../tokens";
 import { RowMenu, type RowMenuGroups } from "../components/RowMenu";
+import { PageTitle } from "../shell/PageTitle";
 import { RECORD_HEADER_ATTRIBUTE } from "../shell/shortcuts";
 
 export interface DetailHeaderAction {
@@ -26,6 +27,7 @@ export interface DetailHeaderLabels {
 export interface DetailHeaderProps {
   /** 54px square — an icon, initials circle, or similar entity mark. */
   entityMark: ReactNode;
+  /** The record's name: the page's `h1` (KAN-946). */
   title: string;
   /** The business key (e.g. contact number), rendered in mono. */
   businessKey: string;
@@ -96,9 +98,7 @@ export function DetailHeader({
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: spacing.sm, flexWrap: "wrap" }}>
-            <span style={{ fontSize: typography.pageTitle.size, fontWeight: typography.pageTitle.weight, letterSpacing: typography.pageTitle.letterSpacing, color: slate[9] }}>
-              {title}
-            </span>
+            <PageTitle style={{ minWidth: 0, overflowWrap: "anywhere" }}>{title}</PageTitle>
             <span style={{ fontSize: typography.mono.size, fontFamily: typography.mono.family, color: slate[5] }}>{businessKey}</span>
           </div>
           {badges && (

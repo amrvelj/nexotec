@@ -2,12 +2,12 @@
   "subtitle": "Le categorie di manodopera dell'azienda, le loro tariffe orarie per sede a partire da una data, le persone di ogni categoria e le tariffe concordate con i contatti.",
   "loadError": "Non è stato possibile caricare le tariffe orarie.",
   "saveError": "Non è stato possibile salvare la modifica.",
-  "readOnly": "Può consultare le tariffe orarie; le modifica il direttore.",
+  "readOnly": "Può consultare le tariffe orarie; le modifica un Betriebs-Admin.",
   "settings": {
-    "title": "Impostazioni",
     "enteredNotSet": "Stabilisca prima se l'azienda inserisce le tariffe al netto o IVA inclusa. Senza questa indicazione non è possibile inserire alcuna tariffa.",
     "perHourNote": "Una tariffa è sempre oraria. Le unità di lavoro sono solo un modo di mostrare il tempo; l'importo è ore per tariffa oraria.",
-    "enteredAtLocationsOnly": "L'azienda non ha stabilito se le tariffe si inseriscono al netto o IVA inclusa; solo alcune sedi hanno un proprio valore. Le tariffe si possono inserire solo in quelle sedi, gli accordi solo con il valore dell'azienda."
+    "enteredAtLocationsOnly": "L'azienda non ha stabilito se le tariffe si inseriscono al netto o IVA inclusa; solo alcune sedi hanno un proprio valore. Le tariffe si possono inserire solo in quelle sedi, gli accordi solo con il valore dell'azienda.",
+    "toBaseValues": "Ai valori di base"
   },
   "categories": {
     "title": "Categorie di manodopera",
@@ -22,7 +22,7 @@
     "empty": "Ancora nessuna tariffa oraria.",
     "title": "Tariffe orarie {{name}}",
     "add": "Inserisci tariffa",
-    "needsEntered": "Stabilisca prima qui sopra se le tariffe si inseriscono al netto o IVA inclusa."
+    "needsEntered": "Stabilisca prima nei valori di base se le tariffe si inseriscono al netto o IVA inclusa."
   },
   "members": {
     "title": "Persone",
@@ -42,7 +42,8 @@
     },
     "more": "Carica altro",
     "needsCategory": "Serve prima una categoria di manodopera attiva: un accordo vale sempre per una categoria.",
-    "contactHidden": "Visibile solo all'azienda"
+    "contactHidden": "Visibile solo all'azienda",
+    "byBetrieb": "Le tariffe fisse concordate con singoli contatti le inserisce l'azienda stessa."
   },
   "columns": {
     "location": "Sede",

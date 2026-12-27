@@ -1,14 +1,16 @@
 {
-  "subtitle": "Your business's master data: legal identity, addresses, bank accounts, commercial defaults, licences and memberships. They appear on contracts, invoices and the QR-bill.",
+  "addressAndContactSubtitle": "Where your business can be reached, and the language it writes to its contacts in.",
+  "companyDataElsewhere": "UID, VAT, bank accounts and licences are under",
+  "companyDataLink": "Advanced › Company data",
   "loadError": "The business data could not be loaded.",
   "saved": "Saved.",
   "errors": {
-    "managerOnly": "Only a manager of this business changes its master data.",
+    "managerOnly": "Only a Betriebs-Admin of this business changes its master data.",
     "conflict": "The data was changed elsewhere in the meantime. Reload the page and enter your change again.",
     "invalid": "Please check your entries.",
     "uidTaken": "This UID already belongs to another business.",
     "invalidField": "Please check the field \"{{field}}\".",
-    "bankingManagerOnly": "Only a manager of this business changes the bank accounts."
+    "bankingManagerOnly": "Only a Betriebs-Admin of this business changes the bank accounts."
   },
   "legal": {
     "title": "Legal identity",
@@ -122,7 +124,7 @@
       "kaefer": "Käfer chart of accounts"
     },
     "periodLock": "Period lock",
-    "periodLockHint": "Nobody writes inside a locked period – no manager either.",
+    "periodLockHint": "Nobody writes inside a locked period – no Betriebs-Admin either.",
     "locks": {
       "month_end_close": "Locked after month-end close",
       "quarter_end_close": "Locked after quarter-end close",
@@ -248,5 +250,10 @@
     "title": "Correspondence",
     "language": "Business's correspondence language",
     "languageHint": "For documents and standard texts when the contact has no language of their own. The planner's sample entries that nobody has changed or confirmed yet take their name in this language."
+  },
+  "staffReason": {
+    "label": "Reason for the change",
+    "hint": "The business is active. Its Betriebs-Admin reads the reason under \"Changes by Nexotec\".",
+    "missing": "State why you are changing this."
   }
 }

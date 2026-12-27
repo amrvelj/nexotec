@@ -19,7 +19,7 @@ caller, stored nowhere, published by nothing (the user edits it).
 **Which connection.** A Betrieb may connect more than one AI provider; the one
 used is the enabled one most recently tested successfully (`connected`
 first, then `last_verified_at`, then the newest) — deterministic, and named on
-`/administration/ai` so the manager sees which one speaks. None → 409
+`/administration/advanced/ai` so the manager sees which one speaks. None → 409
 `ai_not_connected`, which the screen turns into a link to the integrations.
 """
 
@@ -111,7 +111,7 @@ def generate(
     if found is None:
         raise ConflictError(
             "No AI provider is connected for this business.",
-            details={"reason": "ai_not_connected", "link": "/administration/integrations"},
+            details={"reason": "ai_not_connected", "link": "/administration/advanced/integrations"},
         )
     connection, provider = found
     default_language = get_dealership_default_correspondence_language(db, dealership_id)
@@ -134,7 +134,7 @@ def generate(
             )
     except ProviderConfigurationError as exc:
         raise ConflictError(
-            str(exc), details={"reason": "ai_provider_not_configured", "link": "/administration/integrations"}
+            str(exc), details={"reason": "ai_provider_not_configured", "link": "/administration/advanced/integrations"}
         ) from exc
     except ProviderGatewayError as exc:
         # `failure` is our adapter's own wording of what went wrong (errors.py:

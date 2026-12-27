@@ -150,7 +150,7 @@ describe('SalesListPage — the view «Übergaben» (KAN-1375)', () => {
     // As «Ansicht» stored it when the view still opened with the car before the handover's columns.
     const columnLayout = {
       order: ['number', 'entityType', 'contactLabel', 'vehicleLabel', 'deliveryDate', 'deliveryTime', 'deliveryTentative', 'depositOverdue', 'papersOpen', 'grossPrice'],
-      hidden: ['vehicleLabel', 'depositOverdue', 'stockItemLabel', 'ownerLabel', 'status', 'vehicleChanged', 'margin', 'updatedAt', 'offerNumber', 'contractNumber', 'contractSignedAt', 'documentsCount', 'depositAmount', 'depositDueDate', 'createdAt'],
+      hidden: ['vehicleLabel', 'depositOverdue', 'stockItemLabel', 'ownerLabel', 'status', 'vehicleChanged', 'margin', 'updatedAt', 'offerNumber', 'contractNumber', 'contractSignedAt', 'documentsCount', 'vehicleRemovedFromStockAt', 'depositAmount', 'depositDueDate', 'createdAt'],
       widths: { contactLabel: 310 },
       pinnedLeft: [],
     }

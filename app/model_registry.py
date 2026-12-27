@@ -117,7 +117,6 @@ from app.platform.identity.models.notification import (
     PushSubscription,
     UserNotificationPreference,
 )
-from app.platform.identity.models.standard_text_delegation import StandardTextDelegation
 from app.platform.identity.models.support_session import SupportSession
 from app.platform.identity.models.user import User
 from app.platform.identity.models.user_labour_category import UserLabourCategory
@@ -351,7 +350,6 @@ __all__ = [
     "SettingValueChange",
     "SetupChecklistRegression",
     "StandardText",
-    "StandardTextDelegation",
     "StartingSet",
     "StatusItemState",
     "StockItem",

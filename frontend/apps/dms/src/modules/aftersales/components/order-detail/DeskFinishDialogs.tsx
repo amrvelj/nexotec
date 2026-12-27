@@ -4,11 +4,11 @@ import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../../api/client'
 import type { ClockAdded, OrderClockRead, PositionDoneFor, ServiceOrderPositionRead, ServiceOrderRead } from '../../../../api/types'
-import { useAdvisorOptions } from '../../../../hooks/useAdvisorOptions'
-import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
+import { useAdvisorOptions } from '../../../../shared/useAdvisorOptions'
+import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { wallClock, zurichInstant } from '../../../planning'
-import type { ChangeTurns } from '../order-closing/useOrderBilling'
+import { useOrderTurns } from '../../orderTurns'
 import { RefusalAlert } from './RefusalAlert'
 import { DateField, TimeField } from '../../../../shared/DateField'
 
@@ -28,21 +28,19 @@ function useTechnicianOptions() {
 export function DoneForDialog({
   order,
   position,
-  turns,
   onClose,
   onOrder,
   onReload,
 }: {
   order: ServiceOrderRead
   position: ServiceOrderPositionRead | null
-  /** On «Abschluss» the page's changes take turns (KAN-1686); the order page has none. */
-  turns?: ChangeTurns
   onClose: () => void
   onOrder: (order: ServiceOrderRead) => void
   onReload: () => void
 }) {
   const { t } = useTranslation()
   const idempotency = useIdempotencyKey()
+  const turns = useOrderTurns()
   const technicians = useTechnicianOptions()
   const [userId, setUserId] = useState<string | null>(null)
   const [reason, setReason] = useState('')
@@ -66,7 +64,6 @@ export function DoneForDialog({
 
   if (!position) return null
   const path = `/service-orders/${order.id}/positions/${position.id}/done-for`
-  const pending = turns?.pending ?? false
 
   const submit = async () => {
     if (!missing.guard() || !userId) return
@@ -82,7 +79,7 @@ export function DoneForDialog({
       onOrder(updated)
     }
     try {
-      await (turns ? turns.takeTurn('doneFor', send) : send())
+      await turns.takeTurn('doneFor', send)
     } catch (err) {
       if (err instanceof ApiError && err.details?.reason === 'service_order_position_colleague_clocked' && confirmNames === null) {
         // Check 28: somebody else is clocked on it — asked once more, naming them.
@@ -105,7 +102,7 @@ export function DoneForDialog({
       submitLabel={t('serviceOrder.workTime.doneForDialog.submit')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
-      submitDisabled={pending}
+      submitDisabled={turns.pending}
     >
       <Stack gap="sm" data-testid="done-for-dialog">
         <Text size="sm" c="dimmed">
@@ -175,7 +172,9 @@ export function AddTimeDialog({
   const [error, setError] = useState<unknown>(null)
   const missing = useMissingFields({
     userId: userId ? undefined : t('serviceOrder.workTime.addTimeDialog.technicianMissing'),
-    time: date && start && end ? undefined : t('serviceOrder.workTime.addTimeDialog.timeMissing'),
+    date: date ? undefined : t('serviceOrder.workTime.addTimeDialog.dateMissing'),
+    start: start ? undefined : t('serviceOrder.workTime.addTimeDialog.startMissing'),
+    end: end ? undefined : t('serviceOrder.workTime.addTimeDialog.endMissing'),
     reason: reason.trim() ? undefined : t('serviceOrder.workTime.addTimeDialog.reasonMissing'),
   })
 
@@ -241,11 +240,11 @@ export function AddTimeDialog({
         />
         <SimpleGrid cols={3} spacing="sm">
           <DateField label={t('serviceOrder.workTime.addTimeDialog.date')} value={date} required
-            error={missing.error('time')} onChange={setDate} />
+            error={missing.error('date')} onChange={setDate} />
           <TimeField label={t('serviceOrder.workTime.addTimeDialog.start')} value={start} required
-            onChange={setStart} />
+            error={missing.error('start')} onChange={setStart} />
           <TimeField label={t('serviceOrder.workTime.addTimeDialog.end')} value={end} required
-            onChange={setEnd} />
+            error={missing.error('end')} onChange={setEnd} />
         </SimpleGrid>
         <Textarea
           label={t('serviceOrder.workTime.addTimeDialog.reason')}

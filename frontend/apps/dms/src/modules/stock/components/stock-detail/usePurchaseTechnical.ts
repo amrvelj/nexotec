@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../../../api/client'
-import type { ConfigurationRead, EarlierOdometerRead, TakeOverTyres } from '../../../../api/types'
+import type { ConfigurationRead, EarlierOdometerRead, PurchaseDraftRead, PurchaseDraftWrite, TakeOverTyres } from '../../../../api/types'
+import { figureOf, type NumberEntry } from '../../../../shared/numberEntry'
 import { parseMileage } from '../../../../shared/mileage'
-import { formatKilometres } from '../../../../utils/format'
+import { formatKilometres, formatNumber } from '../../../../shared/format'
 
 /** The booking's bound on the keys handed over (`RecordPurchaseRequest`); its km's is the shared
  * `MAX_MILEAGE_KM`, which `parseMileage` holds. */
@@ -33,16 +34,29 @@ export type PurchaseTechnicalOpen = 'odometerKm' | 'odometerKmInvalid' | 'odomet
 export function usePurchaseTechnical({
   stockItemId,
   configuration,
+  draft = null,
 }: {
   stockItemId: string
   configuration: ConfigurationRead | null
+  /** KAN-1265 PR 13b: the draft resumed — its fields start the part instead of the defaults. */
+  draft?: PurchaseDraftRead | null
 }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const [km, setKm] = useState('')
-  const [keyCount, setKeyCount] = useState<number | ''>(2)
-  const [tyres, setTyres] = useState<TakeOverTyres>('summer_mounted')
-  const [condition, setCondition] = useState('')
+  // What the part starts with: the draft's, else the board's defaults (bb). Leaving asks only once
+  // something differs from it (ADR-401).
+  const [initial] = useState(() => ({
+    // Shown as the field shows a typed km («61'000»), which `parseMileage` reads back.
+    km: draft?.odometerKm != null ? formatNumber(draft.odometerKm) : '',
+    keyCount: draft == null ? 2 : (draft.keyCount ?? ('' as const)),
+    tyres: draft?.tyres ?? ('summer_mounted' as TakeOverTyres),
+    condition: draft?.takeOverCondition ?? '',
+  }))
+  const [km, setKm] = useState(initial.km)
+  const [keyCountEntry, setKeyCount] = useState<NumberEntry>(initial.keyCount)
+  const keyCount = figureOf(keyCountEntry)
+  const [tyres, setTyres] = useState<TakeOverTyres>(initial.tyres)
+  const [condition, setCondition] = useState(initial.condition)
   // null while untouched: the field shows the configuration's own, and follows a save of it.
   const [typeApprovalTyped, setTypeApprovalTyped] = useState<string | null>(null)
 
@@ -82,7 +96,7 @@ export function usePurchaseTechnical({
   return {
     km,
     setKm,
-    keyCount,
+    keyCount: keyCountEntry,
     setKeyCount,
     tyres,
     setTyres,
@@ -97,8 +111,22 @@ export function usePurchaseTechnical({
     open,
     /** The tile's line: the km once it is one, else what the part asks for (the board's). */
     detail: odometerKm !== null ? formatKilometres(odometerKm) : t('stockDetail.purchase.technical.tileOpen'),
-    /** Something was typed or chosen against the defaults: leaving asks first (ADR-401). */
-    typed: km.trim() !== '' || keyCount !== 2 || tyres !== 'summer_mounted' || condition.trim() !== '' || typeApprovalChanged,
+    /** Something was typed or chosen against what the part started with (the defaults or the draft):
+     * leaving asks first (ADR-401). */
+    typed:
+      km.trim() !== initial.km ||
+      keyCount !== initial.keyCount ||
+      tyres !== initial.tyres ||
+      condition.trim() !== initial.condition.trim() ||
+      typeApprovalChanged,
+    /** «Später weitermachen» (PR 13b): the part as it stands — a km not yet one, or keys out of bounds, are
+     * left empty (the server would refuse them); the Typenschein-Nr. is the configuration's (`saveTypeApproval`). */
+    draft: (): Pick<PurchaseDraftWrite, 'odometerKm' | 'keyCount' | 'tyres' | 'takeOverCondition'> => ({
+      odometerKm,
+      keyCount: keys,
+      tyres,
+      takeOverCondition: condition.trim() || null,
+    }),
     /** The facts the booking sends; call only once `open` is empty. */
     facts: (): PurchaseTechnicalFacts => ({
       odometerKm: odometerKm ?? 0,

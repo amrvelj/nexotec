@@ -913,6 +913,25 @@ def _configuration_updated(db_session, engine, monkeypatch):
     )
 
 
+def _stock_item_deleted(db_session, engine, monkeypatch):
+    """KAN-926 — Stock deletes a pipeline car an offer is priced on: Sales marks the offer once."""
+
+    from app.core.audit_model import AuditEvent
+    from tests.cross_context.test_kan926_car_removed_from_stock import _delete_in_stock, _pipeline_car
+    from tests.sales.test_sales_lifecycle_reservation import _dealership as _plain_dealership
+    from tests.sales.test_sales_offer_refinements import _offer_with_vehicle
+
+    dealership = _plain_dealership(db_session)
+    item = _pipeline_car(db_session, dealership.id)
+    offer = _offer_with_vehicle(db_session, dealership.id, item)
+    message = _delete_in_stock(db_session, item)
+    return message, lambda db: db.scalar(
+        select(func.count())
+        .select_from(AuditEvent)
+        .where(AuditEvent.entity_id == offer.id, AuditEvent.action == "vehicle_removed_from_stock")
+    )
+
+
 def _stock_item_commercial_changed_for_feed(db_session, engine, monkeypatch):
     """KAN-957: a published car's price changed — its feed is due again."""
 
@@ -2036,6 +2055,7 @@ _FIXTURES: dict[str, Fixture] = {
     "sales.stock_item_storno": _stock_item_storno,
     "sales.stock_item_cost_changed": _stock_item_cost_changed,
     "sales.stock_item_commercial_changed": _stock_item_commercial_changed,
+    "sales.stock_item_deleted": _stock_item_deleted,
     "contact.stock_item_bookings_on_purchased": _booking_on_purchased,
     "contact.stock_item_bookings_on_storno": _booking_on_storno,
     "contact.trade_in_purchased": _trade_in_purchased,

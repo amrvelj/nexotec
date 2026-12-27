@@ -1,11 +1,8 @@
 {
-  "subtitle": "Le persone e le postazioni di lavoro che la pianificazione prenota, per sede, i loro tipi e qualifiche, e la griglia della pianificazione.",
-  "readOnly": "Solo la direzione modifica le risorse della pianificazione; può consultare le voci.",
+  "subtitle": "Le persone e le postazioni di lavoro che la pianificazione prenota, per sede, i loro tipi e qualifiche.",
+  "readOnly": "Solo un Betriebs-Admin modifica le risorse della pianificazione; può consultare le voci.",
   "loadError": "Non è stato possibile caricare le risorse della pianificazione.",
   "saveError": "Non è stato possibile salvare la modifica.",
-  "settings": {
-    "title": "Griglia e appuntamenti"
-  },
   "samples": {
     "badge": "Modello",
     "confirm": "Conferma",

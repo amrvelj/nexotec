@@ -160,7 +160,7 @@ if (typeof window !== 'undefined') {
 // this file loads, as React's Scheduler does: a test that leaves fake timers on
 // past its own `afterEach` (`vi.useFakeTimers()` fakes `setImmediate` too)
 // would otherwise hang the shared teardown.
-// KAN-1060: the reference-data batch (KAN-940, hooks/referenceValuesBatch.ts)
+// KAN-1060: the reference-data batch (KAN-940, shared/referenceValuesBatch.ts)
 // sends its request from a setTimeout(0), not an immediate, and its queue is
 // module state shared by a file's tests. Probed on ContractDetailPage's edit
 // tests: after a test's last assertion, while its page is still mounted, a
@@ -204,7 +204,7 @@ afterEach(async () => {
     const { cleanup } = await import('@testing-library/react')
     cleanup()
     await drainReactScheduler()
-    const { sendQueuedReferenceBatch } = await import('../hooks/referenceValuesBatch')
+    const { sendQueuedReferenceBatch } = await import('../shared/referenceValuesBatch')
     sendQueuedReferenceBatch()
   }
   vi.unstubAllGlobals()

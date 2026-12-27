@@ -26,7 +26,8 @@ from app.platform.administration.services.publishing_readiness import (
 )
 from app.platform.administration.services.setup_checklist import BlockedAction as SetupBlockedAction
 from app.platform.administration.services.setup_checklist import require_item_for as require_setup_item_for
-from app.platform.documents.models.standard_text import StandardTextAppliesTo, StandardTextSlot
+from app.platform.administration.services.staff_change_grid import staff_change_grid_schema
+from app.platform.documents.models.standard_text import StandardTextAppliesTo, StandardTextCategory, StandardTextSlot
 from app.platform.documents.schemas.document_content import (
     Addressee,
     ContentDefinition,
@@ -66,7 +67,6 @@ from app.platform.documents.services.standard_text import RenderedStandardText, 
 from app.platform.documents.services.standard_text_choices import StandardTextChoice, list_standard_text_choices
 from app.platform.documents.services.standard_text_placeholders import PLACEHOLDER_UNRESOLVED, Placeholder
 from app.platform.identity.models.connected_account import ConnectedAccountStatus
-from app.platform.identity.models.standard_text_delegation import StandardTextCategory
 from app.platform.identity.services.actor_reference import actor_reference_checks
 from app.platform.identity.services.audit_attribution import get_offboarded_audit_attribution
 from app.platform.identity.services.connected_account import (
@@ -485,6 +485,7 @@ __all__ = [
     "revoke_connected_account",
     "rotate_encryption_key",
     "sample_document_link_url",
+    "staff_change_grid_schema",
     "text_category_of",
     "ui_language_of",
     "unregister_grant_revoker",

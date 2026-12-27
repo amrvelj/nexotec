@@ -393,6 +393,18 @@ class Contact(PrimaryKeyMixin, VersionedMixin, TimestampMixin, Base):
     # criteria) — field stays, default false, no method/timestamp tracking.
     marketing_consent: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
+    # KAN-1683 (ADR-464): «Keine Werbung» — the person objected to
+    # advertising. The mark IS the time it was set, so the two can never
+    # disagree; `no_advertising` below reads it. Written only by
+    # services/no_advertising.py: the time and the person are the server's.
+    no_advertising_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    no_advertising_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(),
+        nullable=True,
+        comment="Owned by the platform context (User): who set «Keine Werbung». No DB-level FK (ADR-005); named on"
+        " read (ADR-093).",
+    )
+
     # WP-8 PR-6 (ADR-065/S-D19) — a genuinely new concept, distinct from
     # `lifecycle_status == DO_NOT_CONTACT` above: a credit block stops the
     # CONTRACT only (quoting a blocked contact is often how the block
@@ -490,6 +502,12 @@ class Contact(PrimaryKeyMixin, VersionedMixin, TimestampMixin, Base):
 
         self.tax_id_search_key = uid_search_key(value)
         return value
+
+    @property
+    def no_advertising(self) -> bool:
+        """The mark «Keine Werbung» (KAN-1683): set exactly while it has a day."""
+
+        return self.no_advertising_at is not None
 
     @property
     def legacy_address_mirror(self) -> dict[str, str | None] | None:
@@ -921,4 +939,10 @@ for _name, _expression in _GRID_COLUMNS.items():
 # both — a boolean, not a word column.
 Contact.grid_blocks = column_property(  # type: ignore[attr-defined]
     or_(Contact.blocked, Contact.credit_block).label("grid_blocks"), deferred=True
+)
+
+# «Keine Werbung» (KAN-1683) as the list filters and sorts it: the mark is its time, so the boolean is
+# worked out, never stored.
+Contact.grid_no_advertising = column_property(  # type: ignore[attr-defined]
+    Contact.no_advertising_at.is_not(None).label("grid_no_advertising"), deferred=True
 )

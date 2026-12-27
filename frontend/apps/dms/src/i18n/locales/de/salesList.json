@@ -15,6 +15,7 @@
     "owner": "Verantwortlich",
     "stockNumber": "Lagernummer",
     "vehicleChanged": "Fahrzeug geändert",
+    "vehicleRemovedFromStock": "Aus dem Lager gelöscht am",
     "offerNumber": "Offertnummer",
     "contractNumber": "Vertragsnummer",
     "contractSignedAt": "Unterzeichnet",
@@ -54,5 +55,6 @@
     "clear": "Auswahl aufheben",
     "copyIds": "IDs kopieren"
   },
-  "vehicleChangedMarker": "Fahrzeug geändert"
+  "vehicleChangedMarker": "Fahrzeug geändert",
+  "vehicleRemovedMarker": "Nicht mehr im Lager"
 }

@@ -14,7 +14,7 @@ import type {
   SalesContractRegistrationPointUpdate,
   SalesContractRegistrationRead,
 } from '../../../api/types'
-import { todayLocalIsoDate } from '../../../utils/format'
+import { todayLocalIsoDate } from '../../../shared/format'
 import { ContractDetailPage } from './ContractDetailPage'
 
 // KAN-1378 (HO-04; H-6, H-7, H-9, H-10): the block «Einlösung» in the region «Übergabe» — who

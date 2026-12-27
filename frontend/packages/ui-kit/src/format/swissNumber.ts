@@ -15,7 +15,7 @@
 //
 // It lives in the kit, not in apps/dms (KAN-160), because the kit's own
 // DataGrid footer total needs it and the kit cannot import from an app.
-// apps/dms/src/utils/format.ts re-exports both functions; this file is the
+// apps/dms/src/shared/format.ts re-exports both functions; this file is the
 // one implementation, and the only place allowed to call Intl.NumberFormat
 // (frontend/apps/dms/src/architecture/no-locale-number-format.test.ts).
 

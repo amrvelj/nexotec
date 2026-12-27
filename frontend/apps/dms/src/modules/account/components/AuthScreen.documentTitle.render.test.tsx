@@ -4,7 +4,7 @@ import { waitFor } from '@testing-library/react'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../test/fakeBackend'
-import { LegalDocument } from '../../../pages/legal/LegalDocument'
+import { LegalDocument } from './LegalDocument'
 import { AuthScreen } from './AuthScreen'
 
 // KAN-924 — the screens outside the signed-in shell name themselves in the

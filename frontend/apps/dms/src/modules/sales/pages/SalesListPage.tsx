@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Alert, Button, Group, Stack, Title } from '@mantine/core'
+import { Alert, Button, Group, Stack } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query'
 import { Copy, Handshake } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
+  PageTitle,
   Badge as KitBadge,
   type ColumnRegistryEntry,
   DataGrid,
@@ -29,13 +30,13 @@ import {
   useSetBreadcrumb,
   PrimaryActionButton,
 } from '@nexotec/ui-kit'
-import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
-import { useGridPreferences } from '../../../hooks/useGridPreferences'
-import { useFilterConditionLabels } from '../../../hooks/useFilterConditionLabels'
-import { useGridToolbarLabels } from '../../../hooks/useGridToolbarLabels'
-import { useFilterEditorLabels } from '../../../hooks/useFilterEditorLabels'
-import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../hooks/useGridFilterLabels'
-import { useSavedViews } from '../../../hooks/useSavedViews'
+import { useUiPreferencesContext } from '../../../shared/UiPreferencesContext'
+import { useGridPreferences } from '../../../shared/grid/useGridPreferences'
+import { useFilterConditionLabels } from '../../../shared/grid/useFilterConditionLabels'
+import { useGridToolbarLabels } from '../../../shared/grid/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../../../shared/grid/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../shared/grid/useGridFilterLabels'
+import { useSavedViews } from '../../../shared/grid/useSavedViews'
 import { api } from '../../../api/client'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import {
@@ -44,17 +45,17 @@ import {
   translatedSalesDealStatusLabel,
   translatedSalesEntityTypeLabel,
 } from '../salesOptions'
-import { formatDate, formatDateOnly, formatDateTime, formatCurrencyChf } from '../../../utils/format'
+import { formatDate, formatDateOnly, formatDateTime, formatCurrencyChf } from '../../../shared/format'
 import type { GridSchemaRead, SalesDealPage, SalesDealRead } from '../../../api/types'
 import { MARGIN_FIGURE_MODULES, useReadsWithPrices } from '../../../auth/useReadsWithPrices'
-import { defaultVisibilityOf } from '../../../shared/gridDefaults'
-import { shownColumns, sortableFieldsOf } from '../../../shared/gridSchema'
+import { defaultVisibilityOf } from '../../../shared/grid/gridDefaults'
+import { shownColumns, sortableFieldsOf } from '../../../shared/grid/gridSchema'
 import { useCanWrite } from '../../../auth/useCanWrite'
-import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
-import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
+import { useDataGridLabels } from '../../../shared/grid/useDataGridLabels'
+import { useRowMenuLinkLabels } from '../../../shared/grid/useRowMenuLinkLabels'
 import { buildDealRowActions, useCancelOffer, useContractLifecycle, useCreateContractRowMenu, useOfferLifecycle, useTakeOverDeal } from '../components/dealRowMenu'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
-import { parseFiltersParam } from '../../../shared/filtersParam'
+import { parseFiltersParam } from '../../../shared/grid/filtersParam'
 import { applySalesView, salesViewFromUrl, salesViewOfScope, salesViews, salesViewUrlPatch, type SalesViewId } from '../salesViews'
 import { useAuth } from '../../../auth/AuthContext'
 
@@ -259,11 +260,14 @@ export function SalesListPage() {
       },
       {
         // KAN-553 (ADR-115): the marker of a deal whose stock car changed
-        // after it was priced (ADR-060: a stored field is a column).
+        // after it was priced (ADR-060: a stored field is a column). KAN-926: a car deleted
+        // from stock is said instead, as the deal's own banner does.
         id: 'vehicleChanged',
         header: t('salesList.columns.vehicleChanged'),
         cell: ({ row }) =>
-          row.original.vehicleChangedAt ? (
+          row.original.vehicleRemovedFromStockAt ? (
+            <KitBadge tone="warning">{t('salesList.vehicleRemovedMarker')}</KitBadge>
+          ) : row.original.vehicleChangedAt ? (
             <KitBadge tone="warning">{t('salesList.vehicleChangedMarker')}</KitBadge>
           ) : null,
         meta: { sortField: 'vehicleChangedAt', width: 196 },
@@ -304,6 +308,14 @@ export function SalesListPage() {
         header: t('salesList.columns.documentsCount'),
         cell: ({ row }) => row.original.documentsCount,
         meta: { sortField: 'documentsCount', align: 'right' },
+      },
+      {
+        // KAN-926: when the deal's car was deleted from stock.
+        id: 'vehicleRemovedFromStockAt',
+        header: t('salesList.columns.vehicleRemovedFromStock'),
+        cell: ({ row }) =>
+          row.original.vehicleRemovedFromStockAt ? formatDateTime(row.original.vehicleRemovedFromStockAt, locale) : '—',
+        meta: { sortField: 'vehicleRemovedFromStockAt', align: 'right' },
       },
       // KAN-1375 (HO-01): a signed contract's agreed handover; shown in the view «Übergaben».
       {
@@ -575,7 +587,7 @@ export function SalesListPage() {
   return (
     <Stack gap="md">
       <Group justify="space-between">
-        <Title order={2}>{t('salesList.title')}</Title>
+        <PageTitle>{t('salesList.title')}</PageTitle>
         {canCreateOffer && (
           <PrimaryActionButton component={Link} to="/sales/offers/new">
             {t('salesList.newOffer')}

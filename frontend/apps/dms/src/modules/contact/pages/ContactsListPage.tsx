@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Alert, Button, Group, Stack, Title } from '@mantine/core'
+import { Alert, Button, Group, Stack } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, ExternalLink, Printer, Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
+  PageTitle,
   type ColumnRegistryEntry,
   DataGrid,
   defaultColumnLayout,
@@ -28,17 +29,17 @@ import {
   useSetBreadcrumb,
   PrimaryActionButton,
 } from '@nexotec/ui-kit'
-import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
-import { useGridPreferences } from '../../../hooks/useGridPreferences'
-import { useFilterConditionLabels } from '../../../hooks/useFilterConditionLabels'
-import { useGridToolbarLabels } from '../../../hooks/useGridToolbarLabels'
-import { useFilterEditorLabels } from '../../../hooks/useFilterEditorLabels'
-import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../hooks/useGridFilterLabels'
-import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
-import { useSavedViews } from '../../../hooks/useSavedViews'
-import { useCountryOptions } from '../../../hooks/useCountryOptions'
-import { useAdvisorOptions } from '../../../hooks/useAdvisorOptions'
-import { useContactGroups } from '../../../hooks/useContactGroups'
+import { useUiPreferencesContext } from '../../../shared/UiPreferencesContext'
+import { useGridPreferences } from '../../../shared/grid/useGridPreferences'
+import { useFilterConditionLabels } from '../../../shared/grid/useFilterConditionLabels'
+import { useGridToolbarLabels } from '../../../shared/grid/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../../../shared/grid/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../shared/grid/useGridFilterLabels'
+import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
+import { useSavedViews } from '../../../shared/grid/useSavedViews'
+import { useCountryOptions } from '../hooks/useCountryOptions'
+import { useAdvisorOptions } from '../../../shared/useAdvisorOptions'
+import { useContactGroups } from '../hooks/useContactGroups'
 import { api, ApiError } from '../../../api/client'
 import { useAuth } from '../../../auth/AuthContext'
 import { useCanWrite } from '../../../auth/useCanWrite'
@@ -47,18 +48,18 @@ import { buildContactRowMenu } from '../components/contactRowMenu'
 import { ContactBlockDialog, type ContactBlockKind } from '../components/contact-detail/ContactBlockDialog'
 import { ContactCreateDialog } from '../components/ContactCreateDialog'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
-import { defaultVisibilityOf } from '../../../shared/gridDefaults'
-import { sortableFieldsOf } from '../../../shared/gridSchema'
+import { defaultVisibilityOf } from '../../../shared/grid/gridDefaults'
+import { sortableFieldsOf } from '../../../shared/grid/gridSchema'
 import { applyContactFilters, buildContactFilterFields } from '../contactOptions'
-import { todayLocalIsoDate } from '../../../utils/format'
+import { todayLocalIsoDate } from '../../../shared/format'
 import { contactName } from '../../../shared/displayNames'
-import { exportRowsToCsv, printRows, type ExportColumn } from '../../../utils/gridExport'
+import { exportRowsToCsv, printRows, type ExportColumn } from '../../../shared/grid/gridExport'
 import type { ContactPage, ContactRead, GridSchemaRead, SalesContractRead, SalesOfferRead } from '../../../api/types'
-import { apiRefusalText } from '../../../utils/apiRefusal'
-import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
-import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
+import { apiRefusalText } from '../../../shared/apiRefusal'
+import { useDataGridLabels } from '../../../shared/grid/useDataGridLabels'
+import { useRowMenuLinkLabels } from '../../../shared/grid/useRowMenuLinkLabels'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
-import { parseFiltersParam } from '../../../shared/filtersParam'
+import { parseFiltersParam } from '../../../shared/grid/filtersParam'
 import { contactViewOf, contactViews, type ContactViewId } from '../contactViews'
 import { buildContactListColumns } from '../columns/contactListColumns'
 
@@ -470,7 +471,7 @@ export function ContactsListPage() {
   return (
     <Stack gap="md">
       <Group justify="space-between">
-        <Title order={2}>{t('contactsList.title')}</Title>
+        <PageTitle>{t('contactsList.title')}</PageTitle>
         <PrimaryActionButton onClick={() => setCreateOpen(true)}>{t('contactsList.newContact')}</PrimaryActionButton>
       </Group>
 

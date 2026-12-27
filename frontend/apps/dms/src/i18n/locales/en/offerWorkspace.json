@@ -140,6 +140,11 @@
       "dismiss": "Dismiss message"
     }
   },
+  "vehicleRemoved": {
+    "title": "Vehicle no longer in stock",
+    "body": "The vehicle was deleted from stock.",
+    "chooseAnother": "The vehicle was deleted from stock. Choose another vehicle."
+  },
   "vehicleChanged": {
     "title": "Vehicle changed in stock",
     "fieldsLine": "Changed since this price was built: {{fields}}.",

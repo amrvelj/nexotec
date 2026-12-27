@@ -166,6 +166,18 @@
     "reasonLabel": "Begründung",
     "reasonRequired": "Bitte eine Begründung angeben."
   },
+  "delete": {
+    "action": "Löschen",
+    "title": "Fahrzeug {{stockNumber}} löschen?",
+    "body": "{{vehicle}} verschwindet aus dem Lager und kann nicht zurückgeholt werden.",
+    "dealsStay": "Offene Offerten und Verträge mit diesem Fahrzeug bleiben bestehen. Dort steht dann «Fahrzeug nicht mehr im Lager».",
+    "failed": "Das Fahrzeug konnte nicht gelöscht werden."
+  },
+  "notFound": {
+    "title": "Fahrzeug nicht im Lager",
+    "body": "Dieses Fahrzeug ist nicht mehr im Lager oder gehört nicht zu Ihrem Betrieb.",
+    "toList": "Zum Lagerbestand"
+  },
   "vinCorrection": {
     "action": "VIN korrigieren",
     "title": "VIN korrigieren",
@@ -188,7 +200,7 @@
     "needsPurchase": "Erst nach dem Einkauf — vorher wird die VIN in der Konfiguration korrigiert.",
     "configuratorHint": "Eine geänderte VIN wird nach dem Speichern mit «VIN korrigieren» auf Lagerfahrzeug, Fahrzeugstamm und Konfiguration übernommen.",
     "configuratorClearRefused": "Bei einem gekauften Fahrzeug wird die VIN mit «VIN korrigieren» geändert und kann nicht geleert werden.",
-    "configuratorReadOnly": "Die VIN eines gekauften Fahrzeugs korrigiert nur der Manager des Betriebs, mit «VIN korrigieren».",
+    "configuratorReadOnly": "Die VIN eines gekauften Fahrzeugs korrigiert nur ein Betriebs-Admin des Betriebs, mit «VIN korrigieren».",
     "notCorrected": "Die VIN wurde nicht korrigiert. Die übrigen Änderungen sind gespeichert."
   },
   "priceCheck": {
@@ -276,7 +288,8 @@
         "delivery": "Liefertermin KW {{week}}",
         "withDelivery": "{{ordered}}, Liefertermin KW {{week}}",
         "line": "{{facts}}. Wenn der Wagen kommt: Konfiguration prüfen, VIN und Einkauf erfassen."
-      }
+      },
+      "resume": "Einkauf weiter erfassen"
     },
     "noPrice": {
       "title": "Kein Verkaufspreis",

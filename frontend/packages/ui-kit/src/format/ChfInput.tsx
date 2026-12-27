@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Component, useRef, useState, type ReactNode } from "react";
 import { NumberInput, type NumberInputProps } from "@mantine/core";
 import type { EditorRenderProps } from "../detail/InlineEditField";
 
@@ -35,6 +35,51 @@ function asNumber(value: NumberInputProps["value"]): NumberInputProps["value"] {
   return Number.isNaN(parsed) ? value : parsed;
 }
 
+interface KeepsWholeSelectionProps {
+  input: () => HTMLInputElement | null;
+  children: ReactNode;
+}
+
+/**
+ * A field whose whole text is selected stays wholly selected when its text is rewritten: the browser
+ * drops the selection then, and the figure typed next was appended to the old one («7000» over 6500
+ * became 65'007'000). Two things rewrite it — the fixed decimals going as the field is reached with
+ * Tab (KAN-1376), and a new figure from the server (KAN-1652). While something is typed the text is
+ * not wholly selected, so nothing is taken up. A class, because only `getSnapshotBeforeUpdate` sees
+ * the field as it stands before the new text is written into it.
+ */
+class KeepsWholeSelection extends Component<KeepsWholeSelectionProps> {
+  getSnapshotBeforeUpdate(): boolean {
+    const input = this.props.input();
+    // Another field's selection is none of this one's: `select()` would take the focus from it.
+    if (!input || document.activeElement !== input || input.value === "") return false;
+    return input.selectionStart === 0 && input.selectionEnd === input.value.length;
+  }
+
+  private again: number | undefined;
+
+  componentDidUpdate(_props: KeepsWholeSelectionProps, _state: unknown, whollySelected: boolean) {
+    const input = this.props.input();
+    if (!whollySelected || !input || (input.selectionStart === 0 && input.selectionEnd === input.value.length)) return;
+    input.select();
+    // react-number-format puts its own caret into the new text, now and once more in a timer it has
+    // just set; this one runs after it.
+    const text = input.value;
+    window.clearTimeout(this.again);
+    this.again = window.setTimeout(() => {
+      if (document.activeElement === input && input.value === text) input.select();
+    });
+  }
+
+  componentWillUnmount() {
+    window.clearTimeout(this.again);
+  }
+
+  render() {
+    return this.props.children;
+  }
+}
+
 export function ChfInput({ value, defaultValue, onFocusCapture, onBlur, ...props }: ChfInputProps) {
   // Focus is tracked in the capture phase and seeded from autoFocus:
   // react-number-format delays its own onFocus with a timer that React
@@ -42,38 +87,31 @@ export function ChfInput({ value, defaultValue, onFocusCapture, onBlur, ...props
   // editor) would otherwise never learn it has focus — it then kept the
   // fixed decimals and dropped a digit typed at the end (found in the review of PR 213).
   const [focused, setFocused] = useState(Boolean(props.autoFocus));
-  // KAN-1376: a field reached with Tab has its figure selected, so typing replaces it. Dropping the
-  // fixed decimals rewrites the text and loses that selection (the typed figure was then appended to
-  // the old one), so it is put back once the new text stands. A click has no selection to put back.
-  const selectedOnFocus = useRef<HTMLInputElement | null>(null);
-  useLayoutEffect(() => {
-    if (focused) selectedOnFocus.current?.select();
-    selectedOnFocus.current = null;
-  }, [focused]);
+  const input = useRef<HTMLInputElement | null>(null);
   return (
-    <NumberInput
-      {...props}
-      value={asNumber(value)}
-      defaultValue={asNumber(defaultValue)}
-      prefix={CHF_INPUT_PREFIX}
-      thousandSeparator="'"
-      decimalSeparator="."
-      decimalScale={2}
-      fixedDecimalScale={!focused}
-      onFocusCapture={(event) => {
-        const input = event.currentTarget;
-        const allSelected = input.value !== "" && input.selectionStart === 0 && input.selectionEnd === input.value.length;
-        selectedOnFocus.current = allSelected ? input : null;
-        setFocused(true);
-        onFocusCapture?.(event);
-      }}
-      onBlur={(event) => {
-        // A switch to another tab or window fires blur too, but the field stays the active element: its
-        // text stands as it is, so the selection is still there on the return.
-        if (document.activeElement !== event.currentTarget) setFocused(false);
-        onBlur?.(event);
-      }}
-    />
+    <KeepsWholeSelection input={() => input.current}>
+      <NumberInput
+        {...props}
+        ref={input}
+        value={asNumber(value)}
+        defaultValue={asNumber(defaultValue)}
+        prefix={CHF_INPUT_PREFIX}
+        thousandSeparator="'"
+        decimalSeparator="."
+        decimalScale={2}
+        fixedDecimalScale={!focused}
+        onFocusCapture={(event) => {
+          setFocused(true);
+          onFocusCapture?.(event);
+        }}
+        onBlur={(event) => {
+          // A switch to another tab or window fires blur too, but the field stays the active element: its
+          // text stands as it is, so the selection is still there on the return.
+          if (document.activeElement !== event.currentTarget) setFocused(false);
+          onBlur?.(event);
+        }}
+      />
+    </KeepsWholeSelection>
   );
 }
 

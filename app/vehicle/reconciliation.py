@@ -67,6 +67,7 @@ from app.vehicle.models.vehicle_history import VehicleAccessory, VehicleOdometer
 from app.vehicle.models.vehicle_history import VehicleCustodyEvent as VehicleMdmCustodyEvent
 from app.vehicle.models.vehicle_mdm import VehicleMdm
 from app.vehicle.services.group_vehicle import known_to_group
+from app.vehicle.services.list_values import differs_from_the_car
 
 CONTEXT = "vehicle"
 
@@ -219,6 +220,14 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
             VehicleMdm.merged_into_vehicle_id.is_not(None),
             VehicleMdm.updated_at < utcnow() - _OUTBOX_LAG_GRACE,
         ),
+    ),
+    # KAN-1112 (ADR-474): a writer that changed a car without working its list rows out again. Both
+    # commit together, so no grace; the fill after this run writes the row.
+    StateCheck(
+        label="vehicle_group_vehicle list values differ from the car",
+        source_model=GroupVehicle,
+        source_row_id_column=GroupVehicle.id,
+        where=differs_from_the_car,
     ),
     dealer_group_reference_check(
         label="vehicle_group_vehicle.group_id -> dealer_group.id",

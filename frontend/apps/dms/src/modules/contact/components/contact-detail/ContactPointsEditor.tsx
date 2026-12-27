@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { RepeatableRowGroup } from '@nexotec/ui-kit'
 import { translatedConsentScopeOptions, translatedConsentSourceOptions } from '../../contactOptions'
 import { contactPointRowLabels } from './contactPointRowLabels'
-import { refusalText } from '../../../../utils/fieldRefusal'
+import { refusalText } from '../../../../shared/fieldRefusal'
 
 export interface ContactPointRow<TType extends string> {
   id: string

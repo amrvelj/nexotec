@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 // KAN-358: `toISOString().slice(0, 10)` is the UTC calendar day. Between
 // midnight and 01:00 (02:00 in summer) Swiss time it is yesterday, so a
 // purchase, a cost or an accessory pre-filled with it was booked a day
-// early. Today's day goes through `todayLocalIsoDate` (utils/format.ts).
+// early. Today's day goes through `todayLocalIsoDate` (shared/format.ts).
 
 const SRC_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SKIP_DIR_NAMES = new Set(['node_modules', 'dist', 'build', '.git'])

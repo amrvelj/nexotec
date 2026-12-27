@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { MantineProvider } from "@mantine/core";
+import type { LinkLike } from "./linkLike";
 import { LinkTabs } from "./LinkTabs";
 import { DetailTabs } from "../detail/DetailTabs";
 import { testTheme } from "../test/testTheme";
@@ -38,17 +39,7 @@ describe("LinkTabs", () => {
 
   it("renders the host's link, which gets the address, the mark and the look", () => {
     const seen: { to: string; current?: string; style?: CSSProperties }[] = [];
-    const HostLink = ({
-      to,
-      children,
-      style,
-      "aria-current": current,
-    }: {
-      to: string;
-      children?: ReactNode;
-      style?: CSSProperties;
-      "aria-current"?: "page";
-    }) => {
+    const HostLink: LinkLike = ({ to, children, style, "aria-current": current }) => {
       seen.push({ to, current, style });
       return (
         <a href={`#${to}`} data-host-link="" style={style} aria-current={current}>

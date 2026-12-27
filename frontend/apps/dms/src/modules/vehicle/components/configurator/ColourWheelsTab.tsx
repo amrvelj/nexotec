@@ -2,6 +2,7 @@ import { Badge, Group, Select, Stack, Table, Text, TextInput } from '@mantine/co
 import { ChfInput } from '@nexotec/ui-kit'
 import { useTranslation } from 'react-i18next'
 import type { CatalogueSpecificationRead } from '../../../../api/types'
+import { useDraftFigure } from '../../../../shared/useDraftFigure'
 import type { ConfiguratorMode } from '../../configurationOptions'
 import { DetailStateNotice } from './DetailStateNotice'
 import { axleLabel, rimLabel } from './wheelLabels'
@@ -42,6 +43,13 @@ export interface ColourWheelsTabProps extends ColourWheelsFields {
   exteriorColourTypeOptions: ColourTypeOptions
   interiorColourTypeOptions: ColourTypeOptions
   onChange: (patch: Partial<ColourWheelsFields>) => void
+}
+
+/** A surcharge typed key by key (KAN-1652); the draft holds it as a decimal string, '' for none. */
+function SurchargeInput({ value, onFigure }: { value: string; onFigure: (amount: string) => void }) {
+  const { t } = useTranslation()
+  const input = useDraftFigure(value, (figure) => onFigure(figure === '' ? '' : String(figure)))
+  return <ChfInput label={t('configurator.colour.surcharge')} {...input.field()} min={0} />
 }
 
 /**
@@ -152,12 +160,7 @@ export function ColourWheelsTab({
             />
           )}
           {mode === 'build' && (
-            <ChfInput
-              label={t('configurator.colour.surcharge')}
-              value={exteriorColourSurcharge}
-              onChange={(v) => onChange({ exteriorColourSurcharge: v === '' ? '' : String(v) })}
-              min={0}
-            />
+            <SurchargeInput value={exteriorColourSurcharge} onFigure={(amount) => onChange({ exteriorColourSurcharge: amount })} />
           )}
         </Group>
 
@@ -182,12 +185,7 @@ export function ColourWheelsTab({
             />
           )}
           {mode === 'build' && (
-            <ChfInput
-              label={t('configurator.colour.surcharge')}
-              value={interiorColourSurcharge}
-              onChange={(v) => onChange({ interiorColourSurcharge: v === '' ? '' : String(v) })}
-              min={0}
-            />
+            <SurchargeInput value={interiorColourSurcharge} onFigure={(amount) => onChange({ interiorColourSurcharge: amount })} />
           )}
         </Group>
       </Stack>
@@ -253,12 +251,7 @@ export function ColourWheelsTab({
             onChange={(e) => onChange({ wheels: e.currentTarget.value })}
           />
           {mode === 'build' && (
-            <ChfInput
-              label={t('configurator.colour.surcharge')}
-              value={wheelsSurcharge}
-              onChange={(v) => onChange({ wheelsSurcharge: v === '' ? '' : String(v) })}
-              min={0}
-            />
+            <SurchargeInput value={wheelsSurcharge} onFigure={(amount) => onChange({ wheelsSurcharge: amount })} />
           )}
         </Group>
       </Stack>

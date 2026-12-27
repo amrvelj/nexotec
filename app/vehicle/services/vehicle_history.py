@@ -13,6 +13,7 @@ from app.vehicle.models.vehicle_history import (
     VehicleOdometerReading,
 )
 from app.vehicle.services.group_vehicle import note_betrieb_knows
+from app.vehicle.services.list_values import refresh_list_rows
 
 
 def record_odometer_reading(
@@ -57,8 +58,8 @@ def record_odometer_reading(
     )
     db.add(reading)
     note_betrieb_knows(db, tenant_id=recording_tenant_id, vehicle_id=vehicle_id)  # KAN-1339
+    refresh_list_rows(db, [vehicle_id])  # KAN-1112: the mileage, for every group that knows the car
     if not commit:
-        db.flush()
         return reading
     db.commit()
     db.refresh(reading)

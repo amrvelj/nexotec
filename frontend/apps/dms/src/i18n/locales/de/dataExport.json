@@ -1,5 +1,4 @@
 {
-  "title": "Datenexport",
   "subtitle": "Ein vollständiger Export aller Daten Ihres Betriebs – jederzeit, in offenen Formaten.",
   "request": "Export anfordern",
   "requested": "Der Export wird erstellt. Er erscheint in der Liste, sobald er bereit ist.",
@@ -8,7 +7,7 @@
   "acknowledgeError": "Der Erhalt konnte nicht bestätigt werden.",
   "downloadError": "Der Export konnte nicht heruntergeladen werden.",
   "loadError": "Die Exporte konnten nicht geladen werden.",
-  "readOnly": "Den Export fordert die Geschäftsführung an.",
+  "readOnly": "Den Export fordert ein Betriebs-Admin an.",
   "listLabel": "Exporte",
   "window": "Ein fertiger Export lässt sich 7 Tage lang herunterladen; danach wird die Datei gelöscht. Ein neuer Export kann jederzeit angefordert werden.",
   "acknowledgeHint": "Vor einer Kündigung bestätigen Sie den Erhalt des letzten Exports. Nexotec beendet den Betrieb nur mit einem bestätigten Export, der nach der letzten Änderung erstellt wurde.",
@@ -43,7 +42,7 @@
     "download": "Herunterladen",
     "acknowledge": "Erhalt bestätigen",
     "alreadyAcknowledged": "Der Erhalt ist bereits bestätigt.",
-    "managersOwn": "Der eigene Export des Betriebs gehört seiner Geschäftsführung.",
+    "managersOwn": "Der eigene Export des Betriebs gehört seinem Betriebs-Admin.",
     "notReady": {
       "requested": "Der Export wird noch erstellt.",
       "failed": "Dieser Export ist fehlgeschlagen – fordern Sie einen neuen an.",

@@ -22,12 +22,12 @@ const SRC_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (rel: string) => readFileSync(join(SRC_ROOT, rel), 'utf8')
 
 const ADMIN_LIST_CREATE_ACTIONS: ReadonlyArray<{ page: string; label: string }> = [
-  { page: 'pages/UsersListPage.tsx', label: 'usersAdmin.invite' },
-  { page: 'pages/LocationsListPage.tsx', label: 'locations.new' },
-  { page: 'pages/StandardTextsPage.tsx', label: 'standardTexts.newText' },
-  { page: 'pages/ServicePackagesPage.tsx', label: 'serviceCatalogue.add' },
-  { page: 'pages/ReferenceDataPage.tsx', label: 'referenceData.create.trigger' },
-  { page: 'pages/PlatformStatusPage.tsx', label: 'statusPage.platform.new' },
+  { page: 'modules/admin/pages/UsersListPage.tsx', label: 'usersAdmin.invite' },
+  { page: 'modules/admin/pages/LocationsListPage.tsx', label: 'locations.new' },
+  { page: 'modules/admin/pages/StandardTextsPage.tsx', label: 'standardTexts.newText' },
+  { page: 'modules/admin/pages/ServicePackagesPage.tsx', label: 'serviceCatalogue.add' },
+  { page: 'modules/admin/pages/ReferenceDataPage.tsx', label: 'referenceData.create.trigger' },
+  { page: 'modules/admin/pages/PlatformStatusPage.tsx', label: 'statusPage.platform.new' },
 ]
 
 /** The JSX element whose children render `t('<label>')` first: the tag the next closing tag names. */

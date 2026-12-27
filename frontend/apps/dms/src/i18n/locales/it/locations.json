@@ -5,7 +5,7 @@
   "subtitle": "Le sedi dell'azienda con indirizzo, contatti, orari, giorni festivi e chiusure. Una sede si disattiva, non si elimina mai.",
   "loadError": "Non è stato possibile caricare le sedi.",
   "notFound": "Questa sede non esiste in questa azienda.",
-  "readOnly": "Solo un manager di questa azienda modifica le sue sedi.",
+  "readOnly": "Solo un Betriebs-Admin di questa azienda modifica le sue sedi.",
   "new": "Nuova sede",
   "count": "{{count, number}} sedi",
   "saveError": "Non è stato possibile salvare la sede.",

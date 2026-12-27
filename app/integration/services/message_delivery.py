@@ -167,7 +167,7 @@ def check_deliverable(
     channel = MessageChannel(recipient.channel)
     if recipient.purpose != registered.purpose:
         # A verdict read for another purpose is the caller's bug: a marketing
-        # type must never travel on a transactional verdict.
+        # or service type must never travel on a transactional verdict.
         raise ValueError(f"The verdict was read for {recipient.purpose!r}, the type is {registered.purpose.value!r}.")
     if channel not in registered.channels:
         raise UnprocessableEntityError(

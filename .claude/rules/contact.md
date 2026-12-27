@@ -17,7 +17,7 @@ paths:
   - "frontend/apps/dms/src/modules/contact/components/Contact*"
   - "frontend/apps/dms/src/modules/contact/components/contactRowMenu*"
   - "frontend/apps/dms/src/modules/contact/components/DuplicateWarningPanel.tsx"
-  - "frontend/apps/dms/src/components/PhoneInput.tsx"
+  - "frontend/apps/dms/src/modules/contact/components/PhoneInput.tsx"
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/Blocking*"
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/blocking*"
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/Contact*"
@@ -34,7 +34,7 @@ paths:
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/country*"
   - "frontend/apps/dms/src/modules/contact/contactOptions*"
   - "frontend/apps/dms/src/shared/displayNames.ts"
-  - "frontend/apps/dms/src/hooks/useAdvisorOptions.ts"
+  - "frontend/apps/dms/src/shared/useAdvisorOptions.ts"
   - "frontend/packages/ui-kit/src/components/ContactTypeBadge.tsx"
   - "app/core/blind_index.py"
   - "app/core/encrypted_drift.py"
@@ -105,12 +105,9 @@ sales files belong to other rules. Last verified against main@e3ef324 (2026-12-2
   reads as marketing) and `consentSource` (form / counter / web / phone) — FR-23.
 
 ## Rulings (all closed — do not re-open)
-- **D-17 — a marketing send needs three gates:** `marketingConsent` (the revDSG legal basis) ·
-  per-channel `consentGranted` with `consentScope = marketing` (`channel_authorises_marketing`, called
-  by the send dialog's read) · `newsletter`. That read is
-  `contact.public.message_recipient` (KAN-217): merged refuses every send, «Nicht kontaktieren» marketing
-  only (Anto, option 2); a transactional send needs a usable row (Q1 A), marketing the three gates.
-  It also gives the letter opening (`letter_salutation.py`).
+- **D-17 — a marketing send needs three gates:** `marketingConsent`, the channel's own marketing grant and
+  `newsletter`; «Nicht kontaktieren» and «Keine Werbung» (KAN-1683) refuse it before them. The verdict per purpose
+  (transactional, service, marketing), the mark and its merge: `contact-consent.md`.
 - **D-20** — the address is optional at creation; an address-less contact is gated at contract
   **confirmation**.
 - **D-21** — `preferredChannel` ∈ `email` / `phone` / `post` / `whatsapp`; the retired `message`

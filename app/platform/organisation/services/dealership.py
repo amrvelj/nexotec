@@ -20,6 +20,7 @@ from app.core.i18n import SwissLanguage
 from app.core.pagination import PageParams, build_page, paginate_query
 from app.platform.organisation.models.dealership import (
     LEGAL_IDENTITY_FIELDS,
+    STAFF_REASON_FIELDS,
     DealerGroup,
     Dealership,
     DealershipStatus,
@@ -38,6 +39,7 @@ from app.platform.organisation.services.dealer_dealerships import (
 )
 from app.platform.organisation.services.dealership_facts import publish_dealership_changes
 from app.platform.organisation.services.decimal_places import decimal_places
+from app.platform.organisation.services.staff_reason import stated_reason
 from app.platform.reference.services.reference_data import get_active_reference_value_codes
 from app.platform.reference.services.system_writes import system_write_reason
 from app.platform.reference_data_seed import ASSOCIATION_MEMBERSHIP_LIST_CODE, LEGAL_FORM_LIST_CODE
@@ -441,6 +443,12 @@ def update_dealership(
             details={"reason": "confirmation_required", "fields": sorted(identity_changes)},
         )
 
+    # KAN-914 (D-A-53): once the Betrieb is activated, staff say why.
+    reason: str | None = None
+    explained = {f for f, v in changes.items() if f in STAFF_REASON_FIELDS and getattr(dealership, f) != v}
+    if explained:
+        reason = stated_reason(dealership, actor_is_staff=actor_is_staff, reason=data.audit_note, fields=explained)
+
     if "legal_form" in changes and changes["legal_form"] is not None:
         _assert_reference_codes(db, list_code=LEGAL_FORM_LIST_CODE, label="legalForm", codes=[changes["legal_form"]])
     if changes.get("association_memberships"):
@@ -522,7 +530,7 @@ def update_dealership(
             actor_id=actor_id,
             before=before or None,
             after=after or None,
-            reason=data.audit_note if identity_changes else None,
+            reason=reason,
         )
 
     db.commit()

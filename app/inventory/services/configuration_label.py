@@ -31,7 +31,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.base import utcnow
-from app.inventory.models.stock_item import StockItem
+from app.inventory.models.stock_item import StockItem, not_deleted
 from app.inventory.services import commercial_change, publishing, website_listing
 from app.inventory.services.configuration_facts import ConfigurationFacts
 from app.vehicle.public import ConfigurationLabel, get_configuration_labels
@@ -85,7 +85,7 @@ def follow_updated_configuration(db: Session, *, tenant_id: uuid.UUID, configura
 
     item = db.scalar(
         select(StockItem)
-        .where(StockItem.tenant_id == tenant_id, StockItem.configuration_id == configuration_id)
+        .where(StockItem.tenant_id == tenant_id, StockItem.configuration_id == configuration_id, not_deleted())
         .with_for_update(key_share=True)
     )
     if item is None:
@@ -139,7 +139,7 @@ def refresh_configuration_labels(db: Session) -> int:
     while True:
         stmt = (
             select(StockItem)
-            .where(StockItem.configuration_id.is_not(None))
+            .where(StockItem.configuration_id.is_not(None), not_deleted())
             .order_by(StockItem.id)
             .limit(_BATCH)
             .with_for_update(key_share=True, skip_locked=True)
@@ -183,7 +183,9 @@ def oldest_configuration_label_age_seconds(db: Session) -> float | None:
 
     stamp = db.scalar(
         select(func.min(StockItem.configuration_label_refreshed_at)).where(
-            StockItem.configuration_id.is_not(None), StockItem.configuration_label_refreshed_at.is_not(None)
+            StockItem.configuration_id.is_not(None),
+            StockItem.configuration_label_refreshed_at.is_not(None),
+            not_deleted(),
         )
     )
     if stamp is None:

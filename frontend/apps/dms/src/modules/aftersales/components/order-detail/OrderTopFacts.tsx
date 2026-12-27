@@ -3,7 +3,7 @@ import { Gauge, Phone } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@nexotec/ui-kit'
 import type { ServiceOrderRead } from '../../../../api/types'
-import { formatKilometres } from '../../../../utils/format'
+import { formatKilometres } from '../../../../shared/format'
 
 /**
  * KAN-1334 point 1 — what the service advisor reaches for many times a day, at the top of the

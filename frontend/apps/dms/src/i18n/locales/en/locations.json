@@ -5,7 +5,7 @@
   "subtitle": "The business's locations with address, contacts, opening hours, holidays and closures. A location is deactivated, never deleted.",
   "loadError": "The locations could not be loaded.",
   "notFound": "This location does not exist in this business.",
-  "readOnly": "Only a manager of this business changes its locations.",
+  "readOnly": "Only a Betriebs-Admin of this business changes its locations.",
   "new": "New location",
   "count": "{{count, number}} locations",
   "saveError": "The location could not be saved.",

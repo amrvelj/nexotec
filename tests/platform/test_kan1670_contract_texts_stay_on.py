@@ -11,12 +11,12 @@ from app.core.i18n import SwissLanguage
 from app.platform.documents.models.standard_text import (
     StandardText,
     StandardTextAppliesTo,
+    StandardTextCategory,
     StandardTextScope,
     StandardTextSlot,
     StandardTextSource,
 )
 from app.platform.documents.services.standard_text_placeholders import TARGETS
-from app.platform.identity.models.standard_text_delegation import StandardTextCategory
 from app.platform.organisation.models.dealership import Location
 from app.sales.services.contract_terms import CONTRACT_TERM_SLOTS
 from tests.membership_support import create_dealership, create_user, manager_of, platform_admin

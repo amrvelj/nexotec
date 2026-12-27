@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Building2, Loader, User } from 'lucide-react'
+import { Building2, User } from 'lucide-react'
 import { Alert } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import {
@@ -28,9 +28,9 @@ import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { showsLifecycleStatus, translatedContactTypeLabel, translatedLifecycleLabel, translatedRoleLabel } from '../../contactOptions'
 import { buildContactRowMenu } from '../contactRowMenu'
 import { OverviewTab, type AddressDraft } from './OverviewTab'
-import { useContactGroups } from '../../../../hooks/useContactGroups'
-import { useCountryOptions } from '../../../../hooks/useCountryOptions'
-import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
+import { useContactGroups } from '../../hooks/useContactGroups'
+import { useCountryOptions } from '../../hooks/useCountryOptions'
+import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
 import type { ContactPointUpdatePatch } from './ContactPointsEditor'
 import { VehiclesTab } from './VehiclesTab'
 import { vehicleLabel } from './vehicleLabel'
@@ -59,8 +59,9 @@ import type {
   SalesContractRead,
   SalesOfferRead,
 } from '../../../../api/types'
-import { apiRefusalText, isStaleVersion } from '../../../../utils/apiRefusal'
+import { apiRefusalText, isStaleVersion } from '../../../../shared/apiRefusal'
 import { useSearchParamsPatch } from '../../../../shared/useSearchParamsPatch'
+import { PageLoading } from '../../../../shared/PageLoading'
 
 const DEFAULT_TAB = 'overview'
 
@@ -488,7 +489,7 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
     contentRef.current?.querySelector<HTMLElement>('[data-inline-editable]')?.focus({ preventScroll: true })
   }, [embedded, shown])
 
-  if (contactQuery.isLoading) return <Loader />
+  if (contactQuery.isLoading) return <PageLoading shape="record" />
   if (contactQuery.isError || !contact) {
     return (
       <Alert color="red" title={t('contactDetail.header.failedToLoad')}>

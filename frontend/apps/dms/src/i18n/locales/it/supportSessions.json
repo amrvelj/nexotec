@@ -6,7 +6,6 @@
     "endError": "Non è stato possibile terminare la sessione di supporto. Riprovi."
   },
   "log": {
-    "title": "Sessioni di supporto",
     "intro": "Ogni sessione in cui collaboratori di Nexotec hanno lavorato nell'account di una persona di questa azienda – in corso o terminata. Inizio e fine figurano anche nel registro delle modifiche dell'azienda.",
     "platformTitle": "Sessioni di supporto di tutte le aziende",
     "views": {
@@ -15,8 +14,8 @@
     "ariaLabel": "Sessioni di supporto",
     "loadError": "Non è stato possibile caricare le sessioni di supporto.",
     "forbidden": {
-      "title": "Solo per la direzione",
-      "body": "Le sessioni di supporto di un'azienda le vede solo chi la dirige."
+      "title": "Solo per Betriebs-Admin",
+      "body": "Le sessioni di supporto di un'azienda le vede solo il suo Betriebs-Admin."
     },
     "columns": {
       "startedAt": "Inizio",
@@ -41,7 +40,6 @@
     "loadMore": "Carica le meno recenti"
   },
   "staff": {
-    "title": "Utenti della piattaforma",
     "intro": "I collaboratori di Nexotec con accesso alla piattaforma. Chi riceve l'accesso ottiene un proprio account Nexotec e un invito per e-mail.",
     "ariaLabel": "Utenti della piattaforma",
     "loadError": "Non è stato possibile caricare gli utenti della piattaforma.",

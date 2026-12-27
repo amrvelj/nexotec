@@ -4,7 +4,8 @@ import { MantineProvider } from '@mantine/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { AuthProvider } from '../auth/AuthContext'
-import { UiPreferencesProvider } from '../hooks/UiPreferencesContext'
+import { UiPreferencesProvider } from '../shared/UiPreferencesContext'
+import { CommissioningProvider } from '../shared/commissioning/CommissioningProvider'
 import '../i18n'
 import { OverlayCloseLabel } from '../shared/OverlayCloseLabel'
 import { TranslatedOverlayProvider } from './TranslatedOverlayProvider'
@@ -68,9 +69,11 @@ export function renderWithProviders(ui: ReactElement, options: RenderOptions = {
         <StaleOnWrite client={queryClient} />
         <MemoryRouter initialEntries={[options.routeState === undefined ? (options.route ?? '/') : { pathname: options.route ?? '/', state: options.routeState }]}>
           <AuthProvider>
-            <UiPreferencesProvider>
-              <TranslatedOverlayProvider>{ui}</TranslatedOverlayProvider>
-            </UiPreferencesProvider>
+            <CommissioningProvider>
+              <UiPreferencesProvider>
+                <TranslatedOverlayProvider>{ui}</TranslatedOverlayProvider>
+              </UiPreferencesProvider>
+            </CommissioningProvider>
           </AuthProvider>
         </MemoryRouter>
       </QueryClientProvider>

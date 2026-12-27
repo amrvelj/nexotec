@@ -45,6 +45,7 @@
       "lifecycleStatus": "Lifecycle status",
       "source": "Source",
       "marketingConsent": "Marketing consent",
+      "noAdvertising": "No advertising",
       "address": "Address",
       "canton": "Canton",
       "cantonDerived": "Canton (derived)",
@@ -69,6 +70,7 @@
       "roles": "Roles"
     },
     "addressRequiredForContract": "No address on file — needed before a contract can be confirmed.",
+    "noAdvertisingSet": "Set on {{date}} by {{name}}",
     "addressForm": {
       "street": "Street",
       "line2": "Address line 2 (c/o, PO box, ...)",
@@ -264,7 +266,10 @@
       "creditBlockCarried": "Credit block taken over",
       "creditBlockReasonCarried": "Reason of the credit block taken over",
       "blockedCarried": "Block taken over",
-      "blockedReasonCarried": "Reason of the block taken over"
+      "blockedReasonCarried": "Reason of the block taken over",
+      "noAdvertisingAt": "No advertising since",
+      "noAdvertisingById": "Set by",
+      "noAdvertisingCarried": "«No advertising» taken over"
     },
     "filterFields": {
       "action": "Kind of change",

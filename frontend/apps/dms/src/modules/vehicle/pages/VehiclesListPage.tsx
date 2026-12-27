@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Alert, Button, Group, Stack, Title } from '@mantine/core'
+import { Alert, Button, Group, Stack } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { AlertTriangle, Car, Copy, ExternalLink, Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
+  PageTitle,
   type ColumnRegistryEntry,
   DataGrid,
   defaultColumnLayout,
@@ -29,13 +30,13 @@ import {
   CatalogueMatchBadge,
   VehicleStatusBadge,
 } from '@nexotec/ui-kit'
-import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
-import { useGridPreferences } from '../../../hooks/useGridPreferences'
-import { useFilterConditionLabels } from '../../../hooks/useFilterConditionLabels'
-import { useGridToolbarLabels } from '../../../hooks/useGridToolbarLabels'
-import { useFilterEditorLabels } from '../../../hooks/useFilterEditorLabels'
-import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../hooks/useGridFilterLabels'
-import { useSavedViews } from '../../../hooks/useSavedViews'
+import { useUiPreferencesContext } from '../../../shared/UiPreferencesContext'
+import { useGridPreferences } from '../../../shared/grid/useGridPreferences'
+import { useFilterConditionLabels } from '../../../shared/grid/useFilterConditionLabels'
+import { useGridToolbarLabels } from '../../../shared/grid/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../../../shared/grid/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../shared/grid/useGridFilterLabels'
+import { useSavedViews } from '../../../shared/grid/useSavedViews'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { useReadsScreen } from '../../../auth/useReadsScreen'
@@ -44,10 +45,10 @@ import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { VehicleCreateDialog } from '../components/VehicleCreateDialog'
 import { buildVehicleRowMenu, vehicleOpenState, type VehicleOpenAction } from '../components/vehicleRowMenu'
 import type { GridSchemaRead, VehicleListItem, VehicleSearchResult } from '../../../api/types'
-import { formatDate, formatDateOnly, formatKilometres, formatStammnummer } from '../../../utils/format'
-import { VIN_LENGTH } from '../../../utils/vin'
-import { defaultVisibilityOf } from '../../../shared/gridDefaults'
-import { sortableFieldsOf } from '../../../shared/gridSchema'
+import { formatDate, formatDateOnly, formatKilometres, formatStammnummer } from '../../../shared/format'
+import { VIN_LENGTH } from '../../../shared/vin'
+import { defaultVisibilityOf } from '../../../shared/grid/gridDefaults'
+import { sortableFieldsOf } from '../../../shared/grid/gridSchema'
 import {
   applyVehicleFilters,
   buildVehicleFilterFields,
@@ -57,9 +58,9 @@ import {
   translatedMatchStatusLabel,
   translatedVehicleStatusLabel,
 } from '../vehicleListOptions'
-import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
-import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
-import { parseFiltersParam } from '../../../shared/filtersParam'
+import { useDataGridLabels } from '../../../shared/grid/useDataGridLabels'
+import { useRowMenuLinkLabels } from '../../../shared/grid/useRowMenuLinkLabels'
+import { parseFiltersParam } from '../../../shared/grid/filtersParam'
 
 const GRID_KEY = 'mdm.vehicles.list'
 // The endpoint's own order without a sort (`DEFAULT_VEHICLE_SORT`): vehicle
@@ -195,8 +196,8 @@ export function VehiclesListPage() {
   const gridPage = gridQuery.data?.pages[0]
   const rows = useMemo(() => gridQuery.data?.pages.flatMap((page) => page.filtered.items) ?? [], [gridQuery.data])
 
-  // ADR-060: every field of the served schema is a column. A cell without a
-  // value says so (common.notSet).
+  // ADR-060: every field of the served schema is a column. An empty cell
+  // is «—», as in every list (Anto, 26.12.2026, KAN-946).
   const columns: GridColumnDef<VehicleListItem>[] = useMemo(() => {
     const text = (
       id: string,
@@ -206,7 +207,7 @@ export function VehiclesListPage() {
     ): GridColumnDef<VehicleListItem> => ({
       id,
       header,
-      cell: ({ row }) => pick(row.original) || <NotSet />,
+      cell: ({ row }) => pick(row.original) || '—',
       meta: { mono: opts.mono, align: opts.align },
     })
 
@@ -429,7 +430,7 @@ export function VehiclesListPage() {
   return (
     <Stack gap="md">
       <Group justify="space-between">
-        <Title order={2}>{t('vehiclesList.title')}</Title>
+        <PageTitle>{t('vehiclesList.title')}</PageTitle>
         <PrimaryActionButton onClick={() => setCreateOpen(true)}>{t('vehiclesList.newVehicle')}</PrimaryActionButton>
       </Group>
 
@@ -593,11 +594,6 @@ export function VehiclesListPage() {
       />
     </Stack>
   )
-}
-
-function NotSet() {
-  const { t } = useTranslation()
-  return <span style={{ fontStyle: 'italic', color: 'var(--mantine-color-gray-5)' }}>{t('common.notSet')}</span>
 }
 
 function isWechselschild(result: VehicleSearchResult): boolean {

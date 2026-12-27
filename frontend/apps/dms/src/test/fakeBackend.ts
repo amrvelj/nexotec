@@ -229,6 +229,8 @@ const INFRA_ROUTES: FakeRoute[] = [
     }),
   },
   { method: 'GET', match: /\/me\/preferences\//, handler: () => ({ payload: {} }) },
+  // KAN-946 — the global search reads the recently opened records out of it; none by default.
+  { method: 'GET', match: /\/me\/preferences$/, handler: () => ({ items: [] }) },
   // KAN-37 — every address form asks whether Google Places Autocomplete is
   // on for the Betrieb. Off here, so existing screen tests see the plain
   // address fields; a test about the search field shadows this route and

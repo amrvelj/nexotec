@@ -5,7 +5,7 @@
  * arithmetic; no library.
  */
 
-import { wallClockIn } from '../../utils/format'
+import { wallClockIn } from '../../shared/format'
 
 export const PLANNER_ZONE = 'Europe/Zurich'
 

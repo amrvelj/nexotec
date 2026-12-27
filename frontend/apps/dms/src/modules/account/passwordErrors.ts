@@ -1,6 +1,6 @@
 import { ApiError } from '../../api/client'
 import i18n from '../../i18n'
-import { apiRefusalText } from '../../utils/apiRefusal'
+import { apiRefusalText } from '../../shared/apiRefusal'
 
 /** The password policy's refusal (422 with `details.rule`), a reused
  * password or a dead link (400 with `details.rule`) in the user's language;

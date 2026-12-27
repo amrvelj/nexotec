@@ -5,8 +5,9 @@ What is pinned here:
 - the profile: a read never writes (transient, version 1); the first write
   creates it; one version for the whole screen; localised texts drop blank
   languages and refuse unknown ones; every write audited;
-- the matrix row `publishing_profile`: inventory and the manager write, any
-  role reads, another Betrieb is a 404;
+- the matrix row `publishing_profile`: the Betriebs-Admin reads and writes
+  (D-A-49, D-A-51, KAN-914; inventory wrote and any role read until then),
+  another Betrieb is a 404;
 - per-location overrides inherit unless set (per field, per language); a
   legal notice on an override is refused, never dropped;
 - lead routing writes the location's own `lead_email` and moves its version;
@@ -141,13 +142,14 @@ def test_invalid_fields_are_refused(client, body):
     assert response.status_code == 422, response.text
 
 
-def test_the_matrix_row_decides_who_writes(client):
+def test_the_profile_is_the_betriebs_admins_to_read_and_write(client):
     dealership = _create_dealership(client)
     dealership_id = dealership["id"]
-    assert client.get(_url(dealership_id), headers=_role(dealership_id, AccessRole.SALES)).status_code == 200
-    refused = _patch(client, dealership_id, {"isPublished": True}, 1, headers=_role(dealership_id, AccessRole.SALES))
-    assert refused.status_code == 403
-    allowed = _patch(client, dealership_id, {"isPublished": True}, 1, headers=_role(dealership_id, AccessRole.INVENTORY))
+    for role in (AccessRole.SALES, AccessRole.INVENTORY):
+        assert client.get(_url(dealership_id), headers=_role(dealership_id, role)).status_code == 403
+        refused = _patch(client, dealership_id, {"isPublished": True}, 1, headers=_role(dealership_id, role))
+        assert refused.status_code == 403
+    allowed = _patch(client, dealership_id, {"isPublished": True}, 1, headers=_manager(dealership_id))
     assert allowed.status_code == 200, allowed.text
 
 
@@ -416,7 +418,7 @@ def test_the_agb_is_a_pdf_in_the_object_store(client, object_store):
     )
     assert saved.status_code == 200, saved.text
     assert saved.json()["agbDocument"]["byteSize"] == len(pdf)
-    served = client.get(_url(dealership_id, "/agb"), headers=_role(dealership_id, AccessRole.SALES))
+    served = client.get(_url(dealership_id, "/agb"), headers=_manager(dealership_id))
     assert served.status_code == 200 and served.content == pdf
     assert served.headers["content-type"] == "application/pdf"
 

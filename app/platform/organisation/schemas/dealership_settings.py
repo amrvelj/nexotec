@@ -47,6 +47,13 @@ class DealershipSettingsUpdate(CamelModel):
     period_lock_policy: PeriodLockPolicy | None = None
     # KAN-37: the per-Betrieb switch for Google Places Autocomplete.
     address_autocomplete_enabled: bool | None = None
+    # KAN-914 (D-A-53). Not a stored field: the audit row's reason.
+    reason: str | None = Field(
+        default=None,
+        max_length=500,
+        description="Why a fiscal default changes, kept in the audit log. Platform staff must send it once the "
+        "business is activated (422 `staff_reason_required`).",
+    )
 
     @field_validator("cash_rounding")
     @classmethod
@@ -62,7 +69,7 @@ class DealershipSettingsUpdate(CamelModel):
 
     @model_validator(mode="after")
     def _not_null_fields_are_not_cleared(self) -> "DealershipSettingsUpdate":
-        refuse_null_on_not_null_fields(self, nullable={"accounting_system", "mandant"})
+        refuse_null_on_not_null_fields(self, nullable={"accounting_system", "mandant", "reason"})
         return self
 
 

@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { Alert, Button } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { FormDialog, OverviewCard, semantic, slate } from '@nexotec/ui-kit'
-import { formatDateTime } from '../../../../utils/format'
+import { formatDateTime } from '../../../../shared/format'
 import type { MarketplaceChannel, PublishingRead } from '../../../../api/types'
-import { apiRefusalText } from '../../../../utils/apiRefusal'
+import { apiRefusalText } from '../../../../shared/apiRefusal'
 
 const CHANNEL_LABEL_KEY: Record<MarketplaceChannel, string> = {
   autoscout24: 'AutoScout24',

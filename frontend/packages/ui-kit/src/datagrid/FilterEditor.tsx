@@ -4,10 +4,12 @@ import { ArrowDown, ArrowUp, ChevronLeft, X } from "lucide-react";
 import { purple, radius, semantic, slate, spacing, white } from "../tokens";
 import { ChfInput } from "../format/ChfInput";
 import { formatNumber } from "../format/swissNumber";
+import { VISUALLY_HIDDEN } from "../components/FieldHint";
+import { DateInput, type DateInputLabels } from "../components/DateInput";
+import { readTypedDay } from "../components/typedEntry";
 import {
   conditionsForField,
   EMPTY_SET_VALUE,
-  isValidIsoDay,
   type FilterFieldDef,
   type FilterPredicate,
 } from "./filterPredicate";
@@ -58,6 +60,8 @@ export interface FilterEditorLabels {
   rangeTo: string;
   /** Under a date's bounds — «Datum (TT.MM.JJJJ) oder nur das Jahr.» */
   dateHint: string;
+  /** A date bound's own texts: its calendar and its refusal (KAN-1692). */
+  dateInput: DateInputLabels;
   /** Said in place while the first bound is above the second. */
   invalidRange: string;
   /** The text input's placeholder — «enthält …». */
@@ -89,23 +93,13 @@ type SortWords = "text" | "number" | "date" | "rank";
 const sortKind = (field: FilterFieldDef): SortWords =>
   field.sortsByRank ? "rank" : field.type === "number" ? "number" : field.type === "date" ? "date" : "text";
 
-/** A day as the user types it — «12.03.2026», or a year alone («2026», the first or last day
- * of it) — as an ISO day; `null` when it is no day. */
+/** A bound as the user types it: a day as every date field reads one (`readTypedDay`), or a year
+ * alone («2026», its first day for «mindestens», its last for «höchstens»); `""` when emptied,
+ * `null` when it is neither. */
 export function parseEditorDay(text: string, upper: boolean): string | null {
-  const t = text.trim();
-  const year = /^(\d{4})$/.exec(t);
-  if (year) return upper ? `${year[1]}-12-31` : `${year[1]}-01-01`;
-  const m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(t);
-  if (!m) return null;
-  const iso = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
-  return isValidIsoDay(iso) ? iso : null;
-}
-
-/** An ISO day as the editor shows it: dd.MM.yyyy. */
-function showDay(iso: unknown): string {
-  if (!isValidIsoDay(iso)) return "";
-  const [y, m, d] = iso.split("-");
-  return `${d}.${m}.${y}`;
+  const year = /^\s*([1-9]\d{3})\s*$/.exec(text)?.[1];
+  if (year) return upper ? `${year}-12-31` : `${year}-01-01`;
+  return readTypedDay(text);
 }
 
 function base(field: FilterFieldDef, predicate: FilterPredicate | undefined) {
@@ -348,9 +342,9 @@ function Tick({ checked, onChange, label, count }: { checked: boolean; onChange:
 }
 
 /** The two bounds as drafts: each applies once it is a number or a day (dd.MM.yyyy or a year,
- * KAN-1204), a half-typed day applies no bound, and a first bound above the second is said in place
- * and applies nothing, the last valid filter staying (ADR-377 (3)). Remounted (`key`) when the
- * filter changes from outside. */
+ * KAN-1204; picked in the calendar, KAN-1692), a half-typed day applies nothing, and a first bound
+ * above the second is said in place and applies nothing, the last valid filter staying (ADR-377 (3)).
+ * Remounted (`key`) when the filter changes from outside. */
 function BoundsEditor({
   field,
   kind,
@@ -384,16 +378,17 @@ function BoundsEditor({
   const showHigh = Boolean(conditions.high || conditions.between);
   const input = (which: "low" | "high", label: string) =>
     kind === "date" ? (
-      <DayInput key={`${which}-${cleared[which]}`} label={label} initial={which === "low" ? low : high} upper={which === "high"} onChange={(v) => set(which, v)} />
+      <DayBound key={`${which}-${cleared[which]}`} label={label} value={which === "low" ? low : high} upper={which === "high"} onChange={(v) => set(which, v)} labels={labels.dateInput} />
     ) : (
       <NumberBound key={`${which}-${cleared[which]}`} field={field} label={label} initial={which === "low" ? low : high} onChange={(v) => set(which, v)} />
     );
   return (
     <>
-      <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+      {/* A grid, not a flex row: a date bound's refusal takes a line of its own below both. */}
+      <div style={{ display: "grid", gridTemplateColumns: showLow && showHigh ? "minmax(0, 1fr) auto minmax(0, 1fr)" : "minmax(0, 1fr)", gap: 6, alignItems: "start" }}>
         {showLow && input("low", labels.atLeast)}
         {showLow && showHigh && (
-          <span aria-hidden style={{ color: slate[4] }}>
+          <span aria-hidden style={{ color: slate[4], lineHeight: "30px" }}>
             {labels.rangeTo}
           </span>
         )}
@@ -421,29 +416,35 @@ function NumberBound({ field, label, initial, onChange }: { field: FilterFieldDe
   const on = typeof typed === "number" && Number.isFinite(typed);
   const common = {
     "aria-label": label, placeholder: label, value: typed, onChange: emit, hideControls: true, size: "xs" as const,
-    style: { flex: "1 1 0" }, styles: { input: on ? { borderColor: purple[6] } : {} },
+    styles: { input: on ? { borderColor: purple[6] } : {} },
   };
   return field.numberFormat === "chf" ? <ChfInput {...common} /> : <NumberInput {...common} thousandSeparator="'" decimalSeparator="." />;
 }
 
-/** A day bound typed as dd.MM.yyyy or a year: the typed text is the editor's own; it applies the
- * day it reads, or no bound while it reads none. */
-function DayInput({ label, initial, upper, onChange }: { label: string; initial: Bound; upper: boolean; onChange: (v: Bound) => void }) {
-  const [text, setText] = useState(showDay(initial));
-  const day = parseEditorDay(text, upper);
+/** A day bound: the kit's date field with its calendar (KAN-1692, ADR-475), reading a year alone too. It
+ * applies the day as soon as the text reads as one; a text that reads as none keeps the bound applied
+ * last, and is refused in words once the field is left. The calendar opens in place: the editor sits
+ * in a popover, which a press in a portal would close. */
+function DayBound({ label, value, upper, onChange, labels }: { label: string; value: Bound; upper: boolean; onChange: (v: Bound) => void; labels: DateInputLabels }) {
+  const apply = (day: string) => onChange(day || undefined);
   return (
-    <input
-      type="text"
-      aria-label={label}
-      placeholder={label}
-      autoComplete="off"
-      value={text}
-      onChange={(e) => {
-        const typed = e.target.value;
-        setText(typed);
-        onChange(parseEditorDay(typed, upper) ?? undefined);
+    <DateInput
+      label={label}
+      labels={{ ...labels, placeholder: label }}
+      value={typeof value === "string" ? value : ""}
+      read={(text) => parseEditorDay(text, upper)}
+      onChange={apply}
+      onReadable={apply}
+      calendarInPlace
+      size="xs"
+      rightSectionWidth={26}
+      styles={{
+        root: { display: "contents" },
+        // The placeholder shows it; the label itself is the field's name and tells its calendar's button apart.
+        label: VISUALLY_HIDDEN,
+        input: { paddingInlineStart: 8, ...(value === undefined ? {} : { borderColor: purple[6] }) },
+        error: { gridColumn: "1 / -1", order: 1 },
       }}
-      style={{ ...inputStyle(Boolean(day)), flex: "1 1 0" }}
     />
   );
 }

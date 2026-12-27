@@ -6,11 +6,11 @@ paths:
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/HistoryTab.tsx"
   - "frontend/apps/dms/src/modules/contact/contactOptions.ts"
   - "frontend/apps/dms/src/modules/contact/columns/contactListColumns.tsx"
-  - "frontend/apps/dms/src/components/business/CorrespondenceSection.tsx"
-  - "frontend/apps/dms/src/components/settings/SettingCell.tsx"
-  - "frontend/apps/dms/src/pages/ReferenceDataPage*"
-  - "frontend/apps/dms/src/pages/PlatformStatusPage*"
-  - "frontend/apps/dms/src/pages/PlatformLegalDocumentsPage*"
+  - "frontend/apps/dms/src/modules/admin/components/business/CorrespondenceSection.tsx"
+  - "frontend/apps/dms/src/modules/admin/components/settings/SettingCell.tsx"
+  - "frontend/apps/dms/src/modules/admin/pages/ReferenceDataPage*"
+  - "frontend/apps/dms/src/modules/admin/pages/PlatformStatusPage*"
+  - "frontend/apps/dms/src/modules/admin/pages/PlatformLegalDocumentsPage*"
 ---
 <!-- Maintainer note. Anto's rulings on KAN-343 and KAN-750. Split out of ui-i18n.md by KAN-1601: only the
 screens that name a language need it. Last verified against main@29d1b5e (2026-12-25). -->

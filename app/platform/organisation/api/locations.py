@@ -25,7 +25,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
-from app.core.auth import Principal, get_current_principal
+from app.core.auth import AccessRole, Principal, get_current_principal
 from app.core.concurrency import check_version, require_if_match
 from app.core.errors import NotFoundError
 from app.core.idempotent_route import IdempotentRoute
@@ -63,9 +63,13 @@ router = APIRouter(tags=["locations"], route_class=IdempotentRoute)
 _SWISS_TIME = ZoneInfo("Europe/Zurich")
 
 
+def _is_staff(principal: Principal) -> bool:
+    return AccessRole.PLATFORM_ADMIN in principal.roles
+
+
 def _reads_banking(principal: Principal) -> bool:
-    """ADR-100: the bank-account override exists only for the roles that read
-    banking; for anyone else the field reads null, as if unset."""
+    """ADR-100: the bank-account override exists only for who reads banking
+    (the manager and platform staff, KAN-914); for anyone else the field reads null, as if unset."""
 
     try:
         require_banking_read()(principal)
@@ -136,7 +140,7 @@ def create_location(
     require_tenant_match(dealership_id, principal)
     dealership_service.get_dealer_dealership_or_404(db, dealership_id)
     location = location_service.create_location(
-        db, dealership_id=dealership_id, data=body, actor_id=principal.user_id
+        db, dealership_id=dealership_id, data=body, actor_id=principal.user_id, actor_is_staff=_is_staff(principal)
     )
     return _location_read(location, principal)
 
@@ -167,7 +171,9 @@ def update_location(
     require_tenant_match(dealership_id, principal)
     location = _location(db, dealership_id, location_id, for_update=True)
     check_version(location.version, if_match, entity_name="Location")
-    location = location_service.update_location(db, location=location, data=body, actor_id=principal.user_id)
+    location = location_service.update_location(
+        db, location=location, data=body, actor_id=principal.user_id, actor_is_staff=_is_staff(principal)
+    )
     return _location_read(location, principal)
 
 

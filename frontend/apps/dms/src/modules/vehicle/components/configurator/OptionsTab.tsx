@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { Alert, Badge, Button, Checkbox, CloseButton, Group, Select, Stack, Text, TextInput } from '@mantine/core'
 import { AlertTriangle, Info, Plug, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { formatCurrencyChf } from '../../../../utils/format'
-import { providerText } from '../../../../utils/providerText'
+import { formatCurrencyChf } from '../../../../shared/format'
+import { providerText } from '../../../../shared/providerText'
 import type {
   CatalogueOptionRead,
   CatalogueOptionRelationRead,

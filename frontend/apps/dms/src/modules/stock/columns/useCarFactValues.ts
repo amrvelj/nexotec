@@ -3,7 +3,7 @@ import { useQueries } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import type { FilterEditorValue } from '@nexotec/ui-kit'
 import type { ReferenceValueRead } from '../../../api/types'
-import { LABEL_FIELD, fetchAllReferenceValues, resolveLanguage } from '../../../hooks/useReferenceValueOptions'
+import { LABEL_FIELD, fetchAllReferenceValues, resolveLanguage } from '../../../shared/useReferenceValueOptions'
 
 /** KAN-1321, KAN-1310: the reference lists behind «Treibstoff», «Getriebe» and «Karosserie», by the
  * Stock grid's field. */

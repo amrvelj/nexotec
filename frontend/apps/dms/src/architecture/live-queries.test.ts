@@ -36,9 +36,9 @@ describe('query freshness (KAN-993)', () => {
   // Each named file spreads LIVE_QUERY into the named query.
   const LIVE: Array<[file: string, query: RegExp, count: number]> = [
     ['modules/planning/pages/PlannerDayPage.tsx', /\$\{planningPath\}\/day\?/, 1], // the planner day
-    ['pages/NotificationsPage.tsx', /\/me\/notifications\?limit=/, 1], // the notification inbox
-    ['hooks/useNotifications.ts', /\/me\/notifications\/unread-count/, 1], // the unread count
-    ['hooks/useStatusPage.ts', /\/status`/, 1], // the status page and its indicator
+    ['modules/account/components/NotificationInbox.tsx', /\/me\/notifications\?limit=/, 1], // the notification inbox
+    ['shared/useNotifications.ts', /\/me\/notifications\/unread-count/, 1], // the unread count
+    ['shared/useStatusPage.ts', /\/status`/, 1], // the status page and its indicator
     ['shared/supportSession/useSupportSession.ts', /\/me\/support-session/, 1], // the support session
     ['modules/stock/components/stock-detail/PublishingTab.tsx', /\/publishing\/autoscout24`/, 1], // publishing status (one marketplace, KAN-949)
     ['modules/stock/components/stock-detail/CarBadges.tsx', /\/publishing\/autoscout24`/, 1], // the car page's listing badge (KAN-1265)
@@ -78,8 +78,8 @@ describe('reads made over POST (KAN-1037, ADR-300)', () => {
   // The endpoints whose server side writes nothing at all. A POST to one of them passes
   // `{ readOnly: true }` so it does not mark the whole cache stale; any other POST is a write.
   const READS_OVER_POST: Array<[file: string, path: RegExp]> = [
-    ['components/standardTexts/StandardTextEditor.tsx', /\/standard-text-previews`/],
-    ['components/numberRanges/NumberRangeDialog.tsx', /\/number-range-previews`/],
+    ['modules/admin/components/standardTexts/StandardTextEditor.tsx', /\/standard-text-previews`/],
+    ['modules/admin/components/numberRanges/NumberRangeDialog.tsx', /\/number-range-previews`/],
   ]
   // A call from `api` / `.post` up to the end of its argument list, closing paren included.
   const postCalls = (source: string) => [...source.matchAll(/api\s*\.post(?:<[^>]*>)?\(([\s\S]*?)\)\s*(?:\n|\.then|$)/g)].map((m) => m[1])

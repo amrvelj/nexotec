@@ -69,7 +69,9 @@ export function ContactPickerDialog({ opened, title, inputLabel, placeholder, on
 
   return (
     <>
-      <Modal opened={opened && !createOpen} onClose={onClose} title={title}>
+      {/* KAN-1653: the picker stays open beneath «Neuer Kontakt». Closed for it, the picker gave the
+          focus back to the page behind both dialogs; Escape is the front dialog's alone. */}
+      <Modal opened={opened} onClose={onClose} title={title} closeOnEscape={!createOpen}>
         <Picker
           rows={rows}
           query={query}

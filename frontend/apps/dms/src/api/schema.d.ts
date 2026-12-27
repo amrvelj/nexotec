@@ -1407,6 +1407,27 @@ export interface paths {
         patch: operations["update_bank_account_v1_dealerships__dealership_id__bank_accounts__account_id__patch"];
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/betriebs-admins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Betriebs Admin Names
+         * @description KAN-914: the names of the Betrieb's Betriebs-Admins, for the page a user without the flag
+         *     sees at a Verwaltung address. Any role reads; names only.
+         */
+        get: operations["list_betriebs_admin_names_v1_dealerships__dealership_id__betriebs_admins_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/branding": {
         parameters: {
             query?: never;
@@ -2539,6 +2560,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/parts/price-entry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Price Entry
+         * @description Whether list prices and prices by hand are kept net or with VAT (P7) at `locationId`, else for the Betrieb — what the article dialog needs of the parts settings, whose own routes are the Betriebs-Admin's (KAN-914). A location that is not the Betrieb's is 422 `unknown_location`.
+         */
+        get: operations["get_price_entry_v1_dealerships__dealership_id__parts_price_entry_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/parts/reasons": {
         parameters: {
             query?: never;
@@ -3234,8 +3275,7 @@ export interface paths {
          * Set Lead Routing
          * @description Replaces the site's lead routing. Its lead e-mail is the location's
          *     own column (the Locations master data): saved here, it moves the
-         *     location's version too — and, as on the Locations screen, only the
-         *     manager may change it (403 `lead_email_manager_only`, KAN-734).
+         *     location's version too.
          */
         put: operations["set_lead_routing_v1_dealerships__dealership_id__publishing_profile_locations__location_id__lead_routing_put"];
         post?: never;
@@ -3429,7 +3469,7 @@ export interface paths {
         /**
          * Get Dealership Settings
          * @description The commercial and fiscal defaults every document inherits (FR-A-25) —
-         *     readable by any role of the Betrieb, like the rest of the master data.
+         *     the manager's and platform staff's to read (KAN-914).
          */
         get: operations["get_dealership_settings_v1_dealerships__dealership_id__settings_get"];
         put?: never;
@@ -3455,6 +3495,46 @@ export interface paths {
          *     fix it — the manager's first screen until activation.
          */
         get: operations["get_setup_checklist_v1_dealerships__dealership_id__setup_checklist_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/staff-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Staff Changes
+         * @description KAN-914 (D-A-54): everything Nexotec staff entered or changed in this Betrieb — when, who, in which part of the Verwaltung, what, and the reason where one was stated. Read from the audit log, newest first; the Betriebs-Admin's own Betrieb, another's is 404. Support sessions are the list beside it.
+         */
+        get: operations["list_staff_changes_v1_dealerships__dealership_id__staff_changes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/staff-changes/grid-schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Staff Change Grid Schema
+         * @description KAN-914: the list's column registry — every field, its type, the conditions `filter` takes on it, whether it sorts, its label key and (an enum) its options.
+         */
+        get: operations["get_staff_change_grid_schema_v1_dealerships__dealership_id__staff_changes_grid_schema_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3715,7 +3795,7 @@ export interface paths {
          * @description FR-A-37 / D-A-35: deactivation with the reassignment step. Every
          *     open group needs a decision (422 names the missing ones); the last
          *     active manager cannot be deactivated (FR-A-13); access is cut first
-         *     (sessions, delegations, the stamps), then each module hands its records
+         *     (sessions, the stamps), then each module hands its records
          *     over in its own transaction. There is no delete (A-RULE-5).
          */
         post: operations["deactivate_user_v1_dealerships__dealership_id__users__user_id__deactivate_post"];
@@ -3930,25 +4010,6 @@ export interface paths {
         post?: never;
         /** Delete User Signature */
         delete: operations["delete_user_signature_v1_dealerships__dealership_id__users__user_id__signature_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/dealerships/{dealership_id}/users/{user_id}/text-delegations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Text Delegations */
-        get: operations["get_text_delegations_v1_dealerships__dealership_id__users__user_id__text_delegations_get"];
-        /** Set Text Delegations */
-        put: operations["set_text_delegations_v1_dealerships__dealership_id__users__user_id__text_delegations_put"];
-        post?: never;
-        /** End Text Delegations */
-        delete: operations["end_text_delegations_v1_dealerships__dealership_id__users__user_id__text_delegations_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4720,7 +4781,11 @@ export interface paths {
         get: operations["get_stock_item_v1_inventory_stock_items__stock_item_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Stock Item
+         * @description KAN-926 «Löschen» (FR-I-04): a pipeline car the business never bought and nothing holds. There is no undo: the car is taken in again as a new stock item, and its VIN and configuration are free for it. Open offers and pending contracts that name it are told it is gone. 409 with the first reason as `details.reason` and every one in `details.reasons`: `stock_item_delete_left_stock`, `stock_item_delete_bought` (a stornoed car too), `stock_item_delete_reserved`, `stock_item_delete_contract_live` (a trade-in whose contract is not cancelled), `stock_item_delete_listed` (`details.channels`), `stock_item_delete_ledger`, `stock_item_delete_purchase_draft` — the read's `deleteBlockedBy`. 404 once it is deleted.
+         */
+        delete: operations["delete_stock_item_v1_inventory_stock_items__stock_item_id__delete"];
         options?: never;
         head?: never;
         /** Update Stock Item */
@@ -5918,7 +5983,9 @@ export interface paths {
         /**
          * Onboard Dealership
          * @description Group, legal entity (UID unique: 409 `uid_already_onboarded`),
-         *     entitlements, first manager — one transaction, nothing commercial.
+         *     entitlements, first manager — one transaction. VAT rate, bank accounts and
+         *     terms are not part of it: they are entered in the Betrieb's Verwaltung, by
+         *     its manager or by Nexotec staff (KAN-914).
          */
         post: operations["onboard_dealership_v1_platform_onboarding_post"];
         delete?: never;
@@ -7752,7 +7819,8 @@ export interface paths {
          * Choose Time To Bill
          * @description Table 3.3 (check 43): the counted time or the counted time before the failed check —
          *     each rounded up to O17's step —, the offered time, or a typed `minutes`. 409
-         *     `service_order_time_to_bill_chosen` while a choice stands (reopen it first).
+         *     `service_order_time_to_bill_chosen` while a choice stands, unless `replace` says that this one
+         *     takes its place: one transaction, so either the new choice stands or the old one (KAN-1653).
          */
         put: operations["choose_time_to_bill_v1_service_orders__order_id__positions__position_id__time_to_bill_put"];
         post?: never;
@@ -9268,6 +9336,11 @@ export interface components {
             qrIban?: string | null;
             /** @default non */
             qrReferenceType?: components["schemas"]["QrReferenceType"];
+            /**
+             * Reason
+             * @description Why the account is written, kept in the audit log. Platform staff must send it once the business is activated (422 `staff_reason_required`).
+             */
+            reason?: string | null;
         };
         /** BankAccountList */
         BankAccountList: {
@@ -9344,6 +9417,11 @@ export interface components {
             /** Qriban */
             qrIban?: string | null;
             qrReferenceType?: components["schemas"]["QrReferenceType"] | null;
+            /**
+             * Reason
+             * @description Why the account is written, kept in the audit log. Platform staff must send it once the business is activated (422 `staff_reason_required`).
+             */
+            reason?: string | null;
         };
         /** BestMatchFieldRead */
         BestMatchFieldRead: {
@@ -9368,6 +9446,19 @@ export interface components {
             newPriceSource: components["schemas"]["NewPriceSource"];
             /** Requiresconfirmation */
             requiresConfirmation: boolean;
+        };
+        /** BetriebsAdminNameList */
+        BetriebsAdminNameList: {
+            /** Items */
+            items: components["schemas"]["BetriebsAdminNameRead"][];
+        };
+        /**
+         * BetriebsAdminNameRead
+         * @description A holder of the manager flag as a colleague may see him: his name, no id, no address.
+         */
+        BetriebsAdminNameRead: {
+            /** Displayname */
+            displayName: string;
         };
         /**
          * BillingAddressRead
@@ -11840,6 +11931,11 @@ export interface components {
             newsletter?: boolean;
             /** Nextfollowup */
             nextFollowUp?: string | null;
+            /**
+             * Noadvertising
+             * @default false
+             */
+            noAdvertising?: boolean;
             /** Notes */
             notes?: string | null;
             paymentTerms?: components["schemas"]["PaymentTerms"] | null;
@@ -12308,6 +12404,14 @@ export interface components {
             newsletter: boolean;
             /** Nextfollowup */
             nextFollowUp: string | null;
+            /** Noadvertising */
+            noAdvertising: boolean;
+            /** Noadvertisingat */
+            noAdvertisingAt: string | null;
+            /** Noadvertisingbyid */
+            noAdvertisingById: string | null;
+            /** Noadvertisingbylabel */
+            noAdvertisingByLabel?: string | null;
             /** Notes */
             notes: string | null;
             paymentTerms: components["schemas"]["PaymentTerms"] | null;
@@ -12413,6 +12517,8 @@ export interface components {
             newsletter?: boolean | null;
             /** Nextfollowup */
             nextFollowUp?: string | null;
+            /** Noadvertising */
+            noAdvertising?: boolean | null;
             /** Notes */
             notes?: string | null;
             paymentTerms?: components["schemas"]["PaymentTerms"] | null;
@@ -12780,6 +12886,8 @@ export interface components {
             vehicleCondition?: string | null;
             /** Vehiclelabel */
             vehicleLabel: string | null;
+            /** Vehicleremovedfromstockat */
+            vehicleRemovedFromStockAt?: string | null;
             /** Vehiclesnapshotfrozenat */
             vehicleSnapshotFrozenAt?: string | null;
             /** Vehiclesource */
@@ -13190,6 +13298,8 @@ export interface components {
             vehicleChangedAt?: string | null;
             /** Vehiclelabel */
             vehicleLabel: string | null;
+            /** Vehicleremovedfromstockat */
+            vehicleRemovedFromStockAt?: string | null;
         };
         /** DealerGroupOption */
         DealerGroupOption: {
@@ -13493,6 +13603,11 @@ export interface components {
             /** Mandant */
             mandant?: string | null;
             periodLockPolicy?: components["schemas"]["PeriodLockPolicy"] | null;
+            /**
+             * Reason
+             * @description Why a fiscal default changes, kept in the audit log. Platform staff must send it once the business is activated (422 `staff_reason_required`).
+             */
+            reason?: string | null;
         };
         /**
          * DealershipStatus
@@ -13513,7 +13628,10 @@ export interface components {
             associationMemberships?: string[] | null;
             /** Astraoperatornumber */
             astraOperatorNumber?: string | null;
-            /** Auditnote */
+            /**
+             * Auditnote
+             * @description Why the legal identity or the VAT rate changes, kept in the audit log. Platform staff must send it once the business is activated (422 `staff_reason_required`).
+             */
             auditNote?: string | null;
             billingAddress?: components["schemas"]["DealershipOverrideAddress"] | null;
             /** Collectivevehiclelicences */
@@ -13569,6 +13687,14 @@ export interface components {
             /** Label */
             label: string;
         };
+        /**
+         * DeleteBlocker
+         * @description KAN-926 (FR-I-04): why a car cannot be deleted, in the order a refusal names them — each value is
+         *     the 409's `details.reason` and an entry of the read's `deleteBlockedBy`. Worked out on read and
+         *     again under the row lock (`services/stock_item_deletion.py`), never stored.
+         * @enum {string}
+         */
+        DeleteBlocker: "stock_item_delete_left_stock" | "stock_item_delete_bought" | "stock_item_delete_reserved" | "stock_item_delete_contract_live" | "stock_item_delete_listed" | "stock_item_delete_ledger" | "stock_item_delete_purchase_draft";
         /** DeleteConnectionRequest */
         DeleteConnectionRequest: {
             /**
@@ -15490,6 +15616,11 @@ export interface components {
             name: string;
             /** Phone */
             phone?: string | null;
+            /**
+             * Reason
+             * @description Why the location's bank account is set or changed. Nexotec staff must send it once the business is activated (422 `staff_reason_required`).
+             */
+            reason?: string | null;
             /** Validfrom */
             validFrom?: string | null;
             /** Validto */
@@ -15635,8 +15766,8 @@ export interface components {
         /**
          * LocationRead
          * @description A site of the Betrieb. `bankAccountOverrideId` is filled only for the
-         *     roles that read banking (manager, finance, auditor, platform staff —
-         *     ADR-100); for anyone else it is null, as if no override existed.
+         *     readers of banking (the manager and platform staff — ADR-100,
+         *     KAN-914); for anyone else it is null, as if no override existed.
          *     `calendarRef` and `warehouseRef` are Aftersales' and Parts' to fill;
          *     read-only here.
          */
@@ -15768,6 +15899,11 @@ export interface components {
             name?: string | null;
             /** Phone */
             phone?: string | null;
+            /**
+             * Reason
+             * @description Why the location's bank account is set or changed. Nexotec staff must send it once the business is activated (422 `staff_reason_required`).
+             */
+            reason?: string | null;
             /** Validfrom */
             validFrom?: string | null;
             /** Validto */
@@ -16686,6 +16822,8 @@ export interface components {
             vehicleCondition?: string | null;
             /** Vehiclelabel */
             vehicleLabel: string | null;
+            /** Vehicleremovedfromstockat */
+            vehicleRemovedFromStockAt?: string | null;
             /** Vehiclesnapshotfrozenat */
             vehicleSnapshotFrozenAt: string | null;
             /** Vehiclesource */
@@ -18060,6 +18198,14 @@ export interface components {
             supplierNumbers?: components["schemas"]["PartsArticleSupplierNumber"][] | null;
             /** Unitid */
             unitId?: string | null;
+        };
+        /**
+         * PartsPriceEntryRead
+         * @description The side a list price and a price by hand are kept on at a location (P7), as the article
+         *     dialog needs it (KAN-914): the one value, never the settings store's area.
+         */
+        PartsPriceEntryRead: {
+            entered: components["schemas"]["PriceEntry"];
         };
         /** PartsReasonCreate */
         PartsReasonCreate: {
@@ -19659,6 +19805,11 @@ export interface components {
             createdAt: string;
             /** Daysinstock */
             daysInStock?: number | null;
+            /**
+             * Deleteblockedby
+             * @description KAN-926 (FR-I-04): why `DELETE …/stock-items/{id}` would refuse this car (409, the same codes, the first one as `details.reason`); empty for a car that can be deleted. Facts only, no figure. Computed on read from the rule the DELETE uses; not on the group read.
+             */
+            deleteBlockedBy?: components["schemas"]["DeleteBlocker"][];
             /** Effectiveprice */
             effectivePrice: string | null;
             /** Expecteddelivery */
@@ -21390,6 +21541,74 @@ export interface components {
          */
         SlotKind: "drop_off" | "pick_up";
         /**
+         * StaffChangeArea
+         * @description The part of the Verwaltung a change was made in, as the screens name it.
+         * @enum {string}
+         */
+        StaffChangeArea: "business" | "bank_accounts" | "number_ranges" | "locations" | "branding" | "standard_texts" | "settings" | "labour_rates" | "planner" | "service_catalogue" | "parts" | "users" | "sign_in" | "modules" | "publishing" | "ai_prompts" | "integrations" | "other";
+        /**
+         * StaffChangeField
+         * @description One field of the write, by the name the audit log keeps (camelCase). A value is given where it is
+         *     one plain value — a text, a figure as text, a day, a switch. `hasValues: false` names a field whose
+         *     values are no such thing (a list, an image, a translation set) or are withheld (contact details).
+         */
+        StaffChangeField: {
+            /** After */
+            after: string | boolean | null;
+            /** Before */
+            before: string | boolean | null;
+            /** Field */
+            field: string;
+            /** Hasvalues */
+            hasValues: boolean;
+        };
+        /**
+         * StaffChangeKind
+         * @enum {string}
+         */
+        StaffChangeKind: "created" | "changed" | "removed";
+        /** StaffChangePage */
+        StaffChangePage: {
+            /** Items */
+            items: components["schemas"]["StaffChangeRead"][];
+            /** Nextcursor */
+            nextCursor: string | null;
+            /** Total */
+            total: number;
+            /** Totalisestimate */
+            totalIsEstimate: boolean;
+        };
+        /** StaffChangeRead */
+        StaffChangeRead: {
+            area: components["schemas"]["StaffChangeArea"];
+            /** Changes */
+            changes: components["schemas"]["StaffChangeField"][];
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["StaffChangeKind"];
+            /** Reason */
+            reason: string | null;
+            /** Staffname */
+            staffName: string;
+            /**
+             * Staffuserid
+             * Format: uuid
+             */
+            staffUserId: string;
+            /** Subject */
+            subject: string | null;
+            /** Subjectcode */
+            subjectCode: string | null;
+        };
+        /**
          * StandardTextAppliesTo
          * @description The document and message types a text may be used on (PRD
          *     `applies_to`; FR-A-52's registered types the starter set needs).
@@ -21445,8 +21664,6 @@ export interface components {
         StandardTextList: {
             /** Items */
             items: components["schemas"]["StandardTextRead"][];
-            /** Writablecategories */
-            writableCategories: components["schemas"]["StandardTextCategory"][];
         };
         /** StandardTextPreviewRead */
         StandardTextPreviewRead: {
@@ -22380,6 +22597,11 @@ export interface components {
             createdAt: string;
             /** Daysinstock */
             daysInStock?: number | null;
+            /**
+             * Deleteblockedby
+             * @description KAN-926 (FR-I-04): why `DELETE …/stock-items/{id}` would refuse this car (409, the same codes, the first one as `details.reason`); empty for a car that can be deleted. Facts only, no figure. Computed on read from the rule the DELETE uses; not on the group read.
+             */
+            deleteBlockedBy?: components["schemas"]["DeleteBlocker"][];
             /** Effectiveprice */
             effectivePrice: string | null;
             /** Expecteddelivery */
@@ -22979,22 +23201,6 @@ export interface components {
              */
             requestedBy: string;
         };
-        /** TextDelegationsRead */
-        TextDelegationsRead: {
-            /** Categories */
-            categories: components["schemas"]["StandardTextCategory"][];
-            /** Userversion */
-            userVersion: number;
-        };
-        /**
-         * TextDelegationsUpdate
-         * @description Full replacement of the user's delegated categories — the categories
-         *     not listed are withdrawn.
-         */
-        TextDelegationsUpdate: {
-            /** Categories */
-            categories: components["schemas"]["StandardTextCategory"][];
-        };
         /** TextValueBody */
         TextValueBody: {
             /** Name */
@@ -23013,11 +23219,17 @@ export interface components {
         /**
          * TimeToBillChoose
          * @description Table 3.3: the advisor's choice; `minutes` only with `typed` (whole minutes or two decimals).
+         *     `replace` is the caller's word that it takes the place of the choice standing (KAN-1653).
          */
         TimeToBillChoose: {
             choice: components["schemas"]["TimeToBillChoice"];
             /** Minutes */
             minutes?: string | null;
+            /**
+             * Replace
+             * @default false
+             */
+            replace?: boolean;
         };
         /** TimeToBillChosenRead */
         TimeToBillChosenRead: {
@@ -28593,7 +28805,10 @@ export interface operations {
     };
     delete_bank_account_v1_dealerships__dealership_id__bank_accounts__account_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Why the account is deleted, kept in the audit log. Platform staff must send it once the business is activated (422 `staff_reason_required`). */
+                reason?: string | null;
+            };
             header?: {
                 authorization?: string | null;
                 "If-Match"?: string | null;
@@ -28654,6 +28869,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BankAccountRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_betriebs_admin_names_v1_dealerships__dealership_id__betriebs_admins_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BetriebsAdminNameList"];
                 };
             };
             /** @description Validation Error */
@@ -31631,6 +31881,43 @@ export interface operations {
             };
         };
     };
+    get_price_entry_v1_dealerships__dealership_id__parts_price_entry_get: {
+        parameters: {
+            query?: {
+                locationId?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsPriceEntryRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_reasons_v1_dealerships__dealership_id__parts_reasons_get: {
         parameters: {
             query?: {
@@ -34248,6 +34535,83 @@ export interface operations {
             };
         };
     };
+    list_staff_changes_v1_dealerships__dealership_id__staff_changes_get: {
+        parameters: {
+            query?: {
+                /** @description Repeatable, ANDed: `field:operator[:value]` over the fields of `…/grid-schema`; anything else is 422. */
+                filter?: string[] | null;
+                /** @description Any grid-schema field that sorts; `createdAt:desc` without it. */
+                sort?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffChangePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_staff_change_grid_schema_v1_dealerships__dealership_id__staff_changes_grid_schema_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GridSchemaRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     preview_standard_text_v1_dealerships__dealership_id__standard_text_previews_post: {
         parameters: {
             query?: never;
@@ -35438,118 +35802,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["UserAdminRead"];
                 };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_text_delegations_v1_dealerships__dealership_id__users__user_id__text_delegations_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                dealership_id: string;
-                user_id: string;
-            };
-            cookie?: {
-                dms_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TextDelegationsRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    set_text_delegations_v1_dealerships__dealership_id__users__user_id__text_delegations_put: {
-        parameters: {
-            query?: never;
-            header?: {
-                "If-Match"?: string | null;
-                authorization?: string | null;
-            };
-            path: {
-                dealership_id: string;
-                user_id: string;
-            };
-            cookie?: {
-                dms_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TextDelegationsUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TextDelegationsRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    end_text_delegations_v1_dealerships__dealership_id__users__user_id__text_delegations_delete: {
-        parameters: {
-            query?: never;
-            header?: {
-                "If-Match"?: string | null;
-                authorization?: string | null;
-            };
-            path: {
-                dealership_id: string;
-                user_id: string;
-            };
-            cookie?: {
-                dms_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -37258,6 +37510,40 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StockItemRead"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_stock_item_v1_inventory_stock_items__stock_item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                stock_item_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -42160,7 +42446,7 @@ export interface operations {
                 ownerUserId?: string | null;
                 /** @description KAN-200: deals handed to nobody when their seller left. */
                 unassigned?: boolean;
-                /** @description KAN-553: true = deals whose stock car changed after they were priced; false = the others. */
+                /** @description KAN-553: true = deals whose stock car changed after they were priced, or was deleted in Stock (KAN-926); false = the others. */
                 vehicleChanged?: boolean | null;
                 /** @description KAN-1375 (HO-01): the view «Übergaben» — signed contracts (confirmed or invoiced); without a `sort`, by the agreed handover day and time, undated last. */
                 handovers?: boolean;

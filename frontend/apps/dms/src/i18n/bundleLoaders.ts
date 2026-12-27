@@ -46,7 +46,9 @@ export const onDemandTexts: TextSource = {
   partOf: {
     account: 'account',
     addressSearch: 'core',
+    advanced: 'admin',
     aiPrompts: 'admin',
+    allDealerships: 'admin',
     apiRefusal: 'core',
     auth: 'core',
     branding: 'admin',
@@ -106,6 +108,7 @@ export const onDemandTexts: TextSource = {
     settings: 'core',
     setup: 'core',
     shell: 'core',
+    staffChanges: 'admin',
     standardTexts: 'admin',
     statusPage: 'core',
     stockDetail: 'sales',

@@ -22,7 +22,7 @@ from app.sales.services.deal_margin import refresh_reopened_deal
 from app.sales.services.deal_projection import upsert_deal_projection
 from app.sales.services.offer import refuse_unattachable_contact
 from app.sales.services.valuation_carry import commit_carrying
-from app.sales.services.vehicle_change import flag_if_moved_since_freeze
+from app.sales.services.vehicle_change import flag_reopened_deal
 
 _EVENT_PRODUCER = "sales"
 
@@ -132,7 +132,7 @@ def reopen_contract(
     contract.updated_by = actor_id
     contract.version += 1
     db.flush()
-    flag_if_moved_since_freeze(db, deal=contract, reason="sales.contract.reopened")
+    flag_reopened_deal(db, deal=contract, reason="sales.contract.reopened")
     refresh_reopened_deal(db, deal=contract, reason="sales.contract.reopened")  # KAN-1067
 
     record_audit_event(

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Alert, Button, Group, Stack, Title } from '@mantine/core'
+import { Alert, Button, Group, Stack } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ShieldCheck, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
+  PageTitle,
   Badge,
   type ColumnRegistryEntry,
   DataGrid,
@@ -29,21 +30,21 @@ import {
 import { ApiError, api } from '../../../api/client'
 import type { GridSchemaRead, ServiceOrderPage, ServiceOrderSummary } from '../../../api/types'
 import { useCanWrite } from '../../../auth/useCanWrite'
-import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
-import { useGridPreferences } from '../../../hooks/useGridPreferences'
-import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
-import { useSavedViews } from '../../../hooks/useSavedViews'
-import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
-import { useFilterConditionLabels } from '../../../hooks/useFilterConditionLabels'
-import { useGridToolbarLabels } from '../../../hooks/useGridToolbarLabels'
-import { useFilterEditorLabels } from '../../../hooks/useFilterEditorLabels'
-import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../hooks/useGridFilterLabels'
+import { useDataGridLabels } from '../../../shared/grid/useDataGridLabels'
+import { useGridPreferences } from '../../../shared/grid/useGridPreferences'
+import { useRowMenuLinkLabels } from '../../../shared/grid/useRowMenuLinkLabels'
+import { useSavedViews } from '../../../shared/grid/useSavedViews'
+import { useUiPreferencesContext } from '../../../shared/UiPreferencesContext'
+import { useFilterConditionLabels } from '../../../shared/grid/useFilterConditionLabels'
+import { useGridToolbarLabels } from '../../../shared/grid/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../../../shared/grid/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../shared/grid/useGridFilterLabels'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
-import { defaultVisibilityOf } from '../../../shared/gridDefaults'
-import { sortableFieldsOf } from '../../../shared/gridSchema'
-import { DOCUMENT_NUMBER_MAX_LENGTH } from '../../../utils/documentNumber'
-import { formatCurrencyChf, formatDateOnly } from '../../../utils/format'
-import { VIN_LENGTH } from '../../../utils/vin'
+import { defaultVisibilityOf } from '../../../shared/grid/gridDefaults'
+import { sortableFieldsOf } from '../../../shared/grid/gridSchema'
+import { DOCUMENT_NUMBER_MAX_LENGTH } from '../../../shared/documentNumber'
+import { formatCurrencyChf, formatDateOnly } from '../../../shared/format'
+import { VIN_LENGTH } from '../../../shared/vin'
 import { clockDateTime } from '../phone/workshopTime'
 import { CancelServiceOrderDialog } from '../components/CancelServiceOrderDialog'
 import { OrderStateBadge } from '../components/OrderStateBadge'
@@ -52,7 +53,7 @@ import { ServiceOrderCreateDialog } from '../components/ServiceOrderCreateDialog
 import { buildServiceOrderRowMenu } from '../components/serviceOrderRowMenu'
 import { applyServiceOrderFilters, buildServiceOrderFilterFields, serviceOrderClosingHref, serviceOrderHref } from '../serviceOrderOptions'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
-import { parseFiltersParam } from '../../../shared/filtersParam'
+import { parseFiltersParam } from '../../../shared/grid/filtersParam'
 import { useOpenOnCreateRequest } from '../../../shared/createRequest'
 
 const GRID_KEY = 'serviceOrders.list'
@@ -500,7 +501,7 @@ export function ServiceOrdersListPage() {
   if (forbidden) {
     return (
       <Stack gap="md">
-        <Title order={2}>{t('serviceOrders.title')}</Title>
+        <PageTitle>{t('serviceOrders.title')}</PageTitle>
         <Alert color="yellow" icon={<ShieldCheck size={16} />} title={t('serviceOrders.forbidden')} data-testid="service-orders-forbidden" />
       </Stack>
     )
@@ -509,7 +510,7 @@ export function ServiceOrdersListPage() {
   return (
     <Stack gap="md">
       <Group justify="space-between">
-        <Title order={2}>{t('serviceOrders.title')}</Title>
+        <PageTitle>{t('serviceOrders.title')}</PageTitle>
         {newOrderButton}
       </Group>
 

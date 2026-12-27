@@ -29,8 +29,8 @@ import type { ContactDealRow } from '../modules/contact/components/contact-detai
 import { applyServiceOrderFilters, buildServiceOrderFilterFields } from '../modules/aftersales/serviceOrderOptions'
 import { applyValuationFilters, buildValuationFilterFields } from '../modules/valuation/valuationOptions'
 import { applySalesDealFilters, buildSalesDealFilterFields } from '../modules/sales/salesOptions'
-import { applyUserFilters, buildUserFilterFields } from '../userOptions'
-import { applySupportSessionFilters, buildSupportSessionFilterFields } from '../components/supportSessions/supportSessionOptions'
+import { applyUserFilters, buildUserFilterFields } from '../modules/admin/userOptions'
+import { applySupportSessionFilters, buildSupportSessionFilterFields } from '../modules/admin/components/supportSessions/supportSessionOptions'
 import {
   applyArticleFilters,
   buildArticleFilterFields,
@@ -50,21 +50,22 @@ import {
 import { applyVehicleFilters, buildVehicleFilterFields } from '../modules/vehicle/vehicleListOptions'
 import type { CatalogueFacetsRead, GridSchemaRead } from '../api/types'
 import gridSchemas from '../api/gridSchemas.json'
-import { buildLocationFilterFields, filterLocations } from '../components/locations/locationOptions'
+import { buildLocationFilterFields, filterLocations } from '../modules/admin/components/locations/locationOptions'
 import { location } from '../test/fixtures'
-import { buildReferenceFilterFields, filterReferenceValues } from '../utils/referenceData'
-import { buildStandardTextFilterFields, filterStandardTexts } from '../components/standardTexts/standardTextFilters'
-import type { TextEntry } from '../components/standardTexts/standardTextModel'
-import { buildUiStringFilterFields, filterUiStrings } from '../components/translations/uiStringFilters'
-import { buildStandardTextSeedFilterFields, filterStandardTextSeeds } from '../components/translations/standardTextSeedFilters'
-import { buildMissingTranslationFilterFields, filterMissingTranslations } from '../components/translations/missingTranslationFilters'
+import { buildReferenceFilterFields, filterReferenceValues } from '../modules/admin/referenceData'
+import { buildStandardTextFilterFields, filterStandardTexts } from '../modules/admin/components/standardTexts/standardTextFilters'
+import type { TextEntry } from '../modules/admin/components/standardTexts/standardTextModel'
+import { buildUiStringFilterFields, filterUiStrings } from '../modules/admin/components/translations/uiStringFilters'
+import { buildStandardTextSeedFilterFields, filterStandardTextSeeds } from '../modules/admin/components/translations/standardTextSeedFilters'
+import { buildMissingTranslationFilterFields, filterMissingTranslations } from '../modules/admin/components/translations/missingTranslationFilters'
 import { buildBrandFilterFields, filterBrands } from '../modules/vehicle/components/catalogue/brandFilters'
 import { buildMappingGapFilterFields, filterMappingGaps } from '../modules/vehicle/components/mappingGapFilters'
-import { buildExportFilterFields, filterExports } from '../components/dataExport/exportFilters'
-import { buildRecoveryFilterFields, filterRecoveryUsers } from '../components/recovery/recoveryFilters'
-import { buildStaffFilterFields, filterStaff } from '../components/supportSessions/staffFilters'
+import { buildExportFilterFields, filterExports } from '../modules/admin/components/dataExport/exportFilters'
+import { buildDealershipFilterFields, filterDealerships } from '../modules/admin/components/dealerships/dealershipFilters'
+import { buildRecoveryFilterFields, filterRecoveryUsers } from '../modules/admin/components/recovery/recoveryFilters'
+import { buildStaffFilterFields, filterStaff } from '../modules/admin/components/supportSessions/staffFilters'
 import { buildWagenbuchFilterFields, filterWagenbuch } from '../modules/stock/components/stock-detail/wagenbuchFilters'
-import type { BrandRead, ExportRead, MappingGapRead, LedgerEntryRead, PlatformStaffEntry, RecoveryUserRead } from '../api/types'
+import type { BrandRead, DealershipRead, ExportRead, MappingGapRead, LedgerEntryRead, PlatformStaffEntry, RecoveryUserRead } from '../api/types'
 import type { MissingTranslationRead } from '../api/types'
 import type { StandardTextSeedGroup } from '../api/types'
 import type { UiTranslationKeyRead } from '../api/types'
@@ -119,24 +120,25 @@ const COVERED_GRIDS: Record<string, string> = {
   'modules/parts/components/SupplierArticlesGrid.tsx': 'applyArticleFilters',
   'modules/parts/pages/SuppliersListPage.tsx': 'filterSuppliers',
   'modules/parts/pages/WithoutOrderListPage.tsx': 'filterPartsWithoutOrder',
-  'pages/UsersListPage.tsx': 'applyUserFilters',
-  'components/supportSessions/SupportSessionLogGrid.tsx': 'applySupportSessionFilters',
+  'modules/admin/pages/UsersListPage.tsx': 'applyUserFilters',
+  'modules/admin/components/supportSessions/ServedLogGrid.tsx': 'applySupportSessionFilters',
   'modules/contact/components/contact-detail/VehiclesTab.tsx': 'filterContactVehicles',
   'modules/contact/components/contact-detail/OffersContractsTab.tsx': 'filterContactDeals',
   'modules/contact/components/contact-detail/ExternalIdsTab.tsx': 'filterContactExternalIds',
   'modules/contact/components/contact-detail/HistoryTab.tsx': 'filterContactHistory',
-  'pages/LocationsListPage.tsx': 'filterLocations',
-  'pages/ReferenceDataPage.tsx': 'filterReferenceValues',
-  'pages/StandardTextsPage.tsx': 'filterStandardTexts',
-  'components/translations/UiStringsPanel.tsx': 'filterUiStrings',
-  'components/translations/StandardTextSeedsPanel.tsx': 'filterStandardTextSeeds',
-  'components/translations/MissingTranslationsCard.tsx': 'filterMissingTranslations',
+  'modules/admin/pages/LocationsListPage.tsx': 'filterLocations',
+  'modules/admin/pages/ReferenceDataPage.tsx': 'filterReferenceValues',
+  'modules/admin/pages/StandardTextsPage.tsx': 'filterStandardTexts',
+  'modules/admin/components/translations/UiStringsPanel.tsx': 'filterUiStrings',
+  'modules/admin/components/translations/StandardTextSeedsPanel.tsx': 'filterStandardTextSeeds',
+  'modules/admin/components/translations/MissingTranslationsCard.tsx': 'filterMissingTranslations',
   'modules/vehicle/components/catalogue/BrandsAdmin.tsx': 'filterBrands',
-  'pages/AccountRecoveryPage.tsx': 'filterRecoveryUsers',
-  'pages/PlatformUsersPage.tsx': 'filterStaff',
+  'modules/admin/pages/AccountRecoveryPage.tsx': 'filterRecoveryUsers',
+  'modules/admin/pages/PlatformUsersPage.tsx': 'filterStaff',
   'modules/stock/components/stock-detail/WagenbuchTab.tsx': 'filterWagenbuch',
   'modules/vehicle/components/MappingGapsQueue.tsx': 'filterMappingGaps',
-  'components/dataExport/ExportsGrid.tsx': 'filterExports',
+  'modules/admin/components/dataExport/ExportsGrid.tsx': 'filterExports',
+  'modules/admin/pages/AllDealershipsPage.tsx': 'filterDealerships',
 }
 
 /** Mapper → the module that defines it and the list endpoint it feeds. */
@@ -150,9 +152,9 @@ const MAPPERS: Record<string, { module: string; endpoint: string }> = {
   applyValuationFilters: { module: 'modules/valuation/valuationOptions.ts', endpoint: '/v1/valuations' },
   applySalesDealFilters: { module: 'modules/sales/salesOptions.ts', endpoint: '/v1/sales/deals' },
   applyArticleFilters: { module: 'modules/parts/partsOptions.ts', endpoint: '/v1/dealerships/{dealership_id}/parts/articles' },
-  applyUserFilters: { module: 'userOptions.ts', endpoint: '/v1/dealerships/{dealership_id}/users' },
-  // KAN-1231: one mapper feeds both logs; the Betrieb's endpoint here, the platform-wide one in its behaviour case.
-  applySupportSessionFilters: { module: 'components/supportSessions/supportSessionOptions.ts', endpoint: '/v1/dealerships/{dealership_id}/support-sessions' },
+  applyUserFilters: { module: 'modules/admin/userOptions.ts', endpoint: '/v1/dealerships/{dealership_id}/users' },
+  // KAN-1231, KAN-914: one mapper feeds the logs (`ServedLogGrid`); the Betrieb's endpoint here, the others in their behaviour cases.
+  applySupportSessionFilters: { module: 'modules/admin/components/supportSessions/supportSessionOptions.ts', endpoint: '/v1/dealerships/{dealership_id}/support-sessions' },
 }
 
 /** Browser filter → the module that defines it (no endpoint: the rows are filtered where they are sorted). */
@@ -163,17 +165,18 @@ const BROWSER_FILTERS: Record<string, { module: string }> = {
   filterContactDeals: { module: 'modules/contact/contactOptions.ts' },
   filterContactExternalIds: { module: 'modules/contact/contactOptions.ts' },
   filterContactHistory: { module: 'modules/contact/contactOptions.ts' },
-  filterLocations: { module: 'components/locations/locationOptions.ts' },
-  filterReferenceValues: { module: 'utils/referenceData.ts' },
-  filterStandardTexts: { module: 'components/standardTexts/standardTextFilters.ts' },
-  filterUiStrings: { module: 'components/translations/uiStringFilters.ts' },
-  filterStandardTextSeeds: { module: 'components/translations/standardTextSeedFilters.ts' },
-  filterMissingTranslations: { module: 'components/translations/missingTranslationFilters.ts' },
+  filterLocations: { module: 'modules/admin/components/locations/locationOptions.ts' },
+  filterReferenceValues: { module: 'modules/admin/referenceData.ts' },
+  filterStandardTexts: { module: 'modules/admin/components/standardTexts/standardTextFilters.ts' },
+  filterUiStrings: { module: 'modules/admin/components/translations/uiStringFilters.ts' },
+  filterStandardTextSeeds: { module: 'modules/admin/components/translations/standardTextSeedFilters.ts' },
+  filterMissingTranslations: { module: 'modules/admin/components/translations/missingTranslationFilters.ts' },
   filterBrands: { module: 'modules/vehicle/components/catalogue/brandFilters.ts' },
   filterMappingGaps: { module: 'modules/vehicle/components/mappingGapFilters.ts' },
-  filterExports: { module: 'components/dataExport/exportFilters.ts' },
-  filterRecoveryUsers: { module: 'components/recovery/recoveryFilters.ts' },
-  filterStaff: { module: 'components/supportSessions/staffFilters.ts' },
+  filterExports: { module: 'modules/admin/components/dataExport/exportFilters.ts' },
+  filterDealerships: { module: 'modules/admin/components/dealerships/dealershipFilters.ts' },
+  filterRecoveryUsers: { module: 'modules/admin/components/recovery/recoveryFilters.ts' },
+  filterStaff: { module: 'modules/admin/components/supportSessions/staffFilters.ts' },
   filterWagenbuch: { module: 'modules/stock/components/stock-detail/wagenbuchFilters.ts' },
 }
 
@@ -649,6 +652,16 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     expect(params.getAll('filter')).toEqual(['state:isNot:running', 'staffName:contains:Petra', 'endedAt:inTheLastDays:7'])
   })
 
+  it('Changes by Nexotec: every field and condition of the served grid schema is offered and sent (KAN-914)', () => {
+    const endpoint = '/v1/dealerships/{dealership_id}/staff-changes'
+    const schema = (gridSchemas as Record<string, GridSchemaRead>)[endpoint]
+    const fields = buildSupportSessionFilterFields(t, schema)
+    expect(fields.map((f) => f.id)).toEqual(['createdAt', 'staffName', 'area', 'kind', 'reason'])
+    for (const field of schema.fields) expectOffered(fields.find((f) => f.id === field.field)!, field.operators, field.field)
+    const apply: Mapper = (params, predicates) => applySupportSessionFilters(params, predicates, fields)
+    expect(unmapped(fields, apply, queryParamsOf(endpoint))).toEqual([])
+  })
+
   it('Valuations: every field and condition of the served grid schema is offered and sent (KAN-461 PR-4a)', () => {
     const schema = (gridSchemas as Record<string, GridSchemaRead>)['/v1/valuations']
     const fields = buildValuationFilterFields(t, schema)
@@ -1064,6 +1077,24 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     expect(unappliedInBrowser(fields, (rows, predicates) => filterRecoveryUsers(rows, predicates, fields, 'de-CH'), rowWith)).toEqual([])
   })
 
+  it('All businesses: every offered field and condition is applied in the browser (KAN-914)', () => {
+    const fields = buildDealershipFilterFields(t)
+    expect(fields.map((f) => f.id)).toEqual(['name', 'legalName', 'place', 'uid', 'status', 'createdAt'])
+    const betrieb = {
+      id: 'd', legalName: 'X AG', tradeName: 'X', uid: 'CHE-1', status: 'active', createdAt: '2026-01-01T12:00:00Z',
+      address: { postalCode: '8000', locality: 'Zürich' },
+    } as unknown as DealershipRead
+    const rowWith = (fieldId: string, value: unknown): DealershipRead => {
+      switch (fieldId) {
+        case 'name': return { ...betrieb, tradeName: null, legalName: (value as string | null) ?? '' }
+        case 'place': return { ...betrieb, address: { ...betrieb.address, postalCode: '', locality: (value as string | null) ?? '' } }
+        case 'createdAt': return { ...betrieb, createdAt: typeof value === 'string' ? `${value}T12:00:00Z` : '1970-01-01T12:00:00Z' }
+        default: return { ...betrieb, [fieldId]: value } as DealershipRead
+      }
+    }
+    expect(unappliedInBrowser(fields, (rows, predicates) => filterDealerships(rows, predicates, fields, 'de-CH'), rowWith)).toEqual([])
+  })
+
   it('Platform users: every offered field and condition is applied in the browser (KAN-1207)', () => {
     const fields = buildStaffFilterFields(t)
     // Every column is filterable (Anto, 2026-10-26): the list's six columns, by their ids.
@@ -1191,7 +1222,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     // A new grid is covered by adding its mapper to MAPPERS and a behaviour
     // case above — never by a COVERED_GRIDS entry alone.
     const BEHAVIOUR_TESTED = ['applyStockFilters', 'applyGroupStockFilters', 'applyContactFilters', 'applyVehicleFilters', 'applyCatalogueFilters', 'applyServiceOrderFilters', 'applyValuationFilters', 'applySalesDealFilters', 'applyArticleFilters', 'applyUserFilters', 'applySupportSessionFilters']
-    const BROWSER_BEHAVIOUR_TESTED = ['filterSuppliers', 'filterPartsWithoutOrder', 'filterContactVehicles', 'filterContactDeals', 'filterContactExternalIds', 'filterContactHistory', 'filterLocations', 'filterReferenceValues', 'filterStandardTexts', 'filterUiStrings', 'filterStandardTextSeeds', 'filterMissingTranslations', 'filterBrands', 'filterMappingGaps', 'filterExports', 'filterRecoveryUsers', 'filterStaff', 'filterWagenbuch']
+    const BROWSER_BEHAVIOUR_TESTED = ['filterSuppliers', 'filterPartsWithoutOrder', 'filterContactVehicles', 'filterContactDeals', 'filterContactExternalIds', 'filterContactHistory', 'filterLocations', 'filterReferenceValues', 'filterStandardTexts', 'filterUiStrings', 'filterStandardTextSeeds', 'filterMissingTranslations', 'filterBrands', 'filterMappingGaps', 'filterExports', 'filterDealerships', 'filterRecoveryUsers', 'filterStaff', 'filterWagenbuch']
     expect(Object.keys(MAPPERS).sort()).toEqual([...BEHAVIOUR_TESTED].sort())
     expect(Object.keys(BROWSER_FILTERS).sort()).toEqual([...BROWSER_BEHAVIOUR_TESTED].sort())
     expect([...new Set(Object.values(COVERED_GRIDS))].sort()).toEqual([...BEHAVIOUR_TESTED, ...BROWSER_BEHAVIOUR_TESTED].sort())

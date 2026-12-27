@@ -3,7 +3,8 @@
 and workplaces) and a person's working hours.
 
 Every route sits behind the router-level `aftersales` gate (ADR-221 T3;
-D-A-04: 404 for everyone without the module, before any role check), is the
+D-A-04: 404 for everyone without the module, before any role check; for
+platform staff the modules of the Betrieb in the path decide, ADR-472), is the
 Betrieb's own (tenant match; the platform tenant 404) and depends on the
 matrix row `planner_resources`: role aftersales and the manager read, the
 manager writes (Anto, 2026-11-25). The session guard counts this router as
@@ -27,7 +28,7 @@ from app.core.idempotent_route import IdempotentRoute
 from app.core.permissions import (
     ModuleCode,
     ReadModule,
-    require_entitlement,
+    require_administration_entitlement,
     require_module_read,
     require_read,
     require_write,
@@ -67,7 +68,7 @@ from app.platform.public import is_platform_dealership
 router = APIRouter(
     tags=["planner-resources"],
     route_class=IdempotentRoute,
-    dependencies=[Depends(require_entitlement(ModuleCode.AFTERSALES)), Depends(require_module_read(ReadModule.WORKSHOP))],
+    dependencies=[Depends(require_administration_entitlement(ModuleCode.AFTERSALES)), Depends(require_module_read(ReadModule.WORKSHOP))],
 )
 
 _BASE = "/dealerships/{dealership_id}/planning"

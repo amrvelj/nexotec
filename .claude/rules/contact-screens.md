@@ -10,9 +10,7 @@ paths:
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/Overview*"
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/Contact*"
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/contact*"
-  - "frontend/apps/dms/src/components/AddressSearchField.tsx"
-  - "frontend/apps/dms/src/utils/googlePlaces.ts"
-  - "frontend/apps/dms/src/hooks/useAddressAutocompleteConfig.ts"
+  - "frontend/apps/dms/src/shared/address/**"
   - "frontend/apps/dms/src/architecture/address-autocomplete-never-reaches-the-api.test.ts"
   - "tests/platform/test_kan37_address_autocomplete.py"
   - "frontend/apps/dms/src/modules/aftersales/components/ContactChooseDialog*"
@@ -39,7 +37,7 @@ budget; the backend rules stay in contact.md, vehicle parties in contact-vehicle
   never persisted or logged; the picked address is written through the same POST/PATCH as a typed
   one. Off, the forms are unchanged.
 - **Refusals are said in the user's language** (`ui-i18n-refusals.md`): every one carries a
-  `details.reason`. A new one adds its key to `REASON_KEYS` (`utils/apiRefusal.ts`, said through
+  `details.reason`. A new one adds its key to `REASON_KEYS` (`shared/apiRefusal.ts`, said through
   `apiRefusalText`) and its four translations (the raising context's shard, `ui-i18n.md`) — `apiRefusal.test.ts` and
   `tests/test_frontend_knows_backend_refusals.py` fail otherwise. The merge and link surfaces
   (`MergeContactModal`, `shared/partyAllocationRefusal.ts`) map their own reasons first.

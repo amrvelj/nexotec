@@ -46,7 +46,7 @@ NEXOTEC_SOURCE = "nexotec"
 # A range is a warning from 90 % of its counter's capacity (Anto, 2026-11-14).
 NUMBER_RANGE_WARNING_PERCENT = 90
 
-_NUMBER_RANGES_LINK = "/administration/number-ranges"
+_NUMBER_RANGES_LINK = "/administration/advanced/number-ranges"
 
 
 @dataclasses.dataclass(frozen=True)

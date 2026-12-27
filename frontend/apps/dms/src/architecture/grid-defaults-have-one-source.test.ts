@@ -8,11 +8,11 @@ import { fileURLToPath } from 'node:url'
 
 // KAN-946 (ADR-446): a grid that read each column's default visibility from the served
 // `…/grid-schema` alone hid every unlocked column until it had answered. A schema field's
-// `defaultVisible` is read in shared/gridDefaults.ts only, which has the bundled copy to fall back
+// `defaultVisible` is read in shared/grid/gridDefaults.ts only, which has the bundled copy to fall back
 // on. A column's own `meta.defaultVisible` is something else and free to read.
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..')
-const HELPER = 'shared/gridDefaults.ts'
+const HELPER = 'shared/grid/gridDefaults.ts'
 const SCHEMA_READ = /(?<!\bmeta\??)(?<!\bmeta!)\??\.defaultVisible\b/
 
 function sources(dir: string, out: string[] = []): string[] {
@@ -34,7 +34,7 @@ describe('a grid’s default columns have one source', () => {
     }
   })
 
-  it('only shared/gridDefaults.ts reads a schema field’s default visibility', () => {
+  it('only shared/grid/gridDefaults.ts reads a schema field’s default visibility', () => {
     const readers = sources(SRC)
       .filter((file) => SCHEMA_READ.test(readFileSync(file, 'utf-8')))
       .map((file) => relative(SRC, file).replace(/\\/g, '/'))

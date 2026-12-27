@@ -136,7 +136,7 @@ describe('date-only fields render through formatDateOnly (KAN-333)', () => {
     expect(offendingLines('    await patch({ purchaseDate })')).toEqual([])
     expect(offendingLines('      sortValue: (row) => row.purchaseDate,')).toEqual([])
     expect(offendingLines('      accessorFn: (row) => row.purchaseDate,')).toEqual([])
-    expect(offendingLines("import { formatDate } from '../utils/format'")).toEqual([])
+    expect(offendingLines("import { formatDate } from '../shared/format'")).toEqual([])
     expect(offendingLines('<Text>{vehicle.vin}</Text>')).toEqual([])
   })
 })

@@ -32,7 +32,6 @@
     "numberRanges": "Serie di numeri",
     "onboarding": "Integra un'azienda",
     "contactGroups": "Gruppi di contatti",
-    "settings": "Impostazioni",
     "dataExport": "Esportazione dei dati",
     "offboarding": "Chiudi l'azienda",
     "providers": "Fornitori",
@@ -46,11 +45,20 @@
     "platformUsers": "Utenti della piattaforma",
     "workshop": "Officina",
     "addressAndContact": "Indirizzo e contatto",
-    "administrationMenu": "Amministrazione: {{menu}}"
+    "administrationMenu": "Amministrazione: {{menu}}",
+    "advanced": "Avanzate",
+    "companyData": "Dati aziendali",
+    "security": "Sicurezza",
+    "baseValues": "Valori di base",
+    "dealerships": "Aziende",
+    "content": "Contenuti",
+    "allDealerships": "Tutte le aziende"
   },
   "menuSubtitles": {
     "business": "Ciò che cambia nella quotidianità: indirizzo e contatto, sedi, utenti e i loro diritti di lettura, gruppi di contatti e testi standard.",
-    "sales": "Ciò che si configura per la vendita: la pubblicazione dei veicoli sul sito web dell'azienda."
+    "sales": "Ciò che si configura per la vendita: la pubblicazione dei veicoli sul sito web dell'azienda.",
+    "dealerships": "Integrazione e chiusura delle aziende sulla piattaforma e recupero dei loro account.",
+    "content": "Ciò che Nexotec cura per tutte le aziende: traduzioni, dati di riferimento e testi legali."
   },
   "signOut": "Disconnetti",
   "environmentNotice": {
@@ -96,13 +104,16 @@
   "documentTitle": "{{page}} · Nexotec",
   "productName": "Nexotec",
   "administrationRefusal": {
-    "title": "Questa pagina è riservata all'amministratore dell'azienda",
-    "body": "L'amministrazione dell'azienda viene configurata dal suo amministratore. Se le serve una modifica qui, si rivolga all'amministratore della sua azienda.",
+    "title": "Questa pagina è riservata al Betriebs-Admin",
+    "body": "L'amministrazione dell'azienda viene configurata dal suo Betriebs-Admin. Se le serve una modifica qui, si rivolga al Betriebs-Admin della sua azienda.",
+    "holders_one": "Il suo Betriebs-Admin: {{names}}",
+    "holders_many": "I suoi Betriebs-Admin: {{names}}",
+    "holders_other": "I suoi Betriebs-Admin: {{names}}",
     "toDashboard": "Alla dashboard"
   },
   "moduleRefusal": {
     "title": "Nessun accesso a «{{module}}»",
-    "body": "Il suo ruolo non può leggere questo modulo in questa azienda. Se le serve l'accesso, si rivolga all'amministratore della sua azienda."
+    "body": "Il suo ruolo non può leggere questo modulo in questa azienda. Se le serve l'accesso, si rivolga al Betriebs-Admin della sua azienda."
   },
   "shortcuts": {
     "title": "Scorciatoie da tastiera",
@@ -143,5 +154,10 @@
       "contact": "Contatto",
       "serviceOrder": "Ordine d'officina"
     }
+  },
+  "commissioning": {
+    "banner": "Sta lavorando nell'azienda {{name}}",
+    "end": "Termina",
+    "loadError": "Non è stato possibile caricare l'azienda {{name}}. Riprovi."
   }
 }

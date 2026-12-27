@@ -13,11 +13,11 @@ from app.core.outbox_model import OutboxMessage
 from app.platform.documents.models.standard_text import (
     StandardText,
     StandardTextAppliesTo,
+    StandardTextCategory,
     StandardTextScope,
     StandardTextSlot,
     StandardTextSource,
 )
-from app.platform.identity.models.standard_text_delegation import StandardTextCategory
 from app.sales.i18n import t
 from app.sales.models.contract import SalesContract
 from app.sales.models.document import SalesDocument

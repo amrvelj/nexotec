@@ -47,7 +47,7 @@ describe.each(Object.entries(EXPECTED))('the workshop order screens in %s', (lan
     await i18n.changeLanguage(language)
     install()
     renderWithProviders(<ServiceOrdersListPage />, { route: '/aftersales' })
-    expect(await screen.findByRole('heading', { level: 2, name: expected.title })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: expected.title })).toBeInTheDocument()
     expect(await screen.findByText(expected.state)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: expected.newOrder })).toBeInTheDocument()
   })

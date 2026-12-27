@@ -1,11 +1,8 @@
 {
-  "subtitle": "Who and what the planner books: people and workplaces per location, their types and qualifications, and the planner's grid.",
-  "readOnly": "Only management changes the planner resources; you can view the entries.",
+  "subtitle": "Who and what the planner books: people and workplaces per location, their types and qualifications.",
+  "readOnly": "Only a Betriebs-Admin changes the planner resources; you can view the entries.",
   "loadError": "The planner resources could not be loaded.",
   "saveError": "The change could not be saved.",
-  "settings": {
-    "title": "Grid and slots"
-  },
   "samples": {
     "badge": "Sample",
     "confirm": "Confirm",

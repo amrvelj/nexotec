@@ -45,6 +45,7 @@ from app.platform.public import (
     find_dealer_group_ids,
     find_dealership_group_ids,
     user_is_deactivated,
+    user_reference_check,
 )
 from app.vehicle.public import vehicle_is_merged, vehicle_reference_check
 
@@ -169,6 +170,14 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_model=VehicleParty,
         source_row_id_column=VehicleParty.id,
         source_fk_column=VehicleParty.vehicle_id,
+    ),
+    user_reference_check(
+        # KAN-1683: who set «Keine Werbung»; null without the mark.
+        label="contact.no_advertising_by_id -> user.id",
+        source_model=Contact,
+        source_row_id_column=Contact.id,
+        source_fk_column=Contact.no_advertising_by_id,
+        nullable=True,
     ),
     dealer_group_reference_check(
         label="contact.group_id -> dealer_group.id",

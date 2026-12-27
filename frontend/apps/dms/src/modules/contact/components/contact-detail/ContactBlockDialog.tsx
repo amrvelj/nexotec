@@ -3,9 +3,9 @@ import { Stack, Text, Textarea } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../../api/client'
-import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
+import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
 import type { ContactRead } from '../../../../api/types'
-import { apiRefusalText } from '../../../../utils/apiRefusal'
+import { apiRefusalText } from '../../../../shared/apiRefusal'
 
 /**
  * The contact's two blocks, each placed with a reason and lifted without one:

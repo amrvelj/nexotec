@@ -42,7 +42,9 @@ def onboard_dealership(
     mailer: PlatformMailer = Depends(get_mailer),
 ):
     """Group, legal entity (UID unique: 409 `uid_already_onboarded`),
-    entitlements, first manager — one transaction, nothing commercial."""
+    entitlements, first manager — one transaction. VAT rate, bank accounts and
+    terms are not part of it: they are entered in the Betrieb's Verwaltung, by
+    its manager or by Nexotec staff (KAN-914)."""
 
     done = onboarding_service.onboard(
         db, data=body, actor_id=principal.user_id, mailer=mailer, ip_address=client_ip(request)

@@ -2,7 +2,7 @@
 fails the render on anything it cannot resolve (A-RULE-4), the language and
 scope fallback, the four-language seed library, dealer overrides with the
 "seed changed — review yours" flag (FR-A-29), the API with its
-delegation-aware gate (FR-A-28) and the editor's preview (FR-A-07)."""
+gate (the Betriebs-Admin's, D-A-49) and the editor's preview (FR-A-07)."""
 
 import datetime as dt
 import uuid
@@ -17,6 +17,7 @@ from app.core.i18n import SwissLanguage
 from app.platform.documents.models.standard_text import (
     StandardText,
     StandardTextAppliesTo,
+    StandardTextCategory,
     StandardTextScope,
     StandardTextSlot,
     StandardTextSource,
@@ -30,7 +31,6 @@ from app.platform.documents.services.standard_text_placeholders import (
     target_for,
     validate_body,
 )
-from app.platform.identity.models.standard_text_delegation import StandardTextCategory
 from app.platform.organisation.models.dealership import DealerGroup, Dealership, FranchiseType, Location
 from app.platform.public import PLACEHOLDER_UNRESOLVED, render_standard_text
 from app.platform.services.standard_text_seed import SEED_CODES, SEED_TEXTS
@@ -418,10 +418,10 @@ def test_the_library_lists_seeds_and_the_betriebs_own_rows_only(client, standard
     # e-mail: four KAN-208 bodies and KAN-217's order confirmation and contract.
     assert len(items) == 112 and {i["source"] for i in items} == {"platform_seed"}
     assert len(_texts(client, home, manager, category="email")) == 24
-    # Any role reads the library; another Betrieb's path is 404.
+    # The library is the Betriebs-Admin's to read (D-A-51, KAN-914); another Betrieb's path is 404.
     seller = bearer(token(AccessRole.SALES, tenant_id=home))
-    assert len(_texts(client, home, seller)) == 112
-    assert client.get(f"/v1/dealerships/{other}/standard-texts", headers=seller).status_code == 404
+    assert client.get(f"/v1/dealerships/{home}/standard-texts", headers=seller).status_code == 403
+    assert client.get(f"/v1/dealerships/{other}/standard-texts", headers=manager).status_code == 404
 
 
 def test_a_dealer_edit_of_a_seed_creates_an_override_and_never_touches_the_seed(client, standard_text_seeds):
@@ -535,56 +535,38 @@ def test_seeds_and_other_categories_are_not_reachable_by_id(client, standard_tex
     )
 
 
-def test_a_delegation_writes_its_one_category_only(client, standard_text_seeds):
-    home = create_dealership(client)
-    create_user(client, home)  # the manager
-    user = create_user(client, home, is_dealer_manager=False)
-    granted = client.put(
-        f"/v1/dealerships/{home}/users/{user['id']}/text-delegations",
-        json={"categories": ["email"]},
-        headers={**platform_admin(), "If-Match": "1"},
-    )
-    assert granted.status_code == 200, granted.text
-    delegate = bearer(token(AccessRole.SALES, tenant_id=home, user_id=user["id"]))
+def test_only_the_betriebs_admin_and_staff_write_a_text(client, standard_text_seeds):
+    """KAN-914 (D-A-49): no role writes a text, whatever its category; the per-category delegation
+    of FR-A-28 is gone, and with it `writableCategories`."""
 
-    email = _create(
-        client, home, "email", {"code": "email.offer_sent", "language": "de", "title": "x", "body": "Hallo."}, delegate
-    )
-    assert email.status_code == 201, email.text
-    document = _create(
-        client, home, "document", {"code": "offer.intro.standard", "language": "de", "title": "x", "body": "y"}, delegate
-    )
-    assert document.status_code == 403
+    home = create_dealership(client)
+    manager = manager_of(home, create_user(client, home))
+    user = create_user(client, home, is_dealer_manager=False)
+
+    text_of = {"code": "email.offer_sent", "title": "x", "body": "Hallo."}
+    for role in AccessRole:
+        if role is not AccessRole.PLATFORM_ADMIN:
+            plain = bearer(token(role, tenant_id=home, user_id=user["id"]))
+            assert _create(client, home, "email", {**text_of, "language": "de"}, plain).status_code == 403, role
+    own = _create(client, home, "email", {**text_of, "language": "de"}, manager)
+    assert own.status_code == 201, own.text
+    assert _create(client, home, "email", {**text_of, "language": "fr"}, platform_admin()).status_code == 201
+    path = f"/v1/dealerships/{home}/standard-texts/email/{own.json()['id']}"
+    assert client.patch(path, json={"body": "x"}, headers={**plain, "If-Match": "1"}).status_code == 403
+    assert client.delete(path, headers={**plain, "If-Match": "1"}).status_code == 403
+
     # Naming a document seed's code on the e-mail path does not smuggle it in.
     smuggled = _create(
-        client, home, "email", {"code": "offer.intro.standard", "language": "de", "title": "x", "body": "y"}, delegate
+        client, home, "email", {"code": "offer.intro.standard", "language": "de", "title": "x", "body": "y"}, manager
     )
     assert smuggled.status_code == 422
     assert smuggled.json()["error"]["details"]["reason"] == "standard_text_category_mismatch"
-    # A plain user without the delegation writes nothing.
-    nobody = bearer(token(AccessRole.SALES, tenant_id=home))
-    assert _create(client, home, "email", {"code": "email.offer_sent", "language": "fr", "title": "x", "body": "y"}, nobody).status_code == 403
 
-    # The library tells each caller what the gate will let through (the editor offers no more).
-    def writable(headers):
-        response = client.get(f"/v1/dealerships/{home}/standard-texts", headers=headers)
-        return response.json()["writableCategories"]
-
-    assert writable(delegate) == ["email"]
-    assert writable(nobody) == []
-    assert writable(platform_admin()) == ["document", "email", "sms", "whatsapp", "internal_note", "workshop"]
-
-
-def test_whatsapp_is_a_delegable_category(client):
-    home = create_dealership(client)
-    user = create_user(client, home, is_dealer_manager=False)
-    granted = client.put(
-        f"/v1/dealerships/{home}/users/{user['id']}/text-delegations",
-        json={"categories": ["whatsapp"]},
-        headers={**platform_admin(), "If-Match": "1"},
-    )
-    assert granted.status_code == 200, granted.text
-    assert granted.json()["categories"] == ["whatsapp"]
+    listed = client.get(f"/v1/dealerships/{home}/standard-texts", headers=manager)
+    assert listed.status_code == 200
+    assert set(listed.json()) == {"items"}
+    # The delegation's own routes are gone.
+    assert client.get(f"/v1/dealerships/{home}/users/{user['id']}/text-delegations", headers=manager).status_code == 404
 
 
 def test_another_betriebs_path_is_404_for_a_manager(client, standard_text_seeds):
@@ -652,8 +634,8 @@ def test_whatsapp_texts_carry_the_template_approval(client, standard_text_seeds)
 
 def test_the_registry_and_the_preview(client, standard_text_seeds):
     home = create_dealership(client)
-    seller = bearer(token(AccessRole.SALES, tenant_id=home))
-    registry = client.get("/v1/standard-text-registry", headers=seller)
+    manager = manager_of(home, create_user(client, home))
+    registry = client.get("/v1/standard-text-registry", headers=manager)
     assert registry.status_code == 200
     body = registry.json()
     assert len(body["placeholders"]) == 8
@@ -664,7 +646,7 @@ def test_the_registry_and_the_preview(client, standard_text_seeds):
         return client.post(
             f"/v1/dealerships/{home}/standard-text-previews",
             json={"category": "document", "appliesTo": applies_to, "language": language, "body": text},
-            headers=seller,
+            headers=manager,
         )
 
     ok = preview("{{dealership.name}}: zahlbar bis {{payment.due_date}}.")

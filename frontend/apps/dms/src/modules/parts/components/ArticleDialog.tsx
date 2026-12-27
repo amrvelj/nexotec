@@ -13,19 +13,19 @@ import type {
   PartsArticleLocationRead,
   PartsArticleRead,
   PartsArticleUpdate,
+  PartsPriceEntryRead,
   PartsStockArticleCreate,
   PartsSupplierRead,
   PartsUnitRead,
   PriceEntry,
 } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
-import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
+import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { useMissingFields } from '../../../shared/useMissingFields'
-import { useSettingArea } from '../../../components/settings/useSettings'
-import { apiRefusalText } from '../../../utils/apiRefusal'
-import { formatCurrencyChf, formatDate } from '../../../utils/format'
+import { apiRefusalText } from '../../../shared/apiRefusal'
+import { formatCurrencyChf, formatDate } from '../../../shared/format'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
-import { decimalOrNull, formatUnitPrice, otherSide, plainQuantity, priceToRappen, pricesEnteredAt } from '../partsOptions'
+import { decimalOrNull, formatUnitPrice, otherSide, plainQuantity, priceToRappen } from '../partsOptions'
 
 interface ArticleDialogProps {
   opened: boolean
@@ -172,7 +172,6 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
     queryFn: () => api.get<LocationList>(`/dealerships/${dealershipId}/locations?active=true`),
     enabled: opened && dealershipId !== '',
   })
-  const partsSettings = useSettingArea(opened ? dealershipId : '', 'parts')
   // KAN-1268: the Betrieb's VAT rate, for the preview of a price's other side.
   const dealership = useQuery({
     queryKey: ['dealership', dealershipId],
@@ -182,7 +181,16 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
   const activeLocations = useMemo(() => locations.data?.items ?? [], [locations.data])
   const [locationId, setLocationId] = useState<string | null>(null)
   const effectiveLocationId = locationId ?? activeLocations[0]?.id ?? null
-  const entered = pricesEnteredAt(partsSettings.data, effectiveLocationId)
+  // KAN-914: P7 at the location, through Parts' own read — the settings store is the Betriebs-Admin's.
+  // Keyed under the store's area «parts», so a change on Verwaltung's page «Teile» reads it again.
+  // Null until it has arrived: the server then keeps the price on the side in force.
+  const priceEntry = useQuery({
+    queryKey: ['dealerships', dealershipId, 'setting-areas', 'parts', 'price-entry', effectiveLocationId],
+    queryFn: () =>
+      api.get<PartsPriceEntryRead>(`${base}/price-entry${effectiveLocationId ? `?locationId=${effectiveLocationId}` : ''}`),
+    enabled: opened && dealershipId !== '' && !locations.isPending,
+  })
+  const entered = priceEntry.data?.entered ?? null
 
   // `shown` is what the dialog showed (or what a save has since stored): a field is sent when it differs.
   const [form, setForm] = useState<Form>(() => fill(article, effectiveLocationId))

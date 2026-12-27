@@ -39,6 +39,11 @@
     "search": "Find a column…",
     "reset": "Reset to default",
     "presets": "Presets",
+    "preset": {
+      "all": "All",
+      "none": "None",
+      "default": "Default"
+    },
     "lockedTooltip": "Always shown",
     "pin": "Pin column",
     "unpin": "Unpin column",
@@ -189,7 +194,8 @@
     "sortedBy": "sorted by {{column}} {{arrow}}"
   },
   "overlay": {
-    "close": "Close"
+    "close": "Close",
+    "noAnswer": "Still no answer from the server. You can wait or close this window. If you close it, check whether your entry got through before you try again."
   },
   "fieldHintIcon": "Hint",
   "inlineEdit": {
@@ -197,6 +203,7 @@
     "reload": "Reload"
   },
   "notYetANumber": "Not a valid number yet",
+  "wholeNumber": "Whole numbers only",
   "notNegative": "Must not be negative",
   "notAbove": "Must not exceed {{limit}}",
   "noMatches": "No matches",

@@ -7,7 +7,7 @@ import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { installFakeBackend, readerSession, type FakeRoute } from '../../../../test/fakeBackend'
 import { contact } from '../../../../test/fixtures'
 import { ContactDetailPage } from '../../pages/ContactDetailPage'
-import { formatDate } from '../../../../utils/format'
+import { formatDate } from '../../../../shared/format'
 import type { ContactVehicleRead } from '../../../../api/types'
 
 // KAN-49 / FR-19 — the Vehicles tab must name the OTHER parties on the

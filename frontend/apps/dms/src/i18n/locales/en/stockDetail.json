@@ -166,6 +166,18 @@
     "reasonLabel": "Reason",
     "reasonRequired": "Please give a reason."
   },
+  "delete": {
+    "action": "Delete",
+    "title": "Delete vehicle {{stockNumber}}?",
+    "body": "{{vehicle}} disappears from stock and cannot be brought back.",
+    "dealsStay": "Open offers and contracts with this vehicle stay. They will say “Vehicle no longer in stock”.",
+    "failed": "The vehicle could not be deleted."
+  },
+  "notFound": {
+    "title": "Vehicle not in stock",
+    "body": "This vehicle is no longer in stock or does not belong to your dealership.",
+    "toList": "To the stock list"
+  },
   "vinCorrection": {
     "action": "Correct VIN",
     "title": "Correct VIN",
@@ -188,7 +200,7 @@
     "needsPurchase": "Only after the purchase — until then the VIN is corrected in the configuration.",
     "configuratorHint": "A changed VIN is applied after saving with «Correct VIN» to the stock vehicle, the vehicle record and the configuration.",
     "configuratorClearRefused": "On a bought vehicle the VIN is changed with «Correct VIN» and cannot be cleared.",
-    "configuratorReadOnly": "Only the business's manager corrects a bought vehicle's VIN, with «Correct VIN».",
+    "configuratorReadOnly": "Only a Betriebs-Admin of the business corrects a bought vehicle's VIN, with «Correct VIN».",
     "notCorrected": "The VIN was not corrected. The other changes are saved."
   },
   "priceCheck": {
@@ -276,7 +288,8 @@
         "delivery": "Delivery week {{week}}",
         "withDelivery": "{{ordered}}, delivery week {{week}}",
         "line": "{{facts}}. When the car arrives: check the configuration, record the VIN and the purchase."
-      }
+      },
+      "resume": "Continue purchase"
     },
     "noPrice": {
       "title": "No selling price",

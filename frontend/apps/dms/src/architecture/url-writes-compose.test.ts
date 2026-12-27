@@ -14,7 +14,9 @@ import ts from 'typescript'
 // call, an aliased import or a namespace import of react-router.
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..')
-const SCANNED = ['modules', 'pages', 'components']
+const SCANNED = ['modules', 'shared']
+/** The one writer, which holds the setter for every screen. */
+const THE_WRITER = 'shared/useSearchParamsPatch.ts'
 const ROUTER = new Set(['react-router-dom', 'react-router'])
 
 // Two writers that are not patches, by design:
@@ -23,7 +25,7 @@ const ROUTER = new Set(['react-router-dom', 'react-router'])
 // - PlannerDayPage pushes a history entry per day or location (`go`), so Back
 //   steps through the days looked at; the patch hook only replaces. It writes
 //   once per handler.
-const ALLOWED = new Set(['pages/TranslationsPage.tsx', 'modules/planning/pages/PlannerDayPage.tsx'])
+const ALLOWED = new Set(['modules/admin/pages/TranslationsPage.tsx', 'modules/planning/pages/PlannerDayPage.tsx'])
 
 /** The ways a file can call react-router's `useSearchParams`: its local names, and its namespace imports. */
 function routerNames(file: ts.SourceFile): { hooks: Set<string>; namespaces: Set<string> } {
@@ -88,7 +90,7 @@ describe('URL writes compose (KAN-1110)', () => {
   it('no screen takes the setter of useSearchParams: it writes through useSearchParamsPatch', () => {
     const offenders = SCANNED.flatMap((dir) => collect(join(SRC, dir)))
       .map((file) => relative(SRC, file).split('\\').join('/'))
-      .filter((file) => !ALLOWED.has(file))
+      .filter((file) => file !== THE_WRITER && !ALLOWED.has(file))
       .filter((file) => setterTakings(readFileSync(join(SRC, file), 'utf8'), file).length > 0)
     expect(offenders).toEqual([])
   })

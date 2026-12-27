@@ -1,7 +1,7 @@
 import type { FilterFieldDef, FilterPredicate } from '@nexotec/ui-kit'
 import type { GridSchemaRead, LabourTimeUnit, ServiceOrderState } from '../../api/types'
-import { filterFieldsFromGridSchema, listQueryFilter } from '../../shared/gridSchema'
-import { formatNumber } from '../../utils/format'
+import { filterFieldsFromGridSchema, listQueryFilter } from '../../shared/grid/gridSchema'
+import { formatNumber } from '../../shared/format'
 
 type Translate = (key: string, options?: Record<string, unknown>) => string
 

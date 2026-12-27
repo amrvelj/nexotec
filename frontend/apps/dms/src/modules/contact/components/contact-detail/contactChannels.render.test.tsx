@@ -10,7 +10,7 @@ import { contact, email, phone } from '../../../../test/fixtures'
 import type { ContactEmailRead, ContactPhoneRead } from '../../../../api/types'
 import { ContactDetailPage } from '../../pages/ContactDetailPage'
 import { ContactCreateFlow } from '../ContactCreateFlow'
-import { COMPACT_PHONE_INPUT_MIN_WIDTH, PHONE_INPUT_MIN_WIDTH } from '../../../../components/PhoneInput'
+import { COMPACT_PHONE_INPUT_MIN_WIDTH, PHONE_INPUT_MIN_WIDTH } from '../PhoneInput'
 
 // WP-6c exit criterion (ADR-067): "a contact with two mobiles, a work
 // landline and a bounced email renders correctly in the create dialog and

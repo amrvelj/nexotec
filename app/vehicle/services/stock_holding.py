@@ -60,7 +60,7 @@ CONSUMERS: dict[str, str] = {
     SOLD: "vehicle.stock_holding_on_sold",
 }
 
-# The refusal's `details.reason` (utils/apiRefusal.ts translates it).
+# The refusal's `details.reason` (shared/apiRefusal.ts translates it).
 VIN_CHANGE_NEEDS_VIN_CORRECTION = "vin_change_needs_vin_correction"
 
 

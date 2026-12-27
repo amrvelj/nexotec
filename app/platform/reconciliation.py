@@ -35,7 +35,6 @@ from app.platform.identity.models.connected_account import ConnectedAccountStatu
 from app.platform.identity.models.credential import Credential
 from app.platform.identity.models.dealership_auth_config import DealershipAuthConfig
 from app.platform.identity.models.dealership_membership import DealershipMembership
-from app.platform.identity.models.standard_text_delegation import StandardTextDelegation
 from app.platform.identity.models.support_session import SupportSession
 from app.platform.identity.models.user import User
 from app.platform.identity.models.user_labour_category import UserLabourCategory
@@ -88,7 +87,6 @@ ACTOR_TABLES = (
     DocumentTemplate,
     ModuleEntitlement,  # granted_by (KAN-198): an actor column under another name
     DealershipMembership,  # granted_by (KAN-199)
-    StandardTextDelegation,  # granted_by (KAN-199)
     StandardText,  # created_by / updated_by (KAN-208)
     Credential,  # created_by / updated_by (KAN-196)
     DealershipAuthConfig,

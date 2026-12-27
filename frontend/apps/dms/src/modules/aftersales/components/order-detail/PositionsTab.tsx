@@ -11,7 +11,7 @@ import type {
   ServiceOrderRead,
 } from '../../../../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { formatCurrencyChf, formatNumber } from '../../../../utils/format'
+import { formatCurrencyChf, formatNumber } from '../../../../shared/format'
 import { clockDateTime } from '../../phone/workshopTime'
 import { decimal, formatLabourTime } from '../../serviceOrderOptions'
 import { ConfirmDeleteDialog, JobNameDialog } from './OrderDialogs'

@@ -7,7 +7,7 @@ import i18n from '../../../i18n'
 import { ApiError } from '../../../api/client'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, installFakeBackend, readableModulesOf, type FakeRoute } from '../../../test/fakeBackend'
-import { apiRefusalText } from '../../../utils/apiRefusal'
+import { apiRefusalText } from '../../../shared/apiRefusal'
 import { readStockOpenAction } from '../../stock/components/stockRowMenu'
 import { VehicleDetailPage } from './VehicleDetailPage'
 

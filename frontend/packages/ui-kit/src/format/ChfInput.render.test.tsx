@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { StrictMode, useState } from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MantineProvider } from "@mantine/core";
 import { ChfInput, chfInlineEditor } from "./ChfInput";
@@ -178,5 +178,64 @@ describe("chfInlineEditor under StrictMode (KAN-168)", () => {
 
     expect(input.value).toBe("CHF 12'500.00");
     expect(onChange).toHaveBeenLastCalledWith(12500);
+  });
+});
+
+// KAN-1652: a colleague's save brings a new figure into a field whose figure is wholly selected (reached with
+// Tab, then the window was away): the rewritten text lost the selection, and «7000» was appended to it.
+describe("a new figure from the server (KAN-1652)", () => {
+  function setup() {
+    let bring: (figure: number) => void = () => {};
+    function Held() {
+      const [value, setValue] = useState<number | string>(6500);
+      bring = setValue;
+      return <ChfInput label="Price" value={value} onChange={setValue} />;
+    }
+    render(
+      <MantineProvider theme={testTheme}>
+        <button type="button">before</button>
+        <Held />
+      </MantineProvider>,
+    );
+    return { user: userEvent.setup(), input: screen.getByLabelText("Price") as HTMLInputElement, bring: (figure: number) => act(() => bring(figure)) };
+  }
+
+  it("a field wholly selected stays wholly selected, and what is typed replaces the figure", async () => {
+    const { user, input, bring } = setup();
+    await user.click(input);
+    // As the browser does for a field reached with Tab (jsdom does it at another moment: `chfInputTab.layout.ts`).
+    input.select();
+
+    bring(80000);
+    expect(input.value).toBe("CHF 80'000");
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, "CHF 80'000".length]);
+    await user.keyboard("7000");
+    expect(input.value).toBe("CHF 7'000");
+  });
+
+  it("a field with the caret in it is not selected, nor is one without the focus", async () => {
+    const { user, input, bring } = setup();
+    await user.click(input);
+    input.setSelectionRange(5, 5);
+    bring(80000);
+    expect(input.selectionStart).toBe(input.selectionEnd);
+
+    await user.click(screen.getByRole("button", { name: "before" }));
+    input.setSelectionRange(0, input.value.length);
+    bring(90000);
+    expect(input).not.toHaveFocus();
+    expect(input.value).toBe("CHF 90'000.00");
+  });
+});
+
+// KAN-1652: «0,5» was read as 5, for the comma was dropped. It is the decimal point, as in a date.
+describe("a typed comma (KAN-1652)", () => {
+  it("is the decimal point", async () => {
+    const user = userEvent.setup();
+    const { input, onChange } = renderInput();
+    await user.click(input);
+    await user.keyboard("0,5");
+    expect(input.value).toBe("CHF 0.5");
+    expect(onChange).toHaveBeenLastCalledWith(0.5);
   });
 });

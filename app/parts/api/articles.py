@@ -63,9 +63,11 @@ from app.parts.schemas.article import (
     PartsArticleSummary,
     PartsArticleSupplierNumberRead,
     PartsArticleUpdate,
+    PartsPriceEntryRead,
 )
-from app.parts.services import article_grid, article_links, article_merge, article_prices, articles
+from app.parts.services import article_grid, article_links, article_merge, article_prices, articles, parts_settings
 from app.parts.services.article_links import ArticleRef
+from app.parts.services.locations import check_location
 
 router = APIRouter(
     tags=["parts-articles"],
@@ -230,6 +232,29 @@ def get_article_chip_counts(
         unchecked=_count("unchecked"),
         inactive=_count("inactive"),
         list_price_old=_count("list_price_old"),
+    )
+
+
+@router.get(
+    "/dealerships/{dealership_id}/parts/price-entry",
+    response_model=PartsPriceEntryRead,
+    description=(
+        "Whether list prices and prices by hand are kept net or with VAT (P7) at `locationId`, else for the Betrieb — "
+        "what the article dialog needs of the parts settings, whose own routes are the Betriebs-Admin's (KAN-914). "
+        "A location that is not the Betrieb's is 422 `unknown_location`."
+    ),
+)
+def get_price_entry(
+    dealership_id: uuid.UUID,
+    location_id: uuid.UUID | None = Query(default=None, alias="locationId"),
+    principal: Principal = Depends(_READ),
+    db: Session = Depends(get_db),
+):
+    guard(db, dealership_id, principal)
+    if location_id is not None:
+        check_location(db, dealership_id=dealership_id, location_id=location_id, field="locationId")
+    return PartsPriceEntryRead(
+        entered=parts_settings.prices_entered(db, dealership_id=dealership_id, location_id=location_id)
     )
 
 

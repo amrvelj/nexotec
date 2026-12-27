@@ -1,5 +1,4 @@
 {
-  "title": "Esportazione dei dati",
   "subtitle": "Un'esportazione completa di tutti i dati della sua azienda – in qualsiasi momento, in formati aperti.",
   "request": "Richiedi un'esportazione",
   "requested": "L'esportazione è in preparazione. Appare nell'elenco non appena è pronta.",
@@ -8,7 +7,7 @@
   "acknowledgeError": "Non è stato possibile confermare la ricezione.",
   "downloadError": "Non è stato possibile scaricare l'esportazione.",
   "loadError": "Non è stato possibile caricare le esportazioni.",
-  "readOnly": "L'esportazione è richiesta dalla direzione.",
+  "readOnly": "L'esportazione è richiesta da un Betriebs-Admin.",
   "listLabel": "Esportazioni",
   "window": "Un'esportazione pronta può essere scaricata per 7 giorni; poi il file viene eliminato. Una nuova esportazione può essere richiesta in qualsiasi momento.",
   "acknowledgeHint": "Prima di una disdetta confermi la ricezione dell'ultima esportazione. Nexotec chiude l'azienda solo con un'esportazione confermata, creata dopo l'ultima modifica.",
@@ -43,7 +42,7 @@
     "download": "Scarica",
     "acknowledge": "Conferma la ricezione",
     "alreadyAcknowledged": "La ricezione è già confermata.",
-    "managersOwn": "L'esportazione propria dell'azienda appartiene alla sua direzione.",
+    "managersOwn": "L'esportazione propria dell'azienda appartiene al suo Betriebs-Admin.",
     "notReady": {
       "requested": "L'esportazione è ancora in preparazione.",
       "failed": "Questa esportazione non è riuscita – ne richieda una nuova.",

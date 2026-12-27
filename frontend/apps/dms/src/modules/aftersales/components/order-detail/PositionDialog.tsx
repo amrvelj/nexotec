@@ -21,10 +21,13 @@ import type {
 } from '../../../../api/types'
 import { useAuth } from '../../../../auth/AuthContext'
 import { useMayAdministerBetrieb } from '../../../../auth/administrationAccess'
-import { useFieldHint } from '../../../../hooks/useFieldHint'
-import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
-import { formatDateOnly, formatNumber } from '../../../../utils/format'
+import { figureOf, type NumberEntry } from '../../../../shared/numberEntry'
+import { useFieldHint } from '../../../../shared/useFieldHint'
+import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
+import { useOptionalNumberEntry } from '../../../../shared/useOptionalNumberEntry'
+import { formatDateOnly, formatNumber } from '../../../../shared/format'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
+import { useOrderTurns } from '../../orderTurns'
 import { decimal, formatLabourTime } from '../../serviceOrderOptions'
 import { RefusalAlert } from './RefusalAlert'
 import { useArticleLine } from './ArticleLineFields'
@@ -44,10 +47,10 @@ interface PositionDialogProps {
 // KAN-964 PR-5: «Artikel» — an article line (slice 2, section 3.3; `ArticleLineFields`).
 type KindTab = 'labour' | 'text' | 'package' | 'article'
 
-/** A price as the advisor typed it: the amount and which of the two it is (decision 15).
+/** A price as the advisor typed it: what the field holds and which of the two it is (decision 15).
  * An emptied field is `''`: the advisor is typing, nothing is proposed into it. */
 interface TypedPrice {
-  amount: number | ''
+  amount: NumberEntry
   entered: PriceEntry
 }
 
@@ -55,9 +58,10 @@ const round2 = (value: number) => Math.round(value * 100) / 100
 
 /** The other figure of a typed price, shown only (the server keeps the typed one and works out the other). */
 function otherFigure(price: TypedPrice, vatRate: number | null): number | '' {
-  if (vatRate === null || price.amount === '') return ''
+  const amount = figureOf(price.amount)
+  if (vatRate === null || amount === '') return ''
   const factor = 1 + vatRate / 100
-  return round2(price.entered === 'net' ? price.amount * factor : price.amount / factor)
+  return round2(price.entered === 'net' ? amount * factor : amount / factor)
 }
 
 /**
@@ -93,6 +97,7 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
   const { activeDealership } = useAuth()
   const dealershipId = activeDealership?.id ?? ''
   const idempotency = useIdempotencyKey()
+  const turns = useOrderTurns()
   const hint = useFieldHint()
   // KAN-987 (Anto, 2026-12-15, option B): a link into Verwaltung is not rendered for a session
   // without the Betriebs-Admin flag; the text around it stays.
@@ -108,10 +113,14 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
   const [text, setText] = useState('')
   const [categoryId, setCategoryId] = useState<string | null>(null)
   const [byTime, setByTime] = useState(true)
-  const [time, setTime] = useState<number | ''>('')
+  const [timeEntry, setTime] = useState<NumberEntry>('')
+  const time = figureOf(timeEntry)
+  // At a fixed price the time may stay empty: a lone «-» is refused, not left out (KAN-1652).
+  const timeInput = useOptionalNumberEntry(timeEntry, setTime)
   // KAN-815 (section 3.6): «Prüfung nötig» on a labour position.
   const [checkNeeded, setCheckNeeded] = useState(false)
   const [typed, setTyped] = useState<TypedPrice | null>(null)
+  const typedAmount = typed ? figureOf(typed.amount) : ''
   // Editing labour by time: «Vorschlag übernehmen» sends `unitPrice: null`, the proposal again.
   const [backToProposal, setBackToProposal] = useState(false)
   // The advisor clicked «Vorschlag übernehmen» (KAN-867): a choice of theirs, which a later
@@ -211,7 +220,7 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
   const proposed = byTime && proposal.data?.found ? proposal.data.unitPrice : null
   const showsProposal = typed === null && byTime && (!editing || backToProposal)
   const saved = editing && !backToProposal && typed === null ? position?.unitPrice : null
-  const netShown: number | '' = typed
+  const netShown: NumberEntry = typed
     ? typed.entered === 'net'
       ? typed.amount
       : otherFigure(typed, vatRate)
@@ -220,7 +229,7 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
       : showsProposal && proposed
         ? round2(decimal(proposed.net))
         : ''
-  const grossShown: number | '' = typed
+  const grossShown: NumberEntry = typed
     ? typed.entered === 'gross'
       ? typed.amount
       : otherFigure(typed, vatRate)
@@ -230,10 +239,10 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
         ? round2(decimal(proposed.gross))
         : ''
 
-  const typePrice = (entered: PriceEntry) => (value: number | string) => {
+  const typePrice = (entered: PriceEntry) => (amount: NumberEntry) => {
     setBackToProposal(false)
     setProposalChosen(false)
-    setTyped({ amount: typeof value === 'number' ? value : '', entered })
+    setTyped({ amount, entered })
   }
 
   // Mirrors of the server's own shape checks (`service_order_position_incomplete`): a submit
@@ -241,7 +250,7 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
   // price field needs a price («Vorschlag übernehmen» brings the proposal back).
   const priceKnown =
     typed !== null
-      ? typed.amount !== ''
+      ? typedAmount !== ''
       : (editing && !backToProposal && position?.unitPrice != null) || (byTime && proposal.data?.found === true)
   // KAN-964 PR-5: the article line's own fields; its VAT rate for the preview is the line's, else the Betrieb's.
   const article = useArticleLine({
@@ -279,64 +288,66 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
     setSubmitting(true)
     setError(null)
     try {
-      let updated: ServiceOrderRead
-      const headers = { 'If-Match': String(order.version) }
-      if (ofArticle) {
-        if (!position) {
-          const body = article.createBody()
+      await turns.takeTurn('position', async () => {
+        let updated: ServiceOrderRead
+        const headers = { 'If-Match': String(order.version) }
+        if (ofArticle) {
+          if (!position) {
+            const body = article.createBody()
+            if (confirmed) body.confirmWhileClocked = true
+            const path = `/service-orders/${order.id}/jobs/${jobId}/positions`
+            updated = await api.post<ServiceOrderRead>(path, body, { ...headers, ...idempotency.headers([path, body]) })
+            idempotency.renew()
+          } else {
+            const body = article.updateBody()
+            if (confirmed) body.confirmWhileClocked = true
+            updated = await api.patch<ServiceOrderRead>(`/service-orders/${order.id}/positions/${position.id}`, body, headers)
+          }
+        } else if (fromCatalogue && packageId !== null) {
+          const path = `/service-orders/${order.id}/jobs/${jobId}/service-packages`
+          const body = confirmed ? { servicePackageId: packageId, confirmWhileClocked: true } : { servicePackageId: packageId }
+          updated = await api.post<ServiceOrderRead>(path, body, { ...headers, ...idempotency.headers([path, body]) })
+          idempotency.renew()
+        } else if (!position) {
+          const body: ServiceOrderPositionCreate = { kind, text: text.trim() }
           if (confirmed) body.confirmWhileClocked = true
+          if (labour) {
+            body.labourCategoryId = categoryId
+            if (time !== '' && unit) {
+              body.time = String(time)
+              body.timeUnit = unit
+            }
+            if (typed && typedAmount !== '') {
+              body.unitPrice = String(typedAmount)
+              body.priceEntered = typed.entered
+            }
+            if (checkNeeded) body.checkNeeded = true
+          }
           const path = `/service-orders/${order.id}/jobs/${jobId}/positions`
           updated = await api.post<ServiceOrderRead>(path, body, { ...headers, ...idempotency.headers([path, body]) })
           idempotency.renew()
         } else {
-          const body = article.updateBody()
+          const body: ServiceOrderPositionUpdate = {}
           if (confirmed) body.confirmWhileClocked = true
+          if (text.trim() !== position.text) body.text = text.trim()
+          if (labour) {
+            if (categoryId !== position.labourCategoryId) body.labourCategoryId = categoryId
+            if (time !== timeBefore) {
+              body.time = time === '' ? null : String(time)
+              if (time !== '' && unit) body.timeUnit = unit
+            }
+            if (typed && typedAmount !== '') {
+              body.unitPrice = String(typedAmount)
+              body.priceEntered = typed.entered
+            } else if (backToProposal) {
+              body.unitPrice = null
+            }
+            if (checkNeeded !== position.checkNeeded) body.checkNeeded = checkNeeded
+          }
           updated = await api.patch<ServiceOrderRead>(`/service-orders/${order.id}/positions/${position.id}`, body, headers)
         }
-      } else if (fromCatalogue && packageId !== null) {
-        const path = `/service-orders/${order.id}/jobs/${jobId}/service-packages`
-        const body = confirmed ? { servicePackageId: packageId, confirmWhileClocked: true } : { servicePackageId: packageId }
-        updated = await api.post<ServiceOrderRead>(path, body, { ...headers, ...idempotency.headers([path, body]) })
-        idempotency.renew()
-      } else if (!position) {
-        const body: ServiceOrderPositionCreate = { kind, text: text.trim() }
-        if (confirmed) body.confirmWhileClocked = true
-        if (labour) {
-          body.labourCategoryId = categoryId
-          if (time !== '' && unit) {
-            body.time = String(time)
-            body.timeUnit = unit
-          }
-          if (typed && typed.amount !== '') {
-            body.unitPrice = String(typed.amount)
-            body.priceEntered = typed.entered
-          }
-          if (checkNeeded) body.checkNeeded = true
-        }
-        const path = `/service-orders/${order.id}/jobs/${jobId}/positions`
-        updated = await api.post<ServiceOrderRead>(path, body, { ...headers, ...idempotency.headers([path, body]) })
-        idempotency.renew()
-      } else {
-        const body: ServiceOrderPositionUpdate = {}
-        if (confirmed) body.confirmWhileClocked = true
-        if (text.trim() !== position.text) body.text = text.trim()
-        if (labour) {
-          if (categoryId !== position.labourCategoryId) body.labourCategoryId = categoryId
-          if (time !== timeBefore) {
-            body.time = time === '' ? null : String(time)
-            if (time !== '' && unit) body.timeUnit = unit
-          }
-          if (typed && typed.amount !== '') {
-            body.unitPrice = String(typed.amount)
-            body.priceEntered = typed.entered
-          } else if (backToProposal) {
-            body.unitPrice = null
-          }
-          if (checkNeeded !== position.checkNeeded) body.checkNeeded = checkNeeded
-        }
-        updated = await api.patch<ServiceOrderRead>(`/service-orders/${order.id}/positions/${position.id}`, body, headers)
-      }
-      onSaved(updated)
+        onSaved(updated)
+      })
     } catch (err) {
       setError(err)
     } finally {
@@ -402,6 +413,7 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
       submitLabel={t('serviceOrder.positionDialog.save')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
+      submitDisabled={turns.pending}
       size="lg"
     >
       {!editing && (
@@ -491,7 +503,7 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
               // KAN-851: a price typed in this dialog survives the category: a fixed price is
               // always typed (Anto, KAN-810 Q2), and a typed rate is kept by the server too.
               // A field typed and emptied again holds no price: the proposal may come back.
-              if (typed !== null && typed.amount !== '') return
+              if (typedAmount !== '') return
               setTyped(null)
               // The server's rule (positions.change_position): a changed category takes that
               // category's rate for a proposed price and keeps a typed one. Show what it will do;
@@ -549,15 +561,13 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
                     ? t('serviceOrder.positionDialog.quantityHint')
                     : undefined,
               )}
-              value={time}
-              onChange={(value) => setTime(typeof value === 'number' ? value : '')}
+              {...timeInput.field(missingText('time'))}
               min={0}
               decimalScale={2}
               decimalSeparator="."
               thousandSeparator="'"
               disabled={unit === null}
               required={byTime}
-              error={missingText('time')}
             />
             <ChfInput
               {...hint(

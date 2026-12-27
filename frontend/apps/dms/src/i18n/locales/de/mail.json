@@ -1,5 +1,4 @@
 {
-  "title": "Mails an Kontakte",
   "subtitle": "Offerten, Verträge und andere Mails an Kontakte gehen nur aus einem Postfach Ihres Betriebs hinaus – Microsoft 365 oder Google Workspace. Hat eine Person ihr eigenes Postfach verbunden, gehen ihre Mails von dort; sonst vom Postfach des Betriebs. Ist keines verbunden, kann die App keine Mail an Kontakte senden.",
   "loadError": "Die Einstellungen für Mails an Kontakte konnten nicht geladen werden.",
   "providers": {
@@ -29,7 +28,7 @@
     "confirmDisconnect": "Ja, trennen",
     "disconnectNote": "Getrennt wird nur in Nexotec. Die Zustimmung in Ihrer Organisation bleibt bestehen, bis Ihre IT die App «Nexotec» dort entfernt.",
     "providerNotConfigured": "Nexotec hat diesen Anbieter noch nicht eingerichtet.",
-    "readOnly": "Nur ein Manager kann das Postfach des Betriebs verbinden oder trennen.",
+    "readOnly": "Nur ein Betriebs-Admin kann das Postfach des Betriebs verbinden oder trennen.",
     "grantedTitle": "Was Sie damit erlauben",
     "granted": {
       "microsoft_365_mail": "Sie erlauben der App «Nexotec», in Ihrer Microsoft-365-Organisation Mails zu senden. Microsoft gibt diese Erlaubnis für alle Postfächer Ihrer Organisation. Nexotec sendet nur aus dem Postfach, das Sie hier verbinden. Nexotec liest keine Mails.",
@@ -53,11 +52,11 @@
       "user_mailbox": "Ihrem eigenen Postfach: {{address}}",
       "business_mailbox": "dem Postfach des Betriebs: {{address}}"
     },
-    "privacy": "Nexotec sendet nur in Ihrem Namen und liest keine Mails. Ihr Manager sieht Ihre Adresse nicht."
+    "privacy": "Nexotec sendet nur in Ihrem Namen und liest keine Mails. Ihr Betriebs-Admin sieht Ihre Adresse nicht."
   },
   "links": {
     "ownScreen": "Mein Postfach",
-    "businessScreen": "Verwaltung › Mails an Kontakte"
+    "businessScreen": "Verwaltung › Erweitert › Mails an Kontakte"
   },
   "callback": {
     "working": "Ihr Postfach wird verbunden …",

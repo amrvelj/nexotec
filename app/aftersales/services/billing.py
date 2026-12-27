@@ -290,6 +290,17 @@ def _billed_jobs(jobs: list[ServiceOrderJob]) -> list[ServiceOrderJob]:
     return [job for job in jobs if job.answer_state is JobAnswerState.ACCEPTED]
 
 
+def _group_by_group(
+    jobs: list[ServiceOrderJob], positions: list[ServiceOrderPosition]
+) -> list[ServiceOrderPosition]:
+    """KAN-1646: the jobs' positions as «Positionen» shows them — group by group, inside a group by
+    their own index. A position's `sort_index` counts inside its group only (`positions.py`), so
+    sorted by it alone the first line of every group comes before the second of any."""
+
+    place = {job.id: (job.sort_index, job.id) for job in jobs}
+    return sorted((p for p in positions if p.job_id in place), key=lambda p: (*place[p.job_id], p.sort_index, p.id))
+
+
 def _time_facts(
     db: Session,
     order: ServiceOrder,
@@ -300,7 +311,7 @@ def _time_facts(
     failed_at: dt.datetime | None,
 ) -> list[TimeFacts]:
     billed = {job.id: job for job in _billed_jobs(jobs)}
-    by_time = [p for p in positions if p.kind is PositionKind.LABOUR_TIME and p.job_id in billed]
+    by_time = [p for p in _group_by_group(jobs, positions) if p.kind is PositionKind.LABOUR_TIME and p.job_id in billed]
     if not by_time:
         return []
     ids = [p.id for p in by_time]
@@ -383,13 +394,17 @@ def choose_time(
     choice: TimeToBillChoice,
     typed_minutes: Decimal | None,
     actor_id: uuid.UUID,
+    replace: bool = False,
 ) -> ServiceOrderTimeToBill:
     """Table 3.3, «choose the time to bill». The minutes are worked out here from the choice,
-    never taken from the client, except a typed time."""
+    never taken from the client, except a typed time. `replace` (KAN-1653, ADR-483): the
+    caller's word that the choice standing goes for this one, in the one transaction; the history
+    keeps both steps, and a refusal or a failure leaves the choice standing."""
 
     refuse_frozen(order)
     position = _labour_by_time(db, order, position_id)
-    if time_to_bill_of(db, position.id) is not None:
+    standing = time_to_bill_of(db, position.id)
+    if standing is not None and not replace:
         raise ConflictError(
             "The time to bill of this position is already chosen; reopen the choice first.",
             details={"reason": "service_order_time_to_bill_chosen", "positionId": str(position.id)},
@@ -439,6 +454,12 @@ def choose_time(
         minutes = facts.proposal_counted_before_fail
     else:
         minutes = facts.offered
+    if standing is not None:
+        record_order_change(
+            db, order, action="service_order_bill_time_reopened", actor_id=actor_id,
+            before=_drop_choice(db, standing), refresh=False,
+        )
+        db.flush()  # one choice per position: the old row goes before the new one comes
     now = utcnow()
     row = ServiceOrderTimeToBill(
         tenant_id=order.tenant_id,
@@ -519,13 +540,13 @@ class BilledLine:
 def billed_lines(
     jobs: list[ServiceOrderJob], positions: list[ServiceOrderPosition], times: list[TimeFacts]
 ) -> list[BilledLine]:
-    """The positions of the billed jobs, in the order's order; a position by time at its chosen
-    time, else (a preview before the choice) its offered time."""
+    """The positions of the billed jobs, group by group (KAN-1646, ADR-481); a position by time
+    at its chosen time, else (a preview before the choice) its offered time."""
 
     billed = {job.id: job for job in _billed_jobs(jobs)}
     time_of = {t.position.id: t for t in times}
     out = []
-    for position in positions:
+    for position in _group_by_group(jobs, positions):
         job = billed.get(position.job_id)
         if job is None:
             continue

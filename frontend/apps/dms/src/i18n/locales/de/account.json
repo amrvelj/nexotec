@@ -33,7 +33,7 @@
   "connected": {
     "emptyTitle": "Noch keine verbundenen Konten",
     "emptyBody": "Hier erscheinen Ihr Microsoft-365-Postfach und Ihr Kalender, sobald Sie sie verbinden. So versenden Sie Offerten aus Ihrem eigenen Postfach und Termine landen in Ihrem Kalender. Die Verbindung wird mit der Outlook-Anbindung verfügbar.",
-    "privacy": "Ein verbundenes Konto dient nur dazu, in Ihrem Namen zu senden und Termine einzutragen – nie zur Anmeldung. Ihr Manager sieht, dass eine Verbindung besteht, nie deren Inhalt.",
+    "privacy": "Ein verbundenes Konto dient nur dazu, in Ihrem Namen zu senden und Termine einzutragen – nie zur Anmeldung. Ihr Betriebs-Admin sieht, dass eine Verbindung besteht, nie deren Inhalt.",
     "columns": {
       "provider": "Anbieter",
       "account": "Konto",
@@ -58,7 +58,7 @@
     "revokedBy": "{{when}} · {{who}}",
     "revokedReason": {
       "user": "durch Sie",
-      "manager": "durch einen Manager",
+      "manager": "durch einen Betriebs-Admin",
       "deactivated": "bei der Deaktivierung"
     }
   },
@@ -80,7 +80,7 @@
   "photo": {
     "title": "Foto",
     "choose": "Foto auswählen",
-    "hint": "PNG oder JPEG, höchstens 5 MB. Ihr Manager sieht es in der Benutzerliste.",
+    "hint": "PNG oder JPEG, höchstens 5 MB. Ihr Betriebs-Admin sieht es in der Benutzerliste.",
     "upload": "Hochladen",
     "remove": "Entfernen",
     "failed": "Das Foto konnte nicht gespeichert werden. Bitte erneut versuchen."

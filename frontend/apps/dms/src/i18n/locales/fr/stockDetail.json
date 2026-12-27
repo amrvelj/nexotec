@@ -166,6 +166,18 @@
     "reasonLabel": "Motif",
     "reasonRequired": "Veuillez indiquer un motif."
   },
+  "delete": {
+    "action": "Supprimer",
+    "title": "Supprimer le véhicule {{stockNumber}} ?",
+    "body": "{{vehicle}} disparaît du stock et ne peut pas être récupéré.",
+    "dealsStay": "Les offres et contrats ouverts avec ce véhicule restent. Ils indiqueront « Véhicule plus en stock ».",
+    "failed": "Le véhicule n'a pas pu être supprimé."
+  },
+  "notFound": {
+    "title": "Véhicule pas en stock",
+    "body": "Ce véhicule n'est plus en stock ou n'appartient pas à votre entreprise.",
+    "toList": "Vers le stock"
+  },
   "vinCorrection": {
     "action": "Corriger le VIN",
     "title": "Corriger le VIN",
@@ -188,7 +200,7 @@
     "needsPurchase": "Seulement après l'achat — avant, le VIN se corrige dans la configuration.",
     "configuratorHint": "Un VIN modifié est repris après l'enregistrement par « Corriger le VIN » sur le véhicule en stock, la fiche véhicule et la configuration.",
     "configuratorClearRefused": "Sur un véhicule acheté, le VIN se modifie avec « Corriger le VIN » et ne peut pas être vidé.",
-    "configuratorReadOnly": "Seul le manager de l'entreprise corrige le VIN d'un véhicule acheté, avec « Corriger le VIN ».",
+    "configuratorReadOnly": "Seul un Betriebs-Admin de l'entreprise corrige le VIN d'un véhicule acheté, avec « Corriger le VIN ».",
     "notCorrected": "Le VIN n'a pas été corrigé. Les autres modifications sont enregistrées."
   },
   "priceCheck": {
@@ -279,7 +291,8 @@
         "delivery": "Livraison semaine {{week}}",
         "withDelivery": "{{ordered}}, livraison semaine {{week}}",
         "line": "{{facts}}. À l'arrivée de la voiture : vérifier la configuration, saisir le VIN et l'achat."
-      }
+      },
+      "resume": "Poursuivre l'achat"
     },
     "noPrice": {
       "title": "Pas de prix de vente",

@@ -14,14 +14,14 @@ used to read _WRITE_ROLES.
 
 KAN-668: this module keeps the dealership itself (CRUD, bank accounts,
 settings, audit log, entitlements). The user routes are in
-`dealership_users.py`, memberships, the manager flag and text delegations in
+`dealership_users.py`, memberships and the manager flag in
 `dealership_memberships.py`, invitations, connected accounts, auth events and
 the auth config in `dealership_identity.py` — same paths, same tag.
 """
 
 import uuid
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.core.audit import list_tenant_audit_events
@@ -64,6 +64,10 @@ from app.platform.organisation.services import dealership_settings as settings_s
 from app.platform.organisation.services import entitlement as entitlement_service
 
 router = APIRouter(tags=["dealerships"], route_class=IdempotentRoute)
+
+
+def _is_staff(principal: Principal) -> bool:
+    return AccessRole.PLATFORM_ADMIN in principal.roles
 
 
 # --- Dealership ------------------------------------------------------------
@@ -117,8 +121,9 @@ def update_dealership(
         dealership=dealership,
         data=body,
         actor_id=principal.user_id,
-        # KAN-712: only staff may name `status`, and only to suspend.
-        actor_is_staff=AccessRole.PLATFORM_ADMIN in principal.roles,
+        # KAN-712: only staff may name `status`, and only to suspend; KAN-914: after activation they
+        # state a reason (`auditNote`) for the legal identity and the VAT rate.
+        actor_is_staff=_is_staff(principal),
     )
     return DealershipRead.model_validate(dealership, from_attributes=True)
 
@@ -126,8 +131,8 @@ def update_dealership(
 # --- Business master data: bank accounts, fiscal defaults (KAN-203) ----------
 #
 # Banking is the one capability whose refusal is a 404 (ADR-100, Anto
-# 2026-10-24): outside manager, finance, auditor and platform staff the
-# accounts do not exist. Reads and writes alike.
+# 2026-10-24): outside the manager and platform staff the accounts do not
+# exist (finance and the auditor included, KAN-914). Reads and writes alike.
 
 
 def _bank_account_read(account) -> BankAccountRead:
@@ -155,7 +160,9 @@ def create_bank_account(
 ):
     require_tenant_match(dealership_id, principal)
     dealership_service.get_dealer_dealership_or_404(db, dealership_id)
-    account = bank_account_service.create_account(db, dealership_id=dealership_id, data=body, actor_id=principal.user_id)
+    account = bank_account_service.create_account(
+        db, dealership_id=dealership_id, data=body, actor_id=principal.user_id, actor_is_staff=_is_staff(principal)
+    )
     return _bank_account_read(account)
 
 
@@ -188,7 +195,9 @@ def update_bank_account(
         db, dealership_id=dealership_id, account_id=account_id, for_update=True
     )
     check_version(account.version, if_match, entity_name="DealershipBankAccount")
-    account = bank_account_service.update_account(db, account=account, data=body, actor_id=principal.user_id)
+    account = bank_account_service.update_account(
+        db, account=account, data=body, actor_id=principal.user_id, actor_is_staff=_is_staff(principal)
+    )
     return _bank_account_read(account)
 
 
@@ -198,6 +207,12 @@ def delete_bank_account(
     account_id: uuid.UUID,
     principal: Principal = Depends(require_banking_write()),  # before If-Match, as on the PATCH (ADR-100)
     if_match: int = Depends(require_if_match),
+    reason: str | None = Query(
+        default=None,
+        max_length=500,
+        description="Why the account is deleted, kept in the audit log. Platform staff must send it once the "
+        "business is activated (422 `staff_reason_required`).",
+    ),
     db: Session = Depends(get_db),
 ):
     require_tenant_match(dealership_id, principal)
@@ -205,7 +220,9 @@ def delete_bank_account(
         db, dealership_id=dealership_id, account_id=account_id, for_update=True
     )
     check_version(account.version, if_match, entity_name="DealershipBankAccount")
-    bank_account_service.delete_account(db, account=account, actor_id=principal.user_id)
+    bank_account_service.delete_account(
+        db, account=account, actor_id=principal.user_id, actor_is_staff=_is_staff(principal), reason=reason
+    )
     return Response(status_code=204)
 
 
@@ -220,7 +237,7 @@ def get_dealership_settings(
     db: Session = Depends(get_db),
 ):
     """The commercial and fiscal defaults every document inherits (FR-A-25) —
-    readable by any role of the Betrieb, like the rest of the master data."""
+    the manager's and platform staff's to read (KAN-914)."""
 
     require_tenant_match(dealership_id, principal)
     dealership_service.get_dealer_dealership_or_404(db, dealership_id)
@@ -236,17 +253,24 @@ def update_dealership_settings(
     db: Session = Depends(get_db),
 ):
     require_tenant_match(dealership_id, principal)
-    dealership_service.get_dealer_dealership_or_404(db, dealership_id)
+    dealership = dealership_service.get_dealer_dealership_or_404(db, dealership_id)
     settings_row = settings_service.settings_for(db, dealership_id, for_update=True)
     check_version(settings_row.version, if_match, entity_name="DealershipSettings")
-    settings_row = settings_service.update_settings(db, settings=settings_row, data=body, actor_id=principal.user_id)
+    settings_row = settings_service.update_settings(
+        db,
+        dealership=dealership,
+        settings=settings_row,
+        data=body,
+        actor_id=principal.user_id,
+        actor_is_staff=_is_staff(principal),
+    )
     return _settings_read(settings_row)
 
 
 @router.get("/dealerships/{dealership_id}/address-autocomplete", response_model=AddressAutocompleteConfigRead)
 def get_address_autocomplete_config(
     dealership_id: uuid.UUID,
-    principal: Principal = Depends(require_read("dealership_settings")),
+    principal: Principal = Depends(require_read("contact_entry_settings")),
     db: Session = Depends(get_db),
 ):
     """KAN-37 (ADR-101): whether this Betrieb's address forms offer Google

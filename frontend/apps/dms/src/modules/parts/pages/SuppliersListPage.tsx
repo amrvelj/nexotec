@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Anchor, Stack, Text, Title } from '@mantine/core'
+import { Anchor, Stack, Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { Building2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import {
+  PageTitle,
   DataGrid,
   defaultColumnLayout,
   FilterEditor,
@@ -24,24 +25,24 @@ import { fetchEveryPage } from '../../../api/fetchEveryPage'
 import type { PartsSupplierRead } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
 import { useCanWrite } from '../../../auth/useCanWrite'
-import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
-import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
-import { useGridPreferences } from '../../../hooks/useGridPreferences'
-import { useSavedViews } from '../../../hooks/useSavedViews'
-import { useSortInUrl } from '../../../hooks/useSortInUrl'
+import { useDataGridLabels } from '../../../shared/grid/useDataGridLabels'
+import { useRowMenuLinkLabels } from '../../../shared/grid/useRowMenuLinkLabels'
+import { useGridPreferences } from '../../../shared/grid/useGridPreferences'
+import { useSavedViews } from '../../../shared/grid/useSavedViews'
+import { useSortInUrl } from '../../../shared/grid/useSortInUrl'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
-import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
-import { useFilterConditionLabels } from '../../../hooks/useFilterConditionLabels'
-import { useGridToolbarLabels } from '../../../hooks/useGridToolbarLabels'
-import { useFilterEditorLabels } from '../../../hooks/useFilterEditorLabels'
-import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../hooks/useGridFilterLabels'
+import { useUiPreferencesContext } from '../../../shared/UiPreferencesContext'
+import { useFilterConditionLabels } from '../../../shared/grid/useFilterConditionLabels'
+import { useGridToolbarLabels } from '../../../shared/grid/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../../../shared/grid/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../shared/grid/useGridFilterLabels'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
-import { apiRefusalText } from '../../../utils/apiRefusal'
-import { columnRegistryOf } from '../../../utils/columnRegistry'
+import { apiRefusalText } from '../../../shared/apiRefusal'
+import { columnRegistryOf } from '../../../shared/grid/columnRegistry'
 import { buildSupplierRowMenu } from '../components/supplierRowMenu'
 import { buildSupplierFilterFields, contactHref, filterSuppliers, supplierHref } from '../partsOptions'
 import { isRefused } from '../../../shared/refusal'
-import { parseFiltersParam } from '../../../shared/filtersParam'
+import { parseFiltersParam } from '../../../shared/grid/filtersParam'
 
 const GRID_KEY = 'parts.suppliers'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'name', direction: 'asc' }]
@@ -294,7 +295,7 @@ export function SuppliersListPage() {
   return (
     <Stack gap="md">
       <div>
-        <Title order={2}>{t('parts.suppliers.title')}</Title>
+        <PageTitle>{t('parts.suppliers.title')}</PageTitle>
         <Text c="dimmed" fz="sm">
           {t('parts.suppliers.subtitle')}
         </Text>

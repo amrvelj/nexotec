@@ -32,7 +32,6 @@
     "numberRanges": "Plages de numéros",
     "onboarding": "Intégrer une entreprise",
     "contactGroups": "Groupes de contacts",
-    "settings": "Réglages",
     "dataExport": "Export des données",
     "offboarding": "Clôturer l'entreprise",
     "providers": "Fournisseurs",
@@ -46,11 +45,20 @@
     "platformUsers": "Utilisateurs de la plateforme",
     "workshop": "Atelier",
     "addressAndContact": "Adresse et contact",
-    "administrationMenu": "Administration : {{menu}}"
+    "administrationMenu": "Administration : {{menu}}",
+    "advanced": "Avancé",
+    "companyData": "Données de l'entreprise",
+    "security": "Sécurité",
+    "baseValues": "Valeurs de base",
+    "dealerships": "Entreprises",
+    "content": "Contenus",
+    "allDealerships": "Toutes les entreprises"
   },
   "menuSubtitles": {
     "business": "Ce qui change au quotidien : adresse et contact, sites, utilisateurs et leurs droits de lecture, groupes de contacts et textes standard.",
-    "sales": "Ce qui se configure pour la vente : la publication des véhicules sur le site web de l'entreprise."
+    "sales": "Ce qui se configure pour la vente : la publication des véhicules sur le site web de l'entreprise.",
+    "dealerships": "Intégrer et clôturer des entreprises sur la plateforme et récupérer leurs comptes.",
+    "content": "Ce que Nexotec gère pour toutes les entreprises : traductions, données de référence et textes juridiques."
   },
   "signOut": "Se déconnecter",
   "environmentNotice": {
@@ -96,13 +104,16 @@
   "documentTitle": "{{page}} · Nexotec",
   "productName": "Nexotec",
   "administrationRefusal": {
-    "title": "Cette page est réservée à l'administrateur de l'entreprise",
-    "body": "L'administration de l'entreprise est configurée par son administrateur. Si vous avez besoin d'une modification ici, adressez-vous à l'administrateur de votre entreprise.",
+    "title": "Cette page est réservée au Betriebs-Admin",
+    "body": "L'administration de l'entreprise est configurée par son Betriebs-Admin. Si vous avez besoin d'une modification ici, adressez-vous au Betriebs-Admin de votre entreprise.",
+    "holders_one": "Votre Betriebs-Admin : {{names}}",
+    "holders_many": "Vos Betriebs-Admins : {{names}}",
+    "holders_other": "Vos Betriebs-Admins : {{names}}",
     "toDashboard": "Vers le tableau de bord"
   },
   "moduleRefusal": {
     "title": "Pas d'accès à « {{module}} »",
-    "body": "Votre rôle ne peut pas lire ce module dans cette entreprise. Si vous avez besoin de cet accès, adressez-vous à l'administrateur de votre entreprise."
+    "body": "Votre rôle ne peut pas lire ce module dans cette entreprise. Si vous avez besoin de cet accès, adressez-vous au Betriebs-Admin de votre entreprise."
   },
   "shortcuts": {
     "title": "Raccourcis clavier",
@@ -143,5 +154,10 @@
       "contact": "Contact",
       "serviceOrder": "Ordre d'atelier"
     }
+  },
+  "commissioning": {
+    "banner": "Vous travaillez dans l'entreprise {{name}}",
+    "end": "Terminer",
+    "loadError": "L'entreprise {{name}} n'a pas pu être chargée. Veuillez réessayer."
   }
 }

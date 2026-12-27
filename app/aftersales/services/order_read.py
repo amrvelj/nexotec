@@ -82,6 +82,7 @@ from app.aftersales.services import (
 )
 from app.aftersales.services import answers as answer_service
 from app.aftersales.services.car_before_vin import configuration_plates
+from app.aftersales.services.car_mileage import mileage_now
 from app.aftersales.services.positions import RateProposal, TimeUnitInForce
 from app.aftersales.services.service_order import ENTITY_TYPE, answerable_order_ids, waiting_for_answer_ids
 from app.contact.public import contact_phone_to_call
@@ -90,7 +91,7 @@ from app.core.base import utcnow
 from app.core.money import MoneyLine, PayerTotal, Price, to_rappen
 from app.parts.public import ArticleForLine
 from app.platform.public import get_dealership_cash_rounding, get_group_display_labels
-from app.vehicle.public import current_mileage, current_plates, stammnummern
+from app.vehicle.public import current_plates, stammnummern
 
 
 def _unit_price(price: Price | None) -> UnitPriceRead | None:
@@ -558,8 +559,8 @@ def order_read(
         cancellation=cancellation,
         work_without_answer=bool(without_answer),
         stay=_stay_read(db, order=order, group_id=group_id, stays=stays),
-        # KAN-862: without its VIN the car has no record and no mileage of its own yet.
-        vehicle_mileage=current_mileage(db, order.vehicle_id) if order.vehicle_id is not None else None,
+        # KAN-1653: the newer of Vehicle's latest reading and the one this order's own stay took.
+        vehicle_mileage=mileage_now(db, vehicle_id=order.vehicle_id, stays=stays),
         vehicle_plate=_plate(db, order=order, group_id=group_id),
         vehicle_stammnummer=(
             stammnummern(db, vehicle_ids=[order.vehicle_id]).get(order.vehicle_id)

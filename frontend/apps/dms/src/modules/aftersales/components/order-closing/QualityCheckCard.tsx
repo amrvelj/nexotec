@@ -1,17 +1,17 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Alert, Anchor, Button, Group, Stack, Text, Textarea } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { semantic } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { QualityCheckCreate, ServiceOrderRead } from '../../../../api/types'
 import { useAuth } from '../../../../auth/AuthContext'
-import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
+import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
+import { useOrderTurns } from '../../orderTurns'
 import { countedLabour } from '../../serviceOrderDueStep'
 import { RefusalAlert } from '../order-detail/RefusalAlert'
 import { ClosingCard } from './ClosingCard'
 import { QualityCheckList } from './QualityCheckList'
 import { NO_CHECK, type CheckDraft } from './checkDraft'
-import type { ChangeTurns } from './useOrderBilling'
 
 /**
  * D10 «Qualitätskontrolle» (KAN-815; the slice page, section 3.6) as a card of «Abschluss» (KAN-1266):
@@ -24,7 +24,6 @@ import type { ChangeTurns } from './useOrderBilling'
 export function QualityCheckCard({
   number,
   order,
-  turns,
   open,
   canWrite,
   draft,
@@ -35,8 +34,6 @@ export function QualityCheckCard({
 }: {
   number: number
   order: ServiceOrderRead
-  /** The page's changes take turns (KAN-1686): the check waits for the others, and they for it. */
-  turns: ChangeTurns
   /** The check holds «Rechnungsbereit» (the server's review). */
   open: boolean
   canWrite: boolean
@@ -49,6 +46,8 @@ export function QualityCheckCard({
   const { t } = useTranslation()
   const { user } = useAuth()
   const idempotency = useIdempotencyKey()
+  // The page's changes take turns (KAN-1686): the check waits for the others, and they for it.
+  const turns = useOrderTurns()
   const [asked, setAsked] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const refusal = order.qualityCheckRefusal ?? null
@@ -61,6 +60,8 @@ export function QualityCheckCard({
   // once the work is done again a new one is asked.
   const workOpen = refusal === 'service_order_check_work_not_done'
   const checkAhead = open || (workOpen && needed.length > 0)
+  const waits = turns.pending && turns.busy !== 'check'
+  const waitsId = useId()
   const missing = {
     result: draft.result === null,
     note: draft.result === 'failed' && draft.note.trim() === '',
@@ -200,9 +201,25 @@ export function QualityCheckCard({
                 }}
               />
             )}
-            <Button type="submit" size="sm" variant="outline" disabled={turns.pending} loading={turns.busy === 'check'} data-testid="quality-check-save">
-              {t('serviceOrder.qualityCheck.submit')}
-            </Button>
+            <Group gap="sm">
+              <Button
+                type="submit"
+                size="sm"
+                variant="outline"
+                disabled={turns.pending}
+                loading={turns.busy === 'check'}
+                aria-describedby={waits ? waitsId : undefined}
+                data-testid="quality-check-save"
+              >
+                {t('serviceOrder.qualityCheck.submit')}
+              </Button>
+              {/* KAN-1653: held for another change of the page (a time being saved), it says so beside it. */}
+              {waits && (
+                <Text id={waitsId} size="xs" c="dimmed" data-testid="quality-check-waits">
+                  {t('serviceOrderClosing.check.waits')}
+                </Text>
+              )}
+            </Group>
           </Stack>
         </form>
       )}

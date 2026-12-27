@@ -1,5 +1,4 @@
 {
-  "title": "Data export",
   "subtitle": "A complete export of all your business's data – at any time, in open formats.",
   "request": "Request an export",
   "requested": "The export is being produced. It appears in the list as soon as it is ready.",
@@ -8,7 +7,7 @@
   "acknowledgeError": "The receipt could not be confirmed.",
   "downloadError": "The export could not be downloaded.",
   "loadError": "The exports could not be loaded.",
-  "readOnly": "The export is requested by the business's management.",
+  "readOnly": "The export is requested by a Betriebs-Admin of the business.",
   "listLabel": "Exports",
   "window": "A finished export can be downloaded for 7 days; then the file is deleted. A new export can be requested at any time.",
   "acknowledgeHint": "Before you leave, you confirm you received the final export. Nexotec offboards a business only with a confirmed export produced after its last change.",
@@ -43,7 +42,7 @@
     "download": "Download",
     "acknowledge": "Confirm receipt",
     "alreadyAcknowledged": "The receipt is confirmed already.",
-    "managersOwn": "The business's own export is its management's.",
+    "managersOwn": "The business's own export belongs to its Betriebs-Admin.",
     "notReady": {
       "requested": "The export is still being produced.",
       "failed": "This export failed – request a new one.",

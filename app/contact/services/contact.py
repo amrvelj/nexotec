@@ -37,6 +37,7 @@ from app.contact.schemas.contact import (
     ContactUpdate,
 )
 from app.contact.services import contact_groups as contact_groups_service
+from app.contact.services import no_advertising as no_advertising_service
 from app.contact.services import roles as roles_service
 from app.contact.services.contact_channels import _consent_create_kwargs
 from app.contact.services.contact_common import (
@@ -404,6 +405,8 @@ def create_contact(
         updated_by=actor_id,
     )
 
+    _mark_before, mark_after = no_advertising_service.set_mark(contact, data.no_advertising, actor_id=actor_id)
+
     # advisorId defaults to the acting user on create (D-24). A bad
     # explicit id is rejected; a default that cannot be resolved (a
     # back-office / migration actor who is not a dealership user) leaves the
@@ -448,6 +451,7 @@ def create_contact(
         raise ConflictError("Contact details conflict with an existing record.") from exc
 
     after = {field: _redact(field, getattr(contact, field)) for field in _AUDITED_FIELDS}
+    after.update(mark_after)
     after["tags"] = sorted(data.tags)
     after[contact_groups_service.AUDIT_FIELD] = sorted(data.contact_groups)
     after[roles_service.AUDIT_FIELD] = [role.value for role in data.roles]
@@ -518,10 +522,11 @@ def update_contact(
     # KAN-464: the roles first — taking the customer role away closes the
     # customer fields in this same write (services/roles.py), so the advisor
     # and lifecycle handling below see the closing in `changes`.
-    if changes.keys() & roles_service.CUSTOMER_ROLE_FIELDS:
+    if changes.keys() & (roles_service.CUSTOMER_ROLE_FIELDS | {no_advertising_service.FIELD}):
         # A PATCH setting a customer field is judged against the roles as
         # they are under the lock, so it cannot slip past one taking the
-        # customer role away (or the other way round).
+        # customer role away (or the other way round); one removing «Keine
+        # Werbung» never drops a mark a merge carried here meanwhile (KAN-1683).
         _lock_for_role_change(db, contact)
     current_roles = roles_service.open_roles(db, contact.id)
     new_roles = [role.value for role in changes.pop("roles")] if "roles" in changes else current_roles
@@ -583,6 +588,14 @@ def update_contact(
             before[contact_groups_service.AUDIT_FIELD] = current_groups
             after[contact_groups_service.AUDIT_FIELD] = new_groups
             contact_groups_service.replace_contact_group_assignments(db, contact, new_groups, actor_id=actor_id)
+
+    # KAN-1683: the mark's day and person are the server's.
+    if no_advertising_service.FIELD in changes:
+        mark_before, mark_after = no_advertising_service.set_mark(
+            contact, changes.pop(no_advertising_service.FIELD), actor_id=actor_id
+        )
+        before.update(mark_before)
+        after.update(mark_after)
 
     for field, value in changes.items():
         current = getattr(contact, field)
@@ -818,7 +831,7 @@ def set_block(
 # keys whose values are ids (or lists of ids) of each kind, as the contact
 # service records them; snake_case keys are read as their camelCase name.
 _HISTORY_DEALERSHIP_KEYS = frozenset({"dealershipId"})
-_HISTORY_USER_KEYS = frozenset({"advisorId"})
+_HISTORY_USER_KEYS = frozenset({"advisorId", "noAdvertisingById"})
 _HISTORY_CONTACT_KEYS = frozenset(
     {"mergedIntoContactId", "duplicateOfContactId", "contactId", "earlierMergesRepointedIds"}
 )

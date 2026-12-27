@@ -140,6 +140,11 @@
       "dismiss": "Meldung schliessen"
     }
   },
+  "vehicleRemoved": {
+    "title": "Fahrzeug nicht mehr im Lager",
+    "body": "Das Fahrzeug wurde im Lager gelöscht.",
+    "chooseAnother": "Das Fahrzeug wurde im Lager gelöscht. Wählen Sie ein anderes Fahrzeug."
+  },
   "vehicleChanged": {
     "title": "Fahrzeug im Lager geändert",
     "fieldsLine": "Seit dieser Preisberechnung geändert: {{fields}}.",

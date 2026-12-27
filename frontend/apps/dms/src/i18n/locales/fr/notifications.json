@@ -23,7 +23,7 @@
     },
     "administration": {
       "name": "Administration",
-      "description": "Avis sur l'entreprise pour les managers, par exemple des accès qui expirent ou des véhicules en stock depuis longtemps."
+      "description": "Avis sur l'entreprise pour les Betriebs-Admins, par exemple des accès qui expirent ou des véhicules en stock depuis longtemps."
     },
     "assignment": {
       "name": "Attributions",
@@ -109,7 +109,7 @@
     },
     "integrationExpiring": {
       "title": "Une intégration arrive bientôt à échéance",
-      "body": "L'accès pour {{provider}} expire dans {{days, number}} jours. Renouvelez-le sous Administration › Intégrations pour que la connexion ne s'interrompe pas."
+      "body": "L'accès pour {{provider}} expire dans {{days, number}} jours. Renouvelez-le sous Administration › Avancé › Intégrations pour que la connexion ne s'interrompe pas."
     },
     "checklistItemRegressed": {
       "title": "Un point de la configuration est ouvert",
@@ -171,7 +171,7 @@
     "mfaReset": "deuxième facteur réinitialisé",
     "lockoutCleared": "verrouillage levé",
     "sessionsRevoked": "toutes les sessions terminées",
-    "managerGranted": "droit de manager accordé",
+    "managerGranted": "droit de Betriebs-Admin accordé",
     "emailChanged": "adresse de connexion modifiée"
   }
 }

@@ -21,6 +21,7 @@ from app.inventory.models.stock_item import (
     AgeingBucket,
     LifecycleStatus,
     StockItem,
+    not_deleted,
 )
 from app.inventory.schemas.stock_item import StockItemCreate, StockItemUpdate, StockItemVinCorrectionRequest
 from app.inventory.services import commercial_change, price_rules, stock_holding, website_listing
@@ -113,7 +114,11 @@ def derived_read_fields(item: StockItem) -> dict[str, object]:
 
 
 def get_stock_item_or_404(db: Session, tenant_id: uuid.UUID, stock_item_id: uuid.UUID) -> StockItem:
-    item = db.scalar(select(StockItem).where(StockItem.id == stock_item_id, StockItem.tenant_id == tenant_id))
+    """A deleted car is 404 as one that never was (KAN-926), here and in every route and public getter built on it."""
+
+    item = db.scalar(
+        select(StockItem).where(StockItem.id == stock_item_id, StockItem.tenant_id == tenant_id, not_deleted())
+    )
     if item is None:
         raise NotFoundError(f"Stock item {stock_item_id} was not found.")
     return item
@@ -166,7 +171,7 @@ def get_stock_item_for_update_or_404(db: Session, tenant_id: uuid.UUID, stock_it
 
     item = db.scalar(
         select(StockItem)
-        .where(StockItem.id == stock_item_id, StockItem.tenant_id == tenant_id)
+        .where(StockItem.id == stock_item_id, StockItem.tenant_id == tenant_id, not_deleted())
         .with_for_update(key_share=True)
     )
     if item is None:
@@ -186,7 +191,7 @@ def _item_in_stock_with_vin(
     promoted, which holds its own VIN already when it was created with one."""
 
     query = select(StockItem).where(
-        StockItem.tenant_id == tenant_id, StockItem.vin == vin, StockItem.left_stock_at.is_(None)
+        StockItem.tenant_id == tenant_id, StockItem.vin == vin, StockItem.left_stock_at.is_(None), not_deleted()
     )
     if excluding is not None:
         query = query.where(StockItem.id != excluding)
@@ -263,7 +268,7 @@ def _raise_if_configuration_taken(
         return
     holder = db.scalar(
         select(StockItem)
-        .where(StockItem.tenant_id == tenant_id, StockItem.configuration_id == configuration_id)
+        .where(StockItem.tenant_id == tenant_id, StockItem.configuration_id == configuration_id, not_deleted())
         .limit(1)
     )
     if holder is not None:
@@ -279,7 +284,7 @@ def _check_configuration_not_held(db: Session, *, tenant_id: uuid.UUID, configur
 
     held_by = db.scalar(
         select(StockItem)
-        .where(StockItem.tenant_id == tenant_id, StockItem.configuration_id == configuration_id)
+        .where(StockItem.tenant_id == tenant_id, StockItem.configuration_id == configuration_id, not_deleted())
         .order_by(StockItem.created_at)
         .limit(1)
     )
