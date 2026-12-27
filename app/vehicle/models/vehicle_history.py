@@ -46,7 +46,9 @@ class VehicleOdometerReading(PrimaryKeyMixin, TimestampMixin, Base):
 
     Current mileage is the most recent row BY reading_date,
     computed at read time (app.vehicle.services.odometer.current_mileage) —
-    never cached on VehicleMdm, so there is nowhere for it to go stale.
+    never cached on VehicleMdm. The list «Fahrzeuge» alone sorts by a copy
+    (GroupVehicle.grid_mileage), worked out again with every reading and
+    checked nightly (KAN-1112).
 
     A reading lower than an earlier one is accepted and flagged
     implausible, never rejected — the amended FR-V-07 rule: only a human
