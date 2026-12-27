@@ -5,8 +5,11 @@ allowed it and no log says it was read.
 Staff pass the role and module gates of a Betrieb's routes, so the guard is on
 what the answers carry: this walks every GET whose path starts with a Betrieb's
 id (`/v1/dealerships/{…}/…`) and fails on a response model that carries a
-contact — a field whose name holds `contact` (an id, a label, a copy of the
-name) — unless the read is named below with its reason. A read that hides the
+contact — a field whose name holds a party's word (`contact`, `customer`, `supplier`, …: an id, a
+label, a copy of the name), or the label of a reference to another context's record, which may be
+built from a contact — unless the read is named below with its reason. It judges names, not values:
+a contact's name under a field called otherwise is not seen (the review of KAN-1705 found the
+planner's reference label that way). A read that hides the
 contact from staff is named with the test that proves it; one still open is
 named with its ticket, and leaves the list when that ticket is fixed.
 """
@@ -45,6 +48,13 @@ _NAMED = {
     "/v1/dealerships/{dealership_id}/parts/without-order": (
         "OPEN, KAN-1711: the supplier's name and id copied onto the booking reach staff"
     ),
+    "/v1/dealerships/{dealership_id}/planning/day": (
+        "OPEN, KAN-1711: a workshop booking's reference label is «<order number> · <customer>» (Aftersales'"
+        " appointment.reference_of) and reaches staff"
+    ),
+    "/v1/dealerships/{dealership_id}/publishing-profile": (
+        "lead routing's recipient is a user or a role of the Betrieb, not a contact"
+    ),
 }
 
 
@@ -55,13 +65,26 @@ def _models(annotation) -> list[type[BaseModel]]:
     return [model for arg in args for model in _models(arg)]
 
 
+# Words a field holding a party's id, name or copy of its label is called by; and a reference to
+# another context's record (`…ReferenceRead`: type, id and the owner's label), whose label can be
+# built from a contact (the planner's booking names its order «AU-0001 · <customer>»).
+_PARTY_WORDS = ("contact", "customer", "buyer", "keeper", "orderer", "recipient", "supplier")
+
+
+def _carries_a_contact(model: type[BaseModel], name: str) -> bool:
+    lowered = name.lower()
+    if any(word in lowered for word in _PARTY_WORDS):
+        return True
+    return lowered == "label" and model.__name__.endswith("ReferenceRead")
+
+
 def _contact_fields(model: type[BaseModel], seen: set, prefix: str = "") -> list[str]:
     if model in seen:
         return []
     seen.add(model)
     found = []
     for name, field in model.model_fields.items():
-        if "contact" in name.lower():
+        if _carries_a_contact(model, name):
             found.append(prefix + name)
         for inner in _models(field.annotation):
             found += _contact_fields(inner, seen, f"{prefix}{name}.")

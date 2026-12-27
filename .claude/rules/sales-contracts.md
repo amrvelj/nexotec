@@ -109,7 +109,9 @@ pending/frozen contract, do-not-contact) stays in sales.md, which loads beside t
   new version is written at signing, when what is printed has changed (KAN-955), in the signing's transaction,
   before its version row. Compared is the whole print with the newest document, dated as that one: its content
   (the confirm body's delivery day, the buyer's address and the legal texts included), language and letterhead
-  location. The version row freezes the legal texts of that paper. After signing none is written by itself.
+  location. The version row freezes the legal texts of that paper and the buyer's address on it (`buyer_address`,
+  KAN-1623): a signed contract prints that address from then on, one signed before it the current one. After signing
+  none is written by itself.
   A standard text nobody can fill (422) or a legal text the Betrieb lacks (409 `contract_text_missing`) leaves the
   new contract without one and refuses the signing before anything is reserved.
 - **What signing puts into stock names brand and model** (Anto, KAN-955): the ordered car and a configured trade-in,

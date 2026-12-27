@@ -99,6 +99,21 @@ CODED_LISTS = {
 }
 
 
+@pytest.fixture(autouse=True)
+def _sessions_clear_of_midnight(monkeypatch):
+    """KAN-1642: a session ends at the next midnight in the platform zone. These tests sign in
+    (`_session`, the seed's set-up) and then send requests, so a run crossing midnight in between
+    would get 401 for a reason that is not the test's. Here a session lasts a day from its start,
+    whatever the hour; the session's real end stays as it is (`platform-sessions.md`), and the one
+    test about midnight sets its own."""
+
+    from app.platform.identity.services import auth_sessions
+
+    monkeypatch.setattr(
+        auth_sessions, "absolute_expiry", lambda now=None: (now or auth_sessions.utcnow()) + dt.timedelta(days=1)
+    )
+
+
 @pytest.fixture()
 def seed(engine, monkeypatch, contract_fixed_texts):
     """main() opens its own app.db.SessionLocal; point it at the test engine. `environment` and the
@@ -1792,7 +1807,7 @@ def test_a_run_that_signs_in_seconds_before_midnight_signs_in_again_and_goes_thr
 
     from app.platform.identity.services import auth_sessions
 
-    real = auth_sessions.absolute_expiry
+    real = auth_sessions.absolute_expiry  # the module's day-long one (_sessions_clear_of_midnight)
     ends = []
 
     def midnight_right_after_the_first_sign_in(now=None):

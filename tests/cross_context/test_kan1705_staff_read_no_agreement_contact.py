@@ -91,7 +91,7 @@ def test_staff_read_the_agreements_without_the_contact(client, db_session, agree
     assert [(row["contactId"], row["contactLabel"]) for row in seen] == [(None, None)] * 2
     assert _NAME not in str(seen) and str(insurer.id) not in str(seen)
     # Everything else of the labour rates stays as it is for staff (criterion 1).
-    strip = lambda rows: [{k: v for k, v in row.items() if k not in {"contactId", "contactLabel"}} for row in rows]  # noqa: E731
+    strip = lambda rows: [{k: v for k, v in row.items() if k not in {"contactId", "contactLabel"}} for row in rows]
     assert strip(seen) == strip(own)
 
 
