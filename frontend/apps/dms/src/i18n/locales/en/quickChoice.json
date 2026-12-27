@@ -1,0 +1,28 @@
+{
+  "title": "Quick choice",
+  "hint": "One click puts the package onto the order.",
+  "search": "Search for a package",
+  "ownGroup": "Own group",
+  "ownWork": "Enter own work",
+  "onOrder": "on the order",
+  "added": "<name/> is on the order below as a new group and is waiting for the answer.",
+  "addedShort": "<name/> is on the order.",
+  "already": "{{name}} is already on the order.",
+  "undo": "Undo",
+  "saveError": "The package could not be put onto the order.",
+  "undoError": "The group could not be removed.",
+  "loadError": "The package list could not be loaded.",
+  "noneMarked": "No package is marked for the quick choice yet. In the service catalogue the business decides which packages are shown here as buttons.",
+  "noPackage": "The service catalogue holds no package yet.",
+  "openCatalogue": "Open the service catalogue",
+  "find": {
+    "label": "Search for another package",
+    "placeholder": "Search for another package, e.g. brakes, timing belt, clutch",
+    "hits": "Packages found",
+    "inQuickChoice": "in the quick choice",
+    "add": "Put onto the order",
+    "already": "already on the order",
+    "enter": "The Enter key puts the top hit onto the order.",
+    "none": "No package found."
+  }
+}

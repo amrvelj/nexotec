@@ -2,11 +2,7 @@ import { useCallback, useState } from 'react'
 import { useInlineEditRefusal } from '../../../../shared/useInlineEditRefusal'
 import { isStaleVersion } from '../../../../shared/apiRefusal'
 
-/** A list entry's name in the UI language (ruling 176): its translation, else its name. */
-export function entryName(entry: { name: string; nameTranslations: Record<string, string> }, language: string): string {
-  const translated = entry.nameTranslations[language.slice(0, 2)]
-  return translated && translated.trim() !== '' ? translated : entry.name
-}
+export { entryName } from '../../../../shared/displayNames'
 
 export interface Refusal {
   text: string

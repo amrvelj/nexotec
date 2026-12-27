@@ -751,6 +751,11 @@ const REASON_KEYS: Record<string, string> = {
       'service_package_position_text_required',
       'service_package_position_text_too_long',
       'service_package_time_unit_changed',
+      // KAN-1667 — the «Schnellwahl» of the service catalogue.
+      'service_quick_choice_named_twice',
+      'service_quick_choice_package_inactive',
+      'service_quick_choice_package_unknown',
+      'service_quick_choice_too_many',
       // KAN-816 — «Rechnungsbereit», the time to bill, the order's payment terms.
       'service_order_not_ready_for_billing',
       'service_order_payment_terms_locked',

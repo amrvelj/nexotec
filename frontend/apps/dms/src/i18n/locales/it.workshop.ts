@@ -3,6 +3,7 @@
 // `python3 scripts/split_locale_bundles.py index`.
 // The texts of the part `workshop` (KAN-992, src/i18n/textParts.json), fetched as one file.
 import ns_planner from './it/planner.json'
+import ns_quickChoice from './it/quickChoice.json'
 import ns_serviceOrder__history from './it/serviceOrder.history.json'
 import ns_serviceOrder from './it/serviceOrder.json'
 import ns_serviceOrder__vinCorrection from './it/serviceOrder.vinCorrection.json'
@@ -14,6 +15,7 @@ import ns_workshop from './it/workshop.json'
 
 const bundle = {
   planner: ns_planner,
+  quickChoice: ns_quickChoice,
   serviceOrder: { ...ns_serviceOrder, history: ns_serviceOrder__history, vinCorrection: ns_serviceOrder__vinCorrection },
   serviceOrderBilling: ns_serviceOrderBilling,
   serviceOrderClosing: ns_serviceOrderClosing,

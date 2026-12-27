@@ -1,0 +1,27 @@
+{
+  "label": "Ordres d'atelier :",
+  "of": "Ordres d'atelier de {{name}} :",
+  "othersOf": "Autres ordres d'atelier de {{name}} :",
+  "open_one": "{{number}} ouvert",
+  "open_many": "{{number}} ouverts",
+  "open_other": "{{number}} ouverts",
+  "done_one": "{{number}} terminé",
+  "done_many": "{{number}} terminés",
+  "done_other": "{{number}} terminés",
+  "none": "aucun pour l'instant",
+  "noOthers": "aucun",
+  "inThisBusiness": "dans cette entreprise",
+  "filter": {
+    "field": "Contact",
+    "named": {
+      "open": "Contact : {{name}} · ouverts",
+      "done": "Contact : {{name}} · terminés",
+      "all": "Contact : {{name}}"
+    },
+    "unnamed": {
+      "open": "Contact · ouverts",
+      "done": "Contact · terminés",
+      "all": "Contact"
+    }
+  }
+}
