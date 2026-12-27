@@ -440,8 +440,8 @@ def test_the_audit_row_carries_the_acting_betrieb(client, db_session):
 
 
 def test_the_migration_goes_down_and_up_again_and_keeps_every_contact(engine):
-    """The downgrade drops the two columns and no row; the way up leaves every
-    contact unmarked, as one from before the migration is."""
+    """The downgrade refuses while a contact carries the mark: without it advertising would reach a person who
+    objected. Else it drops the two columns and no row, and the way up leaves every contact unmarked."""
 
     _postgres_only(engine)
     columns = {"no_advertising_at", "no_advertising_by_id"}
@@ -460,6 +460,11 @@ def test_the_migration_goes_down_and_up_again_and_keeps_every_contact(engine):
                      "no_advertising_at": at, "no_advertising_by_id": uuid.uuid4() if at else None}
                     for n, at in enumerate((None, _MARCH))
                 ])
+            refused = run_alembic(url, "downgrade", "c4e8a2f6d1b7")
+            assert refused.returncode != 0 and "1 contact(s) objected to advertising" in refused.output
+            assert present(scratch) == columns
+            with scratch.begin() as connection:
+                connection.execute(update(Contact).values(no_advertising_at=None, no_advertising_by_id=None))
             run_alembic(url, "downgrade", "c4e8a2f6d1b7").expect_ok()
             assert present(scratch) == set()
             run_alembic(url, "upgrade", "heads").expect_ok()
