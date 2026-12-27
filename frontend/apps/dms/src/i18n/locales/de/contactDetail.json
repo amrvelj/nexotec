@@ -86,7 +86,7 @@
       "creditBlockTitle": "Kreditgesperrt",
       "blockedTitle": "Gesperrt",
       "doNotContactTitle": "Nicht kontaktieren",
-      "doNotContactNote": "Kein kommerzieller Kontakt. Service und gesetzlich vorgeschriebene Korrespondenz sind weiterhin erlaubt; eine Offerte oder ein Vertrag nicht."
+      "doNotContactNote": "Kein kommerzieller Kontakt und keine Service- oder MFK-Erinnerung. Korrespondenz zu einem laufenden Auftrag und gesetzlich vorgeschriebene Korrespondenz sind weiterhin erlaubt; eine Offerte oder ein Vertrag nicht."
     },
     "customerRoleFieldsHint": "Status, Betreuer, Kreditsperre und Sperre gehören zur Rolle Kunde.",
     "removeCustomerRole": {
