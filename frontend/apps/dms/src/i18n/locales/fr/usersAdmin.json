@@ -28,8 +28,8 @@
     "platform_admin": "Collaborateur Nexotec"
   },
   "accessRoleSummary": {
-    "sales": "Saisit les contacts et les clients, les véhicules et les configurations, les offres et les contrats, les évaluations et les données des véhicules en stock.",
-    "aftersales": "Saisit les contacts et les clients, les véhicules, les ordres d'atelier et le planning.",
+    "sales": "Saisit les contacts, les véhicules et les configurations, les offres et les contrats, les évaluations et les données des véhicules en stock.",
+    "aftersales": "Saisit les contacts, les véhicules, les ordres d'atelier et le planning.",
     "parts": "Gère les pièces, leurs articles et leurs prix.",
     "inventory": "Saisit les véhicules en stock, leur achat et leurs annonces, les contacts (aussi comme fournisseurs), les véhicules, les configurations et les évaluations.",
     "finance": "Gère les factures.",

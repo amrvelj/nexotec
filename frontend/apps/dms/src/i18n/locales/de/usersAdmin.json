@@ -28,8 +28,8 @@
     "platform_admin": "Nexotec-Mitarbeiter"
   },
   "accessRoleSummary": {
-    "sales": "Erfasst Kontakte und Kunden, Fahrzeuge und Konfigurationen, Offerten und Verträge, Bewertungen und die Angaben der Lagerfahrzeuge.",
-    "aftersales": "Erfasst Kontakte und Kunden, Fahrzeuge, Werkstattaufträge und den Planer.",
+    "sales": "Erfasst Kontakte, Fahrzeuge und Konfigurationen, Offerten und Verträge, Bewertungen und die Angaben der Lagerfahrzeuge.",
+    "aftersales": "Erfasst Kontakte, Fahrzeuge, Werkstattaufträge und den Planer.",
     "parts": "Führt die Teile, ihre Artikel und Preise.",
     "inventory": "Erfasst Lagerfahrzeuge, ihren Einkauf und ihre Inserate, Kontakte (auch als Lieferanten), Fahrzeuge, Konfigurationen und Bewertungen.",
     "finance": "Führt die Rechnungen.",

@@ -28,8 +28,8 @@
     "platform_admin": "Nexotec staff"
   },
   "accessRoleSummary": {
-    "sales": "Enters contacts and customers, vehicles and configurations, offers and contracts, valuations and the details of stock cars.",
-    "aftersales": "Enters contacts and customers, vehicles, workshop orders and the planner.",
+    "sales": "Enters contacts, vehicles and configurations, offers and contracts, valuations and the details of stock cars.",
+    "aftersales": "Enters contacts, vehicles, workshop orders and the planner.",
     "parts": "Keeps the parts, their articles and prices.",
     "inventory": "Enters stock cars, their purchase and their listings, contacts (as suppliers too), vehicles, configurations and valuations.",
     "finance": "Keeps the invoices.",

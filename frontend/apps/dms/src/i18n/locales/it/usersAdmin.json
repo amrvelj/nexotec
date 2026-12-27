@@ -28,8 +28,8 @@
     "platform_admin": "Collaboratore Nexotec"
   },
   "accessRoleSummary": {
-    "sales": "Registra contatti e clienti, veicoli e configurazioni, offerte e contratti, valutazioni e i dati dei veicoli in stock.",
-    "aftersales": "Registra contatti e clienti, veicoli, ordini d'officina e il planner.",
+    "sales": "Registra contatti, veicoli e configurazioni, offerte e contratti, valutazioni e i dati dei veicoli in stock.",
+    "aftersales": "Registra contatti, veicoli, ordini d'officina e il planner.",
     "parts": "Gestisce i ricambi, i loro articoli e prezzi.",
     "inventory": "Registra i veicoli in stock, il loro acquisto e i loro annunci, i contatti (anche come fornitori), i veicoli, le configurazioni e le valutazioni.",
     "finance": "Gestisce le fatture.",
