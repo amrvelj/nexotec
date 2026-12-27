@@ -870,8 +870,8 @@ export function StockListPage() {
             sortableFields={sortableFields}
             density={density}
             toolbar={toolbar}
-            // «Kundenansicht»: nothing internal one click away — no link to the car's page, no row menu.
-            // KAN-1265 PR 14b (ruling zz): in «Kundenansicht» too — the car page opens in it, the customer's view.
+            // Every row opens the car. In «Kundenansicht» (KAN-1265 PR 14b, ruling zz) the page opens in the customer's
+            // view, so nothing internal is one click away; the row menu stays off there.
             rowHref={(row) => `/stock/${row.id}`}
             rowMenuLinkLabels={customerView ? undefined : rowMenuLinkLabels}
             linkComponent={Link}

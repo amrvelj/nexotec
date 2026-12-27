@@ -83,8 +83,11 @@ export function CarHero({ item, locale, onChangePrice }: CarHeroProps) {
   // A trade-in not here yet («Noch bei der Kundin, kommt am …») needs its handover date,
   // which the stock read lacks: «—» until KAN-1265 PR 8 brings it.
   const onTheWay = isNew && item.lifecycleStatus === 'pipeline' && !item.locationLabel
-  // KAN-1604: a fact the provider sent and Nexotec has not mapped is told apart from one it did not send.
-  const absentFact = (field: 'fuelType' | 'transmission') => <UnmappedCodeValue codes={configuration?.unmappedCodes} field={field} absent="—" />
+  // KAN-1604: a fact the provider sent and Nexotec has not mapped is told apart from one it did not send —
+  // on the working page only: to the customer it is not set (the configurator rule, «except … under PresentMode»).
+  const absentFact = (field: 'fuelType' | 'transmission') => (
+    <UnmappedCodeValue codes={presenting ? undefined : configuration?.unmappedCodes} field={field} absent="—" />
+  )
   const facts: Array<{ id: string; label: string; value: ReactNode }> = [
     {
       id: 'firstRegistration',

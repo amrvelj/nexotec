@@ -84,6 +84,7 @@ describe('«Übersicht» as drawn (KAN-1265 PR 14b)', () => {
 })
 
 // ADR-104: a role that may not write the stock item reads «Fahrzeugdaten»; it edits none of its fields.
+describe('«Fahrzeugdaten» for a reader (KAN-1265 PR 14b)', () => {
 it('offers no inline edit of km, Listenpreis or Bezeichnung to a role that may not write the stock item', () => {
   installFakeBackend([])
   renderWithProviders(
@@ -92,6 +93,7 @@ it('offers no inline edit of km, Listenpreis or Bezeichnung to a role that may n
   for (const id of ['odometer', 'listPrice', 'vehicleLabel']) {
     expect(within(screen.getByTestId(`vehicle-data-${id}`)).queryByRole('button', { name: /bearbeiten|erfassen|eintragen/i })).toBeNull()
   }
+})
 })
 
 describe('«Einkauf · intern» (KAN-1265 PR 14b, ruling yy)', () => {
