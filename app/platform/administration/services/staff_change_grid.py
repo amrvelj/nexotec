@@ -27,6 +27,7 @@ from app.platform.identity.models.user import User
 from app.platform.identity.services.recovery import RecordedAction
 from app.platform.organisation.models.dealership import PLATFORM_DEALERSHIP_ID
 from app.platform.organisation.services.bank_account import DEFAULT_MOVED_REASON
+from app.platform.organisation.services.location import FIRST_LOCATION_REASON
 
 
 class StaffChangeArea(str, enum.Enum):
@@ -120,10 +121,11 @@ STATED_REASON_ACTIONS: dict[str, tuple[str, ...]] = {
     "dealership": ("update", "offboarded"),
     "dealership_settings": ("update",),
     "dealership_bank_account": ("create", "update", "delete"),
+    "location": ("create", "update"),
     "number_range": ("number_range_updated", "number_range_frozen_changed"),
     "user": ("update", "ownership_transferred", *(f"recovery_{a.value.replace('-', '_')}" for a in RecordedAction)),
 }
-SYSTEM_REASONS = (DEFAULT_MOVED_REASON, OFFBOARDING_REASON)
+SYSTEM_REASONS = (DEFAULT_MOVED_REASON, FIRST_LOCATION_REASON, OFFBOARDING_REASON)
 
 _event = AuditEvent.__table__.alias("event")
 _staff = User.__table__.alias("staff_member")

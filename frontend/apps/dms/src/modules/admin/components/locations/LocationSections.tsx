@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { Anchor, Group, MultiSelect, Select, SimpleGrid, Stack, Text, Textarea, TextInput } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -8,10 +8,12 @@ import { api, ApiError } from '../../../../api/client'
 import type { BankAccountList, LocationRead, LocationType, LocationUpdate } from '../../../../api/types'
 import { formatIban } from '../../businessOptions'
 import { CANTON_OPTIONS } from '../../../../shared/cantons'
+import { useAdministeredDealership } from '../../../../shared/useAdministeredDealership'
 import { useFieldHint } from '../../../../shared/useFieldHint'
 import { AddressSearchField } from '../../../../shared/address/AddressSearchField'
 import { bankAccountsKey } from '../../../../shared/dealershipQueryKeys'
 import { SectionCard } from '../business/SectionCard'
+import { StaffReasonField } from '../business/StaffReasonField'
 import { useRecordForm } from '../business/useRecordForm'
 import { locationTypeOptions, mapUrl } from './locationOptions'
 import { coordinate, orNull, useLocationPatch } from './useLocationPatch'
@@ -316,7 +318,8 @@ const overridesForm = (l: LocationRead): OverridesForm => ({
  * What this site does differently from the Betrieb — collapsed, because
  * most sites inherit everything. The bank account exists only for the roles
  * that read banking (ADR-100): for anyone else the API answers 404 and the
- * field is not shown.
+ * field is not shown. A Nexotec employee in an active Betrieb states why they change it (KAN-914,
+ * D-A-53): it is the Betrieb's bank account by another door.
  */
 export function OverridesSection({ location, dealershipId, canWrite }: SectionProps) {
   const { t } = useTranslation()
@@ -334,12 +337,28 @@ export function OverridesSection({ location, dealershipId, canWrite }: SectionPr
     letterheadAddressOverride: orNull(form.letterhead),
     ...(bankingHidden ? {} : { bankAccountOverrideId: form.bankAccountId }),
   })
+  const { needsReason } = useAdministeredDealership()
+  const [reason, setReason] = useState('')
+  const asksReason = needsReason && 'bankAccountOverrideId' in changes
+  const reasonMissing = asksReason && reason.trim() === ''
+  const save = () =>
+    patch.save(
+      { changes: asksReason ? { ...changes, reason: reason.trim() } : changes, version: loaded.version },
+      {
+        onSuccess: (updated) => {
+          markSaved(updated)
+          setReason('')
+        },
+      },
+    )
   return (
     <SectionCard
       title={t('locations.overrides.title')}
       icon={<SlidersHorizontal size={20} />}
-      onSave={canWrite ? () => patch.save({ changes, version: loaded.version }, { onSuccess: markSaved }) : undefined}
+      onSave={canWrite ? save : undefined}
       dirty={dirty && Object.keys(changes).length > 0}
+      saveBlocked={reasonMissing}
+      saveBlockedReason={reasonMissing ? t('business.staffReason.missing') : null}
       saving={patch.saving}
       error={patch.error}
       onDismissError={patch.clearError}
@@ -367,6 +386,7 @@ export function OverridesSection({ location, dealershipId, canWrite }: SectionPr
               readOnly={!canWrite}
             />
           )}
+          {asksReason && <StaffReasonField value={reason} onChange={setReason} />}
         </Stack>
       </ProgressiveDisclosure>
     </SectionCard>

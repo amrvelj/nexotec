@@ -127,6 +127,19 @@ const READ_ONLY_SESSION: FakeRoute = {
   }),
 }
 
+/** A Nexotec employee in a Betrieb that is already active. */
+const STAFF_SESSION: FakeRoute = {
+  method: 'GET',
+  match: /\/auth\/me$/,
+  handler: () => ({
+    user: { id: 'user-9', dealershipId: 'dealership-1', firstName: 'Petra', lastName: 'Support', email: 'p@example.ch', phone: null, role: null, accessRoles: ['platform_admin'], isDealerManager: false, employmentStatus: 'active', authIdentityId: 'b', status: 'active', version: 1, createdAt: '', updatedAt: '' },
+    activeDealership: { id: 'dealership-1', legalName: 'Test Motors AG', status: 'active' },
+    memberships: [{ id: 'dealership-1', legalName: 'Test Motors AG' }],
+    entitlements: ALL_ENTITLEMENTS,
+    writableCapabilities: ALL_GATED_CAPABILITIES,
+  }),
+}
+
 function renderDetail(locationId = 'loc-1') {
   return renderWithProviders(
     <Routes>
@@ -301,6 +314,41 @@ describe('LocationDetailPage (KAN-204)', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Briefkopf und Bankverbindung dieses Standorts' }))
     expect(screen.getByRole('textbox', { name: (n) => n.startsWith('Adressblock im Briefkopf') })).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Bankverbindung' })).toBeNull()
+  })
+
+  // KAN-914 (D-A-53): the account a site's invoices name is the Betrieb's bank account by another door.
+  it('asks a Nexotec employee in an active Betrieb why this location gets its own bank account, and only for that', async () => {
+    const account = { id: 'bank-2', label: 'Werkstattkonto', bankName: 'ZKB', iban: 'CH9300762011623852957', accountHolder: 'Garage AG' }
+    const backend = installFakeBackend(
+      routes([
+        STAFF_SESSION,
+        { method: 'GET', match: /\/dealerships\/dealership-1\/bank-accounts$/, handler: () => ({ items: [account] }) },
+        {
+          method: 'PATCH', match: /\/dealerships\/dealership-1\/locations\/loc-1$/,
+          handler: (request) => ({ ...NORD, bankAccountOverrideId: account.id, version: Number(request.headers.get('If-Match')) + 1 }),
+        },
+      ]),
+    )
+    const user = userEvent.setup()
+    renderDetail()
+    const section = within(await screen.findByRole('region', { name: 'Abweichungen vom Betrieb' }))
+    await user.click(section.getByRole('button', { name: 'Briefkopf und Bankverbindung dieses Standorts' }))
+    const why = () => section.queryByRole('textbox', { name: 'Grund der Änderung' })
+    await user.type(section.getByRole('textbox', { name: (n) => n.startsWith('Adressblock im Briefkopf') }), 'Nord')
+    expect(why()).toBeNull()
+
+    await user.click(await section.findByRole('textbox', { name: 'Bankverbindung' }))
+    await user.click(await screen.findByRole('option', { name: /Werkstattkonto/ }))
+    await user.click(section.getByRole('button', { name: 'Speichern' }))
+    expect(section.getByText('Geben Sie an, warum Sie das ändern.')).toBeInTheDocument()
+    expect(backend.callsTo(/\/locations\/loc-1$/, 'PATCH')).toHaveLength(0)
+    await user.type(why()!, ' Eigenes Konto der Werkstatt ')
+    await user.click(section.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(backend.callsTo(/\/locations\/loc-1$/, 'PATCH')).toHaveLength(1))
+    expect(backend.callsTo(/\/locations\/loc-1$/, 'PATCH')[0].body).toEqual({
+      letterheadAddressOverride: 'Nord', bankAccountOverrideId: account.id, reason: 'Eigenes Konto der Werkstatt',
+    })
+    await waitFor(() => expect(why()).toBeNull())
   })
 
   it('saves one set of hours without departments, with the location\'s If-Match', async () => {

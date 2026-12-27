@@ -222,6 +222,65 @@ def test_bank_accounts_are_free_until_activation(client, pending, headers):
     assert client.delete(path, headers={**headers, "If-Match": "2"}).status_code == 204
 
 
+def _location(client, dealership_id, headers) -> dict:
+    return client.get(f"/v1/dealerships/{dealership_id}/locations", headers=headers).json()["items"][0]
+
+
+def _patch_location(client, dealership_id, headers, body):
+    location = _location(client, dealership_id, headers)
+    return client.patch(
+        f"/v1/dealerships/{dealership_id}/locations/{location['id']}", json=body,
+        headers={**headers, "If-Match": str(location["version"])},
+    )
+
+
+def test_after_activation_staff_state_why_a_locations_invoices_name_another_account(
+    client, db_session, active, staff, headers
+):
+    """The account a site's documents print is the Betrieb's bank account by another door."""
+
+    account = _create_account(client, active, headers, reason=WHY).json()["id"]
+    before = _location(client, active, headers)
+    _refused(_patch_location(client, active, headers, {"bankAccountOverrideId": account}))
+    _refused(_patch_location(client, active, headers, {"bankAccountOverrideId": account, "reason": "  "}))
+    assert _location(client, active, headers) == before
+
+    set_ = _patch_location(client, active, headers, {"bankAccountOverrideId": account, "reason": WHY})
+    assert (set_.status_code, set_.json()["bankAccountOverrideId"]) == (200, account), set_.text
+    row = _last_audit(db_session, active, "location")
+    assert (row.reason, str(row.actor_id), row.after) == (WHY, staff["id"], {"bank_account_override_id": account})
+
+    # The same account again, and any other field, is no change of account.
+    assert _patch_location(client, active, headers, {"bankAccountOverrideId": account}).status_code == 200
+    assert _patch_location(client, active, headers, {"contactPerson": "Petra Muster"}).status_code == 200
+    _refused(_patch_location(client, active, headers, {"bankAccountOverrideId": None}))
+
+
+def test_after_activation_staff_state_why_a_new_location_has_its_own_account(client, db_session, active, headers):
+    account = _create_account(client, active, headers, reason=WHY).json()["id"]
+    site = {
+        "code": "ZH-NORD", "name": "Zürich Nord", "addressStreet": "Thurgauerstrasse", "addressHouseNumber": "5",
+        "addressPostalCode": "8050", "addressLocality": "Zürich", "addressCanton": "ZH", "addressCountry": "CH",
+    }
+    path = f"/v1/dealerships/{active}/locations"
+    _refused(client.post(path, json={**site, "bankAccountOverrideId": account}, headers=headers))
+    assert client.post(path, json=site, headers=headers).status_code == 201
+    body = {**site, "code": "ZH-SUED", "bankAccountOverrideId": account, "reason": WHY}
+    created = client.post(path, json=body, headers=headers)
+    assert created.status_code == 201, created.text
+    assert _last_audit(db_session, active, "location").reason == WHY
+
+
+def test_a_locations_account_is_free_until_activation_and_for_the_dealers_own(client, db_session, active, pending, headers):
+    account = _create_account(client, pending, headers).json()["id"]
+    assert _patch_location(client, pending, headers, {"bankAccountOverrideId": account}).status_code == 200
+
+    boss = s.headers_for(s.manager(client, db_session, uuid.UUID(active)), uuid.UUID(active))
+    account = _create_account(client, active, boss).json()["id"]
+    assert _patch_location(client, active, boss, {"bankAccountOverrideId": account}).status_code == 200
+    assert _last_audit(db_session, active, "location").reason is None
+
+
 def test_the_dealers_own_admin_is_never_asked(client, db_session, active):
     boss = s.headers_for(s.manager(client, db_session, uuid.UUID(active)), uuid.UUID(active))
     assert _patch_dealership(client, active, boss, {"legalName": "Garage Neu AG", "confirmation": True}).status_code == 200

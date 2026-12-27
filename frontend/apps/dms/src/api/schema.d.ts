@@ -15619,6 +15619,11 @@ export interface components {
             name: string;
             /** Phone */
             phone?: string | null;
+            /**
+             * Reason
+             * @description Why the location's bank account is set or changed. Nexotec staff must send it once the business is activated (422 `staff_reason_required`).
+             */
+            reason?: string | null;
             /** Validfrom */
             validFrom?: string | null;
             /** Validto */
@@ -15897,6 +15902,11 @@ export interface components {
             name?: string | null;
             /** Phone */
             phone?: string | null;
+            /**
+             * Reason
+             * @description Why the location's bank account is set or changed. Nexotec staff must send it once the business is activated (422 `staff_reason_required`).
+             */
+            reason?: string | null;
             /** Validfrom */
             validFrom?: string | null;
             /** Validto */

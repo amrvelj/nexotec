@@ -24,6 +24,12 @@ from app.platform.reference.schemas.patch import refuse_null_on_not_null_fields
 LOCATION_CODE_PATTERN = r"^[A-Z0-9][A-Z0-9-]{0,19}$"
 
 
+_REASON_DESCRIPTION = (
+    "Why the location's bank account is set or changed. Nexotec staff must send it once the business is "
+    "activated (422 `staff_reason_required`)."
+)
+
+
 def _upper_code(value: object) -> object:
     return value.strip().upper() if isinstance(value, str) else value
 
@@ -76,6 +82,7 @@ class LocationCreate(_LocationFields):
     code: LocationCode = Field(pattern=LOCATION_CODE_PATTERN)
     name: str = Field(min_length=1, max_length=200)
     location_types: list[LocationType] = Field(default_factory=list)
+    reason: str | None = Field(default=None, max_length=500, description=_REASON_DESCRIPTION)
 
 
 class LocationUpdate(_LocationFields):
@@ -88,6 +95,8 @@ class LocationUpdate(_LocationFields):
     code: LocationCode | None = Field(default=None, pattern=LOCATION_CODE_PATTERN)
     name: str | None = Field(default=None, min_length=1, max_length=200)
     is_active: bool | None = None
+    # KAN-914 (D-A-53). Not a stored field: the audit row's reason.
+    reason: str | None = Field(default=None, max_length=500, description=_REASON_DESCRIPTION)
 
     @model_validator(mode="after")
     def _not_null_fields_are_not_cleared(self) -> "LocationUpdate":
@@ -111,6 +120,7 @@ class LocationUpdate(_LocationFields):
                 "bank_account_override_id",
                 "valid_from",
                 "valid_to",
+                "reason",
             },
         )
         return self

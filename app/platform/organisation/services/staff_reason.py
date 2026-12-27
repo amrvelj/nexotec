@@ -1,5 +1,5 @@
 """D-A-53 (KAN-914 part 2, criterion 18): Nexotec staff say why they change a trading Betrieb's
-legal identity, VAT or fiscal defaults, or a bank account.
+legal identity, VAT, fiscal defaults, a bank account or the account a location's invoices name.
 
 Until the Betrieb is activated staff enter all of it freely — that is the commissioning. «After
 activation» is every status but `pending_onboarding`, never `activated_at`: a Betrieb that traded

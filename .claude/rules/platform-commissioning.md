@@ -26,7 +26,8 @@ ADR-472, ADR-473. Last verified 2026-12-27. -->
 
 - **Staff enter a dealer's data by the Betrieb's id in the path, from their own session** (D-A-52): no
   dealer token, no switch, not a support session. They reach that Betrieb's Verwaltung and nothing else of
-  it — no contact, offer, stock or order. `require_tenant_match` lets staff through on a path id.
+  it — no contact, offer, stock or order; of its part master the names the service catalogue's picker offers
+  (`…/aftersales/service-packages/articles`). `require_tenant_match` lets staff through on a path id.
 - **The module gate on Verwaltung's module routers** (`app.planning.api.resources`,
   `app.aftersales.api.service_packages`, `app.parts.api.master_data`) is
   `require_administration_entitlement(ModuleCode.X)`: for staff the modules of the Betrieb **in the path**
@@ -39,9 +40,9 @@ ADR-472, ADR-473. Last verified 2026-12-27. -->
 - **The stated reason** (D-A-53): until the Betrieb is activated staff enter everything freely; in any status
   but `pending_onboarding` (never judged by `activated_at`, null on a Betrieb KAN-214's migration set active) a
   staff write that really changes legal name, UID, VAT number or liability, the VAT rate (`STAFF_REASON_FIELDS`),
-  a fiscal default (`FISCAL_FIELDS`) or a bank account needs one: 422 `staff_reason_required`
+  a fiscal default (`FISCAL_FIELDS`), a bank account or the account a location's invoices name needs one: 422 `staff_reason_required`
   (`organisation/services/staff_reason.py`). It travels as `auditNote` on the dealership PATCH, as `reason` on the
-  settings and bank-account writes (a query parameter on the DELETE) and is the audit row's `reason`. A frozen
+  settings, bank-account and location writes (a query parameter on the DELETE) and is the audit row's `reason`. A frozen
   number range keeps its own (A-RULE-3). No other staff write asks, and a dealer user is never asked.
 - **«Änderungen durch Nexotec»** (D-A-54; the matrix row `staff_changes`: the manager reads, nobody writes) is a
   read of the audit log beside `app.core.audit`'s own, never a second record: subject the Betrieb, actor **homed
@@ -63,4 +64,4 @@ ADR-472, ADR-473. Last verified 2026-12-27. -->
   below a support session's, above the deployment notice.
 - **What is the Betriebs-Admin's own is not offered to staff** (`byStaff`): confirming number ranges, accepting the
   legal texts and activating, copying from a sister, fixed rates agreed with a contact. `needsReason` says when a
-  section of Firmendaten asks for the stated reason (`StaffReasonField`).
+  section of Firmendaten or of a location asks for the stated reason (`StaffReasonField`).

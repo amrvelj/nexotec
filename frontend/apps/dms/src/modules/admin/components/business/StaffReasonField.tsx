@@ -6,8 +6,8 @@ const MAX_LENGTH = 500
 
 /**
  * KAN-914 criterion 18 (D-A-53): once a Betrieb is active, a Nexotec employee says why they change its
- * identity, VAT, fiscal defaults or a bank account; the Betriebs-Admin reads it in «Änderungen durch
- * Nexotec». Shown only where `useAdministeredDealership().needsReason` — a dealer is never asked.
+ * identity, VAT, fiscal defaults, a bank account or the account a location's invoices name; the Betriebs-Admin
+ * reads it in «Änderungen durch Nexotec». Shown only where `useAdministeredDealership().needsReason` — a dealer is never asked.
  */
 export function StaffReasonField({ value, onChange, error }: { value: string; onChange: (value: string) => void; error?: string }) {
   const { t } = useTranslation()

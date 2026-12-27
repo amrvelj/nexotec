@@ -23,6 +23,7 @@ from app.platform.organisation.schemas.publishing_profile import PublishingProfi
 from tests import setup_checklist_support as s
 from tests.cross_context.test_kan914_commissioning_writes import FIELD_LABELS, Commissioning
 from tests.dealership_support import seed_business_reference_lists
+from tests.identity_support import change_email
 from tests.platform.test_platform_onboarding import _request as onboarding_request
 
 IBAN = "CH9300762011623852957"
@@ -74,6 +75,14 @@ def test_a_stated_reason_is_shown_and_a_system_sentence_is_not(work, boss, db_se
     [row] = [r for r in _rows(work, boss) if r["area"] == "bank_accounts"]
     assert (row["kind"], row["subject"], row["reason"]) == ("created", "ZKB", "Auftrag vom 3.12.")
 
+    location = work.location()
+    account = work.call("GET", "/bank-accounts")["items"][0]["id"]
+    asked = {"bankAccountOverrideId": account, "reason": "Eigenes Konto der Werkstatt"}
+    work.call("PATCH", f"/locations/{location['id']}", version=location["version"], json=asked)
+    assert [(r["kind"], r["reason"]) for r in _rows(work, boss) if r["area"] == "locations"] == [
+        ("changed", "Eigenes Konto der Werkstatt")
+    ]
+
     body = {"title": "Eins", "body": "Text", "language": "de", "appliesTo": "offer", "slot": "footer", "isDefault": True}
     work.call("POST", "/standard-texts/document", json=body, ok=201)
     work.call("POST", "/standard-texts/document", json={**body, "title": "Zwei"}, ok=201)
@@ -81,6 +90,20 @@ def test_a_stated_reason_is_shown_and_a_system_sentence_is_not(work, boss, db_se
     moved = [r for r in texts if r["kind"] == "changed"]
     assert moved and all(r["reason"] is None for r in texts)
     assert moved[0]["changes"][0]["field"] == "isDefault"
+
+
+def test_a_new_sign_in_address_is_listed_without_the_addresses(work, boss, client, db_session):
+    """The recovery door writes it as «from, to»: no field of the record, and nothing a list shows."""
+
+    colleague = s.manager(client, db_session, work.id)
+    moved = change_email(
+        client, colleague["id"], "neu@garage.example", if_match=colleague["version"], headers=work.headers,
+        reason="Neue Domain des Betriebs",
+    )
+    assert moved.status_code == 200, moved.text
+    [row] = [r for r in _rows(work, boss) if r["area"] == "users"]
+    assert row["changes"] == [{"field": "email", "hasValues": False, "before": None, "after": None}]
+    assert (row["kind"], row["reason"]) == ("changed", "Neue Domain des Betriebs")
 
 
 def test_only_nexotecs_writes_are_listed_and_only_this_betriebs(work, boss, client, db_session):
@@ -166,8 +189,8 @@ def test_every_column_of_the_read_is_a_grid_column_or_excluded_with_its_reason()
 
 def test_every_field_an_update_can_carry_has_a_word():
     """The writes of `test_kan914_commissioning_writes.py` check the fields they send; this is every other
-    field of the same bodies. Not a value of the record: the confirmation and the reason of the write itself,
-    and the order of a list."""
+    field of the same bodies. Not a value of the record: the confirmation and the reason of the write itself
+    (a closure's reason is one, and has its word), and the order of a list."""
 
     not_a_value = {"confirmation", "auditNote", "sortOrder", "seedReviewed"}
     bodies = (
@@ -186,5 +209,6 @@ def test_the_wizard_that_takes_on_a_betrieb_is_listed_with_words_for_every_field
     rows = client.get(f"/v1/dealerships/{dealership_id}/staff-changes?limit=100", headers=work.headers).json()["items"]
     assert {"business", "users", "modules"} <= {r["area"] for r in rows}
     assert {r["staffName"] for r in rows} == {"Petra Support"}
+    assert all(r["reason"] is None for r in rows if r["area"] == "locations")  # the first location's: the system's sentence
     unnamed = {c["field"] for r in rows for c in r["changes"]} - FIELD_LABELS
     assert not unnamed, sorted(unnamed)

@@ -49,6 +49,9 @@ def _changes(entity_type: str, before: dict | None, after: dict | None) -> list[
     on both sides (the planner, the catalogue) lists only what changed."""
 
     was, now = before or {}, after or {}
+    if entity_type == "user" and {"from", "to"} <= now.keys():
+        # A new sign-in address (`identity/services/recovery.py::change_email`) is written as «from, to».
+        now = {**{name: value for name, value in now.items() if name not in ("from", "to")}, "changed": ["email"]}
     # `changed`: the names of contact details, written without their values (`identity/services/user.py`).
     named = [*was.get("changed", ()), *now.get("changed", ())]
     fields = [
