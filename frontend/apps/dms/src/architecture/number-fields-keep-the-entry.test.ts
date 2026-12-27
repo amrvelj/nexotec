@@ -11,7 +11,8 @@ import ts from 'typescript'
 // `typeof v === 'number' ? v : ''` empties the field at that moment, so «0.5» became 5;
 // `Number(v)` made «-» NaN, and `String(v)` sent it. So an `onChange` keeps the entry as it comes
 // (`onChange={setPrice}`), and the form reads its figure with `shared/numberEntry.ts::figureOf`; a
-// field that may stay empty takes `useOptionalNumberEntry`, a draft's figure `useDraftFigure`.
+// field that may stay empty takes `useOptionalNumberEntry`, a draft's figure `useDraftFigure`. An inline
+// editor, whose draft is text, keeps it with `entryText` and refuses it with the same hook (KAN-1712).
 //
 // Followed: the function in `onChange`, a function of the same file it names, calls or is made by
 // (`onChange={typePrice('net')}`), and those the value is handed on to. Not followed: another file.
@@ -22,10 +23,7 @@ const NUMBER_FIELDS = new Set(['NumberInput', 'ChfInput'])
 const READS_THE_FIGURE = new Set(['Number', 'String', 'parseFloat', 'parseInt', 'figureOf', 'asFigure', 'Number.parseFloat', 'Number.parseInt'])
 
 // Keyed by file; the list may only shrink.
-const KNOWN: Record<string, string> = {
-  'modules/admin/components/settings/SettingCell.tsx':
-    "an inline editor's draft is text: `String` keeps the entry as typed, «-» included, and the server judges what is saved",
-}
+const KNOWN: Record<string, string> = {}
 
 function productionTsx(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

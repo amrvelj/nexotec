@@ -57,7 +57,8 @@ export function useOptionalNumberEntry(entry: NumberEntry, onEntry: (entry: Numb
     onEntry(next)
   }
 
-  const onBlur = () => {
+  /** True: the entry was refused, so what waits for the field to be left (an inline editor's save) does not run. */
+  const onBlur = (): boolean => {
     const typed = replaced.current ?? latest.current
     replaced.current = null
     // «0.» is 0; the input's tidying up leaves a lone «.» of it.
@@ -67,9 +68,9 @@ export function useOptionalNumberEntry(entry: NumberEntry, onEntry: (entry: Numb
     }
     const emptied = latest.current === '' && isBeginning(typed)
     const left = emptied ? typed : latest.current
-    if (refusal(left) === null) return
+    if (refusal(left) === null) return false
     setRefused({ entry: left, said: !pressed.current, returning: emptied })
-    if (!emptied) return
+    if (!emptied) return true
     // A tick later: in the same event the two values batch to the one the input had, and it would go
     // on showing its emptied text.
     timer.current = window.setTimeout(() => {
@@ -78,6 +79,7 @@ export function useOptionalNumberEntry(entry: NumberEntry, onEntry: (entry: Numb
       setRefused((now) => (now ? { ...now, returning: false } : now))
       onEntry(typed)
     })
+    return true
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {

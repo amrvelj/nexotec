@@ -70,6 +70,8 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
   (`architecture/number-fields-keep-the-entry.test.ts`). A field that must have a figure says it is missing; one that may stay empty takes
   `useOptionalNumberEntry`, which refuses a lone «-» as `DateField` refuses its text; a draft of figures takes `useDraftFigure`.
   A whole-number field takes the point and refuses the fraction (`common.wholeNumber`): with `allowDecimal={false}` «0.5» is 5.
+  An inline editor's draft is text: `entryText` keeps the entry, the same hook refuses it, and its `onBlur` answers true when it
+  did, so nothing is saved (`SettingCell`; KAN-1712). `InlineEditField` saves nothing while a field in it holds a refused entry.
 - **A field's hint is an info icon beside the label** (Anto: "we want less text"): in the app
   `const hint = useFieldHint()` then `{...hint(t('label'), t('labelHint'))}` on any Mantine input,
   never a `description` line. The hint shows in a tooltip on hover and keyboard focus and reaches
