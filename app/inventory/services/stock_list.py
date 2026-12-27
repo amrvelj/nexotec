@@ -16,7 +16,7 @@ from app.core.base import utcnow
 from app.core.config import get_settings
 from app.core.list_query import ListQuery, filter_clauses, run_list_query
 from app.core.updated_since import updated_since_clause
-from app.inventory.models.stock_item import StockItem
+from app.inventory.models.stock_item import StockItem, not_deleted
 from app.inventory.services.margin import GridMargin, grid_margin_expression, margin_percent_of
 from app.inventory.services.stock_car_facts import StockFacts
 from app.inventory.services.stock_grid import StockPlates, on_lot_for_at_least
@@ -56,11 +56,12 @@ def _listed(
     search_in: SearchIn,
     updated_since: dt.datetime | None,
 ) -> Select[tuple[StockItem]]:
+    # KAN-926: nor a deleted car, which nobody fetches by id either.
     # FR-I-12 (PR-5): a sold (invoiced) item is absent from the active
     # list — enforced here, never a 4th lifecycle_status value. Still
     # directly fetchable by id (get_stock_item_or_404 is unaffected) for
     # whoever holds a historical link to it.
-    stmt = select(StockItem).where(StockItem.left_stock_at.is_(None))
+    stmt = select(StockItem).where(StockItem.left_stock_at.is_(None), not_deleted())
     # KAN-1054 (FR-I-20): the incremental-sync filter. A configuration-label
     # refresh moves updated_at (services/configuration_label.py), so it counts.
     if updated_since is not None:

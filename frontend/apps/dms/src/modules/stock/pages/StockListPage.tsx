@@ -952,6 +952,7 @@ export function StockListPage() {
                         editConfiguration: openAt('editConfiguration'),
                         correctVin: openAt('correctVin'),
                         present: openAt('present'),
+                        delete: openAt('delete'),
                       },
                       {
                         canCreateContract,
@@ -961,6 +962,7 @@ export function StockListPage() {
                         canAttachConfiguration: canWriteStockItems && canWriteConfigurations,
                         canEditConfiguration: canWriteConfigurations,
                         canCorrectVin,
+                        canDelete: canWriteStockItems,
                       },
                       row.leftStockAt ? formatDate(row.leftStockAt, locale) : null,
                     )

@@ -9,7 +9,8 @@ as "sales.stock_item_storno", and since KAN-185 `contact.merged` as
 "sales.contact_merged", since KAN-553 `inventory.stock_item.commercial_changed`
 as "sales.stock_item_commercial_changed", since KAN-513
 `inventory.stock_item.reassigned` as "sales.stock_item_reassigned", and since
-KAN-1067 `inventory.stock_item.cost_changed` as "sales.stock_item_cost_changed".
+KAN-1067 `inventory.stock_item.cost_changed` as "sales.stock_item_cost_changed",
+and since KAN-926 `inventory.stock_item.deleted` as "sales.stock_item_deleted".
 """
 
 import datetime as dt
@@ -29,7 +30,7 @@ from app.sales.services.deal_margin import refresh_deals_on_car
 from app.sales.services.offer import resolve_contact_label
 from app.sales.services.pipeline_link import link_manual_configuration_to_pipeline_item
 from app.sales.services.stock_item_purchase import record_stock_item_purchased, record_stock_item_storno
-from app.sales.services.vehicle_change import record_stock_commercial_change
+from app.sales.services.vehicle_change import record_stock_commercial_change, record_stock_item_deleted
 
 logger = logging.getLogger(__name__)
 
@@ -150,6 +151,23 @@ def handle_stock_item_commercial_changed_message(db: Session, message: OutboxMes
         stock_item_id=message.aggregate_id,
         changed_fields=list(payload.get("changedFields") or []),
         changed_at=changed_at,
+    )
+
+
+def handle_stock_item_deleted_message(db: Session, message: OutboxMessage) -> None:
+    """KAN-926 (Anto, 11.12.2026, Q2 A) — Stock deleted a pipeline car: every
+    open offer and pending contract on it says «Fahrzeug nicht mehr im Lager»,
+    in Sales' own transaction (ADR-047). Flushes only; consume_once commits it
+    together with the processed_event row."""
+
+    if message.tenant_id is None:
+        raise ValueError(f"inventory.stock_item.deleted message {message.id} has no tenant_id.")
+    deleted_at = (message.payload or {}).get("deletedAt")
+    record_stock_item_deleted(
+        db,
+        tenant_id=message.tenant_id,
+        stock_item_id=message.aggregate_id,
+        deleted_at=dt.datetime.fromisoformat(deleted_at) if deleted_at else message.occurred_at,
     )
 
 

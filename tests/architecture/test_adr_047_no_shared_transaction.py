@@ -423,6 +423,7 @@ _READS = {
     "app.inventory.public.get_stock_item_pricing",
     "app.inventory.public.get_stock_item_vehicle",
     "app.inventory.public.margin_amount",  # KAN-1327: arithmetic, no session
+    "app.inventory.public.stock_item_deleted_at",  # KAN-926: when Stock deleted the car, a SELECT only
     # KAN-243: builds the actor ReferenceChecks every context's nightly
     # reconciliation runs; reads nothing itself.
     "app.platform.public.actor_reference_checks",
@@ -523,6 +524,7 @@ _READS = {
     "app.inventory.public.stock_item_cost_known",
     "app.inventory.public.stock_item_reference_check",
     "app.inventory.public.stock_item_reservation_exists",
+    "app.inventory.public.stock_item_was_deleted",
     # KAN-225: the public stock projection's reconciliation against Stock's
     # website listings — a StateCheck and an EXISTS; reads nothing itself.
     "app.inventory.public.listed_on_website_check",

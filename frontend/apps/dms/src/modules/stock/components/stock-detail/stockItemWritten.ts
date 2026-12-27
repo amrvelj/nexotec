@@ -29,3 +29,13 @@ export const stockItemHistoryKey = (stockItemId: string) => ['stock-item', stock
 export function stockItemHistoryChanged(queryClient: QueryClient, stockItemId: string): void {
   void queryClient.invalidateQueries({ queryKey: stockItemHistoryKey(stockItemId) })
 }
+
+/**
+ * KAN-926: a car deleted from stock leaves every read that lists cars — the Stock list with its
+ * figures and view counts, the intake's «schon im Lager» and the stock search of a deal.
+ */
+export function stockItemDeleted(queryClient: QueryClient): void {
+  for (const key of ['stock-items', 'stock-intake', 'stock-item-search']) {
+    void queryClient.invalidateQueries({ queryKey: [key] })
+  }
+}

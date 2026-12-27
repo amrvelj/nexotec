@@ -258,11 +258,14 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
             {offer.stockItemId && offer.stockItemLabel && (
               <InventoryNumberLink
                 stockNumber={offer.stockItemLabel}
-                onOpen={() =>
-                  overlay.push({
-                    key: `stock-overlay-${offer.stockItemId}`,
-                    content: <OverlayContent><StockDetailContent stockItemId={offer.stockItemId as string} embedded /></OverlayContent>,
-                  })
+                onOpen={
+                  offer.vehicleRemovedFromStockAt
+                    ? undefined
+                    : () =>
+                        overlay.push({
+                          key: `stock-overlay-${offer.stockItemId}`,
+                          content: <OverlayContent><StockDetailContent stockItemId={offer.stockItemId as string} embedded /></OverlayContent>,
+                        })
                 }
               />
             )}
@@ -331,7 +334,13 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
         </Alert>
       )}
       {/* KAN-553 (ADR-115): a sent offer says it, without actions. */}
-      {offer.status === 'open' && <VehicleChangedBanner vehicleChangedAt={offer.vehicleChangedAt} vehicleChangedFields={offer.vehicleChangedFields} />}
+      {offer.status === 'open' && (
+        <VehicleChangedBanner
+          vehicleRemovedAt={offer.vehicleRemovedFromStockAt}
+          vehicleChangedAt={offer.vehicleChangedAt}
+          vehicleChangedFields={offer.vehicleChangedFields}
+        />
+      )}
       {offer.status === 'open' && (
         <DealOwnerSelect
           deal={offer}

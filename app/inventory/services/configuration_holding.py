@@ -48,7 +48,7 @@ from sqlalchemy.orm import Session
 
 from app.core.outbox import publish
 from app.core.own_session import own_session
-from app.inventory.models.stock_item import StockItem
+from app.inventory.models.stock_item import StockItem, not_deleted
 from app.inventory.services.stock_item import _lock_configuration
 from app.inventory.services.stock_item_events import stock_item_event
 from app.vehicle.public import copy_configuration_for_host, discard_configuration_copy
@@ -59,11 +59,12 @@ _ORDERED_CAR_REF = ":manual"
 
 def configuration_holder(db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.UUID) -> StockItem | None:
     """The stock item of the Betrieb holding the configuration, row-locked.
-    The caller holds `_lock_configuration`."""
+    The caller holds `_lock_configuration`. A deleted car holds none (KAN-926): a second contract on its
+    configuration orders a new car, it does not take the deleted one."""
 
     return db.scalars(
         select(StockItem)
-        .where(StockItem.tenant_id == tenant_id, StockItem.configuration_id == configuration_id)
+        .where(StockItem.tenant_id == tenant_id, StockItem.configuration_id == configuration_id, not_deleted())
         .order_by(StockItem.created_at)
         .limit(1)
         .with_for_update()

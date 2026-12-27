@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError
 from app.core.validators import is_valid_vin, normalise_vin
-from app.inventory.models.stock_item import StockItem
+from app.inventory.models.stock_item import StockItem, not_deleted
 from app.vehicle.public import resolve_merged_vehicle_id, search_targets, vin_targets
 
 
@@ -46,7 +46,7 @@ def _held(
     return list(
         db.scalars(
             select(StockItem)
-            .where(StockItem.tenant_id == tenant_id, StockItem.left_stock_at.is_(None), or_(*matches))
+            .where(StockItem.tenant_id == tenant_id, StockItem.left_stock_at.is_(None), not_deleted(), or_(*matches))
             .order_by(StockItem.created_at, StockItem.id)
         ).all()
     )

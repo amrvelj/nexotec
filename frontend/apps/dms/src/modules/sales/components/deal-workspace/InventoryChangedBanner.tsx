@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Alert, Button, Group, Stack, Text } from '@mantine/core'
-import { RefreshCw } from 'lucide-react'
+import { PackageX, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 
@@ -8,6 +8,9 @@ import { apiRefusalText } from '../../../../utils/apiRefusal'
 export const VEHICLE_CHANGED_FIELDS = ['listPrice', 'effectivePrice', 'options', 'exteriorColour', 'odometerKm', 'configurationLabel'] as const
 
 export interface VehicleChangedBannerProps {
+  /** KAN-926: the car was deleted from stock. Said instead of «geändert»: there is nothing to refresh
+   * from, and it stays until the deal takes another car. */
+  vehicleRemovedAt: string | null | undefined
   vehicleChangedAt: string | null | undefined
   vehicleChangedFields: string[] | null | undefined
   /**
@@ -28,11 +31,21 @@ export interface VehicleChangedBannerProps {
  * «Aktualisieren» (re-freeze and re-price) and «Ignorieren» (keep the frozen
  * car). One component for the offer workspace, the sent offer and the
  * pending contract.
+ *
+ * «Fahrzeug nicht mehr im Lager» (KAN-926; Anto, 2026-12-11) takes its place on a deal whose stock car
+ * was deleted: no action, and only where the car can still be changed does it ask for another one.
  */
-export function VehicleChangedBanner({ vehicleChangedAt, vehicleChangedFields, onRefresh, onDismiss, busy = false }: VehicleChangedBannerProps) {
+export function VehicleChangedBanner({ vehicleRemovedAt, vehicleChangedAt, vehicleChangedFields, onRefresh, onDismiss, busy = false }: VehicleChangedBannerProps) {
   const { t } = useTranslation()
   const [running, setRunning] = useState<'refresh' | 'dismiss' | null>(null)
   const [error, setError] = useState<string | null>(null)
+  if (vehicleRemovedAt) {
+    return (
+      <Alert color="yellow" icon={<PackageX size={18} />} title={t('offerWorkspace.vehicleRemoved.title')} data-testid="vehicle-removed-banner">
+        <Text size="sm">{t(onRefresh ? 'offerWorkspace.vehicleRemoved.chooseAnother' : 'offerWorkspace.vehicleRemoved.body')}</Text>
+      </Alert>
+    )
+  }
   if (!vehicleChangedAt) return null
 
   const known = VEHICLE_CHANGED_FIELDS.filter((field) => vehicleChangedFields?.includes(field))

@@ -8,7 +8,8 @@ import { useReadsScreen } from '../../../../auth/useReadsScreen'
  * the purchasing desk know the car by it. It opens the stock detail as an
  * overlay (ADR-059: the deal underneath is never navigated away from); a
  * host that cannot open it, or a user who does not read Lager (KAN-872),
- * shows the number alone.
+ * shows the number alone. So does a deal whose car was deleted from stock
+ * (KAN-926): there is no car left to open.
  */
 export function InventoryNumberLink({ stockNumber, onOpen }: { stockNumber: string; onOpen?: () => void }) {
   const { t } = useTranslation()

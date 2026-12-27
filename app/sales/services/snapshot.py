@@ -221,6 +221,7 @@ def freeze_vehicle_snapshot(db: Session, *, deal: PricedDeal, force: bool = Fals
     # fresh freeze (another car, or «Aktualisieren») starts clean.
     deal.vehicle_changed_at = None
     deal.vehicle_changed_fields = None
+    deal.vehicle_removed_from_stock_at = None  # KAN-926: Stock answered for this car just now
     deal.vehicle_change_dismissed_at = None
     deal.vehicle_change_dismissed_prices = None
     db.flush()

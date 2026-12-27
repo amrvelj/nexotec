@@ -36,5 +36,13 @@
   "condition_change_needs_reason": "Lo stato si modifica tramite «Modifica stato», con un motivo.",
   "price_not_positive": "Il prezzo deve essere superiore a CHF 0.",
   "amount_negative": "L'importo non può essere inferiore a CHF 0.",
-  "last_mfk_date_in_future": "L'ultimo collaudo non può essere nel futuro."
+  "last_mfk_date_in_future": "L'ultimo collaudo non può essere nel futuro.",
+  "stock_item_delete_left_stock": "Il veicolo ha lasciato lo stock. Non può essere eliminato.",
+  "stock_item_delete_bought": "L'acquisto di questo veicolo è o è stato registrato. Non può essere eliminato.",
+  "stock_item_delete_reserved": "Il veicolo è riservato. Può essere eliminato solo quando non è più riservato.",
+  "stock_item_delete_contract_live": "Il veicolo fa parte di un contratto in corso. Può essere eliminato solo quando il contratto è annullato.",
+  "stock_item_delete_listed": "Il veicolo è ancora pubblicato. Può essere eliminato solo quando l'annuncio è ritirato e non appare più.",
+  "stock_item_delete_ledger": "Nel registro di questo veicolo sono contabilizzati degli importi. Non può essere eliminato.",
+  "stock_item_delete_purchase_draft": "Per questo veicolo esiste una bozza d'acquisto. Scarti prima la bozza.",
+  "vehicle_removed_from_stock": "Il veicolo è stato eliminato dallo stock. Scelga un altro veicolo."
 }

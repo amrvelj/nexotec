@@ -269,6 +269,10 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
         return t('apiRefusal.reasons.trade_in_valuation_expired')
       case 'vehicle_left_stock':
         return t('contractDetail.errors.confirmRefused.vehicleLeftStock')
+      case 'vehicle_removed_from_stock':
+        // KAN-926: the car was deleted from stock; the re-read contract shows its notice too.
+        void contractQuery.refetch()
+        return t('apiRefusal.reasons.vehicle_removed_from_stock')
       case 'do_not_contact':
         return t('apiRefusal.reasons.do_not_contact')
       case 'credit_block':
@@ -570,7 +574,10 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
             {/* KAN-570: beside the car (the title) once the vehicle container,
                 which shows it while the contract is edited, is gone. */}
             {!(isPending && !pricedWithoutInputs) && contract.stockItemId && contract.stockItemLabel && (
-              <InventoryNumberLink stockNumber={contract.stockItemLabel} onOpen={openStockItemOverlay} />
+              <InventoryNumberLink
+                stockNumber={contract.stockItemLabel}
+                onOpen={contract.vehicleRemovedFromStockAt ? undefined : openStockItemOverlay}
+              />
             )}
           </>
         }
@@ -648,6 +655,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       {/* KAN-553 (ADR-115): the stock car changed after this contract was priced. */}
       {isPending && (
         <VehicleChangedBanner
+          vehicleRemovedAt={contract.vehicleRemovedFromStockAt}
           vehicleChangedAt={contract.vehicleChangedAt}
           vehicleChangedFields={contract.vehicleChangedFields}
           // An entry held for the seller is no save under way: a new price may be what lets it through.

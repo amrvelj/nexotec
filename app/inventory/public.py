@@ -34,6 +34,8 @@ configurations no host ever took. A SELECT only. `get_stock_numbers`
 offer, of the commercial changes Stock stated about the car meanwhile (field
 names and the latest time, from Stock's own published facts). `is_stock_item_purchased` (KAN-146) is Sales' storno consumer's re-read of the
 purchase fact as it is now (delivery is unordered); a SELECT only, a bool.
+`stock_item_deleted_at` (KAN-926) is Sales' read, on reopening or copying a deal,
+of whether Stock deleted the car meanwhile, and when. A SELECT only, a timestamp.
 `SALES_CONTRACT_PROJECTION_CONSUMERS` (KAN-630) is the worker's list of
 Stock's consumers of Sales' contract facts; `apply_backfilled_contract` and
 `record_backfill` are the projection backfill's writes
@@ -54,7 +56,7 @@ No mapped class leaves this module (KAN-123 step 3, ADR-162). What Sales',
 Contacts' and Vehicle's nightly reconciliation checks against Stock's
 `stock_item` table is built here (`stock_item_reference_check`,
 `stock_item_exists`, `stock_item_reservation_exists`, `stock_item_prices_moved`,
-`stock_item_cost_known`,
+`stock_item_cost_known`, `stock_item_was_deleted`,
 `stock_item_differs_from_holding`, `purchased_stock_item_check`,
 `held_stock_item_check`, and since KAN-225 the public stock projection's
 `website_listing_exists`, `listed_on_website_check` and
@@ -91,6 +93,7 @@ from app.inventory.services.reconciliation_targets import (
     stock_item_reference_check,
     stock_item_reservation_exists,
     stock_item_vehicle_check,
+    stock_item_was_deleted,
     website_listing_exists,
     website_listing_revision_ahead,
 )
@@ -99,6 +102,7 @@ from app.inventory.services.sales_contract import CONSUMERS as SALES_CONTRACT_PR
 from app.inventory.services.sales_contract import apply_backfilled_contract, backfill_recorded, record_backfill
 from app.inventory.services.stock_grid import stock_item_grid_schema
 from app.inventory.services.stock_item import get_stock_numbers, is_stock_item_purchased
+from app.inventory.services.stock_item_deletion import stock_item_deleted_at
 from app.inventory.services.stock_number import last_stock_counters
 from app.inventory.services.supplier_labels import oldest_supplier_label_age_seconds, refresh_supplier_labels
 from app.inventory.services.valuation import set_valuation_ref
@@ -151,6 +155,7 @@ __all__ = [
     "reserve_for_contract",
     "set_valuation_ref",
     "stock_item_cost_known",
+    "stock_item_deleted_at",
     "stock_item_differs_from_holding",
     "stock_item_exists",
     "stock_item_grid_schema",
@@ -158,6 +163,7 @@ __all__ = [
     "stock_item_reference_check",
     "stock_item_reservation_exists",
     "stock_item_vehicle_check",
+    "stock_item_was_deleted",
     "vehicles_named_by_stock_items",
     "website_listing_exists",
     "website_listing_revision_ahead",

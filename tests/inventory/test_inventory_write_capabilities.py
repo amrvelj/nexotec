@@ -36,6 +36,8 @@ from tests.token_support import dealer_group_of
 EXPECTED_CAPABILITY: dict[tuple[str, str], str] = {
     ("POST", "/v1/inventory/stock-items"): "stock_items",
     ("PATCH", "/v1/inventory/stock-items/{stock_item_id}"): "stock_items",
+    # KAN-926: «Löschen» of a pipeline car never bought — whoever takes a car in may take it back out.
+    ("DELETE", "/v1/inventory/stock-items/{stock_item_id}"): "stock_items",
     ("PUT", "/v1/inventory/stock-items/{stock_item_id}/options"): "stock_items",
     ("POST", "/v1/inventory/stock-items/{stock_item_id}/configuration"): "stock_items",
     ("POST", "/v1/inventory/stock-items/{stock_item_id}/condition"): "stock_condition",

@@ -1153,6 +1153,9 @@ def test_no_hard_delete_endpoint_exists_for_fk_target_entities(client):
         # session and never the target of any dropped FK; a revoked session
         # deletes it the same way (FR-A-49).
         "/v1/me/push-subscriptions/{subscription_id}",
+        # KAN-926 (FR-I-04): «Löschen» of a pipeline car never bought. Soft: the row stays with
+        # `deleted_at`, so an offer or contract naming it still finds it, and Sales is told by event.
+        "/v1/inventory/stock-items/{stock_item_id}",
         # WP-7 PR-8: stock_item_media is inventory's own new child row
         # (ADR-062) — a real hard delete this time (removing a photo from
         # a listing genuinely removes the row, unlike the closed-not-

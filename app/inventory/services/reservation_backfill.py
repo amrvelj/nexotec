@@ -79,6 +79,7 @@ class BackfillOutcome(str, enum.Enum):
     TENANT_MISMATCH = "tenant_mismatch"
     CANCELLATION_WITHOUT_TENANT = "cancellation_without_tenant"
     RELEASED_BEFORE = "released_before"
+    STOCK_ITEM_DELETED = "stock_item_deleted"
 
 
 _NEEDS_ATTENTION = {
@@ -88,6 +89,7 @@ _NEEDS_ATTENTION = {
     BackfillOutcome.TENANT_MISMATCH,
     BackfillOutcome.CANCELLATION_WITHOUT_TENANT,
     BackfillOutcome.RELEASED_BEFORE,
+    BackfillOutcome.STOCK_ITEM_DELETED,
 }
 
 
@@ -275,7 +277,9 @@ def _backfill_live(
         .where(StockItem.id == item.stock_item_id, StockItem.tenant_id == item.tenant_id)
         .with_for_update()
     )
-    assert stock_item is not None  # read in phase 1; stock items are never deleted
+    assert stock_item is not None  # read in phase 1; a deleted car keeps its row (KAN-926)
+    if stock_item.deleted_at is not None:
+        return line(BackfillOutcome.STOCK_ITEM_DELETED)
     if stock_item.reservation_state == ReservationState.RESERVED:
         if stock_item.reserved_by_contract_id == contract_id:
             return line(BackfillOutcome.ALREADY_RESERVED)

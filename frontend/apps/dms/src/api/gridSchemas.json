@@ -3822,6 +3822,30 @@
       },
       {
         "defaultVisible": false,
+        "field": "vehicleRemovedFromStockAt",
+        "labelKey": "salesList.columns.vehicleRemovedFromStock",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "datetime",
+        "withheld": false
+      },
+      {
+        "defaultVisible": false,
         "field": "deliveryDate",
         "labelKey": "salesList.columns.deliveryDate",
         "operators": [

@@ -141,6 +141,23 @@
         "own_mailbox_in_error"
       ]
     },
+    "app/inventory/services/stock_item_deletion.py::delete_and_flush::first.value": {
+      "kind": "refusal",
+      "hints": {
+        "first.value": {
+          "enum": "app.inventory.models.stock_item:DeleteBlocker"
+        }
+      },
+      "values": [
+        "stock_item_delete_bought",
+        "stock_item_delete_contract_live",
+        "stock_item_delete_ledger",
+        "stock_item_delete_left_stock",
+        "stock_item_delete_listed",
+        "stock_item_delete_purchase_draft",
+        "stock_item_delete_reserved"
+      ]
+    },
     "app/parts/services/article_links.py::_refuse::reason": {
       "kind": "refusal",
       "values": [

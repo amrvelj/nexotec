@@ -115,6 +115,7 @@ from app.sales.consumers import (
     handle_stock_item_added_message,
     handle_stock_item_commercial_changed_message,
     handle_stock_item_cost_changed_message,
+    handle_stock_item_deleted_message,
     handle_stock_item_purchased_message,
     handle_stock_item_reassigned_message,
     handle_stock_item_storno_message,
@@ -174,6 +175,13 @@ def _sales(transport: InProcessTransport) -> None:
         "inventory.stock_item.commercial_changed",
         consumer_name="sales.stock_item_commercial_changed",
         handler=handle_stock_item_commercial_changed_message,
+    )
+    # KAN-926 — Stock deleted a pipeline car: Sales marks the open offers
+    # and pending contracts on it «Fahrzeug nicht mehr im Lager».
+    transport.register(
+        "inventory.stock_item.deleted",
+        consumer_name="sales.stock_item_deleted",
+        handler=handle_stock_item_deleted_message,
     )
     # KAN-1067 (ADR-434) — a Nebenkosten booked on the car: the deals on
     # it re-read its cost, a contract until its invoice is requested.

@@ -49,7 +49,7 @@ from sqlalchemy.orm import DeclarativeBase, InstrumentedAttribute
 
 from app.core.base import utcnow
 from app.core.reconciliation import ReferenceCheck, StateCheck
-from app.inventory.models.stock_item import StockItem
+from app.inventory.models.stock_item import StockItem, not_deleted
 from app.inventory.models.website_listing import StockItemWebsiteListing
 
 _Column = ColumnElement[Any] | InstrumentedAttribute[Any]
@@ -95,6 +95,18 @@ def stock_item_exists(stock_item_id: _Column, *, tenant_id: _Column | None = Non
     return query.exists()
 
 
+def stock_item_was_deleted(stock_item_id: _Column, *, tenant_id: _Column, deleted_before: dt.datetime) -> Exists:
+    """The Betrieb deleted this stock item before `deleted_before` (KAN-926)."""
+
+    return (
+        select(StockItem.id)
+        .where(
+            StockItem.id == stock_item_id, StockItem.tenant_id == tenant_id, StockItem.deleted_at < deleted_before
+        )
+        .exists()
+    )
+
+
 def stock_item_reservation_exists(reservation_id: _Column, *, tenant_id: _Column | None = None) -> Exists:
     """A stock item currently holds this reservation — in `tenant_id`'s Betrieb when one is given."""
 
@@ -135,6 +147,7 @@ def stock_item_prices_moved(
             StockItem.tenant_id == tenant_id,
             StockItem.updated_at > changed_after,
             StockItem.updated_at < changed_before,
+            not_deleted(),
             _prices_differ(frozen_prices),
             or_(accepted_at.is_(None), _prices_differ(accepted_prices)),
         )

@@ -31,11 +31,12 @@ export function WebsiteListingCard({ stockItemId, canPublish }: { stockItemId: s
   const action = useMutation({
     mutationFn: (verb: 'publish' | 'unpublish') =>
       api.post<WebsiteListingRead>(`${path}/${verb}`, undefined, { 'If-Match': String(listing.data?.version) }),
-    onSuccess: (data, verb) => {
+    onSuccess: (data) => {
       setError(null)
       queryClient.setQueryData(key, data)
-      // KAN-1265 PR 6: listing the car withdraws «Nicht inserieren» on the server: read the car again.
-      if (verb === 'publish') void queryClient.invalidateQueries({ queryKey: ['stock-item', stockItemId], exact: true })
+      // KAN-1265 PR 6: listing the car withdraws «Nicht inserieren» on the server; KAN-926: whether it
+      // is listed decides whether it can be deleted. Read the car again.
+      void queryClient.invalidateQueries({ queryKey: ['stock-item', stockItemId], exact: true })
       // KAN-1265 PR 7–8: listing and unlisting (and a clearing) are entries of the car's «Verlauf».
       stockItemHistoryChanged(queryClient, stockItemId)
     },

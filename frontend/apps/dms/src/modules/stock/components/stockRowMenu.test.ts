@@ -22,6 +22,7 @@ function handlers(): StockRowMenuHandlers {
     editConfiguration: vi.fn(),
     correctVin: vi.fn(),
     present: vi.fn(),
+    delete: vi.fn(),
   }
 }
 
@@ -33,9 +34,10 @@ const ALL: StockRowMenuPermissions = {
   canAttachConfiguration: true,
   canEditConfiguration: true,
   canCorrectVin: true,
+  canDelete: true,
 }
-const PIPELINE: StockRowMenuItem = { purchasePrice: null, purchaseDate: null, leftStockAt: null, reservationState: 'none', configurationId: 'cfg-1', vehicleId: null, conditionChangeTargets: ['demo', 'tagesz'] }
-const BOUGHT: StockRowMenuItem = { ...PIPELINE, purchasePrice: '20000.00', purchaseDate: '2026-11-20', vehicleId: 'v-1' }
+const PIPELINE: StockRowMenuItem = { purchasePrice: null, purchaseDate: null, leftStockAt: null, reservationState: 'none', configurationId: 'cfg-1', vehicleId: null, conditionChangeTargets: ['demo', 'tagesz'], deleteBlockedBy: [] }
+const BOUGHT: StockRowMenuItem = { ...PIPELINE, purchasePrice: '20000.00', purchaseDate: '2026-11-20', vehicleId: 'v-1', deleteBlockedBy: ['stock_item_delete_bought', 'stock_item_delete_ledger'] }
 // KAN-872 PR-3: bought, read by a role with Bestand «ohne Preise» — the price withheld, the date not.
 const BOUGHT_WITHHELD: StockRowMenuItem = { ...BOUGHT, purchasePrice: null }
 
@@ -60,7 +62,8 @@ describe('buildStockRowMenu (KAN-571; ADR-061, PRD-Stock FR-I-07)', () => {
       'stockDetail.actions.createContract',
       'stockDetail.actions.createOffer',
     ])
-    expect((menu.overflow.destructive ?? []).map((a) => a.label)).toEqual(['stockDetail.purchase.storno.button'])
+    // KAN-926: «Löschen» is the last entry of the menu.
+    expect((menu.overflow.destructive ?? []).map((a) => a.label)).toEqual(['stockDetail.purchase.storno.button', 'stockDetail.delete.action'])
   })
 
   it('both purchase actions are always there; the one that does not apply is disabled with its reason (2a A)', () => {
@@ -128,6 +131,7 @@ describe('buildStockRowMenu (KAN-571; ADR-061, PRD-Stock FR-I-07)', () => {
       canAttachConfiguration: false,
       canEditConfiguration: false,
       canCorrectVin: false,
+      canDelete: false,
     }, null)
     expect(all(menu).map((a) => a.label)).toEqual(['stockDetail.present.action', 'stockDetail.actions.createContract', 'stockDetail.actions.createOffer'])
     expect(Object.keys(menu.offered).sort()).toEqual(['createContract', 'createOffer', 'present'])
@@ -206,5 +210,41 @@ describe('buildStockRowMenu (KAN-571; ADR-061, PRD-Stock FR-I-07)', () => {
     expect(readStockOpenAction(stockOpenState('correctVin'))).toBe('correctVin')
     expect(readStockOpenAction({ stockOpenAction: 'deleteEverything' })).toBeNull()
     expect(readStockOpenAction(null)).toBeNull()
+  })
+
+  describe('«Löschen» (KAN-926; PRD-Stock FR-I-04)', () => {
+    it('runs on a car nothing blocks', () => {
+      const h = handlers()
+      const entry = find(buildStockRowMenu(t, PIPELINE, h, ALL, null), 'stockDetail.delete.action')
+      expect(entry).toMatchObject({ disabled: false, disabledReason: undefined })
+      entry.onClick()
+      expect(h.delete).toHaveBeenCalledOnce()
+    })
+
+    it('is disabled with the reason the DELETE would name first', () => {
+      expect(find(buildStockRowMenu(t, BOUGHT, handlers(), ALL, null), 'stockDetail.delete.action')).toMatchObject({
+        disabled: true,
+        disabledReason: 'apiRefusal.reasons.stock_item_delete_bought',
+      })
+    })
+
+    it.each([
+      'stock_item_delete_left_stock',
+      'stock_item_delete_reserved',
+      'stock_item_delete_contract_live',
+      'stock_item_delete_listed',
+      'stock_item_delete_ledger',
+      'stock_item_delete_purchase_draft',
+    ] as const)('says %s in words', (code) => {
+      const entry = find(buildStockRowMenu(t, { ...PIPELINE, deleteBlockedBy: [code] }, handlers(), ALL, null), 'stockDetail.delete.action')
+      expect(entry).toMatchObject({ disabled: true, disabledReason: `apiRefusal.reasons.${code}` })
+    })
+
+    it('is hidden from a role that may not write stock items, and a router state asks for it by name', () => {
+      const menu = buildStockRowMenu(t, PIPELINE, handlers(), { ...ALL, canDelete: false }, null)
+      expect(all(menu).map((a) => a.label)).not.toContain('stockDetail.delete.action')
+      expect(menu.offered.delete).toBeUndefined()
+      expect(readStockOpenAction(stockOpenState('delete'))).toBe('delete')
+    })
   })
 })

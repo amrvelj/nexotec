@@ -540,6 +540,16 @@ const REASON_KEYS: Record<string, string> = {
       // KAN-1265 PR 13a — «Später weitermachen» on a car bought, or one that left stock.
       'purchase_draft_purchase_booked',
       'purchase_draft_left_stock',
+      // KAN-926 — «Löschen» of a pipeline car that something still holds.
+      'stock_item_delete_left_stock',
+      'stock_item_delete_bought',
+      'stock_item_delete_reserved',
+      'stock_item_delete_contract_live',
+      'stock_item_delete_listed',
+      'stock_item_delete_ledger',
+      'stock_item_delete_purchase_draft',
+      // KAN-926 — a deal's car that was deleted in Stock.
+      'vehicle_removed_from_stock',
       // KAN-723 — a VIN a merged duplicate still carries.
       'vin_names_merged_vehicle',
       'vin_correction_left_stock',

@@ -290,7 +290,9 @@ export function DealVehicleContainer<D extends SalesPricedDealRead>({
     })
 
   const stockNumber =
-    deal.stockItemId && deal.stockItemLabel ? <InventoryNumberLink stockNumber={deal.stockItemLabel} onOpen={onOpenStockItem} /> : null
+    deal.stockItemId && deal.stockItemLabel ? (
+      <InventoryNumberLink stockNumber={deal.stockItemLabel} onOpen={deal.vehicleRemovedFromStockAt ? undefined : onOpenStockItem} />
+    ) : null
 
   // KAN-948 — a chosen car is changed (the same two ways in as an empty
   // container: stock search or configurator; picking one replaces the car) or
@@ -431,7 +433,7 @@ export function DealPricingContainer<D extends SalesPricedDealRead>({
         <Alert color="orange" title={t('offerWorkspace.pricing.noPriceTitle')} py="xs" mb="xs">
           <Stack gap={4}>
             <Text size="sm">{t('offerWorkspace.pricing.noPriceBody')}</Text>
-            {deal.stockItemId && onOpenStockItem && readsStock && (
+            {deal.stockItemId && !deal.vehicleRemovedFromStockAt && onOpenStockItem && readsStock && (
               <UnstyledButton onClick={onOpenStockItem}>
                 <Text size="sm" fw={600} c="purple">{t('offerWorkspace.pricing.noPriceLink')}</Text>
               </UnstyledButton>

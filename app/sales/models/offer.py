@@ -146,6 +146,10 @@ class SalesOffer(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMi
     # or dismiss clears both.
     vehicle_changed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     vehicle_changed_fields: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    # KAN-926 (Anto, 11.12.2026, Q2 A): the stock car was deleted in Stock
+    # (`inventory.stock_item.deleted`), when. Not a change to refresh or to
+    # ignore: another car on the deal, or none, is what clears it.
+    vehicle_removed_from_stock_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     # «Ignorieren»: the seller kept the frozen car as of then; the nightly
     # check compares Stock's later changes only.
     vehicle_change_dismissed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
