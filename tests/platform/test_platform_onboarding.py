@@ -1,8 +1,10 @@
 """KAN-210 — onboarding a Betrieb (Dealer Administration D-A-06, FR-A-24/25):
 one platform_admin request writes the group, the legal entity (UID unique),
 the entitlements, the first manager with an invitation and the seeds, in one
-transaction, with one `platform.dealership.onboarded` outbox row. Nexotec
-sets nothing commercial.
+transaction, with one `platform.dealership.onboarded` outbox row. The wizard
+enters no VAT rate, no bank account and nothing derived from the UID; staff may
+enter them afterwards in the Betrieb's Verwaltung (D-A-47, KAN-914:
+`tests/cross_context/test_kan914_commissioning_writes.py`).
 """
 
 import uuid
@@ -128,7 +130,7 @@ def test_onboarding_writes_the_betrieb_its_manager_and_seeds_in_one_go(client, m
     assert config.json()["mfaEnforced"] is True
 
 
-def test_nexotec_sets_nothing_commercial(client, mailbox, db_session):
+def test_the_wizard_enters_no_vat_rate_no_bank_account_and_nothing_from_the_uid(client, mailbox, db_session):
     response = client.post("/v1/platform/onboarding", json=_request(), headers=platform_admin_headers())
     assert response.status_code == 201, response.text
     dealership_id = uuid.UUID(response.json()["dealershipId"])

@@ -1,5 +1,5 @@
 {
-  "subtitle": "Group, legal entity, modules and first manager – created in one step. Nexotec sets nothing commercial: VAT, bank and terms are entered by the manager.",
+  "subtitle": "Group, legal entity, modules and first business admin – created in one step. VAT, bank and terms are not part of it: they are entered afterwards in the administration of the business, by its business admin or by Nexotec.",
   "steps": {
     "group": "Group",
     "legal": "Legal entity",
@@ -45,7 +45,7 @@
     "seat": "Registered seat",
     "manager": "First manager",
     "noModules": "None",
-    "nothingCommercial": "The business starts as «being onboarded». VAT rate, bank account and terms stay empty until the manager enters them in Administration."
+    "enteredLater": "The business starts as «being onboarded». VAT rate, bank account and terms are not entered yet. The business admin does that in Administration, or Nexotec through «All businesses» and «Open administration»."
   },
   "missing": {
     "newGroupName": "Enter the group's name.",

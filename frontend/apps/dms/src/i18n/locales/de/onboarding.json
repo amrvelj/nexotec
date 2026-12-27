@@ -1,5 +1,5 @@
 {
-  "subtitle": "Gruppe, Rechtsträger, Module und erster Manager – in einem Schritt angelegt. Nexotec legt nichts Kaufmännisches fest: Mehrwertsteuer, Bank und Konditionen erfasst der Manager selbst.",
+  "subtitle": "Gruppe, Rechtsträger, Module und erster Betriebs-Admin – in einem Schritt angelegt. Mehrwertsteuer, Bank und Konditionen gehören nicht dazu: Sie werden danach in der Verwaltung des Betriebs erfasst, vom Betriebs-Admin oder von Nexotec.",
   "steps": {
     "group": "Gruppe",
     "legal": "Rechtsträger",
@@ -45,7 +45,7 @@
     "seat": "Sitz",
     "manager": "Erster Manager",
     "noModules": "Keine",
-    "nothingCommercial": "Der Betrieb startet als «in Aufnahme». Mehrwertsteuersatz, Bankverbindung und Konditionen bleiben leer, bis der Manager sie in der Verwaltung erfasst."
+    "enteredLater": "Der Betrieb startet als «in Aufnahme». Mehrwertsteuersatz, Bankverbindung und Konditionen sind noch nicht erfasst. Das macht der Betriebs-Admin in der Verwaltung oder Nexotec über «Alle Betriebe» und «Verwaltung öffnen»."
   },
   "missing": {
     "newGroupName": "Geben Sie den Namen der Gruppe ein.",

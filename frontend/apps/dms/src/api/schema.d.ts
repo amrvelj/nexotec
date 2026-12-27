@@ -5962,7 +5962,9 @@ export interface paths {
         /**
          * Onboard Dealership
          * @description Group, legal entity (UID unique: 409 `uid_already_onboarded`),
-         *     entitlements, first manager — one transaction, nothing commercial.
+         *     entitlements, first manager — one transaction. VAT rate, bank accounts and
+         *     terms are not part of it: they are entered in the Betrieb's Verwaltung, by
+         *     its manager or by Nexotec staff (KAN-914).
          */
         post: operations["onboard_dealership_v1_platform_onboarding_post"];
         delete?: never;

@@ -46,7 +46,8 @@ platform-notifications.md) by KAN-751, 2026-11-18, for platform's `administratio
 # A Betrieb's lifecycle: onboarding, activation, copy, export, offboarding, status
 
 - **Onboarding (D-A-06) — built (KAN-210):** staff enter group, legal entity (UID unique),
-  entitlements and one manager; the wizard seeds **nothing commercial** — no VAT rate, no bank details (staff may later enter UID, VAT, bank and number ranges on the Betrieb's own Verwaltung, D-A-47, D-A-52; KAN-910, not built).
+  entitlements and one manager; **the wizard enters no VAT rate, no bank details and nothing derived from the UID**, and the
+  shipped defaults stay. Staff enter them afterwards in the Betrieb's own Verwaltung (D-A-47, D-A-52; KAN-914, `platform-commissioning.md`).
   `POST /v1/platform/onboarding` (`identity/services/onboarding.py`; staff with a factor) runs the
   create services with `commit=False` in one transaction — group, `create_dealership` (seat
   location, number ranges, settings), entitlements, the first manager invited, one

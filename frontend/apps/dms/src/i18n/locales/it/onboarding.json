@@ -1,5 +1,5 @@
 {
-  "subtitle": "Gruppo, entità giuridica, moduli e primo responsabile – creati in un solo passo. Nexotec non stabilisce nulla di commerciale: IVA, banca e condizioni le inserisce il responsabile.",
+  "subtitle": "Gruppo, entità giuridica, moduli e primo amministratore dell'azienda – creati in un solo passo. IVA, banca e condizioni non ne fanno parte: si inseriscono in seguito nell'amministrazione dell'azienda, dal suo amministratore o da Nexotec.",
   "steps": {
     "group": "Gruppo",
     "legal": "Entità giuridica",
@@ -45,7 +45,7 @@
     "seat": "Sede",
     "manager": "Primo responsabile",
     "noModules": "Nessuno",
-    "nothingCommercial": "L'azienda parte «in integrazione». Aliquota IVA, conto bancario e condizioni restano vuoti finché il responsabile non li inserisce nell'amministrazione."
+    "enteredLater": "L'azienda parte «in integrazione». Aliquota IVA, conto bancario e condizioni non sono ancora inseriti. Lo fa l'amministratore dell'azienda nell'amministrazione, oppure Nexotec tramite «Tutte le aziende» e «Apri l'amministrazione»."
   },
   "missing": {
     "newGroupName": "Inserisca il nome del gruppo.",
