@@ -14,8 +14,8 @@
     "ariaLabel": "Support sessions",
     "loadError": "The support sessions could not be loaded.",
     "forbidden": {
-      "title": "Managers only",
-      "body": "Only whoever manages the business sees its support sessions."
+      "title": "Betriebs-Admins only",
+      "body": "Only the business's Betriebs-Admin sees its support sessions."
     },
     "columns": {
       "startedAt": "Started",

@@ -7,7 +7,7 @@
   "acknowledgeError": "La réception n'a pas pu être confirmée.",
   "downloadError": "L'export n'a pas pu être téléchargé.",
   "loadError": "Les exports n'ont pas pu être chargés.",
-  "readOnly": "L'export est demandé par la direction.",
+  "readOnly": "L'export est demandé par un Betriebs-Admin.",
   "listLabel": "Exports",
   "window": "Un export terminé peut être téléchargé pendant 7 jours ; le fichier est ensuite supprimé. Un nouvel export peut être demandé à tout moment.",
   "acknowledgeHint": "Avant une résiliation, vous confirmez la réception du dernier export. Nexotec ne clôt l'entreprise qu'avec un export confirmé, créé après la dernière modification.",
@@ -42,7 +42,7 @@
     "download": "Télécharger",
     "acknowledge": "Confirmer la réception",
     "alreadyAcknowledged": "La réception est déjà confirmée.",
-    "managersOwn": "L'export propre de l'entreprise appartient à sa direction.",
+    "managersOwn": "L'export propre de l'entreprise appartient à son Betriebs-Admin.",
     "notReady": {
       "requested": "L'export est encore en cours de création.",
       "failed": "Cet export a échoué – demandez-en un nouveau.",

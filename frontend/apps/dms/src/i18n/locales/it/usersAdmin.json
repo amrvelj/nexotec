@@ -2,13 +2,13 @@
   "invite": "Invita utente",
   "searchPlaceholder": "Nome o e-mail …",
   "loadError": "Impossibile caricare gli utenti.",
-  "managerBadge": "Manager",
+  "managerBadge": "Betriebs-Admin",
   "views": {
     "all": "Tutti"
   },
   "forbidden": {
-    "title": "Solo per manager",
-    "body": "Solo un manager di questa azienda amministra i suoi utenti. Si rivolga al suo manager se le serve una modifica."
+    "title": "Solo per Betriebs-Admin",
+    "body": "Solo un Betriebs-Admin di questa azienda amministra i suoi utenti. Si rivolga al suo Betriebs-Admin se le serve una modifica."
   },
   "status": {
     "invited": "Invitato",
@@ -52,7 +52,7 @@
     "status": "Stato",
     "jobTitle": "Funzione",
     "access": "Accesso",
-    "manager": "Manager",
+    "manager": "Betriebs-Admin",
     "primaryLocation": "Sede",
     "lastLogin": "Ultimo accesso",
     "validTo": "Accesso fino al",
@@ -148,9 +148,9 @@
     "primaryRole": "Ruolo principale",
     "primaryRoleHint": "Concede l'accesso standard del modulo.",
     "alsoHasAccessTo": "Ha accesso anche a",
-    "isDealerManager": "Manager di questa azienda",
-    "managerHint": "Amministra utenti, impostazioni e integrazioni. L'azienda mantiene sempre almeno un manager attivo.",
-    "managerSelfHint": "Il suo contrassegno di manager viene modificato da un altro manager.",
+    "isDealerManager": "Betriebs-Admin di questa azienda",
+    "managerHint": "Vede e modifica l'amministrazione dell'azienda. L'azienda mantiene sempre almeno un Betriebs-Admin attivo.",
+    "managerSelfHint": "Il suo contrassegno «Betriebs-Admin» viene modificato da un altro Betriebs-Admin.",
     "validFrom": "Accesso dal",
     "validTo": "Accesso fino al",
     "validToHint": "Dopo questo giorno l'accesso termina automaticamente e le pratiche aperte vanno in coda.",
@@ -211,18 +211,18 @@
   "memberships": {
     "tableLabel": "Accessi ad altre aziende",
     "betrieb": "Azienda",
-    "manager": "Manager",
-    "managerIn": "Manager presso {{betrieb}}",
+    "manager": "Betriebs-Admin",
+    "managerIn": "Betriebs-Admin presso {{betrieb}}",
     "status": "Stato",
     "active": "Attivo",
     "endedOn": "Terminato il {{date}}",
     "end": "Termina l'accesso a {{betrieb}}",
     "grantTarget": "Concedi accesso a",
-    "grantAsManager": "Come manager",
+    "grantAsManager": "Come Betriebs-Admin",
     "grant": "Concedi accesso",
     "none": "Nessun accesso a un'altra azienda.",
-    "noneYouManage": "Qui figurano solo le aziende di cui lei stesso è manager. Gli accessi ad altre aziende non le vengono mostrati.",
-    "notYours": "Non è manager di questa azienda: non può modificarne l'accesso.",
+    "noneYouManage": "Qui figurano solo le aziende di cui lei stesso è Betriebs-Admin. Gli accessi ad altre aziende non le vengono mostrati.",
+    "notYours": "Non è Betriebs-Admin di questa azienda: non può modificarne l'accesso.",
     "failed": "Non è stato possibile modificare l'accesso. Riprovi.",
     "targetMissing": "Scelga l'azienda a cui concedere l'accesso."
   }

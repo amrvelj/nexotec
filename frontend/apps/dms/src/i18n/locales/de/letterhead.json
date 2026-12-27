@@ -1,7 +1,7 @@
 {
   "subtitle": "Wie jedes Dokument Ihres Betriebs gedruckt wird: Briefkopf, Adressfenster, Fusszeile. Jede Änderung wird sofort gespeichert und in der Vorschau gezeigt.",
   "loadError": "Die Vorlage konnte nicht geladen werden.",
-  "readOnly": "Nur die Geschäftsleitung ändert die Vorlage.",
+  "readOnly": "Nur ein Betriebs-Admin ändert die Vorlage.",
   "saving": "Wird gespeichert …",
   "saved": "Gespeichert",
   "saveError": "Die Änderung konnte nicht gespeichert werden.",
@@ -75,6 +75,6 @@
     "loading": "Vorschau wird erstellt …",
     "error": "Die Vorschau konnte nicht erstellt werden.",
     "note": "Ein Musterdokument mit den echten Daten Ihres Betriebs, mit «MUSTER» quer über der Seite.",
-    "notAllowed": "Die Vorschau zeigt die Bankverbindung des Betriebs und steht nur der Geschäftsleitung zur Verfügung."
+    "notAllowed": "Die Vorschau zeigt die Bankverbindung des Betriebs und steht nur dem Betriebs-Admin zur Verfügung."
   }
 }

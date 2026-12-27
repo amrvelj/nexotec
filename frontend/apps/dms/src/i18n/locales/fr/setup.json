@@ -30,7 +30,7 @@
     },
     "users": {
       "title": "Utilisateurs invités",
-      "description": "Invitez les personnes qui travaillent avec Nexotec, afin que chacune ait son propre accès. Ce point est rempli dès qu'un gérant est actif – dans une entreprise d'une personne, vous suffisez."
+      "description": "Invitez les personnes qui travaillent avec Nexotec, afin que chacune ait son propre accès. Ce point est rempli dès qu'un Betriebs-Admin est actif – dans une entreprise d'une personne, vous suffisez."
     },
     "publishing_profile": {
       "title": "Profil de publication",
@@ -84,13 +84,13 @@
   },
   "inProgress": {
     "title": "L'entreprise est en cours de configuration",
-    "body": "Votre entreprise est en cours de configuration. Dès que la direction l'aura activée, tous les domaines vous seront accessibles.",
+    "body": "Votre entreprise est en cours de configuration. Dès que un Betriebs-Admin l'aura activée, tous les domaines vous seront accessibles.",
     "account": "Ouvrir mon compte"
   },
   "acceptance": {
     "title": "Nouvelle version des textes juridiques",
     "intro": "Il existe une nouvelle version des conditions d'utilisation ou du contrat de sous-traitance. Lisez-la et acceptez-la au nom de l'entreprise.",
-    "dueBy": "Veuillez accepter au plus tard le {{date}}. Ensuite, les gérants n'accèdent plus qu'à cet écran ; vos collègues continuent de travailler.",
+    "dueBy": "Veuillez accepter au plus tard le {{date}}. Ensuite, les Betriebs-Admins n'accèdent plus qu'à cet écran ; vos collègues continuent de travailler.",
     "held": "Le délai est échu. Tant que vous n'acceptez pas, seul cet écran est accessible.",
     "submit": "Accepter",
     "error": "L'acceptation n'a pas pu être enregistrée.",

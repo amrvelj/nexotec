@@ -1,6 +1,6 @@
 {
   "subtitle": "Les personnes et les postes de travail que le planning réserve, par site, leurs types et qualifications.",
-  "readOnly": "Seule la direction modifie les ressources du planning ; vous pouvez consulter les entrées.",
+  "readOnly": "Seul un Betriebs-Admin modifie les ressources du planning ; vous pouvez consulter les entrées.",
   "loadError": "Les ressources du planning n'ont pas pu être chargées.",
   "saveError": "La modification n'a pas pu être enregistrée.",
   "samples": {

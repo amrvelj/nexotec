@@ -133,11 +133,11 @@ describe('UserFormDialog (KAN-200)', () => {
     expect(dialog.getByLabelText(/^E-Mail \(Anmeldung\)/)).toBeDisabled() // an active user's address is recovery, not an edit
     await user.clear(dialog.getByLabelText(/^Abteilung/))
     await user.type(dialog.getByLabelText(/^Abteilung/), 'Verkauf')
-    await user.click(dialog.getByRole('switch', { name: /Manager dieses Betriebs/ }))
+    await user.click(dialog.getByRole('switch', { name: /Betriebs-Admin dieses Betriebs/ }))
     await user.click(dialog.getByRole('button', { name: 'Speichern' }))
 
     // FR-A-13's refusal in the UI language, from its reason code — never the API's English.
-    expect(await screen.findByRole('alert')).toHaveTextContent('mindestens einen aktiven Manager')
+    expect(await screen.findByRole('alert')).toHaveTextContent('mindestens einen aktiven Betriebs-Admin')
     expect(screen.getByRole('alert')).not.toHaveTextContent('at least one active manager')
     expect(backend.callsTo(/\/users\/u-1$/, 'PATCH')).toHaveLength(1)
     const [patch] = backend.callsTo(/\/users\/u-1$/, 'PATCH')

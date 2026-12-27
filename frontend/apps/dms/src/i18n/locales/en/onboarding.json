@@ -4,7 +4,7 @@
     "group": "Group",
     "legal": "Legal entity",
     "modules": "Modules",
-    "manager": "First manager",
+    "manager": "First Betriebs-Admin",
     "review": "Review"
   },
   "actions": {
@@ -38,12 +38,12 @@
     "reporting": "Reporting"
   },
   "manager": {
-    "hint": "The manager receives an invitation by e-mail and sets their own password."
+    "hint": "The Betriebs-Admin receives an invitation by e-mail and sets their own password."
   },
   "review": {
     "group": "Group",
     "seat": "Registered seat",
-    "manager": "First manager",
+    "manager": "First Betriebs-Admin",
     "noModules": "None",
     "nothingCommercial": "The business starts as «being onboarded». VAT rate, bank account and terms stay empty until the manager enters them in Administration."
   },
@@ -68,10 +68,10 @@
   "success": {
     "title": "{{name}} is onboarded",
     "pending": "Status: being onboarded – the business becomes active once its setup is complete.",
-    "invited": "The invitation to {{email}} has been sent; the manager is invited.",
-    "nextSteps": "The manager sets up VAT, bank, texts and number ranges in Administration.",
+    "invited": "The invitation to {{email}} has been sent; the Betriebs-Admin is invited.",
+    "nextSteps": "The Betriebs-Admin sets up VAT, bank, texts and number ranges in Administration.",
     "another": "Onboard another business",
-    "invitationFailed": "The invitation to {{email}} could not be delivered. The manager exists; send the invitation again from Account recovery."
+    "invitationFailed": "The invitation to {{email}} could not be delivered. The Betriebs-Admin exists; send the invitation again from Account recovery."
   },
   "errors": {
     "generic": "The business could not be onboarded."

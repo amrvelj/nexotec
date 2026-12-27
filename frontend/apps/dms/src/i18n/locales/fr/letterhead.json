@@ -1,7 +1,7 @@
 {
   "subtitle": "Comment chaque document de votre entreprise est imprimé : en-tête, fenêtre d'adresse, pied de page. Chaque modification est enregistrée aussitôt et montrée dans l'aperçu.",
   "loadError": "Le modèle n'a pas pu être chargé.",
-  "readOnly": "Seule la direction modifie le modèle.",
+  "readOnly": "Seul un Betriebs-Admin modifie le modèle.",
   "saving": "Enregistrement …",
   "saved": "Enregistré",
   "saveError": "La modification n'a pas pu être enregistrée.",
@@ -75,6 +75,6 @@
     "loading": "Création de l'aperçu …",
     "error": "L'aperçu n'a pas pu être créé.",
     "note": "Un document modèle avec les vraies données de votre entreprise, marqué «SPÉCIMEN» en travers de la page.",
-    "notAllowed": "L'aperçu montre les coordonnées bancaires de l'entreprise et n'est accessible qu'à la direction."
+    "notAllowed": "L'aperçu montre les coordonnées bancaires de l'entreprise et n'est accessible qu'au Betriebs-Admin."
   }
 }

@@ -2,13 +2,13 @@
   "invite": "Invite user",
   "searchPlaceholder": "Name or e-mail …",
   "loadError": "Users could not be loaded.",
-  "managerBadge": "Manager",
+  "managerBadge": "Betriebs-Admin",
   "views": {
     "all": "All"
   },
   "forbidden": {
-    "title": "Managers only",
-    "body": "Only a manager of this business administers its users. Ask your manager if you need a change."
+    "title": "Betriebs-Admins only",
+    "body": "Only a Betriebs-Admin of this business administers its users. Ask your Betriebs-Admin if you need a change."
   },
   "status": {
     "invited": "Invited",
@@ -52,7 +52,7 @@
     "status": "Status",
     "jobTitle": "Job title",
     "access": "Access",
-    "manager": "Manager",
+    "manager": "Betriebs-Admin",
     "primaryLocation": "Location",
     "lastLogin": "Last login",
     "validTo": "Access until",
@@ -148,9 +148,9 @@
     "primaryRole": "Primary role",
     "primaryRoleHint": "Grants the module's standard access.",
     "alsoHasAccessTo": "Also has access to",
-    "isDealerManager": "Manager of this business",
-    "managerHint": "Administers users, settings and integrations. The business always keeps at least one active manager.",
-    "managerSelfHint": "Your own manager flag is changed by another manager.",
+    "isDealerManager": "Betriebs-Admin of this business",
+    "managerHint": "Sees and changes the business's administration. The business always keeps at least one active Betriebs-Admin.",
+    "managerSelfHint": "Your own «Betriebs-Admin» flag is changed by another Betriebs-Admin.",
     "validFrom": "Access from",
     "validTo": "Access until",
     "validToHint": "After this day the access ends automatically and open records go to the queue.",
@@ -211,18 +211,18 @@
   "memberships": {
     "tableLabel": "Access to other businesses",
     "betrieb": "Business",
-    "manager": "Manager",
-    "managerIn": "Manager in {{betrieb}}",
+    "manager": "Betriebs-Admin",
+    "managerIn": "Betriebs-Admin in {{betrieb}}",
     "status": "Status",
     "active": "Active",
     "endedOn": "Ended on {{date}}",
     "end": "End access to {{betrieb}}",
     "grantTarget": "Grant access to",
-    "grantAsManager": "As manager",
+    "grantAsManager": "As Betriebs-Admin",
     "grant": "Grant access",
     "none": "No access to another business.",
-    "noneYouManage": "Only businesses you are a manager of yourself are listed here. Access to other businesses is not shown to you.",
-    "notYours": "You are not a manager of this business, so you cannot change access to it.",
+    "noneYouManage": "Only businesses you are a Betriebs-Admin of yourself are listed here. Access to other businesses is not shown to you.",
+    "notYours": "You are not a Betriebs-Admin of this business, so you cannot change access to it.",
     "failed": "The access could not be changed. Please try again.",
     "targetMissing": "Choose the business to grant access to."
   }

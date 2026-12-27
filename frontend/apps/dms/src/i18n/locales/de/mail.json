@@ -28,7 +28,7 @@
     "confirmDisconnect": "Ja, trennen",
     "disconnectNote": "Getrennt wird nur in Nexotec. Die Zustimmung in Ihrer Organisation bleibt bestehen, bis Ihre IT die App «Nexotec» dort entfernt.",
     "providerNotConfigured": "Nexotec hat diesen Anbieter noch nicht eingerichtet.",
-    "readOnly": "Nur ein Manager kann das Postfach des Betriebs verbinden oder trennen.",
+    "readOnly": "Nur ein Betriebs-Admin kann das Postfach des Betriebs verbinden oder trennen.",
     "grantedTitle": "Was Sie damit erlauben",
     "granted": {
       "microsoft_365_mail": "Sie erlauben der App «Nexotec», in Ihrer Microsoft-365-Organisation Mails zu senden. Microsoft gibt diese Erlaubnis für alle Postfächer Ihrer Organisation. Nexotec sendet nur aus dem Postfach, das Sie hier verbinden. Nexotec liest keine Mails.",
@@ -52,7 +52,7 @@
       "user_mailbox": "Ihrem eigenen Postfach: {{address}}",
       "business_mailbox": "dem Postfach des Betriebs: {{address}}"
     },
-    "privacy": "Nexotec sendet nur in Ihrem Namen und liest keine Mails. Ihr Manager sieht Ihre Adresse nicht."
+    "privacy": "Nexotec sendet nur in Ihrem Namen und liest keine Mails. Ihr Betriebs-Admin sieht Ihre Adresse nicht."
   },
   "links": {
     "ownScreen": "Mein Postfach",

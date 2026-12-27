@@ -5,12 +5,12 @@
   "loadError": "I dati dell'azienda non sono stati caricati.",
   "saved": "Salvato.",
   "errors": {
-    "managerOnly": "Solo un manager di questa azienda modifica i suoi dati anagrafici.",
+    "managerOnly": "Solo un Betriebs-Admin di questa azienda modifica i suoi dati anagrafici.",
     "conflict": "I dati sono stati modificati altrove nel frattempo. Ricarichi la pagina e inserisca di nuovo la modifica.",
     "invalid": "Verifichi i dati inseriti.",
     "uidTaken": "Questo IDI appartiene già a un'altra azienda.",
     "invalidField": "Verifichi il campo «{{field}}».",
-    "bankingManagerOnly": "Solo un manager di questa azienda modifica le coordinate bancarie."
+    "bankingManagerOnly": "Solo un Betriebs-Admin di questa azienda modifica le coordinate bancarie."
   },
   "legal": {
     "title": "Identità giuridica",
@@ -124,7 +124,7 @@
       "kaefer": "Piano dei conti Käfer"
     },
     "periodLock": "Blocco dei periodi",
-    "periodLockHint": "In un periodo bloccato nessuno scrive – neanche un manager.",
+    "periodLockHint": "In un periodo bloccato nessuno scrive – neanche un Betriebs-Admin.",
     "locks": {
       "month_end_close": "Bloccato dopo la chiusura mensile",
       "quarter_end_close": "Bloccato dopo la chiusura trimestrale",

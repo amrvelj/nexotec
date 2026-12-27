@@ -85,7 +85,7 @@
     "leadPhone": "Téléphone pour les demandes",
     "createsTask": "Une demande crée aussi une tâche dans le DMS",
     "recipientRole": "Destinataire",
-    "recipientRoleHint": "Qui reçoit la demande. Vide : la direction de l'entreprise."
+    "recipientRoleHint": "Qui reçoit la demande. Vide : les Betriebs-Admins de l'entreprise."
   },
   "imagery": {
     "hint": "JPEG ou PNG, au moins 800 px sur le grand côté. La photo étoilée s'affiche en premier.",

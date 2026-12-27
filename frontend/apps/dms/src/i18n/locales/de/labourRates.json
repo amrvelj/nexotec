@@ -2,7 +2,7 @@
   "subtitle": "Arbeitskategorien des Betriebs, ihre Stundenansätze je Standort ab einem Datum, die Personen in jeder Kategorie und mit Kontakten vereinbarte Ansätze.",
   "loadError": "Die Stundenansätze konnten nicht geladen werden.",
   "saveError": "Die Änderung konnte nicht gespeichert werden.",
-  "readOnly": "Sie können die Stundenansätze ansehen; ändern kann sie der Geschäftsführer.",
+  "readOnly": "Sie können die Stundenansätze ansehen; ändern kann sie ein Betriebs-Admin.",
   "settings": {
     "enteredNotSet": "Legen Sie zuerst fest, ob der Betrieb Stundenansätze netto oder inkl. MWST erfasst. Ohne diese Angabe kann kein Ansatz erfasst werden.",
     "perHourNote": "Ein Ansatz gilt immer pro Stunde. Arbeitswerte sind nur eine Art, die Zeit anzuzeigen; der Betrag ist Stunden mal Stundenansatz.",

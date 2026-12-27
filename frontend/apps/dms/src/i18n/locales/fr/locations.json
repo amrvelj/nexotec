@@ -5,7 +5,7 @@
   "subtitle": "Les sites de l'entreprise avec adresse, contacts, horaires, jours fériés et fermetures. Un site se désactive, il ne se supprime jamais.",
   "loadError": "Les sites n'ont pas pu être chargés.",
   "notFound": "Ce site n'existe pas dans cette entreprise.",
-  "readOnly": "Seul un manager de cette entreprise modifie ses sites.",
+  "readOnly": "Seul un Betriebs-Admin de cette entreprise modifie ses sites.",
   "new": "Nouveau site",
   "count": "{{count, number}} sites",
   "saveError": "Le site n'a pas pu être enregistré.",

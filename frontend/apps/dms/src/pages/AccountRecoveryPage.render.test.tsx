@@ -101,13 +101,13 @@ describe('AccountRecoveryPage (KAN-202)', () => {
     await screen.findByText('Beat Frei')
 
     const annas = await openMenu(user, 'Anna Keller') // a manager, locked
-    expect(annas.getByText('Bereits Manager des Betriebs.')).toBeInTheDocument()
+    expect(annas.getByText('Bereits Betriebs-Admin des Betriebs.')).toBeInTheDocument()
     expect(annas.getByText('Sperre aufheben').closest('button')).not.toBeDisabled()
     await user.keyboard('{Escape}')
 
     const beats = await openMenu(user, 'Beat Frei') // not locked, not a manager
     expect(beats.getByText('Das Konto ist nicht gesperrt.')).toBeInTheDocument()
-    expect(beats.getByText('Zum Manager machen').closest('button')).not.toBeDisabled()
+    expect(beats.getByText('Zum Betriebs-Admin machen').closest('button')).not.toBeDisabled()
   })
 
   it('clears a lockout only with a stated reason, and says it was done', async () => {
@@ -159,11 +159,11 @@ describe('AccountRecoveryPage (KAN-202)', () => {
     await screen.findByText('Beat Frei')
 
     const menu = await openMenu(user, 'Beat Frei')
-    await user.click(menu.getByText('Zum Manager machen'))
+    await user.click(menu.getByText('Zum Betriebs-Admin machen'))
     const dialog = within(await screen.findByRole('dialog'))
-    expect(dialog.getByText('Beat Frei zum Manager von Garage Nord AG machen')).toBeInTheDocument()
+    expect(dialog.getByText('Beat Frei zum Betriebs-Admin von Garage Nord AG machen')).toBeInTheDocument()
     await user.type(dialog.getByLabelText(/Begründung/), 'Der bisherige Manager hat den Betrieb verlassen')
-    await user.click(dialog.getByRole('button', { name: 'Zum Manager machen' }))
+    await user.click(dialog.getByRole('button', { name: 'Zum Betriebs-Admin machen' }))
     await waitFor(() => expect(backend.callsTo(/\/grant-manager$/, 'POST')).toHaveLength(1))
     const [call] = backend.callsTo(/\/grant-manager$/, 'POST')
     expect(call.body).toEqual({ userId: 'u-2', reason: 'Der bisherige Manager hat den Betrieb verlassen' })

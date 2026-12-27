@@ -30,7 +30,7 @@
     },
     "users": {
       "title": "Users invited",
-      "description": "Invite the people who work with Nexotec, so that each has their own access. This item is done as soon as one manager is active – in a one-person business, you are enough."
+      "description": "Invite the people who work with Nexotec, so that each has their own access. This item is done as soon as one Betriebs-Admin is active – in a one-person business, you are enough."
     },
     "publishing_profile": {
       "title": "Publishing profile",
@@ -84,13 +84,13 @@
   },
   "inProgress": {
     "title": "Business is being set up",
-    "body": "Your business is being set up. As soon as its management activates it, every area becomes available to you.",
+    "body": "Your business is being set up. As soon as a Betriebs-Admin activates it, every area becomes available to you.",
     "account": "Open my account"
   },
   "acceptance": {
     "title": "New version of the legal documents",
     "intro": "There is a new version of the Terms of Service or the Data Processing Agreement. Please read and accept it on behalf of the business.",
-    "dueBy": "Please accept by {{date}} at the latest. After that, managers reach only this screen; your colleagues keep working.",
+    "dueBy": "Please accept by {{date}} at the latest. After that, Betriebs-Admins reach only this screen; your colleagues keep working.",
     "held": "The deadline has passed. Until you accept, only this screen is available.",
     "submit": "Accept",
     "error": "The acceptance could not be saved.",

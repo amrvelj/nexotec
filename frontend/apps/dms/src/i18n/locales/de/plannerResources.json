@@ -1,6 +1,6 @@
 {
   "subtitle": "Wer und was im Planer eingeplant wird: Personen und Arbeitsplätze je Standort, ihre Typen und Qualifikationen.",
-  "readOnly": "Nur die Geschäftsführung ändert die Planer-Ressourcen. Sie sehen die Einträge.",
+  "readOnly": "Nur ein Betriebs-Admin ändert die Planer-Ressourcen. Sie sehen die Einträge.",
   "loadError": "Die Planer-Ressourcen konnten nicht geladen werden.",
   "saveError": "Die Änderung konnte nicht gespeichert werden.",
   "samples": {

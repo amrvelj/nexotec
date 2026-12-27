@@ -23,7 +23,7 @@
     },
     "administration": {
       "name": "Verwaltung",
-      "description": "Hinweise zum Betrieb für Manager, etwa ablaufende Zugangsdaten oder Fahrzeuge, die lange an Lager stehen."
+      "description": "Hinweise zum Betrieb für Betriebs-Admins, etwa ablaufende Zugangsdaten oder Fahrzeuge, die lange an Lager stehen."
     },
     "assignment": {
       "name": "Zuweisungen",
@@ -171,7 +171,7 @@
     "mfaReset": "zweiter Faktor zurückgesetzt",
     "lockoutCleared": "Sperre aufgehoben",
     "sessionsRevoked": "alle Sitzungen beendet",
-    "managerGranted": "Manager-Recht erteilt",
+    "managerGranted": "Recht als Betriebs-Admin erteilt",
     "emailChanged": "Anmeldeadresse geändert"
   }
 }

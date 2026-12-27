@@ -5,12 +5,12 @@
   "loadError": "The business data could not be loaded.",
   "saved": "Saved.",
   "errors": {
-    "managerOnly": "Only a manager of this business changes its master data.",
+    "managerOnly": "Only a Betriebs-Admin of this business changes its master data.",
     "conflict": "The data was changed elsewhere in the meantime. Reload the page and enter your change again.",
     "invalid": "Please check your entries.",
     "uidTaken": "This UID already belongs to another business.",
     "invalidField": "Please check the field \"{{field}}\".",
-    "bankingManagerOnly": "Only a manager of this business changes the bank accounts."
+    "bankingManagerOnly": "Only a Betriebs-Admin of this business changes the bank accounts."
   },
   "legal": {
     "title": "Legal identity",
@@ -124,7 +124,7 @@
       "kaefer": "Käfer chart of accounts"
     },
     "periodLock": "Period lock",
-    "periodLockHint": "Nobody writes inside a locked period – no manager either.",
+    "periodLockHint": "Nobody writes inside a locked period – no Betriebs-Admin either.",
     "locks": {
       "month_end_close": "Locked after month-end close",
       "quarter_end_close": "Locked after quarter-end close",

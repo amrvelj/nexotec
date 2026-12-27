@@ -9,7 +9,7 @@
   "deactivate": "Disattiva",
   "deactivateNamed": "Disattiva {{name}}",
   "empty": "Ancora nessun pacchetto. Nexotec non fornisce pacchetti: inserisca i suoi.",
-  "readOnly": "Solo la direzione modifica il catalogo dei servizi.",
+  "readOnly": "Solo un Betriebs-Admin modifica il catalogo dei servizi.",
   "loadError": "Non è stato possibile caricare il catalogo dei servizi.",
   "saveError": "Non è stato possibile salvare il pacchetto.",
   "mixedUnits": "Ore e UL miste",

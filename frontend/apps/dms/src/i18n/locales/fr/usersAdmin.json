@@ -2,13 +2,13 @@
   "invite": "Inviter un utilisateur",
   "searchPlaceholder": "Nom ou e-mail …",
   "loadError": "Les utilisateurs n'ont pas pu être chargés.",
-  "managerBadge": "Manager",
+  "managerBadge": "Betriebs-Admin",
   "views": {
     "all": "Tous"
   },
   "forbidden": {
-    "title": "Réservé aux managers",
-    "body": "Seul un manager de cette entreprise administre ses utilisateurs. Adressez-vous à votre manager si vous avez besoin d'un changement."
+    "title": "Réservé aux Betriebs-Admins",
+    "body": "Seul un Betriebs-Admin de cette entreprise administre ses utilisateurs. Adressez-vous à votre Betriebs-Admin si vous avez besoin d'un changement."
   },
   "status": {
     "invited": "Invité",
@@ -52,7 +52,7 @@
     "status": "Statut",
     "jobTitle": "Fonction",
     "access": "Accès",
-    "manager": "Manager",
+    "manager": "Betriebs-Admin",
     "primaryLocation": "Site",
     "lastLogin": "Dernière connexion",
     "validTo": "Accès jusqu'au",
@@ -148,9 +148,9 @@
     "primaryRole": "Rôle principal",
     "primaryRoleHint": "Donne l'accès standard du module.",
     "alsoHasAccessTo": "A aussi accès à",
-    "isDealerManager": "Manager de cette entreprise",
-    "managerHint": "Administre les utilisateurs, les paramètres et les intégrations. L'entreprise garde toujours au moins un manager actif.",
-    "managerSelfHint": "Votre propre indicateur de manager est modifié par un autre manager.",
+    "isDealerManager": "Betriebs-Admin de cette entreprise",
+    "managerHint": "Voit et modifie l'administration de l'entreprise. L'entreprise garde toujours au moins un Betriebs-Admin actif.",
+    "managerSelfHint": "Votre propre indicateur « Betriebs-Admin » est modifié par un autre Betriebs-Admin.",
     "validFrom": "Accès dès le",
     "validTo": "Accès jusqu'au",
     "validToHint": "Après ce jour, l'accès prend fin automatiquement et les dossiers ouverts vont dans la file d'attente.",
@@ -211,18 +211,18 @@
   "memberships": {
     "tableLabel": "Accès à d'autres entreprises",
     "betrieb": "Entreprise",
-    "manager": "Manager",
-    "managerIn": "Manager chez {{betrieb}}",
+    "manager": "Betriebs-Admin",
+    "managerIn": "Betriebs-Admin chez {{betrieb}}",
     "status": "Statut",
     "active": "Actif",
     "endedOn": "Terminé le {{date}}",
     "end": "Mettre fin à l'accès à {{betrieb}}",
     "grantTarget": "Donner accès à",
-    "grantAsManager": "En tant que manager",
+    "grantAsManager": "En tant que Betriebs-Admin",
     "grant": "Donner accès",
     "none": "Aucun accès à une autre entreprise.",
-    "noneYouManage": "Seules les entreprises dont vous êtes vous-même manager figurent ici. Les accès à d'autres entreprises ne vous sont pas montrés.",
-    "notYours": "Vous n'êtes pas manager de cette entreprise : vous ne pouvez pas y modifier l'accès.",
+    "noneYouManage": "Seules les entreprises dont vous êtes vous-même Betriebs-Admin figurent ici. Les accès à d'autres entreprises ne vous sont pas montrés.",
+    "notYours": "Vous n'êtes pas Betriebs-Admin de cette entreprise : vous ne pouvez pas y modifier l'accès.",
     "failed": "L'accès n'a pas pu être modifié. Veuillez réessayer.",
     "targetMissing": "Choisissez l'entreprise à laquelle l'accès est accordé."
   }

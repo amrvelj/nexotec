@@ -85,7 +85,7 @@
     "leadPhone": "Enquiry phone",
     "createsTask": "An enquiry also creates a task in the DMS",
     "recipientRole": "Recipient",
-    "recipientRoleHint": "Who receives the enquiry. Empty: the business's managers."
+    "recipientRoleHint": "Who receives the enquiry. Empty: the business's Betriebs-Admins."
   },
   "imagery": {
     "hint": "JPEG or PNG, at least 800 px on the long edge. The starred photo shows first.",

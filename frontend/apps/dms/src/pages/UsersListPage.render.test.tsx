@@ -109,7 +109,7 @@ describe('UsersListPage (KAN-200)', () => {
     expect(grid.getByText('Einladung abgelaufen')).toBeInTheDocument()
     expect(grid.getByText('Deaktiviert')).toBeInTheDocument()
     // The manager flag, once; access shows the primary role plus the count.
-    expect(screen.getAllByText('Manager')).toHaveLength(2) // the column header and Anna's badge
+    expect(screen.getAllByText('Betriebs-Admin')).toHaveLength(2) // the column header and Anna's badge
     expect(screen.getByText('Verkauf +1')).toBeInTheDocument()
     expect(screen.getByText('Aftersales')).toBeInTheDocument()
     expect(grid.getAllByText('Zürich Nord')).toHaveLength(3)
@@ -252,7 +252,7 @@ describe('UsersListPage (KAN-200)', () => {
     await user.click(screen.getAllByRole('button', { name: 'Zeilenaktionen' })[0])
     await user.click(await screen.findByText('Sperren'))
     const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('letzte aktive Manager eines anderen Betriebs')
+    expect(alert).toHaveTextContent('letzte aktive Betriebs-Admin eines anderen Betriebs')
     expect(alert).not.toHaveTextContent('last active manager')
   })
 
@@ -370,7 +370,7 @@ describe('UsersListPage (KAN-200)', () => {
       { method: 'GET', match: /\/dealerships\/dealership-1\/users$/, handler: () => status(403, { error: { code: 'forbidden', message: 'no', details: null } }) },
     ])
     renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })
-    expect(await screen.findByText('Nur für Manager')).toBeInTheDocument()
+    expect(await screen.findByText('Nur für Betriebs-Admins')).toBeInTheDocument()
     for (const button of screen.getAllByRole('button', { name: 'Benutzer einladen' })) expect(button).toBeDisabled()
   })
 })

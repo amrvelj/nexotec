@@ -28,7 +28,7 @@
   "already_disconnected": "Questa casella è già scollegata.",
   "binding_already_disconnected": "Questa sede è già scollegata.",
   "binding_not_pending": "La sede Google di questa sede è già stata scelta.",
-  "business_mailbox_in_error": "La casella dell'azienda non può inviare al momento. Un manager la ricollega.",
+  "business_mailbox_in_error": "La casella dell'azienda non può inviare al momento. Un Betriebs-Admin la ricollega.",
   "business_profile_breaker_open": "Troppe chiamate a Google sono fallite poco fa. Riprovi tra un minuto.",
   "business_profile_consent_incomplete": "Google non ha concesso a Nexotec l'accesso al profilo dell'attività. Accetti tutte le autorizzazioni durante l'accesso.",
   "business_profile_grant_refused": "Google non concede più l'accesso a questa sede. La colleghi di nuovo.",

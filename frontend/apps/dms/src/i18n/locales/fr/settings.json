@@ -76,7 +76,7 @@
   },
   "areaNotFound": "Ce domaine n'existe pas pour cette entreprise.",
   "loadError": "Les réglages n'ont pas pu être chargés.",
-  "readOnly": "Seule la direction modifie les réglages. Vous voyez les valeurs et leur historique.",
+  "readOnly": "Seul un Betriebs-Admin modifie les réglages. Vous voyez les valeurs et leur historique.",
   "saveError": "Le réglage n'a pas pu être enregistré.",
   "tableLabel": "Réglages",
   "columns": {

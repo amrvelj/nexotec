@@ -9,7 +9,7 @@
   "deactivate": "Deactivate",
   "deactivateNamed": "Deactivate {{name}}",
   "empty": "No package yet. Nexotec ships no packages: add your own.",
-  "readOnly": "Only the management changes the service catalogue.",
+  "readOnly": "Only a Betriebs-Admin changes the service catalogue.",
   "loadError": "The service catalogue could not be loaded.",
   "saveError": "The package could not be saved.",
   "mixedUnits": "Hours and work units mixed",

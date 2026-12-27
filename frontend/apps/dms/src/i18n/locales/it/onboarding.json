@@ -4,7 +4,7 @@
     "group": "Gruppo",
     "legal": "Entità giuridica",
     "modules": "Moduli",
-    "manager": "Primo responsabile",
+    "manager": "Primo Betriebs-Admin",
     "review": "Verifica"
   },
   "actions": {
@@ -38,12 +38,12 @@
     "reporting": "Analisi"
   },
   "manager": {
-    "hint": "Il responsabile riceve un invito per e-mail e imposta lui stesso la password."
+    "hint": "Il Betriebs-Admin riceve un invito per e-mail e imposta lui stesso la password."
   },
   "review": {
     "group": "Gruppo",
     "seat": "Sede",
-    "manager": "Primo responsabile",
+    "manager": "Primo Betriebs-Admin",
     "noModules": "Nessuno",
     "nothingCommercial": "L'azienda parte «in integrazione». Aliquota IVA, conto bancario e condizioni restano vuoti finché il responsabile non li inserisce nell'amministrazione."
   },
@@ -68,10 +68,10 @@
   "success": {
     "title": "{{name}} è integrata",
     "pending": "Stato: in integrazione – l'azienda diventa attiva non appena la configurazione è conclusa.",
-    "invited": "L'invito a {{email}} è stato inviato; il responsabile è invitato.",
-    "nextSteps": "Il responsabile configura IVA, banca, testi e intervalli di numeri nell'amministrazione.",
+    "invited": "L'invito a {{email}} è stato inviato; il Betriebs-Admin è invitato.",
+    "nextSteps": "Il Betriebs-Admin configura IVA, banca, testi e intervalli di numeri nell'amministrazione.",
     "another": "Integra un'altra azienda",
-    "invitationFailed": "L'invito a {{email}} non ha potuto essere recapitato. Il responsabile è creato; invii di nuovo l'invito dal ripristino dell'account."
+    "invitationFailed": "L'invito a {{email}} non ha potuto essere recapitato. Il Betriebs-Admin è creato; invii di nuovo l'invito dal ripristino dell'account."
   },
   "errors": {
     "generic": "Non è stato possibile integrare l'azienda."

@@ -97,7 +97,7 @@ describe('Kontowiederherstellung on the toolbar line (KAN-1207)', () => {
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('sort=sessions%3Aasc'))
   })
 
-  it('an account with both badges is «Manager und Nexotec-Mitarbeiter», never hidden under one of them', async () => {
+  it('an account with both badges is «Betriebs-Admin und Nexotec-Mitarbeiter», never hidden under one of them', async () => {
     installFakeBackend([
       { method: 'GET', match: /\/dealerships$/, handler: () => ({ items: [], nextCursor: null }) },
       {

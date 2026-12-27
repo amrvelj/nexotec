@@ -28,7 +28,7 @@
   "already_disconnected": "Cette boîte est déjà déconnectée.",
   "binding_already_disconnected": "Ce site est déjà déconnecté.",
   "binding_not_pending": "L'établissement Google de ce site est déjà choisi.",
-  "business_mailbox_in_error": "La boîte de l'entreprise ne peut pas envoyer pour le moment. Un manager la reconnecte.",
+  "business_mailbox_in_error": "La boîte de l'entreprise ne peut pas envoyer pour le moment. Un Betriebs-Admin la reconnecte.",
   "business_profile_breaker_open": "Trop d'appels à Google ont échoué à l'instant. Réessayez dans une minute.",
   "business_profile_consent_incomplete": "Google n'a pas accordé à Nexotec l'accès à la fiche d'établissement. Veuillez accepter toutes les autorisations lors de la connexion.",
   "business_profile_grant_refused": "Google n'accorde plus l'accès à ce site. Veuillez le connecter à nouveau.",

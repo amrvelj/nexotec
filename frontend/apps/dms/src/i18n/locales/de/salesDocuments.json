@@ -20,7 +20,7 @@
     "channels": "Kanal",
     "text": "Text",
     "textFixed": "WhatsApp sendet die freigegebene Vorlage unverändert; der Text kann hier nicht geändert werden.",
-    "noChannel": "Es ist kein Kanal verbunden. Verbinden Sie Ihr Postfach unter «<mailbox>Mein Postfach</mailbox>». Ein Manager verbindet das Postfach des Betriebs unter <businessMailbox>Verwaltung › Erweitert › Mails an Kontakte</businessMailbox> und einen SMS- oder WhatsApp-Anbieter unter <integrations>Verwaltung › Erweitert › Integrationen</integrations>.",
+    "noChannel": "Es ist kein Kanal verbunden. Verbinden Sie Ihr Postfach unter «<mailbox>Mein Postfach</mailbox>». Ein Betriebs-Admin verbindet das Postfach des Betriebs unter <businessMailbox>Verwaltung › Erweitert › Mails an Kontakte</businessMailbox> und einen SMS- oder WhatsApp-Anbieter unter <integrations>Verwaltung › Erweitert › Integrationen</integrations>.",
     "chooseChannel": "Wählen Sie einen Kanal.",
     "textMissing": "Geben Sie den Text der Nachricht ein.",
     "submit": "Senden",
@@ -37,7 +37,7 @@
     },
     "blocked": {
       "own_mailbox_in_error": "Ihr eigenes Postfach kann gerade nicht senden. Verbinden Sie es unter «Mein Postfach» neu.",
-      "business_mailbox_in_error": "Das Postfach des Betriebs kann gerade nicht senden. Ein Manager verbindet es neu.",
+      "business_mailbox_in_error": "Das Postfach des Betriebs kann gerade nicht senden. Ein Betriebs-Admin verbindet es neu.",
       "whatsapp_template_not_approved": "Dieser WhatsApp-Text ist beim Anbieter nicht als Vorlage freigegeben. Prüfen Sie ihn unter Verwaltung › Betrieb › Standardtexte.",
       "message_text_missing": "Für diesen Kanal gibt es keinen Standardtext. Schreiben Sie einen Text oder legen Sie einen Standardtext an.",
       "generic": "Auf diesem Kanal kann das Dokument nicht gesendet werden.",

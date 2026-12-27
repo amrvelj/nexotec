@@ -103,8 +103,8 @@
   "documentTitle": "{{page}} · Nexotec",
   "productName": "Nexotec",
   "administrationRefusal": {
-    "title": "Cette page est réservée à l'administrateur de l'entreprise",
-    "body": "L'administration de l'entreprise est configurée par son administrateur. Si vous avez besoin d'une modification ici, adressez-vous à l'administrateur de votre entreprise.",
+    "title": "Cette page est réservée au Betriebs-Admin",
+    "body": "L'administration de l'entreprise est configurée par son Betriebs-Admin. Si vous avez besoin d'une modification ici, adressez-vous au Betriebs-Admin de votre entreprise.",
     "holders_one": "Votre Betriebs-Admin : {{names}}",
     "holders_many": "Vos Betriebs-Admins : {{names}}",
     "holders_other": "Vos Betriebs-Admins : {{names}}",
@@ -112,7 +112,7 @@
   },
   "moduleRefusal": {
     "title": "Pas d'accès à « {{module}} »",
-    "body": "Votre rôle ne peut pas lire ce module dans cette entreprise. Si vous avez besoin de cet accès, adressez-vous à l'administrateur de votre entreprise."
+    "body": "Votre rôle ne peut pas lire ce module dans cette entreprise. Si vous avez besoin de cet accès, adressez-vous au Betriebs-Admin de votre entreprise."
   },
   "shortcuts": {
     "title": "Raccourcis clavier",

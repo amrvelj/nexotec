@@ -14,8 +14,8 @@
     "ariaLabel": "Sessioni di supporto",
     "loadError": "Non è stato possibile caricare le sessioni di supporto.",
     "forbidden": {
-      "title": "Solo per la direzione",
-      "body": "Le sessioni di supporto di un'azienda le vede solo chi la dirige."
+      "title": "Solo per Betriebs-Admin",
+      "body": "Le sessioni di supporto di un'azienda le vede solo il suo Betriebs-Admin."
     },
     "columns": {
       "startedAt": "Inizio",

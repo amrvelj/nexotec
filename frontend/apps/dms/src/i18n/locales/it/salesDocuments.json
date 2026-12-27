@@ -20,7 +20,7 @@
     "channels": "Canale",
     "text": "Testo",
     "textFixed": "WhatsApp invia il modello approvato così com’è; il testo non può essere modificato qui.",
-    "noChannel": "Nessun canale è collegato. Colleghi la sua casella in «<mailbox>La mia casella</mailbox>». Un manager collega la casella dell’azienda in <businessMailbox>Amministrazione › Avanzate › E-mail ai contatti</businessMailbox> e un fornitore SMS o WhatsApp in <integrations>Amministrazione › Avanzate › Integrazioni</integrations>.",
+    "noChannel": "Nessun canale è collegato. Colleghi la sua casella in «<mailbox>La mia casella</mailbox>». Un Betriebs-Admin collega la casella dell’azienda in <businessMailbox>Amministrazione › Avanzate › E-mail ai contatti</businessMailbox> e un fornitore SMS o WhatsApp in <integrations>Amministrazione › Avanzate › Integrazioni</integrations>.",
     "chooseChannel": "Scelga un canale.",
     "textMissing": "Inserisca il testo del messaggio.",
     "submit": "Invia",
@@ -37,7 +37,7 @@
     },
     "blocked": {
       "own_mailbox_in_error": "La sua casella al momento non può inviare. La ricolleghi in «La mia casella».",
-      "business_mailbox_in_error": "La casella dell’azienda al momento non può inviare. Un manager la ricollega.",
+      "business_mailbox_in_error": "La casella dell’azienda al momento non può inviare. Un Betriebs-Admin la ricollega.",
       "whatsapp_template_not_approved": "Questo testo WhatsApp non è approvato come modello dal fornitore. Lo verifichi in Amministrazione › Azienda › Testi standard.",
       "message_text_missing": "Per questo canale non c’è un testo standard. Scriva un testo o crei un testo standard.",
       "generic": "Il documento non può essere inviato su questo canale.",

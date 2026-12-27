@@ -1,5 +1,5 @@
 {
-  "intro": "Ein Betrieb wird erst beendet, wenn seine Geschäftsführung einen Export bestätigt hat, der nach der letzten Änderung erstellt wurde. Danach sind alle Benutzer deaktiviert, die Inserate auf Marktplätzen zurückgezogen und die Anbindungen deaktiviert. Die Daten bleiben zehn Jahre im Archiv; danach löscht sie Nexotec von Hand.",
+  "intro": "Ein Betrieb wird erst beendet, wenn sein Betriebs-Admin einen Export bestätigt hat, der nach der letzten Änderung erstellt wurde. Danach sind alle Benutzer deaktiviert, die Inserate auf Marktplätzen zurückgezogen und die Anbindungen deaktiviert. Die Daten bleiben zehn Jahre im Archiv; danach löscht sie Nexotec von Hand.",
   "forbidden": {
     "title": "Nur für Nexotec-Mitarbeiter",
     "body": "Diese Seite ist dem Nexotec-Team vorbehalten, angemeldet mit zweitem Faktor."
@@ -24,13 +24,13 @@
   },
   "notYet": "Noch nicht möglich",
   "refusal": {
-    "export_not_acknowledged": "Die Geschäftsführung hat noch keinen Export bestätigt. Sie fordert ihn unter Verwaltung › Erweitert › Datenexport an und bestätigt den Erhalt.",
-    "export_out_of_date": "Seit dem bestätigten Export wurden Daten geändert. Die Geschäftsführung erstellt einen neuen Export und bestätigt ihn.",
+    "export_not_acknowledged": "Noch kein Betriebs-Admin hat einen Export bestätigt. Er fordert ihn unter Verwaltung › Erweitert › Datenexport an und bestätigt den Erhalt.",
+    "export_out_of_date": "Seit dem bestätigten Export wurden Daten geändert. Ein Betriebs-Admin erstellt einen neuen Export und bestätigt ihn.",
     "already_offboarded": "Dieser Betrieb ist bereits beendet."
   },
   "archive": {
     "title": "Archivexport",
-    "intro": "Nach dem Ende gibt es keine Anmeldung mehr. Bittet die frühere Geschäftsführung um eine Kopie, erstellen Sie hier einen Export aus dem Archiv – mit Begründung, protokolliert.",
+    "intro": "Nach dem Ende gibt es keine Anmeldung mehr. Bittet der frühere Betriebs-Admin um eine Kopie, erstellen Sie hier einen Export aus dem Archiv – mit Begründung, protokolliert.",
     "reason": "Begründung",
     "reasonPlaceholder": "Wer hat die Kopie verlangt, und wann?",
     "request": "Archivexport erstellen",

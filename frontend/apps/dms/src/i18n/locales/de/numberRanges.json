@@ -3,7 +3,7 @@
   "subtitle": "Wie Ihr Betrieb seine Dokumente nummeriert: eine fortlaufende Folge je Dokumentart über alle Standorte.",
   "freezeNotice": "Ein Nummernkreis wird mit seiner ersten vergebenen Nummer eingefroren. Danach lassen sich Muster, Startwert und jährlicher Neubeginn nicht mehr ändern – nur noch durch den Nexotec-Support, mit Begründung. Prüfen Sie die Muster, bevor Sie das erste Dokument erstellen.",
   "loadError": "Die Nummernkreise konnten nicht geladen werden.",
-  "readOnly": "Nur die Geschäftsführung kann Nummernkreise ändern.",
+  "readOnly": "Nur ein Betriebs-Admin kann Nummernkreise ändern.",
   "columns": {
     "documentType": "Dokumentart",
     "pattern": "Muster",

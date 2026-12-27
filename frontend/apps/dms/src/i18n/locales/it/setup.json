@@ -30,7 +30,7 @@
     },
     "users": {
       "title": "Utenti invitati",
-      "description": "Inviti le persone che lavorano con Nexotec, affinché ognuna abbia il proprio accesso. Il punto è completato appena un gerente è attivo – in un'azienda di una persona basta lei."
+      "description": "Inviti le persone che lavorano con Nexotec, affinché ognuna abbia il proprio accesso. Il punto è completato appena un Betriebs-Admin è attivo – in un'azienda di una persona basta lei."
     },
     "publishing_profile": {
       "title": "Profilo di pubblicazione",
@@ -84,13 +84,13 @@
   },
   "inProgress": {
     "title": "L'azienda è in fase di configurazione",
-    "body": "La sua azienda è in fase di configurazione. Non appena la direzione l'avrà attivata, tutte le aree saranno disponibili.",
+    "body": "La sua azienda è in fase di configurazione. Non appena un Betriebs-Admin l'avrà attivata, tutte le aree saranno disponibili.",
     "account": "Apri il mio account"
   },
   "acceptance": {
     "title": "Nuova versione dei testi legali",
     "intro": "C'è una nuova versione delle condizioni d'uso o del contratto di trattamento dei dati. La legga e la accetti a nome dell'azienda.",
-    "dueBy": "La accetti entro il {{date}}. In seguito i gerenti accedono solo a questa schermata; i suoi colleghi continuano a lavorare.",
+    "dueBy": "La accetti entro il {{date}}. In seguito i Betriebs-Admin accedono solo a questa schermata; i suoi colleghi continuano a lavorare.",
     "held": "Il termine è scaduto. Finché non accetta, è accessibile solo questa schermata.",
     "submit": "Accetta",
     "error": "Non è stato possibile salvare l'accettazione.",

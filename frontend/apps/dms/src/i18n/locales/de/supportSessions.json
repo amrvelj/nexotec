@@ -14,8 +14,8 @@
     "ariaLabel": "Support-Sitzungen",
     "loadError": "Die Support-Sitzungen konnten nicht geladen werden.",
     "forbidden": {
-      "title": "Nur für die Geschäftsleitung",
-      "body": "Die Support-Sitzungen eines Betriebs sieht nur, wer den Betrieb leitet."
+      "title": "Nur für Betriebs-Admins",
+      "body": "Die Support-Sitzungen eines Betriebs sieht nur sein Betriebs-Admin."
     },
     "columns": {
       "startedAt": "Beginn",

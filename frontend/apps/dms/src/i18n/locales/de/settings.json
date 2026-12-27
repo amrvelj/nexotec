@@ -76,7 +76,7 @@
   },
   "areaNotFound": "Diesen Bereich gibt es für diesen Betrieb nicht.",
   "loadError": "Die Einstellungen konnten nicht geladen werden.",
-  "readOnly": "Nur die Geschäftsführung ändert Einstellungen. Sie sehen die Werte und ihren Verlauf.",
+  "readOnly": "Nur ein Betriebs-Admin ändert Einstellungen. Sie sehen die Werte und ihren Verlauf.",
   "saveError": "Die Einstellung konnte nicht gespeichert werden.",
   "tableLabel": "Einstellungen",
   "columns": {

@@ -1,5 +1,5 @@
 {
-  "intro": "Une entreprise n'est clôturée que lorsque sa direction a confirmé un export créé après la dernière modification. Ensuite, tous les utilisateurs sont désactivés, les annonces sur les places de marché retirées et les connexions désactivées. Les données restent dix ans dans l'archive ; Nexotec les supprime ensuite manuellement.",
+  "intro": "Une entreprise n'est clôturée que lorsque son Betriebs-Admin a confirmé un export créé après la dernière modification. Ensuite, tous les utilisateurs sont désactivés, les annonces sur les places de marché retirées et les connexions désactivées. Les données restent dix ans dans l'archive ; Nexotec les supprime ensuite manuellement.",
   "forbidden": {
     "title": "Réservé au personnel Nexotec",
     "body": "Cette page est réservée à l'équipe Nexotec, connectée avec un second facteur."
@@ -24,13 +24,13 @@
   },
   "notYet": "Pas encore possible",
   "refusal": {
-    "export_not_acknowledged": "La direction n'a encore confirmé aucun export. Elle le demande sous Administration › Avancé › Export des données et en confirme la réception.",
-    "export_out_of_date": "Des données ont été modifiées depuis l'export confirmé. La direction établit un nouvel export et le confirme.",
+    "export_not_acknowledged": "Aucun Betriebs-Admin n'a encore confirmé d'export. Il le demande sous Administration › Avancé › Export des données et en confirme la réception.",
+    "export_out_of_date": "Des données ont été modifiées depuis l'export confirmé. Un Betriebs-Admin établit un nouvel export et le confirme.",
     "already_offboarded": "Cette entreprise est déjà clôturée."
   },
   "archive": {
     "title": "Export de l'archive",
-    "intro": "Après la clôture, il n'y a plus de connexion. Si l'ancienne direction demande une copie, créez ici un export de l'archive – avec un motif, journalisé.",
+    "intro": "Après la clôture, il n'y a plus de connexion. Si l'ancien Betriebs-Admin demande une copie, créez ici un export de l'archive – avec un motif, journalisé.",
     "reason": "Motif",
     "reasonPlaceholder": "Qui a demandé la copie, et quand ?",
     "request": "Créer l'export de l'archive",
