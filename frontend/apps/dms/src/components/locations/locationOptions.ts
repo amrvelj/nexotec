@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import { type BrowserFilterValue, type FilterFieldDef, type FilterPredicate, filterRowsInBrowser } from '@nexotec/ui-kit'
-import { wallClockIn } from '../../utils/format'
+import { wallClockIn } from '../../shared/format'
 import type { HolidayCalendarRead, HolidayDateRead, LocationDepartment, LocationRead, LocationType } from '../../api/types'
 import type { SupportedLanguage } from '../../i18n'
 

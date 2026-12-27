@@ -4,7 +4,7 @@ import { Headset } from 'lucide-react'
 import { Badge, type BadgeTone, type GridColumnDef, type SortSpec } from '@nexotec/ui-kit'
 import type { SupportSessionLogEntry } from '../../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../../i18n'
-import { formatDateTime } from '../../utils/format'
+import { formatDateTime } from '../../shared/format'
 import { ServedLogGrid } from './ServedLogGrid'
 
 type State = 'running' | 'staff' | 'user' | 'timeout'

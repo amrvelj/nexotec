@@ -1,12 +1,12 @@
 ---
 paths:
-  - "frontend/apps/dms/src/**/RequireBetriebsAdmin*"
+  - "frontend/apps/dms/src/shared/routes/RequireBetriebsAdmin*"
   - "frontend/apps/dms/src/auth/administrationAccess.ts"
   - "frontend/apps/dms/src/pages/administration/**"
   - "frontend/apps/dms/src/components/administration/**"
   - "frontend/apps/dms/src/shared/administrationMenus*"
   - "frontend/apps/dms/src/shared/settingScreens*"
-  - "frontend/apps/dms/src/**/MovedAddress*"
+  - "frontend/apps/dms/src/shared/routes/MovedAddress*"
   - "frontend/apps/dms/src/architecture/administration-menu-routes*"
   - "frontend/apps/dms/src/architecture/work-screens-read-no-administration-endpoint*"
   - "tests/cross_context/test_kan914_*.py"
@@ -25,7 +25,7 @@ came from ui-shell.md with KAN-910 part 3. Last verified against main@5e87174b (
   (`auth/administrationAccess.ts::useMayAdministerBetrieb`); «Nexotec», Nexotec's own screens, only to
   staff. «Never role-hidden» is retired for the navigation: hiding a menu is presentation, the endpoint
   stays the boundary (FR-A-59, A-RULE-7) — a Verwaltung address opened without the flag renders
-  `components/RequireBetriebsAdmin.tsx`'s refusal page, never the screen; it names the Betrieb's Betriebs-Admins
+  `shared/routes/RequireBetriebsAdmin.tsx`'s refusal page, never the screen; it names the Betrieb's Betriebs-Admins
   (`GET …/betriebs-admins`, any role, names only, matrix row `betriebs_admin_names`, KAN-914). The status page left
   Verwaltung: `/status`, the account menu's second entry, every user's (`/administration/status`
   redirects).

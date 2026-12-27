@@ -6,9 +6,9 @@ import { FormDialog } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import type { PartsReasonRead, PartWithoutOrderRead, PartWriteOffCreate, PartWriteOffRead } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
-import { useFieldHint } from '../../../hooks/useFieldHint'
+import { useFieldHint } from '../../../shared/useFieldHint'
 import { useMissingFields } from '../../../shared/useMissingFields'
-import { apiRefusalText } from '../../../utils/apiRefusal'
+import { apiRefusalText } from '../../../shared/apiRefusal'
 import { plainQuantity } from '../partsOptions'
 
 interface WriteOffDialogProps {

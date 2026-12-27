@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { notifyManager, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../../../api/client'
 import type { BillingRead, ServiceOrderRead } from '../../../../api/types'
-import { isStaleVersion } from '../../../../utils/apiRefusal'
+import { isStaleVersion } from '../../../../shared/apiRefusal'
 
 /** The order's one billing read, per version of the order (the handover's dialog reads it too). */
 export const orderBillingKey = (orderId: string, version: number) => ['service-order-billing', orderId, version] as const

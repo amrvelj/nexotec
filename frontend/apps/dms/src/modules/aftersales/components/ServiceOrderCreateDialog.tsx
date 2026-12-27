@@ -20,10 +20,10 @@ import type {
   VehicleSearchResult,
 } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
-import { useFieldHint } from '../../../hooks/useFieldHint'
-import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
+import { useFieldHint } from '../../../shared/useFieldHint'
+import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { contactName } from '../../../shared/displayNames'
-import { apiRefusalText } from '../../../utils/apiRefusal'
+import { apiRefusalText } from '../../../shared/apiRefusal'
 import { ConfiguratorOverlay, HostCommitError, VehicleCreateDialog, holdersOf, vehicleLabel } from '../../vehicle'
 import { WholeWords } from './WholeWords'
 import { ContactChooseDialog, type ChosenContact } from './ContactChooseDialog'

@@ -9,7 +9,7 @@ import { LetterheadPreview, type PreviewDocument } from '../components/letterhea
 import { LocationLetterheadSection } from '../components/letterhead/LocationLetterheadSection'
 import { TemplateLayoutSection } from '../components/letterhead/TemplateLayoutSection'
 import { useAdministeredDealership } from '../shared/useAdministeredDealership'
-import { apiRefusalText } from '../utils/apiRefusal'
+import { apiRefusalText } from '../shared/apiRefusal'
 
 const documentTemplateKey = (dealershipId: string) => ['document-template', dealershipId] as const
 const brandingKey = (dealershipId: string) => ['branding', dealershipId] as const

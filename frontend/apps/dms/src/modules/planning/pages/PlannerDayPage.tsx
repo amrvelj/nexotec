@@ -17,7 +17,7 @@ import type {
 } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
 import { useMayAdministerBetrieb } from '../../../auth/administrationAccess'
-import { formatLongDateOnly } from '../../../utils/format'
+import { formatLongDateOnly } from '../../../shared/format'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { BASE_VALUES_PATH } from '../../../shared/settingScreens'
 import { BlockResourceDialog } from '../components/BlockResourceDialog'

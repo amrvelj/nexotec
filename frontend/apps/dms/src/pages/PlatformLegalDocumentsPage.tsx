@@ -7,9 +7,9 @@ import { api } from '../api/client'
 import type { LegalDocumentList, LegalDocumentPublish, LegalDocumentRead, LegalDocumentType } from '../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../i18n'
 import { LANGUAGE_OPTIONS, languageEndonym } from '../i18n/languageEndonyms'
-import { apiRefusalText } from '../utils/apiRefusal'
+import { apiRefusalText } from '../shared/apiRefusal'
 import { useMissingFields } from '../shared/useMissingFields'
-import { formatDateOnly, todayLocalIsoDate } from '../utils/format'
+import { formatDateOnly, todayLocalIsoDate } from '../shared/format'
 import { DateField } from '../shared/DateField'
 
 const legalDocumentsKey = ['platform-legal-documents']

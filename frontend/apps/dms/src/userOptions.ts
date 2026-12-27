@@ -1,8 +1,8 @@
 import type { TFunction } from 'i18next'
 import type { FilterFieldDef, FilterPredicate } from '@nexotec/ui-kit'
 import type { AccessRole, EmploymentStatus, GridSchemaRead, StandardTextCategory, UserRole, UserStatus } from './api/types'
-import { filterFieldsFromGridSchema, listQueryFilter } from './shared/gridSchema'
-import { apiRefusalText } from './utils/apiRefusal'
+import { filterFieldsFromGridSchema, listQueryFilter } from './shared/grid/gridSchema'
+import { apiRefusalText } from './shared/apiRefusal'
 
 type T = (key: string, options?: Record<string, unknown>) => string
 

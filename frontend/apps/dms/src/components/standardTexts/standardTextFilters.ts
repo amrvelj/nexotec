@@ -1,7 +1,7 @@
 import { type BrowserFilterValue, type FilterFieldDef, type FilterPredicate, filterRowsInBrowser } from '@nexotec/ui-kit'
 import type { StandardTextAppliesTo, StandardTextSlot } from '../../api/types'
 import type { SupportedLanguage } from '../../i18n'
-import { wallClockIn } from '../../utils/format'
+import { wallClockIn } from '../../shared/format'
 import { TEXT_LANGUAGES, effective, entryKind, entryTitle, type EntryKind, type TextEntry } from './standardTextModel'
 
 // Every value of the two enums, held complete by the compiler: a new use or position is offered as soon as the API has it.

@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import type { LocationRead, LocationUpdate } from '../../api/types'
-import { apiRefusalText } from '../../utils/apiRefusal'
+import { apiRefusalText } from '../../shared/apiRefusal'
 import { locationKey, locationsKey } from './locationOptions'
 
 /**

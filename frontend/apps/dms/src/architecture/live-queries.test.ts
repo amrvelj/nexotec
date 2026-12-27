@@ -37,8 +37,8 @@ describe('query freshness (KAN-993)', () => {
   const LIVE: Array<[file: string, query: RegExp, count: number]> = [
     ['modules/planning/pages/PlannerDayPage.tsx', /\$\{planningPath\}\/day\?/, 1], // the planner day
     ['modules/account/components/NotificationInbox.tsx', /\/me\/notifications\?limit=/, 1], // the notification inbox
-    ['hooks/useNotifications.ts', /\/me\/notifications\/unread-count/, 1], // the unread count
-    ['hooks/useStatusPage.ts', /\/status`/, 1], // the status page and its indicator
+    ['shared/useNotifications.ts', /\/me\/notifications\/unread-count/, 1], // the unread count
+    ['shared/useStatusPage.ts', /\/status`/, 1], // the status page and its indicator
     ['shared/supportSession/useSupportSession.ts', /\/me\/support-session/, 1], // the support session
     ['modules/stock/components/stock-detail/PublishingTab.tsx', /\/publishing\/autoscout24`/, 1], // publishing status (one marketplace, KAN-949)
     ['modules/stock/components/stock-detail/CarBadges.tsx', /\/publishing\/autoscout24`/, 1], // the car page's listing badge (KAN-1265)

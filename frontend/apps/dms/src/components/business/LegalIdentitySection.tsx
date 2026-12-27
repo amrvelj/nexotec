@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { useFieldHint } from '../../hooks/useFieldHint'
+import { useFieldHint } from '../../shared/useFieldHint'
 import { Checkbox, MultiSelect, Select, SimpleGrid, Stack, Switch, Text, TextInput } from '@mantine/core'
 import { Landmark } from 'lucide-react'
 import { useTranslation } from 'react-i18next'

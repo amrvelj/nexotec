@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
-import { formatCurrencyChf } from '../../../../utils/format'
+import { formatCurrencyChf } from '../../../../shared/format'
 import { judgePrice, PLAUSIBLE_CEILING_CHF, PLAUSIBLE_FLOOR_CHF, type PriceReference } from '../../pricePlausibility'
 
 export interface PriceCheck {

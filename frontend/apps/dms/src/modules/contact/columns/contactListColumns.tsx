@@ -5,7 +5,7 @@ import { Badge, ContactTypeBadge, type GridColumnDef, LanguageBadge, LifecycleSt
 import type { ContactRead } from '../../../api/types'
 import { languageEndonym } from '../../../i18n/languageEndonyms'
 import { contactName } from '../../../shared/displayNames'
-import { formatCurrencyChf, formatDate, formatDateOnly } from '../../../utils/format'
+import { formatCurrencyChf, formatDate, formatDateOnly } from '../../../shared/format'
 import {
   showsLifecycleStatus,
   translatedContactTypeLabel,

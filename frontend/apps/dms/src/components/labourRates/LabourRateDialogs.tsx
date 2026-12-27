@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { ChfInput, FormDialog, Picker, type PickerRow } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../api/client'
 import type { ContactPage, ContactRead, LabourRateCategoryRead, LocationRead } from '../../api/types'
-import { apiRefusalText, isoDayText } from '../../utils/apiRefusal'
+import { apiRefusalText, isoDayText } from '../../shared/apiRefusal'
 import { useMissingFields } from '../../shared/useMissingFields'
 import { DateField } from '../../shared/DateField'
 

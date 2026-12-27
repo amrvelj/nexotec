@@ -6,7 +6,7 @@ import { ApiError, api } from '../../../api/client'
 import type { PartsSupplierRead, PartsSupplierUpdate } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
 import { useMissingFields } from '../../../shared/useMissingFields'
-import { refusedField } from '../../../utils/apiRefusal'
+import { refusedField } from '../../../shared/apiRefusal'
 import { ArticleRefusal } from './ArticleRefusal'
 
 interface SupplierDialogProps {

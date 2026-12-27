@@ -10,7 +10,7 @@ import { ImagerySection } from '../components/publishing/ImagerySection'
 import { LeadRoutingSection } from '../components/publishing/LeadRoutingSection'
 import { FinancingSection, IdentitySection, LegalSection, ListingDefaultsSection } from '../components/publishing/ProfileSections'
 import { useAdministeredDealership } from '../shared/useAdministeredDealership'
-import { apiRefusalText } from '../utils/apiRefusal'
+import { apiRefusalText } from '../shared/apiRefusal'
 
 const BETRIEB = 'betrieb'
 

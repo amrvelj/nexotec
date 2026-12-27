@@ -18,8 +18,8 @@ import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import type { LabourRateCategoryRead, PackagePositionWrite, ServicePackageRead, ServicePackageWrite } from '../../api/types'
-import { useFieldHint } from '../../hooks/useFieldHint'
-import { apiRefusalText } from '../../utils/apiRefusal'
+import { useFieldHint } from '../../shared/useFieldHint'
+import { apiRefusalText } from '../../shared/apiRefusal'
 import { PackageArticleFields, type ChosenArticle } from './PackageArticleFields'
 
 const LANGUAGES = ['de', 'fr', 'it', 'en'] as const

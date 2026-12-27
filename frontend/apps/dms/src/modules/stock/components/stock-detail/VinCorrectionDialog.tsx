@@ -4,11 +4,11 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
-import { useFieldHint } from '../../../../hooks/useFieldHint'
-import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
+import { useFieldHint } from '../../../../shared/useFieldHint'
+import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
 import type { StockItemRead } from '../../../../api/types'
-import { apiRefusalText } from '../../../../utils/apiRefusal'
-import { isChassisNumber, normalisedVin, normalisedVinOrChassisNumber } from '../../../../utils/vin'
+import { apiRefusalText } from '../../../../shared/apiRefusal'
+import { isChassisNumber, normalisedVin, normalisedVinOrChassisNumber } from '../../../../shared/vin'
 import { stockItemWritten } from './stockItemWritten'
 
 /** The API's limit on the reason (`StockItemVinCorrectionRequest.reason`). */
@@ -32,7 +32,7 @@ interface VinCorrectionDialogProps {
  * the dealer manager; If-Match; an Idempotency-Key per opening). One
  * correction rewrites the VIN on the stock item, its vehicle-mdm record and
  * its configuration together, and the dialog says so before it is sent. The
- * new VIN is normalised as the API does (`utils/vin.ts`) and an invalid one is
+ * new VIN is normalised as the API does (`shared/vin.ts`) and an invalid one is
  * refused in place; the reason is required (the API audits it on every
  * record). A refusal (another record carries the VIN, it is already in stock,
  * a stale version …) is said in the UI language.

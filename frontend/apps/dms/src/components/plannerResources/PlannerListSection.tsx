@@ -2,7 +2,7 @@ import { Button, Group, Paper, Stack, Table, Text, Title, Tooltip } from '@manti
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@nexotec/ui-kit'
 import type { TechnicianTypeRead } from '../../api/types'
-import { formatNumber } from '../../utils/format'
+import { formatNumber } from '../../shared/format'
 import type { ListEntry, PlannerList } from './PlannerDialogs'
 import { entryName } from './refusal'
 

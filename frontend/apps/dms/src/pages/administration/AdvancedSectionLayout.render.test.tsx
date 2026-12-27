@@ -10,7 +10,7 @@ import { AdvancedSectionLayout } from './AdvancedSectionLayout'
 
 // KAN-910 criteria 24, 37 and 38 — the frame of a section of «Erweitert»: way back, title,
 // subtitle, breadcrumb, in every language. Each section's real screen in it: the real app in
-// components/RequireBetriebsAdmin.routes.render.test.tsx.
+// shared/routes/RequireBetriebsAdmin.routes.render.test.tsx.
 
 function renderSection(route: string) {
   installFakeBackend([])

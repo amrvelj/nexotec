@@ -1,4 +1,4 @@
-import { usePersistedPreference } from '../../../../hooks/usePersistedPreference'
+import { usePersistedPreference } from '../../../../shared/usePersistedPreference'
 
 interface OpenPointsFoldPayload {
   schemaVersion: 1

@@ -9,7 +9,7 @@ import { useCanWrite } from '../auth/useCanWrite'
 import { ExportsGrid } from '../components/dataExport/ExportsGrid'
 import { downloadExport } from '../components/dataExport/downloadExport'
 import { useAdministeredDealership } from '../shared/useAdministeredDealership'
-import { apiRefusalText } from '../utils/apiRefusal'
+import { apiRefusalText } from '../shared/apiRefusal'
 import { fetchEveryPage } from '../api/fetchEveryPage'
 
 const dataExportsKey = (dealershipId: string) => ['data-exports', dealershipId] as const

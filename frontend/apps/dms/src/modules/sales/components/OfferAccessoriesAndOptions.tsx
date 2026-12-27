@@ -3,11 +3,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Checkbox, Group, NumberInput, Stack, Text, TextInput, UnstyledButton } from '@mantine/core'
 import { Trash2 } from 'lucide-react'
 import { ChfInput } from '@nexotec/ui-kit'
-import { useFieldHint } from '../../../hooks/useFieldHint'
+import { useFieldHint } from '../../../shared/useFieldHint'
 import { useTranslation } from 'react-i18next'
-import { providerText } from '../../../utils/providerText'
+import { providerText } from '../../../shared/providerText'
 import { api, ApiError } from '../../../api/client'
-import { formatCurrencyChf } from '../../../utils/format'
+import { formatCurrencyChf } from '../../../shared/format'
 import type { DealSaveQueue } from '../../../shared/useSaveQueue'
 import type {
   CapabilityCheckRead,
@@ -16,9 +16,9 @@ import type {
   SalesLineItemRead,
   SalesPricedDealRead,
 } from '../../../api/types'
-import { apiRefusalText } from '../../../utils/apiRefusal'
+import { apiRefusalText } from '../../../shared/apiRefusal'
 import { useMissingFields } from '../../../shared/useMissingFields'
-import { invalidReason, numberFieldError } from '../../../hooks/useDebouncedNumberField'
+import { invalidReason, numberFieldError } from '../../../shared/useDebouncedNumberField'
 
 export interface OfferAccessoriesAndOptionsProps<D extends SalesPricedDealRead> {
   /** KAN-67 — an offer draft or a pending contract; `ownerType` picks the

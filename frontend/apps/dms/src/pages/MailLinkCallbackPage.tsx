@@ -6,10 +6,10 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { PageTitle } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { LinkOutcomeRead } from '../api/types'
-import { apiRefusalText } from '../utils/apiRefusal'
+import { apiRefusalText } from '../shared/apiRefusal'
 import { useMayAdministerBetrieb } from '../auth/administrationAccess'
 import { advancedSectionPath } from '../shared/administrationMenus'
-import { callbackBody, mailNavigation } from './mail/mailLink'
+import { callbackBody, mailNavigation } from '../shared/mailLink'
 
 /**
  * KAN-215 — `/mail-link/callback`: where Microsoft or Google sends the browser

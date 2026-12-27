@@ -6,7 +6,7 @@ import { SettingRows } from '../../components/settings/SettingRows'
 import { useSettingArea } from '../../components/settings/useSettings'
 import { PARTS_SETTINGS_PATH, settingKeysOn } from '../../shared/settingScreens'
 import { useAdministeredDealership } from '../../shared/useAdministeredDealership'
-import { apiRefusalText } from '../../utils/apiRefusal'
+import { apiRefusalText } from '../../shared/apiRefusal'
 
 const REASON_KINDS = ['return', 'stock_correction', 'close_rest', 'write_off'] as const
 

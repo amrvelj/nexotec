@@ -28,8 +28,8 @@ vi.mock('@tanstack/react-virtual', () => ({
 // unit-tested) CSV builder — the selected rows and the visible columns —
 // not by the Blob/anchor plumbing underneath.
 const { exportSpy, printSpy } = vi.hoisted(() => ({ exportSpy: vi.fn(), printSpy: vi.fn() }))
-vi.mock('../../../utils/gridExport', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../utils/gridExport')>()),
+vi.mock('../../../shared/grid/gridExport', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../shared/grid/gridExport')>()),
   exportRowsToCsv: exportSpy,
   printRows: printSpy,
 }))

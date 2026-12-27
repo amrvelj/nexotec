@@ -1,7 +1,7 @@
 import { FileSignature, FingerprintPattern, Handshake, PackagePlus, Presentation, RefreshCcw, Trash2, Undo2, Workflow } from 'lucide-react'
 import type { DetailHeaderAction, RowMenuAction, RowMenuGroups } from '@nexotec/ui-kit'
 import type { StockItemRead } from '../../../api/types'
-import { refusalReasonKey } from '../../../utils/apiRefusal'
+import { refusalReasonKey } from '../../../shared/apiRefusal'
 
 /**
  * KAN-571 (ADR-061; PRD-Stock FR-I-07: the detail header carries "the same

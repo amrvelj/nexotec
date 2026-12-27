@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { LABEL_FIELD, fetchActiveReferenceValues, resolveLanguage } from '../../hooks/useReferenceValueOptions'
+import { LABEL_FIELD, fetchActiveReferenceValues, resolveLanguage } from '../../shared/useReferenceValueOptions'
 
 /**
  * The active values of a platform reference list as a dealer-facing

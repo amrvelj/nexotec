@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, Images, Star, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import type { PublishingImageKind, PublishingImageRead, PublishingProfileRead } from '../../api/types'
-import { apiRefusalText } from '../../utils/apiRefusal'
+import { apiRefusalText } from '../../shared/apiRefusal'
 import { useMissingFields } from '../../shared/useMissingFields'
 import { SectionCard } from '../business/SectionCard'
 

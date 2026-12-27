@@ -16,7 +16,7 @@ paths:
   - "tests/test_declared_settings_have_labels.py"
   - "tests/platform/test_kan806_setting_*.py"
   - "tests/platform/test_kan808_setting_*.py"
-  - "frontend/apps/dms/src/utils/checklistItem.ts"
+  - "frontend/apps/dms/src/shared/checklistItem.ts"
   - "app/aftersales/services/billing_settings.py"
 ---
 <!-- Maintainer note. ADR-214, ADR-216; Anto's rulings of 2026-11-24 on KAN-805 (restore for the store
@@ -86,7 +86,7 @@ screen hint and check by KAN-808 PR-2; the check made the store's exactly (newly
   Betrieb is only notified by the daily regression job, whose notice carries `blocks` only for an
   item blocking one — the SPA then says the action is blocked (`body_blocked`; Anto, 2026-11-24).
   In the guide it has words of its own, what to do and why (`setup.settingItems.<area>.<name>.title|description`,
-  KAN-1336; `utils/checklistItem.ts`; `test_checklist_items_have_labels_and_screens.py` fails without them); a refusal
+  KAN-1336; `shared/checklistItem.ts`; `test_checklist_items_have_labels_and_screens.py` fails without them); a refusal
   names it by its label (`settings.keys.<area>.<name>.label`, `settingLabel`). `test_declared_settings_have_labels.py` fails on a declared setting
   without its label in the four languages, and on a checklist setting whose area opens no screen.
 - **Copy from a sister Betrieb** (`administration/services/configuration_copy.py`, subset `settings`):

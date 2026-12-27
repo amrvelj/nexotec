@@ -13,8 +13,8 @@ import type {
   ConfigurationCopySubset,
 } from '../../api/types'
 import { businessRefusalText } from '../../businessOptions'
-import { useContactGroups } from '../../hooks/useContactGroups'
-import { useFieldHint } from '../../hooks/useFieldHint'
+import { useContactGroups } from '../../modules/contact'
+import { useFieldHint } from '../../shared/useFieldHint'
 import { SectionCard } from './SectionCard'
 import { useConfigurationCopySources } from './useBusinessRecords'
 import { useAdministeredDealership } from '../../shared/useAdministeredDealership'

@@ -1,5 +1,5 @@
 import type { FilterFieldDef, FilterPredicate } from '@nexotec/ui-kit'
-import { filterFieldsFromGridSchema, listQueryFilter } from '../../shared/gridSchema'
+import { filterFieldsFromGridSchema, listQueryFilter } from '../../shared/grid/gridSchema'
 import type {
   GridSchemaRead,
   GroupStockDealershipRead,

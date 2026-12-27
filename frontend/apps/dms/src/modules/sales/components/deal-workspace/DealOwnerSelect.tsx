@@ -1,6 +1,6 @@
 import { Select } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { useAdvisorOptions } from '../../../../hooks/useAdvisorOptions'
+import { useAdvisorOptions } from '../../../../shared/useAdvisorOptions'
 
 export interface DealOwnerSelectProps {
   deal: { ownerUserId?: string | null; ownerLabel?: string | null }

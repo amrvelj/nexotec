@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../test/renderWithProviders'
 import { installFakeBackend } from '../test/fakeBackend'
 import type { IntegrationConnectionRead, IntegrationProviderPage, IntegrationUsageRead } from '../api/types'
-import { todayLocalIsoDate } from '../utils/format'
+import { todayLocalIsoDate } from '../shared/format'
 import { IntegrationDealerView } from './IntegrationDealerView'
 
 // KAN-222 (FR-A-23) — «Nutzung anzeigen»: the period's requests per provider

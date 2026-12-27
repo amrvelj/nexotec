@@ -4,7 +4,7 @@ paths:
   - "frontend/packages/ui-kit/src/components/KeyFigureLine*"
   - "frontend/apps/dms/src/pages/*ListPage*"
   - "frontend/apps/dms/src/modules/*/pages/*ListPage*"
-  - "frontend/apps/dms/src/hooks/useGridToolbarLabels*"
+  - "frontend/apps/dms/src/shared/grid/useGridToolbarLabels*"
   - "frontend/apps/dms/src/**/*Grid.tsx"
   - "frontend/apps/dms/src/modules/vehicle/components/MappingGapsQueue*"
   - "frontend/apps/dms/src/modules/vehicle/components/catalogue/BrandsAdmin.tsx"

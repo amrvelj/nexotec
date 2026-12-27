@@ -11,7 +11,7 @@ import { useListOptions } from '../components/business/useListOptions'
 import { CANTON_OPTIONS } from '../shared/cantons'
 import { FRANCHISE_TYPES } from '../businessOptions'
 import { GRANTABLE_ACCESS_ROLES, USER_ROLE_VALUES, accessRoleLabel, userRoleLabel } from '../userOptions'
-import { apiRefusalText } from '../utils/apiRefusal'
+import { apiRefusalText } from '../shared/apiRefusal'
 import { useMissingFields } from '../shared/useMissingFields'
 import { useDiscardQuestion } from '../shared/useDiscardQuestion'
 

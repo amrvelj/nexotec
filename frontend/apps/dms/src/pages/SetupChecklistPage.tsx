@@ -10,9 +10,9 @@ import { useAuth } from '../auth/AuthContext'
 import { LegalDocumentsToAccept } from '../components/setup/LegalDocumentsToAccept'
 import { setupChecklistKey, useSetupChecklist } from '../hooks/useSetupChecklist'
 import { useAdministeredDealership } from '../shared/useAdministeredDealership'
-import { apiRefusalText } from '../utils/apiRefusal'
+import { apiRefusalText } from '../shared/apiRefusal'
 import { useMissingFields } from '../shared/useMissingFields'
-import { checklistItemDescription, checklistItemTitle } from '../utils/checklistItem'
+import { checklistItemDescription, checklistItemTitle } from '../shared/checklistItem'
 
 /**
  * Verwaltung › Erweitert › Einrichtung (KAN-214; D-A-21, FR-A-26, FR-A-34,

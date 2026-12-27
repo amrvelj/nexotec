@@ -1,7 +1,7 @@
 import { type BrowserFilterValue, type FilterFieldDef, type FilterPredicate, filterRowsInBrowser } from '@nexotec/ui-kit'
 import type { UiTranslationKeyRead } from '../../api/types'
 import { SUPPORTED_LANGUAGES } from '../../i18n'
-import { wallClockIn } from '../../utils/format'
+import { wallClockIn } from '../../shared/format'
 
 /** The key as the grid shows it: `namespace.key`. */
 export function keyPath(item: { namespace: string; key: string }): string {

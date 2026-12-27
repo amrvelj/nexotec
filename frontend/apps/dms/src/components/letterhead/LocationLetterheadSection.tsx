@@ -7,8 +7,8 @@ import { Link } from 'react-router-dom'
 import { api } from '../../api/client'
 import type { BrandingRead, LocationRead } from '../../api/types'
 import { useCanWrite } from '../../auth/useCanWrite'
-import { useFieldHint } from '../../hooks/useFieldHint'
-import { apiRefusalText } from '../../utils/apiRefusal'
+import { useFieldHint } from '../../shared/useFieldHint'
+import { apiRefusalText } from '../../shared/apiRefusal'
 import { useMissingFields } from '../../shared/useMissingFields'
 
 const locationLogoPath = (dealershipId: string, locationId: string) =>

@@ -1,4 +1,4 @@
-import { formatNumber } from '../../utils/format'
+import { formatNumber } from '../../shared/format'
 
 /** A file size the way the list says it: whole kilobytes up to a megabyte, then megabytes with one decimal. */
 export function formatByteSize(bytes: number | null): string {

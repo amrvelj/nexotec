@@ -1,7 +1,7 @@
 import type { TFunction, i18n as I18n } from 'i18next'
 import type { StaffChangeRead } from '../../api/types'
 import { formatIban } from '../../businessOptions'
-import { formatCurrencyChf, formatDateOnly, formatDateTime } from '../../utils/format'
+import { formatCurrencyChf, formatDateOnly, formatDateTime } from '../../shared/format'
 import { settingLabel } from '../settings/settingValue'
 
 type Change = StaffChangeRead['changes'][number]

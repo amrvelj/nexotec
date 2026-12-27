@@ -1,6 +1,6 @@
 import { createContext } from 'react'
 import type { BreadcrumbSegment, NavGroupConfig } from '@nexotec/ui-kit'
-import { STATUS_PATH } from '../components/ProtectedRoute'
+import { STATUS_PATH } from '../shared/routes/ProtectedRoute'
 
 /**
  * KAN-946 — the breadcrumb while a screen's code is on its way. The page itself names its trail only once it

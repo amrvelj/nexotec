@@ -17,7 +17,7 @@ import { KeepOnShelfDialog, TakeOffShelfDialog } from '../components/ArticleShel
 import { ArticleStateDialog, type ArticleStateChange } from '../components/ArticleStateDialog'
 import { buildArticleRowMenu } from '../components/articleRowMenu'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
-import { formatDateTime, formatNumber } from '../../../utils/format'
+import { formatDateTime, formatNumber } from '../../../shared/format'
 import { articleHref, formatUnitPrice, PARTS_PATH, partsTabPath } from '../partsOptions'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { PageLoading } from '../../../shared/PageLoading'

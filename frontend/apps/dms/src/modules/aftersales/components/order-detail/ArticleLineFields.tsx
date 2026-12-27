@@ -12,8 +12,8 @@ import type {
   ServiceOrderPositionRead,
   ServiceOrderPositionUpdate,
 } from '../../../../api/types'
-import { useFieldHint } from '../../../../hooks/useFieldHint'
-import { formatCurrencyChf } from '../../../../utils/format'
+import { useFieldHint } from '../../../../shared/useFieldHint'
+import { formatCurrencyChf } from '../../../../shared/format'
 import { decimal } from '../../serviceOrderOptions'
 
 /** A price as the advisor typed it, net or gross (decision 15, as for labour). '' while emptied. */

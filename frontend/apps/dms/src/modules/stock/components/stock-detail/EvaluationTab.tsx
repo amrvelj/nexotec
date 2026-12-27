@@ -8,7 +8,7 @@ import { api } from '../../../../api/client'
 import { isRefused } from '../../../../shared/refusal'
 import type { StockItemValuationList, StockItemValuationRead, ValuationRead } from '../../../../api/types'
 import { useCanWrite } from '../../../../auth/useCanWrite'
-import { formatCurrencyChf, formatDateTime, formatNumber, formatSignedCurrencyChf } from '../../../../utils/format'
+import { formatCurrencyChf, formatDateTime, formatNumber, formatSignedCurrencyChf } from '../../../../shared/format'
 import { ValuationCreateDialog, ValuationSourceMarker, translatedValuationStatusLabel } from '../../../valuation'
 
 interface EvaluationTabProps {

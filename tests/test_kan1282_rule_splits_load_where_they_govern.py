@@ -50,7 +50,7 @@ MOVED = [
         "ui-i18n-kit.md",
         "it takes required\n  labels, so `tsc` refuses a caller without translations",
         [
-            "frontend/apps/dms/src/hooks/useDataGridLabels.ts",
+            "frontend/apps/dms/src/shared/grid/useDataGridLabels.ts",
             "frontend/apps/dms/src/i18n/kitLabels.render.test.tsx",
             "frontend/packages/ui-kit/src/kitLabels.render.test.tsx",
             "frontend/packages/ui-kit/src/test/frenchLabels.ts",
@@ -217,7 +217,7 @@ MOVED = [
         [
             "frontend/packages/ui-kit/src/datagrid/GridToolbar.tsx",
             "frontend/packages/ui-kit/src/components/KeyFigureLine.tsx",
-            "frontend/apps/dms/src/hooks/useGridToolbarLabels.ts",
+            "frontend/apps/dms/src/shared/grid/useGridToolbarLabels.ts",
             "frontend/apps/dms/src/modules/sales/pages/SalesListPage.tsx",
             "frontend/apps/dms/src/modules/stock/pages/StockListPage.tsx",
             "frontend/apps/dms/src/modules/stock/components/GroupStockGrid.tsx",

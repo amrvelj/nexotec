@@ -9,8 +9,8 @@ import {
   translatedStockLifecycleLabel,
   translatedStockReservationLabel,
 } from '../stockOptions'
-import { formatCurrencyChf, formatDate, formatDateOnly, formatKilometres } from '../../../utils/format'
-import { VIN_LENGTH } from '../../../utils/vin'
+import { formatCurrencyChf, formatDate, formatDateOnly, formatKilometres } from '../../../shared/format'
+import { VIN_LENGTH } from '../../../shared/vin'
 import type { StockItemGroupRead } from '../../../api/types'
 import { STOCK_VEHICLE_COLUMN_WIDTH } from './stockVehicleColumn'
 

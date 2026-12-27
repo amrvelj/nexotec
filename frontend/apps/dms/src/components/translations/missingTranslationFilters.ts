@@ -1,7 +1,7 @@
 import { type BrowserFilterValue, type FilterFieldDef, type FilterPredicate, filterRowsInBrowser } from '@nexotec/ui-kit'
 import type { MissingTranslationRead } from '../../api/types'
 import { SUPPORTED_LANGUAGES } from '../../i18n'
-import { wallClockIn } from '../../utils/format'
+import { wallClockIn } from '../../shared/format'
 
 /** KAN-1207 (UIR-04): every column of the missing-key log filters (Anto, 2026-10-26), keyed by its column id, with
  * only the conditions `filterMissingTranslations` applies — the key as text, the language as a choice, the reports as

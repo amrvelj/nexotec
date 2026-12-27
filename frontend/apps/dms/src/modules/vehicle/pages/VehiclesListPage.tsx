@@ -30,13 +30,13 @@ import {
   CatalogueMatchBadge,
   VehicleStatusBadge,
 } from '@nexotec/ui-kit'
-import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
-import { useGridPreferences } from '../../../hooks/useGridPreferences'
-import { useFilterConditionLabels } from '../../../hooks/useFilterConditionLabels'
-import { useGridToolbarLabels } from '../../../hooks/useGridToolbarLabels'
-import { useFilterEditorLabels } from '../../../hooks/useFilterEditorLabels'
-import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../hooks/useGridFilterLabels'
-import { useSavedViews } from '../../../hooks/useSavedViews'
+import { useUiPreferencesContext } from '../../../shared/UiPreferencesContext'
+import { useGridPreferences } from '../../../shared/grid/useGridPreferences'
+import { useFilterConditionLabels } from '../../../shared/grid/useFilterConditionLabels'
+import { useGridToolbarLabels } from '../../../shared/grid/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../../../shared/grid/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../shared/grid/useGridFilterLabels'
+import { useSavedViews } from '../../../shared/grid/useSavedViews'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { useReadsScreen } from '../../../auth/useReadsScreen'
@@ -45,10 +45,10 @@ import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { VehicleCreateDialog } from '../components/VehicleCreateDialog'
 import { buildVehicleRowMenu, vehicleOpenState, type VehicleOpenAction } from '../components/vehicleRowMenu'
 import type { GridSchemaRead, VehicleListItem, VehicleSearchResult } from '../../../api/types'
-import { formatDate, formatDateOnly, formatKilometres, formatStammnummer } from '../../../utils/format'
-import { VIN_LENGTH } from '../../../utils/vin'
-import { defaultVisibilityOf } from '../../../shared/gridDefaults'
-import { sortableFieldsOf } from '../../../shared/gridSchema'
+import { formatDate, formatDateOnly, formatKilometres, formatStammnummer } from '../../../shared/format'
+import { VIN_LENGTH } from '../../../shared/vin'
+import { defaultVisibilityOf } from '../../../shared/grid/gridDefaults'
+import { sortableFieldsOf } from '../../../shared/grid/gridSchema'
 import {
   applyVehicleFilters,
   buildVehicleFilterFields,
@@ -58,9 +58,9 @@ import {
   translatedMatchStatusLabel,
   translatedVehicleStatusLabel,
 } from '../vehicleListOptions'
-import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
-import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
-import { parseFiltersParam } from '../../../shared/filtersParam'
+import { useDataGridLabels } from '../../../shared/grid/useDataGridLabels'
+import { useRowMenuLinkLabels } from '../../../shared/grid/useRowMenuLinkLabels'
+import { parseFiltersParam } from '../../../shared/grid/filtersParam'
 
 const GRID_KEY = 'mdm.vehicles.list'
 // The endpoint's own order without a sort (`DEFAULT_VEHICLE_SORT`): vehicle

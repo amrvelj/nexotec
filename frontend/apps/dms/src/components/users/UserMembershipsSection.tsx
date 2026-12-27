@@ -5,10 +5,10 @@ import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../../api/client'
 import type { DealershipPage, DealershipRead, MembershipList, MembershipRead } from '../../api/types'
 import { useAuth } from '../../auth/AuthContext'
-import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
+import { useIdempotencyKey } from '../../shared/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../i18n'
 import { refusalText } from '../../userOptions'
-import { formatDateTime } from '../../utils/format'
+import { formatDateTime } from '../../shared/format'
 import { useMissingFields } from '../../shared/useMissingFields'
 
 /**

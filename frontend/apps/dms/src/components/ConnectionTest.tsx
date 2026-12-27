@@ -5,9 +5,9 @@ import { useTranslation } from 'react-i18next'
 import { ConnectionStatusBadge, KeyValueRow } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { IntegrationConnectionRead } from '../api/types'
-import { useIdempotencyKey } from '../hooks/useIdempotencyKey'
+import { useIdempotencyKey } from '../shared/useIdempotencyKey'
 import { translatedConnectionStatusLabel } from '../integrationOptions'
-import { apiRefusalText } from '../utils/apiRefusal'
+import { apiRefusalText } from '../shared/apiRefusal'
 
 type Probe = NonNullable<IntegrationConnectionRead['entitlementProbes']>[number]
 

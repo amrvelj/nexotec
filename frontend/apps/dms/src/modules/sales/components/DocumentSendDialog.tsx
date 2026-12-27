@@ -7,9 +7,9 @@ import type { TFunction } from 'i18next'
 import { SendMessageDialog, type SendMessageChannel } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import { useMayAdministerBetrieb } from '../../../auth/administrationAccess'
-import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
+import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { advancedSectionPath } from '../../../shared/administrationMenus'
-import { apiRefusalText } from '../../../utils/apiRefusal'
+import { apiRefusalText } from '../../../shared/apiRefusal'
 import type { SalesMessageDeliveryRead, SalesSendChannelOption, SalesSendOptions } from '../../../api/types'
 
 export interface DocumentSendDialogProps {

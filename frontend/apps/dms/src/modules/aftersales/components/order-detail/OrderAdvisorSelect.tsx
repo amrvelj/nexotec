@@ -3,7 +3,7 @@ import { Select, Stack } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../../../api/client'
 import type { ServiceOrderPartiesUpdate, ServiceOrderRead } from '../../../../api/types'
-import { useAdvisorOptions } from '../../../../hooks/useAdvisorOptions'
+import { useAdvisorOptions } from '../../../../shared/useAdvisorOptions'
 import { RefusalAlert } from './RefusalAlert'
 
 /**

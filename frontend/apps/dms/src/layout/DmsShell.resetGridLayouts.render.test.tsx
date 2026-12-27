@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../i18n'
 import { renderWithProviders } from '../test/renderWithProviders'
 import { installFakeBackend } from '../test/fakeBackend'
-import { resetAllGridLayouts, useGridPreferences } from '../hooks/useGridPreferences'
+import { resetAllGridLayouts, useGridPreferences } from '../shared/grid/useGridPreferences'
 import { DmsShell } from './DmsShell'
 
 // KAN-946 — UI/UX Specification, «Global reset»: User menu → «Alle Grid-Layouts

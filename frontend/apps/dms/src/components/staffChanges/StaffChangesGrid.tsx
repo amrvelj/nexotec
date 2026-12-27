@@ -4,7 +4,7 @@ import { Building2 } from 'lucide-react'
 import type { GridColumnDef, SortSpec } from '@nexotec/ui-kit'
 import type { StaffChangeRead } from '../../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../../i18n'
-import { formatDateTime } from '../../utils/format'
+import { formatDateTime } from '../../shared/format'
 import { ServedLogGrid } from '../supportSessions/ServedLogGrid'
 import { staffChangeSubject, staffChangeTexts } from './staffChangeText'
 

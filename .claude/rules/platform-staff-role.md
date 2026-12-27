@@ -11,6 +11,7 @@ paths:
   - "scripts/*_platform_admins_*.py"
   - "frontend/apps/dms/src/pages/UsersListPage*"
   - "frontend/apps/dms/src/components/users/**"
+  - "frontend/apps/dms/src/shared/UserAvatar.tsx"
 ---
 <!-- Maintainer note. D-A-03; KAN-221, KAN-764. Split out of platform-permissions.md by KAN-877
 (2026-12-01): app/core/permissions.py does not need it. Last verified against main@e3ef324 (2026-12-21). -->

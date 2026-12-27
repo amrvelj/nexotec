@@ -9,7 +9,7 @@ import { BETRIEBS_ADMIN_SESSION, installFakeBackend, status, type FakeRoute } fr
 import { AccountMailboxPage } from '../../modules/account/pages/AccountMailboxPage'
 import { MailAdministrationPage } from '../MailAdministrationPage'
 import { MailLinkCallbackPage } from '../MailLinkCallbackPage'
-import { mailNavigation } from './mailLink'
+import { mailNavigation } from '../../shared/mailLink'
 
 // KAN-215 — contact mail through the dealer's own mailbox: Administration ›
 // Mails an Kontakte (the Betrieb's shared mailbox), My account › Mein Postfach (the

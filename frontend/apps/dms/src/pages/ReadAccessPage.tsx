@@ -8,7 +8,7 @@ import { MODULE_SCREENS } from '../auth/moduleScreens'
 import { useCanWrite } from '../auth/useCanWrite'
 import { accessRoleLabel } from '../userOptions'
 import { useAdministeredDealership } from '../shared/useAdministeredDealership'
-import { apiRefusalText } from '../utils/apiRefusal'
+import { apiRefusalText } from '../shared/apiRefusal'
 
 /** Each module as the sidebar names it. */
 const MODULE_LABEL_KEY: Record<ReadModule, string> = {

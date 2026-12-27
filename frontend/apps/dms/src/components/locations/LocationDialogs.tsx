@@ -6,10 +6,10 @@ import { FormDialog } from '@nexotec/ui-kit'
 import { api } from '../../api/client'
 import type { HolidayCalendarList, LocationCreate, LocationRead, LocationType } from '../../api/types'
 import { CANTON_OPTIONS } from '../../shared/cantons'
-import { useFieldHint } from '../../hooks/useFieldHint'
-import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
+import { useFieldHint } from '../../shared/useFieldHint'
+import { useIdempotencyKey } from '../../shared/useIdempotencyKey'
 import { useMissingFields } from '../../shared/useMissingFields'
-import { apiRefusalText } from '../../utils/apiRefusal'
+import { apiRefusalText } from '../../shared/apiRefusal'
 import { calendarOptions, holidayCalendarsKey, locationTypeOptions, locationsKey } from './locationOptions'
 
 interface CreateForm {

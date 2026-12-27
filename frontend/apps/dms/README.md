@@ -38,9 +38,11 @@ response body's `user` object only lives in memory.
 ```
 src/api/        typed fetch client + response types (mirrors app/schemas/*.py)
 src/auth/       AuthContext (session state, login/logout)
-src/components/ ProtectedRoute (redirects to /login when logged out)
 src/modules/    one folder per module, reached through its index.ts (ADR-161):
                 account (LoginPage, My account), contact, vehicle, stock, sales, …
+src/shared/     what the shell or several modules use: routes/ (ProtectedRoute, which
+                redirects to /login when logged out, and the other guards), grid/,
+                address/, formats, refusals
 src/pages/      the screens whose module has not moved yet (administration)
 ```
 

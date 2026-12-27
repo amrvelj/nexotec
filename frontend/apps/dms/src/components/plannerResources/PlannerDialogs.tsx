@@ -24,7 +24,7 @@ import type {
   WorkingHoursUpdate,
   WorkplaceTypeRead,
 } from '../../api/types'
-import { useFieldHint } from '../../hooks/useFieldHint'
+import { useFieldHint } from '../../shared/useFieldHint'
 import { useMissingFields } from '../../shared/useMissingFields'
 import { RefusalAlert } from './RefusalAlert'
 import { entryName, useRefusal } from './refusal'

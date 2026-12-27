@@ -40,8 +40,8 @@ import { rateAmountText } from '../components/labourRates/rateAmount'
 import { useSettingArea } from '../components/settings/useSettings'
 import { BASE_VALUES_PATH } from '../shared/settingScreens'
 import { useAdministeredDealership } from '../shared/useAdministeredDealership'
-import { apiRefusalText } from '../utils/apiRefusal'
-import { formatDateOnly } from '../utils/format'
+import { apiRefusalText } from '../shared/apiRefusal'
+import { formatDateOnly } from '../shared/format'
 
 const RATES_ENTERED = 'labour_rates.rates_entered'
 

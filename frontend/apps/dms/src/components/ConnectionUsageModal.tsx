@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import type { IntegrationConnectionRead, IntegrationUsageRead } from '../api/types'
-import { formatNumber, todayLocalIsoDate } from '../utils/format'
+import { formatNumber, todayLocalIsoDate } from '../shared/format'
 import { DateField } from '../shared/DateField'
 
 /** The default period: the 30 calendar days ending today, as the API's own default. */

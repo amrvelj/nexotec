@@ -11,10 +11,10 @@ import type {
   StatusIncidentCreate, StatusIncidentList, StatusIncidentRead } from '../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../i18n'
 import { languageEndonym } from '../i18n/languageEndonyms'
-import { apiRefusalText } from '../utils/apiRefusal'
+import { apiRefusalText } from '../shared/apiRefusal'
 import { DateField, TimeField } from '../shared/DateField'
 import { useMissingFields } from '../shared/useMissingFields'
-import { formatDateTime } from '../utils/format'
+import { formatDateTime } from '../shared/format'
 
 const incidentsKey = ['platform-status-incidents']
 const LANGUAGES = ['de', 'fr', 'it', 'en'] as const

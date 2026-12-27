@@ -1,5 +1,5 @@
 import type { i18n as I18n, TFunction } from 'i18next'
-import { formatCurrencyChf, formatNumber } from '../../utils/format'
+import { formatCurrencyChf, formatNumber } from '../../shared/format'
 import type { SettingDeclarationRead, SettingValueBody } from '../../api/types'
 
 /**

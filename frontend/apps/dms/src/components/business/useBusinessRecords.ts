@@ -3,7 +3,7 @@ import { ApiError, api } from '../../api/client'
 import type { BankAccountList, ConfigurationCopySourceList, DealershipRead, DealershipSettingsRead } from '../../api/types'
 import { useAuth } from '../../auth/AuthContext'
 import { useAdministeredDealership } from '../../shared/useAdministeredDealership'
-import { bankAccountsKey, dealershipKey, settingsKey } from './queryKeys'
+import { bankAccountsKey, dealershipKey, settingsKey } from '../../shared/dealershipQueryKeys'
 
 // What the Betrieb's own screens read — «Adresse und Kontakt», «Firmendaten» — each record under
 // one key, so a section saved on one screen is current on the other.

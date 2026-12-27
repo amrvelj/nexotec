@@ -10,8 +10,8 @@ import { useCanWrite } from '../auth/useCanWrite'
 import { NumberRangeDialog, type NumberRangeChange } from '../components/numberRanges/NumberRangeDialog'
 import { toSwissLocale, type SupportedLanguage } from '../i18n'
 import { useAdministeredDealership } from '../shared/useAdministeredDealership'
-import { apiRefusalText } from '../utils/apiRefusal'
-import { formatDateTime } from '../utils/format'
+import { apiRefusalText } from '../shared/apiRefusal'
+import { formatDateTime } from '../shared/format'
 
 const numberRangesKey = (dealershipId: string) => ['number-ranges', dealershipId]
 

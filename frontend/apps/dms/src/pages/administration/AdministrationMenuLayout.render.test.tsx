@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { BreadcrumbProvider, useSetBreadcrumb, type BreadcrumbSegment } from '@nexotec/ui-kit'
 import i18n from '../../i18n'
-import { MovedAddress } from '../../components/MovedAddress'
+import { MovedAddress } from '../../shared/routes/MovedAddress'
 import { ADMINISTRATION_MENUS, administrationTabPath, NEXOTEC_MENUS } from '../../shared/administrationMenus'
 import { renderWithProviders } from '../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, installFakeBackend } from '../../test/fakeBackend'
@@ -14,7 +14,7 @@ import { AdministrationMenuLayout } from './AdministrationMenuLayout'
 // KAN-910 criteria 13 to 16 and 37 — a menu of Verwaltung as one page with tabs (first built
 // for «Werkstatt», KAN-963): the layout owns title, subtitle and breadcrumb, the tabs are
 // links, a menu with one tab names it as a heading instead, and a page beneath a tab names
-// itself. The old addresses: components/MovedAddress.render.test.tsx.
+// itself. The old addresses: shared/routes/MovedAddress.render.test.tsx.
 
 afterEach(() => {
   cleanup()

@@ -5,10 +5,10 @@ import { Badge, PageTitle, useSetBreadcrumb, type BadgeTone } from '@nexotec/ui-
 import type { StatusState } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { useMayAdministerBetrieb } from '../auth/administrationAccess'
-import { useStatusPage } from '../hooks/useStatusPage'
+import { useStatusPage } from '../shared/useStatusPage'
 import { toSwissLocale, type SupportedLanguage } from '../i18n'
-import { apiRefusalText } from '../utils/apiRefusal'
-import { formatDateTime } from '../utils/format'
+import { apiRefusalText } from '../shared/apiRefusal'
+import { formatDateTime } from '../shared/format'
 import { statusItemText } from '../utils/statusItemText'
 
 const STATE_TONE: Record<StatusState, BadgeTone> = {

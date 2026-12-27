@@ -6,9 +6,9 @@ import { Badge } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { ContactGroupList, ContactGroupRead } from '../api/types'
 import { useCanWrite } from '../auth/useCanWrite'
-import { contactGroupsKey, useContactGroups } from '../hooks/useContactGroups'
+import { contactGroupsKey, useContactGroups } from '../modules/contact'
 import { useAdministeredDealership } from '../shared/useAdministeredDealership'
-import { apiRefusalText } from '../utils/apiRefusal'
+import { apiRefusalText } from '../shared/apiRefusal'
 
 /**
  * Dealer Administration › Kontaktgruppen (KAN-466; Anto, 2026-10-26).

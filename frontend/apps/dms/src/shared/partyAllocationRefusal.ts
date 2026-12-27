@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import { ApiError } from '../api/client'
-import { apiRefusalText } from '../utils/apiRefusal'
+import { apiRefusalText } from './apiRefusal'
 
 /**
  * KAN-369, KAN-389 — a refused vehicle-party allocation, said in the user's

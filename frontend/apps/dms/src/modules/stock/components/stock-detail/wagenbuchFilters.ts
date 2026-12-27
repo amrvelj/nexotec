@@ -1,6 +1,6 @@
 import { type BrowserFilterValue, type FilterFieldDef, type FilterPredicate, filterRowsInBrowser } from '@nexotec/ui-kit'
 import type { LedgerEntryRead } from '../../../../api/types'
-import { wallClockIn } from '../../../../utils/format'
+import { wallClockIn } from '../../../../shared/format'
 import { LEDGER_CATEGORIES, translatedLedgerCategoryLabel } from '../../stockOptions'
 
 type Translate = (key: string, options?: Record<string, unknown>) => string

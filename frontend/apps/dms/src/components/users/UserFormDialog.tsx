@@ -16,7 +16,7 @@ import {
 } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { FormDialog } from '@nexotec/ui-kit'
-import { useFieldHint } from '../../hooks/useFieldHint'
+import { useFieldHint } from '../../shared/useFieldHint'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../../api/client'
 import type {
@@ -27,13 +27,13 @@ import type {
   UserRole,
   UserUpdate,
 } from '../../api/types'
-import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
+import { useIdempotencyKey } from '../../shared/useIdempotencyKey'
 import { isEmailShaped } from '../../shared/emailShape'
 import { useMissingFields } from '../../shared/useMissingFields'
-import { fieldFormatText } from '../../utils/fieldRefusal'
+import { fieldFormatText } from '../../shared/fieldRefusal'
 import { UserConnectedAccountsSection } from './UserConnectedAccountsSection'
 import { UserMembershipsSection } from './UserMembershipsSection'
-import { UserAvatar } from './UserAvatar'
+import { UserAvatar } from '../../shared/UserAvatar'
 import {
   GRANTABLE_ACCESS_ROLES,
   USER_ROLE_VALUES,

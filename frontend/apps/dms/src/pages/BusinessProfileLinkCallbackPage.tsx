@@ -6,7 +6,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { PageTitle } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { BusinessProfileLinkOutcomeRead } from '../api/types'
-import { apiRefusalText } from '../utils/apiRefusal'
+import { apiRefusalText } from '../shared/apiRefusal'
 import { advancedSectionPath } from '../shared/administrationMenus'
 import { businessProfileCallbackBody } from './businessProfile/businessProfileLink'
 

@@ -1,7 +1,7 @@
 import { Alert, Radio, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { formatDateOnly } from '../../../../utils/format'
+import { formatDateOnly } from '../../../../shared/format'
 import type { usePlateAnswer } from './usePlateAnswer'
 import { NEW_CAR, WECHSELSCHILD, knownCar } from './usePlateAnswer'
 

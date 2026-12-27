@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { ApiError } from '../../../../api/client'
 import type { VinEntry } from '../../../../api/types'
-import { isStaleVersion } from '../../../../utils/apiRefusal'
+import { isStaleVersion } from '../../../../shared/apiRefusal'
 import { holdersOf, type PlateHolder } from '../../../vehicle'
 
 export type PlateFields = Pick<VinEntry, 'plateMoveFrom' | 'plateWechselschildWith'>

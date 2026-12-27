@@ -4,7 +4,7 @@ paths:
   - "frontend/apps/dms/src/pages/**"
   - "frontend/apps/dms/src/components/**"
   - "frontend/apps/dms/src/modules/**"
-  - "frontend/apps/dms/src/shared/**"
+  - "frontend/apps/dms/src/shared/*"
   - "frontend/apps/dms/src/architecture/module-boundaries*"
   - "frontend/apps/dms/src/layout/**"
   - "frontend/apps/dms/src/api/**"
@@ -16,7 +16,12 @@ paths:
   - "frontend/apps/dms/src/*.css"
   - "frontend/apps/dms/src/*.d.ts"
   - "frontend/apps/dms/src/assets/**"
-  - "frontend/apps/dms/src/hooks/useIdempotencyKey*"
+  - "frontend/apps/dms/src/shared/address/**"
+  - "frontend/apps/dms/src/shared/commissioning/**"
+  - "frontend/apps/dms/src/shared/grid/filtersParam*"
+  - "frontend/apps/dms/src/shared/grid/grid*"
+  - "frontend/apps/dms/src/shared/routes/**"
+  - "frontend/apps/dms/src/shared/supportSession/**"
 ---
 <!-- Maintainer note. UI/UX Specification (the one UI page), UI/UX Core Principles, ADR-076, ADR-161,
 ADR-177, KAN-35. Split by KAN-615 (2026-11-13) into this file (what binds every screen) and the ui-* files. Last verified against main@e3ef324 (2026-12-21). -->

@@ -4,10 +4,10 @@ import { FormDialog } from '@nexotec/ui-kit'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
-import { useFieldHint } from '../hooks/useFieldHint'
+import { useFieldHint } from '../shared/useFieldHint'
 import type { IntegrationConnectionRead, LocationList } from '../api/types'
 import { useAdministeredDealership } from '../shared/useAdministeredDealership'
-import { apiRefusalText } from '../utils/apiRefusal'
+import { apiRefusalText } from '../shared/apiRefusal'
 import { locationsKey } from './locations/locationOptions'
 
 /** The Select's value for «Ganzer Betrieb» — no location (`locationId: null`). */

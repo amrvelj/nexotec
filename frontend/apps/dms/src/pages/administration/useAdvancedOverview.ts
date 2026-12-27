@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next'
 import { useSetupChecklist } from '../../hooks/useSetupChecklist'
-import { useStatusPage } from '../../hooks/useStatusPage'
+import { useStatusPage } from '../../shared/useStatusPage'
 import { advancedSectionAt, type AdvancedSectionId } from '../../shared/administrationMenus'
 import { checklistLinkPath } from '../../shared/settingScreens'
-import { checklistItemTitle } from '../../utils/checklistItem'
+import { checklistItemTitle } from '../../shared/checklistItem'
 import { statusItemText } from '../../utils/statusItemText'
 
 /** Status sentences shown on one card; more are counted. */

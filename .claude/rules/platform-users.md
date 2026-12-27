@@ -61,6 +61,7 @@ paths:
   - "frontend/apps/dms/src/components/users/**"
   - "frontend/apps/dms/src/pages/AccountRecoveryPage*"
   - "frontend/apps/dms/src/modules/account/**/*ccount*"
+  - "frontend/apps/dms/src/shared/UserAvatar.tsx"
 ---
 <!-- Maintainer note. ADR-014/081/094/106/113; Dealer Administration D-A-01…05, D-A-24, D-A-35, FR-A-02…17. Cut
 from platform.md by KAN-614, 2026-11-10. Last verified against main@e3ef324 (2026-12-21). -->

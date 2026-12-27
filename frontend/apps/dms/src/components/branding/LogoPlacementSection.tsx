@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import type { BrandingPlacements, BrandingRead } from '../../api/types'
 import { useCanWrite } from '../../auth/useCanWrite'
-import { apiRefusalText } from '../../utils/apiRefusal'
+import { apiRefusalText } from '../../shared/apiRefusal'
 import { SectionCard } from '../business/SectionCard'
 
 const PLACEMENTS: (keyof BrandingPlacements)[] = ['documentHeader', 'priceTag', 'listing', 'emailSignature', 'appHeader']

@@ -29,7 +29,7 @@ paths:
   - "frontend/apps/dms/src/pages/PlatformLegalDocumentsPage*"
   - "frontend/apps/dms/src/pages/StatusPage*"
   - "frontend/apps/dms/src/pages/PlatformStatusPage*"
-  - "frontend/apps/dms/src/hooks/useStatusPage.ts"
+  - "frontend/apps/dms/src/shared/useStatusPage.ts"
   - "frontend/apps/dms/src/components/business/CopyConfigurationSection*"
   - "frontend/apps/dms/src/components/publishing/**"
   - "frontend/apps/dms/src/components/dataExport/**"
@@ -37,6 +37,8 @@ paths:
   - "tests/platform/test_kan962_*.py"
   - "tests/test_seed_test_betrieb_reset.py"
   - "tests/architecture/test_test_dealership_archive_has_one_caller.py"
+  - "frontend/apps/dms/src/shared/routes/LegalAcceptancePrompt.tsx"
+  - "frontend/apps/dms/src/shared/routes/activationGate*"
 ---
 <!-- Maintainer note. Dealer Administration D-A-01, D-A-06, D-A-21, D-A-34, D-A-38; ADR-156, ADR-165,
 ADR-174, ADR-175, ADR-180. Split out of platform-admin.md (and the status page out of

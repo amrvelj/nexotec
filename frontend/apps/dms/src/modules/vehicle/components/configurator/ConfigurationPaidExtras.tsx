@@ -1,8 +1,8 @@
 import { Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { KeyValueRow } from '@nexotec/ui-kit'
-import { formatCurrencyChf } from '../../../../utils/format'
-import { providerText } from '../../../../utils/providerText'
+import { formatCurrencyChf } from '../../../../shared/format'
+import { providerText } from '../../../../shared/providerText'
 import type { ConfigurationRead } from '../../../../api/types'
 
 type PriceLine = NonNullable<ConfigurationRead['priceLines']>[number]

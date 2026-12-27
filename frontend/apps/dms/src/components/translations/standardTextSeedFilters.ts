@@ -2,7 +2,7 @@ import { type BrowserFilterValue, type FilterFieldDef, type FilterPredicate, fil
 import type { StandardTextSeedGroup } from '../../api/types'
 import { SUPPORTED_LANGUAGES } from '../../i18n'
 import { TEXT_CATEGORY_VALUES } from '../../userOptions'
-import { wallClockIn } from '../../utils/format'
+import { wallClockIn } from '../../shared/format'
 import { STANDARD_TEXT_APPLIES_TO, STANDARD_TEXT_SLOTS } from '../standardTexts/standardTextFilters'
 
 /** The latest change to any language of the seed. */

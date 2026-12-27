@@ -1,6 +1,6 @@
 """The SPA has a sentence for every refusal reason and blocking field the API names (KAN-679).
 
-`frontend/apps/dms/src/utils/apiRefusal.test.ts` scans `app/` for the literal
+`frontend/apps/dms/src/shared/apiRefusal.test.ts` scans `app/` for the literal
 refusal reasons and the marketplace blocking fields, and fails on one the SPA
 cannot say. `scripts/dev/check` picks its lanes from the diff, and the
 frontend lane runs only for a `frontend/` change: a backend-only PR that adds
@@ -27,8 +27,8 @@ from scripts.import_ui_translation_bundles import DEFAULT_BUNDLES_DIR, read_bund
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "app"
 DMS_SRC = ROOT / "frontend" / "apps" / "dms" / "src"
-API_REFUSAL_TS = DMS_SRC / "utils" / "apiRefusal.ts"
-NOT_A_REFUSAL_JSON = DMS_SRC / "utils" / "notARefusalReasons.json"
+API_REFUSAL_TS = DMS_SRC / "shared" / "apiRefusal.ts"
+NOT_A_REFUSAL_JSON = DMS_SRC / "shared" / "notARefusalReasons.json"
 # KAN-1265 PR 2: the field list moved out of BlockingConditionBanner.tsx; the banner and the car
 # page's open points both read it here.
 BLOCKING_FIELDS_TS = DMS_SRC / "modules" / "stock" / "components" / "stock-detail" / "blockingConditionText.ts"
@@ -120,7 +120,7 @@ def test_every_listed_non_refusal_is_still_raised():
 
 def test_the_spa_translates_every_literal_reason_the_api_raises():
     assert untranslated(raised_reasons(), translated_reasons(), not_a_refusal()) == [], (
-        "a refusal reason the SPA cannot say: add it to REASON_KEYS in frontend/apps/dms/src/utils/apiRefusal.ts "
+        "a refusal reason the SPA cannot say: add it to REASON_KEYS in frontend/apps/dms/src/shared/apiRefusal.ts "
         "with its sentence in all four bundles, or — if it is never a refusal body, or a refusal no SPA request can "
         "reach — to notARefusalReasons.json"
     )

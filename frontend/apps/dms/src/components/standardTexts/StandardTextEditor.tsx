@@ -14,10 +14,10 @@ import type {
   StandardTextTargetRead,
   StandardTextUpdate,
 } from '../../api/types'
-import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
+import { useIdempotencyKey } from '../../shared/useIdempotencyKey'
 import { useMissingFields } from '../../shared/useMissingFields'
 import type { SupportedLanguage } from '../../i18n'
-import { apiRefusalText } from '../../utils/apiRefusal'
+import { apiRefusalText } from '../../shared/apiRefusal'
 import { TEXT_LANGUAGES, placeholderKey, type TextEntry } from './standardTextModel'
 
 interface Draft {

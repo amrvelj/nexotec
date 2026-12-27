@@ -3,8 +3,8 @@ import { Checkbox, Stack, Text } from '@mantine/core'
 import { KeyValueRow } from '@nexotec/ui-kit'
 import { useTranslation } from 'react-i18next'
 import type { ContactRead, ContactUpdateInput } from '../../../../api/types'
-import { useInlineEditRefusal } from '../../../../hooks/useInlineEditRefusal'
-import { formatDate } from '../../../../utils/format'
+import { useInlineEditRefusal } from '../../../../shared/useInlineEditRefusal'
+import { formatDate } from '../../../../shared/format'
 
 /**
  * KAN-1683 — «Keine Werbung»: the person objected to advertising. Set and

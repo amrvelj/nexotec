@@ -12,7 +12,7 @@ import {
   type FakeRoute,
   type RecordedCall,
 } from '../test/fakeBackend'
-import { refusalReasonKey } from '../utils/apiRefusal'
+import { refusalReasonKey } from '../shared/apiRefusal'
 import { PlannerResourcesPage } from './PlannerResourcesPage'
 
 // KAN-808 PR-2 — Dealer Administration › Planner resources (S7).

@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import type { VehicleMdmCreateResult, VehicleMdmRead } from '../../../api/types'
-import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
-import { apiRefusalText } from '../../../utils/apiRefusal'
+import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
+import { apiRefusalText } from '../../../shared/apiRefusal'
 import { useMissingFields } from '../../../shared/useMissingFields'
 
 interface VehicleCreateDialogProps {

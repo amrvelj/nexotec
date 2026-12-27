@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import type { IntegrationConnectionRead } from '../api/types'
 import { connectionAccountIdentifier } from './connectionRowMenu'
-import { apiRefusalText } from '../utils/apiRefusal'
+import { apiRefusalText } from '../shared/apiRefusal'
 
 /**
  * KAN-603 — «Verbindung löschen» from the card (dealer) or the grid row

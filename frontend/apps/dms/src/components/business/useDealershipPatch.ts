@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import type { DealershipRead, DealershipUpdate } from '../../api/types'
 import { businessRefusalText } from '../../businessOptions'
-import { dealershipKey } from './queryKeys'
+import { dealershipKey } from '../../shared/dealershipQueryKeys'
 
 /**
  * One PATCH of the dealership for one section of the Betrieb's screens: the

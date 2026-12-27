@@ -23,15 +23,15 @@ const EAGER_PAGES = ['LoginPage']
 const EAGER_MODULES = [
   'App.tsx',
   'modules/account/components/LoginPage.tsx',
-  'components/ProtectedRoute.tsx',
-  'components/RequireEntitlement.tsx',
+  'shared/routes/ProtectedRoute.tsx',
+  'shared/routes/RequireEntitlement.tsx',
   // KAN-910: the Verwaltung guard and the moved-address redirect are route
   // elements of App.tsx, so they load with it and must not import a page.
-  'components/RequireBetriebsAdmin.tsx',
-  'components/MovedAddress.tsx',
+  'shared/routes/RequireBetriebsAdmin.tsx',
+  'shared/routes/MovedAddress.tsx',
   // KAN-872: the reading guard, and the refusal page it shares with the one above.
-  'components/RequireModuleRead.tsx',
-  'components/ScreenRefusal.tsx',
+  'shared/routes/RequireModuleRead.tsx',
+  'shared/routes/ScreenRefusal.tsx',
   'auth/AuthContext.tsx',
   'layout/DmsShell.tsx',
   'layout/RouteSuspense.tsx',

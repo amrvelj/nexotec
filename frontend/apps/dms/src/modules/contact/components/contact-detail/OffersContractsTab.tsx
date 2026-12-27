@@ -17,8 +17,8 @@ import {
   type FilterPredicate,
   type HeadingFilters,
 } from '@nexotec/ui-kit'
-import { useUiPreferencesContext } from '../../../../hooks/UiPreferencesContext'
-import { formatDate, formatCurrencyChf } from '../../../../utils/format'
+import { useUiPreferencesContext } from '../../../../shared/UiPreferencesContext'
+import { formatDate, formatCurrencyChf } from '../../../../shared/format'
 import {
   buildDealRowActions,
   translatedSalesDealStatusLabel,
@@ -33,9 +33,9 @@ import {
 import { useCanWrite } from '../../../../auth/useCanWrite'
 import { MARGIN_FIGURE_MODULES, useReadsWithPrices } from '../../../../auth/useReadsWithPrices'
 import type { SalesContractRead, SalesOfferRead } from '../../../../api/types'
-import { useDataGridLabels } from '../../../../hooks/useDataGridLabels'
-import { useRowMenuLinkLabels } from '../../../../hooks/useRowMenuLinkLabels'
-import { useGridSortedByLabel } from '../../../../hooks/useGridFilterLabels'
+import { useDataGridLabels } from '../../../../shared/grid/useDataGridLabels'
+import { useRowMenuLinkLabels } from '../../../../shared/grid/useRowMenuLinkLabels'
+import { useGridSortedByLabel } from '../../../../shared/grid/useGridFilterLabels'
 import { tabEmptyFiltered } from './tabEmptyFiltered'
 import { buildContactDealFilterFields, filterContactDeals } from '../../contactOptions'
 import { useBrowserTabGrid } from './useBrowserTabGrid'

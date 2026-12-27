@@ -4,7 +4,7 @@ paths:
   - "frontend/apps/dms/src/pages/*ListPage*"
   - "frontend/apps/dms/src/modules/*/pages/*ListPage*"
   - "frontend/apps/dms/src/**/*Grid*.tsx"
-  - "frontend/apps/dms/src/hooks/useRowMenuLinkLabels.ts"
+  - "frontend/apps/dms/src/shared/grid/useRowMenuLinkLabels.ts"
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/VehiclesTab*"
   - "frontend/packages/ui-kit/src/components/RowMenu*"
   - "frontend/apps/dms/src/architecture/toolbar-knows-the-grid-selection*"

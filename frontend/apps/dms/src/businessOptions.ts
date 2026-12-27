@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 import { ApiError } from './api/client'
 import type { ChartOfAccountsVariant, FranchiseType, PeriodLockPolicy, QrReferenceType } from './api/types'
-import { refusedField } from './utils/apiRefusal'
+import { refusedField } from './shared/apiRefusal'
 
 /**
  * KAN-203 — Dealer Administration, the Betrieb: the option lists and the

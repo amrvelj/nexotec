@@ -13,11 +13,11 @@ import type {
   UserDeactivatedRead,
   UserAdminRead,
 } from '../../api/types'
-import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
+import { useIdempotencyKey } from '../../shared/useIdempotencyKey'
 import { useMissingFields } from '../../shared/useMissingFields'
 import { ownedGroupLabel, reassignmentProblemText, refusalText, userDisplayName } from '../../userOptions'
-import { formatNumber } from '../../utils/format'
-import { apiRefusalText } from '../../utils/apiRefusal'
+import { formatNumber } from '../../shared/format'
+import { apiRefusalText } from '../../shared/apiRefusal'
 
 export interface UserDeactivateDialogProps {
   opened: boolean

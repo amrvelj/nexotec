@@ -14,17 +14,17 @@ import { DeleteConnectionModal } from '../components/DeleteConnectionModal'
 import { MetaWebhookSetup, deliveryReportsStateLabel } from '../components/DeliveryReportsSetup'
 import { RotateSecretModal } from '../components/RotateSecretModal'
 import { translatedConnectionStatusLabel } from '../integrationOptions'
-import { useFieldHint } from '../hooks/useFieldHint'
-import { useIdempotencyKey } from '../hooks/useIdempotencyKey'
+import { useFieldHint } from '../shared/useFieldHint'
+import { useIdempotencyKey } from '../shared/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../i18n'
-import { formatDate } from '../utils/format'
+import { formatDate } from '../shared/format'
 import type {
   IntegrationConnectionPage,
   IntegrationConnectionRead,
   IntegrationProviderPage,
   IntegrationProviderRead,
 } from '../api/types'
-import { apiRefusalText } from '../utils/apiRefusal'
+import { apiRefusalText } from '../shared/apiRefusal'
 
 /**
  * WP-6 PR-7; KAN-222 moved it under Dealer Administration

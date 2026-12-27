@@ -24,8 +24,8 @@ import { PageLoading } from '../../../shared/PageLoading'
 import { ContactDetailContent } from '../../contact'
 import { StockDetailContent } from '../../stock'
 import type { SalesOfferRead } from '../../../api/types'
-import { apiRefusalText } from '../../../utils/apiRefusal'
-import { formatCurrencyChf } from '../../../utils/format'
+import { apiRefusalText } from '../../../shared/apiRefusal'
+import { formatCurrencyChf } from '../../../shared/format'
 import { VehicleChangedBanner } from '../components/deal-workspace/InventoryChangedBanner'
 
 /**

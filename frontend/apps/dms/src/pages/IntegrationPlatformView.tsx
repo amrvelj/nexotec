@@ -19,22 +19,22 @@ import { ConnectionTestModal, useConnectionTest } from '../components/Connection
 import { DeleteConnectionModal } from '../components/DeleteConnectionModal'
 import { RotateSecretModal } from '../components/RotateSecretModal'
 import { translatedConnectionStatusLabel } from '../integrationOptions'
-import { useGridPreferences } from '../hooks/useGridPreferences'
-import { useIdempotencyKey } from '../hooks/useIdempotencyKey'
-import { useSavedViews } from '../hooks/useSavedViews'
-import { useSortInUrl } from '../hooks/useSortInUrl'
+import { useGridPreferences } from '../shared/grid/useGridPreferences'
+import { useIdempotencyKey } from '../shared/useIdempotencyKey'
+import { useSavedViews } from '../shared/grid/useSavedViews'
+import { useSortInUrl } from '../shared/grid/useSortInUrl'
 import { useSearchParamsPatch } from '../shared/useSearchParamsPatch'
-import { useGridToolbarLabels } from '../hooks/useGridToolbarLabels'
-import { useUiPreferencesContext } from '../hooks/UiPreferencesContext'
+import { useGridToolbarLabels } from '../shared/grid/useGridToolbarLabels'
+import { useUiPreferencesContext } from '../shared/UiPreferencesContext'
 import { toSwissLocale, type SupportedLanguage } from '../i18n'
-import { formatDate } from '../utils/format'
+import { formatDate } from '../shared/format'
 import type {
   DealershipPage,
   IntegrationConnectionPage,
   IntegrationConnectionRead,
   IntegrationProviderPage,
 } from '../api/types'
-import { useDataGridLabels } from '../hooks/useDataGridLabels'
+import { useDataGridLabels } from '../shared/grid/useDataGridLabels'
 
 const CONNECTIONS_GRID_KEY = 'integrations.platform.connections'
 /** KAN-1239: the grid's sort in the URL (ADR-056), under a key of its own. */

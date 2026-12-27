@@ -13,9 +13,8 @@ paths:
   - "frontend/apps/dms/src/**/*Modal*"
   - "frontend/apps/dms/src/**/*Create*"
   - "frontend/apps/dms/src/**/*Section.tsx"
-  - "frontend/apps/dms/src/components/AddressSearchField.tsx"
-  - "frontend/apps/dms/src/components/PhoneInput*"
-  - "frontend/apps/dms/src/components/addressAutocomplete*"
+  - "frontend/apps/dms/src/shared/address/**"
+  - "frontend/apps/dms/src/modules/contact/components/PhoneInput*"
   - "frontend/apps/dms/src/components/inlineEditRefusal*"
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/OverviewTab.tsx"
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/ContactDetailContent.tsx"
@@ -25,11 +24,9 @@ paths:
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/DetailsTab.tsx"
   - "frontend/apps/dms/src/modules/vehicle/components/vehicle-detail/IdentityTab.tsx"
   - "frontend/apps/dms/src/pages/ReferenceDataPage.tsx"
-  - "frontend/apps/dms/src/hooks/useFieldHint.ts"
-  - "frontend/apps/dms/src/hooks/useInlineEditRefusal.ts"
-  - "frontend/apps/dms/src/hooks/useAddressAutocompleteConfig.ts"
-  - "frontend/apps/dms/src/hooks/useDebounced*"
-  - "frontend/apps/dms/src/utils/googlePlaces*"
+  - "frontend/apps/dms/src/shared/useFieldHint.ts"
+  - "frontend/apps/dms/src/shared/useInlineEditRefusal.ts"
+  - "frontend/apps/dms/src/shared/useDebounced*"
   - "frontend/apps/dms/src/architecture/address-autocomplete*"
   - "frontend/apps/dms/src/modules/account/**"
   - "frontend/apps/dms/src/pages/OnboardingPage*"
@@ -76,7 +73,7 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
   panel, a create path, autofocus). One field among others that picks a record created elsewhere
   from a server search («type, pause, pick a hit from a short table») is the kit's `SearchPicker`
   (ADR-360). A type-ahead that fills the form's own fields from an external
-  service and selects no record — the app's `src/components/AddressSearchField.tsx` (ADR-101), on
+  service and selects no record — the app's `src/shared/address/AddressSearchField.tsx` (ADR-101), on
   Mantine's `Combobox` — is a form input like `PhoneInput` and lives in the app, every string from
   the bundles. A second such field reuses it, never a second local
   combobox; proposals from a list already loaded are Mantine's `Autocomplete` (`BrandField`, KAN-948).

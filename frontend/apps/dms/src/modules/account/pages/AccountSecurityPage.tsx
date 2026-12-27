@@ -15,8 +15,8 @@ import type {
 } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
 import { createPasskey, passkeysSupported } from '../../../auth/webauthn'
-import { formatDateTime } from '../../../utils/format'
-import { apiRefusalText } from '../../../utils/apiRefusal'
+import { formatDateTime } from '../../../shared/format'
+import { apiRefusalText } from '../../../shared/apiRefusal'
 
 const MFA_KEY = ['auth', 'mfa'] as const
 const SESSIONS_KEY = ['auth', 'sessions'] as const

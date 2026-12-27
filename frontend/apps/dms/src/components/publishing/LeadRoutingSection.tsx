@@ -5,8 +5,8 @@ import { Inbox } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import type { LeadRoutingRead, LeadRoutingUpdate, PublishingProfileRead } from '../../api/types'
-import { useFieldHint } from '../../hooks/useFieldHint'
-import { apiRefusalText } from '../../utils/apiRefusal'
+import { useFieldHint } from '../../shared/useFieldHint'
+import { apiRefusalText } from '../../shared/apiRefusal'
 import { SectionCard } from '../business/SectionCard'
 
 const RECIPIENT_ROLES = ['sales', 'aftersales', 'parts', 'inventory', 'finance'] as const

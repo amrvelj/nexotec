@@ -9,7 +9,7 @@ import type { NotificationPreferenceRead, NotificationRead } from '../api/types'
 import { NotificationsPage } from './NotificationsPage'
 import { AccountLayout } from '../modules/account/pages/AccountLayout'
 import { AccountNotificationsPage } from '../modules/account/pages/AccountNotificationsPage'
-import { useUnreadNotificationCount } from '../hooks/useNotifications'
+import { useUnreadNotificationCount } from '../shared/useNotifications'
 import i18n from '../i18n'
 
 // KAN-216 — the inbox (FR-A-50: every notification, read/unread, a link to

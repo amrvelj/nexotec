@@ -7,7 +7,7 @@ import type { RowMenuGroups } from '@nexotec/ui-kit'
 import { api } from '../../api/client'
 import type { LocationRead } from '../../api/types'
 import { useCanWrite } from '../../auth/useCanWrite'
-import { apiRefusalText } from '../../utils/apiRefusal'
+import { apiRefusalText } from '../../shared/apiRefusal'
 import { locationKey, locationsKey } from './locationOptions'
 
 /**

@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge, SearchPicker, type SearchPickerColumn } from '@nexotec/ui-kit'
 import { api } from '../../api/client'
 import type { PackageArticleChoice } from '../../api/types'
-import { useFieldHint } from '../../hooks/useFieldHint'
+import { useFieldHint } from '../../shared/useFieldHint'
 
 /** An article as a package row holds it: chosen in the search, or as the package names it. */
 export interface ChosenArticle {

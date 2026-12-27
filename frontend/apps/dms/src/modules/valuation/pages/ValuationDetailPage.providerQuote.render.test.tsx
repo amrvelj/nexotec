@@ -5,7 +5,7 @@ import { screen, within } from '@testing-library/react'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../test/fakeBackend'
-import { formatCurrencyChf } from '../../../utils/format'
+import { formatCurrencyChf } from '../../../shared/format'
 import type { ValuationRead } from '../../../api/types'
 import { ValuationDetailPage } from './ValuationDetailPage'
 

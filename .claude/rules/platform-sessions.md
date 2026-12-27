@@ -14,7 +14,7 @@ paths:
   - "tests/platform/test_login.py"
   - "tests/platform/test_identity_*.py"
   - "frontend/apps/dms/src/auth/**"
-  - "frontend/apps/dms/src/components/ProtectedRoute.tsx"
+  - "frontend/apps/dms/src/shared/routes/ProtectedRoute.tsx"
   - "tests/platform/test_kan1064_*.py"
 ---
 <!-- Maintainer note. Auth & Identity PRD v1.1 (sessions), D-A-36. Moved out of platform-identity.md by

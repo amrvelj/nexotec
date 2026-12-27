@@ -6,9 +6,9 @@ import { api, ApiError } from '../../../api/client'
 import type { LoginResponse, LoginStepResponse, PasskeyOptionsResponse } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
 import { assertPasskey, passkeysSupported } from '../../../auth/webauthn'
-import { ACCOUNT_SECURITY_PATH } from '../../../components/ProtectedRoute'
+import { ACCOUNT_SECURITY_PATH } from '../../../shared/routes/ProtectedRoute'
 import { AuthScreen } from './AuthScreen'
-import { apiRefusalText } from '../../../utils/apiRefusal'
+import { apiRefusalText } from '../../../shared/apiRefusal'
 
 type Step = { kind: 'credentials' } | { kind: 'mfa'; challengeId: string; factors: string[] }
 

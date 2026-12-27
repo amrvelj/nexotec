@@ -28,7 +28,7 @@ import { RefusalAlert } from '../components/plannerResources/RefusalAlert'
 import { entryName, useRefusal } from '../components/plannerResources/refusal'
 import { useSettingArea } from '../components/settings/useSettings'
 import { useAdministeredDealership } from '../shared/useAdministeredDealership'
-import { apiRefusalText } from '../utils/apiRefusal'
+import { apiRefusalText } from '../shared/apiRefusal'
 
 const plannerKey = (dealershipId: string) => ['planner-resources', dealershipId]
 

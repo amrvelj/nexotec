@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { formatCurrencyChf, KeyValueRow } from '@nexotec/ui-kit'
 import type { ConfigurationRead } from '../../../../api/types'
 import { ConfigurationPaidExtras, hasPaidExtras } from '../../../vehicle'
-import { providerText } from '../../../../utils/providerText'
-import { apiRefusalText } from '../../../../utils/apiRefusal'
+import { providerText } from '../../../../shared/providerText'
+import { apiRefusalText } from '../../../../shared/apiRefusal'
 import type { PurchaseConfigurationChange } from './purchaseConfigurationChanges'
 
 /** How the car came to the dealer: what the part says it is checked against (the board's three texts). */

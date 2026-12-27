@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Alert, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
-import { resetAllGridLayouts } from '../hooks/useGridPreferences'
+import { resetAllGridLayouts } from '../shared/grid/useGridPreferences'
 
 /**
  * KAN-946 — UI/UX Specification, «Global reset»: the user menu's «Alle

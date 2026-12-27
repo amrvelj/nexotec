@@ -6,11 +6,11 @@ import { KeyValueRow, slate } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { BusinessMailboxRead, LinkStartRead, MailboxRead, MailProviderCode } from '../api/types'
 import { useCanWrite } from '../auth/useCanWrite'
-import { useIdempotencyKey } from '../hooks/useIdempotencyKey'
+import { useIdempotencyKey } from '../shared/useIdempotencyKey'
 import { useAdministeredDealership } from '../shared/useAdministeredDealership'
-import { apiRefusalText } from '../utils/apiRefusal'
+import { apiRefusalText } from '../shared/apiRefusal'
 import { useMissingFields } from '../shared/useMissingFields'
-import { businessMailboxKey, MAIL_PROVIDERS, mailNavigation } from './mail/mailLink'
+import { businessMailboxKey, MAIL_PROVIDERS, mailNavigation } from '../shared/mailLink'
 
 const STATUS_COLOR: Record<MailboxRead['status'], string> = { active: 'green', error: 'red', disconnected: 'gray' }
 

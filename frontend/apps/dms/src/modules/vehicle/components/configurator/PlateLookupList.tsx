@@ -13,7 +13,7 @@ import type { PlateLookupPage, PlateLookupRead } from '../../../../api/types'
 import { useAuth } from '../../../../auth/AuthContext'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { formatPlate } from '../../../../shared/plate'
-import { formatDate } from '../../../../utils/format'
+import { formatDate } from '../../../../shared/format'
 import { vehicleLabel } from '../../vehicleLabels'
 
 /** Every read of the list; a plate just looked up makes them stale (`IdentificationPanel`). */

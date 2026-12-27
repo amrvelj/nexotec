@@ -10,7 +10,7 @@ import type {
   HeaderLayout,
   LogoSize,
 } from '../../api/types'
-import { useFieldHint } from '../../hooks/useFieldHint'
+import { useFieldHint } from '../../shared/useFieldHint'
 
 const HEADER_LAYOUTS: HeaderLayout[] = ['logo_left', 'logo_right', 'logo_centred']
 const LOGO_SIZES: LogoSize[] = ['s', 'm', 'l']

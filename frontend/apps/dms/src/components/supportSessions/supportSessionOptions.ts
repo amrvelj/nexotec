@@ -1,6 +1,6 @@
 import type { FilterFieldDef, FilterPredicate } from '@nexotec/ui-kit'
 import type { GridSchemaRead } from '../../api/types'
-import { filterFieldsFromGridSchema, listQueryFilter } from '../../shared/gridSchema'
+import { filterFieldsFromGridSchema, listQueryFilter } from '../../shared/grid/gridSchema'
 
 type T = (key: string) => string
 

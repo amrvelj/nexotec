@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { HistoryList, HistoryRow, OverviewCard } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { StockItemHistoryEntryRead, StockItemHistoryRead, TakeOverTyres } from '../../../../api/types'
-import { calendarWeek, formatCurrencyChf, formatDate, formatDateOnly } from '../../../../utils/format'
+import { calendarWeek, formatCurrencyChf, formatDate, formatDateOnly } from '../../../../shared/format'
 import { translatedStockConditionLabel } from '../../stockOptions'
 import { stockItemHistoryKey } from './stockItemWritten'
 

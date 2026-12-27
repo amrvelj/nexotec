@@ -9,9 +9,9 @@ import type { CurrentLegalDocuments } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { LegalDocumentsToAccept } from '../components/setup/LegalDocumentsToAccept'
 import { toSwissLocale, type SupportedLanguage } from '../i18n'
-import { apiRefusalText } from '../utils/apiRefusal'
+import { apiRefusalText } from '../shared/apiRefusal'
 import { useMissingFields } from '../shared/useMissingFields'
-import { formatDateOnly } from '../utils/format'
+import { formatDateOnly } from '../shared/format'
 
 /**
  * KAN-214 (FR-A-39; Anto, 2026-11-13, Q1 A) — a new version of the ToS or

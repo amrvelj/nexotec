@@ -11,9 +11,9 @@ import { ExportsGrid } from '../components/dataExport/ExportsGrid'
 import { downloadExport } from '../components/dataExport/downloadExport'
 import { fetchEveryPage } from '../api/fetchEveryPage'
 import { toSwissLocale, type SupportedLanguage } from '../i18n'
-import { apiRefusalText } from '../utils/apiRefusal'
+import { apiRefusalText } from '../shared/apiRefusal'
 import { useMissingFields } from '../shared/useMissingFields'
-import { formatDateOnly, formatDateTime } from '../utils/format'
+import { formatDateOnly, formatDateTime } from '../shared/format'
 import { useSearchParamsPatch } from '../shared/useSearchParamsPatch'
 
 const offboardingKey = (dealershipId: string) => ['platform', 'offboarding', dealershipId] as const

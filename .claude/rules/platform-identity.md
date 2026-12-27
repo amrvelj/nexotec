@@ -6,7 +6,7 @@ paths:
   - "app/platform/consumers.py"
   - "app/platform/identity/schemas/auth.py"
   - "app/platform/identity/schemas/recovery.py"
-  - "frontend/apps/dms/src/components/ProtectedRoute.tsx"
+  - "frontend/apps/dms/src/shared/routes/ProtectedRoute.tsx"
   - "app/platform/identity/session_guard.py"
   - "app/platform/identity/api/auth.py"
   - "app/platform/identity/api/recovery.py"

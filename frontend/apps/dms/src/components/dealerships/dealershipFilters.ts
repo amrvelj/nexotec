@@ -1,6 +1,6 @@
 import { type BrowserFilterValue, type FilterFieldDef, type FilterPredicate, filterRowsInBrowser } from '@nexotec/ui-kit'
 import type { DealershipRead } from '../../api/types'
-import { wallClockIn } from '../../utils/format'
+import { wallClockIn } from '../../shared/format'
 
 type DealershipStatus = DealershipRead['status']
 

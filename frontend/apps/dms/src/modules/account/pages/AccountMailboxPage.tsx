@@ -7,11 +7,11 @@ import { Link } from 'react-router-dom'
 import { slate, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import type { LinkStartRead, MailboxRead, MailProviderCode, OwnMailboxRead } from '../../../api/types'
-import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
-import { apiRefusalText } from '../../../utils/apiRefusal'
+import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
+import { apiRefusalText } from '../../../shared/apiRefusal'
 import { useMayAdministerBetrieb } from '../../../auth/administrationAccess'
 import { advancedSectionPath } from '../../../shared/administrationMenus'
-import { MAIL_PROVIDERS, mailNavigation, OWN_MAILBOX_KEY } from '../../../pages/mail/mailLink'
+import { MAIL_PROVIDERS, mailNavigation, OWN_MAILBOX_KEY } from '../../../shared/mailLink'
 
 const STATUS_COLOR: Record<MailboxRead['status'], string> = { active: 'green', error: 'red', disconnected: 'gray' }
 

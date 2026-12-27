@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
-import { useInlineEditRefusal } from '../../hooks/useInlineEditRefusal'
-import { isStaleVersion } from '../../utils/apiRefusal'
+import { useInlineEditRefusal } from '../../shared/useInlineEditRefusal'
+import { isStaleVersion } from '../../shared/apiRefusal'
 
 /** A list entry's name in the UI language (ruling 176): its translation, else its name. */
 export function entryName(entry: { name: string; nameTranslations: Record<string, string> }, language: string): string {

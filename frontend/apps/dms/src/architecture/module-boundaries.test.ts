@@ -93,7 +93,7 @@ const NAME_CHECK_EXEMPT_DIRS = ['api/', 'i18n/', 'architecture/']
  * data, A-RULE-0) carried the word before the rename, when the word was
  * «Customer» and the scan did not see it either; it stays where it is.
  */
-const NAME_CHECK_EXEMPT_FILES = ['hooks/useContactGroups.ts', 'pages/ContactGroupsPage.tsx', 'pages/ContactGroupsPage.render.test.tsx']
+const NAME_CHECK_EXEMPT_FILES = ['pages/ContactGroupsPage.tsx', 'pages/ContactGroupsPage.render.test.tsx']
 
 const RESOLVE_SUFFIXES = ['', '.ts', '.tsx', '/index.ts', '/index.tsx']
 
@@ -247,11 +247,13 @@ describe('frontend modules keep their boundary (KAN-636, ADR-161)', () => {
     // And contact's: the Vehicle 360, the deal workspace, the contract page, the offer workspace, valuation,
     // the purchase's supplier (KAN-465), the workshop order's parties (KAN-810), the stock detail's deals
     // grid (KAN-927), the valuation's «Kontakt zuordnen» create path (KAN-928), the order's «Bestellt bei»
-    // (KAN-1265 PR 9a-2) and a sold car's «Halter, falls abweichend» (KAN-1378).
+    // (KAN-1265 PR 9a-2), a sold car's «Halter, falls abweichend» (KAN-1378) and Verwaltung's switches for the
+    // contact groups (KAN-466).
     const throughContactsDoor = [...realFiles].filter(
       ([path, source]) => moduleOf(path) !== 'contact' && !isTestCode(path) && importsOf(path, source).some(({ specifier }) => /(^|\/)(modules\/)?contact$/.test(specifier) && resolveImport(path, specifier, (p) => realFiles.has(p)) === 'modules/contact/index.ts'),
     )
     expect(throughContactsDoor.map(([path]) => path).sort()).toEqual([
+      'components/business/CopyConfigurationSection.tsx',
       'modules/aftersales/components/ContactChooseDialog.tsx',
       'modules/sales/components/contract-detail/HandoverRegistration.tsx',
       'modules/sales/components/deal-workspace/DealWorkspaceContainers.tsx',
@@ -264,6 +266,7 @@ describe('frontend modules keep their boundary (KAN-636, ADR-161)', () => {
       'modules/valuation/components/ValuationCreateDialog.tsx',
       'modules/valuation/pages/ValuationDetailPage.tsx',
       'modules/vehicle/components/vehicle-detail/IdentityTab.tsx',
+      'pages/ContactGroupsPage.tsx',
     ])
     // And stock's: the Vehicle 360, the offer detail, the offer workspace and the contract page.
     const throughStocksDoor = [...realFiles].filter(
@@ -343,7 +346,8 @@ describe('frontend modules keep their boundary (KAN-636, ADR-161)', () => {
   it('no file of a moved module stays in the old roots', () => {
     expect(leftBehind([...realFiles.keys()], MODULE_WORDS)).toEqual([])
     const mappings = moveMappings()
-    expect(mappings.map((m) => m.module).sort()).toEqual([...moduleFolders].sort())
+    // One mapping per module folder, and one for src/shared/ (what the shell or several modules use).
+    expect(mappings.map((m) => m.module).sort()).toEqual([...moduleFolders, 'shared'].sort())
     const backAgain = mappings.flatMap((m) => m.moves.filter(([from]) => existsSync(join(APP_ROOT, from))).map(([from]) => from))
     // A target a later mapping moved on is followed to the end of its chain, which must exist;
     // a chain that comes back on itself never ends at a file and fails.

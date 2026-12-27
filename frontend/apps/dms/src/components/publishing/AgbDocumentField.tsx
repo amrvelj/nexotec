@@ -4,9 +4,9 @@ import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import type { PublishingProfileRead } from '../../api/types'
-import { apiRefusalText } from '../../utils/apiRefusal'
+import { apiRefusalText } from '../../shared/apiRefusal'
 import { useMissingFields } from '../../shared/useMissingFields'
-import { formatDate } from '../../utils/format'
+import { formatDate } from '../../shared/format'
 
 /** KAN-225 — the AGB as an uploaded PDF (PRD: «uploaded PDF or hosted URL»),
  * kept in the object store and read through the authenticated GET. */

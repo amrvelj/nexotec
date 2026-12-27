@@ -83,7 +83,7 @@ describe('the address the setup checklist links to, /administration/settings/<ar
 
   it('is answered by that map in App.tsx, and the generic screens are gone (criterion 28)', () => {
     expect(app).toContain('<Route path="/administration/settings/:area" element={<SettingsAreaAddress />} />')
-    expect(read('components/SettingsAreaAddress.tsx')).toContain('settingAreaPath(')
+    expect(read('shared/routes/SettingsAreaAddress.tsx')).toContain('settingAreaPath(')
     expect(app).not.toMatch(/SettingsIndexPage|SettingsAreaPage/)
     expect(app.match(/path="\/administration\/settings\/[^"]*"/g)).toEqual(['path="/administration/settings/:area"'])
   })

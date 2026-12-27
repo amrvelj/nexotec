@@ -2,7 +2,7 @@
 
 The screens say «IBAN: …», «E-Mail-Adresse: …», «Telefonnummer: …» from the
 field a schema 422 names (`details.errors[].loc`, the camelCase body field,
-`frontend/apps/dms/src/utils/fieldRefusal.ts`). These tests hold that
+`frontend/apps/dms/src/shared/fieldRefusal.ts`). These tests hold that
 contract on the endpoints the screens call (the create dialog's in-row
 phone check is held to the API's rule by `tests/test_kan951_e164_rule_shared.py`).
 """

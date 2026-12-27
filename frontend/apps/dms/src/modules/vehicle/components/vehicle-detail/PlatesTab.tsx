@@ -3,7 +3,7 @@ import { Badge } from '@nexotec/ui-kit'
 import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { formatDateOnly, todayLocalIsoDate } from '../../../../utils/format'
+import { formatDateOnly, todayLocalIsoDate } from '../../../../shared/format'
 import type { VehiclePlateRead } from '../../../../api/types'
 
 interface PlatesTabProps {

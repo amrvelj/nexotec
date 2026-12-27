@@ -14,12 +14,12 @@ import type {
   LocationRead,
 } from '../../api/types'
 import { useCanWrite } from '../../auth/useCanWrite'
-import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
+import { useIdempotencyKey } from '../../shared/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../i18n'
 import { useAdministeredDealership } from '../../shared/useAdministeredDealership'
-import { apiRefusalText } from '../../utils/apiRefusal'
+import { apiRefusalText } from '../../shared/apiRefusal'
 import { useMissingFields } from '../../shared/useMissingFields'
-import { formatDate } from '../../utils/format'
+import { formatDate } from '../../shared/format'
 import { businessProfileKey, businessProfileNavigation } from './businessProfileLink'
 
 type CardStatus = 'not_connected' | 'pending' | 'active' | 'error'

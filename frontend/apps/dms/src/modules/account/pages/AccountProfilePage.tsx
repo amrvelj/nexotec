@@ -3,11 +3,11 @@ import { Alert, Button, Card, Group, Select, SimpleGrid, Stack, Text, TextInput 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useSetBreadcrumb } from '@nexotec/ui-kit'
-import { useFieldHint } from '../../../hooks/useFieldHint'
+import { useFieldHint } from '../../../shared/useFieldHint'
 import { api, ApiError } from '../../../api/client'
 import type { MeRead, MeUpdate } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
-import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
+import { useUiPreferencesContext } from '../../../shared/UiPreferencesContext'
 import { ME_KEY, phoneForApi } from '../accountKeys'
 import { AccountPhotoCard } from '../components/AccountPhotoCard'
 

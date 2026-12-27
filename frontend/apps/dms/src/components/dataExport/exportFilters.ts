@@ -1,6 +1,6 @@
 import { type BrowserFilterValue, type FilterFieldDef, type FilterPredicate, filterRowsInBrowser } from '@nexotec/ui-kit'
 import type { ExportJobKind, ExportJobStatus, ExportRead } from '../../api/types'
-import { wallClockIn } from '../../utils/format'
+import { wallClockIn } from '../../shared/format'
 
 // Every value of the two enums, held complete by the compiler: a new status or kind is offered as soon as the API has it.
 const STATUS_SET: Record<ExportJobStatus, true> = { requested: true, ready: true, failed: true, expired: true }

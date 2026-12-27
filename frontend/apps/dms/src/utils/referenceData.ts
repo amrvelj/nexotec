@@ -1,6 +1,6 @@
 import { type BrowserFilterValue, type FilterFieldDef, type FilterPredicate, filterRowsInBrowser } from '@nexotec/ui-kit'
 import type { ReferenceValueRead } from '../api/types'
-import { wallClockIn } from './format'
+import { wallClockIn } from '../shared/format'
 import { DEFAULT_REFERENCE_LIST, isReferenceListCode, type ReferenceListCode } from '../referenceLists'
 
 export const LANGUAGE_FIELDS = ['labelDe', 'labelFr', 'labelIt', 'labelEn'] as const
