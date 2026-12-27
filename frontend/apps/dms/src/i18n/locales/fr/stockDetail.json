@@ -338,8 +338,8 @@
     },
     "publishFailed": {
       "title": "Échec de la publication",
-      "description": "La dernière transmission à AutoScout24 a échoué. La raison figure sous Publication.",
-      "step": "Ouvrir la publication"
+      "description": "La dernière transmission à AutoScout24 a échoué. La raison figure sous « Photos et annonce ».",
+      "step": "Ouvrir l’annonce"
     },
     "none": "Aucun point ouvert. Le véhicule est prêt pour la vente."
   },

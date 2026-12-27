@@ -204,7 +204,6 @@ export function PublishingTab({ stockItemId, locale, canPublish = true, identity
     countOf: (count, max) => t('stockDetail.publishing.media.countOf', { count, max }),
   }
 
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.lg }}>
       <WebsiteListingCard stockItemId={stockItemId} canPublish={canPublish} />
@@ -298,7 +297,6 @@ export function PublishingTab({ stockItemId, locale, canPublish = true, identity
           <MediaGallery items={mediaItems} maxItems={16} labels={mediaLabels} readOnly />
         )}
       </OverviewCard>
-
     </div>
   )
 }

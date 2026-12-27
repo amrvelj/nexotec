@@ -150,7 +150,8 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
     // KAN-1265 PR 14: read only for a role shown the Wagenbuch.
     enabled: Boolean(id) && showsWagenbuch,
   })
-  // KAN-1265 PR 14: the counts of «Fotos & Inserat» and «Bewertungen» — the reads those tabs (and the hero) make.
+  // KAN-1265 PR 14: the counts of «Fotos & Inserat» (the media read the hero and that tab make) and «Bewertungen»
+  // (that tab's read, now on every page load for a role shown it, to count).
   const mediaQuery = useQuery({
     queryKey: ['stock-item', id, 'media'],
     queryFn: () => api.get<MediaRead[]>(`/inventory/stock-items/${id}/media`),

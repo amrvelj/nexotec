@@ -457,6 +457,26 @@ describe('StockDetailPage — «Einkauf erfassen» on the car page (KAN-1265 PR 
     await waitFor(() => expect(card).toHaveFocus())
   })
 
+  // KAN-1265 PR 14a: outside a purchase, the header's configuration action opens the tab its card is on.
+  it('the header\'s «Konfiguration bearbeiten» on «Übersicht» opens «Technik & Ausstattung»', async () => {
+    const user = userEvent.setup()
+    install({ ...PIPELINE, configurationId: 'cfg-1' }, [
+      {
+        method: 'GET',
+        match: /^\/configurations\/cfg-1$/,
+        handler: () => configurationRead({ source: 'manual', mode: 'record', catalogueVariantId: null, catalogueVariantLabel: null, ...PICKED_CODED_VALUES, vin: VIN }),
+      },
+      ...CODED_REFERENCE_ROUTES,
+    ])
+    renderPage()
+    expect(await screen.findByRole('tab', { name: t('stockDetail.tabs.details') })).toHaveAttribute('aria-selected', 'true')
+
+    await user.click(screen.getByRole('button', { name: t('common.moreActions') }))
+    await user.click(await screen.findByRole('menuitem', { name: (n) => n.startsWith(t('stockDetail.configuration.edit')) }))
+    expect(await screen.findByRole('button', { name: t('common.overlay.close') })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: t('stockDetail.tabs.technical') })).toHaveAttribute('aria-selected', 'true')
+  })
+
   it('a header action keeps the tab the user left open', async () => {
     const user = userEvent.setup()
     install({ ...PIPELINE, configurationId: 'cfg-1' }, [

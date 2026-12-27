@@ -69,13 +69,13 @@ against d19b6a8 + PR 9a-2. The Stock list and the row menu stay in inventory-scr
   Katalogbilder», bought or not, until its first own photo (`useCatalogueCarPhotos`, the present mode's read; nothing
   claimed before the configuration and the catalogue answered); «Keine Fotos» stays open and no listing carries them.
   An ordered new car (not bought, not a trade-in) whose configuration costs anything on top of its variant shows
-  «Bestellte Konfiguration» above the unchanged «Konfiguration» card: the vehicle module's `ConfigurationPaidExtras`
+  «Bestellte Konfiguration» (on «Übersicht» since PR 14a; the «Konfiguration» card on «Technik & Ausstattung»): the vehicle module's `ConfigurationPaidExtras`
   draws the read's `priceLines` — the lines an offer itemises (`configuration_host.price_lines`) — the colours and the
   rims first, then the options, a credit «− CHF …», then «Listenpreis CHF … inkl. MWST»; a list in a card of the host's,
   not a second configuration card (`configurationHosts.test.ts`).
 - **The purchase on the page** (PR 10–12c): `inventory-car-purchase.md`.
-- **The six tabs below the top (KAN-1265 PR 14a; Anto, 21.12.2026):** «Übersicht» (the default, id `details`: the facts, prices,
-  identity, the order, «Einkauf», then «Verlauf»), «Fotos & Inserat» (`publishing`: the listings, texts with «Text vorschlagen»,
+- **The six tabs below the top (KAN-1265 PR 14a; Anto, 21.12.2026):** «Übersicht» (the default, id `details`: the facts, an
+  ordered car's «Bestellte Konfiguration», prices, identity, the order, «Einkauf», then «Verlauf»), «Fotos & Inserat» (`publishing`: the listings, texts with «Text vorschlagen»,
   photos), «Technik & Ausstattung» (`technical`: the configuration with its technical data and the configurator's way in, then
   the equipment summary, `CarEquipmentCard`), «Wagenbuch», «Bewertungen» (`evaluation`), «Offerten & Verträge» — in that order,
   `DetailsTab`'s `part` drawing the first and third; the ids are the old ones, so links keep working. A count follows a tab only
@@ -83,7 +83,8 @@ against d19b6a8 + PR 9a-2. The Stock list and the row menu stay in inventory-scr
   Verkauf «mit Preisen» (`useReadsWithPrices(...MARGIN_FIGURE_MODULES)`; «Bewertungen» also needs Bewertungen read): else no tab,
   no ledger or valuations read, and a link to one opens «Übersicht»; the purchase card's figures follow the server's withholding
   (KAN-872). A header action opens the tab its work is on (`DETAILS_ACTION_PART`: «Einkauf stornieren» «Übersicht», the
-  configuration's «Technik & Ausstattung»); the open points' steps open «Fotos & Inserat» or the purchase or price in place.
-- **Ruled, not built (ADR-380 (6), (8), (12)):** present mode and «Kundenansicht» as «Übersicht» without the internal card, «Fotos &
-  Inserat» with the photos only and «Technik & Ausstattung» (KAN-1265 PR 14b); the price asked against a market value, which the
-  stock read does not carry (KAN-1265's later PRs).
+  configuration's «Technik & Ausstattung»); the open points' steps open «Fotos & Inserat» («Inserat öffnen») or the purchase or price in place.
+- **Ruled, not built (ADR-380 (6), (8), (12)):** «Übersicht» as drawn (PR 14b): two columns, «Fahrzeugdaten» left (then «Bestellte
+  Konfiguration», «Fotos»), right one card «Einkauf · intern» or «Einkauf · noch offen» — the order card in it (ruling m) — with
+  «Verlauf» under it; present mode and «Kundenansicht» as «Übersicht» without the internal card, «Fotos & Inserat» with the photos
+  only and «Technik & Ausstattung» (PR 14c); the price asked against a market value, which the stock read does not carry.

@@ -95,11 +95,10 @@ class PriceEditStopped extends Error {
 }
 
 /**
- * § UI/UX Core Principles — Details tab, FR-I-07's fixed block order.
- * PR-1 scope only: hero + spec + commercial. Pictures (read-only here,
- * managed only in the Publikation tab per the live prototype's own
- * caption), equipment summary and marketplace summary all arrive with
- * PR-8; the evaluation/valuation reader arrives with PR-9.
+ * The car page's «Übersicht» and «Technik & Ausstattung» (KAN-1265 PR 14a; Anto, 21.12.2026), drawn by `part`:
+ * the overview holds the headline and facts, an ordered car's «Bestellte Konfiguration», the commercial and
+ * identity cards, the order and «Einkauf»; the technical part the configuration with its technical data. The
+ * photos, listings and equipment are the other tabs'.
  */
 // KAN-168: the price editors open grouped, with CHF (CHF 42'500), never on the raw 42500.00.
 // KAN-920: no `min` — it turned «-500» silently into CHF 0.00; a price at or
@@ -234,16 +233,10 @@ export function DetailsTab({
   if (part === 'technical') {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {/* KAN-1265 PR 9b (ruling s): an ordered new car's paid extras, above the full card. */}
-        {ordered && item.condition === 'new' && configuration && hasPaidExtras(configuration) && (
-          <OverviewCard title={t('stockDetail.orderedConfiguration.title')}>
-            <ConfigurationPaidExtras configuration={configuration} listPrice={item.listPrice} />
-          </OverviewCard>
-        )}
         {item.configurationId ? (
           // C-F (KAN-10, FR-C-13) — the configuration this pipeline item points at.
-          // KAN-459: it carries block 2 of FR-I-07's order, the technical data,
-          // straight after the hero band, in a spec grid of at most four columns.
+          // KAN-459: it carries the technical data, in a spec grid of at most four
+          // columns; since KAN-1265 PR 14a on «Technik & Ausstattung».
           <OverviewCard title={t('stockDetail.configuration.title')}>
             {/* KAN-510: «Konfiguration bearbeiten» — the configurator on this
                 configuration, in its own mode; the only write is its PATCH.
@@ -405,6 +398,14 @@ export function DetailsTab({
         ]}
       />
       {usedCarFacts.internalNote}
+
+      {/* KAN-1265 PR 9b (ruling s): an ordered new car's paid extras. PR 14a: on «Übersicht» under the car's facts, as
+          drawn; the full «Konfiguration» card is on «Technik & Ausstattung», so the options are said once per tab. */}
+      {ordered && item.condition === 'new' && configuration && hasPaidExtras(configuration) && (
+        <OverviewCard title={t('stockDetail.orderedConfiguration.title')}>
+          <ConfigurationPaidExtras configuration={configuration} listPrice={item.listPrice} />
+        </OverviewCard>
+      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
         <OverviewCard title={t('stockDetail.commercial.title')}>

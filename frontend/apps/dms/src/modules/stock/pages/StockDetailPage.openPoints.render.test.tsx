@@ -486,10 +486,10 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     const region = await box()
     expect(rowsOf(region)).toEqual(['publishFailed'])
     expect(row(region, 'publishFailed')).toHaveTextContent(
-      'Publikation fehlgeschlagenDie letzte Übermittlung an AutoScout24 ist fehlgeschlagen. Der Grund steht in der Publikation.',
+      'Publikation fehlgeschlagenDie letzte Übermittlung an AutoScout24 ist fehlgeschlagen. Der Grund steht unter «Fotos & Inserat».',
     )
     expect(screen.queryByText(/Keine offenen Punkte/)).not.toBeInTheDocument()
-    await user.click(within(region).getByRole('button', { name: 'Publikation öffnen' }))
+    await user.click(within(region).getByRole('button', { name: 'Inserat öffnen' }))
     await waitFor(() => expect(screen.getByRole('tab', { name: (n: string) => n.startsWith(i18n.t('stockDetail.tabs.publishing')) })).toHaveAttribute('aria-selected', 'true'))
   })
 

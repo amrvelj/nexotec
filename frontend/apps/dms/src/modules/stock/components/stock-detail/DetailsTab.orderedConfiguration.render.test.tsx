@@ -51,15 +51,23 @@ function renderTab(item: StockItemRead, configuration: ConfigurationRead = PAID)
     ...CODED_REFERENCE_ROUTES,
     { method: 'GET', match: /^\/configurations\/cfg-1$/, handler: () => configuration },
   ])
+  // KAN-1265 PR 14a: «Übersicht» and «Technik & Ausstattung» side by side, so a test says which tab holds what.
   renderWithProviders(
-    <DetailsTab part="technical" item={item} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} canRecordPurchase marginFiguresShown />,
+    <>
+      <div data-testid="overview-tab">
+        <DetailsTab part="overview" item={item} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} canRecordPurchase marginFiguresShown />
+      </div>
+      <div data-testid="technical-tab">
+        <DetailsTab part="technical" item={item} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} canRecordPurchase marginFiguresShown />
+      </div>
+    </>,
   )
 }
 
 afterEach(() => cleanup())
 
 describe('DetailsTab — «Bestellte Konfiguration» of an ordered new car', () => {
-  it('the colours and the rims, then the options in the server\'s order, then the list price; the full card stays below', async () => {
+  it('the colours and the rims, then the options in the server\'s order, then the list price, on «Übersicht»; the full card on «Technik & Ausstattung»', async () => {
     renderTab(ORDERED)
 
     const list = await screen.findByTestId('configuration-paid-extras')
@@ -73,10 +81,11 @@ describe('DetailsTab — «Bestellte Konfiguration» of an ordered new car', () 
       "Wärmepumpe+ CHF 1'450.00",
       "Listenpreis CHF 54'900.00 inkl. MWST",
     ])
-    expect(screen.getByText(t('stockDetail.configuration.title'))).toBeInTheDocument()
-    expect(screen.getByTestId('configuration-summary-card')).toBeInTheDocument()
-    const order = title()!.compareDocumentPosition(screen.getByTestId('configuration-summary-card'))
-    expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Ruling (s): the options appeared twice until PR 14 — now once per tab.
+    expect(within(screen.getByTestId('overview-tab')).getByTestId('configuration-paid-extras')).toBe(list)
+    expect(within(screen.getByTestId('overview-tab')).queryByTestId('configuration-summary-card')).not.toBeInTheDocument()
+    expect(within(screen.getByTestId('technical-tab')).getByTestId('configuration-summary-card')).toBeInTheDocument()
+    expect(within(screen.getByTestId('technical-tab')).queryByTestId('configuration-paid-extras')).not.toBeInTheDocument()
   })
 
   it('leaves the list price out while the car has none', async () => {

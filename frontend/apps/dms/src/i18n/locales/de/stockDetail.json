@@ -334,8 +334,8 @@
     },
     "publishFailed": {
       "title": "Publikation fehlgeschlagen",
-      "description": "Die letzte Übermittlung an AutoScout24 ist fehlgeschlagen. Der Grund steht in der Publikation.",
-      "step": "Publikation öffnen"
+      "description": "Die letzte Übermittlung an AutoScout24 ist fehlgeschlagen. Der Grund steht unter «Fotos & Inserat».",
+      "step": "Inserat öffnen"
     },
     "none": "Keine offenen Punkte. Das Fahrzeug ist bereit für den Verkauf."
   },

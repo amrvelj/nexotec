@@ -334,8 +334,8 @@
     },
     "publishFailed": {
       "title": "Publishing failed",
-      "description": "The last transfer to AutoScout24 failed. The reason is shown under Publishing.",
-      "step": "Open publishing"
+      "description": "The last transfer to AutoScout24 failed. The reason is shown under “Photos & listing”.",
+      "step": "Open the listing"
     },
     "none": "No open points. The vehicle is ready for sale."
   },
