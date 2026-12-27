@@ -38,6 +38,10 @@ paths:
   - "frontend/packages/ui-kit/src/components/TimeInput.tsx"
   - "frontend/packages/ui-kit/src/components/DateCalendar.tsx"
   - "frontend/packages/ui-kit/src/components/typedEntry.tsx"
+  - "frontend/packages/ui-kit/src/components/pressUnderWay.ts"
+  - "frontend/apps/dms/src/shared/*umberEntry*"
+  - "frontend/apps/dms/src/shared/useDraftFigure.ts"
+  - "frontend/apps/dms/src/architecture/number-fields-keep-the-entry*"
   - "frontend/packages/ui-kit/src/components/refusedEntry.ts"
   - "frontend/apps/dms/src/shared/DateField.tsx"
   - "frontend/apps/dms/src/architecture/no-native-date-field*"
@@ -61,6 +65,11 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
   A field whose `onChange` saves to the server takes `onlyWhenLeft`. A text it cannot read stays there, refused, while the form holds the
   last value it got: `FormDialog`, `Wizard`, `SectionCard` and the submit shortcut go back to the field; any other save asks
   `if (focusRefusedEntry(formRef.current)) return` first, and `useDiscardQuestion`'s `form` counts that text as typed.
+- **A number field's state holds the entry as typed** (KAN-1652, ADR-NEW-1652): `onChange={setPrice}` on a `NumberInput` or `ChfInput`, the figure
+  read beside it with `shared/numberEntry.ts::figureOf` ('' for none, never NaN). Read in the `onChange`, «0.5» becomes 5 and «-» NaN
+  (`architecture/number-fields-keep-the-entry.test.ts`). A field that must have a figure says it is missing; one that may stay empty takes
+  `useOptionalNumberEntry`, which refuses a lone «-» as `DateField` refuses its text; a draft of figures takes `useDraftFigure`.
+  A whole-number field takes the point and refuses the fraction (`common.wholeNumber`): with `allowDecimal={false}` «0.5» is 5.
 - **A field's hint is an info icon beside the label** (Anto: "we want less text"): in the app
   `const hint = useFieldHint()` then `{...hint(t('label'), t('labelHint'))}` on any Mantine input,
   never a `description` line. The hint shows in a tooltip on hover and keyboard focus and reaches

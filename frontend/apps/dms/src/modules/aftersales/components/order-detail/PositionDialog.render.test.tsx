@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { installFakeBackend, status, type FakeRoute } from '../../../../test/fakeBackend'
+import { beginningsLost, keyByKey } from '../../../../test/keyByKey'
 import type { LabourRateProposalRead } from '../../../../api/types'
 import { PositionDialog } from './PositionDialog'
 import { JOB_ID, LABOUR_BY_TIME, LABOUR_CATEGORIES, LABOUR_FIXED_NO_TIME, ORDER_ID, order, proposal } from '../../test/serviceOrderFixtures'
@@ -546,5 +547,70 @@ describe('«Prüfung nötig» on a labour position (KAN-815, section 3.6)', () =
 
     const tick = await screen.findByRole('checkbox', { name: (name) => name.startsWith(t('serviceOrder.positionDialog.checkNeeded')) })
     expect(tick).toBeEnabled()
+  })
+})
+
+// KAN-1652: the entry stays as typed («0.5» became 5), and a lone «-» is no figure.
+describe('the position dialog keeps a figure while it is typed (KAN-1652)', () => {
+  it('the time and both prices, key by key', async () => {
+    const user = userEvent.setup()
+    install()
+    renderDialog()
+    await user.type(field(t('serviceOrder.positionDialog.text')), 'Diagnose')
+    await chooseCategory(user)
+    await screen.findByTestId('rate-proposal')
+    expect(await beginningsLost(user, field(t('serviceOrder.positionDialog.quantityIn', { unit: 'AW' })))).toEqual([])
+    expect(await beginningsLost(user, field(t('serviceOrder.positionDialog.rateGross')), { prefix: 'CHF ' })).toEqual([])
+    expect(await beginningsLost(user, field(t('serviceOrder.positionDialog.rateNet')), { prefix: 'CHF ' })).toEqual([])
+    // The other price is worked out from a figure, never from a lone «-».
+    expect(field(t('serviceOrder.positionDialog.rateGross'))).toHaveValue('')
+    await keyByKey(user, field(t('serviceOrder.positionDialog.rateNet')), '0.5')
+    expect(field(t('serviceOrder.positionDialog.rateGross'))).toHaveValue('CHF 0.54')
+  })
+
+  it('a lone «-» as the time or the price: said at the field, nothing sent; «0,5» is sent as 0.5', async () => {
+    const user = userEvent.setup()
+    const backend = install()
+    const { onSaved } = renderDialog()
+    await user.type(field(t('serviceOrder.positionDialog.text')), 'Diagnose')
+    await chooseCategory(user)
+    await screen.findByTestId('rate-proposal')
+    const time = () => field(t('serviceOrder.positionDialog.quantityIn', { unit: 'AW' }))
+    const save = () => user.click(screen.getByRole('button', { name: t('serviceOrder.positionDialog.save') }))
+    await keyByKey(user, field(t('serviceOrder.positionDialog.rateNet')), '-')
+    await keyByKey(user, time(), '-')
+    await save()
+    expect(await screen.findByText(t('common.notYetANumber'))).toBeInTheDocument()
+    expect(time()).toHaveFocus()
+    await keyByKey(user, time(), '0,5')
+    await save()
+    expect(await screen.findByText(t('serviceOrder.positionDialog.missing.price'))).toBeInTheDocument()
+    expect(backend.callsTo(POSITIONS, 'POST')).toHaveLength(0)
+
+    await keyByKey(user, field(t('serviceOrder.positionDialog.rateNet')), '148')
+    await save()
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(backend.callsTo(POSITIONS, 'POST')[0].body).toMatchObject({ time: '0.5', unitPrice: '148', priceEntered: 'net' })
+  })
+
+  it('at a fixed price the time may stay empty: a lone «-» in it is refused, not left out', async () => {
+    const user = userEvent.setup()
+    const backend = install({ proposal: { timeUnit: 'hours', workUnitsPerHour: null } })
+    renderDialog()
+    await user.type(field(t('serviceOrder.positionDialog.text')), 'Pauschale Bremsen')
+    await chooseCategory(user)
+    await user.click(screen.getByRole('checkbox', { name: t('serviceOrder.positionDialog.byTime') }))
+    await user.type(field(t('serviceOrder.positionDialog.fixedNet')), '250')
+    const time = field(t('serviceOrder.positionDialog.quantityIn', { unit: 'h' }))
+    await keyByKey(user, time, '-')
+    await user.click(screen.getByRole('button', { name: t('serviceOrder.positionDialog.save') }))
+    expect(await screen.findByText(t('common.notYetANumber'))).toBeInTheDocument()
+    await waitFor(() => expect(time).toHaveValue('-'))
+    expect(backend.callsTo(POSITIONS, 'POST')).toHaveLength(0)
+
+    await user.clear(time)
+    await user.click(screen.getByRole('button', { name: t('serviceOrder.positionDialog.save') }))
+    await waitFor(() => expect(backend.callsTo(POSITIONS, 'POST')).toHaveLength(1))
+    expect(backend.callsTo(POSITIONS, 'POST')[0].body).not.toHaveProperty('time')
   })
 })

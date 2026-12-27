@@ -29,6 +29,7 @@ async function openClosing(
   choices: [TimeToBillRead['chosen'], TimeToBillRead['chosen']],
   warningsOf: (times: BillingRead['times']) => BillingRead['warnings'] = () => [],
   stops: BillingRead['stops'] = [],
+  refuses: () => boolean = () => false,
 ): Promise<string[]> {
   const current: BillingRead = {
     orderId: ORDER_ID, version: 7, readyForBilling: false, stops, warnings: [], stepMinutes: 15,
@@ -53,11 +54,12 @@ async function openClosing(
   await page.route('**/v1/service-orders/*/positions/*/time-to-bill', (route) => {
     const positionId = route.request().url().split('/').at(-2)
     const body = route.request().postDataJSON() as TimeToBillChoose | null
-    writes.push([route.request().method(), positionId, body?.choice].filter(Boolean).join(' '))
+    writes.push([route.request().method(), positionId, body?.choice, body?.replace && 'replace'].filter(Boolean).join(' '))
+    if (refuses()) return route.fulfill({ status: 409, json: { error: { code: 'conflict', message: 'x', details: { currentVersion: 8 } } } })
     current.version += 1
     current.times = current.times.map((time) =>
       time.positionId === positionId
-        ? { ...time, chosen: body ? chosen(body.choice, body.choice === 'counted' ? time.proposalCountedMinutes : time.offeredMinutes) : null }
+        ? { ...time, chosen: body ? chosen(body.choice, body.minutes ?? (body.choice === 'counted' ? time.proposalCountedMinutes : time.offeredMinutes)) : null }
         : time)
     current.warnings = warningsOf(current.times)
     return route.fulfill({ json: current })
@@ -120,7 +122,52 @@ for (const width of WIDTHS) {
 
     await press()
     await page.waitForTimeout(300)
-    expect(writes).toEqual(['DELETE pos-1', 'PUT pos-1 counted'])
+    expect(writes).toEqual(['PUT pos-1 counted replace'])
+  })
+
+  // KAN-1653: the refusal stood above the rows, so another one was under the pointer a moment later.
+  test(`a refusal moves no row, and neither does dismissing it (${width} px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    let refused = true
+    const writes = await openClosing(page, [chosen('offered', '90.00'), null], undefined, [], () => refused)
+    const pills = page.getByRole('button', { name: 'Angeboten 1 h 30 min', exact: true })
+    const pill = page.getByRole('button', { name: 'Angerechnet 45 min', exact: true })
+    const [pressed, below] = [await box(pill), await box(pills.last())]
+    const press = () => page.mouse.click(pressed.x + pressed.width / 2, pressed.y + pressed.height / 2)
+
+    await press()
+    const alert = page.getByRole('main').getByRole('alert')
+    await expect(alert).toBeVisible()
+    await expect(pill).toBeEnabled()
+    await shot(page, `refused-${width}`)
+    expect([await box(pill), await box(pills.last())]).toEqual([pressed, below])
+    expect((await box(alert)).y).toBeGreaterThan(below.y)
+
+    refused = false
+    await alert.getByRole('button', { name: 'Meldung schliessen' }).click()
+    await expect(alert).toHaveCount(0)
+    expect([await box(pill), await box(pills.last())]).toEqual([pressed, below])
+    expect(writes).toEqual(['PUT pos-1 counted replace'])
+  })
+
+  test(`a typed time taken moves no row up under the press (${width} px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    const writes = await openClosing(page, [null, null])
+    await page.getByRole('button', { name: 'Andere', exact: true }).first().click()
+    await page.getByRole('textbox', { name: 'Minuten' }).pressSequentially('50')
+    const take = page.getByRole('button', { name: 'Übernehmen', exact: true })
+    const below = page.getByRole('button', { name: 'Angeboten 1 h 30 min', exact: true }).last()
+    const [pressed, next] = [await box(take), await box(below)]
+    const press = () => page.mouse.click(pressed.x + pressed.width / 2, pressed.y + pressed.height / 2)
+
+    await press()
+    await expect(page.getByRole('button', { name: 'Andere: 50 min', exact: true })).toBeEnabled()
+    await shot(page, `taken-${width}`)
+    expect([await box(take), await box(below)]).toEqual([pressed, next])
+
+    await press()
+    await page.waitForTimeout(300)
+    expect(writes).toEqual(['PUT pos-1 typed'])
   })
 
   test(`a warning that comes with the choice moves no row (${width} px)`, async ({ page }) => {

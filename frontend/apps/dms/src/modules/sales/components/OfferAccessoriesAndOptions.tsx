@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Checkbox, Group, NumberInput, Stack, Text, TextInput, UnstyledButton } from '@mantine/core'
 import { Trash2 } from 'lucide-react'
-import { ChfInput } from '@nexotec/ui-kit'
+import { ChfInput, focusRefusedEntry } from '@nexotec/ui-kit'
 import { useFieldHint } from '../../../shared/useFieldHint'
 import { useTranslation } from 'react-i18next'
 import { providerText } from '../../../shared/providerText'
@@ -18,7 +18,9 @@ import type {
 } from '../../../api/types'
 import { apiRefusalText } from '../../../shared/apiRefusal'
 import { useMissingFields } from '../../../shared/useMissingFields'
+import { asFigure, figureOf, type NumberEntry } from '../../../shared/numberEntry'
 import { invalidReason, numberFieldError } from '../../../shared/useDebouncedNumberField'
+import { useOptionalNumberEntry } from '../../../shared/useOptionalNumberEntry'
 
 export interface OfferAccessoriesAndOptionsProps<D extends SalesPricedDealRead> {
   /** KAN-67 — an offer draft or a pending contract; `ownerType` picks the
@@ -55,9 +57,16 @@ export function OfferAccessoriesAndOptions<D extends SalesPricedDealRead>({
   const queryClient = useQueryClient()
   const [newCode, setNewCode] = useState('')
   const [newLabel, setNewLabel] = useState('')
-  const [newPrice, setNewPrice] = useState<number | ''>('')
-  const [newQuantity, setNewQuantity] = useState<number | ''>(1)
-  const [newDiscount, setNewDiscount] = useState<number | ''>('')
+  const [priceEntry, setNewPrice] = useState<NumberEntry>('')
+  const newPrice = figureOf(priceEntry)
+  // Without a quantity it is one, without a discount none: a lone «-» in these two is neither, and is refused (KAN-1652).
+  const [quantityEntry, setNewQuantity] = useState<NumberEntry>(1)
+  const newQuantity = figureOf(quantityEntry)
+  const quantityInput = useOptionalNumberEntry(quantityEntry, setNewQuantity)
+  const [discountEntry, setNewDiscount] = useState<NumberEntry>('')
+  const newDiscount = figureOf(discountEntry)
+  const discountInput = useOptionalNumberEntry(discountEntry, setNewDiscount)
+  const accessoryForm = useRef<HTMLDivElement>(null)
   const [newReason, setNewReason] = useState('')
   const [error, setError] = useState<string | null>(null)
 
@@ -81,7 +90,7 @@ export function OfferAccessoriesAndOptions<D extends SalesPricedDealRead>({
         : undefined,
     discount: numberFieldError(
       t,
-      invalidReason(newDiscount, true, lineTotal),
+      invalidReason(asFigure(discountEntry), true, lineTotal),
       lineTotal === undefined ? undefined : formatCurrencyChf(lineTotal),
     ),
   })
@@ -185,7 +194,7 @@ export function OfferAccessoriesAndOptions<D extends SalesPricedDealRead>({
   }
 
   const addAccessory = () => {
-    if (!missingAccessory.guard()) return
+    if (focusRefusedEntry(accessoryForm.current) || !missingAccessory.guard()) return
     const wantsDiscount = newDiscount !== '' && Number(newDiscount) > 0
     const newLine = {
       code: newCode || newLabel.slice(0, 16).toUpperCase(),
@@ -257,7 +266,7 @@ export function OfferAccessoriesAndOptions<D extends SalesPricedDealRead>({
 
         {error && <Text size="xs" c="red">{error}</Text>}
 
-        <Group gap="xs" align="flex-end" wrap="wrap">
+        <Group gap="xs" align="flex-end" wrap="wrap" ref={accessoryForm}>
           <TextInput
             size="xs"
             label={t('offerWorkspace.lineItems.accessoryLabel')}
@@ -269,25 +278,21 @@ export function OfferAccessoriesAndOptions<D extends SalesPricedDealRead>({
           <ChfInput
             size="xs"
             label={t('offerWorkspace.lineItems.accessoryPrice')}
-            value={newPrice}
-            onChange={(v) => setNewPrice(v === '' ? '' : Number(v))}
+            value={priceEntry}
+            onChange={setNewPrice}
             error={missingAccessory.error('price')}
             style={{ width: 110 }}
           />
           <NumberInput
             size="xs"
             label={t('offerWorkspace.lineItems.accessoryQuantity')}
-            value={newQuantity}
-            onChange={(v) => setNewQuantity(v === '' ? '' : Number(v))}
-            error={missingAccessory.error('quantity')}
+            {...quantityInput.field(missingAccessory.error('quantity'))}
             style={{ width: 80 }}
           />
           <ChfInput
             size="xs"
             label={t('offerWorkspace.lineItems.accessoryDiscount')}
-            value={newDiscount}
-            onChange={(v) => setNewDiscount(v === '' ? '' : Number(v))}
-            error={missingAccessory.error('discount')}
+            {...discountInput.field(missingAccessory.error('discount'))}
             style={{ width: 110 }}
           />
           <Button size="xs" variant="default" onClick={addAccessory}>

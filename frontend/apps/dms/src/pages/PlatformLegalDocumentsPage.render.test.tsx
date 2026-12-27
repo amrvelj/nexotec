@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../i18n'
 import { renderWithProviders } from '../test/renderWithProviders'
 import { installFakeBackend, status } from '../test/fakeBackend'
+import { keyByKey } from '../test/keyByKey'
 import { languageEndonym } from '../i18n/languageEndonyms'
 import { PlatformLegalDocumentsPage } from './PlatformLegalDocumentsPage'
 
@@ -54,6 +55,15 @@ describe('PlatformLegalDocumentsPage (KAN-214)', () => {
     await user.type(within(dialog).getByRole('textbox', { name: i18n.t('setup.platform.publish.version') }), '1.0')
     await user.type(within(dialog).getByRole('textbox', { name: i18n.t('setup.platform.publish.documentTitle') }), 'Nutzungsbedingungen')
     await user.type(within(dialog).getByRole('textbox', { name: i18n.t('setup.platform.publish.body') }), 'Text')
+    // KAN-1652: «0.5» days stood as 5; it stays as typed and is refused. Left empty, the default is back.
+    const grace = within(dialog).getByRole('textbox', { name: i18n.t('setup.platform.publish.grace') })
+    expect(await keyByKey(user, grace, '0.5')).toEqual(['0', '0.', '0.5'])
+    await user.click(submit)
+    expect(await within(dialog).findByText(i18n.t('setup.platform.publish.missing.grace', { max: 365 }))).toBeInTheDocument()
+    expect(backend.callsTo(/^\/platform\/legal-documents$/, 'POST')).toHaveLength(0)
+    await user.clear(grace)
+    await user.tab()
+    expect(grace).toHaveValue('30')
     await user.click(submit)
 
     await waitFor(() => expect(backend.callsTo(/^\/platform\/legal-documents$/, 'POST')).toHaveLength(1))

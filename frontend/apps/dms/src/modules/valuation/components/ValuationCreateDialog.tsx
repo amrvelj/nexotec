@@ -6,7 +6,7 @@ import { Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ChfInput, focusRefusedEntry, FormDialog, Picker, type PickerRow } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../api/client'
-import { asFigure } from '../../../shared/useDebouncedNumberField'
+import { figureOf, type NumberEntry } from '../../../shared/numberEntry'
 import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { ContactCreateDialog } from '../../contact'
 import { BrandField, ConfigurationSummaryCard } from '../../vehicle'
@@ -25,6 +25,7 @@ import type {
 import { formatCurrencyChf, formatKilometres } from '../../../shared/format'
 import { PROVIDER_QUOTE_MAX_MILEAGE_KM } from '../providerQuoteMileage'
 import { valueAfterDeductions } from '../valueAfterDeductions'
+import { DEFAULT_VALIDITY_DAYS, MAX_VALIDITY_DAYS, MIN_VALIDITY_DAYS } from '../valuationValidity'
 import { vinRefusalKey } from '../../../shared/vin'
 import { useFieldHint } from '../../../shared/useFieldHint'
 import { apiRefusalText } from '../../../shared/apiRefusal'
@@ -66,13 +67,6 @@ export interface ValuationVehiclePrefill {
 }
 
 const DEDUCTIONS_EMPTY: { label: string; amount: string }[] = []
-
-/** The figure an entry stands for: '' while the field is empty or holds only its beginning, a lone
- * «-» or «.». The entry itself stays the field's: one read as a number loses that beginning. */
-function amountOf(entry: number | string): number | '' {
-  const figure = asFigure(entry)
-  return Number.isFinite(figure) ? figure : ''
-}
 
 // KAN-552 — the quote's refusals in this dialog's own words: `not_entitled` sent nothing (the
 // licence row is not granted), `provider_refused` is the provider's own 403 (KAN-933); anything
@@ -183,21 +177,22 @@ export function ValuationCreateDialog({
     enabled: contactPickerOpen && debouncedContactQuery.length > 0,
   })
 
-  const [providerValueEntry, setProviderValue] = useState<number | string>('')
-  const providerValue = amountOf(providerValueEntry)
+  const [providerValueEntry, setProviderValue] = useState<NumberEntry>('')
+  const providerValue = figureOf(providerValueEntry)
   // KAN-552 — the identAPI's answer, fetched only on the advisor's click
   // (never on open) and stored server-side; the valuation references it.
   const [quote, setQuote] = useState<ProviderQuoteRead | null>(null)
   const [quoting, setQuoting] = useState(false)
   const [quoteError, setQuoteError] = useState<string | null>(null)
-  const [finalOfferEntry, setFinalOffer] = useState<number | string>('')
-  const finalOffer = amountOf(finalOfferEntry)
-  const [validForDays, setValidForDays] = useState(30) // Q-11, confirmed live default
+  const [finalOfferEntry, setFinalOffer] = useState<NumberEntry>('')
+  const finalOffer = figureOf(finalOfferEntry)
+  const [validityEntry, setValidForDays] = useState<NumberEntry>(DEFAULT_VALIDITY_DAYS) // Q-11, confirmed live default
+  const validForDays = figureOf(validityEntry)
   const [note, setNote] = useState('')
   const [deductions, setDeductions] = useState(DEDUCTIONS_EMPTY)
   const [newDeductionLabel, setNewDeductionLabel] = useState('')
-  const [newDeductionEntry, setNewDeductionAmount] = useState<number | string>('')
-  const newDeductionAmount = amountOf(newDeductionEntry)
+  const [newDeductionEntry, setNewDeductionAmount] = useState<NumberEntry>('')
+  const newDeductionAmount = figureOf(newDeductionEntry)
 
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -218,6 +213,11 @@ export function ValuationCreateDialog({
     make: make.trim() ? undefined : t('valuationCreate.missing.make'),
     model: model.trim() ? undefined : t('valuationCreate.missing.model'),
     finalOffer: finalOffer === '' ? t('valuationCreate.missing.finalOffer') : undefined,
+    // KAN-1652: the server's own bounds; with 0 days the valuation had expired before it was made.
+    validForDays:
+      validForDays !== '' && Number.isInteger(validForDays) && validForDays >= MIN_VALIDITY_DAYS && validForDays <= MAX_VALIDITY_DAYS
+        ? undefined
+        : t('valuationCreate.missing.validForDays', { min: MIN_VALIDITY_DAYS, max: MAX_VALIDITY_DAYS }),
   })
   const resetMissing = missing.reset
   // KAN-847: the quote and a deduction are their own small forms inside the dialog, each said
@@ -315,7 +315,7 @@ export function ValuationCreateDialog({
   const submit = async () => {
     const complete = missing.guard()
     const mileageTaken = mileageCheck.guard()
-    if (!complete || !mileageTaken || finalOffer === '') return
+    if (!complete || !mileageTaken || finalOffer === '' || validForDays === '') return
     setSubmitting(true)
     setError(null)
     setVinError(null)
@@ -473,9 +473,16 @@ export function ValuationCreateDialog({
             />
             <NumberInput
               label={t('valuationCreate.validForDays')}
-              value={validForDays}
+              value={validityEntry}
               allowNegative={false}
-              onChange={(v) => setValidForDays(amountOf(v) === '' ? 30 : Number(v))}
+              // The two bounds are the arrows'; a figure typed outside them stays and is refused.
+              min={MIN_VALIDITY_DAYS}
+              max={MAX_VALIDITY_DAYS}
+              clampBehavior="none"
+              onChange={setValidForDays}
+              // Left empty, or with a lone «.», it is the default again.
+              onBlur={() => validForDays === '' && setValidForDays(DEFAULT_VALIDITY_DAYS)}
+              error={missing.error('validForDays')}
             />
           </Group>
 

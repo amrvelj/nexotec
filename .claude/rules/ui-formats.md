@@ -19,7 +19,8 @@ paths:
 - **ADR-076 — every CHF amount reads `CHF 12'500.00`, inputs included:** a CHF input is the kit's
   `ChfInput` (or `chfInlineEditor()` inside an `InlineEditField`), never a bare `NumberInput` or
   `<input type="number">`; `no-bare-money-number-input.test.ts` names every NumberInput that is
-  not money. A number filter's saved text formats its value through the field's `numberFormat`
+  not money. A typed comma is the decimal point (the kit's theme), and a figure wholly selected stays so when the
+  server brings a new one (KAN-1652). What a form keeps of it: `ui-forms.md`. A number filter's saved text formats its value through the field's `numberFormat`
   (`ui-grid-filters.md`).
   **A shown CHF amount is rounded half-up (away from zero) to the Rappen** (ADR-076 as amended,
   KAN-1049): the kit's `formatCurrencyChf` from the amount's decimal digits (it takes the API's

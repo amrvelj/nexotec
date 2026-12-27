@@ -5,6 +5,7 @@ import { FormDialog } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import type { ServiceOrderCancel, ServiceOrderRead } from '../../../api/types'
 import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
+import { useOrderTurns } from '../orderTurns'
 import { RefusalAlert } from './order-detail/RefusalAlert'
 
 interface CancelServiceOrderDialogProps {
@@ -32,6 +33,7 @@ export function CancelServiceOrderDialog({ opened, order, onClose, onCancelled, 
   const [error, setError] = useState<unknown>(null)
   const [missing, setMissing] = useState(false)
   const idempotency = useIdempotencyKey()
+  const turns = useOrderTurns()
 
   useEffect(() => {
     if (opened) {
@@ -53,12 +55,14 @@ export function CancelServiceOrderDialog({ opened, order, onClose, onCancelled, 
     try {
       const path = `/service-orders/${order.id}/cancel`
       const body: ServiceOrderCancel = { reason: reason.trim() }
-      const updated = await api.post<ServiceOrderRead>(path, body, {
-        'If-Match': String(order.version),
-        ...idempotency.headers([path, body]),
+      await turns.takeTurn('cancel', async () => {
+        const updated = await api.post<ServiceOrderRead>(path, body, {
+          'If-Match': String(order.version),
+          ...idempotency.headers([path, body]),
+        })
+        idempotency.renew()
+        onCancelled(updated)
       })
-      idempotency.renew()
-      onCancelled(updated)
     } catch (err) {
       setError(err)
     } finally {
@@ -75,6 +79,7 @@ export function CancelServiceOrderDialog({ opened, order, onClose, onCancelled, 
       submitLabel={t('serviceOrder.cancel.submit')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
+      submitDisabled={turns.pending}
       destructive
     >
       <Textarea

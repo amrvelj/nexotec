@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, type FakeRoute } from '../../../../test/fakeBackend'
+import { beginningsLost, keyByKey } from '../../../../test/keyByKey'
 import type { BillingRead, ServiceOrderRead, StayPaymentRead, StayRead } from '../../../../api/types'
 import { ServiceOrderDetailPage } from '../../pages/ServiceOrderDetailPage'
 import { buildServiceOrderRowMenu } from '../serviceOrderRowMenu'
@@ -204,7 +205,13 @@ describe('D12 «Fahrzeug übergeben» (KAN-817)', () => {
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByTestId('handover-credit-block')).toHaveTextContent(t('serviceOrder.handover.creditBlock'))
     expect(within(dialog).queryByRole('checkbox', { name: 'Zahlung erhalten' })).toBeNull()
-    await user.type(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.payment.amount')) }), '129.25')
+    // KAN-1652: typed key by key; a lone «-» is no amount.
+    const received = within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.payment.amount')) })
+    expect(await beginningsLost(user, received, { prefix: 'CHF ' })).toEqual([])
+    await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.handover.submit') }))
+    expect(await within(dialog).findByText(t('serviceOrder.handover.paymentMissing'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/handover$/, 'POST')).toHaveLength(0)
+    await keyByKey(user, received, '129.25')
     await user.click(within(dialog).getByText(t('serviceOrder.payment.methods.twint')))
     await user.click(within(dialog).getByRole('checkbox', { name: t('serviceOrder.handover.keyWithTag', { tag: 'Schlüssel 03' }) }))
     await user.type(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.handover.mileage')) }), '63200')
@@ -283,8 +290,10 @@ describe('D12 «Fahrzeug übergeben» (KAN-817)', () => {
     expect(backend.callsTo(/\/corrections$/, 'POST')).toHaveLength(0)
 
     const amount = within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.payment.amount')) })
-    await user.clear(amount)
-    await user.type(amount, '129.25')
+    expect(await beginningsLost(user, amount, { prefix: 'CHF ' })).toEqual([])
+    await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.payment.correctSubmit') }))
+    expect(backend.callsTo(/\/corrections$/, 'POST')).toHaveLength(0)
+    await keyByKey(user, amount, '129,25')
     await user.click(within(dialog).getByText(t('serviceOrder.payment.methods.card')))
     await user.type(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.payment.reason')) }), 'Falscher Betrag getippt')
     await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.payment.correctSubmit') }))

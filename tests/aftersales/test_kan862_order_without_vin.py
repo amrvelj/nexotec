@@ -266,7 +266,8 @@ def test_the_car_is_received_without_its_vin_and_vehicle_records_no_mileage(clie
 
     stay = order["stay"]
     assert (stay["arrivalMileage"], stay["previousMileage"]) == (42_000, None)
-    assert order["vehicleMileage"] is None
+    # KAN-1653: the order shows what was typed at its arrival; Vehicle still holds no reading (below).
+    assert order["vehicleMileage"] == 42_000
     row = db_session.scalar(select(ServiceStay).where(ServiceStay.id == uuid.UUID(stay["id"])))
     assert (row.vehicle_id, str(row.vehicle_configuration_id)) == (None, order["vehicleConfigurationId"])
     assert row.vehicle_label.startswith(f"{PLATE} · ")

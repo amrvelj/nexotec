@@ -133,7 +133,8 @@
         "version": "Saisissez une version.",
         "effectiveDate": "Saisissez la date « En vigueur dès ».",
         "title": "Saisissez un titre.",
-        "body": "Saisissez le texte."
+        "body": "Saisissez le texte.",
+        "grace": "Jours entiers, de 0 à {{max, number}}."
       }
     }
   },

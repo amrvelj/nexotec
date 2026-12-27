@@ -5,6 +5,7 @@ import { ChfInput } from '@nexotec/ui-kit'
 import { unitSection } from './specUnit'
 import type { Draft } from './configuratorDraft'
 import { specRefOptionsOf, specRefRetiredOf, specRefWillBeSent, type RefLabelRows } from './configuratorFieldRules'
+import { useDraftFigure } from '../../../../shared/useDraftFigure'
 import { useFieldHint } from '../../../../shared/useFieldHint'
 import { unmappedCodeOf, unmappedCodeText, type UnmappedCodes } from '../../unmappedCodes'
 import { formatYearMonth, parseYearMonth, specFieldLabelKey, type SpecFieldDef } from '../../configurationOptions'
@@ -95,6 +96,33 @@ function YearMonthInput({
   )
 }
 
+/** An amount or a figure of the spec sheet, typed key by key (`useDraftFigure`, KAN-1652). */
+function SpecFigureInput({
+  field: f,
+  withMark,
+  value,
+  onSpecChange,
+}: Pick<SpecFieldInputProps, 'field' | 'value' | 'onSpecChange'> & { withMark: string }) {
+  const whole = f.kind === 'int'
+  const input = useDraftFigure(
+    value as string | number | null | undefined,
+    // An amount and a decimal field go out as a decimal string, never a JSON number, which passes through
+    // a float (KAN-827); a whole number as a number.
+    (figure) => onSpecChange(f.key, figure === '' ? null : whole ? figure : String(figure)),
+    { whole },
+  )
+  if (f.kind === 'chf') return <ChfInput label={withMark} {...input.field()} />
+  return (
+    <NumberInput
+      label={withMark}
+      {...input.field()}
+      decimalScale={1}
+      {...(f.unit ? { hideControls: true } : {})}
+      {...unitSection(f.unit)}
+    />
+  )
+}
+
 export const SpecFieldInput = memo(function SpecFieldInput({
   field: f,
   value: stored,
@@ -138,28 +166,8 @@ export const SpecFieldInput = memo(function SpecFieldInput({
   if (f.kind === 'text') {
     return <TextInput label={withMark} value={value as string} onChange={(e) => onSpecChange(f.key, e.currentTarget.value)} />
   }
-  if (f.kind === 'chf') {
-    return (
-      <ChfInput
-        label={withMark}
-        value={value === '' ? '' : Number(value)}
-        // A decimal string, never a JSON number: a number passes through a float (KAN-827).
-        onChange={(v) => onSpecChange(f.key, v === '' ? null : String(v))}
-      />
-    )
-  }
   if (f.display === 'yearMonth') {
     return <YearMonthInput label={withMark} value={value === '' ? null : Number(value)} onChange={(v) => onSpecChange(f.key, v)} />
   }
-  return (
-    <NumberInput
-      label={withMark}
-      value={value === '' ? '' : Number(value)}
-      // A decimal field goes out as a decimal string (KAN-827); a whole number as a number.
-      onChange={(v) => onSpecChange(f.key, v === '' ? null : f.kind === 'decimal' ? String(v) : Number(v))}
-      decimalScale={f.kind === 'decimal' ? 1 : 0}
-      {...(f.unit ? { hideControls: true } : {})}
-      {...unitSection(f.unit)}
-    />
-  )
+  return <SpecFigureInput field={f} withMark={withMark} value={stored} onSpecChange={onSpecChange} />
 }, specFieldInputPropsEqual)

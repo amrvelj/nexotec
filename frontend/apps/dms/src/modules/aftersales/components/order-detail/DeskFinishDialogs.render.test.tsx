@@ -183,6 +183,37 @@ describe('D3 «Arbeit & Zeit»: the desk finishes for a technician (KAN-1005, ru
     })
   })
 
+  it('KAN-1653: date, start and end each say at themselves that they are missing, and only the empty one', async () => {
+    const user = userEvent.setup()
+    const backend = install(order())
+    renderTab()
+    const position = await screen.findByTestId('work-time-position')
+    await user.click(within(position).getByRole('button', { name: t('serviceOrder.workTime.addTime') }))
+    const dialog = await screen.findByRole('dialog', { name: t('serviceOrder.workTime.addTimeDialog.title') })
+    const field = (key: string) => within(dialog).getByLabelText(new RegExp(`^${t(`serviceOrder.workTime.addTimeDialog.${key}`)}`))
+    const marked = () => ['date', 'start', 'end'].filter((key) => field(key).getAttribute('aria-invalid') === 'true')
+    const submit = () => user.click(within(dialog).getByRole('button', { name: t('serviceOrder.workTime.addTimeDialog.submit') }))
+
+    // The date is today's from the start.
+    await user.type(field('start'), '09:00')
+    await submit()
+    expect(marked()).toEqual(['end'])
+    expect(field('end')).toHaveAccessibleDescription(t('serviceOrder.workTime.addTimeDialog.endMissing'))
+
+    await user.type(field('end'), '10:30')
+    await user.clear(field('start'))
+    await submit()
+    expect(marked()).toEqual(['start'])
+    expect(field('start')).toHaveAccessibleDescription(t('serviceOrder.workTime.addTimeDialog.startMissing'))
+
+    await user.type(field('start'), '09:00')
+    await user.clear(field('date'))
+    await submit()
+    expect(marked()).toEqual(['date'])
+    expect(field('date')).toHaveAccessibleDescription(t('serviceOrder.workTime.addTimeDialog.dateMissing'))
+    expect(backend.callsTo(CLOCKS_PATH, 'POST')).toHaveLength(0)
+  })
+
   it('check 51: an added clock shows who added it, when and why', async () => {
     install(order(), { clocks: [ADDED] })
     renderTab()

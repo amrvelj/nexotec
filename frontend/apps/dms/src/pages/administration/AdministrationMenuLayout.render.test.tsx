@@ -160,14 +160,14 @@ describe('the menus of «Nexotec»', () => {
     const bar = await screen.findByRole('navigation', { name: title })
     await waitFor(() => expect(within(bar).getAllByRole('link').map((link) => link.textContent)).toEqual(labels))
     expect(within(bar).getByRole('link', { name: labels[1] })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getAllByRole('heading').map((h) => `${h.tagName} ${h.textContent}`)).toEqual([`H2 ${title}`])
+    expect(screen.getAllByRole('heading').map((h) => `${h.tagName} ${h.textContent}`)).toEqual([`H1 ${title}`])
     expect(screen.getByText(german(menu.subtitleKey))).toBeInTheDocument()
     await waitFor(() => expect(crumbs.at(-1)).toEqual(['Nexotec', title, labels[1]]))
   })
 
   it('shows a dealer user of «Inhalte» only the Referenzdaten, without a tab bar (KAN-471)', async () => {
     renderMenus('/platform/content/reference')
-    expect(await screen.findByRole('heading', { level: 3, name: 'Referenzdaten' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Referenzdaten' })).toBeInTheDocument()
     expect(screen.getByText('screen of reference')).toBeInTheDocument()
     expect(screen.queryByRole('navigation')).toBeNull()
     expect(screen.queryByText('Übersetzungen')).toBeNull()

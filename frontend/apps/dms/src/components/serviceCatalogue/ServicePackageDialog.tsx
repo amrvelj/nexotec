@@ -18,9 +18,11 @@ import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import type { LabourRateCategoryRead, PackagePositionWrite, ServicePackageRead, ServicePackageWrite } from '../../api/types'
+import type { NumberEntry } from '../../shared/numberEntry'
 import { useFieldHint } from '../../shared/useFieldHint'
 import { apiRefusalText } from '../../shared/apiRefusal'
 import { PackageArticleFields, type ChosenArticle } from './PackageArticleFields'
+import { quantityString } from './packageQuantity'
 
 const LANGUAGES = ['de', 'fr', 'it', 'en'] as const
 
@@ -42,7 +44,7 @@ interface Row {
   checkNeeded: boolean
   /** KAN-964 PR-6: an article position's article (as the search or the package names it) and quantity. */
   article: ChosenArticle | null
-  quantity: number | ''
+  quantity: NumberEntry
 }
 
 let rowCounter = 0
@@ -70,12 +72,6 @@ function rowsOf(pkg: ServicePackageRead | null): Row[] {
       : null,
     quantity: position.article ? Number(position.article.quantity) : '',
   }))
-}
-
-/** A quantity as the decimal string the API takes (ADR-261), three decimals at most; null when empty. */
-function quantityString(value: number | ''): string | null {
-  if (value === '' || !Number.isFinite(value) || value <= 0) return null
-  return String(Number(value.toFixed(3)))
 }
 
 /** A JS number from NumberInput as the decimal string the API takes (ADR-217); null when empty. */
@@ -161,7 +157,7 @@ export function ServicePackageDialog({
     name.trim() !== '' &&
     rows.every((row) =>
       row.kind === 'article'
-        ? row.article !== null && quantityString(row.quantity) !== null
+        ? row.article !== null && quantityString(row.article, row.quantity) !== null
         : row.text.trim() !== '' &&
           (row.kind === 'text' || (row.labourCategoryId !== null && timeString(row.time) !== null)),
     )
@@ -188,7 +184,7 @@ export function ServicePackageDialog({
               kind: 'article',
               text: row.text.trim(),
               articleId: row.article?.articleId ?? null,
-              quantity: quantityString(row.quantity),
+              quantity: quantityString(row.article, row.quantity),
               checkNeeded: false,
             }
           }

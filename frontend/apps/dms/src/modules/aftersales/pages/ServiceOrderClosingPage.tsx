@@ -30,6 +30,7 @@ import { HandoverDialog } from '../components/order-detail/HandoverDialog'
 import { RefusalAlert } from '../components/order-detail/RefusalAlert'
 import { WorkTimeTab } from '../components/order-detail/WorkTimeTab'
 import { carNameBesidePlate } from '../carName'
+import { OrderTurnsContext } from '../orderTurns'
 import { clockDateTime } from '../phone/workshopTime'
 import { carIsHere } from '../serviceOrderDueStep'
 import { OPEN_STATES, decimal, serviceOrderHref } from '../serviceOrderOptions'
@@ -156,7 +157,7 @@ function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onO
   // The plate first, and once: the workshop's name for a car leads with it (ADR-242, KAN-942), one stored before may not yet.
   const car = [order.vehiclePlate, carNameBesidePlate(order.vehicleLabel, order.vehiclePlate)].filter(Boolean).join(' · ')
 
-  return (
+  const page = (
     // ADR-378: the page is a column filling the window, so the process bar sits at its bottom.
     <Stack gap="lg" style={{ minHeight: '100%' }}>
       <Group justify="space-between" align="flex-start" data-testid="closing-header">
@@ -213,11 +214,10 @@ function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onO
                       would push the row away under the pointer. */}
                   <Findings kind="warnings" findings={otherWarnings(billing)} />
                   {/* The order's own list of clocks, so a forgotten clock-out is corrected here too (Anto, 24.12.2026). */}
-                  <WorkTimeTab order={order} canWrite={canWrite} frozen={false} turns={review} onOrder={onOrder} onReload={() => void review.reload()} />
+                  <WorkTimeTab order={order} canWrite={canWrite} frozen={false} onOrder={onOrder} onReload={() => void review.reload()} />
                   <QualityCheckCard
                     number={2}
                     order={order}
-                    turns={review}
                     open={checkIsOpen(billing)}
                     canWrite={canWrite}
                     draft={check}
@@ -303,7 +303,6 @@ function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onO
         <HandoverDialog
           opened={handoverOpen && order.state === 'ready_for_billing' && carIsHere(order)}
           order={order}
-          turns={review}
           onClose={() => setHandoverOpen(false)}
           onSaved={(updated) => {
             onOrder(updated)
@@ -314,6 +313,8 @@ function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onO
       )}
     </Stack>
   )
+  // KAN-1686: the page's changes take turns, those of its cards and dialogs too.
+  return <OrderTurnsContext.Provider value={review}>{page}</OrderTurnsContext.Provider>
 }
 
 /**

@@ -85,10 +85,9 @@ export function PurchaseTechnicalPart({
             data-purchase-field="keyCount"
             label={t('stockDetail.purchase.technical.keyCount')}
             value={technical.keyCount}
-            onChange={(v) => technical.setKeyCount(typeof v === 'number' ? v : v.trim() === '' ? '' : Number(v))}
+            onChange={technical.setKeyCount}
             min={0}
             max={MAX_KEYS}
-            allowDecimal={false}
             allowNegative={false}
             clampBehavior="none"
             error={errors.keyCount}

@@ -1,8 +1,9 @@
-import { useCallback, useState } from 'react'
-import { notifyManager, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback, useContext, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../../../api/client'
 import type { BillingRead, ServiceOrderRead } from '../../../../api/types'
 import { isStaleVersion } from '../../../../shared/apiRefusal'
+import { OrderTurnsContext, usePageTurns, type OrderTurns } from '../../orderTurns'
 
 /** The order's one billing read, per version of the order (the handover's dialog reads it too). */
 export const orderBillingKey = (orderId: string, version: number) => ['service-order-billing', orderId, version] as const
@@ -14,16 +15,15 @@ export const orderBillingKey = (orderId: string, version: number) => ['service-o
  * (If-Match) and answers the billing as it is now; the order is then read again, and only then is
  * the change over.
  *
- * KAN-1686: the page has one version, and its changes take turns. While one is saved, and until the
- * billing of the order's newest version is there, `pending` holds every other one: sent with the
- * version before, the server would refuse it as changed by somebody else, though it was the user's
- * own change. So does a reading asked for («Neu laden», a clock corrected): what it brings is not on
- * screen yet. Every button that changes the order waits, seen by the user, so no press is lost.
+ * The changes take turns with the page's others (`orderTurns.ts`, KAN-1686): on «Abschluss» this hook
+ * holds the turns and hands them down; in «Übersicht» it takes the order page's. A change of the
+ * billing also waits until the billing of the order's newest version is there.
  */
 export function useOrderBilling(order: ServiceOrderRead, reloadOrder: () => Promise<unknown>) {
   const queryClient = useQueryClient()
-  const [busy, setBusy] = useState<string | null>(null)
-  const [reading, setReading] = useState(0)
+  const own = usePageTurns()
+  const turns = useContext(OrderTurnsContext) ?? own
+  const { whileReading } = own
   const [error, setError] = useState<{ part: string; cause: unknown } | null>(null)
   const query = useQuery({
     queryKey: orderBillingKey(order.id, order.version),
@@ -35,9 +35,7 @@ export function useOrderBilling(order: ServiceOrderRead, reloadOrder: () => Prom
   const billing = query.data
   const { refetch } = query
   // The placeholder is the last version's answer, the new one on its way.
-  const pending = busy !== null || reading > 0 || query.isPlaceholderData
-  /** The change is over once the order it made is on screen, which the cache tells a moment later. */
-  const endTurn = () => notifyManager.schedule(() => setBusy(null))
+  const pending = turns.pending || own.pending || query.isPlaceholderData
 
   /** One change at a time (`pending`). `part` names the place on the page that shows the refusal;
    * `run` may take several steps and hands each answer to `accept`, so a later refusal never leaves
@@ -52,53 +50,40 @@ export function useOrderBilling(order: ServiceOrderRead, reloadOrder: () => Prom
       queryClient.setQueryData(orderBillingKey(order.id, order.version), read)
       queryClient.setQueryData(orderBillingKey(order.id, read.version), read)
     }
-    setBusy(key)
     setError(null)
-    try {
-      accept(await run(billing.version, accept))
-      await reloadOrder()
-      return true
-    } catch (cause) {
-      setError({ part, cause })
-      // What holds the change may be new here (a clock that started): read it. A stale version is
-      // the user's to reload («Neu laden»), never answered behind the page.
-      if (!isStaleVersion(cause)) await Promise.all([refetch(), reloadOrder()])
-      return false
-    } finally {
-      endTurn()
-    }
+    let saved = false
+    await turns.takeTurn(key, async () => {
+      try {
+        accept(await run(billing.version, accept))
+        await reloadOrder()
+        saved = true
+      } catch (cause) {
+        setError({ part, cause })
+        // What holds the change may be new here (a clock that started): read it. A stale version is
+        // the user's to reload («Neu laden»), never answered behind the page.
+        if (!isStaleVersion(cause)) await Promise.all([refetch(), reloadOrder()])
+      }
+    })
+    return saved
   }
 
   /** A change that answers the order and not its billing (the quality check, «Erledigt für», the
    * handover): it takes its turn too, also when its dialog is closed while it is being saved. */
-  const takeTurn = async (key: string, change: () => Promise<void>): Promise<void> => {
-    if (pending) return
-    setBusy(key)
-    try {
-      await change()
-    } finally {
-      endTurn()
-    }
+  const takeTurn: OrderTurns['takeTurn'] = async (key, change) => {
+    if (!pending) await turns.takeTurn(key, change)
   }
 
   const reload = useCallback(async () => {
     setError(null)
-    setReading((count) => count + 1)
-    try {
-      await Promise.all([refetch(), reloadOrder()])
-    } finally {
-      notifyManager.schedule(() => setReading((count) => count - 1))
-    }
-  }, [refetch, reloadOrder])
+    await whileReading(() => Promise.all([refetch(), reloadOrder()]))
+  }, [refetch, reloadOrder, whileReading])
 
   const clearError = useCallback(() => setError(null), [])
 
   return {
     billing,
     loadError: query.isError && !billing ? query.error : null,
-    /** Which change is being saved: its button says so. */
-    busy,
-    /** No change can be sent now: every button that makes one is held. */
+    busy: turns.busy,
     pending,
     errorAt: (part: string): unknown => (error?.part === part ? error.cause : null),
     clearError,
@@ -110,5 +95,3 @@ export function useOrderBilling(order: ServiceOrderRead, reloadOrder: () => Prom
 }
 
 export type OrderBilling = ReturnType<typeof useOrderBilling>
-/** What a change beside `write` needs to take its turn (KAN-1686). */
-export type ChangeTurns = Pick<OrderBilling, 'busy' | 'pending' | 'takeTurn'>

@@ -517,7 +517,10 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
   return (
     <>
       <FormDialog
-        opened={opened && choosing === null && !vehicleCreateOpen && !configuring}
+        opened={opened && !vehicleCreateOpen && !configuring}
+        // KAN-1653: the contact is chosen in a dialog in front of this one, which stays open beneath:
+        // the focus is in the front dialog, then back on the «Ändern» it came from.
+        covered={choosing !== null}
         onClose={onClose}
         title={t('serviceOrders.create.title')}
         onSubmit={submit}

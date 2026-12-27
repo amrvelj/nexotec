@@ -7819,7 +7819,8 @@ export interface paths {
          * Choose Time To Bill
          * @description Table 3.3 (check 43): the counted time or the counted time before the failed check —
          *     each rounded up to O17's step —, the offered time, or a typed `minutes`. 409
-         *     `service_order_time_to_bill_chosen` while a choice stands (reopen it first).
+         *     `service_order_time_to_bill_chosen` while a choice stands, unless `replace` says that this one
+         *     takes its place: one transaction, so either the new choice stands or the old one (KAN-1653).
          */
         put: operations["choose_time_to_bill_v1_service_orders__order_id__positions__position_id__time_to_bill_put"];
         post?: never;
@@ -23211,11 +23212,17 @@ export interface components {
         /**
          * TimeToBillChoose
          * @description Table 3.3: the advisor's choice; `minutes` only with `typed` (whole minutes or two decimals).
+         *     `replace` is the caller's word that it takes the place of the choice standing (KAN-1653).
          */
         TimeToBillChoose: {
             choice: components["schemas"]["TimeToBillChoice"];
             /** Minutes */
             minutes?: string | null;
+            /**
+             * Replace
+             * @default false
+             */
+            replace?: boolean;
         };
         /** TimeToBillChosenRead */
         TimeToBillChosenRead: {

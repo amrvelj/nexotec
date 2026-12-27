@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { useFieldHint } from '../../shared/useFieldHint'
+import { useOptionalNumberEntry } from '../../shared/useOptionalNumberEntry'
 import { NumberInput, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Calculator } from 'lucide-react'
@@ -59,6 +60,8 @@ export function FiscalDefaultsSection({ dealership, settings }: { dealership: De
   const { form, set, dirty, markSaved, loaded } = useRecordForm(settings, toForm)
   // The dealership record the VAT rate was loaded from (its version is that PATCH's If-Match).
   const vat = useRecordForm(dealership, useCallback((d: DealershipRead): { vatRate: number | string } => ({ vatRate: d.vatRate ?? '' }), []))
+  const paymentTermsInput = useOptionalNumberEntry(form.defaultPaymentTermsDays, (v) => set('defaultPaymentTermsDays', v), { whole: true })
+  const vatRateInput = useOptionalNumberEntry(vat.form.vatRate, (v) => vat.set('vatRate', v))
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const dealershipPatch = useDealershipPatch(dealership.id)
@@ -143,10 +146,10 @@ export function FiscalDefaultsSection({ dealership, settings }: { dealership: De
         <SimpleGrid cols={{ base: 1, sm: 3 }}>
           <TextInput {...hint(t('business.fiscal.currency'), t('business.fiscal.currencyHint'))} value={form.currency} onChange={(e) => set('currency', e.currentTarget.value.toUpperCase())} maxLength={3} />
           <Select label={t('business.fiscal.cashRounding')} data={CASH_ROUNDINGS.map((v) => ({ value: v, label: `${v} CHF` }))} value={form.cashRounding} onChange={(v) => v && set('cashRounding', v)} allowDeselect={false} />
-          <NumberInput label={t('business.fiscal.paymentTerms')} value={form.defaultPaymentTermsDays} onChange={(v) => set('defaultPaymentTermsDays', v)} min={0} max={365} suffix={` ${t('business.fiscal.days')}`} allowDecimal={false} />
+          <NumberInput label={t('business.fiscal.paymentTerms')} {...paymentTermsInput.field()} min={0} max={365} suffix={` ${t('business.fiscal.days')}`} />
           <Select label={t('business.fiscal.fiscalMonth')} data={MONTHS.map((m) => ({ value: m, label: t(`business.fiscal.months.${m}`) }))} value={form.fiscalMonth} onChange={(v) => v && set('fiscalMonth', v)} allowDeselect={false} />
           <Select label={t('business.fiscal.fiscalDay')} data={DAY_OPTIONS} value={form.fiscalDay} onChange={(v) => v && set('fiscalDay', v)} allowDeselect={false} />
-          <NumberInput {...hint(t('business.fiscal.vatRate'), t('business.fiscal.vatRateHint'))} value={vat.form.vatRate} onChange={(v) => vat.set('vatRate', v)} min={0} max={99.99} clampBehavior="none" decimalScale={2} suffix=" %" />
+          <NumberInput {...hint(t('business.fiscal.vatRate'), t('business.fiscal.vatRateHint'))} {...vatRateInput.field()} min={0} max={99.99} clampBehavior="none" decimalScale={2} suffix=" %" />
         </SimpleGrid>
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
           <TextInput {...hint(t('business.fiscal.accountingSystem'), t('business.fiscal.accountingSystemHint'))} value={form.accountingSystem} onChange={(e) => set('accountingSystem', e.currentTarget.value)} placeholder="Abacus, bexio, Sage …" />

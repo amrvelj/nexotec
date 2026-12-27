@@ -58,6 +58,7 @@
     "make": "Saisissez la marque.",
     "model": "Saisissez le modèle.",
     "finalOffer": "Saisissez l'offre de reprise.",
+    "validForDays": "Jours entiers, de {{min, number}} à {{max, number}}.",
     "vinFromConfiguration": "La configuration n'indique aucun VIN. Saisissez-le d'abord dans la configuration."
   }
 }

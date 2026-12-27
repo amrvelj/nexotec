@@ -203,6 +203,7 @@
     "reload": "Neu laden"
   },
   "notYetANumber": "Noch keine gültige Zahl",
+  "wholeNumber": "Nur ganze Zahlen",
   "notNegative": "Darf nicht negativ sein",
   "notAbove": "Darf nicht höher als {{limit}} sein",
   "noMatches": "Keine Treffer",

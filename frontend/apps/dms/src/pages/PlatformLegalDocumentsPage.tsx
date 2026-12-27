@@ -7,10 +7,15 @@ import { api } from '../api/client'
 import type { LegalDocumentList, LegalDocumentPublish, LegalDocumentRead, LegalDocumentType } from '../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../i18n'
 import { LANGUAGE_OPTIONS, languageEndonym } from '../i18n/languageEndonyms'
+import { figureOf, type NumberEntry } from '../shared/numberEntry'
 import { apiRefusalText } from '../shared/apiRefusal'
 import { useMissingFields } from '../shared/useMissingFields'
 import { formatDateOnly, todayLocalIsoDate } from '../shared/format'
 import { DateField } from '../shared/DateField'
+
+/** The days a new version may still be accepted in: the server's default and bound (`schemas/legal.py`). */
+const DEFAULT_GRACE_DAYS = 30
+const MAX_GRACE_DAYS = 365
 
 const legalDocumentsKey = ['platform-legal-documents']
 const DOCUMENT_TYPES: LegalDocumentType[] = ['tos', 'dpa']
@@ -100,9 +105,11 @@ function PublishDialog({ opened, onClose }: { opened: boolean; onClose: () => vo
     effectiveDate: todayLocalIsoDate(),
     title: '',
     bodyMarkdown: '',
-    acceptanceGraceDays: 30,
+    acceptanceGraceDays: DEFAULT_GRACE_DAYS,
   })
   const [form, setForm] = useState<LegalDocumentPublish>(blank)
+  const [graceEntry, setGrace] = useState<NumberEntry>(DEFAULT_GRACE_DAYS)
+  const graceDays = figureOf(graceEntry)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const set = <K extends keyof LegalDocumentPublish>(key: K, value: LegalDocumentPublish[K]) =>
@@ -113,6 +120,8 @@ function PublishDialog({ opened, onClose }: { opened: boolean; onClose: () => vo
     effectiveDate: form.effectiveDate ? undefined : t('setup.platform.publish.missing.effectiveDate'),
     title: form.title.trim() === '' ? t('setup.platform.publish.missing.title') : undefined,
     body: form.bodyMarkdown.trim() === '' ? t('setup.platform.publish.missing.body') : undefined,
+    // A fraction too: without its point «0.5» was 5 days (KAN-1652).
+    grace: Number.isInteger(graceDays) ? undefined : t('setup.platform.publish.missing.grace', { max: MAX_GRACE_DAYS }),
   })
 
   return (
@@ -120,6 +129,7 @@ function PublishDialog({ opened, onClose }: { opened: boolean; onClose: () => vo
       opened={opened}
       onClose={() => {
         setForm(blank())
+        setGrace(DEFAULT_GRACE_DAYS)
         setError(null)
         missing.reset()
         onClose()
@@ -130,13 +140,18 @@ function PublishDialog({ opened, onClose }: { opened: boolean; onClose: () => vo
       cancelLabel={t('common.cancel')}
       submitting={submitting}
       onSubmit={async () => {
-        if (!missing.guard()) return
+        if (!missing.guard() || graceDays === '') return
         setSubmitting(true)
         setError(null)
         try {
-          await api.post<LegalDocumentRead>('/platform/legal-documents', { ...form, version: form.version.trim() })
+          await api.post<LegalDocumentRead>('/platform/legal-documents', {
+            ...form,
+            version: form.version.trim(),
+            acceptanceGraceDays: graceDays,
+          })
           await queryClient.invalidateQueries({ queryKey: legalDocumentsKey })
           setForm(blank())
+          setGrace(DEFAULT_GRACE_DAYS)
           missing.reset()
           onClose()
         } catch (err) {
@@ -184,11 +199,13 @@ function PublishDialog({ opened, onClose }: { opened: boolean; onClose: () => vo
           />
           <NumberInput
             label={t('setup.platform.publish.grace')}
-            value={form.acceptanceGraceDays}
+            value={graceEntry}
             min={0}
-            max={365}
-            allowDecimal={false}
-            onChange={(value) => set('acceptanceGraceDays', typeof value === 'number' ? value : 30)}
+            max={MAX_GRACE_DAYS}
+            onChange={setGrace}
+            // Left empty, it is the default again.
+            onBlur={() => graceDays === '' && setGrace(DEFAULT_GRACE_DAYS)}
+            error={missing.error('grace')}
           />
         </Group>
         <TextInput

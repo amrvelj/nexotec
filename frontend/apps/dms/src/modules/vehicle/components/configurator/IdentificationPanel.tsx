@@ -4,6 +4,7 @@ import { AlertTriangle, Info, ScanSearch } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { ChfInput, Picker, type PickerRow } from '@nexotec/ui-kit'
+import { figureOf, type NumberEntry } from '../../../../shared/numberEntry'
 import { useFieldHint } from '../../../../shared/useFieldHint'
 import { api, ApiError } from '../../../../api/client'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
@@ -539,7 +540,8 @@ interface BestMatchProps {
  * The answer is shown field by field and applied only on confirmation. */
 function BestMatch({ typeApprovalNumber, firstRegistrationDate, onConfirm }: BestMatchProps) {
   const { t } = useTranslation()
-  const [newPrice, setNewPrice] = useState<number | ''>('')
+  const [priceEntry, setNewPrice] = useState<NumberEntry>('')
+  const newPrice = figureOf(priceEntry)
   const [source, setSource] = useState<NewPriceSource | null>(null)
   const [modelDescription, setModelDescription] = useState('')
   const [proposal, setProposal] = useState<BestMatchProposalRead | null>(null)
@@ -584,8 +586,8 @@ function BestMatch({ typeApprovalNumber, firstRegistrationDate, onConfirm }: Bes
       <Group align="flex-end" gap="xs">
         <ChfInput
           label={t('configurator.bestMatch.newPrice')}
-          value={newPrice}
-          onChange={(v) => setNewPrice(v === '' ? '' : Number(v))}
+          value={priceEntry}
+          onChange={setNewPrice}
           error={missing.error('newPrice')}
           min={1}
           w={160}

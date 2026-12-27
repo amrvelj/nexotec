@@ -10,6 +10,7 @@ import { MileageField } from '../../../../shared/MileageField'
 import { useMileageCheck } from '../../../../shared/useMileageCheck'
 import { formatNumber } from '../../../../shared/format'
 import { normalisedVinOrChassisNumber } from '../../../../shared/vin'
+import { useOrderTurns } from '../../orderTurns'
 import { PlateQuestion } from './PlateQuestion'
 import { RefusalAlert } from './RefusalAlert'
 import { VinOtherOrdersChecklist } from './VinOtherOrders'
@@ -43,6 +44,7 @@ export function ArrivalDialog({
   onReload: () => void
 }) {
   const { t } = useTranslation()
+  const turns = useOrderTurns()
   const hint = useFieldHint()
   const idempotency = useIdempotencyKey()
   const [mileage, setMileage] = useState('')
@@ -116,12 +118,14 @@ export function ArrivalDialog({
         Object.assign(body, answered.fields)
       }
       const path = `/service-orders/${order.id}/arrival`
-      const updated = await api.post<ServiceOrderRead>(path, body, {
-        'If-Match': String(order.version),
-        ...idempotency.headers([path, body]),
+      await turns.takeTurn('arrival', async () => {
+        const updated = await api.post<ServiceOrderRead>(path, body, {
+          'If-Match': String(order.version),
+          ...idempotency.headers([path, body]),
+        })
+        idempotency.renew()
+        onSaved(updated)
       })
-      idempotency.renew()
-      onSaved(updated)
     } catch (err) {
       if (plate.take(err)) return
       setError(err)
@@ -143,6 +147,7 @@ export function ArrivalDialog({
       submitLabel={t('serviceOrder.arrival.submit')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
+      submitDisabled={turns.pending}
       size="lg"
     >
       <SimpleGrid cols={{ base: 1, sm: 2 }}>

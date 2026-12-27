@@ -55,8 +55,8 @@ const NOT_A_HELD_BACK_REQUEST: Record<string, string> = {
   'components/users/UserMembershipsSection.tsx: busy':
     "a request of this section is in flight (grant, end, manager switch): all of them write the user's one version, so each waits for the other",
   'components/settings/SettingHistory.tsx: restoring !== null': "another row's restore is in flight; each row's own is its `loading`",
-  'modules/aftersales/components/order-detail/OverviewTab.tsx: !editable':
-    'the role may not write the order, or the order is frozen — said by the tooltip on the button (serviceOrder.actions.frozen)',
+  'modules/aftersales/components/order-detail/OverviewTab.tsx: !editable || turns.pending':
+    'the role may not write the order, or the order is frozen — said by the tooltip on the button (serviceOrder.actions.frozen); or a change of the page is being saved (KAN-1689)',
   'modules/sales/components/SalesDocumentsSection.tsx: documentRefused':
     "the offer refuses a new document — its live contract or (KAN-1034) its cancellation — or the contract does: cancelled (KAN-1047), a legal text that cannot print (KAN-1329), or a figure held in its field or still being saved (KAN-1328; KAN-955, ADR-063); the section says which beneath it (salesDocuments.liveContract / .offerCancelled / .contractCancelled, contractDetail.terms.confirmBlocked, offerWorkspace.continueDisabled.heldFigure, contractDetail.actions.confirmDisabledReasonSaving)",
   'modules/sales/components/deal-workspace/InventoryChangedBanner.tsx: busy || running !== null':

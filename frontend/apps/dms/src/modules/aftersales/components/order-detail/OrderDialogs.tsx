@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react'
 import { Text, TextInput } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
+import { useOrderTurns } from '../../orderTurns'
 import { RefusalAlert } from './RefusalAlert'
 
 /** A job's name, for «Gruppe hinzufügen» and «Umbenennen». `onSave` throws on a refusal, which is shown here.
@@ -24,6 +25,7 @@ export function JobNameDialog({
   onReload: () => void
 }) {
   const { t } = useTranslation()
+  const turns = useOrderTurns()
   const formId = useId()
   const [name, setName] = useState(initialName)
   const [submitting, setSubmitting] = useState(false)
@@ -47,7 +49,7 @@ export function JobNameDialog({
     setSubmitting(true)
     setError(null)
     try {
-      await onSave(name.trim())
+      await turns.takeTurn('jobName', () => onSave(name.trim()))
     } catch (err) {
       setError(err)
     } finally {
@@ -64,6 +66,7 @@ export function JobNameDialog({
       submitLabel={submitLabel}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
+      submitDisabled={turns.pending}
       formId={formId}
     >
       <form
@@ -120,6 +123,7 @@ export function ConfirmDeleteDialog({
   onReload: () => void
 }) {
   const { t } = useTranslation()
+  const turns = useOrderTurns()
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<unknown>(null)
 
@@ -131,7 +135,7 @@ export function ConfirmDeleteDialog({
     setSubmitting(true)
     setError(null)
     try {
-      await onConfirm(confirmed)
+      await turns.takeTurn('delete', () => onConfirm(confirmed))
     } catch (err) {
       setError(err)
     } finally {
@@ -148,6 +152,7 @@ export function ConfirmDeleteDialog({
       submitLabel={t('serviceOrder.positions.confirmDelete')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
+      submitDisabled={turns.pending}
       destructive
     >
       <Text size="sm">{body}</Text>

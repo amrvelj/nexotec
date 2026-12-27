@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../../i18n'
 import type { NumberRangeRead } from '../../api/types'
 import { renderWithProviders } from '../../test/renderWithProviders'
+import { keyByKey } from '../../test/keyByKey'
 import { installFakeBackend, status, type FakeRequest } from '../../test/fakeBackend'
 import { NumberRangeDialog } from './NumberRangeDialog'
 
@@ -114,5 +115,40 @@ describe('NumberRangeDialog says the rule in words (KAN-1674)', () => {
     await user.clear(pattern)
     expect(screen.queryByText(refusal)).not.toBeInTheDocument()
     expect(screen.getByText(i18n.t('numberRanges.missing.pattern'))).toBeInTheDocument()
+  })
+})
+
+describe('NumberRangeDialog — the start value keeps what is typed (KAN-1652)', () => {
+  it('«1.5» and an emptied field are refused, not made 15 or 1, and no example is asked for them', async () => {
+    const user = userEvent.setup()
+    const asked: number[] = []
+    installFakeBackend([
+      {
+        method: 'POST',
+        match: /\/number-range-previews$/,
+        handler: (req: FakeRequest) => {
+          asked.push((req.body as Preview).startValue)
+          return { nextNumber: 'O-000042' }
+        },
+      },
+    ])
+    const onSave = vi.fn()
+    renderWithProviders(<NumberRangeDialog dealershipId="dealership-1" range={OFFER} onClose={vi.fn()} onSave={onSave} />)
+    await patternField()
+    const start = screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t('numberRanges.startValue')) })
+    const save = screen.getByRole('button', { name: i18n.t('common.save') })
+    expect(await keyByKey(user, start, '1.5')).toEqual(['1', '1.', '1.5'])
+    await user.click(save)
+    expect(await screen.findByText(i18n.t('numberRanges.missing.startValue'))).toBeInTheDocument()
+    await user.clear(start)
+    expect(start).toHaveValue('')
+    await user.click(save)
+    expect(onSave).not.toHaveBeenCalled()
+
+    await keyByKey(user, start, '500')
+    await user.click(save)
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce())
+    expect(onSave.mock.calls[0][1]).toMatchObject({ startValue: 500 })
+    expect(asked.every((value) => Number.isInteger(value))).toBe(true)
   })
 })

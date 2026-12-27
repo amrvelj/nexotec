@@ -8,6 +8,7 @@ import type { ServiceOrderRead, VinCorrectionCreate } from '../../../../api/type
 import { useFieldHint } from '../../../../shared/useFieldHint'
 import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
 import { normalisedVinOrChassisNumber } from '../../../../shared/vin'
+import { useOrderTurns } from '../../orderTurns'
 import { RefusalAlert } from './RefusalAlert'
 import { VinCorrectionOrders } from './VinCorrectionOrders'
 import { useVinCorrectionOrders } from './useVinCorrectionOrders'
@@ -44,6 +45,7 @@ export function VinCorrectionDialog({
   onReload: () => void
 }) {
   const { t } = useTranslation()
+  const turns = useOrderTurns()
   const hint = useFieldHint()
   const queryClient = useQueryClient()
   const [vin, setVin] = useState('')
@@ -83,7 +85,8 @@ export function VinCorrectionDialog({
     setReasonError(reasonProblem)
     setError(null)
     if (vinProblem || reasonProblem || newVin === null) return
-    if (orders.following === null || orders.shown === null) return // the list is not there yet: nothing is sent unseen
+    const { shown } = orders
+    if (orders.following === null || shown === null) return // the list is not there yet: nothing is sent unseen
     setSubmitting(true)
     try {
       const path = `/service-orders/${order.id}/vin-correction`
@@ -91,23 +94,25 @@ export function VinCorrectionDialog({
         newVin,
         reason: reason.trim(),
         alsoOrderIds: [...orders.following],
-        shownOrderIds: orders.shown,
+        shownOrderIds: shown,
       }
-      const updated = await api.post<ServiceOrderRead>(path, body, {
-        'If-Match': String(order.version),
-        ...idempotency.headers([path, body]),
+      await turns.takeTurn('vinCorrection', async () => {
+        const updated = await api.post<ServiceOrderRead>(path, body, {
+          'If-Match': String(order.version),
+          ...idempotency.headers([path, body]),
+        })
+        idempotency.renew()
+        // Both records, the configurations and the orders that followed changed too: read again where shown.
+        for (const vehicleId of [order.vehicleId, updated.vehicleId]) {
+          if (vehicleId) void queryClient.invalidateQueries({ queryKey: ['vehicle-mdm', vehicleId] })
+        }
+        const typedCars = [order, ...(orders.query.data?.orders ?? [])].map((each) => each.vehicleConfigurationId)
+        for (const configurationId of new Set(typedCars)) {
+          if (configurationId) void queryClient.invalidateQueries({ queryKey: ['configuration', configurationId] })
+        }
+        for (const id of shown) void queryClient.invalidateQueries({ queryKey: ['service-order', id] })
+        onSaved(updated)
       })
-      idempotency.renew()
-      // Both records, the configurations and the orders that followed changed too: read again where shown.
-      for (const vehicleId of [order.vehicleId, updated.vehicleId]) {
-        if (vehicleId) void queryClient.invalidateQueries({ queryKey: ['vehicle-mdm', vehicleId] })
-      }
-      const typedCars = [order, ...(orders.query.data?.orders ?? [])].map((each) => each.vehicleConfigurationId)
-      for (const configurationId of new Set(typedCars)) {
-        if (configurationId) void queryClient.invalidateQueries({ queryKey: ['configuration', configurationId] })
-      }
-      for (const id of orders.shown) void queryClient.invalidateQueries({ queryKey: ['service-order', id] })
-      onSaved(updated)
     } catch (err) {
       setError(err)
       // The car's orders changed meanwhile: the list is read again, as proposed, before another try.
@@ -129,6 +134,7 @@ export function VinCorrectionDialog({
       submitLabel={t('serviceOrder.vinCorrection.submit')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
+      submitDisabled={turns.pending}
       size="lg"
     >
       <Stack gap="md">

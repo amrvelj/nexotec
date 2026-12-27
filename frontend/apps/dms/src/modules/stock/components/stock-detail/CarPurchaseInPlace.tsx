@@ -22,15 +22,9 @@ import { PurchaseConfigurationPart, type PurchaseConfigurationOrigin } from './P
 import { purchaseConfigurationChanges } from './purchaseConfigurationChanges'
 import { PurchaseTechnicalPart } from './PurchaseTechnicalPart'
 import { usePurchaseTechnical, type PurchaseTechnicalFacts } from './usePurchaseTechnical'
+import { figureOf, type NumberEntry } from '../../../../shared/numberEntry'
+import { useOptionalNumberEntry } from '../../../../shared/useOptionalNumberEntry'
 import { DateField } from '../../../../shared/DateField'
-
-/** A ChfInput's value as a number, or '' while it holds none. Mantine hands
- * some values over as text (KAN-920: «0» came as a string and read as empty). */
-function asAmount(value: string | number): number | '' {
-  if (typeof value === 'number') return value
-  const parsed = Number(value)
-  return value.trim() === '' || Number.isNaN(parsed) ? '' : parsed
-}
 
 /** What «Einkauf buchen» sends (`RecordPurchaseRequest`). */
 export type PurchaseBooking = PurchaseTechnicalFacts & {
@@ -236,11 +230,14 @@ export function CarPurchaseInPlace({
     // An unknown status starts unticked, never with the previous contact's value.
     setSupplierIsVatRegistered(supplierVatPrefill(contact) ?? false)
   }
-  const [purchasePrice, setPurchasePrice] = useState<number | ''>('')
+  const [purchasePriceEntry, setPurchasePrice] = useState<NumberEntry>('')
+  const purchasePrice = figureOf(purchasePriceEntry)
   const [today] = useState(() => todayLocalIsoDate())
   const [purchaseDate, setPurchaseDate] = useState(today)
   const [purchaseInvoiceRef, setPurchaseInvoiceRef] = useState('')
-  const [additionalCosts, setAdditionalCosts] = useState<number | ''>('')
+  const [additionalCostsEntry, setAdditionalCosts] = useState<NumberEntry>('')
+  const additionalCosts = figureOf(additionalCostsEntry)
+  const additionalCostsInput = useOptionalNumberEntry(additionalCostsEntry, setAdditionalCosts)
   const [vin, setVin] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -653,17 +650,15 @@ export function CarPurchaseInPlace({
               <ChfInput
                 data-purchase-field="purchasePrice"
                 label={t(purchasePriceLabelKey({ vat: supplier ? supplierIsVatRegistered : null, used, tradeIn }))}
-                value={purchasePrice}
-                onChange={(v) => setPurchasePrice(asAmount(v))}
+                value={purchasePriceEntry}
+                onChange={setPurchasePrice}
                 error={missing.error('purchasePrice')}
                 required
               />
               <ChfInput
                 data-purchase-field="additionalCosts"
                 {...hint(t('stockDetail.purchase.fields.additionalCosts'), t('stockDetail.purchase.fields.additionalCostsHint'))}
-                value={additionalCosts}
-                onChange={(v) => setAdditionalCosts(asAmount(v))}
-                error={missing.error('additionalCosts')}
+                {...additionalCostsInput.field(missing.error('additionalCosts'))}
               />
               <DateField
                 data-purchase-field="purchaseDate"

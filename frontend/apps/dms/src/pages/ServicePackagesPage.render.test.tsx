@@ -11,6 +11,7 @@ import {
   type FakeRoute,
   type RecordedCall,
 } from '../test/fakeBackend'
+import { beginningsLost, keyByKey } from '../test/keyByKey'
 import { ServicePackagesPage } from './ServicePackagesPage'
 
 // KAN-818 — Dealer Administration › Service catalogue (S1; section 3.10, rulings 176, 182, 183).
@@ -284,6 +285,14 @@ describe('ServicePackagesPage (KAN-818)', () => {
     expect(within(row).getByText('Stk')).toBeInTheDocument()
     expect(within(dialog).queryByText(/CHF/)).toBeNull()
     const quantity = within(row).getByRole('textbox', { name: (n) => n.startsWith(i18n.t('serviceCatalogue.dialog.quantity')) })
+    // KAN-1652: typed key by key; «-» is no quantity, and half a piece is refused, not made 5.
+    expect(await beginningsLost(userEvent.setup(), quantity)).toEqual([])
+    await userEvent.click(save)
+    expect(within(row).getByText(i18n.t('serviceCatalogue.missing.quantity'))).toBeInTheDocument()
+    await keyByKey(userEvent.setup(), quantity, '0.5')
+    expect(within(row).getByText(i18n.t('common.wholeNumber'))).toBeInTheDocument()
+    await userEvent.click(save)
+    expect(calls(backend, 'POST', new RegExp(`${PACKAGES}$`))).toHaveLength(0)
     await userEvent.clear(quantity)
     await userEvent.type(quantity, '2')
     await userEvent.click(save)
