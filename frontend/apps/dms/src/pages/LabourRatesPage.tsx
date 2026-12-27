@@ -69,7 +69,7 @@ const STATUS_TONE: Record<string, BadgeTone> = {
  */
 export function LabourRatesPage() {
   const { t } = useTranslation()
-  const { dealershipId } = useAdministeredDealership()
+  const { dealershipId, byStaff } = useAdministeredDealership()
   const canWrite = useCanWrite('labour_rates')
   const queryClient = useQueryClient()
   const base = `/dealerships/${dealershipId}`
@@ -87,6 +87,7 @@ export function LabourRatesPage() {
     enabled: dealershipId !== '',
   })
   // Cursor-paged (insurers and fleets make it grow); withdrawn rows shown, as withdrawn rates are.
+  // Not for Nexotec staff: an agreement names the dealer's contact, which they never see (D-A-52, KAN-914).
   const agreements = useInfiniteQuery({
     queryKey: [...labourRatesKey(dealershipId), 'agreements'],
     queryFn: ({ pageParam }) =>
@@ -95,7 +96,7 @@ export function LabourRatesPage() {
       ),
     initialPageParam: '',
     getNextPageParam: (last) => last.nextCursor ?? undefined,
-    enabled: dealershipId !== '',
+    enabled: dealershipId !== '' && !byStaff,
   })
   const agreementRows = agreements.data?.pages.flatMap((page) => page.items) ?? []
   const candidates = useQuery({
@@ -229,6 +230,11 @@ export function LabourRatesPage() {
         </Stack>
       )}
 
+      {byStaff && (
+        <Text c="dimmed" fz="sm">
+          {t('labourRates.agreements.byBetrieb')}
+        </Text>
+      )}
       {agreements.data && (
         <Stack gap="sm" component="section" aria-label={t('labourRates.agreements.title')}>
           <Group justify="space-between">

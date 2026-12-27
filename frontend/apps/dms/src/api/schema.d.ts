@@ -3503,6 +3503,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/staff-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Staff Changes
+         * @description KAN-914 (D-A-54): everything Nexotec staff entered or changed in this Betrieb — when, who, in which part of the Verwaltung, what, and the reason where one was stated. Read from the audit log, newest first; the Betriebs-Admin's own Betrieb, another's is 404. Support sessions are the list beside it.
+         */
+        get: operations["list_staff_changes_v1_dealerships__dealership_id__staff_changes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/staff-changes/grid-schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Staff Change Grid Schema
+         * @description KAN-914: the list's column registry — every field, its type, the conditions `filter` takes on it, whether it sorts, its label key and (an enum) its options.
+         */
+        get: operations["get_staff_change_grid_schema_v1_dealerships__dealership_id__staff_changes_grid_schema_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/standard-text-previews": {
         parameters: {
             query?: never;
@@ -5943,7 +5983,9 @@ export interface paths {
         /**
          * Onboard Dealership
          * @description Group, legal entity (UID unique: 409 `uid_already_onboarded`),
-         *     entitlements, first manager — one transaction, nothing commercial.
+         *     entitlements, first manager — one transaction. VAT rate, bank accounts and
+         *     terms are not part of it: they are entered in the Betrieb's Verwaltung, by
+         *     its manager or by Nexotec staff (KAN-914).
          */
         post: operations["onboard_dealership_v1_platform_onboarding_post"];
         delete?: never;
@@ -9293,6 +9335,11 @@ export interface components {
             qrIban?: string | null;
             /** @default non */
             qrReferenceType?: components["schemas"]["QrReferenceType"];
+            /**
+             * Reason
+             * @description Why the account is written, kept in the audit log. Platform staff must send it once the business is activated (422 `staff_reason_required`).
+             */
+            reason?: string | null;
         };
         /** BankAccountList */
         BankAccountList: {
@@ -9369,6 +9416,11 @@ export interface components {
             /** Qriban */
             qrIban?: string | null;
             qrReferenceType?: components["schemas"]["QrReferenceType"] | null;
+            /**
+             * Reason
+             * @description Why the account is written, kept in the audit log. Platform staff must send it once the business is activated (422 `staff_reason_required`).
+             */
+            reason?: string | null;
         };
         /** BestMatchFieldRead */
         BestMatchFieldRead: {
@@ -13550,6 +13602,11 @@ export interface components {
             /** Mandant */
             mandant?: string | null;
             periodLockPolicy?: components["schemas"]["PeriodLockPolicy"] | null;
+            /**
+             * Reason
+             * @description Why a fiscal default changes, kept in the audit log. Platform staff must send it once the business is activated (422 `staff_reason_required`).
+             */
+            reason?: string | null;
         };
         /**
          * DealershipStatus
@@ -13570,7 +13627,10 @@ export interface components {
             associationMemberships?: string[] | null;
             /** Astraoperatornumber */
             astraOperatorNumber?: string | null;
-            /** Auditnote */
+            /**
+             * Auditnote
+             * @description Why the legal identity or the VAT rate changes, kept in the audit log. Platform staff must send it once the business is activated (422 `staff_reason_required`).
+             */
             auditNote?: string | null;
             billingAddress?: components["schemas"]["DealershipOverrideAddress"] | null;
             /** Collectivevehiclelicences */
@@ -21473,6 +21533,74 @@ export interface components {
          */
         SlotKind: "drop_off" | "pick_up";
         /**
+         * StaffChangeArea
+         * @description The part of the Verwaltung a change was made in, as the screens name it.
+         * @enum {string}
+         */
+        StaffChangeArea: "business" | "bank_accounts" | "number_ranges" | "locations" | "branding" | "standard_texts" | "settings" | "labour_rates" | "planner" | "service_catalogue" | "parts" | "users" | "sign_in" | "modules" | "publishing" | "ai_prompts" | "integrations" | "other";
+        /**
+         * StaffChangeField
+         * @description One field of the write, by the name the audit log keeps (camelCase). A value is given where it is
+         *     one plain value — a text, a figure as text, a day, a switch. `hasValues: false` names a field whose
+         *     values are no such thing (a list, an image, a translation set) or are withheld (contact details).
+         */
+        StaffChangeField: {
+            /** After */
+            after: string | boolean | null;
+            /** Before */
+            before: string | boolean | null;
+            /** Field */
+            field: string;
+            /** Hasvalues */
+            hasValues: boolean;
+        };
+        /**
+         * StaffChangeKind
+         * @enum {string}
+         */
+        StaffChangeKind: "created" | "changed" | "removed";
+        /** StaffChangePage */
+        StaffChangePage: {
+            /** Items */
+            items: components["schemas"]["StaffChangeRead"][];
+            /** Nextcursor */
+            nextCursor: string | null;
+            /** Total */
+            total: number;
+            /** Totalisestimate */
+            totalIsEstimate: boolean;
+        };
+        /** StaffChangeRead */
+        StaffChangeRead: {
+            area: components["schemas"]["StaffChangeArea"];
+            /** Changes */
+            changes: components["schemas"]["StaffChangeField"][];
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["StaffChangeKind"];
+            /** Reason */
+            reason: string | null;
+            /** Staffname */
+            staffName: string;
+            /**
+             * Staffuserid
+             * Format: uuid
+             */
+            staffUserId: string;
+            /** Subject */
+            subject: string | null;
+            /** Subjectcode */
+            subjectCode: string | null;
+        };
+        /**
          * StandardTextAppliesTo
          * @description The document and message types a text may be used on (PRD
          *     `applies_to`; FR-A-52's registered types the starter set needs).
@@ -28663,7 +28791,10 @@ export interface operations {
     };
     delete_bank_account_v1_dealerships__dealership_id__bank_accounts__account_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Why the account is deleted, kept in the audit log. Platform staff must send it once the business is activated (422 `staff_reason_required`). */
+                reason?: string | null;
+            };
             header?: {
                 authorization?: string | null;
                 "If-Match"?: string | null;
@@ -34377,6 +34508,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SetupChecklistRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_staff_changes_v1_dealerships__dealership_id__staff_changes_get: {
+        parameters: {
+            query?: {
+                /** @description Repeatable, ANDed: `field:operator[:value]` over the fields of `…/grid-schema`; anything else is 422. */
+                filter?: string[] | null;
+                /** @description Any grid-schema field that sorts; `createdAt:desc` without it. */
+                sort?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffChangePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_staff_change_grid_schema_v1_dealerships__dealership_id__staff_changes_grid_schema_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GridSchemaRead"];
                 };
             };
             /** @description Validation Error */

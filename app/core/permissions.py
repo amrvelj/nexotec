@@ -31,7 +31,7 @@ import uuid
 from collections.abc import Callable, Collection, Mapping
 from types import MappingProxyType
 
-from fastapi import Depends
+from fastapi import Depends, Path
 from sqlalchemy.orm import Session
 
 from app.core.auth import AccessRole, Principal, get_current_principal
@@ -231,6 +231,7 @@ CAPABILITY_MATRIX: dict[str, Capability] = {
     "module_entitlements": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY, manager_can_write=False),
     "setup_checklist": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY, manager_can_write=False),
     "support_session_log": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY, manager_can_write=False),
+    "staff_changes": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY, manager_can_write=False),
     # --- platform_admin only ------------------------------------------------
     "dealer_groups": Capability(
         read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY, manager_can_read=False, manager_can_write=False
@@ -812,6 +813,52 @@ def require_entitlement(module: ModuleCode):
         if current is not None and current != principal.entitlements_version:
             raise UnauthorizedError("Your session is out of date — sign in again.")
         if module.value not in principal.entitlements:
+            raise NotFoundError("Not found.")
+        return principal
+
+    return _check
+
+
+# Reads the modules a dealership holds right now. Registered by platform at import time beside the
+# version reader above (app.platform.organisation.services.entitlement), for the one gate that asks
+# about a Betrieb other than the token's.
+ActiveModulesReader = Callable[[Session, uuid.UUID], frozenset[str]]
+_active_modules_reader: ActiveModulesReader | None = None
+
+
+def set_active_modules_reader(reader: ActiveModulesReader) -> None:
+    global _active_modules_reader
+    _active_modules_reader = reader
+
+
+def require_administration_entitlement(module: ModuleCode):
+    """`require_entitlement` for a module's own screens of **Verwaltung**, whose routes name the
+    Betrieb in the path (`/dealerships/{dealership_id}/…`): the planner's resources, the service
+    catalogue and the parts master data (KAN-914 part 2, criterion 15; ADR-NEW-914-c).
+
+    Platform staff commission a customer's Betrieb from their own session, whose tenant is Nexotec's
+    and holds no module (D-A-52: no switch, no dealer token). For them the modules of the Betrieb in
+    the path decide, read live: 404 when it does not hold the module, as for its own people (D-A-04).
+    Everyone else is judged exactly as by `require_entitlement`, by the token — the path opens
+    nothing for a dealer user.
+
+    A dependency of its own, never a branch inside `require_entitlement`: that one also stands on
+    routes with the Betrieb in the path that are work, not Verwaltung (the parts articles and
+    suppliers, the planner's day), and those stay shut to staff. Which routers carry this gate is
+    pinned in tests/architecture/test_sales_routers_carry_entitlement_gate.py; another one is an ADR."""
+
+    dealer_gate = require_entitlement(module)
+
+    def _check(
+        dealership_id: uuid.UUID = Path(),
+        principal: Principal = Depends(get_current_principal),
+        db: Session = Depends(get_db),
+    ) -> Principal:
+        if AccessRole.PLATFORM_ADMIN not in principal.roles:
+            return dealer_gate(principal, db)
+        if _active_modules_reader is None:
+            raise RuntimeError("require_administration_entitlement: no module reader registered (platform not loaded)")
+        if module.value not in _active_modules_reader(db, dealership_id):
             raise NotFoundError("Not found.")
         return principal
 

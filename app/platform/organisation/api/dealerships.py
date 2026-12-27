@@ -21,7 +21,7 @@ the auth config in `dealership_identity.py` — same paths, same tag.
 
 import uuid
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.core.audit import list_tenant_audit_events
@@ -64,6 +64,10 @@ from app.platform.organisation.services import dealership_settings as settings_s
 from app.platform.organisation.services import entitlement as entitlement_service
 
 router = APIRouter(tags=["dealerships"], route_class=IdempotentRoute)
+
+
+def _is_staff(principal: Principal) -> bool:
+    return AccessRole.PLATFORM_ADMIN in principal.roles
 
 
 # --- Dealership ------------------------------------------------------------
@@ -117,8 +121,9 @@ def update_dealership(
         dealership=dealership,
         data=body,
         actor_id=principal.user_id,
-        # KAN-712: only staff may name `status`, and only to suspend.
-        actor_is_staff=AccessRole.PLATFORM_ADMIN in principal.roles,
+        # KAN-712: only staff may name `status`, and only to suspend; KAN-914: after activation they
+        # state a reason (`auditNote`) for the legal identity and the VAT rate.
+        actor_is_staff=_is_staff(principal),
     )
     return DealershipRead.model_validate(dealership, from_attributes=True)
 
@@ -155,7 +160,9 @@ def create_bank_account(
 ):
     require_tenant_match(dealership_id, principal)
     dealership_service.get_dealer_dealership_or_404(db, dealership_id)
-    account = bank_account_service.create_account(db, dealership_id=dealership_id, data=body, actor_id=principal.user_id)
+    account = bank_account_service.create_account(
+        db, dealership_id=dealership_id, data=body, actor_id=principal.user_id, actor_is_staff=_is_staff(principal)
+    )
     return _bank_account_read(account)
 
 
@@ -188,7 +195,9 @@ def update_bank_account(
         db, dealership_id=dealership_id, account_id=account_id, for_update=True
     )
     check_version(account.version, if_match, entity_name="DealershipBankAccount")
-    account = bank_account_service.update_account(db, account=account, data=body, actor_id=principal.user_id)
+    account = bank_account_service.update_account(
+        db, account=account, data=body, actor_id=principal.user_id, actor_is_staff=_is_staff(principal)
+    )
     return _bank_account_read(account)
 
 
@@ -198,6 +207,12 @@ def delete_bank_account(
     account_id: uuid.UUID,
     principal: Principal = Depends(require_banking_write()),  # before If-Match, as on the PATCH (ADR-100)
     if_match: int = Depends(require_if_match),
+    reason: str | None = Query(
+        default=None,
+        max_length=500,
+        description="Why the account is deleted, kept in the audit log. Platform staff must send it once the "
+        "business is activated (422 `staff_reason_required`).",
+    ),
     db: Session = Depends(get_db),
 ):
     require_tenant_match(dealership_id, principal)
@@ -205,7 +220,9 @@ def delete_bank_account(
         db, dealership_id=dealership_id, account_id=account_id, for_update=True
     )
     check_version(account.version, if_match, entity_name="DealershipBankAccount")
-    bank_account_service.delete_account(db, account=account, actor_id=principal.user_id)
+    bank_account_service.delete_account(
+        db, account=account, actor_id=principal.user_id, actor_is_staff=_is_staff(principal), reason=reason
+    )
     return Response(status_code=204)
 
 
@@ -236,10 +253,17 @@ def update_dealership_settings(
     db: Session = Depends(get_db),
 ):
     require_tenant_match(dealership_id, principal)
-    dealership_service.get_dealer_dealership_or_404(db, dealership_id)
+    dealership = dealership_service.get_dealer_dealership_or_404(db, dealership_id)
     settings_row = settings_service.settings_for(db, dealership_id, for_update=True)
     check_version(settings_row.version, if_match, entity_name="DealershipSettings")
-    settings_row = settings_service.update_settings(db, settings=settings_row, data=body, actor_id=principal.user_id)
+    settings_row = settings_service.update_settings(
+        db,
+        dealership=dealership,
+        settings=settings_row,
+        data=body,
+        actor_id=principal.user_id,
+        actor_is_staff=_is_staff(principal),
+    )
     return _settings_read(settings_row)
 
 

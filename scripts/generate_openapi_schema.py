@@ -16,6 +16,7 @@ from app.parts.public import article_grid_schema
 from app.platform.public import (
     dealership_support_session_grid_schema,
     platform_support_session_grid_schema,
+    staff_change_grid_schema,
     user_grid_schema,
 )
 from app.sales.public import deal_grid_schema
@@ -45,6 +46,8 @@ GRID_SCHEMAS = {
     # KAN-1231: the support-session log — the Betrieb's own, and the platform-wide one (staff only).
     "/v1/dealerships/{dealership_id}/support-sessions": dealership_support_session_grid_schema,
     "/v1/platform/support-sessions": platform_support_session_grid_schema,
+    # KAN-914: «Änderungen durch Nexotec», beside the Betrieb's support-session log.
+    "/v1/dealerships/{dealership_id}/staff-changes": staff_change_grid_schema,
     # KAN-461 PR-4c: the Sales list («Offerten & Verträge»).
     "/v1/sales/deals": deal_grid_schema,
     # KAN-461 PR-4d: the catalogue grid (a page of the brand's stored tree).

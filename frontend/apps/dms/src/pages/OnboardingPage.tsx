@@ -118,9 +118,10 @@ const FIELD_STEP: Record<OnboardingField, number> = {
  * Nexotec › Betriebe › Betrieb aufnehmen (KAN-210; Dealer Administration
  * D-A-06, FR-A-24/25): Nexotec staff onboard a Betrieb in five steps —
  * group, legal entity, modules, first manager, review — and one atomic
- * `POST /v1/platform/onboarding`. Nexotec sets nothing commercial: no VAT
- * rate, no bank account; the manager configures those in Dealer
- * Administration after accepting the invitation. Staff-only at the API, the
+ * `POST /v1/platform/onboarding`. The wizard enters no VAT rate and no bank
+ * account; they are entered afterwards in the Betrieb's Verwaltung, by its
+ * Betriebs-Admin or by Nexotec staff («Alle Betriebe» › «Verwaltung öffnen»;
+ * KAN-914, D-A-47). Staff-only at the API, the
  * boundary (A-RULE-7); its tab is shown to platform staff only (KAN-910, D-A-45).
  */
 export function OnboardingPage() {
@@ -486,7 +487,7 @@ export function OnboardingPage() {
                 </Table.Tbody>
               </Table>
               <Text fz="sm" c="dimmed">
-                {t('onboarding.review.nothingCommercial')}
+                {t('onboarding.review.enteredLater')}
               </Text>
             </Stack>
           )}

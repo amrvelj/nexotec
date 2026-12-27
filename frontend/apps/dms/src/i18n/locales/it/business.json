@@ -251,5 +251,10 @@
     "title": "Corrispondenza",
     "language": "Lingua di corrispondenza dell'azienda",
     "languageHint": "Per documenti e testi standard quando il contatto non ha una lingua propria. Le voci di esempio del pianificatore che nessuno ha ancora modificato o confermato prendono il nome in questa lingua."
+  },
+  "staffReason": {
+    "label": "Motivo della modifica",
+    "hint": "L'azienda è attiva. Il suo Betriebs-Admin legge il motivo in «Modifiche di Nexotec».",
+    "missing": "Indichi perché lo modifica."
   }
 }

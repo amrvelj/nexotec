@@ -171,9 +171,15 @@ class DealershipUpdate(CamelModel):
     # name, UID or VAT (number or liability) is saved only with
     # `confirmation: true` (Anto, 2026-10-24: a confirmation, no mandatory
     # note); `auditNote`, when given, is kept as the audit event's reason.
-    # Neither is a stored field.
+    # Neither is a stored field. KAN-914 (D-A-53): platform staff must give the
+    # note for one of these, or the VAT rate, once the Betrieb is activated.
     confirmation: bool | None = None
-    audit_note: str | None = Field(default=None, max_length=500)
+    audit_note: str | None = Field(
+        default=None,
+        max_length=500,
+        description="Why the legal identity or the VAT rate changes, kept in the audit log. Platform staff must "
+        "send it once the business is activated (422 `staff_reason_required`).",
+    )
 
     @model_validator(mode="after")
     def _not_null_fields_are_not_cleared(self) -> "DealershipUpdate":

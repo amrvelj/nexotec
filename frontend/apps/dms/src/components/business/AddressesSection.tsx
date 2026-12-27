@@ -78,7 +78,7 @@ function changesOf(d: DealershipRead, f: Form): DealershipUpdate {
   return c
 }
 
-function AddressFields({ value, onChange, idPrefix, seat, extra }: { value: AddressForm; onChange: (v: AddressForm) => void; idPrefix: string; seat?: boolean; extra?: ReactNode }) {
+function AddressFields({ dealershipId, value, onChange, idPrefix, seat, extra }: { dealershipId: string; value: AddressForm; onChange: (v: AddressForm) => void; idPrefix: string; seat?: boolean; extra?: ReactNode }) {
   const { t } = useTranslation()
   const hint = useFieldHint()
   const set = <K extends keyof AddressForm>(key: K, v: AddressForm[K]) => onChange({ ...value, [key]: v })
@@ -89,6 +89,7 @@ function AddressFields({ value, onChange, idPrefix, seat, extra }: { value: Addr
           is never Google's (D-13's rule): a pick that moves the postal code clears it, and the manager
           picks it again — the server refuses a Swiss address without one (CantonCode, 422). */}
       <AddressSearchField
+        dealershipId={dealershipId}
         id={`${idPrefix}-search`}
         country={value.country || 'CH'}
         onSelect={(address) =>
@@ -142,6 +143,7 @@ export function AddressesSection({ dealership }: { dealership: DealershipRead })
     >
       <Stack gap="md">
         <AddressFields
+          dealershipId={dealership.id}
           idPrefix="seat"
           value={form.seat}
           onChange={(v) => set('seat', v)}
@@ -168,9 +170,9 @@ export function AddressesSection({ dealership }: { dealership: DealershipRead })
         <ProgressiveDisclosure label={t('business.addresses.overrides')}>
           <Stack gap="md">
             <Switch label={t('business.addresses.correspondenceDiffers')} checked={form.correspondenceDiffers} onChange={(e) => set('correspondenceDiffers', e.currentTarget.checked)} />
-            {form.correspondenceDiffers && <AddressFields idPrefix="correspondence" value={form.correspondence} onChange={(v) => set('correspondence', v)} />}
+            {form.correspondenceDiffers && <AddressFields dealershipId={dealership.id} idPrefix="correspondence" value={form.correspondence} onChange={(v) => set('correspondence', v)} />}
             <Switch label={t('business.addresses.billingDiffers')} checked={form.billingDiffers} onChange={(e) => set('billingDiffers', e.currentTarget.checked)} />
-            {form.billingDiffers && <AddressFields idPrefix="billing" value={form.billing} onChange={(v) => set('billing', v)} />}
+            {form.billingDiffers && <AddressFields dealershipId={dealership.id} idPrefix="billing" value={form.billing} onChange={(v) => set('billing', v)} />}
           </Stack>
         </ProgressiveDisclosure>
       </Stack>

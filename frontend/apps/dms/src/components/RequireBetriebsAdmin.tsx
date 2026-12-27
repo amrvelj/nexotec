@@ -7,6 +7,7 @@ import { api } from '../api/client'
 import type { BetriebsAdminNameList } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { useMayAdministerBetrieb } from '../auth/administrationAccess'
+import { CommissioningGate } from '../shared/commissioning/CommissioningGate'
 import { ScreenRefusal } from './ScreenRefusal'
 
 /**
@@ -26,7 +27,11 @@ export function RequireBetriebsAdmin() {
   // link the Betriebs-Admin may well open.
   if (loading) return null
   if (!mayAdminister) return <AdministrationRefusal />
-  return <Outlet />
+  return (
+    <CommissioningGate>
+      <Outlet />
+    </CommissioningGate>
+  )
 }
 
 function AdministrationRefusal() {

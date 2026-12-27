@@ -250,5 +250,10 @@
     "title": "Correspondence",
     "language": "Business's correspondence language",
     "languageHint": "For documents and standard texts when the contact has no language of their own. The planner's sample entries that nobody has changed or confirmed yet take their name in this language."
+  },
+  "staffReason": {
+    "label": "Reason for the change",
+    "hint": "The business is active. Its Betriebs-Admin reads the reason under \"Changes by Nexotec\".",
+    "missing": "State why you are changing this."
   }
 }

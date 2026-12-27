@@ -8,7 +8,10 @@ import { api } from '../../api/client'
 import type { BankAccountCreate, BankAccountRead, BankAccountUpdate, QrReferenceType } from '../../api/types'
 import { QR_REFERENCE_TYPES, bankingWriteRefusalText, orNull } from '../../businessOptions'
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
+import { useAdministeredDealership } from '../../shared/useAdministeredDealership'
+import { useMissingFields } from '../../shared/useMissingFields'
 import { bankAccountsKey } from './queryKeys'
+import { StaffReasonField } from './StaffReasonField'
 
 export interface BankAccountDialogProps {
   opened: boolean
@@ -77,7 +80,8 @@ const FORM_ID = 'bank-account-form'
 /**
  * Add or edit one bank account (KAN-203, D-A-27). The IBAN is checked on
  * save by the API (mod-97; a QR-IBAN is told apart by its IID); the dialog
- * says the refusal in the dealer's words.
+ * says the refusal in the dealer's words. A Nexotec employee in an active
+ * Betrieb states why (KAN-914, D-A-53).
  */
 export function BankAccountDialog({ opened, onClose, dealershipId, account }: BankAccountDialogProps) {
   const { t } = useTranslation()
@@ -87,21 +91,29 @@ export function BankAccountDialog({ opened, onClose, dealershipId, account }: Ba
   const isDefaultHintId = useId()
   const [form, setForm] = useState<Form>(EMPTY)
   const [error, setError] = useState<string | null>(null)
+  const { needsReason } = useAdministeredDealership()
+  const [reason, setReason] = useState('')
+  const missing = useMissingFields({ reason: needsReason && reason.trim() === '' ? t('business.staffReason.missing') : undefined })
+  const { reset: resetMissing } = missing
   useEffect(() => {
     if (opened) {
       setForm(account ? toForm(account) : EMPTY)
       setError(null)
+      setReason('')
+      resetMissing()
       idempotency.renew()
     }
-  }, [opened, account, idempotency])
+  }, [opened, account, idempotency, resetMissing])
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value }))
 
   const save = useMutation({
     mutationFn: async () => {
+      const stated = needsReason ? { reason: reason.trim() } : {}
       if (account) {
-        return api.patch<BankAccountRead>(`/dealerships/${dealershipId}/bank-accounts/${account.id}`, patchBody(account, form), { 'If-Match': String(account.version) })
+        const changes = { ...patchBody(account, form), ...stated }
+        return api.patch<BankAccountRead>(`/dealerships/${dealershipId}/bank-accounts/${account.id}`, changes, { 'If-Match': String(account.version) })
       }
-      const body = createBody(form)
+      const body = { ...createBody(form), ...stated }
       return api.post<BankAccountRead>(`/dealerships/${dealershipId}/bank-accounts`, body, idempotency.headers(body))
     },
     onSuccess: async () => {
@@ -111,6 +123,9 @@ export function BankAccountDialog({ opened, onClose, dealershipId, account }: Ba
     onError: (err) => setError(bankingWriteRefusalText(t, err)),
   })
 
+  const submit = () => {
+    if (missing.guard()) save.mutate()
+  }
   const qrr = form.qrReferenceType === 'qrr'
   const scor = form.qrReferenceType === 'scor'
 
@@ -120,7 +135,7 @@ export function BankAccountDialog({ opened, onClose, dealershipId, account }: Ba
       onClose={onClose}
       title={account ? t('business.banking.edit') : t('business.banking.add')}
       formId={FORM_ID}
-      onSubmit={() => save.mutate()}
+      onSubmit={submit}
       submitLabel={t('common.save')}
       cancelLabel={t('common.cancel')}
       submitting={save.isPending}
@@ -130,7 +145,7 @@ export function BankAccountDialog({ opened, onClose, dealershipId, account }: Ba
         id={FORM_ID}
         onSubmit={(e) => {
           e.preventDefault()
-          save.mutate()
+          submit()
         }}
       >
         <Stack gap="md">
@@ -161,6 +176,7 @@ export function BankAccountDialog({ opened, onClose, dealershipId, account }: Ba
             <TextInput label={t('business.banking.fields.label')} value={form.label} onChange={(e) => set('label', e.currentTarget.value)} placeholder={t('business.banking.fields.labelPlaceholder')} />
           </SimpleGrid>
           <Checkbox {...hint(t('business.banking.fields.isDefault'), t('business.banking.fields.isDefaultHint'), { descriptionId: isDefaultHintId })} checked={form.isDefault} onChange={(e) => set('isDefault', e.currentTarget.checked)} />
+          {needsReason && <StaffReasonField value={reason} onChange={setReason} error={missing.error('reason')} />}
         </Stack>
       </form>
     </FormDialog>

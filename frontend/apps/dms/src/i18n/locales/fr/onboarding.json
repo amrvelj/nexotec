@@ -1,5 +1,5 @@
 {
-  "subtitle": "Groupe, entité juridique, modules et premier responsable – créés en une seule étape. Nexotec ne fixe rien de commercial : TVA, banque et conditions sont saisies par le responsable.",
+  "subtitle": "Groupe, entité juridique, modules et premier Betriebs-Admin – créés en une seule étape. TVA, banque et conditions n'en font pas partie : elles sont saisies ensuite dans l'administration de l'entreprise, par son Betriebs-Admin ou par Nexotec.",
   "steps": {
     "group": "Groupe",
     "legal": "Entité juridique",
@@ -45,7 +45,7 @@
     "seat": "Siège",
     "manager": "Premier Betriebs-Admin",
     "noModules": "Aucun",
-    "nothingCommercial": "L'entreprise démarre « en intégration ». Taux de TVA, compte bancaire et conditions restent vides jusqu'à ce que le responsable les saisisse dans l'administration."
+    "enteredLater": "L'entreprise démarre « en intégration ». Taux de TVA, compte bancaire et conditions ne sont pas encore saisis. C'est le Betriebs-Admin qui le fait dans l'administration, ou Nexotec par « Toutes les entreprises » et « Ouvrir l'administration »."
   },
   "missing": {
     "newGroupName": "Saisissez le nom du groupe.",

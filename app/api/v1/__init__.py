@@ -46,6 +46,7 @@ from app.platform.administration.api.dealership_reset import router as dealershi
 from app.platform.administration.api.labour_rates import router as labour_rates_router
 from app.platform.administration.api.publishing_profile import router as publishing_profile_router
 from app.platform.administration.api.setup import router as setup_router
+from app.platform.administration.api.staff_changes import router as staff_changes_router
 from app.platform.administration.api.status_page import router as status_page_router
 from app.platform.documents.api.branding import router as branding_router
 from app.platform.documents.api.document_links import router as document_links_router
@@ -126,6 +127,7 @@ api_v1_router.include_router(outbox_drain_router)
 api_v1_router.include_router(dealership_reset_router)
 api_v1_router.include_router(platform_recovery_router)
 api_v1_router.include_router(support_sessions_router)
+api_v1_router.include_router(staff_changes_router)
 api_v1_router.include_router(platform_staff_router)
 api_v1_router.include_router(reference_data_router)
 api_v1_router.include_router(ui_translations_router)

@@ -1,9 +1,10 @@
 import type { UserRead } from '../api/types'
 import { useAuth } from './AuthContext'
 
-/** Nexotec's own staff (the `platform_admin` access role). */
+/** Nexotec's own staff (the `platform_admin` access role). A session that names no roles holds none: every signed-in
+ * screen asks this (`shared/commissioning`), and none may fall over it. */
 export function isPlatformStaff(user: UserRead | null | undefined): boolean {
-  return user?.accessRoles.includes('platform_admin') ?? false
+  return user?.accessRoles?.includes('platform_admin') ?? false
 }
 
 /**

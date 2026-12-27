@@ -24,9 +24,6 @@ const NOT_THE_FLAG = new Set([
   'vehicleDetail.mergeDialog.swap',
   'vehicleDetail.mergeDialog.refused.vinIntoChassisNumber',
   'apiRefusal.reasons.vehicle.vehicle_merge_vin_into_chassis_number',
-  // KAN-914 part 2 rewrites these two with its onboarding texts, and then they leave this list.
-  'onboarding.subtitle',
-  'onboarding.review.nothingCommercial',
 ])
 
 function texts(node: unknown, key: string): [string, string][] {

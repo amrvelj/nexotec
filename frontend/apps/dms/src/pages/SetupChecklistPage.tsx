@@ -32,7 +32,7 @@ import { checklistItemDescription, checklistItemTitle } from '../utils/checklist
  */
 export function SetupChecklistPage() {
   const { t } = useTranslation()
-  const { dealershipId } = useAdministeredDealership()
+  const { dealershipId, byStaff } = useAdministeredDealership()
   const [activating, setActivating] = useState(false)
 
   const checklist = useSetupChecklist(dealershipId)
@@ -124,6 +124,12 @@ export function SetupChecklistPage() {
                   </Alert>
                 )}
                 <OpenReminders items={reminders} />
+                {/* KAN-914 criterion 20: accepting and activating are the Betriebs-Admin's own act. */}
+                {byStaff ? (
+                  <Text fz="sm" c="dimmed">
+                    {t('setup.activate.byBetriebsAdmin')}
+                  </Text>
+                ) : (
                 <Group justify="flex-end">
                   {!data.readyForActivation && (
                     <Text fz="sm" c="dimmed">
@@ -134,6 +140,7 @@ export function SetupChecklistPage() {
                     {t('setup.activate.button')}
                   </Button>
                 </Group>
+                )}
               </Stack>
             </Paper>
           )}

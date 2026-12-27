@@ -80,7 +80,8 @@
     "missing": {
       "accept": "Bitte bestätigen Sie, dass Sie «{{title}}» gelesen haben und akzeptieren.",
       "documents": "Die Dokumente sind noch nicht geladen."
-    }
+    },
+    "byBetriebsAdmin": "Die Rechtstexte annehmen und den Betrieb aktivieren kann nur der Betriebs-Admin."
   },
   "inProgress": {
     "title": "Betrieb wird eingerichtet",

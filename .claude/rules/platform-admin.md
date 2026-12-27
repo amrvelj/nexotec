@@ -56,11 +56,11 @@ Decided rulings live in the PRD; built only where a bullet says so — check the
   `aftersales`, `parts`, `finance`, `reporting`), written by `platform_admin` only, read by the
   manager; claims `entitlements` + `ent_v`. `require_entitlement(ModuleCode.X)`, a
   **router-level** dependency on every sales, inventory and valuation router (`aftersales`
-  on planning's, ADR-221, Aftersales' own, KAN-810, and every Parts route, `parts/api/article_shelf.py` also `parts`, ADR-258; the configurator `require_any_entitlement(SALES, AFTERSALES)`, KAN-862; another two-module gate is an ADR), runs
-  before any role check and answers **404 for everyone**, staff included
+  on planning's, ADR-221, Aftersales' own, KAN-810, and every Parts route, `parts/api/article_shelf.py` also `parts`, ADR-258; the configurator `require_any_entitlement(SALES, AFTERSALES)`, KAN-862; another is an ADR), runs
+  before any role check and answers **404 for everyone**, staff too (Verwaltung: `platform-commissioning.md`)
   (`test_sales_routers_carry_entitlement_gate.py`). A changed set bumps
   `dealership.entitlements_version`; a token with another `ent_v` gets 401 and signs in again.
-  Each module becoming active (onboarding included) states `platform.module_entitlement.granted`
+  Each module becoming active states `platform.module_entitlement.granted`
   in the same transaction (`entitlement_facts.py`, ADR-222; planning's and Parts' starting sets consume it);
   `scripts/restate_module_entitlements.py` restates it, dry run by default.
   Sales-licensed data inside another module's response is gated per field with

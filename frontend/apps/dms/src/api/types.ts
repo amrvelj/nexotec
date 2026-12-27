@@ -61,6 +61,9 @@ export type MySupportSessionRead = Schemas['MySupportSessionRead']
 export type SupportSessionRead = Schemas['SupportSessionRead']
 export type SupportSessionLogEntry = Schemas['SupportSessionLogEntry']
 export type SupportSessionLogPage = Schemas['SupportSessionLogPage']
+// KAN-914 — «Änderungen durch Nexotec».
+export type StaffChangeRead = Schemas['StaffChangeRead']
+export type StaffChangePage = Schemas['StaffChangePage']
 export type PlatformStaffEntry = Schemas['PlatformStaffEntry']
 export type PlatformStaffPage = Schemas['PlatformStaffPage']
 export type PlatformStaffCreate = Schemas['PlatformStaffCreate']
@@ -413,6 +416,7 @@ export type CapabilityCheckRead = Schemas['CapabilityCheckRead']
 // `.legalName`, which are still there, so this is a strict widening.
 export type DealershipRead = Schemas['DealershipRead']
 export type DealershipPage = Schemas['DealershipPage']
+export type EntitlementsRead = Schemas['EntitlementsRead']
 // KAN-203 — Dealer Administration, the Betrieb: the master data PATCH, the
 // bank-account collection (D-A-27) and the commercial and fiscal defaults.
 export type DealershipUpdate = Schemas['DealershipUpdate']

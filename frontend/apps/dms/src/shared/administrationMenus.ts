@@ -218,6 +218,8 @@ export const NEXOTEC_MENUS: readonly AdministrationMenu[] = [
     subtitleKey: 'shell.menuSubtitles.dealerships',
     icon: Store,
     tabs: [
+      // KAN-914 (criterion 13): every Betrieb, and the way into its Verwaltung.
+      { id: 'all', labelKey: 'shell.nav.allDealerships', staffOnly: true },
       { id: 'onboarding', labelKey: 'shell.nav.onboarding', staffOnly: true },
       { id: 'offboarding', labelKey: 'shell.nav.offboarding', staffOnly: true },
       { id: 'account-recovery', labelKey: 'shell.nav.accountRecovery', staffOnly: true },
@@ -237,7 +239,8 @@ export const NEXOTEC_MENUS: readonly AdministrationMenu[] = [
   },
 ]
 
-const [DEALERSHIPS_MENU, CONTENT_MENU] = NEXOTEC_MENUS
+export const [DEALERSHIPS_MENU, CONTENT_MENU] = NEXOTEC_MENUS
+export const [ALL_DEALERSHIPS_TAB] = DEALERSHIPS_MENU.tabs
 
 /** The entries of the sidebar's group «Nexotec», in their order. One without tabs is a page of its own. */
 export const NEXOTEC_ENTRIES: readonly { id: string; path: string; labelKey: string; icon: NavIcon }[] = [

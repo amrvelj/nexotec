@@ -17,6 +17,7 @@ import uuid
 from fastapi.testclient import TestClient
 from sqlalchemy import update
 
+from app.core.auth import AccessRole, create_access_token
 from app.db import get_session_factory
 from app.platform.identity.models.user import User
 from app.platform.organisation.models.dealership import (
@@ -90,3 +91,21 @@ def create_legacy_staff(client: TestClient, dealership_id: str, **overrides) -> 
     response = client.get(f"/v1/dealerships/{dealership_id}/users/{user['id']}", headers=platform_admin_headers())
     assert response.status_code == 200, response.text
     return response.json()
+
+
+def staff_session_headers(staff: dict) -> dict[str, str]:
+    """`staff`'s token as their sign-in mints it (KAN-914): homed in the platform tenant, with a
+    second factor and with **no** module — Nexotec's tenant is licensed for nothing. The
+    `platform_admin_headers` of `identity_support` carry every module and would let a test pass a
+    module gate no real staff session passes."""
+
+    token = create_access_token(
+        user_id=uuid.UUID(staff["id"]),
+        tenant_id=PLATFORM_DEALERSHIP_ID,
+        group_id=PLATFORM_DEALER_GROUP_ID,
+        roles=frozenset({AccessRole.PLATFORM_ADMIN}),
+        entitlements=frozenset(),
+        amr=("pwd", "otp", "mfa"),
+        mfa=True,
+    )
+    return {"Authorization": f"Bearer {token}"}

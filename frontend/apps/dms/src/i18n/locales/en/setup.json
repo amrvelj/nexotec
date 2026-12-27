@@ -80,7 +80,8 @@
     "missing": {
       "accept": "Please confirm that you have read and accept «{{title}}».",
       "documents": "The documents have not loaded yet."
-    }
+    },
+    "byBetriebsAdmin": "Only the Betriebs-Admin can accept the legal documents and activate the business."
   },
   "inProgress": {
     "title": "Business is being set up",

@@ -6,6 +6,7 @@ import ns_account from './de/account.json'
 import ns_addressSearch from './de/addressSearch.json'
 import ns_advanced from './de/advanced.json'
 import ns_aiPrompts from './de/aiPrompts.json'
+import ns_allDealerships from './de/allDealerships.json'
 import ns_apiRefusal__accessWindow from './de/apiRefusal.accessWindow.json'
 import ns_apiRefusal from './de/apiRefusal.json'
 import ns_apiRefusal__reasons__aftersales from './de/apiRefusal.reasons.aftersales.json'
@@ -79,6 +80,7 @@ import ns_serviceOrders from './de/serviceOrders.json'
 import ns_settings from './de/settings.json'
 import ns_setup from './de/setup.json'
 import ns_shell from './de/shell.json'
+import ns_staffChanges from './de/staffChanges.json'
 import ns_standardTexts from './de/standardTexts.json'
 import ns_statusPage from './de/statusPage.json'
 import ns_stockDetail__history from './de/stockDetail.history.json'
@@ -109,6 +111,7 @@ const bundle = {
   addressSearch: ns_addressSearch,
   advanced: ns_advanced,
   aiPrompts: ns_aiPrompts,
+  allDealerships: ns_allDealerships,
   apiRefusal: { ...ns_apiRefusal, accessWindow: ns_apiRefusal__accessWindow, reasons: { ...ns_apiRefusal__reasons__aftersales, ...ns_apiRefusal__reasons__common, ...ns_apiRefusal__reasons__contact, ...ns_apiRefusal__reasons__integration, ...ns_apiRefusal__reasons__inventory, ...ns_apiRefusal__reasons__parts, ...ns_apiRefusal__reasons__planning, ...ns_apiRefusal__reasons__platform, ...ns_apiRefusal__reasons__sales, ...ns_apiRefusal__reasons__valuation, ...ns_apiRefusal__reasons__vehicle } },
   auth: ns_auth,
   branding: ns_branding,
@@ -168,6 +171,7 @@ const bundle = {
   settings: ns_settings,
   setup: ns_setup,
   shell: ns_shell,
+  staffChanges: ns_staffChanges,
   standardTexts: ns_standardTexts,
   statusPage: ns_statusPage,
   stockDetail: { ...ns_stockDetail, history: ns_stockDetail__history, publishing: ns_stockDetail__publishing, purchase: ns_stockDetail__purchase },

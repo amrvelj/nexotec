@@ -84,6 +84,10 @@ PLATFORM_TENANT_NAME = "Nexotec"
 # row (KAN-203): a PATCH touching one of these needs `confirmation: true`
 # and the `dealership_legal_identity` write.
 LEGAL_IDENTITY_FIELDS = frozenset({"legal_name", "uid", "vat_number", "vat_liable"})
+# D-A-53 (KAN-914 part 2): the dealership columns Nexotec staff change with a stated reason once the
+# Betrieb is activated — the legal identity above and the VAT rate, which is stored here, not among
+# the fiscal defaults it is shown with.
+STAFF_REASON_FIELDS = LEGAL_IDENTITY_FIELDS | {"vat_rate"}
 
 
 class DealerGroup(PrimaryKeyMixin, VersionedMixin, TimestampMixin, Base):

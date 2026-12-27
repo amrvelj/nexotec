@@ -19,8 +19,9 @@ import {
   toggleColumnVisibility,
   type GridColumnDef,
 } from '@nexotec/ui-kit'
-import { api, ApiError } from '../api/client'
-import type { DealershipPage, RecoveryResult, RecoveryUserRead } from '../api/types'
+import { allDealerships } from '../api/allDealerships'
+import { ApiError } from '../api/client'
+import type { RecoveryResult, RecoveryUserRead } from '../api/types'
 import { fetchEveryPage } from '../api/fetchEveryPage'
 import { buildRecoveryFilterFields, filterRecoveryUsers, RECOVERY_ROLE_RANK, recoveryLockout, recoveryRole, recoveryStatusRank } from '../components/recovery/recoveryFilters'
 import { useGridToolbarLabels } from '../hooks/useGridToolbarLabels'
@@ -45,18 +46,6 @@ import { useSearchParamsPatch } from '../shared/useSearchParamsPatch'
 
 const RECOVERY_KEY = ['platform', 'recovery', 'users'] as const
 const GRID_KEY = 'platform.recovery.users'
-
-/** Every Betrieb, page by page (the cursor list caps a page at 100). */
-async function allDealerships(): Promise<DealershipPage['items']> {
-  const items: DealershipPage['items'] = []
-  let cursor: string | null = null
-  do {
-    const page: DealershipPage = await api.get<DealershipPage>(`/dealerships?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`)
-    items.push(...page.items)
-    cursor = page.nextCursor ?? null
-  } while (cursor)
-  return items
-}
 
 /**
  * KAN-202 — Administration › Account recovery (Authentication & Identity

@@ -535,6 +535,13 @@
       "manager_can_write": false
     },
     {
+      "label": "Changes by Nexotec (KAN-914)",
+      "key": "staff_changes",
+      "read": [],
+      "write": [],
+      "manager_can_write": false
+    },
+    {
       "label": "Dealer groups, dealership creation",
       "key": "dealer_groups",
       "read": [],

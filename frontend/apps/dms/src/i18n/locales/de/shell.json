@@ -51,7 +51,8 @@
     "security": "Sicherheit",
     "baseValues": "Grundwerte",
     "dealerships": "Betriebe",
-    "content": "Inhalte"
+    "content": "Inhalte",
+    "allDealerships": "Alle Betriebe"
   },
   "menuSubtitles": {
     "business": "Was sich im Alltag ändert: Adresse und Kontakt, Standorte, Benutzer und ihre Leserechte, Kontaktgruppen und Standardtexte.",
@@ -152,5 +153,10 @@
       "contact": "Kontakt",
       "serviceOrder": "Werkstattauftrag"
     }
+  },
+  "commissioning": {
+    "banner": "Sie arbeiten im Betrieb {{name}}",
+    "end": "Beenden",
+    "loadError": "Der Betrieb {{name}} konnte nicht geladen werden. Bitte erneut versuchen."
   }
 }

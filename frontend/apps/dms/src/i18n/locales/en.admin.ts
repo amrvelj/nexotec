@@ -4,6 +4,7 @@
 // The texts of the part `admin` (KAN-992, src/i18n/textParts.json), fetched as one file.
 import ns_advanced from './en/advanced.json'
 import ns_aiPrompts from './en/aiPrompts.json'
+import ns_allDealerships from './en/allDealerships.json'
 import ns_branding from './en/branding.json'
 import ns_business from './en/business.json'
 import ns_businessProfile from './en/businessProfile.json'
@@ -22,12 +23,14 @@ import ns_publishing from './en/publishing.json'
 import ns_readAccess from './en/readAccess.json'
 import ns_referenceData from './en/referenceData.json'
 import ns_serviceCatalogue from './en/serviceCatalogue.json'
+import ns_staffChanges from './en/staffChanges.json'
 import ns_standardTexts from './en/standardTexts.json'
 import ns_usersAdmin from './en/usersAdmin.json'
 
 const bundle = {
   advanced: ns_advanced,
   aiPrompts: ns_aiPrompts,
+  allDealerships: ns_allDealerships,
   branding: ns_branding,
   business: ns_business,
   businessProfile: ns_businessProfile,
@@ -46,6 +49,7 @@ const bundle = {
   readAccess: ns_readAccess,
   referenceData: ns_referenceData,
   serviceCatalogue: ns_serviceCatalogue,
+  staffChanges: ns_staffChanges,
   standardTexts: ns_standardTexts,
   usersAdmin: ns_usersAdmin,
 }

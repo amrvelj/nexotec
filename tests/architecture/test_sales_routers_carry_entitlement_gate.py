@@ -27,6 +27,13 @@ column; `_PARTS_SWITCH_ROUTERS`) carry `parts` as a **second** gate, so both mus
 carries `parts` alone, and none an «either» gate: a Betrieb with Parts and without Aftersales sees
 nothing of the context.
 
+KAN-914 part 2 (criterion 15, ADR-NEW-914-c): three of these routers are screens of Verwaltung —
+the planner's resources, the service catalogue, the parts master data — and carry the same module
+through `require_administration_entitlement`: platform staff are gated by the modules of the Betrieb
+in the path, everyone else by the token. `_ADMINISTRATION_ROUTERS` names them, all of them and no
+other: with that gate on a working router (articles, orders, the planner's day) staff would read a
+dealer's work, against D-A-52.
+
 The walk uses tests.route_walk (KAN-241): under FastAPI 0.141 `app.routes`
 and `api_v1_router.routes` hold `_IncludedRouter` objects, not APIRoutes, so a
 naive loop sees nothing and passes vacuously. The counts below pin that the
@@ -83,6 +90,10 @@ _PARTS_SWITCH_ROUTERS: frozenset[str] = frozenset({"app.parts.api.article_shelf"
 # KAN-1006 PR-2: T11 «Teile ohne Auftrag» (list, write-off), a fifth router behind `aftersales` alone:
 # every Betrieb with Aftersales has the list (section 3.19).
 _PARTS_GATED = (30, 5)
+# KAN-914 part 2: the routers whose module gate asks the Betrieb in the path for platform staff.
+_ADMINISTRATION_ROUTERS = frozenset(
+    {"app.planning.api.resources", "app.aftersales.api.service_packages", "app.parts.api.master_data"}
+)
 
 
 def _is_gated_module(module: str) -> bool:
@@ -93,17 +104,20 @@ def _is_aftersales_module(module: str) -> bool:
     return module.startswith(_AFTERSALES_PACKAGES)
 
 
-def _entitlement_of(dependency) -> frozenset[ModuleCode] | None:
-    """The modules a `require_entitlement(...)` or `require_any_entitlement(...)` dependency
-    closes over (any one of them opens the route), else None."""
-
+def _gate_function(dependency):
     # A resolved Dependant (route.dependant.dependencies) or a bare
     # `Depends(...)` marker (router.dependencies): both carry the callable.
     call = getattr(dependency, "call", None) or getattr(dependency, "dependency", None)
-    if not inspect.isfunction(call):
-        return None
+    return call if inspect.isfunction(call) else None
+
+
+def _entitlement_of(dependency) -> frozenset[ModuleCode] | None:
+    """The modules a `require_entitlement(...)`, `require_administration_entitlement(...)` or
+    `require_any_entitlement(...)` dependency closes over (any one of them opens the route), else None."""
+
+    call = _gate_function(dependency)
     qualname = getattr(call, "__qualname__", "")
-    if qualname.startswith("require_entitlement."):
+    if qualname.startswith(("require_entitlement.", "require_administration_entitlement.")):
         return frozenset({inspect.getclosurevars(call).nonlocals["module"]})
     if qualname.startswith("require_any_entitlement."):
         return frozenset(inspect.getclosurevars(call).nonlocals["modules"])
@@ -171,6 +185,26 @@ def test_every_route_of_an_aftersales_or_planning_router_is_gated_with_aftersale
         if _gate_of(route) != _AFTERSALES
     ]
     assert ungated == [], ungated
+
+
+def test_only_the_verwaltung_routers_ask_the_betrieb_in_the_path_for_staff():
+    """ADR-NEW-914-c, both ways: every route of the three routers carries the gate that opens them to
+    platform staff, on a route that names the Betrieb in its path, and no other route carries it."""
+
+    by_path = {
+        (path, route.endpoint.__module__)
+        for path, route in _walk()
+        for dependency in route.dependant.dependencies
+        if getattr(_gate_function(dependency), "__qualname__", "").startswith("require_administration_entitlement.")
+    }
+    assert {module for _, module in by_path} == _ADMINISTRATION_ROUTERS
+    assert [path for path, _ in by_path if "{dealership_id}" not in path] == []
+    without = [
+        f"{sorted(route.methods)} {path}"
+        for path, route in _walk()
+        if route.endpoint.__module__ in _ADMINISTRATION_ROUTERS and (path, route.endpoint.__module__) not in by_path
+    ]
+    assert without == [], without
 
 
 def test_no_other_route_carries_an_entitlement_gate():

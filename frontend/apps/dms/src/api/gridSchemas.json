@@ -1781,6 +1781,176 @@
       }
     ]
   },
+  "/v1/dealerships/{dealership_id}/staff-changes": {
+    "fields": [
+      {
+        "defaultVisible": true,
+        "field": "createdAt",
+        "labelKey": "staffChanges.columns.createdAt",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after",
+          "atLeast",
+          "atMost",
+          "between"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "datetime",
+        "withheld": false
+      },
+      {
+        "defaultVisible": true,
+        "field": "staffName",
+        "labelKey": "staffChanges.columns.staffName",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text",
+        "withheld": false
+      },
+      {
+        "defaultVisible": true,
+        "field": "area",
+        "labelKey": "staffChanges.columns.area",
+        "operators": [
+          "is",
+          "isNot",
+          "in"
+        ],
+        "options": [
+          {
+            "labelKey": "staffChanges.area.business",
+            "value": "business"
+          },
+          {
+            "labelKey": "staffChanges.area.bank_accounts",
+            "value": "bank_accounts"
+          },
+          {
+            "labelKey": "staffChanges.area.number_ranges",
+            "value": "number_ranges"
+          },
+          {
+            "labelKey": "staffChanges.area.locations",
+            "value": "locations"
+          },
+          {
+            "labelKey": "staffChanges.area.branding",
+            "value": "branding"
+          },
+          {
+            "labelKey": "staffChanges.area.standard_texts",
+            "value": "standard_texts"
+          },
+          {
+            "labelKey": "staffChanges.area.settings",
+            "value": "settings"
+          },
+          {
+            "labelKey": "staffChanges.area.labour_rates",
+            "value": "labour_rates"
+          },
+          {
+            "labelKey": "staffChanges.area.planner",
+            "value": "planner"
+          },
+          {
+            "labelKey": "staffChanges.area.service_catalogue",
+            "value": "service_catalogue"
+          },
+          {
+            "labelKey": "staffChanges.area.parts",
+            "value": "parts"
+          },
+          {
+            "labelKey": "staffChanges.area.users",
+            "value": "users"
+          },
+          {
+            "labelKey": "staffChanges.area.sign_in",
+            "value": "sign_in"
+          },
+          {
+            "labelKey": "staffChanges.area.modules",
+            "value": "modules"
+          },
+          {
+            "labelKey": "staffChanges.area.publishing",
+            "value": "publishing"
+          },
+          {
+            "labelKey": "staffChanges.area.ai_prompts",
+            "value": "ai_prompts"
+          },
+          {
+            "labelKey": "staffChanges.area.integrations",
+            "value": "integrations"
+          },
+          {
+            "labelKey": "staffChanges.area.other",
+            "value": "other"
+          }
+        ],
+        "sortable": true,
+        "type": "enum",
+        "withheld": false
+      },
+      {
+        "defaultVisible": true,
+        "field": "kind",
+        "labelKey": "staffChanges.columns.kind",
+        "operators": [
+          "is",
+          "isNot",
+          "in"
+        ],
+        "options": [
+          {
+            "labelKey": "staffChanges.kind.created",
+            "value": "created"
+          },
+          {
+            "labelKey": "staffChanges.kind.changed",
+            "value": "changed"
+          },
+          {
+            "labelKey": "staffChanges.kind.removed",
+            "value": "removed"
+          }
+        ],
+        "sortable": true,
+        "type": "enum",
+        "withheld": false
+      },
+      {
+        "defaultVisible": true,
+        "field": "reason",
+        "labelKey": "staffChanges.columns.reason",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals",
+          "isEmpty"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text",
+        "withheld": false
+      }
+    ]
+  },
   "/v1/dealerships/{dealership_id}/support-sessions": {
     "fields": [
       {

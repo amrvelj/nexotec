@@ -41,7 +41,8 @@
       "category": "Catégorie"
     },
     "more": "Charger la suite",
-    "needsCategory": "Il faut d'abord une catégorie de main-d'œuvre active : un accord vaut toujours pour une catégorie."
+    "needsCategory": "Il faut d'abord une catégorie de main-d'œuvre active : un accord vaut toujours pour une catégorie.",
+    "byBetrieb": "Les tarifs fixes convenus avec certains contacts sont saisis par l'entreprise elle-même."
   },
   "columns": {
     "location": "Site",
