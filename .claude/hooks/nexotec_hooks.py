@@ -371,6 +371,9 @@ def save_state(root, state):
     os.replace(tmp, path)
 
 
+EVENTS_MAX = 1000  # a run of twenty tickets records several hundred (KAN-1306)
+
+
 def update_state(root, change):
     """Apply `change(state)` under the lock and save; returns what `change` returns."""
     with state_lock(root):
@@ -378,7 +381,7 @@ def update_state(root, change):
         result = change(state)
         events_list = state.get("events")
         if isinstance(events_list, list):
-            del events_list[:-300]  # keep the file small
+            del events_list[:-EVENTS_MAX]  # keep the file small
         save_state(root, state)
         return result
 
@@ -1423,7 +1426,7 @@ def working_blobs(root):
 
 
 def preserved_drift(root, state=None, source=None):
-    """The preserved files whose content is neither main's nor approved for the active ticket: a list of
+    """The preserved files whose content is neither main's nor approved for a ticket of this branch: a list of
     {path, blob, kind (changed|added|deleted)}. `source` None judges the working copy, else that commit.
     Empty when there is no origin/main to compare with (the check never fetches)."""
     rc, main = git(root, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}")
@@ -1436,10 +1439,11 @@ def preserved_drift(root, state=None, source=None):
     accepted = [t for t in (preserved_blobs(root, main), preserved_blobs(root, base) if rc == 0 else None)
                 if t is not None]
     state = load_state(root) if state is None else state
-    ticket = (state.get("ticket") or {}).get("id") if isinstance(state, dict) else None
-    approved = {(a.get("path"), a.get("blob")) for a in (state.get("preserved_approvals") or []
-                                                          if isinstance(state, dict) else [])
-                if isinstance(a, dict) and a.get("ticket") == ticket}
+    given = [a for a in (state.get("preserved_approvals") or [] if isinstance(state, dict) else [])
+             if isinstance(a, dict)]
+    # an approval holds for its ticket: the active one, and each ticket of a run this branch carries (KAN-1306)
+    tickets = {active_ticket(state)} | {c["ticket"] for c in branch_chain(root) if c.get("ticket")} if given else set()
+    approved = {(a.get("path"), a.get("blob")) for a in given if a.get("ticket") in tickets}
     drift = []
     for rel in sorted(set(current).union(*accepted)):
         blob = current.get(rel, "absent")
@@ -2057,6 +2061,14 @@ def cmd_session_start(data):
         lines.append("  Gates: run `scripts/dev/gate status` to see what push and hand-over still need.")
     else:
         lines.append("- Active ticket: none (ticket work starts with `/ticket KAN-n`)")
+    try:  # KAN-1306: a run's record is read from the branch, so a new session sees what the last one finished
+        record = run_record(root, state)
+        if is_run(record):
+            lines.append("- Run on this branch: {}".format(run_line(root, state, record)))
+            if any(rec["strange"] for rec in record.values()):
+                lines.append("  This checkout did not build all of it: `scripts/dev/gate rebuild` takes the run over.")
+    except Exception:
+        pass
     open_items = handover_open(state)
     if open_items:
         lines.append("- OPEN HAND-OVER since {}: {} still missing for the pushed code - finish these before "
@@ -2215,6 +2227,7 @@ def cmd_pre_bash(data):
         note_permission_mode(session_root, data)  # before `scripts/dev/gate status` reads it (KAN-1019)
     denies, asks, notes = [], [], []
     moved = None  # the tree-changing git command seen earlier in this command line
+    starting = None  # the ticket a `gate start` earlier in this command line makes active (KAN-1306)
     evidence_roots = []  # checkouts whose push may need an evidence commit first (KAN-647)
     preserved_asked = {}  # root -> preserved files this command asks Anto about (KAN-418)
     interpreters = []  # (where, root) of each interpreter command: here-documents are its program (KAN-700)
@@ -2261,9 +2274,10 @@ def cmd_pre_bash(data):
                           "never by a command typed here (KAN-625). Run `scripts/dev/check`, then push."
                           .format(CHECK_STATUS_CONTEXT))
         if types_evidence_commit(words, where, redirects) or (
-                EVIDENCE_MARKER in command and git_verb(words)[0] in ("commit", "commit-tree")):  # `printf … | git commit-tree -F -`
-            denies.append("A commit carrying `{}` is made only by the push hook, from the recorded check result "
-                          "(KAN-647). Run `scripts/dev/check`, then push.".format(EVIDENCE_MARKER))
+                any(m in command for m in HOOK_MADE) and git_verb(words)[0] in ("commit", "commit-tree")):  # `printf … | git commit-tree -F -`
+            denies.append("A commit carrying `{}` or `{}` is made only by the gates, from what they recorded: the "
+                          "first by the push hook after `scripts/dev/check` (KAN-647), the second by `scripts/dev/gate "
+                          "seal` (KAN-1306).".format(*HOOK_MADE))
         if reviewer:
             problem = reviewer_problem(words, redirects, where, root)
             if problem:
@@ -2274,7 +2288,7 @@ def cmd_pre_bash(data):
         verb, args = git_verb(words)
         if verb == "push":
             if moved:
-                denies.append("`git push` follows `git {}` in the same command, so it would push a tree the "
+                denies.append("`git push` follows `{}` in the same command, so it would push a commit the "
                               "gate never saw. Run `git push` as its own command once `scripts/dev/check` has "
                               "passed for what you are pushing.".format(moved))
             denies.extend(push_problems(root, args, notes))
@@ -2287,9 +2301,16 @@ def cmd_pre_bash(data):
             if current_branch(root) in MAIN_BRANCHES:
                 denies.append("Never commit on `main`. Create a branch first, e.g. "
                               "`git switch -c kan-<n>-<short-slug>`.")
+            problem = next_ticket_problem(root, typed_ticket(args, command), starting, "--amend" in args)
+            if problem:
+                denies.append(problem)
         if verb in TREE_CHANGING_GIT:
-            moved = verb
+            moved = "git " + verb
         gate_cmd = gate_cli_command(words)
+        if gate_cmd == "start":
+            starting = next((w for w in words if re.match(r"^KAN-\d+$", w)), None)
+        elif gate_cmd == "seal":
+            moved = "scripts/dev/gate seal"  # it makes a commit: the push's evidence commit goes on top of it
         if gate_cmd == "stamp-checks":
             denies.append("Only `scripts/dev/check` records a check result - run the check.")
         elif gate_cmd == "waive" and not any(t.endswith("scripts/dev/gate") for t in words[:3]):
@@ -2598,17 +2619,22 @@ def cmd_post_tool(data):
             emit({"decision": "block", "reason": blocked})
         return
     if is_screenshot(name, ti):
-        append_event(root, "screenshot", tool=name, tree=fingerprint(root))
+        append_event(root, "screenshot", tool=name, tree=fingerprint(root), ticket=active_ticket(load_state(root)))
         return
     tool = notion_tool(name)
     if tool == "notion-create-pages":
         record_created_pages(root, data)
         return
-    if tool in NOTION_TICKET_WRITES:
-        ticket = load_state(root).get("ticket") or {}
-        if ticket.get("page_id") and notion_id(ti.get("page_id")) == ticket.get("page_id"):
-            append_event(root, "notion", tool=tool, ticket=ticket.get("id"), session=data.get("session_id"),
-                         **ticket_write_facts(ti))
+    if tool in NOTION_TICKET_WRITES or tool == "notion-fetch":
+        # KAN-1306: a write to the page of any ticket of the run is that ticket's evidence; a page read back
+        # tells a session that took the run over what the one before it wrote there
+        state = load_state(root)
+        ticket = known_pages(root, state).get(notion_id(ti.get("page_id") or ti.get("id")))
+        facts = dict(page_read_facts(data.get("tool_response")), read=True) if tool == "notion-fetch" else ticket_write_facts(ti)
+        if not ticket and facts.get("names") and built_elsewhere(state, facts["names"]):
+            ticket = facts["names"]  # taken off before this session: no seal names its page, the page names the ticket
+        if ticket:
+            append_event(root, "notion", tool=tool, ticket=ticket, session=data.get("session_id"), **facts)
         return
     if name == "Bash":
         located = list(located_commands(ti.get("command", ""), data.get("cwd") or root))
@@ -2617,7 +2643,7 @@ def cmd_post_tool(data):
         # KAN-683: a merge of main (or the commit that concludes a conflicted one) - carry the evidence
         # when the ticket's change is unchanged, or say that the resolution needs review. Said together
         # with the push's notes below: a hook emits one answer.
-        context = [carry_note(carry_merge_evidence(merged[-1]))] if merged else []
+        context = [carry_note(carry_merge_evidence(merged[-1])), commit_name_note(merged[-1])] if merged else []
         # KAN-648: the approve-setup prompt was answered yes and the CLI ran - bind it to this session
         for words, _redirects, where in located:
             why = approve_setup_reason(words)
@@ -2634,7 +2660,7 @@ def cmd_post_tool(data):
                 if push_landed(pushed, args):
                     append_event(pushed, "push", session=data.get("session_id"), head=head_commit(pushed),
                                  tree=head_tree(pushed), branch=current_branch(pushed),
-                                 ticket=(load_state(pushed).get("ticket") or {}).get("id"))
+                                 ticket=active_ticket(load_state(pushed)), main=merge_base_main(pushed))
                     # KAN-625: the check result goes onto each pushed commit, from the recorded evidence.
                     context += [check_status_note(post_check_status(pushed, src), pushed)
                                 for src, _dst in push_pairs(args, current_branch(pushed)) if src]
@@ -2850,6 +2876,9 @@ def evidence_message(checks, tree):
     return "\n".join(lines) + "\n"
 
 
+HOOK_MADE = (EVIDENCE_MARKER, "Nexotec-Ticket-Seal:")  # trailers only the gates write (KAN-647, KAN-1306)
+
+
 def parse_evidence(message):
     """The evidence fields of a commit message (lower-case keys), or None when it carries no marker."""
     if EVIDENCE_MARKER not in (message or ""):
@@ -2945,15 +2974,8 @@ def add_evidence_commit(root):
     fields = parse_evidence(message)
     if fields is not None and fields.get("tree") == tree and parent_trees == [tree]:
         return None  # HEAD already carries it
-    try:
-        proc = subprocess.run(["git", "commit-tree", tree, "-p", head, "-F", "-"], cwd=root, input=message_out,
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, timeout=30)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    new = proc.stdout.strip()
-    if proc.returncode != 0 or not new:
-        return None
-    if git(root, "update-ref", "-m", "nexotec: check evidence (KAN-647)", "refs/heads/" + branch, new, head)[0] != 0:
+    new = empty_commit(root, message_out, "nexotec: check evidence (KAN-647)")
+    if not new:
         return None
     append_event(root, "evidence-commit", commit=new, parent=head, tree=tree, branch=branch)
     return new
@@ -2973,18 +2995,19 @@ def _option_value(args, i, short, long):
 
 
 def types_evidence_commit(words, where, redirects=()):
-    """True for a typed command that would make a commit carrying the evidence marker: `git commit`
+    """True for a typed command that would make a commit carrying a gate's trailer (`HOOK_MADE`): `git commit`
     or `git commit-tree` with the message inline, in a file (`-F`, a template, a `<` redirect) or
     reused from a commit that carries it (`--amend`, `-C`/`-c`), or an interpreter one-liner naming
-    the marker. Only the push hook makes evidence commits (KAN-647). A rail, not a boundary."""
+    the marker. Only the push hook makes evidence commits (KAN-647), only `gate seal` seals (KAN-1306). A
+    rail, not a boundary."""
     if not words:
         return False
     if os.path.basename(words[0]).startswith(INTERPRETERS):
-        return any(EVIDENCE_MARKER in w for w in words[1:])
+        return any(m in w for w in words[1:] for m in HOOK_MADE)
     verb, args = git_verb(words)
     if verb not in ("commit", "commit-tree"):
         return False
-    if any(EVIDENCE_MARKER in a for a in args):
+    if any(m in a for a in args for m in HOOK_MADE):
         return True
     root = toplevel(where) or where
     files = [t for op, t in redirects if op == "<"]
@@ -3002,13 +3025,14 @@ def types_evidence_commit(words, where, redirects=()):
     for path in files:
         try:
             with open(os.path.join(where, os.path.expanduser(path)), encoding="utf-8", errors="replace") as fh:
-                if EVIDENCE_MARKER in fh.read():
+                text = fh.read()
+                if any(m in text for m in HOOK_MADE):
                     return True
         except OSError:
             pass
     for commit in reused:
         rc, message = git(root, "show", "-s", "--format=%B", commit)
-        if rc == 0 and EVIDENCE_MARKER in message:
+        if rc == 0 and any(m in message for m in HOOK_MADE):
             return True
     return False
 
@@ -3060,18 +3084,24 @@ def rereview_full_reason(numstat):
     return None
 
 
-def rereview_refusal(root, state, previous, commit):
+def rereview_refusal(root, state, previous, commit, ticket=None):
     """Why a re-review of `previous`..`commit` cannot stand, or None. The previous commit must be
     an ancestor of the reviewed one and carry a recorded review of its own (so a chain of
     re-reviews always starts at a full review), and the range must be one the narrow review may
-    cover (`rereview_full_reason`)."""
+    cover (`rereview_full_reason`). It stands on a review of the same `ticket` (KAN-1306): another ticket's
+    review never read this one's code, and none of a ticket's own saw the run together (`ticket` RUN)."""
     rc, prev = git(root, "rev-parse", "--verify", "--quiet", previous + "^{commit}")
     if rc != 0:
         return "the previous commit `{}` is not a commit in this checkout".format(previous)
     if git(root, "merge-base", "--is-ancestor", prev, commit)[0] != 0:
         return "the previous commit {} is not an ancestor of the reviewed commit {}".format(prev, commit)
-    if not any(r.get("commit") == prev and r.get("verdict") in ("PASS", "FINDINGS") for r in events(state, "review")):
+    found = [r for r in events(state, "review") if r.get("commit") == prev and r.get("verdict") in ("PASS", "FINDINGS")]
+    if not found:
         return "no review of the previous commit {} is on record in this checkout".format(prev)
+    if ticket == RUN_SCOPE and not any(r.get("ticket") == RUN_SCOPE for r in found):
+        return "the review of {} was a ticket's own, not the confirming review of the run".format(prev)
+    if ticket and not any(r.get("ticket", ticket) == ticket for r in found):  # recorded before KAN-1306: no ticket noted
+        return "the review of {} was not one of {}".format(prev, ticket)
     base, _merge = rereview_base(root, prev, commit)
     rc, out = git(root, "diff", "--numstat", "--no-renames", base, commit)
     if rc != 0:
@@ -3082,11 +3112,11 @@ def rereview_refusal(root, state, previous, commit):
     return "{} needs a full review: {}".format(what, reason) if reason else None
 
 
-def review_scope(root, state, previous, commit):
+def review_scope(root, state, previous, commit, ticket=None):
     """`gate review-scope` (KAN-620): (exit code, message). The message names the previous commit by
     the full sha it resolves to, never the argument as typed: `<sha>^` is its parent, and a re-review
     briefed with the argument's own sha would be refused (KAN-973)."""
-    refusal = rereview_refusal(root, state, previous, commit)
+    refusal = rereview_refusal(root, state, previous, commit, ticket)
     if refusal:
         return 1, "FULL REVIEW: {}.".format(refusal)
     prev = git(root, "rev-parse", "--verify", "--quiet", previous + "^{commit}")[1]
@@ -3124,16 +3154,17 @@ def rereview_base(root, prev, commit):
 
 
 def merge_facts(root, commit="HEAD"):
-    """The two-parent merge at `commit` - or, under a hook-made evidence commit, its parent - as a dict:
+    """The two-parent merge at `commit` - or, under the gates' own empty commits, below them - as a dict:
     `merge`, `first`, `second` (shas), `first_tree`, `to_tree`, `result_tree` (git's own merge result,
     conflict markers included; None when git cannot reproduce it) and `conflicted`. None for no merge."""
     rc, line = git(root, "rev-list", "--parents", "-n", "1", commit)
     shas = line.split() if rc == 0 else []
-    if len(shas) == 2:
+    while len(shas) == 2:
         facts = commit_facts(root, shas[0])
-        if facts and parse_evidence(facts[3]) is not None and facts[2] == [facts[1]]:
-            rc, line = git(root, "rev-list", "--parents", "-n", "1", shas[1])
-            shas = line.split() if rc == 0 else []
+        if not (facts and any(m in facts[3] for m in HOOK_MADE) and facts[2] == [facts[1]]):
+            break
+        rc, line = git(root, "rev-list", "--parents", "-n", "1", shas[1])
+        shas = line.split() if rc == 0 else []
     if len(shas) != 3:
         return None
     merge, first, second = shas
@@ -3239,7 +3270,7 @@ def carry_merge_evidence(root):
         update_state(root, lambda st: st.setdefault("events", []).append(event))
         return event
     from_tree, to_tree = verdict["from_tree"], verdict["to_tree"]
-    review = latest([r for r in events(state, "review") if r.get("tree") == from_tree])
+    review = final_review(state, run_record(root, state), from_tree)
     shot = latest([e for e in events(state, "screenshot") + events(state, "novisual") if e.get("tree") == from_tree])
     event = {"kind": "evidence-carried", "at": now(), "from": verdict["from"], "to": verdict["to"],
              "from_tree": from_tree, "to_tree": to_tree, "same": verdict.get("same"),
@@ -3250,7 +3281,7 @@ def carry_merge_evidence(root):
         if event["review"]:
             new.append({"kind": "review", "at": now(), "verdict": "PASS", "tree": to_tree, "commit": verdict["to"],
                         "mode": "carried", "carried_from": verdict["from"], "agent": review.get("agent"),
-                        "session": review.get("session")})
+                        "session": review.get("session"), "ticket": review.get("ticket")})
         if event["screenshot"]:
             new.append(dict(shot, at=now(), tree=to_tree, carried_from=verdict["from"]))
         new.append(event)
@@ -3344,16 +3375,653 @@ def cmd_subagent_stop(data):
     # only on a reviewed ancestor and a range the narrow review may cover. A refused one is
     # recorded as such - never as a PASS, and never as a base for the next re-review.
     extra = {"mode": "full"}
+    # KAN-1306: what it read - a ticket, a slice of it, or the run. Unsaid on a branch with one ticket: that one.
+    state = load_state(root)
+    live, scope, part = live_tickets(run_record(root, state)), REVIEW_TICKET.findall(message), REVIEW_SLICE.findall(message)
+    ticket = scope[-1] if scope else live[0] if len(live) == 1 else None
+    if part:
+        rc, since = git(root, "rev-parse", "--verify", "--quiet", part[-1] + "^{commit}")
+        extra["from"] = since if rc == 0 else part[-1]
     previous = REREVIEW_OF.findall(message)
     if previous and verdict in ("PASS", "FINDINGS"):
-        extra = {"mode": "re-review", "previous": previous[-1]}
-        refusal = rereview_refusal(root, load_state(root), previous[-1], commit) if commit else \
+        rc, before = git(root, "rev-parse", "--verify", "--quiet", previous[-1] + "^{commit}")
+        extra = {"mode": "re-review", "previous": before if rc == 0 else previous[-1]}
+        refusal = rereview_refusal(root, state, previous[-1], commit, ticket) if commit else \
             "the reviewed commit is not named"
         if refusal:
             extra.update(reason=refusal, stated=verdict)
             verdict = "REREVIEW-REFUSED"
     append_event(root, "review", verdict=verdict, tree=tree, commit=commit,
-                 agent=data.get("agent_type"), session=data.get("session_id"), **extra)
+                 agent=data.get("agent_type"), session=data.get("session_id"), ticket=ticket, **extra)
+
+
+# --------------------------------------------------------------------------
+# A run: several tickets on one branch, one PR (KAN-1306, ADR-403)
+# --------------------------------------------------------------------------
+#
+# The record of a run is read from the branch, never from the state file alone, so a session that is cut
+# off costs the ticket it was on and not the run. A commit belongs to the ticket whose number its subject
+# starts with. When a ticket is built, reviewed and shown, `scripts/dev/gate seal KAN-n` proves both and
+# makes one empty commit that says so: the ticket's seal. The hand-over of a run asks for a seal and a
+# Notion update for every ticket and for one confirming review of the whole. A branch with one ticket is
+# judged as it always was.
+
+# `git revert` and its undo quote the subject they undo, so the ticket's number stays readable.
+SUBJECT_TICKET = re.compile(r"^(?:(?:Revert|Reapply) \")*\W{0,2}(KAN-\d+)(?![0-9])")
+REVERTED_COMMIT = re.compile(r"This reverts commit ([0-9a-f]{40})")
+SEAL_MARKER = HOOK_MADE[1]
+SEAL_VERSION = "1"
+SEAL_FIELD = re.compile(r"^(Nexotec-Ticket-Seal|Ticket|Page|Tree|Commits|Review|Shown): ?(.*)$", re.MULTILINE)
+# What a review read, on lines of its own as reviewer.md writes them: one ticket's commits, a slice of them,
+# or the run as a whole (the confirming review).
+RUN_SCOPE = "RUN"
+REVIEW_TICKET = re.compile(r"^\W{0,4}TICKET:\W{0,4}(KAN-\d+|RUN)\b", re.MULTILINE)
+REVIEW_SLICE = re.compile(r"^\W{0,4}SLICE FROM:\W{0,4}([0-9a-fA-F]{7,40})\b", re.MULTILINE)
+# A session that stops with tickets of its run left says so with this marker.
+RUN_GOES_ON = re.compile(r"^\W{0,6}run goes on\W{0,3}:", re.IGNORECASE | re.MULTILINE)
+RUN_TICKETS_MAX = 60  # tickets registered per checkout, newest last
+SEALS_MAX = 600  # seals known per checkout: a ticket that is opened again gets another one
+ARRIVED = ("clone", "checkout", "pull", "initial pull", "merge", "reset", "fetch", "branch", "rebase")  # how a commit made elsewhere gets here
+HANDED_OVER = ("In Review", "Done")
+STRANGE_SEAL = ("Its seal was not made in this checkout: when another session built it, `scripts/dev/gate rebuild` "
+                "takes the run over.")
+
+
+def branch_chain(root, main=None, head="HEAD"):
+    """The branch's own line of commits, oldest first: `head`'s first parents down to `main` (origin/main).
+    Each is a dict with `sha`, `tree`, `parents`, `at`, `message`, `kind` (work, merge, seal or check) and,
+    for work and seals, `ticket`. Work that names no ticket belongs to the ticket before it. Empty without
+    an origin/main, and once the branch is merged into it."""
+    rc, out = git(root, "log", "--first-parent", "--reverse", "--format=%H%x01%T%x01%P%x01%ct%x01%B%x02",
+                  head, "^" + (main or "refs/remotes/origin/main"))
+    chain = []
+    for entry in out.split("\x02") if rc == 0 else []:
+        parts = entry.lstrip("\n").split("\x01", 4)
+        if len(parts) != 5:
+            continue
+        sha, tree, parents, stamp, message = parts
+        at = datetime.datetime.fromtimestamp(int(stamp), datetime.timezone.utc).isoformat(timespec="seconds")
+        commit = {"sha": sha, "tree": tree, "parents": parents.split(), "at": at, "message": message, "kind": "work"}
+        before = chain[-1]["tree"] if chain else None
+        if len(commit["parents"]) > 1:
+            commit["kind"] = "merge"
+        elif SEAL_MARKER in message:
+            fields = {k.lower(): v.strip() for k, v in SEAL_FIELD.findall(message)}
+            # only an empty commit that names its own tree is a seal; anything else is work to be reviewed
+            if tree == before == fields.get("tree") and fields.get("nexotec-ticket-seal") == SEAL_VERSION:
+                commit.update(kind="seal", ticket=fields.get("ticket"), fields=fields)
+        elif EVIDENCE_MARKER in message and tree == before:
+            commit["kind"] = "check"
+        if commit["kind"] == "work":
+            named = SUBJECT_TICKET.match(message)
+            # taking back something main carries is this ticket's work, whatever number the undone subject has
+            if named and message.startswith(("Revert", "Reapply")) and \
+                    not any(c.get("ticket") == named.group(1) for c in chain):
+                named = None
+            commit["ticket"] = named.group(1) if named else next(
+                (c["ticket"] for c in reversed(chain) if c["kind"] == "work"), None)
+        chain.append(commit)
+    first = next((c["ticket"] for c in chain if c["kind"] == "work" and c["ticket"]), None)
+    for c in chain:
+        if c["kind"] == "work" and not c["ticket"]:
+            c["ticket"] = first
+    return chain
+
+
+def undoes(root, commit, undone):
+    """True when `commit` is exactly the reverse of `undone`: the same patch, file by file."""
+    diff = ("diff", "--binary", "--no-ext-diff", "--no-renames")
+    rc1, back = git(root, *(diff + (commit + "^", commit)), timeout=60)
+    rc2, there = git(root, *(diff + (undone, undone + "^")), timeout=60)
+    ids = diff_patch_ids(root, back) if rc1 == 0 and rc2 == 0 else None
+    return ids is not None and ids == diff_patch_ids(root, there)
+
+
+def exact_reverts(root, chain):
+    """{position in `chain`: position of the commit it takes back} for every exact revert."""
+    place = {c["sha"]: i for i, c in enumerate(chain)}
+    named = {i: REVERTED_COMMIT.search(c["message"]) for i, c in enumerate(chain) if c["kind"] == "work"}
+    pairs = {i: place.get(found.group(1)) for i, found in named.items() if found}
+    return {i: j for i, j in pairs.items() if j is not None and j < i and undoes(root, chain[i]["sha"], chain[j]["sha"])}
+
+
+def standing_commits(chain, reverts, end):
+    """The positions in `chain`, up to `end`, of the work that stands there: a commit and its exact revert cancel
+    out, and taking back a revert brings its commit back."""
+    on = set()
+
+    def turn(i, up):
+        if (i in on) != up:
+            (on.add if up else on.discard)(i)
+            if i in reverts:
+                turn(reverts[i], not up)
+    for i, c in enumerate(chain[:end]):
+        if c["kind"] == "work":
+            turn(i, True)
+    return {i for i in on if i not in reverts}
+
+
+def run_record(root, state, main=None, head="HEAD"):
+    """The tickets the branch carries, in the order they began: {id: dict} with `chain`, `commits` (their
+    positions in it), `off` (when its last commit was taken back: it left nothing on the branch; else None),
+    `seal` (the seal that covers its last commit, or None) and `strange` (a seal that this checkout neither
+    made nor took over with `gate rebuild`: it proves nothing here)."""
+    chain = branch_chain(root, main, head)
+    reverts = exact_reverts(root, chain)
+    standing = standing_commits(chain, reverts, len(chain))
+
+    def origin(i):
+        while i in reverts:
+            i = reverts[i]
+        return i
+    record = {}
+    for i, c in enumerate(chain):
+        if c["kind"] == "work" and c["ticket"]:
+            record.setdefault(c["ticket"], {"id": c["ticket"], "chain": chain, "commits": [], "seal": None})[
+                "commits"].append(i)
+    for ticket, rec in record.items():
+        rec["off"] = None if standing.intersection(rec["commits"]) else max(
+            chain[i]["at"] for i in rec["commits"] + [i for i in reverts if origin(i) in rec["commits"]])
+        # what came and went after the seal leaves the sealed code as it was
+        sealed = max([i for i, c in enumerate(chain) if c["kind"] == "seal" and c["ticket"] == ticket and
+                      c["sha"] in (state.get("seals") or {})] or [len(chain)])
+        then = standing_commits(chain, reverts, sealed)
+        rec["commits"] = [i for i in rec["commits"] if i < sealed or (origin(i) in standing) != (origin(i) in then)]
+        seals = [c for c in chain[rec["commits"][-1]:] if c["kind"] == "seal" and c["ticket"] == ticket]
+        known = [c for c in seals if c["sha"] in (state.get("seals") or {})]
+        rec["seal"] = known[-1] if known and not unread_commits(root, state, rec) else None
+        rec["strange"] = seals[-1] if seals and not known else None
+    return record
+
+
+def live_tickets(record):
+    return [ticket for ticket, rec in record.items() if not rec["off"]]
+
+
+def record_chain(record):
+    return next(iter(record.values()))["chain"] if record else []
+
+
+def pushed_record(root, state, push):
+    """`run_record` for the hand-over: against origin/main, or - once the PR is merged and the branch lies in
+    it - against the main the push was judged by."""
+    return run_record(root, state) or (run_record(root, state, push["main"]) if push.get("main") else {})
+
+
+def merge_base_main(root):
+    rc, base = git(root, "merge-base", "HEAD", "refs/remotes/origin/main")
+    return base if rc == 0 and base else None
+
+
+def active_ticket(state):
+    return (state.get("ticket") or {}).get("id")
+
+
+def registered(state, ticket):
+    """What `gate start` noted for `ticket` (id, page_id, url, started, head), or {}."""
+    noted = [t for t in list(state.get("tickets") or []) + [state.get("ticket")] if isinstance(t, dict)]
+    return latest(noted, id=ticket) or {}
+
+
+def register_ticket(state, entry):
+    kept = [t for t in state.get("tickets") or [] if isinstance(t, dict) and t.get("id") != entry["id"]]
+    state["tickets"] = (kept + [entry])[-RUN_TICKETS_MAX:]
+
+
+def know_seals(state, how, shas):
+    """Note the seals this checkout may count: the ones it `made`, and the ones `gate rebuild` `took over`."""
+    known = dict(state.get("seals") or {}, **{sha: how for sha in shas})
+    state["seals"] = dict(list(known.items())[-SEALS_MAX:])
+
+
+def known_pages(root, state):
+    """{Notion page id: ticket} for every ticket sealed on this branch or started in this checkout: a write to
+    any of them is that ticket's hand-over evidence."""
+    pages = {notion_id(c["fields"].get("page")): c["ticket"] for c in branch_chain(root) if c["kind"] == "seal"}
+    for t in list(state.get("tickets") or []) + [state.get("ticket")]:
+        if isinstance(t, dict):
+            pages[t.get("page_id")] = t.get("id")
+    pages.pop(None, None)
+    return pages
+
+
+def page_read_facts(response):
+    """What a ticket page read back says about its hand-over: its Status, when it was last edited, whether it
+    has a callout, and the PRs its In Review (or Done) callout names. The hook cannot read Notion itself; a
+    session that takes a run over reads each page, and this is what the gate keeps of the answer."""
+    text = "\n".join(all_strings(response)).replace('\\"', '"')
+    status = re.search(r'"Status":\s*"([^"]+)"', text)
+    edited = re.search(r'"page_last_edited_at":\s*"([^"]+)"', text)
+    callouts = re.findall(r"<callout.*?</callout>", text, re.DOTALL)
+    named = [n for c in callouts if any(word in c for word in HANDED_OVER)
+             for pair in re.findall(r"\bPR\W{1,4}(\d+)|/pull/(\d+)", c) for n in pair if n]
+    number = re.search(r'"userDefined:ID":\s*"(KAN-\d+)"', text)
+    return {"status": status.group(1) if status else None, "edited": edited.group(1) if edited else "",
+            "callout": bool(callouts), "pr": sorted({int(n) for n in named}), "names": number.group(1) if number else None}
+
+
+def review_reads(root, state, chain):
+    """[(review event, positions in `chain` whose code it read)], oldest first. A ticket's review reads that
+    ticket's commits up to the one it names, from `SLICE FROM` on when it read a slice. A re-review reads what
+    the review before it read, plus the ticket's commits since; the run's own re-review reads every commit
+    since that belongs to a ticket the run already had. The confirming review reads no ticket's code again."""
+    place = {c["sha"]: i for i, c in enumerate(chain)}
+    trees = {c["tree"]: i for i, c in enumerate(chain)}  # a reworded commit keeps its tree
+    reads = []
+    for e in events(state, "review"):
+        to, ticket = place.get(e.get("commit"), trees.get(e.get("tree"))), e.get("ticket")
+        if to is None or not ticket or e.get("verdict") not in ("PASS", "FINDINGS") or e.get("mode") == "carried":
+            continue
+        work = [i for i in range(to + 1) if chain[i]["kind"] == "work"]
+        seen = set()
+        if e.get("mode") == "re-review":
+            before = place.get(e.get("previous"))
+            if before is not None:
+                seen = set().union(*(s for r, s in reads if r.get("commit") == e["previous"]
+                                     and r.get("ticket") == ticket))
+                begun = {chain[i]["ticket"] for i in work if i <= before} if ticket == RUN_SCOPE else {ticket}
+                seen |= {i for i in work if i > before and chain[i]["ticket"] in begun}
+        elif ticket != RUN_SCOPE:
+            since = e.get("from")
+            start = place.get(since, -1)
+            if since and start == -1 and git(root, "merge-base", "--is-ancestor", since, chain[0]["sha"])[0] != 0:
+                start = to  # a slice from a commit this branch does not hold: it proves nothing
+            seen = {i for i in work if i > start and chain[i]["ticket"] == ticket}
+        reads.append((e, seen))
+    return reads
+
+
+def unread_commits(root, state, rec):
+    """The commits of a ticket whose latest review is no PASS: [(sha, 'FINDINGS' or None)]. A seal stands for
+    the PASS it was made on, until a later review finds something."""
+    chain, unread = rec["chain"], []
+    reads = review_reads(root, state, chain)
+    for i in rec["commits"]:
+        # stamps have whole seconds: of two reviews in one second the later one counts, and a finding beats a seal
+        said = sorted(((e.get("at", ""), e["verdict"]) for e, seen in reads if i in seen), key=lambda s: s[0])
+        at, verdict = said[-1] if said else ("", None)
+        if any(c["at"] > at for c in chain[i + 1:] if c["kind"] == "seal" and c["ticket"] == rec["id"]
+               and c["sha"] in (state.get("seals") or {})):
+            verdict = "PASS"
+        if verdict != "PASS":
+            unread.append((chain[i]["sha"], verdict))
+    return unread
+
+
+def confirming_needed(state, record):
+    """True when the final PASS must be the confirming review of the whole (`TICKET: RUN`): the branch carries
+    several tickets, or its one ticket was reviewed in slices."""
+    shas = {c["sha"] for c in record_chain(record)}
+    return len(live_tickets(record)) > 1 or any(
+        e.get("from") and e.get("commit") in shas for e in events(state, "review"))
+
+
+def final_review(state, record, tree):
+    """The latest review that may stand for the final code `tree`: that of the one ticket on the branch or of the
+    whole, the confirming review alone where one is needed. One recorded before KAN-1306 names no ticket."""
+    found, live = [r for r in events(state, "review") if r.get("tree") == tree], live_tickets(record)
+    if confirming_needed(state, record):
+        found = [r for r in found if r.get("ticket") == RUN_SCOPE]
+    elif live:
+        found = [r for r in found if r.get("ticket", live[0]) in (live[0], RUN_SCOPE)]
+    return latest(found)
+
+
+def of_ticket(state, rec, kind, gate=None):
+    """The latest event of `kind` recorded for this ticket on code that holds all of its commits, or None."""
+    trees = {c["tree"] for c in rec["chain"][rec["commits"][-1]:]}
+    return latest([e for e in events(state, kind) if e.get("ticket") == rec["id"] and e.get("tree") in trees
+                   and (gate is None or e.get("gate") in (gate, "all"))])
+
+
+def unread_problems(root, state, rec):
+    unread = [] if of_ticket(state, rec, "waiver", "review") else unread_commits(root, state, rec)
+    if not unread:
+        return []
+    ticket, found = rec["id"], any(verdict for _sha, verdict in unread)
+    return [("review", "{}: {} {}. Delegate {} to the `reviewer` agent, which ends its report with `TICKET: {}`, "
+                       "`REVIEWED: <sha>` and `VERDICT: PASS`.{}".format(
+                           ticket, ", ".join(sha[:10] for sha, _v in unread[:5]),
+                           "has open review FINDINGS" if found else "was read by no review of this ticket",
+                           "the fixes" if found else "this ticket's commits", ticket,
+                           " " + STRANGE_SEAL if rec["strange"] else ""))]
+
+
+def seal_problems(root, state, rec):
+    """What a ticket still misses before it can be sealed: [(gate, text)]."""
+    problems, ticket = unread_problems(root, state, rec), rec["id"]
+    if not (of_ticket(state, rec, "screenshot") or of_ticket(state, rec, "novisual")
+            or of_ticket(state, rec, "waiver", "screenshot")):
+        problems.append(("screenshot", "{0}: no screenshot of its finished code. With {0} active (`scripts/dev/gate "
+                                       "start`), show the changed screen or the nearest visible artefact, or "
+                                       "`scripts/dev/gate no-visual \"<why>\"`.".format(ticket)))
+    return problems
+
+
+def empty_commit(root, message, reason):
+    """One empty commit on HEAD, on the current branch: its sha, or None when git could not make it. The tree
+    does not change, so everything bound to the tree (check, review, screenshot) still holds."""
+    branch, head, tree = current_branch(root), head_commit(root), head_tree(root)
+    if not (branch and head and tree):
+        return None
+    try:
+        proc = subprocess.run(["git", "commit-tree", tree, "-p", head, "-F", "-"], cwd=root, input=message,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    new = proc.stdout.strip()
+    if proc.returncode != 0 or not new or \
+            git(root, "update-ref", "-m", reason, "refs/heads/" + branch, new, head)[0] != 0:
+        return None
+    return new
+
+
+def seal_ticket(root, state, ticket):
+    """`gate seal` (exit code, message): one empty commit on HEAD that says what was proved for `ticket`."""
+    rec = run_record(root, state).get(ticket)
+    if rec is None:
+        return 1, "No commit of this branch starts with {} (`git log origin/main..HEAD`): nothing to seal.".format(ticket)
+    if rec["off"]:
+        return 1, "Every commit of {} is reverted: it left the run, so it gets no seal.".format(ticket)
+    if fingerprint(root) != head_tree(root):
+        return 1, "The working copy differs from HEAD. Commit first: a seal covers committed code only."
+    if rec["seal"]:
+        return 0, "{} is sealed already ({}).".format(ticket, rec["seal"]["sha"][:10])
+    problems = seal_problems(root, state, rec)
+    if problems:
+        return 1, "{} cannot be sealed yet:\n- ".format(ticket) + "\n- ".join(text for _gate, text in problems)
+    page = registered(state, ticket).get("page_id")
+    if not page:
+        return 1, "The gate does not know the page of {0}: `scripts/dev/gate start {0} <ticket url>`.".format(ticket)
+    chain, own, tree = rec["chain"], rec["commits"], head_tree(root)
+    reviews = ["{} {}".format(e.get("mode"), e["commit"][:10]) for e, seen in review_reads(root, state, chain)
+               if e["verdict"] == "PASS" and seen.intersection(own)]
+    waiver = of_ticket(state, rec, "waiver", "review")
+    shown = of_ticket(state, rec, "screenshot")
+    unseen = of_ticket(state, rec, "novisual") or of_ticket(state, rec, "waiver", "screenshot") or {}
+    lines = [
+        "{}: sealed - reviewed and shown (KAN-1306)".format(ticket), "",
+        "Made by `scripts/dev/gate seal` from the recorded review and screenshot. Empty on purpose:",
+        "a later session of this run reads the ticket's record from here.", "",
+        "{} {}".format(SEAL_MARKER, SEAL_VERSION), "Ticket: {}".format(ticket), "Page: {}".format(page),
+        "Tree: {}".format(tree),
+        "Commits: {} ({}..{})".format(len(own), chain[own[0]]["sha"][:10], chain[own[-1]]["sha"][:10]),
+        "Review: {}".format("waived: " + one_line(waiver.get("reason")) if waiver else "PASS " + ", ".join(reviews)),
+        "Shown: {}".format(one_line(shown.get("tool")) if shown else "nothing to show: " + one_line(unseen.get("reason")))]
+    made = empty_commit(root, "\n".join(lines) + "\n", "nexotec: {} sealed (KAN-1306)".format(ticket))
+    if not made:
+        return 1, "git could not make the seal commit (a detached HEAD?)."
+    update_state(root, lambda st: know_seals(st, "made", [made]))
+    return 0, "Sealed {} as {}: reviewed and shown. The next ticket of the run may begin.".format(ticket, made[:10])
+
+
+def one_line(text):
+    return " ".join(str(text or "").split())
+
+
+def sealed_in(messages, ticket):
+    """True when the last of these commit messages (oldest first) that starts with `ticket` is its seal: a PR
+    that carries the ticket, whatever its title names."""
+    own = [m for m in messages if (SUBJECT_TICKET.match(m or "") or [None, None])[1] == ticket]
+    return bool(own) and SEAL_MARKER in own[-1]
+
+
+def typed_ticket(args, command):
+    """The ticket the message of a typed `git commit` starts with (`-m`, `-qm`, `--message`, or a here-document,
+    whose text the parser leaves out of `args` and only `command` still holds), or None."""
+    text = None
+    for i, a in enumerate(args):
+        attached = re.match(r"^(?:--message=|-[a-zA-Z]*?m)(.+)$", a, re.DOTALL)
+        if re.match(r"^(?:-[a-zA-Z]*m|--message)$", a) and i + 1 < len(args):
+            text = args[i + 1]
+        elif attached:
+            text = attached.group(1)
+        if text is not None:
+            break
+    if text is None or text.startswith("$("):
+        written = re.search(r"\bcommit\b[^\n]*<<-?[ ]*\S+[^\n]*\n([^\n]*)", command)
+        text = written.group(1) if written else ""
+    named = SUBJECT_TICKET.match(text.lstrip())
+    return named.group(1) if named else None
+
+
+def next_ticket_problem(root, typed=None, starting=None, amend=False):
+    """Why the ticket of a commit may not begin on this branch yet, or None: every ticket before it is
+    reviewed, shown and sealed first (ADR-403 (2)). The ticket is the one the message is `typed` for, else the
+    one of the commit an `amend` replaces, else the one `starting` in the same command, else the active one. An
+    amend is judged without the commit it replaces. A merge being concluded is no ticket's commit."""
+    state = load_state(root)
+    replaced = (branch_chain(root) or [{}])[-1].get("ticket") if amend and not typed else None
+    active = typed or replaced or starting or active_ticket(state)
+    if not active or os.path.exists(os.path.join(git_dir(root) or "", "MERGE_HEAD")):
+        return None
+    record = run_record(root, state, head="HEAD^" if amend else "HEAD")
+    waiting = [t for t in live_tickets(record) if not record[t]["seal"]]
+    if not waiting or active in record:
+        return None
+    return ("{0} is on this branch and not sealed, so {1} cannot begin: each ticket of a run is reviewed and shown "
+            "before the next one's first commit (ADR-403). `scripts/dev/gate seal {0}` says what is missing. A commit "
+            "that belongs to {0} needs it active again: `scripts/dev/gate start {0} <ticket url>`. A ticket that parks "
+            "half-way is taken off the branch first (`git revert`). If only the subject is wrong and the commit is "
+            "{1}'s: `git commit --amend -m \"{1}: ...\"` when it is the last one, else `git revert` it and commit it "
+            "again.{2}".format(waiting[0], active,
+                                                     " " + STRANGE_SEAL if record[waiting[0]]["strange"] else ""))
+
+
+def commit_name_note(root):
+    """After a commit on a branch that carries another ticket too: say when its subject does not start with the
+    active ticket's number, because the gate counts it for the other one. Else ''."""
+    active = active_ticket(load_state(root))
+    chain = branch_chain(root)
+    if not active or not chain or chain[-1]["kind"] != "work" or \
+            all(c["ticket"] in (active, None) for c in chain if c["kind"] == "work"):
+        return ""
+    named = SUBJECT_TICKET.match(chain[-1]["message"])
+    if named and named.group(1) == active or len(chain) - 1 in exact_reverts(root, chain):
+        return ""  # a commit taken back is not to be reworded
+    return ("{0} does not start with {1}, the active ticket, so the gate counts it for {2}. If that is wrong, reword it "
+            "before the push: `git commit --amend -m \"{1}: ...\"` (KAN-1306).".format(chain[-1]["sha"][:10], active, chain[-1]["ticket"]))
+
+
+def built_elsewhere(state, ticket):
+    """True for a ticket of a run this checkout took over (`gate rebuild`) and did not start itself. Only for
+    such a ticket does its page, read back, stand for the write the session before made."""
+    return "took over" in (state.get("seals") or {}).values() and \
+        registered(state, ticket).get("rebuilt", not registered(state, ticket))
+
+
+def notion_since(state, ticket, since):
+    """The Notion events of `ticket` from `since` on: writes of this checkout and, for a ticket built
+    elsewhere, its page as read back when it was last edited since then."""
+    elsewhere = built_elsewhere(state, ticket)
+    return [e for e in events(state, "notion") if e.get("ticket") == ticket and
+            (elsewhere and e.get("edited", "") >= since if e.get("read") else e.get("at", "") >= since)]
+
+
+def notion_update(state, ticket, since, number=None):
+    """The latest proof that `ticket`'s page was updated at or after `since`: a write, or a page read back
+    (`notion_since`) that says In Review or Done with PR `number`."""
+    return latest([e for e in notion_since(state, ticket, since) if not e.get("read") or (
+        e.get("status") in HANDED_OVER and bool(e.get("pr")) and (number is None or number in e["pr"]))])
+
+
+def last_status(found):
+    return next((e["status"] for e in reversed(found) if e.get("status")), None)
+
+
+def says_why(state, ticket, since):
+    """True when the page of a ticket that is not in the PR got a callout since then and does not (still) say
+    that the ticket is handed over."""
+    found = notion_since(state, ticket, since)
+    return any(e.get("callout") for e in found) and last_status(notion_since(state, ticket, "")) not in HANDED_OVER
+
+
+def first_push_with(root, state, sha):
+    """When `sha` was first pushed from this checkout, or None."""
+    return next((p.get("at", "") for p in events(state, "push") if p.get("head") and
+                 git(root, "merge-base", "--is-ancestor", sha, p["head"])[0] == 0), None)
+
+
+def waived_for(state, tree, ticket, gate):
+    """A waiver of `gate` on this code for `ticket` (RUN: the confirming review); `all` is one for everything.
+    One recorded before KAN-1306 names no ticket."""
+    return any(w.get("tree") == tree and (w.get("gate") == "all" or
+                                          (w.get("gate") == gate and w.get("ticket", ticket) == ticket))
+               for w in events(state, "waiver"))
+
+
+def on_another_branch(root, ticket, chain):
+    """True for a ticket whose commits lie on another branch: this checkout is used for it too. Commits that grew
+    on this branch and were set aside, or lie on a `kan-<n>-parked` branch, are a parked ticket's."""
+    found = git(root, "log", "--exclude=refs/*-parked", "--all", "--format=%H%x01%s", "-E", "--grep=^{}([^0-9]|$)".format(ticket))[1]
+    return any((SUBJECT_TICKET.match(subject) or [None, None])[1] == ticket and
+               git(root, "merge-base", "--is-ancestor", chain[0]["sha"], sha)[0] != 0
+               for sha, _sep, subject in (line.partition("\x01") for line in found.splitlines()))
+
+
+def left_tickets(root, state, record):
+    """[(ticket, since when)] of the tickets that left the branch, or were started on it and have no commit that
+    starts with their number: each owes its page the reason. A wrong number that was taken back owes nothing (no
+    session started that ticket or sealed it), nor does a ticket that was only registered (its page was never
+    written to) or that is built on another branch."""
+    chain = record_chain(record)
+    here = {c["sha"] for c in chain} | set(chain[0]["parents"] if chain else ())
+    return [(t, rec["off"]) for t, rec in record.items() if rec["off"] and (
+        registered(state, t) or any(c["kind"] == "seal" and c["ticket"] == t for c in chain))] + [
+        (t["id"], t.get("started", "")) for t in state.get("tickets") or [] if t.get("head") in here and
+        t["id"] not in record and any(not e.get("read") for e in notion_since(state, t["id"], "")) and
+        not on_another_branch(root, t["id"], chain)]
+
+
+def run_problems(root, state, record, push, number=None):
+    """What the tickets of a run still miss for the hand-over: [(gate, text)]. A ticket's Notion update counts
+    from the push that first carried its last commit: a later push of another ticket changes nothing in it."""
+    problems, tree, live = [], head_tree(root), live_tickets(record)
+    if len(live) == 1 and confirming_needed(state, record):
+        problems += unread_problems(root, state, record[live[0]])
+    for ticket in live if len(live) > 1 else []:
+        rec = record[ticket]
+        if not rec["seal"]:
+            problems += seal_problems(root, state, rec) or [
+                ("review", "{0}: reviewed and shown, not sealed - `scripts/dev/gate seal {0}`.".format(ticket))]
+        since = first_push_with(root, state, rec["chain"][rec["commits"][-1]]["sha"]) or push.get("at", "")
+        if rec["seal"] and state["seals"][rec["seal"]["sha"]] == "took over":
+            since = min(since, rec["seal"]["at"])  # when it was first pushed is not known here
+        waits = last_status(notion_since(state, ticket, "")) in PARKED_STATUSES
+        if waits and not waived_for(state, tree, ticket, "notion"):
+            problems.append(("notion", "{} is parked and its code is on this branch: the PR never waits (ADR-403). Take it "
+                                       "off (`git revert` each of its commits), or set it In Review when nothing is open.".format(ticket)))
+        elif not (notion_update(state, ticket, since, number) or waived_for(state, tree, ticket, "notion")):
+            problems.append(("notion", "{}: its Notion ticket was not updated after its code was pushed. Set In Review and "
+                                       "write what shipped: PR link, each exit criterion met / NOT met, verification, "
+                                       "screenshot.".format(ticket)))
+    for ticket, since in left_tickets(root, state, record):
+        if not (says_why(state, ticket, since) or waived_for(state, tree, ticket, "notion")):
+            problems.append(("notion", "{0} was started on this branch and nothing of it is in the PR. Write why in a callout "
+                                       "on its ticket (parked, or what it waits for); its Status is neither In Review nor Done. If it was built after all, its commits "
+                                       "do not start with {0}.{1}".format(ticket, "" if registered(state, ticket).get("url") else
+                                                                    " Only a wrong number, taken back before this session: `scripts/dev/gate start {0} <ticket "
+                                                                    "url>`, then `scripts/dev/gate waive notion \"<why>\"`.".format(ticket))))
+    return problems
+
+
+def run_goes_on(root, state, push, message):
+    """True for a stop in the middle of a run: the reply says `RUN GOES ON:`, every ticket on the branch but
+    the active one is sealed, and the active one was started after the last push and is not sealed."""
+    active = state.get("ticket") or {}
+    if not RUN_GOES_ON.search(message or "") or active.get("started", "") < push.get("at", ""):
+        return False
+    record = run_record(root, state)
+    others = [t for t in live_tickets(record) if t != active.get("id")]
+    return bool(others) and all(record[t]["seal"] for t in others) and \
+        not (record.get(active.get("id")) or {}).get("seal")
+
+
+def run_line(root, state, record):
+    """The tickets of the branch in a few words, for `gate status` and the session start."""
+    said = []
+    for ticket, rec in record.items():
+        if rec["off"]:
+            said.append(ticket + " taken off")
+        elif rec["seal"]:
+            said.append("{} sealed ({})".format(ticket, rec["seal"]["sha"][:10]))
+        elif rec["strange"]:
+            said.append("{} has a seal this checkout did not make".format(ticket))
+        else:
+            missing = sorted({gate for gate, _text in seal_problems(root, state, rec)})
+            said.append("{} not sealed ({})".format(ticket, "misses " + ", ".join(missing) if missing else "ready to seal"))
+    return " · ".join(said)
+
+
+def is_run(record):
+    return len(record) > 1 or any(rec["seal"] or rec["strange"] for rec in record.values())
+
+
+def made_here(root, sha):
+    """True when the checkout's own log of HEAD shows that `sha` was committed in it, not that it arrived by a
+    clone, a checkout or a pull. A new worktree's first entry gives no reason."""
+    rc, out = git(root, "log", "--walk-reflogs", "--format=%H%x01%gs", "HEAD")
+    log = [line.partition("\x01") for line in out.splitlines()] if rc == 0 else []
+    return any(entry == sha and not why.startswith(ARRIVED) and (why or i < len(log) - 1)
+               for i, (entry, _sep, why) in enumerate(log))
+
+
+def rebuild_run(root):
+    """`gate rebuild` (exit code, message): in a checkout that did not build the run, trust the seals it finds
+    on the branch, register their tickets and the push that carried them, and say what is lost: the ticket
+    that was not sealed. A seal that was committed here came from no other session: the gate would know it."""
+    if not merge_base_main(root):
+        return 1, "This copy holds no common commit with origin/main: `git fetch --unshallow origin`, then again."
+    state = load_state(root)
+    record = run_record(root, state)
+    strange = {t: rec["strange"] for t, rec in record.items() if rec["strange"]}
+    own = [t for t, seal in strange.items() if made_here(root, seal["sha"])]
+    seals = {t: seal for t, seal in strange.items() if t not in own}
+    refused = "{} carries a seal that was made in this checkout, not by the gate: it counts for nothing. Review, show " \
+              "and seal it (`scripts/dev/gate seal`).".format(", ".join(own))
+    if own and not seals:
+        return 1, refused
+    if not seals and not any(rec["seal"] for rec in record.values()):
+        return 1, "No sealed ticket on this branch: there is no run to rebuild."
+    branch = current_branch(root)
+    pushed = git(root, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/{}".format(branch))[1]
+    at_remote = next((c for c in record_chain(record) if c["sha"] == pushed), None)
+
+    def rebuild(st):
+        for ticket, seal in seals.items():
+            page = notion_id(seal["fields"].get("page"))
+            if page:
+                register_ticket(st, {"id": ticket, "page_id": page, "started": seal["at"], "head": seal["sha"],
+                                     "url": "https://app.notion.com/p/" + page, "rebuilt": True})
+        if active_ticket(st) in seals:
+            st["ticket"]["rebuilt"] = True
+        for ticket, rec in record.items() if seals else []:
+            if rec["off"] and not registered(st, ticket):  # it left the run in the session before: it owes its page why
+                register_ticket(st, {"id": ticket, "page_id": None, "url": None, "started": rec["off"],
+                                     "head": rec["chain"][-1]["sha"], "rebuilt": True})
+        know_seals(st, "took over", [seal["sha"] for seal in seals.values()])
+        if at_remote and not any(p.get("head") == pushed for p in events(st, "push")):
+            st.setdefault("events", []).extend([
+                {"kind": "push", "at": at_remote["at"], "head": pushed, "tree": at_remote["tree"], "branch": branch,
+                 "ticket": list(record)[-1], "main": merge_base_main(root), "rebuilt": True},
+                {"kind": "handover-open", "at": now(), "items": ["the run's hand-over"]}])
+    update_state(root, rebuild)
+    state = load_state(root)
+    record = run_record(root, state)
+    lines = ["Run on `{}`: {}".format(branch, run_line(root, state, record))]
+    lines += ["  {} - {} - taken over as its seal says: {}; shown: {}".format(
+        t, registered(state, t).get("url") or "its page is not known", seal["fields"].get("review"),
+        seal["fields"].get("shown")) for t, seal in seals.items()] + ([refused] if own else [])
+    lost = [t for t in live_tickets(record) if not record[t]["seal"] and built_elsewhere(state, t)]
+    if lost:
+        lines.append("Not sealed, so its evidence is lost: {}. `scripts/dev/gate start` it, then review and show it "
+                     "again.".format(", ".join(lost)))
+    lines.append("The run's confirming review is not in the seals: it is made (again) on the final code.")
+    lines.append("Pushed: {}".format(
+        pushed[:10] + ". Read the page of each ticket taken over (notion-fetch): a callout that says In Review with this "
+        "branch's PR counts as its Notion update." if at_remote else
+        "nothing of it. The hand-over comes after the push."))
+    return 0, "\n".join(lines)
 
 
 # --------------------------------------------------------------------------
@@ -3634,10 +4302,14 @@ def handover_pushes(state, session_id):
 
 def handover_check(root, state, pushes):
     """Everything the hand-over still misses for the latest of `pushes`: [(gate, text)]."""
-    problems = []
+    problems, number = [], None
     branch = current_branch(root) or "HEAD"
     head, tree = head_commit(root), head_tree(root)
     last_push = pushes[-1]
+    record = pushed_record(root, state, last_push)
+    live = live_tickets(record)
+    # the ticket whose code was pushed, not one that was started since
+    ticket = live[0] if live and registered(state, live[0]) else last_push.get("ticket") or active_ticket(state)
     fp = fingerprint(root)
     if fp and tree and fp != tree:
         problems.append(("code", "There are changes after the last commit. Commit, re-run "
@@ -3650,6 +4322,7 @@ def handover_check(root, state, pushes):
         if problem:
             problems.append(("ci", problem))
         else:
+            number = pr.get("number")
             commits = on_main = clean_merge = None
             if pr.get("state") == "MERGED" and pr.get("headRefOid") not in (None, head) and pr.get("mergeCommit"):
                 # KAN-116: «Update branch» then merge - read what came in above HEAD. The merge commit and the
@@ -3669,36 +4342,44 @@ def handover_check(root, state, pushes):
             problem = ci_problem(pr, head, commits, on_main, clean_merge)
             if problem:
                 problems.append(("ci", problem))
-    review = latest([r for r in events(state, "review") if r.get("tree") == tree])
-    if not waived(state, tree, "review") and not (review and review.get("verdict") == "PASS"):
+    review = final_review(state, record, tree)
+    if not waived_for(state, tree, RUN_SCOPE if len(live) > 1 else ticket, "review") and not (review and review.get("verdict") == "PASS"):
         verdict = (review or {}).get("verdict")
         if verdict == "FINDINGS":
             problems.append(("review", "The reviewer's verdict on this exact code is FINDINGS - address the "
                                        "findings, commit, then run the reviewer again."))
         elif verdict == "REREVIEW-REFUSED":
             problems.append(("review", "The re-review's verdict was refused: {}. Run the reviewer again as a "
-                                       "full review (range `origin/main..HEAD`).".format(review.get("reason"))))
+                                       "full review (range `origin/main..HEAD`{}).".format(
+                                           review.get("reason"), ", `TICKET: RUN`" if review.get("ticket") == RUN_SCOPE
+                                           else "")))
         elif verdict == "UNCOMMITTED":
             problems.append(("review", "The reviewer ran while there were uncommitted changes and did not name "
                                        "the commit it reviewed. Commit, then run the reviewer again; its reply "
                                        "ends with `REVIEWED: <sha>` and `VERDICT: PASS`."))
         elif verdict:
             problems.append(("review", "The reviewer's reply for this code had no VERDICT line - run it again."))
+        elif confirming_needed(state, record):
+            problems.append(("review", "No confirming review of the run for this exact code. The reviews per ticket did "
+                                       "not see the whole: delegate `origin/main..HEAD` to the `reviewer` agent as the "
+                                       "run's confirming review (it ends with `TICKET: RUN`, `REVIEWED: <sha>` and "
+                                       "`VERDICT: PASS`)."))
         else:
-            problems.append(("review", "No reviewer PASS for this exact code. Delegate the final diff to the "
-                                       "`reviewer` agent (it ends with `REVIEWED: <sha>` and `VERDICT: PASS`)."))
+            problems.append(("review", "No reviewer PASS{} for this exact code. Delegate the final diff to the "
+                                       "`reviewer` agent (it ends with {}`REVIEWED: <sha>` and `VERDICT: PASS`).".format(
+                                           *(" of " + live[0], "`TICKET: {}`, ".format(live[0])) if live else ("", ""))))
     shot = latest([e for e in events(state, "screenshot") if e.get("tree") == tree])
     novisual = latest([e for e in events(state, "novisual") if e.get("tree") == tree])
-    if not (shot or novisual or waived(state, tree, "screenshot")):
+    # a run is shown ticket by ticket, each on its own finished code (`run_problems`)
+    if len(live) <= 1 and not (shot or novisual or waived_for(state, tree, ticket, "screenshot")):
         problems.append(("screenshot", "No screenshot of this exact code. Show the changed screen in the desktop "
                                        "preview - for work without a screen, the nearest visible artefact (the "
                                        "migrated record in the running app, say). Register any other capture "
                                        "with `scripts/dev/gate evidence screenshot <file under .claude/evidence/>`; "
                                        "only if nothing at all can be shown: `scripts/dev/gate no-visual "
                                        "\"<why>\"`, and say so in your reply."))
-    notion = [n for n in events(state, "notion") if n.get("at", "") >= last_push.get("at", "")]
-    if not (notion or waived(state, tree, "notion")):
-        ticket = (state.get("ticket") or {}).get("id")
+    if len(live) <= 1 and not (notion_update(state, ticket, last_push.get("at", ""), number)
+                               or waived_for(state, tree, ticket, "notion")):
         if ticket:
             problems.append(("notion", "The Notion ticket {} was not updated after the push. Set In Review and "
                                        "write what shipped: PR link, each exit criterion met / NOT met, "
@@ -3708,7 +4389,7 @@ def handover_check(root, state, pushes):
                                        "`scripts/dev/gate start KAN-<n> <ticket url>`, then set it In Review and "
                                        "write what shipped. A push without a ticket (a spike Anto asked for) is "
                                        "waived instead: `scripts/dev/gate waive notion \"<why>\"`."))
-    return problems
+    return problems + run_problems(root, state, record, last_push, number)
 
 
 def handover_problems(root, state, session_id):
@@ -3750,11 +4431,16 @@ def cmd_stop(data):
         last = pushes[-1] if pushes else {}
         # Only this session's writes since its last push, to the ticket it pushed: a parked ticket lets
         # the parking run stop, never a later session in this worktree nor another ticket's hand-over
-        notion = [n for n in events(state, "notion") if n.get("at", "") >= last.get("at", "")
-                  and n.get("session") == session and n.get("ticket") == last.get("ticket")]
-        if stop_verdict(notion, data.get("stop_hook_active"), message) == "open":
+        # - nor the other tickets of a run, whether they are on the branch or left it: a parked ticket is off the
+        # branch, the rest is handed over
+        record = pushed_record(root, state, last)
+        run = any(t != last.get("ticket") for t in live_tickets(record) + [t for t, _since in left_tickets(root, state, record)])
+        notion = [n for n in events(state, "notion") if n.get("at", "") >= last.get("at", "") and not n.get("read")
+                  and n.get("session") == session and n.get("ticket") == last.get("ticket") and not run]
+        if run_goes_on(root, state, last, message) or stop_verdict(notion, data.get("stop_hook_active"), message) == "open":
             # Waiting for Anto - the ticket is in Anto Review with its question or in Attended
-            # Session with its note, or the reply asks him to decide: let it through and keep the hand-over open for the next session.
+            # Session with its note, or the reply asks him to decide - or a run was pushed between two
+            # tickets and goes on: let it through and keep the hand-over open for the next session.
             append_event(root, "handover-open", items=[g for g, _ in problems], session=session)
             return
     if problems:
@@ -3768,7 +4454,10 @@ def cmd_stop(data):
                   "(his desk, a project thread) is asked there, as a choice; a business question nobody reads "
                   "(a scheduled run, an unwatched cloud session) or one that stays unanswered goes in a callout "
                   "at the top of the ticket, Status Anto Review (CLAUDE.md, ADR-126); work that needs him at the desk and holds no question is parked with a "
-                  "note in a callout there, Status Attended Session (ADR-281). Gates: " +
+                  "note in a callout there, Status Attended Session (ADR-281). " +
+                  ("This is a run: a parked ticket leaves the branch, it does not end the run; between two tickets, "
+                   "with the finished ones sealed and the next one started, end the reply with `RUN GOES ON: <what is "
+                   "next>` (ADR-403). " if run else "") + "Gates: " +
                   ", ".join(sorted({g for g, _ in problems})))
         emit({"decision": "block", "reason": reason})
         return
@@ -3796,12 +4485,14 @@ def names_ticket(pull, ticket):
     return any(pattern.search(text or "") for text in (pull.get("title"), (pull.get("head") or {}).get("ref")))
 
 
-def pick_ticket_pull(ticket, own, pulls, number=None):
+def pick_ticket_pull(ticket, own, pulls, number=None, carries=lambda pull: False):
     """(pull, refusal) for `close` (KAN-1052): the PR of the active ticket, never merely the checkout's
     branch - a session that closes a batch closes from one branch. `own` is the branch's PR (or None),
     `pulls` the repository's recent PRs, `number` the PR Anto named (`gate close --pr <n>`). Picked: the
     named PR if it names the ticket; else the branch's PR if it names it; else the one PR that does.
-    None and a refusal when it cannot tell: no PR names it, or several do."""
+    None and a refusal when it cannot tell: no PR names it, or several do. A run's title cannot name every
+    ticket, so for the named PR and the branch's own, `carries(pull)` - the ticket's seal is among its
+    commits - counts as naming it (KAN-1306)."""
     known = {}
     for pull in ([own] if own else []) + list(pulls or []):
         known.setdefault(pull.get("number"), pull)
@@ -3809,11 +4500,11 @@ def pick_ticket_pull(ticket, own, pulls, number=None):
         pull = known.get(number)
         if pull is None:
             return None, "PR #{} does not exist in this repository.".format(number)
-        if not names_ticket(pull, ticket):
-            return None, "PR #{} («{}») does not name {} in its title or branch.".format(
+        if not (names_ticket(pull, ticket) or carries(pull)):
+            return None, "PR #{} («{}») does not name {} in its title or branch, nor carry its seal.".format(
                 number, pull.get("title") or "", ticket)
         return pull, None
-    if own and names_ticket(own, ticket):
+    if own and (names_ticket(own, ticket) or carries(own)):
         return own, None
     named = [pull for pull in known.values() if names_ticket(pull, ticket)]
     if len(named) == 1:
@@ -3848,7 +4539,11 @@ def ticket_pull(root, ticket, branch, number=None):
             return None, "PR #{} cannot be read: {}".format(number, problem)
         if isinstance(named, dict):
             pulls.append(named)
-    return pick_ticket_pull(ticket, own, pulls, number)
+
+    def carries(pull):
+        commits, _problem = gh_api_pages(root, "repos/{{owner}}/{{repo}}/pulls/{}/commits".format(pull.get("number")))
+        return sealed_in([(c.get("commit") or {}).get("message") for c in commits or []], ticket)
+    return pick_ticket_pull(ticket, own, pulls, number, carries)
 
 
 def merged_ci(root, pull):
@@ -3923,14 +4618,29 @@ def cli(argv):
             return 2
 
         def start(st):
-            previous = (st.get("ticket") or {}).get("id")
-            st["ticket"] = {"id": rest[0], "page_id": page, "url": rest[1], "started": now()}
-            if previous and previous != rest[0]:
-                st["events"] = [e for e in st.get("events", []) if e.get("kind") != "notion"]
+            # KAN-1306: the tickets started before stay registered, and so does what was recorded for them
+            if st.get("ticket") and not registered({"tickets": st.get("tickets")}, active_ticket(st)):
+                register_ticket(st, st["ticket"])
+            st["ticket"] = {"id": rest[0], "page_id": page, "url": rest[1], "started": now(), "head": head_commit(root)}
+            register_ticket(st, dict(st["ticket"]))
         update_state(root, start)
         print("Active ticket: {} (Notion page {}). Writes to this page count as its hand-over evidence."
               .format(rest[0], page))
+        problem = next_ticket_problem(root)
+        if problem:
+            print("Not yet: " + problem)
         return 0
+    if cmd == "seal":
+        if len(rest) != 1 or not re.match(r"^KAN-\d+$", rest[0]):
+            print("usage: scripts/dev/gate seal KAN-<n>", file=sys.stderr)
+            return 2
+        rc, text = seal_ticket(root, state, rest[0])
+        print(text)
+        return rc
+    if cmd == "rebuild":
+        rc, text = rebuild_run(root)
+        print(text)
+        return rc
     if cmd == "close":
         abandon = "--abandon" in rest
         number = None
@@ -3963,24 +4673,33 @@ def cli(argv):
                 print(refusal, file=sys.stderr)
                 return 3
 
+        last_push = latest(events(state, "push")) or {}
+        others = [t for t in live_tickets(pushed_record(root, state, last_push)) if t != ticket and registered(state, t)]
+
         def close(st):
             ticket = st.pop("ticket", None)
-            if handover_open(st):
+            st["tickets"] = [t for t in st.get("tickets") or [] if t.get("id") != (ticket or {}).get("id")]
+            if handover_open(st) and not others:  # a run's hand-over stays open until its last ticket is closed
                 st.setdefault("events", []).append({"kind": "handover-complete", "at": now(),
                                                     "tree": head_tree(root),
                                                     "reason": "ticket abandoned" if abandon else "ticket closed"})
             return ticket
         ticket = update_state(root, close)
-        print("Closed {}.".format((ticket or {}).get("id", "no active ticket")))
+        print("Closed {}.{}".format((ticket or {}).get("id", "no active ticket"),
+                                    " Left of the run: {}.".format(", ".join(others)) if others else ""))
         return 0
     if cmd == "waive":
         if len(rest) < 2 or rest[0] not in GATES or not " ".join(rest[1:]).strip():
             print('usage: scripts/dev/gate waive <{}> "<reason>"'.format("|".join(GATES)), file=sys.stderr)
             return 2
         tree = fingerprint(root)
-        append_event(root, "waiver", gate=rest[0], reason=" ".join(rest[1:]), tree=tree)
-        print("Waived `{}` for tree {}: {}. State this in your reply.".format(
-            rest[0], (tree or "?")[:12], " ".join(rest[1:])))
+        ticket, record = active_ticket(state), run_record(root, state)
+        if rest[0] == "review" and len(live_tickets(record)) > 1 and record.get(ticket, {}).get("seal"):
+            ticket = RUN_SCOPE  # its own review is proved: what is left to waive is the confirming one
+        append_event(root, "waiver", gate=rest[0], reason=" ".join(rest[1:]), tree=tree, ticket=ticket)
+        print("Waived `{}` of {} for tree {}: {}. State this in your reply.".format(
+            rest[0], "the run (its confirming review)" if ticket == RUN_SCOPE else ticket or "no ticket", (tree or "?")[:12],
+            " ".join(rest[1:])))
         return 0
     if cmd == "approve-preserved":
         # KAN-418: reached through the hook's prompt to Anto (asked in an attended mode, denied otherwise), or
@@ -4019,7 +4738,7 @@ def cli(argv):
         if not rest or not " ".join(rest).strip():
             print('usage: scripts/dev/gate no-visual "<why this change has no screen>"', file=sys.stderr)
             return 2
-        append_event(root, "novisual", reason=" ".join(rest), tree=fingerprint(root))
+        append_event(root, "novisual", reason=" ".join(rest), tree=fingerprint(root), ticket=active_ticket(state))
         print("Recorded: no visible artefact for this code ({}). Say so in your reply.".format(" ".join(rest)))
         return 0
     if cmd == "evidence":
@@ -4033,7 +4752,7 @@ def cli(argv):
                   "for. Save captures under .claude/evidence/ and register that file.".format(rest[1]),
                   file=sys.stderr)
             return 2
-        append_event(root, "screenshot", tool="file:" + rest[1], tree=fingerprint(root))
+        append_event(root, "screenshot", tool="file:" + rest[1], tree=fingerprint(root), ticket=active_ticket(state))
         print("Recorded screenshot " + rest[1])
         return 0
     if cmd == "fingerprint":
@@ -4070,10 +4789,10 @@ def cli(argv):
         return 0
     if cmd == "review-scope":
         # KAN-620: may the next review be a re-review of <previous sha>..HEAD? Read-only.
-        if len(rest) != 1:
-            print("usage: scripts/dev/gate review-scope <previously reviewed sha>", file=sys.stderr)
+        if len(rest) not in (1, 2) or rest[1:] not in ([], [RUN_SCOPE]):
+            print("usage: scripts/dev/gate review-scope <previously reviewed sha> [RUN]", file=sys.stderr)
             return 2
-        rc, text = review_scope(root, state, rest[0], head_commit(root) or "HEAD")
+        rc, text = review_scope(root, state, rest[0], head_commit(root) or "HEAD", rest[1] if rest[1:] else active_ticket(state))
         print(text)
         return rc
     if cmd == "status":
@@ -4085,6 +4804,9 @@ def cli(argv):
                                                          "= HEAD" if fp == tree else (fp or "?")[:12] + " (uncommitted changes)"))
         print("Ticket   : {}".format("{} ({})".format(ticket.get("id"), ticket.get("url")) if ticket else
                                      "none - `scripts/dev/gate start KAN-<n> <url>` registers one"))
+        record = run_record(root, state)
+        if is_run(record):
+            print("Run      : {}".format(run_line(root, state, record)))
         seen = state.get("permission_mode") if isinstance(state.get("permission_mode"), dict) else {}
         print("Mode     : {}".format("{} (session {}…, seen {})".format(
             mode_words(seen.get("mode")), (seen.get("session") or "?")[:8], seen.get("at")) if seen.get("mode") else
@@ -4100,12 +4822,13 @@ def cli(argv):
             " · ".join("{} {}".format(name, versions[name] or "not installed") for name in VENV_PINNED),
             "STALE: " + drift[0] + "; run `scripts/dev/bootstrap`" if drift else
             "install marker current (pins checked by scripts/dev/check)"))
-        review = latest([r for r in events(state, "review") if r.get("tree") == fp])
+        review = final_review(state, record, fp)
         print("Review   : {}".format(
             "{} for this code{}".format(review.get("verdict"), " ({}: {})".format(review.get("mode"), review["reason"])
                                         if review.get("reason") else
                                         " (carried over the merge from {})".format(review["carried_from"][:10])
-                                        if review.get("carried_from") else "") if review else "none for this code"))
+                                        if review.get("carried_from") else "") if review else
+            "no confirming review of the run for this code" if confirming_needed(state, record) else "none for this code"))
         posted = latest(events(state, "check-status"))
         if posted:
             print("PR status: {} {} on {}: {}".format(CHECK_STATUS_CONTEXT, (posted.get("result") or "?").upper(),
@@ -4116,10 +4839,11 @@ def cli(argv):
         drift = preserved_drift(root, state)
         ticket_id = (ticket or {}).get("id")
         standing = [a for a in state.get("preserved_approvals") or [] if isinstance(a, dict)
-                    and a.get("ticket") == ticket_id]
+                    and a.get("ticket") in {ticket_id} | set(record)]
         print("Preserved: {}{}".format(
             "; ".join("{} {} WITHOUT approval".format(d["path"], d["kind"]) for d in drift) or "match main or approved",
-            " (approved for {}: {})".format(ticket_id or "no ticket", ", ".join(sorted({a["path"] for a in standing})))
+            " (approved for {}: {})".format(", ".join(sorted({a["ticket"] or "no ticket" for a in standing})),
+                                            ", ".join(sorted({a["path"] for a in standing})))
             if standing else ""))
         approvals = state.get("setup_approvals") or []
         print("Setup    : {}".format("; ".join(
