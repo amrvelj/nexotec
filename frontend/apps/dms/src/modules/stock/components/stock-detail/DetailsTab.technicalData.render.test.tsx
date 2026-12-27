@@ -147,17 +147,18 @@ describe('Stock detail — technical data (KAN-459, PRD-Stock FR-I-07 block 2)',
 
   // KAN-1265 PR 14 (Anto, 21.12.2026): block 2 is its own tab, «Technik & Ausstattung» — the
   // commercial card stays on «Übersicht», which draws no technical data.
-  it('is on «Technik & Ausstattung», apart from the commercial card on «Übersicht»', async () => {
+  it('is on «Technik & Ausstattung», apart from «Fahrzeugdaten» on «Übersicht»', async () => {
     backend()
     const { unmount } = renderWithProviders(
       <DetailsTab part="technical" item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />,
     )
     await screen.findByTestId('configuration-technical-data')
-    expect(screen.queryByText(i18n.t('stockDetail.commercial.title'))).not.toBeInTheDocument()
+    expect(screen.queryByTestId('car-vehicle-data')).not.toBeInTheDocument()
     unmount()
 
     renderWithProviders(<DetailsTab part="overview" item={ITEM} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />)
-    expect(await screen.findByText(i18n.t('stockDetail.commercial.title'))).toBeInTheDocument()
+    // KAN-1265 PR 14b: «Übersicht»'s «Fahrzeugdaten» (the «Preise» card is gone, ruling ww).
+    expect(await screen.findByTestId('car-vehicle-data')).toBeInTheDocument()
     expect(screen.queryByTestId('configuration-summary-card')).not.toBeInTheDocument()
   })
 

@@ -1,0 +1,49 @@
+{
+  "vehicleData": {
+    "title": "Vehicle data",
+    "plate": "Licence plate",
+    "exteriorColour": "Exterior colour",
+    "body": "Body",
+    "engine": "Engine",
+    "gearboxDrive": "Gearbox / drive",
+    "location": "Location",
+    "listPrice": "List price",
+    "vehicleLabel": "Vehicle name",
+    "vehicleNumber": "Vehicle number",
+    "tradeInValue": "Trade-in value",
+    "price": "Price",
+    "vinComesWithPurchase": "still open, comes with the purchase"
+  },
+  "spec": {
+    "litres": "{{litres}} l",
+    "power": "{{kw, number}} kW ({{ps, number}} hp)",
+    "powerKw": "{{kw, number}} kW",
+    "powerPs": "{{ps, number}} hp",
+    "battery": "Battery {{kwh}} kWh",
+    "gears": "{{count, number}}-speed",
+    "doors": "{{count, number}} doors",
+    "seats": "{{count, number}} seats"
+  },
+  "purchase": {
+    "titleBought": "Purchase · internal",
+    "titleOpen": "Purchase · still open",
+    "boughtOn": "Bought on",
+    "supplier": "Supplier",
+    "seller": "Seller",
+    "vatRegistered": "(VAT-registered)",
+    "notVatRegistered": "(no VAT)",
+    "landedCosts": "Additional costs",
+    "costBasis": "Cost basis",
+    "costBasisVatNote": "incl. VAT on the purchase price",
+    "margin": "Margin",
+    "marginNoPrice": "open, no sale price",
+    "open": "open"
+  },
+  "photos": {
+    "title": "Photos",
+    "all": "All photos",
+    "none": "No photos yet",
+    "add": "Add photos",
+    "alt": "Photo {{n, number}}: {{car}}"
+  }
+}

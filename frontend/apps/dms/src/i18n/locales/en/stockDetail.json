@@ -19,11 +19,6 @@
     "createContract": "Create contract",
     "leftStock": "This vehicle left stock on {{date}} (sold)."
   },
-  "headline": {
-    "listPriceCaption": "Selling price not built yet",
-    "tradeInValueCaption": "Trade-in value",
-    "label": "{{label}}:"
-  },
   "spec": {
     "firstRegistrationDate": "First registration",
     "odometerKm": "Mileage",
@@ -43,16 +38,10 @@
     "internalNoteTooLong": "The remark is too long: {{max, number}} characters at most."
   },
   "commercial": {
-    "title": "Commercial",
-    "listPrice": "List price",
-    "effectivePrice": "Effective price",
     "enterPrice": "Enter price"
   },
   "identity": {
-    "title": "Vehicle",
-    "vehicleLabel": "Label",
     "vehicleLabelFollowsConfiguration": "The label follows the vehicle's configuration.",
-    "vehicleNumber": "Vehicle no.",
     "openVehicle": "Open vehicle record"
   },
   "errors": {

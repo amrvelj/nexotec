@@ -359,8 +359,9 @@ describe('frontend modules keep their boundary (KAN-636, ADR-161)', () => {
     ])
     // And vehicle's: the configurator's hosts (stock, valuation, the deal workspace), the invoice request's plate holders
     // and the workshop's (KAN-942),
-    // the new workshop order's «Fahrzeug erfassen» (KAN-810), the stock car's present mode (KAN-927) and the
-    // stock car page's key facts (KAN-1265, the fuel and gearbox labels); the stock take-in's own first step and
+    // the new workshop order's «Fahrzeug erfassen» (KAN-810), the stock car's customer view — present mode and the
+    // page's «Kundenansicht» (KAN-927, KAN-1265 PR 14b) — and the stock car page's key facts (KAN-1265, the fuel and
+    // gearbox labels; «Fahrzeugdaten»'s drive label, PR 14b); the stock take-in's own first step and
     // its second (KAN-1263); the purchase's «Konfiguration prüfen», which draws the paid extras (KAN-1265 PR 11).
     const throughVehiclesDoor = [...realFiles].filter(
       ([path, source]) => moduleOf(path) !== 'vehicle' && !isTestCode(path) && importsOf(path, source).some(({ specifier }) => resolveImport(path, specifier, (p) => realFiles.has(p)) === 'modules/vehicle/index.ts'),
@@ -374,11 +375,12 @@ describe('frontend modules keep their boundary (KAN-636, ADR-161)', () => {
       'modules/stock/components/intake/StockIntakeFactsStep.tsx',
       'modules/stock/components/intake/StockIntakeFindPhase.tsx',
       'modules/stock/components/intake/useIntakeSearch.ts',
+      'modules/stock/components/stock-detail/CarCustomerView.tsx',
       'modules/stock/components/stock-detail/CarHero.tsx',
       'modules/stock/components/stock-detail/DetailsTab.tsx',
       'modules/stock/components/stock-detail/PurchaseConfigurationPart.tsx',
       'modules/stock/components/stock-detail/StockConfiguratorContent.tsx',
-      'modules/stock/components/stock-detail/StockPresentMode.tsx',
+      'modules/stock/components/stock-detail/carSpecFacts.ts',
       'modules/stock/components/stock-detail/useAttachConfiguration.tsx',
       'modules/valuation/components/NewValuationButton.tsx',
       'modules/valuation/components/ValuationCreateDialog.tsx',

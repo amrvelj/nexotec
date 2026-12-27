@@ -1,0 +1,49 @@
+{
+  "vehicleData": {
+    "title": "Dati del veicolo",
+    "plate": "Targa",
+    "exteriorColour": "Colore esterno",
+    "body": "Carrozzeria",
+    "engine": "Motore",
+    "gearboxDrive": "Cambio / trazione",
+    "location": "Ubicazione",
+    "listPrice": "Prezzo di listino",
+    "vehicleLabel": "Designazione del veicolo",
+    "vehicleNumber": "Numero del veicolo",
+    "tradeInValue": "Valore di permuta",
+    "price": "Prezzo",
+    "vinComesWithPurchase": "ancora aperto, arriva con l’acquisto"
+  },
+  "spec": {
+    "litres": "{{litres}} l",
+    "power": "{{kw, number}} kW ({{ps, number}} CV)",
+    "powerKw": "{{kw, number}} kW",
+    "powerPs": "{{ps, number}} CV",
+    "battery": "Batteria {{kwh}} kWh",
+    "gears": "{{count, number}} marce",
+    "doors": "{{count, number}} porte",
+    "seats": "{{count, number}} posti"
+  },
+  "purchase": {
+    "titleBought": "Acquisto · interno",
+    "titleOpen": "Acquisto · ancora aperto",
+    "boughtOn": "Acquistato il",
+    "supplier": "Fornitore",
+    "seller": "Venditore",
+    "vatRegistered": "(assoggettato all’IVA)",
+    "notVatRegistered": "(senza IVA)",
+    "landedCosts": "Costi accessori",
+    "costBasis": "Prezzo di costo",
+    "costBasisVatNote": "IVA sul prezzo d’acquisto inclusa",
+    "margin": "Margine",
+    "marginNoPrice": "in sospeso, nessun prezzo di vendita",
+    "open": "in sospeso"
+  },
+  "photos": {
+    "title": "Foto",
+    "all": "Tutte le foto",
+    "none": "Ancora nessuna foto",
+    "add": "Aggiungi foto",
+    "alt": "Foto {{n, number}}: {{car}}"
+  }
+}

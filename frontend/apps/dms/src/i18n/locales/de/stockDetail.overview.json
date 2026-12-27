@@ -1,0 +1,49 @@
+{
+  "vehicleData": {
+    "title": "Fahrzeugdaten",
+    "plate": "Kontrollschild",
+    "exteriorColour": "Aussenfarbe",
+    "body": "Karosserie",
+    "engine": "Motor",
+    "gearboxDrive": "Getriebe / Antrieb",
+    "location": "Standort",
+    "listPrice": "Listenpreis",
+    "vehicleLabel": "Fahrzeugbezeichnung",
+    "vehicleNumber": "Fahrzeugnummer",
+    "tradeInValue": "Eintauschwert",
+    "price": "Preis",
+    "vinComesWithPurchase": "noch offen, kommt mit dem Einkauf"
+  },
+  "spec": {
+    "litres": "{{litres}} l",
+    "power": "{{kw, number}} kW ({{ps, number}} PS)",
+    "powerKw": "{{kw, number}} kW",
+    "powerPs": "{{ps, number}} PS",
+    "battery": "Batterie {{kwh}} kWh",
+    "gears": "{{count, number}}-Gang",
+    "doors": "{{count, number}} Türen",
+    "seats": "{{count, number}} Sitze"
+  },
+  "purchase": {
+    "titleBought": "Einkauf · intern",
+    "titleOpen": "Einkauf · noch offen",
+    "boughtOn": "Eingekauft am",
+    "supplier": "Lieferant",
+    "seller": "Verkäufer",
+    "vatRegistered": "(MWST-pflichtig)",
+    "notVatRegistered": "(ohne MWST)",
+    "landedCosts": "Nebenkosten",
+    "costBasis": "Kostenbasis",
+    "costBasisVatNote": "inkl. MWST auf den Einkaufspreis",
+    "margin": "Marge",
+    "marginNoPrice": "offen, kein Verkaufspreis",
+    "open": "offen"
+  },
+  "photos": {
+    "title": "Fotos",
+    "all": "Alle Fotos",
+    "none": "Noch keine Fotos",
+    "add": "Fotos hinzufügen",
+    "alt": "Foto {{n, number}}: {{car}}"
+  }
+}

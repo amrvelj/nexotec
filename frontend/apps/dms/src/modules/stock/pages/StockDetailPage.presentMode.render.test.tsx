@@ -17,6 +17,9 @@ import { StockDetailPage } from './StockDetailPage'
 // name, hero facts, the price with its discount, technical data, options —
 // and no cost, margin, supplier, internal reference, Wagenbuch, valuation or
 // note, for every role: a presentation boundary, not a permission one.
+// KAN-1265 PR 14b (Anto, 21.12.2026; rulings zz, aaa, bbb of 27.12.2026): the car page's three customer tabs —
+// «Übersicht» without the internal card, «Fotos & Inserat» with the photos only, «Technik & Ausstattung» — under
+// the customer's hero; no «Verlauf».
 
 const ID = 'st-1'
 // Every internal figure is set, each to a value that appears nowhere else, so
@@ -89,7 +92,12 @@ function session(writableCapabilities: string[]): FakeRoute {
 
 const WRITES = ['stock_items', 'stock_acquisition', 'configurations', 'sales_offers', 'sales_contracts']
 
-function install(writable: string[] = WRITES, item: StockItemRead = ITEM) {
+const OWN_PHOTOS = [
+  { id: 'm-2', position: 2, url: 'https://img.example/own-back.jpg' },
+  { id: 'm-1', position: 1, url: 'https://img.example/own-front.jpg' },
+]
+
+function install(writable: string[] = WRITES, item: StockItemRead = ITEM, media: unknown[] = []) {
   const page = { items: [], nextCursor: null, total: 0, totalIsEstimate: false }
   return installFakeBackend([
     session(writable),
@@ -98,7 +106,7 @@ function install(writable: string[] = WRITES, item: StockItemRead = ITEM) {
     { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}$`), handler: () => item },
     { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/ledger-entries$`), handler: () => LEDGER },
     // KAN-1265 PR 2: the photos and the listing the open points read.
-    { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/media$`), handler: () => [] },
+    { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/media$`), handler: () => media },
     { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/publishing/autoscout24$`), handler: () => ({ state: 'not_published', blockingConditions: [] }) },
     { method: 'GET', match: /^\/configurations\/cfg-1$/, handler: () => CONFIGURATION },
     { method: 'GET', match: /^\/catalogue\/variants\/v1\/specification$/, handler: () => SPECIFICATION },
@@ -124,39 +132,82 @@ async function openPresentation(user: ReturnType<typeof userEvent.setup>) {
   return screen.findByTestId('stock-present-mode')
 }
 
+const CUSTOMER_TABS = ['stockDetail.tabs.details', 'stockDetail.tabs.publishing', 'stockDetail.tabs.technical'] as const
+
+/** Opens the presentation's tab `key` (PR 14b: its own tabs, never the page's). */
+async function openTab(user: ReturnType<typeof userEvent.setup>, present: HTMLElement, key: (typeof CUSTOMER_TABS)[number]) {
+  await user.click(within(present).getByRole('tab', { name: new RegExp(`^${i18n.t(key)}`) }))
+}
+
 afterEach(() => cleanup())
 
 describe('StockDetailPage — «Präsentieren» (KAN-927, FR-I-23)', () => {
   it('shows the car, its price with the discount, photos and technical data', async () => {
     const user = userEvent.setup()
-    install()
+    install(WRITES, ITEM, OWN_PHOTOS)
     renderPage()
 
     const present = await openPresentation(user)
 
-    expect(within(present).getByText('VW Golf GTI')).toBeInTheDocument()
+    expect(within(present).getAllByText('VW Golf GTI').length).toBeGreaterThan(0)
     expect(within(present).getByTestId('present-price')).toHaveTextContent("CHF 29'500.00")
     expect(within(present).getByTestId('present-price')).toHaveTextContent("CHF 32'000.00")
     expect(within(present).getByTestId('present-discount')).toHaveTextContent(
       i18n.t('stockDetail.present.discount', { amount: "CHF 2'500.00" }),
     )
-    expect(within(present).getByText('42\'000 km')).toBeInTheDocument()
-    expect(within(present).getByText('Kings Red')).toBeInTheDocument()
+    // PR 14b: the three tabs, «Übersicht» open — the hero's facts and the customer's «Fahrzeugdaten».
+    expect(within(present).getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      i18n.t('stockDetail.tabs.details'),
+      `${i18n.t('stockDetail.tabs.publishing')}2`,
+      i18n.t('stockDetail.tabs.technical'),
+    ])
+    expect(within(present).getAllByText("42'000 km").length).toBeGreaterThan(0)
+    expect(within(present).getAllByText('Kings Red').length).toBeGreaterThan(0)
+    expect(within(present).getByTestId('presentation-price')).toHaveTextContent("CHF 29'500.00")
+    expect(within(present).getByTestId('presentation-price')).toHaveTextContent("CHF 32'000.00")
+
+    await openTab(user, present, 'stockDetail.tabs.technical')
     expect(await within(present).findByTestId('configuration-technical-data')).toBeInTheDocument()
-    // The large catalogue photos, never the thumbnail.
+
+    // The car's own photos, large, by position.
+    await openTab(user, present, 'stockDetail.tabs.publishing')
     const photos = await within(present).findByTestId('present-photos')
-    const sources = [...photos.querySelectorAll('img')].map((img) => img.getAttribute('src'))
-    expect(sources).toEqual(['https://img.example/golf-front.jpg', 'https://img.example/golf-inside.jpg'])
+    await waitFor(() => expect(photos.querySelectorAll('img')).toHaveLength(2))
+    expect([...photos.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual([
+      'https://img.example/own-front.jpg',
+      'https://img.example/own-back.jpg',
+    ])
   })
 
-  it('carries no cost, margin, supplier, internal reference, Wagenbuch, valuation or note — the render asserts their absence', async () => {
+  it('shows a car that is not used without photos of its own the catalogue\'s large pictures, never the thumbnail (ruling r)', async () => {
     const user = userEvent.setup()
-    install()
+    install(WRITES, { ...ITEM, condition: 'demo' } as StockItemRead)
     renderPage()
 
     const present = await openPresentation(user)
+    await openTab(user, present, 'stockDetail.tabs.publishing')
+    const photos = await within(present).findByTestId('present-photos')
+    await waitFor(() => expect(photos.querySelectorAll('img').length).toBeGreaterThan(0))
+    expect([...photos.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual([
+      'https://img.example/golf-front.jpg',
+      'https://img.example/golf-inside.jpg',
+    ])
+  })
+
+  it('carries no cost, margin, supplier, internal reference, Wagenbuch, valuation, note or «Verlauf» on any tab — the render asserts their absence', async () => {
+    const user = userEvent.setup()
+    install(WRITES, ITEM, OWN_PHOTOS)
+    renderPage()
+
+    const present = await openPresentation(user)
+    await within(present).findByTestId('presentation-overview')
+    let text = present.textContent ?? ''
+    await openTab(user, present, 'stockDetail.tabs.publishing')
+    await within(present).findByTestId('present-photos')
+    text += present.textContent ?? ''
+    await openTab(user, present, 'stockDetail.tabs.technical')
     await within(present).findByTestId('configuration-technical-data')
-    const text = present.textContent ?? ''
+    text += present.textContent ?? ''
 
     for (const internal of [
       'S-000927', // stock number
@@ -176,10 +227,10 @@ describe('StockDetailPage — «Präsentieren» (KAN-927, FR-I-23)', () => {
     ]) {
       expect(text).not.toContain(internal)
     }
-    // KAN-1265: the car page's top — its purchase badge, price box and last change — stays behind it.
-    expect(within(present).queryByTestId('car-hero')).not.toBeInTheDocument()
+    // KAN-1265: the customer's hero — no purchase badge, cost basis, margin or «Preis ändern».
+    expect(within(present).queryByTestId('car-hero-cost-basis')).not.toBeInTheDocument()
     // PR 4: the cost basis and margin are the page's behind it, never the presentation's.
-    expect(screen.getByTestId('car-hero-cost-basis')).toHaveTextContent("CHF 20'444.44")
+    expect(screen.getAllByTestId('car-hero-cost-basis')[0]).toHaveTextContent("CHF 20'444.44")
     expect(within(present).queryByTestId('stock-last-changed')).not.toBeInTheDocument()
     // KAN-1265 PR 2: so do the open points and the «Keine offenen Punkte» line (the page behind has them).
     await waitFor(() => expect(document.querySelector('[data-open-points-box], [data-open-points-done]')).not.toBeNull())
@@ -187,21 +238,23 @@ describe('StockDetailPage — «Präsentieren» (KAN-927, FR-I-23)', () => {
     for (const label of [
       i18n.t('stockDetail.hero.state.bought'),
       i18n.t('stockDetail.hero.price.change'),
-      i18n.t('stockDetail.hero.price.inclVat'),
       i18n.t('stockDetail.hero.price.costBasis'),
       i18n.t('stockDetail.hero.price.internal'),
       i18n.t('stockDetail.hero.lastChanged', { date: '01.03.2026' }),
-      i18n.t('stockDetail.purchase.title'),
-      i18n.t('stockDetail.commercial.title'),
+      'Einkauf',
+      i18n.t('stockDetail.overview.purchase.titleBought'),
       i18n.t('stockDetail.tabs.wagenbuch'),
+      i18n.t('stockDetail.tabs.evaluation'),
       i18n.t('stockDetail.configuration.edit'),
       i18n.t('stockDetail.openPoints.notPublished.title'),
       i18n.t('stockDetail.openPoints.none'),
+      i18n.t('stockDetail.history.title'), // ruling bbb
+      i18n.t('stockDetail.overview.photos.add'),
     ]) {
       expect(text).not.toContain(label)
     }
-    // No tab of the detail — Bewertung, Wagenbuch, deals — inside the presentation.
-    expect(within(present).queryAllByRole('tab')).toEqual([])
+    // Only the three customer tabs — no Bewertungen, Wagenbuch or deals.
+    expect(within(present).getAllByRole('tab')).toHaveLength(3)
     expect(within(present).queryByTestId('configuration-internal-badges')).not.toBeInTheDocument()
     // No row menu and no header actions inside the presentation.
     expect(within(present).queryByRole('button', { name: i18n.t('common.moreActions') })).not.toBeInTheDocument()
@@ -223,7 +276,7 @@ describe('StockDetailPage — «Präsentieren» (KAN-927, FR-I-23)', () => {
 
     expect(await screen.findByTestId('stock-detail-km-below-earlier')).toBeInTheDocument()
     const present = await openPresentation(user)
-    await within(present).findByTestId('configuration-technical-data')
+    await within(present).findByTestId('presentation-overview')
 
     expect(within(present).queryByTestId('stock-detail-km-below-earlier')).not.toBeInTheDocument()
     expect(present).not.toHaveTextContent("52'000 km")
@@ -245,7 +298,7 @@ describe('StockDetailPage — «Präsentieren» (KAN-927, FR-I-23)', () => {
 
     expect(await screen.findByText('Wird nicht inseriert (Peter Keller, 01.03.2026).')).toBeInTheDocument()
     const present = await openPresentation(user)
-    await within(present).findByTestId('configuration-technical-data')
+    await within(present).findByTestId('presentation-overview')
 
     expect(present).not.toHaveTextContent(i18n.t('stockDetail.hero.notForListing'))
     expect(present.querySelector('[data-not-for-listing]')).toBeNull()

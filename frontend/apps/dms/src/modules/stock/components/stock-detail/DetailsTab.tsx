@@ -1,13 +1,13 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Anchor, Button, Group, Text } from '@mantine/core'
-import { EmptyFieldLabel, FieldLabel, InlineEditField, KeyValueRow, OverviewCard, ProgressiveDisclosure, SpecGrid, chfInlineEditor, semantic, slate, typography } from '@nexotec/ui-kit'
+import { EmptyFieldLabel, FieldLabel, InlineEditField, OverviewCard, chfInlineEditor, semantic, slate, typography } from '@nexotec/ui-kit'
 import { ConfigurationPaidExtras, HostConfigurationCard, hasPaidExtras } from '../../../vehicle'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../../../api/client'
 import { useInlineEditRefusal } from '../../../../shared/useInlineEditRefusal'
 import { isStaleVersion } from '../../../../shared/apiRefusal'
-import { calendarWeek, formatCurrencyChf, formatDateOnly, formatKilometres, formatNumber } from '../../../../shared/format'
+import { formatCurrencyChf, formatDateOnly, formatKilometres, formatNumber } from '../../../../shared/format'
 import { isChassisNumber } from '../../../../shared/vin'
 import { MileageInlineEditor } from '../../../../shared/MileageField'
 import { useLastKnownMileage } from '../../../../shared/useLastKnownMileage'
@@ -18,7 +18,6 @@ import { useAttachConfiguration } from './useAttachConfiguration'
 import { PurchaseStornoDialog } from './PurchaseStornoDialog'
 import { Link } from 'react-router-dom'
 import { useStockConfigurationEditor } from './useStockConfigurationEditor'
-import { purchasePriceLabelKey } from './purchasePriceLabel'
 import { usePriceConfirmation } from './usePriceConfirmation'
 import { priceReference, type PriceReferenceKind } from '../../pricePlausibility'
 import type { ConfigurationRead, StockItemRead, VehicleMdmDetailRead } from '../../../../api/types'
@@ -27,8 +26,12 @@ import { useCarReadings } from './useCarReadings'
 import { useUsedCarFacts } from './useUsedCarFacts'
 import { purchaseBooked } from '../stockRowMenu'
 import { OrderDialog } from './OrderDialog'
-import { TakeOverFactRows, type TakeOverPatch } from './TakeOverFactRows'
-import { orderKnown, useCarOrder } from './useCarOrder'
+import type { TakeOverPatch } from './TakeOverFactRows'
+import { useCarOrder } from './useCarOrder'
+import { useCarSpecFacts } from './carSpecFacts'
+import { CarVehicleDataCard, type VehicleDataRow } from './CarVehicleDataCard'
+import { CarPhotoThumbs } from './CarPhotoThumbs'
+import { CarPurchaseCard } from './CarPurchaseCard'
 
 import { DETAILS_ACTION_PART, type DetailsTabAction, type DetailsTabPart } from './detailsTabPart'
 
@@ -83,6 +86,13 @@ interface DetailsTabProps {
   onRequestedActionHandled?: () => void
   /** KAN-1265 PR 10: «Einkauf erfassen» — the car page shows the purchase in place of its tabs. */
   onStartPurchase?: () => void
+  /** KAN-1265 PR 14b: «Verlauf», under the purchase in the right column (the page passes it, so it is read
+   * only while «Übersicht» is shown and nothing covers it). */
+  history?: ReactNode
+  /** KAN-1265 PR 14b (ruling xx): «Alle Fotos» — opens «Fotos & Inserat». */
+  onOpenPhotos?: () => void
+  /** «Fotos hinzufügen» on a car without photos — given only to a role that may publish. */
+  onAddPhotos?: () => void
 }
 
 /** KAN-920: a price edit stopped on screen — its sentence is said at the field. */
@@ -95,10 +105,11 @@ class PriceEditStopped extends Error {
 }
 
 /**
- * The car page's «Übersicht» and «Technik & Ausstattung» (KAN-1265 PR 14a; Anto, 21.12.2026), drawn by `part`:
- * the overview holds the headline and facts, an ordered car's «Bestellte Konfiguration», the commercial and
- * identity cards, the order and «Einkauf»; the technical part the configuration with its technical data. The
- * photos, listings and equipment are the other tabs'.
+ * The car page's «Übersicht» and «Technik & Ausstattung» (KAN-1265 PR 14a; Anto, 21.12.2026), drawn by `part`.
+ * The overview is two columns as drawn (PR 14b; rulings m, ww, xx, yy of 27.12.2026): «Fahrzeugdaten», an
+ * ordered car's «Bestellte Konfiguration» and «Fotos» left; one «Einkauf» card and «Verlauf» right. The
+ * technical part is the configuration with its technical data. The customer's «Übersicht» is
+ * `CarCustomerOverview`'s.
  */
 // KAN-168: the price editors open grouped, with CHF (CHF 42'500), never on the raw 42500.00.
 // KAN-920: no `min` — it turned «-500» silently into CHF 0.00; a price at or
@@ -123,6 +134,9 @@ export function DetailsTab({
   requestedAction = null,
   onRequestedActionHandled,
   onStartPurchase,
+  history,
+  onOpenPhotos = () => undefined,
+  onAddPhotos,
 }: DetailsTabProps) {
   const { t } = useTranslation()
   const { describeError: describeRefusal, reloadLabel } = useInlineEditRefusal()
@@ -151,7 +165,6 @@ export function DetailsTab({
   const [stornoDialogOpen, setStornoDialogOpen] = useState(false)
   const [orderDialogOpen, setOrderDialogOpen] = useState(false)
   const saveOrder = useCarOrder(item)
-  const stornoReasonId = useId()
   const editConfiguration = useStockConfigurationEditor(item, canCorrectVin)
   // KAN-510 (Anto, 2026-11-02, option A): «Konfiguration bearbeiten» on
   // every stock car, in the pipeline or in stock (not one that has left
@@ -219,14 +232,8 @@ export function DetailsTab({
   // KAN-1265 PR 9a-2 (Anto, 24.12.2026, ruling c): every car not yet bought carries its order, never a
   // trade-in (its seller comes from the contract).
   const ordered = !purchaseBooked(item) && !isTradeIn
-  const headline: { kind: 'effective' | 'list' | 'tradeInValue'; amount: string } | null =
-    item.effectivePrice != null
-      ? { kind: 'effective', amount: item.effectivePrice }
-      : item.listPrice != null
-        ? { kind: 'list', amount: item.listPrice }
-        : isTradeIn && item.valuationRefAmount != null
-          ? { kind: 'tradeInValue', amount: item.valuationRefAmount }
-          : null
+  // Read only for the overview, where the rows are: «Technik & Ausstattung» labels its own lists in one request (KAN-940).
+  const specFacts = useCarSpecFacts(item, configuration, part === 'overview')
 
   // KAN-1265 PR 14: «Technik & Ausstattung» — the configuration, its technical data and its way to the
   // configurator; the header's configuration actions run here (`DETAILS_ACTION_PART`).
@@ -277,329 +284,201 @@ export function DetailsTab({
     )
   }
 
+  // KAN-1265 PR 14b (Anto, 27.12.2026, ruling ww): «Fahrzeugdaten» — the board's rows in its order, then what
+  // the board does not draw. The Effektivpreis is said once, in the hero, and changed there («Preis ändern»).
+  const vinValue =
+    item.vin == null && item.tradeInVin ? (
+      // KAN-1065: before the purchase the item has no VIN of its own (ADR-045); the contract's trade-in VIN, marked.
+      <span data-testid="stock-detail-trade-in-vin">
+        {item.tradeInVin}
+        <span style={{ display: 'block', fontSize: 12, color: slate[5] }}>{t('stockDetail.spec.fromTradeIn')}</span>
+      </span>
+    ) : item.vin ? (
+      item.vin
+    ) : !purchaseBooked(item) ? (
+      // The board: a car not bought has its VIN still to come.
+      <EmptyFieldLabel>{t('stockDetail.overview.vehicleData.vinComesWithPurchase')}</EmptyFieldLabel>
+    ) : (
+      // KAN-1123: an absent VIN is the kit's italic empty-field label, as every other empty value.
+      <EmptyFieldLabel>{t('common.notSet')}</EmptyFieldLabel>
+    )
+  const odometerValue = (
+    <>
+      <InlineEditField
+        value={odometerKm != null ? formatKilometres(odometerKm) : ''}
+        editValue={odometerKm != null ? String(odometerKm) : ''}
+        isEmpty={odometerKm == null}
+        emptyLabel={t('common.notSet')}
+        editLabel={t('common.editField', { field: t('stockDetail.spec.odometerKm') })}
+        emptyAction={t('stockDetail.spec.enterOdometer')}
+        // KAN-950 (Anto, 2026-12-03): the shared mileage field — a «-» or a decimal refused in
+        // place, below the item's current reading saved only once confirmed; empty clears it.
+        renderEditor={(editor) => <MileageInlineEditor {...editor} lastKnown={lastKnownMileage} ariaLabel={t('stockDetail.spec.odometerKm')} />}
+        onSave={(v) => {
+          const parsed = parseMileage(v)
+          if (parsed.kind === 'invalid' || parsed.kind === 'tooHigh') return Promise.reject(new MileageRefused())
+          return onSaveField({ odometerKm: parsed.kind === 'km' ? parsed.km : null })
+        }}
+        describeError={(err) => (err instanceof MileageRefused ? t('common.mileage.invalid') : describeError(err))}
+        isConflict={isStaleVersion}
+        onReload={onReload}
+        reloadLabel={reloadLabel}
+      />
+      {/* KAN-1265 PR 12c (rulings cc, jj, mm): a booking below the km known before is marked here while
+          the car's km stays below it — the server's mark, gone once the km is raised to it or above. */}
+      {item.odometerBelowEarlier && (
+        <div data-testid="stock-detail-km-below-earlier" style={{ marginTop: 2, fontSize: typography.meta.size, color: semantic.warning.ink }}>
+          {t(
+            item.odometerBelowEarlier.source === 'valuation'
+              ? 'stockDetail.purchase.takeOver.odometerBelowValuation'
+              : 'stockDetail.purchase.takeOver.odometerBelowRecorded',
+            { km: formatKilometres(item.odometerBelowEarlier.earlierKm) },
+          )}
+        </div>
+      )}
+    </>
+  )
+  const cell = (id: string, fact: { label: string; value: ReactNode } | null): VehicleDataRow[] =>
+    fact ? [{ id, label: fact.label, value: fact.value }] : []
+  const vehicleRows: VehicleDataRow[] = [
+    { id: 'identifier', label: t(isChassisNumber(shownVin) ? 'stockDetail.spec.chassisNumber' : 'stockDetail.spec.vin'), value: vinValue },
+    { id: 'plate', label: t('stockDetail.overview.vehicleData.plate'), value: item.plate ?? '—' },
+    {
+      id: 'firstRegistration',
+      label: t('stockDetail.spec.firstRegistrationDate'),
+      value: firstRegistrationDate ? formatDateOnly(firstRegistrationDate, locale) : item.condition === 'new' ? t('stockDetail.hero.facts.newCar') : '—',
+    },
+    // KAN-949: the mileage is edited here (the hero says it too); a save writes the item's own reading.
+    { id: 'odometer', label: t('stockDetail.spec.odometerKm'), value: odometerValue },
+    { id: 'exteriorColour', label: t('stockDetail.overview.vehicleData.exteriorColour'), value: item.exteriorColour ?? '—' },
+    { id: 'body', label: t('stockDetail.overview.vehicleData.body'), value: specFacts.body ?? '—' },
+    { id: 'engine', label: t('stockDetail.overview.vehicleData.engine'), value: specFacts.engine ?? '—' },
+    { id: 'gearboxDrive', label: t('stockDetail.overview.vehicleData.gearboxDrive'), value: specFacts.gearboxDrive ?? '—' },
+    // KAN-1263: «Letzte MFK», «Vorbesitzer», «Serviceheft lückenlos» are an Occasion's only.
+    ...cell('lastMfk', usedCarFacts.lastMfk),
+    {
+      id: 'location',
+      label: t('stockDetail.overview.vehicleData.location'),
+      // The board's ordered car — new, in the pipeline, with no location yet — is on its way.
+      value: item.locationLabel ?? (item.condition === 'new' && item.lifecycleStatus === 'pipeline' ? t('stockDetail.hero.facts.onTheWay') : '—'),
+    },
+    {
+      id: 'listPrice',
+      label: t('stockDetail.overview.vehicleData.listPrice'),
+      value: (
+        <InlineEditField
+          value={item.listPrice != null ? formatCurrencyChf(Number(item.listPrice)) : ''}
+          editValue={item.listPrice ?? ''}
+          isEmpty={item.listPrice == null}
+          emptyLabel={t('common.notSet')}
+          editLabel={t('common.editField', { field: t('stockDetail.overview.vehicleData.listPrice') })}
+          // KAN-923: an empty editable price shows its action, never a blank.
+          emptyAction={t('stockDetail.commercial.enterPrice')}
+          onSave={savePrice('listPrice')}
+          renderEditor={chfEditor}
+          describeError={describeError}
+          isConflict={isStaleVersion}
+          onReload={onReload}
+          reloadLabel={reloadLabel}
+          disabled={!canEditStockItem}
+        />
+      ),
+    },
+    {
+      id: 'vehicleLabel',
+      label: t('stockDetail.overview.vehicleData.vehicleLabel'),
+      value: item.configurationId ? (
+        // ADR-117 (2), KAN-556: a configured car is named by its configuration and follows it — changed
+        // there, never here. The hint is the kit's info icon (KAN-443), reachable by keyboard and touch.
+        <FieldLabel
+          label={<span data-testid="vehicle-label-read-only">{item.vehicleLabel}</span>}
+          hint={t('stockDetail.identity.vehicleLabelFollowsConfiguration')}
+          labels={{ icon: t('common.fieldHintIcon') }}
+        />
+      ) : (
+        <InlineEditField
+          value={item.vehicleLabel}
+          emptyLabel={t('common.notSet')}
+          editLabel={t('common.editField', { field: t('stockDetail.overview.vehicleData.vehicleLabel') })}
+          onSave={(v) => onSaveField({ vehicleLabel: v })}
+          describeError={describeError}
+          isConflict={isStaleVersion}
+          onReload={onReload}
+          reloadLabel={reloadLabel}
+          disabled={!canEditStockItem}
+        />
+      ),
+    },
+    {
+      id: 'vehicleNumber',
+      label: t('stockDetail.overview.vehicleData.vehicleNumber'),
+      value: item.vehicleId ? (
+        // KAN-949: the car's vehicle record by its number (F-000004), opening it — never its raw id.
+        <Anchor component={Link} to={`/vehicles/${item.vehicleId}`} fz="sm" data-testid="stock-detail-vehicle-link">
+          {vehicleQuery.data?.vehicleNumber ?? t('stockDetail.identity.openVehicle')}
+        </Anchor>
+      ) : (
+        <EmptyFieldLabel>{t('common.notSet')}</EmptyFieldLabel>
+      ),
+    },
+    { id: 'stockNumber', label: t('stockDetail.spec.stockNumber'), value: item.stockNumber },
+    {
+      // KAN-1055 (PRD-Stock FR-I-14): the days on the lot with the ageing colour; «—» for a car not arrived.
+      id: 'daysInStock',
+      label: t('stockDetail.spec.daysInStock'),
+      value:
+        item.daysInStock != null ? (
+          <span data-testid="stock-detail-days-in-stock" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            {item.ageingBucket && <AgeingDot bucket={item.ageingBucket} />}
+            {formatNumber(item.daysInStock)}
+          </span>
+        ) : (
+          '—'
+        ),
+    },
+    ...cell('previousOwners', usedCarFacts.previousOwners),
+    ...cell('serviceBook', usedCarFacts.serviceBook),
+    // KAN-1065: a trade-in's value, the headline's until PR 14b — now a row, said where the car's facts are.
+    ...(isTradeIn && item.valuationRefAmount != null
+      ? [{ id: 'tradeInValue', label: t('stockDetail.overview.vehicleData.tradeInValue'), value: formatCurrencyChf(Number(item.valuationRefAmount)) }]
+      : []),
+  ]
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {/* KAN-923 (Anto, 2026-12-08, option 1): the headline carries its label —
-          «Effektivpreis: CHF 24'900.00», and «Effektivpreis: —» before any price.
-          KAN-359 (Anto, option A): until a selling price is built, it is the
-          list price, captioned as such. KAN-1065 (Anto, 2026-12-08, option A):
-          a trade-in with no price shows its trade-in value; one with no
-          valuation shows no headline. */}
-      {(headline || !isTradeIn) && (
-        <div style={{ fontSize: 28, fontWeight: 700 }} data-testid="stock-detail-headline">
-          <span style={{ fontSize: 20, fontWeight: 500, color: slate[6] }} data-testid="stock-detail-headline-label">
-            {t('stockDetail.headline.label', {
-              label: t(
-                headline?.kind === 'list'
-                  ? 'stockDetail.commercial.listPrice'
-                  : headline?.kind === 'tradeInValue'
-                    ? 'stockDetail.headline.tradeInValueCaption'
-                    : 'stockDetail.commercial.effectivePrice',
-              ),
-            })}
-          </span>{' '}
-          {headline ? formatCurrencyChf(Number(headline.amount)) : '—'}
-          {headline?.kind === 'effective' && item.listPrice != null && item.listPrice !== item.effectivePrice && (
-            <span style={{ marginLeft: 10, fontSize: 16, color: slate[4], textDecoration: 'line-through' }}>
-              {formatCurrencyChf(Number(item.listPrice))}
-            </span>
-          )}
-          {headline?.kind === 'list' && (
-            <div style={{ fontSize: 13, fontWeight: 400, color: slate[5] }}>{t('stockDetail.headline.listPriceCaption')}</div>
-          )}
-        </div>
-      )}
+      {/* KAN-1265 PR 14b: two columns, as drawn — the car's facts left, its purchase and «Verlauf» right. */}
+      <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+        <div data-testid="overview-main" style={{ flex: '2 1 460px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <CarVehicleDataCard rows={vehicleRows}>
+            <div style={{ marginTop: 12 }}>{usedCarFacts.internalNote}</div>
+          </CarVehicleDataCard>
 
-      <SpecGrid
-        columns={4}
-        items={[
-          { label: t('stockDetail.spec.firstRegistrationDate'), value: firstRegistrationDate ? formatDateOnly(firstRegistrationDate, locale) : '—' },
-          // KAN-949: the mileage is said once on the page — here, where it is edited (it was in
-          // the hero, again in the commercial card and a third time on the configuration card).
-          // It shows what the car is known to have done (the item's own reading, else its
-          // configuration's or trade-in valuation's); a save writes the item's own.
-          {
-            label: t('stockDetail.spec.odometerKm'),
-            value: (
-              <>
-                <InlineEditField
-                  value={odometerKm != null ? formatKilometres(odometerKm) : ''}
-                  editValue={odometerKm != null ? String(odometerKm) : ''}
-                  isEmpty={odometerKm == null}
-                  emptyLabel={t('common.notSet')}
-                  editLabel={t('common.editField', { field: t('stockDetail.spec.odometerKm') })}
-                  emptyAction={t('stockDetail.spec.enterOdometer')}
-                  // KAN-950 (Anto, 2026-12-03): the shared mileage field — a «-» or a decimal refused in
-                  // place, below the item's current reading saved only once confirmed; empty clears it.
-                  renderEditor={(editor) => (
-                    <MileageInlineEditor {...editor} lastKnown={lastKnownMileage} ariaLabel={t('stockDetail.spec.odometerKm')} />
-                  )}
-                  onSave={(v) => {
-                    const parsed = parseMileage(v)
-                    if (parsed.kind === 'invalid' || parsed.kind === 'tooHigh') return Promise.reject(new MileageRefused())
-                    return onSaveField({ odometerKm: parsed.kind === 'km' ? parsed.km : null })
-                  }}
-                  describeError={(err) => (err instanceof MileageRefused ? t('common.mileage.invalid') : describeError(err))}
-                  isConflict={isStaleVersion}
-                  onReload={onReload}
-                  reloadLabel={reloadLabel}
-                />
-                {/* KAN-1265 PR 12c (rulings cc, jj, mm): a booking below the km known before is marked here while
-                    the car's km stays below it — the server's mark, gone once the km is raised to it or above. */}
-                {item.odometerBelowEarlier && (
-                  <div
-                    data-testid="stock-detail-km-below-earlier"
-                    style={{ marginTop: 2, fontSize: typography.meta.size, color: semantic.warning.ink }}
-                  >
-                    {t(
-                      item.odometerBelowEarlier.source === 'valuation'
-                        ? 'stockDetail.purchase.takeOver.odometerBelowValuation'
-                        : 'stockDetail.purchase.takeOver.odometerBelowRecorded',
-                      { km: formatKilometres(item.odometerBelowEarlier.earlierKm) },
-                    )}
-                  </div>
-                )}
-              </>
-            ),
-          },
-          // KAN-1055 (PRD-Stock FR-I-14): the days on the lot, on the grid and here, with the
-          // ageing colour; «—» for a pipeline car, which has not arrived.
-          {
-            label: t('stockDetail.spec.daysInStock'),
-            value:
-              item.daysInStock != null ? (
-                <span data-testid="stock-detail-days-in-stock" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  {item.ageingBucket && <AgeingDot bucket={item.ageingBucket} />}
-                  {formatNumber(item.daysInStock)}
-                </span>
-              ) : (
-                '—'
-              ),
-          },
-          { label: t('stockDetail.spec.stockNumber'), value: item.stockNumber },
-          {
-            label: t(isChassisNumber(shownVin) ? 'stockDetail.spec.chassisNumber' : 'stockDetail.spec.vin'),
-            value:
-              item.vin == null && item.tradeInVin ? (
-                // KAN-1065: before the purchase the item has no VIN of its own
-                // (ADR-045); the contract's trade-in VIN is shown, marked.
-                <span data-testid="stock-detail-trade-in-vin">
-                  {item.tradeInVin}
-                  <span style={{ display: 'block', fontSize: 12, color: slate[5] }}>{t('stockDetail.spec.fromTradeIn')}</span>
-                </span>
-              ) : item.vin ? (
-                item.vin
-              ) : (
-                // KAN-1123: an absent VIN is the kit's italic empty-field label, as every other empty value.
-                <EmptyFieldLabel>{t('common.notSet')}</EmptyFieldLabel>
-              ),
-          },
-          ...usedCarFacts.items,
-        ]}
-      />
-      {usedCarFacts.internalNote}
-
-      {/* KAN-1265 PR 9b (ruling s): an ordered new car's paid extras. PR 14a: on «Übersicht» under the car's facts, as
-          drawn; the full «Konfiguration» card is on «Technik & Ausstattung», so the options are said once per tab. */}
-      {ordered && item.condition === 'new' && configuration && hasPaidExtras(configuration) && (
-        <OverviewCard title={t('stockDetail.orderedConfiguration.title')}>
-          <ConfigurationPaidExtras configuration={configuration} listPrice={item.listPrice} />
-        </OverviewCard>
-      )}
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
-        <OverviewCard title={t('stockDetail.commercial.title')}>
-          <KeyValueRow label={t('stockDetail.commercial.listPrice')}>
-            <InlineEditField
-              value={item.listPrice != null ? formatCurrencyChf(Number(item.listPrice)) : ''}
-              editValue={item.listPrice ?? ''}
-              isEmpty={item.listPrice == null}
-              emptyLabel={t('common.notSet')}
-              editLabel={t('common.editField', { field: t('stockDetail.commercial.listPrice') })}
-              // KAN-923: an empty editable price shows its action, never a blank.
-              emptyAction={t('stockDetail.commercial.enterPrice')}
-              onSave={savePrice('listPrice')}
-              renderEditor={chfEditor}
-              describeError={describeError}
-              isConflict={isStaleVersion}
-              onReload={onReload}
-              reloadLabel={reloadLabel}
-            />
-          </KeyValueRow>
-          <KeyValueRow label={t('stockDetail.commercial.effectivePrice')}>
-            <InlineEditField
-              value={item.effectivePrice != null ? formatCurrencyChf(Number(item.effectivePrice)) : ''}
-              editValue={item.effectivePrice ?? ''}
-              isEmpty={item.effectivePrice == null}
-              emptyLabel={t('common.notSet')}
-              editLabel={t('common.editField', { field: t('stockDetail.commercial.effectivePrice') })}
-              // KAN-923: an empty editable price shows its action, never a blank.
-              emptyAction={t('stockDetail.commercial.enterPrice')}
-              onSave={savePrice('effectivePrice')}
-              renderEditor={chfEditor}
-              describeError={describeError}
-              isConflict={isStaleVersion}
-              onReload={onReload}
-              reloadLabel={reloadLabel}
-            />
-          </KeyValueRow>
-        </OverviewCard>
-
-        <OverviewCard title={t('stockDetail.identity.title')}>
-          <KeyValueRow label={t('stockDetail.identity.vehicleLabel')}>
-            {item.configurationId ? (
-              // ADR-117 (2), KAN-556: a configured car is named by its
-              // configuration and follows it — changed there, never here.
-              // The hint is the kit's info icon (KAN-443), reachable by keyboard and touch.
-              <FieldLabel
-                label={<span data-testid="vehicle-label-read-only">{item.vehicleLabel}</span>}
-                hint={t('stockDetail.identity.vehicleLabelFollowsConfiguration')}
-                labels={{ icon: t('common.fieldHintIcon') }}
-              />
-            ) : (
-              <InlineEditField
-                value={item.vehicleLabel}
-                emptyLabel={t('common.notSet')}
-                editLabel={t('common.editField', { field: t('stockDetail.identity.vehicleLabel') })}
-                onSave={(v) => onSaveField({ vehicleLabel: v })}
-                describeError={describeError}
-                isConflict={isStaleVersion}
-                onReload={onReload}
-                reloadLabel={reloadLabel}
-              />
-            )}
-          </KeyValueRow>
-          <KeyValueRow label={t('stockDetail.identity.vehicleNumber')}>
-            {item.vehicleId ? (
-              <Anchor component={Link} to={`/vehicles/${item.vehicleId}`} fz="sm" data-testid="stock-detail-vehicle-link">
-                {vehicleQuery.data?.vehicleNumber ?? t('stockDetail.identity.openVehicle')}
-              </Anchor>
-            ) : (
-              // KAN-1123: an item without a vehicle record reads as the kit's italic empty-field label.
-              <EmptyFieldLabel>{t('common.notSet')}</EmptyFieldLabel>
-            )}
-          </KeyValueRow>
-        </OverviewCard>
-      </div>
-
-      {ordered && (
-        // KAN-1265 PR 9a-2: the board's «Einkauf · noch offen» — the order, «—» for what is not known.
-        <div data-testid="order-card">
-          <OverviewCard title={t('stockDetail.order.title')}>
-            <KeyValueRow label={t('stockDetail.order.fields.orderedFrom')}>
-              {item.orderedFromContactId ? (
-                <Anchor component={Link} to={`/contacts/${item.orderedFromContactId}`} fz="sm">
-                  {item.orderedFromLabel ?? '—'}
-                </Anchor>
-              ) : (
-                '—'
-              )}
-            </KeyValueRow>
-            <KeyValueRow label={t('stockDetail.order.fields.orderDate')}>
-              {item.orderDate ? formatDateOnly(item.orderDate, locale) : '—'}
-            </KeyValueRow>
-            <KeyValueRow label={t('stockDetail.order.fields.expectedDelivery')}>
-              {item.expectedDelivery ? t('stockDetail.order.week', { week: calendarWeek(item.expectedDelivery) }) : '—'}
-            </KeyValueRow>
-            {canRecordPurchase && (
-              <Anchor component="button" type="button" fz="sm" fw={600} mt="sm" onClick={() => setOrderDialogOpen(true)}>
-                {t(orderKnown(item) ? 'stockDetail.order.change' : 'stockDetail.order.record')}
-              </Anchor>
-            )}
-            {/* Ruling f: only for a reader shown cost basis and margin at all. */}
-            {marginFiguresShown && (
-              <Text size="xs" c="dimmed" mt="sm">
-                {t('stockDetail.order.costLater')}
-              </Text>
-            )}
-          </OverviewCard>
-        </div>
-      )}
-
-      <ProgressiveDisclosure label={t('stockDetail.purchase.title')}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {!purchaseBooked(item) ? (
-            canRecordPurchase && onStartPurchase ? (
-              <Button variant="default" onClick={onStartPurchase} style={{ alignSelf: 'flex-start' }}>
-                {t('stockDetail.purchase.recordButton')}
-              </Button>
-            ) : (
-              <span style={{ color: slate[5] }}>{t('stockDetail.purchase.notRecorded')}</span>
-            )
-          ) : (
-            <OverviewCard title={t('stockDetail.purchase.title')}>
-              <KeyValueRow label={t('stockDetail.purchase.fields.supplierName')}>
-                {/* KAN-465: the supplier contact's name, linking to it; a booking from before keeps its typed name. */}
-                {item.supplierContactId ? (
-                  <Anchor component={Link} to={`/contacts/${item.supplierContactId}`} fz="sm">
-                    {item.supplierLabel ?? '—'}
-                  </Anchor>
-                ) : (
-                  (item.supplierLabel ?? '—')
-                )}
-              </KeyValueRow>
-              {/* KAN-1261: the booked price says which number it is — without VAT from a VAT
-                  supplier — in the words the purchase used (KAN-1265 PR 10, ruling v). */}
-              <KeyValueRow
-                label={t(
-                  purchasePriceLabelKey({
-                    vat: item.supplierIsVatRegistered ?? null,
-                    used: item.condition === 'used',
-                    tradeIn: isTradeIn,
-                  }),
-                )}
-              >
-                {/* KAN-872 PR-3: «—» when the reader reads Bestand «ohne Preise». */}
-                {item.purchasePrice != null ? formatCurrencyChf(Number(item.purchasePrice)) : '—'}
-              </KeyValueRow>
-              <KeyValueRow label={t('stockDetail.purchase.fields.purchaseDate')}>
-                {item.purchaseDate ? formatDateOnly(item.purchaseDate, locale) : '—'}
-              </KeyValueRow>
-              <KeyValueRow label={t('stockDetail.purchase.notionalInputTax')}>
-                {item.notionalInputTaxApplicable
-                  ? item.notionalInputTaxAmount != null
-                    ? formatCurrencyChf(Number(item.notionalInputTaxAmount))
-                    : item.purchasePrice == null
-                      ? '—' // withheld with the purchase price (KAN-872 PR-3), not a missing rate
-                      : t('stockDetail.purchase.notionalInputTaxRateNotConfigured')
-                  : t('stockDetail.purchase.notionalInputTaxNotApplicable')}
-              </KeyValueRow>
-              <KeyValueRow label={t('stockDetail.purchase.isInvoiceable')}>
-                {item.isInvoiceable ? t('common.yes') : t('common.no')}
-              </KeyValueRow>
-              {/* KAN-1265 PR 12c (rulings dd, ll): what the booking recorded at the take-over, changed per row. */}
-              <TakeOverFactRows
-                item={item}
-                canEdit={canRecordPurchase && onSaveTakeOver != null}
-                onSave={onSaveTakeOver ?? (() => Promise.resolve())}
-                onReload={onReload}
-              />
-              {/* KAN-146 (FR-I-05): an action, not a field — on a car that has
-                  left stock it stays visible, disabled, and says why (ADR-061). */}
-              {canRecordPurchase && onPurchaseStornoed && (
-                <Group gap="sm" mt="sm" wrap="nowrap" align="flex-start">
-                  <Button
-                    variant="default"
-                    size="xs"
-                    color="red"
-                    disabled={item.leftStockAt != null}
-                    aria-describedby={item.leftStockAt != null ? stornoReasonId : undefined}
-                    onClick={() => setStornoDialogOpen(true)}
-                    style={{ flexShrink: 0 }}
-                  >
-                    {t('stockDetail.purchase.storno.button')}
-                  </Button>
-                  {item.leftStockAt != null && (
-                    <Text id={stornoReasonId} size="sm" c="dimmed">
-                      {t('stockDetail.purchase.storno.leftStock')}
-                    </Text>
-                  )}
-                </Group>
-              )}
+          {/* KAN-1265 PR 9b (ruling s): an ordered new car's paid extras, under the car's facts as drawn; the full
+              «Konfiguration» card is on «Technik & Ausstattung», so the options are said once per tab. */}
+          {ordered && item.condition === 'new' && configuration && hasPaidExtras(configuration) && (
+            <OverviewCard title={t('stockDetail.orderedConfiguration.title')}>
+              <ConfigurationPaidExtras configuration={configuration} listPrice={item.listPrice} />
             </OverviewCard>
           )}
+
+          <CarPhotoThumbs stockItemId={item.id} vehicleLabel={item.vehicleLabel} onOpenAll={onOpenPhotos} onAdd={onAddPhotos} />
         </div>
-      </ProgressiveDisclosure>
+
+        <aside data-testid="overview-side" style={{ flex: '1 1 300px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <CarPurchaseCard
+            item={item}
+            locale={locale}
+            marginFiguresShown={marginFiguresShown}
+            canRecordPurchase={canRecordPurchase}
+            onStartPurchase={onStartPurchase}
+            onEditOrder={ordered ? () => setOrderDialogOpen(true) : undefined}
+            onStorno={onPurchaseStornoed ? () => setStornoDialogOpen(true) : undefined}
+            onSaveTakeOver={onSaveTakeOver}
+            onReload={onReload}
+          />
+          {history}
+        </aside>
+      </div>
 
       {onPurchaseStornoed && (
         <PurchaseStornoDialog

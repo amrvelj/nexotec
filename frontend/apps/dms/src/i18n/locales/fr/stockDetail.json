@@ -19,11 +19,6 @@
     "createContract": "Créer un contrat",
     "leftStock": "Ce véhicule a quitté le stock le {{date}} (vendu)."
   },
-  "headline": {
-    "listPriceCaption": "Prix de vente pas encore établi",
-    "tradeInValueCaption": "Valeur de reprise",
-    "label": "{{label}} :"
-  },
   "spec": {
     "firstRegistrationDate": "1re mise en circulation",
     "odometerKm": "Kilométrage",
@@ -43,16 +38,10 @@
     "internalNoteTooLong": "La remarque est trop longue : {{max, number}} caractères au maximum."
   },
   "commercial": {
-    "title": "Commercial",
-    "listPrice": "Prix catalogue",
-    "effectivePrice": "Prix effectif",
     "enterPrice": "Saisir le prix"
   },
   "identity": {
-    "title": "Véhicule",
-    "vehicleLabel": "Désignation",
     "vehicleLabelFollowsConfiguration": "La désignation suit la configuration du véhicule.",
-    "vehicleNumber": "N° véhicule",
     "openVehicle": "Ouvrir la fiche du véhicule"
   },
   "errors": {

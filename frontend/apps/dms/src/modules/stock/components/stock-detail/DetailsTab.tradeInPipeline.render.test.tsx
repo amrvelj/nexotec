@@ -14,7 +14,7 @@ import type { StockItemRead } from '../../../../api/types'
 // the contract's VIN (`tradeInVin`), no price, no VIN, km or first
 // registration of its own (ADR-045). Its page showed «Nicht gesetzt» as the
 // headline and «—» for first registration, km and VIN although the deal
-// captured them. Anto, 2026-12-08, option A: the headline of a trade-in with
+// captured them. (KAN-1265 PR 14b: the headline is gone; the value is a row.) Anto, 2026-12-08, option A: the headline of a trade-in with
 // no price is its trade-in value, captioned «Eintauschwert»; with no
 // valuation there is no headline.
 
@@ -74,17 +74,19 @@ const specValue = (label: string) => {
 }
 
 describe('DetailsTab — a trade-in pipeline item before its purchase (KAN-1065)', () => {
-  it('shows the trade-in value as headline, never «Nicht gesetzt»', async () => {
+  // KAN-1265 PR 14b: the headline is gone (ruling ww); the trade-in value it said is a row of «Fahrzeugdaten».
+  it('shows the trade-in value as a row, never «Nicht gesetzt»', async () => {
     renderTab(PIPELINE_TRADE_IN)
-    const headline = screen.getByTestId('stock-detail-headline')
-    expect(headline).toHaveTextContent("CHF 31'500.00")
-    expect(headline).toHaveTextContent('Eintauschwert')
-    expect(headline).not.toHaveTextContent(i18n.t('common.notSet'))
+    const row = screen.getByTestId('vehicle-data-tradeInValue')
+    expect(row).toHaveTextContent("CHF 31'500.00")
+    expect(row).toHaveTextContent('Eintauschwert')
+    expect(row).not.toHaveTextContent(i18n.t('common.notSet'))
+    expect(screen.queryByTestId('stock-detail-headline')).toBeNull()
   })
 
-  it('shows no headline for a trade-in without a valuation', () => {
+  it('shows no trade-in value for a trade-in without a valuation', () => {
     renderTab({ ...PIPELINE_TRADE_IN, valuationRefAmount: null, valuationRefId: null, valuationRefSource: null, valuationRefValuedAt: null })
-    expect(screen.queryByTestId('stock-detail-headline')).toBeNull()
+    expect(screen.queryByTestId('vehicle-data-tradeInValue')).toBeNull()
   })
 
   it('shows first registration and km from the configuration and the trade-in VIN, marked', async () => {
@@ -105,9 +107,9 @@ describe('DetailsTab — a trade-in pipeline item before its purchase (KAN-1065)
     expect(backend).toBeTruthy()
   })
 
-  it('says «Effektivpreis: —» on a car that is no trade-in and has no price (KAN-923: the headline carries its label)', () => {
-    renderTab({ ...PIPELINE_TRADE_IN, pipelineRef: null, tradeInVin: null, valuationRefAmount: null })
-    expect(screen.getByTestId('stock-detail-headline')).toHaveTextContent(/^Effektivpreis: —$/)
+  it('says no trade-in value on a car that is no trade-in', () => {
+    renderTab({ ...PIPELINE_TRADE_IN, pipelineRef: null, tradeInVin: null })
+    expect(screen.queryByTestId('vehicle-data-tradeInValue')).toBeNull()
   })
 
   it('a trade-in confirmed without a configuration takes first registration and km from its valuation', async () => {
