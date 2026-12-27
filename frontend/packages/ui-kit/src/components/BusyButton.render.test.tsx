@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MantineProvider } from "@mantine/core";
-import { theme } from "../theme";
+import { testTheme } from "../test/testTheme";
 import { BusyButton } from "./BusyButton";
 
 afterEach(cleanup);
@@ -11,7 +11,7 @@ afterEach(cleanup);
 // KAN-1655: a browser takes the focus off a button that becomes disabled, so this one never does while it saves.
 describe("BusyButton", () => {
   const draw = (busy: boolean, onClick: () => void, onSubmit = () => {}) => (
-    <MantineProvider theme={theme}>
+    <MantineProvider theme={testTheme}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
