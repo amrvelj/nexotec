@@ -109,13 +109,13 @@ export function AllDealershipsPage() {
         id: 'place',
         header: t('allDealerships.columns.place'),
         cell: ({ row }) => dealershipPlace(row.original) || '—',
-        meta: { width: 180, sortField: 'place', sortValue: dealershipPlace },
+        meta: { width: 160, sortField: 'place', sortValue: dealershipPlace },
       },
       {
         id: 'uid',
         header: t('allDealerships.columns.uid'),
         cell: ({ row }) => row.original.uid ?? '—',
-        meta: { width: 160, sortField: 'uid', sortValue: (row) => row.uid ?? '' },
+        meta: { width: 150, sortField: 'uid', sortValue: (row) => row.uid ?? '' },
       },
       {
         id: 'status',
@@ -125,13 +125,13 @@ export function AllDealershipsPage() {
             {t(`offboarding.status.${row.original.status}`)}
           </Badge>
         ),
-        meta: { width: 170, sortField: 'status', sortValue: (row) => DEALERSHIP_STATUSES.indexOf(row.status) },
+        meta: { width: 130, sortField: 'status', sortValue: (row) => DEALERSHIP_STATUSES.indexOf(row.status) },
       },
       {
         id: 'createdAt',
         header: t('allDealerships.columns.createdAt'),
         cell: ({ row }) => formatDate(row.original.createdAt, locale),
-        meta: { width: 140, sortField: 'createdAt', sortValue: (row) => row.createdAt },
+        meta: { width: 170, sortField: 'createdAt', sortValue: (row) => row.createdAt },
       },
     ],
     [t, locale],

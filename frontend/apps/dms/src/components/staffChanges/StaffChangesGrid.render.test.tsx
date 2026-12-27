@@ -124,3 +124,30 @@ describe('what a write did, in words', () => {
     expect(say(change({ changes: [{ field: 'somethingNew', hasValues: true, before: 'a', after: 'b' }] }))).toEqual(['Weitere Angaben'])
   })
 })
+
+describe('the areas carry the names of their pages', () => {
+  // The Betriebs-Admin goes from a line of the list to the page it is about, so both say the same.
+  const PAGE_OF_AREA = {
+    ai_prompts: 'shell.nav.aiTexts',
+    business: 'shell.nav.business',
+    integrations: 'shell.nav.integrations',
+    labour_rates: 'workshopAdmin.tabs.labourRates',
+    locations: 'shell.nav.locations',
+    number_ranges: 'shell.nav.numberRanges',
+    parts: 'workshopAdmin.tabs.parts',
+    planner: 'workshopAdmin.tabs.plannerResources',
+    publishing: 'shell.nav.publishing',
+    service_catalogue: 'workshopAdmin.tabs.serviceCatalogue',
+    sign_in: 'shell.nav.security',
+    standard_texts: 'shell.nav.standardTexts',
+    users: 'shell.nav.users',
+  }
+
+  it.each(['de', 'fr', 'it', 'en'])('in %s', async (language) => {
+    await i18n.changeLanguage(language)
+    const areas = Object.keys(PAGE_OF_AREA) as (keyof typeof PAGE_OF_AREA)[]
+    expect(areas.map((area) => i18n.t(`staffChanges.area.${area}`))).toEqual(areas.map((area) => i18n.t(PAGE_OF_AREA[area])))
+    expect(i18n.exists('workshopAdmin.tabs.parts')).toBe(true)
+    await i18n.changeLanguage('de')
+  })
+})
