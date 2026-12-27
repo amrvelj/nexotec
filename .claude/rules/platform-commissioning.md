@@ -63,7 +63,7 @@ ADR-472, ADR-473; KAN-1706. Last verified 2026-12-27. -->
   and «Nexotec» only, ⌘K finds screens and no records, «+ Neu» and the breadcrumb's dashboard are away, and the banner
   stands in the one notice slot, below a support session's, above the deployment notice.
 - **Any other address is refused while one is open** (KAN-1706, ADR-NEW-1706; `CommissioningBounds.tsx`, in both shells): the page
-  says why, with «Beenden», which opens that same address, and the way back to the Verwaltung. Beside the Verwaltung only
+  says why, with «Beenden», which opens that same address (the banner's too, there), and the way back to the Verwaltung. Beside the Verwaltung only
   «Nexotec», the person's own pages (`/account…`, the inbox), `/status` and the provider callbacks stay open. A new route
   is refused until it is named in `addressesWhileOpen.ts`; `CommissioningBounds.routes.render.test.tsx` walks the route table of `App.tsx`.
 - **What is the Betriebs-Admin's own is not offered to staff** (`byStaff`): confirming number ranges, accepting the

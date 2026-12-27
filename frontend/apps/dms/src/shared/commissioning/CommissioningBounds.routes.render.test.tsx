@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MantineProvider } from '@mantine/core'
@@ -72,7 +72,7 @@ const address = (path: string) => path.replace(/:\w+/g, '019aa000-0000-7000-8000
 const NEXOTEC = { id: 'nexotec', legalName: 'Nexotec AG', status: 'active' }
 const CONTACTS_TITLE = () => i18n.t('contactsList.title')
 
-function openBetrieb(path: string) {
+function openBetrieb(path: string, own: { modules: string[]; manager: boolean } = { modules: ALL_ENTITLEMENTS, manager: false }) {
   sessionStorage.setItem('nexotec.commissioning', JSON.stringify({ id: 'sued', name: 'Garage Süd', userId: 'petra' }))
   const backend = installFakeBackend([
     {
@@ -86,10 +86,10 @@ function openBetrieb(path: string) {
         },
         activeDealership: NEXOTEC,
         memberships: [NEXOTEC],
-        entitlements: ALL_ENTITLEMENTS,
+        entitlements: own.modules,
         readableModules: ALL_READABLE_MODULES,
         writableCapabilities: ALL_GATED_CAPABILITIES,
-        isActiveDealershipManager: false,
+        isActiveDealershipManager: own.manager,
       }),
     },
     { method: 'GET', match: /^\/dealerships\/sued$/, handler: () => ({ id: 'sued', legalName: 'Garage Süd AG', tradeName: 'Garage Süd', status: 'active', version: 1 }) },
@@ -107,10 +107,20 @@ function openBetrieb(path: string) {
   return backend
 }
 
+/** Every address the app goes to from here on, other than the one it stands on. */
+function addressesVisited() {
+  const start = window.location.pathname
+  const push = vi.spyOn(window.history, 'pushState')
+  const replace = vi.spyOn(window.history, 'replaceState')
+  return () =>
+    [...push.mock.calls, ...replace.mock.calls].map(([, , url]) => new URL(String(url), window.location.origin).pathname).filter((path) => path !== start)
+}
+
 const refusal = () => screen.findByTestId('commissioning-refusal')
 
 beforeEach(() => sessionStorage.clear())
 afterEach(() => {
+  vi.restoreAllMocks()
   sessionStorage.clear()
   window.history.replaceState(null, '', '/')
 })
@@ -147,17 +157,34 @@ describe('the route table while a customer’s Betrieb is open (KAN-1706)', () =
 })
 
 describe('from the refusal onwards (KAN-1706)', () => {
-  it('«Beenden» opens the same address as before', async () => {
+  // Two buttons of that name stand on the page: its own and the banner's. Both do what its text says.
+  it.each([['the page', 1], ['the banner', 0]])('«Beenden» of %s opens the same address as before', async (_of, which) => {
     const backend = openBetrieb('/contacts?q=muster')
-    await userEvent.click(within(await refusal()).getByRole('button', { name: i18n.t('shell.commissioning.end') }))
+    await refusal()
+    const ends = screen.getAllByRole('button', { name: i18n.t('shell.commissioning.end') })
+    expect(ends).toHaveLength(2)
+    const visited = addressesVisited()
+    await userEvent.click(ends[which])
 
     expect(await screen.findByRole('heading', { level: 1, name: CONTACTS_TITLE() })).toBeInTheDocument()
     expect(window.location.pathname + window.location.search).toBe('/contacts?q=muster')
+    expect(visited()).toEqual([])
     expect(screen.queryByTestId('commissioning-refusal')).not.toBeInTheDocument()
     expect(screen.queryByText(i18n.t('shell.commissioning.banner', { name: 'Garage Süd' }))).not.toBeInTheDocument()
     expect(sessionStorage.getItem('nexotec.commissioning')).toBeNull()
     // D-A-52: no token, no switch into the Betrieb.
     expect(backend.calls.filter((call) => call.pathname.startsWith('/auth/') && call.method !== 'GET')).toEqual([])
+  })
+
+  // The list is the banner's way out everywhere else. Until it stood, the page left was drawn once more as Nexotec's
+  // own — here a tab Nexotec's Betrieb has no module for, which leads to the dashboard (KAN-1655) and got there last.
+  it('the banner’s «Beenden» leads from a Verwaltung page to the list, and nowhere else', async () => {
+    openBetrieb('/administration/sales/publishing', { modules: ['vehicles', 'inventory'], manager: true })
+    await screen.findByRole('heading', { level: 1, name: i18n.t('shell.nav.sales') })
+    const visited = addressesVisited()
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('shell.commissioning.end') }))
+    expect(await screen.findByRole('heading', { level: 1, name: i18n.t('shell.nav.dealerships') })).toBeInTheDocument()
+    expect(visited()).toEqual(['/platform/dealerships/all'])
   })
 
   it('the link leads back to the Betrieb’s Verwaltung', async () => {
