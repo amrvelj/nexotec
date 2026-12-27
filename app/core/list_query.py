@@ -699,6 +699,10 @@ def platform_staff_scope(principal: Principal) -> PlatformStaffScope:
     return PlatformStaffScope(staff_user_id=principal.user_id, _token=_STAFF_SCOPE_TOKEN)
 
 
+# `run_list_query(keys=…)`: so few matches are read by their ids.
+FEW_MATCHES = 200
+
+
 def run_list_query(
     db: Session,
     stmt: Select,
@@ -707,11 +711,20 @@ def run_list_query(
     scope: Sequence[ColumnElement[bool]] | PlatformStaffScope,
     query: ListQuery,
     count_threshold: int,
+    keys: Select[tuple[uuid.UUID]] | None = None,
+    searched: bool = False,
 ) -> tuple[list[Any], str | None, int, bool]:
     """The page, the next cursor, the capped count and whether it is an
     estimate. `scope` is the entity's own tenant (or group) predicates — a
     required, non-empty argument: no list runs unscoped — or, for a list
-    that spans every Betrieb, the named `PlatformStaffScope` (KAN-1231)."""
+    that spans every Betrieb, the named `PlatformStaffScope` (KAN-1231).
+
+    `keys` (KAN-1112) is for a list whose columns all stand on one table that
+    is not `model`'s: the ids of `stmt`'s records, read there alone, scoped by
+    the caller. The records are counted on it, without `stmt`'s join; and when
+    the filters (or the caller's search text, `searched`) leave at most
+    `FEW_MATCHES`, those are the page's only candidates, so the group's rows
+    are read through once, not a second time in the order of the sort."""
 
     if isinstance(scope, PlatformStaffScope):
         predicates: Sequence[ColumnElement[bool]] = ()
@@ -719,8 +732,18 @@ def run_list_query(
         raise ValueError("a list query runs inside its scope (rule 7)")
     else:
         predicates = scope
-    stmt = stmt.where(*predicates, *filter_clauses(query.filters))
-    total, is_estimate = count_capped(db, stmt, threshold=count_threshold)
+    clauses = filter_clauses(query.filters)
+    stmt = stmt.where(*predicates, *clauses)
+    if keys is None:
+        total, is_estimate = count_capped(db, stmt, threshold=count_threshold)
+    else:
+        keys = keys.where(*clauses)
+        few = db.scalars(keys.limit(FEW_MATCHES + 1)).all() if clauses or searched else None
+        if few is not None and len(few) <= FEW_MATCHES:
+            total, is_estimate = len(few), False
+            stmt = stmt.where(model.id.in_(few))  # type: ignore[attr-defined]
+        else:
+            total, is_estimate = count_capped(db, keys, threshold=count_threshold)
     params = SortPageParams(
         limit=query.limit, cursor=decode_cursor_for_sort(query.cursor, query.sort_fields), sort_fields=query.sort_fields
     )

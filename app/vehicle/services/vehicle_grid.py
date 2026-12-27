@@ -77,7 +77,10 @@ def _catalogue_name_filter(variant_id: Any, name: Any) -> Any:
             .join(Brand, Brand.id == ModelGroup.brand_id)
             .where(match)
         )
-        return or_(variant_id.is_(None), not_(named)) if operator == "notEquals" else named
+        # A bare IN becomes a join, which looks each car's variant up in turn when many are expected to
+        # match; inside a function it stays one read of the catalogue, asked as a set (KAN-1112).
+        named = func.coalesce(named, false())
+        return not_(named) if operator == "notEquals" else named
 
     return build
 

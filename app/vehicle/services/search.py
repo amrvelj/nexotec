@@ -7,7 +7,7 @@ import re
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import or_, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload, with_expression
 
 from app.core.config import get_settings
@@ -255,15 +255,21 @@ def filter_vehicles(
 
     rows = known.rows
     stmt = select(VehicleMdm).join(rows, rows.vehicle_id == VehicleMdm.id)
+    # The same cars by their id alone (`run_list_query`), on the group's rows without the join.
+    is_merged_away = exists().where(
+        VehicleMdm.id == rows.vehicle_id, VehicleMdm.merged_into_vehicle_id.is_not(None)
+    )
+    keys = select(rows.vehicle_id).where(*known.scope, ~is_merged_away)
     if text:
         like = f"%{text}%"
-        stmt = stmt.where(
-            or_(
-                rows.vin.ilike(like),
-                rows.vehicle_number.ilike(like),
-                rows.catalogue_variant_id.in_(_variants_named(like)),
-            )
-        )
+        # `lower() LIKE`, which reads a row in half the time of ILIKE (KAN-1112).
+        matches = [func.lower(value).like(func.lower(like)) for value in (rows.vin, rows.vehicle_number)]
+        # Asked only when a name has the text: Postgres expects half the cars to match a set of variants
+        # it cannot see, and reads the list for part of a number accordingly.
+        named = _variants_named(like)
+        if db.scalar(select(named.exists())):
+            matches.append(rows.catalogue_variant_id.in_(named))
+        stmt, keys = stmt.where(or_(*matches)), keys.where(or_(*matches))
     # The mileage and plate cells, and every worked-out value the page sorts on, which the next
     # page's cursor reads from the last row (KAN-461 PR-3), come from the row the car was ordered by.
     carried = {"grid_mileage", "grid_plate"} | {
@@ -288,4 +294,6 @@ def filter_vehicles(
         scope=[*known.scope, VehicleMdm.merged_into_vehicle_id.is_(None)],
         query=query,
         count_threshold=get_settings().count_exact_threshold,
+        keys=keys,
+        searched=bool(text),
     )

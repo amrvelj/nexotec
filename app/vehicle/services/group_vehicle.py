@@ -295,7 +295,7 @@ def known_rows(db: Session, *, group_id: uuid.UUID) -> KnownRows:
             of_the_group, GroupVehicle.vehicle_id == VehicleMdm.id, list_values.holds_on(GroupVehicle, today)
         )
         named = VehicleMdm.id.in_(union(*live) if len(live) > 1 else live[0])
-        worked_out_now = list_values.live_rows(db, group_id=group_id, of=named & ~read_as_stored, today=today)
+        worked_out_now = list_values.live_rows(group_id=group_id, of=named & ~read_as_stored, today=today)
         both = union_all(select(GroupVehicle.__table__), worked_out_now).subquery("known_rows")
         rows = aliased(GroupVehicle, both, adapt_on_names=True)
     return KnownRows(rows=rows, scope=(rows.group_id == group_id, list_values.holds_on(rows, today)))

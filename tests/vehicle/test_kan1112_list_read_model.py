@@ -15,6 +15,7 @@ import pytest
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
+from app.core import list_query
 from app.core.auth import create_access_token
 from app.core.base import utcnow
 from app.core.outbox import OutboxEvent, publish
@@ -498,6 +499,34 @@ def _findings(db: Session) -> list[uuid.UUID]:
     with contextlib.suppress(ReconciliationAlarm):  # raised once the findings are stored
         run_reconciliation(db, context="vehicle", checks=[check])
     return list(db.scalars(select(ReconciliationOrphan.source_row_id)))
+
+
+@pytest.mark.parametrize("few", [2, 200])
+def test_a_condition_many_or_few_cars_match_counts_and_pages_the_same(client, db_session, groups, monkeypatch, few):
+    """Few matches are read once and then by their ids; more are counted, then read in the sort's order."""
+
+    monkeypatch.setattr(list_query, "FEW_MATCHES", few)
+    ours, theirs = groups
+    kia, seat = _variant(db_session, "Kia", "Sportage"), _variant(db_session, "Seat", "Leon")
+    cars = [_car(db_session, ours, variant=kia) for _ in range(3)] + [_car(db_session, ours, variant=seat)]
+    _car(db_session, theirs, variant=kia)  # another group's
+    merged = _car(db_session, ours, variant=kia)
+    db_session.execute(  # a merge the row has not followed yet (`follow_missed_merges`)
+        update(VehicleMdm).where(VehicleMdm.id == merged.id).values(merged_into_vehicle_id=cars[0].id)
+    )
+    db_session.commit()
+    newest_first = [str(car.id) for car in reversed(cars)]
+
+    def ids(**params) -> list[str]:  # `_items` holds the total to the cars paged through
+        return [item["id"] for item in _items(client, ours, sort="vehicleNumber:desc", **params)]
+
+    assert ids() == newest_first
+    assert ids(filter="make:equals:kia") == newest_first[1:]
+    assert ids(filter="make:notEquals:kia") == newest_first[:1]
+    assert ids(filter="make:equals:zzz") == []
+    assert ids(q="sport") == newest_first[1:]
+    assert ids(q=cars[1].vin[3:].lower()) == [str(cars[1].id)]
+    assert ids(q="no car has this") == []
 
 
 def test_a_row_a_writer_missed_is_reported_and_left_to_the_fill(db_session, groups):

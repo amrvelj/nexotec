@@ -111,9 +111,12 @@ def run_daily_group_vehicle_fill(db: Session) -> None:
     per_source = ", ".join(f"{name}: {count}" for name, count in report.added.items() if count) or "none"
     if report.total and not report.first:
         logger.warning(
-            "vehicle.group_vehicles.fill: %d car(s) no fact had brought yet to their dealer group's list (%s)",
-            report.total, per_source,
+            "vehicle.group_vehicles.fill: %d car(s) no fact had brought yet to their dealer group's list (%s); "
+            "list values of %d car(s) worked out again",
+            report.total, per_source, report.refreshed,
         )
     else:
-        logger.info("vehicle.group_vehicles.fill: %d car(s) added (%s)", report.total, per_source)
-    logger.info("vehicle.group_vehicles.fill: list values of %d car(s) worked out again", report.refreshed)
+        logger.info(
+            "vehicle.group_vehicles.fill: %d car(s) added (%s); list values of %d car(s) worked out again",
+            report.total, per_source, report.refreshed,
+        )

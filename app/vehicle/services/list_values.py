@@ -35,9 +35,11 @@ import uuid
 from collections.abc import Collection, Iterable
 from typing import Any
 
-from sqlalchemy import ColumnElement, Select, case, cast, func, literal, null, or_, select, update
+from sqlalchemy import ColumnElement, Select, case, cast, func, literal, or_, select, update
 from sqlalchemy.dialects.postgresql import aggregate_order_by
+from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import Session, aliased
+from sqlalchemy.sql.visitors import InternalTraversal
 
 from app.core.text_collation import TextSortKey
 from app.core.types import GUID
@@ -70,9 +72,29 @@ CATALOGUE_NAMES = ("grid_make", "grid_model", "grid_variant")
 # --- the values --------------------------------------------------------------------------------------
 
 
-def list_values(
-    vehicle: Any, group_id: Any, *, today: dt.date, postgres: bool = True
-) -> dict[str, ColumnElement[Any]]:
+class _OnPostgres(ColumnElement[Any]):
+    """An expression of Postgres' own functions; NULL on SQLite, the fast lane, which has no equipment
+    texts (never verification, ADR-011)."""
+
+    inherit_cache = True
+    _traverse_internals = [("element", InternalTraversal.dp_clauseelement)]  # noqa: RUF012 - SQLAlchemy reads it per instance
+
+    def __init__(self, element: ColumnElement[Any]) -> None:
+        self.element = element
+        self.type = element.type
+
+
+@compiles(_OnPostgres)
+def _compile_the_expression(wrapped: _OnPostgres, compiler: Any, **kw: Any) -> str:
+    return compiler.process(wrapped.element, **kw)
+
+
+@compiles(_OnPostgres, "sqlite")
+def _compile_no_value(_wrapped: _OnPostgres, _compiler: Any, **_kw: Any) -> str:
+    return "NULL"
+
+
+def list_values(vehicle: Any, group_id: Any, *, today: dt.date) -> dict[str, ColumnElement[Any]]:
     """Every value of a list row, by its column's name, as expressions over `vehicle` (`VehicleMdm` or
     an alias of it) and the dealer group's id (a column or a value), on the Swiss day `today`."""
 
@@ -91,9 +113,9 @@ def list_values(
     values["grid_plate"] = plate_service.current_plate_of(vehicle.id, group_id=group_id, today=today)
     values["refresh_due_on"] = plate_service.next_plate_change_of(vehicle.id, group_id=group_id, today=today)
     for name in EQUIPMENT_LISTS:
-        first, search = _equipment(getattr(vehicle, name), postgres=postgres)
-        values[f"grid_{name}_sort"] = first
-        values[f"{name}_search"] = search
+        first, search = _equipment(getattr(vehicle, name))
+        values[f"grid_{name}_sort"] = _OnPostgres(first)
+        values[f"{name}_search"] = _OnPostgres(search)
     return values
 
 
@@ -123,14 +145,11 @@ def _mileage(vehicle: Any) -> ColumnElement[Any]:
     )
 
 
-def _equipment(column: Any, *, postgres: bool) -> tuple[ColumnElement[Any], ColumnElement[Any]]:
+def _equipment(column: Any) -> tuple[ColumnElement[Any], ColumnElement[Any]]:
     """(the value an equipment list sorts by, the text its filters read). A list sorts by its first value
     in the text order (ADR-190), as the contact grid's tags; the provider's texts by the first of all
-    their languages, not the reader's (ADR-340, a known limit). Both are Postgres JSON functions: the
-    fast SQLite lane has no equipment columns."""
+    their languages, not the reader's (ADR-340, a known limit)."""
 
-    if not postgres:
-        return null(), null()
     is_object = column.key == "provider_ausstattung"
     kind, empty = ("object", func.json_build_object()) if is_object else ("array", func.json_build_array())
     # A JSON `null` or SQL NULL is no value at all.
@@ -189,7 +208,7 @@ def refresh_list_rows(db: Session, vehicle_ids: Iterable[uuid.UUID]) -> int:
 
 def _write(db: Session, vehicle_ids: Collection[uuid.UUID]) -> int:
     row = aliased(GroupVehicle)
-    values = list_values(VehicleMdm, row.group_id, today=plate_service.swiss_today(), postgres=_is_postgres(db))
+    values = list_values(VehicleMdm, row.group_id, today=plate_service.swiss_today())
     worked_out = (
         select(row.id.label("row_id"), *(value.label(name) for name, value in _typed(values).items()))
         .join(VehicleMdm, VehicleMdm.id == row.vehicle_id)
@@ -209,10 +228,6 @@ def _write(db: Session, vehicle_ids: Collection[uuid.UUID]) -> int:
     return int(result.rowcount)  # type: ignore[attr-defined]
 
 
-def _is_postgres(db: Session) -> bool:
-    return db.get_bind().dialect.name == "postgresql"
-
-
 # --- the list, where a stored row cannot be read ------------------------------------------------------
 
 
@@ -222,7 +237,7 @@ def holds_on(rows: Any, today: dt.date) -> ColumnElement[bool]:
     return or_(rows.refresh_due_on.is_(None), rows.refresh_due_on > today)
 
 
-def live_rows(db: Session, *, group_id: uuid.UUID, of: ColumnElement[bool], today: dt.date) -> Select[Any]:
+def live_rows(*, group_id: uuid.UUID, of: ColumnElement[bool], today: dt.date) -> Select[Any]:
     """The group's list rows of the cars `of` picks (a condition on `VehicleMdm`), worked out now: the
     columns of `vehicle_group_vehicle`, in its order and types."""
 
@@ -231,7 +246,7 @@ def live_rows(db: Session, *, group_id: uuid.UUID, of: ColumnElement[bool], toda
         "group_id": literal(group_id, GUID()),
         "vehicle_id": VehicleMdm.id,
         "known_since": VehicleMdm.created_at,
-        **list_values(VehicleMdm, group_id, today=today, postgres=_is_postgres(db)),
+        **list_values(VehicleMdm, group_id, today=today),
     }
     typed = _typed(values)
     return select(*(typed[column.name].label(column.name) for column in GroupVehicle.__table__.c)).where(of)
@@ -249,7 +264,7 @@ def stale_list_rows(db: Session) -> list[uuid.UUID]:
         db.scalars(
             select(GroupVehicle.vehicle_id)
             .join(VehicleMdm, VehicleMdm.id == GroupVehicle.vehicle_id)
-            .where(or_(~holds_on(GroupVehicle, today), _differs(LIST_VALUES, today=today, postgres=_is_postgres(db))))
+            .where(or_(~holds_on(GroupVehicle, today), _differs(LIST_VALUES, today=today)))
             .distinct()
             .order_by(GroupVehicle.vehicle_id)
         )
@@ -272,7 +287,7 @@ def differs_from_the_car() -> ColumnElement[bool]:
     )
 
 
-def _differs(names: Collection[str], *, today: dt.date, postgres: bool = True) -> ColumnElement[bool]:
-    values = _typed(list_values(VehicleMdm, GroupVehicle.group_id, today=today, postgres=postgres))
+def _differs(names: Collection[str], *, today: dt.date) -> ColumnElement[bool]:
+    values = _typed(list_values(VehicleMdm, GroupVehicle.group_id, today=today))
     columns = GroupVehicle.__table__.c
     return or_(*(columns[name].is_distinct_from(values[name]) for name in names))
