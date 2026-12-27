@@ -38,7 +38,6 @@ import {
   fullSpec,
   pickSpec,
   previewRead,
-  toConfigurationOptionInput,
   withObserved,
   type Draft,
   type Phase,
@@ -51,6 +50,7 @@ import {
   specRefRetiredOf,
   specRefWillBeSent,
 } from './configuratorFieldRules'
+import { withFeaturesCorrected, withOptionToggled, withOptionsSelected } from './configuratorOptions'
 import type { ConfiguratorOverlayProps } from './configuratorOverlayProps'
 import { useCodedFieldValues, useReferenceLabels } from './useConfiguratorReferenceData'
 import { LABEL_FIELD, resolveLanguage } from '../../../../hooks/useReferenceValueOptions'
@@ -276,58 +276,13 @@ export function ConfiguratorOverlay({
     retry: false,
   })
 
-  const handleOptionToggle = (option: CatalogueOptionRead) => {
-    setDraft((prev) => {
-      if (!prev) return prev
-      const selectedOptions = new Map(prev.selectedOptions)
-      const existing = selectedOptions.get(option.id)
-      if (existing) {
-        // Flip `selected` rather than deleting the entry — an equipment-
-        // feature correction the advisor made while this option was
-        // checked must survive an uncheck/recheck in the same session,
-        // not silently reset to the catalogue's own defaults (Q-C-5:
-        // "the user should always be able to correct it").
-        selectedOptions.set(option.id, { ...existing, selected: !existing.selected })
-      } else {
-        selectedOptions.set(option.id, toConfigurationOptionInput(option))
-      }
-      return { ...prev, selectedOptions }
-    })
-  }
-
-  const handleAddPackageContents = (options: CatalogueOptionRead[]) => {
-    setDraft((prev) => {
-      if (!prev) return prev
-      const selectedOptions = new Map(prev.selectedOptions)
-      for (const o of options) {
-        const existing = selectedOptions.get(o.id)
-        selectedOptions.set(o.id, existing ? { ...existing, selected: true } : toConfigurationOptionInput(o))
-      }
-      return { ...prev, selectedOptions }
-    })
-  }
-
-  const handleUpdateFeatures = (variantOptionId: string, features: string[]) => {
-    setDraft((prev) => {
-      if (!prev) return prev
-      const selectedOptions = new Map(prev.selectedOptions)
-      const existing = selectedOptions.get(variantOptionId)
-      if (existing) {
-        selectedOptions.set(variantOptionId, { ...existing, equipmentFeatures: features })
-      } else {
-        // An included option the advisor is correcting for the first time
-        // — snapshot it from the catalogue row so the correction has
-        // somewhere to live (see OptionsTab's own doc comment on `selected`).
-        const catalogueOption = specQuery.data?.options.find((o) => o.id === variantOptionId)
-        if (!catalogueOption) return prev
-        selectedOptions.set(variantOptionId, {
-          ...toConfigurationOptionInput(catalogueOption),
-          equipmentFeatures: features,
-        })
-      }
-      return { ...prev, selectedOptions }
-    })
-  }
+  // What a tick, a package or a feature correction makes of the draft: `configuratorOptions.ts`.
+  const changeOptions = (change: (prev: Draft) => Draft) => setDraft((prev) => (prev ? change(prev) : prev))
+  const handleOptionToggle = (option: CatalogueOptionRead) => changeOptions((prev) => withOptionToggled(prev, option))
+  const handleAddPackageContents = (options: CatalogueOptionRead[]) =>
+    changeOptions((prev) => withOptionsSelected(prev, options))
+  const handleUpdateFeatures = (variantOptionId: string, features: string[]) =>
+    changeOptions((prev) => withFeaturesCorrected(prev, variantOptionId, features, specQuery.data?.options ?? []))
 
   // The rules behind these labels and flags are the pure functions in
   // `configuratorFieldRules.ts` (KAN-335), shared by the memoised fields and save().

@@ -57,6 +57,7 @@ from app.vehicle.schemas.configuration import (
     ConfigurationOptionInput,
     ConfigurationUpdate,
 )
+from app.vehicle.schemas.spec_block import VehicleSpecBlockInput
 from app.vehicle.services.group_vehicle import note_betrieb_knows
 from app.vehicle.services.reference_codes import validate_reference_codes
 from app.vehicle.services.vehicle_mdm import get_vehicle_mdm_by_vin, live_vehicle_mdm
@@ -205,6 +206,31 @@ def _apply_spec_payload(config: VehicleConfiguration, spec: Any) -> None:
             setattr(config, field, data[field])
 
 
+def _apply_advisor_spec(
+    config: VehicleConfiguration, spec: VehicleSpecBlockInput
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The spec fields the client sent (`exclude_unset`: a missing one is "leave alone", never "set to null"),
+    written where they differ from what the configuration holds. On a catalogue copy such a field is the advisor's
+    from here on (`overridden_fields`): on the first save as on every later one (KAN-1612, ADR-NEW-1612). Answers
+    the audit's before and after, by API name."""
+
+    before: dict[str, Any] = {}
+    after: dict[str, Any] = {}
+    payload = spec.model_dump(exclude_unset=True)
+    for field in SPEC_BLOCK_FIELDS:
+        if field not in payload:
+            continue
+        current, new = getattr(config, field), payload[field]
+        if current == new:
+            continue
+        before[to_camel(field)] = _audit_value(current)
+        after[to_camel(field)] = _audit_value(new)
+        setattr(config, field, new)
+        if config.catalogue_variant_id is not None and field not in config.overridden_fields:
+            config.overridden_fields = [*config.overridden_fields, field]
+    return before, after
+
+
 def _validate_coded_spec_fields(db: Session, data: ConfigurationCreate | ConfigurationUpdate) -> None:
     """Every coded value the client sent — the five coded fields (KAN-96),
     the spec block's six reference fields (KAN-245, KAN-587) and the two colour
@@ -220,16 +246,18 @@ def _validate_coded_spec_fields(db: Session, data: ConfigurationCreate | Configu
     to catalogue sync (KAN-75 / KAN-77).
     """
 
-    values: dict[str, Any] = {field: getattr(data, field) for field in _CODED_SPEC_FIELDS}
-    values.update({field: getattr(data, field) for field in _COLOUR_TYPE_LISTS})
+    _validate_sent_codes(db, data, coded_fields=_CODED_SPEC_FIELDS)
+
+
+def _validate_sent_codes(
+    db: Session, data: ConfigurationCreate | ConfigurationUpdate, *, coded_fields: tuple[str, ...]
+) -> None:
+    values: dict[str, Any] = {field: getattr(data, field) for field in (*coded_fields, *_COLOUR_TYPE_LISTS)}
     if data.spec is not None:
         spec = data.spec.model_dump(exclude_unset=True)
         values.update({field: spec[field] for field in _SPEC_REFERENCE_FIELDS if field in spec})
     validate_reference_codes(
-        db,
-        values,
-        (*_CODED_SPEC_FIELDS, *_SPEC_REFERENCE_FIELDS, *_COLOUR_TYPE_LISTS),
-        list_codes=_COLOUR_TYPE_LISTS,
+        db, values, (*coded_fields, *_SPEC_REFERENCE_FIELDS, *_COLOUR_TYPE_LISTS), list_codes=_COLOUR_TYPE_LISTS
     )
 
 
@@ -418,6 +446,9 @@ def create_configuration(
         notes=data.notes,
     )
 
+    # What the advisor changed on the catalogue's copy before this first save, for the audit.
+    advisor_before: dict[str, Any] = {}
+    advisor_after: dict[str, Any] = {}
     if data.source == ConfigurationSource.PROVIDER:
         if data.catalogue_variant_id is None:
             raise UnprocessableEntityError("A provider configuration needs a catalogueVariantId.")
@@ -428,9 +459,12 @@ def create_configuration(
         config.catalogue_variant_label = _variant_label(variant)
         config.catalogue_variant_label_refreshed_at = utcnow()
         _copy_spec_block_from_variant(config, variant)
-        # KAN-211: the colour types are the advisor's on a provider configuration
-        # too (the catalogue carries no finish), so they are checked here as well.
-        validate_reference_codes(db, {f: getattr(data, f) for f in _COLOUR_TYPE_LISTS}, _COLOUR_TYPE_LISTS, list_codes=_COLOUR_TYPE_LISTS)
+        # KAN-211: the colour types are the advisor's on a provider configuration too (the catalogue
+        # carries no finish), as are the spec fields changed before the first save (KAN-1612). The five
+        # coded fields stay the catalogue's: one sent here is not read.
+        _validate_sent_codes(db, data, coded_fields=())
+        if data.spec is not None:
+            advisor_before, advisor_after = _apply_advisor_spec(config, data.spec)
         config.catalogue_match_status = (
             ConfigurationMatchStatus.BEST_MATCH_CONFIRMED
             if data.confirmed_best_match_code == 2
@@ -461,6 +495,7 @@ def create_configuration(
         tenant_id=tenant_id,
         action="create",
         actor_id=actor_id,
+        before=advisor_before or None,
         after={
             "source": config.source.value,
             "mode": config.mode.value,
@@ -469,6 +504,7 @@ def create_configuration(
             "catalogueVariantId": str(config.catalogue_variant_id) if config.catalogue_variant_id else None,
             "vehicleId": str(config.vehicle_id) if config.vehicle_id else None,
             "firstRegistrationDate": _audit_value(config.first_registration_date),
+            **advisor_after,
         },
     )
     _publish(db, config, "configuration.created")
@@ -518,22 +554,9 @@ def update_configuration(
         setattr(configuration, field, new)
 
     if data.spec is not None:
-        # exclude_unset — a PATCH sends only the fields it wants changed;
-        # a missing field is "leave alone", never "set to null".
-        payload = data.spec.model_dump(exclude_unset=True)
-        for field in SPEC_BLOCK_FIELDS:
-            if field not in payload:
-                continue
-            current = getattr(configuration, field)
-            new = payload[field]
-            if current == new:
-                continue
-            spec_before[to_camel(field)] = _audit_value(current)
-            spec_after[to_camel(field)] = _audit_value(new)
-            setattr(configuration, field, new)
-            # A field edited after a catalogue copy is now overridden.
-            if configuration.catalogue_variant_id is not None and field not in configuration.overridden_fields:
-                configuration.overridden_fields = [*configuration.overridden_fields, field]
+        before, after = _apply_advisor_spec(configuration, data.spec)
+        spec_before.update(before)
+        spec_after.update(after)
 
     status_before = configuration.catalogue_match_status
     status_transition = False

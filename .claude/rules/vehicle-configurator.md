@@ -124,6 +124,10 @@ Which host offers which mode, and how a host reads and copies a configuration: `
 - Every other nullable field clears with an explicit `null` on PATCH; an absent field is left alone.
   The configure phase's VIN field, emptied, saves `vin: null`, which drops the vehicle link.
   `catalogueVariantId`, `catalogueMatchStatus` and `spec: null` still mean "leave alone".
+- **The advisor's own value stays theirs** (KAN-1612, ADR-NEW-1612): a provider configuration's first save takes the
+  spec fields sent over the variant's copy, as every PATCH does; one that differs joins `overridden_fields` and the
+  audit. The column holds the model's names (`weight_empty_kg`), `overriddenFields` answers the API's, as `spec` does;
+  the screen sends back only names it has a field for (an unknown one sent as `null` would erase the value).
 - **Re-sync (FR-C-16)** is only ever the advisor's request: disagreeing fields listed, overrides
   marked, only chosen fields applied.
 - Audit rows name a field by its camelCase API name; older rows keep their snake_case keys (the log
