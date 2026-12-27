@@ -551,5 +551,16 @@ describe('UsersListPage — the served schema is the column registry (KAN-461 PR
     renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })
     expect(await screen.findByText(i18n.t('usersAdmin.loadError'), {}, { timeout: 5000 })).toBeInTheDocument()
   })
-})
 
+  it('says what each of a user’s roles may change, over the «Zugriff» cell (KAN-1640)', async () => {
+    const user = userEvent.setup()
+    installFakeBackend(routes())
+    renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })
+
+    const cell = await screen.findByText('Verkauf +1')
+    await user.hover(cell)
+    const tip = await screen.findByRole('tooltip')
+    expect(tip.textContent).toContain(`Verkauf: ${i18n.t('usersAdmin.accessRoleSummary.sales')}`)
+    expect(tip.textContent).toContain(`Lager: ${i18n.t('usersAdmin.accessRoleSummary.inventory')}`)
+  })
+})

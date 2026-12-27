@@ -38,6 +38,7 @@ import {
   GRANTABLE_ACCESS_ROLES,
   USER_ROLE_VALUES,
   accessRoleLabel,
+  accessRoleSummary,
   refusalText,
   userDisplayName,
   userRoleLabel,
@@ -467,8 +468,17 @@ export function UserFormDialog({ opened, onClose, dealershipId, user, locations,
             {t('usersAdmin.form.sections.access')}
           </Text>
           <SimpleGrid cols={2}>
-            <Select {...hint(t('usersAdmin.fields.primaryRole'), t('usersAdmin.fields.primaryRoleHint'))}
+            <Select {...hint(t('usersAdmin.fields.primaryRole'), `${t('usersAdmin.fields.primaryRoleHint')} ${accessRoleSummary(t, form.primaryAccessRole) ?? ''}`.trim())}
               data={GRANTABLE_ACCESS_ROLES.map((r) => ({ value: r, label: accessRoleLabel(t, r) }))}
+              // KAN-1640: each role says what it may change, beside it in the list (the choice's own text).
+              renderOption={({ option }) => (
+                <Stack gap={0}>
+                  <Text size="sm">{option.label}</Text>
+                  <Text size="xs" c="dimmed">
+                    {accessRoleSummary(t, option.value as AccessRole)}
+                  </Text>
+                </Stack>
+              )}
               value={form.primaryAccessRole}
               onChange={(value) =>
                 value &&
@@ -487,11 +497,14 @@ export function UserFormDialog({ opened, onClose, dealershipId, user, locations,
             >
               <Stack gap={4} mt={4}>
                 {additionalRoleOptions.map((r) => (
-                  <Checkbox key={r} value={r} label={accessRoleLabel(t, r)} />
+                  <Checkbox key={r} value={r} label={accessRoleLabel(t, r)} description={accessRoleSummary(t, r)} />
                 ))}
               </Stack>
             </Checkbox.Group>
           </SimpleGrid>
+          <Text size="xs" c="dimmed" data-testid="access-role-read-note">
+            {t('usersAdmin.accessRoleReadNote')}
+          </Text>
           <Switch
             {...hint(t('usersAdmin.fields.isDealerManager'), editing && user.id === selfId ? t('usersAdmin.fields.managerSelfHint') : t('usersAdmin.fields.managerHint'), { descriptionId: managerHintId })}
             checked={form.isDealerManager}

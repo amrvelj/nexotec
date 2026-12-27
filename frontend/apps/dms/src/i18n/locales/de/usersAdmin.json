@@ -27,6 +27,16 @@
     "auditor": "Revisor (nur lesen)",
     "platform_admin": "Nexotec-Mitarbeiter"
   },
+  "accessRoleSummary": {
+    "sales": "Erfasst Kontakte und Kunden, Fahrzeuge und Konfigurationen, Offerten und Verträge, Bewertungen und die Angaben der Lagerfahrzeuge.",
+    "aftersales": "Erfasst Kontakte und Kunden, Fahrzeuge, Werkstattaufträge und den Planer.",
+    "parts": "Führt die Teile, ihre Artikel und Preise.",
+    "inventory": "Erfasst Lagerfahrzeuge, ihren Einkauf und ihre Inserate, Kontakte als Lieferanten, Fahrzeuge, Konfigurationen und Bewertungen.",
+    "finance": "Führt die Rechnungen.",
+    "technician": "Sieht die eigenen Arbeiten ohne Preise und stempelt die eigene Zeit.",
+    "auditor": "Liest nur, ändert nichts."
+  },
+  "accessRoleReadNote": "Was eine Rolle lesen darf, legt der Betrieb unter Verwaltung › Betrieb › Leserechte fest. Ein Betriebs-Admin darf alles.",
   "employmentStatus": {
     "active": "Angestellt",
     "on_leave": "Abwesend",

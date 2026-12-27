@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, Button, Group, Stack } from '@mantine/core'
+import { Alert, Button, Group, Stack, Tooltip } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ShieldCheck, UserCog, UserPlus } from 'lucide-react'
@@ -43,6 +43,7 @@ import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import {
   USER_STATUS_VALUES,
   accessRoleLabel,
+  accessRoleSummary,
   applyUserFilters,
   buildUserFilterFields,
   displayUserStatus,
@@ -330,9 +331,29 @@ export function UsersListPage() {
         id: 'access',
         header: t('usersAdmin.columns.access'),
         cell: ({ row }) => {
-          const [primary, ...rest] = row.original.accessRoles.filter((r) => r !== 'platform_admin')
+          const roles = row.original.accessRoles.filter((r) => r !== 'platform_admin')
+          const [primary, ...rest] = roles
           if (!primary) return '—'
-          return rest.length > 0 ? `${accessRoleLabel(t, primary)} +${rest.length}` : accessRoleLabel(t, primary)
+          const shown = rest.length > 0 ? `${accessRoleLabel(t, primary)} +${rest.length}` : accessRoleLabel(t, primary)
+          // KAN-1640: what each of the user's roles may change, beside the cell.
+          return (
+            <Tooltip
+              multiline
+              w={320}
+              withinPortal
+              label={
+                <Stack gap={4}>
+                  {roles.map((r) => (
+                    <span key={r}>
+                      {accessRoleLabel(t, r)}: {accessRoleSummary(t, r)}
+                    </span>
+                  ))}
+                </Stack>
+              }
+            >
+              <span data-testid="access-roles">{shown}</span>
+            </Tooltip>
+          )
         },
         // Sorted by the codes the cell shows (`platform_admin` left out), filtered by role.
         meta: { sortField: 'accessRoles', exportValue: (row) => row.accessRoles.map((r) => accessRoleLabel(t, r)).join(', ') },
