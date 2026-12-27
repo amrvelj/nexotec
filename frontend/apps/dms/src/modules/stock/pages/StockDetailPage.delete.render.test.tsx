@@ -279,8 +279,11 @@ describe('«Löschen» of a car with booked amounts (KAN-1727)', () => {
     const backend = install({ car: booked({ costs: null, revenues: null }) })
     render(`/stock/${ID}`)
     const dialog = await askFromDetail(user)
-    expect(dialog).toHaveTextContent(i18n.t('stockDetail.delete.bookedHidden'))
-    expect(within(dialog).getByRole('button', { name: action() })).toBeDisabled()
+    const reason = within(dialog).getByRole('alert')
+    expect(reason).toHaveTextContent(i18n.t('stockDetail.delete.bookedHidden'))
+    // KAN-847: the button is never held back; its click sends nothing and leads to the reason.
+    await user.click(within(dialog).getByRole('button', { name: action() }))
+    expect(reason).toHaveFocus()
     expect(backend.callsTo(ITEM_PATH, 'DELETE')).toHaveLength(0)
   })
 })

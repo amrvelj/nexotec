@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Alert, Button, Group, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { TriangleAlert } from 'lucide-react'
@@ -29,7 +29,7 @@ export interface DeleteStockItemDialogProps {
  * KAN-1727 (Anto, 2026-12-27, option B): amounts booked on the car are named before the click, and the
  * number of entries named goes with the DELETE, which refuses any other number: one booked while the
  * dialog was open is never deleted unseen («Neu laden» shows it). A role without prices cannot be told
- * the amounts, so it cannot delete such a car.
+ * the amounts, so it cannot delete such a car: its click sends nothing and leads to the reason (KAN-847).
  */
 export function DeleteStockItemDialog({ opened, onClose, item, onDeleted, onReload }: DeleteStockItemDialogProps) {
   const { t } = useTranslation()
@@ -39,12 +39,17 @@ export function DeleteStockItemDialog({ opened, onClose, item, onDeleted, onRelo
   const amountsHidden = booked !== null && amounts === null
   const [refusal, setRefusal] = useState<{ text: string; stale: boolean } | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const bookedAlert = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (opened) setRefusal(null)
   }, [opened])
 
   const submit = async () => {
+    if (amountsHidden) {
+      bookedAlert.current?.focus()
+      return
+    }
     setSubmitting(true)
     setRefusal(null)
     try {
@@ -75,13 +80,12 @@ export function DeleteStockItemDialog({ opened, onClose, item, onDeleted, onRelo
       submitLabel={t('stockDetail.delete.action')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
-      submitDisabled={amountsHidden}
     >
       <Stack gap="sm">
         <Text size="sm">{t('stockDetail.delete.body', { vehicle: item.vehicleLabel })}</Text>
         <Text size="sm">{t('stockDetail.delete.dealsStay')}</Text>
         {booked && (
-          <Alert color={amountsHidden ? 'red' : 'yellow'} icon={<TriangleAlert size={16} aria-hidden />}>
+          <Alert ref={bookedAlert} tabIndex={-1} color={amountsHidden ? 'red' : 'yellow'} icon={<TriangleAlert size={16} aria-hidden />}>
             <Text size="sm">
               {amounts
                 ? t('stockDetail.delete.booked', {
