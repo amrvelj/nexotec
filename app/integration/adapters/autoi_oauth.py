@@ -69,6 +69,7 @@ import httpx
 
 from app.integration.errors import (
     ProviderConfigurationError,
+    ProviderMemberRequiredError,
     ProviderRejectedError,
     ProviderTimeoutError,
     ProviderTransportError,
@@ -367,7 +368,7 @@ class AutoiOAuthClient:
         if self.grant is Grant.CLIENT_CREDENTIALS:
             return None
         if user is None:
-            raise ProviderConfigurationError(NO_USER_TO_ENROL_REASON)
+            raise ProviderMemberRequiredError(NO_USER_TO_ENROL_REASON)
         return user.user_id
 
     def _token_form(self, user: EnrolledUser | None) -> tuple[dict[str, str], dict[str, str]]:
@@ -380,7 +381,7 @@ class AutoiOAuthClient:
         if self.grant is Grant.CLIENT_CREDENTIALS:
             return {}, {"grant_type": Grant.CLIENT_CREDENTIALS.value, "scope": SCOPE}
         if user is None:  # `request_token` called directly with nobody to enrol
-            raise ProviderConfigurationError(NO_USER_TO_ENROL_REASON)
+            raise ProviderMemberRequiredError(NO_USER_TO_ENROL_REASON)
         return {"Accept-Language": user.language}, {
             "grant_type": Grant.USER_ENROLLMENT.value,
             "scope": SCOPE,

@@ -4453,7 +4453,7 @@ export interface paths {
         /**
          * Test Connection
          * @description The dealer-facing "Test connection" action (PR-7). Updates
-         *     status/last_verified_at/last_error directly — a dependency being down
+         *     status/last_verified_at/last_error/last_failure directly — a dependency being down
          *     degrades this one connection's own status, it never raises past this
          *     endpoint as a 500.
          */
@@ -11672,6 +11672,16 @@ export interface components {
          * @enum {string}
          */
         ConnectionEnvironment: "sandbox" | "production";
+        /**
+         * ConnectionFailure
+         * @description Why the last «Test connection» failed, as the dealer is told it
+         *     (KAN-1637, ADR-NEW-1637): the screen has one sentence per member, naming
+         *     what failed and what to do (`integrationsList.failures`). Stored on the
+         *     connection; a new member is a migration, a sentence in four languages and
+         *     the exception that carries it.
+         * @enum {string}
+         */
+        ConnectionFailure: "credentials_refused" | "user_limit_reached" | "account_limit_reached" | "setup_incomplete" | "member_required" | "request_declined" | "details_not_recognised" | "no_answer" | "paused" | "test_access_only" | "switched_off" | "other";
         /** ConnectionPage */
         ConnectionPage: {
             /** Items */
@@ -11715,6 +11725,7 @@ export interface components {
             id: string;
             /** Lasterror */
             lastError: string | null;
+            lastFailure: components["schemas"]["ConnectionFailure"] | null;
             /** Lastverifiedat */
             lastVerifiedAt: string | null;
             /** Locationbindable */
@@ -14131,7 +14142,8 @@ export interface components {
          * @description KAN-918: what the last «Test connection» probe of one licence option
          *     came to — `granted`, `declined` (the provider refused the request: «could
          *     not be checked», never «not licensed») or `failed`. `providerError` is
-         *     the provider's identifier (json:api `title`), never its free text.
+         *     the provider's identifier (json:api `title`), never its free text. It and
+         *     `httpStatus` are for Nexotec staff; null for a dealer (KAN-1637).
          */
         EntitlementProbeRead: {
             /** Capabilitycode */
