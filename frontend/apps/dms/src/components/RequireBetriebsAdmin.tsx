@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom'
 import { useSetBreadcrumb } from '@nexotec/ui-kit'
 import { useAuth } from '../auth/AuthContext'
 import { useMayAdministerBetrieb } from '../auth/administrationAccess'
+import { CommissioningGate } from '../shared/commissioning/CommissioningGate'
 import { ScreenRefusal } from './ScreenRefusal'
 
 /**
@@ -22,7 +23,11 @@ export function RequireBetriebsAdmin() {
   // link the Betriebs-Admin may well open.
   if (loading) return null
   if (!mayAdminister) return <AdministrationRefusal />
-  return <Outlet />
+  return (
+    <CommissioningGate>
+      <Outlet />
+    </CommissioningGate>
+  )
 }
 
 function AdministrationRefusal() {

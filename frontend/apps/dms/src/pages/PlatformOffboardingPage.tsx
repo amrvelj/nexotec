@@ -4,8 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Archive, LogOut, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge, submitShortcut } from '@nexotec/ui-kit'
+import { allDealerships } from '../api/allDealerships'
 import { api, ApiError } from '../api/client'
-import type { DealershipPage, ExportRead, OffboardingRead } from '../api/types'
+import type { ExportRead, OffboardingRead } from '../api/types'
 import { ExportsGrid } from '../components/dataExport/ExportsGrid'
 import { downloadExport } from '../components/dataExport/downloadExport'
 import { fetchEveryPage } from '../api/fetchEveryPage'
@@ -14,18 +15,6 @@ import { apiRefusalText } from '../utils/apiRefusal'
 import { useMissingFields } from '../shared/useMissingFields'
 import { formatDateOnly, formatDateTime } from '../utils/format'
 import { useSearchParamsPatch } from '../shared/useSearchParamsPatch'
-
-/** Every Betrieb, page by page (the cursor list caps a page at 100). */
-async function allDealerships(): Promise<DealershipPage['items']> {
-  const items: DealershipPage['items'] = []
-  let cursor: string | null = null
-  do {
-    const page: DealershipPage = await api.get<DealershipPage>(`/dealerships?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`)
-    items.push(...page.items)
-    cursor = page.nextCursor ?? null
-  } while (cursor)
-  return items
-}
 
 const offboardingKey = (dealershipId: string) => ['platform', 'offboarding', dealershipId] as const
 const platformExportsKey = (dealershipId: string) => ['platform', 'exports', dealershipId] as const

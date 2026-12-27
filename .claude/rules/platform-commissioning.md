@@ -10,11 +10,16 @@ paths:
   - "app/parts/api/master_data.py"
   - "tests/cross_context/test_kan914_*.py"
   - "tests/platform/test_kan914_*.py"
+  - "frontend/apps/dms/src/components/business/**"
+  - "frontend/apps/dms/src/components/dealerships/**"
   - "frontend/apps/dms/src/components/staffChanges/**"
+  - "frontend/apps/dms/src/pages/AllDealershipsPage*"
+  - "frontend/apps/dms/src/shared/commissioning/**"
+  - "frontend/apps/dms/src/shared/useAdministeredDealership*"
   - "frontend/apps/dms/src/i18n/locales/*/staffChanges.json"
 ---
 <!-- Maintainer note. Dealer Administration D-A-47, D-A-52, D-A-53, D-A-54 (PRD Revision 1.3); KAN-914 part 2;
-ADR-NEW-914-c. Last verified 2026-12-27. -->
+ADR-NEW-914-c, ADR-NEW-914-d. Last verified 2026-12-27. -->
 
 # Commissioning: Nexotec staff work in a customer's Verwaltung (KAN-914 part 2)
 
@@ -47,3 +52,14 @@ ADR-NEW-914-c. Last verified 2026-12-27. -->
   `staffChanges.json`, both held by `test_kan914_commissioning_writes.py` — which also proves each section's
   write; a `reason` counts as stated only where `STATED_REASON_ACTIONS` says a person typed it.
   On screen a field's value shows only if `staffChangeText.ts` knows how it reads: the log holds codes.
+- **The Betrieb a Nexotec employee has open is the screen's state** (ADR-NEW-914-d; `shared/commissioning/`): chosen
+  with «Verwaltung öffnen» on Nexotec › Betriebe › Alle Betriebe, kept in `sessionStorage` with the user it belongs
+  to, ended by «Beenden», the sign-out or another user. No token, no `switch-dealership`, no support session. A change
+  of it empties the query cache first (`auth/holderOfTheCache.ts`): few query keys name their Betrieb.
+  `useAdministeredDealership` alone hands it to the Verwaltung screens, with that Betrieb's modules and status;
+  `CommissioningGate` holds the screens back until both are read. While one is open the sidebar offers its Verwaltung
+  and «Nexotec» only, ⌘K finds screens and no records, «+ Neu» is away, and the banner stands in the one notice slot,
+  below a support session's, above the deployment notice.
+- **What is the Betriebs-Admin's own is not offered to staff** (`byStaff`): confirming number ranges, accepting the
+  legal texts and activating, copying from a sister, fixed rates agreed with a contact. `needsReason` says when a
+  section of Firmendaten asks for the stated reason (`StaffReasonField`).

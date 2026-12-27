@@ -7,9 +7,9 @@ import { describe, expect, it } from 'vitest'
 
 // KAN-910 criterion 18: every Verwaltung layout and page, and every section it is built of,
 // reads the Betrieb it administers from `shared/useAdministeredDealership.ts` — never the
-// session's `activeDealership`. Today both are the same Betrieb; KAN-914 part 2 lets them
-// differ by changing that one hook, and a screen that asked the session would then write to
-// the wrong one. What is read here: every page App.tsx routes under the Verwaltung guard,
+// session's `activeDealership`. For a dealer both are the same Betrieb; for a Nexotec employee
+// with a customer's Betrieb open (KAN-914 part 2) they differ, and a screen that asked the
+// session would write to the wrong one. What is read here: every page App.tsx routes under the Verwaltung guard,
 // and every file those pages import from `pages/`, `components/` and `hooks/`.
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -21,9 +21,6 @@ const SHARED_HOOKS: Record<string, RegExp> = {
   'hooks/useContactGroups.ts': /useContactGroups\(\)/,
   'hooks/useAddressAutocompleteConfig.ts': /useAddressAutocompleteConfig\(\)/,
 }
-/** A field of every address form, the contact's included: whether it offers suggestions, and
- *  the platform's browser key, follow the Betrieb the user is signed in to. It writes nothing. */
-const SHARED_FIELDS = new Set(['components/AddressSearchField.tsx'])
 
 function resolve(from: string, spec: string): string | null {
   const base = join(dirname(from), spec)
@@ -80,11 +77,20 @@ describe('a Verwaltung screen administers one Betrieb, named by one hook (KAN-91
 
   it('a hook shared with the modules is given the administered Betrieb', () => {
     const offenders = files
-      .filter((file) => !(file in SHARED_HOOKS) && !SHARED_FIELDS.has(file))
+      .filter((file) => !(file in SHARED_HOOKS))
       .flatMap((file) => {
         const source = readFileSync(join(SRC, file), 'utf8')
         return Object.values(SHARED_HOOKS).flatMap((bare) => (bare.test(source) ? [`${file}: ${bare.source}`] : []))
       })
     expect(offenders).toEqual([])
+  })
+
+  // KAN-914 (the open point of 25.12.): the address search is every address form's, the contact's
+  // included. It takes the Betrieb as a prop, and a Verwaltung screen passes the one it administers.
+  it('an address search in Verwaltung names the administered Betrieb', () => {
+    const fields = files.flatMap((file) =>
+      [...readFileSync(join(SRC, file), 'utf8').matchAll(/<AddressSearchField\b[^>]*/g)].map(([tag]) => `${file}: ${/\bdealershipId=\{/.test(tag)}`),
+    )
+    expect(fields).toEqual(['components/business/AddressesSection.tsx: true', 'components/locations/LocationSections.tsx: true'])
   })
 })

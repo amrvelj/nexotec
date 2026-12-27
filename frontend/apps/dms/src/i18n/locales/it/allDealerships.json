@@ -1,0 +1,32 @@
+{
+  "intro": "Tutte le aziende che lavorano o hanno lavorato con Nexotec. «Apri l'amministrazione» porta all'amministrazione dell'azienda, così può inserirne i dati; non vede contatti, offerte, magazzino né ordini.",
+  "ariaLabel": "Tutte le aziende",
+  "searchPlaceholder": "Cerca: nome, luogo, IDI …",
+  "open": "Apri l'amministrazione",
+  "offboarded": "L'azienda è chiusa; la sua amministrazione è archiviata.",
+  "loadError": "Non è stato possibile caricare le aziende.",
+  "views": {
+    "all": "Tutte"
+  },
+  "columns": {
+    "name": "Azienda",
+    "legalName": "Ragione sociale",
+    "place": "Luogo",
+    "uid": "IDI",
+    "status": "Stato",
+    "createdAt": "Integrata il"
+  },
+  "forbidden": {
+    "title": "Riservato ai collaboratori di Nexotec",
+    "body": "Questo elenco è aperto solo a chi ha accesso alla piattaforma."
+  },
+  "empty": {
+    "title": "Ancora nessuna azienda",
+    "description": "Una nuova azienda si inserisce in «Integra un'azienda»."
+  },
+  "emptyFiltered": {
+    "title": "Nessuna azienda trovata",
+    "description": "Nessuna azienda corrisponde alla ricerca e ai filtri.",
+    "action": "Azzera ricerca e filtri"
+  }
+}

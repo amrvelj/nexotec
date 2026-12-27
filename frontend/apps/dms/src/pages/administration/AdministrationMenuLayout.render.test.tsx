@@ -152,9 +152,9 @@ describe("a page beneath a tab: a location's detail (criterion 16)", () => {
 // PR-4 (criteria 31, 32 and 37): the menus of «Nexotec» are the same page.
 describe('the menus of «Nexotec»', () => {
   it.each([
-    ['dealerships', 'Betriebe', ['Betrieb aufnehmen', 'Betrieb beenden', 'Kontowiederherstellung']],
+    ['dealerships', 'Betriebe', ['Alle Betriebe', 'Betrieb aufnehmen', 'Betrieb beenden', 'Kontowiederherstellung']],
     ['content', 'Inhalte', ['Übersetzungen', 'Referenzdaten', 'Rechtstexte']],
-  ])('«%s» shows staff its three tabs under «Nexotec»', async (id, title, labels) => {
+  ])('«%s» shows staff its tabs under «Nexotec»', async (id, title, labels) => {
     const menu = NEXOTEC_MENUS.find((m) => m.id === id)!
     const { crumbs } = renderMenus(administrationTabPath(menu, menu.tabs[1]), ALL_ENTITLEMENTS, ['platform_admin'])
     const bar = await screen.findByRole('navigation', { name: title })

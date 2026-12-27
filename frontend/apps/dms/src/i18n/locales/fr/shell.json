@@ -51,7 +51,8 @@
     "security": "Sécurité",
     "baseValues": "Valeurs de base",
     "dealerships": "Entreprises",
-    "content": "Contenus"
+    "content": "Contenus",
+    "allDealerships": "Toutes les entreprises"
   },
   "menuSubtitles": {
     "business": "Ce qui change au quotidien : adresse et contact, sites, utilisateurs et leurs droits de lecture, groupes de contacts et textes standard.",
@@ -150,5 +151,10 @@
       "contact": "Contact",
       "serviceOrder": "Ordre d'atelier"
     }
+  },
+  "commissioning": {
+    "banner": "Vous travaillez dans l'entreprise {{name}}",
+    "end": "Terminer",
+    "loadError": "L'entreprise {{name}} n'a pas pu être chargée. Veuillez réessayer."
   }
 }

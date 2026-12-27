@@ -170,6 +170,7 @@ export function AddressSection({ location, dealershipId, canWrite }: SectionProp
       <Stack gap="sm">
         {canWrite && (
           <AddressSearchField
+            dealershipId={dealershipId}
             id="location-address-search"
             country={country}
             onSelect={(address) => {

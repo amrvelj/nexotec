@@ -12,7 +12,6 @@ import type {
   ConfigurationCopySourceList,
   ConfigurationCopySubset,
 } from '../../api/types'
-import { useAuth } from '../../auth/AuthContext'
 import { businessRefusalText } from '../../businessOptions'
 import { useContactGroups } from '../../hooks/useContactGroups'
 import { useFieldHint } from '../../hooks/useFieldHint'
@@ -79,7 +78,7 @@ export function CopyConfigurationSection({ dealershipId }: { dealershipId: strin
 }
 
 function CopyConfigurationForm({ dealershipId, sources }: { dealershipId: string; sources: ConfigurationCopySourceList }) {
-  const { entitlements } = useAuth()
+  const { entitlements } = useAdministeredDealership()
   const offered = ALL_SUBSETS.filter((subset) => {
     const module = SUBSET_MODULE[subset]
     return module === undefined || entitlements.includes(module)

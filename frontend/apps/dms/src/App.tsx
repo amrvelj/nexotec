@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
+import { CommissioningProvider } from './shared/commissioning/CommissioningProvider'
 import { ProtectedRoute, STATUS_PATH } from './components/ProtectedRoute'
 import { RequireEntitlement } from './components/RequireEntitlement'
 import { RequireModuleRead } from './components/RequireModuleRead'
@@ -37,6 +38,7 @@ const ContactCreatePage = lazyPage(() => import('./modules/contact/pages/Contact
 const ContactDetailPage = lazyPage(() => import('./modules/contact/pages/ContactDetailPage'), 'ContactDetailPage', ['sales', 'parts'])
 const CatalogueBrowsePage = lazyPage(() => import('./modules/vehicle/pages/CatalogueBrowsePage'), 'CatalogueBrowsePage', ['sales'])
 const ReferenceDataPage = lazyPage(() => import('./pages/ReferenceDataPage'), 'ReferenceDataPage', ['admin'])
+const AllDealershipsPage = lazyPage(() => import('./pages/AllDealershipsPage'), 'AllDealershipsPage', ['admin'])
 const AccountRecoveryPage = lazyPage(() => import('./pages/AccountRecoveryPage'), 'AccountRecoveryPage', ['account', 'admin'])
 const TranslationsPage = lazyPage(() => import('./pages/TranslationsPage'), 'TranslationsPage', ['sales', 'admin'])
 const OnboardingPage = lazyPage(() => import('./pages/OnboardingPage'), 'OnboardingPage', ['admin'])
@@ -126,6 +128,8 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        {/* KAN-914: the customer's Betrieb a Nexotec employee has open, over every signed-in screen. */}
+        <CommissioningProvider>
         {/* Screens outside the shell (the e-mail links' landing pages). Inside
             it, ProtectedLayout's own boundary keeps the shell on screen. */}
         <RouteSuspense fill>
@@ -259,7 +263,9 @@ export default function App() {
               {/* KAN-910 (criterion 31): the menus of «Nexotec», platform staff's group — the same layout
                   as Verwaltung's, outside its guard: each screen says itself whom the API refuses. */}
               <Route path="/platform/dealerships" element={<AdministrationMenuLayout />}>
-                <Route index element={<MovedAddress to="/platform/dealerships/onboarding" />} />
+                <Route index element={<MovedAddress to="/platform/dealerships/all" />} />
+                {/* KAN-914 — D-A-47: every Betrieb, and «Verwaltung öffnen». */}
+                <Route path="all" element={<AllDealershipsPage />} />
                 {/* KAN-210 — D-A-06, FR-A-24/25. */}
                 <Route path="onboarding" element={<OnboardingPage />} />
                 <Route path="offboarding" element={<PlatformOffboardingPage />} />
@@ -354,6 +360,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </RouteSuspense>
+        </CommissioningProvider>
       </AuthProvider>
     </BrowserRouter>
   )

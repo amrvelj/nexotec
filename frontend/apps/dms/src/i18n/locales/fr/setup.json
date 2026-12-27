@@ -80,7 +80,8 @@
     "missing": {
       "accept": "Veuillez confirmer que vous avez lu et acceptez « {{title}} ».",
       "documents": "Les documents ne sont pas encore chargés."
-    }
+    },
+    "byBetriebsAdmin": "Seul l'administrateur de l'entreprise peut accepter les textes juridiques et activer l'entreprise."
   },
   "inProgress": {
     "title": "L'entreprise est en cours de configuration",

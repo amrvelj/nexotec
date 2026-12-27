@@ -189,7 +189,7 @@ describe.each(['de', 'fr', 'it', 'en'])('the ways the %s texts name', (language)
   it('lead to a tab of «Nexotec» through its menu', () => {
     const { productName } = JSON.parse(readFileSync(join(locale, 'shell.json'), 'utf8')) as { productName: string }
     const ways = NEXOTEC_MENUS.flatMap((menu) => menu.tabs.map((tab) => ({ menu: label(menu.labelKey)!, tab: label(tab.labelKey)! })))
-    expect(ways).toHaveLength(6)
+    expect(ways).toHaveLength(7)
     const offenders = readdirSync(locale).flatMap((file) =>
       readFileSync(join(locale, file), 'utf8')
         .split('\n')

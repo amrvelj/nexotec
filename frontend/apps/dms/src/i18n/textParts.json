@@ -96,7 +96,8 @@
       "offboarding",
       "dataExport",
       "aiPrompts",
-      "staffChanges"
+      "staffChanges",
+      "allDealerships"
     ],
     "account": [
       "account",

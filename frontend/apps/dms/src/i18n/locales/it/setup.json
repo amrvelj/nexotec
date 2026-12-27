@@ -80,7 +80,8 @@
     "missing": {
       "accept": "Confermi di aver letto e di accettare «{{title}}».",
       "documents": "I documenti non sono ancora caricati."
-    }
+    },
+    "byBetriebsAdmin": "Solo l'amministratore dell'azienda può accettare i testi legali e attivare l'azienda."
   },
   "inProgress": {
     "title": "L'azienda è in fase di configurazione",

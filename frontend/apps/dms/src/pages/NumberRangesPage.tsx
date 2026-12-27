@@ -38,7 +38,7 @@ export function NumberRangesPage() {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const { isActiveDealershipManager } = useAuth()
-  const { dealershipId } = useAdministeredDealership()
+  const { dealershipId, byStaff } = useAdministeredDealership()
   const canWrite = useCanWrite('number_ranges')
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState<NumberRangeRead | null>(null)
@@ -87,7 +87,8 @@ export function NumberRangesPage() {
         </Alert>
       )}
       {ranges.isLoading && <Skeleton height={240} radius="md" />}
-      {ranges.data && isActiveDealershipManager && (
+      {/* Confirming is the Betriebs-Admin's own act (KAN-914 criterion 20): staff are never offered it. */}
+      {ranges.data && isActiveDealershipManager && !byStaff && (
         <Paper withBorder radius="md" p="sm">
           <Group justify="space-between">
             <Text fz="sm">

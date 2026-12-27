@@ -24,6 +24,9 @@ const DEBOUNCE_MS = 250
 export interface AddressSearchFieldProps {
   /** The form's current country (alpha-2): suggestions are restricted to it. */
   country: string
+  /** The Betrieb whose switch decides: a Verwaltung screen names the one it administers (KAN-914). Without it, the
+   * Betrieb the user is signed in to — every other address form. */
+  dealershipId?: string
   /** The picked address — the caller writes it into its own fields, all of which stay editable. */
   onSelect: (address: ResolvedAddress) => void
   id?: string
@@ -41,13 +44,13 @@ export interface AddressSearchFieldProps {
  * attribution the Places API policies require when results are shown
  * without a map.
  */
-export function AddressSearchField({ country, onSelect, id, size }: AddressSearchFieldProps) {
-  const { enabled, browserKey } = useAddressAutocompleteConfig()
+export function AddressSearchField({ country, dealershipId, onSelect, id, size }: AddressSearchFieldProps) {
+  const { enabled, browserKey } = useAddressAutocompleteConfig(dealershipId)
   if (!enabled || !browserKey) return null
   return <SearchField browserKey={browserKey} country={country} onSelect={onSelect} id={id} size={size} />
 }
 
-function SearchField({ browserKey, country, onSelect, id, size }: AddressSearchFieldProps & { browserKey: string }) {
+function SearchField({ browserKey, country, onSelect, id, size }: Omit<AddressSearchFieldProps, 'dealershipId'> & { browserKey: string }) {
   const { t, i18n } = useTranslation()
   const hint = useFieldHint()
   const language = resolveLanguage(i18n.language)

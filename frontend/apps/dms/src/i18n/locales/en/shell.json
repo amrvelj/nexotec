@@ -51,7 +51,8 @@
     "security": "Security",
     "baseValues": "Base values",
     "dealerships": "Businesses",
-    "content": "Content"
+    "content": "Content",
+    "allDealerships": "All businesses"
   },
   "menuSubtitles": {
     "business": "What changes from day to day: address and contact, locations, users and their read access, contact groups and standard texts.",
@@ -150,5 +151,10 @@
       "contact": "Contact",
       "serviceOrder": "Workshop order"
     }
+  },
+  "commissioning": {
+    "banner": "You are working in the business {{name}}",
+    "end": "End",
+    "loadError": "The business {{name}} could not be loaded. Please try again."
   }
 }

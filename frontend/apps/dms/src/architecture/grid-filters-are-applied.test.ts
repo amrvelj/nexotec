@@ -61,10 +61,11 @@ import { buildMissingTranslationFilterFields, filterMissingTranslations } from '
 import { buildBrandFilterFields, filterBrands } from '../modules/vehicle/components/catalogue/brandFilters'
 import { buildMappingGapFilterFields, filterMappingGaps } from '../modules/vehicle/components/mappingGapFilters'
 import { buildExportFilterFields, filterExports } from '../components/dataExport/exportFilters'
+import { buildDealershipFilterFields, filterDealerships } from '../components/dealerships/dealershipFilters'
 import { buildRecoveryFilterFields, filterRecoveryUsers } from '../components/recovery/recoveryFilters'
 import { buildStaffFilterFields, filterStaff } from '../components/supportSessions/staffFilters'
 import { buildWagenbuchFilterFields, filterWagenbuch } from '../modules/stock/components/stock-detail/wagenbuchFilters'
-import type { BrandRead, ExportRead, MappingGapRead, LedgerEntryRead, PlatformStaffEntry, RecoveryUserRead } from '../api/types'
+import type { BrandRead, DealershipRead, ExportRead, MappingGapRead, LedgerEntryRead, PlatformStaffEntry, RecoveryUserRead } from '../api/types'
 import type { MissingTranslationRead } from '../api/types'
 import type { StandardTextSeedGroup } from '../api/types'
 import type { UiTranslationKeyRead } from '../api/types'
@@ -137,6 +138,7 @@ const COVERED_GRIDS: Record<string, string> = {
   'modules/stock/components/stock-detail/WagenbuchTab.tsx': 'filterWagenbuch',
   'modules/vehicle/components/MappingGapsQueue.tsx': 'filterMappingGaps',
   'components/dataExport/ExportsGrid.tsx': 'filterExports',
+  'pages/AllDealershipsPage.tsx': 'filterDealerships',
 }
 
 /** Mapper → the module that defines it and the list endpoint it feeds. */
@@ -172,6 +174,7 @@ const BROWSER_FILTERS: Record<string, { module: string }> = {
   filterBrands: { module: 'modules/vehicle/components/catalogue/brandFilters.ts' },
   filterMappingGaps: { module: 'modules/vehicle/components/mappingGapFilters.ts' },
   filterExports: { module: 'components/dataExport/exportFilters.ts' },
+  filterDealerships: { module: 'components/dealerships/dealershipFilters.ts' },
   filterRecoveryUsers: { module: 'components/recovery/recoveryFilters.ts' },
   filterStaff: { module: 'components/supportSessions/staffFilters.ts' },
   filterWagenbuch: { module: 'modules/stock/components/stock-detail/wagenbuchFilters.ts' },
@@ -1074,6 +1077,24 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     expect(unappliedInBrowser(fields, (rows, predicates) => filterRecoveryUsers(rows, predicates, fields, 'de-CH'), rowWith)).toEqual([])
   })
 
+  it('All businesses: every offered field and condition is applied in the browser (KAN-914)', () => {
+    const fields = buildDealershipFilterFields(t)
+    expect(fields.map((f) => f.id)).toEqual(['name', 'legalName', 'place', 'uid', 'status', 'createdAt'])
+    const betrieb = {
+      id: 'd', legalName: 'X AG', tradeName: 'X', uid: 'CHE-1', status: 'active', createdAt: '2026-01-01T12:00:00Z',
+      address: { postalCode: '8000', locality: 'Zürich' },
+    } as unknown as DealershipRead
+    const rowWith = (fieldId: string, value: unknown): DealershipRead => {
+      switch (fieldId) {
+        case 'name': return { ...betrieb, tradeName: null, legalName: (value as string | null) ?? '' }
+        case 'place': return { ...betrieb, address: { ...betrieb.address, postalCode: '', locality: (value as string | null) ?? '' } }
+        case 'createdAt': return { ...betrieb, createdAt: typeof value === 'string' ? `${value}T12:00:00Z` : '1970-01-01T12:00:00Z' }
+        default: return { ...betrieb, [fieldId]: value } as DealershipRead
+      }
+    }
+    expect(unappliedInBrowser(fields, (rows, predicates) => filterDealerships(rows, predicates, fields, 'de-CH'), rowWith)).toEqual([])
+  })
+
   it('Platform users: every offered field and condition is applied in the browser (KAN-1207)', () => {
     const fields = buildStaffFilterFields(t)
     // Every column is filterable (Anto, 2026-10-26): the list's six columns, by their ids.
@@ -1201,7 +1222,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     // A new grid is covered by adding its mapper to MAPPERS and a behaviour
     // case above — never by a COVERED_GRIDS entry alone.
     const BEHAVIOUR_TESTED = ['applyStockFilters', 'applyGroupStockFilters', 'applyContactFilters', 'applyVehicleFilters', 'applyCatalogueFilters', 'applyServiceOrderFilters', 'applyValuationFilters', 'applySalesDealFilters', 'applyArticleFilters', 'applyUserFilters', 'applySupportSessionFilters']
-    const BROWSER_BEHAVIOUR_TESTED = ['filterSuppliers', 'filterPartsWithoutOrder', 'filterContactVehicles', 'filterContactDeals', 'filterContactExternalIds', 'filterContactHistory', 'filterLocations', 'filterReferenceValues', 'filterStandardTexts', 'filterUiStrings', 'filterStandardTextSeeds', 'filterMissingTranslations', 'filterBrands', 'filterMappingGaps', 'filterExports', 'filterRecoveryUsers', 'filterStaff', 'filterWagenbuch']
+    const BROWSER_BEHAVIOUR_TESTED = ['filterSuppliers', 'filterPartsWithoutOrder', 'filterContactVehicles', 'filterContactDeals', 'filterContactExternalIds', 'filterContactHistory', 'filterLocations', 'filterReferenceValues', 'filterStandardTexts', 'filterUiStrings', 'filterStandardTextSeeds', 'filterMissingTranslations', 'filterBrands', 'filterMappingGaps', 'filterExports', 'filterDealerships', 'filterRecoveryUsers', 'filterStaff', 'filterWagenbuch']
     expect(Object.keys(MAPPERS).sort()).toEqual([...BEHAVIOUR_TESTED].sort())
     expect(Object.keys(BROWSER_FILTERS).sort()).toEqual([...BROWSER_BEHAVIOUR_TESTED].sort())
     expect([...new Set(Object.values(COVERED_GRIDS))].sort()).toEqual([...BEHAVIOUR_TESTED, ...BROWSER_BEHAVIOUR_TESTED].sort())

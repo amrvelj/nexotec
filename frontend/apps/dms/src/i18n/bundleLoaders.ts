@@ -48,6 +48,7 @@ export const onDemandTexts: TextSource = {
     addressSearch: 'core',
     advanced: 'admin',
     aiPrompts: 'admin',
+    allDealerships: 'admin',
     apiRefusal: 'core',
     auth: 'core',
     branding: 'admin',

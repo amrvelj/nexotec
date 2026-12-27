@@ -57,6 +57,8 @@ import { filterNavGroups } from './navEntitlements'
 import { findScreens } from './screenSearch'
 import { useNavGroupsOpen } from './useNavGroupsOpen'
 import { useUnreadNotificationCount } from '../hooks/useNotifications'
+import { useCommissioning } from '../shared/commissioning/useCommissioning'
+import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 import { useApplyUiLanguage, useRebindPush, useSessionNotice } from '../shared/sessionDuties'
 import { formatDocumentTitle } from '../shared/documentTitle'
 import { ResetGridLayoutsDialog } from './ResetGridLayoutsDialog'
@@ -70,6 +72,8 @@ interface NavAudience {
   /** The active Betrieb's Betriebs-Admin flag, or platform staff (`useMayAdministerBetrieb`). */
   mayAdminister: boolean
   isStaff: boolean
+  /** A Nexotec employee has a customer's Betrieb open (KAN-914): the menus are its Verwaltung and Nexotec's own. */
+  commissioning: boolean
 }
 
 /** Whether a collapsible group is open, and how the user toggles it — the app's state (`useNavGroupsOpen`). */
@@ -89,8 +93,12 @@ interface NavGroupState {
 // a permission: every endpoint keeps its own matrix row (FR-A-59, A-RULE-7), and
 // a Verwaltung address opened without the flag shows the refusal page
 // (`RequireBetriebsAdmin`).
+//
+// KAN-914 criterion 13: while a Nexotec employee has a customer's Betrieb open, «Verwaltung» is that
+// Betrieb's and nothing else of it is offered. The other groups are left out: what they show is
+// Nexotec's own tenant, under a banner that names the customer.
 function buildNavGroups(t: (key: string, options?: Record<string, unknown>) => string, audience: NavAudience, state: NavGroupState): NavGroupConfig[] {
-  const groups: NavGroupConfig[] = [
+  const groups: NavGroupConfig[] = audience.commissioning ? [] : [
     {
       // No `label` — a single top-level entry above Master Data, not its
       // own labelled group (§ Sidebar: "a sidebar entry above Master
@@ -532,13 +540,15 @@ function DmsShellInner({ children }: { children: ReactNode }) {
     isActiveDealershipManager && !mfaEnrolmentRequired,
     t
   )
-  const audience = { mayAdminister: useMayAdministerBetrieb(), isStaff: isPlatformStaff(user) }
+  const commissioning = useCommissioning().chosen !== null
+  const administered = useAdministeredDealership()
+  const audience = { mayAdminister: useMayAdministerBetrieb(), isStaff: isPlatformStaff(user), commissioning }
 
   // The sidebar matches `item.href` exactly. Most nav routes are a single
   // segment (`/contacts`, `/stock`), but a couple are two
   // (`/platform/dealerships`) — take the longest nav href that prefixes the
   // current path so those still light up.
-  const navSession = { entitlements, readableModules }
+  const navSession = { entitlements, readableModules, administeredEntitlements: administered.entitlements }
   const closedState: NavGroupState = { isOpen: () => false, setOpen: () => {} }
   const visibleGroups = filterNavGroups(buildNavGroups(t, audience, closedState), navSession)
   const activeHref =
@@ -707,11 +717,12 @@ function DmsShellInner({ children }: { children: ReactNode }) {
           navigate,
           readableModules,
           activeDealership?.id,
-          (query) => findScreens(query, { ...audience, entitlements }, t),
-          audience.isStaff || activeDealership?.status !== 'pending_onboarding',
+          (query) => findScreens(query, { ...audience, entitlements: administered.entitlements }, t),
+          // KAN-914: with a customer's Betrieb open no record is looked for — those found would be Nexotec's own.
+          !commissioning && (audience.isStaff || activeDealership?.status !== 'pending_onboarding'),
         ),
         // KAN-1259 (ADR-380 (1)): «+ Neu», grouped choices from any screen.
-        actions: <NewMenu entitlements={entitlements} />,
+        actions: commissioning ? undefined : <NewMenu entitlements={entitlements} />,
         breadcrumbRoot: { label: t('shell.nav.dashboard'), href: '/', icon: <LayoutDashboard size={14} /> },
         linkComponent: Link,
       }}

@@ -170,7 +170,7 @@
     "longDescription": "Descrizione dettagliata",
     "mandant": "Mandante",
     "markupPercent": "Supplemento (%)",
-    "mayAddWithoutAsking": "Aggiungere senza chiedere",
+    "mayAddWithoutAsking": "Aggiunta senza richiesta",
     "mfaEnforced": "Secondo fattore per tutti",
     "mfkStatement": "Indicazione collaudo e perizia",
     "modules": "Moduli",
@@ -236,6 +236,6 @@
     "withdrawnAt": "Ritirato",
     "workingHours": "Orari di lavoro",
     "workplaceTypeId": "Tipo di postazione",
-    "yearlyReset": "Ricominciare ogni anno"
+    "yearlyReset": "Nuovo inizio ogni anno"
   }
 }

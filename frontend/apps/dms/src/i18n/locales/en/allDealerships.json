@@ -1,0 +1,32 @@
+{
+  "intro": "Every business that works or has worked with Nexotec. \"Open administration\" leads to the administration of the business, so that you can enter its details; you see no contacts, offers, stock or orders.",
+  "ariaLabel": "All businesses",
+  "searchPlaceholder": "Search: name, place, UID …",
+  "open": "Open administration",
+  "offboarded": "The business is offboarded; its administration is archived.",
+  "loadError": "The businesses could not be loaded.",
+  "views": {
+    "all": "All"
+  },
+  "columns": {
+    "name": "Business",
+    "legalName": "Legal name",
+    "place": "Place",
+    "uid": "UID",
+    "status": "Status",
+    "createdAt": "Onboarded on"
+  },
+  "forbidden": {
+    "title": "For Nexotec staff only",
+    "body": "This list is open only to people with platform access."
+  },
+  "empty": {
+    "title": "No business yet",
+    "description": "A new business is entered under \"Onboard a business\"."
+  },
+  "emptyFiltered": {
+    "title": "No business found",
+    "description": "No business matches the search and the filters.",
+    "action": "Reset search and filters"
+  }
+}

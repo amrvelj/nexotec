@@ -23,14 +23,17 @@ const LICENCE_BY_HREF: Record<string, string> = {
 export interface NavSession {
   entitlements: readonly string[]
   readableModules: readonly ReadableModule[]
+  /** The modules of the Betrieb «Verwaltung» administers (`useAdministeredDealership`): the session's own
+   * Betrieb, except for a Nexotec employee with a customer's open (KAN-914). */
+  administeredEntitlements: readonly string[]
 }
 
 /** A menu of «Verwaltung» shows while the Betrieb is entitled to one of its tabs
  * (KAN-910 criterion 16, FR-A-58): which tab belongs to which module is said
  * in `shared/administrationMenus.ts`. */
-function isOffered(href: string, { entitlements, readableModules }: NavSession): boolean {
+function isOffered(href: string, { entitlements, readableModules, administeredEntitlements }: NavSession): boolean {
   const menu = ADMINISTRATION_MENUS.find(({ path }) => path === href)
-  if (menu) return entitledTabs(menu, entitlements).length > 0
+  if (menu) return entitledTabs(menu, administeredEntitlements).length > 0
   if (isModuleScreen(href)) return entitlements.includes(MODULE_SCREENS[href].licence) && readsScreen(readableModules, href)
   const licence = LICENCE_BY_HREF[href]
   return licence === undefined || entitlements.includes(licence)
