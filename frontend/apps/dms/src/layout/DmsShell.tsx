@@ -32,6 +32,7 @@ import {
   type NavGroupConfig,
   type SidebarIndicator,
 } from '@nexotec/ui-kit'
+import { noAnswerText } from '../shared/apiRefusal'
 import { useStatusPage } from '../shared/useStatusPage'
 import { useAuth } from '../auth/AuthContext'
 import { isPlatformStaff, useMayAdministerBetrieb } from '../auth/administrationAccess'
@@ -699,9 +700,12 @@ function DmsShellInner({ children }: { children: ReactNode }) {
           switchDealership(dealershipId).catch((err: unknown) => {
             if (err instanceof ApiError && err.status === 401) return
             setSwitchError(
-              err instanceof ApiError && err.status === 403
-                ? t('shell.switchDealershipError.notAMember')
-                : t('shell.switchDealershipError.failed')
+              noAnswerText(t, err) ??
+                t(
+                  err instanceof ApiError && err.status === 403
+                    ? 'shell.switchDealershipError.notAMember'
+                    : 'shell.switchDealershipError.failed',
+                ),
             )
           })
         },

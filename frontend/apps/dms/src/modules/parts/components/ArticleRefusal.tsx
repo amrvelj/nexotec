@@ -1,11 +1,12 @@
 import { Alert, Button, Stack } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { apiRefusalText, isStaleVersion } from '../../../shared/apiRefusal'
+import { apiRefusalText, asksToReload } from '../../../shared/apiRefusal'
 
 /**
  * A refused change of an article in one sentence, in the UI language (`apiRefusalText`). A stale
  * If-Match 409 — somebody changed the article since it was read — offers «Neu laden», which reads
- * it again; the change can then be made on what stands. A failed read (`retry`) offers it too.
+ * it again; the change can then be made on what stands. A change nobody answered (KAN-1719) and a
+ * failed read (`retry`) offer it too.
  */
 export function ArticleRefusal({
   error,
@@ -24,7 +25,7 @@ export function ArticleRefusal({
     <Alert color="red" role="alert">
       <Stack gap="xs" align="flex-start">
         <span>{apiRefusalText(t, error, fallbackKey)}</span>
-        {(retry || isStaleVersion(error)) && (
+        {(retry || asksToReload(error)) && (
           <Button size="xs" variant="default" onClick={onReload}>
             {t('parts.article.reload')}
           </Button>

@@ -90,3 +90,6 @@ which never names one of its own `pages/` and holds re-exports only (the build t
 - Loaded data is fresh for 30 s (`api/queryClient.ts`); a refusal is final, so no query retries a 403 or a
   `TooManyPagesError` (the default retry, `shared/refusal.ts::retryUnlessRefused`; ADR-334); a screen following others' work live spreads `LIVE_QUERY`;
   a read sent as POST passes `{ readOnly: true }` (ADR-295, ADR-300).
+- **Every request has a limit** (KAN-1719, ADR-NEW-1719): 30 s without a word from the server, longer only for the routes in
+  `api/requestLimits.ts` (they wait for a provider, a PDF, the secrets manager, a mail; `test_slow_routes_have_a_request_limit.py`)
+  and uploads. Past it `NoAnswerError`: a change may be saved all the same, so it is never called failed (`ui-i18n-refusals.md`).

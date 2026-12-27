@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge, DataGrid, DG_CELL_LINK_CLASS, GridFilterPanel, offeredPredicates, sortRowsInBrowser, type FilterPredicate, type GridColumnDef } from '@nexotec/ui-kit'
 import { useReadsScreen } from '../../../../auth/useReadsScreen'
 import { useUiPreferencesContext } from '../../../../shared/UiPreferencesContext'
+import { noAnswerText } from '../../../../shared/apiRefusal'
 import { formatDate } from '../../../../shared/format'
 import { VIN_LENGTH } from '../../../../shared/vin'
 import { buildContactVehicleFilterFields, filterContactVehicles, translatedVehiclePartyRoleLabel } from '../../contactOptions'
@@ -84,8 +85,8 @@ export function VehiclesTab({
     setEndError(null)
     try {
       await onEndEntry(row)
-    } catch {
-      setEndError(t('contactDetail.vehicles.endEntryError'))
+    } catch (err) {
+      setEndError(noAnswerText(t, err) ?? t('contactDetail.vehicles.endEntryError'))
     } finally {
       setEndingId(null)
     }

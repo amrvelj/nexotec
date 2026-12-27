@@ -83,12 +83,12 @@ describe('OfferWorkspace — the trade-in carries a key (KAN-266)', () => {
     await user.type(screen.getByLabelText(i18n.t('offerWorkspace.tradeIn.labelLabel')), 'VW Golf')
     await user.click(screen.getByRole('button', { name: i18n.t('common.save') }))
 
-    expect(await screen.findByText(i18n.t('offerWorkspace.tradeIn.saveError'))).toBeInTheDocument()
+    expect(await screen.findByText(i18n.t('common.noAnswer.write'))).toBeInTheDocument()
     expect(screen.getByLabelText<HTMLInputElement>(i18n.t('offerWorkspace.tradeIn.vinLabel')).value).toBe('WVWZZZ1KZAW123456')
 
     await user.click(screen.getByRole('button', { name: i18n.t('common.save') }))
     await waitFor(() => expect(backend.callsTo(/\/trade-in$/, 'POST')).toHaveLength(2))
-    await waitFor(() => expect(screen.queryByText(i18n.t('offerWorkspace.tradeIn.saveError'))).toBeNull())
+    await waitFor(() => expect(screen.queryByText(i18n.t('common.noAnswer.write'))).toBeNull())
 
     const [failed, retry] = backend.callsTo(/\/trade-in$/, 'POST')
     expect(failed.headers.get('Idempotency-Key')).toBeTruthy()

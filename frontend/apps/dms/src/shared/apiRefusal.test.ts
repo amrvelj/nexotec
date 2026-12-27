@@ -11,8 +11,8 @@ import de from '../i18n/locales/de'
 import en from '../i18n/locales/en'
 import fr from '../i18n/locales/fr'
 import it_ from '../i18n/locales/it'
-import { ApiError } from '../api/client'
-import { apiRefusalText, isStaleVersion, refusalReasonKey, TRANSLATED_REFUSAL_REASONS } from './apiRefusal'
+import { ApiError, NoAnswerError } from '../api/client'
+import { apiRefusalText, asksToReload, isStaleVersion, refusalReasonKey, TRANSLATED_REFUSAL_REASONS } from './apiRefusal'
 import textParts from '../i18n/textParts.json'
 import notARefusalReasons from './notARefusalReasons.json'
 
@@ -27,6 +27,28 @@ const refusal = (status: number, details: Record<string, unknown> | null = null,
 
 afterEach(async () => {
   await i18n.changeLanguage('de')
+})
+
+describe('a request nobody answered (KAN-1719)', () => {
+  const EARLIER = refusal(409, { idempotencyKey: 'k-1' })
+
+  it('is never said to have failed: a change may be saved, a reading is to be tried again, a second attempt met the first', async () => {
+    for (const [language, bundle] of [['de', de], ['fr', fr], ['it', it_], ['en', en]] as const) {
+      await i18n.changeLanguage(language)
+      expect(apiRefusalText(t, new NoAnswerError(true), FALLBACK)).toBe(bundle.common.noAnswer.write)
+      expect(apiRefusalText(t, new NoAnswerError(false), FALLBACK)).toBe(bundle.common.noAnswer.read)
+      expect(apiRefusalText(t, EARLIER, FALLBACK)).toBe(bundle.common.noAnswer.earlierAttempt)
+    }
+  })
+
+  it('is looked at again before the next try, as a stale record is', () => {
+    for (const error of [new NoAnswerError(true), new NoAnswerError(false), EARLIER, refusal(409, { currentVersion: 4 })]) {
+      expect(asksToReload(error)).toBe(true)
+    }
+    for (const error of [refusal(409, { reason: 'no_signed_contract' }), refusal(500), new TypeError('Failed to fetch')]) {
+      expect(asksToReload(error)).toBe(false)
+    }
+  })
 })
 
 describe('apiRefusalText — the API refusal in the UI language, never its English message', () => {

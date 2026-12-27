@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { ChfInput, purple, semantic, typography } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
-import { apiRefusalText, isStaleVersion } from '../../../../shared/apiRefusal'
+import { apiRefusalText, asksToReload } from '../../../../shared/apiRefusal'
 import { formatCurrencyChf } from '../../../../shared/format'
 import {
   judgePrice,
@@ -305,7 +305,7 @@ export function CarPriceInPlace({ item, onSave, onReload, onClose, focusRequest 
           {refusal != null && (
             <div role="alert" style={{ color: semantic.destructive.text, fontSize: typography.secondary.size, fontWeight: 600 }}>
               {apiRefusalText(t, refusal, 'stockDetail.priceInPlace.saveFailed')}{' '}
-              {isStaleVersion(refusal) && (
+              {asksToReload(refusal) && (
                 <Anchor
                   component="button"
                   type="button"

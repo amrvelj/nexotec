@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../../api/client'
 import type { StockItemRead } from '../../../../api/types'
-import { apiRefusalText, isStaleVersion } from '../../../../shared/apiRefusal'
+import { apiRefusalText, asksToReload } from '../../../../shared/apiRefusal'
 
 export interface DeleteStockItemDialogProps {
   opened: boolean
@@ -40,7 +40,7 @@ export function DeleteStockItemDialog({ opened, onClose, item, onDeleted, onRelo
       await api.delete(`/inventory/stock-items/${item.id}`, { 'If-Match': String(item.version) })
     } catch (err) {
       if (!(err instanceof ApiError && err.status === 404)) {
-        setRefusal({ text: apiRefusalText(t, err, 'stockDetail.delete.failed'), stale: isStaleVersion(err) })
+        setRefusal({ text: apiRefusalText(t, err, 'stockDetail.delete.failed'), stale: asksToReload(err) })
         setSubmitting(false)
         return
       }

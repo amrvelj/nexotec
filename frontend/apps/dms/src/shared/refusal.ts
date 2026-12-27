@@ -1,4 +1,4 @@
-import { ApiError } from '../api/client'
+import { ApiError, NoAnswerError } from '../api/client'
 import { TooManyPagesError } from '../api/fetchEveryPage'
 
 /**
@@ -13,8 +13,9 @@ export const isRefused = (error: unknown): boolean => error instanceof ApiError 
 /**
  * A query's `retry`, and the app QueryClient's default for every query (api/queryClient.ts): a
  * refusal is final, and so is a list past `fetchEveryPage`'s page limit (KAN-953), so each is said
- * at once instead of after three tries with back-off (about seven seconds of loading rows); anything
- * else is tried three times, as TanStack Query's own default does.
+ * at once instead of after three tries with back-off (about seven seconds of loading rows). A read
+ * nobody answered has waited its whole limit already, so it is asked once more, not three times
+ * (KAN-1719); anything else is tried three times, as TanStack Query's own default does.
  */
 export const retryUnlessRefused = (failureCount: number, error: unknown): boolean =>
-  !isRefused(error) && !(error instanceof TooManyPagesError) && failureCount < 3
+  !isRefused(error) && !(error instanceof TooManyPagesError) && failureCount < (error instanceof NoAnswerError ? 1 : 3)

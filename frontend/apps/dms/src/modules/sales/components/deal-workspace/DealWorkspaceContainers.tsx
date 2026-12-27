@@ -27,7 +27,7 @@ import { contactName } from '../../../../shared/displayNames'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { formatCurrencyChf, formatDate } from '../../../../shared/format'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { apiRefusalText } from '../../../../shared/apiRefusal'
+import { apiRefusalText, noAnswerText } from '../../../../shared/apiRefusal'
 import { isVinRefusal } from '../../../../shared/vin'
 import type {
   ConfigurationRead,
@@ -282,7 +282,7 @@ export function DealVehicleContainer<D extends SalesPricedDealRead>({
             try {
               await patch({ configurationId: configuration.id })
             } catch (err) {
-              throw new HostCommitError(liveContractRefusal(t, err) ?? depositRefusalText(t, err) ?? t('offerWorkspace.vehicle.attachError'))
+              throw new HostCommitError(noAnswerText(t, err) ?? liveContractRefusal(t, err) ?? depositRefusalText(t, err) ?? t('offerWorkspace.vehicle.attachError'))
             }
             await queryClient.invalidateQueries({ queryKey: ['configuration', configuration.id] })
             overlay.pop()

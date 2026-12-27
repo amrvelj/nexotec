@@ -212,6 +212,7 @@ describe('PublishingTab — one Idempotency-Key per photo reorder (KAN-266)', ()
 describe('PublishingTab — a failed save says so and keeps its key (KAN-272)', () => {
   const refusal = (message: string) => status(503, { error: { code: 'unavailable', message, details: null } })
   // A dropped connection: no API message, so the action's translated fallback.
+  // A connection lost during a change: it may be saved, and the message says that (KAN-1719).
   const dropped = () => Promise.reject(new TypeError('Failed to fetch'))
   const publishingRow = (state: 'not_published' | 'published') => ({
     id: 'pub-1', stockItemId: 'st-1', channel: 'autoscout24', state, transmissionStatus: 'transmitted',
@@ -295,7 +296,7 @@ describe('PublishingTab — a failed save says so and keeps its key (KAN-272)', 
     await user.click(confirm)
 
     const dialog = await screen.findByRole('dialog')
-    expect((await within(dialog).findByRole('alert')).textContent).toBe(i18n.t('stockDetail.publishing.unpublishError'))
+    expect((await within(dialog).findByRole('alert')).textContent).toBe(i18n.t('common.noAnswer.write'))
 
     await user.click(within(dialog).getByRole('button', { name: i18n.t('stockDetail.publishing.unpublishConfirmSubmit') }))
     await waitFor(() => expect(keys(backend, /\/unpublish$/)).toHaveLength(2))
@@ -391,7 +392,7 @@ describe('PublishingTab — a failed save says so and keeps its key (KAN-272)', 
     renderWithProviders(<PublishingTab stockItemId="st-1" locale="it-CH" />)
 
     await user.click((await screen.findAllByRole('button', { name: i18n.t('stockDetail.publishing.media.remove') }))[0])
-    expect((await screen.findByRole('alert')).textContent).toBe(i18n.t('stockDetail.publishing.media.removeError'))
+    expect((await screen.findByRole('alert')).textContent).toBe(i18n.t('common.noAnswer.write'))
   })
 
   it('a failed reorder says so, and the same move sent again reuses the key', async () => {
@@ -409,7 +410,7 @@ describe('PublishingTab — a failed save says so and keeps its key (KAN-272)', 
       user.click((await screen.findAllByRole('button', { name: i18n.t('stockDetail.publishing.media.moveRight') }))[0])
 
     await moveFirstRight()
-    expect((await screen.findByRole('alert')).textContent).toBe(i18n.t('stockDetail.publishing.media.reorderError'))
+    expect((await screen.findByRole('alert')).textContent).toBe(i18n.t('common.noAnswer.write'))
 
     await moveFirstRight()
     await waitFor(() => expect(keys(backend, /\/media\/reorder$/)).toHaveLength(2))

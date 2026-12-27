@@ -119,7 +119,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (email: string, password: string) => {
-      const step = await api.post<LoginStepResponse>('/auth/login', { email, password })
+      const step = await api.post<LoginStepResponse>('/auth/login', { email, password }, undefined, { mayRepeat: true })
       // A new sign-in prompts again (FR-A-39: «at every login»).
       setLegalPromptDismissed(false)
       if (step.session) applySession(step.session)
