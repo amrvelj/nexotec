@@ -1,7 +1,7 @@
 """Aftersales' export declaration (KAN-218; FR-A-44): the Betrieb's workshop
 orders with their jobs, the customer's answers (KAN-811) and positions (KAN-810), the stays of
 the cars with the workshop status (KAN-813), and the service catalogue's
-packages with their positions (KAN-818). All three are the Betrieb's
+packages with their positions (KAN-818) and the «Schnellwahl» (KAN-1667). They are all the Betrieb's
 own (`tenant_id`); the contacts they name are exported for the Betrieb's
 relationship through `references`."""
 
@@ -34,6 +34,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderQualityCheck,
 )
 from app.aftersales.models.service_package import ServicePackage, ServicePackagePosition
+from app.aftersales.models.service_quick_choice import ServiceQuickChoice, ServiceQuickChoiceEntry
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceOrderWorkshopStatus, ServiceStay
 from app.aftersales.models.stay_payment import ServiceStayPayment
 from app.core.export import ExportedTable, ExportScope, TableExporter, table_of
@@ -56,6 +57,9 @@ class AftersalesExporter(TableExporter):
             _tenant(ServiceOrderPosition),
             _tenant(ServicePackage),
             _tenant(ServicePackagePosition),
+            # KAN-1667: the «Schnellwahl» of the service catalogue.
+            _tenant(ServiceQuickChoice),
+            _tenant(ServiceQuickChoiceEntry),
             _tenant(ServiceStay),
             _tenant(ServiceOrderStay),
             _tenant(ServiceOrderWorkshopStatus),

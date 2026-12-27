@@ -25,6 +25,7 @@ import { useCanWrite } from '../../../../auth/useCanWrite'
 import { useReadsScreen } from '../../../../auth/useReadsScreen'
 import { holdsNowOrLater } from '../../../../shared/partyPeriod'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
+import { ContactOrdersLine } from '../../../aftersales'
 import { showsLifecycleStatus, translatedContactTypeLabel, translatedLifecycleLabel, translatedRoleLabel } from '../../contactOptions'
 import { buildContactRowMenu } from '../contactRowMenu'
 import { OverviewTab, type AddressDraft } from './OverviewTab'
@@ -565,6 +566,9 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
         alternativeAction={rowMenu.alternative}
         overflowActions={overflowActions}
       />
+
+      {/* KAN-1668. In an overlay the numbers open a new tab: a process waits underneath (ADR-059). */}
+      {id && <ContactOrdersLine contactId={id} saysBusiness newTab={embedded} />}
 
       {createError && (
         <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={() => setCreateError(null)}>

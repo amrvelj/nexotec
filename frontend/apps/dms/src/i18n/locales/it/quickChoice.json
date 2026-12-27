@@ -1,0 +1,28 @@
+{
+  "title": "Scelta rapida",
+  "hint": "Un clic mette il pacchetto sull'ordine.",
+  "search": "Cerca pacchetto",
+  "ownGroup": "Gruppo libero",
+  "ownWork": "Inserisci lavoro libero",
+  "onOrder": "sull'ordine",
+  "added": "<name/> si trova più in basso sull'ordine come nuovo gruppo e attende la risposta.",
+  "addedShort": "<name/> è sull'ordine.",
+  "already": "{{name}} è già sull'ordine.",
+  "undo": "Annulla",
+  "saveError": "Non è stato possibile mettere il pacchetto sull'ordine.",
+  "undoError": "Non è stato possibile rimuovere il gruppo.",
+  "loadError": "Non è stato possibile caricare l'elenco dei pacchetti.",
+  "noneMarked": "Nessun pacchetto è ancora contrassegnato per la scelta rapida. Nel catalogo dei servizi l'azienda stabilisce quali pacchetti figurano qui come pulsanti.",
+  "noPackage": "Il catalogo dei servizi non contiene ancora alcun pacchetto.",
+  "openCatalogue": "Apri il catalogo dei servizi",
+  "find": {
+    "label": "Cerca un altro pacchetto",
+    "placeholder": "Cerca un altro pacchetto, ad es. freni, cinghia, frizione",
+    "hits": "Pacchetti trovati",
+    "inQuickChoice": "nella scelta rapida",
+    "add": "Metti sull'ordine",
+    "already": "già sull'ordine",
+    "enter": "Il tasto Invio mette il primo risultato sull'ordine.",
+    "none": "Nessun pacchetto trovato."
+  }
+}

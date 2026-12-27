@@ -141,6 +141,38 @@ describe("the chips line (KAN-1204 PR 3e)", () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Filtre" })));
   });
 
+  it("a filter without an editor (KAN-1668): its text is no button, its ✕ removes it and the focus goes on to the next chip", async () => {
+    const user = userEvent.setup();
+    function LinkSet() {
+      const [names, setNames] = useState(["Contact", "Client", "km"]);
+      return (
+        <GridToolbar
+          views={[]}
+          activeViewId={null}
+          onSelectView={() => {}}
+          filter={{
+            count: names.length,
+            chips: names.map((name) => ({ fieldId: name, field: name, label: `${name} : X`, editable: name === "km", onRemove: () => setNames((ns) => ns.filter((n) => n !== name)) })),
+            panel: null,
+          }}
+          density="default"
+          onDensityChange={() => {}}
+          onRefresh={() => {}}
+          labels={FR_GRID_TOOLBAR_LABELS}
+        />
+      );
+    }
+    render(<MantineProvider theme={testTheme}><LinkSet /></MantineProvider>);
+    expect(screen.getByText("Contact : X")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Contact : X" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Retirer le filtre : Contact" }));
+    expect(screen.queryByText("Contact : X")).toBeNull();
+    // The next chip has no editor either: its ✕ is its first control.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Retirer le filtre : Client" })));
+    await user.click(screen.getByRole("button", { name: "Retirer le filtre : Client" }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "km : X" })));
+  });
+
   it("«Alle entfernen» removes every filter and the line with them", async () => {
     const user = userEvent.setup();
     renderToolbar([SET, KM_MAX]);

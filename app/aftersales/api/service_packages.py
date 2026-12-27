@@ -12,7 +12,9 @@ before activation (A-RULE-0; the data is Aftersales').
 
 The package is the aggregate: a change is a PUT of the whole package with
 If-Match on its version. A package is never deleted — `isActive: false`
-takes it out of the offer (check 45). Every POST honours an Idempotency-Key
+takes it out of the offer (check 45). Beside it stands the «Schnellwahl»
+(KAN-1667), an aggregate of its own: the list read carries it, `PUT …/quick-choice`
+replaces it with If-Match on its own version. Every POST honours an Idempotency-Key
 (the route class). A route decides no rule: it calls the service.
 """
 
@@ -28,10 +30,13 @@ from app.aftersales.schemas.service_package import (
     PackageArticleRead,
     PackagePositionRead,
     PackageTimeRead,
+    QuickChoiceRead,
+    QuickChoiceWrite,
     ServicePackageList,
     ServicePackageRead,
     ServicePackageWrite,
 )
+from app.aftersales.services import package_quick_choice
 from app.aftersales.services import service_packages as service
 from app.core.auth import Principal
 from app.core.concurrency import require_if_match
@@ -137,6 +142,12 @@ def _read(package: ServicePackage, positions: list[ServicePackagePosition],
     )
 
 
+def _quick_choice_read(choice: package_quick_choice.QuickChoice) -> QuickChoiceRead:
+    return QuickChoiceRead(
+        package_ids=choice.package_ids, version=choice.version, maximum=package_quick_choice.QUICK_CHOICE_MAX
+    )
+
+
 def _input(body: ServicePackageWrite) -> service.PackageInput:
     return service.PackageInput(
         name=body.name,
@@ -170,7 +181,10 @@ def list_service_packages(
     packages = service.list_packages(db, dealership_id=dealership_id, active_only=active)
     positions = service.positions_of(db, [package.id for package in packages])
     articles = _articles_of(db, dealership_id, [row for rows in positions.values() for row in rows])
-    return ServicePackageList(items=[_read(package, positions[package.id], articles) for package in packages])
+    return ServicePackageList(
+        items=[_read(package, positions[package.id], articles) for package in packages],
+        quick_choice=_quick_choice_read(package_quick_choice.read_quick_choice(db, dealership_id=dealership_id)),
+    )
 
 
 @router.post(_BASE, response_model=ServicePackageRead, status_code=201)
@@ -209,6 +223,26 @@ def search_package_articles(
         )
         for found in search_articles_for_package(db, dealership_id=dealership_id, q=q)
     ]
+
+
+@router.put(_BASE + "/quick-choice", response_model=QuickChoiceRead)
+def replace_quick_choice(
+    dealership_id: uuid.UUID,
+    body: QuickChoiceWrite,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(_WRITE),
+    db: Session = Depends(get_db),
+):
+    """KAN-1667: the «Schnellwahl» as a whole — which packages a workshop order offers as buttons,
+    and in which order. If-Match on the list's own version; no package's version moves."""
+
+    _guard(db, dealership_id, principal)
+    return _quick_choice_read(
+        package_quick_choice.replace_quick_choice(
+            db, dealership_id=dealership_id, package_ids=body.package_ids, expected_version=if_match,
+            actor_id=principal.user_id,
+        )
+    )
 
 
 @router.get(_BASE + "/{package_id}", response_model=ServicePackageRead)

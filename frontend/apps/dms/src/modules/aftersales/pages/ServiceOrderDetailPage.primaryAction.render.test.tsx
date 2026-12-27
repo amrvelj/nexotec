@@ -242,21 +242,19 @@ describe('KAN-1266: the header\'s button and the page\'s one filled button, per 
   })
 })
 
-// KAN-1277: a step the header leads with keeps its section's own button of the same name, so a drive
-// cannot find either by the name alone; the section's carries a test id the drives press it by.
+// KAN-1277: a step the header leads with keeps its section's own button, which carries a test id the drives
+// press it by. KAN-1667: in «Positionen» it is «Eigene Gruppe» of the «Schnellwahl».
 describe('KAN-1277: the section keeps its own button beside the header\'s, with a test id', () => {
-  it('a new order: «Gruppe hinzufügen» is the header\'s filled button and «Positionen»\'s `jobs-add`, which opens the group dialog', async () => {
+  it('a new order: «Gruppe hinzufügen» is the header\'s filled button; «Eigene Gruppe», `jobs-add`, opens the same dialog', async () => {
     const user = userEvent.setup()
     install(order({ jobs: [] }))
     renderPage()
 
     await loaded()
-    const buttons = screen.getAllByRole('button', { name: t('serviceOrder.actions.addJob') })
-    expect(buttons).toHaveLength(2)
+    expect(isPrimary(screen.getByRole('button', { name: t('serviceOrder.actions.addJob') }))).toBe(true)
     const own = screen.getByTestId('jobs-add')
-    expect(own).toHaveTextContent(t('serviceOrder.actions.addJob'))
+    expect(own).toHaveTextContent(t('quickChoice.ownGroup'))
     expect(isPrimary(own)).toBe(false)
-    expect(buttons.filter(isPrimary)).toHaveLength(1)
     await user.click(own)
     expect(await screen.findByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.jobs.dialog.name')) })).toBeInTheDocument()
   })

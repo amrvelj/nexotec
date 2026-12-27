@@ -7,7 +7,8 @@ Table 3.10:
 | --- | --- | --- |
 | New package: a name, labour positions with a fixed time and a labour category, text positions, «check needed» per labour position | Active | The name is empty; a labour position has no time |
 | A package is put onto a job | Its positions are copied into the job (`copy_package_onto_job`) | The order is frozen; the job is stopped (KAN-811, as for a typed position) |
-| A package is changed or set inactive | New jobs get the new content; an inactive package is not offered. No order that exists changes | – |
+| A package is put onto the order (KAN-1667) | A job of its own with the package's name and its positions, in one write (`add_package_job`) | As the two writes it joins refuse: a new job, a package put onto a job |
+| A package is changed or set inactive | New jobs get the new content; an inactive package is not offered and leaves the «Schnellwahl» (`package_quick_choice.py`). No order that exists changes | – |
 | A package gets its name in another language | Read in that language; without a translation, as typed (ruling 176) | – |
 
 **The package is the aggregate:** it carries the `version`, and a change
@@ -66,20 +67,20 @@ write is audited; writes commit here.
 
 from __future__ import annotations
 
-import hashlib
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.aftersales.models.service_order import (
     TIME_TYPE,
     WORK_UNITS_PER_HOUR_TYPE,
     ArticlePriceSource,
+    BillingCategory,
     LabourTimeUnit,
     PositionKind,
     ServiceOrder,
@@ -95,8 +96,9 @@ from app.aftersales.models.service_package import (
     ServicePackage,
     ServicePackagePosition,
 )
-from app.aftersales.services import additions, answers
+from app.aftersales.services import additions, answers, package_quick_choice, workshop_status
 from app.aftersales.services import positions as order_positions
+from app.aftersales.services.catalogue_lock import lock_catalogue
 from app.aftersales.services.positions import _snapshot as position_snapshot
 from app.aftersales.services.positions import propose_rate
 from app.aftersales.services.service_order import ENTITY_TYPE as ORDER_ENTITY_TYPE
@@ -151,16 +153,7 @@ class PackageInput:
     positions: list[PackagePositionInput] = field(default_factory=list)
 
 
-# --- the lock and the reads -------------------------------------------------------------------
-
-
-def lock_catalogue(db: Session, dealership_id: uuid.UUID) -> None:
-    """Serialises the Betrieb's catalogue writes (the name check) until the transaction ends."""
-
-    if db.get_bind().dialect.name != "postgresql":
-        return
-    digest = hashlib.sha256(f"aftersales.service_catalogue:{dealership_id}".encode()).digest()
-    db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": int.from_bytes(digest[:8], "big", signed=True)})
+# --- the reads --------------------------------------------------------------------------------
 
 
 def list_packages(db: Session, *, dealership_id: uuid.UUID, active_only: bool = False) -> list[ServicePackage]:
@@ -604,31 +597,25 @@ def change_package(
         db, entity_type=ENTITY_TYPE, entity_id=package.id, tenant_id=dealership_id, action=action,
         actor_id=actor_id, before=before, after=after,
     )
+    if before["isActive"] and not data.is_active:
+        # KAN-1667: an inactive package is not offered, so it leaves the «Schnellwahl» with this write.
+        package_quick_choice.drop_package(
+            db, dealership_id=dealership_id, package_id=package.id, actor_id=actor_id
+        )
     if commit:
         db.commit()
     return package, positions
 
 
-# --- «from the catalogue» on a job (check 44) --------------------------------------------------
+# --- «from the catalogue» on a job (check 44), and as a job of its own (KAN-1667) ---------------
 
 
-def copy_package_onto_job(
-    db: Session,
-    *,
-    order: ServiceOrder,
-    job: ServiceOrderJob,
-    package_id: uuid.UUID,
-    actor_id: uuid.UUID,
-    confirmed: bool = False,
-) -> list[ServiceOrderPosition]:
-    """Copies an active package's positions into the job, after its own
-    (section 3.10). From then on they are positions like typed ones: nothing
-    names the package (check 45). Refused on a stopped job; an accepted job
-    takes it as an asked addition, onto its «Ergänzung» (KAN-1005 PR-6, check 136). Commits."""
+def _lines_of_package(
+    db: Session, *, order: ServiceOrder, package_id: uuid.UUID, actor_id: uuid.UUID
+) -> tuple[ServicePackage, list[ServiceOrderPosition]]:
+    """The one body of both writes below: an active package's positions as lines of the order, priced
+    as of now and not yet on a job. Every refusal of the package is here; nothing is written."""
 
-    refuse_frozen(order)
-    answers.refuse_stopped(job)
-    answers.refuse_unconfirmed_change_while_clocked(db, order=order, job=job, confirmed=confirmed)
     package = get_package_or_404(db, dealership_id=order.tenant_id, package_id=package_id)
     if not package.is_active:
         raise ConflictError(
@@ -663,15 +650,12 @@ def copy_package_onto_job(
         proposals[category_id] = proposal
     articles = _articles_for_job(db, order=order, items=items)
 
-    last = db.scalar(select(func.max(ServiceOrderPosition.sort_index)).where(ServiceOrderPosition.job_id == job.id))
     now = utcnow()
     copied: list[ServiceOrderPosition] = []
-    for offset, item in enumerate(items, start=1):
+    for item in items:
         position = ServiceOrderPosition(
             tenant_id=order.tenant_id,
             service_order_id=order.id,
-            job_id=job.id,
-            sort_index=(last or 0) + offset,
             kind=_JOB_KIND[item.kind],
             # An article's empty text is its name of that day (as a typed line takes it).
             text=item.text or (articles[item.article_id].name[:POSITION_TEXT_LENGTH]
@@ -709,29 +693,93 @@ def copy_package_onto_job(
             position.vat_rate = vat_rate
             position.priced_at, position.priced_by = now, actor_id
         copied.append(position)
+    return package, copied
+
+
+def _put_lines(
+    db: Session, *, order: ServiceOrder, job: ServiceOrderJob, lines: list[ServiceOrderPosition]
+) -> None:
+    """Onto the job, after its own positions."""
+
+    last = db.scalar(select(func.max(ServiceOrderPosition.sort_index)).where(ServiceOrderPosition.job_id == job.id))
+    for offset, position in enumerate(lines, start=1):
+        position.job_id, position.sort_index = job.id, (last or 0) + offset
+    db.add_all(lines)
+    db.flush()
+
+
+def _line_added(package: ServicePackage, position: ServiceOrderPosition) -> dict[str, Any]:
+    """The history says which package the position came from; the position does not (check 45)."""
+
+    return {**position_snapshot(position), "servicePackageName": package.name}
+
+
+def _record_line(
+    db: Session, *, order: ServiceOrder, package: ServicePackage, position: ServiceOrderPosition, actor_id: uuid.UUID
+) -> None:
+    """A position's own history row, beside the one change that moved the order's version."""
+
+    record_audit_event(
+        db, entity_type=ORDER_ENTITY_TYPE, entity_id=order.id, tenant_id=order.tenant_id,
+        action="service_order_position_added", actor_id=actor_id, after=_line_added(package, position),
+    )
+
+
+def copy_package_onto_job(
+    db: Session,
+    *,
+    order: ServiceOrder,
+    job: ServiceOrderJob,
+    package_id: uuid.UUID,
+    actor_id: uuid.UUID,
+    confirmed: bool = False,
+) -> list[ServiceOrderPosition]:
+    """Copies an active package's positions into the job, after its own
+    (section 3.10). From then on they are positions like typed ones: nothing
+    names the package (check 45). Refused on a stopped job; an accepted job
+    takes it as an asked addition, onto its «Ergänzung» (KAN-1005 PR-6, check 136). Commits."""
+
+    refuse_frozen(order)
+    answers.refuse_stopped(job)
+    answers.refuse_unconfirmed_change_while_clocked(db, order=order, job=job, confirmed=confirmed)
+    package, copied = _lines_of_package(db, order=order, package_id=package_id, actor_id=actor_id)
     # KAN-1005 PR-6 (check 136): priced lines copied onto a job accepted with a price are an asked
     # addition (the one function, `additions.additions_of`) — the package lands whole on the
     # job's «Ergänzung», which alone waits for the answer.
     target = additions.target_job(db, order=order, job=job, new_lines=copied, actor_id=actor_id)
-    if target is not job:
-        first = db.scalar(select(func.max(ServiceOrderPosition.sort_index)).where(ServiceOrderPosition.job_id == target.id))
-        for offset, position in enumerate(copied, start=1):
-            position.job_id, position.sort_index = target.id, (first or 0) + offset
-    db.add_all(copied)
-    db.flush()
-    # The history says which package the positions came from; the positions do not (check 45).
+    _put_lines(db, order=order, job=target, lines=copied)
     # One request, one change of the order: its version moves once; each position gets its row.
     for index, position in enumerate(copied):
-        after = {**position_snapshot(position), "servicePackageName": package.name}
         if index == 0:
-            record_order_change(db, order, action="service_order_position_added", actor_id=actor_id, after=after)
+            record_order_change(db, order, action="service_order_position_added", actor_id=actor_id,
+                                after=_line_added(package, position))
         else:
-            record_audit_event(
-                db, entity_type=ORDER_ENTITY_TYPE, entity_id=order.id, tenant_id=order.tenant_id,
-                action="service_order_position_added", actor_id=actor_id, after=after,
-            )
+            _record_line(db, order=order, package=package, position=position, actor_id=actor_id)
     db.commit()
     return copied
+
+
+def add_package_job(
+    db: Session, *, order: ServiceOrder, package_id: uuid.UUID, actor_id: uuid.UUID
+) -> ServiceOrderJob:
+    """KAN-1667: a package put onto the order as a job of its own — its name as typed, billed to the
+    customer, its answer still open — with the package's positions in it, in one transaction: both
+    or neither. No rule of its own: the job is `positions.stage_job`'s, the lines are those a
+    package put onto a job brings, and either's refusal refuses the write before anything is
+    written. The order's version moves once. Commits."""
+
+    refuse_frozen(order)
+    package, lines = _lines_of_package(db, order=order, package_id=package_id, actor_id=actor_id)
+    job = order_positions.stage_job(
+        db, order=order, actor_id=actor_id, name=package.name, billing_category=BillingCategory.CUSTOMER,
+        refresh=False,
+    )
+    _put_lines(db, order=order, job=job, lines=lines)
+    for position in lines:
+        _record_line(db, order=order, package=package, position=position, actor_id=actor_id)
+    workshop_status.refresh(db, order)
+    db.commit()
+    return job
 
 
 _JOB_KIND = {
