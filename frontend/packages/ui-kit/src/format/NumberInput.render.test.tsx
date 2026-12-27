@@ -4,10 +4,11 @@ import { useState } from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MantineProvider } from "@mantine/core";
-import { ChfInput, chfInlineEditor } from "./ChfInput";
+import { ChfInput } from "./ChfInput";
 import { NumberInput, NumberRefusalText, type NumberInputProps, type NumberRefusal } from "./NumberInput";
 import { readPastedFigure } from "./pastedFigure";
 import { InlineEditField } from "../detail/InlineEditField";
+import { chfEditor } from "../test/chfEditor";
 import { testTheme } from "../test/testTheme";
 
 // KAN-1718: a pasted «0,5» became 5 and «12,500» twelve thousand five hundred, while the same text typed is
@@ -257,7 +258,7 @@ describe("a refused paste in an inline editor (KAN-1718)", () => {
     render(
       <MantineProvider theme={testTheme}>
         <NumberRefusalText say={say}>
-          <InlineEditField value="affiché" editLabel="Modifier" emptyLabel="vide" editValue="42500.00" onSave={onSave} describeError={() => "refusé"} renderEditor={chfInlineEditor()} />
+          <InlineEditField value="affiché" editLabel="Modifier" emptyLabel="vide" editValue="42500.00" onSave={onSave} describeError={() => "refusé"} renderEditor={chfEditor()} />
           <button type="button">elsewhere</button>
         </NumberRefusalText>
       </MantineProvider>,

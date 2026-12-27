@@ -40,10 +40,6 @@ paths:
   - "frontend/packages/ui-kit/src/components/DateCalendar.tsx"
   - "frontend/packages/ui-kit/src/components/typedEntry.tsx"
   - "frontend/packages/ui-kit/src/components/pressUnderWay.ts"
-  - "frontend/apps/dms/src/shared/*umberEntry*"
-  - "frontend/apps/dms/src/shared/useDraftFigure.ts"
-  - "frontend/apps/dms/src/architecture/number-fields-*"
-  - "frontend/packages/ui-kit/src/components/NumberInput*"
   - "frontend/packages/ui-kit/src/components/refusedEntry.ts"
   - "frontend/apps/dms/src/shared/DateField.tsx"
   - "frontend/apps/dms/src/architecture/no-native-date-field*"
@@ -67,17 +63,7 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
   A field whose `onChange` saves to the server takes `onlyWhenLeft`. A text it cannot read stays there, refused, while the form holds the
   last value it got: `FormDialog`, `Wizard`, `SectionCard` and the submit shortcut go back to the field; any other save asks
   `if (focusRefusedEntry(formRef.current)) return` first, and `useDiscardQuestion`'s `form` counts that text as typed.
-- **A number field's state holds the entry as typed** (KAN-1652, ADR-485): `onChange={setPrice}` on a `NumberInput` or `ChfInput`, the figure
-  read beside it with `shared/numberEntry.ts::figureOf` ('' for none, never NaN). Read in the `onChange`, «0.5» becomes 5 and «-» NaN
-  (`architecture/number-fields-keep-the-entry.test.ts`). A field that must have a figure says it is missing; one that may stay empty takes
-  `useOptionalNumberEntry`, which refuses a lone «-» as `DateField` refuses its text; a draft of figures takes `useDraftFigure`.
-  A whole-number field takes the point and refuses the fraction (`common.wholeNumber`): with `allowDecimal={false}` «0.5» is 5.
-  An inline editor's draft is text: `entryText` keeps the entry, the same hook refuses it, and its `onBlur` answers true when it
-  did, so nothing is saved (`SettingCell`; KAN-1712). `InlineEditField` saves nothing while a field in it holds a refused entry.
-- **A figure outside `min`/`max` stays as typed and is refused at the field** (KAN-1714, ADR-NEW-1714): every number field is the kit's
-  `NumberInput` or `ChfInput`, which never makes the bound of it as Mantine's does (`architecture/number-fields-refuse-outside-their-bounds.test.ts`).
-  Its sentence names the bounds (`common.notBetween`, `notBelow`, `notAbove`): no sentence of the form's own for them. A form that is none
-  of `FormDialog`, `Wizard`, `SectionCard` or `InlineEditField` asks `focusRefusedEntry` first. No negative figure is `min={0}`, never `allowNegative`.
+- **A number field** keeps what is typed and refuses what it cannot take, never changes it: `ui-number-fields.md`.
 - **A field's hint is an info icon beside the label** (Anto: "we want less text"): in the app
   `const hint = useFieldHint()` then `{...hint(t('label'), t('labelHint'))}` on any Mantine input,
   never a `description` line. The hint shows in a tooltip on hover and keyboard focus and reaches
@@ -109,8 +95,6 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
   (the title is the button, `aria-expanded`; folded content stays mounted; `scope="page"`: a section of a one-page
   record, with its `state` line while folded, KAN-1266), `FieldGrid` (`minmax(200px, 1fr)`)
   and `SpecValue` (`detail/SpecGrid.tsx`).
-- A CHF input is the kit's `ChfInput` (or `chfInlineEditor()` inside an `InlineEditField`), never a
-  bare `NumberInput` (`ui-formats.md`).
 - **A dialog opens on its first field** (KAN-946): `[data-autofocus]`, else the first field, else the
   first tabbable — never the header's close button (`ui-kit/src/shell/initialFocus.ts`, mounted once
   through `DialogInitialFocus` in `shared/OverlayCloseLabel.tsx`; the kit `Overlay` layer and `Picker`

@@ -1,12 +1,13 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Anchor, Button, Group, Text } from '@mantine/core'
-import { EmptyFieldLabel, FieldLabel, InlineEditField, OverviewCard, chfInlineEditor, semantic, slate, typography } from '@nexotec/ui-kit'
+import { EmptyFieldLabel, FieldLabel, InlineEditField, OverviewCard, semantic, slate, typography } from '@nexotec/ui-kit'
 import { ConfigurationPaidExtras, HostConfigurationCard, hasPaidExtras } from '../../../vehicle'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../../../api/client'
 import { useInlineEditRefusal } from '../../../../shared/useInlineEditRefusal'
 import { isStaleVersion } from '../../../../shared/apiRefusal'
+import { chfInlineEditor } from '../../../../shared/chfInlineEditor'
 import { formatCurrencyChf, formatDateOnly, formatKilometres, formatNumber } from '../../../../shared/format'
 import { isChassisNumber } from '../../../../shared/vin'
 import { MileageInlineEditor } from '../../../../shared/MileageField'
@@ -112,8 +113,8 @@ class PriceEditStopped extends Error {
  * `CarCustomerOverview`'s.
  */
 // KAN-168: the price editors open grouped, with CHF (CHF 42'500), never on the raw 42500.00.
-// KAN-920: no `min` — it turned «-500» silently into CHF 0.00; a price at or
-// below zero is said at the field instead (and refused by the server, 422).
+// KAN-920: no `min` — a price at or below zero is said at the field in words of its own (and refused by the
+// server, 422).
 const chfEditor = chfInlineEditor()
 
 export function DetailsTab({

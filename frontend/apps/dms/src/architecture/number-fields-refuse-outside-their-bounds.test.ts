@@ -62,10 +62,10 @@ describe('a number field refuses a figure outside its bounds (KAN-1714)', () => 
     expect(Object.keys(SENT_BY).filter((path) => !silent.includes(path))).toEqual([])
   })
 
-  it('the file named as the sender draws the fields and asks', () => {
+  it('the file named as the sender takes the fields in and asks', () => {
     for (const [path, sender] of Object.entries(SENT_BY)) {
       const source = readFileSync(join(APP_ROOT, sender), 'utf8')
-      expect(source, `${sender} draws ${path}`).toMatch(new RegExp(`<${basename(path, '.tsx')}\\b`))
+      expect(source, `${sender} takes in ${path}`).toMatch(new RegExp(`from '[^']*/${basename(path, '.tsx')}'`))
       expect(source, `${sender} asks before it sends`).toMatch(ASKS_BEFORE_IT_SENDS)
     }
   })

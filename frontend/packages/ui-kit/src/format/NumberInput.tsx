@@ -211,7 +211,8 @@ export function NumberInput({
         }
         // Only what was typed: a decimal string of the caller's («0.50») is not a change of the user's.
         const tidy = touched ? tidied(entry) : entry;
-        if (tidy !== entry) change(tidy);
+        // Nor is «12.5» of a draft that is text to become the number.
+        if (String(tidy) !== String(entry)) change(tidy);
         onBlur?.(event);
       }}
       onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {

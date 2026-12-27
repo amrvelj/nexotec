@@ -5,7 +5,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { InlineEditField } from "../detail/InlineEditField";
-import { ChfInput, chfInlineEditor } from "./ChfInput";
+import { ChfInput } from "./ChfInput";
+import { chfEditor } from "../test/chfEditor";
 import { testTheme } from "../test/testTheme";
 import { FormDialog } from "../components/FormDialog";
 import { NumberInput, NumberRefusalText, type NumberInputProps, type NumberRefusal } from "./NumberInput";
@@ -191,7 +192,7 @@ describe("an inline editor with bounds (KAN-1714)", () => {
             emptyLabel="–"
             editLabel="Modifier la limite"
             describeError={() => "x"}
-            renderEditor={chfInlineEditor({ min: 0 })}
+            renderEditor={chfEditor({ min: 0 })}
             onSave={onSave}
           />
           <button type="button">after</button>

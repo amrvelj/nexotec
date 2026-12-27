@@ -10,8 +10,7 @@ import { useInlineEditRefusal } from '../../../../shared/useInlineEditRefusal'
 import { LANGUAGE_ENDONYMS, LANGUAGE_ORDER } from '../../../../i18n/languageEndonyms'
 import { apiRefusalText, isStaleVersion } from '../../../../shared/apiRefusal'
 import { useMissingFields } from '../../../../shared/useMissingFields'
-import { entryText } from '../../../../shared/numberEntry'
-import { useOptionalNumberEntry } from '../../../../shared/useOptionalNumberEntry'
+import { useInlineNumberEntry } from '../../../../shared/useInlineNumberEntry'
 import { formatNumber } from '../../../../shared/format'
 import { allowedDivisors, declarationDivisorViolation, type NumberRule, type RuleViolation } from './numberRules'
 import { SWITCH_OFF, SWITCH_ON, formatSettingValue, fromDraft, settingLabel, toDraft, type SettingKind } from './settingValue'
@@ -346,30 +345,14 @@ function SettingFigureEditor({
 }) {
   const { t } = useTranslation()
   const isAmount = declaration.kind === 'amount'
-  const entry = useOptionalNumberEntry(editor.value, (next) => editor.onChange(entryText(next)), {
-    whole: !isAmount && declaration.decimals === 0,
-  }).field()
-  const shared = {
-    ...entry,
-    size: 'xs',
-    autoFocus: true,
-    // A refused entry ends neither with Enter nor by leaving the cell: the editor stays open with it.
-    onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
-      entry.onKeyDown(event)
-      if (!event.isPropagationStopped()) editor.onKeyDown(event)
-    },
-    onBlur: (event: React.FocusEvent) => {
-      if (entry.onBlur()) event.stopPropagation()
-      else editor.onBlur()
-    },
-  } as const
-  if (isAmount) return <ChfInput aria-label={settingNumberLabel} {...shared} />
+  const entry = useInlineNumberEntry(editor, { whole: !isAmount && declaration.decimals === 0 })
+  if (isAmount) return <ChfInput aria-label={settingNumberLabel} {...entry} />
   return (
     <NumberInput
       aria-label={settingNumberLabel}
       description={description}
       placeholder={placeholder}
-      {...shared}
+      {...entry}
       decimalScale={declaration.decimals > 0 ? declaration.decimals : undefined}
       thousandSeparator="'"
       min={declaration.minimum !== null ? Number(declaration.minimum) : undefined}
