@@ -125,6 +125,7 @@ beforeAll(() => {
   add('keys.testarea.small_parts_fee.label', 'Kleinteilepauschale')
   add('keys.testarea.desk_note.label', 'Hinweis am Empfang')
   add('keys.testarea.surcharge.label', 'Zuschlag')
+  add('keys.testarea.vat_rate.label', 'MWST-Satz')
 })
 
 afterEach(() => cleanup())
@@ -452,5 +453,126 @@ describe('SettingRows: reading, editing, history (KAN-805)', () => {
     const history = within(await screen.findByRole('list', { name: 'Verlauf' }))
     expect(history.getAllByRole('listitem')).toHaveLength(2)
     expect(history.queryByRole('button', { name: /wiederherstellen/ })).toBeNull()
+  })
+})
+
+// KAN-1712: a whole-number setting dropped the point, so «0.5» was saved as 5; and a lone «-» was taken out
+// as the cell was left, which cleared the setting. Typed key by key, as the fault came up while typing.
+describe('SettingRows: a number is judged as typed (KAN-1712)', () => {
+  const VAT = declaration({ key: 'testarea.vat_rate', decimals: 2 })
+  const PUT = /\/setting-values\/testarea\./
+  const LEAVE = ['Enter', 'a click elsewhere', 'Tab'] as const
+
+  async function edit(key: 'wait_minutes' | 'vat_rate' | 'surcharge') {
+    const minimum = declaration({ ...WAIT, minimum: '5', maximum: '60' })
+    const area: AreaSettingsRead = {
+      ...AREA,
+      settings: [
+        { declaration: minimum, dealership: slot({ isSet: true, value: { number: '15' }, version: 1 }), locations: [] },
+        { declaration: VAT, dealership: slot({ isSet: true, value: { number: '8.1' }, version: 1 }), locations: [] },
+        { declaration: SURCHARGE, dealership: slot({ isSet: true, value: { number: '12.50' }, version: 5 }), locations: [] },
+      ],
+    }
+    const backend = installFakeBackend([
+      ME(true),
+      { method: 'GET', match: /\/dealerships\/d-1\/setting-areas\/testarea$/, handler: () => area },
+      { method: 'PUT', match: PUT, handler: () => slot({ isSet: true, value: { number: '20' }, version: 2 }) },
+    ])
+    renderWithProviders(
+      <>
+        <Area />
+        <button type="button">daneben</button>
+      </>,
+    )
+    const user = userEvent.setup()
+    const [label, shown] = { wait_minutes: ['Wartezeit', '15 Minuten'], vat_rate: ['MWST-Satz', '8.10'], surcharge: ['Zuschlag', 'CHF 12.50'] }[key]
+    await user.click((await cellOf(label, 'Betrieb')).getByText(shown))
+    const input = (await screen.findByRole('textbox', { name: `${label} · Betrieb` })) as HTMLInputElement
+    await user.clear(input)
+    const leave = async (how: (typeof LEAVE)[number]) => {
+      if (how === 'Enter') await user.keyboard('{Enter}')
+      else if (how === 'Tab') await user.tab()
+      else await user.click(screen.getByRole('button', { name: 'daneben' }))
+    }
+    return { user, input, leave, sent: () => backend.callsTo(PUT, 'PUT').map((call) => call.body) }
+  }
+
+  it.each(LEAVE)('a whole-number setting shows «0.5» as typed and refuses it at the cell (%s)', async (how) => {
+    const { user, input, leave, sent } = await edit('wait_minutes')
+    const shown: string[] = []
+    for (const key of '0.5') {
+      await user.keyboard(key)
+      shown.push(input.value)
+    }
+    expect(shown).toEqual(['0', '0.', '0.5'])
+    await leave(how)
+    expect(await screen.findByText('Nur ganze Zahlen')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Wartezeit · Betrieb' })).toHaveValue('0.5')
+    expect(sent()).toEqual([])
+  })
+
+  it.each((['-', '.'] as const).flatMap((typed) => LEAVE.map((how) => [typed, how] as const)))(
+    'a lone «%s» is refused at the cell, and does not clear the setting (%s)',
+    async (typed, how) => {
+      const { user, leave, sent } = await edit('wait_minutes')
+      await user.keyboard(typed)
+      await leave(how)
+      expect(await screen.findByText('Noch keine gültige Zahl')).toBeInTheDocument()
+      await waitFor(() => expect(screen.getByRole('textbox', { name: 'Wartezeit · Betrieb' })).toHaveValue(typed))
+      expect(sent()).toEqual([])
+    },
+  )
+
+  it('the figure typed next is saved, and the sentence goes', async () => {
+    const { user, input, leave, sent } = await edit('wait_minutes')
+    await user.keyboard('0,5')
+    await leave('a click elsewhere')
+    await screen.findByText('Nur ganze Zahlen')
+    await user.click(input)
+    await user.clear(input)
+    await user.keyboard('20')
+    expect(screen.queryByText('Nur ganze Zahlen')).toBeNull()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(sent()).toEqual([{ value: { number: '20' } }]))
+  })
+
+  it('Escape ends the edit with the value it had', async () => {
+    const { user, leave, sent } = await edit('wait_minutes')
+    await user.keyboard('0.5')
+    await leave('Enter')
+    await user.keyboard('{Escape}')
+    expect((await cellOf('Wartezeit', 'Betrieb')).getByText('15 Minuten')).toBeInTheDocument()
+    expect(sent()).toEqual([])
+  })
+
+  // KAN-1714: the cell names the bounds itself; before, the server refused it (KAN-1712).
+  it.each(LEAVE)('a figure below the bound is refused at the cell, never moved to the bound without a word (%s)', async (how) => {
+    const { user, input, leave, sent } = await edit('wait_minutes')
+    await user.keyboard('3')
+    await leave(how)
+    expect(await screen.findByText('Muss zwischen 5 und 60 liegen')).toBeInTheDocument()
+    expect(input).toHaveValue('3')
+    expect(sent()).toEqual([])
+  })
+
+  it('an emptied number still clears the setting', async () => {
+    const { leave, sent } = await edit('wait_minutes')
+    await leave('Enter')
+    await waitFor(() => expect(sent()).toEqual([{ value: null }]))
+  })
+
+  it('a setting with decimals takes «0,5»', async () => {
+    const { user, leave, sent } = await edit('vat_rate')
+    await user.keyboard('0,5')
+    await leave('Enter')
+    await waitFor(() => expect(sent()).toEqual([{ value: { number: '0.5' } }]))
+  })
+
+  it.each(LEAVE)('a lone «-» in an amount is refused as well (%s)', async (how) => {
+    const { user, leave, sent } = await edit('surcharge')
+    await user.keyboard('-')
+    await leave(how)
+    expect(await screen.findByText('Noch keine gültige Zahl')).toBeInTheDocument()
+    expect(sent()).toEqual([])
   })
 })

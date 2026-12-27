@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import en from '../../../../i18n/locales/en'
@@ -54,13 +54,14 @@ function install({ failFirstMerge = false } = {}) {
   ])
 }
 
-function renderModal(props: { onMerged?: (id: string) => void } = {}) {
+function renderModal(props: { onMerged?: (id: string) => void; onClose?: () => void } = {}) {
   const onMerged = props.onMerged ?? (() => {})
+  const onClose = props.onClose ?? (() => {})
   let setOpenedState: (opened: boolean) => void = () => {}
   function Harness() {
     const [opened, setOpened] = useState(true)
     setOpenedState = setOpened
-    return <MergeContactModal opened={opened} onClose={() => {}} contact={DUPLICATE} phones={[]} emails={[]} onMerged={onMerged} />
+    return <MergeContactModal opened={opened} onClose={onClose} contact={DUPLICATE} phones={[]} emails={[]} onMerged={onMerged} />
   }
   const result = renderWithProviders(<Harness />)
   return { ...result, setOpened: (opened: boolean) => act(() => setOpenedState(opened)) }
@@ -186,7 +187,7 @@ describe('MergeContactModal — the merge POST (KAN-266, KAN-271)', () => {
     expect(retry.headers.get('Idempotency-Key')).toBe(first.headers.get('Idempotency-Key'))
   })
 
-  it('a dropped connection (no response at all) shows the translated merge error', async () => {
+  it('a dropped connection (no response at all) says in the UI language that the merge may be done (KAN-1719)', async () => {
     await i18n.changeLanguage('it')
     const user = userEvent.setup()
     installFakeBackend([
@@ -204,8 +205,8 @@ describe('MergeContactModal — the merge POST (KAN-266, KAN-271)', () => {
 
     await pickSurvivor(user)
     await confirmAndSubmit(user)
-    expect(await screen.findByText(i18n.t('contactDetail.merge.error'))).toBeInTheDocument()
-    expect(i18n.t('contactDetail.merge.error')).not.toBe(en.contactDetail.merge.error)
+    expect(await screen.findByText(i18n.t('common.noAnswer.write'))).toBeInTheDocument()
+    expect(i18n.t('common.noAnswer.write')).not.toBe(en.common.noAnswer.write)
   })
 
   it('opening the dialog again is a new submission under a new key', async () => {
@@ -369,4 +370,77 @@ describe('MergeContactModal — a refused merge is translated (KAN-366)', () => 
       expect(screen.getByRole('dialog').textContent).not.toMatch(MARKER)
     })
   }
+})
+
+// KAN-1700 (ADR-466) — the one irreversible contact action could be closed while it was on its way:
+// a merge the server refused then looked as if it had happened. No way out closes it now, and a
+// refusal is read in the dialog it belongs to.
+describe('MergeContactModal — held while the merge is sent (KAN-1700)', () => {
+  const cancel = () => screen.getByRole('button', { name: i18n.t('common.cancel') })
+  const cross = () => screen.getByRole('button', { name: i18n.t('common.overlay.close') })
+  const WAYS_OUT: [string, () => void][] = [
+    ['Escape', () => void fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })],
+    ['✕', () => void fireEvent.click(cross())],
+    ['a click beside it', () => void fireEvent.click(document.querySelector('.mantine-Modal-overlay')!)],
+    ['«Abbrechen»', () => void fireEvent.click(cancel())],
+  ]
+
+  /** The dialog with the merge sent and not answered. */
+  async function sent() {
+    const user = userEvent.setup()
+    let refuse: () => void = () => {}
+    const answered = new Promise<void>((resolve) => {
+      refuse = resolve
+    })
+    installFakeBackend([
+      { method: 'GET', match: /^\/contacts$/, handler: () => ({ items: [DUPLICATE, SURVIVOR], nextCursor: null }) },
+      { method: 'GET', match: /^\/contacts\/surv-1\/(phones|emails)$/, handler: () => ({ items: [] }) },
+      {
+        method: 'POST',
+        match: /^\/contacts\/dup-1\/merge$/,
+        handler: async () => {
+          await answered
+          return status(409, { error: { code: 'conflict', message: 'Refused.', details: { reason: 'merge_target_merged' } } })
+        },
+      },
+    ])
+    const onClose = vi.fn()
+    renderModal({ onClose })
+    await pickSurvivor(user)
+    return { user, onClose, refuse }
+  }
+
+  it.each(WAYS_OUT)('%s closes it at rest, not while the merge is sent, and again once it was refused', async (_way, leave) => {
+    const { user, onClose, refuse } = await sent()
+    leave()
+    expect(onClose).toHaveBeenCalledTimes(1)
+
+    await confirmAndSubmit(user)
+    leave()
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(cancel()).toBeDisabled()
+    expect(cross()).toBeDisabled()
+
+    refuse()
+    expect(await screen.findByText(i18n.t('apiRefusal.reasons.merge_target_merged'))).toBeInTheDocument()
+    leave()
+    expect(onClose).toHaveBeenCalledTimes(2)
+  })
+
+  it('no answer for thirty seconds: it says so, and can be closed', async () => {
+    const { user, onClose, refuse } = await sent()
+    await user.click(screen.getByLabelText(i18n.t('contactDetail.merge.confirm')))
+    vi.useFakeTimers()
+    try {
+      fireEvent.click(screen.getByRole('button', { name: i18n.t('contactDetail.merge.submit') }))
+      act(() => void vi.advanceTimersByTime(30_000))
+      expect(screen.getByText(i18n.t('common.overlay.noAnswer'))).toBeInTheDocument()
+      fireEvent.click(cancel())
+      expect(onClose).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+    refuse()
+    await screen.findByText(i18n.t('apiRefusal.reasons.merge_target_merged'))
+  })
 })

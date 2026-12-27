@@ -93,6 +93,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   source `workshop_before_vin` (typed, unverified; nothing else takes it); it stays there when the workshop's half is
   refused. On another car of the group: 409 `plate_current_on_other_vehicle` before anything is written; the desk answers (`PlateQuestion`): «Ja, dieses Fahrzeug» = that car's VIN, «Nein, neues Fahrzeug» =
   `plateMoveFrom`, «Wechselschild» = `plateWechselschildWith`. No Swiss plate: not recorded, the VIN goes in.
+  The VIN of a car whose own assignment began and ends today («Nein» answered for the same car) records it again from tomorrow (KAN-1664).
 - **The same question in D2, before the order is saved** (ADR-441; `useKnownCars`, `GET /service-orders/known-cars?plate=`):
   at the car the search found by its plate and under «Kontrollschild». `POST /service-orders` with `plateMoveFrom` /
   `plateWechselschildWith`; a car before its VIN whose plate is on another car is 409 without an answer. The order states it

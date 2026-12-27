@@ -1592,16 +1592,20 @@ def _stock_holding_item(db_session) -> StockItem:
         data=StockItemCreate(vehicle_label="VW Golf", condition=StockItemCondition.USED, vin="WVWZZZ1KZAW667101"),
         actor_id=uuid.uuid4(),
     )
-    item = record_purchase(
+    item = _bought(db_session, item, odometer_km=42_000)
+    db_session.commit()
+    return item
+
+
+def _bought(db_session, item: StockItem, *, odometer_km: int) -> StockItem:
+    return record_purchase(
         db_session, item=item,
         data=RecordPurchaseRequest(
-            supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="Hans Muster"), odometer_km=42_000, key_count=2, supplier_is_vat_registered=False,
+            supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="Hans Muster"), odometer_km=odometer_km, key_count=2, supplier_is_vat_registered=False,
             purchase_price=Decimal("20000.00"), purchase_date=dt.date(2026, 11, 1),
         ),
         actor_id=uuid.uuid4(),
     )
-    db_session.commit()
-    return item
 
 
 def _stock_holding_rows(item_id: uuid.UUID, column) -> Measure:
@@ -1636,6 +1640,32 @@ def _record_on_stock_purchase(db_session, engine, monkeypatch):
     message = _message(db_session, "inventory.pipeline_vehicle.vin_assigned", item.id)
     message.payload = {**message.payload, "odometerKm": 48500}
     db_session.commit()
+    vehicle_id = item.vehicle_id
+
+    def readings(db: Session) -> int:
+        return db.scalar(
+            select(func.count()).select_from(VehicleOdometerReading).where(VehicleOdometerReading.vehicle_id == vehicle_id)
+        )
+
+    return message, readings
+
+
+def _odometer_on_stock_purchase(db_session, engine, monkeypatch):
+    """KAN-1643 — a stornoed car booked again with another km: the record takes that km once."""
+
+    from app.vehicle.models.vehicle_history import VehicleOdometerReading
+
+    item = _stock_holding_item(db_session)
+    item = storno_purchase(
+        db_session, item=item, data=PurchaseStornoRequest(reason="Falscher Kilometerstand"), actor_id=uuid.uuid4()
+    )
+    item = _bought(db_session, item, odometer_km=42_900)
+    db_session.commit()
+    message = db_session.scalars(
+        select(OutboxMessage)
+        .where(OutboxMessage.event_type == "inventory.stock_item.purchased", OutboxMessage.aggregate_id == item.id)
+        .order_by(OutboxMessage.id.desc())
+    ).first()
     vehicle_id = item.vehicle_id
 
     def readings(db: Session) -> int:
@@ -2120,6 +2150,7 @@ _FIXTURES: dict[str, Fixture] = {
     "vehicle.group_vehicle_on_contract_trade_in": _group_vehicle("sales.contract.trade_in_vehicle_linked"),
     "vehicle.group_vehicle_on_vehicle_party_linked": _group_vehicle("contact.vehicle_party.linked"),
     "vehicle.record_on_stock_purchase": _record_on_stock_purchase,
+    "vehicle.odometer_on_stock_purchase": _odometer_on_stock_purchase,
     "planning.starting_sets_on_module_granted": _starting_sets_on_module_granted,
     "parts.starting_units_on_module_granted": _starting_units_on_module_granted,
     "parts.unit_sample_names_on_dealership_updated": _unit_sample_names_on_dealership_updated,

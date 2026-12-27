@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { ApiError } from '../api/client'
+import { ApiError, NoAnswerError } from '../api/client'
 import { REASON_PARAMS } from './apiRefusalParams'
 
 type Details = Record<string, unknown>
@@ -868,10 +868,13 @@ export function refusalReasonKey(reason: string): string | null {
  * request validation's `details.errors`) say that much; anything else — a
  * business rule refused without a reason included, and an error that is not
  * the API's — is the screen's own `fallbackKey`. A response without the
- * API's error body (a gateway's 504, KAN-271) is a failed request. The API's
- * English `message` is never shown: it is for logs.
+ * API's error body (a gateway's 504, KAN-271) is a failed request. A request
+ * nobody answered is not a refusal, and is never said to have failed
+ * (`noAnswerText`). The API's English `message` is never shown: it is for logs.
  */
 export function apiRefusalText(t: TFunction, err: unknown, fallbackKey: string): string {
+  const noAnswer = noAnswerText(t, err)
+  if (noAnswer) return noAnswer
   if (!(err instanceof ApiError)) return t(fallbackKey)
   if (err.code === 'unknown_error') return t('common.requestFailed')
   const details: Details = err.details ?? {}
@@ -885,6 +888,25 @@ export function apiRefusalText(t: TFunction, err: unknown, fallbackKey: string):
   if (err.status === 422 && Array.isArray(details.errors)) return t('apiRefusal.invalid')
   return t(fallbackKey)
 }
+
+/**
+ * KAN-1719 (ADR-NEW-1719) — a change whose outcome nobody knows, else null: the server did not answer (the
+ * change may be saved), or it refused the user's second attempt because it holds the first one under
+ * the same Idempotency-Key (still at work, or done with what was typed then). A screen with its own
+ * words for a refusal asks this first.
+ */
+export function noAnswerText(t: TFunction, err: unknown): string | null {
+  if (err instanceof NoAnswerError) return t(err.mayHaveWritten ? 'common.noAnswer.write' : 'common.noAnswer.read')
+  return isEarlierAttempt(err) ? t('common.noAnswer.earlierAttempt') : null
+}
+
+const isEarlierAttempt = (err: unknown): boolean =>
+  err instanceof ApiError && err.status === 409 && err.details?.idempotencyKey != null
+
+/** What the user looks at again before he tries once more: a record somebody changed, or a request whose
+ * outcome nobody knows. The screen offers «Neu laden» beside the words. */
+export const asksToReload = (err: unknown): boolean =>
+  isStaleVersion(err) || err instanceof NoAnswerError || isEarlierAttempt(err)
 
 /** A stale If-Match refusal: a 409 that names the record's current version
  * (`app/core/concurrency.py`). Only this one offers a reload — a 409 for a

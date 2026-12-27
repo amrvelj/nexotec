@@ -7,17 +7,13 @@ import { basename, dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
-// KAN-1714 — a figure outside a number field's bounds stays as typed and is refused at the field. Mantine's
-// own NumberInput moves it to the bound as the field is left, without a word: «0.5» months became 1. So
-// every number field is the kit's (`NumberInput`, `ChfInput`), which refuses by itself, and a form that
-// holds one with bounds asks before it sends: `FormDialog`, `Wizard`, `SectionCard` and an `InlineEditField`
-// do, any other calls the kit's `focusRefusedEntry` first.
+// KAN-1714 — a figure outside a number field's bounds stays as typed and is refused at the field. The kit's
+// `NumberInput` and `ChfInput` do so by themselves, and every number field is one of them
+// (`number-inputs-are-the-kits.test.ts`). A form that holds one with bounds asks before it sends:
+// `FormDialog`, `Wizard`, `SectionCard` and an `InlineEditField` do, any other calls the kit's
+// `focusRefusedEntry` first.
 
 const APP_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const KIT_ROOT = join(APP_ROOT, '../../../packages/ui-kit/src')
-
-/** Where Mantine's own may be named: the kit's field built on it, and the theme that dresses it. */
-const MANTINES_OWN = ['components/NumberInput.tsx', 'theme.ts']
 
 const NUMBER_FIELDS = new Set(['NumberInput', 'ChfInput'])
 const ASKS_BEFORE_IT_SENDS = /<(FormDialog|Wizard|SectionCard|InlineEditField)\b|\bfocusRefusedEntry\(/
@@ -38,9 +34,6 @@ function production(dir: string): string[] {
   })
 }
 
-const importsMantinesOwn = (source: string) =>
-  [...source.matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+['"]@mantine\/core['"]/g)].some((found) => /\bNumberInput\b/.test(found[1]))
-
 /** Whether the file draws a number field with `min` or `max`, `chfInlineEditor({ min })` included. */
 function hasBounds(source: string): boolean {
   const file = ts.createSourceFile('x.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
@@ -59,16 +52,6 @@ function hasBounds(source: string): boolean {
 
 describe('a number field refuses a figure outside its bounds (KAN-1714)', () => {
   const app = production(APP_ROOT)
-  const kit = production(KIT_ROOT)
-
-  it("every number field is the kit's: Mantine's own changes the figure without a word", () => {
-    const offenders = [
-      ...app.filter((path) => importsMantinesOwn(readFileSync(path, 'utf8'))).map((path) => relative(APP_ROOT, path)),
-      ...kit.filter((path) => importsMantinesOwn(readFileSync(path, 'utf8'))).map((path) => relative(KIT_ROOT, path)),
-    ]
-    expect(offenders.sort()).toEqual(MANTINES_OWN)
-  })
-
   const bounded = app.filter((path) => hasBounds(readFileSync(path, 'utf8'))).map((path) => relative(APP_ROOT, path))
 
   it('a form that holds one with bounds asks before it sends', () => {
@@ -88,8 +71,6 @@ describe('a number field refuses a figure outside its bounds (KAN-1714)', () => 
   })
 
   it('sees the fields however they are written', () => {
-    expect(importsMantinesOwn("import {\n  Group,\n  NumberInput,\n} from '@mantine/core'")).toBe(true)
-    expect(importsMantinesOwn("import { NumberInput } from '@nexotec/ui-kit'\nimport { NumberInputProps } from '@mantine/core'")).toBe(false)
     expect(hasBounds('const x = <NumberInput {...field()} max={3} />')).toBe(true)
     expect(hasBounds('const x = chfInlineEditor({ min: 0 })')).toBe(true)
     expect(hasBounds('const x = <><DateField min={today} /><ChfInput label="x" /></>')).toBe(false)

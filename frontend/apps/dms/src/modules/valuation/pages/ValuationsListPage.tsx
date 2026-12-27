@@ -36,6 +36,7 @@ import { useCreateOfferFromValuation } from '../hooks/useCreateOfferFromValuatio
 import { CreateOfferFromValuationAlert } from '../components/CreateOfferFromValuationAlert'
 import { ValuationSourceMarker } from '../components/ValuationSourceMarker'
 import { NewValuationButton } from '../components/NewValuationButton'
+import { closeOnly } from '../../../shared/closeOnly'
 import { useGridPreferences } from '../../../shared/grid/useGridPreferences'
 import { useFilterConditionLabels } from '../../../shared/grid/useFilterConditionLabels'
 import { useGridToolbarLabels } from '../../../shared/grid/useGridToolbarLabels'
@@ -577,7 +578,7 @@ export function ValuationsListPage() {
       {attachContactOf && (
         <ValuationAttachContactDialog
           opened
-          onClose={() => setAttachContactOf(null)}
+          onClose={() => setAttachContactOf(closeOnly(attachContactOf))}
           valuation={attachContactOf}
           onSaved={() => void queryClient.invalidateQueries({ queryKey: ['valuations'] })}
         />
@@ -585,7 +586,7 @@ export function ValuationsListPage() {
       {revertUseOf && (
         <ValuationRevertUseDialog
           opened
-          onClose={() => setRevertUseOf(null)}
+          onClose={() => setRevertUseOf(closeOnly(revertUseOf))}
           valuation={revertUseOf}
           onSaved={() => void queryClient.invalidateQueries({ queryKey: ['valuations'] })}
         />

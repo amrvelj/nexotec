@@ -38,7 +38,7 @@ from app.inventory.services.purchase_draft import save_draft
 from app.inventory.services.reservation import reserve_and_flush
 from app.inventory.services.reservation_backfill import backfill_manual_configuration_reservations
 from app.inventory.services.stock_item import create_stock_item
-from app.inventory.services.stock_item_deletion import deletion_blockers
+from app.inventory.services.stock_item_deletion import check_deletion, delete_and_flush
 from tests.postgres_only import NEEDS_ITS_OWN_CONNECTION
 from tests.race_support import LOCK_WAIT_SECONDS, wait_until_a_backend_waits_on_a_lock
 from tests.stock_support import create_in_stock_item
@@ -491,10 +491,25 @@ def test_a_listed_car_is_deleted_by_hand_once_its_advert_is_withdrawn(contract):
     contract.db.scalar(select(StockItemWebsiteListing)).is_listed = False
     contract.db.commit()
 
-    assert deletion_blockers(contract.db, [car]) == {car.id: []}
+    assert check_deletion(contract.db, [car])[car.id].blockers() == []
     # The cancellation delivered again now does not do it: it was settled with the first one.
     contract.deliver(contract.states("cancelled"))
     assert contract.car().deleted_at is None
+
+
+def test_a_car_kept_for_its_booked_cost_is_deleted_by_hand_once_the_amount_is_named(contract):
+    """KAN-1727 (Anto, 27.12.2026, option B): the cancellation leaves the car, a person who was told the amount does not."""
+
+    contract.deliver(contract.states("confirmed"))
+    _with_a_cost(contract.db, contract.car())
+    contract.deliver(contract.states("cancelled"))
+    car = contract.car()
+    assert car.deleted_at is None
+
+    delete_and_flush(contract.db, item=car, actor_id=None, entries_named=1)
+    contract.db.commit()
+
+    assert contract.car().deleted_at is not None
 
 
 @pytest.mark.parametrize("listed", [False, True], ids=["the car deleted", "the car kept"])

@@ -36,7 +36,8 @@ KAN-672, KAN-673, KAN-680, KAN-706, KAN-724, KAN-733; ADR-131, ADR-160, ADR-182,
   `POST /v1/vehicle-mdm/{duplicate}/merge` (`survivorId`, `survivorVersion`; If-Match the duplicate's;
   «Zusammenführen mit…», `MergeVehicleDialog`: compare, type the vehicle number that goes). An already-merged
   record is refused (409 `vehicle_merged`) on an unlocked read before any lock (KAN-733, ADR-182: no lock
-  cycle with «VIN korrigieren»), then both rows locked in id order and checked again; refused with nothing written: the same record (422 `vehicle_merge_same_record`),
+  cycle with «VIN korrigieren»), then the lock of every plate it moves (every group's, ended ones too), then both rows in id order, as a
+  writer of a plate takes them, all given back and taken again when a plate came in between (KAN-1664), and checked again; refused with nothing written: the same record (422 `vehicle_merge_same_record`),
   a VIN record into a chassis-number one (422 `vehicle_merge_vin_into_chassis_number`, KAN-535; the reverse is allowed),
   a stale version, either merged (409 `vehicle_merged`), a live item of the **caller's** Betrieb on
   each (409 `vehicle_merge_both_in_stock`, both stock numbers; another Betrieb's never refuses — Q4 A).

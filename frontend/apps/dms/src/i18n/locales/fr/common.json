@@ -27,6 +27,11 @@
   "remove": "Supprimer",
   "loading": "Chargement…",
   "requestFailed": "La requête a échoué. Veuillez réessayer.",
+  "noAnswer": {
+    "write": "Le serveur n'a pas répondu. Votre saisie a peut-être tout de même été enregistrée. Rechargez et vérifiez avant de réessayer.",
+    "read": "Le serveur n'a pas répondu. Veuillez réessayer.",
+    "earlierAttempt": "Votre première tentative est arrivée au serveur. Rechargez et vérifiez si elle a été enregistrée avant de réessayer."
+  },
   "chunkLoadError": {
     "title": "Cet écran n'a pas pu être chargé",
     "body": "Nexotec a été mis à jour entre-temps, ou la connexion est interrompue. Rechargez la page pour continuer.",
@@ -212,6 +217,10 @@
   "notAbove": "Ne peut pas dépasser {{limit}}",
   "notBelow": "Ne peut pas être inférieur à {{limit}}",
   "notBetween": "Doit être compris entre {{min}} et {{max}}",
+  "paste": {
+    "noFigure": "Le texte collé n'est pas un nombre univoque et n'a pas été repris. Saisissez le nombre.",
+    "twoReadings": "« {{text}} » peut signifier {{asDecimal, number}} ou {{asThousands, number}} et n'a pas été repris. Saisissez le nombre."
+  },
   "noMatches": "Aucun résultat",
   "typeToSearch": "Saisissez un terme de recherche",
   "searchFailed": "La recherche a échoué.",

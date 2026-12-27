@@ -11,9 +11,12 @@ The per-route tests for the real routes live beside each context's tests
 import datetime as dt
 import os
 import threading
+import time
 import uuid
 
+import httpx
 import pytest
+import uvicorn
 from fastapi import APIRouter, Depends, FastAPI, Response
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
@@ -36,6 +39,7 @@ from app.core.idempotent_route import (
     purge_expired_idempotency_records,
     replay_stored_response,
 )
+from app.core.observability import ObservabilityMiddleware
 from app.db import get_db
 from tests.race_support import LOCK_WAIT_SECONDS
 
@@ -261,6 +265,43 @@ def test_a_concurrent_twin_gets_409_and_never_runs_the_route(test_client, backen
     retry = test_client.post("/v1/slow-things", json={"name": "a"}, headers=_headers(key=key))
     assert retry.json() == first[0].json()
     assert backend.calls == ["a"]
+
+
+@_postgres_only
+def test_a_browser_that_gave_up_finds_its_answer_under_the_same_key(backend, engine, db_session):
+    """KAN-1719: the app gives a request up after its limit (`src/api/requestLimits.ts`) and closes the
+    connection. The route runs to its end all the same and its answer is kept, so sending the change
+    again under its key does it once. A real server on a port: the test client cannot hang up."""
+
+    app = _build_app(backend, engine)
+    app.add_middleware(ObservabilityMiddleware)  # as the app has it: a middleware may end a route on a hang-up
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_config=None))
+    thread = threading.Thread(target=server.run)
+    thread.start()
+    try:
+        deadline = time.monotonic() + LOCK_WAIT_SECONDS
+        while not server.started and time.monotonic() < deadline:
+            time.sleep(0.01)
+        address = "http://{}:{}".format(*server.servers[0].sockets[0].getsockname())
+        key = str(uuid.uuid4())
+        with httpx.Client(base_url=address, trust_env=False) as browser, pytest.raises(httpx.ReadTimeout):
+            browser.post("/v1/slow-things", json={"name": "a"}, headers=_headers(key=key), timeout=2)
+        assert backend.started.is_set()
+        with httpx.Client(base_url=address, trust_env=False) as browser:
+            still_running = browser.post("/v1/slow-things", json={"name": "a"}, headers=_headers(key=key))
+            assert still_running.status_code == 409
+            assert still_running.json()["error"]["details"] == {"idempotencyKey": key}
+
+            backend.proceed.set()
+            while not (kept := _records(db_session))[0].response_status and time.monotonic() < deadline:
+                time.sleep(0.01)
+            again = browser.post("/v1/slow-things", json={"name": "a"}, headers=_headers(key=key))
+        assert (again.status_code, again.json()) == (201, kept[0].response_body)
+        assert backend.calls == ["a"]
+    finally:
+        backend.proceed.set()
+        server.should_exit = True
+        thread.join(LOCK_WAIT_SECONDS)
 
 
 @_postgres_only

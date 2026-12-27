@@ -7,6 +7,7 @@ import { useFieldHint } from '../../../shared/useFieldHint'
 import { api, ApiError } from '../../../api/client'
 import type { MeRead, MeUpdate } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
+import { noAnswerText } from '../../../shared/apiRefusal'
 import { useUiPreferencesContext } from '../../../shared/UiPreferencesContext'
 import { ME_KEY, phoneForApi } from '../accountKeys'
 import { AccountPhotoCard } from '../components/AccountPhotoCard'
@@ -99,7 +100,7 @@ export function AccountProfilePage() {
         void queryClient.invalidateQueries({ queryKey: ME_KEY })
       }
       else if (err instanceof ApiError && err.status === 422) setError(t('account.profile.invalid'))
-      else setError(t('common.requestFailed'))
+      else setError(noAnswerText(t, err) ?? t('common.requestFailed'))
     },
   })
 

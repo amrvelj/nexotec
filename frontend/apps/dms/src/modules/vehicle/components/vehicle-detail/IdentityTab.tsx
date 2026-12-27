@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge as KitBadge, CatalogueMatchBadge, FieldLabel, InlineEditField, KeyValueRow, OverviewCard, Picker, purple, RowMenu, OverlayContent, useOverlay } from '@nexotec/ui-kit'
 import { useInlineEditRefusal } from '../../../../shared/useInlineEditRefusal'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { isStaleVersion } from '../../../../shared/apiRefusal'
+import { isStaleVersion, noAnswerText } from '../../../../shared/apiRefusal'
 import { formatDate, formatDateOnly, formatStammnummer } from '../../../../shared/format'
 import { inlineDateEditor } from '../../../../shared/inlineDateEditor'
 import { vehiclePartyRefusalMessage } from '../../../../shared/partyAllocationRefusal'
@@ -94,8 +94,8 @@ export function IdentityTab({
     setEndError(null)
     try {
       await onEndEntry(party)
-    } catch {
-      setEndError(t('vehicleDetail.parties.endEntryError'))
+    } catch (err) {
+      setEndError(noAnswerText(t, err) ?? t('vehicleDetail.parties.endEntryError'))
     } finally {
       setEndingId(null)
     }

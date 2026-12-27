@@ -498,6 +498,6 @@ def promote_and_flush(
     # arrived (possible until KAN-446, ADR-103) is invoiceable the moment it
     # is promoted. Since then purchase booking promotes first, and this is a
     # no-op there: the purchase facts are written after it.
-    mark_purchased_if_ready(db, item)
+    mark_purchased_if_ready(db, item, promoted=True)
     db.flush()
     return item

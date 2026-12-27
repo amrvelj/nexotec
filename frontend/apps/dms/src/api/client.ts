@@ -1,4 +1,5 @@
 import i18n from '../i18n'
+import { limitOf, LONG_LIMIT_MS } from './requestLimits'
 import type { ApiErrorBody } from './types'
 
 // Session auth is an httpOnly cookie (issue #8) — this app never reads or
@@ -17,6 +18,25 @@ export class ApiError extends Error {
     this.status = status
     this.code = code
     this.details = details
+  }
+}
+
+/**
+ * KAN-1719 (ADR-NEW-1719) — nobody knows what became of the request: the server stayed silent past the
+ * request's limit (`requestLimits.ts`), or the connection broke after a change was sent.
+ *
+ * A change may have been written (`mayHaveWritten`), so it is never said to have failed. The caller
+ * keeps its Idempotency-Key (`useIdempotencyKey` renews it only after a success): sent again under it,
+ * the server answers what it did the first time. An `ApiError` with status 0, so that every screen that
+ * says a refusal says this too (`apiRefusalText`).
+ */
+export class NoAnswerError extends ApiError {
+  readonly mayHaveWritten: boolean
+
+  constructor(mayHaveWritten: boolean) {
+    // For the log, as every `ApiError`'s message: a screen says it through `apiRefusalText`.
+    super(0, 'no_answer', mayHaveWritten ? 'No answer; the change may have been written' : 'No answer', null)
+    this.mayHaveWritten = mayHaveWritten
   }
 }
 
@@ -61,11 +81,12 @@ function reportUnauthorized(status: number) {
 // cached answer stale on it (api/queryClient.ts), so a list another screen
 // shows is asked again on its next mount — an edit made on a detail page is
 // never answered from a cache that predates it, whichever keys the save
-// itself invalidated.
+// itself invalidated. KAN-1719: so does a write nobody answered, which the
+// server may have accepted.
 type WriteListener = () => void
 const writeListeners = new Set<WriteListener>()
 
-/** Subscribes to "a write (any method but GET) succeeded"; returns the unsubscribe. */
+/** Subscribes to "a write (any method but GET) succeeded, or may have"; returns the unsubscribe. */
 export function onApiWrite(listener: WriteListener): () => void {
   writeListeners.add(listener)
   return () => {
@@ -92,35 +113,118 @@ function reportWrite(method: string | undefined) {
 // mark the whole cache stale. Only for an endpoint whose server side writes
 // nothing at all — a POST that stores a row, a call log line or a status is
 // a write and keeps its announcement.
-type RequestOptions = { readOnly?: boolean }
+//
+// KAN-1719: `{ mayRepeat: true }` — a request that saves nothing the user
+// entered (a sign-in, a suggested text). Without an answer it is said to be
+// tried again, not to be looked up first.
+type RequestOptions = { readOnly?: boolean; mayRepeat?: boolean }
+
+/**
+ * Every request of the app goes through here: it ends when `read` has its answer, or as a
+ * `NoAnswerError` once the server has been silent for the request's limit. `heard` starts the limit
+ * again. The request is given up then, so that a late answer changes nothing any more; the server
+ * finishes what it began either way.
+ */
+async function exchange<T>(
+  path: string,
+  init: RequestInit,
+  read: (response: Response, heard: () => void) => Promise<T>,
+  { readOnly = false, mayRepeat = false }: RequestOptions = {},
+  limitMs?: number,
+): Promise<T> {
+  const method = (init.method ?? 'GET').toUpperCase()
+  const limit = limitMs ?? limitOf(method, path)
+  const mayHaveWritten = method !== 'GET' && !readOnly && !mayRepeat
+  // Without a connection (the device says so) nothing leaves it; a keepalive body the browser finds
+  // too large never does either (`put` below).
+  const leaves = navigator.onLine !== false && !init.keepalive
+  const request = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let heard = () => {}
+  const silence = new Promise<never>((_resolve, reject) => {
+    heard = () => {
+      clearTimeout(timer)
+      if (request.signal.aborted) return
+      timer = setTimeout(() => {
+        reject(new NoAnswerError(mayHaveWritten))
+        request.abort()
+      }, limit)
+    }
+  })
+  const answer = async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}${path}`, { ...init, signal: request.signal })
+      heard()
+      return await read(response, heard)
+    } catch (cause) {
+      // Not the API's refusal: the connection broke, before or after the change arrived.
+      if (mayHaveWritten && leaves && !(cause instanceof ApiError)) throw new NoAnswerError(true)
+      throw cause
+    }
+  }
+  heard()
+  try {
+    const answered = await Promise.race([answer(), silence])
+    if (!readOnly) reportWrite(method)
+    return answered
+  } catch (cause) {
+    if (cause instanceof NoAnswerError && !readOnly) reportWrite(method)
+    throw cause
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** The answer's JSON, or null where the body is none (an empty one, a gateway's HTML). A connection
+ * that broke in the middle of it is no answer. */
+async function jsonOf(response: Response): Promise<unknown> {
+  try {
+    return await response.json()
+  } catch (cause) {
+    if (cause instanceof SyntaxError) return null
+    throw cause
+  }
+}
+
+/** The refusal of `response`, thrown; a 401 of the app's own session ends it. */
+async function refuse(response: Response, ownSession = true): Promise<never> {
+  if (ownSession) reportUnauthorized(response.status)
+  throw toApiError(response.status, (await response.json().catch(() => null)) as ApiErrorBody | null)
+}
 
 async function request<T>(path: string, init: RequestInit = {}, options: RequestOptions = {}): Promise<T> {
-  const announce = () => {
-    if (!options.readOnly) reportWrite(init.method)
-  }
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    credentials: 'include',
-    headers: {
-      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-      ...init.headers,
+  return exchange(
+    path,
+    {
+      ...init,
+      credentials: 'include',
+      headers: {
+        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+        ...init.headers,
+      },
     },
-  })
+    async (response) => {
+      if (response.status === 204) return undefined as T
+      if (!response.ok) return refuse(response)
+      return (await jsonOf(response)) as T
+    },
+    options,
+  )
+}
 
-  if (response.status === 204) {
-    announce()
-    return undefined as T
-  }
-
-  const body = await response.json().catch(() => null)
-
-  if (!response.ok) {
-    reportUnauthorized(response.status)
-    throw toApiError(response.status, body as ApiErrorBody | null)
-  }
-
-  announce()
-  return body as T
+/** A file as a `blob:` URL. Every part that arrives starts the limit again: a large archive on a slow
+ * line takes as long as it takes, a line gone silent ends. */
+async function blobUrl(response: Response, heard: () => void): Promise<string> {
+  const arriving = response.body?.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(part, controller) {
+        heard()
+        controller.enqueue(part)
+      },
+    }),
+  )
+  const blob = await (arriving ? new Response(arriving, { headers: response.headers }) : response).blob()
+  return URL.createObjectURL(blob)
 }
 
 /** WP-8 PR-7 — the one endpoint that answers with `application/pdf`
@@ -130,13 +234,10 @@ async function request<T>(path: string, init: RequestInit = {}, options: Request
  * `URL.revokeObjectURL` once done (`DocumentPreview`'s own `src` prop).
  */
 async function getBlobUrl(path: string): Promise<string> {
-  const response = await fetch(`${API_BASE_URL}${path}`, { credentials: 'include' })
-  if (!response.ok) {
-    reportUnauthorized(response.status)
-    throw toApiError(response.status, (await response.json().catch(() => null)) as ApiErrorBody | null)
-  }
-  const blob = await response.blob()
-  return URL.createObjectURL(blob)
+  return exchange(path, { credentials: 'include' }, async (response, heard) => {
+    if (!response.ok) return refuse(response)
+    return blobUrl(response, heard)
+  })
 }
 
 /** KAN-217 PR-4 (ADR-193) — a contact's secure document link. No session:
@@ -145,41 +246,31 @@ async function getBlobUrl(path: string): Promise<string> {
  * caller revokes, and the file name the server gave it; any refusal is the
  * server's uniform 404 as an `ApiError`. */
 async function getDocumentLink(token: string): Promise<{ url: string; filename: string | null }> {
-  const response = await fetch(`${API_BASE_URL}/document-links/current`, {
-    credentials: 'omit',
-    headers: { 'X-Document-Link': token },
+  return exchange('/document-links/current', asLinkHolder(token), async (response, heard) => {
+    if (!response.ok) return refuse(response, false)
+    const disposition = response.headers.get('content-disposition') ?? ''
+    const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? null
+    return { url: await blobUrl(response, heard), filename }
   })
-  if (!response.ok) {
-    throw toApiError(response.status, (await response.json().catch(() => null)) as ApiErrorBody | null)
-  }
-  const disposition = response.headers.get('content-disposition') ?? ''
-  const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? null
-  return { url: URL.createObjectURL(await response.blob()), filename }
 }
+
+const asLinkHolder = (token: string): RequestInit => ({ credentials: 'omit', headers: { 'X-Document-Link': token } })
 
 /** KAN-217 PR-7 (ADR-208): the Betrieb that sent a secure link — read by
  * the link's token, in the same header, never in the URL. */
 async function getDocumentLinkSender(token: string): Promise<{ name: string; hasLogo: boolean }> {
-  const response = await fetch(`${API_BASE_URL}/document-links/current/sender`, {
-    credentials: 'omit',
-    headers: { 'X-Document-Link': token },
+  return exchange('/document-links/current/sender', asLinkHolder(token), async (response) => {
+    if (!response.ok) return refuse(response, false)
+    return (await response.json()) as { name: string; hasLogo: boolean }
   })
-  if (!response.ok) {
-    throw toApiError(response.status, (await response.json().catch(() => null)) as ApiErrorBody | null)
-  }
-  return (await response.json()) as { name: string; hasLogo: boolean }
 }
 
 /** KAN-217 PR-7: the sender's logo as an object URL; the caller revokes it. */
 async function getDocumentLinkLogo(token: string): Promise<string> {
-  const response = await fetch(`${API_BASE_URL}/document-links/current/logo`, {
-    credentials: 'omit',
-    headers: { 'X-Document-Link': token },
+  return exchange('/document-links/current/logo', asLinkHolder(token), async (response, heard) => {
+    if (!response.ok) return refuse(response, false)
+    return blobUrl(response, heard)
   })
-  if (!response.ok) {
-    throw toApiError(response.status, (await response.json().catch(() => null)) as ApiErrorBody | null)
-  }
-  return URL.createObjectURL(await response.blob())
 }
 
 /** KAN-200 — the one upload today (a user's signature image): the body is
@@ -201,19 +292,16 @@ async function sendBinary<T>(
   contentType: string,
   extraHeaders?: HeadersInit,
 ): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    method,
-    body,
-    credentials: 'include',
-    headers: { 'Content-Type': contentType, ...extraHeaders },
-  })
-  const json = await response.json().catch(() => null)
-  if (!response.ok) {
-    reportUnauthorized(response.status)
-    throw toApiError(response.status, json as ApiErrorBody | null)
-  }
-  reportWrite(method)
-  return json as T
+  return exchange(
+    path,
+    { method, body, credentials: 'include', headers: { 'Content-Type': contentType, ...extraHeaders } },
+    async (response) => {
+      if (!response.ok) return refuse(response)
+      return (await jsonOf(response)) as T
+    },
+    undefined,
+    LONG_LIMIT_MS,
+  )
 }
 
 export const api = {

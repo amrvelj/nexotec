@@ -1,6 +1,6 @@
 import { Component, useRef, useState, type ReactNode } from "react";
-import { NumberInput, type NumberInputProps } from "../components/NumberInput";
 import type { EditorRenderProps } from "../detail/InlineEditField";
+import { NumberInput, type NumberInputProps } from "./NumberInput";
 import { formatCurrencyChf } from "./swissNumber";
 
 // KAN-168, ADR-076: every CHF amount reads `CHF 12'500.00`, inputs included
@@ -19,15 +19,20 @@ import { formatCurrencyChf } from "./swissNumber";
 // editor's draft) may pass it as `value`; it is read as the number it
 // spells, and the caller turns the emitted number back into a string.
 //
+// A pasted amount is read in any notation that allows one figure, else refused in
+// words (KAN-1718): the kit's NumberInput below, `pastedFigure.ts`.
+//
 // Never for a quantity, a percentage, months or kilometres — those stay
 // NumberInputs (apps/dms/src/architecture/no-bare-money-number-input.test.ts
 // names every one).
 
 export const CHF_INPUT_PREFIX = "CHF ";
+/** What else a Swiss text calls the franc: a pasted «Fr. 12'500.–» is an amount for this field. */
+const FRANCS = ["Fr.", "Fr", "SFr.", "SFr"];
 
 export type ChfInputProps = Omit<
   NumberInputProps,
-  "prefix" | "suffix" | "thousandSeparator" | "decimalSeparator" | "decimalScale" | "fixedDecimalScale" | "allowDecimal" | "showBound"
+  "prefix" | "suffix" | "thousandSeparator" | "decimalSeparator" | "decimalScale" | "fixedDecimalScale" | "allowDecimal" | "pasteUnits" | "showBound"
 >;
 
 function asNumber(value: NumberInputProps["value"]): NumberInputProps["value"] {
@@ -97,6 +102,7 @@ export function ChfInput({ value, defaultValue, onFocusCapture, onBlurCapture, .
         value={asNumber(value)}
         defaultValue={asNumber(defaultValue)}
         prefix={CHF_INPUT_PREFIX}
+        pasteUnits={FRANCS}
         thousandSeparator="'"
         decimalSeparator="."
         decimalScale={2}

@@ -37,7 +37,7 @@ from sqlalchemy.orm import Session
 
 from app.contact.public import MessageRecipient, message_recipient, preselected_message_channel
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
-from app.core.i18n import SwissLanguage, format_date_ch
+from app.core.i18n import SwissLanguage
 from app.integration.public import (
     DeliveryRecord,
     MailAttachment,
@@ -68,6 +68,7 @@ from app.sales.models.contract import SalesContract
 from app.sales.models.document import DocumentOwnerType, SalesDocument
 from app.sales.models.offer import SalesOffer
 from app.sales.services.document import get_document_or_404, render_document_pdf
+from app.sales.services.document_basics import printed_day
 
 WHATSAPP_TEXT_FIXED = "whatsapp_text_fixed"
 NO_CONTACT = "document_has_no_contact"
@@ -142,7 +143,7 @@ def _text(
 
     values: dict[str, str | None] = {
         Placeholder.DOCUMENT_NUMBER.value: _number(owner),
-        Placeholder.DOCUMENT_DATE.value: format_date_ch(document.rendered_at.date()),
+        Placeholder.DOCUMENT_DATE.value: printed_day(document.rendered_at),
         Placeholder.VEHICLE_MAKE_MODEL.value: owner.vehicle_label,
         Placeholder.USER_FULL_NAME.value: _author_name(db, tenant_id=tenant_id, user_id=author_user_id),
     }

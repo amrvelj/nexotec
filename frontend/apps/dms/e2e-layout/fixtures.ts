@@ -97,14 +97,24 @@ function contactOrderCounts(search: URLSearchParams): ContactOrderCounts[] {
 // The Betrieb's packages carry the «Schnellwahl» beside the list (KAN-1667): no package, none chosen.
 const NO_PACKAGES: ServicePackageList = { items: [], quickChoice: { packageIds: [], version: 1, maximum: 12 } }
 
-function answer(method: string, path: string, search: URLSearchParams, writableCapabilities: readonly string[]): unknown {
+/** What a test may set on the session: what the signed-in user may write (none by default), so a screen shows its
+ * write controls as a manager sees them; and the Betriebe he belongs to beside the active one. */
+export interface SessionOptions {
+  writableCapabilities?: readonly string[]
+  furtherMemberships?: readonly DealershipMembershipSummary[]
+}
+
+function answer(method: string, path: string, search: URLSearchParams, session: SessionOptions): unknown {
   if (method !== 'GET') return { ok: true }
   if (path === '/reference-data') return referenceValueBatch(search)
   if (path.endsWith('/grid-schema')) {
     const schema = gridSchema(path)
     if (schema) return schema
   }
-  if (path === '/auth/me') return { ...STAFF_SESSION, writableCapabilities }
+  if (path === '/auth/me') {
+    const { writableCapabilities = [], furtherMemberships = [] } = session
+    return { ...STAFF_SESSION, writableCapabilities, memberships: [DEALERSHIP, ...furtherMemberships] }
+  }
   if (path.startsWith('/me/preferences/')) return { payload: {} }
   if (path === '/me/notifications/unread-count') return { count: 0 }
   if (path === '/me/support-session') return { session: null }
@@ -143,9 +153,8 @@ export const test = base.extend({
   },
 })
 
-/** Answers every `/v1/*` request of the page from the fixtures above. `writableCapabilities`: what the
- * signed-in user may write (none by default), so a screen shows its write controls as a manager sees them. */
-export async function serveStaffSession(page: Page, { writableCapabilities = [] }: { writableCapabilities?: readonly string[] } = {}): Promise<void> {
+/** Answers every `/v1/*` request of the page from the fixtures above. */
+export async function serveStaffSession(page: Page, session: SessionOptions = {}): Promise<void> {
   // A page from `@playwright/test`'s own `test` collects no page errors: refused, not silent.
   if (!WATCHED.has(page)) {
     throw new Error("a layout test takes `test` from './fixtures', whose page fails the test on a page error (KAN-1218)")
@@ -154,6 +163,6 @@ export async function serveStaffSession(page: Page, { writableCapabilities = [] 
     const request = route.request()
     const url = new URL(request.url())
     const path = url.pathname.replace(/^\/v1/, '')
-    await route.fulfill({ json: answer(request.method(), path, url.searchParams, writableCapabilities) })
+    await route.fulfill({ json: answer(request.method(), path, url.searchParams, session) })
   })
 }

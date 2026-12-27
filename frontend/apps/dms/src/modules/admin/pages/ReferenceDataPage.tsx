@@ -473,7 +473,7 @@ export function ReferenceDataPage() {
             if (fresh) setDialogValue(fresh)
           }}
           onSaved={(updated) => {
-            setDialogValue(undefined)
+            setDialogValue((open) => (open === dialogValue ? undefined : open))
             if (updated) {
               queryClient.setQueryData<ReferenceValueRead[]>(queryKey, (prev) =>
                 prev ? prev.map((it) => (it.valueCode === updated.valueCode ? updated : it)) : prev,

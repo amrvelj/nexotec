@@ -28,6 +28,7 @@ import type {
   UserUpdate,
 } from '../../../../api/types'
 import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
+import { noAnswerText } from '../../../../shared/apiRefusal'
 import { isEmailShaped } from '../../../../shared/emailShape'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { fieldFormatText } from '../../../../shared/fieldRefusal'
@@ -266,7 +267,9 @@ export function UserFormDialog({ opened, onClose, dealershipId, user, locations,
       focusField(saidFields[0])
       return
     }
-    if (err instanceof ApiError && err.status === 409) setError(t('usersAdmin.form.conflict'))
+    const noAnswer = noAnswerText(t, err)
+    if (noAnswer) setError(noAnswer)
+    else if (err instanceof ApiError && err.status === 409) setError(t('usersAdmin.form.conflict'))
     else if (err instanceof ApiError) setError(refusalText(t, err)) // the last-manager rule in the UI language; else a translated generic
     else setError(t('common.requestFailed'))
   }

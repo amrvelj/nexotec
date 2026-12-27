@@ -3,7 +3,7 @@ import { Button, Group, Modal, Select, Stack, Text, TextInput } from '@mantine/c
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plug } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { ConnectionStatusBadge, KeyValueRow, OverviewCard, RowMenu, submitShortcut } from '@nexotec/ui-kit'
+import { ConnectionStatusBadge, FormDialog, KeyValueRow, OverviewCard, RowMenu } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import { buildConnectionRowMenu, connectionAccountIdentifier } from '../components/connectionRowMenu'
 import { BindLocationModal } from '../components/BindLocationModal'
@@ -14,6 +14,7 @@ import { DeleteConnectionModal } from '../components/DeleteConnectionModal'
 import { MetaWebhookSetup, deliveryReportsStateLabel } from '../components/DeliveryReportsSetup'
 import { RotateSecretModal } from '../components/RotateSecretModal'
 import { translatedConnectionStatusLabel } from '../integrationOptions'
+import { closeOnly } from '../../../shared/closeOnly'
 import { useFieldHint } from '../../../shared/useFieldHint'
 import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
@@ -211,25 +212,25 @@ export function IntegrationDealerView() {
 
       <ConnectDialog
         provider={connectingProvider}
-        onClose={() => setConnectingProvider(null)}
+        onClose={() => setConnectingProvider(closeOnly(connectingProvider))}
         onConnected={() => {
-          setConnectingProvider(null)
+          setConnectingProvider(closeOnly(connectingProvider))
           void invalidate()
         }}
         onCreatedWithoutSecret={() => void invalidate()}
       />
-      <ConnectionUsageModal connection={usageFor} onClose={() => setUsageFor(null)} />
-      <BindLocationModal connection={bindingFor} onClose={() => setBindingFor(null)} onBound={() => void invalidate()} />
+      <ConnectionUsageModal connection={usageFor} onClose={() => setUsageFor(closeOnly(usageFor))} />
+      <BindLocationModal connection={bindingFor} onClose={() => setBindingFor(closeOnly(bindingFor))} onBound={() => void invalidate()} />
       <RotateSecretModal
         connection={rotatingFor}
         requiredSecretSlots={secretSlotsOf(rotatingFor ? providersById.get(rotatingFor.providerId) : undefined)}
-        onClose={() => setRotatingFor(null)}
+        onClose={() => setRotatingFor(closeOnly(rotatingFor))}
         onRotated={() => void invalidate()}
       />
       <DeleteConnectionModal
         connection={deletingFor}
         providerName={deletingFor ? providersById.get(deletingFor.providerId)?.displayName ?? deletingFor.providerCode : ''}
-        onClose={() => setDeletingFor(null)}
+        onClose={() => setDeletingFor(closeOnly(deletingFor))}
         onDeleted={() => void invalidate()}
       />
     </Stack>
@@ -368,8 +369,16 @@ function ConnectDialog({
   }
 
   return (
-    <Modal opened onClose={onClose} title={t('integrationsList.connectModal.title', { provider: provider.displayName })}>
-      <Stack gap="sm" onKeyDown={submitShortcut(submit, submitting)}>
+    <FormDialog
+      opened
+      onClose={onClose}
+      title={t('integrationsList.connectModal.title', { provider: provider.displayName })}
+      onSubmit={submit}
+      submitLabel={t('integrationsList.actions.connect')}
+      cancelLabel={t('common.cancel')}
+      submitting={submitting}
+    >
+      <Stack gap="sm">
         {error && <Text size="sm" c="red">{error}</Text>}
         <Select
           // KAN-489 / KAN-488 — the auto-i-dat test access is a Sandbox
@@ -415,11 +424,7 @@ function ConnectDialog({
             }}
           />
         ))}
-        <Group justify="flex-end">
-          <Button variant="default" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button onClick={() => void submit()} loading={submitting}>{t('integrationsList.actions.connect')}</Button>
-        </Group>
       </Stack>
-    </Modal>
+    </FormDialog>
   )
 }

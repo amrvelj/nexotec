@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge, DocumentPreview, type BadgeTone } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../api/client'
 import { useCanWrite } from '../../../auth/useCanWrite'
+import { closeOnly } from '../../../shared/closeOnly'
 import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { apiRefusalText } from '../../../shared/apiRefusal'
 import { formatDateTime } from '../../../shared/format'
@@ -88,7 +89,7 @@ export function SalesDocumentsSection({
   const generateKey = useIdempotencyKey()
   // KAN-217 PR-6 — the one send dialog, for the version shown.
   const canSend = useCanWrite('contact_send_dialog')
-  const [sendOpen, setSendOpen] = useState(false)
+  const [sending, setSending] = useState<object | null>(null) // one object for each opening of the dialog
   const [sendNotice, setSendNotice] = useState<{ tone: 'success' | 'unknown' | 'failed'; text: string } | null>(null)
 
   const blockedByContract = ownerType === 'offer' && liveContractNumber != null
@@ -227,7 +228,7 @@ export function SalesDocumentsSection({
               variant="default"
               leftSection={<Send size={14} />}
               disabled={!listIsCurrent}
-              onClick={() => setSendOpen(true)}
+              onClick={() => setSending({})}
             >
               {t('salesDocuments.send.action')}
             </Button>
@@ -262,10 +263,10 @@ export function SalesDocumentsSection({
       {selected != null && (
         <DocumentSendDialog
           documentId={selected.id}
-          opened={sendOpen}
-          onClose={() => setSendOpen(false)}
+          opened={sending !== null}
+          onClose={() => setSending(null)}
           onSent={(delivery) => {
-            setSendOpen(false)
+            setSending(closeOnly(sending))
             setSendNotice(
               delivery.status === 'sent'
                 ? { tone: 'success', text: t('salesDocuments.send.success', { channel: t(`salesDocuments.send.channel.${delivery.channel}`) }) }

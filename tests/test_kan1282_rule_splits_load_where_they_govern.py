@@ -75,6 +75,18 @@ MOVED = [
             "frontend/apps/dms/src/modules/sales/components/contract-detail/ConfirmContractDialog.tsx",
         ],
     ),
+    # KAN-1643: what a stock purchase teaches the vehicle record out of vehicle-mdm.md, over its byte budget.
+    (
+        "vehicle-stock-purchase.md",
+        "**A stornoed car booked again** has its record, so no `vin_assigned`",
+        [
+            "app/vehicle/services/stock_purchase_record.py",
+            "app/vehicle/consumers.py",
+            "app/inventory/services/pipeline.py",
+            "app/inventory/services/purchase.py",
+            "scripts/backfill_vehicle_record_from_stock_purchase.py",
+        ],
+    ),
     # KAN-1303: browse and the catalogue grid out of vehicle-catalogue.md, which sat at its byte budget.
     (
         "vehicle-catalogue-browse.md",

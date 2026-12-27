@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Alert, Button, Group, Modal, Select, Stack, Text } from '@mantine/core'
+import { Alert, Button, Group, Select, Stack, Text } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plug } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge, type BadgeTone, KeyValueRow, OverviewCard, slate, submitShortcut } from '@nexotec/ui-kit'
+import { Badge, type BadgeTone, FormDialog, KeyValueRow, OverviewCard, slate } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type {
   BusinessProfileBindingPage,
@@ -222,19 +222,20 @@ function LocationCard({
           }}
         />
       )}
-      <Modal opened={confirming} onClose={() => setConfirming(false)} title={t('businessProfile.card.disconnect.title')}>
-        <Stack gap="md">
-          <Text size="sm">{t('businessProfile.card.disconnect.body')}</Text>
-          <Group justify="flex-end" gap="xs">
-            <Button variant="default" onClick={() => setConfirming(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button color="red" loading={disconnect.isPending} onClick={() => binding && disconnect.mutate(binding)}>
-              {t('businessProfile.card.disconnect.confirm')}
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+      <FormDialog
+        opened={confirming}
+        onClose={() => setConfirming(false)}
+        title={t('businessProfile.card.disconnect.title')}
+        onSubmit={() => {
+          if (binding) disconnect.mutate(binding)
+        }}
+        submitLabel={t('businessProfile.card.disconnect.confirm')}
+        cancelLabel={t('common.cancel')}
+        submitting={disconnect.isPending}
+        destructive
+      >
+        <Text size="sm">{t('businessProfile.card.disconnect.body')}</Text>
+      </FormDialog>
     </OverviewCard>
   )
 }
@@ -309,8 +310,18 @@ function PickGoogleLocationModal({
   })
 
   return (
-    <Modal opened onClose={onClose} title={t('businessProfile.card.pick.title')}>
-      <Stack gap="md" onKeyDown={submitShortcut(() => missing.guard() && choice && pick.mutate(choice), pick.isPending)}>
+    <FormDialog
+      opened
+      onClose={onClose}
+      title={t('businessProfile.card.pick.title')}
+      onSubmit={() => {
+        if (missing.guard() && choice) pick.mutate(choice)
+      }}
+      submitLabel={t('businessProfile.card.pick.confirm')}
+      cancelLabel={t('common.cancel')}
+      submitting={pick.isPending}
+    >
+      <Stack gap="md">
         {(error || choices.isError) && (
           <Alert color="red" variant="light" role="alert">
             {error ?? apiRefusalText(t, choices.error, 'common.requestFailed')}
@@ -338,15 +349,7 @@ function PickGoogleLocationModal({
             {missing.error('choice')}
           </Text>
         )}
-        <Group justify="flex-end" gap="xs">
-          <Button variant="default" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button loading={pick.isPending} onClick={() => missing.guard() && choice && pick.mutate(choice)}>
-            {t('businessProfile.card.pick.confirm')}
-          </Button>
-        </Group>
       </Stack>
-    </Modal>
+    </FormDialog>
   )
 }

@@ -57,6 +57,7 @@ import type { ConfiguratorOverlayProps } from './configuratorOverlayProps'
 import { useCodedFieldValues, useReferenceLabels } from './useConfiguratorReferenceData'
 import { useOpenedCatalogueValues } from './useOpenedCatalogueValues'
 import { LABEL_FIELD, resolveLanguage } from '../../../../shared/useReferenceValueOptions'
+import { noAnswerText } from '../../../../shared/apiRefusal'
 import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
 import { isChassisNumber, normalisedVin, normalisedVinOrChassisNumber, vinRefusalKey } from '../../../../shared/vin'
 import { useFieldHint } from '../../../../shared/useFieldHint'
@@ -511,8 +512,8 @@ export function ConfiguratorOverlay({
             { 'If-Match': String(config.version) },
           )
           setCurrentVersion(config.version)
-        } catch {
-          setError(t('configurator.saveOptionsError'))
+        } catch (err) {
+          setError(noAnswerText(t, err) ?? t('configurator.saveOptionsError'))
           return
         }
       }
@@ -599,7 +600,7 @@ export function ConfiguratorOverlay({
           onReuse={(configuration) => {
             setError(null)
             Promise.resolve(onCommitted(configuration)).catch((err: unknown) =>
-              setError(err instanceof HostCommitError ? err.message : t('configurator.saveError')),
+              setError(err instanceof HostCommitError ? err.message : (noAnswerText(t, err) ?? t('configurator.saveError'))),
             )
           }}
           setVinInput={setVinInput}

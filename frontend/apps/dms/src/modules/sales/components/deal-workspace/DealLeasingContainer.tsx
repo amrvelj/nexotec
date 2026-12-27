@@ -101,6 +101,7 @@ export function DealLeasingContainer({ deal, patch, onUnsavedChange, onHeldChang
             value={kmPerYear}
             error={numberFieldError(t, kmPerYearInvalid)}
             onChange={setKmPerYear}
+            pasteUnits={['km']}
             onBlur={onKmPerYearBlur}
           />
         </Group>

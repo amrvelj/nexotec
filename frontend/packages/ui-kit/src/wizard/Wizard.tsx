@@ -3,6 +3,7 @@ import { Check } from "lucide-react";
 import { Button, Group, Tooltip } from "@mantine/core";
 import { purple, radius, semantic, slate, spacing, typography, white } from "../tokens";
 import { VISUALLY_HIDDEN } from "../components/FieldHint";
+import { useHoldWhileSending } from "../components/holdWhileSending";
 import { focusRefusedEntry } from "../components/refusedEntry";
 import { submitShortcut } from "../components/submitShortcut";
 import { StickyActionFooter, type ProcessNotReady } from "../components/StickyActionFooter";
@@ -24,6 +25,8 @@ export interface WizardProps {
   backLabel: string;
   cancelLabel: string;
   nextDisabled?: boolean;
+  /** The request is on its way: «Abbrechen» waits for the answer, as every dialog's does (KAN-1700,
+   * `useHoldWhileSending`). A dialog around the wizard holds its own ✕ and Escape. */
   submitting?: boolean;
   error?: ReactNode;
   /** ADR-378, KAN-1208: a guide that is a process on a page (not in a dialog) draws its actions in
@@ -210,6 +213,13 @@ export function Wizard({
   // primary — «Weiter», or the last step's submit — by its own path, never while it is busy.
   const onKeyDown = submitShortcut(onNext, Boolean(submitting || nextDisabled));
 
+  const { stillSubmitting, close, noAnswer } = useHoldWhileSending({ opened: true, submitting: Boolean(submitting), onClose: onCancel });
+  const cancelButton = (
+    <Button variant="subtle" color="gray" onClick={close} disabled={stillSubmitting} type="button">
+      {cancelLabel}
+    </Button>
+  );
+
   return (
     // As a process the wizard fills its column, so the bar sits at the window's bottom (ADR-378).
     <div style={{ display: "flex", flexDirection: "column", gap: spacing.xl, ...(process ? { flex: "1 1 auto" } : {}) }} onKeyDown={onKeyDown}>
@@ -233,13 +243,11 @@ export function Wizard({
         </div>
       )}
 
+      {noAnswer}
+
       {process ? (
         <StickyActionFooter
-          exitAction={
-            <Button variant="subtle" color="gray" onClick={onCancel} type="button">
-              {cancelLabel}
-            </Button>
-          }
+          exitAction={cancelButton}
           backAction={activeIndex > 0 && !submitting ? { label: backLabel, onClick: onBack } : undefined}
           nextAction={isLastStep ? undefined : { label: nextLabel, onClick: unlessRefused(onNext) }}
           mainAction={{
@@ -252,9 +260,7 @@ export function Wizard({
         />
       ) : (
         <Group justify="space-between">
-          <Button variant="subtle" color="gray" onClick={onCancel} type="button">
-            {cancelLabel}
-          </Button>
+          {cancelButton}
           <Group gap="sm">
             {activeIndex > 0 && (
               <Button variant="default" onClick={onBack} type="button" disabled={submitting}>

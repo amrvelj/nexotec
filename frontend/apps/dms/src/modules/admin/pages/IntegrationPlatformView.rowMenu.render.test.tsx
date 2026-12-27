@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
-import { screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
@@ -142,5 +142,74 @@ describe('IntegrationPlatformView row menu (KAN-650)', () => {
     await user.click(within(dialog).getByRole('button', { name: i18n.t('integrationsList.deleteModal.confirm') }))
 
     await vi.waitFor(() => expect(backend.callsTo(/^\/integrations\/connections\/conn-1$/, 'DELETE')).toHaveLength(1))
+  })
+})
+
+// KAN-1700 (ADR-466) — the test's dialog stood until an answer came, and could not be closed at all
+// when none did. It is held as every sending dialog is, and lets go after thirty seconds.
+describe('IntegrationPlatformView — a connection test nobody answers (KAN-1700)', () => {
+  const cross = () => screen.getByRole('button', { name: i18n.t('common.overlay.close') })
+
+  it('can be closed after thirty seconds, stays closed when the answer comes, and the next test is its own', async () => {
+    const answers: ((value: unknown) => void)[] = []
+    const { backend } = install({ testAnswer: () => new Promise((resolve) => void answers.push(resolve)) })
+    const tests = () => backend.callsTo(/^\/integrations\/connections\/conn-1\/test$/, 'POST')
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      renderWithProviders(<IntegrationPlatformView />)
+      const start = async () => {
+        await user.click(await screen.findByRole('button', { name: i18n.t('common.rowActionsLabel') }))
+        await user.click(await screen.findByRole('menuitem', { name: i18n.t('integrationsList.actions.test') }))
+      }
+      await start()
+      await waitFor(() => expect(answers).toHaveLength(1))
+      expect(cross()).toBeDisabled()
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+      fireEvent.click(cross())
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+      act(() => void vi.advanceTimersByTime(30_000))
+      expect(screen.getByText(i18n.t('common.overlay.noAnswer'))).toBeInTheDocument()
+      fireEvent.click(cross())
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+      // The next test sends its own request and is held for its own thirty seconds.
+      await start()
+      await waitFor(() => expect(answers).toHaveLength(2))
+      expect(cross()).toBeDisabled()
+      expect(screen.queryByText(i18n.t('common.overlay.noAnswer'))).toBeNull()
+
+      // The first one's late answer is not taken for the second's.
+      await act(async () => answers[0](CONNECTION))
+      expect(within(screen.getByRole('dialog')).getByRole('status')).toHaveTextContent(i18n.t('integrationsList.testInFlight'))
+      await act(async () => answers[1](CONNECTION))
+      expect(await screen.findByText(i18n.t('integrationsList.testDone'))).toBeInTheDocument()
+      fireEvent.click(cross())
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(tests()).toHaveLength(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('an answer that comes after it was left opens nothing', async () => {
+    let answer: (value: unknown) => void = () => {}
+    install({ testAnswer: () => new Promise((resolve) => void (answer = resolve)) })
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      renderWithProviders(<IntegrationPlatformView />)
+      await user.click(await screen.findByRole('button', { name: i18n.t('common.rowActionsLabel') }))
+      await user.click(await screen.findByRole('menuitem', { name: i18n.t('integrationsList.actions.test') }))
+      await screen.findByRole('dialog')
+      act(() => void vi.advanceTimersByTime(30_000))
+      fireEvent.click(cross())
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      await act(async () => answer(CONNECTION))
+      expect(screen.queryByRole('dialog')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

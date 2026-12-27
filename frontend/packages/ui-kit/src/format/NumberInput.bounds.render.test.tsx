@@ -5,16 +5,22 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { InlineEditField } from "../detail/InlineEditField";
-import { ChfInput, chfInlineEditor } from "../format/ChfInput";
+import { ChfInput, chfInlineEditor } from "./ChfInput";
 import { testTheme } from "../test/testTheme";
-import { FormDialog } from "./FormDialog";
-import { NumberBoundsMessage, NumberInput, type NumberInputProps } from "./NumberInput";
+import { FormDialog } from "../components/FormDialog";
+import { NumberInput, NumberRefusalText, type NumberInputProps, type NumberRefusal } from "./NumberInput";
 
 // KAN-1714: a figure outside its field's bounds became the bound as the field was left, without a word:
 // «0.5» months were 1, a negative price 0. It stays as typed, is refused at the field, and nothing is sent.
 
 type Entry = number | string;
 const SENTENCE = "entre 15 et 120 minutes";
+
+const say = (refusal: NumberRefusal) => {
+  if (refusal.reason !== "outside") return refusal.reason;
+  const { min, max } = refusal;
+  return min && max ? `entre ${min} et ${max}` : min ? `au moins ${min}` : `au plus ${max}`;
+};
 
 function open(field: (props: Pick<NumberInputProps, "value" | "onChange">) => React.ReactNode, initial: Entry = 30) {
   const sent = vi.fn<(entry: Entry) => void>();
@@ -36,9 +42,9 @@ function open(field: (props: Pick<NumberInputProps, "value" | "onChange">) => Re
   }
   render(
     <MantineProvider theme={testTheme}>
-      <NumberBoundsMessage message={({ min, max }) => (min && max ? `entre ${min} et ${max}` : min ? `au moins ${min}` : `au plus ${max}`)}>
+      <NumberRefusalText say={say}>
         <Form />
-      </NumberBoundsMessage>
+      </NumberRefusalText>
     </MantineProvider>,
   );
   return { user: userEvent.setup(), sent, changes, input: screen.getByRole("textbox"), save: screen.getByRole("button", { name: "Save" }) };
@@ -131,7 +137,7 @@ describe("NumberInput — a figure outside its bounds (KAN-1714)", () => {
     expect(sent).not.toHaveBeenCalled();
   });
 
-  it("without the app's sentence the bounds stand alone: the kit has no words of its own", async () => {
+  it("without the app's words it is still marked, never silent", async () => {
     const user = userEvent.setup();
     render(
       <MantineProvider theme={testTheme}>
@@ -140,7 +146,8 @@ describe("NumberInput — a figure outside its bounds (KAN-1714)", () => {
     );
     await user.tab();
     await user.tab();
-    expect(screen.getByRole("alert")).toHaveTextContent("0.01–9'999.99");
+    expect(screen.getByRole("textbox")).toBeInvalid();
+    expect(screen.getByRole("textbox")).toHaveValue("20000");
   });
 });
 
@@ -177,16 +184,18 @@ describe("an inline editor with bounds (KAN-1714)", () => {
     const onSave = vi.fn(async () => {});
     render(
       <MantineProvider theme={testTheme}>
-        <InlineEditField
-          value="CHF 100.00"
-          editValue="100.00"
-          emptyLabel="–"
-          editLabel="Modifier la limite"
-          describeError={() => "x"}
-          renderEditor={chfInlineEditor({ min: 0 })}
-          onSave={onSave}
-        />
-        <button type="button">after</button>
+        <NumberRefusalText say={say}>
+          <InlineEditField
+            value="CHF 100.00"
+            editValue="100.00"
+            emptyLabel="–"
+            editLabel="Modifier la limite"
+            describeError={() => "x"}
+            renderEditor={chfInlineEditor({ min: 0 })}
+            onSave={onSave}
+          />
+          <button type="button">after</button>
+        </NumberRefusalText>
       </MantineProvider>,
     );
     await user.click(screen.getByRole("button", { name: "Modifier la limite" }));
@@ -194,7 +203,7 @@ describe("an inline editor with bounds (KAN-1714)", () => {
     await user.clear(input);
     await user.type(input, `-5${key}`);
     expect(onSave).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveTextContent("≥ CHF 0.00");
+    expect(screen.getByRole("alert")).toHaveTextContent("au moins CHF 0.00");
 
     await user.clear(input);
     await user.type(input, `50${key}`);

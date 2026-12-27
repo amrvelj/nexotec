@@ -24,7 +24,7 @@ import { PageLoading } from '../../../shared/PageLoading'
 import { ContactDetailContent } from '../../contact'
 import { StockDetailContent } from '../../stock'
 import type { SalesOfferRead } from '../../../api/types'
-import { apiRefusalText } from '../../../shared/apiRefusal'
+import { apiRefusalText, noAnswerText } from '../../../shared/apiRefusal'
 import { formatCurrencyChf } from '../../../shared/format'
 import { VehicleChangedBanner } from '../components/deal-workspace/InventoryChangedBanner'
 
@@ -140,6 +140,8 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   // shape (never the backend's English message), and the offer is reloaded
   // so the screen shows what it now is.
   const saveRefusalMessage = (err: unknown): string => {
+    const noAnswer = noAnswerText(t, err)
+    if (noAnswer) return noAnswer
     if (err instanceof ApiError && err.status === 409 && (err.details ?? {}).currentVersion != null) {
       return t('offerWorkspace.errors.saveRefused.staleVersion')
     }

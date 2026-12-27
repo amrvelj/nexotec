@@ -8,8 +8,8 @@ ADR-066) and tenant-private (ADR-029); the contract a remote service would offer
 (ADR-015) is a value.
 
 `ValuationSummary` carries exactly what the two readers take: Sales' trade-in
-(`sales/services/trade_in.py`: the id and number, the car it names, its
-configuration, the figure) and Stock's `valuationRef` copy
+(`sales/services/trade_in.py`: the id and number, the car it names with its
+first registration and km (KAN-1621), its configuration, the figure) and Stock's `valuationRef` copy
 (`inventory/services/pipeline.py`: id, figure, when, source). Valuation's own
 code keeps using `services/valuation.py`'s functions of the same names, which
 return the rows.
@@ -41,6 +41,8 @@ class ValuationSummary:
     vehicle_make: str | None
     vehicle_model: str | None
     vehicle_trim: str | None
+    vehicle_first_registration: dt.date | None
+    mileage: int | None
     configuration_id: uuid.UUID | None
     configuration_label: str | None
     final_offer: Decimal
@@ -58,6 +60,8 @@ def summarise(row: Valuation) -> ValuationSummary:
         vehicle_make=row.vehicle_make,
         vehicle_model=row.vehicle_model,
         vehicle_trim=row.vehicle_trim,
+        vehicle_first_registration=row.vehicle_first_registration,
+        mileage=row.mileage,
         configuration_id=row.configuration_id,
         configuration_label=row.configuration_label,
         final_offer=row.final_offer,

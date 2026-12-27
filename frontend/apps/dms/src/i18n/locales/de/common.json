@@ -27,6 +27,11 @@
   "remove": "Entfernen",
   "loading": "Lädt…",
   "requestFailed": "Die Anfrage ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
+  "noAnswer": {
+    "write": "Der Server hat nicht geantwortet. Ihre Eingabe ist vielleicht trotzdem gespeichert. Laden Sie neu und prüfen Sie das, bevor Sie es noch einmal versuchen.",
+    "read": "Der Server hat nicht geantwortet. Bitte versuchen Sie es noch einmal.",
+    "earlierAttempt": "Ihr erster Versuch ist beim Server angekommen. Laden Sie neu und prüfen Sie, ob er gespeichert ist, bevor Sie es noch einmal versuchen."
+  },
   "chunkLoadError": {
     "title": "Diese Ansicht konnte nicht geladen werden",
     "body": "Nexotec wurde inzwischen aktualisiert, oder die Verbindung ist unterbrochen. Laden Sie die Seite neu, um weiterzuarbeiten.",
@@ -208,6 +213,10 @@
   "notAbove": "Darf nicht höher als {{limit}} sein",
   "notBelow": "Darf nicht tiefer als {{limit}} sein",
   "notBetween": "Muss zwischen {{min}} und {{max}} liegen",
+  "paste": {
+    "noFigure": "Der eingefügte Text ist keine eindeutige Zahl und wurde nicht übernommen. Bitte eintippen.",
+    "twoReadings": "«{{text}}» kann {{asDecimal, number}} oder {{asThousands, number}} heissen und wurde nicht übernommen. Bitte eintippen."
+  },
   "noMatches": "Keine Treffer",
   "typeToSearch": "Suchbegriff eingeben",
   "searchFailed": "Die Suche ist fehlgeschlagen.",

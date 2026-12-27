@@ -27,6 +27,7 @@ import { ResourcesSection } from '../components/plannerResources/ResourcesSectio
 import { RefusalAlert } from '../components/plannerResources/RefusalAlert'
 import { entryName, useRefusal } from '../components/plannerResources/refusal'
 import { useSettingArea } from '../components/settings/useSettings'
+import { closeOnly } from '../../../shared/closeOnly'
 import { useAdministeredDealership } from '../../../shared/useAdministeredDealership'
 import { apiRefusalText } from '../../../shared/apiRefusal'
 
@@ -223,7 +224,7 @@ export function PlannerResourcesPage() {
         <ListEntryDialog
           list={entryDialog.list}
           entry={entryDialog.entry}
-          onClose={() => setEntryDialog(null)}
+          onClose={() => setEntryDialog(closeOnly(entryDialog))}
           onReload={reload}
           onSave={async (body) => {
             const path = `${planning}/${LIST_PATHS[entryDialog.list]}`
@@ -233,7 +234,7 @@ export function PlannerResourcesPage() {
             } else if (!entry && body) {
               await api.post(path, body)
             }
-            setEntryDialog(null)
+            setEntryDialog(closeOnly(entryDialog))
             await refresh()
           }}
         />
@@ -243,13 +244,13 @@ export function PlannerResourcesPage() {
           title={t(`plannerResources.${deleting.list}.deleteTitle`)}
           body={t('plannerResources.actions.deleteBody', { name: name(deleting.entry) })}
           actionLabel={t('plannerResources.actions.delete')}
-          onClose={() => setDeleting(null)}
+          onClose={() => setDeleting(closeOnly(deleting))}
           onReload={reload}
           onConfirm={async () => {
             await api.delete(`${planning}/${LIST_PATHS[deleting.list]}/${deleting.entry.id}`, {
               'If-Match': String(deleting.entry.version),
             })
-            setDeleting(null)
+            setDeleting(closeOnly(deleting))
             await refresh()
           }}
         />
@@ -263,7 +264,7 @@ export function PlannerResourcesPage() {
           workplaceTypes={workplaceTypes.data?.items ?? []}
           technicianTypes={technicianTypes.data?.items ?? []}
           qualifications={qualifications.data?.items ?? []}
-          onClose={() => setResourceDialog(null)}
+          onClose={() => setResourceDialog(closeOnly(resourceDialog))}
           onReload={reload}
           onSave={async (body) => {
             const resource = resourceDialog.resource
@@ -272,7 +273,7 @@ export function PlannerResourcesPage() {
             } else if (!resource && body) {
               await api.post(`${planning}/resources`, { kind: resourceDialog.kind, ...body })
             }
-            setResourceDialog(null)
+            setResourceDialog(closeOnly(resourceDialog))
             await refresh()
           }}
         />
@@ -281,13 +282,13 @@ export function PlannerResourcesPage() {
         <WorkingHoursDialog
           resource={hoursFor}
           canWrite={canWrite}
-          onClose={() => setHoursFor(null)}
+          onClose={() => setHoursFor(closeOnly(hoursFor))}
           onReload={reload}
           onSave={async (body) => {
             await api.put(`${planning}/resources/${hoursFor.id}/working-hours`, body, {
               'If-Match': String(hoursFor.version),
             })
-            setHoursFor(null)
+            setHoursFor(closeOnly(hoursFor))
             await refresh()
           }}
         />
@@ -297,7 +298,7 @@ export function PlannerResourcesPage() {
           title={t('plannerResources.deactivate.title')}
           body={t('plannerResources.deactivate.body', { name: resourceName(deactivating) })}
           actionLabel={t('plannerResources.actions.deactivate')}
-          onClose={() => setDeactivating(null)}
+          onClose={() => setDeactivating(closeOnly(deactivating))}
           onReload={reload}
           onConfirm={async () => {
             await api.patch(
@@ -305,7 +306,7 @@ export function PlannerResourcesPage() {
               { isActive: false },
               { 'If-Match': String(deactivating.version) },
             )
-            setDeactivating(null)
+            setDeactivating(closeOnly(deactivating))
             await refresh()
           }}
         />

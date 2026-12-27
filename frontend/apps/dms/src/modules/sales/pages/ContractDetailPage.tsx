@@ -53,7 +53,7 @@ import { depositRefusalText } from '../depositRefusal'
 import { translatedSalesDealStatusLabel, translatedSalesEntityTypeLabel } from '../salesOptions'
 import { formatCurrencyChf, formatDate } from '../../../shared/format'
 import type { SalesContractRead, ValuationRead } from '../../../api/types'
-import { apiRefusalText } from '../../../shared/apiRefusal'
+import { apiRefusalText, noAnswerText } from '../../../shared/apiRefusal'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { VehicleChangedBanner } from '../components/deal-workspace/InventoryChangedBanner'
 
@@ -90,10 +90,10 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   // KAN-405: «Übernehmen» takes the contract for the signed-in user.
   const currentUserId = useAuth().user?.id ?? null
   const queryClient = useQueryClient()
-  const [confirmError, setConfirmError] = useState<string | null>(null)
+  const [confirmError, setConfirmError] = useState<{ text: string; title?: string } | null>(null)
   // KAN-1563: «Vertrag bestätigen» asks once, in a dialog, before it signs.
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false)
-  const [cancelError, setCancelError] = useState<string | null>(null)
+  const [cancelError, setCancelError] = useState<{ text: string; title?: string } | null>(null)
   // KAN-1330: «Stornieren …» asks in a dialog what it undoes and why. A failed cancel keeps its
   // reason there; sent unchanged it is the same request under the same key.
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false)
@@ -188,6 +188,8 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   // shape (never the backend's English message), and the page refetches so
   // it shows what the contract now is — confirmed in another tab, say.
   const editRefusalMessage = (err: unknown): string => {
+    const noAnswer = noAnswerText(t, err)
+    if (noAnswer) return noAnswer
     if (err instanceof ApiError && err.status === 409) {
       const details = (err.details ?? {}) as Record<string, unknown>
       if (details.currentVersion != null) return t('contractDetail.errors.editRefused.staleVersion')
@@ -235,6 +237,11 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   // — the localised sentence is built here, and an unknown 409 falls back
   // to the localised generic, never the backend string.
   const confirmRefusalMessage = (err: unknown): string => {
+    const noAnswer = noAnswerText(t, err)
+    if (noAnswer) {
+      void contractQuery.refetch()
+      return noAnswer
+    }
     // KAN-1329: a legal text that cannot print — a 409, or a 422 naming its placeholder without a
     // value. The Betrieb changed it after this page loaded, so the texts are read again.
     if (isContractTextRefusal(err)) {
@@ -323,7 +330,8 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       confirmKey.renew()
       queryClient.setQueryData(['sales-contract', id], updated)
     } catch (err) {
-      setConfirmError(confirmRefusalMessage(err))
+      // Without an answer nobody knows whether it was, so no title says it was not (KAN-1719).
+      setConfirmError({ text: confirmRefusalMessage(err), title: noAnswerText(t, err) ? undefined : t('contractDetail.errors.confirmRefused.title') })
       void rereadDocuments()
     }
   }
@@ -332,6 +340,12 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   // a refused confirm (the backend's English message is never shown); a
   // stale page is refetched so the retry carries the current version.
   const cancelRefusalMessage = (err: unknown): string => {
+    const noAnswer = noAnswerText(t, err)
+    if (noAnswer) {
+      void contractQuery.refetch()
+      void rereadDocuments()
+      return noAnswer
+    }
     if (err instanceof ApiError && err.status === 409 && (err.details ?? {}).currentVersion != null) {
       void contractQuery.refetch()
       void rereadDocuments()
@@ -355,7 +369,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       queryClient.setQueryData(['sales-contract', id], updated)
       return true
     } catch (err) {
-      setCancelError(cancelRefusalMessage(err))
+      setCancelError({ text: cancelRefusalMessage(err), title: noAnswerText(t, err) ? undefined : t('contractDetail.errors.cancelRefused.title') })
       return false
     }
   }
@@ -528,8 +542,8 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   return (
     <div ref={pageRef} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {confirmError && (
-        <Alert color="red" title={t('contractDetail.errors.confirmRefused.title')} withCloseButton closeButtonLabel={t('common.dismiss')} onClose={() => setConfirmError(null)}>
-          {confirmError}
+        <Alert color="red" title={confirmError.title} withCloseButton closeButtonLabel={t('common.dismiss')} onClose={() => setConfirmError(null)}>
+          {confirmError.text}
         </Alert>
       )}
       {contractLifecycle.error && (
@@ -538,8 +552,8 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
         </Alert>
       )}
       {cancelError && (
-        <Alert color="red" role="alert" title={t('contractDetail.errors.cancelRefused.title')} withCloseButton closeButtonLabel={t('common.dismiss')} onClose={() => setCancelError(null)}>
-          {cancelError}
+        <Alert color="red" role="alert" title={cancelError.title} withCloseButton closeButtonLabel={t('common.dismiss')} onClose={() => setCancelError(null)}>
+          {cancelError.text}
         </Alert>
       )}
 

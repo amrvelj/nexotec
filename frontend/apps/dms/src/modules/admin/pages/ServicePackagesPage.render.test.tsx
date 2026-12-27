@@ -251,6 +251,33 @@ describe('ServicePackagesPage (KAN-818)', () => {
     })
   })
 
+  it('KAN-1719: a package set inactive closes no dialog opened while it was being saved', async () => {
+    let answer = () => {}
+    const backend = install({
+      extra: [
+        {
+          method: 'PUT', match: new RegExp(`${PACKAGES}/pkg-1$`),
+          handler: () => new Promise((resolve) => (answer = () => resolve({ ...SERVICE, isActive: false, version: 4 }))),
+        },
+      ],
+    })
+    render()
+    const packages = await table()
+    await userEvent.click(
+      within(packages).getByRole('button', { name: i18n.t('serviceCatalogue.deactivateNamed', { name: 'Service 30’000 km' }) }),
+    )
+    await waitFor(() => expect(calls(backend, 'PUT', /\/service-packages\/pkg-1$/)).toHaveLength(1))
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('serviceCatalogue.add') }))
+    const dialog = await screen.findByRole('dialog', { name: i18n.t('serviceCatalogue.dialog.createTitle') })
+    const [name] = within(dialog).getAllByRole('textbox', { name: (n) => n.startsWith(i18n.t('serviceCatalogue.dialog.name')) })
+    await userEvent.type(name, 'Klimaservice')
+    const reads = calls(backend, 'GET', new RegExp(`${PACKAGES}$`)).length
+    answer()
+    await waitFor(() => expect(calls(backend, 'GET', new RegExp(`${PACKAGES}$`)).length).toBeGreaterThan(reads))
+    expect(name).toHaveValue('Klimaservice')
+    expect(screen.getByRole('dialog', { name: i18n.t('serviceCatalogue.dialog.createTitle') })).toBeInTheDocument()
+  })
+
   it('check 151: a package holds an article with its quantity', async () => {
     const backend = install({
       extra: [

@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import { ApiError } from '../../../../api/client'
-import { apiRefusalText } from '../../../../shared/apiRefusal'
+import { apiRefusalText, noAnswerText } from '../../../../shared/apiRefusal'
 
 /** Thrown by a host's `onCommitted` when its own step after the save fails
  * (attaching to the offer, creating the pipeline item). The configuration
@@ -12,5 +12,5 @@ export class HostCommitError extends Error {}
  * (KAN-398; a stock car's emptied model, KAN-955), anything else that it could not be saved. */
 export function saveRefusalText(t: TFunction, err: unknown): string {
   const hasReason = err instanceof ApiError && typeof err.details?.reason === 'string'
-  return hasReason ? apiRefusalText(t, err, 'configurator.saveError') : t('configurator.saveError')
+  return hasReason ? apiRefusalText(t, err, 'configurator.saveError') : (noAnswerText(t, err) ?? t('configurator.saveError'))
 }

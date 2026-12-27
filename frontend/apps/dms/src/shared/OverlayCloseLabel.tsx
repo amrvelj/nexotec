@@ -1,7 +1,7 @@
-import { useCallback, useMemo, type ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { Drawer, MantineThemeProvider, Modal, type MantineThemeOverride } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { DialogInitialFocus, DialogNoAnswerMessage, NumberBoundsMessage, type NumberBounds } from '@nexotec/ui-kit'
+import { DialogInitialFocus, DialogNoAnswerMessage } from '@nexotec/ui-kit'
 
 /**
  * KAN-946 — Mantine draws a dialog's close button as an icon with no name, so
@@ -18,9 +18,6 @@ import { DialogInitialFocus, DialogNoAnswerMessage, NumberBoundsMessage, type Nu
  *
  * KAN-1688 — and a dialog whose request nobody answers says so in the user's
  * language and can be closed again: the kit's `DialogNoAnswerMessage`.
- *
- * KAN-1714 — and every number field, in a dialog or not, names its bounds in that language when a figure
- * outside them is refused: the kit's `NumberBoundsMessage`.
  */
 export function OverlayCloseLabel({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
@@ -34,21 +31,10 @@ export function OverlayCloseLabel({ children }: { children: ReactNode }) {
     }),
     [close],
   )
-  const outsideBounds = useCallback(
-    ({ min, max }: NumberBounds) =>
-      min !== undefined && max !== undefined
-        ? t('common.notBetween', { min, max })
-        : min !== undefined
-          ? t('common.notBelow', { limit: min })
-          : t('common.notAbove', { limit: max }),
-    [t],
-  )
   return (
     <MantineThemeProvider theme={overrides}>
       <DialogInitialFocus />
-      <DialogNoAnswerMessage message={t('common.overlay.noAnswer')}>
-        <NumberBoundsMessage message={outsideBounds}>{children}</NumberBoundsMessage>
-      </DialogNoAnswerMessage>
+      <DialogNoAnswerMessage message={t('common.overlay.noAnswer')}>{children}</DialogNoAnswerMessage>
     </MantineThemeProvider>
   )
 }

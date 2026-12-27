@@ -9,10 +9,10 @@ items (`inventory.stock_items_on_vehicle_merged`, KAN-524).
 
 `merge_vehicle_records` is the endpoint's entry (KAN-524; Anto, 2026-11-11,
 -13 and -14): any user who may edit vehicles may merge any two records (Q1
-B). It locks both rows, checks both versions and refuses a merge the caller's
-own Betrieb could not carry: a live stock item on each record (Q4 A — another
-Betrieb's double booking is never named; inventory's reconciliation reports it
-to that Betrieb).
+B). It locks the duplicate's plates and both rows, checks both versions and
+refuses a merge the caller's own Betrieb could not carry: a live stock item on
+each record (Q4 A — another Betrieb's double booking is never named;
+inventory's reconciliation reports it to that Betrieb).
 """
 
 import uuid
@@ -31,6 +31,7 @@ from app.vehicle.models.stock_holding import VehicleStockHolding
 from app.vehicle.models.vehicle_history import VehicleAccessory, VehicleCustodyEvent, VehicleOdometerReading
 from app.vehicle.models.vehicle_mdm import VehicleIdentifierKind, VehicleMdm
 from app.vehicle.services.group_vehicle import follow_merge
+from app.vehicle.services.plate import lock_for_merge
 from app.vehicle.services.vehicle_mdm import get_vehicle_mdm_or_404
 
 MERGED_EVENT = "vehicle.vehicle_mdm.merged"
@@ -51,8 +52,9 @@ def merge_vehicle_records(
 
     An already-merged record is refused (409 `vehicle_merged`) on an unlocked
     read first, before any lock (KAN-733, ADR-182: a «VIN korrigieren» holding
-    the survivor never waits on a re-merge holding the duplicate). Then both
-    rows are locked in id order before anything else is read from them, so two
+    the survivor never waits on a re-merge holding the duplicate). Then the
+    duplicate's plates and both rows are locked, the rows in id order, before
+    anything else is read from them (`plate.lock_for_merge`), so two
     merges of one pair (or of A→B and B→A) serialise instead of crossing. Then,
     nothing written: the same record twice (422 `vehicle_merge_same_record`);
     a VIN record into a chassis-number record (422
@@ -79,6 +81,7 @@ def merge_vehicle_records(
     # 500. Read unlocked here, as committed; the check under the locks below
     # stays for a merge committed in between.
     _refuse_merged(db, record_ids=(duplicate_id, survivor_id))
+    lock_for_merge(db, duplicate_id=duplicate_id, survivor_id=survivor_id)
     rows = {
         row.id: row
         for row in db.scalars(
@@ -165,6 +168,8 @@ def merge_vehicles(db: Session, *, survivor_id: uuid.UUID, duplicate_id: uuid.UU
     reads them. A delivery that fails is retried and then dead-lettered
     (rule 10), and nightly reconciliation reports a party row naming a
     merged vehicle.
+
+    The locks are taken by `merge_vehicle_records`, its one caller in `app/`.
     """
 
     survivor = get_vehicle_mdm_or_404(db, survivor_id)
