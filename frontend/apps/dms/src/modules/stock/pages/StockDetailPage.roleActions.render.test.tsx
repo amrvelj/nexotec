@@ -5,7 +5,7 @@ import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { ALL_ENTITLEMENTS, installFakeBackend, type FakeRoute } from '../../../test/fakeBackend'
+import { ALL_ENTITLEMENTS, ALL_READABLE_MODULES, installFakeBackend, type FakeRoute } from '../../../test/fakeBackend'
 import type { StockItemRead } from '../../../api/types'
 import { CODED_REFERENCE_ROUTES, configurationRead } from '../../vehicle/test/configuratorFixtures'
 import { StockDetailPage } from './StockDetailPage'
@@ -41,6 +41,8 @@ interface SessionFlags {
   isDealerManager?: boolean
   /** KAN-211: the active Betrieb's flag, the session's own. */
   isActiveDealershipManager?: boolean
+  /** KAN-1265 PR 14: what the session reads, and «mit Preisen» or not; by default every module with prices. */
+  readableModules?: { module: string; withPrices: boolean }[]
 }
 
 function session(writableCapabilities: string[], flags: SessionFlags = {}): FakeRoute {
@@ -53,6 +55,7 @@ function session(writableCapabilities: string[], flags: SessionFlags = {}): Fake
       memberships: [{ id: 'dealership-1', legalName: 'Test Motors AG' }],
       entitlements: ALL_ENTITLEMENTS,
       writableCapabilities,
+      readableModules: flags.readableModules ?? ALL_READABLE_MODULES,
       isActiveDealershipManager: flags.isActiveDealershipManager ?? false,
     }),
   }
@@ -62,7 +65,7 @@ function install(
   writableCapabilities: string[],
   { zusatztitel = null, photos = [], flags = {}, item = ITEM }: { zusatztitel?: string | null; photos?: string[]; flags?: SessionFlags; item?: StockItemRead } = {},
 ) {
-  installFakeBackend([
+  return installFakeBackend([
     session(writableCapabilities, flags),
     ...CODED_REFERENCE_ROUTES,
     { method: 'GET', match: /\/reference-data\//, handler: () => ({ items: [], nextCursor: null }) },
@@ -146,7 +149,6 @@ describe('StockDetailPage — what the role may never use is hidden (KAN-430)', 
     install(SALES, { zusatztitel: 'Top gepflegt', photos: ['https://cdn.example.ch/1.jpg'] })
     render('publishing')
 
-    expect(await screen.findByText('Anhängerkupplung')).toBeInTheDocument()
     // One channel card: AutoScout24 is the one marketplace (KAN-949).
     expect((await screen.findAllByText(i18n.t('stockDetail.publishing.neverPublished'))).length).toBe(1)
     expect(
@@ -162,7 +164,7 @@ describe('StockDetailPage — what the role may never use is hidden (KAN-430)', 
 
   it('does not offer «Konfiguration zuordnen» to a role that may not write the stock item', async () => {
     install(['contacts'])
-    render()
+    render('technical')
 
     expect(await screen.findByText(i18n.t('stockDetail.configuration.missing'))).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: i18n.t('stockDetail.configuration.attach') })).not.toBeInTheDocument()
@@ -174,7 +176,7 @@ describe('StockDetailPage — what the role may never use is hidden (KAN-430)', 
     ['only the configuration', ['configurations']],
   ])('does not offer «Konfiguration zuordnen» to a role that may write %s', async (_, writableCapabilities) => {
     install(writableCapabilities)
-    render()
+    render('technical')
 
     expect(await screen.findByText(i18n.t('stockDetail.configuration.missing'))).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: i18n.t('stockDetail.configuration.attach') })).not.toBeInTheDocument()
@@ -182,7 +184,7 @@ describe('StockDetailPage — what the role may never use is hidden (KAN-430)', 
 
   it('offers «Konfiguration zuordnen» to a role that may write both', async () => {
     install(['stock_items', 'configurations'])
-    render()
+    render('technical')
 
     expect(await screen.findByRole('button', { name: i18n.t('stockDetail.configuration.attach') })).toBeInTheDocument()
   })
@@ -208,15 +210,79 @@ describe('StockDetailPage — «Neu laden» follows the active Betrieb\'s manage
 
   it('offers it to a manager of the active Betrieb', async () => {
     install(SALES, { item: CONFIGURED, flags: { isDealerManager: false, isActiveDealershipManager: true } })
-    render()
+    render('technical')
     await screen.findByTestId('configuration-summary-card')
     expect(await screen.findByRole('button', { name: i18n.t('stockDetail.configuration.reloadDetails') })).toBeInTheDocument()
   })
 
   it('hides it from a home manager switched into a Betrieb they do not manage', async () => {
     install(SALES, { item: CONFIGURED, flags: { isDealerManager: true, isActiveDealershipManager: false } })
-    render()
+    render('technical')
     await screen.findByTestId('configuration-summary-card')
     expect(screen.queryByRole('button', { name: i18n.t('stockDetail.configuration.reloadDetails') })).not.toBeInTheDocument()
+  })
+})
+
+// KAN-1265 PR 14 (Anto, 21.12.2026): «Wagenbuch», «Bewertungen» and the internal figures only for a role that
+// reads cost and margin — Bestand or Verkauf «mit Preisen», the looser setting deciding (`MARGIN_FIGURE`).
+describe('StockDetailPage — the tabs follow what the role reads (KAN-1265 PR 14)', () => {
+  const tabNames = () => screen.getAllByRole('tab').map((tab) => tab.textContent)
+  const reading = (withPrices: { stock: boolean; sales: boolean }) =>
+    ALL_READABLE_MODULES.map((read) =>
+      read.module === 'stock' || read.module === 'sales' ? { ...read, withPrices: withPrices[read.module] } : read,
+    )
+
+  it('shows a role reading Bestand and Verkauf «ohne Preise» no Wagenbuch and no Bewertungen, and reads no ledger', async () => {
+    const backend = install(INVENTORY, { flags: { readableModules: reading({ stock: false, sales: false }) } })
+    // A link to the Wagenbuch opens «Übersicht» instead, as a closed tab does (KAN-377).
+    render('wagenbuch')
+
+    await screen.findByRole('tab', { name: i18n.t('stockDetail.tabs.technical') })
+    expect(tabNames()).toEqual([
+      i18n.t('stockDetail.tabs.details'),
+      i18n.t('stockDetail.tabs.publishing'),
+      i18n.t('stockDetail.tabs.technical'),
+      i18n.t('stockDetail.tabs.offersContracts'),
+    ])
+    expect(screen.getByRole('tab', { name: i18n.t('stockDetail.tabs.details') })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByText(i18n.t('stockDetail.wagenbuch.empty'))).not.toBeInTheDocument()
+    expect(backend.callsTo(/\/ledger-entries$/, 'GET')).toHaveLength(0)
+    expect(backend.callsTo(/\/valuations$/, 'GET')).toHaveLength(0)
+  })
+
+  it('counts a tab where it has entries: two photos, no Wagenbuch booking', async () => {
+    install(INVENTORY, { photos: ['https://cdn.example.ch/1.jpg', 'https://cdn.example.ch/2.jpg'] })
+    render()
+
+    await waitFor(() => expect(screen.getByRole('tab', { name: (n) => n.startsWith(i18n.t('stockDetail.tabs.publishing')) })).toHaveTextContent(/2$/))
+    expect(screen.getByRole('tab', { name: (n) => n.startsWith(i18n.t('stockDetail.tabs.wagenbuch')) }).textContent).toBe(i18n.t('stockDetail.tabs.wagenbuch'))
+  })
+
+  it('«Technik & Ausstattung» holds the configuration and the equipment, «Übersicht» neither', async () => {
+    install(INVENTORY)
+    render()
+    expect(await screen.findByText(i18n.t('stockDetail.commercial.title'))).toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('stockDetail.configuration.missing'))).not.toBeInTheDocument()
+    expect(screen.queryByText('Anhängerkupplung')).not.toBeInTheDocument()
+
+    await userEvent.setup().click(screen.getByRole('tab', { name: i18n.t('stockDetail.tabs.technical') }))
+    expect(await screen.findByText(i18n.t('stockDetail.configuration.missing'))).toBeInTheDocument()
+    expect(await screen.findByText('Anhängerkupplung')).toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('stockDetail.commercial.title'))).not.toBeInTheDocument()
+  })
+
+  it('shows them to a role reading one of the two «mit Preisen»', async () => {
+    install(SALES, { flags: { readableModules: reading({ stock: false, sales: true }) } })
+    render('wagenbuch')
+
+    expect(await screen.findByText(i18n.t('stockDetail.wagenbuch.empty'))).toBeInTheDocument()
+    expect(tabNames()).toEqual([
+      i18n.t('stockDetail.tabs.details'),
+      i18n.t('stockDetail.tabs.publishing'),
+      i18n.t('stockDetail.tabs.technical'),
+      i18n.t('stockDetail.tabs.wagenbuch'),
+      i18n.t('stockDetail.tabs.evaluation'),
+      i18n.t('stockDetail.tabs.offersContracts'),
+    ])
   })
 })

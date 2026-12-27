@@ -1,5 +1,7 @@
 import { useCallback, useState } from 'react'
 import { useFieldHint } from '../../../../shared/useFieldHint'
+import { figureOf } from '../../../../shared/numberEntry'
+import { useMissingFields } from '../../../../shared/useMissingFields'
 import { useOptionalNumberEntry } from '../../../../shared/useOptionalNumberEntry'
 import { NumberInput, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -68,11 +70,16 @@ export function FiscalDefaultsSection({ dealership, settings }: { dealership: De
   const { needsReason } = useAdministeredDealership()
   const [reason, setReason] = useState('')
 
+  // KAN-1713 (Anto, 27.12.2026): emptied, it is refused; payable at once is a typed 0, never an empty field's.
+  const paymentTermsDays = figureOf(form.defaultPaymentTermsDays)
+  const paymentTermsMissing = paymentTermsDays === ''
+  const missing = useMissingFields({ paymentTerms: paymentTermsMissing ? t('business.fiscal.paymentTermsMissing') : undefined })
+
   const settingsChanges = (): DealershipSettingsUpdate => {
     const c: DealershipSettingsUpdate = {}
     if (form.currency.trim().toUpperCase() !== loaded.currency) c.currency = form.currency.trim().toUpperCase()
     if (form.cashRounding !== String(loaded.cashRounding)) c.cashRounding = form.cashRounding
-    if (Number(form.defaultPaymentTermsDays) !== loaded.defaultPaymentTermsDays) c.defaultPaymentTermsDays = Number(form.defaultPaymentTermsDays)
+    if (paymentTermsDays !== '' && paymentTermsDays !== loaded.defaultPaymentTermsDays) c.defaultPaymentTermsDays = paymentTermsDays
     const fiscal = joinFiscalYearStart(form.fiscalMonth, form.fiscalDay)
     if (fiscal !== loaded.fiscalYearStart) c.fiscalYearStart = fiscal
     if (orNull(form.accountingSystem) !== (loaded.accountingSystem ?? null)) c.accountingSystem = orNull(form.accountingSystem)
@@ -82,7 +89,7 @@ export function FiscalDefaultsSection({ dealership, settings }: { dealership: De
     return c
   }
   const vatRateChanged = String(vat.form.vatRate) !== String(vat.loaded.vatRate ?? '')
-  const hasChanges = (dirty || vat.dirty) && (Object.keys(settingsChanges()).length > 0 || vatRateChanged)
+  const hasChanges = (dirty || vat.dirty) && (paymentTermsMissing || Object.keys(settingsChanges()).length > 0 || vatRateChanged)
   const reasonMissing = needsReason && hasChanges && reason.trim() === ''
 
   const save = useMutation({
@@ -119,6 +126,7 @@ export function FiscalDefaultsSection({ dealership, settings }: { dealership: De
       setError(null)
       setSaved(true)
       setReason('')
+      missing.reset()
     },
     onError: (err) => {
       setSaved(false)
@@ -130,9 +138,12 @@ export function FiscalDefaultsSection({ dealership, settings }: { dealership: De
     <SectionCard
       title={t('business.fiscal.title')}
       icon={<Calculator size={20} />}
-      onSave={() => save.mutate()}
+      onSave={() => {
+        if (missing.guard()) save.mutate()
+      }}
       dirty={hasChanges}
-      saveBlocked={reasonMissing}
+      // A missing figure is said at its field first, by the guard above; the reason's sentence stands beside «Speichern».
+      saveBlocked={reasonMissing && !paymentTermsMissing}
       saveBlockedReason={reasonMissing ? t('business.staffReason.missing') : null}
       saving={save.isPending}
       error={error}
@@ -146,7 +157,7 @@ export function FiscalDefaultsSection({ dealership, settings }: { dealership: De
         <SimpleGrid cols={{ base: 1, sm: 3 }}>
           <TextInput {...hint(t('business.fiscal.currency'), t('business.fiscal.currencyHint'))} value={form.currency} onChange={(e) => set('currency', e.currentTarget.value.toUpperCase())} maxLength={3} />
           <Select label={t('business.fiscal.cashRounding')} data={CASH_ROUNDINGS.map((v) => ({ value: v, label: `${v} CHF` }))} value={form.cashRounding} onChange={(v) => v && set('cashRounding', v)} allowDeselect={false} />
-          <NumberInput label={t('business.fiscal.paymentTerms')} {...paymentTermsInput.field()} min={0} max={365} suffix={` ${t('business.fiscal.days')}`} />
+          <NumberInput label={t('business.fiscal.paymentTerms')} {...paymentTermsInput.field(missing.error('paymentTerms'))} min={0} max={365} suffix={` ${t('business.fiscal.days')}`} />
           <Select label={t('business.fiscal.fiscalMonth')} data={MONTHS.map((m) => ({ value: m, label: t(`business.fiscal.months.${m}`) }))} value={form.fiscalMonth} onChange={(v) => v && set('fiscalMonth', v)} allowDeselect={false} />
           <Select label={t('business.fiscal.fiscalDay')} data={DAY_OPTIONS} value={form.fiscalDay} onChange={(v) => v && set('fiscalDay', v)} allowDeselect={false} />
           <NumberInput {...hint(t('business.fiscal.vatRate'), t('business.fiscal.vatRateHint'))} {...vatRateInput.field()} min={0} max={99.99} clampBehavior="none" decimalScale={2} suffix=" %" />

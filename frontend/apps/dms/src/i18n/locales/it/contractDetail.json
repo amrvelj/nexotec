@@ -80,6 +80,7 @@
     "whatReservation": "La prenotazione del veicolo viene annullata.",
     "whatValuationFreed": "La valutazione del veicolo in permuta torna disponibile.",
     "whatValuationUsed": "La valutazione del veicolo in permuta resta utilizzata.",
+    "whatTradeInItem": "Il veicolo in permuta viene tolto dallo stock se il suo acquisto non è mai stato registrato. Se per esempio è ancora pubblicato o riservato, resta in stock; la sua cronologia ne indica il motivo.",
     "reason": "Motivo",
     "reasonRequired": "Indichi un motivo.",
     "submit": "Annulla contratto"

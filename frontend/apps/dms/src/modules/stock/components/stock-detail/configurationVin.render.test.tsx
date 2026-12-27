@@ -256,7 +256,7 @@ describe('CarPurchaseInPlace — a VIN naming a merged record says the way out (
 describe('Stock detail — «Konfiguration bearbeiten» (KAN-510)', () => {
   const renderDetails = (canEditConfiguration: boolean) =>
     renderWithProviders(
-      <DetailsTab
+      <DetailsTab part="technical"
         item={PIPELINE_ITEM}
         locale="de-CH"
         onSaveField={vi.fn()}
@@ -288,7 +288,7 @@ describe('Stock detail — «Konfiguration bearbeiten» (KAN-510)', () => {
   // disabled, with the reason.
   const renderItem = (item: StockItemRead, { canEditConfiguration = true } = {}) =>
     renderWithProviders(
-      <DetailsTab
+      <DetailsTab part="technical"
         item={item}
         locale="de-CH"
         onSaveField={vi.fn()}
@@ -509,7 +509,7 @@ describe('Stock detail — the configurator routes a bought car\'s VIN through �
 
   const renderStock = (item: StockItemRead, canCorrectVin: boolean) =>
     renderWithProviders(
-      <DetailsTab
+      <DetailsTab part="technical"
         item={item}
         locale="de-CH"
         onSaveField={vi.fn()}

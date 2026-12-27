@@ -37,6 +37,8 @@ trade-in purchase price or cost basis (ADR-029).
 The manual configuration's item is created reserved for the contract
 (KAN-158, PRD-Stock K-12): the contact has ordered that car. The
 trade-in's is not — the dealership is buying it, nobody has ordered it.
+A contract Stock already knows is cancelled gets no trade-in item at all
+(KAN-1694, FR-I-02b): its car never comes.
 
 Either car with a `configurationId` enters stock under that configuration's
 name as it stands then (ADR-117 (2), KAN-955), not under the event's
@@ -84,6 +86,7 @@ from app.inventory.services.stock_item import (
     apply_trade_in_vin,
     configuration_held_conflict,
     mark_purchased_if_ready,
+    trade_in_ref,
 )
 from app.inventory.services.valuation import apply_valuation_ref
 from app.valuation.public import get_valuation_or_404
@@ -224,11 +227,12 @@ def _handle_sales_contract_confirmed(
     # KAN-928: the life of the contract this confirmation is of — a record
     # of an earlier life's cancellation does not cancel it.
     reopen_count = reopen_count_of(payload)
+    # KAN-158 — serialised with this contract's cancellation consumer, for the
+    # ordered car's reservation and (KAN-1694) for the trade-in's car alike.
+    lock_contract(db, tenant_id=tenant_id, contract_id=uuid.UUID(contract_id))
 
     manual_configuration = payload.get("manualConfiguration")
     if manual_configuration is not None:
-        # KAN-158 — serialised with this contract's cancellation consumer.
-        lock_contract(db, tenant_id=tenant_id, contract_id=uuid.UUID(contract_id))
         pipeline_ref = f"contract:{contract_id}:manual"
         configuration_id = manual_configuration.get("configurationId")
         reused: StockItem | None = None
@@ -281,10 +285,15 @@ def _handle_sales_contract_confirmed(
                 reserve_and_flush(db, item=ordered, contract_id=uuid.UUID(contract_id))
 
     trade_in = payload.get("tradeIn")
-    if trade_in is not None:
-        trade_in_ref = f"contract:{contract_id}:trade_in"
+    # KAN-1694: the cancellation can be consumed first (this confirmation is a
+    # retry): no car is taken in for it, no configuration copied, and a car
+    # that stayed (`cancelled_trade_in`) is left as it is.
+    if trade_in is not None and not contract_is_cancelled(
+        db, tenant_id=tenant_id, contract_id=uuid.UUID(contract_id), reopen_count=reopen_count
+    ):
+        pipeline_ref = trade_in_ref(uuid.UUID(contract_id))
         trade_in_configuration_id = trade_in.get("configurationId")
-        if trade_in_configuration_id and _item_for_ref(db, tenant_id=tenant_id, pipeline_ref=trade_in_ref) is None:
+        if trade_in_configuration_id and _item_for_ref(db, tenant_id=tenant_id, pipeline_ref=pipeline_ref) is None:
             # KAN-513: a trade-in's item is never reused for another contract;
             # a configuration another item holds (one valuation backing two
             # contracts) is copied for this one.
@@ -300,7 +309,7 @@ def _handle_sales_contract_confirmed(
             tenant_id=tenant_id,
             vehicle_label=trade_in["vehicleLabel"],
             condition=StockItemCondition(trade_in.get("condition", "used")),
-            pipeline_ref=trade_in_ref,
+            pipeline_ref=pipeline_ref,
             origin={"originContractId": str(contract_id), "originRole": "trade_in"},
             configuration_id=trade_in_configuration_id,
         )

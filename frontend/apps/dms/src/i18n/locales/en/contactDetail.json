@@ -86,7 +86,7 @@
       "creditBlockTitle": "Credit-blocked",
       "blockedTitle": "Blocked",
       "doNotContactTitle": "Do not contact",
-      "doNotContactNote": "No commercial contact. Service and legally required correspondence are still allowed; an offer or contract is not."
+      "doNotContactNote": "No commercial contact and no service or MFK reminder. Correspondence about an open order and legally required correspondence are still allowed; an offer or contract is not."
     },
     "customerRoleFieldsHint": "Status, advisor, credit block and block belong to the customer role.",
     "removeCustomerRole": {

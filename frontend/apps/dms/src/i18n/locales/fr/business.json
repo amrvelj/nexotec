@@ -110,6 +110,7 @@
     "currencyHint": "CHF uniquement pour l'instant.",
     "cashRounding": "Arrondi aux centimes",
     "paymentTerms": "Délai de paiement",
+    "paymentTermsMissing": "Saisissez un nombre",
     "days": "jours",
     "fiscalMonth": "L'exercice commence en",
     "fiscalDay": "le",

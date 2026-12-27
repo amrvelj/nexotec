@@ -26,7 +26,7 @@ Split out of `inventory.md` (KAN-1264), which still holds the rest of Stock.
   cannot fill. «Einkauf stornieren» keeps every listing (`inventory-purchase.md`). Invoicing still waits for the
   purchase (K-12, FR-I-12).
 - **AutoScout24 is the one marketplace** (KAN-72 struck ADR-062's Carmarket and Autolina): AS24i
-  v34.0 drives the field mapping; the Publikation tab (KAN-949) and channel enum (KAN-1081) name it alone. **Full delivery:** an object no longer transmitted is **deleted**
+  v34.0 drives the field mapping; the «Fotos & Inserat» tab (KAN-949) and channel enum (KAN-1081) name it alone. **Full delivery:** an object no longer transmitted is **deleted**
   there with its statistics and URL: unpublishing is a confirmed destructive action.
   `at_marketplace` is what the last delivered feed holds; `transmission_status` only the last
   attempt — judge «still listed» by the former (ADR-062 as amended, `test_kan718_*`).

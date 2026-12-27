@@ -110,6 +110,7 @@
     "currencyHint": "Vorerst nur CHF.",
     "cashRounding": "Rappenrundung",
     "paymentTerms": "Zahlungsfrist",
+    "paymentTermsMissing": "Bitte eine Zahl eingeben",
     "days": "Tage",
     "fiscalMonth": "Geschäftsjahr beginnt im",
     "fiscalDay": "am Tag",

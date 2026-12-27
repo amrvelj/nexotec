@@ -88,7 +88,7 @@ export interface CarOpenPointsProps {
   onSetPrice?: () => void
   /** «Fotos hinzufügen» — the tab that holds the photos; absent for a role that may not add them. */
   onAddPhotos?: () => void
-  /** «Publikation öffnen» — the tab that says why the last transfer failed (every role sees it). */
+  /** «Inserat öffnen» — «Fotos & Inserat», the tab that says why the last transfer failed (every role sees it). */
   onOpenPublishing?: () => void
   /** Whether the role may publish (`marketplace_publishing`): the publish step, «Nicht inserieren» and its «Rückgängig». */
   canPublish: boolean

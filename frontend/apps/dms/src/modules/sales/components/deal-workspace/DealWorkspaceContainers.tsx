@@ -18,6 +18,7 @@ import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
 import { LockedWhile } from './LockedWhile'
 import { InventoryNumberLink } from './InventoryNumberLink'
 import { depositRefusalText } from '../../depositRefusal'
+import { hasTradeInCar } from '../../tradeInCar'
 import { TradeInRemovalDialog } from './TradeInRemovalDialog'
 import { useCardFocus } from './useCardFocus'
 import { TradeInChangedError, useOpenedTradeIn } from './useOpenedTradeIn'
@@ -462,7 +463,6 @@ export function DealPricingContainer<D extends SalesPricedDealRead>({
   )
 }
 
-const hasTradeInCar = (deal: SalesPricedDealRead) => Boolean(deal.tradeInVehicleId || deal.tradeInConfigurationId || deal.tradeInVin)
 // A valuation's figure is changed in the valuation, its car in the configurator — never in the form.
 const isEnteredByHand = (deal: SalesPricedDealRead) => !deal.tradeInValuationId && !deal.tradeInConfigurationId
 

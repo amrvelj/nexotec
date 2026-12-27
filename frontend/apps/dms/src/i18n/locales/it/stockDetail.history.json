@@ -120,5 +120,17 @@
   },
   "purchaseDraft": {
     "discarded": "Bozza d'acquisto scartata"
+  },
+  "originContractCancelled": {
+    "kept": "Contratto {{number}} annullato, il veicolo resta in stock",
+    "left": "Contratto {{number}} annullato",
+    "because": {
+      "leftStock": "il veicolo ha lasciato lo stock",
+      "bought": "l'acquisto è o è stato registrato",
+      "reserved": "riservato",
+      "listed": "ancora pubblicato",
+      "ledger": "importi contabilizzati nel registro",
+      "purchaseDraft": "bozza d'acquisto presente"
+    }
   }
 }

@@ -355,7 +355,7 @@ describe('Stock detail — a pipeline item shows its configuration', () => {
       notionalInputTaxApplicable: null, configurationId: 'cfg-r', configurationLabel: 'Subaru Justy G3X',
     } as unknown as StockItemRead
     renderWithProviders(
-      <DetailsTab
+      <DetailsTab part="technical"
         item={item}
         locale={toSwissLocale('de')}
         onSaveField={vi.fn()}

@@ -110,6 +110,7 @@
     "currencyHint": "CHF only for now.",
     "cashRounding": "Cash rounding",
     "paymentTerms": "Payment terms",
+    "paymentTermsMissing": "Enter a number",
     "days": "days",
     "fiscalMonth": "Fiscal year starts in",
     "fiscalDay": "on day",

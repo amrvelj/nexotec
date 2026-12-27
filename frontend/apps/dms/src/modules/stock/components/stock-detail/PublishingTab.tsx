@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Loader, SegmentedControl, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { CounterTextarea, KeyValueRow, MediaGallery, OverviewCard, semantic, slate, spacing, type MediaGalleryLabels, type RowMenuAction } from '@nexotec/ui-kit'
+import { CounterTextarea, KeyValueRow, MediaGallery, OverviewCard, slate, spacing, type MediaGalleryLabels, type RowMenuAction } from '@nexotec/ui-kit'
 import { useFieldHint } from '../../../../shared/useFieldHint'
 import { api, ApiError } from '../../../../api/client'
 import { AddPhotoUrlDialog } from './AddPhotoUrlDialog'
@@ -12,7 +12,7 @@ import { ListingTextSuggestion } from './ListingTextSuggestion'
 import { WebsiteListingCard } from './WebsiteListingCard'
 import { stockItemHistoryChanged } from './stockItemWritten'
 import { useChannelPublishing } from './useChannelPublishing'
-import type { BlockingCondition, EquipmentRead, MarketplaceChannel, MediaRead, PublishingRead } from '../../../../api/types'
+import type { BlockingCondition, MarketplaceChannel, MediaRead, PublishingRead } from '../../../../api/types'
 import { useDealSaveQueue, type DealSaveQueue } from '../../../../shared/useSaveQueue'
 import { useDebouncedTextField } from '../../../../shared/useDebouncedTextField'
 import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
@@ -57,9 +57,9 @@ function uniqueByField(conditions: BlockingCondition[]): BlockingCondition[] {
  * fields can differ per channel — the model is per (stockItem, channel)
  * — the prototype's own single "DE" language tab is language, not
  * channel, but the identical selector idiom applies here for channel),
- * a shared MediaGallery (pictures are item-level, not per-channel), and
- * a read-only equipment summary sourced from app.vehicle (equipment is a
- * fact about the car, per ADR-062's own three-concepts rule).
+ * and a shared MediaGallery (pictures are item-level, not per-channel).
+ * KAN-1265 PR 14: the tab «Fotos & Inserat»; the equipment summary moved to
+ * «Technik & Ausstattung» (`CarEquipmentCard`).
  */
 export function PublishingTab({ stockItemId, locale, canPublish = true, identityAction }: PublishingTabProps) {
   const { t } = useTranslation()
@@ -89,10 +89,6 @@ export function PublishingTab({ stockItemId, locale, canPublish = true, identity
   const mediaQuery = useQuery({
     queryKey: ['stock-item', stockItemId, 'media'],
     queryFn: () => api.get<MediaRead[]>(`/inventory/stock-items/${stockItemId}/media`),
-  })
-  const equipmentQuery = useQuery({
-    queryKey: ['stock-item', stockItemId, 'equipment'],
-    queryFn: () => api.get<EquipmentRead>(`/inventory/stock-items/${stockItemId}/equipment`),
   })
 
   const invalidatePublishing = (channel: Channel) =>
@@ -208,8 +204,6 @@ export function PublishingTab({ stockItemId, locale, canPublish = true, identity
     countOf: (count, max) => t('stockDetail.publishing.media.countOf', { count, max }),
   }
 
-  const equipment = equipmentQuery.data
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.lg }}>
       <WebsiteListingCard stockItemId={stockItemId} canPublish={canPublish} />
@@ -303,19 +297,6 @@ export function PublishingTab({ stockItemId, locale, canPublish = true, identity
           <MediaGallery items={mediaItems} maxItems={16} labels={mediaLabels} readOnly />
         )}
       </OverviewCard>
-
-      {equipment && (
-        <OverviewCard title={t('stockDetail.publishing.equipment.title')}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.md }}>
-            <EquipmentList label={t('stockDetail.publishing.equipment.ausstattung')} items={equipment.ausstattungCodes} />
-            <EquipmentList label={t('stockDetail.publishing.equipment.extras')} items={equipment.extras} />
-            <EquipmentList label={t('stockDetail.publishing.equipment.eigenschaften')} items={equipment.eigenschaften} />
-          </div>
-          <p style={{ fontSize: 12, color: slate[5], marginTop: spacing.sm }}>
-            {t('stockDetail.publishing.equipment.hint')}
-          </p>
-        </OverviewCard>
-      )}
     </div>
   )
 }
@@ -420,34 +401,4 @@ function ListingTextInput({
 }) {
   const [value, setValue, flush] = useDebouncedTextField(serverValue, resetKey, onCommit, undefined, serverVersion)
   return <CounterTextarea {...counterProps} value={value} onChange={setValue} onBlur={flush} />
-}
-
-function EquipmentList({ label, items }: { label: string; items: string[] }) {
-  return (
-    <div>
-      <div style={{ fontSize: 12, fontWeight: 600, color: slate[6], textTransform: 'uppercase', marginBottom: 4 }}>
-        {label}
-      </div>
-      {items.length === 0 ? (
-        <span style={{ fontSize: 13, color: slate[4] }}>—</span>
-      ) : (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          {items.map((item) => (
-            <span
-              key={item}
-              style={{
-                fontSize: 12,
-                padding: '2px 8px',
-                borderRadius: 9999,
-                backgroundColor: semantic.informational.surface,
-                color: semantic.informational.text,
-              }}
-            >
-              {item}
-            </span>
-          ))}
-        </div>
-      )}
-    </div>
-  )
 }
