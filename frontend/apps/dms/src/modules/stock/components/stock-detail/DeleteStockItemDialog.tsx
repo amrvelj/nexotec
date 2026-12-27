@@ -1,18 +1,20 @@
 import { useEffect, useState } from 'react'
-import { Button, Group, Stack, Text } from '@mantine/core'
+import { Alert, Button, Group, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
+import { TriangleAlert } from 'lucide-react'
 import { FormDialog } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../../api/client'
 import type { StockItemRead } from '../../../../api/types'
 import { apiRefusalText, isStaleVersion } from '../../../../shared/apiRefusal'
+import { formatCurrencyChf } from '../../../../shared/format'
 
 export interface DeleteStockItemDialogProps {
   opened: boolean
   onClose: () => void
-  item: Pick<StockItemRead, 'id' | 'version' | 'stockNumber' | 'vehicleLabel'>
+  item: Pick<StockItemRead, 'id' | 'version' | 'stockNumber' | 'vehicleLabel' | 'bookedOnDelete'>
   /** The car is gone: the host leaves its page. */
   onDeleted: () => void
-  /** Re-reads the car after a stale If-Match. */
+  /** Re-reads the car after a stale If-Match, or an amount booked since. */
   onReload: () => void
 }
 
@@ -23,9 +25,17 @@ export interface DeleteStockItemDialogProps {
  * `DELETE /v1/inventory/stock-items/{id}`. A refusal is said in the UI language; a car changed
  * meanwhile offers «Neu laden». A 404 means the car is gone already (a second click, another user):
  * that is what was asked for, so it counts as done.
+ *
+ * KAN-1727 (Anto, 2026-12-27, option B): amounts booked on the car are named before the click, and the
+ * number of entries named goes with the DELETE, which refuses any other number: one booked while the
+ * dialog was open is never deleted unseen («Neu laden» shows it). A role without prices cannot be told
+ * the amounts, so it cannot delete such a car.
  */
 export function DeleteStockItemDialog({ opened, onClose, item, onDeleted, onReload }: DeleteStockItemDialogProps) {
   const { t } = useTranslation()
+  const booked = item.bookedOnDelete ?? null
+  // Null for a reader «ohne Preise» (KAN-872): there is an amount, and this dialog cannot name it.
+  const amountsHidden = booked !== null && (booked.costs == null || booked.revenues == null)
   const [refusal, setRefusal] = useState<{ text: string; stale: boolean } | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
@@ -37,10 +47,14 @@ export function DeleteStockItemDialog({ opened, onClose, item, onDeleted, onRelo
     setSubmitting(true)
     setRefusal(null)
     try {
-      await api.delete(`/inventory/stock-items/${item.id}`, { 'If-Match': String(item.version) })
+      const named = booked ? `?bookedEntries=${booked.entryCount}` : ''
+      await api.delete(`/inventory/stock-items/${item.id}${named}`, { 'If-Match': String(item.version) })
     } catch (err) {
       if (!(err instanceof ApiError && err.status === 404)) {
-        setRefusal({ text: apiRefusalText(t, err, 'stockDetail.delete.failed'), stale: isStaleVersion(err) })
+        setRefusal({
+          text: apiRefusalText(t, err, 'stockDetail.delete.failed'),
+          stale: isStaleVersion(err) || (err instanceof ApiError && err.details?.reason === 'stock_item_delete_ledger'),
+        })
         setSubmitting(false)
         return
       }
@@ -60,10 +74,25 @@ export function DeleteStockItemDialog({ opened, onClose, item, onDeleted, onRelo
       submitLabel={t('stockDetail.delete.action')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
+      submitDisabled={amountsHidden}
     >
       <Stack gap="sm">
         <Text size="sm">{t('stockDetail.delete.body', { vehicle: item.vehicleLabel })}</Text>
         <Text size="sm">{t('stockDetail.delete.dealsStay')}</Text>
+        {booked && (
+          <Alert color={amountsHidden ? 'red' : 'yellow'} icon={<TriangleAlert size={16} aria-hidden />}>
+            <Text size="sm">
+              {amountsHidden
+                ? t('stockDetail.delete.bookedHidden')
+                : t('stockDetail.delete.booked', {
+                    count: booked.entryCount,
+                    costs: formatCurrencyChf(booked.costs),
+                    revenues: formatCurrencyChf(booked.revenues),
+                  })}
+            </Text>
+            {!amountsHidden && <Text size="sm">{t('stockDetail.delete.bookedStays')}</Text>}
+          </Alert>
+        )}
         {refusal && (
           <Group gap="xs" role="alert">
             <Text size="sm" c="red">

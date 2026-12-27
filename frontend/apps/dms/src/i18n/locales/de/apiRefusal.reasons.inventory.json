@@ -43,7 +43,7 @@
   "stock_item_delete_reserved": "Das Fahrzeug ist reserviert. Es kann erst gelöscht werden, wenn es nicht mehr reserviert ist.",
   "stock_item_delete_contract_live": "Das Fahrzeug gehört zu einem laufenden Vertrag. Es kann erst gelöscht werden, wenn der Vertrag storniert ist.",
   "stock_item_delete_listed": "Das Fahrzeug ist noch inseriert. Es kann erst gelöscht werden, wenn das Inserat zurückgezogen ist und nicht mehr erscheint.",
-  "stock_item_delete_ledger": "Im Wagenbuch dieses Fahrzeugs sind Beträge gebucht. Es kann nicht gelöscht werden.",
+  "stock_item_delete_ledger": "Auf dieses Fahrzeug sind Beträge gebucht, die hier noch nicht standen. Laden Sie das Fahrzeug neu und prüfen Sie sie.",
   "stock_item_delete_purchase_draft": "Für dieses Fahrzeug gibt es einen Einkaufsentwurf. Verwerfen Sie ihn zuerst.",
   "vehicle_removed_from_stock": "Das Fahrzeug wurde im Lager gelöscht. Wählen Sie ein anderes Fahrzeug."
 }

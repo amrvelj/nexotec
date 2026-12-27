@@ -4804,7 +4804,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Stock Item
-         * @description KAN-926 «Löschen» (FR-I-04): a pipeline car the business never bought and nothing holds. There is no undo: the car is taken in again as a new stock item, and its VIN and configuration are free for it. Open offers and pending contracts that name it are told it is gone. 409 with the first reason as `details.reason` and every one in `details.reasons`: `stock_item_delete_left_stock`, `stock_item_delete_bought` (a stornoed car too), `stock_item_delete_reserved`, `stock_item_delete_contract_live` (a trade-in whose contract is not cancelled), `stock_item_delete_listed` (`details.channels`), `stock_item_delete_ledger`, `stock_item_delete_purchase_draft` — the read's `deleteBlockedBy`. 404 once it is deleted.
+         * @description KAN-926 «Löschen» (FR-I-04): a pipeline car the business never bought and nothing holds. There is no undo: the car is taken in again as a new stock item, and its VIN and configuration are free for it. Open offers and pending contracts that name it are told it is gone. 409 with the first reason as `details.reason` and every one in `details.reasons`: `stock_item_delete_left_stock`, `stock_item_delete_bought` (a stornoed car too), `stock_item_delete_reserved`, `stock_item_delete_contract_live` (a trade-in whose contract is not cancelled), `stock_item_delete_listed` (`details.channels`), `stock_item_delete_purchase_draft` — the read's `deleteBlockedBy` — and `stock_item_delete_ledger` when `bookedEntries` is not the number of Wagenbuch entries the car has (the read's `bookedOnDelete.entryCount`): amounts nobody was told of. 404 once it is deleted.
          */
         delete: operations["delete_stock_item_v1_inventory_stock_items__stock_item_id__delete"];
         options?: never;
@@ -9817,6 +9817,27 @@ export interface components {
             id: string;
             /** Label */
             label: string;
+        };
+        /**
+         * BookedOnDeleteRead
+         * @description KAN-1727 (Anto, 27.12.2026): what is booked on a car never bought. «Löschen» names it first.
+         */
+        BookedOnDeleteRead: {
+            /**
+             * Costs
+             * @description The Wagenbuch's cost lines, counter-entries netted out; null for a reader of Bestand without prices.
+             */
+            costs: string | null;
+            /**
+             * Entrycount
+             * @description Every line, reversed ones and counter-entries included.
+             */
+            entryCount: number;
+            /**
+             * Revenues
+             * @description Its revenue lines, likewise.
+             */
+            revenues: string | null;
         };
         /** BookedResourceRead */
         BookedResourceRead: {
@@ -19872,6 +19893,8 @@ export interface components {
              * @description «Karosserie» (KAN-1310): on a configured car the canonical `body_style` reference code (ADR-044) of its configuration, which it follows; else the stock item's own text.
              */
             bodyStyle: string | null;
+            /** @description KAN-1727: what the Wagenbuch holds of a car never bought, named before it is deleted; its `entryCount` goes with the DELETE as `bookedEntries`. Null with nothing booked, and for a car that was bought or left stock. Not on the group read. */
+            bookedOnDelete?: components["schemas"]["BookedOnDeleteRead"] | null;
             condition: components["schemas"]["StockItemCondition"];
             /**
              * Conditionchangetargets
@@ -22706,6 +22729,8 @@ export interface components {
              * @description «Karosserie» (KAN-1310): on a configured car the canonical `body_style` reference code (ADR-044) of its configuration, which it follows; else the stock item's own text.
              */
             bodyStyle: string | null;
+            /** @description KAN-1727: what the Wagenbuch holds of a car never bought, named before it is deleted; its `entryCount` goes with the DELETE as `bookedEntries`. Null with nothing booked, and for a car that was bought or left stock. Not on the group read. */
+            bookedOnDelete?: components["schemas"]["BookedOnDeleteRead"] | null;
             condition: components["schemas"]["StockItemCondition"];
             /**
              * Conditionchangetargets
@@ -37701,7 +37726,10 @@ export interface operations {
     };
     delete_stock_item_v1_inventory_stock_items__stock_item_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description How many Wagenbuch entries the person was told of before deleting (KAN-1727). */
+                bookedEntries?: number;
+            };
             header?: {
                 authorization?: string | null;
                 "If-Match"?: string | null;

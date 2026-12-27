@@ -219,6 +219,72 @@ describe('«Löschen» of a pipeline car (KAN-926)', () => {
   })
 })
 
+// KAN-1727 (Anto, 2026-12-27, option B): what is booked on the car is named before it goes.
+describe('«Löschen» of a car with booked amounts (KAN-1727)', () => {
+  const booked = (over: Partial<NonNullable<StockItemRead['bookedOnDelete']>> = {}) =>
+    ({ ...CAR, bookedOnDelete: { costs: '1350.00', revenues: '0.00', entryCount: 2, ...over } }) as StockItemRead
+
+  it('names the amounts first, and sends how many entries it named', async () => {
+    const user = userEvent.setup()
+    const backend = install({ car: booked() })
+    render(`/stock/${ID}`)
+    const dialog = await askFromDetail(user)
+    expect(dialog).toHaveTextContent("Auf dieses Fahrzeug sind 2 Beträge gebucht: Kosten CHF 1'350.00, Erlöse CHF 0.00.")
+    expect(dialog).toHaveTextContent('Im Wagenbuch und im Änderungsprotokoll bleiben sie gespeichert.')
+    expect(backend.callsTo(ITEM_PATH, 'DELETE')).toHaveLength(0)
+
+    await user.click(within(dialog).getByRole('button', { name: action() }))
+
+    expect(await screen.findByRole('heading', { name: i18n.t('stockList.title') })).toBeInTheDocument()
+    expect(backend.callsTo(ITEM_PATH, 'DELETE').map((call) => call.params.get('bookedEntries'))).toEqual(['2'])
+  })
+
+  it('a car with nothing booked says nothing of amounts', async () => {
+    const user = userEvent.setup()
+    const backend = install()
+    render(`/stock/${ID}`)
+    const dialog = await askFromDetail(user)
+    expect(dialog).not.toHaveTextContent('gebucht')
+    await user.click(within(dialog).getByRole('button', { name: action() }))
+    await waitFor(() => expect(backend.callsTo(ITEM_PATH, 'DELETE')).toHaveLength(1))
+    expect(backend.callsTo(ITEM_PATH, 'DELETE')[0].params.has('bookedEntries')).toBe(false)
+  })
+
+  it('an amount booked meanwhile is shown by «Neu laden» before the car can go', async () => {
+    const user = userEvent.setup()
+    let entries = 1
+    const backend = install({
+      extra: [{ method: 'GET', match: ITEM_PATH, handler: () => booked({ costs: entries === 1 ? '350.00' : '1350.00', entryCount: entries }) }],
+      onDelete: (req) => {
+        if (req.params.get('bookedEntries') === '2') return status(204)
+        entries = 2
+        return refusal(409, { reason: 'stock_item_delete_ledger', reasons: ['stock_item_delete_ledger'] })
+      },
+    })
+    render(`/stock/${ID}`)
+    const dialog = await askFromDetail(user)
+    expect(dialog).toHaveTextContent('Auf dieses Fahrzeug ist 1 Betrag gebucht: Kosten CHF 350.00')
+    await user.click(within(dialog).getByRole('button', { name: action() }))
+    expect(await within(dialog).findByText(i18n.t('apiRefusal.reasons.stock_item_delete_ledger'))).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: i18n.t('common.inlineEdit.reload') }))
+    await waitFor(() => expect(dialog).toHaveTextContent("sind 2 Beträge gebucht: Kosten CHF 1'350.00"))
+    await user.click(within(dialog).getByRole('button', { name: action() }))
+
+    await waitFor(() => expect(backend.callsTo(ITEM_PATH, 'DELETE').at(-1)!.params.get('bookedEntries')).toBe('2'))
+  })
+
+  it('a role without prices cannot be told the amounts, so it cannot delete the car', async () => {
+    const user = userEvent.setup()
+    const backend = install({ car: booked({ costs: null, revenues: null }) })
+    render(`/stock/${ID}`)
+    const dialog = await askFromDetail(user)
+    expect(dialog).toHaveTextContent(i18n.t('stockDetail.delete.bookedHidden'))
+    expect(within(dialog).getByRole('button', { name: action() })).toBeDisabled()
+    expect(backend.callsTo(ITEM_PATH, 'DELETE')).toHaveLength(0)
+  })
+})
+
 // What stood in the way goes on the car's own page: the entry follows without a reload of the page.
 describe('«Löschen» follows what the page itself changes (KAN-926)', () => {
   it('a listing withdrawn from the website makes the car deletable', async () => {
