@@ -107,6 +107,7 @@ export const onDemandTexts: TextSource = {
     settings: 'core',
     setup: 'core',
     shell: 'core',
+    staffChanges: 'admin',
     standardTexts: 'admin',
     statusPage: 'core',
     stockDetail: 'sales',

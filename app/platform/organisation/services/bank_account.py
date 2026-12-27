@@ -28,6 +28,8 @@ from app.platform.organisation.services.dealership import get_dealership_for_upd
 from app.platform.organisation.services.staff_reason import stated_reason
 
 _ENTITY = "dealership_bank_account"
+# On the account that loses «Standard» when nobody stated a reason: the system's words, not a person's.
+DEFAULT_MOVED_REASON = "default moved to another account"
 _FIELDS = (
     "account_holder",
     "bank_name",
@@ -120,7 +122,7 @@ def _take_default_from_others(
             before={"is_default": before["is_default"]},
             after={"is_default": False},
             # The reason stated for the write that moved it, when there is one (KAN-914).
-            reason=reason or "default moved to another account",
+            reason=reason or DEFAULT_MOVED_REASON,
         )
     db.flush()
 

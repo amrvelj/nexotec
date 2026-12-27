@@ -79,6 +79,7 @@ import ns_serviceOrders from './fr/serviceOrders.json'
 import ns_settings from './fr/settings.json'
 import ns_setup from './fr/setup.json'
 import ns_shell from './fr/shell.json'
+import ns_staffChanges from './fr/staffChanges.json'
 import ns_standardTexts from './fr/standardTexts.json'
 import ns_statusPage from './fr/statusPage.json'
 import ns_stockDetail__history from './fr/stockDetail.history.json'
@@ -168,6 +169,7 @@ const bundle = {
   settings: ns_settings,
   setup: ns_setup,
   shell: ns_shell,
+  staffChanges: ns_staffChanges,
   standardTexts: ns_standardTexts,
   statusPage: ns_statusPage,
   stockDetail: { ...ns_stockDetail, history: ns_stockDetail__history, publishing: ns_stockDetail__publishing, purchase: ns_stockDetail__purchase },

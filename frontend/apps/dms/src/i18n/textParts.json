@@ -95,7 +95,8 @@
       "onboarding",
       "offboarding",
       "dataExport",
-      "aiPrompts"
+      "aiPrompts",
+      "staffChanges"
     ],
     "account": [
       "account",

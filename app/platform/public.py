@@ -26,6 +26,7 @@ from app.platform.administration.services.publishing_readiness import (
 )
 from app.platform.administration.services.setup_checklist import BlockedAction as SetupBlockedAction
 from app.platform.administration.services.setup_checklist import require_item_for as require_setup_item_for
+from app.platform.administration.services.staff_change_grid import staff_change_grid_schema
 from app.platform.documents.models.standard_text import StandardTextAppliesTo, StandardTextSlot
 from app.platform.documents.schemas.document_content import (
     Addressee,
@@ -485,6 +486,7 @@ __all__ = [
     "revoke_connected_account",
     "rotate_encryption_key",
     "sample_document_link_url",
+    "staff_change_grid_schema",
     "text_category_of",
     "ui_language_of",
     "unregister_grant_revoker",

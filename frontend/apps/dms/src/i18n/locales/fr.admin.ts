@@ -22,6 +22,7 @@ import ns_publishing from './fr/publishing.json'
 import ns_readAccess from './fr/readAccess.json'
 import ns_referenceData from './fr/referenceData.json'
 import ns_serviceCatalogue from './fr/serviceCatalogue.json'
+import ns_staffChanges from './fr/staffChanges.json'
 import ns_standardTexts from './fr/standardTexts.json'
 import ns_usersAdmin from './fr/usersAdmin.json'
 
@@ -46,6 +47,7 @@ const bundle = {
   readAccess: ns_readAccess,
   referenceData: ns_referenceData,
   serviceCatalogue: ns_serviceCatalogue,
+  staffChanges: ns_staffChanges,
   standardTexts: ns_standardTexts,
   usersAdmin: ns_usersAdmin,
 }

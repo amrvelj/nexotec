@@ -12,6 +12,7 @@ without being named here."""
 import sys
 from typing import Any
 
+from sqlalchemy import Table
 from sqlalchemy.orm.attributes import InstrumentedAttribute
 
 import app.main  # noqa: F401  imports every router, so every list's declaration
@@ -20,7 +21,8 @@ from app.core.sorting import SortField
 from app.core.text_collation import TextSortKey, is_identifier_text, is_plain_text_column
 
 # A word a list sorts on that is no column of the list's own table: a read-only expression
-# mapped on the model (`column_property`), read where the word lives. It has no index of its own
+# mapped on the model (`column_property`, or the query a read-only class is mapped to, KAN-914),
+# read where the word lives. It has no index of its own
 # to build under the collation — the sort runs over the Betrieb's rows — so each is named here
 # with why that is acceptable. A new one fails until someone decides.
 _VEHICLE_GRID_REASON = (
@@ -41,7 +43,18 @@ _USER_GRID_REASON = (
     "serves it, and none is needed: at 1'000 people the worst p95 of all 191 cases is 31 ms "
     "(`scripts/measure_user_list_query_performance.py`)"
 )
+_STAFF_CHANGE_REASON = (
+    "KAN-914: {what}, worked out by the query «Änderungen durch Nexotec» reads the audit log with, never stored on "
+    "the audit row; one business's rows are sorted. No index serves it, and none is needed: with 200'000 audit rows "
+    "of one business, 1'000 of them Nexotec's, a page takes 80–180 ms, under the 250 ms budget"
+)
 _DERIVED_WORD_SORTS: dict[tuple[str, str], str] = {
+    ("app.platform.administration.services.staff_change_grid.STAFF_CHANGE_COLUMNS", "staff_name"): (
+        _STAFF_CHANGE_REASON.format(what="the Nexotec employee's name")
+    ),
+    ("app.platform.administration.services.staff_change_grid.STAFF_CHANGE_COLUMNS", "stated_reason"): (
+        _STAFF_CHANGE_REASON.format(what="the reason, where a person stated one")
+    ),
     ("app.parts.services.article_grid.ARTICLE_COLUMNS", "article_group_name"): (
         "KAN-963: the article group's name, read from `parts_article_group` — never copied onto the article; "
         "one Betrieb's articles are sorted, the default sort (the number) has its index"
@@ -168,7 +181,7 @@ def _scan() -> tuple[dict[tuple[str, str], str], set[tuple[str, str]]]:
         attribute = getattr(column, "attribute", column)  # a SortField's column is wrapped
         if isinstance(attribute, InstrumentedAttribute) and is_plain_text_column(attribute):
             table_column = attribute.property.columns[0]
-            if getattr(table_column, "table", None) is None:
+            if not isinstance(getattr(table_column, "table", None), Table):
                 derived.add((where, attribute.key))
                 return
             found.setdefault((table_column.table.name, table_column.name), where)

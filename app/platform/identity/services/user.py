@@ -50,6 +50,11 @@ _AUDITED_FIELDS = {
     "valid_from",
     "valid_to",
 }
+# KAN-914 (criterion 21): what a Nexotec employee changes on a Betrieb's user is
+# recorded whole, so the Betriebs-Admin reads it in «Änderungen durch Nexotec».
+# These are named as changed, without their values: contact details (KAN-201's
+# rule, `me.py`; the sign-in address keeps both values in the sign-in log).
+_NAMED_WITHOUT_VALUES = {"email", "phone", "direct_dial"}
 # The one PATCH a deactivated user accepts: reactivation (with, when the
 # employment ended with them, its return in the same request).
 # KAN-200: a reactivation may bring the employment back and set a new validity
@@ -543,16 +548,22 @@ def update_user(
     primary_location_id = changes.pop("primary_location_id", user_location.UNSET)
     additional_location_ids = changes.pop("additional_location_ids", user_location.UNSET)
 
+    by_staff = AccessRole.PLATFORM_ADMIN in actor_roles
+    named: list[str] = []
     for field, value in changes.items():
         if field == "access_roles":
             value = _role_values(value)
         current = getattr(user, field)
         if current == value:
             continue
-        if field in _AUDITED_FIELDS:
+        if by_staff and field in _NAMED_WITHOUT_VALUES:
+            named.append(field)
+        elif by_staff or field in _AUDITED_FIELDS:
             before[field] = _plain(current)
             after[field] = _plain(value)
         setattr(user, field, value)
+    if named:
+        after["changed"] = sorted(named)
 
     if after.get("status") == UserStatus.DEACTIVATED.value:
         user.deactivated_at = utcnow()

@@ -4,11 +4,14 @@ paths:
   - "app/platform/organisation/services/staff_reason.py"
   - "app/platform/organisation/services/bank_account.py"
   - "app/platform/organisation/services/dealership_settings.py"
+  - "app/platform/administration/*/staff_change*.py"
   - "app/planning/api/resources.py"
   - "app/aftersales/api/service_packages.py"
   - "app/parts/api/master_data.py"
   - "tests/cross_context/test_kan914_*.py"
   - "tests/platform/test_kan914_*.py"
+  - "frontend/apps/dms/src/components/staffChanges/**"
+  - "frontend/apps/dms/src/i18n/locales/*/staffChanges.json"
 ---
 <!-- Maintainer note. Dealer Administration D-A-47, D-A-52, D-A-53, D-A-54 (PRD Revision 1.3); KAN-914 part 2;
 ADR-NEW-914-c. Last verified 2026-12-27. -->
@@ -34,3 +37,13 @@ ADR-NEW-914-c. Last verified 2026-12-27. -->
   (`organisation/services/staff_reason.py`). It travels as `auditNote` on the dealership PATCH, as `reason` on the
   settings and bank-account writes (a query parameter on the DELETE) and is the audit row's `reason`. A frozen
   number range keeps its own (A-RULE-3). No other staff write asks, and a dealer user is never asked.
+- **«Änderungen durch Nexotec»** (D-A-54; the matrix row `staff_changes`: the manager reads, nobody writes) is a
+  read of the audit log beside `app.core.audit`'s own, never a second record: subject the Betrieb, actor **homed
+  in Nexotec's tenant** (so a former employee's changes stay), a read or a support session left out
+  (`administration/services/staff_change_grid.py`, a class mapped to a query, no table). So a staff write to a
+  Betrieb **must** leave an audit row with the Betrieb as `tenant_id` and the values before and after; staff
+  changes to a user record every field, contact details by name only (`identity/services/user.py`, KAN-201).
+  A new audited entity type gets its area in `AREA_OF_ENTITY`, a new audited field its word in
+  `staffChanges.json`, both held by `test_kan914_commissioning_writes.py` — which also proves each section's
+  write; a `reason` counts as stated only where `STATED_REASON_ACTIONS` says a person typed it.
+  On screen a field's value shows only if `staffChangeText.ts` knows how it reads: the log holds codes.

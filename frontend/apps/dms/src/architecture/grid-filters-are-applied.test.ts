@@ -120,7 +120,7 @@ const COVERED_GRIDS: Record<string, string> = {
   'modules/parts/pages/SuppliersListPage.tsx': 'filterSuppliers',
   'modules/parts/pages/WithoutOrderListPage.tsx': 'filterPartsWithoutOrder',
   'pages/UsersListPage.tsx': 'applyUserFilters',
-  'components/supportSessions/SupportSessionLogGrid.tsx': 'applySupportSessionFilters',
+  'components/supportSessions/ServedLogGrid.tsx': 'applySupportSessionFilters',
   'modules/contact/components/contact-detail/VehiclesTab.tsx': 'filterContactVehicles',
   'modules/contact/components/contact-detail/OffersContractsTab.tsx': 'filterContactDeals',
   'modules/contact/components/contact-detail/ExternalIdsTab.tsx': 'filterContactExternalIds',
@@ -151,7 +151,7 @@ const MAPPERS: Record<string, { module: string; endpoint: string }> = {
   applySalesDealFilters: { module: 'modules/sales/salesOptions.ts', endpoint: '/v1/sales/deals' },
   applyArticleFilters: { module: 'modules/parts/partsOptions.ts', endpoint: '/v1/dealerships/{dealership_id}/parts/articles' },
   applyUserFilters: { module: 'userOptions.ts', endpoint: '/v1/dealerships/{dealership_id}/users' },
-  // KAN-1231: one mapper feeds both logs; the Betrieb's endpoint here, the platform-wide one in its behaviour case.
+  // KAN-1231, KAN-914: one mapper feeds the logs (`ServedLogGrid`); the Betrieb's endpoint here, the others in their behaviour cases.
   applySupportSessionFilters: { module: 'components/supportSessions/supportSessionOptions.ts', endpoint: '/v1/dealerships/{dealership_id}/support-sessions' },
 }
 
@@ -647,6 +647,16 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
       fields,
     )
     expect(params.getAll('filter')).toEqual(['state:isNot:running', 'staffName:contains:Petra', 'endedAt:inTheLastDays:7'])
+  })
+
+  it('Changes by Nexotec: every field and condition of the served grid schema is offered and sent (KAN-914)', () => {
+    const endpoint = '/v1/dealerships/{dealership_id}/staff-changes'
+    const schema = (gridSchemas as Record<string, GridSchemaRead>)[endpoint]
+    const fields = buildSupportSessionFilterFields(t, schema)
+    expect(fields.map((f) => f.id)).toEqual(['createdAt', 'staffName', 'area', 'kind', 'reason'])
+    for (const field of schema.fields) expectOffered(fields.find((f) => f.id === field.field)!, field.operators, field.field)
+    const apply: Mapper = (params, predicates) => applySupportSessionFilters(params, predicates, fields)
+    expect(unmapped(fields, apply, queryParamsOf(endpoint))).toEqual([])
   })
 
   it('Valuations: every field and condition of the served grid schema is offered and sent (KAN-461 PR-4a)', () => {

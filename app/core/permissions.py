@@ -224,6 +224,7 @@ CAPABILITY_MATRIX: dict[str, Capability] = {
     "module_entitlements": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY, manager_can_write=False),
     "setup_checklist": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY, manager_can_write=False),
     "support_session_log": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY, manager_can_write=False),
+    "staff_changes": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY, manager_can_write=False),
     # --- platform_admin only ------------------------------------------------
     "dealer_groups": Capability(
         read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY, manager_can_read=False, manager_can_write=False
