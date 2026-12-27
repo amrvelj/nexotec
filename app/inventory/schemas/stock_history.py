@@ -13,7 +13,7 @@ from pydantic import Field
 
 from app.core.permissions import MARGIN_FIGURE, STOCK_FIGURE
 from app.core.schemas import CamelModel
-from app.inventory.models.stock_item import EarlierOdometerSource, StockItemCondition, TakeOverTyres
+from app.inventory.models.stock_item import DeleteBlocker, EarlierOdometerSource, StockItemCondition, TakeOverTyres
 
 
 class StockItemHistoryKind(str, enum.Enum):
@@ -55,6 +55,8 @@ class StockItemHistoryKind(str, enum.Enum):
     # KAN-1265 PR 13a (Anto, 26.12.2026, ruling qq): «Entwurf verwerfen» — the one trace a purchase draft
     # leaves (a save is not audited; `services/purchase_draft.py`).
     PURCHASE_DRAFT_DISCARDED = "purchase_draft_discarded"
+    # KAN-1694 (FR-I-02b): the contract a trade-in's car came from was cancelled and the car stays.
+    ORIGIN_CONTRACT_CANCELLED = "origin_contract_cancelled"
 
 
 class StockItemIntakeKind(str, enum.Enum):
@@ -179,6 +181,15 @@ class StockItemHistoryParams(CamelModel):
         description=(
             "`notional_input_tax_override`: the fiktiver Vorsteuerabzug the override set; null when it set none, "
             "or for a reader without the figure."
+        ),
+    )
+    contract_number: str | None = Field(
+        default=None, description="`origin_contract_cancelled`: the contract the trade-in came with, now cancelled."
+    )
+    kept_because: list[DeleteBlocker] | None = Field(
+        default=None,
+        description=(
+            "`origin_contract_cancelled`: what kept the car in stock then — «Löschen»'s own reasons, at least one."
         ),
     )
 

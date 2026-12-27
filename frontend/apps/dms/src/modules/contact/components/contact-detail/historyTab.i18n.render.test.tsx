@@ -339,3 +339,36 @@ describe('HistoryTab — an id that is data, not a reference (KAN-371)', () => {
     expect(screen.queryByText(/enregistrement inconnu/)).not.toBeInTheDocument()
   })
 })
+
+// KAN-1698 — the marketing consent (the revDSG legal basis, D-17), the source
+// and its reference are audited now; the History tab names them in every UI
+// language instead of showing the stored key, and the source's value too.
+describe('HistoryTab — marketing consent, source and source reference (KAN-1698)', () => {
+  const cases = [
+    { lang: 'de', consent: 'Marketing-Einwilligung', source: 'Quelle', sourceRef: 'Quellenreferenz', phone: 'Telefon' },
+    { lang: 'fr', consent: 'Consentement marketing', source: 'Source', sourceRef: 'Référence de source', phone: 'Téléphone' },
+    { lang: 'it', consent: 'Consenso marketing', source: 'Origine', sourceRef: 'Riferimento origine', phone: 'Telefono' },
+    { lang: 'en', consent: 'Marketing consent', source: 'Source', sourceRef: 'Source reference', phone: 'Phone' },
+  ]
+  for (const c of cases) {
+    it(`names the three fields in ${c.lang}`, async () => {
+      await i18n.changeLanguage(c.lang)
+      renderHistory([
+        event({
+          action: 'update',
+          before: { marketing_consent: false, source: 'walk_in', source_ref: null },
+          after: { marketing_consent: true, source: 'phone', source_ref: 'AS24-4711' },
+        }),
+      ])
+
+      expect(screen.getByText(c.consent)).toBeInTheDocument()
+      expect(screen.getByText(c.source)).toBeInTheDocument()
+      expect(screen.getByText(c.sourceRef)).toBeInTheDocument()
+      expect(screen.getByText(new RegExp(`→ ${c.phone}$`))).toBeInTheDocument()
+      for (const raw of ['marketing_consent', 'source_ref', 'marketingConsent', 'sourceRef']) {
+        expect(screen.queryByText(raw)).not.toBeInTheDocument()
+      }
+      expect(screen.queryByText(/→ phone$|walk_in/)).not.toBeInTheDocument()
+    })
+  }
+})

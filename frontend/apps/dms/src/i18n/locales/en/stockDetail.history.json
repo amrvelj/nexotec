@@ -118,5 +118,17 @@
   },
   "purchaseDraft": {
     "discarded": "Purchase draft discarded"
+  },
+  "originContractCancelled": {
+    "kept": "Contract {{number}} cancelled, vehicle stays in stock",
+    "left": "Contract {{number}} cancelled",
+    "because": {
+      "leftStock": "vehicle has left stock",
+      "bought": "purchase is or was recorded",
+      "reserved": "reserved",
+      "listed": "still listed",
+      "ledger": "amounts booked in its ledger",
+      "purchaseDraft": "purchase draft exists"
+    }
   }
 }

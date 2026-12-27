@@ -86,7 +86,7 @@
       "creditBlockTitle": "Blocage de crédit",
       "blockedTitle": "Bloqué",
       "doNotContactTitle": "Ne pas contacter",
-      "doNotContactNote": "Aucun contact commercial. Le service et la correspondance légalement requise restent autorisés ; pas une offre ni un contrat."
+      "doNotContactNote": "Aucun contact commercial et aucun rappel de service ou d’expertise. La correspondance relative à un ordre en cours et celle requise par la loi restent autorisées ; pas une offre ni un contrat."
     },
     "customerRoleFieldsHint": "Le statut, le conseiller, le blocage de crédit et le blocage relèvent du rôle client.",
     "removeCustomerRole": {

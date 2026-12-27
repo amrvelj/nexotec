@@ -15,6 +15,7 @@ An edit of the pending contract writes none (version on generation, never on edi
 anything agreed after the signature.
 """
 
+import dataclasses
 import logging
 import uuid
 
@@ -27,7 +28,13 @@ from app.sales.models.contract import SalesContract
 from app.sales.models.document import DocumentOwnerType
 from app.sales.services.contract_completeness import has_base_price, has_vehicle
 from app.sales.services.contract_terms import CONTRACT_TEXT_MISSING, FrozenTerms, terms_of
-from app.sales.services.document import ContractPrint, list_documents, print_contract, write_contract_document
+from app.sales.services.document import (
+    ContractPrint,
+    list_documents,
+    print_contract,
+    printed_buyer_address,
+    write_contract_document,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -60,9 +67,19 @@ def require_printable(db: Session, contract: SalesContract) -> None:
     print_contract(db, contract, at=utcnow())
 
 
-def write_document_at_signing(db: Session, *, contract: SalesContract, actor_id: uuid.UUID | None) -> FrozenTerms:
+@dataclasses.dataclass(frozen=True)
+class SignedPaper:
+    """What the signed version freezes of the paper signed: its legal texts (KAN-1329) and the lines
+    under the buyer's name (KAN-1623)."""
+
+    terms: FrozenTerms
+    buyer_address: list[str]
+
+
+def write_document_at_signing(db: Session, *, contract: SalesContract, actor_id: uuid.UUID | None) -> SignedPaper:
     """The document of the contract being signed, unless its newest one says the same already.
-    Returns the legal texts on that paper, the words the signed version freezes (KAN-1329). Called
+    Returns what the signed version freezes of that paper: its legal texts (KAN-1329) and the
+    buyer's address on it (KAN-1623). Called
     while the contract is still pending, which is what renders those texts, and once the car's facts
     and the delivery day are flushed: what the confirmation itself writes that the document prints.
 
@@ -77,6 +94,9 @@ def write_document_at_signing(db: Session, *, contract: SalesContract, actor_id:
         newest = documents[0]
         printed = print_contract(db, contract, at=newest.rendered_at)
         if ContractPrint.of(newest) == printed:
-            return printed.terms
+            return SignedPaper(terms=printed.terms, buyer_address=printed_buyer_address(printed.content))
     written = write_contract_document(db, contract=contract, actor_id=actor_id)
-    return terms_of(db, contract, at=written.rendered_at)
+    return SignedPaper(
+        terms=terms_of(db, contract, at=written.rendered_at),
+        buyer_address=printed_buyer_address(ContractPrint.of(written).content),
+    )

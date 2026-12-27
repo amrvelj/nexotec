@@ -14940,13 +14940,10 @@ export interface components {
              * Format: uuid
              */
             categoryId: string;
-            /**
-             * Contactid
-             * Format: uuid
-             */
-            contactId: string;
+            /** Contactid */
+            contactId: string | null;
             /** Contactlabel */
-            contactLabel: string;
+            contactLabel: string | null;
             /**
              * Createdat
              * Format: date-time
@@ -22471,7 +22468,7 @@ export interface components {
          * @description What an entry says happened. Closed: a new one is a contract change (the SPA words each).
          * @enum {string}
          */
-        StockItemHistoryKind: "intake" | "purchase_booked" | "purchase_storno" | "condition_changed" | "not_for_listing_marked" | "not_for_listing_undone" | "not_for_listing_cleared" | "vin_corrected" | "vin_corrected_at_purchase" | "configuration_attached" | "supplier_vat_status_overridden" | "notional_input_tax_override" | "vehicle_merged" | "sale_price_changed" | "listing_published" | "listing_withdrawn" | "website_listed" | "website_unlisted" | "photos_added" | "photos_removed" | "photos_reordered" | "order_recorded" | "order_supplier_changed" | "order_date_changed" | "order_delivery_changed" | "odometer_below_at_purchase" | "key_count_changed" | "tyres_changed" | "take_over_condition_changed" | "purchase_draft_discarded";
+        StockItemHistoryKind: "intake" | "purchase_booked" | "purchase_storno" | "condition_changed" | "not_for_listing_marked" | "not_for_listing_undone" | "not_for_listing_cleared" | "vin_corrected" | "vin_corrected_at_purchase" | "configuration_attached" | "supplier_vat_status_overridden" | "notional_input_tax_override" | "vehicle_merged" | "sale_price_changed" | "listing_published" | "listing_withdrawn" | "website_listed" | "website_unlisted" | "photos_added" | "photos_removed" | "photos_reordered" | "order_recorded" | "order_supplier_changed" | "order_date_changed" | "order_delivery_changed" | "odometer_below_at_purchase" | "key_count_changed" | "tyres_changed" | "take_over_condition_changed" | "purchase_draft_discarded" | "origin_contract_cancelled";
         /**
          * StockItemHistoryParams
          * @description The facts of an entry, each null where its kind has none.
@@ -22487,6 +22484,11 @@ export interface components {
              * @description `configuration_attached`: the configuration's name as it was attached.
              */
             configurationLabel?: string | null;
+            /**
+             * Contractnumber
+             * @description `origin_contract_cancelled`: the contract the trade-in came with, now cancelled.
+             */
+            contractNumber?: string | null;
             /**
              * Costbasis
              * @description `purchase_booked`: the booking's cost basis (KAN-1327: the purchase price, with its VAT from a supplier who charges it, + Nebenkosten, as booked); null while not known (as `StockItemRead.costBasis`) and for a reader without the figure.
@@ -22540,6 +22542,11 @@ export interface components {
             fromVin?: string | null;
             /** @description `intake`: how the car came in. */
             intakeKind?: components["schemas"]["StockItemIntakeKind"] | null;
+            /**
+             * Keptbecause
+             * @description `origin_contract_cancelled`: what kept the car in stock then — «Löschen»'s own reasons, at least one.
+             */
+            keptBecause?: components["schemas"]["DeleteBlocker"][] | null;
             /**
              * Keycount
              * @description `key_count_changed`: «Anzahl Schlüssel» after it.

@@ -52,11 +52,11 @@
   },
   "emptyState": {
     "title": "Noch keine Fahrzeuge",
-    "description": "Hier stehen die Fahrzeuge, mit denen Ihr Betrieb oder Ihre Gruppe zu tun hatte. Jedes andere finden Sie mit der ganzen VIN, seiner Stammnummer oder seiner ganzen Fahrzeugnummer."
+    "description": "Hier stehen die Fahrzeuge, mit denen Ihr Betrieb oder Ihre Gruppe zu tun hatte. Jedes andere finden Sie mit der ganzen VIN oder seiner Stammnummer."
   },
   "emptyFilteredState": {
     "title": "Keine passenden Fahrzeuge",
-    "description": "Kein Fahrzeug Ihres Betriebs oder Ihrer Gruppe entspricht Ihrer Suche oder Ihren Filtern. Ein anderes finden Sie mit der ganzen VIN, seiner Stammnummer oder seiner ganzen Fahrzeugnummer.",
+    "description": "Kein Fahrzeug Ihres Betriebs oder Ihrer Gruppe entspricht Ihrer Suche oder Ihren Filtern. Ein anderes finden Sie mit der ganzen VIN oder seiner Stammnummer.",
     "action": "Suche und Filter zurücksetzen"
   },
   "selection": {

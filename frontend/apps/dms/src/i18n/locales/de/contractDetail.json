@@ -80,6 +80,7 @@
     "whatReservation": "Die Reservation des Fahrzeugs wird aufgehoben.",
     "whatValuationFreed": "Die Bewertung des Eintauschfahrzeugs wird wieder frei.",
     "whatValuationUsed": "Die Bewertung des Eintauschfahrzeugs bleibt verwendet.",
+    "whatTradeInItem": "Das Eintauschfahrzeug wird aus dem Lager entfernt, wenn sein Einkauf nie gebucht wurde. Ist es zum Beispiel noch inseriert oder reserviert, bleibt es im Lager; sein Verlauf nennt den Grund.",
     "reason": "Grund",
     "reasonRequired": "Bitte einen Grund angeben.",
     "submit": "Vertrag stornieren"

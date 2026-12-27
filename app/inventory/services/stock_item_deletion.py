@@ -16,7 +16,7 @@ Rules held here:
 
 Locks: the caller holds the car's row lock (`get_stock_item_for_update_or_404`), as do a reservation, a
 purchase booking, its draft, a cost booking and a listing, so each runs before or after the deletion,
-never beside it. The one writer of `deleted_*`; the CHECK
+never beside it. The one writer of `deleted_*` (a consumer too: `cancelled_trade_in.py`); the CHECK
 `ck_stock_item_deleted_is_a_free_pipeline_car` backs it.
 """
 
