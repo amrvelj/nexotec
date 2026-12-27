@@ -6,7 +6,8 @@ import type { DealershipRead } from '../../../../api/types'
 import i18n from '../../../../i18n'
 import { installFakeBackend, status } from '../../../../test/fakeBackend'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
-import { AgeingAlertsSection, parseAgeingDays } from './AgeingAlertsSection'
+import { AgeingAlertsSection } from './AgeingAlertsSection'
+import { parseAgeingDays } from './ageingDays'
 
 // KAN-1628 (FR-I-14, A-RULE-0): the ageing hints are read and set in Verwaltung — the default
 // 30/60/90 when nothing is set, own days, or «Keine Hinweise» — and the API's refusal is said.

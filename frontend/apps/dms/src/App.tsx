@@ -195,7 +195,7 @@ export default function App() {
                 <Route path="/administration/sales" element={<AdministrationMenuLayout />}>
                   <Route index element={<MovedAddress to="/administration/sales/publishing" />} />
                   <Route path="publishing" element={<PublishingPage />} />
-                  {/* KAN-1628: the ageing hints; any role reads, the writes are the manager's. */}
+                  {/* KAN-1628: the ageing hints; the Betriebs-Admin's, like every Verwaltung screen. */}
                   <Route path="stock" element={<StockSettingsPage />} />
                 </Route>
                 <Route path="/administration/workshop" element={<AdministrationMenuLayout />}>
