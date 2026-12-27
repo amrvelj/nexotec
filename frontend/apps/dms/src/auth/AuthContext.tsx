@@ -122,7 +122,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (email: string, password: string) => {
-      const step = await api.post<LoginStepResponse>('/auth/login', { email, password })
+      const step = await api.post<LoginStepResponse>('/auth/login', { email, password }, undefined, { outlivesSession: true })
       // A new sign-in prompts again (FR-A-39: «at every login»).
       setLegalPromptDismissed(false)
       if (step.session) applySession(step.session)
@@ -137,7 +137,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
-      await api.post('/auth/logout')
+      await api.post('/auth/logout', undefined, undefined, { outlivesSession: true })
     } finally {
       clearSession()
     }
@@ -146,7 +146,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const switchDealership = useCallback(
     async (dealershipId: string) => {
       try {
-        const res = await api.post<LoginResponse>('/auth/switch-dealership', { dealershipId })
+        const res = await api.post<LoginResponse>('/auth/switch-dealership', { dealershipId }, undefined, { outlivesSession: true })
         applySession(res)
       } catch (err) {
         // A 403 is a membership revoked since the switcher was filled:

@@ -86,57 +86,71 @@ function reportWrite(method: string | undefined) {
   }
 }
 
+// KAN-1645: an answer belongs to the session that asked for it. What a page does with one — a save
+// writing the cache, a refused one putting back what was there, a second request with the first one's
+// result — it does in whatever session is on when the answer arrives. So the answer to a request of a
+// session that has ended reaches nobody: its promise stays open for good, neither kept nor refused, and
+// is forgotten with the page that waited for it (which the shell takes down, `PerSession`). Nor does its
+// 401 end the next session. The request itself is not taken back: what the server saved is saved.
+let session = 0
+const nobody = () => new Promise<never>(() => undefined)
+
+/** Said by `auth/holderOfTheCache.ts` alone: the user or the Betrieb changes now. */
+export function endTheSessionOfRequests(): void {
+  session += 1
+}
+
 // KAN-1037: a few endpoints are reads the API takes as a POST because the
 // question is a body (the standard-text preview). Such a call passes
 // `{ readOnly: true }`: it is not announced as a write, so asking it does not
 // mark the whole cache stale. Only for an endpoint whose server side writes
 // nothing at all — a POST that stores a row, a call log line or a status is
 // a write and keeps its announcement.
-type RequestOptions = { readOnly?: boolean }
-
-async function request<T>(path: string, init: RequestInit = {}, options: RequestOptions = {}): Promise<T> {
-  const announce = () => {
-    if (!options.readOnly) reportWrite(init.method)
-  }
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    credentials: 'include',
-    headers: {
-      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-      ...init.headers,
-    },
-  })
-
-  if (response.status === 204) {
-    announce()
-    return undefined as T
-  }
-
-  const body = await response.json().catch(() => null)
-
-  if (!response.ok) {
-    reportUnauthorized(response.status)
-    throw toApiError(response.status, body as ApiErrorBody | null)
-  }
-
-  announce()
-  return body as T
+type RequestOptions = {
+  readOnly?: boolean
+  /** KAN-1645: the caller has to hear the answer even when the session has changed meanwhile — the change of
+   * session itself, or something kept for this browser or for all Betriebe. It writes nothing of a session. */
+  outlivesSession?: boolean
 }
 
+/** Every request with the session's cookie. `read` takes an accepted answer's body. */
+async function send<T>(path: string, init: RequestInit, read: (response: Response) => Promise<T>, options: RequestOptions = {}): Promise<T> {
+  const asked = session
+  const hasEnded = () => asked !== session
+  const reachesNobody = () => hasEnded() && !options.outlivesSession
+  let response: Response
+  let answer: T | null = null
+  let refusal: ApiErrorBody | null = null
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, { ...init, credentials: 'include' })
+    if (response.ok) answer = await read(response)
+    else refusal = (await response.json().catch(() => null)) as ApiErrorBody | null
+  } catch (err) {
+    if (reachesNobody()) return nobody()
+    throw err
+  }
+  if (response.ok && !options.readOnly) reportWrite(init.method)
+  if (reachesNobody()) return nobody()
+  if (!response.ok) {
+    if (!hasEnded()) reportUnauthorized(response.status)
+    throw toApiError(response.status, refusal)
+  }
+  return answer as T
+}
+
+const readJson = async <T>(response: Response): Promise<T> =>
+  (response.status === 204 ? undefined : await response.json().catch(() => null)) as T
+
+const request = <T>(path: string, init: RequestInit = {}, options?: RequestOptions): Promise<T> =>
+  send<T>(path, { ...init, headers: { ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...init.headers } }, readJson, options)
+
 /** WP-8 PR-7 — the one endpoint that answers with `application/pdf`
- * rather than JSON (`GET /sales/documents/{id}/pdf`); `request()` above
- * always calls `.json()`, so this is a small, separate path rather than a
- * branch inside it. Returns a `blob:` URL the caller must revoke with
- * `URL.revokeObjectURL` once done (`DocumentPreview`'s own `src` prop).
+ * rather than JSON (`GET /sales/documents/{id}/pdf`). Returns a `blob:` URL
+ * the caller must revoke with `URL.revokeObjectURL` once done
+ * (`DocumentPreview`'s own `src` prop).
  */
 async function getBlobUrl(path: string): Promise<string> {
-  const response = await fetch(`${API_BASE_URL}${path}`, { credentials: 'include' })
-  if (!response.ok) {
-    reportUnauthorized(response.status)
-    throw toApiError(response.status, (await response.json().catch(() => null)) as ApiErrorBody | null)
-  }
-  const blob = await response.blob()
-  return URL.createObjectURL(blob)
+  return URL.createObjectURL(await send(path, {}, (response) => response.blob()))
 }
 
 /** KAN-217 PR-4 (ADR-193) — a contact's secure document link. No session:
@@ -194,30 +208,12 @@ async function postBinary<T>(path: string, body: Blob, contentType: string, extr
   return sendBinary<T>('POST', path, body, contentType, extraHeaders)
 }
 
-async function sendBinary<T>(
-  method: 'PUT' | 'POST',
-  path: string,
-  body: Blob,
-  contentType: string,
-  extraHeaders?: HeadersInit,
-): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    method,
-    body,
-    credentials: 'include',
-    headers: { 'Content-Type': contentType, ...extraHeaders },
-  })
-  const json = await response.json().catch(() => null)
-  if (!response.ok) {
-    reportUnauthorized(response.status)
-    throw toApiError(response.status, json as ApiErrorBody | null)
-  }
-  reportWrite(method)
-  return json as T
-}
+const sendBinary = <T>(method: 'PUT' | 'POST', path: string, body: Blob, contentType: string, extraHeaders?: HeadersInit): Promise<T> =>
+  send<T>(path, { method, body, headers: { 'Content-Type': contentType, ...extraHeaders } }, readJson)
 
 export const api = {
-  get: <T>(path: string, extraHeaders?: HeadersInit) => request<T>(path, extraHeaders ? { headers: extraHeaders } : {}),
+  get: <T>(path: string, extraHeaders?: HeadersInit, options?: RequestOptions) =>
+    request<T>(path, extraHeaders ? { headers: extraHeaders } : {}, options),
   getBlobUrl,
   getDocumentLink,
   getDocumentLinkSender,
@@ -228,7 +224,7 @@ export const api = {
     request<T>(path, { method: 'POST', body: body ? JSON.stringify(body) : undefined, headers: extraHeaders }, options),
   patch: <T>(path: string, body: unknown, extraHeaders?: HeadersInit) =>
     request<T>(path, { method: 'PATCH', body: JSON.stringify(body), headers: extraHeaders }),
-  put: <T>(path: string, body: unknown, extraHeaders?: HeadersInit, options?: { keepalive?: boolean }) =>
+  put: <T>(path: string, body: unknown, extraHeaders?: HeadersInit, options?: RequestOptions & { keepalive?: boolean }) =>
     request<T>(path, {
       method: 'PUT',
       body: JSON.stringify(body),
@@ -239,8 +235,8 @@ export const api = {
       // the caller decides what to do then (usePersistedPreference retries
       // without it).
       ...(options?.keepalive ? { keepalive: true } : {}),
-    }),
+    }, options),
   // KAN-603 — a DELETE may carry a body: the connection delete's `{ confirm: true }`.
-  delete: <T>(path: string, extraHeaders?: HeadersInit, body?: unknown) =>
-    request<T>(path, { method: 'DELETE', headers: extraHeaders, body: body ? JSON.stringify(body) : undefined }),
+  delete: <T>(path: string, extraHeaders?: HeadersInit, body?: unknown, options?: RequestOptions) =>
+    request<T>(path, { method: 'DELETE', headers: extraHeaders, body: body ? JSON.stringify(body) : undefined }, options),
 }

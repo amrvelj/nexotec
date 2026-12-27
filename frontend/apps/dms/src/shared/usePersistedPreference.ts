@@ -116,7 +116,8 @@ export function usePersistedPreference<T extends { schemaVersion: number }>(
     const epoch = resetEpoch.current
     let left = false
     api
-      .get<{ payload: Partial<T> }>(`/me/preferences/${scope}`)
+      // The user's own, whichever Betrieb is on once it answers; `left` says when it is no longer his (KAN-1645).
+      .get<{ payload: Partial<T> }>(`/me/preferences/${scope}`, undefined, { outlivesSession: true })
       .then((res) => {
         if (left) return // another user or scope since
         if (resetEpoch.current !== epoch) return // reset since this read left: the row is gone
@@ -238,7 +239,8 @@ function sendPreference(scope: string, payload: unknown, keepalive = false): voi
   const send = ++sendCounter
   const userId = signedInUserId()
   latestSendPerScope.set(scope, send)
-  const write = api.put(`/me/preferences/${scope}`, payload, undefined, { keepalive })
+  // It writes nothing back, and a reset waits for its answer (KAN-1645).
+  const write = api.put(`/me/preferences/${scope}`, payload, undefined, { keepalive, outlivesSession: true })
   writesInFlight.add(write)
   void write.then(
     () => writesInFlight.delete(write),

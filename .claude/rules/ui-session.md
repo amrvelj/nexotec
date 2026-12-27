@@ -1,6 +1,7 @@
 ---
 paths:
   - "frontend/apps/dms/src/auth/**"
+  - "frontend/apps/dms/src/api/client.ts"
   - "frontend/apps/dms/src/shared/sessionDuties*"
   - "frontend/apps/dms/src/shared/typedEntries*"
   - "frontend/apps/dms/src/shared/useDiscardQuestion*"
@@ -8,12 +9,19 @@ paths:
   - "frontend/apps/dms/src/shared/persistedPreferenceStorage*"
   - "frontend/apps/dms/src/layout/recentRecords*"
 ---
-<!-- Maintainer note. KAN-1613, KAN-1655. Last verified 2026-12-27. -->
+<!-- Maintainer note. KAN-1613, KAN-1655, KAN-1645. Last verified 2026-12-27. -->
 
 # What the browser holds belongs to one person in one Betrieb
 
 - **One place, where the session changes** (KAN-1613): `auth/holderOfTheCache.ts` empties the query cache when the
   user or the Betrieb changes; few query keys name either. Never the Betrieb in every key instead.
+- **The answer to a request of a session that has ended reaches nobody** (ADR-NEW-1645; `api/client.ts`): the promise
+  stays open, neither kept nor refused, so a save still on its way at a switch, a sign-out or another sign-in writes
+  nothing into the next session's cache, whichever way its page would, and its 401 does not end that session. No page
+  does anything for it. A request that must be heard anyway (`{ outlivesSession: true }`: the change of session itself,
+  a user's own preferences) writes nothing of a session and is listed in
+  `architecture/requests-end-with-their-session.test.ts`. What outlives its page asks `auth/signedInUser.ts` who is
+  signed in now, never `useAuth()`.
 - **The page is mounted anew at the same address** (ADR-NEW-1655; `shared/sessionDuties.tsx::PerSession`, both shells),
   so no notice, chosen location, ticked row or open overlay of the Betrieb before stays. A refused switch and a session
   read again mount nothing. Router state answered once is dropped (`navigate(…, { state: null })`), or the new mount

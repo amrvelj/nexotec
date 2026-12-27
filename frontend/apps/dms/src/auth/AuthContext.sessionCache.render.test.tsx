@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from '../api/client'
 import { createQueryClient } from '../api/queryClient'
+import { InvitationAcceptPage } from '../modules/account/pages/InvitationAcceptPage'
 import { useAuth } from './AuthContext'
 import { renderWithProviders } from '../test/renderWithProviders'
-import { ALL_ENTITLEMENTS, installFakeBackend, status } from '../test/fakeBackend'
+import { ALL_ENTITLEMENTS, installFakeBackend, status, type FakeRoute } from '../test/fakeBackend'
 
 // KAN-1613 — the browser kept the answers it had loaded across a change of
 // session: after a switch of the Betrieb the open list still showed the
@@ -36,7 +37,7 @@ function session(server: Server) {
 }
 
 /** The server answers for whoever the session is now — as the real one does. */
-function install(server: Server) {
+function install(server: Server, more: FakeRoute[] = []) {
   // The answer is the one for the session at the moment the request arrived, however late it is sent back.
   const answer = async <T,>(value: (at: Server) => T): Promise<T | ReturnType<typeof status>> => {
     const at = { ...server }
@@ -45,6 +46,7 @@ function install(server: Server) {
     return value(at)
   }
   return installFakeBackend([
+    ...more,
     { method: 'GET', match: /\/me\/preferences\/ui$/, handler: () => ({ payload: { schemaVersion: 1, sidebarCollapsed: false, uiLanguage: 'de', density: 'default' } }) },
     {
       method: 'GET',
@@ -242,5 +244,165 @@ describe('the stored answers belong to the session that loaded them (KAN-1613)',
     expect(screen.getByText(NORD_ROW)).toBeInTheDocument()
     expect(screen.getByText('Bewertung Garage Nord AG')).toBeInTheDocument()
     expect(backend.callsTo(/^\/valuations$/, 'GET')).toHaveLength(listCalls)
+  })
+})
+
+// KAN-1645 — a save still on its way when the session changes: its answer comes back to the page of the session
+// before, which wrote it into the cache of the one after. Whatever the page does with the answer, it gets none.
+
+/** The record's page: three ways the app saves, each writing the answer (or what was there before) into the cache. */
+function Saves() {
+  const queryClient = useQueryClient()
+  const { user, switchDealership, logout, login } = useAuth()
+  const record = useQuery({
+    queryKey: ['valuations', 'v1'],
+    queryFn: () => api.get<{ id: string; label: string }>('/valuations/v1'),
+    enabled: user !== null,
+  })
+  const keep = (data: unknown) => queryClient.setQueryData(['valuations', 'v1', 'saved'], data)
+  const save = useMutation({ mutationFn: () => api.patch('/valuations/v1', { how: 'saved' }), onSuccess: keep })
+  const refused = useMutation({
+    mutationFn: () => api.patch('/valuations/v1', { how: 'refused' }),
+    onMutate: () => record.data,
+    onError: (_error, _variables, before) => keep(before),
+  })
+  const direct = async () => keep(await api.patch('/valuations/v1', { how: 'saved' }))
+  const upload = async () => keep(await api.putBinary('/valuations/v1/photo', new Blob(['x']), 'image/png'))
+  return (
+    <>
+      <output aria-label="user">{user?.firstName ?? 'nobody'}</output>
+      <p aria-label="record">{record.data?.label ?? ''}</p>
+      <button onClick={() => save.mutate()}>a mutation that is saved</button>
+      <button onClick={() => refused.mutate()}>a mutation that is refused</button>
+      <button onClick={() => void direct()}>a save without a mutation</button>
+      <button onClick={() => void upload()}>an upload</button>
+      <button onClick={() => void switchDealership(SUED.id)}>a switch</button>
+      <button onClick={() => void logout()}>a sign-out</button>
+      <button onClick={() => void login('beat@example.ch', 'pw')}>a sign-in over it</button>
+    </>
+  )
+}
+
+/** Everything the cache holds, as text: Anna works at Nord, and the server names both in every answer. */
+const held = (queryClient: QueryClient) => JSON.stringify(queryClient.getQueryCache().getAll().map((query) => query.state.data ?? null))
+
+function installSaves(server: Server) {
+  let answer = () => {}
+  const waits = new Promise<void>((resolve) => { answer = resolve })
+  let refuse = status(409, { error: { code: 'conflict', message: 'x', details: null } })
+  const backend = install(server, [
+    {
+      method: 'PATCH',
+      match: /^\/valuations\/v1$/,
+      handler: async ({ body }) => {
+        const label = `gespeichert ${server.betrieb.legalName} · ${server.user?.firstName}`
+        await waits
+        return (body as { how: string }).how === 'refused' ? refuse : { id: 'v1', label }
+      },
+    },
+    {
+      method: 'PUT',
+      match: /^\/valuations\/v1\/photo$/,
+      handler: async () => {
+        const label = `Foto ${server.betrieb.legalName}`
+        await waits
+        return { id: 'v1', label }
+      },
+    },
+    {
+      method: 'POST',
+      match: /^\/auth\/invitations\/accept$/,
+      handler: () => { server.user = USER_B; server.betrieb = SUED; return { session: session(server) } },
+    },
+  ])
+  return { backend, answer, refuseWith: (next: ReturnType<typeof status>) => { refuse = next } }
+}
+
+async function openSaves(over?: { route: string }) {
+  const server: Server = { betrieb: NORD, user: USER_A, hold: null }
+  const saves = installSaves(server)
+  const queryClient = createQueryClient()
+  renderWithProviders(over ? <><Saves /><InvitationAcceptPage /></> : <Saves />, { queryClient, route: over?.route })
+  expect(await screen.findByText('Bewertung Garage Nord AG')).toBeInTheDocument()
+  return { ...saves, queryClient }
+}
+
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+const settle = () => act(() => new Promise<void>((resolve) => { setTimeout(resolve, 30) }))
+
+describe('a save that answers after the session has changed (KAN-1645)', () => {
+  const CHANGES = [
+    ['a switch', 'Bewertung Garage Süd AG', 'Anna'],
+    ['a sign-out', '', 'nobody'],
+    ['a sign-in over it', 'Bewertung Garage Süd AG', 'Beat'],
+  ] as const
+  const SAVES = ['a mutation that is saved', 'a mutation that is refused', 'a save without a mutation', 'an upload']
+
+  it.each(CHANGES.flatMap((change) => SAVES.map((how) => [how, ...change] as const)))(
+    '%s, then %s: nothing of the old session is in the cache',
+    async (how, change, record, user) => {
+      const { queryClient, backend, answer } = await openSaves()
+
+      press(how)
+      await waitFor(() => expect(backend.calls.at(-1)?.pathname).toMatch(/^\/valuations\/v1/))
+      press(change)
+      await waitFor(() => expect(screen.getByLabelText('user')).toHaveTextContent(user))
+      await waitFor(() => expect(screen.getByLabelText('record').textContent).toBe(record))
+      answer()
+      await settle()
+
+      expect(held(queryClient)).not.toMatch(/Nord|Foto|gespeichert/)
+      expect(screen.getByLabelText('record').textContent).toBe(record)
+      // Nor does it hold up a save of the next session that waits for its kind (`useIsMutating`).
+      expect(queryClient.isMutating()).toBe(0)
+    },
+  )
+
+  it('a save answered in the same session is kept as before', async () => {
+    const { queryClient, answer } = await openSaves()
+    press('a save without a mutation')
+    answer()
+    await waitFor(() => expect(held(queryClient)).toContain('gespeichert Garage Nord AG · Anna'))
+  })
+
+  it('an old request refused with 401 does not end the next session', async () => {
+    const { answer, refuseWith } = await openSaves()
+    refuseWith(status(401, { error: { code: 'unauthorized', message: 'x', details: null } }))
+    press('a mutation that is refused')
+    press('a sign-in over it')
+    await waitFor(() => expect(screen.getByLabelText('user')).toHaveTextContent('Beat'))
+    answer()
+    await settle()
+    expect(screen.getByLabelText('user')).toHaveTextContent('Beat')
+  })
+})
+
+describe('a session taken over by another person starts with an empty cache (KAN-1645)', () => {
+  it.each([
+    ['a sign-in', undefined, () => press('a sign-in over it')],
+    [
+      'an accepted invitation',
+      { route: '/invitations/accept?token=t' },
+      () => {
+        fireEvent.change(screen.getByLabelText(/Passwort/), { target: { value: 'a long enough password' } })
+        fireEvent.submit(screen.getByLabelText(/Passwort/).closest('form')!)
+      },
+    ],
+  ] as const)('%s while another session is live', async (_what, over, takeOver) => {
+    const { queryClient } = await openSaves(over)
+    // An answer no screen shows at the moment, too.
+    queryClient.setQueryData(['valuations', 'list'], { items: ['Garage Nord AG'] })
+    const seen: string[] = []
+    const stop = queryClient.getQueryCache().subscribe(() => {
+      if (screen.getByLabelText('user').textContent === 'Beat') seen.push(held(queryClient))
+    })
+
+    takeOver()
+    await waitFor(() => expect(screen.getByLabelText('user')).toHaveTextContent('Beat'))
+    expect(await screen.findByText('Bewertung Garage Süd AG')).toBeInTheDocument()
+    stop()
+
+    expect(held(queryClient)).not.toContain('Nord')
+    expect(seen.filter((cache) => cache.includes('Nord'))).toEqual([])
   })
 })

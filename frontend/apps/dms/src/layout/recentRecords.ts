@@ -13,6 +13,7 @@ import type {
   VehicleMdmDetailRead,
 } from '../api/types'
 import { readsScreen, type ModuleScreen } from '../auth/moduleScreens'
+import { signedInUserId } from '../auth/signedInUser'
 import { contactName } from '../shared/displayNames'
 
 /**
@@ -164,17 +165,24 @@ const entriesOf = (payload: Partial<RecentPayload>): RecentEntry[] => (Array.isA
 
 // One after the other: two records opened in quick succession would else both read the list without the other.
 let writing: Promise<void> = Promise.resolve()
+const OUTLIVES_SESSION = { outlivesSession: true }
 
 /** Puts a record first in its kind's list. Read before it is written, so another tab's or device's entries
  * stay. Never blocks and never says anything: a list of shortcuts is no reason for an error. */
 export function rememberOpened(record: { entity: string; id: string }, dealershipId: string): Promise<void> {
   const openedAt = new Date().toISOString()
+  // The user's own list, whichever Betrieb is on by then, and never another user's (KAN-1645): the next record
+  // waits for this one, so its answer has to arrive.
+  const userId = signedInUserId()
+  const isGone = () => signedInUserId() !== userId
   writing = writing.then(async () => {
     const scope = `${SCOPE_PREFIX}${record.entity}`
     try {
-      const { payload } = await api.get<{ payload: Partial<RecentPayload> }>(`/me/preferences/${scope}`)
+      if (isGone()) return
+      const { payload } = await api.get<{ payload: Partial<RecentPayload> }>(`/me/preferences/${scope}`, undefined, OUTLIVES_SESSION)
+      if (isGone()) return
       const items = [{ id: record.id, dealershipId, openedAt }, ...entriesOf(payload).filter(({ id }) => id !== record.id)]
-      await api.put(`/me/preferences/${scope}`, { schemaVersion: 1, items: items.slice(0, RECENTS_CAP) } satisfies RecentPayload)
+      await api.put(`/me/preferences/${scope}`, { schemaVersion: 1, items: items.slice(0, RECENTS_CAP) } satisfies RecentPayload, undefined, OUTLIVES_SESSION)
     } catch (err) {
       console.error(`Failed to persist "${scope}" preferences:`, err instanceof ApiError ? err.message : err)
     }

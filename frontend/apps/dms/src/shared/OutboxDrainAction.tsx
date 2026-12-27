@@ -25,7 +25,7 @@ export function OutboxDrainAction() {
     setPending(true)
     setMessage(null)
     try {
-      const drained = await api.post<OutboxDrainRead>('/platform/outbox/drain')
+      const drained = await api.post<OutboxDrainRead>('/platform/outbox/drain', undefined, undefined, { outlivesSession: true })
       setMessage(
         t(drained.morePending ? 'shell.environmentNotice.drain.resultMore' : 'shell.environmentNotice.drain.result', {
           published: drained.published,
