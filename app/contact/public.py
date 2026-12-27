@@ -9,9 +9,12 @@ context's reconciliation checks against `contact` is built here too
 
 `message_recipient` / `preselected_message_channel` (KAN-217) are the send
 dialog's read of a contact: where a message on e-mail, SMS or WhatsApp goes
-and Contacts' consent verdict for a transactional or marketing send (a
+and Contacts' consent verdict for a transactional, service or marketing send (a
 `MessageRecipient`, plain values, the refusal as a stable code), and the
-channel the dialog opens on. SELECTs only.
+channel the dialog opens on. SELECTs only. A service message to a contact
+marked «Keine Werbung» needs his yes: the caller hands in when it was given
+(`yes_given_at`, KAN-1546); `MessageRecipient.no_advertising_at` and
+`ContactRef.no_advertising_at` say since when he is marked (KAN-1683).
 
 `supplier_contact` (KAN-465) is Stock's purchase booking's read of the contact
 it names as the supplier: its label, whether it holds the supplier role, and

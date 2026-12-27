@@ -11,8 +11,9 @@ paths:
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/NoAdvertising*"
   - "tests/contact/test_kan217_message_recipient.py"
   - "tests/contact/test_kan1683*"
+  - "tests/contact/test_kan1546*"
 ---
-<!-- Maintainer note. PRD-Contacts FR-23, D-17; Dealer Administration FR-A-52/53; KAN-217, KAN-1683.
+<!-- Maintainer note. PRD-Contacts FR-23, D-17; Dealer Administration FR-A-52/53; KAN-217, KAN-1683, KAN-1546.
 Split out of contact.md by KAN-1683 to keep it within its budget. Last verified 2026-12-26. -->
 
 # Contacts — consent and what may be sent
@@ -22,6 +23,11 @@ Split out of contact.md by KAN-1683 to keep it within its budget. Last verified 
   also gives the letter opening (`letter_salutation.py`). Merged refuses every send; every send needs a usable row (Q1 A).
 - **Transactional** (an offer, a contract): nothing more — «Nicht kontaktieren» and «Keine Werbung» let it through
   (Anto, KAN-217 option 2).
+- **Service** (KAN-1546, F-8, ADR-NEW-1546: a reminder that the service or the MFK is due): «Nicht kontaktieren» refuses it;
+  D-17's gates are not asked; a contact marked «Keine Werbung» gets it only with a yes **younger than the mark** (ruling 366,
+  which changed 352 and 320). The caller holds the yes (Aftersales' tick, ADR-426) and hands in when it was given
+  (`yes_given_at`); without one: `contact_needs_yes`, `needs_yes`, `no_advertising_at`. A yes opens nothing else.
+  A text that sells anything is marketing, never service. Every mark × purpose: `test_kan1546_service_purpose.py`.
 - **Marketing:** refused by «Nicht kontaktieren» (`contact_do_not_contact`) and «Keine Werbung»
   (`contact_no_advertising`), whatever the gates say; then D-17's three gates: `marketingConsent` (the revDSG legal
   basis) · the channel's `consentGranted` with `consentScope = marketing` (`channel_authorises_marketing`) · `newsletter`.

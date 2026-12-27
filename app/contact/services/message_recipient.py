@@ -19,8 +19,8 @@ projections use: not closed, not «nicht verwenden».
 1. a merged contact is refused (`contact_merged`); the caller follows the
    merge through `contact.merged`, never sends to the absorbed record;
 2. «Nicht kontaktieren» (`lifecycle_status = do_not_contact`) refuses a
-   **marketing** send (`contact_do_not_contact`) and never a transactional
-   one: a contact who asked for an offer, an order confirmation or a
+   **marketing** and a **service** send (`contact_do_not_contact`) and never a
+   transactional one: a contact who asked for an offer, an order confirmation or a
    contract gets it (Anto, 2026-11-19, KAN-217 option 2);
 3. «Keine Werbung» (KAN-1683) refuses a **marketing** send
    (`contact_no_advertising`), whatever the three gates below say, and never a
@@ -29,7 +29,16 @@ projections use: not closed, not «nicht verwenden».
 5. a **transactional** send (an offer, an order confirmation, a contract)
    needs nothing more (Anto, 2026-11-14, Q1 A: contract preparation, not
    marketing; no consent grant);
-6. a **marketing** send needs D-17's three gates: the legal basis
+6. a **service** send (a reminder that the service or the MFK is due; KAN-1546,
+   build slice 11 F-8) needs nothing more, except for a contact marked «Keine
+   Werbung»: to him it goes only with a yes the caller holds that is younger
+   than the mark (`yes_given_at`, ruling 366, check 1252). Without one the
+   refusal is `contact_needs_yes`, with the mark's day beside it. The yes is
+   the caller's own record (Aftersales' tick «erhält Erinnerungen», ADR-426);
+   it is handed in here, so the verdict stays one and the delivery's `allowed`
+   check needs no exception. It opens nothing else: not «Nicht kontaktieren»,
+   not a merged contact, no other purpose;
+7. a **marketing** send needs D-17's three gates: the legal basis
    (`marketing_consent`, else `marketing_consent_missing`), the row's own
    grant scoped to marketing (`channel_authorises_marketing`, else
    `channel_consent_missing`) and the newsletter subscription
@@ -45,6 +54,7 @@ A SELECT only; it writes nothing. The contact outside the caller's group is
 None (the caller answers 404, rule 7).
 """
 
+import datetime as dt
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -73,6 +83,7 @@ from app.platform.public import MessageChannel, MessagePurpose
 CONTACT_MERGED = "contact_merged"
 CONTACT_DO_NOT_CONTACT = "contact_do_not_contact"
 CONTACT_NO_ADVERTISING = "contact_no_advertising"
+CONTACT_NEEDS_YES = "contact_needs_yes"
 NO_USABLE_CONTACT = "no_usable_contact"
 MARKETING_CONSENT_MISSING = "marketing_consent_missing"
 CHANNEL_CONSENT_MISSING = "channel_consent_missing"
@@ -104,6 +115,16 @@ class MessageRecipient:
     allowed: bool
     # The stable reason of a refusal (the module constants above); None when allowed.
     refusal: str | None
+    # When the contact was marked «Keine Werbung» (KAN-1683), None without the
+    # mark: a yes given at or before it does not count.
+    no_advertising_at: dt.datetime | None = None
+
+    @property
+    def needs_yes(self) -> bool:
+        """Refused for want of the contact's yes alone: with one younger than
+        `no_advertising_at` this message may go."""
+
+        return self.refusal == CONTACT_NEEDS_YES
 
 
 def _resolved(rows: list[Any], type_column: str, type_value: Any) -> Any | None:
@@ -148,10 +169,24 @@ def _address_of(row: Any | None, channel: MessageChannel) -> str | None:
     return row.email_address if channel == MessageChannel.EMAIL else row.phone_e164
 
 
-def _refusal(contact: Contact, row: Any | None, purpose: MessagePurpose) -> str | None:
+def _yes_counts(contact: Contact, yes_given_at: dt.datetime | None) -> bool:
+    """Whether a service message may go although the contact may be marked
+    «Keine Werbung»: he is not, or he said yes after it (check 1252)."""
+
+    if contact.no_advertising_at is None:
+        return True
+    return yes_given_at is not None and yes_given_at > contact.no_advertising_at
+
+
+def _refusal(
+    contact: Contact, row: Any | None, purpose: MessagePurpose, yes_given_at: dt.datetime | None
+) -> str | None:
     if contact.lifecycle_status == ContactLifecycleStatus.MERGED:
         return CONTACT_MERGED
-    if purpose == MessagePurpose.MARKETING and contact.lifecycle_status == ContactLifecycleStatus.DO_NOT_CONTACT:
+    if (
+        purpose != MessagePurpose.TRANSACTIONAL
+        and contact.lifecycle_status == ContactLifecycleStatus.DO_NOT_CONTACT
+    ):
         return CONTACT_DO_NOT_CONTACT
     if purpose == MessagePurpose.MARKETING and contact.no_advertising:
         return CONTACT_NO_ADVERTISING
@@ -159,6 +194,9 @@ def _refusal(contact: Contact, row: Any | None, purpose: MessagePurpose) -> str 
         return NO_USABLE_CONTACT
     if purpose == MessagePurpose.TRANSACTIONAL:
         return None
+    if purpose == MessagePurpose.SERVICE:
+        return None if _yes_counts(contact, yes_given_at) else CONTACT_NEEDS_YES
+    # Marketing — and any purpose nobody ruled on yet: the strictest gates.
     if not contact.marketing_consent:
         return MARKETING_CONSENT_MISSING
     if not channel_authorises_marketing(row):
@@ -175,15 +213,19 @@ def message_recipient(
     contact_id: uuid.UUID,
     channel: MessageChannel,
     purpose: MessagePurpose,
+    yes_given_at: dt.datetime | None = None,
 ) -> MessageRecipient | None:
     """Where a message on `channel` goes and whether it may go (the module
-    docstring's verdict). None for a contact outside `group_id`."""
+    docstring's verdict). None for a contact outside `group_id`.
+
+    `yes_given_at`: when the contact said yes to service messages, as the
+    caller recorded it; read for `MessagePurpose.SERVICE` only."""
 
     contact = _contact_in_group(db, group_id=group_id, contact_id=contact_id)
     if contact is None:
         return None
     row = _row_for(db, contact.id, channel)
-    refusal = _refusal(contact, row, purpose)
+    refusal = _refusal(contact, row, purpose, yes_given_at)
     return MessageRecipient(
         contact_id=contact.id,
         channel=channel,
@@ -194,6 +236,7 @@ def message_recipient(
         display_name=contact_display_name(contact),
         allowed=refusal is None,
         refusal=refusal,
+        no_advertising_at=contact.no_advertising_at,
     )
 
 

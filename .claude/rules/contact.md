@@ -106,8 +106,8 @@ sales files belong to other rules. Last verified against main@e3ef324 (2026-12-2
 
 ## Rulings (all closed — do not re-open)
 - **D-17 — a marketing send needs three gates:** `marketingConsent`, the channel's own marketing grant and
-  `newsletter`; «Nicht kontaktieren» and «Keine Werbung» (KAN-1683) refuse it before them. The verdict per purpose, the mark
-  and its merge: `contact-consent.md`.
+  `newsletter`; «Nicht kontaktieren» and «Keine Werbung» (KAN-1683) refuse it before them. The verdict per purpose
+  (transactional, service, marketing), the mark and its merge: `contact-consent.md`.
 - **D-20** — the address is optional at creation; an address-less contact is gated at contract
   **confirmation**.
 - **D-21** — `preferredChannel` ∈ `email` / `phone` / `post` / `whatsapp`; the retired `message`
