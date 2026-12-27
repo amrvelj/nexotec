@@ -34,7 +34,9 @@ Per contract:
   own step (the event's contract number as rule 2's label, its occurred_at
   as cancelled_at), for every cancelled contract, manual or not; the item
   stays unreserved, and anything the contract still holds is released (the
-  report line says how many). Already recorded -> nothing.
+  report line says how many). Already recorded -> nothing. Its trade-in's
+  car stays, also when the event is delivered later: only the live consumer
+  settles it, as it records the cancellation (KAN-1694).
 - an item with no confirmation event, a tenant that differs from the
   event's, or a cancellation event without a tenant -> reported, never
   written (the contract is never treated as live).

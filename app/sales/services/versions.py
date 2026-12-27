@@ -125,9 +125,11 @@ def record_contract_version(
     kind: VersionKind,
     document_id: uuid.UUID | None = None,
     terms: dict[str, Any] | None = None,
+    buyer_address: list[str] | None = None,
 ) -> SalesContractVersion:
     """The contract's next version: for a generated document, or its final one at signing.
-    `terms` are the legal texts it printed or was signed with (`contract_terms.py`)."""
+    `terms` are the legal texts it printed or was signed with (`contract_terms.py`);
+    `buyer_address` the lines under the buyer's name on the signed paper (KAN-1623)."""
 
     number = (
         db.scalar(
@@ -145,6 +147,7 @@ def record_contract_version(
         pricing=pricing_block(contract),
         trade_in=trade_in_block(contract),
         terms=copy.deepcopy(terms),
+        buyer_address=list(buyer_address) if buyer_address is not None else None,
         created_by=actor_id,
         created_by_label=actor_label(db, actor_id),
     )

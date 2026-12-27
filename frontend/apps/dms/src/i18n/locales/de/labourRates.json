@@ -42,6 +42,7 @@
     },
     "more": "Weitere laden",
     "needsCategory": "Dafür braucht es zuerst eine aktive Arbeitskategorie: Eine Vereinbarung gilt immer für eine Kategorie.",
+    "contactHidden": "Nur für den Betrieb sichtbar",
     "byBetrieb": "Feste Ansätze mit einzelnen Kontakten vereinbart und erfasst der Betrieb selbst."
   },
   "columns": {

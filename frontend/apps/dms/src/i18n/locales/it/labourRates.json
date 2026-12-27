@@ -42,6 +42,7 @@
     },
     "more": "Carica altro",
     "needsCategory": "Serve prima una categoria di manodopera attiva: un accordo vale sempre per una categoria.",
+    "contactHidden": "Visibile solo all'azienda",
     "byBetrieb": "Le tariffe fisse concordate con singoli contatti le inserisce l'azienda stessa."
   },
   "columns": {

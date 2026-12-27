@@ -462,6 +462,12 @@ def pipeline_origin(pipeline_ref: str | None) -> dict[str, str]:
 _PIPELINE_ORIGIN_ROLES = {"manual": "manual_configuration", "trade_in": "trade_in"}
 
 
+def trade_in_ref(contract_id: uuid.UUID) -> str:
+    """The `pipeline_ref` of the car a contract's confirmation takes in for its trade-in."""
+
+    return f"contract:{contract_id}:trade_in"
+
+
 def apply_trade_in_seller(item: StockItem, *, contact_id: str | None, signed_at: str | None) -> None:
     """KAN-632: a trade-in's pipeline item keeps who traded the car in and
     when the contract was signed, as `sales.contract.confirmed` named them —

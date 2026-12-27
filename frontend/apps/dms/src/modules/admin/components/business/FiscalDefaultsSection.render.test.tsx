@@ -11,6 +11,8 @@ import { FiscalDefaultsSection } from './FiscalDefaultsSection'
 
 // KAN-1652 — «Zahlungsfrist» and «MWST-Satz» keep what is typed; a lone «-» or «.» and a fraction of
 // a day are refused at the field and send nothing (they went out as «no figure» and as 5 for «0.5»).
+// KAN-1713 — an emptied «Zahlungsfrist» is refused too (it was saved as 0, payable at once); a typed 0
+// is 0.
 
 const DEALERSHIP = { id: 'dealership-1', vatRate: '8.10', version: 3 } as unknown as DealershipRead
 const SETTINGS = {
@@ -28,6 +30,7 @@ const SETTINGS = {
 const PATCHED = /\/dealerships\/dealership-1(\/settings)?$/
 
 const t = (key: string) => i18n.t(key)
+const missing = () => screen.queryByText(t('business.fiscal.paymentTermsMissing'))
 const field = (key: 'paymentTerms' | 'vatRate') =>
   screen.getByRole('textbox', { name: (name) => name.startsWith(t(`business.fiscal.${key}`)) })
 
@@ -63,6 +66,52 @@ describe('FiscalDefaultsSection — number fields (KAN-1652)', () => {
     expect(await beginningsLost(user, rate, { suffix: ' %' })).toEqual([])
     await user.click(save())
     expect(await screen.findByText(t('common.notYetANumber'))).toBeInTheDocument()
+    expect(backend.callsTo(PATCHED, 'PATCH')).toHaveLength(0)
+  })
+})
+
+describe('FiscalDefaultsSection — «Zahlungsfrist» must have a figure (KAN-1713)', () => {
+  it('emptied, it is refused beside the field and nothing is sent, not even another change', async () => {
+    const { backend, user, save } = render()
+    const days = field('paymentTerms')
+    await user.clear(days)
+    expect(missing()).not.toBeInTheDocument()
+    await user.click(save())
+    expect(await screen.findByText(t('business.fiscal.paymentTermsMissing'))).toBeInTheDocument()
+    expect(days).toBeInvalid()
+    expect(days).toHaveValue('')
+
+    await user.type(screen.getByRole('textbox', { name: t('business.fiscal.mandant') }), '100')
+    await user.click(save())
+    expect(backend.callsTo(PATCHED, 'PATCH')).toHaveLength(0)
+
+    await user.type(days, '45')
+    expect(missing()).not.toBeInTheDocument()
+    await user.click(save())
+    await waitFor(() => expect(backend.callsTo(PATCHED, 'PATCH')).toHaveLength(1))
+    expect(backend.callsTo(PATCHED, 'PATCH')[0].body).toEqual({ defaultPaymentTermsDays: 45, mandant: '100' })
+    // Saved, the next emptying is said on the next «Speichern», not while the user types.
+    await screen.findByText(t('business.saved'))
+    await user.clear(days)
+    expect(missing()).not.toBeInTheDocument()
+  })
+
+  it('a typed 0 is saved as 0: payable at once', async () => {
+    const { backend, user, save } = render()
+    await keyByKey(user, field('paymentTerms'), '0')
+    await user.click(save())
+    await waitFor(() => expect(backend.callsTo(PATCHED, 'PATCH')).toHaveLength(1))
+    expect(backend.callsTo(PATCHED, 'PATCH')[0].body).toEqual({ defaultPaymentTermsDays: 0 })
+    expect(missing()).not.toBeInTheDocument()
+  })
+
+  it('emptied and typed back to what was saved, there is nothing to save', async () => {
+    const { backend, user, save } = render()
+    const days = field('paymentTerms')
+    await user.clear(days)
+    await user.type(days, '30')
+    await user.click(save())
+    expect(await screen.findByText(t('common.noChanges'))).toBeInTheDocument()
     expect(backend.callsTo(PATCHED, 'PATCH')).toHaveLength(0)
   })
 })

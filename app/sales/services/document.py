@@ -99,7 +99,7 @@ from app.sales.models.contract_handover import SalesContractHandover
 from app.sales.models.document import DocumentOwnerType, SalesDocument
 from app.sales.models.line_item import LineItemKind, SalesLineItem
 from app.sales.models.offer import OfferStatus, SalesOffer
-from app.sales.models.version import VersionKind
+from app.sales.models.version import SalesContractVersion, VersionKind
 from app.sales.services.car_facts import bring_car_facts_up_to_date
 from app.sales.services.contract_completeness import require_complete
 from app.sales.services.contract_handover import handover_of
@@ -586,6 +586,32 @@ def _buyer_address(
     return [line.strip() for line in lines if line and line.strip()]
 
 
+def _contract_buyer_address(
+    db: Session, *, contract: SalesContract, group_id: uuid.UUID, language: SwissLanguage
+) -> list[str]:
+    """KAN-1623: a pending contract names the buyer at his domicile as it is now; a signed one
+    where it was on the signed paper — the confirmed version's lines — so two prints of it never
+    differ by a move. A contract signed before that version held an address prints the current one."""
+
+    if contract.status != ContractStatus.PENDING:
+        signed = db.scalar(
+            select(SalesContractVersion.buyer_address).where(
+                SalesContractVersion.tenant_id == contract.tenant_id,
+                SalesContractVersion.contract_id == contract.id,
+                SalesContractVersion.kind == VersionKind.CONFIRMED,
+            )
+        )
+        if signed is not None:
+            return list(signed)
+    return _buyer_address(db, deal=contract, group_id=group_id, language=language)
+
+
+def printed_buyer_address(content: ContentDefinition) -> list[str]:
+    """The lines a print sets under the buyer's name (the first addressee line is the name)."""
+
+    return list(content.addressee.lines[1:]) if content.addressee is not None else []
+
+
 def _line_label(row: SalesLineItem, language: SwissLanguage) -> str:
     """KAN-595 — the option's text in the document's language as the provider
     delivered it, else the delivered default (`label`). Provider text, not a
@@ -767,7 +793,9 @@ def print_contract(db: Session, contract: SalesContract, *, at: dt.datetime) -> 
             vat_rate=dealership.vat_rate,
             accessory_lines=_accessory_lines(db, deal=contract),
             equipment=_equipment(db, deal=contract, language=language),
-            address=_buyer_address(db, deal=contract, group_id=dealership.dealer_group_id, language=language),
+            address=_contract_buyer_address(
+                db, contract=contract, group_id=dealership.dealer_group_id, language=language
+            ),
             footer=footer,
             handover=handover_of(db, contract),
             terms=terms,

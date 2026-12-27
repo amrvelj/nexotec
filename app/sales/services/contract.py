@@ -614,7 +614,7 @@ def confirm_contract(
         # KAN-955: the signed contract's document says what was signed. After the handover, so it
         # is judged, and printed, with the day agreed at the signing; before the status, because
         # its legal texts are rendered while it is pending (KAN-1329: the words that are signed).
-        terms = write_document_at_signing(db, contract=contract, actor_id=actor_id)
+        signed_paper = write_document_at_signing(db, contract=contract, actor_id=actor_id)
         contract.status = ContractStatus.CONFIRMED
         contract.signed_at = utcnow()
         contract.reservation_id = reservation_id
@@ -622,7 +622,11 @@ def confirm_contract(
         contract.version += 1
         db.flush()
         # FR-S-13 (KAN-928 PR-3): signing freezes the contract and writes its final version.
-        record_contract_version(db, contract=contract, actor_id=actor_id, kind=VersionKind.CONFIRMED, terms=terms)
+        # KAN-1623: and the address the buyer signed at, which a signed contract prints from then on.
+        record_contract_version(
+            db, contract=contract, actor_id=actor_id, kind=VersionKind.CONFIRMED, terms=signed_paper.terms,
+            buyer_address=signed_paper.buyer_address,
+        )
 
         publish(
             db,

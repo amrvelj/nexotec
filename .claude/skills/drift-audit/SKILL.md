@@ -1,6 +1,6 @@
 ---
 name: drift-audit
-description: Weekly check that CLAUDE.md and .claude/rules still match Notion's ADR log and PRDs and the code on main, and that the Kanban board matches git. Read-only on code and spec pages; files its findings as Kanban tickets. Runs as the weekly routine; also usable as /drift-audit.
+description: Weekly check that CLAUDE.md and .claude/rules still match Notion's ADR log and PRDs and the code on main, and that the Kanban board matches git; names frontend packages with known vulnerabilities. Read-only on code and spec pages; files its findings as Kanban tickets. Runs as the weekly routine; also usable as /drift-audit.
 ---
 <!-- Deliberately not disable-model-invocation: that flag would also stop the scheduled routine from starting it. -->
 
@@ -56,6 +56,12 @@ For `CLAUDE.md` and every file in `.claude/rules/`:
 `python3 .claude/hooks/nexotec_hooks.py cli selftest` passes; `CLAUDE.md` is at most 200 lines;
 every rule file has only `paths` in its frontmatter.
 
+## 5. The frontend's packages (ADR-489)
+
+`npm audit --package-lock-only` in `frontend/`: every package it calls high or critical is a finding, with its
+installed version, the first fixed one and the notice's address. A refused or failed request is said in the
+reply, never read as «nothing found». The Python packages are not covered.
+
 ## Output
 
 - **No findings:** create nothing; reply "No drift at <short sha>" with what you checked.
@@ -65,6 +71,8 @@ every rule file has only `paths` in its frontmatter.
   repo, quote from Notion, ticket status), Why it matters, Exit criterion (each rule file
   corrected, its maintainer note updated to the new verified commit), Do not touch (code; spec
   pages), and a Prompt for Claude Code containing the **exact replacement text** for each file.
+- Vulnerable packages (section 5) get ONE ticket of their own in the same format, Status **AI Review**, unless an
+  open ticket already names them: updated within their major version, as KAN-1725 did.
 - A finding that needs a decision rather than a wording fix (Notion and the code disagree on a
   rule) gets its own ticket in the same format (CLAUDE.md, «How we work»; ADR-126):
   - **technical** (which side is right is a question of structure, boundaries, patterns or

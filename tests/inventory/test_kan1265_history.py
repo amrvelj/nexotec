@@ -25,13 +25,17 @@ from sqlalchemy.orm import sessionmaker
 from app.contact.models.contact import Contact, ContactLifecycleStatus
 from app.core.audit import record_audit_event
 from app.core.auth import AccessRole, create_access_token
+from app.core.base import utcnow
 from app.core.permissions import ModuleCode
 from app.inventory.models.stock_item import StockItem, StockItemCondition
 from app.inventory.models.stock_item_publishing import MarketplaceChannel
+from app.inventory.models.website_listing import StockItemWebsiteListing
 from app.inventory.schemas.purchase import PurchaseStornoRequest, RecordPurchaseRequest
 from app.inventory.schemas.stock_item import StockItemCreate
+from app.inventory.services.cancelled_trade_in import settle_trade_in_of_cancelled_contract
 from app.inventory.services.not_for_listing import clear_by_publishing, mark_not_for_listing, undo_not_for_listing
 from app.inventory.services.purchase import record_purchase, storno_purchase
+from app.inventory.services.reservation import record_contract_cancelled
 from app.inventory.services.stock_item import create_stock_item
 from app.inventory.services.stock_item_condition import change_condition
 from app.platform.organisation.models.dealership import Dealership
@@ -282,6 +286,35 @@ def test_a_trade_in_taken_in_at_the_contract_has_no_actor(client, engine):
     assert intake["kind"] == "intake"
     assert intake["params"]["intakeKind"] == "trade_in"
     assert intake["actorId"] is None and intake["actorLabel"] is None
+
+
+def test_a_trade_in_that_stays_after_its_contracts_cancellation_says_so_and_why(client, engine):
+    """KAN-1694 (FR-I-02b; decided 27.12.2026): a listed car is not deleted with its contract; the Verlauf names the
+    contract and what keeps the car, by the system."""
+
+    betrieb = _garage(client, engine)
+    tenant_id, contract_id = uuid.UUID(betrieb), uuid.uuid4()
+    item_id = _car(engine, betrieb, actor_id=None)
+
+    def listed_then_cancelled(session):
+        session.get(StockItem, item_id).pipeline_ref = f"contract:{contract_id}:trade_in"
+        session.add(StockItemWebsiteListing(tenant_id=tenant_id, stock_item_id=item_id, is_listed=True, revision=1))
+        session.flush()
+        record_contract_cancelled(
+            session, tenant_id=tenant_id, contract_id=contract_id, contract_label="V-000042", cancelled_at=utcnow()
+        )
+        settle_trade_in_of_cancelled_contract(
+            session, tenant_id=tenant_id, contract_id=contract_id, contract_number="V-000042"
+        )
+        session.commit()
+
+    _in_session(engine, listed_then_cancelled)
+
+    entry = _history(client, _headers(engine, betrieb), item_id)[-1]
+    assert (entry["kind"], entry["actorId"], entry["actorLabel"]) == ("origin_contract_cancelled", None, None)
+    assert entry["params"]["contractNumber"] == "V-000042"
+    assert entry["params"]["keptBecause"] == ["stock_item_delete_listed"]
+    assert entry["params"]["reason"] is None  # the audit row's reason is a system code
 
 
 def test_not_for_listing_entries_name_the_user_and_the_channel(client, engine):
