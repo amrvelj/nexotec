@@ -403,7 +403,7 @@ def _build_and_flush_stock_item(
     return item
 
 
-def mark_purchased_if_ready(db: Session, item: StockItem) -> bool:
+def mark_purchased_if_ready(db: Session, item: StockItem, *, promoted: bool) -> bool:
     """WP-7 PR-5 (ADR-052): the dealership cannot invoice a vehicle it has
     not bought (Anto, 2026-10-04 — the gate is at invoicing, not at contract
     confirmation; KAN-100). A stock item becomes invoiceable the moment
@@ -414,6 +414,10 @@ def mark_purchased_if_ready(db: Session, item: StockItem) -> bool:
     it first, so record_purchase is the one that flips it. Idempotent: a no-op past
     the first time. Returns True iff it just flipped is_invoiceable and
     emitted the event — callers decide whether to commit.
+
+    `promoted` (KAN-1643): whether this same write gave the car its record, so
+    a `vin_assigned` fact names the km already; a car booked again after its
+    storno has its record, and only this fact names the km.
     """
 
     if item.is_invoiceable:
@@ -433,6 +437,9 @@ def mark_purchased_if_ready(db: Session, item: StockItem) -> bool:
                 "vehicleId": str(item.vehicle_id) if item.vehicle_id else None,
                 "purchaseDate": item.purchase_date.isoformat() if item.purchase_date else None,
                 "purchasedBy": str(item.updated_by) if item.updated_by else None,
+                # KAN-1643 (additive): what Vehicle's record of a car booked again learns the km from.
+                "odometerKm": item.odometer_km,
+                "promoted": promoted,
                 **pipeline_origin(item.pipeline_ref),
                 **trade_in_seller_fields(item),
             },

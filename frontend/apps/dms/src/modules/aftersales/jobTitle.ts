@@ -12,7 +12,7 @@ export function jobTitle(t: Translate, job: { name: string; additionNumber?: num
 
 /**
  * KAN-1104: the same title from a read that names the job flat (`jobName`, `jobAdditionNumber`):
- * the phone's job, card and clock, and «Verrechnung»'s times.
+ * the phone's job, card and clock, and the times on «Abschluss».
  */
 export function jobTitleOf(t: Translate, read: { jobName: string; jobAdditionNumber?: number | null }): string {
   return jobTitle(t, { name: read.jobName, additionNumber: read.jobAdditionNumber })

@@ -28,7 +28,8 @@ class OdometerSource(str, enum.Enum):
     VALUATION = "valuation"
     MANUAL = "manual"
     IMPORT = "import"
-    # KAN-949: the reading Stock held when it bought the car (`vin_assigned`).
+    # KAN-949: the reading Stock held when it bought the car (`vin_assigned`; `purchased` when the
+    # purchase was booked again after its storno, KAN-1643).
     STOCK_PURCHASE = "stock_purchase"
 
 
