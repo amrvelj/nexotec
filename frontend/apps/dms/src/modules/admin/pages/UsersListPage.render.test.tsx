@@ -501,7 +501,21 @@ describe('UsersListPage — the served schema is the column registry (KAN-461 PR
 
   it('sorts every column on the server, the worked-out ones too (U-10)', async () => {
     const ui = userEvent.setup()
-    const backend = installFakeBackend(routes())
+    // KAN-1707 (part): the list's own requests answer an empty page once a header has sorted it, so each of the
+    // columns' clicks redraws no rows (on a busy machine the redraws took this test past the 30 s limit). What is
+    // asserted is the request each header sends, which is unchanged.
+    let sorted = false
+    const backend = installFakeBackend([
+      {
+        method: 'GET',
+        match: /\/dealerships\/dealership-1\/users$/,
+        handler: (req) => {
+          if (req.params.get('limit') === '50' && sorted) return { items: [], nextCursor: null }
+          return { items: USERS, nextCursor: null }
+        },
+      },
+      ...routes().slice(1),
+    ])
     renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })
     await screen.findByText('Anna Keller')
 
@@ -514,6 +528,7 @@ describe('UsersListPage — the served schema is the column registry (KAN-461 PR
 
     const sent = new Set<string>()
     const headers = screen.getAllByRole('columnheader').filter((h) => (h.textContent ?? '').trim() !== '')
+    sorted = true
     for (const header of headers) {
       expect(header, header.textContent ?? '').toHaveAttribute('aria-sort')
       const before = listCalls(backend).length
