@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 // tests/architecture/test_contact_group_setting_is_administrations.py.
 
 const SRC_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const SETTING_PAGE = 'pages/ContactGroupsPage.tsx'
+const SETTING_PAGE = 'modules/admin/pages/ContactGroupsPage.tsx'
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

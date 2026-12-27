@@ -9,7 +9,7 @@ import { installFakeBackend, status, type FakeRoute } from '../../test/fakeBacke
 import { contact } from '../../test/fixtures'
 import { ContactCreateFlow } from '../../modules/contact/components/ContactCreateFlow'
 import { ContactDetailPage } from '../../modules/contact/pages/ContactDetailPage'
-import { BusinessAddressPage } from '../../pages/administration/BusinessAddressPage'
+import { BusinessAddressPage } from '../../modules/admin/pages/administration/BusinessAddressPage'
 
 // KAN-37 (ADR-101) — Google Places Autocomplete on the address forms. One
 // search field above each address block, shown only while the Betrieb's

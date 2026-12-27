@@ -1,8 +1,7 @@
 ---
 paths:
   - "frontend/apps/dms/src/App.tsx"
-  - "frontend/apps/dms/src/pages/**"
-  - "frontend/apps/dms/src/components/**"
+  - "frontend/apps/dms/src/test/screens/**"
   - "frontend/apps/dms/src/modules/**"
   - "frontend/apps/dms/src/shared/*"
   - "frontend/apps/dms/src/architecture/module-boundaries*"
@@ -74,9 +73,9 @@ A process's way out (`exitAction`, an overlay's ✕ and Escape) that would throw
 
 ## Where the code lives (ADR-161)
 
-A module with a folder, `src/modules/<module>/`, keeps every screen, component, hook and helper of
-its own there, never in `src/pages/`, `components/` or `hooks/`; other code reaches it only through
-its `index.ts` (the router's lazy pages and tests excepted; `architecture/module-boundaries.test.ts`),
+A module, `src/modules/<module>/`, keeps every screen, component, hook and helper of its own there
+(Verwaltung and Nexotec's screens: `admin`); there is no `src/pages/`, `components/`, `hooks/` or `utils/`.
+A test of several modules' screens is in `src/test/screens/`. Other code reaches a module only through its `index.ts` (the router's lazy pages and tests excepted; `architecture/module-boundaries.test.ts`),
 which never names one of its own `pages/` and holds re-exports only (the build treats a door as free of side effects); what the shell or several modules use is in `src/shared/`.
 
 ## Evidence and API types

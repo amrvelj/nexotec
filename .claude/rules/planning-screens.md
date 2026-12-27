@@ -1,8 +1,8 @@
 ---
 paths:
   - "app/planning/api/**"
-  - "frontend/apps/dms/src/pages/PlannerResourcesPage*"
-  - "frontend/apps/dms/src/components/plannerResources/**"
+  - "frontend/apps/dms/src/modules/admin/pages/PlannerResourcesPage*"
+  - "frontend/apps/dms/src/modules/admin/components/plannerResources/**"
   - "frontend/apps/dms/src/modules/planning/**"
   - "frontend/packages/ui-kit/src/planner/**"
 ---

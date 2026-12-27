@@ -26,7 +26,7 @@ paths:
   - "tests/architecture/test_sales_routers_carry_entitlement_gate.py"
   - "frontend/apps/dms/src/modules/vehicle/components/configurator/**"
   - "frontend/apps/dms/src/modules/vehicle/configurationOptions*"
-  - "frontend/apps/dms/src/pages/configurationLabelColumns*"
+  - "frontend/apps/dms/src/test/screens/configurationLabelColumns*"
   - "frontend/apps/dms/src/modules/vehicle/test/configuratorFixtures.ts"
   - "frontend/apps/dms/src/i18n/locales/*/configurator.json"
   - "frontend/apps/dms/src/modules/stock/**/*onfigurat*"

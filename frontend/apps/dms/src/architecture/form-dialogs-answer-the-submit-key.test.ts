@@ -34,9 +34,9 @@ const FIELD =
 const ANSWERS = /submitShortcut\(|<FormDialog\b|<Wizard\b/
 
 const NOT_A_FORM: Record<string, string> = {
-  "components/ConnectionUsageModal.tsx: t('integrationsList.usageModal.title', { name: connection.displayName })":
+  "modules/admin/components/ConnectionUsageModal.tsx: t('integrationsList.usageModal.title', { name: connection.displayName })":
     'a read: the two dates choose the period the counters below show, live; there is nothing to submit',
-  "pages/IntegrationDealerView.tsx: t('integrationsList.deliveryReports.title', { provider: provider.displayName })":
+  "modules/admin/pages/IntegrationDealerView.tsx: t('integrationsList.deliveryReports.title', { provider: provider.displayName })":
     'a hand-over: MetaWebhookSetup shows read-only values to copy into Meta; «Fertig» only closes the dialog',
 }
 

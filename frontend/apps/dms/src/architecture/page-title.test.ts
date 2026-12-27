@@ -16,8 +16,8 @@ const read = (path: string) => readFileSync(join(SRC, path), 'utf-8')
 
 const DRAWS_TITLE = /<(PageTitle|DetailHeader|PhoneShell|AuthScreen|LegalDocument)\b|component="h1"/
 
-const MENU = 'pages/administration/AdministrationMenuLayout.tsx'
-const SECTION = 'pages/administration/AdvancedSectionLayout.tsx'
+const MENU = 'modules/admin/pages/administration/AdministrationMenuLayout.tsx'
+const SECTION = 'modules/admin/pages/administration/AdvancedSectionLayout.tsx'
 const ACCOUNT = 'modules/account/pages/AccountLayout.tsx'
 
 /** Page → the file that draws its title, or a reason why it has none. */

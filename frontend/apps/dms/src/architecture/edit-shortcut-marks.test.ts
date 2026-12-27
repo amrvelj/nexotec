@@ -4,7 +4,7 @@ import type { RowMenuGroups } from '@nexotec/ui-kit'
 import i18n from '../i18n'
 import { buildArticleRowMenu } from '../modules/parts/components/articleRowMenu'
 import { buildSupplierRowMenu } from '../modules/parts/components/supplierRowMenu'
-import { buildUserRowMenu } from '../components/users/userRowMenu'
+import { buildUserRowMenu } from '../modules/admin/components/users/userRowMenu'
 
 // KAN-946 (re-review): § Keyboard's `E` runs only a row-menu action marked `shortcut: 'edit'`, so
 // a real «Bearbeiten» left unmarked loses the key without a sound. The row menus whose edit opens

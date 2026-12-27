@@ -40,7 +40,7 @@ paths:
   - "frontend/apps/dms/src/modules/account/**/Invitation*"
   - "frontend/apps/dms/src/modules/account/**/Login*"
   - "frontend/apps/dms/src/modules/account/**/?assword*"
-  - "frontend/apps/dms/src/components/recovery/**"
+  - "frontend/apps/dms/src/modules/admin/components/recovery/**"
   - "scripts/benchmark_argon2.py"
   - "WORKSHOP_TERMINAL_AUTH_DESIGN.md"
   - "tests/platform/test_kan384_*.py"

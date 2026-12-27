@@ -4,7 +4,7 @@ paths:
   - "frontend/apps/dms/src/shared/notARefusalReasons.json"
   - "frontend/apps/dms/src/i18n/locales/*/apiRefusal*"
   - "frontend/apps/dms/src/shared/useInlineEditRefusal.ts"
-  - "frontend/apps/dms/src/components/inlineEditRefusal*"
+  - "frontend/apps/dms/src/test/screens/inlineEditRefusal*"
   - "frontend/apps/dms/src/shared/partyAllocationRefusal.ts"
   - "frontend/apps/dms/src/shared/refusal*"
   - "frontend/apps/dms/src/architecture/no-api-error-message-render*"

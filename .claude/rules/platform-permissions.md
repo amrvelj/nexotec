@@ -15,9 +15,9 @@ paths:
   - "tests/platform/test_report_platform_admins_homed_in_dealerships.py"
   - "scripts/*_platform_admins_*.py"
   - "frontend/apps/dms/src/auth/gatedCapabilities.ts"
-  - "frontend/apps/dms/src/**/useCanWrite*"
-  - "frontend/apps/dms/src/pages/UsersListPage*"
-  - "frontend/apps/dms/src/components/users/**"
+  - "frontend/apps/dms/src/auth/useCanWrite*"
+  - "frontend/apps/dms/src/modules/admin/pages/UsersListPage*"
+  - "frontend/apps/dms/src/modules/admin/components/users/**"
   - "frontend/apps/dms/src/shared/UserAvatar.tsx"
 ---
 <!-- Maintainer note. D-A-03, D-A-18, the PRD's permission matrix; ADR-061, ADR-104. From

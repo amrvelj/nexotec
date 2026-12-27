@@ -1,7 +1,6 @@
 ---
 paths:
   - "frontend/packages/ui-kit/src/datagrid/**"
-  - "frontend/apps/dms/src/pages/*ListPage*"
   - "frontend/apps/dms/src/modules/*/pages/*ListPage*"
   - "frontend/apps/dms/src/**/*Grid*.tsx"
   - "frontend/apps/dms/src/shared/grid/useRowMenuLinkLabels.ts"

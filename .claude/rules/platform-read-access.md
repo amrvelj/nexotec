@@ -7,7 +7,7 @@ paths:
   - "frontend/apps/dms/src/auth/*Reads*.ts"
   - "frontend/apps/dms/src/auth/moduleScreens.ts"
   - "frontend/apps/dms/src/shared/routes/RequireModuleRead.tsx"
-  - "frontend/apps/dms/src/pages/ReadAccessPage.tsx"
+  - "frontend/apps/dms/src/modules/admin/pages/ReadAccessPage.tsx"
 ---
 <!-- Maintainer note. KAN-872 PR-2 to PR-4; ADR-348, ADR-349, ADR-370. Split out of platform-permissions.md (KAN-872,
 2026-12-11). Last verified against main@baa16f5 (2026-12-25). -->

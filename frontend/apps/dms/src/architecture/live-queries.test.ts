@@ -78,8 +78,8 @@ describe('reads made over POST (KAN-1037, ADR-300)', () => {
   // The endpoints whose server side writes nothing at all. A POST to one of them passes
   // `{ readOnly: true }` so it does not mark the whole cache stale; any other POST is a write.
   const READS_OVER_POST: Array<[file: string, path: RegExp]> = [
-    ['components/standardTexts/StandardTextEditor.tsx', /\/standard-text-previews`/],
-    ['components/numberRanges/NumberRangeDialog.tsx', /\/number-range-previews`/],
+    ['modules/admin/components/standardTexts/StandardTextEditor.tsx', /\/standard-text-previews`/],
+    ['modules/admin/components/numberRanges/NumberRangeDialog.tsx', /\/number-range-previews`/],
   ]
   // A call from `api` / `.post` up to the end of its argument list, closing paren included.
   const postCalls = (source: string) => [...source.matchAll(/api\s*\.post(?:<[^>]*>)?\(([\s\S]*?)\)\s*(?:\n|\.then|$)/g)].map((m) => m[1])

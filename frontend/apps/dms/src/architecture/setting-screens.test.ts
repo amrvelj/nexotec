@@ -25,8 +25,8 @@ function sources(dir: string): string[] {
 
 /** The screens that show settings, and the page file each is. */
 const PAGE_OF: Record<string, string> = {
-  [BASE_VALUES_PATH]: 'pages/administration/BaseValuesPage.tsx',
-  [PARTS_SETTINGS_PATH]: 'pages/workshop/PartsSettingsPage.tsx',
+  [BASE_VALUES_PATH]: 'modules/admin/pages/administration/BaseValuesPage.tsx',
+  [PARTS_SETTINGS_PATH]: 'modules/admin/pages/workshop/PartsSettingsPage.tsx',
 }
 
 describe('which screen shows a stored setting (KAN-910 criterion 29)', () => {

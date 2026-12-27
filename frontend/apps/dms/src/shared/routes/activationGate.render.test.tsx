@@ -7,7 +7,7 @@ import i18n from '../../i18n'
 import { renderWithProviders } from '../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, type FakeRoute } from '../../test/fakeBackend'
 import { ProtectedRoute } from './ProtectedRoute'
-import { LegalAcceptancePage } from '../../pages/LegalAcceptancePage'
+import { LegalAcceptancePage } from '../../modules/admin/pages/LegalAcceptancePage'
 
 // KAN-214 — the SPA side of the activation gate and the legal hold
 // (presentation only; the server is the boundary): while the Betrieb is being

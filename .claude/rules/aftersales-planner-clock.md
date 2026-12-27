@@ -4,8 +4,8 @@ paths:
   - "alembic/versions/aftersales/**"
   - "tests/aftersales/**"
   - "frontend/apps/dms/src/modules/aftersales/**"
-  - "frontend/apps/dms/src/pages/ServicePackagesPage*"
-  - "frontend/apps/dms/src/components/serviceCatalogue/**"
+  - "frontend/apps/dms/src/modules/admin/pages/ServicePackagesPage*"
+  - "frontend/apps/dms/src/modules/admin/components/serviceCatalogue/**"
 ---
 <!-- Maintainer note. Split out of aftersales.md by KAN-875 (drift audit 2026-11-30, the byte budget):
 the order in the planner (KAN-812) and the technician's clock (KAN-814), summarising the Aftersales PRD

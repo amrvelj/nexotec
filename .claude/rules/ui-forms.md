@@ -10,12 +10,12 @@ paths:
   - "frontend/packages/ui-kit/src/detail/InlineEditField*"
   - "frontend/packages/ui-kit/src/wizard/**"
   - "frontend/apps/dms/src/**/*Dialog*"
-  - "frontend/apps/dms/src/**/*Modal*"
+  - "frontend/apps/dms/src/modules/**/*Modal*"
   - "frontend/apps/dms/src/**/*Create*"
-  - "frontend/apps/dms/src/**/*Section.tsx"
+  - "frontend/apps/dms/src/modules/**/*Section.tsx"
   - "frontend/apps/dms/src/shared/address/**"
   - "frontend/apps/dms/src/modules/contact/components/PhoneInput*"
-  - "frontend/apps/dms/src/components/inlineEditRefusal*"
+  - "frontend/apps/dms/src/test/screens/inlineEditRefusal*"
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/OverviewTab.tsx"
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/ContactDetailContent.tsx"
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/ExternalIdsTab.tsx"
@@ -23,13 +23,13 @@ paths:
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/address*"
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/DetailsTab.tsx"
   - "frontend/apps/dms/src/modules/vehicle/components/vehicle-detail/IdentityTab.tsx"
-  - "frontend/apps/dms/src/pages/ReferenceDataPage.tsx"
+  - "frontend/apps/dms/src/modules/admin/pages/ReferenceDataPage.tsx"
   - "frontend/apps/dms/src/shared/useFieldHint.ts"
   - "frontend/apps/dms/src/shared/useInlineEditRefusal.ts"
   - "frontend/apps/dms/src/shared/useDebounced*"
   - "frontend/apps/dms/src/architecture/address-autocomplete*"
   - "frontend/apps/dms/src/modules/account/**"
-  - "frontend/apps/dms/src/pages/OnboardingPage*"
+  - "frontend/apps/dms/src/modules/admin/pages/OnboardingPage*"
   - "frontend/apps/dms/src/shared/useMissingFields*"
   - "frontend/apps/dms/src/architecture/submit-disabled-only-in-flight*"
   - "frontend/packages/ui-kit/src/components/SearchPicker*"
@@ -57,7 +57,7 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
 
 # Forms and inline edit
 
-- **A submit is disabled only while its request is in flight** (UI/UX Specification, Forms; KAN-847): an incomplete form, an unticked confirmation or an unchanged value is submitted and says what is wrong beside the field (`shared/useMissingFields`), sending nothing; `architecture/submit-disabled-only-in-flight.test.ts` refuses `submitDisabled`/`nextDisabled`, a dialog's `<Button disabled>` and every request button's (`loading=`, `type="submit"`, or an `onClick` reaching `api.*`, `.mutate`/`.mutateAsync` or `fetch(` through the file's own functions — KAN-873; app and kit) bound to anything else (reasoned exceptions listed there; a permission or a refusal already on screen is one). Pages too (KAN-868, Anto 29.11.2026): a save with nothing changed says `common.noChanges` («Keine Änderungen»), an upload without a file `common.fileMissing`, the wizard's «Weiter» what its step still needs; the app's `components/business/SectionCard` takes `saveBlocked`/`saveBlockedReason`, never a disable.
+- **A submit is disabled only while its request is in flight** (UI/UX Specification, Forms; KAN-847): an incomplete form, an unticked confirmation or an unchanged value is submitted and says what is wrong beside the field (`shared/useMissingFields`), sending nothing; `architecture/submit-disabled-only-in-flight.test.ts` refuses `submitDisabled`/`nextDisabled`, a dialog's `<Button disabled>` and every request button's (`loading=`, `type="submit"`, or an `onClick` reaching `api.*`, `.mutate`/`.mutateAsync` or `fetch(` through the file's own functions — KAN-873; app and kit) bound to anything else (reasoned exceptions listed there; a permission or a refusal already on screen is one). Pages too (KAN-868, Anto 29.11.2026): a save with nothing changed says `common.noChanges` («Keine Änderungen»), an upload without a file `common.fileMissing`, the wizard's «Weiter» what its step still needs; the app's `modules/admin/components/business/SectionCard` takes `saveBlocked`/`saveBlockedReason`, never a disable.
 - **A date or a time is `DateField` or `TimeField`** (`shared/DateField.tsx`; KAN-1045), never a native `type="date"`, `time` or
   `datetime-local` input, which the browser draws in its own language (`architecture/no-native-date-field.test.ts`, no exceptions).
   Typed and shown as dd.MM.yyyy and HH:mm, `YYYY-MM-DD` and `HH:mm` in and out; the form has the value while it is typed, as soon as it

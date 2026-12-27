@@ -41,7 +41,7 @@ paths:
   - "frontend/apps/dms/src/**/*ehicle*"
   - "frontend/apps/dms/src/modules/vehicle/components/vehicle-detail/**"
   - "frontend/apps/dms/src/shared/party*"
-  - "frontend/apps/dms/src/**/*nventoryChanged*"
+  - "frontend/apps/dms/src/modules/sales/**/*nventoryChanged*"
   - "frontend/apps/dms/src/shared/vin.ts"
   - "tests/vehicle/test_kan1129_*.py"
   - "app/vehicle/services/stock_purchase_record.py"
