@@ -49,11 +49,11 @@
   },
   "steps": {
     "title": "I cinque passi",
-    "hint": "Esegua i passi da 1 a 4 entro due ore, altrimenti l'accesso scade. Dopo l'accesso apra di nuovo questo indirizzo.",
-    "1": "1. Con la rete: scatti due foto, disegni entrambe le firme, prema «Salva il campione», non «Invia». Il campione è elencato sopra?",
+    "hint": "Esegua i passi da 1 a 4 senza lunghe pause e prima di mezzanotte, altrimenti l'accesso scade. Dopo l'accesso apra di nuovo questo indirizzo.",
+    "1": "1. Con la rete: attenda che sopra compaia «Questa pagina si apre anche senza rete su questo telefono». Poi scatti due foto, disegni entrambe le firme, prema «Salva il campione», non «Invia». Il campione è elencato sopra?",
     "2": "2. Attivi la modalità aereo, chiuda completamente il browser, lo riapra e apra questa pagina. Il campione è presente con foto e firme?",
     "3": "3. Sempre in modalità aereo, riavvii il telefono e apra questa pagina. Il campione è presente?",
-    "4": "4. Disattivi la modalità aereo e lasci aperta la pagina. Dopo un minuto compare «Trasmesso» senza che Lei prema «Invia»? Se no, scelga No e poi prema «Invia».",
+    "4": "4. Disattivi la modalità aereo e lasci aperta la pagina. Dopo due minuti compare «Trasmesso» senza che Lei prema «Invia»? Se no, scelga No e poi prema «Invia».",
     "5": "5. Salvi un secondo campione. Usi normalmente il telefono e il browser per otto giorni, ma non apra Nexotec su questo telefono. Poi apra questa pagina: il secondo campione è presente?",
     "yes": "Sì",
     "no": "No",
@@ -64,7 +64,8 @@
     "signedOut": "L'accesso è scaduto; il campione resta sul telefono. Acceda e poi apra di nuovo questo indirizzo.",
     "signIn": "Accedi",
     "refused": "Il server ha rifiutato l'invio (errore {{status}}). Il campione resta sul telefono.",
-    "storage": "Il browser ha rifiutato l'accesso alla sua memoria ({{name}})."
+    "storage": "Il browser ha rifiutato l'accesso alla sua memoria ({{name}}).",
+    "fault": "La pagina di test stessa ha un errore ({{name}}). Non è un risultato del test."
   },
   "end": {
     "open": "Termina il test su questo telefono",

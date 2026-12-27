@@ -49,11 +49,11 @@
   },
   "steps": {
     "title": "The five steps",
-    "hint": "Do steps 1 to 4 within two hours, otherwise your sign-in expires. After signing in, open this address again.",
-    "1": "1. With reception: take two photos, draw both signatures, press «Save sample», not «Send». Is the sample listed above?",
+    "hint": "Do steps 1 to 4 without a long break and before midnight, otherwise your sign-in expires. After signing in, open this address again.",
+    "1": "1. With reception: wait until «This page also opens without reception on this phone» appears above. Then take two photos, draw both signatures, press «Save sample», not «Send». Is the sample listed above?",
     "2": "2. Turn on flight mode, close the browser completely, open it again and open this page. Is the sample there with photos and signatures?",
     "3": "3. Still in flight mode, restart the phone and open this page. Is the sample there?",
-    "4": "4. Turn off flight mode and leave the page open. Does it say «Transferred» after a minute without you pressing «Send»? If not, choose No and then press «Send».",
+    "4": "4. Turn off flight mode and leave the page open. Does it say «Transferred» after two minutes without you pressing «Send»? If not, choose No and then press «Send».",
     "5": "5. Save a second sample. Use the phone and its browser normally for eight days, but do not open Nexotec on this phone. Then open this page: is the second sample there?",
     "yes": "Yes",
     "no": "No",
@@ -64,7 +64,8 @@
     "signedOut": "Your sign-in has expired; the sample stays on the phone. Sign in, then open this address again.",
     "signIn": "Sign in",
     "refused": "The server refused the transfer (error {{status}}). The sample stays on the phone.",
-    "storage": "The browser refused access to its storage ({{name}})."
+    "storage": "The browser refused access to its storage ({{name}}).",
+    "fault": "The test page itself has an error ({{name}}). This is not a result of the test."
   },
   "end": {
     "open": "End the test on this phone",

@@ -109,8 +109,8 @@ function Trial() {
                 onChange={(value) => void trial.answer(step, value === 'yes')}
               >
                 <Group mt="xs">
-                  <Radio value="yes" label={t('handoverTrial.steps.yes')} />
-                  <Radio value="no" label={t('handoverTrial.steps.no')} />
+                  <Radio value="yes" disabled={!samples} label={t('handoverTrial.steps.yes')} />
+                  <Radio value="no" disabled={!samples} label={t('handoverTrial.steps.no')} />
                 </Group>
               </Radio.Group>
             ))}

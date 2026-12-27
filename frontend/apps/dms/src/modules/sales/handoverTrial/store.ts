@@ -78,7 +78,7 @@ async function transact<T>(mode: IDBTransactionMode, run: (tx: IDBTransaction) =
       const tx = db.transaction([...STORES], mode, { durability: 'strict' })
       const request = run(tx)
       tx.oncomplete = () => resolve(request.result)
-      tx.onabort = () => reject(tx.error)
+      tx.onabort = () => reject(tx.error ?? new DOMException('The transaction was aborted.', 'AbortError'))
     })
   } finally {
     db.close()

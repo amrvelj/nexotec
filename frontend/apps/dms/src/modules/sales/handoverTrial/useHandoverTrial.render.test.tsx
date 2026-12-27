@@ -27,6 +27,9 @@ vi.mock('./store', async (original) => ({
   writeSteps: async (steps: Steps) => {
     phone.steps = steps
   },
+  deleteDatabase: async () => {
+    phone.samples = []
+  },
   noteOpening: async () => ['2026-12-27T20:00:00Z'],
 }))
 
@@ -73,7 +76,10 @@ describe('the handover trial on the phone', () => {
   beforeEach(() => {
     Object.assign(phone, { samples: [], parts: [], steps: {} })
   })
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
 
   it('keeps a sample saved with reception until the connection was lost and came back', async () => {
     const backend = server()
@@ -140,5 +146,45 @@ describe('the handover trial on the phone', () => {
     expect(reports(backend)).toEqual([
       { id: expect.any(String), report: expect.objectContaining({ savedAt: null, sentBy: null, steps: { 5: false } }) },
     ])
+  })
+
+  it('gives up on a request that hangs, and sends by itself on the next try', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    let asked = 0
+    const backend = server()
+    const answered = fetch
+    vi.stubGlobal('fetch', (...call: Parameters<typeof fetch>) => (asked++ === 0 ? new Promise(() => {}) : answered(...call)))
+    phone.samples = [{ id: 'a', savedAt: '2026-12-19T08:00:00Z', persisted: null, sent: null }]
+    phone.parts = [{ sampleId: 'a', name: 'entries', type: 'application/json', bytes: new ArrayBuffer(1), hashes: ['f'] }]
+    const { result: trial } = renderHook(() => useHandoverTrial())
+    await act(async () => void (await vi.advanceTimersByTimeAsync(9_000)))
+    expect(asked).toBe(1)
+    await act(async () => void (await vi.advanceTimersByTimeAsync(4_000)))
+    vi.useRealTimers()
+    await waitFor(() => expect(trial.current.samples?.[0].sent).toMatchObject({ by: 'start', hashesAgree: true }))
+    expect(pieces(backend)).toHaveLength(1)
+  })
+
+  it('never shows a mistake of its own as a missing connection', async () => {
+    installFakeBackend([
+      { method: 'POST', match: /\/pieces\//, handler: () => ({}) },
+      { method: 'POST', match: /\/samples$/, handler: () => ({ receivedAt: null, pieceCount: 0, hash: '', sampleCount: 1 }) },
+    ])
+    const trial = await opened()
+    await act(async () => void (await trial.current.save([image()], image(), image())))
+    await act(async () => void (await trial.current.send('button')))
+    expect(trial.current.problem).toMatchObject({ kind: 'fault' })
+  })
+
+  it('shows a tick at once, and does nothing more after the end of the trial', async () => {
+    const backend = server()
+    const trial = await opened()
+    act(() => void trial.current.answer('1', true))
+    expect(trial.current.steps).toEqual({ 1: true })
+    await waitFor(() => expect(reports(backend)).toHaveLength(1))
+    await act(async () => expect(await trial.current.end()).toBe(true))
+    phone.samples = [{ id: 'a', savedAt: '2026-12-19T08:00:00Z', persisted: null, sent: null }]
+    await act(async () => expect(await trial.current.send('online')).toBe(false))
+    expect(reports(backend)).toHaveLength(1)
   })
 })

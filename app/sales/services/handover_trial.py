@@ -73,8 +73,13 @@ def save_report(
             with db.begin_nested():
                 db.add(sample)
         except IntegrityError:
-            # The id is taken, and not by the caller: it does not exist for them.
-            raise NotFoundError("The sample was not found.") from None
+            # The id is taken: by a second request of the caller's own, or by someone else, and then
+            # it does not exist for them.
+            own = _own_sample(db, tenant_id, user_id, sample_id)
+            if own is None:
+                raise NotFoundError("The sample was not found.") from None
+            own.report = report
+            sample = own
     else:
         sample.report = report
     db.flush()

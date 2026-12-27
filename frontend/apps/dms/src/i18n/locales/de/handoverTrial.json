@@ -49,11 +49,11 @@
   },
   "steps": {
     "title": "Die fünf Schritte",
-    "hint": "Erledigen Sie die Schritte 1 bis 4 innerhalb von zwei Stunden, sonst läuft die Anmeldung ab. Nach dem Anmelden öffnen Sie diese Adresse nochmals.",
-    "1": "1. Mit Empfang: zwei Fotos aufnehmen, beide Unterschriften zeichnen, «Muster speichern» drücken, nicht «Senden». Ist das Muster oben aufgeführt?",
+    "hint": "Erledigen Sie die Schritte 1 bis 4 ohne längere Pause und vor Mitternacht, sonst läuft die Anmeldung ab. Nach dem Anmelden öffnen Sie diese Adresse nochmals.",
+    "1": "1. Mit Empfang: warten, bis oben «Diese Seite öffnet auf diesem Telefon auch ohne Empfang» steht. Dann zwei Fotos aufnehmen, beide Unterschriften zeichnen, «Muster speichern» drücken, nicht «Senden». Ist das Muster oben aufgeführt?",
     "2": "2. Flugmodus einschalten, den Browser ganz schliessen, wieder öffnen und diese Seite öffnen. Ist das Muster mit Fotos und Unterschriften da?",
     "3": "3. Im Flugmodus das Telefon neu starten und diese Seite öffnen. Ist das Muster da?",
-    "4": "4. Flugmodus ausschalten und die Seite offen lassen. Steht nach einer Minute «Übertragen» da, ohne dass Sie «Senden» drücken? Wenn nicht, wählen Sie Nein und drücken dann «Senden».",
+    "4": "4. Flugmodus ausschalten und die Seite offen lassen. Steht nach zwei Minuten «Übertragen» da, ohne dass Sie «Senden» drücken? Wenn nicht, wählen Sie Nein und drücken dann «Senden».",
     "5": "5. Ein zweites Muster speichern. Telefon und Browser acht Tage lang normal benutzen, Nexotec auf diesem Telefon aber nicht öffnen. Dann diese Seite öffnen: Ist das zweite Muster da?",
     "yes": "Ja",
     "no": "Nein",
@@ -64,7 +64,8 @@
     "signedOut": "Die Anmeldung ist abgelaufen, das Muster bleibt auf dem Telefon. Melden Sie sich an und öffnen Sie danach diese Adresse nochmals.",
     "signIn": "Anmelden",
     "refused": "Der Server hat das Senden abgelehnt (Fehler {{status}}). Das Muster bleibt auf dem Telefon.",
-    "storage": "Der Browser hat den Zugriff auf seinen Speicher abgelehnt ({{name}})."
+    "storage": "Der Browser hat den Zugriff auf seinen Speicher abgelehnt ({{name}}).",
+    "fault": "Die Testseite selbst hat einen Fehler ({{name}}). Das ist kein Ergebnis des Tests."
   },
   "end": {
     "open": "Test auf diesem Telefon beenden",

@@ -190,3 +190,19 @@ def test_a_manager_may_try_it_and_a_technician_or_a_betrieb_without_sales_may_no
 def test_production_does_not_have_the_route(client, caller, monkeypatch):
     monkeypatch.setattr(api, "current_deployment_environment", lambda: api.DeploymentEnvironment.PRODUCTION)
     assert _open(client, caller, str(uuid.uuid4())).status_code == 404
+
+
+def test_two_first_reports_at_once_open_one_sample(client, caller, db_session, monkeypatch):
+    """Two tabs: the second request sees no sample yet, and its insert then meets the first one's row."""
+
+    sample_id = str(uuid.uuid4())
+    assert _open(client, caller, sample_id).status_code == 200
+    look, looks = handover_trial._own_sample, []
+
+    def too_early(*args):
+        looks.append(args)
+        return None if len(looks) == 1 else look(*args)
+
+    monkeypatch.setattr(handover_trial, "_own_sample", too_early)
+    assert _open(client, caller, sample_id, steps={"3": True}).status_code == 200
+    assert [row.report["steps"] for row in _rows(db_session)] == [{"3": True}]

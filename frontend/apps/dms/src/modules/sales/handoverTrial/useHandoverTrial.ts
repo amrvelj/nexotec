@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../../../api/client'
 import { forgetOfflinePage, keepPageForOffline } from './offline'
-import { sampleParts, sendReport, sendSample } from './send'
+import { NoConnection, sampleParts, sendReport, sendSample } from './send'
 import {
   deleteDatabase, keptSamples, markSent, noteOpening, readSteps, saveSample, writeSteps,
   type KeptSample, type SentBy, type Steps,
@@ -12,6 +12,8 @@ export type TrialProblem =
   | { kind: 'signedOut' }
   | { kind: 'refused'; status: number }
   | { kind: 'storage'; name: string }
+  /** The page's own mistake: no result of the trial, and never shown as one. */
+  | { kind: 'fault'; name: string }
 
 export interface StorageFacts {
   used?: number
@@ -22,8 +24,9 @@ export interface StorageFacts {
 
 function problemOf(error: unknown): TrialProblem {
   if (error instanceof ApiError) return error.status === 401 ? { kind: 'signedOut' } : { kind: 'refused', status: error.status }
-  // `fetch` fails with a TypeError, the browser's own store with a DOMException.
-  return error instanceof DOMException ? { kind: 'storage', name: error.name } : { kind: 'offline' }
+  if (error instanceof NoConnection) return { kind: 'offline' }
+  if (error instanceof DOMException) return { kind: 'storage', name: error.name }
+  return { kind: 'fault', name: String(error) }
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -31,12 +34,12 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 /** What starts by itself waits while the browser says there is no connection, and tries three times:
  * one that has just come back is often not usable yet. */
 async function patiently<T>(by: SentBy, run: () => Promise<T>): Promise<T> {
-  if (by !== 'button' && !navigator.onLine) throw new TypeError('no connection')
+  if (by !== 'button' && !navigator.onLine) throw new NoConnection('no connection')
   for (const pause of by === 'button' ? [] : [2000, 5000]) {
     try {
       return await run()
     } catch (error) {
-      if (error instanceof ApiError) throw error
+      if (!(error instanceof NoConnection)) throw error
       await wait(pause)
     }
   }
@@ -72,6 +75,7 @@ export function useHandoverTrial() {
   const emptyId = useRef(crypto.randomUUID())
   // One thing at a time: a second press, an event or an answer waits for what is on its way.
   const queue = useRef<Promise<unknown>>(Promise.resolve())
+  const ended = useRef(false)
 
   const reread = useCallback(async () => {
     const kept = await keptSamples()
@@ -83,6 +87,8 @@ export function useHandoverTrial() {
   /** Answers whether `run` went through; if not, `problem` says why. */
   const enqueue = useCallback((run: () => Promise<void>): Promise<boolean> => {
     const done = queue.current.then(async () => {
+      // After «Test beenden» nothing may open the store again: that alone would create it anew.
+      if (ended.current) return false
       setSubmitting(true)
       try {
         await run()
@@ -168,18 +174,22 @@ export function useHandoverTrial() {
       setProblem(null)
     })
 
-  const answer = (step: string, yes: boolean) =>
-    enqueue(async () => {
-      const next = { ...(await readSteps()), [step]: yes }
-      await writeSteps(next)
-      setSteps(next)
+  const answer = (step: string, yes: boolean) => {
+    const next = { ...steps, [step]: yes }
+    setSteps(next)
+    // Written at once: what is being sent must not hold it back.
+    const written = writeSteps(next)
+    return enqueue(async () => {
+      await written
       await sendAnswers(await keptSamples())
     })
+  }
 
   const end = () =>
     enqueue(async () => {
       await deleteDatabase()
       await forgetOfflinePage()
+      ended.current = true
     })
 
   return { samples, storage, steps, offlineReady, submitting, problem, answersWaiting, save, send, answer, end }

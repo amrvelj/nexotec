@@ -49,11 +49,11 @@
   },
   "steps": {
     "title": "Les cinq étapes",
-    "hint": "Effectuez les étapes 1 à 4 en moins de deux heures, sinon la connexion expire. Après la connexion, ouvrez de nouveau cette adresse.",
-    "1": "1. Avec du réseau : prenez deux photos, dessinez les deux signatures, appuyez sur « Enregistrer l'échantillon », pas sur « Envoyer ». L'échantillon figure-t-il ci-dessus ?",
+    "hint": "Effectuez les étapes 1 à 4 sans longue pause et avant minuit, sinon la connexion expire. Après la connexion, ouvrez de nouveau cette adresse.",
+    "1": "1. Avec du réseau : attendez que « Cette page s'ouvre aussi sans réseau sur ce téléphone » s'affiche ci-dessus. Prenez ensuite deux photos, dessinez les deux signatures, appuyez sur « Enregistrer l'échantillon », pas sur « Envoyer ». L'échantillon figure-t-il ci-dessus ?",
     "2": "2. Activez le mode avion, fermez complètement le navigateur, rouvrez-le et ouvrez cette page. L'échantillon est-il là avec les photos et les signatures ?",
     "3": "3. Toujours en mode avion, redémarrez le téléphone et ouvrez cette page. L'échantillon est-il là ?",
-    "4": "4. Désactivez le mode avion et laissez la page ouverte. « Transmis » apparaît-il après une minute sans que vous appuyiez sur « Envoyer » ? Sinon, choisissez Non, puis appuyez sur « Envoyer ».",
+    "4": "4. Désactivez le mode avion et laissez la page ouverte. « Transmis » apparaît-il après deux minutes sans que vous appuyiez sur « Envoyer » ? Sinon, choisissez Non, puis appuyez sur « Envoyer ».",
     "5": "5. Enregistrez un deuxième échantillon. Utilisez normalement le téléphone et son navigateur pendant huit jours, mais n'ouvrez pas Nexotec sur ce téléphone. Ouvrez ensuite cette page : le deuxième échantillon est-il là ?",
     "yes": "Oui",
     "no": "Non",
@@ -64,7 +64,8 @@
     "signedOut": "La connexion a expiré ; l'échantillon reste sur le téléphone. Connectez-vous, puis ouvrez de nouveau cette adresse.",
     "signIn": "Se connecter",
     "refused": "Le serveur a refusé l'envoi (erreur {{status}}). L'échantillon reste sur le téléphone.",
-    "storage": "Le navigateur a refusé l'accès à sa mémoire ({{name}})."
+    "storage": "Le navigateur a refusé l'accès à sa mémoire ({{name}}).",
+    "fault": "La page de test elle-même a une erreur ({{name}}). Ce n'est pas un résultat du test."
   },
   "end": {
     "open": "Terminer le test sur ce téléphone",

@@ -29,6 +29,30 @@ export async function sampleParts(sampleId: string, photos: Blob[], buyer: Blob,
   ])
 }
 
+/** The server could not be reached, or did not answer in time. */
+export class NoConnection extends Error {}
+
+const REPORT_MS = 10_000
+const PIECE_MS = 30_000
+
+/** Gives up on a request that hangs: right after the reception returns one can stay without an answer
+ * for minutes, and everything else on the page waits for it. */
+async function reach<T>(request: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new NoConnection('no answer in time')), ms)
+  })
+  try {
+    return await Promise.race([request, late])
+  } catch (error) {
+    // `fetch` says «no connection» with a TypeError; 502 to 504 come from in front of the server.
+    const unreachable = error instanceof ApiError ? [502, 503, 504].includes(error.status) : error instanceof TypeError
+    throw unreachable ? new NoConnection('no connection') : error
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /** The hash the server answers for a sample it holds in full: over the sorted «piece:sha256» lines. */
 export function hashOf(parts: Part[]): Promise<string> {
   const lines = parts.flatMap(({ name, hashes }) => hashes.map((hash, n) => `${name}.${n}:${hash}`)).sort()
@@ -56,7 +80,7 @@ export function sendReport(
     damagedParts: sample?.damaged ?? [],
     steps: phone.steps,
   }
-  return api.post(PATH, { id, report }, { 'Idempotency-Key': crypto.randomUUID() })
+  return reach(api.post(PATH, { id, report }, { 'Idempotency-Key': crypto.randomUUID() }), REPORT_MS)
 }
 
 export async function sendSample(
@@ -74,9 +98,12 @@ export async function sendSample(
     )
     for (const { name, data } of pieces) {
       try {
-        await api.postBinary(
-          `${PATH}/${sample.id}/pieces/${name}`, new Blob([data]), 'application/octet-stream',
-          { 'Idempotency-Key': `${sample.id}:${name}${round}` },
+        await reach(
+          api.postBinary(
+            `${PATH}/${sample.id}/pieces/${name}`, new Blob([data]), 'application/octet-stream',
+            { 'Idempotency-Key': `${sample.id}:${name}${round}` },
+          ),
+          PIECE_MS,
         )
       } catch (error) {
         if (!(error instanceof ApiError && error.status === 409)) throw error
