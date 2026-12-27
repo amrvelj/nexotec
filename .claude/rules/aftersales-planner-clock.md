@@ -75,7 +75,9 @@ Last verified against main@e3ef324 (2026-12-21). -->
   `/workshop/jobs/:jobId` (P2, `pages/WorkshopJobPage.tsx`) under the kit's `PhoneShell` (`ui-shell.md`), behind the
   module switch; one Start/Stop per labour position (clocks are per position), «Fertig» asks first naming the
   colleague (check 28), his clocks of today with «Korrigieren». «Fertig» and «Wieder öffnen» take turns, one at a time
-  for all jobs of the order, whose one version they carry; Start and Stop never wait (KAN-1690, ADR-467, `phone/useOrderChange.ts`); one nobody answered frees them once the job is read again (KAN-1719). The job's positions carry everybody's
+  for all jobs of the order, whose one version they carry; Start and Stop never wait (KAN-1690, ADR-467, `phone/useOrderChange.ts`); one nobody answered frees them once the job is read again (KAN-1719).
+  A change is a mutation of the app's cache naming its button and job (`phone/jobChanges.ts`), never page state: a refusal, an unanswered one and
+  a question about a colleague left open show on whichever phone screen he is by then (`usePhoneNotice`), until closed or the job's next change (KAN-1702, ADR-NEW-1702). The job's positions carry everybody's
   `clockedMinutes`/`countedMinutes` («gestempelt», «angerechnet»). Reads refetch on focus and after his own actions,
   never on a timer, the search after a 400 ms pause. The workshop notifications
   link to `/workshop/jobs/{jobId}`. The desk's D3 «Arbeit & Zeit» (4c, `WorkTimeTab.tsx`): per labour position the
