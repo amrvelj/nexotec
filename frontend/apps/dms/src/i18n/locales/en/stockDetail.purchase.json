@@ -161,5 +161,17 @@
     "conditionTooLong": "At most {{max, number}} characters.",
     "odometerBelowRecorded": "Less than recorded before ({{km}}).",
     "odometerBelowValuation": "Less than at the valuation ({{km}})."
+  },
+  "draft": {
+    "later": "Continue later",
+    "started": "Purchase started by {{name}}, {{date}}.",
+    "startedNoName": "Purchase started on {{date}}.",
+    "discard": "Discard draft",
+    "discardQuestion": "Discard the purchase draft?",
+    "keep": "Keep",
+    "stale": "Someone changed this draft meanwhile. Press «Continue later» again to replace it with your entries.",
+    "saveFailed": "The draft could not be saved. Your entries are still here.",
+    "discardFailed": "The draft could not be discarded.",
+    "loadFailed": "The purchase in progress could not be loaded."
   }
 }

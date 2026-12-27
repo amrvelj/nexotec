@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Anchor } from '@mantine/core'
+import { Alert, Anchor, Button, Group, Loader, Stack } from '@mantine/core'
 import { Warehouse } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { DetailHeader, DetailTabs, typography, useOverlay, useSetBreadcrumb, type DetailTab } from '@nexotec/ui-kit'
@@ -20,6 +20,7 @@ import { CarOpenPoints } from './CarOpenPoints'
 import { CarPriceInPlace } from './CarPriceInPlace'
 import { CarHistory } from './CarHistory'
 import { CarPurchaseInPlace, type PurchaseBooking } from './CarPurchaseInPlace'
+import { purchaseDraftKey, usePurchaseDraftDiscard, usePurchaseDraftRead, usePurchaseDraftSave } from './usePurchaseDraft'
 import { useStockConfigurationEditor } from './useStockConfigurationEditor'
 import { isTradeInStockItem } from './tradeIn'
 import { ChangeConditionDialog } from './ChangeConditionDialog'
@@ -31,7 +32,7 @@ import { PublishingTab } from './PublishingTab'
 import { WagenbuchTab } from './WagenbuchTab'
 import { StockPresentMode } from './StockPresentMode'
 import { OffersContractsTab, toContactDealRows } from '../../../contact'
-import type { LedgerCategory, LedgerEntryPage, SalesContractRead, SalesOfferRead, StockItemRead } from '../../../../api/types'
+import type { LedgerCategory, LedgerEntryPage, PurchaseDraftRead, SalesContractRead, SalesOfferRead, StockItemRead } from '../../../../api/types'
 import { useAuth } from '../../../../auth/AuthContext'
 import { useCanWrite } from '../../../../auth/useCanWrite'
 import { useReadsScreen } from '../../../../auth/useReadsScreen'
@@ -193,11 +194,35 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   const openPurchase = () => {
     const item = itemQuery.data
     if (!item || !canBookPurchase || purchaseBooked(item) || item.leftStockAt != null) return
-    if (!purchaseOpen) setPurchaseOpener(document.activeElement)
+    if (!purchaseOpen) {
+      setPurchaseOpener(document.activeElement)
+      // KAN-1265 PR 13b: the draft is read afresh for each opening (a colleague may have saved it), never
+      // from an earlier one's cache: the purchase waits for that read and starts from it.
+      queryClient.removeQueries({ queryKey: purchaseDraftKey(id), exact: true })
+      setOpenedOn(undefined)
+      saveDraft.reset()
+    }
     setPurchaseOpen(true)
   }
   // A car bought or gone from stock meanwhile (another session) closes the purchase for good: a later
   // storno does not bring it back unasked.
+  // KAN-1265 PR 13b (ADR-456): a car whose read names a draft opens the purchase on it, read afresh; «Später
+  // weitermachen» saves it, «Entwurf verwerfen» (the open point, the resumed purchase) removes it, asked first.
+  const draftSummary = itemQuery.data?.purchaseDraft ?? null
+  // What this opening started from, latched once read: the draft, or null for none. A later read of the car
+  // (a colleague's save, a refetch on focus) never unmounts the open purchase or replaces what was typed
+  // (ruling uu, ADR-401); undefined while still being read. The draft is read only until then, and the save
+  // and the purchase's discard send the version this opening started on: a colleague's save meanwhile is a
+  // 409, said, and the next press replaces theirs (Anto, 26.12.2026, vv).
+  const [openedOn, setOpenedOn] = useState<PurchaseDraftRead | null | undefined>(undefined)
+  const draftQuery = usePurchaseDraftRead(id, purchaseOpen && openedOn === undefined && draftSummary != null)
+  const openedVersion = openedOn?.version ?? 0
+  const saveDraft = usePurchaseDraftSave(id, openedVersion)
+  const draftDiscard = usePurchaseDraftDiscard(id)
+  if (purchaseOpen && openedOn === undefined && itemQuery.data != null) {
+    if (draftSummary == null) setOpenedOn(null)
+    else if (draftQuery.isSuccess) setOpenedOn(draftQuery.data ?? null)
+  }
   const purchaseGone = itemQuery.data != null && (purchaseBooked(itemQuery.data) || itemQuery.data.leftStockAt != null)
   useEffect(() => {
     if (purchaseGone) setPurchaseOpen(false)
@@ -274,6 +299,8 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
     })
     purchaseKey.renew()
     stockItemWritten(queryClient, updated)
+    // KAN-1265 PR 13a: the booking removed the car's draft in its own transaction.
+    queryClient.setQueryData(purchaseDraftKey(id), null)
     // KAN-146: the booking posts the Einstandspreis to the Wagenbuch.
     void queryClient.invalidateQueries({ queryKey: ['stock-item', id, 'ledger-entries'] })
   }
@@ -445,6 +472,13 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
         overflowActions={rowMenu.overflow}
       />
 
+      {draftDiscard.refusal != null && (
+        <Alert color="red" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={draftDiscard.clearRefusal}>
+          {apiRefusalText(t, draftDiscard.refusal, 'stockDetail.purchase.draft.discardFailed')}
+        </Alert>
+      )}
+      {draftDiscard.question}
+
       {createError && (
         <Alert color="red" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={() => setCreateError(null)}>
           {createError}
@@ -457,7 +491,28 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
 
       {/* KAN-1265 PR 10: the purchase in place, under the hero. Hidden, not unmounted, while
           presenting: what was typed survives the customer's view. */}
-      {purchasing && (
+      {/* KAN-1265 PR 13b: a draft named by the car is read before the purchase opens on it. */}
+      {purchasing && openedOn === undefined && draftQuery.isPending && (
+        <Group justify="center" p="lg" data-purchase-draft-loading="">
+          <Loader size="sm" />
+        </Group>
+      )}
+      {purchasing && openedOn === undefined && draftQuery.isError && (
+        <Alert color="red">
+          <Stack gap="xs" align="flex-start">
+            <span>{t('stockDetail.purchase.draft.loadFailed')}</span>
+            <Group gap="xs">
+              <Button variant="default" size="xs" onClick={() => void draftQuery.refetch()}>
+                {t('common.retry')}
+              </Button>
+              <Button variant="subtle" size="xs" onClick={() => setPurchaseOpen(false)}>
+                {t('common.cancel')}
+              </Button>
+            </Group>
+          </Stack>
+        </Alert>
+      )}
+      {purchasing && openedOn !== undefined && (
         <div hidden={presenting}>
           <CarPurchaseInPlace
             stockItemId={item.id}
@@ -480,6 +535,10 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
             used={item.condition === 'used'}
             tradeIn={isTradeInStockItem(item)}
             onSubmit={recordPurchase}
+            draft={openedOn}
+            onSaveDraft={saveDraft.save}
+            onDiscardDraft={(close) => draftDiscard.ask(openedVersion, close)}
+            locale={locale}
           />
         </div>
       )}
@@ -510,7 +569,16 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
         <CarOpenPoints
           item={item}
           locale={locale}
-          recordPurchase={purchaseStep && !purchaseStep.disabled ? { label: purchaseStep.label, onClick: purchaseStep.onClick } : undefined}
+          recordPurchase={
+            purchaseStep && !purchaseStep.disabled
+              ? {
+                  // KAN-1265 PR 13b (the board): a purchase begun and left says so on its step.
+                  label: draftSummary != null ? t('stockDetail.openPoints.notBought.resume') : purchaseStep.label,
+                  onClick: purchaseStep.onClick,
+                }
+              : undefined
+          }
+          onDiscardDraft={draftSummary != null && purchaseStep && !purchaseStep.disabled ? () => draftDiscard.ask(draftSummary.version) : undefined}
           onSetPrice={canWriteStockItems ? openPriceCard : undefined}
           editing={priceCardOpen && canWriteStockItems && !presenting}
           onAddPhotos={canPublish ? () => setActiveTab('publishing') : undefined}

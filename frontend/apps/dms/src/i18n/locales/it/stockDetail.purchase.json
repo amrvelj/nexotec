@@ -162,5 +162,17 @@
     "conditionTooLong": "Al massimo {{max, number}} caratteri.",
     "odometerBelowRecorded": "Meno di quanto rilevato prima ({{km}}).",
     "odometerBelowValuation": "Meno che alla valutazione ({{km}})."
+  },
+  "draft": {
+    "later": "Continua più tardi",
+    "started": "Acquisto iniziato da {{name}}, {{date}}.",
+    "startedNoName": "Acquisto iniziato il {{date}}.",
+    "discard": "Scarta la bozza",
+    "discardQuestion": "Scartare la bozza d'acquisto?",
+    "keep": "Mantieni",
+    "stale": "Nel frattempo qualcuno ha modificato questa bozza. Premere di nuovo «Continua più tardi» per sostituirla con i dati inseriti.",
+    "saveFailed": "Non è stato possibile salvare la bozza. I dati inseriti restano.",
+    "discardFailed": "Non è stato possibile scartare la bozza.",
+    "loadFailed": "Non è stato possibile caricare l'acquisto iniziato."
   }
 }

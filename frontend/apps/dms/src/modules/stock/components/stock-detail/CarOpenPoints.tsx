@@ -12,6 +12,7 @@ import { LIVE_QUERY } from '../../../../api/queryClient'
 import { apiRefusalText, isStaleVersion } from '../../../../shared/apiRefusal'
 import { calendarWeek, formatDate, formatDateOnly, todayLocalIsoDate } from '../../../../shared/format'
 import { purchaseBooked } from '../stockRowMenu'
+import { draftStartedLine } from './purchaseDraftLine'
 import { blockingConditionLabel, blockingConditionText } from './blockingConditionText'
 import { isTradeInStockItem } from './tradeIn'
 import { useChannelPublishing } from './useChannelPublishing'
@@ -98,6 +99,9 @@ export interface CarOpenPointsProps {
   createOffer?: OpenPointAction
   /** The price card is open above the box: its save is the one filled button (the board), every step goes outline. */
   editing?: boolean
+  /** KAN-1265 PR 13b (ruling tt): «Entwurf verwerfen» under «Einkauf begonnen von …» (the page asks first);
+   * absent without a draft, or where «Einkauf erfassen» is not offered. */
+  onDiscardDraft?: () => void
 }
 
 /**
@@ -109,7 +113,7 @@ export interface CarOpenPointsProps {
  * «Nicht inserieren» chosen (KAN-1265 PR 6) closes «Nicht publiziert»; its line follows the
  * box (or precedes the green line), from the car's own read.
  */
-export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddPhotos, onOpenPublishing, canPublish, onReload, createOffer, editing = false }: CarOpenPointsProps) {
+export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddPhotos, onOpenPublishing, canPublish, onReload, createOffer, editing = false, onDiscardDraft }: CarOpenPointsProps) {
   const { t } = useTranslation()
   const fold = useOpenPointsFold()
   // The hero's and the Publikation tab's own reads (one cache each).
@@ -140,12 +144,29 @@ export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddP
     // Only what the read carries: the trade-in's contact name is not on it yet (KAN-1265 PR 8).
     const takenIn = !isTradeInStockItem(item) && item.condition === 'used'
     const ordered = orderLine(t, item, locale)
+    const why =
+      ordered ?? (takenIn ? t('stockDetail.openPoints.notBought.takenIn', { date: formatDate(item.createdAt, locale) }) : undefined)
+    // KAN-1265 PR 13b (rulings rr, tt): a purchase begun and left — who began it and when, above the step
+    // «Einkauf weiter erfassen» (the page's label), with «Entwurf verwerfen» beside it.
+    const draft = item.purchaseDraft ?? null
     points.push({
       id: 'notBought',
       title: t('stockDetail.openPoints.notBought.title'),
-      description:
-        ordered ??
-        (takenIn ? t('stockDetail.openPoints.notBought.takenIn', { date: formatDate(item.createdAt, locale) }) : undefined),
+      description: why,
+      content: draft && (
+        <>
+          <div data-purchase-draft-line="" style={{ fontSize: typography.secondary.size }}>
+            {draftStartedLine(t, draft, locale)}
+          </div>
+          {onDiscardDraft && (
+            <div>
+              <Anchor component="button" type="button" fz="sm" fw={600} onClick={onDiscardDraft}>
+                {t('stockDetail.purchase.draft.discard')}
+              </Anchor>
+            </div>
+          )}
+        </>
+      ),
       action: recordPurchase,
     })
   }

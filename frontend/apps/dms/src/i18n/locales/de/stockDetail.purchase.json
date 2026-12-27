@@ -161,5 +161,17 @@
     "conditionTooLong": "Höchstens {{max, number}} Zeichen.",
     "odometerBelowRecorded": "Weniger als zuvor erfasst ({{km}}).",
     "odometerBelowValuation": "Weniger als bei der Bewertung ({{km}})."
+  },
+  "draft": {
+    "later": "Später weitermachen",
+    "started": "Einkauf begonnen von {{name}}, {{date}}.",
+    "startedNoName": "Einkauf begonnen am {{date}}.",
+    "discard": "Entwurf verwerfen",
+    "discardQuestion": "Einkaufsentwurf verwerfen?",
+    "keep": "Behalten",
+    "stale": "Jemand hat diesen Entwurf inzwischen geändert. Drücken Sie nochmals «Später weitermachen», um ihn durch Ihre Eingaben zu ersetzen.",
+    "saveFailed": "Der Entwurf konnte nicht gespeichert werden. Ihre Eingaben bleiben stehen.",
+    "discardFailed": "Der Entwurf konnte nicht verworfen werden.",
+    "loadFailed": "Der begonnene Einkauf konnte nicht geladen werden."
   }
 }
