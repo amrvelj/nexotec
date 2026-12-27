@@ -109,22 +109,20 @@ afterEach(async () => {
 
 describe('StockDetailPage — what the role may never use is hidden (KAN-430)', () => {
   it('shows a salesperson no purchase booking, only that none is recorded', async () => {
-    const user = userEvent.setup()
     install(SALES)
     render()
 
-    await user.click(await screen.findByText(i18n.t('stockDetail.purchase.title')))
+    await screen.findByTestId('car-purchase-card') // PR 14b: the card is open, no fold
 
     expect(await screen.findByText(i18n.t('stockDetail.purchase.notRecorded'))).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: i18n.t('stockDetail.purchase.recordButton') })).not.toBeInTheDocument()
   })
 
   it('offers the purchase booking to a role that may book it', async () => {
-    const user = userEvent.setup()
     install(INVENTORY)
     render()
 
-    await user.click(await screen.findByText(i18n.t('stockDetail.purchase.title')))
+    await screen.findByTestId('car-purchase-card') // PR 14b: the card is open, no fold
 
     // The purchase card's and the open point «Nicht eingekauft»'s (KAN-1265).
     await waitFor(() => expect(screen.getAllByRole('button', { name: i18n.t('stockDetail.purchase.recordButton') })).toHaveLength(2))
@@ -261,14 +259,15 @@ describe('StockDetailPage — the tabs follow what the role reads (KAN-1265 PR 1
   it('«Technik & Ausstattung» holds the configuration and the equipment, «Übersicht» neither', async () => {
     install(INVENTORY)
     render()
-    expect(await screen.findByText(i18n.t('stockDetail.commercial.title'))).toBeInTheDocument()
+    // KAN-1265 PR 14b: «Übersicht» is «Fahrzeugdaten» and the purchase card.
+    expect(await screen.findByTestId('car-vehicle-data')).toBeInTheDocument()
     expect(screen.queryByText(i18n.t('stockDetail.configuration.missing'))).not.toBeInTheDocument()
     expect(screen.queryByText('Anhängerkupplung')).not.toBeInTheDocument()
 
     await userEvent.setup().click(screen.getByRole('tab', { name: i18n.t('stockDetail.tabs.technical') }))
     expect(await screen.findByText(i18n.t('stockDetail.configuration.missing'))).toBeInTheDocument()
     expect(await screen.findByText('Anhängerkupplung')).toBeInTheDocument()
-    expect(screen.queryByText(i18n.t('stockDetail.commercial.title'))).not.toBeInTheDocument()
+    expect(screen.queryByTestId('car-vehicle-data')).not.toBeInTheDocument()
   })
 
   it('shows them to a role reading one of the two «mit Preisen»', async () => {

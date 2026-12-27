@@ -62,8 +62,8 @@ function renderTab(item: StockItemRead, props: Partial<Parameters<typeof Details
   )
 }
 
-async function openPurchaseBlock(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByText(i18n.t('stockDetail.purchase.title')))
+async function openPurchaseBlock(_user: ReturnType<typeof userEvent.setup>) {
+  await screen.findByTestId('car-purchase-card') // PR 14b: the card is open, no fold
 }
 
 describe('«Einkauf stornieren» (KAN-146)', () => {

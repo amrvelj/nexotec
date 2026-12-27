@@ -67,8 +67,8 @@ function renderTab({
 }
 
 const editOf = (key: string) => ({ name: t('common.editField', { field: t(key) }) })
-const openPurchase = (user: ReturnType<typeof userEvent.setup>) =>
-  user.click(screen.getByRole('button', { name: t('stockDetail.purchase.title') }))
+// KAN-1265 PR 14b: the «Einkauf» card is open on «Übersicht», no fold to open.
+const openPurchase = (_user: ReturnType<typeof userEvent.setup>) => screen.findByTestId('car-purchase-card')
 
 describe('DetailsTab — the take-over facts on the «Einkauf» card (KAN-1265 PR 12c)', () => {
   it('shows the keys, the tyres and the condition the booking recorded', async () => {

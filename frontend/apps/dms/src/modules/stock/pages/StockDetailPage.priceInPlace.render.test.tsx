@@ -191,6 +191,37 @@ describe('StockDetailPage — the price in place (KAN-1265 PR 3)', () => {
     expect(screen.getByTestId('car-hero-price-amount')).toHaveTextContent("CHF 52'900.00")
   })
 
+  // KAN-1265 PR 14b (Anto, 27.12.2026, ruling ccc): the card is the one way to remove the price, asked once.
+  it('«Verkaufspreis entfernen» asks once, then sends the price empty; «Behalten» sends nothing', async () => {
+    const user = userEvent.setup()
+    const backend = install()
+    renderPage()
+
+    const region = await openFromHero(user)
+    await user.click(within(region).getByRole('button', { name: T('stockDetail.priceInPlace.remove.action') }))
+    const question = within(region).getByTestId('car-price-remove-question')
+    expect(question).toHaveTextContent(T('stockDetail.priceInPlace.remove.question'))
+    await user.click(within(question).getByRole('button', { name: T('stockDetail.priceInPlace.remove.keep') }))
+    expect(within(region).queryByTestId('car-price-remove-question')).toBeNull()
+    expect(backend.callsTo(ITEM_PATH, 'PATCH')).toHaveLength(0)
+
+    await user.click(within(region).getByRole('button', { name: T('stockDetail.priceInPlace.remove.action') }))
+    await user.click(within(within(region).getByTestId('car-price-remove-question')).getByRole('button', { name: T('stockDetail.priceInPlace.remove.confirm') }))
+    await waitFor(() => expect(queryCard()).not.toBeInTheDocument())
+    expect(backend.callsTo(ITEM_PATH, 'PATCH').map((c) => c.body)).toEqual([{ effectivePrice: null }])
+    const rows = [...(await openPoints()).querySelectorAll('[data-open-point]')].map((r) => r.getAttribute('data-open-point'))
+    expect(rows).toContain('noPrice')
+  })
+
+  it('a car with no price offers no removal', async () => {
+    const user = userEvent.setup()
+    install({ item: ORDERED })
+    renderPage()
+
+    const region = await openFromOpenPoint(user)
+    expect(within(region).queryByRole('button', { name: T('stockDetail.priceInPlace.remove.action') })).toBeNull()
+  })
+
   it('an empty or zero amount says so after the press and sends nothing', async () => {
     const user = userEvent.setup()
     const backend = install({ item: ORDERED })

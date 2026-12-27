@@ -870,8 +870,9 @@ export function StockListPage() {
             sortableFields={sortableFields}
             density={density}
             toolbar={toolbar}
-            // «Kundenansicht»: nothing internal one click away — no link to the car's page, no row menu.
-            rowHref={customerView ? undefined : (row) => `/stock/${row.id}`}
+            // Every row opens the car. In «Kundenansicht» (KAN-1265 PR 14b, ruling zz) the page opens in the customer's
+            // view, so nothing internal is one click away; the row menu stays off there.
+            rowHref={(row) => `/stock/${row.id}`}
             rowMenuLinkLabels={customerView ? undefined : rowMenuLinkLabels}
             linkComponent={Link}
             // KAN-461: the list waits for the schema; until then it is loading,

@@ -98,7 +98,7 @@ describe('StockDetailPage — one Idempotency-Key per submission (KAN-266)', () 
     const backend = install()
     renderTab('details')
 
-    await user.click(await screen.findByText(i18n.t('stockDetail.purchase.title')))
+    await screen.findByTestId('car-purchase-card') // PR 14b: the card is open, no fold
     // The purchase card's button; the open point «Nicht eingekauft» above the tabs carries the same step (KAN-1265).
     await user.click((await screen.findAllByRole('button', { name: i18n.t('stockDetail.purchase.recordButton') })).at(-1)!)
     // KAN-1265 PR 10: the purchase opens on the car page itself, in place of the tabs.
@@ -123,7 +123,7 @@ describe('StockDetailPage — one Idempotency-Key per submission (KAN-266)', () 
     const backend = install({ failFirstPurchase: true })
     renderTab('details')
 
-    await user.click(await screen.findByText(i18n.t('stockDetail.purchase.title')))
+    await screen.findByTestId('car-purchase-card') // PR 14b: the card is open, no fold
     // The purchase card's button; the open point «Nicht eingekauft» above the tabs carries the same step (KAN-1265).
     await user.click((await screen.findAllByRole('button', { name: i18n.t('stockDetail.purchase.recordButton') })).at(-1)!)
     // KAN-1265 PR 10: the purchase opens on the car page itself, in place of the tabs.

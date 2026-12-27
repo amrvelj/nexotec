@@ -42,9 +42,11 @@ test('Ein Auftrag entsteht, und das Fahrzeug ist da', async ({ page }, testInfo)
     await capture.getByRole('button', { name: 'Erstellen' }).click()
     await expect(capture).toBeHidden()
     await expect(dialog.getByText(vin)).toBeVisible()
-    // The customer the car was found by orders it and gets the bill.
+    // The customer the car was found by orders it and gets the bill. Each party is read in its own
+    // line: her name also stands in the line of her workshop orders (KAN-1668).
     await expect(dialog.getByText('Auftraggeber')).toBeVisible()
-    await expect(dialog.getByText('Laura Muster')).toHaveCount(2)
+    await expect(dialog.getByTestId('head-contact')).toHaveText('Laura Muster')
+    await expect(dialog.getByTestId('head-invoiceRecipient')).toHaveText('Laura Muster')
   })
 
   await step(page, testInfo, 'Er legt den Auftrag an', async () => {

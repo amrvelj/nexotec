@@ -10,10 +10,9 @@ import type { StockItemRead } from '../../../../api/types'
 
 // KAN-923 (Anto, 2026-12-08, option 1) — on staging the stock car's
 // «Listenpreis» and «Effektivpreis» were edited by clicking an empty «Nicht
-// gesetzt», a pencil showing on hover only, and the headline under the tabs
-// read «Nicht gesetzt» with no label. Now: an editable value always shows its
-// pencil, an empty price shows «Preis erfassen», and the headline carries its
-// label («Effektivpreis: —» / «Effektivpreis: CHF 24'900.00»).
+// gesetzt», a pencil showing on hover only. Now: an editable value always shows
+// its pencil and an empty price shows «Preis erfassen». The headline that carried
+// its label is gone since KAN-1265 PR 14b (ruling ww): the hero says the price.
 
 afterEach(async () => {
   await i18n.changeLanguage('de')
@@ -39,62 +38,44 @@ function renderTab(item: StockItemRead) {
   )
 }
 
-/** The commercial card's row whose label is `label`. */
-function commercialRow(label: string): HTMLElement {
-  const card = screen.getByText(i18n.t('stockDetail.commercial.title')).parentElement!.parentElement as HTMLElement
-  return within(card).getByText(label).parentElement as HTMLElement
-}
+/** «Fahrzeugdaten»'s row `id` (KAN-1265 PR 14b). */
+const vehicleDataRow = (id: string): HTMLElement => screen.getByTestId(`vehicle-data-${id}`)
 
-describe('Stock detail — the price headline carries its label (KAN-923)', () => {
-  it('reads «Effektivpreis: —» on a car with no price at all', () => {
-    renderTab(ITEM)
-    expect(screen.getByTestId('stock-detail-headline')).toHaveTextContent(/^Effektivpreis: —$/)
-    expect(screen.getByTestId('stock-detail-headline')).not.toHaveTextContent(i18n.t('common.notSet'))
-  })
-
-  it("reads «Effektivpreis: CHF 24'900.00» once a selling price is built", () => {
-    renderTab({ ...ITEM, effectivePrice: '24900.00' })
-    expect(screen.getByTestId('stock-detail-headline')).toHaveTextContent(/^Effektivpreis: CHF 24'900\.00$/)
-  })
-
-  it('names the list price when it is the headline, with its caption (KAN-359)', () => {
-    renderTab({ ...ITEM, listPrice: '26500.00' })
-    const headline = screen.getByTestId('stock-detail-headline')
-    expect(headline).toHaveTextContent(/^Listenpreis: CHF 26'500\.00/)
-    expect(headline).toHaveTextContent(i18n.t('stockDetail.headline.listPriceCaption'))
-    // The label names it; the caption only says why — «Listenpreis» once, not twice.
-    expect(headline.textContent?.match(/Listenpreis/g)).toHaveLength(1)
-  })
-
-  it('says the label in the UI language — French puts its space before the colon', async () => {
-    await i18n.changeLanguage('fr')
-    renderTab(ITEM)
-    expect(screen.getByTestId('stock-detail-headline')).toHaveTextContent(/^Prix effectif : —$/)
+// KAN-1265 PR 14b (Anto, 27.12.2026, ruling ww): the Effektivpreis is said once, in the hero, and changed there
+// («Preis ändern») — the headline under the tabs and the «Preise» card are gone. The list price is a row of
+// «Fahrzeugdaten», edited in place as KAN-923 has it.
+describe('Stock detail — the price is said once, in the hero (KAN-1265 PR 14b)', () => {
+  it('has no headline and no Effektivpreis on «Übersicht», whatever the car carries', () => {
+    renderTab({ ...ITEM, listPrice: '26500.00', effectivePrice: '24900.00' })
+    expect(screen.queryByTestId('stock-detail-headline')).not.toBeInTheDocument()
+    // Neither the row nor the card that held it (their texts are gone with them).
+    expect(screen.queryByText('Effektivpreis')).not.toBeInTheDocument()
+    expect(screen.queryByText("CHF 24'900.00")).not.toBeInTheDocument()
+    expect(screen.queryByText('Kommerziell')).not.toBeInTheDocument()
   })
 })
 
 describe('Stock detail — an editable price shows that it is (KAN-923)', () => {
-  it('shows «Preis erfassen» for an empty list and effective price, never «Nicht angegeben», each with its pencil at rest', () => {
+  it('shows «Preis erfassen» for an empty list price, never «Nicht angegeben», with its pencil at rest', () => {
     renderTab(ITEM)
-    for (const label of [i18n.t('stockDetail.commercial.listPrice'), i18n.t('stockDetail.commercial.effectivePrice')]) {
-      const row = commercialRow(label)
-      expect(within(row).getByText('Preis erfassen')).toBeInTheDocument()
-      expect(within(row).queryByText(i18n.t('common.notSet'))).not.toBeInTheDocument()
-      // No hover has happened: the pencil is there at rest.
-      expect(row.querySelectorAll('[data-inline-edit-pencil]')).toHaveLength(1)
-    }
+    const row = vehicleDataRow('listPrice')
+    expect(row).toHaveTextContent(i18n.t('stockDetail.overview.vehicleData.listPrice'))
+    expect(within(row).getByText('Preis erfassen')).toBeInTheDocument()
+    expect(within(row).queryByText(i18n.t('common.notSet'))).not.toBeInTheDocument()
+    // No hover has happened: the pencil is there at rest.
+    expect(row.querySelectorAll('[data-inline-edit-pencil]')).toHaveLength(1)
   })
 
   it('opens the CHF editor from «Preis erfassen»', async () => {
     const user = userEvent.setup()
     renderTab(ITEM)
-    await user.click(within(commercialRow(i18n.t('stockDetail.commercial.listPrice'))).getByText('Preis erfassen'))
-    expect(within(commercialRow(i18n.t('stockDetail.commercial.listPrice'))).getByRole('textbox')).toBeInTheDocument()
+    await user.click(within(vehicleDataRow('listPrice')).getByText('Preis erfassen'))
+    expect(within(vehicleDataRow('listPrice')).getByRole('textbox')).toBeInTheDocument()
   })
 
   it('shows a set price with its pencil at rest', () => {
     renderTab({ ...ITEM, listPrice: '26500.00' })
-    const row = commercialRow(i18n.t('stockDetail.commercial.listPrice'))
+    const row = vehicleDataRow('listPrice')
     expect(row).toHaveTextContent("CHF 26'500.00")
     expect(row.querySelectorAll('[data-inline-edit-pencil]')).toHaveLength(1)
   })
