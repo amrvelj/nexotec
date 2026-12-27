@@ -46,6 +46,7 @@
     "refusal": {
       "contact_merged": "Ce contact a été fusionné avec un autre.",
       "contact_do_not_contact": "Le contact est marqué « Ne pas contacter ».",
+      "contact_no_advertising": "Le contact est marqué « Pas de publicité ».",
       "no_usable_contact": "Le contact n’a pas de coordonnée utilisable sur ce canal.",
       "marketing_consent_missing": "Le consentement du contact à la publicité fait défaut.",
       "channel_consent_missing": "Le consentement à la publicité fait défaut pour cette coordonnée.",

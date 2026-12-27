@@ -105,7 +105,7 @@ A-RULE-3). Last verified against main@e3ef324 (2026-12-21). -->
   `general_terms`. Picked from `public.list_standard_text_choices`, printed by `code`.
   The last two never go off (`TextTarget.always_on`, KAN-1670).
 - **Message types (FR-A-52/53, KAN-217):** `documents/services/message_types.py` — a module
-  registers each document or reminder type it sends (purpose transactional | marketing, its text
+  registers each document or reminder type it sends (purpose transactional | service | marketing, text
   code per channel) through `platform.public.register_message_type`, from the composition root
   `app/message_type_registry.py`; a wrong or conflicting one fails at start-up. E-mail attaches the
   document, SMS and WhatsApp send a secure link the send service appends (ADR-192) — no text names it.

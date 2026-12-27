@@ -35,6 +35,8 @@
     "source": "Source",
     "sourceRef": "Source reference",
     "marketingConsent": "Marketing consent",
+    "noAdvertising": "No advertising",
+    "noAdvertisingAt": "No advertising since",
     "created": "Created",
     "advisor": "Advisor",
     "tags": "Tags",

@@ -41,6 +41,13 @@ class ContactRef:
     payment_terms: str | None = None
     # KAN-817: a company never takes a car at the workshop's handover (criterion 3).
     is_business: bool = False
+    # KAN-1683: when «Keine Werbung» was set, None without the mark. A yes to a
+    # service reminder counts only when it was given after it (KAN-1546).
+    no_advertising_at: dt.datetime | None = None
+
+    @property
+    def no_advertising(self) -> bool:
+        return self.no_advertising_at is not None
 
 
 def _contact_ref(row: Contact) -> ContactRef:
@@ -59,6 +66,7 @@ def _contact_ref(row: Contact) -> ContactRef:
         blocked_reason=row.blocked_reason,
         payment_terms=row.payment_terms.value if row.payment_terms is not None else None,
         is_business=row.contact_type == ContactType.BUSINESS,
+        no_advertising_at=row.no_advertising_at,
     )
 
 

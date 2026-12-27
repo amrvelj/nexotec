@@ -318,6 +318,17 @@ export function buildContactListColumns({ t, locale, countryLabel, contactGroupL
         exportValue: (row) => (row.marketingConsent ? t('common.yes') : t('common.no')),
       },
     },
+    // KAN-1683 — «Keine Werbung» and its day, hidden by default like the consent beside it.
+    {
+      id: 'noAdvertising',
+      header: t('contactsList.columns.noAdvertising'),
+      cell: ({ row }) => (row.original.noAdvertising ? '✓' : '—'),
+      meta: {
+        align: 'right',
+        exportValue: (row) => (row.noAdvertising ? t('common.yes') : t('common.no')),
+      },
+    },
+    date('noAdvertisingAt', t('contactsList.columns.noAdvertisingAt'), (row) => row.noAdvertisingAt),
     {
       id: 'newsletter',
       header: t('contactsList.columns.newsletter'),

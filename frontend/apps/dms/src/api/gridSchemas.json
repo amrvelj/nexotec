@@ -1202,6 +1202,42 @@
       },
       {
         "defaultVisible": false,
+        "field": "noAdvertising",
+        "labelKey": "contactsList.columns.noAdvertising",
+        "operators": [
+          "is"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "boolean",
+        "withheld": false
+      },
+      {
+        "defaultVisible": false,
+        "field": "noAdvertisingAt",
+        "labelKey": "contactsList.columns.noAdvertisingAt",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "datetime",
+        "withheld": false
+      },
+      {
+        "defaultVisible": false,
         "field": "newsletter",
         "labelKey": "contactsList.columns.newsletter",
         "operators": [
