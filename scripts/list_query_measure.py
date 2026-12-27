@@ -28,7 +28,8 @@ What it does, on a throwaway Postgres database (never the dev or test one):
 
 A grid may add cases of its own, situations to time every case in again and a
 closing report (KAN-1112). While working on one: `--keep` leaves the database,
-and `--reuse <name>` times it again without seeding (never dropped then).
+and `--reuse <name>` times it again without seeding (never dropped then);
+`--only <text>` times the cases whose name contains it.
 """
 
 import argparse
@@ -108,6 +109,10 @@ def main(grid: "Grid", doc: str) -> int:
     parser.add_argument(
         "--fields", default=None,
         help="comma-separated registry fields to time (default: every field) — one column's cases at full size",
+    )
+    parser.add_argument(
+        "--only", action="append", metavar="TEXT",
+        help="time the cases whose printed name contains TEXT, situation included; may be given again",
     )
     parser.add_argument("--all", action="store_true", help="print every case, not the slowest 15")
     parser.add_argument("--no-situations", action="store_true", help="the ordinary state alone, not a grid's other ones")
@@ -224,13 +229,14 @@ def _measure(grid: "Grid", args, url: str) -> int:
                     group_id=reads if grid.scoped_by_group else uuid.uuid4(), roles=frozenset({AccessRole(grid.role)}),
                     is_dealer_manager=grid.dealer_manager,
                 )
-                timed = _time_cases(
+                results += _time_cases(
                     client, grid, args, path=grid.path.replace("{scope}", str(reads)), registry=registry,
                     headers={"Authorization": f"Bearer {token}"},
+                    prefix=f"{situation.label}: " if situation.label else "",
                 )
-            prefix = f"{situation.label}: " if situation.label else ""
-            results += [(prefix + label, p50, p95, worst) for label, p50, p95, worst in timed]
     print(f"Load after: {_load()}")
+    if not results:
+        raise SystemExit("--only names no case")
 
     results.sort(key=lambda r: r[2], reverse=True)
     print(f"\n{len(results)} cases, {args.runs} timed runs each — slowest p95 first (ms):")
@@ -256,7 +262,9 @@ def _load() -> str:
     return " / ".join(f"{load:.1f}" for load in os.getloadavg()) + f" on {os.cpu_count()} cores"
 
 
-def _time_cases(client, grid: "Grid", args, *, path: str, registry, headers: dict) -> list[tuple[str, float, float, float]]:
+def _time_cases(
+    client, grid: "Grid", args, *, path: str, registry, headers: dict, prefix: str
+) -> list[tuple[str, float, float, float]]:
     """(label, p50, p95, max) of every case one reader is timed with, in milliseconds."""
 
     def page(params: dict) -> dict:
@@ -278,6 +286,9 @@ def _time_cases(client, grid: "Grid", args, *, path: str, registry, headers: dic
     ]
     timed = []
     for label, params in cases if wanted else (*cases, *grid.more_cases):
+        label = prefix + label
+        if args.only and not any(text in label for text in args.only):
+            continue
         query = {**params, "limit": 50}
         if query.get("cursor") is NEXT_PAGE:
             query["cursor"] = page({name: value for name, value in query.items() if name != "cursor"})["nextCursor"]

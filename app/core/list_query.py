@@ -526,7 +526,8 @@ def filter_clause(item: Filter) -> ColumnElement[bool]:
         if operator == "in":
             return func.lower(column).in_([v.lower() for v in value])
         if operator == "contains":
-            return column.icontains(value, autoescape=True)
+            # `lower() LIKE`: ILIKE folds the value and the pattern anew on every row, twice the time (KAN-1112).
+            return func.lower(column).contains(value.lower(), autoescape=True)
         same = func.lower(column) == value.lower()
         return same if operator == "equals" else _not_or_null(column, same)
     if kind == "enum":
