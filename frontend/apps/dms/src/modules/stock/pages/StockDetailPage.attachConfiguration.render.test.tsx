@@ -71,12 +71,13 @@ function install(attach: () => unknown) {
   ])
 }
 
-function render() {
+// KAN-1265 PR 14: the configuration's card is on «Technik & Ausstattung»; the KAN-934 banner opens on its own tab.
+function render(tab?: string) {
   renderWithProviders(
     <Routes>
       <Route path="/stock/:id" element={<StockDetailPage />} />
     </Routes>,
-    { route: `/stock/${ID}` },
+    { route: tab ? `/stock/${ID}?tab=${tab}` : `/stock/${ID}` },
   )
 }
 
@@ -95,10 +96,26 @@ afterEach(async () => {
 })
 
 describe('StockDetailPage — «Konfiguration zuordnen» (KAN-463)', () => {
-  it('says the configuration is missing and opens the configurator in record mode with the VIN', async () => {
+  // KAN-1265 PR 14: a header action runs on the tab its work is on — the configuration's on «Technik & Ausstattung».
+  it('the header\'s «Konfiguration zuordnen» opens «Technik & Ausstattung» under the configurator', async () => {
     const user = userEvent.setup()
     install(() => ({ ...ITEM, version: 4, configurationId: 'cfg-attached' }))
     render()
+
+    const overview = await screen.findByRole('tab', { name: i18n.t('stockDetail.tabs.details') })
+    expect(overview).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByText(i18n.t('stockDetail.configuration.missing'))).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: i18n.t('common.moreActions') }))
+    await user.click(await screen.findByRole('menuitem', { name: (n) => n.startsWith(i18n.t('stockDetail.configuration.attach')) }))
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: i18n.t('stockDetail.tabs.technical') })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('says the configuration is missing and opens the configurator in record mode with the VIN', async () => {
+    const user = userEvent.setup()
+    install(() => ({ ...ITEM, version: 4, configurationId: 'cfg-attached' }))
+    render('technical')
 
     expect(await screen.findByText(i18n.t('stockDetail.configuration.missing'))).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.configuration.attach') }))
@@ -112,7 +129,7 @@ describe('StockDetailPage — «Konfiguration zuordnen» (KAN-463)', () => {
   it('links the saved configuration with If-Match and a key, then shows its technical data', async () => {
     const user = userEvent.setup()
     const backend = install(() => ({ ...ITEM, version: 4, configurationId: 'cfg-attached', configurationLabel: 'Volkswagen Golf 8 GTI' }))
-    render()
+    render('technical')
 
     await attachThroughTheConfigurator(user)
 
@@ -134,7 +151,7 @@ describe('StockDetailPage — «Konfiguration zuordnen» (KAN-463)', () => {
       { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/ledger-entries$`), handler: () => ({ items: [] }) },
       ...CONFIGURATOR,
     ])
-    render()
+    render('technical')
 
     const card = await screen.findByTestId('configuration-summary-card')
     await waitFor(() => expect(backend.callsTo(/\/reference-data/).length).toBeGreaterThan(0))
@@ -156,7 +173,7 @@ describe('StockDetailPage — «Konfiguration zuordnen» (KAN-463)', () => {
         },
       }),
     )
-    render()
+    render('technical')
 
     const overlay = await attachThroughTheConfigurator(user)
 

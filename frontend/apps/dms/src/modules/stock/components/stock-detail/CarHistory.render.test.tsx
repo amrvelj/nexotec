@@ -406,7 +406,7 @@ describe('CarHistory — the car page\'s «Verlauf» (KAN-1265 PR 7)', () => {
     expect(rows(await card())[1]).toBe('09.12.2026«Nicht inserieren» aufgehoben: auf mobile_de publiziert (Peter Keller)')
   })
 
-  it('is the Details tab\'s last block and not on another tab', async () => {
+  it('is the last block of «Übersicht» and not on another tab', async () => {
     const user = userEvent.setup()
     install(() => [INTAKE])
     renderPage()
@@ -414,7 +414,7 @@ describe('CarHistory — the car page\'s «Verlauf» (KAN-1265 PR 7)', () => {
     const region = await card()
     const blocks = [...document.querySelectorAll('section, [role="region"]')]
     expect(blocks[blocks.length - 1]).toBe(region)
-    await user.click(screen.getByRole('tab', { name: new RegExp(i18n.t('stockDetail.tabs.wagenbuch')) }))
+    await user.click(screen.getByRole('tab', { name: i18n.t('stockDetail.tabs.technical') }))
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Verlauf' })).not.toBeInTheDocument())
   })
 
