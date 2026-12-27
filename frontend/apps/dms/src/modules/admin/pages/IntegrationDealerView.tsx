@@ -9,7 +9,7 @@ import { buildConnectionRowMenu, connectionAccountIdentifier } from '../componen
 import { BindLocationModal } from '../components/BindLocationModal'
 import { BusinessProfileSection } from '../components/businessProfile/BusinessProfileSection'
 import { ConnectionUsageModal } from '../components/ConnectionUsageModal'
-import { ConnectionProbeResults, ConnectionTestOutcome, useConnectionTest } from '../components/ConnectionTest'
+import { ConnectionProbeResults, ConnectionTestOutcome, connectionFailureText, useConnectionTest } from '../components/ConnectionTest'
 import { DeleteConnectionModal } from '../components/DeleteConnectionModal'
 import { MetaWebhookSetup, deliveryReportsStateLabel } from '../components/DeliveryReportsSetup'
 import { RotateSecretModal } from '../components/RotateSecretModal'
@@ -154,11 +154,18 @@ export function IntegrationDealerView() {
                   {/* Kept on the card once ready too: «ready» says the App Secret is
                       stored, not that the Meta app was given the URL. */}
                   {connection.deliveryReports && <MetaWebhookSetup reports={connection.deliveryReports} />}
-                  <ConnectionProbeResults connection={connection} />
-                  {connectionTest.result?.connectionId === connection.id && (
+                  <ConnectionProbeResults connection={connection} withAdvice />
+                  {connectionTest.result?.connectionId === connection.id ? (
                     <Stack gap={0} mt="xs">
                       <ConnectionTestOutcome result={connectionTest.result} />
                     </Stack>
+                  ) : (
+                    // KAN-1637: the badge «Fehler» of an earlier test says why, too. The Status page links here.
+                    connection.status === 'error' && (
+                      <Text size="sm" mt="xs">
+                        {connectionFailureText(t, connection)}
+                      </Text>
+                    )
                   )}
                   <Group justify="space-between" mt="sm">
                     <Button

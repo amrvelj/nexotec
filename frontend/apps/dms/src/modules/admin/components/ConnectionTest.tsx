@@ -9,6 +9,11 @@ import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { translatedConnectionStatusLabel } from '../integrationOptions'
 import { apiRefusalText } from '../../../shared/apiRefusal'
 
+/** What the card says of a failed test. A failure from before the kind was recorded has none: the next test states it. */
+export function connectionFailureText(t: TFunction, connection: IntegrationConnectionRead): string {
+  return t(`integrationsList.failures.${connection.lastFailure ?? 'not_recorded'}`)
+}
+
 type Probe = NonNullable<IntegrationConnectionRead['entitlementProbes']>[number]
 
 /** The identAPI's licence options in the order the card lists them; another code follows, by name. */
@@ -25,7 +30,8 @@ function sortedProbes(probes: readonly Probe[]): Probe[] {
 function probeText(t: TFunction, probe: Probe): string {
   if (probe.outcome === 'granted') return t('integrationsList.probes.granted')
   if (probe.outcome === 'failed') return t('integrationsList.probes.failed')
-  // KAN-918: a refusal is no licence statement — «could not be checked», with what the provider answered.
+  // KAN-918: a refusal is no licence statement — «could not be checked». What the provider answered is
+  // in the API's answer to Nexotec staff only (KAN-1637), so a dealer never reads an HTTP status.
   const answer = [probe.httpStatus ? `HTTP ${probe.httpStatus}` : null, probe.providerError].filter(Boolean).join(' · ')
   return answer ? t('integrationsList.probes.declinedWith', { answer }) : t('integrationsList.probes.declined')
 }
@@ -34,9 +40,10 @@ function probeText(t: TFunction, probe: Probe): string {
  * KAN-918 — what the last «Verbindung testen» found per licence option: «Im Vertrag» (the provider
  * answered the feature's own request), «Nicht prüfbar» (it declined the request; auto-i-dat documents
  * no refusal as «not licensed», so this never reads as «nicht im Vertrag») or «Prüfung fehlgeschlagen».
- * Nothing for a provider without probes.
+ * Nothing for a provider without probes. `withAdvice` (the dealer's card, KAN-1637) says below the
+ * list what an option without an answer means and what to do.
  */
-export function ConnectionProbeResults({ connection }: { connection: IntegrationConnectionRead }) {
+export function ConnectionProbeResults({ connection, withAdvice = false }: { connection: IntegrationConnectionRead; withAdvice?: boolean }) {
   const { t } = useTranslation()
   const probes = sortedProbes(connection.entitlementProbes ?? [])
   if (probes.length === 0) return null
@@ -52,6 +59,16 @@ export function ConnectionProbeResults({ connection }: { connection: Integration
           </Text>
         </KeyValueRow>
       ))}
+      {withAdvice && probes.some((probe) => probe.outcome === 'declined') && (
+        <Text size="xs" c="dimmed" mt={4}>
+          {t('integrationsList.probes.declinedAdvice')}
+        </Text>
+      )}
+      {withAdvice && probes.some((probe) => probe.outcome === 'failed') && (
+        <Text size="xs" c="dimmed" mt={4}>
+          {t('integrationsList.probes.failedAdvice')}
+        </Text>
+      )}
     </Stack>
   )
 }
@@ -109,7 +126,11 @@ export function useConnectionTest(onTested: () => Promise<unknown> | void): Conn
   return { testingId, result, left, run, dismiss }
 }
 
-/** The answer of one finished test, said in one line: the status it left, or why it was refused. */
+/**
+ * The answer of one finished test: the status it left, or why it was refused. A failed one says to
+ * Nexotec staff what the provider answered (`lastError`, theirs alone), to a dealer what failed and
+ * what to do (KAN-1637).
+ */
 export function ConnectionTestOutcome({ result }: { result: NonNullable<ConnectionTestRun['result']> }) {
   const { t } = useTranslation()
   if (result.error) {
@@ -122,15 +143,18 @@ export function ConnectionTestOutcome({ result }: { result: NonNullable<Connecti
   const tested = result.connection
   if (!tested) return null
   return (
-    <Group gap="xs" role="status">
-      <Text size="sm">{t('integrationsList.testDone')}</Text>
-      <ConnectionStatusBadge status={tested.status} label={translatedConnectionStatusLabel(t, tested.status)} />
-      {tested.lastError && (
-        <Text size="sm" c="dimmed">
-          {tested.lastError}
-        </Text>
-      )}
-    </Group>
+    <Stack gap={4} role="status">
+      <Group gap="xs">
+        <Text size="sm">{t('integrationsList.testDone')}</Text>
+        <ConnectionStatusBadge status={tested.status} label={translatedConnectionStatusLabel(t, tested.status)} />
+        {tested.lastError && (
+          <Text size="sm" c="dimmed">
+            {tested.lastError}
+          </Text>
+        )}
+      </Group>
+      {tested.status === 'error' && !tested.lastError && <Text size="sm">{connectionFailureText(t, tested)}</Text>}
+    </Stack>
   )
 }
 

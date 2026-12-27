@@ -96,7 +96,22 @@
     "error": "Der Standort konnte nicht zugeordnet werden."
   },
   "testDone": "Verbindung geprüft:",
-  "testFailed": "Die Verbindung konnte nicht geprüft werden.",
+  "testFailed": "Die Verbindung konnte nicht geprüft werden. Testen Sie in einigen Minuten erneut.",
+  "failures": {
+    "credentials_refused": "Der Anbieter hat die Anmeldung abgelehnt: Die hinterlegten Zugangsdaten stimmen nicht oder gelten nicht mehr. Fragen Sie den Anbieter nach den gültigen Zugangsdaten, hinterlegen Sie sie im Menü dieser Verbindung und testen Sie erneut.",
+    "user_limit_reached": "Beim Anbieter ist für Ihr Konto kein weiterer Benutzer mehr frei. Bitten Sie den Anbieter um mehr Benutzer und testen Sie danach erneut.",
+    "account_limit_reached": "Ihr Konto beim Anbieter hat sein Limit erreicht. Prüfen Sie dort Guthaben und Limit oder testen Sie später erneut.",
+    "setup_incomplete": "Die Verbindung ist nicht fertig eingerichtet: Zugangsdaten oder eine andere Angabe fehlen oder stimmen nicht. Hinterlegen Sie die Zugangsdaten im Menü dieser Verbindung und testen Sie erneut. Bleibt es dabei, melden Sie sich beim Nexotec-Support.",
+    "member_required": "Diesen Test kann nur ein Benutzer Ihres Betriebs machen. Testen Sie die Verbindung selbst erneut.",
+    "request_declined": "Der Anbieter hat die Anmeldung angenommen, die Abfrage aber abgelehnt. Fragen Sie den Anbieter, ob Ihr Konto dafür freigeschaltet ist, und testen Sie danach erneut.",
+    "details_not_recognised": "Der Anbieter kennt eine Angabe dieser Verbindung nicht, zum Beispiel das Modell, das Konto oder die Nummer. Vergleichen Sie die Angaben mit den Unterlagen des Anbieters; stimmt eine nicht, löschen Sie die Verbindung und legen Sie sie neu an. Bleibt es dabei, melden Sie sich beim Nexotec-Support.",
+    "no_answer": "Der Anbieter hat nicht geantwortet. Testen Sie in einigen Minuten erneut. Bleibt es dabei, melden Sie sich beim Nexotec-Support.",
+    "paused": "Nach mehreren Fehlern hintereinander macht Nexotec mit dieser Verbindung eine kurze Pause. Testen Sie in einer Minute erneut.",
+    "test_access_only": "Das ist ein Testzugang, er gilt hier nicht. Verbinden Sie den Anbieter mit Ihren Zugangsdaten für die Umgebung «Produktion».",
+    "switched_off": "Die Verbindung ist ausgeschaltet. Aktivieren Sie sie im Menü und testen Sie erneut.",
+    "other": "Nexotec kann diese Verbindung nicht prüfen. Melden Sie sich beim Nexotec-Support.",
+    "not_recorded": "Der letzte Test ist fehlgeschlagen. Testen Sie die Verbindung erneut, um den Grund zu sehen."
+  },
   "testInFlight": "Verbindung wird geprüft … Anmeldung, Vokabular und jede Lizenzoption werden abgefragt.",
   "testModalTitle": "Verbindung testen: {{name}}",
   "probes": {
@@ -104,7 +119,9 @@
     "granted": "Im Vertrag",
     "declined": "Nicht prüfbar – der Anbieter hat die Anfrage abgelehnt",
     "declinedWith": "Nicht prüfbar – der Anbieter hat die Anfrage abgelehnt ({{answer}})",
+    "declinedAdvice": "«Nicht prüfbar» heisst nicht, dass Ihnen die Option fehlt. Funktioniert sie im Alltag nicht, fragen Sie den Anbieter.",
     "failed": "Prüfung fehlgeschlagen",
+    "failedAdvice": "Ist eine Prüfung fehlgeschlagen, testen Sie die Verbindung in einigen Minuten erneut.",
     "options": {
       "ident_basis": "Identifikation",
       "ausstattung": "Ausstattung",

@@ -127,6 +127,16 @@ describe('IntegrationPlatformView row menu (KAN-650)', () => {
     expect(within(dialog).getByRole('status')).toHaveTextContent(i18n.t('integrationsList.testDone'))
   })
 
+  it('a failed «Verbindung testen» still shows Nexotec staff our technical words, not the dealer\'s sentence (KAN-1637)', async () => {
+    const lastError = 'The auto-i token endpoint refused the login with HTTP 401.'
+    install({ testAnswer: async () => ({ ...CONNECTION, status: 'error', lastError, lastFailure: 'credentials_refused' }) })
+    await clickRowMenuItem(i18n.t('integrationsList.actions.test'))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText(lastError)).toBeInTheDocument()
+    expect(within(dialog).queryByText(i18n.t('integrationsList.failures.credentials_refused'))).not.toBeInTheDocument()
+  })
+
   it('«Deaktivieren» disables the connection with its version', async () => {
     const { backend } = install()
     await clickRowMenuItem(i18n.t('integrationsList.actions.disable'))
