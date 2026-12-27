@@ -9272,6 +9272,11 @@ export interface components {
             qrIban?: string | null;
             /** @default non */
             qrReferenceType?: components["schemas"]["QrReferenceType"];
+            /**
+             * Reason
+             * @description Why the account is written, kept in the audit log. Platform staff must send it once the business is activated (422 `staff_reason_required`).
+             */
+            reason?: string | null;
         };
         /** BankAccountList */
         BankAccountList: {
@@ -9348,6 +9353,11 @@ export interface components {
             /** Qriban */
             qrIban?: string | null;
             qrReferenceType?: components["schemas"]["QrReferenceType"] | null;
+            /**
+             * Reason
+             * @description Why the account is written, kept in the audit log. Platform staff must send it once the business is activated (422 `staff_reason_required`).
+             */
+            reason?: string | null;
         };
         /** BestMatchFieldRead */
         BestMatchFieldRead: {
@@ -13501,6 +13511,11 @@ export interface components {
             /** Mandant */
             mandant?: string | null;
             periodLockPolicy?: components["schemas"]["PeriodLockPolicy"] | null;
+            /**
+             * Reason
+             * @description Why a fiscal default changes, kept in the audit log. Platform staff must send it once the business is activated (422 `staff_reason_required`).
+             */
+            reason?: string | null;
         };
         /**
          * DealershipStatus
@@ -13521,7 +13536,10 @@ export interface components {
             associationMemberships?: string[] | null;
             /** Astraoperatornumber */
             astraOperatorNumber?: string | null;
-            /** Auditnote */
+            /**
+             * Auditnote
+             * @description Why the legal identity or the VAT rate changes, kept in the audit log. Platform staff must send it once the business is activated (422 `staff_reason_required`).
+             */
             auditNote?: string | null;
             billingAddress?: components["schemas"]["DealershipOverrideAddress"] | null;
             /** Collectivevehiclelicences */
@@ -28624,7 +28642,10 @@ export interface operations {
     };
     delete_bank_account_v1_dealerships__dealership_id__bank_accounts__account_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Why the account is deleted, kept in the audit log. Platform staff must send it once the business is activated (422 `staff_reason_required`). */
+                reason?: string | null;
+            };
             header?: {
                 authorization?: string | null;
                 "If-Match"?: string | null;

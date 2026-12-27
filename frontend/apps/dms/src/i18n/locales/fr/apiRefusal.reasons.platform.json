@@ -149,6 +149,7 @@
   "session_absolute_hours_out_of_bounds": "La durée maximale de session doit être comprise entre 1 et 12 heures.",
   "session_idle_minutes_out_of_bounds": "La déconnexion après inactivité doit être comprise entre 15 et 120 minutes.",
   "setup_checklist_incomplete": "La liste de contrôle n'est pas encore complète.",
+  "staff_reason_required": "Cette entreprise est déjà active. Indiquez pourquoi vous modifiez cela.",
   "staff_role_is_the_only_role": "L'accès plateforme est le seul rôle de ce compte. L'entreprise décide de ce compte dans sa gestion des utilisateurs.",
   "staff_use_archive_export": "L'export de l'entreprise appartient à sa direction. Nexotec établit un export de l'archive sous Nexotec › Entreprises › Clôturer l'entreprise.",
   "status_incident_ends_before_start": "Un incident se termine après son début.",

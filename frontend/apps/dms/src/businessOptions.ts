@@ -19,6 +19,8 @@ export const CASH_ROUNDINGS = ['0.01', '0.05', '0.10', '1.00'] as const
 
 const REASON_KEYS: Record<string, string> = {
   confirmation_required: 'apiRefusal.reasons.confirmation_required',
+  // KAN-914 (D-A-53): Nexotec staff on a trading Betrieb.
+  staff_reason_required: 'apiRefusal.reasons.staff_reason_required',
   unknown_reference_code: 'apiRefusal.reasons.unknown_reference_code',
   qr_reference_needs_qr_iban: 'apiRefusal.reasons.qr_reference_needs_qr_iban',
   qr_iban_needs_qr_reference: 'apiRefusal.reasons.qr_iban_needs_qr_reference',

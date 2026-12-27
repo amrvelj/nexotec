@@ -149,6 +149,7 @@
   "session_absolute_hours_out_of_bounds": "Die längste Sitzungsdauer muss zwischen 1 und 12 Stunden liegen.",
   "session_idle_minutes_out_of_bounds": "Die Abmeldung bei Inaktivität muss zwischen 15 und 120 Minuten liegen.",
   "setup_checklist_incomplete": "Die Checkliste ist noch nicht vollständig.",
+  "staff_reason_required": "Dieser Betrieb ist bereits aktiv. Geben Sie an, warum Sie das ändern.",
   "staff_role_is_the_only_role": "Plattformzugang ist die einzige Rolle dieses Kontos. Über das Konto entscheidet der Betrieb in seiner Benutzerverwaltung.",
   "staff_use_archive_export": "Der Export des Betriebs gehört seiner Geschäftsführung. Nexotec erstellt einen Archivexport unter Nexotec › Betriebe › Betrieb beenden.",
   "status_incident_ends_before_start": "Eine Störung endet nach ihrem Beginn.",

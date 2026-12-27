@@ -21,6 +21,12 @@ _BIC_PATTERN = r"^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$"
 _CREDITOR_PREFIX_PATTERN = r"^[A-Za-z0-9]{1,21}$"
 
 
+_REASON_DESCRIPTION = (
+    "Why the account is written, kept in the audit log. Platform staff must send it once the business is "
+    "activated (422 `staff_reason_required`)."
+)
+
+
 class BankAccountCreate(CamelModel):
     account_holder: str = Field(max_length=200, min_length=1)
     bank_name: str = Field(max_length=200, min_length=1)
@@ -31,6 +37,8 @@ class BankAccountCreate(CamelModel):
     creditor_reference_prefix: str | None = Field(default=None, pattern=_CREDITOR_PREFIX_PATTERN)
     label: str | None = Field(default=None, max_length=100)
     is_default: bool = False
+    # KAN-914 (D-A-53). Not a stored field: the audit row's reason.
+    reason: str | None = Field(default=None, max_length=500, description=_REASON_DESCRIPTION)
 
 
 class BankAccountUpdate(CamelModel):
@@ -47,10 +55,12 @@ class BankAccountUpdate(CamelModel):
     creditor_reference_prefix: str | None = Field(default=None, pattern=_CREDITOR_PREFIX_PATTERN)
     label: str | None = Field(default=None, max_length=100)
     is_default: bool | None = None
+    # KAN-914 (D-A-53). Not a stored field: the audit row's reason.
+    reason: str | None = Field(default=None, max_length=500, description=_REASON_DESCRIPTION)
 
     @model_validator(mode="after")
     def _not_null_fields_are_not_cleared(self) -> "BankAccountUpdate":
-        refuse_null_on_not_null_fields(self, nullable={"bic", "qr_iban", "creditor_reference_prefix", "label"})
+        refuse_null_on_not_null_fields(self, nullable={"bic", "qr_iban", "creditor_reference_prefix", "label", "reason"})
         return self
 
 
