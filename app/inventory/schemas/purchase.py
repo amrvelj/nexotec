@@ -60,7 +60,9 @@ class RecordPurchaseRequest(CamelModel):
         description=(
             "KAN-446 (ADR-045, FR-V-04): the car's VIN. Required to book the purchase of a pipeline item, "
             "which the booking promotes into stock with it (422 `purchase_requires_vin` without one; 409 "
-            "`vin_already_in_stock` when another item of this dealership holds it in stock) — unless the item "
+            "`vin_already_in_stock` when another item of this dealership holds it in stock; a VIN typed for a car "
+            "that had none, a factory order's, also when another held item carries it only on its record or its "
+            "configuration, KAN-1558) — unless the item "
             "already carries its VIN (created with one, KAN-554; or stornoed, KAN-146): then it may be left out "
             "and, when sent, must be the item's own (422 `purchase_vin_mismatch`). One created with its VIN and "
             "never bought is the exception: when its configuration's VIN has changed since, the configuration's "

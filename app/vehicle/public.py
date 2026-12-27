@@ -88,6 +88,7 @@ from app.vehicle.services.reconciliation_targets import (
 from app.vehicle.services.record_writer_fence import held_by_another_host as configuration_held_by_another_host
 from app.vehicle.services.record_writer_fence import (
     register_hosts_fencing_record_writers,
+    register_hosts_judging_a_typed_vin,
     register_hosts_keeping_car_identity,
     register_hosts_naming_stock_cars,
 )
@@ -931,6 +932,7 @@ __all__ = [
     "record_group_vehicle_fill",
     "refresh_stale_list_rows",
     "register_hosts_fencing_record_writers",
+    "register_hosts_judging_a_typed_vin",
     "register_hosts_keeping_car_identity",
     "register_hosts_naming_stock_cars",
     "resolve_merged_vehicle_id",

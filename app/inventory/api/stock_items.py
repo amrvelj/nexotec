@@ -444,7 +444,9 @@ def attach_configuration(
     principal: Principal = Depends(require_write("stock_items")),
     db: Session = Depends(get_db),
 ):
-    """KAN-463 — «Konfiguration zuordnen» for an item without one."""
+    """KAN-463 — «Konfiguration zuordnen» for an item without one. KAN-1558: a configuration whose VIN
+    another car the Betrieb holds in stock carries — on its item, its record or its configuration — is
+    refused (409 `vin_already_in_stock`, naming the holder)."""
 
     item = stock_item_service.get_stock_item_for_update_or_404(db, principal.tenant_id, stock_item_id)
     check_version(item.version, if_match, entity_name="StockItem")

@@ -28,7 +28,11 @@ record (and VIN) a stock item is, so Sales can hand the sold car's plate on.
 mileage, colour and chosen options, for Sales to freeze and print; plain values.
 `referenced_configuration_ids` (KAN-270) is vehicle's: which of the
 configurations it names a stock item holds, for its daily purge of the
-configurations no host ever took. A SELECT only. `get_stock_numbers`
+configurations no host ever took. A SELECT only.
+`refuse_configuration_vin_of_a_held_car` (KAN-1558, ADR-NEW-1558) is Vehicle's
+configuration PATCH asking, through the composition root, whether a VIN may go
+onto a configuration a stock car holds: a refusal or nothing. It writes
+nothing; its locks are the caller's transaction's. `get_stock_numbers`
 (KAN-157) is Sales' label backfill: stock numbers by id, plain data.
 `commercial_changes_since` (KAN-928) is Sales' read, on reopening a cancelled
 offer, of the commercial changes Stock stated about the car meanwhile (field
@@ -73,6 +77,7 @@ from app.inventory.services.configuration_label import (
     refresh_configuration_labels,
 )
 from app.inventory.services.configuration_reference import referenced_configuration_ids
+from app.inventory.services.configuration_vin import refuse_configuration_vin_of_a_held_car
 from app.inventory.services.data_export import InventoryExporter
 from app.inventory.services.document_car_facts import get_stock_item_document_facts
 from app.inventory.services.group_listing import get_stock_items_for_vehicles
@@ -150,6 +155,7 @@ __all__ = [
     "refresh_configuration_labels",
     "refresh_stock_location_labels",
     "refresh_supplier_labels",
+    "refuse_configuration_vin_of_a_held_car",
     "release",
     "reserve",
     "reserve_for_contract",
