@@ -21,7 +21,8 @@ beside this file) when it crossed the rule budget (2026-12-26). -->
   is a plain read in the caller's group (ADR-361).
   A valuation is found by its car's make or model too, a contract by its offer's number. Only ⌘K sends `draftByNumber`
   (ADR-445): a draft is found by its whole number, never on the grid. The article whose number is typed is a read
-  of its own, shown first.
+  of its own, shown first. So is the contract whose number is typed (`/sales/contracts?number=`, KAN-1641, ADR-NEW-1641): a
+  cancelled one gave its deal's row back to the offer, so only its own list holds the number; a cancelled contract says so.
 - **Screens are found by name too** (KAN-910 criterion 33, ADR-463, `layout/screenSearch.ts`): the menus, tabs and sections of
   «Verwaltung» for whom the sidebar shows them, filtered by entitlement, and the «Nexotec» ones for staff — one group each
   after the records, at most five, from `shared/administrationMenus.ts`, no request. While the Betrieb is being set up

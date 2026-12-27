@@ -10,7 +10,7 @@ import logging
 import uuid
 from collections.abc import Callable
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.contact.public import ContactLifecycleStatus, get_contact_or_404, has_usable_domicile_address
@@ -899,10 +899,15 @@ def list_contracts(
     tenant_id: uuid.UUID,
     contact_id: uuid.UUID | None = None,
     stock_item_id: uuid.UUID | None = None,
+    number: str | None = None,
     updated_since: dt.datetime | None = None,
     params: SortPageParams,
 ) -> tuple[list[SalesContract], str | None, int, bool]:
     stmt = select(SalesContract).where(SalesContract.tenant_id == tenant_id)
+    # KAN-1641: a contract by its whole number, whatever became of its deal's row.
+    number = (number or "").strip()
+    if number:
+        stmt = stmt.where(func.lower(SalesContract.contract_number) == number.lower())
     if contact_id is not None:
         stmt = stmt.where(SalesContract.contact_id == contact_id)
     # KAN-927 (FR-I-10, FR-S-14): the stock car's «Offerten & Verträge» tab.

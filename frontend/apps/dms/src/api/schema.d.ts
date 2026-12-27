@@ -41659,6 +41659,8 @@ export interface operations {
                 cursor?: string | null;
                 contactId?: string | null;
                 stockItemId?: string | null;
+                /** @description KAN-1641: the contract whose whole number this is, in any letter case; a part of a number finds nothing. The global search's: a cancelled contract gives its row on the Sales list back to its offer, and is found here. */
+                number?: string | null;
                 /** @description KAN-1054: only rows whose `updatedAt` is at or after this instant — RFC 3339 with seconds and an offset, e.g. `2026-12-07T08:00:00Z`; anything else (no offset, no seconds, a Unix timestamp) is 422. Combines with every other filter, the sort and the cursor. For incremental sync: page with `sort=updatedAt:asc`, resume from the largest `updatedAt` seen minus a few minutes (a stamp is taken before its transaction commits) and drop rows already seen by `id`. */
                 updatedSince?: string | null;
             };
