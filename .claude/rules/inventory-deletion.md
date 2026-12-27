@@ -38,7 +38,8 @@ paths:
   `cancelled_trade_in.py`, called by Stock's `sales.contract.cancelled` consumer alone, as it records the cancellation
   of the contract's newest life, under the contract's lock. The same rule decides; no user, the audit row names the
   contract. A car with a blocker stays, unchanged: a listed one too (decided 27.12.2026), deleted by hand once its adverts are
-  withdrawn. Its «Verlauf» says «Vertrag … storniert, Fahrzeug bleibt im Lager» with the reasons (audited
+  withdrawn. One with a ledger line stays for good, because lines are never removed (what becomes of it is open with Anto,
+  KAN-1727). Its «Verlauf» says «Vertrag … storniert, Fahrzeug bleibt im Lager» with the reasons (audited
   `origin_contract_cancelled`), and `inventory.stock_item.origin_contract_cancelled` states it (the data-quality fact; no
   consumer yet). A second delivery and the KAN-166 backfill settle no car.
 - **On screen:** «Löschen» is the row menu's last entry, disabled with the first blocker's words, hidden without
