@@ -360,7 +360,13 @@
       "outsideRange": "The price is outside the usual range of {{floor}} to {{ceiling}}. A typo?"
     },
     "confirm": "Yes, the price is right",
-    "saveFailed": "The selling price could not be saved."
+    "saveFailed": "The selling price could not be saved.",
+    "remove": {
+      "action": "Remove sale price",
+      "question": "Remove the sale price? The car will then have no sale price.",
+      "confirm": "Remove",
+      "keep": "Keep"
+    }
   },
   "tyres": {
     "summer_mounted": "Summer tyres fitted",

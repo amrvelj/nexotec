@@ -145,14 +145,12 @@ export function DetailsTab({
   // KAN-920 (Anto, 2026-12-03, Q1): a list or effective price far from the
   // car's list or purchase price, or on a car a contract reserves, is asked
   // about — warned, never refused; at or below zero it is said at the field.
-  const savePrice = (field: 'listPrice' | 'effectivePrice') => async (raw: string) => {
+  // KAN-1265 PR 14b (ruling ww): the list price alone is edited here; the Effektivpreis is the hero's card.
+  const saveListPrice = async (raw: string) => {
     if (raw) {
       const price = Number(raw)
       if (!(price > 0)) throw new PriceEditStopped(t('apiRefusal.reasons.price_not_positive'))
-      const candidates: Array<[PriceReferenceKind, string | null]> =
-        field === 'listPrice'
-          ? [['purchasePrice', item.purchasePrice], ['listPrice', item.listPrice]]
-          : [['listPrice', item.listPrice], ['purchasePrice', item.purchasePrice]]
+      const candidates: Array<[PriceReferenceKind, string | null]> = [['purchasePrice', item.purchasePrice], ['listPrice', item.listPrice]]
       const confirmed = await priceConfirmation.check({
         price,
         reference: priceReference(candidates),
@@ -160,7 +158,7 @@ export function DetailsTab({
       })
       if (!confirmed) throw new PriceEditStopped(t('stockDetail.priceCheck.notConfirmed'))
     }
-    await onSaveField({ [field]: raw || null })
+    await onSaveField({ listPrice: raw || null })
   }
   const [stornoDialogOpen, setStornoDialogOpen] = useState(false)
   const [orderDialogOpen, setOrderDialogOpen] = useState(false)
@@ -323,6 +321,8 @@ export function DetailsTab({
         isConflict={isStaleVersion}
         onReload={onReload}
         reloadLabel={reloadLabel}
+        // As the other rows: a role that may not write the stock item reads the km (ADR-104).
+        disabled={!canEditStockItem}
       />
       {/* KAN-1265 PR 12c (rulings cc, jj, mm): a booking below the km known before is marked here while
           the car's km stays below it — the server's mark, gone once the km is raised to it or above. */}
@@ -355,6 +355,7 @@ export function DetailsTab({
     { id: 'engine', label: t('stockDetail.overview.vehicleData.engine'), value: specFacts.engine ?? '—' },
     { id: 'gearboxDrive', label: t('stockDetail.overview.vehicleData.gearboxDrive'), value: specFacts.gearboxDrive ?? '—' },
     // KAN-1263: «Letzte MFK», «Vorbesitzer», «Serviceheft lückenlos» are an Occasion's only.
+    // Where the board draws it, but an Occasion's alone: the three used-car facts are an Occasion's (Anto, 23.12.2026, KAN-1263).
     ...cell('lastMfk', usedCarFacts.lastMfk),
     {
       id: 'location',
@@ -374,7 +375,7 @@ export function DetailsTab({
           editLabel={t('common.editField', { field: t('stockDetail.overview.vehicleData.listPrice') })}
           // KAN-923: an empty editable price shows its action, never a blank.
           emptyAction={t('stockDetail.commercial.enterPrice')}
-          onSave={savePrice('listPrice')}
+          onSave={saveListPrice}
           renderEditor={chfEditor}
           describeError={describeError}
           isConflict={isStaleVersion}
@@ -438,10 +439,6 @@ export function DetailsTab({
     },
     ...cell('previousOwners', usedCarFacts.previousOwners),
     ...cell('serviceBook', usedCarFacts.serviceBook),
-    // KAN-1065: a trade-in's value, the headline's until PR 14b — now a row, said where the car's facts are.
-    ...(isTradeIn && item.valuationRefAmount != null
-      ? [{ id: 'tradeInValue', label: t('stockDetail.overview.vehicleData.tradeInValue'), value: formatCurrencyChf(Number(item.valuationRefAmount)) }]
-      : []),
   ]
 
   return (

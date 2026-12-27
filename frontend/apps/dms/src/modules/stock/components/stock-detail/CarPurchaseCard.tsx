@@ -83,7 +83,14 @@ export function CarPurchaseCard({
               )}
             </div>
           )}
-          <div style={{ marginTop: tradeIn ? 0 : 12 }}>
+          {/* KAN-1065, KAN-1265 PR 14b: a trade-in's value is what the board's «Einkauf · noch offen» knows of it
+              (the board: «Bewertung … CHF …»). */}
+          {tradeIn && item.valuationRefAmount != null && (
+            <KeyValueRow label={t('stockDetail.overview.purchase.tradeInValue')}>
+              <span data-testid="car-purchase-trade-in-value">{formatCurrencyChf(Number(item.valuationRefAmount))}</span>
+            </KeyValueRow>
+          )}
+          <div style={{ marginTop: tradeIn && item.valuationRefAmount == null ? 0 : 12 }}>
             {canRecordPurchase && onStartPurchase ? (
               <Button variant="default" size="xs" onClick={onStartPurchase}>
                 {t('stockDetail.purchase.recordButton')}
@@ -158,7 +165,7 @@ export function CarPurchaseCard({
             <KeyValueRow label={t('stockDetail.overview.purchase.margin')}>
               <span
                 data-testid="car-purchase-margin"
-                style={{ color: item.margin == null ? typography.meta.color : isLoss(item) ? semantic.destructive.text : slate[9] }}
+                style={{ color: item.margin == null ? typography.meta.color : isLoss(item) ? semantic.destructive.text : semantic.success.text }}
               >
                 {marginText}
               </span>

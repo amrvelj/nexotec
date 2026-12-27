@@ -10,8 +10,7 @@
     "listPrice": "List price",
     "vehicleLabel": "Vehicle name",
     "vehicleNumber": "Vehicle number",
-    "tradeInValue": "Trade-in value",
-    "price": "Price",
+    "price": "Selling price",
     "vinComesWithPurchase": "still open, comes with the purchase"
   },
   "spec": {
@@ -37,7 +36,8 @@
     "costBasisVatNote": "incl. VAT on the purchase price",
     "margin": "Margin",
     "marginNoPrice": "open, no sale price",
-    "open": "open"
+    "open": "open",
+    "tradeInValue": "Trade-in value"
   },
   "photos": {
     "title": "Photos",

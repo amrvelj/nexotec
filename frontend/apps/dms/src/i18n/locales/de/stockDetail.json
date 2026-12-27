@@ -360,7 +360,13 @@
       "outsideRange": "Der Preis liegt ausserhalb des üblichen Bereichs von {{floor}} bis {{ceiling}}. Ein Tippfehler?"
     },
     "confirm": "Ja, der Preis stimmt",
-    "saveFailed": "Der Verkaufspreis konnte nicht gespeichert werden."
+    "saveFailed": "Der Verkaufspreis konnte nicht gespeichert werden.",
+    "remove": {
+      "action": "Verkaufspreis entfernen",
+      "question": "Verkaufspreis entfernen? Der Wagen hat dann keinen Verkaufspreis.",
+      "confirm": "Entfernen",
+      "keep": "Behalten"
+    }
   },
   "tyres": {
     "summer_mounted": "Sommerreifen montiert",

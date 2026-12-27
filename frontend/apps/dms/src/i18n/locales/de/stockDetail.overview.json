@@ -10,8 +10,7 @@
     "listPrice": "Listenpreis",
     "vehicleLabel": "Fahrzeugbezeichnung",
     "vehicleNumber": "Fahrzeugnummer",
-    "tradeInValue": "Eintauschwert",
-    "price": "Preis",
+    "price": "Verkaufspreis",
     "vinComesWithPurchase": "noch offen, kommt mit dem Einkauf"
   },
   "spec": {
@@ -37,7 +36,8 @@
     "costBasisVatNote": "inkl. MWST auf den Einkaufspreis",
     "margin": "Marge",
     "marginNoPrice": "offen, kein Verkaufspreis",
-    "open": "offen"
+    "open": "offen",
+    "tradeInValue": "Eintauschwert"
   },
   "photos": {
     "title": "Fotos",

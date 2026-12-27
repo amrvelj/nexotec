@@ -280,7 +280,7 @@ function CustomerPriceBox({ item }: { item: StockItemRead }) {
         >
           {price != null ? formatCurrencyChf(Number(price)) : t('stockDetail.present.priceOnRequest')}
           {discounted && (
-            <span style={{ marginLeft: 10, fontSize: typography.bodyStrong.size, fontWeight: 400, color: slate[4], textDecoration: 'line-through' }}>
+            <span style={{ marginLeft: 10, fontSize: typography.bodyStrong.size, fontWeight: 400, color: slate[4], textDecoration: 'line-through', whiteSpace: 'nowrap' }}>
               {formatCurrencyChf(Number(item.listPrice))}
             </span>
           )}

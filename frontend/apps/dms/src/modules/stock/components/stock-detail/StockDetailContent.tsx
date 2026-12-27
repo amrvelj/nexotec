@@ -150,8 +150,14 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   // the raw route param (that used to leak the UUIDv7 primary key into the
   // most prominent chrome on the page). KAN-1265 (the design board): its
   // last segment is the S-number; the car's name is the hero's heading.
+  // In «Kundenansicht» the topbar names the car, not its S-number: the customer reads the screen (ruling aaa).
   useSetBreadcrumb(
-    embedded ? null : [{ label: t('stockList.title'), href: '/stock' }, itemQuery.data?.stockNumber ?? t('stockDetail.header.stockFallback')]
+    embedded
+      ? null
+      : [
+          { label: t('stockList.title'), href: '/stock' },
+          customerView ? (itemQuery.data?.vehicleLabel ?? t('stockDetail.header.stockFallback')) : (itemQuery.data?.stockNumber ?? t('stockDetail.header.stockFallback')),
+        ]
   )
   const ledgerQuery = useQuery({
     queryKey: ['stock-item', id, 'ledger-entries'],

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, within } from '@testing-library/react'
+import { semantic } from '@nexotec/ui-kit'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../../test/fakeBackend'
@@ -71,6 +72,7 @@ describe('«Übersicht» as drawn (KAN-1265 PR 14b)', () => {
     expect(screen.getByTestId('vehicle-data-exteriorColour')).toHaveTextContent('Moon White')
   })
 
+  // The three used-car facts are an Occasion's (Anto, 23.12.2026, KAN-1263), «Letzte MFK» among them.
   it('has no Occasion rows on a new car', () => {
     renderOverview(OPEN)
     const ids = rowIds(screen.getByTestId('car-vehicle-data'))
@@ -106,6 +108,11 @@ describe('«Einkauf · intern» (KAN-1265 PR 14b, ruling yy)', () => {
     renderCard({ ...BOUGHT, supplierIsVatRegistered: false } as StockItemRead, true)
     expect(screen.getByTestId('car-purchase-seller')).toHaveTextContent('(ohne MWST)')
     expect(screen.queryByTestId('car-purchase-cost-basis-vat')).toBeNull()
+  })
+
+  it('draws a positive margin green and a loss red, as the hero does', () => {
+    renderCard(BOUGHT, true)
+    expect(screen.getByTestId('car-purchase-margin')).toHaveStyle({ color: semantic.success.text })
   })
 
   it('names a new car\'s seller «Lieferant»', () => {

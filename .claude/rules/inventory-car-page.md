@@ -24,7 +24,7 @@ against d19b6a8 + PR 9a-2. The Stock list and the row menu stay in inventory-scr
   between the hero and the open points (`stock_items` only, never in present mode) that sends «Übersicht»'s
   `effectivePrice` PATCH (If-Match); an odd price (`pricePlausibility.ts`: the cost basis, the list price, the purchase
   price — a fallback: under the looser setting a reader shown it is shown the cost basis too — then the valuation reference) or a reserved car asks a tick, an
-  amount at or below zero or the price as it stands is said and nothing is sent. While it is open its save is the page
+  amount at or below zero or the price as it stands is said and nothing is sent. «Verkaufspreis entfernen» there asks once, then sends it null (ruling ccc). While it is open its save is the page
   body's one filled button: the box's steps go outline (the kit's `noFilledStep`, as the board draws it).
 - **Cost basis and margin on the car page (KAN-1265 PR 4; both incl. VAT, KAN-1327; Anto, 24.12.2026):** the server's, never the screen's — the stock read's `costBasis`, `margin`, `marginPercent`
   (`services/margin.py`, `MARGIN_FIGURE`) and, for a typed price, `GET /v1/inventory/stock-items/{id}/margin?price=`
@@ -85,13 +85,13 @@ against d19b6a8 + PR 9a-2. The Stock list and the row menu stay in inventory-scr
 - **«Übersicht» as drawn (KAN-1265 PR 14b; Anto, 27.12.2026, rulings ww, xx, yy):** two columns. Left «Fahrzeugdaten»
   (`CarVehicleDataCard`; the board's rows — VIN, Kontrollschild, Erstinverkehrsetzung, km, Aussenfarbe, Karosserie, Motor,
   Getriebe / Antrieb (`carSpecFacts.ts`), Letzte MFK, Standort — then Listenpreis, Bezeichnung, Fahrzeugnummer, Lagernummer,
-  Standtage, an Occasion's Vorbesitzer and Serviceheft, a trade-in's value), «Bestellte Konfiguration», «Fotos» (`CarPhotoThumbs`:
+  Standtage, Vorbesitzer, Serviceheft; the three used-car facts an Occasion's alone, KAN-1263), «Bestellte Konfiguration», «Fotos» (`CarPhotoThumbs`:
   four, the count, «Alle Fotos»; none: «Fotos hinzufügen» for publishers). The Effektivpreis is the hero's alone. Right one card
   (`CarPurchaseCard`), every role: «Einkauf · intern» (Eingekauft am, seller «(MWST-pflichtig)», price, Nebenkosten, then where
   `useMarginFiguresShown` Kostenbasis «inkl. MWST auf den Einkaufspreis» and Marge; then Vorsteuerabzug, Verrechenbar, the take-over
-  facts, «Einkauf stornieren») or «Einkauf · noch offen» (the order, «Einkauf erfassen»); then «Verlauf».
+  facts, «Einkauf stornieren») or «Einkauf · noch offen» (a trade-in's value, the order, «Einkauf erfassen»); then «Verlauf».
 - **The customer's car (PR 14b, ADR-492; rulings zz, aaa, bbb):** `CarCustomerView`, one for both: «Kundenansicht» (the list's
   session switch, a button in the page, not in an overlay) and present mode. Under the kit's `PresentationBoundary`: the customer's
   hero (colour, condition; the price struck through), three tabs (`customerTabs.ts`; any other opens «Übersicht»), «Fahrzeugdaten»
-  the car's facts and «Preis» only; no header action, open point, cost, «Verlauf». A list row opens the car in it.
+  the car's facts and «Verkaufspreis» only; the breadcrumb names the car; no header action, open point, cost, «Verlauf». A list row opens the car in it.
 - **Ruled, not built (ADR-380 (12)):** the price asked against a market value, which the stock read does not carry.

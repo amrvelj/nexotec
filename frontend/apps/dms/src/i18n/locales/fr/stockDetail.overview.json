@@ -10,8 +10,7 @@
     "listPrice": "Prix catalogue",
     "vehicleLabel": "Désignation du véhicule",
     "vehicleNumber": "Numéro du véhicule",
-    "tradeInValue": "Valeur de reprise",
-    "price": "Prix",
+    "price": "Prix de vente",
     "vinComesWithPurchase": "encore ouvert, arrive avec l’achat"
   },
   "spec": {
@@ -37,7 +36,8 @@
     "costBasisVatNote": "TVA sur le prix d’achat comprise",
     "margin": "Marge",
     "marginNoPrice": "en suspens, pas de prix de vente",
-    "open": "en suspens"
+    "open": "en suspens",
+    "tradeInValue": "Valeur de reprise"
   },
   "photos": {
     "title": "Photos",

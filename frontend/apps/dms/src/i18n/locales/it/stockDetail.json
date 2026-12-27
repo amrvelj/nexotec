@@ -364,7 +364,13 @@
       "outsideRange": "Il prezzo è fuori dalla fascia abituale da {{floor}} a {{ceiling}}. Un errore di battitura?"
     },
     "confirm": "Sì, il prezzo è corretto",
-    "saveFailed": "Non è stato possibile salvare il prezzo di vendita."
+    "saveFailed": "Non è stato possibile salvare il prezzo di vendita.",
+    "remove": {
+      "action": "Rimuovi il prezzo di vendita",
+      "question": "Rimuovere il prezzo di vendita? Il veicolo non avrà più un prezzo di vendita.",
+      "confirm": "Rimuovi",
+      "keep": "Mantieni"
+    }
   },
   "tyres": {
     "summer_mounted": "Pneumatici estivi montati",

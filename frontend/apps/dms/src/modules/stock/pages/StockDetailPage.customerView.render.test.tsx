@@ -4,6 +4,7 @@ import { Route, Routes, useLocation } from 'react-router-dom'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
+import { BreadcrumbProvider, type BreadcrumbSegment } from '@nexotec/ui-kit'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, ALL_READABLE_MODULES, installFakeBackend } from '../../../test/fakeBackend'
 import { CODED_REFERENCE_ROUTES, configurationRead } from '../../vehicle/test/configuratorFixtures'
@@ -143,6 +144,29 @@ describe('StockDetailPage — «Kundenansicht» in the page (KAN-1265 PR 14b)', 
     expect(screen.queryByRole('button', { name: i18n.t('common.moreActions') })).toBeNull()
     expect(document.querySelector('[data-open-points-box], [data-open-points-done]')).toBeNull()
     expect(screen.queryByTestId('car-hero-cost-basis')).toBeNull()
+  })
+
+  // The page's shell names the car by its S-number; for the customer the topbar names the car instead.
+  it('names the car, not its S-number, in the breadcrumb while it is on', async () => {
+    const user = userEvent.setup()
+    install()
+    const crumbs: BreadcrumbSegment[][] = []
+    renderWithProviders(
+      <BreadcrumbProvider value={(segments) => crumbs.push(segments)}>
+        <Routes>
+          <Route path="/stock/:id" element={<StockDetailPage />} />
+        </Routes>
+      </BreadcrumbProvider>,
+      { route: `/stock/${ID}` },
+    )
+    const last = () => crumbs.at(-1)?.at(-1)
+    await waitFor(() => expect(last()).toBe('S-000927'))
+    await user.click(await startButton())
+    await screen.findByTestId('car-presentation')
+    await waitFor(() => expect(last()).toBe('VW Golf GTI'))
+    expect(JSON.stringify(crumbs.at(-1))).not.toContain('S-000927')
+    await user.click(screen.getByRole('button', { name: i18n.t('stockList.customerView.end') }))
+    await waitFor(() => expect(last()).toBe('S-000927'))
   })
 
   it('lasts for the session: the next car opens in it too', async () => {

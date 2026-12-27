@@ -98,6 +98,7 @@ export function CarCustomerOverview({ item, locale, onOpenPhotos }: { item: Stoc
     { id: 'body', label: t('stockDetail.overview.vehicleData.body'), value: specFacts.body ?? '—' },
     { id: 'engine', label: t('stockDetail.overview.vehicleData.engine'), value: specFacts.engine ?? '—' },
     { id: 'gearboxDrive', label: t('stockDetail.overview.vehicleData.gearboxDrive'), value: specFacts.gearboxDrive ?? '—' },
+    // As on the staff page: the three used-car facts are an Occasion's alone (Anto, 23.12.2026, KAN-1263).
     ...(used
       ? [
           { id: 'lastMfk', label: t('stockDetail.usedCar.lastMfk'), value: item.lastMfkDate ? formatDateOnly(item.lastMfkDate, locale) : '—' },
@@ -120,7 +121,7 @@ export function CarCustomerOverview({ item, locale, onOpenPhotos }: { item: Stoc
         <span data-testid="presentation-price">
           {price != null ? formatCurrencyChf(Number(price)) : t('stockDetail.present.priceOnRequest')}
           {discounted && (
-            <span style={{ marginLeft: 8, color: slate[4], fontWeight: 400, textDecoration: 'line-through' }}>{formatCurrencyChf(Number(item.listPrice))}</span>
+            <span style={{ marginLeft: 8, color: slate[4], fontWeight: 400, textDecoration: 'line-through', whiteSpace: 'nowrap' }}>{formatCurrencyChf(Number(item.listPrice))}</span>
           )}
         </span>
       ),

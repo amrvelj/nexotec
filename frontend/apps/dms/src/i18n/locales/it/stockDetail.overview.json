@@ -10,8 +10,7 @@
     "listPrice": "Prezzo di listino",
     "vehicleLabel": "Designazione del veicolo",
     "vehicleNumber": "Numero del veicolo",
-    "tradeInValue": "Valore di permuta",
-    "price": "Prezzo",
+    "price": "Prezzo di vendita",
     "vinComesWithPurchase": "ancora aperto, arriva con l’acquisto"
   },
   "spec": {
@@ -37,7 +36,8 @@
     "costBasisVatNote": "IVA sul prezzo d’acquisto inclusa",
     "margin": "Margine",
     "marginNoPrice": "in sospeso, nessun prezzo di vendita",
-    "open": "in sospeso"
+    "open": "in sospeso",
+    "tradeInValue": "Valore di permuta"
   },
   "photos": {
     "title": "Foto",

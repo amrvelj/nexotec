@@ -74,19 +74,22 @@ const specValue = (label: string) => {
 }
 
 describe('DetailsTab — a trade-in pipeline item before its purchase (KAN-1065)', () => {
-  // KAN-1265 PR 14b: the headline is gone (ruling ww); the trade-in value it said is a row of «Fahrzeugdaten».
-  it('shows the trade-in value as a row, never «Nicht gesetzt»', async () => {
+  // KAN-1265 PR 14b: the headline is gone (ruling ww); the trade-in value it said is in «Einkauf · noch offen»,
+  // where the board puts what is known of the trade-in, never a row of «Fahrzeugdaten».
+  it('shows the trade-in value in the purchase card, never «Nicht gesetzt»', async () => {
     renderTab(PIPELINE_TRADE_IN)
-    const row = screen.getByTestId('vehicle-data-tradeInValue')
-    expect(row).toHaveTextContent("CHF 31'500.00")
-    expect(row).toHaveTextContent('Eintauschwert')
-    expect(row).not.toHaveTextContent(i18n.t('common.notSet'))
+    const value = await screen.findByTestId('car-purchase-trade-in-value')
+    expect(value).toHaveTextContent("CHF 31'500.00")
+    const card = screen.getByTestId('car-purchase-card')
+    expect(card).toHaveTextContent('Eintauschwert')
+    expect(value).not.toHaveTextContent(i18n.t('common.notSet'))
+    expect(screen.queryByTestId('vehicle-data-tradeInValue')).toBeNull()
     expect(screen.queryByTestId('stock-detail-headline')).toBeNull()
   })
 
   it('shows no trade-in value for a trade-in without a valuation', () => {
     renderTab({ ...PIPELINE_TRADE_IN, valuationRefAmount: null, valuationRefId: null, valuationRefSource: null, valuationRefValuedAt: null })
-    expect(screen.queryByTestId('vehicle-data-tradeInValue')).toBeNull()
+    expect(screen.queryByTestId('car-purchase-trade-in-value')).toBeNull()
   })
 
   it('shows first registration and km from the configuration and the trade-in VIN, marked', async () => {
@@ -109,7 +112,7 @@ describe('DetailsTab — a trade-in pipeline item before its purchase (KAN-1065)
 
   it('says no trade-in value on a car that is no trade-in', () => {
     renderTab({ ...PIPELINE_TRADE_IN, pipelineRef: null, tradeInVin: null })
-    expect(screen.queryByTestId('vehicle-data-tradeInValue')).toBeNull()
+    expect(screen.queryByTestId('car-purchase-trade-in-value')).toBeNull()
   })
 
   it('a trade-in confirmed without a configuration takes first registration and km from its valuation', async () => {
