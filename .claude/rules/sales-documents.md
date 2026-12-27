@@ -67,6 +67,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   `sales_offer_version` / `sales_contract_version` (`services/versions.py`), in the document's transaction:
   the vehicle snapshot, the pricing build-up, the trade-in and a contract's legal texts as JSON, the actor and his name as they
   stood; a contract's signing writes its final row (`kind=confirmed`, no document). Editing a draft
-  writes none. Append-only (ADR-276); no backfill of older generations. `GET /v1/sales/{offers|contracts}/{id}/versions`,
+  writes none. Append-only (ADR-276), but for the versions of an untouched draft the daily job deletes with it (KAN-1695); no
+  backfill of older generations. `GET /v1/sales/{offers|contracts}/{id}/versions`,
   newest first, 404 as the documents list; the detail's «Versionen» section compares one with the current deal
   and names its «Dokument n» (`DocumentRead.version`, numbered apart: a signing takes a version of its own; KAN-1330).

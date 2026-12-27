@@ -39,6 +39,7 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
+    DDL,
     DECIMAL,
     JSON,
     CheckConstraint,
@@ -54,6 +55,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.core.append_only import REFUSED_SQLSTATE
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, VersionedMixin, utcnow
 from app.core.enum_type import StoredEnum
 from app.core.text_collation import IDENTIFIER_TEXT
@@ -302,3 +304,23 @@ def _stamp_edit(_mapper: Any, _connection: Any, offer: SalesOffer) -> None:
 
     if inspect(offer).attrs.version.history.has_changes():
         offer.edited_at = utcnow()
+
+
+# KAN-1695 (ADR-NEW-1695-b): an offer is deleted for good only while it is a draft no contract was ever
+# made from. The database holds it too, as it does for the versions that go with the offer (`version.py`).
+# «Löschen» is no such delete: it sets `deleted_at`. The Sales migration `d5f2a8c03e71` installs the same text.
+_REFUSE_DELETION = (
+    (
+        "CREATE OR REPLACE FUNCTION sales_offer_refuse_deletion() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
+        "IF OLD.status = 'draft' AND NOT EXISTS (SELECT 1 FROM sales_contract WHERE offer_id = OLD.id) "
+        "THEN RETURN OLD; END IF; "
+        "RAISE EXCEPTION 'DELETE on sales_offer is refused: only a draft without a contract is removed (KAN-1695)' "
+        f"USING ERRCODE = '{REFUSED_SQLSTATE}'; END $$"
+    ),
+    (
+        "CREATE OR REPLACE TRIGGER trg_sales_offer_refuse_deletion BEFORE DELETE ON sales_offer "
+        "FOR EACH ROW EXECUTE FUNCTION sales_offer_refuse_deletion()"
+    ),
+)
+for _statement in _REFUSE_DELETION:
+    event.listen(SalesOffer.__table__, "after_create", DDL(_statement).execute_if(dialect="postgresql"))

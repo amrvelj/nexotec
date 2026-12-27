@@ -11,8 +11,10 @@ For the drafts removed 30 days after their last change:
   draft counts as older than it is.
 - `ix_sales_offer_drafts`, over the drafts only: the drafts a user started, and the ones that are due.
 - the link from a copied offer to its source becomes empty when the source is removed.
-- `sales_offer_version` still refuses every UPDATE and DELETE, except the DELETE of a draft's versions
-  while the removal holds its door open (`app/sales/models/version.py`).
+- `sales_offer` refuses the DELETE of an offer that is no draft or that a contract was made from
+  (`app/sales/models/offer.py`).
+- `sales_offer_version` still refuses every UPDATE and DELETE, except the DELETE of a version whose offer
+  is gone (`app/sales/models/version.py`), which by the line above was a draft.
 
 The table is a Betrieb's own offers (small), so everything runs in the upgrade's transaction.
 
@@ -45,11 +47,24 @@ _OPEN_HAS_NUMBER = "ck_sales_offer_open_has_number"
 # An offer's stand-in number after a downgrade.
 _STAND_IN = "'D-' || right(replace(id::text, '-', ''), 14)"
 
-# As `app/sales/models/version.py` installs it with the models' schema.
-_REFUSE_BUT_A_DRAFTS_REMOVAL = (
+# As `app/sales/models/offer.py` installs them with the models' schema.
+_REFUSE_DELETION = (
+    (
+        "CREATE OR REPLACE FUNCTION sales_offer_refuse_deletion() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
+        "IF OLD.status = 'draft' AND NOT EXISTS (SELECT 1 FROM sales_contract WHERE offer_id = OLD.id) "
+        "THEN RETURN OLD; END IF; "
+        "RAISE EXCEPTION 'DELETE on sales_offer is refused: only a draft without a contract is removed (KAN-1695)' "
+        "USING ERRCODE = '23001'; END $$"
+    ),
+    (
+        "CREATE TRIGGER trg_sales_offer_refuse_deletion BEFORE DELETE ON sales_offer "
+        "FOR EACH ROW EXECUTE FUNCTION sales_offer_refuse_deletion()"
+    ),
+)
+# As `app/sales/models/version.py` does.
+_REFUSE_WHILE_THE_OFFER_EXISTS = (
     "CREATE OR REPLACE FUNCTION sales_offer_version_refuse_change() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
-    "IF TG_OP = 'DELETE' AND coalesce(current_setting('nexotec.door_sales_draft_removal', true), '') = 'open' "
-    "AND EXISTS (SELECT 1 FROM sales_offer WHERE id = OLD.offer_id AND status = 'draft') THEN RETURN OLD; END IF; "
+    "IF TG_OP = 'DELETE' AND NOT EXISTS (SELECT 1 FROM sales_offer WHERE id = OLD.offer_id) THEN RETURN OLD; END IF; "
     "RAISE EXCEPTION '% on sales_offer_version is refused: its rows are never changed (ADR-276)', TG_OP "
     "USING ERRCODE = '23001'; END $$"
 )
@@ -83,11 +98,15 @@ def upgrade() -> None:
     op.create_foreign_key(
         _COPIED_FROM, "sales_offer", "sales_offer", ["copied_from_offer_id"], ["id"], ondelete="SET NULL"
     )
-    op.execute(_REFUSE_BUT_A_DRAFTS_REMOVAL)
+    for statement in _REFUSE_DELETION:
+        op.execute(statement)
+    op.execute(_REFUSE_WHILE_THE_OFFER_EXISTS)
 
 
 def downgrade() -> None:
     refuse_changes(op.get_bind(), "sales_offer_version")
+    op.execute("DROP TRIGGER IF EXISTS trg_sales_offer_refuse_deletion ON sales_offer")
+    op.execute("DROP FUNCTION IF EXISTS sales_offer_refuse_deletion()")
     op.drop_constraint(_COPIED_FROM, "sales_offer", type_="foreignkey")
     op.create_foreign_key(_COPIED_FROM, "sales_offer", "sales_offer", ["copied_from_offer_id"], ["id"])
     op.drop_index("ix_sales_offer_drafts", table_name="sales_offer")

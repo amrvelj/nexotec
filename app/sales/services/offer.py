@@ -36,7 +36,14 @@ from app.sales.services.deal_margin import refresh_reopened_deal
 from app.sales.services.deal_projection import remove_deal_projection, upsert_deal_projection
 from app.sales.services.numbering import take_offer_number
 from app.sales.services.offer_events import offer_envelope
-from app.sales.services.priced_deal import PricedDeal, compute_containers, require_editable, require_no_live_contract
+from app.sales.services.priced_deal import (
+    KEEP_ROW,
+    PricedDeal,
+    compute_containers,
+    refresh_offer_or_404,
+    require_editable,
+    require_no_live_contract,
+)
 from app.sales.services.pricing import apply_build_up
 from app.sales.services.snapshot import freeze_vehicle_snapshot
 from app.sales.services.vehicle_change import flag_reopened_deal
@@ -305,9 +312,12 @@ def _hold_source_contact(db: Session, source: SalesOffer) -> None:
     while True:
         held = source.contact_id
         lock_contact_for_attach(db, held)
-        db.refresh(source)
+        refresh_offer_or_404(db, source)
         if source.contact_id == held:
-            return
+            break
+    # The copy names its source, which stays until the copy is written (KAN-1695). Not in the loop: a
+    # merge holds the contact's lock while it waits for the offer's row.
+    refresh_offer_or_404(db, source, lock=KEEP_ROW)
 
 
 def copy_offer(db: Session, *, source: SalesOffer, actor_id: uuid.UUID | None) -> SalesOffer:

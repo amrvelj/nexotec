@@ -89,7 +89,8 @@ Rendering, wording and sending: `sales-documents.md`.
 ## Visibility and numbers
 - **ADR-049** — full commercial visibility in the dealership, the technician aside (KAN-869), unless the Betrieb sets a role to read Verkauf «ohne Preise» (ADR-348, ADR-370: the trade-in purchase price null; margin and cost basis only with Bestand «ohne Preise» too — the looser setting decides; the customer's prices and the discount stay), or closes it (403, writes too; `require_module_read(ReadModule.SALES)`, every Sales router; `platform-read-access.md`); **ADR-029** at the group boundary.
 - **A draft stands in no list and no search** (KAN-1695; Anto, 27.12.2026): only whoever started it is suggested it, on a
-  new offer (`services/recent_drafts.py`).
+  new offer (`services/recent_drafts.py`). 30 days after its last change (`edited_at`) it is deleted for good, unless a
+  contract was ever made from it (ADR-NEW-1695-b, `services/draft_retention.py`; the database refuses any other DELETE).
 - Offer and contract numbers are working business keys; the gapless legal number is the
   invoice's (ADR-032, `finance.md`). **Both come from the Betrieb's ranges** (ADR-109,
   `platform.public.allocate_number`, inside the document's transaction). **An offer takes its number when its

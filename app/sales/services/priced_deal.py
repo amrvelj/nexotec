@@ -16,10 +16,11 @@ import uuid
 from typing import TypeVar
 
 from sqlalchemy import ColumnElement
+from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.orm import Session
 
 from app.core.concurrency import check_version
-from app.core.errors import ConflictError
+from app.core.errors import ConflictError, NotFoundError
 from app.sales.models.contract import ContractStatus, SalesContract
 from app.sales.models.line_item import SalesLineItem
 from app.sales.models.offer import OfferStatus, SalesOffer
@@ -34,6 +35,20 @@ from app.sales.services.deal_projection import live_contract_of, upsert_deal_pro
 PricedDeal = SalesOffer | SalesContract
 # For functions that hand back the same kind of deal they were given.
 DealT = TypeVar("DealT", SalesOffer, SalesContract)
+
+
+# Keeps the row from being deleted, and lets others edit it.
+KEEP_ROW = {"read": True, "key_share": True}
+
+
+def refresh_offer_or_404(db: Session, offer: SalesOffer, *, lock: bool | dict[str, bool] = False) -> None:
+    """Re-read an offer the caller read without a lock. The daily removal of untouched drafts may have
+    deleted it since (KAN-1695): that is the 404 of any offer that is gone."""
+
+    try:
+        db.refresh(offer, with_for_update=lock or None)  # type: ignore[arg-type]
+    except InvalidRequestError as gone:
+        raise NotFoundError("The offer was not found.") from gone
 
 
 def lock_editable(db: Session, deal: PricedDeal, *, version_seen: int) -> None:
