@@ -24,7 +24,7 @@ valuation is valuation-trade-in.md and valuation-trade-in-contract.md. Last veri
   references to the same record.
 - **Tenant-private even within a group** (ADR-029): a sister dealership never sees another's.
 - **A standalone application**: creatable with no contact, no offer and no vehicle in the
-  register; it carries a **validity period**. Licensed with `sales` (router-level gate, 404), then the Betrieb's
+  register; it carries a **validity period** (1 to 365 whole days, 30 unless said: `MIN_`/`MAX_VALIDITY_DAYS`, KAN-1652). Licensed with `sales` (router-level gate, 404), then the Betrieb's
   read setting for Bewertungen (`require_module_read(ReadModule.VALUATIONS)`, 403 for a role it
   closes; ADR-348); a role reading Bewertungen, Lager and Verkauf all «ohne Preise» gets the valuation's
   figures as null (one of them with prices shows them: the looser setting decides) (`VALUATION_FIGURE`; ADR-370, `platform-read-access.md`).
