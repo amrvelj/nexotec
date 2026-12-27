@@ -621,7 +621,12 @@ def list_offers(
     updated_since: dt.datetime | None = None,
     params: SortPageParams,
 ) -> tuple[list[SalesOffer], str | None, int, bool]:
-    stmt = select(SalesOffer).where(SalesOffer.tenant_id == tenant_id, SalesOffer.deleted_at.is_(None))
+    """Never a draft (KAN-1695; Anto, 27.12.2026): not on the contact, not on the stock car. Whoever
+    started one is offered it again on a new offer (`recent_drafts.py`)."""
+
+    stmt = select(SalesOffer).where(
+        SalesOffer.tenant_id == tenant_id, SalesOffer.deleted_at.is_(None), SalesOffer.status != OfferStatus.DRAFT
+    )
     if contact_id is not None:
         stmt = stmt.where(SalesOffer.contact_id == contact_id)
     # KAN-927 (FR-I-10, FR-S-14): the stock car's «Offerten & Verträge» tab.

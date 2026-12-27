@@ -11,6 +11,7 @@ from app.core.sorting import SortField
 from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.services.numbering import allocate_offer_number
 from app.sales.services.offer import cancel_offer, create_offer, get_offer_or_404, list_offers
+from tests.sales.offer_support import as_sent
 
 
 def test_create_offer_starts_as_a_bare_draft(db_session):
@@ -84,9 +85,8 @@ def test_get_offer_or_404_is_tenant_scoped(db_session):
 
 def test_list_offers_scoped_to_tenant(db_session):
     tenant_a, tenant_b = uuid.uuid4(), uuid.uuid4()
-    create_offer(db_session, tenant_id=tenant_a, actor_id=uuid.uuid4())
-    create_offer(db_session, tenant_id=tenant_a, actor_id=uuid.uuid4())
-    create_offer(db_session, tenant_id=tenant_b, actor_id=uuid.uuid4())
+    for tenant in (tenant_a, tenant_a, tenant_b):
+        as_sent(db_session, create_offer(db_session, tenant_id=tenant, actor_id=uuid.uuid4()))
 
     sort_fields = [SortField(api_name="updatedAt", column=SalesOffer.updated_at, direction="desc", nullable=False)]
     rows, _cursor, total, _is_estimate = list_offers(

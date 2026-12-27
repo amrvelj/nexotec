@@ -354,7 +354,8 @@ export function contactDealStatusValue(status: ContactDealRow['status']): string
   return status === 'pending' ? 'open' : status
 }
 
-const CONTACT_DEAL_STATUSES = ['draft', 'open', 'confirmed', 'invoiced', 'cancelled'] as const
+// No draft: it stands in no list (KAN-1695).
+const CONTACT_DEAL_STATUSES = ['open', 'confirmed', 'invoiced', 'cancelled'] as const
 
 /** «Offerten & Verträge»'s filter fields: one per column. */
 export function buildContactDealFilterFields(t: Translate): FilterFieldDef[] {

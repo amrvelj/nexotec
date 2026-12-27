@@ -32,7 +32,8 @@ from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.reconciliation import CHECKS
 from app.sales.services.contract import create_contract
 from app.sales.services.deal_projection import upsert_deal_projection
-from app.sales.services.document import NUMBER_AT_PRINT, generate_offer_document, render_document_pdf
+from app.sales.services.document import generate_offer_document, render_document_pdf
+from app.sales.services.number_at_print import NUMBER_AT_PRINT
 from app.sales.services.offer import copy_offer, create_offer, finalize_offer
 from tests.identity_support import create_dealership, create_user
 from tests.migration_support import migrated_test_engine

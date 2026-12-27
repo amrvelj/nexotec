@@ -61,14 +61,6 @@ def list_deals(
             "by the agreed handover day and time, undated last."
         ),
     ),
-    draft_by_number: bool = Query(
-        default=False,
-        alias="draftByNumber",
-        description=(
-            "KAN-1332, the global search's: also list a draft offer whose whole number is `q`. Without it, drafts "
-            "never show here."
-        ),
-    ),
     filter: list[str] | None = Query(
         default=None,
         description=(
@@ -100,7 +92,6 @@ def list_deals(
         vehicle_changed=vehicle_changed,
         handovers=handovers,
         updated_since=updated_since,
-        draft_by_number=draft_by_number,
     )
     return DealPage(
         items=[DealRead.model_validate(r, from_attributes=True) for r in rows],

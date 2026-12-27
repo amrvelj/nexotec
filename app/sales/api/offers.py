@@ -30,12 +30,14 @@ from app.sales.schemas.offer import (
     OfferPage,
     OfferRead,
     OfferUpdate,
+    RecentDraftList,
+    RecentDraftRead,
     TradeInRequest,
 )
 from app.sales.services import line_items as line_items_service
 from app.sales.services import offer as offer_service
+from app.sales.services import recent_drafts, vehicle_change
 from app.sales.services import trade_in as trade_in_service
-from app.sales.services import vehicle_change
 from app.sales.services.contact_attach_lock import lock_contact_for_attach
 from app.sales.services.deal_projection import live_contracts_of
 from app.sales.services.priced_deal import compute_containers, vehicle_condition
@@ -117,6 +119,23 @@ def list_offers(
         total=total,
         total_is_estimate=total_is_estimate,
     )
+
+
+@router.get("/sales/offers/recent-drafts", response_model=RecentDraftList)
+def list_recent_drafts(
+    except_offer_id: uuid.UUID | None = Query(
+        default=None, alias="exceptOfferId", description="The offer that is open: never suggested to itself."
+    ),
+    principal: Principal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    """KAN-1695 — «Zuletzt begonnen»: the signed-in user's own drafts in this Betrieb, changed within the
+    last 30 days, with a contact or a car, the newest first, at most five. No other read lists a draft."""
+
+    rows = recent_drafts.list_recent_drafts(
+        db, tenant_id=principal.tenant_id, user_id=principal.user_id, except_offer_id=except_offer_id
+    )
+    return RecentDraftList(items=[RecentDraftRead.model_validate(row, from_attributes=True) for row in rows])
 
 
 @router.get("/sales/offers/{offer_id}", response_model=OfferRead)

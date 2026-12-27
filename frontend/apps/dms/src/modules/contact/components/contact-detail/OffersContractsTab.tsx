@@ -315,7 +315,7 @@ function DealsGrid({
   // KAN-928 PR-2 — «Wieder öffnen» / «Löschen» on a cancelled offer's row.
   const canWriteOffers = useCanWrite('sales_offers')
   const offerLifecycle = useOfferLifecycle({ onReopened: () => onDealsChanged?.(), onDeleted: () => onDealsChanged?.() })
-  // KAN-944 — «Offerte stornieren» on a draft or sent offer's row.
+  // KAN-944 — «Offerte stornieren» on a sent offer's row (a draft has none, KAN-1695).
   const offerCancel = useCancelOffer({ onCancelled: () => onDealsChanged?.() })
   // KAN-928 — «Wieder öffnen» on a cancelled contract's row.
   const contractLifecycle = useContractLifecycle({ onReopened: () => onDealsChanged?.() })

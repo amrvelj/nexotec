@@ -1,5 +1,15 @@
 {
   "title": "Créer une offre",
+  "recentDrafts": {
+    "title": "Commencés récemment",
+    "body": "Vos brouillons des 30 derniers jours. Sans modification, un brouillon est supprimé après 30 jours.",
+    "withoutContact": "Sans contact",
+    "withoutVehicle": "Sans véhicule",
+    "changedToday": "modifié aujourd’hui, {{time}}",
+    "changedYesterday": "modifié hier, {{time}}",
+    "changedOn": "modifié le {{date}}",
+    "continue": "Continuer"
+  },
   "requirement": {
     "required": "Obligatoire",
     "optional": "Facultatif"

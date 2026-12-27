@@ -302,7 +302,7 @@ function buildGlobalSearch(
         api.get<VehicleSearchResult>(`/vehicle-mdm/search?q=${q}`),
         readsScreen(readableModules, '/stock') ? readable(() => api.get<StockItemPage>(`/inventory/stock-items?q=${q}&limit=${limit}`)) : null,
         readsScreen(readableModules, '/sales')
-          ? readable(() => api.get<SalesDealPage>(`/sales/deals?q=${q}&draftByNumber=true&limit=${limit}`))
+          ? readable(() => api.get<SalesDealPage>(`/sales/deals?q=${q}&limit=${limit}`))
           : null,
         // Every contract number holds a figure (its range's counter).
         readsScreen(readableModules, '/sales') && /\d/.test(query)
@@ -368,7 +368,6 @@ function buildGlobalSearch(
               d.entityType === 'contract' && d.offerNumber?.toLowerCase().includes(query.toLowerCase())
                 ? `${t('salesEnums.entityType.offer')} ${d.offerNumber}`
                 : null,
-              d.status === 'draft' ? t('salesEnums.dealStatus.draft') : null,
               d.entityType === 'contract' && d.status === 'cancelled' ? t('salesEnums.dealStatus.cancelled') : null,
               d.contactLabel ? d.vehicleLabel : null,
             ]

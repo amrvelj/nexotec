@@ -7001,6 +7001,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sales/offers/recent-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Recent Drafts
+         * @description KAN-1695 — «Zuletzt begonnen»: the signed-in user's own drafts in this Betrieb, changed within the
+         *     last 30 days, with a contact or a car, the newest first, at most five. No other read lists a draft.
+         */
+        get: operations["list_recent_drafts_v1_sales_offers_recent_drafts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sales/offers/{offer_id}": {
         parameters: {
             query?: never;
@@ -20395,6 +20416,31 @@ export interface components {
             unreadableCapabilities?: string[];
             /** Withprices */
             withPrices: boolean;
+        };
+        /** RecentDraftList */
+        RecentDraftList: {
+            /** Items */
+            items: components["schemas"]["RecentDraftRead"][];
+        };
+        /**
+         * RecentDraftRead
+         * @description One draft the user may continue (KAN-1695). Without a contact or without a car, never without both.
+         */
+        RecentDraftRead: {
+            /**
+             * Changedat
+             * Format: date-time
+             */
+            changedAt: string;
+            /** Contactlabel */
+            contactLabel: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Vehiclelabel */
+            vehicleLabel: string | null;
         };
         /** RecordCostRequest */
         RecordCostRequest: {
@@ -42632,8 +42678,6 @@ export interface operations {
                 vehicleChanged?: boolean | null;
                 /** @description KAN-1375 (HO-01): the view «Übergaben» — signed contracts (confirmed or invoiced); without a `sort`, by the agreed handover day and time, undated last. */
                 handovers?: boolean;
-                /** @description KAN-1332, the global search's: also list a draft offer whose whole number is `q`. Without it, drafts never show here. */
-                draftByNumber?: boolean;
                 /** @description Repeatable, ANDed: `field:operator[:value]` over the fields of `GET /v1/sales/deals/grid-schema` (KAN-461 PR-4c); anything else is 422 (`details.reason`: unknown_field, operator_not_allowed, filter_malformed, invalid_filter_value, field_withheld). */
                 filter?: string[] | null;
                 /** @description Any grid-schema field that sorts, e.g. 'status:asc,updatedAt:desc' */
@@ -42880,6 +42924,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OfferRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_recent_drafts_v1_sales_offers_recent_drafts_get: {
+        parameters: {
+            query?: {
+                /** @description The offer that is open: never suggested to itself. */
+                exceptOfferId?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentDraftList"];
                 };
             };
             /** @description Validation Error */

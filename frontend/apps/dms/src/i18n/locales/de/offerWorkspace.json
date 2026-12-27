@@ -1,5 +1,15 @@
 {
   "title": "Offerte erstellen",
+  "recentDrafts": {
+    "title": "Zuletzt begonnen",
+    "body": "Ihre Entwürfe der letzten 30 Tage. Ohne Änderung wird ein Entwurf nach 30 Tagen gelöscht.",
+    "withoutContact": "Ohne Kontakt",
+    "withoutVehicle": "Ohne Fahrzeug",
+    "changedToday": "geändert heute, {{time}}",
+    "changedYesterday": "geändert gestern, {{time}}",
+    "changedOn": "geändert am {{date}}",
+    "continue": "Weiterfahren"
+  },
   "requirement": {
     "required": "Erforderlich",
     "optional": "Freiwillig"

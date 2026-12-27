@@ -13,7 +13,7 @@ import { DmsShell } from './DmsShell'
 // by kind, each opening its record. Each kind is its own context's list read;
 // a role that may not read one, or a Betrieb without `sales`, simply has no
 // group for it.
-// KAN-1332 — an offer by its number (a draft, and the contract made from it),
+// KAN-1332 — an offer by its number (and the contract made from it; never a draft, KAN-1695),
 // workshop orders and articles for a Betrieb with Aftersales.
 // KAN-1641 — a cancelled contract by its number, though its deal's row is the offer's again.
 // KAN-872 — every kind but contacts and vehicles follows what the role may read.
@@ -231,18 +231,15 @@ describe('DmsShell global search covers every kind (KAN-922)', () => {
     expect(backend.callsTo(/\/service-orders$/)).toHaveLength(0)
   })
 
-  it('KAN-1332: a draft offer is asked for by its number and says it is a draft', async () => {
-    const draft = { ...OFFER, number: 'O-000029', offerNumber: 'O-000029', status: 'draft' }
-    const backend = renderShell({ deals: page([draft]) })
+  it('KAN-1332: an offer is asked for by its number, drafts are not asked for (KAN-1695)', async () => {
+    const backend = renderShell({ deals: page([{ ...OFFER, number: 'O-000029', offerNumber: 'O-000029' }]) })
     await search(' O-000029 ')
 
     const option = await screen.findByRole('option', { name: /O-000029/ })
-    expect(
-      within(option).getByText(`${tr('salesEnums.entityType.offer')} · ${tr('salesEnums.dealStatus.draft')} · ${OFFER.vehicleLabel}`),
-    ).toBeInTheDocument()
+    expect(within(option).getByText(`${tr('salesEnums.entityType.offer')} · ${OFFER.vehicleLabel}`)).toBeInTheDocument()
     const asked = backend.callsTo(/\/sales\/deals$/).at(-1)?.params
+    expect([...(asked?.keys() ?? [])].sort()).toEqual(['limit', 'q'])
     expect(asked?.get('q')).toBe('O-000029')
-    expect(asked?.get('draftByNumber')).toBe('true')
     await userEvent.click(option)
     expect(await screen.findByText(`at /sales/offers/${OFFER.offerId}`)).toBeInTheDocument()
   })

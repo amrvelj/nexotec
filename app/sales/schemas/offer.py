@@ -214,6 +214,19 @@ class OfferCancelRequest(CamelModel):
     reason: str = Field(max_length=500)
 
 
+class RecentDraftRead(CamelModel):
+    """One draft the user may continue (KAN-1695). Without a contact or without a car, never without both."""
+
+    id: uuid.UUID
+    contact_label: str | None
+    vehicle_label: str | None
+    changed_at: dt.datetime
+
+
+class RecentDraftList(CamelModel):
+    items: list[RecentDraftRead]
+
+
 class OfferPage(CamelModel):
     items: list[OfferRead]
     next_cursor: str | None

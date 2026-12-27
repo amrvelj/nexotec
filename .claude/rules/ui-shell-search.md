@@ -19,8 +19,8 @@ beside this file) when it crossed the rule budget (2026-12-26). -->
   by its vehicle record; a sister's pipeline car stays private), finds a whole VIN (KAN-1263), a Stammnummer (as `683.535.588` too) and a
   Kontrollschild through `vehicle.public.search_targets` (ids only); naming a plate's car
   is a plain read in the caller's group (ADR-361).
-  A valuation is found by its car's make or model too, a contract by its offer's number. Only ⌘K sends `draftByNumber`
-  (ADR-445): a draft is found by its whole number, never on the grid. The article whose number is typed is a read
+  A valuation is found by its car's make or model too, a contract by its offer's number. A draft offer is
+  found by nothing (KAN-1695, addendum to ADR-445). The article whose number is typed is a read
   of its own, shown first. So is the contract whose number is typed (`/sales/contracts?number=`, KAN-1641, ADR-NEW-1641): a
   cancelled one gave its deal's row back to the offer, so only its own list holds the number; a cancelled contract says so.
 - **Screens are found by name too** (KAN-910 criterion 33, ADR-463, `layout/screenSearch.ts`): the menus, tabs and sections of
@@ -30,5 +30,5 @@ beside this file) when it crossed the rule budget (2026-12-26). -->
 - **Nothing typed: the records opened last** (FR-UI-08, KAN-946, ADR-479): `layout/recentRecords.ts` notes the record a detail
   screen's address names in the user's `recent:<entity>` preference, ten per kind — its id, the Betrieb and when, **never a
   name, plate or number**: the row's words are read from the record when the search opens, so a record gone, merged, of
-  another Betrieb or closed to the role has none. The ten newest of the active Betrieb show. A new kind with a detail
+  another Betrieb or closed to the role has none, nor has a draft offer (KAN-1695); the next older one takes its place. The ten newest of the active Betrieb show. A new kind with a detail
   screen is one more entry in `KINDS`. A record opened in an overlay is not noted.

@@ -216,6 +216,9 @@ def test_ac7_cross_tenant_isolation_across_all_entities(client):
     contact_a = _create_contact(client, token_a)
     # The sales offer took the legacy transaction's place (ADR-050, KAN-555).
     offer_a = client.post("/v1/sales/offers", headers=token_a).json()
+    # Cancelled, so it stands in dealer A's own list: a draft stands in none (KAN-1695).
+    client.post(f"/v1/sales/offers/{offer_a['id']}/cancel", json={"reason": "Doppelt"}, headers={**token_a, "If-Match": "1"})
+    assert [o["id"] for o in client.get("/v1/sales/offers", headers=token_a).json()["items"]] == [offer_a["id"]]
 
     # Dealer B cannot read Dealer A's Contact or offer at all (404).
     assert client.get(f"/v1/contacts/{contact_a['id']}", headers=token_b).status_code == 404

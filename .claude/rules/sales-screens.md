@@ -31,6 +31,9 @@ KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last ve
   is `mainAction`, the only filled button. Not ready, in order: a live contract, a do-not-contact
   buyer (missing parts beside it), missing parts, a held figure, an unsaved edit; an early press
   says it and focuses that part (`data-offer-part`).
+- **«Zuletzt begonnen»** (KAN-1695, `RecentDraftsCard.tsx`), the one place that shows a draft: on a new offer nothing was
+  entered in, the user's own drafts (at most five); gone for good at the first entry. «Weiterfahren» replaces the empty
+  offer in the history, so the way out leads to where the user came from.
 - **The five pricing inputs never send a negative figure** (base price, discount, the three
   leasing figures): `useDebouncedNumberField`'s `nonNegative` holds one like a partial entry —
   shown as typed, marked `common.notNegative`, never committed. The inputs still take «-» (an

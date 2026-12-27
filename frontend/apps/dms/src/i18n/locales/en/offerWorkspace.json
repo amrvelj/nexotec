@@ -1,5 +1,15 @@
 {
   "title": "Create offer",
+  "recentDrafts": {
+    "title": "Recently started",
+    "body": "Your drafts from the last 30 days. A draft that is not changed is deleted after 30 days.",
+    "withoutContact": "No contact",
+    "withoutVehicle": "No vehicle",
+    "changedToday": "changed today, {{time}}",
+    "changedYesterday": "changed yesterday, {{time}}",
+    "changedOn": "changed on {{date}}",
+    "continue": "Continue"
+  },
   "requirement": {
     "required": "Required",
     "optional": "Optional"

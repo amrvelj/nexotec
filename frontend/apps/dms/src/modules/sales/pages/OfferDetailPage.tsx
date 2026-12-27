@@ -32,10 +32,10 @@ import { translatedSalesDealStatusLabel, translatedSalesEntityTypeLabel } from '
 import { VehicleChangedBanner } from '../components/deal-workspace/InventoryChangedBanner'
 import { PageLoading } from '../../../shared/PageLoading'
 
-/** `/sales/offers/new` — the confirmed reference prototype allocates a
- * number and opens an empty draft before anything is chosen; this route
- * does exactly that (POST, then redirect to the real id) rather than
- * rendering a separate "new" form. The container-based generation
+/** `/sales/offers/new` — an empty draft exists before anything is chosen,
+ * as in the reference prototype; it has no number until it is generated
+ * (KAN-1695). This route creates it (POST, then redirect to the real id)
+ * rather than rendering a separate "new" form. The container-based generation
  * workspace itself (Kunde/Fahrzeug/Preisaufbau/Eintauschfahrzeug/Leasing)
  * is PR-2 — this page is the minimal PR-1 shell that makes an offer
  * viewable at all.
@@ -99,7 +99,8 @@ export function OfferCreateRedirectPage() {
 export function OfferDetailPage() {
   const { id } = useParams<{ id: string }>()
   if (!id) return null
-  return <OfferDetailContent offerId={id} />
+  // Keyed: «Weiterfahren» (KAN-1695) opens another offer here, which starts with none of this one's state.
+  return <OfferDetailContent key={id} offerId={id} />
 }
 
 export interface OfferDetailContentProps {

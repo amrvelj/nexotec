@@ -13,6 +13,7 @@ from app.sales.models.contract import SalesContract
 from app.sales.models.offer import SalesOffer
 from app.sales.services.contract import create_contract, list_contracts
 from app.sales.services.offer import create_offer, list_offers
+from tests.sales.offer_support import as_sent
 from tests.token_support import dealer_group_of
 
 _SORT = [SortField(api_name="updatedAt", column=SalesOffer.updated_at, direction="desc", nullable=False)]
@@ -46,9 +47,9 @@ def test_list_offers_filters_by_contact_id(db_session):
     contact_a, contact_b = uuid.uuid4(), uuid.uuid4()
 
     for _ in range(2):
-        offer = create_offer(db_session, tenant_id=tenant_id, actor_id=uuid.uuid4())
+        offer = as_sent(db_session, create_offer(db_session, tenant_id=tenant_id, actor_id=uuid.uuid4()))
         offer.contact_id = contact_a
-    other = create_offer(db_session, tenant_id=tenant_id, actor_id=uuid.uuid4())
+    other = as_sent(db_session, create_offer(db_session, tenant_id=tenant_id, actor_id=uuid.uuid4()))
     other.contact_id = contact_b
     db_session.flush()
 
@@ -66,11 +67,11 @@ def test_list_offers_filters_by_contact_id(db_session):
 
 def test_list_offers_unfiltered_is_unchanged(db_session):
     """Regression guard: the Sales overview passes no contact_id and must
-    still see every offer for the tenant."""
+    still see every offer for the tenant (never a draft, KAN-1695)."""
 
     tenant_id = uuid.uuid4()
     for _ in range(3):
-        offer = create_offer(db_session, tenant_id=tenant_id, actor_id=uuid.uuid4())
+        offer = as_sent(db_session, create_offer(db_session, tenant_id=tenant_id, actor_id=uuid.uuid4()))
         offer.contact_id = uuid.uuid4()
     db_session.flush()
 
@@ -82,9 +83,10 @@ def test_list_offers_contact_filter_respects_tenant(db_session):
     shared_contact = uuid.uuid4()
     tenant_a, tenant_b = uuid.uuid4(), uuid.uuid4()
 
-    a = create_offer(db_session, tenant_id=tenant_a, actor_id=uuid.uuid4())
+    a = as_sent(db_session, create_offer(db_session, tenant_id=tenant_a, actor_id=uuid.uuid4()))
+
     a.contact_id = shared_contact
-    b = create_offer(db_session, tenant_id=tenant_b, actor_id=uuid.uuid4())
+    b = as_sent(db_session, create_offer(db_session, tenant_id=tenant_b, actor_id=uuid.uuid4()))
     b.contact_id = shared_contact
     db_session.flush()
 
@@ -98,7 +100,7 @@ def test_list_offers_contact_filter_paginates(db_session):
     tenant_id = uuid.uuid4()
     contact_id = uuid.uuid4()
     for _ in range(3):
-        offer = create_offer(db_session, tenant_id=tenant_id, actor_id=uuid.uuid4())
+        offer = as_sent(db_session, create_offer(db_session, tenant_id=tenant_id, actor_id=uuid.uuid4()))
         offer.contact_id = contact_id
     db_session.flush()
 
@@ -154,9 +156,11 @@ def test_list_contracts_unfiltered_is_unchanged(db_session):
 # --- API surface ---------------------------------------------------------
 
 
-def test_offers_endpoint_accepts_contact_id(client):
+def test_offers_endpoint_accepts_contact_id(client, db_session):
     token = _token()
-    client.post("/v1/sales/offers", headers=_bearer(token))  # a draft offer, no contact
+    offer = client.post("/v1/sales/offers", headers=_bearer(token)).json()
+    as_sent(db_session, uuid.UUID(offer["id"]))  # a sent offer, no contact
+    db_session.commit()
 
     match = client.get(f"/v1/sales/offers?contactId={uuid.uuid4()}", headers=_bearer(token))
     assert match.status_code == 200, match.text
