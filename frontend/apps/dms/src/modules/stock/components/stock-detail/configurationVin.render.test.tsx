@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { ApiError } from '../../../../api/client'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
-import { installFakeBackend, type FakeRoute } from '../../../../test/fakeBackend'
+import { installFakeBackend, status, type FakeRoute } from '../../../../test/fakeBackend'
 import { CODED_REFERENCE_ROUTES, PICKED_CODED_VALUES, configurationRead } from '../../../vehicle/test/configuratorFixtures'
 import type { ConfigurationRead, StockItemRead } from '../../../../api/types'
 import { DetailsTab } from './DetailsTab'
@@ -378,6 +378,39 @@ describe('Stock detail — «Konfiguration bearbeiten» (KAN-510)', () => {
     const writes = backend.calls.filter((c) => c.method !== 'GET')
     expect(writes.map((c) => `${c.method} ${c.pathname}`).filter((w) => !w.startsWith('PATCH /configurations/cfg-1'))).toEqual([])
     expect(backend.calls.some((c) => c.pathname.startsWith('/inventory/'))).toBe(false)
+  })
+
+  // KAN-1558: a VIN another car in stock carries is refused by the PATCH itself.
+  it.each([
+    ['de', 'Diese VIN ist bereits im Bestand als S-000313.'],
+    ['fr', 'Ce VIN est déjà en stock sous S-000313.'],
+  ])('says in %s which car in stock already has the VIN typed, and stays open with it', async (lng, said) => {
+    const user = userEvent.setup()
+    await i18n.changeLanguage(lng)
+    const { patches } = configurationBackend(configurationRead(RECORDED), [
+      {
+        method: 'PATCH',
+        match: /^\/configurations\/cfg-1$/,
+        handler: () =>
+          status(409, {
+            error: {
+              code: 'conflict', message: 'This VIN is already in stock as S-000313.',
+              details: { reason: 'vin_already_in_stock', stockItemId: 'si-313', stockNumber: 'S-000313' },
+            },
+          }),
+      },
+    ])
+    renderDetails(true)
+    const card = await screen.findByTestId('configuration-summary-card')
+    await user.click(within(card).getByRole('button', { name: editLabel() }))
+    const vin = await screen.findByRole('textbox', { name: (n) => n.startsWith(i18n.t('configurator.vehicleLink.vin')) })
+    await user.clear(vin)
+    await user.type(vin, CORRECTED_VIN)
+    await user.click(screen.getByRole('button', { name: i18n.t('configurator.save') }))
+
+    expect(await screen.findByText(said)).toBeInTheDocument()
+    expect((vin as HTMLInputElement).value).toBe(CORRECTED_VIN)
+    expect(patches).toEqual([])
   })
 
   // KAN-1265 PR 10: the purchase is on the car page, so it stays where it is under the

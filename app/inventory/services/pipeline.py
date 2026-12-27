@@ -65,6 +65,7 @@ from app.core.outbox import OutboxEvent, publish
 from app.core.validators import NormalisedVin, NormalisedVinOrChassisNumber, is_chassis_number
 from app.inventory.models.stock_item import LifecycleStatus, StockItem, StockItemCondition
 from app.inventory.schemas.stock_item import StockItemCreate
+from app.inventory.services import stock_holding
 from app.inventory.services.configuration_facts import ConfigurationFacts
 from app.inventory.services.configuration_holding import (
     configuration_holder,
@@ -367,6 +368,7 @@ def promote_and_flush(
     correct_vin: bool = False,
     chassis_make: str | None = None,
     first_registration_date: dt.date | None = None,
+    vin_newly_named: bool = False,
 ) -> StockItem:
     """FR-V-04: VIN arrival on a pipeline item. Idempotent per stock item:
     it returns early when the item already carries a `vehicle_id` for the
@@ -389,6 +391,14 @@ def promote_and_flush(
     without a pre-1981 registration or a make), and the dealership's stock
     holds it at most once by that record, not by the number: two cars of two
     makes may share one.
+
+    KAN-1558: `vin_newly_named` says this booking is what first names the car —
+    a factory order's typed VIN, held neither by the item, its configuration
+    nor its contract. It is then checked as a create's is: another car the
+    Betrieb holds under it, be it by its record or only by its configuration,
+    refuses it. A VIN the car already had is checked against the other items'
+    VINs alone: one trade-in may be in pipeline twice (two contracts on one
+    valuation, KAN-101), and one of the two has to be bought.
     """
 
     chassis = chassis_make is not None or first_registration_date is not None
@@ -431,6 +441,10 @@ def promote_and_flush(
             raise _vin_already_in_stock(held)
     else:
         _check_vin_not_in_stock(db, tenant_id=item.tenant_id, vin=vin, excluding=item.id)
+        if vin_newly_named:
+            stock_holding.refuse_car_already_held(
+                db, tenant_id=item.tenant_id, vin=vin, configuration_vin=None, configuration_id=None, item_id=item.id
+            )
 
     # On vehicle-mdm's own session (`vehicle.public.resolve_vehicle_mdm_by_vin`,
     # KAN-337): its

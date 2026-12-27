@@ -11,6 +11,9 @@ paths:
   - "tests/inventory/test_inventory_vin_correction.py"
   - "app/inventory/services/purchase.py"
   - "app/inventory/services/pipeline.py"
+  - "app/inventory/services/stock_holding.py"
+  - "app/inventory/services/configuration_vin.py"
+  - "tests/inventory/test_kan1558_*.py"
   - "tests/inventory/test_inventory_trade_in_vin.py"
   - "tests/inventory/test_inventory_vin*.py"
   - "tests/inventory/test_inventory_purchase_configuration_vin.py"
@@ -42,6 +45,13 @@ Last verified against main@e3ef324 (2026-12-21). -->
   the caller's work); the loser of an insert race takes the winner's record and carries on.
   Promotion leaves the item itself out of its uniqueness check, and the record it creates names the
   booking user.
+- **Four ways a VIN arrives refuse a car already held** (KAN-1558, ADR-NEW-1558; Anto's ruling 5 on KAN-1263): the create,
+  «Konfiguration zuordnen», a VIN typed on a held car's configuration (Vehicle's PATCH asks `services/configuration_vin.py`
+  through `app/configuration_host_registry.py`; only a changed VIN) and a booking that first names the car (a factory order's
+  typed VIN) are 409 `vin_already_in_stock` when another held item carries it on itself, its record or only its
+  configuration. Locks: (tenant, configuration) **first**, then (tenant, VIN); the VIN is read under the first. Not asked:
+  a confirmation's cars and a booking under the VIN a trade-in's contract or configuration brought (one valuation,
+  several contracts: Anto), an item out of stock, a chassis number, «VIN korrigieren» (other items' VINs only).
 - A car that left stock comes back as a new item, its sold row kept as history; a stornoed car is
   back in pipeline with its VIN and still blocks it. The same car may be in pipeline twice (an item
   a confirmation creates carries no VIN until promotion).
@@ -106,8 +116,8 @@ Last verified against main@e3ef324 (2026-12-21). -->
   left stock or has no `vehicleId`. On a car with a `vehicleId`, «Konfiguration bearbeiten» passes the
   overlay `hostOwnsVin` (`useStockConfigurationEditor`): no `vin` in its PATCH, a changed VIN opens the
   dialog prefilled after the PATCH, an emptied one is refused in place, and without the row the field
-  is read-only. The configuration PATCH has no server-side host check (Vehicle cannot ask Stock);
-  reconciliation is the backstop. **The vehicle-mdm identity PATCH does check it** (Anto, KAN-667 A;
+  is read-only. The configuration PATCH does not check on the server that a bought car's VIN goes this way (only
+  KAN-1558's, above); reconciliation is the backstop. **The vehicle-mdm identity PATCH does check it** (Anto, KAN-667 A;
   ADR-160): a VIN change on a record the caller's Betrieb holds in stock is 409
   `vin_change_needs_vin_correction` (`stockItemId`, `stockNumber`), read from Vehicle's projection
   `vehicle_stock_holding` (`events-stock-sales.md`); Vehicle 360 shows that VIN read-only, linking (with `stock_vin_correction` only) the stock

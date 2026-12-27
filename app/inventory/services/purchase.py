@@ -75,7 +75,8 @@ def record_purchase(
     promoted (FR-V-04) in this same transaction before the purchase facts
     are written, so `mark_purchased_if_ready` below publishes
     `inventory.stock_item.purchased` at once. A refused promotion (a VIN
-    already in stock) writes neither, nor does a VIN that is not the item's
+    already in stock; for a factory order's typed VIN also one another held car
+    carries only on its record or its configuration, KAN-1558) writes neither, nor does a VIN that is not the item's
     configuration's (422 `configuration_vin_differs`, KAN-510) or, for a
     trade-in whose configuration carries none, not the one its contract
     holds (422 `trade_in_vin_differs`, KAN-536).
@@ -221,6 +222,7 @@ def record_purchase(
             correct_vin=corrects_item_vin,
             chassis_make=chassis_make,
             first_registration_date=first_registration,
+            vin_newly_named=item.vin is None and configuration_vin is None and item.trade_in_vin is None,
         )
         if corrects_item_vin:
             record_stock_item_audit(
