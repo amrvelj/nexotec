@@ -50,7 +50,7 @@ describe('DetailsTab commercial card', () => {
         <QueryClientProvider client={new QueryClient()}>
           <AuthProvider>
             <TranslatedOverlayProvider>
-              <DetailsTab item={ITEM} locale="fr-CH" onSaveField={vi.fn()} onReload={vi.fn()} />
+              <DetailsTab part="overview" item={ITEM} locale="fr-CH" onSaveField={vi.fn()} onReload={vi.fn()} />
             </TranslatedOverlayProvider>
           </AuthProvider>
         </QueryClientProvider>
@@ -88,7 +88,7 @@ describe('DetailsTab — date-only fields keep their day west of Greenwich (KAN-
         <QueryClientProvider client={new QueryClient()}>
           <AuthProvider>
             <TranslatedOverlayProvider>
-              <DetailsTab
+              <DetailsTab part="overview"
                 item={{ ...ITEM, firstRegistrationDate: '2021-04-01', purchaseDate: '2026-09-15', purchasePrice: '20000.00' }}
                 locale="de-CH"
                 onSaveField={vi.fn()}
@@ -119,7 +119,7 @@ describe('DetailsTab — the headline before a selling price is built (KAN-359)'
         <QueryClientProvider client={new QueryClient()}>
           <AuthProvider>
             <TranslatedOverlayProvider>
-              <DetailsTab item={item} locale="fr-CH" onSaveField={vi.fn()} onReload={vi.fn()} />
+              <DetailsTab part="overview" item={item} locale="fr-CH" onSaveField={vi.fn()} onReload={vi.fn()} />
             </TranslatedOverlayProvider>
           </AuthProvider>
         </QueryClientProvider>
@@ -161,7 +161,7 @@ describe('DetailsTab — the identifier is named for what it is (KAN-535)', () =
         <QueryClientProvider client={new QueryClient()}>
           <AuthProvider>
             <TranslatedOverlayProvider>
-              <DetailsTab item={{ ...ITEM, vin }} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />
+              <DetailsTab part="overview" item={{ ...ITEM, vin }} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />
             </TranslatedOverlayProvider>
           </AuthProvider>
         </QueryClientProvider>
@@ -191,7 +191,7 @@ describe('DetailsTab — the supplier on the purchase card (KAN-465)', () => {
           <MemoryRouter>
             <AuthProvider>
               <TranslatedOverlayProvider>
-                <DetailsTab
+                <DetailsTab part="overview"
                   item={{ ...ITEM, purchaseDate: '2026-11-20', purchasePrice: '21500.00', ...item }}
                   locale="de-CH"
                   onSaveField={vi.fn()}

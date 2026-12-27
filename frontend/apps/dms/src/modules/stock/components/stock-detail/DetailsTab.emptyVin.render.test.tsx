@@ -37,7 +37,7 @@ function renderTab(item: StockItemRead) {
         <AuthProvider>
           <TranslatedOverlayProvider>
             <MemoryRouter>
-              <DetailsTab item={item} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />
+              <DetailsTab part="overview" item={item} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />
             </MemoryRouter>
           </TranslatedOverlayProvider>
         </AuthProvider>

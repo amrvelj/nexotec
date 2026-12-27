@@ -49,7 +49,7 @@ function renderTab(item: StockItemRead, onSaveField = vi.fn().mockResolvedValue(
         <AuthProvider>
           <TranslatedOverlayProvider>
             <MemoryRouter>
-              <DetailsTab item={item} locale="de-CH" onSaveField={onSaveField} onReload={vi.fn()} />
+              <DetailsTab part="overview" item={item} locale="de-CH" onSaveField={onSaveField} onReload={vi.fn()} />
             </MemoryRouter>
           </TranslatedOverlayProvider>
         </AuthProvider>

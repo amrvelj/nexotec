@@ -47,7 +47,7 @@ function renderTab(item: StockItemRead, { canRecordPurchase = true, marginFigure
     { method: 'PATCH', match: /^\/inventory\/stock-items\/s1\/order$/, handler: (req) => ({ ...item, ...(req.body as object), version: item.version + 1 }) },
   ])
   renderWithProviders(
-    <DetailsTab item={item} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} onStartPurchase={onStartPurchase} canRecordPurchase={canRecordPurchase} marginFiguresShown={marginFiguresShown} />,
+    <DetailsTab part="overview" item={item} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} onStartPurchase={onStartPurchase} canRecordPurchase={canRecordPurchase} marginFiguresShown={marginFiguresShown} />,
   )
   return backend
 }
