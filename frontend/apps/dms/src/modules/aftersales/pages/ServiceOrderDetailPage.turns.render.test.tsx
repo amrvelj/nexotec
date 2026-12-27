@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
@@ -82,7 +82,7 @@ function open(slow: (request: FakeRequest) => boolean = () => false, start: Part
           return billing()
         }),
     },
-    { method: 'POST', match: /\/jobs$/, handler: (request) => change(request, () => shown) },
+    { method: 'POST', match: /\/(jobs|no-show)$/, handler: (request) => change(request, () => shown) },
   ])
   renderWithProviders(
     <Routes>
@@ -138,6 +138,8 @@ const chooseMarco = async (user: UserEvent) => {
   await user.click(await screen.findByRole('option', { name: MARCO.label }))
 }
 const patch = (request: FakeRequest) => request.method === 'PATCH'
+
+afterEach(() => vi.useRealTimers())
 
 describe("the order page's changes take turns, each under the version the last one made (KAN-1689)", () => {
   it('«Fahrer entfernen» pressed twice is sent once, shows that it is being saved, and nobody else is blamed', async () => {
@@ -307,5 +309,33 @@ describe("the order page's changes take turns, each under the version the last o
     expect(screen.queryByTestId('closing-page')).not.toBeInTheDocument()
     server.go()
     expect(await screen.findByTestId('closing-page')).toBeInTheDocument()
+  })
+
+  it('an answer that comes after its dialog was given up closes no dialog opened since', async () => {
+    const server = open((request) => request.method === 'POST', { noShowRefusal: null })
+    await allFree()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const openFromMenu = async (action: string) => {
+      await user.click(screen.getByRole('button', { name: t('common.moreActions') }))
+      await user.click(await screen.findByRole('menuitem', { name: t(action) }))
+    }
+    await openFromMenu('serviceOrder.noShow.action')
+    const noShow = await screen.findByRole('dialog', { name: t('serviceOrder.noShow.title') })
+    await user.click(within(noShow).getByRole('button', { name: t('serviceOrder.noShow.submit') }))
+    await waitFor(() => expect(server.waiting).toHaveLength(1))
+    act(() => void vi.advanceTimersByTime(30_000))
+    await user.click(within(noShow).getByRole('button', { name: t('common.cancel') }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await openFromMenu('serviceOrder.arrival.title')
+    const arrival = await screen.findByRole('dialog', { name: t('serviceOrder.arrival.title') })
+    const submit = () => within(arrival).getByRole('button', { name: t('serviceOrder.arrival.submit'), hidden: true })
+    expect(submit()).toBeDisabled()
+    server.go()
+    // The change's turn is over: the late answer has come.
+    await waitFor(() => expect(submit()).toBeEnabled())
+    await act(() => vi.advanceTimersByTimeAsync(1_000))
+    expect(screen.getByRole('dialog', { name: t('serviceOrder.arrival.title') })).toBeInTheDocument()
   })
 })

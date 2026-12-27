@@ -70,6 +70,9 @@ function releasedByChange(before: ServiceOrderRead, after: ServiceOrderRead): { 
   return released + kept > 0 ? { released, kept } : null
 }
 
+/** The dialogs the page's address can name (`?dialog=`). */
+type AddressDialog = 'answer' | 'arrival' | 'no-show' | 'handover' | 'car-leaves'
+
 /**
  * D3 — the workshop order (KAN-810 criterion 6) on one page instead of tabs (KAN-1266, ADR-380
  * (9)). From top to bottom:
@@ -121,20 +124,21 @@ export function ServiceOrderDetailPage() {
   const [correctedPayment, setCorrectedPayment] = useState<StayPaymentRead | null>(null)
   const [releaseNotice, setReleaseNotice] = useState<{ released: number; kept: number } | null>(null)
   const dialog = searchParams.get('dialog')
-  const setDialog = (name: 'answer' | 'arrival' | 'no-show' | 'handover' | 'car-leaves' | null) =>
-    patchSearchParams({ dialog: name || null })
+  const openDialog = (name: AddressDialog) => patchSearchParams({ dialog: name })
+  // A dialog closes itself, never the one opened after it. An answer later than the 30 seconds a dialog waits (KAN-1688)
+  // comes to the `onSaved` of the render it was sent from: the address is read as it is then.
+  const address = useRef({ dialog, patchSearchParams })
+  address.current = { dialog, patchSearchParams }
+  const closeDialog = (name: AddressDialog) => {
+    if (address.current.dialog === name) address.current.patchSearchParams({ dialog: null })
+  }
   const answerOpen = dialog === 'answer'
-  const setAnswerOpen = (open: boolean) => setDialog(open ? 'answer' : null)
   const arrivalOpen = dialog === 'arrival'
-  const setArrivalOpen = (open: boolean) => setDialog(open ? 'arrival' : null)
   // KAN-812: D16 «Nicht erschienen», also opened from the list's row menu (`?dialog=no-show`).
   const noShowOpen = dialog === 'no-show'
-  const setNoShowOpen = (open: boolean) => setDialog(open ? 'no-show' : null)
   // KAN-817: D12 «Fahrzeug übergeben» and «Fahrzeug geht: festhalten», also from the list's row menu.
   const handoverOpen = dialog === 'handover'
-  const setHandoverOpen = (open: boolean) => setDialog(open ? 'handover' : null)
   const carLeavesOpen = dialog === 'car-leaves'
-  const setCarLeavesOpen = (open: boolean) => setDialog(open ? 'car-leaves' : null)
 
   const orderQuery = useQuery({
     queryKey: ['service-order', id],
@@ -214,12 +218,12 @@ export function ServiceOrderDetailPage() {
   const menu = buildServiceOrderRowMenu(t, order, {
     onHistory: () => patchSearchParams({ tab: 'history' }),
     onClosing: openClosing,
-    onRecordAnswer: canWrite ? () => setAnswerOpen(true) : undefined,
-    onArrive: canWrite ? () => setArrivalOpen(true) : undefined,
+    onRecordAnswer: canWrite ? () => openDialog('answer') : undefined,
+    onArrive: canWrite ? () => openDialog('arrival') : undefined,
     onPlan: canWrite ? () => goToSection('planning') : undefined,
-    onNoShow: canWrite ? () => setNoShowOpen(true) : undefined,
-    onHandOver: canWrite ? () => setHandoverOpen(true) : undefined,
-    onCarLeaves: canWrite ? () => setCarLeavesOpen(true) : undefined,
+    onNoShow: canWrite ? () => openDialog('no-show') : undefined,
+    onHandOver: canWrite ? () => openDialog('handover') : undefined,
+    onCarLeaves: canWrite ? () => openDialog('car-leaves') : undefined,
     onCancel: canWrite ? () => setCancelOpen(true) : undefined,
   })
   const frozenReason = frozen ? t('serviceOrder.actions.frozen') : undefined
@@ -240,10 +244,10 @@ export function ServiceOrderDetailPage() {
   // KAN-1173: the filled button runs the step that is due; the others stay where they are. Each is
   // open whenever it leads (`dueStep`), so none is ever drawn disabled (KAN-1266).
   const addJob = () => setAddJobOpen(true)
-  const recordAnswer = () => setAnswerOpen(true)
-  const arrive = () => setArrivalOpen(true)
-  const handOver = () => setHandoverOpen(true)
-  const recordCarLeaves = () => setCarLeavesOpen(true)
+  const recordAnswer = () => openDialog('answer')
+  const arrive = () => openDialog('arrival')
+  const handOver = () => openDialog('handover')
+  const recordCarLeaves = () => openDialog('car-leaves')
   const actions: Record<DueStep, DetailHeaderAction> = {
     // KAN-950: an open order without a group has nothing to answer — its next step is a group.
     addJob: { label: t('serviceOrder.actions.addJob'), icon: <Plus size={16} />, onClick: addJob },
@@ -426,10 +430,10 @@ export function ServiceOrderDetailPage() {
         <ArrivalDialog
           opened={arrivalOpen && arrivalReason === undefined}
           order={order}
-          onClose={() => setArrivalOpen(false)}
+          onClose={() => closeDialog('arrival')}
           onSaved={(updated) => {
             setOrder(updated)
-            setArrivalOpen(false)
+            closeDialog('arrival')
           }}
           onReload={reload}
         />
@@ -438,10 +442,10 @@ export function ServiceOrderDetailPage() {
         <AnswerDialog
           opened={answerOpen && !frozen}
           order={order}
-          onClose={() => setAnswerOpen(false)}
+          onClose={() => closeDialog('answer')}
           onSaved={(updated) => {
             setOrder(updated)
-            setAnswerOpen(false)
+            closeDialog('answer')
           }}
           onReload={reload}
         />
@@ -454,7 +458,7 @@ export function ServiceOrderDetailPage() {
           onClose={() => setAppointmentKind(null)}
           onSaved={(updated) => {
             setOrder(updated)
-            setAppointmentKind(null)
+            setAppointmentKind((now) => (now === appointmentKind ? null : now))
           }}
           onReload={reload}
         />
@@ -466,7 +470,7 @@ export function ServiceOrderDetailPage() {
           onClose={() => setBookJob(null)}
           onSaved={(updated) => {
             setOrder(updated)
-            setBookJob(null)
+            setBookJob((now) => (now === bookJob ? null : now))
           }}
           onReload={reload}
         />
@@ -475,10 +479,10 @@ export function ServiceOrderDetailPage() {
         <NoShowDialog
           opened={noShowOpen && order.noShowRefusal == null}
           order={order}
-          onClose={() => setNoShowOpen(false)}
+          onClose={() => closeDialog('no-show')}
           onSaved={(updated) => {
             setOrder(updated)
-            setNoShowOpen(false)
+            closeDialog('no-show')
           }}
           onReload={reload}
         />
@@ -487,10 +491,10 @@ export function ServiceOrderDetailPage() {
         <HandoverDialog
           opened={handoverOpen && handoverPhase && handoverReason === undefined}
           order={order}
-          onClose={() => setHandoverOpen(false)}
+          onClose={() => closeDialog('handover')}
           onSaved={(updated) => {
             setOrder(updated)
-            setHandoverOpen(false)
+            closeDialog('handover')
           }}
           onReload={reload}
         />
@@ -502,7 +506,7 @@ export function ServiceOrderDetailPage() {
           onClose={() => setCorrectedPayment(null)}
           onSaved={(updated) => {
             setOrder(updated)
-            setCorrectedPayment(null)
+            setCorrectedPayment((now) => (now === correctedPayment ? null : now))
           }}
           onReload={reload}
         />
@@ -511,10 +515,10 @@ export function ServiceOrderDetailPage() {
         <CarLeavesDialog
           opened={carLeavesOpen && Boolean(order.carStillHere)}
           order={order}
-          onClose={() => setCarLeavesOpen(false)}
+          onClose={() => closeDialog('car-leaves')}
           onSaved={(updated) => {
             setOrder(updated)
-            setCarLeavesOpen(false)
+            closeDialog('car-leaves')
           }}
           onReload={reload}
         />
