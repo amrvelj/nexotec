@@ -50,11 +50,9 @@ def test_a_late_start_stops_when_today_is_after_the_night_not_before_it() -> Non
     ],
 )
 def test_the_skills_own_command_names_the_night_in_zurich(fired_utc: str, night: str) -> None:
-    match = re.search(r"`(TZ=Europe/Zurich date -d '<fire time as YYYY-MM-DD HH:MM> UTC' \+%F)`", _text())
+    match = re.search(r"`(python3 -c \"[^`]*<fire time as YYYY-MM-DD HH:MM>[^`]*\")`", _text())
     assert match, "step 1.2 no longer holds the command that names the night"
     command = match.group(1).replace("<fire time as YYYY-MM-DD HH:MM>", fired_utc)
-    if subprocess.run(["date", "-d", "2026-01-01", "+%F"], capture_output=True, check=False).returncode:
-        pytest.skip("this machine's `date` is not GNU's; the nightly session runs on Linux")
     assert subprocess.check_output(["bash", "-c", command], text=True).strip() == night
 
 

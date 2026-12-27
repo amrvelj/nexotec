@@ -1,5 +1,5 @@
-/* SectionCards (KAN-910, ADR-486). A class rather than an inline style for the hover alone; every value is a
-   token of tokens.css. */
+/* SectionCards (KAN-910, ADR-486). A class rather than an inline style for the hover alone; every colour, radius and
+   shadow is a token of tokens.css. */
 
 .section-cards {
   display: grid;

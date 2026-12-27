@@ -336,7 +336,8 @@ def test_the_past_visit_and_its_mileages_follow_with_its_order(client, db_sessio
 
 
 def test_an_older_order_of_the_other_car_neither_blocks_nor_moves(client, db_session, betrieb):
-    """Decision 61 held it by this car's visit, and it was handed over with it: it stays as it was."""
+    """Decision 61 held it by this car's visit, and it was handed over with it. It stays the other car's, and
+    loses only what was never that car's: the plate and the mileage typed at the visit."""
 
     wrong_vin, theirs = _other_car_with_an_order(client, db_session, betrieb)
     first = _wrongly_entered(client, db_session, betrieb, wrong_vin)

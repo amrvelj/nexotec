@@ -39,8 +39,8 @@ Kanban data source: `collection://3cf3e793-34dd-805c-9017-000b5a24915f`.
    other's runs.) Both checks come before anything touches staging.
    1. **The night is not over.** The session's fire time is in its first system note («This task fired
       at …», UTC); without one, the time this step began. Its date in Zurich is the session's night:
-      `TZ=Europe/Zurich date -d '<fire time as YYYY-MM-DD HH:MM> UTC' +%F`. When today's date in Zurich
-      is later than that night, the night's line (step 7) is
+      `python3 -c "from datetime import datetime as d; from zoneinfo import ZoneInfo as z; print(d.fromisoformat('<fire time as YYYY-MM-DD HH:MM>+00:00').astimezone(z('Europe/Zurich')).date())"`.
+      When today's date in Zurich is later than that night, the night's line (step 7) is
       «<night> · no test this night: started late (on <today>)», and you stop.
    2. **Claim the night.** The claim page ends with one line, `Running now: none.` when nobody is
       there. `update_content` on it, `old_str` `Running now: none.`, `new_str` your claim:
