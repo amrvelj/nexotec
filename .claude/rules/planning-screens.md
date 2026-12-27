@@ -13,7 +13,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
 # Planning's screens: S7 resources and the planner page
 
 - **Built (KAN-808 PR-2): the S7 screen** `/administration/workshop/planner-resources` (`PlannerResourcesPage`,
-  `components/plannerResources/`; a «Werkstatt» tab since KAN-963, shown with `aftersales`, capability `planner_resources` — read-only
+  `modules/admin/components/plannerResources/`; a «Werkstatt» tab since KAN-963, shown with `aftersales`, capability `planner_resources` — read-only
   without the write). It shows O6 and O7 in one read-only line — they are set on Erweitert › Grundwerte (D-A-48,
   `platform-settings.md`) —, then
   the three lists — a name in the UI language from `nameTranslations`, else `name`; a sample badge with «Bestätigen»;
