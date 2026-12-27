@@ -5,7 +5,7 @@ basis adds it (`services/margin.py`, the same query), never a stored figure (ADR
 - A bought car: every `landed_cost` line, the purchase's «Nebenkosten» and those booked by hand; CHF 0 without one.
 - A car not bought, or stornoed: null, as its cost basis.
 - A Bestand figure (`STOCK_FIGURE`, as the purchase price): null for a reader of Bestand «ohne Preise», whatever
-  Verkauf allows; not on the group read (ADR-029, ADR-055).
+  Verkauf allows; not on the group read (ADR-029, ADR-055: `test_inventory_group_listing.py`'s by-name list).
 """
 
 from __future__ import annotations
@@ -18,7 +18,6 @@ from sqlalchemy import event
 
 from app.core.auth import AccessRole
 from app.inventory.models.stock_item import StockItem
-from app.inventory.schemas.group_listing import StockItemGroupRead
 from app.inventory.schemas.purchase import PurchaseStornoRequest
 from app.inventory.services.purchase import storno_purchase
 from tests.inventory.test_kan1265_cost_basis_margin import _book_landed_cost, _car, _session, _set_vat_rate
@@ -83,10 +82,6 @@ def test_it_is_a_bestand_figure_withheld_without_its_prices(client, engine):
     assert body["landedCostTotal"] is None and body["purchasePrice"] is None
     assert body["costBasis"] == "20300.00"
     assert _landed(client, manager, item_id) == "300.00"
-
-
-def test_the_group_read_has_no_landed_cost():
-    assert "landed_cost_total" not in StockItemGroupRead.model_fields
 
 
 def test_a_page_reads_the_landed_costs_once_for_both_figures(client, engine):
