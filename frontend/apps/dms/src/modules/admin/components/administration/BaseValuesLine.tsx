@@ -1,11 +1,12 @@
 import { Fragment } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
+import { HintLine } from '@nexotec/ui-kit'
 import type { AreaSettingRead } from '../../../../api/types'
 import { BASE_VALUES_PATH } from '../../../../shared/settingScreens'
 import { formatNumber } from '../../../../shared/format'
 import { formatSettingValue, settingLabel } from '../settings/settingValue'
 import { useSettingArea } from '../settings/useSettings'
-import { HintLine } from './HintLine'
 
 /**
  * The Grundwerte a screen depends on, in one read-only line with the link «Grundwerte ändern»
@@ -55,7 +56,7 @@ function Line({ values }: { values: { setting: AreaSettingRead | undefined; text
   const { t } = useTranslation()
   const shown = values.flatMap(({ setting, textKey }) => (setting ? [{ setting, textKey }] : []))
   return (
-    <HintLine to={BASE_VALUES_PATH} linkLabel={t('advanced.baseValues.change')}>
+    <HintLine href={BASE_VALUES_PATH} linkLabel={t('advanced.baseValues.change')} linkComponent={Link}>
       {shown.map(({ setting, textKey }, index) => (
         <Fragment key={textKey}>
           {index > 0 && ' · '}

@@ -72,7 +72,7 @@ function renderOverview({ betriebStatus = 'active', entitlements = ALL_ENTITLEME
   return crumbs
 }
 
-const headings = () => screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
+const headings = () => screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
 const cards = (group: string) =>
   within(screen.getByRole('region', { name: group }))
     .getAllByRole('link')
@@ -180,7 +180,7 @@ describe('«Einrichtung» (criterion 23)', () => {
     expect(items[0]).toContainElement(setup)
     expect(items.filter((item) => item.hasAttribute('data-wide'))).toEqual([items[0]])
     expect(await within(setup).findByText('5 von 8 erledigt')).toBeInTheDocument()
-    expect(within(setup).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '62.5')
+    expect(within(setup).getByRole('progressbar', { name: 'Einrichtung' })).toHaveAttribute('aria-valuetext', '5 von 8 erledigt')
     expect(within(setup).getByRole('link', { name: 'Einrichtung fortsetzen' })).toHaveAttribute('href', '/administration/advanced/setup')
     expect(screen.queryByText('Betrieb aktiv')).not.toBeInTheDocument()
   })

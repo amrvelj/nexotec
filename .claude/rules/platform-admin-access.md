@@ -57,7 +57,8 @@ came from ui-shell.md with KAN-910 part 3. Last verified against main@5e87174b (
   one title, the subtitle and the breadcrumb group › menu › tab; each tab is a page with its own address, shown through
   the kit's `LinkTabs` — a `<nav>` of links, the open one `aria-current="page"`, never `role="tab"` (`DetailTabs` stays
   the bar that switches a panel; one look, `detail/tabStyles`); one tab alone is a section heading, no bar.
-- **«Erweitert»** (D-A-43) is an overview of cards under four headings (`AdvancedPage.tsx`), what is set up once; a
+- **«Erweitert»** (D-A-43) is an overview of cards under four headings (`AdvancedPage.tsx`, drawn by the kit's
+  `SectionCards`; `PageAnchors`, `HintLine` and `BackLink` beside it: ADR-486), what is set up once; a
   section is a page of its own under `AdvancedSectionLayout.tsx` («← Erweitert», title, subtitle, breadcrumb). A card's
   «Offen» is derived (`useAdvancedOverview.ts`): the setup checklist's and the status page's items whose link leads to
   that section — nothing is set by hand, and a section neither source knows never says it. Until activation
@@ -72,5 +73,5 @@ came from ui-shell.md with KAN-910 part 3. Last verified against main@5e87174b (
 - ⌘K finds these screens by name from the same table (`ui-shell-search.md`).
 - **An address is a contract.** One a screen had before redirects for good, with query and anchor (`MovedAddress`);
   notifications, checklist and status links name the new one: `tests/test_backend_links_open_a_screen.py` fails on a
-  backend link that no route serves or that only redirects, `architecture/administration-menu-routes.test.ts` on an old
+  backend's `/administration/…` string that no route serves or that only redirects, `architecture/administration-menu-routes.test.ts` on an old
   address in the SPA.

@@ -79,7 +79,7 @@ export function CompanyDataPage() {
             ))}
           </Stack>
           <div style={{ flex: '1 1 200px', maxWidth: 240 }}>
-            <OnThisPage anchors={sections} />
+            <OnThisPage sections={sections} />
           </div>
         </div>
       )}

@@ -1,7 +1,7 @@
-/* The cards of «Erweitert» (KAN-910 criterion 21, artboard «Erweitert»). A class rather than an
-   inline style for the hover alone; every value is a token of tokens.css. */
+/* SectionCards (KAN-910, ADR-486). A class rather than an inline style for the hover alone; every value is a
+   token of tokens.css. */
 
-.advanced-cards {
+.section-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: var(--sp-md);
@@ -10,16 +10,16 @@
   list-style: none;
 }
 
-.advanced-cards > li {
+.section-cards > li {
   display: flex;
 }
 
-/* «Einrichtung» while the Betrieb is not active yet (criterion 23). */
-.advanced-cards > li[data-wide] {
+/* The one section to finish first. */
+.section-cards > li[data-wide] {
   grid-column: 1 / -1;
 }
 
-.advanced-card {
+.section-card {
   flex: 1;
   min-width: 0;
   min-height: 86px;
@@ -35,11 +35,11 @@
   box-shadow: var(--sh-sm);
 }
 
-a.advanced-card:hover {
+a.section-card:hover {
   border-color: var(--purple-3);
 }
 
 /* The kit's ring (focusRing.css) has no specificity, so the card's own shadow would hide it. */
-a.advanced-card:focus-visible {
+a.section-card:focus-visible {
   box-shadow: 0 0 0 1px var(--focus-bd), var(--focus-ring);
 }

@@ -1,6 +1,7 @@
 import { Alert, Skeleton, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { HintLine } from '../../components/administration/HintLine'
+import { Link } from 'react-router-dom'
+import { HintLine } from '@nexotec/ui-kit'
 import { AddressesSection } from '../../components/business/AddressesSection'
 import { CorrespondenceSection } from '../../components/business/CorrespondenceSection'
 import { useDealershipRecord } from '../../components/business/useBusinessRecords'
@@ -38,7 +39,7 @@ export function BusinessAddressPage() {
           <CorrespondenceSection dealership={dealership.data} />
         </>
       )}
-      <HintLine to={advancedSectionPath({ id: 'company-data' })} linkLabel={t('business.companyDataLink')}>
+      <HintLine href={advancedSectionPath({ id: 'company-data' })} linkLabel={t('business.companyDataLink')} linkComponent={Link}>
         {t('business.companyDataElsewhere')}
       </HintLine>
     </Stack>

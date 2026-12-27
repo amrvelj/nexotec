@@ -9,6 +9,7 @@ paths:
   - "tests/architecture/test_setting_keys_declared_and_read.py"
   - "frontend/apps/dms/src/modules/admin/components/settings/**"
   - "frontend/apps/dms/src/modules/admin/pages/administration/BaseValuesPage*"
+  - "frontend/apps/dms/src/modules/admin/components/administration/BaseValuesLine.tsx"
   - "frontend/apps/dms/src/shared/settingScreens*"
   - "app/platform/administration/services/setup_checklist*.py"
   - "app/platform/administration/services/configuration_copy.py"
