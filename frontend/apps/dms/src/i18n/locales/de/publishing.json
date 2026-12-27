@@ -82,7 +82,6 @@
   "leadRouting": {
     "hint": "Wohin Anfragen zu Fahrzeugen dieses Standorts gehen.",
     "leadEmail": "E-Mail für Anfragen",
-    "leadEmailManagerOnlyHint": "Nur die Geschäftsführung ändert die E-Mail für Anfragen – hier und unter Standorte.",
     "leadPhone": "Telefon für Anfragen",
     "createsTask": "Anfrage legt auch eine Aufgabe im DMS an",
     "recipientRole": "Empfänger",

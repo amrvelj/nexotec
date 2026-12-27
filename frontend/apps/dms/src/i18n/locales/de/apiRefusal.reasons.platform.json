@@ -131,7 +131,6 @@
   "last_manager": "Ein Betrieb braucht immer mindestens einen aktiven Manager — der letzte kann weder deaktiviert noch zurückgestuft werden.",
   "last_manager_elsewhere": "Diese Person ist der letzte aktive Manager eines anderen Betriebs, in dem sie Mitglied ist — erst wenn dieser Betrieb einen weiteren Manager hat, kann sie gesperrt oder deaktiviert werden.",
   "last_platform_admin": "Nexotec stünde sonst ohne aktive Person mit Plattformzugang da.",
-  "lead_email_manager_only": "Die E-Mail für Anfragen ändert nur die Geschäftsführung.",
   "lead_recipient_not_a_user": "Der Empfänger muss ein aktiver Benutzer Ihres Betriebs sein.",
   "legal_acceptance_missing": "Akzeptieren Sie zuerst die aktuelle Fassung der Nutzungsbedingungen und des Auftragsverarbeitungsvertrags.",
   "legal_document_empty": "Ein Rechtstext braucht einen Titel und einen Text.",

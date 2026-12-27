@@ -82,7 +82,6 @@
   "leadRouting": {
     "hint": "Dove vanno le richieste sui veicoli di questa sede.",
     "leadEmail": "E-mail per le richieste",
-    "leadEmailManagerOnlyHint": "Solo la direzione modifica l'e-mail per le richieste – qui e in Sedi.",
     "leadPhone": "Telefono per le richieste",
     "createsTask": "Una richiesta crea anche un compito nel DMS",
     "recipientRole": "Destinatario",

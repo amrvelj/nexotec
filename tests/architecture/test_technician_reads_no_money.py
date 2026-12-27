@@ -3,8 +3,9 @@
 hidden column». Anto, 2026-11-29 and 2026-11-30: the money rows (stock items and their
 purchase, condition, VIN correction, Wagenbuch, marketplace publishing, reservation; sales deals,
 offers, contracts and their figures; valuations) read «every role but technician»; contacts,
-vehicle MDM / the catalogue, configurations, the public stock list and the publishing profile
-stay readable for him (ruled exceptions below).
+vehicle MDM / the catalogue and configurations stay readable for him (ruled exceptions below).
+The public stock list and the publishing profile left that list with KAN-914 (D-A-51): the
+Betriebs-Admin's and staff's to read, like the rest of the configuration.
 
 What this proves, by reading the routes (no database): every route of the app, whatever its
 method, whose `require_read` / `require_write` / `require_access_role` gates a technician-only,
@@ -67,14 +68,6 @@ _CONFIGURATION = _CATALOGUE_SPEC | {
     "ConfigurationRead.price_lines",
     "ConfigurationPriceLineRead.price",
 }
-_FINANCING = (
-    "delivery_fee_chf",
-    "financing_down_payment_chf",
-    "financing_effective_rate_pct",
-    "financing_nominal_rate_pct",
-    "financing_residual_value_chf",
-    "price_display_wording",
-)
 _CONTACT = frozenset({"ContactRead.credit_limit", "ContactRead.vat_registered", "ContactRead.vat_status_confirmed"})
 _DEALERSHIP = frozenset({"DealershipRead.vat_liable", "DealershipRead.vat_number", "DealershipRead.vat_rate"})
 
@@ -124,20 +117,6 @@ _RULED: dict[str, tuple[frozenset[str], str]] = {
         _CONFIGURATION,
         "configurations stay readable (Anto 2026-11-30)",
     ),
-    "GET /v1/dealerships/{dealership_id}/public-stock": (
-        frozenset({"PublicStockListingRead.price_chf", "PublicStockRead.total"}),
-        "the public stock list is what the website shows (Anto 2026-11-30); `total` is a count",
-    ),
-    "GET /v1/dealerships/{dealership_id}/publishing-profile": (
-        frozenset(
-            f"{model}.{field}" for model in ("PublishingProfileRead", "LocationOverrideRead") for field in _FINANCING
-        ),
-        "the publishing profile is public: delivery fee and financing example (Anto 2026-11-30)",
-    ),
-    "GET /v1/dealerships/{dealership_id}/publishing-profile/effective": (
-        frozenset(f"EffectiveProfileRead.{field}" for field in _FINANCING),
-        "the publishing profile is public (Anto 2026-11-30)",
-    ),
 }
 
 # Fields the money search finds that are no money (technical reading, KAN-869).
@@ -145,20 +124,6 @@ _NOT_MONEY: dict[str, tuple[frozenset[str], str]] = {
     "GET /v1/dealerships/{dealership_id}": (
         _DEALERSHIP,
         "`vat_number` is an identifier, `vat_liable` a flag, `vat_rate` the statutory rate",
-    ),
-    "GET /v1/dealerships/{dealership_id}/branding": (
-        frozenset({"BrandingPlacements.price_tag"}),
-        "where the price badge is placed, not a price",
-    ),
-    "GET /v1/dealerships/{dealership_id}/settings": (
-        frozenset({"DealershipSettingsRead.cash_rounding"}),
-        "the rounding step of a total, not a figure",
-    ),
-    "GET /v1/dealerships/{dealership_id}/setting-areas/{area}": (
-        frozenset(
-            {"SettingDeclarationRead.divides", "SettingDeclarationRead.maximum", "SettingDeclarationRead.minimum"}
-        ),
-        "a setting's declared bounds",
     ),
     "GET /v1/platform/ui-translations": (_page("UiTranslationKeyPage"), "`total` is a count of keys"),
     "GET /v1/vehicle-mdm/search": (_page("VehicleMdmPage"), "`total` is a count"),
@@ -171,11 +136,6 @@ _NOT_MONEY: dict[str, tuple[frozenset[str], str]] = {
 # Routes he reaches that declare no response model: what each answers instead.
 _NO_MODEL: dict[str, str] = {
     "GET /v1/readyz": "the readiness probe",
-    "GET /v1/dealerships/{dealership_id}/branding/assets/{kind}": "a logo image",
-    "GET /v1/dealerships/{dealership_id}/branding/locations/{location_id}/logo": "a logo image",
-    "GET /v1/dealerships/{dealership_id}/branding/preview": "the document header as a PDF, with a title only",
-    "GET /v1/dealerships/{dealership_id}/publishing-profile/agb": "the published terms (public)",
-    "GET /v1/dealerships/{dealership_id}/publishing-profile/images/{image_id}": "a published image (public)",
     "GET /v1/document-links/current": "the contact's document: unauthenticated, the link's token is the whole authority (ADR-193)",
     "GET /v1/document-links/current/logo": "the sender's logo, by the link's token",
     "POST /v1/integrations/messaging/twilio-status": "200, no body: a provider's delivery report (KAN-217 PR-8)",
@@ -294,5 +254,5 @@ def test_the_money_rows_exclude_the_technician_and_no_one_else():
         "valuation_use_reversal",
     ):
         assert CAPABILITY_MATRIX[row].read_roles == every_other_role, row
-    for row in ("contacts", "vehicle_mdm", "configurations", "publishing_profile"):
+    for row in ("contacts", "vehicle_mdm", "configurations"):
         assert CAPABILITY_MATRIX[row].read_roles is None, row

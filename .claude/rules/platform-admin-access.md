@@ -8,6 +8,8 @@ paths:
   - "frontend/apps/dms/src/shared/settingScreens*"
   - "frontend/apps/dms/src/**/MovedAddress*"
   - "frontend/apps/dms/src/architecture/administration-menu-routes*"
+  - "frontend/apps/dms/src/architecture/work-screens-read-no-administration-endpoint*"
+  - "tests/cross_context/test_kan914_*.py"
 ---
 <!-- Maintainer note. D-A-42 … D-A-58 (Dealer Administration PRD Revision 1.3), FR-A-56 … FR-A-60, A-RULE-7;
 ADR-266. Split out of platform-admin.md by KAN-910 PR-1 (2026-12-05) to keep it within its budget; the menus' layout
@@ -25,8 +27,15 @@ came from ui-shell.md with KAN-910 part 3. Last verified against main@5e87174b (
   stays the boundary (FR-A-59, A-RULE-7) — a Verwaltung address opened without the flag renders
   `components/RequireBetriebsAdmin.tsx`'s refusal page, never the screen. The status page left
   Verwaltung: `/status`, the account menu's second entry, every user's (`/administration/status`
-  redirects). Until KAN-914 PR-1 an `inventory` user and a `finance` user keep a
-  right at the API with no menu to it — not released to dealers before then (KAN-910 criterion 41).
+  redirects).
+- **The API follows (KAN-914 part 1; D-A-49, D-A-51, D-A-56; ADR-NEW-914).** What only a Verwaltung
+  screen shows is read and written by the Betriebs-Admin and staff, by no role: finance and the auditor
+  included (the auditor keeps the audit log). A read a work screen makes stays on that work's row or on one
+  every role reads (`locations`, `planner_resources`, `parts_master_data`; `contact_entry_settings`: the
+  contact groups in use and the address search). A work screen that needs one value of a closed row gets a read
+  of its own on its module's row (`…/parts/price-entry`), never the row opened again. Pinned by
+  `tests/cross_context/test_kan914_verwaltung_is_the_flags.py` and the SPA's
+  `architecture/work-screens-read-no-administration-endpoint.test.ts`.
 - **A link into Verwaltung from a screen outside it is rendered only for `useMayAdministerBetrieb`** (KAN-987;
   Anto, 2026-12-15, option B: hide it). The text around it stays. Places: the status page's item buttons
   (a link under `/administration`), the planner (two), the stock item's website card and listing-text suggestion,

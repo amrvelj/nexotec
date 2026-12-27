@@ -7,12 +7,12 @@ What is pinned here:
   QR-IBAN is told apart by its IID and refused in the wrong field, `qrr`
   needs the QR-IBAN; exactly one default (chosen explicitly — Anto,
   2026-10-24); every write audit-logged with before and after;
-- the matrix row "Banking details": manager, finance and the auditor read,
-  the manager writes, anyone else gets a 404 on every bank-account route
-  (ADR-100), another Betrieb's manager too;
+- the matrix row "Banking details": the manager reads and writes (finance and
+  the auditor read until KAN-914, D-A-51), anyone else gets a 404 on every
+  bank-account route (ADR-100), another Betrieb's manager too;
 - settings: every Betrieb reads the shipped defaults (CHF, 0.05, 30 days,
-  01-01, KMU, month-end lock), no `vatMethod`; any role reads, the manager
-  writes, audited;
+  01-01, KMU, month-end lock), no `vatMethod`; the manager reads (D-A-51,
+  KAN-914) and writes, audited;
 - the legal identity needs `confirmation: true` (422 `confirmation_required`
   without), `auditNote` lands as the audit reason; `legalForm` and
   `associationMemberships` are checked against the seeded lists.
@@ -324,10 +324,11 @@ def test_a_null_on_a_required_bank_account_field_is_a_422(client):
 # --- bank accounts: who sees them (ADR-100) ----------------------------------------
 
 
-@pytest.mark.parametrize("role", [AccessRole.SALES, AccessRole.INVENTORY, AccessRole.AFTERSALES, AccessRole.PARTS])
-def test_outside_the_banking_readers_every_bank_account_route_is_a_404(client, role):
+@pytest.mark.parametrize("role", [role for role in AccessRole if role is not AccessRole.PLATFORM_ADMIN])
+def test_without_the_flag_every_bank_account_route_is_a_404(client, role):
     """A salesperson's token on his own Betrieb: the accounts do not exist for
-    him — not the list, not one account, not a write probe."""
+    him — not the list, not one account, not a write probe. Finance and the
+    auditor, who read them until KAN-914, the same (D-A-51)."""
 
     dealership = _create_dealership(client)
     account = _create_account(client, dealership["id"])
@@ -358,24 +359,6 @@ def test_the_404_comes_before_the_if_match_check(client):
     assert client.patch(url, json={"bankName": "X"}, headers=sales).status_code == 404
     assert client.delete(url, headers=sales).status_code == 404
     assert client.patch(url, json={"bankName": "X"}, headers=_manager(dealership["id"])).status_code == 400
-
-
-@pytest.mark.parametrize("role", [AccessRole.FINANCE, AccessRole.AUDITOR])
-def test_finance_and_the_auditor_read_but_do_not_write(client, role):
-    dealership = _create_dealership(client)
-    account = _create_account(client, dealership["id"])
-    headers = _role(dealership["id"], role)
-    base = f"/v1/dealerships/{dealership['id']}/bank-accounts"
-
-    assert client.get(base, headers=headers).status_code == 200
-    assert client.get(f"{base}/{account['id']}", headers=headers).json()["iban"] == PLAIN_IBAN_COMPACT
-    assert client.post(base, json=_account_payload(iban=DE_IBAN), headers=headers).status_code == 404
-    assert (
-        client.patch(f"{base}/{account['id']}", json={"bankName": "X"}, headers={**headers, "If-Match": "1"}).status_code
-        == 404
-    )
-    assert client.delete(f"{base}/{account['id']}", headers={**headers, "If-Match": "1"}).status_code == 404
-    assert len(client.get(base, headers=headers).json()["items"]) == 1
 
 
 @pytest.mark.parametrize(
@@ -436,7 +419,7 @@ def test_platform_staff_read_and_write_bank_accounts(client):
 
 def test_a_new_betrieb_reads_the_shipped_fiscal_defaults_and_no_vat_method(client):
     dealership = _create_dealership(client)
-    response = client.get(f"/v1/dealerships/{dealership['id']}/settings", headers=_role(dealership["id"], AccessRole.SALES))
+    response = client.get(f"/v1/dealerships/{dealership['id']}/settings", headers=_manager(dealership["id"]))
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["currency"] == "CHF"
@@ -541,11 +524,12 @@ def test_settings_values_outside_the_rules_are_422(client, payload):
     assert response.status_code == 422, response.text
 
 
-def test_any_role_reads_settings_but_only_the_manager_writes(client):
+def test_only_the_manager_reads_and_writes_the_settings(client):
     dealership = _create_dealership(client)
     url = f"/v1/dealerships/{dealership['id']}/settings"
     sales = _role(dealership["id"], AccessRole.SALES)
-    assert client.get(url, headers=sales).status_code == 200
+    assert client.get(url, headers=sales).status_code == 403  # D-A-51, KAN-914
+    assert client.get(url, headers=_manager(dealership["id"])).status_code == 200
     refused = client.patch(url, json={"cashRounding": "0.10"}, headers={**sales, "If-Match": "1"})
     assert refused.status_code == 403
     other = _create_dealership(client)

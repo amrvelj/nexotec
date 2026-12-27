@@ -2539,6 +2539,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/parts/price-entry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Price Entry
+         * @description Whether list prices and prices by hand are kept net or with VAT (P7) at `locationId`, else for the Betrieb — what the article dialog needs of the parts settings, whose own routes are the Betriebs-Admin's (KAN-914). A location that is not the Betrieb's is 422 `unknown_location`.
+         */
+        get: operations["get_price_entry_v1_dealerships__dealership_id__parts_price_entry_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/parts/reasons": {
         parameters: {
             query?: never;
@@ -3234,8 +3254,7 @@ export interface paths {
          * Set Lead Routing
          * @description Replaces the site's lead routing. Its lead e-mail is the location's
          *     own column (the Locations master data): saved here, it moves the
-         *     location's version too — and, as on the Locations screen, only the
-         *     manager may change it (403 `lead_email_manager_only`, KAN-734).
+         *     location's version too.
          */
         put: operations["set_lead_routing_v1_dealerships__dealership_id__publishing_profile_locations__location_id__lead_routing_put"];
         post?: never;
@@ -3429,7 +3448,7 @@ export interface paths {
         /**
          * Get Dealership Settings
          * @description The commercial and fiscal defaults every document inherits (FR-A-25) —
-         *     readable by any role of the Betrieb, like the rest of the master data.
+         *     the manager's and platform staff's to read (KAN-914).
          */
         get: operations["get_dealership_settings_v1_dealerships__dealership_id__settings_get"];
         put?: never;
@@ -15635,8 +15654,8 @@ export interface components {
         /**
          * LocationRead
          * @description A site of the Betrieb. `bankAccountOverrideId` is filled only for the
-         *     roles that read banking (manager, finance, auditor, platform staff —
-         *     ADR-100); for anyone else it is null, as if no override existed.
+         *     readers of banking (the manager and platform staff — ADR-100,
+         *     KAN-914); for anyone else it is null, as if no override existed.
          *     `calendarRef` and `warehouseRef` are Aftersales' and Parts' to fill;
          *     read-only here.
          */
@@ -18062,6 +18081,14 @@ export interface components {
             supplierNumbers?: components["schemas"]["PartsArticleSupplierNumber"][] | null;
             /** Unitid */
             unitId?: string | null;
+        };
+        /**
+         * PartsPriceEntryRead
+         * @description The side a list price and a price by hand are kept on at a location (P7), as the article
+         *     dialog needs it (KAN-914): the one value, never the settings store's area.
+         */
+        PartsPriceEntryRead: {
+            entered: components["schemas"]["PriceEntry"];
         };
         /** PartsReasonCreate */
         PartsReasonCreate: {
@@ -31612,6 +31639,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartsArticleRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_price_entry_v1_dealerships__dealership_id__parts_price_entry_get: {
+        parameters: {
+            query?: {
+                locationId?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsPriceEntryRead"];
                 };
             };
             /** @description Validation Error */

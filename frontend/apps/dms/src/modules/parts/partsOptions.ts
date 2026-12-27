@@ -1,5 +1,5 @@
 import { type BrowserFilterValue, type FilterFieldDef, type FilterPredicate, filterRowsInBrowser } from '@nexotec/ui-kit'
-import type { AreaSettingsRead, GridSchemaRead, PartsSupplierRead, PartWithoutOrderRead, PriceEntry } from '../../api/types'
+import type { GridSchemaRead, PartsSupplierRead, PartWithoutOrderRead, PriceEntry } from '../../api/types'
 import { filterFieldsFromGridSchema, listQueryFilter } from '../../shared/gridSchema'
 import { formatCurrencyChf } from '../../utils/format'
 
@@ -75,24 +75,6 @@ export function applyArticleFilters(params: URLSearchParams, predicates: FilterP
     const filter = listQueryFilter(predicate, fields)
     if (filter !== null) params.append('filter', filter)
   }
-}
-
-/** P7 `parts.prices_entered` in force at a location (ruling 189; ruling 175: the location's own
- * value, else the Betrieb's, else what «not set» acts as — «inkl. MWST», KAN-1268), as the
- * settings store serves it; null only while the settings have not arrived. A value that no longer
- * fits its declaration reads as not set (`fitsDeclaration`). */
-export function pricesEnteredAt(area: AreaSettingsRead | undefined, locationId: string | null): PriceEntry | null {
-  const setting = area?.settings.find((item) => item.declaration.key === 'parts.prices_entered')
-  if (!setting) return null
-  const own = setting.locations.find((slot) => slot.locationId === locationId)
-  const slot = own && own.isSet && own.fitsDeclaration ? own : setting.dealership
-  const choice =
-    slot.isSet && slot.fitsDeclaration
-      ? slot.value?.choice
-      : setting.declaration.whenNotSet === 'acts_as'
-        ? setting.declaration.actsAs?.choice
-        : null
-  return choice === 'net' || choice === 'gross' ? choice : null
 }
 
 /** A decimal string or number as a whole count of `10^-places`, or null when it has more places

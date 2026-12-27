@@ -108,7 +108,7 @@ def _audit(client, dealership_id: str) -> list[dict]:
 
 def test_a_new_business_reads_the_shipped_defaults(client):
     dealership = _create_dealership(client)
-    body = _branding(client, dealership["id"], headers=_role(dealership["id"], AccessRole.SALES))  # any role reads
+    body = _branding(client, dealership["id"], headers=_manager(dealership["id"]))
 
     assert body["primaryColor"] == "#7C3AED"
     assert body["secondaryColor"] is None
@@ -155,7 +155,7 @@ def test_a_png_is_stored_under_the_business_prefix_and_served_privately(client, 
     stored = object_store.get(row.object_key)
     assert stored is not None and stored.data == png and stored.content_type == "image/png"
 
-    got = client.get(f"/v1/dealerships/{did}/branding/assets/primary", headers=_role(did, AccessRole.SALES))
+    got = client.get(f"/v1/dealerships/{did}/branding/assets/primary", headers=_manager(did))
     assert got.status_code == 200 and got.content == png and got.headers["content-type"] == "image/png"
     assert got.headers["cache-control"] == "private, no-store"
     assert got.headers["x-content-type-options"] == "nosniff"
@@ -495,7 +495,7 @@ def test_a_replaced_file_gets_a_new_key_and_the_old_object_goes(client, object_s
 # --- scoping and concurrency -------------------------------------------------------
 
 
-def test_another_business_is_a_404_and_a_non_manager_write_a_403(client, object_store):
+def test_another_business_is_a_404_and_a_non_manager_a_403(client, object_store):
     mine = _create_dealership(client)
     other = _create_dealership(client)
     _upload(client, other["id"], "primary", _png(800, 300), version=other["version"])
@@ -513,7 +513,9 @@ def test_another_business_is_a_404_and_a_non_manager_write_a_403(client, object_
     mine_base = f"/v1/dealerships/{mine['id']}/branding"
     assert client.patch(mine_base, json={"primaryColor": "#000000"}, headers={**sales, "If-Match": "1"}).status_code == 403
     assert _upload(client, mine["id"], "primary", _png(800, 300), version=1, headers=sales).status_code == 403
-    assert client.get(mine_base, headers=sales).status_code == 200
+    # The reads too (D-A-51, KAN-914): a document prints the logo without asking these routes.
+    for read in (mine_base, f"{mine_base}/assets/primary", f"{mine_base}/preview"):
+        assert client.get(read, headers=sales).status_code == 403
 
 
 def test_every_write_takes_if_match_on_the_dealerships_version(client, object_store):
@@ -657,7 +659,7 @@ def test_the_preview_is_a_pdf_from_the_one_renderer(client, object_store):
     dealership = _create_dealership(client)
     did = dealership["id"]
     _upload(client, did, "primary", _png(800, 300), version=dealership["version"])
-    preview = client.get(f"/v1/dealerships/{did}/branding/preview", headers=_role(did, AccessRole.SALES))
+    preview = client.get(f"/v1/dealerships/{did}/branding/preview", headers=_manager(did))
     assert preview.status_code == 200, preview.text
     assert preview.headers["content-type"] == "application/pdf"
     assert preview.headers["cache-control"] == "private, no-store"

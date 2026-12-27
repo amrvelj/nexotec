@@ -372,9 +372,10 @@ def test_the_projection_read(client, db_session):
     item = ready_item(db_session, dealership)
     website_listing.list_on_website(db_session, item=item, actor_id=uuid.uuid4())
     _deliver_all(db_session, item.id)
-    response = client.get(
-        f"/v1/dealerships/{dealership.id}/public-stock", headers=_headers(dealership.id, AccessRole.SALES)
-    )
+    url = f"/v1/dealerships/{dealership.id}/public-stock"
+    # The preview on Verwaltung › Verkauf › Veröffentlichung: the Betriebs-Admin's to read (D-A-51, KAN-914).
+    assert client.get(url, headers=_headers(dealership.id, AccessRole.SALES)).status_code == 403
+    response = client.get(url, headers=_bearer(_token(tenant_id=dealership.id, is_dealer_manager=True)))
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["total"] == 1
@@ -383,7 +384,7 @@ def test_the_projection_read(client, db_session):
     assert car["imageUrls"] == ["https://example.com/photo1.jpg"]
     assert not any(fragment in key.lower() for key in car for fragment in ("cost", "margin", "purchase", "valuation"))
     other = _make_dealership(db_session)
-    assert client.get(f"/v1/dealerships/{dealership.id}/public-stock", headers=_headers(other.id)).status_code == 404
+    assert client.get(url, headers=_bearer(_token(tenant_id=other.id, is_dealer_manager=True))).status_code == 404
 
 
 # --- reconciliation (rule 10) ----------------------------------------------------------------
@@ -475,7 +476,7 @@ def test_the_public_stock_endpoint_filters_by_location(client, db_session):
     response = client.get(
         f"/v1/dealerships/{dealership.id}/public-stock",
         params={"locationId": str(north)},
-        headers=_bearer(_token(tenant_id=dealership.id)),
+        headers=_bearer(_token(tenant_id=dealership.id, is_dealer_manager=True)),
     )
     assert response.status_code == 200, response.text
     body = response.json()

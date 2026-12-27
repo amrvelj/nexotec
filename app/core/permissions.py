@@ -94,7 +94,7 @@ _T = AccessRole.TECHNICIAN
 # KAN-869 (decision 7; Anto, 2026-11-29 and 2026-11-30): the rows that carry money — stock, sales,
 # valuations — are read by every functional role but the technician. A technician who also holds
 # another role passes through that role; every user holds at least one (`access_roles` min 1).
-# Contacts, vehicle MDM / the catalogue, configurations and the publishing profile stay «Any role».
+# Contacts, vehicle MDM / the catalogue and configurations stay «Any role».
 # The routers of these rows gate their routes with the row's `require_read`
 # (tests/architecture/test_technician_reads_no_money.py).
 _NOT_TECHNICIAN: frozenset[AccessRole] = frozenset({_S, _AS, _P, _I, _F, _AU})
@@ -155,17 +155,24 @@ CAPABILITY_MATRIX: dict[str, Capability] = {
     "record_configurations": Capability(read_roles=_ANY, write_roles=frozenset({_S, _AS, _I})),
     "audit_logs": Capability(read_roles=frozenset({_AU}), write_roles=_MANAGER_ONLY, manager_can_write=False),
     # --- dealer administration (D-A-01…D-A-41) -----------------------------
-    "dealership_settings": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY),  # Dealership master data
-    "dealership_legal_identity": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY),
-    "banking_details": Capability(read_roles=frozenset({_F, _AU}), write_roles=_MANAGER_ONLY),
+    # KAN-914 (D-A-46, D-A-49, D-A-51, ADR-NEW-914): what only a Verwaltung screen shows is read by the
+    # Betriebs-Admin and staff, by no role. A row a work screen reads keeps its readers (locations,
+    # labour rates, …); a work screen that needs one fact out of a closed row gets a read of its own.
+    "dealership_settings": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),  # Dealership master data
+    # KAN-914: the two settings every contact form reads — the contact groups in use and whether the
+    # address search is on. Any role reads; the Betriebs-Admin writes the groups here and the
+    # address search with the settings (`dealership_settings`).
+    "contact_entry_settings": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY),
+    "dealership_legal_identity": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
+    "banking_details": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
     "locations": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY),
-    "publishing_profile": Capability(read_roles=_ANY, write_roles=frozenset({_I})),
-    "branding": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY),
-    "document_templates": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY),
+    "publishing_profile": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
+    "branding": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
+    "document_templates": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
     # Number ranges: manager before first use, platform_admin only after
     # (A-RULE-3) — the freeze is the service's rule, not a matrix cell.
-    "number_ranges": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY),
-    "standard_texts": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY),
+    "number_ranges": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
+    "standard_texts": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
     "labour_rates": Capability(read_roles=frozenset({_AS, _P, _F}), write_roles=_MANAGER_ONLY),
     # KAN-808 (Anto, 2026-11-25): the planner's resources and lists (S7) — aftersales and the manager read.
     "planner_resources": Capability(read_roles=frozenset({_AS}), write_roles=_MANAGER_ONLY),
@@ -206,8 +213,8 @@ CAPABILITY_MATRIX: dict[str, Capability] = {
     # Send dialog: "any role with write on the document" — the document's
     # own capability gates the send; this row is the dialog itself.
     "contact_send_dialog": Capability(read_roles=_ANY, write_roles=frozenset({_S, _AS, _I, _P, _F})),
-    "sending_identities": Capability(read_roles=frozenset({_F}), write_roles=_MANAGER_ONLY),
-    "ai_prompts": Capability(read_roles=frozenset({_I, _S}), write_roles=_MANAGER_ONLY),
+    "sending_identities": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
+    "ai_prompts": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
     "legal_acceptance": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
     "data_export": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
     "status_page": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY, manager_can_write=False),
@@ -216,7 +223,7 @@ CAPABILITY_MATRIX: dict[str, Capability] = {
     "manager_flag": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
     # WP-6 PR-1 — "visible only to users with the dealer manager flag".
     "integration_connections": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
-    "integration_usage": Capability(read_roles=frozenset({_F}), write_roles=_MANAGER_ONLY, manager_can_write=False),
+    "integration_usage": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY, manager_can_write=False),
     # Module entitlements: the manager reads what the Betrieb bought; only platform_admin writes (D-A-04).
     "module_entitlements": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY, manager_can_write=False),
     "setup_checklist": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY, manager_can_write=False),
@@ -723,7 +730,8 @@ def require_write(capability: str):
 # the fact that any are on file (an IBAN in a screenshot is a fraud vector;
 # so is "there is a second account for vehicle purchasing"). Reads and writes
 # alike, so a write probe cannot tell more than a read does. Platform staff
-# pass as everywhere.
+# pass as everywhere. Since KAN-914 (D-A-51) finance and the auditor are
+# refused like every other role: bank accounts are the Betriebs-Admin's.
 _BANKING = "banking_details"
 
 
@@ -732,7 +740,7 @@ def _banking_denied() -> NotFoundError:
 
 
 def require_banking_read():
-    """Dependency: a banking read — manager, finance, auditor, platform staff; 404 for anyone else."""
+    """Dependency: a banking read — the manager or platform staff; 404 for anyone else."""
 
     cap = CAPABILITY_MATRIX[_BANKING]
 
@@ -749,9 +757,7 @@ def require_banking_read():
 
 
 def require_banking_write():
-    """Dependency: a banking write — the manager or platform staff; 404 for anyone else, the
-    banking readers (finance, auditor) included: they know the accounts exist, and the
-    refusal of a write says nothing more than that."""
+    """Dependency: a banking write — the manager or platform staff; 404 for anyone else."""
 
     cap = CAPABILITY_MATRIX[_BANKING]
 

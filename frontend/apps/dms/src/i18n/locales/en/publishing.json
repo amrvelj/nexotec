@@ -82,7 +82,6 @@
   "leadRouting": {
     "hint": "Where enquiries about this location's vehicles go.",
     "leadEmail": "Enquiry e-mail",
-    "leadEmailManagerOnlyHint": "Only the business's managers change the enquiry e-mail – here and under Locations.",
     "leadPhone": "Enquiry phone",
     "createsTask": "An enquiry also creates a task in the DMS",
     "recipientRole": "Recipient",

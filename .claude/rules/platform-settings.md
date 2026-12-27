@@ -20,7 +20,7 @@ paths:
   - "app/aftersales/services/billing_settings.py"
 ---
 <!-- Maintainer note. ADR-214, ADR-216; Anto's rulings of 2026-11-24 on KAN-805 (restore for the store
-only, history read by every role, checklist settings declared after activation only notify, the
+only; the history's readers narrowed by KAN-914, checklist settings declared after activation only notify, the
 per-location column while any location holds a value). Split out of platform-admin.md by KAN-805 PR-2.
 Last verified against main@e3ef324 (2026-12-21); O6/O7 and `divides` added by KAN-808 PR-1c; the multiple's
 screen hint and check by KAN-808 PR-2; the check made the store's exactly (newly broken scope, stale slot, clear) by KAN-842. -->
@@ -36,11 +36,11 @@ screen hint and check by KAN-808 PR-2; the check made the store's exactly (newly
   not read, or read without a literal: a declaration ships with its reader.
 - `setting_value` (one slot per Betrieb and per location; «not set» a state) and the append-only
   `setting_value_change`; every change audited. **Restore is kept for the store only** (Anto,
-  2026-11-24; D-A-39 / KAN-219 dropped elsewhere); the history is read by every role. Lists and rules
+  2026-11-24; D-A-39 / KAN-219 dropped elsewhere); the history is the Betriebs-Admin's and staff's (D-A-56, KAN-914). Lists and rules
   (labour rates, the service catalogue) are their area's data, not settings. `dealership_settings`
   stays as it is.
-- **API** (`administration/api/area_settings.py`, matrix row `dealership_settings`: every role reads,
-  the manager writes): `GET …/setting-areas`, `…/setting-areas/{area}` (`showsLocations`: more than one
+- **API** (`administration/api/area_settings.py`, matrix row `dealership_settings`: the Betriebs-Admin and staff read and
+  write; a work screen never asks it, KAN-914): `GET …/setting-areas`, `…/setting-areas/{area}` (`showsLocations`: more than one
   active location, or any location value — Anto; `fitsDeclaration: false`: a stored value that no
   longer fits reads as not set), `PUT …/setting-values/{key}` and
   `…/{key}/locations/{location_id}` (If-Match on the slot, 0 never written; `{"value": null}` clears; a number travels as a decimal string),

@@ -85,7 +85,7 @@ Decided rulings live in the PRD; built only where a bullet says so — check the
 ## Contact groups (KAN-466) — built
 - Nexotec's list `contact_group` (reference data, staff-maintained); each Betrieb switches groups on at
   `/administration/business/contact-groups` (`dealership_contact_group`, a row = on, none by default; matrix row
-  `dealership_settings`); copied from a sister by the `contact_groups` subset (switches on, never off).
+  `contact_entry_settings`: any role reads); copied from a sister by the `contact_groups` subset (switches on, never off).
   A group staff withdrew cannot be switched on. Guard: `test_contact_group_setting_is_administrations.py`.
 
 ## Settings store (KAN-805, ADR-214, ADR-216) — built, screen too
@@ -111,8 +111,8 @@ The planner's lists, a «Werkstatt» tab (owned by `planning`): `planning-screen
   and settings write is audited with before/after.
 - Bank accounts (D-A-27): IBAN mod-97 on save; a QR-IBAN (IID 30000–31999) only with `qrr`; at most
   one `is_default`, chosen explicitly — **never promoted** (Anto).
-- **Banking is refused with 404, not 403 (ADR-100):** a read answers 404 to everyone but manager,
-  finance, auditor and staff; a write 404 to everyone but manager and staff
+- **Banking is refused with 404, not 403 (ADR-100):** read and write answer 404 to everyone but the
+  manager and staff (D-A-51, KAN-914)
   (`require_banking_read` / `require_banking_write`); the SPA then shows no Banking section.
 - **Address entry (ADR-101):** `dealership_settings.address_autocomplete_enabled` (on by default,
   the manager switches it off) turns Google Places Autocomplete on for every address form. The key
@@ -132,7 +132,7 @@ The planner's lists, a «Werkstatt» tab (owned by `planning`): `planning-screen
   is never a scoping boundary: nothing filters by it.
 - `letterhead_address_override` is the site's letterhead address block, printed as written when a
   document is printed for it (KAN-206); its logo is a `branding_asset` row with its `location_id`
-  (Letterhead screen). `bank_account_override_id` is read only by the banking roles (ADR-100). No
+  (Letterhead screen). `bank_account_override_id` is read only by those who read banking (ADR-100). No
   `vat_override` — open with Anto (ADR-057's one VAT figure). `calendar_ref`/`warehouse_ref` stay
   empty for Aftersales and Parts.
 - Opening hours are stored **per department always** (a `perDepartment: false` PUT is written for

@@ -131,7 +131,6 @@
   "last_manager": "Une entreprise a toujours besoin d'au moins un manager actif — le dernier ne peut être ni désactivé ni rétrogradé.",
   "last_manager_elsewhere": "Cette personne est le dernier manager actif d'une autre entreprise dont elle est membre — elle pourra être suspendue ou désactivée dès que cette entreprise aura un autre manager.",
   "last_platform_admin": "Nexotec n'aurait alors plus aucune personne active avec un accès plateforme.",
-  "lead_email_manager_only": "Seule la direction peut modifier l'e-mail pour les demandes.",
   "lead_recipient_not_a_user": "Le destinataire doit être un utilisateur actif de votre entreprise.",
   "legal_acceptance_missing": "Acceptez d'abord la version actuelle des conditions d'utilisation et du contrat de sous-traitance.",
   "legal_document_empty": "Un texte juridique a besoin d’un titre et d’un texte.",

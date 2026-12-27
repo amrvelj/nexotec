@@ -64,8 +64,8 @@ _SWISS_TIME = ZoneInfo("Europe/Zurich")
 
 
 def _reads_banking(principal: Principal) -> bool:
-    """ADR-100: the bank-account override exists only for the roles that read
-    banking; for anyone else the field reads null, as if unset."""
+    """ADR-100: the bank-account override exists only for who reads banking
+    (the manager and platform staff, KAN-914); for anyone else the field reads null, as if unset."""
 
     try:
         require_banking_read()(principal)

@@ -418,10 +418,10 @@ def test_the_library_lists_seeds_and_the_betriebs_own_rows_only(client, standard
     # e-mail: four KAN-208 bodies and KAN-217's order confirmation and contract.
     assert len(items) == 112 and {i["source"] for i in items} == {"platform_seed"}
     assert len(_texts(client, home, manager, category="email")) == 24
-    # Any role reads the library; another Betrieb's path is 404.
+    # The library is the Betriebs-Admin's to read (D-A-51, KAN-914); another Betrieb's path is 404.
     seller = bearer(token(AccessRole.SALES, tenant_id=home))
-    assert len(_texts(client, home, seller)) == 112
-    assert client.get(f"/v1/dealerships/{other}/standard-texts", headers=seller).status_code == 404
+    assert client.get(f"/v1/dealerships/{home}/standard-texts", headers=seller).status_code == 403
+    assert client.get(f"/v1/dealerships/{other}/standard-texts", headers=manager).status_code == 404
 
 
 def test_a_dealer_edit_of_a_seed_creates_an_override_and_never_touches_the_seed(client, standard_text_seeds):
@@ -634,8 +634,8 @@ def test_whatsapp_texts_carry_the_template_approval(client, standard_text_seeds)
 
 def test_the_registry_and_the_preview(client, standard_text_seeds):
     home = create_dealership(client)
-    seller = bearer(token(AccessRole.SALES, tenant_id=home))
-    registry = client.get("/v1/standard-text-registry", headers=seller)
+    manager = manager_of(home, create_user(client, home))
+    registry = client.get("/v1/standard-text-registry", headers=manager)
     assert registry.status_code == 200
     body = registry.json()
     assert len(body["placeholders"]) == 8
@@ -646,7 +646,7 @@ def test_the_registry_and_the_preview(client, standard_text_seeds):
         return client.post(
             f"/v1/dealerships/{home}/standard-text-previews",
             json={"category": "document", "appliesTo": applies_to, "language": language, "body": text},
-            headers=seller,
+            headers=manager,
         )
 
     ok = preview("{{dealership.name}}: zahlbar bis {{payment.due_date}}.")

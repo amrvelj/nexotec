@@ -126,8 +126,8 @@ def update_dealership(
 # --- Business master data: bank accounts, fiscal defaults (KAN-203) ----------
 #
 # Banking is the one capability whose refusal is a 404 (ADR-100, Anto
-# 2026-10-24): outside manager, finance, auditor and platform staff the
-# accounts do not exist. Reads and writes alike.
+# 2026-10-24): outside the manager and platform staff the accounts do not
+# exist (finance and the auditor included, KAN-914). Reads and writes alike.
 
 
 def _bank_account_read(account) -> BankAccountRead:
@@ -220,7 +220,7 @@ def get_dealership_settings(
     db: Session = Depends(get_db),
 ):
     """The commercial and fiscal defaults every document inherits (FR-A-25) —
-    readable by any role of the Betrieb, like the rest of the master data."""
+    the manager's and platform staff's to read (KAN-914)."""
 
     require_tenant_match(dealership_id, principal)
     dealership_service.get_dealer_dealership_or_404(db, dealership_id)
@@ -246,7 +246,7 @@ def update_dealership_settings(
 @router.get("/dealerships/{dealership_id}/address-autocomplete", response_model=AddressAutocompleteConfigRead)
 def get_address_autocomplete_config(
     dealership_id: uuid.UUID,
-    principal: Principal = Depends(require_read("dealership_settings")),
+    principal: Principal = Depends(require_read("contact_entry_settings")),
     db: Session = Depends(get_db),
 ):
     """KAN-37 (ADR-101): whether this Betrieb's address forms offer Google

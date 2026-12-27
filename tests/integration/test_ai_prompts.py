@@ -126,7 +126,10 @@ def test_a_missing_fact_is_said_never_guessed_and_an_unknown_token_never_reaches
 
 
 def test_the_library_shows_seeds_codes_and_that_no_provider_is_connected(client, seeds, dealership):
-    response = client.get(f"/v1/dealerships/{dealership.id}/ai-prompts", headers=_role(dealership.id, AccessRole.INVENTORY))
+    # The library is the Betriebs-Admin's to read (D-A-51, KAN-914); drafting a listing never asks this route.
+    refused = client.get(f"/v1/dealerships/{dealership.id}/ai-prompts", headers=_role(dealership.id, AccessRole.INVENTORY))
+    assert refused.status_code == 403, refused.text
+    response = client.get(f"/v1/dealerships/{dealership.id}/ai-prompts", headers=_manager(dealership.id))
     assert response.status_code == 200, response.text
     body = response.json()
     assert {(row["code"], row["language"], row["source"]) for row in body["items"]} == {

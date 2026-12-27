@@ -5,8 +5,8 @@ Nested under /dealerships/{dealership_id}: tenant from the token
 (`require_tenant_match`, 404-not-403 on another Betrieb's path id). Any role
 reads — the contact pickers need the Betrieb's switched-on groups — and the
 manager (or platform staff) switches a group on or off: the matrix row
-«Dealership settings», since this is the Betrieb's own configuration
-(A-RULE-0). The list itself is platform reference data, written only on
+«Contact groups in use and address search» (`contact_entry_settings`, KAN-914),
+the Betrieb's own configuration (A-RULE-0). The list itself is platform reference data, written only on
 /v1/reference-data/contact_group by platform staff.
 
 The switch is a PUT of the one group's state: idempotent, the same state
@@ -49,7 +49,7 @@ def _read(option: ContactGroupOption) -> ContactGroupRead:
 @router.get("/dealerships/{dealership_id}/contact-groups", response_model=ContactGroupList)
 def list_contact_groups(
     dealership_id: uuid.UUID,
-    principal: Principal = Depends(require_read("dealership_settings")),
+    principal: Principal = Depends(require_read("contact_entry_settings")),
     db: Session = Depends(get_db),
 ):
     require_tenant_match(dealership_id, principal)
@@ -62,7 +62,7 @@ def set_contact_group(
     dealership_id: uuid.UUID,
     value_code: str,
     body: ContactGroupSwitch,
-    principal: Principal = Depends(require_write("dealership_settings")),
+    principal: Principal = Depends(require_write("contact_entry_settings")),
     db: Session = Depends(get_db),
 ):
     require_tenant_match(dealership_id, principal)

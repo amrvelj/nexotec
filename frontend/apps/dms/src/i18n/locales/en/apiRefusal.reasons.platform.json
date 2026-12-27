@@ -131,7 +131,6 @@
   "last_manager": "A business always needs at least one active manager — the last one can be neither deactivated nor demoted.",
   "last_manager_elsewhere": "This person is the last active manager of another business they are a member of — they can be suspended or deactivated once that business has another manager.",
   "last_platform_admin": "Nexotec would be left without an active person holding platform access.",
-  "lead_email_manager_only": "Only the business's managers can change the enquiry e-mail.",
   "lead_recipient_not_a_user": "The recipient must be an active user of your business.",
   "legal_acceptance_missing": "Accept the current Terms of Service and Data Processing Agreement first.",
   "legal_document_empty": "A legal document needs a title and a text.",

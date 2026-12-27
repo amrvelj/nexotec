@@ -11,6 +11,8 @@ export const GATED_CAPABILITIES = [
   'branding',
   'configurations',
   'contact_customer_role',
+  // KAN-914: the contact groups a Betrieb uses — any role reads them, the Betriebs-Admin switches them.
+  'contact_entry_settings',
   'contact_send_dialog',
   'contact_vehicle_links',
   // KAN-1259: «+ Neu» offers «Kontakt» only to a role that writes contacts.

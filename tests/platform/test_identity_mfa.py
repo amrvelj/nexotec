@@ -351,11 +351,11 @@ def test_the_betrieb_decides_enforcement_and_platform_staff_are_always_enforced(
     assert login.login(anna).json()["session"]["mfaEnrolmentRequired"] is False
     assert client.get("/v1/auth/mfa", headers=cookie_headers(cookie)).json()["enforced"] is False
 
-    # Any user of the Betrieb may read it (the `dealership_settings` row);
-    # only the manager writes it; another tenant gets 404.
+    # Only the Betriebs-Admin reads and writes it (the `dealership_settings`
+    # row; the read since KAN-914, D-A-51); another tenant gets 404.
     beat = create_user(client, dealership, isDealerManager=False)
     beats = login.session_cookie(beat)
-    assert client.get(f"/v1/dealerships/{dealership}/auth-config", headers=cookie_headers(beats)).status_code == 200
+    assert client.get(f"/v1/dealerships/{dealership}/auth-config", headers=cookie_headers(beats)).status_code == 403
     assert (
         client.put(
             f"/v1/dealerships/{dealership}/auth-config",
