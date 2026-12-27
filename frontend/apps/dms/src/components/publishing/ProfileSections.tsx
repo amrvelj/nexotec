@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import { Alert, Anchor, NumberInput, Stack, Switch, Text, TextInput, type NumberInputProps } from '@mantine/core'
+import { Alert, Anchor, NumberInput, Stack, Switch, Text, TextInput } from '@mantine/core'
 import { useMutation } from '@tanstack/react-query'
 import { Banknote, Globe, Scale, Tag } from 'lucide-react'
 import type { ComponentProps } from 'react'
@@ -274,6 +274,9 @@ export function FinancingSection({ profile, target, override, canWrite, onWritte
   const { t } = useTranslation()
   const fields = ['financingTermMonths', ...FINANCING_MONEY, ...FINANCING_RATES, 'financingProvider']
   const s = useSectionSave(profile, target, fields, savedValues(profile, override), onWritten)
+  const term = useDraftFigure(money(s.draft.financingTermMonths), (v) => s.set('financingTermMonths', v === '' ? null : v), { whole: true })
+  const nominalRate = useDraftFigure(money(s.draft.financingNominalRatePct), (v) => s.set('financingNominalRatePct', v === '' ? null : String(v)))
+  const effectiveRate = useDraftFigure(money(s.draft.financingEffectiveRatePct), (v) => s.set('financingEffectiveRatePct', v === '' ? null : String(v)))
   return (
     <SectionCard
       title={t('publishing.sections.financing')}
@@ -289,14 +292,12 @@ export function FinancingSection({ profile, target, override, canWrite, onWritte
         <Alert color="yellow" variant="light" title={t('publishing.financing.pendingTitle')}>
           {t('publishing.financing.pendingLegalReview')}
         </Alert>
-        <DraftNumberInput
-          whole
+        <NumberInput
           label={t('publishing.fields.financingTermMonths')}
-          stored={money(s.draft.financingTermMonths)}
           readOnly={!canWrite}
           min={1}
           max={120}
-          onFigure={(v) => s.set('financingTermMonths', v === '' ? null : v)}
+          {...term.field()}
         />
         {FINANCING_MONEY.map((field) => (
           <DraftChfInput
@@ -308,25 +309,23 @@ export function FinancingSection({ profile, target, override, canWrite, onWritte
             onFigure={(v) => s.set(field, v === '' ? null : String(v))}
           />
         ))}
-        <DraftNumberInput
+        <NumberInput
           label={t('publishing.fields.financingNominalRatePct')}
           suffix=" %"
           decimalScale={3}
-          stored={money(s.draft.financingNominalRatePct)}
           readOnly={!canWrite}
           min={0}
           max={30}
-          onFigure={(v) => s.set('financingNominalRatePct', v === '' ? null : String(v))}
+          {...nominalRate.field()}
         />
-        <DraftNumberInput
+        <NumberInput
           label={t('publishing.fields.financingEffectiveRatePct')}
           suffix=" %"
           decimalScale={3}
-          stored={money(s.draft.financingEffectiveRatePct)}
           readOnly={!canWrite}
           min={0}
           max={30}
-          onFigure={(v) => s.set('financingEffectiveRatePct', v === '' ? null : String(v))}
+          {...effectiveRate.field()}
         />
         <TextInput
           label={t('publishing.fields.financingProvider')}
@@ -339,18 +338,13 @@ export function FinancingSection({ profile, target, override, canWrite, onWritte
   )
 }
 
-/** KAN-1652: a figure of the section's draft; its field keeps what is typed and refuses a lone «-». */
-interface DraftFigureProps {
+interface DraftChfInputProps extends Omit<ComponentProps<typeof ChfInput>, 'value' | 'onChange'> {
   stored: string | number
   onFigure: (figure: number | '') => void
 }
 
-function DraftChfInput({ stored, onFigure, ...props }: DraftFigureProps & Omit<ComponentProps<typeof ChfInput>, 'value' | 'onChange'>) {
+/** KAN-1652: an amount of the section's draft; its field keeps what is typed and refuses a lone «-». */
+function DraftChfInput({ stored, onFigure, ...props }: DraftChfInputProps) {
   const input = useDraftFigure(stored, onFigure)
   return <ChfInput {...props} {...input.field()} />
-}
-
-function DraftNumberInput({ stored, onFigure, whole, ...props }: DraftFigureProps & { whole?: boolean } & Omit<NumberInputProps, 'value' | 'onChange'>) {
-  const input = useDraftFigure(stored, onFigure, { whole })
-  return <NumberInput {...props} {...input.field()} />
 }
