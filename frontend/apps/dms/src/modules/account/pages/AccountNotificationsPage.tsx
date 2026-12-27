@@ -5,6 +5,7 @@ import { Lock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../api/client'
+import { noAnswerText } from '../../../shared/apiRefusal'
 import type {
   NotificationPreferenceList,
   NotificationPreferenceRead,
@@ -54,7 +55,7 @@ export function AccountNotificationsPage() {
       if (err instanceof ApiError && err.status === 409) {
         setError(t('notifications.preferences.conflict'))
         void queryClient.invalidateQueries({ queryKey: NOTIFICATION_PREFERENCES_KEY })
-      } else setError(t('notifications.preferences.failed'))
+      } else setError(noAnswerText(t, err) ?? t('notifications.preferences.failed'))
     },
   })
 

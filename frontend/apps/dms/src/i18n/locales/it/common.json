@@ -27,6 +27,11 @@
   "remove": "Rimuovi",
   "loading": "Caricamento…",
   "requestFailed": "La richiesta non è riuscita. Riprovi.",
+  "noAnswer": {
+    "write": "Il server non ha risposto. I dati inseriti potrebbero essere stati salvati comunque. Ricarichi e verifichi prima di riprovare.",
+    "read": "Il server non ha risposto. Riprovi.",
+    "earlierAttempt": "Il primo tentativo è arrivato al server. Ricarichi e verifichi se è stato salvato prima di riprovare."
+  },
   "chunkLoadError": {
     "title": "Impossibile caricare questa schermata",
     "body": "Nel frattempo Nexotec è stato aggiornato, oppure la connessione si è interrotta. Ricarichi la pagina per continuare.",

@@ -5,6 +5,7 @@ import { useDebouncedValue } from '@mantine/hooks'
 import { Trans, useTranslation } from 'react-i18next'
 import { ContactTypeBadge, LifecycleStatusBadge, purple, semantic, slate, submitShortcut, useHoldWhileSending, white } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../../api/client'
+import { noAnswerText } from '../../../../shared/apiRefusal'
 import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { translatedContactTypeLabel, translatedLifecycleLabel } from '../../contactOptions'
@@ -154,6 +155,8 @@ export function MergeContactModal({ opened, onClose, contact, phones, emails, on
   // (a gateway's 504, KAN-271) is a failed request, not a refusal; anything
   // else falls back to the translated generic.
   const mergeRefusalMessage = (err: unknown): string => {
+    const noAnswer = noAnswerText(t, err)
+    if (noAnswer) return noAnswer
     if (!(err instanceof ApiError)) return t('contactDetail.merge.error')
     if (err.code === 'unknown_error') return t('common.requestFailed')
     const details = err.details ?? {}

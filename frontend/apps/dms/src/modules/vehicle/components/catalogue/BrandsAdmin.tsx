@@ -163,7 +163,7 @@ export function BrandsAdmin() {
       } else {
         await api.patch<BrandRead>(`/vehicle-mdm/brands/${editing.id}`, { displayName: displayName.trim() }, { 'If-Match': String(editing.version) })
       }
-      setEditing(undefined)
+      setEditing((open) => (open === editing ? undefined : open))
       await queryClient.invalidateQueries({ queryKey: QUERY_KEY })
     } catch (err) {
       setError(apiRefusalText(t, err, 'brandsAdmin.saveFailed'))

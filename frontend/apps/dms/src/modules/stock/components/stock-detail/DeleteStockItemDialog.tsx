@@ -5,7 +5,7 @@ import { TriangleAlert } from 'lucide-react'
 import { FormDialog } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../../api/client'
 import type { StockItemRead } from '../../../../api/types'
-import { apiRefusalText, isStaleVersion } from '../../../../shared/apiRefusal'
+import { apiRefusalText, asksToReload } from '../../../../shared/apiRefusal'
 import { formatCurrencyChf } from '../../../../shared/format'
 
 export interface DeleteStockItemDialogProps {
@@ -54,7 +54,7 @@ export function DeleteStockItemDialog({ opened, onClose, item, onDeleted, onRelo
       if (!(err instanceof ApiError && err.status === 404)) {
         setRefusal({
           text: apiRefusalText(t, err, 'stockDetail.delete.failed'),
-          stale: isStaleVersion(err) || (err instanceof ApiError && err.details?.reason === 'stock_item_delete_ledger'),
+          stale: asksToReload(err) || (err instanceof ApiError && err.details?.reason === 'stock_item_delete_ledger'),
         })
         setSubmitting(false)
         return

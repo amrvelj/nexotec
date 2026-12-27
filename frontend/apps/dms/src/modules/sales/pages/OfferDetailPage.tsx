@@ -27,7 +27,7 @@ import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { OfferWorkspaceContent } from './OfferWorkspacePage'
 import { StockDetailContent } from '../../stock'
 import type { SalesOfferRead } from '../../../api/types'
-import { apiRefusalText } from '../../../shared/apiRefusal'
+import { apiRefusalText, noAnswerText } from '../../../shared/apiRefusal'
 import { translatedSalesDealStatusLabel, translatedSalesEntityTypeLabel } from '../salesOptions'
 import { VehicleChangedBanner } from '../components/deal-workspace/InventoryChangedBanner'
 import { PageLoading } from '../../../shared/PageLoading'
@@ -77,9 +77,9 @@ export function OfferCreateRedirectPage() {
   if (failure) {
     return (
       <Stack gap="sm" align="flex-start">
-        {/* The title says what failed; the body says why, or that the request
-            itself did not get through. */}
-        <Alert color="red" role="alert" title={t('offerDetail.errors.createFailed')}>
+        {/* The title says what failed; the body says why. Without an answer nobody
+            knows whether it did (KAN-1719): the body alone says that. */}
+        <Alert color="red" role="alert" title={noAnswerText(t, failure.error) ? undefined : t('offerDetail.errors.createFailed')}>
           {apiRefusalText(t, failure.error, 'common.requestFailed')}
         </Alert>
         <Button

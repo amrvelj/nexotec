@@ -187,7 +187,7 @@ describe('MergeContactModal — the merge POST (KAN-266, KAN-271)', () => {
     expect(retry.headers.get('Idempotency-Key')).toBe(first.headers.get('Idempotency-Key'))
   })
 
-  it('a dropped connection (no response at all) shows the translated merge error', async () => {
+  it('a dropped connection (no response at all) says in the UI language that the merge may be done (KAN-1719)', async () => {
     await i18n.changeLanguage('it')
     const user = userEvent.setup()
     installFakeBackend([
@@ -205,8 +205,8 @@ describe('MergeContactModal — the merge POST (KAN-266, KAN-271)', () => {
 
     await pickSurvivor(user)
     await confirmAndSubmit(user)
-    expect(await screen.findByText(i18n.t('contactDetail.merge.error'))).toBeInTheDocument()
-    expect(i18n.t('contactDetail.merge.error')).not.toBe(en.contactDetail.merge.error)
+    expect(await screen.findByText(i18n.t('common.noAnswer.write'))).toBeInTheDocument()
+    expect(i18n.t('common.noAnswer.write')).not.toBe(en.common.noAnswer.write)
   })
 
   it('opening the dialog again is a new submission under a new key', async () => {

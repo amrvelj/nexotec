@@ -6,6 +6,7 @@ import { CalendarDays, Pencil, Plus, Trash2 } from 'lucide-react'
 import { FormDialog } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { ClosureCreate, ClosureList, ClosureRead, HolidayCalendarList, HolidayDateList } from '../../../../api/types'
+import { closeOnly } from '../../../../shared/closeOnly'
 import { useFieldHint } from '../../../../shared/useFieldHint'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
@@ -143,7 +144,7 @@ export function HolidaysClosuresSection({ location, dealershipId, canWrite }: Se
           )}
         </div>
       </Stack>
-      <ClosureDialog dealershipId={dealershipId} locationId={location.id} editing={editing} onClose={() => setEditing(null)} />
+      <ClosureDialog dealershipId={dealershipId} locationId={location.id} editing={editing} onClose={() => setEditing(closeOnly(editing))} />
     </SectionCard>
   )
 }

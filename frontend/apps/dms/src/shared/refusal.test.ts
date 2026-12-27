@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ApiError } from '../api/client'
+import { ApiError, NoAnswerError } from '../api/client'
 import { TooManyPagesError } from '../api/fetchEveryPage'
 import { isRefused, retryUnlessRefused } from './refusal'
 
@@ -16,6 +16,10 @@ describe('a refusal is final (KAN-1084)', () => {
   it('never retries a refusal or a list past the page limit', () => {
     expect(retryUnlessRefused(0, apiError(403))).toBe(false)
     expect(retryUnlessRefused(0, new TooManyPagesError())).toBe(false)
+  })
+
+  it('asks once more for a reading nobody answered, which has waited its whole limit already (KAN-1719)', () => {
+    expect([0, 1].map((failureCount) => retryUnlessRefused(failureCount, new NoAnswerError(false)))).toEqual([true, false])
   })
 
   it('tries anything else three times, as TanStack Query does by default', () => {

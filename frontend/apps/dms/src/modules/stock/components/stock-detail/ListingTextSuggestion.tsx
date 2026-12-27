@@ -95,6 +95,8 @@ export function ListingTextSuggestion({
       const answer = await api.post<ListingTextSuggestionRead>(
         `/inventory/stock-items/${stockItemId}/listing-text-suggestions`,
         { language },
+        undefined,
+        { mayRepeat: true },
       )
       setDraft(answer.text)
     } catch (err) {
