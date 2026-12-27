@@ -8,7 +8,9 @@ and `consumer_name` of each:
   pipeline stock item, a trade-in's carrying its valuation pointer (KAN-101).
 - `sales.contract.cancelled` -> `inventory.sales_contract_cancelled`
   (`handle_sales_contract_cancelled_message`, KAN-158): releases the
-  reservation a manual configuration's pipeline item holds.
+  reservation a manual configuration's pipeline item holds, and deletes the
+  trade-in's car nobody bought (KAN-1694,
+  app.inventory.services.cancelled_trade_in).
 - `inventory.stock_item.published` / `.unpublished` -> the marketplace
   transmission consumers `inventory.marketplace_transmission_on_publish` /
   `_on_unpublish` (`handle_stock_item_published_message` /
@@ -56,6 +58,7 @@ from app.inventory.models.stock_item_publishing import (
     TransmissionStatus,
 )
 from app.inventory.services import feed_window, listing_withdrawal, marketplace_transmission, vehicle_merge
+from app.inventory.services.cancelled_trade_in import settle_trade_in_of_cancelled_contract
 from app.inventory.services.configuration_label import follow_updated_configuration
 from app.inventory.services.pipeline import handle_sales_contract_confirmed
 from app.inventory.services.reservation import record_contract_cancelled
@@ -201,19 +204,25 @@ def handle_stock_item_commercial_changed_for_feed_message(db: Session, message: 
 
 def handle_sales_contract_cancelled_message(db: Session, message: OutboxMessage) -> None:
     """KAN-158 — Stock records the cancellation and releases what the
-    contract still holds; Stock is the one writer of both. The contract is
-    the event's aggregate."""
+    contract still holds; KAN-1694 — with the record, the contract's trade-in
+    car is deleted, or stays and says why. Stock is the one writer of all
+    three. The contract is the event's aggregate."""
 
     if message.tenant_id is None:
         raise ValueError(f"sales.contract.cancelled message {message.id} has no tenant_id.")
-    record_contract_cancelled(
+    contract_number = message.payload["contractNumber"]
+    recorded = record_contract_cancelled(
         db,
         tenant_id=message.tenant_id,
         contract_id=message.aggregate_id,
-        contract_label=message.payload["contractNumber"],
+        contract_label=contract_number,
         cancelled_at=message.occurred_at,
         reopen_count=reopen_count_of(message.payload),
     )
+    if recorded:
+        settle_trade_in_of_cancelled_contract(
+            db, tenant_id=message.tenant_id, contract_id=message.aggregate_id, contract_number=contract_number
+        )
 
 
 def handle_sales_contract_fact_message(db: Session, message: OutboxMessage) -> None:

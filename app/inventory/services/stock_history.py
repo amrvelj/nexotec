@@ -37,7 +37,13 @@ from sqlalchemy.orm import Session
 
 from app.contact.public import get_contact_sales_labels, resolve_live_contact_id
 from app.core.config import get_settings
-from app.inventory.models.stock_item import EarlierOdometerSource, StockItem, StockItemCondition, TakeOverTyres
+from app.inventory.models.stock_item import (
+    DeleteBlocker,
+    EarlierOdometerSource,
+    StockItem,
+    StockItemCondition,
+    TakeOverTyres,
+)
 from app.inventory.schemas.stock_history import (
     StockItemHistoryEntryRead,
     StockItemHistoryKind,
@@ -126,6 +132,7 @@ def _count(raw: Any) -> int | None:
 
 
 _SOURCES = frozenset(source.value for source in EarlierOdometerSource)
+_BLOCKERS = frozenset(blocker.value for blocker in DeleteBlocker)
 
 
 def _uuid(raw: Any) -> uuid.UUID | None:
@@ -296,6 +303,14 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
         if row.action == Kind.PURCHASE_DRAFT_DISCARDED.value:
             # Only who discarded it (the entry's actor): the draft's figures never reach the Verlauf.
             return StockItemHistoryParams()
+        if row.action == Kind.ORIGIN_CONTRACT_CANCELLED.value:
+            kept_because = after.get("keptBecause")
+            return StockItemHistoryParams(
+                contract_number=_text(after.get("contractNumber")),
+                kept_because=[DeleteBlocker(code) for code in kept_because if code in _BLOCKERS]
+                if isinstance(kept_because, list)
+                else [],
+            )
         if row.action in _PHOTOS:
             return StockItemHistoryParams(photo_count=photo_counts.get(row.id, 1))
         if row.action == Kind.NOTIONAL_INPUT_TAX_OVERRIDE.value:

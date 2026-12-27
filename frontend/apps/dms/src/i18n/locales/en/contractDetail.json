@@ -80,6 +80,7 @@
     "whatReservation": "The car's reservation is released.",
     "whatValuationFreed": "The valuation of the trade-in vehicle becomes available again.",
     "whatValuationUsed": "The valuation of the trade-in vehicle stays used.",
+    "whatTradeInItem": "The trade-in vehicle is removed from stock if its purchase was never booked. If it is still listed or reserved, for example, it stays in stock; its history gives the reason.",
     "reason": "Reason",
     "reasonRequired": "Please give a reason.",
     "submit": "Cancel contract"

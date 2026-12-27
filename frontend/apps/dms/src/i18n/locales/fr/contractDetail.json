@@ -80,6 +80,7 @@
     "whatReservation": "La réservation du véhicule est levée.",
     "whatValuationFreed": "L'évaluation du véhicule de reprise redevient disponible.",
     "whatValuationUsed": "L'évaluation du véhicule de reprise reste utilisée.",
+    "whatTradeInItem": "Le véhicule de reprise est retiré du stock si son achat n'a jamais été enregistré. S'il est par exemple encore en ligne ou réservé, il reste en stock ; son historique en donne la raison.",
     "reason": "Motif",
     "reasonRequired": "Veuillez indiquer un motif.",
     "submit": "Annuler le contrat"

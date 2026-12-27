@@ -120,5 +120,17 @@
   },
   "purchaseDraft": {
     "discarded": "Brouillon d'achat abandonné"
+  },
+  "originContractCancelled": {
+    "kept": "Contrat {{number}} annulé, le véhicule reste en stock",
+    "left": "Contrat {{number}} annulé",
+    "because": {
+      "leftStock": "le véhicule a quitté le stock",
+      "bought": "l'achat est ou a été saisi",
+      "reserved": "réservé",
+      "listed": "encore en ligne",
+      "ledger": "montants comptabilisés dans le livre de bord",
+      "purchaseDraft": "brouillon d'achat existant"
+    }
   }
 }
