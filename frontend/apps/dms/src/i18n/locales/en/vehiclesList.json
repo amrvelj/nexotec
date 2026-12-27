@@ -52,11 +52,11 @@
   },
   "emptyState": {
     "title": "No vehicles yet",
-    "description": "This list shows the vehicles your dealership or its group has dealt with. You find any other by its full VIN, its Stammnummer or its whole vehicle number."
+    "description": "This list shows the vehicles your dealership or its group has dealt with. You find any other by its full VIN or its Stammnummer."
   },
   "emptyFilteredState": {
     "title": "No matching vehicles",
-    "description": "No vehicle of your dealership or its group matches your search or filters. You find any other by its full VIN, its Stammnummer or its whole vehicle number.",
+    "description": "No vehicle of your dealership or its group matches your search or filters. You find any other by its full VIN or its Stammnummer.",
     "action": "Clear search and filters"
   },
   "selection": {

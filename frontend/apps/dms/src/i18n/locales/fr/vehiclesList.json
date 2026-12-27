@@ -52,11 +52,11 @@
   },
   "emptyState": {
     "title": "Aucun véhicule pour l’instant",
-    "description": "Vous voyez ici les véhicules dont votre entreprise ou votre groupe s’est occupé. Vous trouvez tout autre véhicule avec son VIN complet, son numéro souche ou son numéro de véhicule complet."
+    "description": "Vous voyez ici les véhicules dont votre entreprise ou votre groupe s’est occupé. Vous trouvez tout autre véhicule avec son VIN complet ou son numéro souche."
   },
   "emptyFilteredState": {
     "title": "Aucun véhicule correspondant",
-    "description": "Aucun véhicule de votre entreprise ou de votre groupe ne correspond à votre recherche ou à vos filtres. Vous trouvez un autre véhicule avec son VIN complet, son numéro souche ou son numéro de véhicule complet.",
+    "description": "Aucun véhicule de votre entreprise ou de votre groupe ne correspond à votre recherche ou à vos filtres. Vous trouvez un autre véhicule avec son VIN complet ou son numéro souche.",
     "action": "Effacer la recherche et les filtres"
   },
   "selection": {

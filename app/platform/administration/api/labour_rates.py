@@ -23,7 +23,7 @@ import uuid
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
-from app.core.auth import Principal
+from app.core.auth import AccessRole, Principal
 from app.core.concurrency import require_if_match
 from app.core.config import get_settings
 from app.core.errors import NotFoundError
@@ -120,11 +120,21 @@ def _one_category(db: Session, dealership_id: uuid.UUID, category_id: uuid.UUID)
     return _category_reads(db, dealership_id, [category])[0]
 
 
-def agreement_read(row: LabourRateAgreement, status) -> LabourRateAgreementRead:
+def shows_agreement_contact(principal: Principal) -> bool:
+    """Whether the agreement's contact goes into the answer (KAN-1705; D-A-52).
+
+    Nexotec staff working in a Betrieb see its Verwaltung and none of its
+    customer data: the contact's name and id stay with the Betrieb's own
+    users. Every other part of an agreement reads as for anyone else."""
+
+    return AccessRole.PLATFORM_ADMIN not in principal.roles
+
+
+def agreement_read(row: LabourRateAgreement, status, *, shows_contact: bool) -> LabourRateAgreementRead:
     return LabourRateAgreementRead(
         id=row.id,
-        contact_id=row.contact_id,
-        contact_label=row.contact_label,
+        contact_id=row.contact_id if shows_contact else None,
+        contact_label=row.contact_label if shows_contact else None,
         category_id=row.category_id,
         kind=row.kind,
         valid_from=row.valid_from,
@@ -350,8 +360,9 @@ def list_labour_rate_agreements(
         if (row.contact_id, row.category_id) in pairs
     ]
     statuses = service.agreement_statuses(siblings, on)
+    shows = shows_agreement_contact(principal)
     return LabourRateAgreementPage(
-        today=on, items=[agreement_read(row, statuses[row.id]) for row in page], next_cursor=next_cursor
+        today=on, items=[agreement_read(row, statuses[row.id], shows_contact=shows) for row in page], next_cursor=next_cursor
     )
 
 
@@ -379,7 +390,7 @@ def withdraw_labour_rate_agreement(
     )
     db.commit()
     db.refresh(row)
-    return agreement_read(row, agreement_status(db, row))
+    return agreement_read(row, agreement_status(db, row), shows_contact=shows_agreement_contact(principal))
 
 
 # --- the question ----------------------------------------------------------------------------
@@ -444,4 +455,4 @@ def create_labour_rate_agreement(
     )
     db.commit()
     db.refresh(row)
-    return agreement_read(row, agreement_status(db, row))
+    return agreement_read(row, agreement_status(db, row), shows_contact=shows_agreement_contact(principal))

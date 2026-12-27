@@ -15,7 +15,7 @@ import contextlib
 import hashlib
 import json
 import logging
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
@@ -135,11 +135,26 @@ class _Refused(Exception):
 
 class _Api:
     """The Geschäftsführer's requests to the application, as its screens make them. A status other
-    than the expected one is a refusal (`_Refused`)."""
+    than the expected one is a refusal (`_Refused`).
 
-    def __init__(self, client: "TestClient", dealership_id: object) -> None:
+    KAN-1642: a session ends at the next midnight in the platform zone (`auth_sessions.absolute_expiry`),
+    so a run that signed in shortly before it is answered 401 halfway. The SPA then sends the person
+    to sign in again; the set-up does the same, once per request (`sign_in`), and repeats the request:
+    the refused one never reached its route (the session guard answers first). A second 401 is a refusal."""
+
+    def __init__(
+        self, client: "TestClient", dealership_id: object, sign_in: Callable[[], None] | None = None
+    ) -> None:
         self.client = client
         self.betrieb = f"/v1/dealerships/{dealership_id}"
+        self._sign_in = sign_in
+
+    def _send(self, method: str, path: str, **request: Any) -> "httpx.Response":
+        response = self.client.request(method, path, **request)
+        if response.status_code == 401 and self._sign_in is not None:
+            self._sign_in()
+            response = self.client.request(method, path, **request)
+        return response
 
     def call(self, step: str, method: str, path: str, *, ok: int = 200, once: str | None = None, **request: Any) -> Any:
         """`once` names a write that is sent with an `Idempotency-Key`, as the screens send one: the
@@ -148,14 +163,14 @@ class _Api:
             body = json.dumps(request.get("json"), sort_keys=True, separators=(",", ":"))
             digest = hashlib.sha256(f"{path}\n{body}".encode()).hexdigest()[:16]
             request["headers"] = {**request.get("headers", {}), "Idempotency-Key": f"seed-test-betrieb:{once}:{digest}"}
-        response = self.client.request(method, path, **request)
+        response = self._send(method, path, **request)
         if response.status_code != ok:
             raise _Refused(step, response)
         return response.json()
 
     def find(self, step: str, path: str) -> Any | None:
         """A read whose 404 means that there is none: None."""
-        response = self.client.get(path)
+        response = self._send("GET", path)
         if response.status_code == 404:
             return None
         if response.status_code != 200:
@@ -198,6 +213,21 @@ def _set_up_db() -> Iterator[Session]:
         db.close()
 
 
+def _sign_in(client: "TestClient", email: str, password: str) -> None:
+    """The Geschäftsführer's sign-in with his password: the session cookie lands on `client`."""
+
+    response = client.post("/v1/auth/login", json={"email": email, "password": password})
+    if response.status_code == 200 and response.json().get("mfaRequired"):
+        # Enforcement is off for this Betrieb, but a factor someone enrolled for him is still asked.
+        raise _Refused(
+            "Signing in as the Geschäftsführer",
+            response,
+            "he has a second factor enrolled, and the set-up signs in with his password alone",
+        )
+    if response.status_code != 200 or not response.json().get("session"):
+        raise _Refused("Signing in as the Geschäftsführer", response)
+
+
 @contextlib.contextmanager
 def _signed_in_as_manager(
     test_client: "type[TestClient]",
@@ -222,16 +252,7 @@ def _signed_in_as_manager(
     for logger in quiet:
         logger.setLevel(logging.WARNING)
     try:
-        response = client.post("/v1/auth/login", json={"email": email, "password": password})
-        if response.status_code == 200 and response.json().get("mfaRequired"):
-            # Enforcement is off for this Betrieb, but a factor someone enrolled for him is still asked.
-            raise _Refused(
-                "Signing in as the Geschäftsführer",
-                response,
-                "he has a second factor enrolled, and the set-up signs in with his password alone",
-            )
-        if response.status_code != 200 or not response.json().get("session"):
-            raise _Refused("Signing in as the Geschäftsführer", response)
+        _sign_in(client, email, password)
         yield client
     finally:
         try:
@@ -494,7 +515,9 @@ def set_up(
         with _signed_in_as_manager(
             test_client, application, session_factory, business.manager_email, password
         ) as client:
-            api = _Api(client, business.id)
+            api = _Api(
+                client, business.id, sign_in=lambda: _sign_in(client, business.manager_email, password)
+            )
             missing = {
                 item["code"]
                 for item in api.get("Reading the setup checklist", "/setup-checklist")["items"]

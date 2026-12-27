@@ -7,7 +7,7 @@ final one. Editing a draft writes none — a draft is working state.
 
 Each row holds what the deal said at that moment, as plain JSON blocks:
 the frozen `vehicle_snapshot`, the `pricing` build-up and the `trade_in`,
-a contract's legal texts (`terms`, KAN-1329), plus the actor and the time. `version_number` counts per offer or contract
+a contract's legal texts (`terms`, KAN-1329) and, signed, the buyer's address (KAN-1623), plus the actor and the time. `version_number` counts per offer or contract
 from 1 (a copied offer starts its own lineage at 1); a generation names the
 document it made (`document_id`), the confirmation names none
 (`kind = confirmed`). Generations made before this table existed have no
@@ -76,6 +76,10 @@ class SalesContractVersion(_VersionColumns, Base):
     # (`services/contract_terms.py`). The confirmed version's are what a signed contract prints
     # from then on. Null on a version written before them: that contract agreed none.
     terms: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # KAN-1623: the lines printed under the buyer's name, on the confirmed version only — the address
+    # the contract was signed with, which a signed contract prints from then on. Null on a generated
+    # version and on one signed before it: that contract prints the buyer's current domicile.
+    buyer_address: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
 
 
 refuse_changes_on(SalesOfferVersion.__table__)  # type: ignore[arg-type]

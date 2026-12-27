@@ -97,12 +97,19 @@ _PII_FIELDS = {
 # the immutable business key printed on documents, language because sending
 # a contact a contract in the wrong language is exactly the kind of change
 # someone later disputes. The FR-17 commercial-standing and relationship
-# fields (KAN-50) are audited but are not all PII.
+# fields (KAN-50) are audited but are not all PII. KAN-1698: the marketing
+# consent is the revDSG legal basis of a marketing send (D-17), so who gave or
+# withdrew it, and when, must be in the history; the source and its reference
+# say where the contact came from. Every field ContactUpdate accepts is audited
+# (test_kan1698_every_patch_field_audited.py).
 _AUDITED_FIELDS = _PII_FIELDS | {
     "contact_number",
     "language",
     "lifecycle_status",
     "preferred_channel",
+    "marketing_consent",
+    "source",
+    "source_ref",
     "website",
     "newsletter",
     "payment_terms",

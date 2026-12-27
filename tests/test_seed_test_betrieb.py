@@ -99,6 +99,21 @@ CODED_LISTS = {
 }
 
 
+@pytest.fixture(autouse=True)
+def _sessions_clear_of_midnight(monkeypatch):
+    """KAN-1642: a session ends at the next midnight in the platform zone. These tests sign in
+    (`_session`, the seed's set-up) and then send requests, so a run crossing midnight in between
+    would get 401 for a reason that is not the test's. Here a session lasts a day from its start,
+    whatever the hour; the session's real end stays as it is (`platform-sessions.md`), and the one
+    test about midnight sets its own."""
+
+    from app.platform.identity.services import auth_sessions
+
+    monkeypatch.setattr(
+        auth_sessions, "absolute_expiry", lambda now=None: (now or auth_sessions.utcnow()) + dt.timedelta(days=1)
+    )
+
+
 @pytest.fixture()
 def seed(engine, monkeypatch, contract_fixed_texts):
     """main() opens its own app.db.SessionLocal; point it at the test engine. `environment` and the
@@ -1782,3 +1797,37 @@ def _user_by_email(db_session, email: str) -> User:
     user = db_session.scalar(select(User).where(User.email == email))
     assert user is not None, email
     return user
+
+
+def test_a_run_that_signs_in_seconds_before_midnight_signs_in_again_and_goes_through(seed, db_session, monkeypatch):
+    """KAN-1642: a session ends at the next midnight in the platform zone, so a run that signed in
+    just before it was answered 401 halfway and stopped (seen in the full run of 25.12.2026). The
+    first session here ends a microsecond after it starts — midnight right after the sign-in; the
+    set-up signs in again, once, and the run completes as on any other hour."""
+
+    from app.platform.identity.services import auth_sessions
+
+    real = auth_sessions.absolute_expiry  # the module's day-long one (_sessions_clear_of_midnight)
+    ends = []
+
+    def midnight_right_after_the_first_sign_in(now=None):
+        if not ends:
+            ends.append(now)
+            return (now or auth_sessions.utcnow()) + dt.timedelta(microseconds=1)
+        return real(now)
+
+    monkeypatch.setattr(auth_sessions, "absolute_expiry", midnight_right_after_the_first_sign_in)
+
+    seed()  # exits 1 if the set-up stops
+
+    assert len(ends) == 1
+    dealership = _betrieb(db_session)
+    db_session.refresh(dealership)
+    assert dealership.status == DealershipStatus.ACTIVE
+    manager = _user(db_session, "MANAGER")
+    sign_ins = db_session.scalar(
+        select(func.count()).select_from(AuthEvent).where(
+            AuthEvent.user_id == manager.id, AuthEvent.kind == AuthEventKind.LOGIN_SUCCEEDED
+        )
+    )
+    assert sign_ins == 2
