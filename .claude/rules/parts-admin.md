@@ -75,6 +75,6 @@ Last verified against main@e3ef324 (2026-12-21). -->
   (ruling 202 — an empty list means the reason is typed).
 - **Where they are configured (A-RULE-0; ruling 203):** two tabs of Verwaltung › «Werkstatt» —
   `/administration/workshop/article-groups` and `…/parts` (P1 to P7 through the shared
-  `SettingRows`, the units, the four reason lists); `components/partsAdmin/`. The first article
+  `SettingRows`, the units, the four reason lists); `modules/admin/components/partsAdmin/`. The first article
   group is a setup-checklist item, `parts_article_groups` — a `ChecklistContribution` handed out by
   `parts.public` and registered in `app/checklist_registry.py` (ADR-266); P7 has no item since KAN-1268.
