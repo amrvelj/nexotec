@@ -5,7 +5,8 @@ import { serveStaffSession, test } from './fixtures'
 
 // KAN-1207 (UIR-04): Verwaltung › Erweitert › Support-Sitzungen on the toolbar line in a real browser — one tab «Alle» with
 // the whole log's count, «Filter», «Ansicht», refresh; no search box (the log's endpoint does not search), no
-// old views control. `KAN1207_SHOTS=<dir>` also writes the ticket's screenshots.
+// old views control. `KAN1207_SHOTS=<dir>` also writes the ticket's screenshots. Since KAN-914 the page holds a
+// second list below, «Änderungen durch Nexotec», on the same line: each is a region of its own name.
 
 const GRID_SCHEMAS = JSON.parse(readFileSync(new URL('../src/api/gridSchemas.json', import.meta.url), 'utf8')) as Record<string, unknown>
 
@@ -36,6 +37,26 @@ async function serve(page: Page) {
   })
 }
 
+const CHANGES = [
+  {
+    id: 'c-1', createdAt: '2026-12-23T09:12:00Z', staffName: 'Petra Support', area: 'business', kind: 'changed',
+    subject: null, subjectCode: null, changes: [{ field: 'legalName', hasValues: true, before: 'Garage Muster', after: 'Garage Muster AG' }],
+    reason: 'Umfirmierung gemäss Handelsregister vom 1. Dezember',
+  },
+]
+
+async function serveChanges(page: Page) {
+  await page.route('**/v1/dealerships/*/staff-changes/grid-schema', (route) =>
+    route.fulfill({ json: GRID_SCHEMAS['/v1/dealerships/{dealership_id}/staff-changes'] }),
+  )
+  await page.route('**/v1/dealerships/*/staff-changes?**', (route) =>
+    route.fulfill({ json: { items: CHANGES, nextCursor: null, total: 1, totalIsEstimate: false } }),
+  )
+}
+
+const sessionsList = (page: Page) => page.getByRole('region', { name: 'Support-Sitzungen', exact: true })
+const changesList = (page: Page) => page.getByRole('region', { name: 'Änderungen durch Nexotec', exact: true })
+
 async function shot(page: Page, name: string) {
   if (process.env.KAN1207_SHOTS) await page.screenshot({ path: `${process.env.KAN1207_SHOTS}/${name}.png` })
 }
@@ -45,12 +66,31 @@ for (const width of [1440, 1600]) {
     await page.setViewportSize({ width, height: 900 })
     await serve(page)
     await page.goto('/administration/advanced/support-sessions')
-    await expect(page.getByText('Beat Verkauf').first()).toBeVisible()
-    await expect(page.getByRole('button', { name: /^Alle, 3\b/ })).toBeVisible()
+    const sessions = sessionsList(page)
+    await expect(sessions.getByText('Beat Verkauf').first()).toBeVisible()
+    await expect(sessions.getByRole('button', { name: /^Alle, 3\b/ })).toBeVisible()
     await expect(page.locator('[data-views-trigger-label]')).toHaveCount(0)
     await expect(page.locator('[data-grid-toolbar] input')).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Filter', exact: true })).toBeVisible()
+    await expect(sessions.getByRole('button', { name: 'Filter', exact: true })).toBeVisible()
     await shot(page, `kan1207-support-log-${width}`)
+  })
+}
+
+// KAN-914 (D-A-54): the reason is what the Betriebs-Admin opens the second list for, and it is the last column.
+for (const width of [1440, 1600]) {
+  test(`«Änderungen durch Nexotec» at ${width} px shows every column, the reason last, without scrolling sideways`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await serve(page)
+    await serveChanges(page)
+    await page.goto('/administration/advanced/support-sessions')
+    const changes = changesList(page)
+    await expect(changes.getByText('Petra Support')).toBeVisible()
+    await expect(changes.getByRole('button', { name: /^Alle, 1\b/ })).toBeVisible()
+    await expect(changes.getByRole('button', { name: 'Filter', exact: true })).toBeVisible()
+    const spill = await changes.locator('.dg-scroll').evaluate((scroller) => scroller.scrollWidth - scroller.clientWidth)
+    expect(spill).toBeLessThanOrEqual(1)
+    await expect(changes.getByText(/^Umfirmierung/)).toBeInViewport()
+    await shot(page, `kan914-changes-by-nexotec-${width}`)
   })
 }
 

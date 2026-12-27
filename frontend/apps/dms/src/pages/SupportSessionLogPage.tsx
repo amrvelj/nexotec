@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { Stack, Text, Title } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { StaffChangesGrid } from '../components/staffChanges/StaffChangesGrid'
@@ -10,21 +11,28 @@ import { useAdministeredDealership } from '../shared/useAdministeredDealership'
  * running or over, newest first. KAN-914 (D-A-54; the row «Changes by Nexotec»): every value they entered
  * or changed in its Verwaltung. The Betriebs-Admin reads both; anyone else is told so by the API's refusal
  * (A-RULE-7) — and the «Verwaltung» group and its screens are the Betriebs-Admin's and platform staff's
- * (KAN-910, D-A-45), anyone else gets the refusal page.
+ * (KAN-910, D-A-45), anyone else gets the refusal page. Each list is a region of its own name: both have a
+ * «Filter», an «Ansicht» and an «Alle».
  */
 export function SupportSessionLogPage() {
   const { t } = useTranslation()
   const { dealershipId } = useAdministeredDealership()
+  const sessions = useId()
+  const changes = useId()
   if (!dealershipId) return null
   return (
     <Stack gap="xl">
-      <Stack gap="xs">
-        <Title order={3}>{t('staffChanges.sessionsTitle')}</Title>
+      <Stack component="section" aria-labelledby={sessions} gap="xs">
+        <Title id={sessions} order={3}>
+          {t('staffChanges.sessionsTitle')}
+        </Title>
         <SupportSessionLogGrid gridKey="supportSessionLog" path={`/dealerships/${dealershipId}/support-sessions`} />
       </Stack>
-      <Stack gap="xs">
+      <Stack component="section" aria-labelledby={changes} gap="xs">
         <div>
-          <Title order={3}>{t('staffChanges.title')}</Title>
+          <Title id={changes} order={3}>
+            {t('staffChanges.title')}
+          </Title>
           <Text c="dimmed" fz="sm">
             {t('staffChanges.intro')}
           </Text>

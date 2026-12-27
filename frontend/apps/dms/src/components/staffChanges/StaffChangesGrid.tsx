@@ -57,7 +57,7 @@ export function StaffChangesGrid({ dealershipId }: { dealershipId: string }) {
         id: 'changes',
         header: t('staffChanges.columns.changes'),
         cell: ({ row }) => staffChangeTexts(t, i18n, row.original, locale).join(' · ') || '—',
-        meta: { width: 250 },
+        meta: { width: 240 },
       },
       {
         id: 'reason',
