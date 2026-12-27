@@ -107,8 +107,8 @@ def test_a_walk_in_valuation_gets_its_contact_and_the_offer_from_it_carries_cont
 
 
 def test_a_valuation_that_names_a_contact_keeps_it(client, db_session):
-    """Whether a valuation may follow the car to another contact is Anto's
-    open question on KAN-929 (Q1): until he rules, nothing moves one."""
+    """Anto ruled on KAN-929 Q1 (11.12.2026, A; KAN-1696): within the Betrieb a
+    valuation belongs to the car, and one that names a contact keeps it."""
 
     tenant_id = uuid.uuid4()
     token, _ = _token(tenant_id)

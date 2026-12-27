@@ -25,7 +25,7 @@ from app.inventory.services.sales_contract import ContractFact, apply_contract_f
 from tests.configuration_test_support import stock_configuration_id
 from tests.dealership_support import valid_uid
 from tests.stock_support import supplier_over_api
-from tests.token_support import dealer_group_of
+from tests.token_support import dealer_group_of, give_vat_rate
 from tests.vin_support import unique_vin
 
 VIN = "WVWZZZ1KZAW004461"
@@ -45,6 +45,7 @@ def _token(client) -> str:
     response = client.post("/v1/dealerships", json=payload, headers={"Authorization": f"Bearer {admin}"})
     assert response.status_code == 201, response.text
     tenant_id = response.json()["id"]
+    give_vat_rate(tenant_id)
     return create_access_token(
         user_id=uuid.uuid4(), tenant_id=uuid.UUID(tenant_id), group_id=dealer_group_of(tenant_id),
         roles=frozenset({AccessRole.INVENTORY}),

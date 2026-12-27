@@ -29,6 +29,13 @@ export function accessRoleLabel(t: T, role: AccessRole): string {
   return t(`usersAdmin.accessRole.${role}`)
 }
 
+/** KAN-1640 — what a role may change, in one sentence, held to the permission matrix
+ * (`accessRoleWrites.json`, `tests/test_kan1640_role_texts_follow_the_matrix.py`). What it may
+ * read is the Betrieb's setting (`usersAdmin.accessRoleReadNote`). Staff's role has none. */
+export function accessRoleSummary(t: T, role: AccessRole): string | null {
+  return role === 'platform_admin' ? null : t(`usersAdmin.accessRoleSummary.${role}`)
+}
+
 export function employmentStatusLabel(t: T, status: EmploymentStatus): string {
   return t(`usersAdmin.employmentStatus.${status}`)
 }

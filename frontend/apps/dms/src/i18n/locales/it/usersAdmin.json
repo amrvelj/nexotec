@@ -27,6 +27,16 @@
     "auditor": "Revisore (sola lettura)",
     "platform_admin": "Collaboratore Nexotec"
   },
+  "accessRoleSummary": {
+    "sales": "Registra contatti, veicoli e configurazioni, offerte e contratti, valutazioni e i dati dei veicoli in stock.",
+    "aftersales": "Registra contatti, veicoli, ordini d'officina e il planner.",
+    "parts": "Gestisce i ricambi, i loro articoli e prezzi.",
+    "inventory": "Registra i veicoli in stock, il loro acquisto e i loro annunci, i contatti (anche come fornitori), i veicoli, le configurazioni e le valutazioni.",
+    "finance": "Gestisce le fatture.",
+    "technician": "Vede i propri lavori senza prezzi e timbra il proprio tempo.",
+    "auditor": "Legge soltanto, non modifica nulla."
+  },
+  "accessRoleReadNote": "Ciò che un ruolo può leggere è stabilito dall'azienda in Amministrazione › Azienda › Diritti di lettura. Un Betriebs-Admin può fare tutto ciò che può fare un ruolo.",
   "employmentStatus": {
     "active": "Impiegato",
     "on_leave": "Assente",

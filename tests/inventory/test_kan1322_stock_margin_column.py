@@ -137,12 +137,14 @@ def test_the_key_figures_sum_the_margin_and_give_its_percent(client, engine):
 
 
 def test_without_a_vat_rate_a_vat_charging_suppliers_car_has_no_margin_to_sort_filter_or_sum(client, engine):
-    """Its price is kept without the VAT, and no rate is guessed; a private seller's car needs none."""
+    """Its price is kept without the VAT, and no rate is guessed; a private seller's car needs none. The
+    rate is cleared after the bookings: since KAN-1693 a purchase is refused without one."""
 
     dealership_id = _betrieb(client, engine)
-    _set_vat_rate(engine, dealership_id, None)
+    _set_vat_rate(engine, dealership_id, Decimal("8.10"))
     private = _car(engine, dealership_id)
     business = _car(engine, dealership_id, vat_registered_supplier=True, sale_price="30000.00")
+    _set_vat_rate(engine, dealership_id, None)
     headers = _headers(engine, dealership_id, I)
 
     assert _margins(client, headers, sort="margin:desc") == [(private, "5000.00"), (business, None)]

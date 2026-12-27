@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { installFakeBackend, status } from '../../../../test/fakeBackend'
 import type { LocationRead, UserAdminRead } from '../../../../api/types'
@@ -90,7 +91,7 @@ describe('UserFormDialog (KAN-200)', () => {
     await user.type(dialog.getByLabelText(/^Nachname/), 'Vogel')
     await user.type(dialog.getByLabelText(/^E-Mail \(Anmeldung\)/), 'dana@example.ch')
     await user.type(dialog.getByLabelText(/^Mobile/), '+41791112233')
-    await user.click(dialog.getByLabelText('Aftersales'))
+    await user.click(dialog.getByRole('checkbox', { name: (n) => n.startsWith('Aftersales') }))
     // KAN-914 (D-A-49): no user is given a category of the standard texts any more.
     expect(dialog.queryByLabelText('Dokumente')).not.toBeInTheDocument()
     await user.type(dialog.getByLabelText(/^Zugang bis/), '31.03.2027')
@@ -235,5 +236,26 @@ describe('UserFormDialog (KAN-200)', () => {
     expect(await dialog.findByText('Getrennt')).toBeInTheDocument()
     // A revoke is not a save of the user being edited.
     expect(backend.callsTo(/\/users\/u-1$/, 'PATCH')).toHaveLength(0)
+  })
+
+  it('says beside each role what it may change, and where what it reads is set (KAN-1640)', async () => {
+    const user = userEvent.setup()
+    installFakeBackend([])
+    renderWithProviders(
+      <UserFormDialog opened onClose={() => {}} dealershipId={DEALERSHIP} user={null} locations={LOCATIONS} colleagues={[COLLEAGUE]} selfId="u-9" onSaved={() => {}} />,
+    )
+    const dialog = within(await screen.findByRole('dialog'))
+    // The extra roles: each checkbox carries its role's sentence in its hint, beside the label.
+    const aftersales = dialog.getByRole('checkbox', { name: (n) => n.startsWith('Aftersales') })
+    expect(aftersales.closest('.mantine-Checkbox-root')?.textContent).toContain(i18n.t('usersAdmin.accessRoleSummary.aftersales'))
+    expect(dialog.getByRole('checkbox', { name: (n) => n.startsWith(i18n.t('usersAdmin.accessRole.auditor')) }).closest('.mantine-Checkbox-root')?.textContent).toContain(i18n.t('usersAdmin.accessRoleSummary.auditor'))
+    // The main role's list names what each may change.
+    await user.click(dialog.getByRole('textbox', { name: (n) => n.startsWith(i18n.t('usersAdmin.fields.primaryRole')) }))
+    const listbox = await screen.findByRole('listbox')
+    expect(within(listbox).getByText(i18n.t('usersAdmin.accessRoleSummary.technician'))).toBeInTheDocument()
+    expect(within(listbox).getByText(i18n.t('usersAdmin.accessRoleSummary.sales'))).toBeInTheDocument()
+    // Reading is the Betrieb's setting, said once.
+    expect(dialog.getByTestId('access-role-read-note').textContent).toBe(i18n.t('usersAdmin.accessRoleReadNote'))
+    expect(dialog.getByTestId('access-role-read-note').textContent).toContain('Verwaltung › Betrieb › Leserechte')
   })
 })

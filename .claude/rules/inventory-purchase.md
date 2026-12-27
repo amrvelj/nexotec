@@ -26,6 +26,11 @@ Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@e3
 
 # The purchase booking and «Einkauf stornieren»
 
+- **No purchase without the Betrieb's VAT rate** (KAN-1693; Anto, 11.12.2026, KAN-929 Q3 option A): while
+  `dealership.vat_rate` is empty every booking is 409 `purchase_requires_vat_rate` (`stockItemId`), whoever the
+  supplier is, a stornoed car's second booking included; checked right after the Betrieb is read, before the
+  supplier lock, so nothing is written. A rate of 0 is a rate. Bookings from before keep their empty amount
+  (the admin's audited override fills it); the purchase draft saves without a rate.
 - **A purchase is booked once** (409 `purchase_already_booked` for a second). The booking posts the
   purchase price to the Wagenbuch as an automatic `einstandspreis` (`ledger.py::post_purchase_entries`,
   key `purchase:<uuid7>`, dated the purchase date's start in Switzerland) and audits it.
