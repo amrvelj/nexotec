@@ -1,12 +1,14 @@
 import { useEffect, useId, useState } from 'react'
-import { Alert, Anchor, NumberInput, Stack, Switch, Text, TextInput } from '@mantine/core'
+import { Alert, Anchor, NumberInput, Stack, Switch, Text, TextInput, type NumberInputProps } from '@mantine/core'
 import { useMutation } from '@tanstack/react-query'
 import { Banknote, Globe, Scale, Tag } from 'lucide-react'
+import type { ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { ChfInput } from '@nexotec/ui-kit'
 import { api } from '../../api/client'
 import type { LocationOverrideRead, PublishingProfileRead } from '../../api/types'
+import { useDraftFigure } from '../../hooks/useDraftFigure'
 import { useFieldHint } from '../../hooks/useFieldHint'
 import { advancedSectionPath } from '../../shared/administrationMenus'
 import { apiRefusalText } from '../../utils/apiRefusal'
@@ -256,12 +258,12 @@ export function ListingDefaultsSection({ profile, target, override, canWrite, on
             onChange={(next) => s.set(field, next)}
           />
         ))}
-        <ChfInput
+        <DraftChfInput
           {...hint(t('publishing.fields.deliveryFeeChf'), t('publishing.listing.deliveryFeeHint'))}
-          value={money(s.draft.deliveryFeeChf)}
+          stored={money(s.draft.deliveryFeeChf)}
           readOnly={!canWrite}
           min={0}
-          onChange={(v) => s.set('deliveryFeeChf', v === '' ? null : String(v))}
+          onFigure={(v) => s.set('deliveryFeeChf', v === '' ? null : String(v))}
         />
       </Stack>
     </SectionCard>
@@ -287,44 +289,44 @@ export function FinancingSection({ profile, target, override, canWrite, onWritte
         <Alert color="yellow" variant="light" title={t('publishing.financing.pendingTitle')}>
           {t('publishing.financing.pendingLegalReview')}
         </Alert>
-        <NumberInput
+        <DraftNumberInput
+          whole
           label={t('publishing.fields.financingTermMonths')}
-          value={money(s.draft.financingTermMonths)}
+          stored={money(s.draft.financingTermMonths)}
           readOnly={!canWrite}
           min={1}
           max={120}
-          allowDecimal={false}
-          onChange={(v) => s.set('financingTermMonths', v === '' ? null : Number(v))}
+          onFigure={(v) => s.set('financingTermMonths', v === '' ? null : v)}
         />
         {FINANCING_MONEY.map((field) => (
-          <ChfInput
+          <DraftChfInput
             key={field}
             label={t(`publishing.fields.${field}`)}
-            value={money(s.draft[field])}
+            stored={money(s.draft[field])}
             readOnly={!canWrite}
             min={0}
-            onChange={(v) => s.set(field, v === '' ? null : String(v))}
+            onFigure={(v) => s.set(field, v === '' ? null : String(v))}
           />
         ))}
-        <NumberInput
+        <DraftNumberInput
           label={t('publishing.fields.financingNominalRatePct')}
           suffix=" %"
           decimalScale={3}
-          value={money(s.draft.financingNominalRatePct)}
+          stored={money(s.draft.financingNominalRatePct)}
           readOnly={!canWrite}
           min={0}
           max={30}
-          onChange={(v) => s.set('financingNominalRatePct', v === '' ? null : String(v))}
+          onFigure={(v) => s.set('financingNominalRatePct', v === '' ? null : String(v))}
         />
-        <NumberInput
+        <DraftNumberInput
           label={t('publishing.fields.financingEffectiveRatePct')}
           suffix=" %"
           decimalScale={3}
-          value={money(s.draft.financingEffectiveRatePct)}
+          stored={money(s.draft.financingEffectiveRatePct)}
           readOnly={!canWrite}
           min={0}
           max={30}
-          onChange={(v) => s.set('financingEffectiveRatePct', v === '' ? null : String(v))}
+          onFigure={(v) => s.set('financingEffectiveRatePct', v === '' ? null : String(v))}
         />
         <TextInput
           label={t('publishing.fields.financingProvider')}
@@ -335,4 +337,20 @@ export function FinancingSection({ profile, target, override, canWrite, onWritte
       </Stack>
     </SectionCard>
   )
+}
+
+/** KAN-1652: a figure of the section's draft; its field keeps what is typed and refuses a lone «-». */
+interface DraftFigureProps {
+  stored: string | number
+  onFigure: (figure: number | '') => void
+}
+
+function DraftChfInput({ stored, onFigure, ...props }: DraftFigureProps & Omit<ComponentProps<typeof ChfInput>, 'value' | 'onChange'>) {
+  const input = useDraftFigure(stored, onFigure)
+  return <ChfInput {...props} {...input.field()} />
+}
+
+function DraftNumberInput({ stored, onFigure, whole, ...props }: DraftFigureProps & { whole?: boolean } & Omit<NumberInputProps, 'value' | 'onChange'>) {
+  const input = useDraftFigure(stored, onFigure, { whole })
+  return <NumberInput {...props} {...input.field()} />
 }
