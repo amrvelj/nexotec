@@ -42,6 +42,7 @@
     },
     "more": "Load more",
     "needsCategory": "This needs an active labour category first: an agreement always applies to a category.",
+    "contactHidden": "Visible to the business only",
     "byBetrieb": "Fixed rates agreed with individual contacts are entered by the business itself."
   },
   "columns": {

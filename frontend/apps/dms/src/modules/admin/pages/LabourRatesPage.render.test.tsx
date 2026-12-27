@@ -442,6 +442,43 @@ describe('LabourRatesPage (KAN-806)', () => {
     expect(first.params.get('includeWithdrawn')).toBe('true')
   })
 
+  it('a row whose contact the API leaves out for Nexotec staff says so, the rest as for anyone (KAN-1705)', async () => {
+    install({
+      entered: 'net',
+      extra: [
+        {
+          method: 'GET',
+          match: new RegExp(`${BASE.source}/labour-rate-agreements$`),
+          handler: () => ({
+            today: '2026-11-25',
+            items: [
+              {
+                id: 'a1',
+                contactId: null,
+                contactLabel: null,
+                categoryId: 'cat-1',
+                kind: 'rate',
+                validFrom: '2026-11-25',
+                amount: '120.0000',
+                entered: 'net',
+                status: 'in_force',
+                withdrawnAt: null,
+                setAsideAt: null,
+                version: 1,
+                createdAt: '2026-11-25T08:00:00Z',
+              },
+            ],
+            nextCursor: null,
+          }),
+        },
+      ],
+    })
+    renderWithProviders(<LabourRatesPage />, { route: '/administration/workshop/labour-rates' })
+    const cell = await screen.findByText('Nur für den Betrieb sichtbar')
+    const row = cell.closest('tr')!
+    expect(within(row).getByText(i18n.t('labourRates.status.in_force'))).toBeInTheDocument()
+  })
+
   it('withdrawing an agreed rate asks what becomes of a later end the API names (KAN-856)', async () => {
     const scheduled = {
       id: 'a1',
