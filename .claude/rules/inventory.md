@@ -98,7 +98,7 @@ Its sub-areas have their own inventory-*.md. Last verified against main@e3ef324 
 - **Fiktiver Vorsteuerabzug** (Art. 28a MWSTG) is recorded at purchase booking
   (`services/purchase.py::record_purchase`) from the purchase price and the dealership's `vat_rate`,
   independent of landed cost, overridable (audited). Stock owns it; Sales never reads it.
-- **Landed cost is Wagenbuch lines** (ADR-254, KAN-920): no landed-cost figure on the stock item.
+- **Landed cost is Wagenbuch lines** (ADR-254, KAN-920): no landed-cost figure stored on the stock item.
   The purchase's «Nebenkosten» (`additionalCosts`) book an automatic `landed_cost` line with
   the booking (key `purchase:…`, reversed by its storno); any other is booked by hand.
 - **One margin formula, `services/margin.py`** (KAN-1327; Anto, 24.12.2026; ADR-291 (8), ADR-433), for Stock and,
