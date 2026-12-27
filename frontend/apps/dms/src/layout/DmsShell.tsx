@@ -607,7 +607,8 @@ function DmsShellInner({ children }: { children: ReactNode }) {
     staleTime: Infinity,
   })
 
-  useRememberOpened(location.pathname, mfaEnrolmentRequired ? undefined : activeDealership?.id)
+  // KAN-1706: with a customer's Betrieb open the address of a record of Nexotec's own opens nothing.
+  useRememberOpened(location.pathname, mfaEnrolmentRequired || commissioning ? undefined : activeDealership?.id)
 
   if (!user) return <>{children}</>
   // KAN-946: only the shortcuts that work (the review). KAN-1101 added the grid's ↑ ↓, ⌘↵ and
@@ -735,7 +736,8 @@ function DmsShellInner({ children }: { children: ReactNode }) {
         ),
         // KAN-1259 (ADR-380 (1)): «+ Neu», grouped choices from any screen.
         actions: commissioning ? undefined : <NewMenu entitlements={entitlements} />,
-        breadcrumbRoot: { label: t('shell.nav.dashboard'), href: '/', icon: <LayoutDashboard size={14} /> },
+        // With a customer's Betrieb open there is none: the dashboard is Nexotec's own (KAN-1706).
+        breadcrumbRoot: commissioning ? undefined : { label: t('shell.nav.dashboard'), href: '/', icon: <LayoutDashboard size={14} /> },
         linkComponent: Link,
       }}
       // KAN-275 — ADR-081 (option D): staging runs no outbox worker, so no

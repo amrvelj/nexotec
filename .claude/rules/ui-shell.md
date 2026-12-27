@@ -84,7 +84,7 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   environment's name; its text is an i18n key in all four bundles.
 - **Every screen but the sign-in loads on demand:** a new route's page goes into `App.tsx` through
   `lazyPage(() => import('./modules/<module>/pages/X'), 'X')` (ADR-161), never a static import. `LoginPage`, `ProtectedRoute`,
-  `RequireEntitlement`, `RequireModuleRead`, `RequireBetriebsAdmin`, `MovedAddress`, `AuthProvider`, `DmsShell`, `PhoneLayout`, `PhoneStart` and `RouteSuspense` stay eager, and
+  `RequireEntitlement`, `RequireModuleRead`, `RequireBetriebsAdmin`, `CommissioningBounds`, `MovedAddress`, `AuthProvider`, `DmsShell`, `PhoneLayout`, `PhoneStart` and `RouteSuspense` stay eager, and
   `src/architecture/lazy-routes.test.ts` checks that none of them but the two phone ones (not yet in its
   `EAGER_MODULES`), nor `App.tsx` beyond
   `LoginPage`, imports a page statically. `RouteSuspense` shows a translated reload screen when a chunk cannot be
