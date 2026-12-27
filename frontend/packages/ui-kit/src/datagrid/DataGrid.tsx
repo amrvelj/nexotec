@@ -13,6 +13,7 @@ import { EmptyState, SkeletonRow, SKELETON_ROWS } from "./DataGridPlaceholders";
 import "./datagrid.css";
 import { Row, useRowKeys, type LinkLike } from "./DataGridRow";
 import { SELECTION_COLUMN_WIDTH, SelectCell, SelectHeaderCell, SelectRowCheckbox } from "./DataGridSelection";
+import { contentBasis, contentMinWidth, FIT_ATTRIBUTE, useContentWidths } from "./useContentWidths";
 import { useAvailableWidth, useHiddenSides } from "./useHiddenSides";
 import { CELL_TEXT_ATTRIBUTE, showCutCellText } from "./cellTitle";
 import { columnFlex, ROW_HEIGHT, drawnDensity, type Density, type EmptyStateConfig, type GridColumnDef, type SortSpec } from "./types";
@@ -325,6 +326,7 @@ export function DataGrid<T>({
   // unsized column could shrink to 120 px and «KILOMETERSTAND» was clipped.
   // KAN-1158: the header writes that minimum to the column's custom property
   // (`minWidthVar`) on the table; every cell reads it with the floor as fallback.
+  // KAN-946: nor than its content, up to 240 px (`useContentWidths`).
   // KAN-1178 — an identifier column that must never be cut (a VIN: 17
   // characters) names its length in `meta.fitChars`, and starts at least
   // that wide in its own cell font.
@@ -337,7 +339,8 @@ export function DataGrid<T>({
     }
   }
   const minFloor = (columnId: string) => Math.max(UNSIZED_MIN_WIDTH, fitCharsWidth.get(columnId) ?? 0);
-  const unsizedMinWidth = (columnId: string) => `var(${minWidthVar(columnId)}, ${minFloor(columnId)}px)`;
+  const unsizedMinWidth = (columnId: string) =>
+    contentMinWidth(cssName(columnId), `var(${minWidthVar(columnId)}, ${minFloor(columnId)}px)`);
   // The table is at least as wide as its columns' minimums together, so the
   // header and every body row (each `width: 100%` of it) span the whole
   // scrollable width: scrolled sideways, a row's divider, hover and selection
@@ -357,7 +360,7 @@ export function DataGrid<T>({
   // and several pinned columns stand one after the other. A column's share of
   // the offset is its own width when it has one (`meta.width`, the user's
   // resize, the select column's 40 px); an unsized pinned column grows with
-  // the grid (`flex: 1 1 0`), so its header writes its rendered width to the
+  // the grid, so its header writes its rendered width to the
   // column's `renderedWidthVar` and that is used (its minimum until then).
   const stickyLeftOffsets = new Map<string, number | string>();
   {
@@ -402,6 +405,7 @@ export function DataGrid<T>({
   // the end of the loaded set" (FR-UI-04).
   const virtualItems = virtualizer.getVirtualItems();
   const lastItem = virtualItems.at(-1);
+  useContentWidths(scrollRef, rows, allColumns.map((c) => `${c.id}:${c.meta?.width ?? ""}`).join("\n"), virtualItems.length > 0 && !loading);
   useEffect(() => {
     if (!lastItem) return;
     if (lastItem.index >= tableRows.length - 10 && hasNextPage && !fetchingNextPage && !loading) {
@@ -567,6 +571,7 @@ export function DataGrid<T>({
                       width={isActions ? ACTION_COLUMN_WIDTH : meta?.width}
                       grow={!isActions && meta?.grow}
                       minWidth={unsizedMinWidth(columnId)}
+                      basis={contentBasis(cssName(columnId))}
                       minVar={isActions ? undefined : minWidthVar(columnId)}
                       minFloor={minFloor(columnId)}
                       widthVar={meta?.pinned === "left" && meta.width === undefined ? renderedWidthVar(columnId) : undefined}
@@ -640,7 +645,7 @@ export function DataGrid<T>({
                           );
                         }
                         return (
-                          <Cell key={cell.id} ownClick={isActions} pinned={isActions ? "right" : meta?.pinned} stickyLeft={stickyLeftOffsets.get(cell.column.id)} pinnedEdge={pinnedEdge(cell.column.id)} mono={meta?.mono} align={meta?.align} width={isActions ? ACTION_COLUMN_WIDTH : meta?.width} grow={!isActions && meta?.grow} minWidth={unsizedMinWidth(cell.column.id)}>
+                          <Cell key={cell.id} ownClick={isActions} pinned={isActions ? "right" : meta?.pinned} stickyLeft={stickyLeftOffsets.get(cell.column.id)} pinnedEdge={pinnedEdge(cell.column.id)} mono={meta?.mono} align={meta?.align} width={isActions ? ACTION_COLUMN_WIDTH : meta?.width} grow={!isActions && meta?.grow} minWidth={unsizedMinWidth(cell.column.id)} fitName={cssName(cell.column.id)}>
                             {isActions && rowActions ? (
                               <RowMenu
                                 groups={rowActions(row.original)}
@@ -699,7 +704,7 @@ export function DataGrid<T>({
                   const isActions = column.id === "__actions";
                   if (column.id === "__select") return <SelectCell key={column.id} pinnedEdge={pinnedEdge(column.id)} background={slate25}>{null}</SelectCell>;
                   return (
-                    <Cell key={column.id} pinned={isActions ? "right" : meta?.pinned} stickyLeft={stickyLeftOffsets.get(column.id)} pinnedEdge={pinnedEdge(column.id)} mono={meta?.mono} align={meta?.align} width={isActions ? ACTION_COLUMN_WIDTH : meta?.width} grow={!isActions && meta?.grow} minWidth={unsizedMinWidth(column.id)} background={slate25}>
+                    <Cell key={column.id} pinned={isActions ? "right" : meta?.pinned} stickyLeft={stickyLeftOffsets.get(column.id)} pinnedEdge={pinnedEdge(column.id)} mono={meta?.mono} align={meta?.align} width={isActions ? ACTION_COLUMN_WIDTH : meta?.width} grow={!isActions && meta?.grow} minWidth={unsizedMinWidth(column.id)} fitName={cssName(column.id)} background={slate25}>
                       {isActions ? null : <CellText style={PLAIN_CELL_PRIMARY_STYLE}>{totals.cells[column.id] ?? null}</CellText>}
                     </Cell>
                   );
@@ -806,6 +811,7 @@ function Cell({
   width,
   grow,
   minWidth,
+  fitName,
   background,
 }: {
   /** The row menu's cell: a click on it is never the row's (KAN-946). */
@@ -821,8 +827,10 @@ function Cell({
   width?: number;
   /** A sized column that shares the spare width (`GridColumnMeta.grow`). */
   grow?: boolean;
-  /** An unsized column's minimum (KAN-578), the same as its header's. */
+  /** An unsized column's minimum (KAN-578, KAN-946), the same as its header's. */
   minWidth: string;
+  /** The column's name in its custom properties: an unsized one's content is measured under it. */
+  fitName: string;
   /** A pinned cell's background (white in a row; the totals row's own colour). */
   background?: string;
 }) {
@@ -837,7 +845,7 @@ function Cell({
         right: pinned === "right" ? 0 : undefined,
         backgroundColor: pinned ? (background ?? white) : undefined,
         width: width ?? "1%",
-        flex: columnFlex(width, grow),
+        flex: columnFlex(width, grow, contentBasis(fitName)),
         minWidth: width ?? minWidth,
         // KAN-1302: the cell fills its row's height above the divider and centres its one line
         // there, as `SelectCell` does: padded above and below (8 px around a line of about
@@ -859,6 +867,7 @@ function Cell({
           with «…»), now the flex cell's only child. It carries the cell's side padding and
           `CELL_TEXT_FOCUS_ROOM`'s 4 px above and below, so a line's focus ring is never clipped. */}
       <div
+        {...(width === undefined ? { [FIT_ATTRIBUTE]: fitName } : {})}
         style={{
           flex: "1 1 auto",
           minWidth: 0,
