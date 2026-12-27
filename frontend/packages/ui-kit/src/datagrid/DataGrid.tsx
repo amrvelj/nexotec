@@ -6,8 +6,9 @@ import { CircleAlert } from "lucide-react";
 import { purple, radius, semantic, slate, slate25, spacing, white } from "../tokens";
 import { RowMenu, type RowMenuGroups, type RowMenuLinkLabels } from "../components/RowMenu";
 import { formatNumber } from "../format/swissNumber";
-import { HEADER_PADDING_X, HeaderCell, HeadingFiltersContext, type HeadingFilters } from "./DataGridHeader";
+import { HeaderCell, HeadingFiltersContext, type HeadingFilters } from "./DataGridHeader";
 import { GridCellContext } from "./cellContainment";
+import { CELL_FONT_SIZE, columnWidthForChars } from "./charWidth";
 import { columnIdOf, fitAutoColumns, registryFromColumns, resizeColumn, resolveColumnLayout, type ColumnLayoutState } from "./columnLayout";
 import { EmptyState, SkeletonRow, SKELETON_ROWS } from "./DataGridPlaceholders";
 import "./datagrid.css";
@@ -23,6 +24,10 @@ import { escapeBelongsToAPopupInside } from "../shell/escapeOwnership";
 const ACTION_COLUMN_WIDTH = 48;
 /** The narrowest an unsized column gets — unless its heading needs more. */
 const UNSIZED_MIN_WIDTH = 120;
+/** …or its `meta.fitChars`: what React knows of an unsized column's width before its heading and its
+ * content are measured. */
+const unsizedFloor = (meta: { fitChars?: number; mono?: boolean } | undefined) =>
+  Math.max(UNSIZED_MIN_WIDTH, meta?.fitChars ? columnWidthForChars(meta.fitChars, { mono: meta.mono }) : 0);
 
 export type { HeadingFilters } from "./DataGridHeader";
 
@@ -44,15 +49,6 @@ function sumLengths(terms: (number | string)[]): number | string {
 }
 
 const NO_WRAP_ELLIPSIS: CSSProperties = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
-
-/** A body cell's font size, and the advance of one character of the
- * monospace stack at that size (0.6 em in SF Mono, Menlo and DejaVu Sans
- * Mono; 0.61 leaves a pixel of slack). `meta.fitChars` sizes by it (KAN-1178). */
-const CELL_FONT_SIZE = 14;
-const MONO_CHAR_EM = 0.61;
-/** A proportional font's widest digit or capital is about as wide (VINs and
- * numbers are the identifiers `fitChars` is for). */
-const SANS_CHAR_EM = 0.62;
 
 /** § Composite cells, `default` density, one line: the primary keeps its
  * content width (capped at the cell) and does not shrink (KAN-573). */
@@ -264,7 +260,9 @@ export function DataGrid<T>({
       // An automatic column the user switched on is drawn whatever the width (Anto, 22.12.2026).
       ...orderedColumns.map((c) => ({
         id: columnIdOf(c),
-        width: c.meta?.width ?? UNSIZED_MIN_WIDTH,
+        // KAN-1651: an unsized column weighs what its `fitChars` keeps free, not the bare 120 px: weighed
+        // too light, a later column joined and pushed the ones the list is read for out of sight.
+        width: c.meta?.width ?? unsizedFloor(c.meta),
         auto: columnLayout?.shown?.includes(columnIdOf(c)) ? undefined : c.meta?.auto,
       })),
       ...(selection ? [{ id: "__select", width: SELECTION_COLUMN_WIDTH }] : []),
@@ -330,15 +328,8 @@ export function DataGrid<T>({
   // KAN-1178 — an identifier column that must never be cut (a VIN: 17
   // characters) names its length in `meta.fitChars`, and starts at least
   // that wide in its own cell font.
-  const fitCharsWidth = new Map<string, number>();
-  for (const column of allColumns) {
-    const meta = column.meta as GridColumnDef<T>["meta"];
-    if (meta?.fitChars) {
-      const em = meta.mono ? MONO_CHAR_EM : SANS_CHAR_EM;
-      fitCharsWidth.set(String(column.id), Math.ceil(meta.fitChars * CELL_FONT_SIZE * em) + HEADER_PADDING_X);
-    }
-  }
-  const minFloor = (columnId: string) => Math.max(UNSIZED_MIN_WIDTH, fitCharsWidth.get(columnId) ?? 0);
+  const floors = new Map(allColumns.map((column) => [String(column.id), unsizedFloor(column.meta as GridColumnDef<T>["meta"])]));
+  const minFloor = (columnId: string) => floors.get(columnId) ?? UNSIZED_MIN_WIDTH;
   const unsizedMinWidth = (columnId: string) =>
     contentMinWidth(cssName(columnId), `var(${minWidthVar(columnId)}, ${minFloor(columnId)}px)`);
   // The table is at least as wide as its columns' minimums together, so the

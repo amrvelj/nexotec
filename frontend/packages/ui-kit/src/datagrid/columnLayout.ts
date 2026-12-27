@@ -187,7 +187,7 @@ export function resetColumnChoice(registry: ColumnRegistryEntry[], layout: Colum
 }
 
 /** One column as `fitAutoColumns` weighs it: its width (a sized one's, else an unsized one's
- * minimum) and, for an automatic column, its rank (1 first). */
+ * minimum, its `fitChars` included) and, for an automatic column, its rank (1 first). */
 export interface FitColumn {
   id: string;
   width: number;
