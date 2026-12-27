@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { OverviewCard, semantic, slate, spacing } from '@nexotec/ui-kit'
+import { OverviewCard, PresentModeHidden, semantic, slate, spacing } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { EquipmentRead } from '../../../../api/types'
 
@@ -24,7 +24,10 @@ export function CarEquipmentCard({ stockItemId }: { stockItemId: string }) {
         <EquipmentList label={t('stockDetail.publishing.equipment.extras')} items={equipment.extras} />
         <EquipmentList label={t('stockDetail.publishing.equipment.eigenschaften')} items={equipment.eigenschaften} />
       </div>
-      <p style={{ fontSize: 12, color: slate[5], marginTop: spacing.sm }}>{t('stockDetail.publishing.equipment.hint')}</p>
+      {/* KAN-1265 PR 14b: the marketplace's terms are the staff's, not the customer's. */}
+      <PresentModeHidden>
+        <p style={{ fontSize: 12, color: slate[5], marginTop: spacing.sm }}>{t('stockDetail.publishing.equipment.hint')}</p>
+      </PresentModeHidden>
     </OverviewCard>
   )
 }

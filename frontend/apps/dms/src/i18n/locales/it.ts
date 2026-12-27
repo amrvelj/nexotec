@@ -88,6 +88,7 @@ import ns_standardTexts from './it/standardTexts.json'
 import ns_statusPage from './it/statusPage.json'
 import ns_stockDetail__history from './it/stockDetail.history.json'
 import ns_stockDetail from './it/stockDetail.json'
+import ns_stockDetail__overview from './it/stockDetail.overview.json'
 import ns_stockDetail__publishing from './it/stockDetail.publishing.json'
 import ns_stockDetail__purchase from './it/stockDetail.purchase.json'
 import ns_stockEnums from './it/stockEnums.json'
@@ -180,7 +181,7 @@ const bundle = {
   staffChanges: ns_staffChanges,
   standardTexts: ns_standardTexts,
   statusPage: ns_statusPage,
-  stockDetail: { ...ns_stockDetail, history: ns_stockDetail__history, publishing: ns_stockDetail__publishing, purchase: ns_stockDetail__purchase },
+  stockDetail: { ...ns_stockDetail, history: ns_stockDetail__history, overview: ns_stockDetail__overview, publishing: ns_stockDetail__publishing, purchase: ns_stockDetail__purchase },
   stockEnums: ns_stockEnums,
   stockIntake: ns_stockIntake,
   stockList: ns_stockList,

@@ -38,8 +38,11 @@ interface UsedCarFactsInput {
 }
 
 interface UsedCarFacts {
-  /** The cells that join the Details tab's spec grid; none unless the car is an Occasion. */
-  items: SpecGridItem[]
+  /** The three facts, each a label and its value, null unless the car is an Occasion. KAN-1265 PR 14b
+   * (ruling ww): «Fahrzeugdaten» places «Letzte MFK» among the board's rows and the other two after them. */
+  lastMfk: SpecGridItem | null
+  previousOwners: SpecGridItem | null
+  serviceBook: SpecGridItem | null
   /** «Interne Bemerkung», the section's own last block, for every car. */
   internalNote: ReactNode
 }
@@ -72,10 +75,10 @@ export function useUsedCarFacts({ item, locale, canEdit, onSaveField, onReload }
   const serviceBookComplete = item.serviceBookComplete ?? null
   const note = item.internalNote ?? null
 
-  const items: SpecGridItem[] =
-    item.condition !== 'used'
-      ? []
-      : [
+  const used = item.condition === 'used'
+  const [lastMfkCell, previousOwnersCell, serviceBookCell]: SpecGridItem[] = !used
+    ? []
+    : [
           {
             label: lastMfk,
             value: (
@@ -193,5 +196,10 @@ export function useUsedCarFacts({ item, locale, canEdit, onSaveField, onReload }
     </div>
   )
 
-  return { items, internalNote }
+  return {
+    lastMfk: lastMfkCell ?? null,
+    previousOwners: previousOwnersCell ?? null,
+    serviceBook: serviceBookCell ?? null,
+    internalNote,
+  }
 }

@@ -86,6 +86,17 @@ export function PresentMode({ children, onExit, exitLabel }: PresentModeProps) {
 }
 
 /**
+ * The same presentation boundary without the full-screen layer: what is inside
+ * it renders as under `<PresentMode>` (`usePresentMode()` is true), in the page
+ * itself. The DMS's car page uses it for «Kundenansicht» (KAN-1265 PR 14b): the
+ * seller turns the screen round without leaving the page. As `PresentMode`, a
+ * presentation boundary for every viewer, never a permission check.
+ */
+export function PresentationBoundary({ children }: { children: ReactNode }) {
+  return <PresentModeContext.Provider value={true}>{children}</PresentModeContext.Provider>;
+}
+
+/**
  * The structural half of the boundary: wrap any cost/margin/supplier/
  * internal-reference content in this, once, at the point it's rendered.
  * Renders nothing at all while presenting — not dimmed, not blurred, not

@@ -19,11 +19,6 @@
     "createContract": "Créer un contrat",
     "leftStock": "Ce véhicule a quitté le stock le {{date}} (vendu)."
   },
-  "headline": {
-    "listPriceCaption": "Prix de vente pas encore établi",
-    "tradeInValueCaption": "Valeur de reprise",
-    "label": "{{label}} :"
-  },
   "spec": {
     "firstRegistrationDate": "1re mise en circulation",
     "odometerKm": "Kilométrage",
@@ -43,16 +38,10 @@
     "internalNoteTooLong": "La remarque est trop longue : {{max, number}} caractères au maximum."
   },
   "commercial": {
-    "title": "Commercial",
-    "listPrice": "Prix catalogue",
-    "effectivePrice": "Prix effectif",
     "enterPrice": "Saisir le prix"
   },
   "identity": {
-    "title": "Véhicule",
-    "vehicleLabel": "Désignation",
     "vehicleLabelFollowsConfiguration": "La désignation suit la configuration du véhicule.",
-    "vehicleNumber": "N° véhicule",
     "openVehicle": "Ouvrir la fiche du véhicule"
   },
   "errors": {
@@ -375,7 +364,13 @@
       "outsideRange": "Le prix se situe hors de la fourchette habituelle de {{floor}} à {{ceiling}}. Une faute de frappe ?"
     },
     "confirm": "Oui, le prix est correct",
-    "saveFailed": "Le prix de vente n'a pas pu être enregistré."
+    "saveFailed": "Le prix de vente n'a pas pu être enregistré.",
+    "remove": {
+      "action": "Supprimer le prix de vente",
+      "question": "Supprimer le prix de vente ? Le véhicule n'aura alors plus de prix de vente.",
+      "confirm": "Supprimer",
+      "keep": "Conserver"
+    }
   },
   "tyres": {
     "summer_mounted": "Pneus d'été montés",

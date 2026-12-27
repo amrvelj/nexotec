@@ -58,7 +58,7 @@ describe('StockDetailPage — «Einkauf stornieren» refreshes the publication r
     const invalidated = vi.spyOn(queryClient, 'invalidateQueries')
 
     await screen.findAllByText('VW Golf GTI')
-    await user.click(screen.getByText(i18n.t('stockDetail.purchase.title')))
+    await screen.findByTestId('car-purchase-card') // PR 14b: the card is open, no fold
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.storno.button') }))
     await user.type(
       screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t('stockDetail.purchase.storno.reasonLabel')) }),
