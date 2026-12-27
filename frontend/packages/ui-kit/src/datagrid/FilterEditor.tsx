@@ -421,7 +421,7 @@ function NumberBound({ field, label, initial, onChange }: { field: FilterFieldDe
   return field.numberFormat === "chf" ? <ChfInput {...common} /> : <NumberInput {...common} thousandSeparator="'" decimalSeparator="." />;
 }
 
-/** A day bound: the kit's date field with its calendar (KAN-1692), reading a year alone too. It
+/** A day bound: the kit's date field with its calendar (KAN-1692, ADR-NEW-1692), reading a year alone too. It
  * applies the day as soon as the text reads as one; a text that reads as none keeps the bound applied
  * last, and is refused in words once the field is left. The calendar opens in place: the editor sits
  * in a popover, which a press in a portal would close. */

@@ -58,7 +58,7 @@ Money is `CHF 12'500.00` through the kit's `ChfInput`, a date-only value renders
 `formatDateOnly` (`ui-formats.md`; architecture tests enforce both). A document body written as
 markdown renders through the kit's `DocumentText` (ADR-177): a subset, as React text, never HTML;
 links only https, http, mailto.
-**A screen's title is the kit's `PageTitle`**, its one `h1` (`page-title.test.ts`), sections `order={2}`.
+**A screen's title is the kit's `PageTitle`**, its one `h1` (`page-title.test.ts`).
 **A process's actions sit in the kit's process bar** (ADR-378, ADR-398; `StickyActionFooter`): left `exitAction` (required),
 `backAction` («Zurück», subtle), `nextAction` (outline: «Weiter», or a host's way on), right `mainAction`, pale while `notReady` holds its
 words (grey; `pressedWords` red after an early press; `readyWords` grey once ready, KAN-1263), never disabled; an early press calls `onNotReady` (`loading`: held only while a change is being saved or the page is read again, KAN-1686). Sticky:
