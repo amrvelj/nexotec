@@ -42,29 +42,25 @@ def list_deals(
     vehicle_changed: bool | None = None,
     handovers: bool = False,
     updated_since: dt.datetime | None = None,
-    draft_by_number: bool = False,
     cancelled_contracts: Mapping[uuid.UUID, str] | None = None,
 ) -> tuple[list[SalesDeal], str | None, int, bool]:
     """`owner_user_id` narrows to one seller's deals; `unassigned` to the
     queue FR-A-37 names — OPEN deals (an open offer, a pending contract) with
     no responsible seller, e.g. a leaver's handed to nobody (KAN-200). Drafts
-    stay hidden here as everywhere on this grid (Anto, 2026-10-20): an
-    unassigned draft is reached from its contact's tab. Both together is an
-    empty page, not an error. `vehicle_changed` (KAN-553): true keeps the
+    stay hidden here as in every list (Anto, 2026-10-20 and 27.12.2026,
+    KAN-1695). Both together is an empty page, not an error. `vehicle_changed` (KAN-553): true keeps the
     deals flagged «Fahrzeug im Lager geändert» or «Fahrzeug nicht mehr im Lager»
     (KAN-926), false the others. `handovers` (KAN-1375, H-11):
     the view «Übergaben», the signed contracts (confirmed or invoiced) — until HO-07 records a
     handover, every signed contract is one not handed over yet.
 
     The search `q` looks in the number, the number of the offer a contract was made from, the buyer
-    and the car (KAN-1332, FR-UI-08). `draft_by_number` is the global search's (ADR-445): a
-    draft whose whole number is `q` is listed too. The grid never asks for it."""
+    and the car (KAN-1332, FR-UI-08)."""
 
-    listed = ~and_(SalesDeal.entity_type == _EXCLUDED_ENTITY_TYPE, SalesDeal.status == _EXCLUDED_STATUS)
+    stmt = select(SalesDeal).where(
+        ~and_(SalesDeal.entity_type == _EXCLUDED_ENTITY_TYPE, SalesDeal.status == _EXCLUDED_STATUS)
+    )
     q = (q or "").strip()
-    if draft_by_number and q:
-        listed = or_(listed, func.lower(SalesDeal.number) == q.lower())
-    stmt = select(SalesDeal).where(listed)
     if q:
         # `%` and `_` typed into the search are letters, not wildcards.
         stmt = stmt.where(

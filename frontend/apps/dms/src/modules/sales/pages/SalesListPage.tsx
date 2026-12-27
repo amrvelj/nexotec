@@ -206,7 +206,7 @@ export function SalesListPage() {
       {
         id: 'number',
         header: t('salesList.columns.number'),
-        cell: ({ row }) => row.original.number,
+        cell: ({ row }) => row.original.number ?? t('salesEnums.withoutNumber'),
         meta: {
           sortField: 'number', pinned: 'left', mono: true, locked: true, fitChars: 11,
           // KAN-1788 (Anto, 2026-12-27): a cancelled contract gave its deal's row back to the offer; searched by

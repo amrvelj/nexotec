@@ -20,7 +20,7 @@ import { OfferGenerateReviewModal } from './OfferGenerateReviewModal'
 
 const OFFER = {
   id: 'o1',
-  offerNumber: 'O-000001',
+  offerNumber: null, // KAN-1695: a draft takes its number when it is confirmed
   status: 'draft',
   version: 5,
   costBasis: null,
@@ -59,6 +59,8 @@ function install({ failFirstBuild = false, failFirstFinalize = false } = {}) {
 const buildKeys = (backend: ReturnType<typeof install>) =>
   backend.callsTo(/\/documents$/, 'POST').map((call) => call.headers.get('Idempotency-Key'))
 
+/** The previewed document names no number yet. */
+const previewTitle = () => i18n.t('salesEnums.entityType.offer')
 const retryButton = () => screen.findByRole('button', { name: i18n.t('common.retry') })
 const confirmButton = () => screen.findByRole('button', { name: i18n.t('offerWorkspace.generate.confirm') })
 
@@ -166,7 +168,7 @@ describe('OfferGenerateReviewModal — straight to the review (KAN-1331)', () =>
 
     expect(screen.getByText(i18n.t('offerWorkspace.generate.building'))).toBeInTheDocument()
     expect(await confirmButton()).toBeInTheDocument()
-    expect(await screen.findByTitle(i18n.t('offerWorkspace.generate.previewTitle', { number: 'O-000001' }))).toBeInTheDocument()
+    expect(await screen.findByTitle(previewTitle())).toBeInTheDocument()
     // The seller-only panel stands beside the document (ADR-063).
     expect(screen.getByText(i18n.t('offerWorkspace.pricing.internalOnly'))).toBeInTheDocument()
     expect(buildKeys(backend)).toHaveLength(1)
@@ -287,7 +289,7 @@ describe('OfferGenerateReviewModal — straight to the review (KAN-1331)', () =>
 // ADR-063: the rendered document is reviewed first. A PDF that could not be read showed a spinner
 // for ever, beside a «Bestätigen» that finalised the offer nobody had seen.
 describe('OfferGenerateReviewModal — nothing to confirm before the document is seen (KAN-1331)', () => {
-  const PREVIEW = () => i18n.t('offerWorkspace.generate.previewTitle', { number: 'O-000001' })
+  const PREVIEW = previewTitle
   const noConfirm = () => expect(screen.queryByRole('button', { name: i18n.t('offerWorkspace.generate.confirm') })).toBeNull()
 
   it('a document that cannot be read says so; read again it can be confirmed, without a second build', async () => {

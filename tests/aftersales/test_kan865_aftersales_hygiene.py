@@ -59,6 +59,7 @@ _JOBS_BEFORE_THE_MOVE = [
     "platform.support_sessions.close_expired",
     "integration.mail_link_states.purge",
     "integration.business_profile_link_states.purge",
+    "sales.drafts.purge_untouched",  # KAN-1695
     "valuation.provider_quotes.purge_unused",
     "vehicle.configurations.purge_unattached",
 ]

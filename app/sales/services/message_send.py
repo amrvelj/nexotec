@@ -6,6 +6,8 @@ the document, so Sales runs the send — every call goes down the layers:
 
 1. the document, in the acting Betrieb (another Betrieb's is 404), and its
    offer or contract: the contact, the number, the vehicle;
+   An offer without a number was never generated: 409 `offer_not_generated`
+   (KAN-1695);
 2. **the recipient and the consent verdict** from Contacts
    (`contact.public.message_recipient`): the address on the channel, the
    correspondence language, the letter opening and whether this send may go;
@@ -73,6 +75,7 @@ from app.sales.services.document_basics import printed_day
 WHATSAPP_TEXT_FIXED = "whatsapp_text_fixed"
 NO_CONTACT = "document_has_no_contact"
 TEXT_MISSING = "message_text_missing"
+OFFER_NOT_GENERATED = "offer_not_generated"
 
 _MESSAGE_TYPE = {DocumentOwnerType.OFFER: OFFER, DocumentOwnerType.CONTRACT: SALES_CONTRACT}
 _TITLE_KEY = {DocumentOwnerType.OFFER: "offer.title", DocumentOwnerType.CONTRACT: "contract.title"}
@@ -100,7 +103,14 @@ def _owner(db: Session, document: SalesDocument) -> SalesOffer | SalesContract:
 
 
 def _number(owner: SalesOffer | SalesContract) -> str:
-    return owner.offer_number if isinstance(owner, SalesOffer) else owner.contract_number
+    if isinstance(owner, SalesContract):
+        return owner.contract_number
+    if owner.offer_number is None:
+        # KAN-1695: what the seller previews on a draft is not an offer yet; a message would name none.
+        raise ConflictError(
+            "This offer was not generated yet; its document cannot be sent.", details={"reason": OFFER_NOT_GENERATED}
+        )
+    return owner.offer_number
 
 
 def _author_name(db: Session, *, tenant_id: uuid.UUID, user_id: uuid.UUID) -> str | None:
@@ -121,6 +131,7 @@ def _document_and_type(
     owner = _owner(db, document)
     message_type = get_message_type(_MESSAGE_TYPE[document.owner_type])
     assert message_type is not None  # registered at start-up by app/message_type_registry.py
+    _number(owner)  # refuses an offer that has none, before the contact is looked at
     if owner.contact_id is None:
         raise ConflictError("This document names no contact to send it to.", details={"reason": NO_CONTACT})
     return document, owner, message_type, owner.contact_id

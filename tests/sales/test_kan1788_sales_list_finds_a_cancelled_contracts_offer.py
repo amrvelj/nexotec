@@ -9,12 +9,12 @@ import uuid
 import pytest
 
 from app.core.auth import AccessRole, create_access_token
-from app.sales.models.offer import OfferStatus
 from app.sales.services.contract import cancel_contract, create_contract
 from app.sales.services.contract_reopen import reopen_contract
 from app.sales.services.deal import offers_of_a_cancelled_contract
 from app.sales.services.deal_projection import upsert_deal_projection
 from app.sales.services.offer import create_offer
+from tests.sales.offer_support import as_sent
 from tests.token_support import dealer_group_of
 
 ACTOR = uuid.uuid4()
@@ -40,8 +40,8 @@ def _found(client, tenant_id: uuid.UUID, **params) -> list[tuple[str, str | None
 
 def _open_offer(db, tenant_id: uuid.UUID, *, contact: str = "Anna Meier", vehicle: str = "VW Golf 1.5 TSI"):
     offer = create_offer(db, tenant_id=tenant_id, actor_id=ACTOR)
-    offer.contact_label, offer.vehicle_label, offer.status = contact, vehicle, OfferStatus.OPEN
-    upsert_deal_projection(db, offer=offer)
+    offer.contact_label, offer.vehicle_label = contact, vehicle
+    as_sent(db, offer)
     db.commit()
     return offer
 
@@ -170,8 +170,7 @@ def test_a_cancelled_contract_that_keeps_its_row_or_is_reopened_needs_no_word(cl
     assert _found(client, tenant, q=contract.contract_number) == [(str(offer.id), None)]
 
 
-@pytest.mark.parametrize("params", [{}, {"draftByNumber": "true"}])
-def test_a_draft_stays_off_the_list(client, db_session, params):
+def test_a_draft_stays_off_the_list(client, db_session):
     """Drafts never show on the grid (Anto, 2026-10-20). The screens make a contract from a sent offer
     only; one made from a draft through the API gives the row back to the draft."""
 
@@ -180,4 +179,4 @@ def test_a_draft_stays_off_the_list(client, db_session, params):
     contract = create_contract(db_session, tenant_id=tenant, offer=offer, actor_id=ACTOR)
     cancel_contract(db_session, contract=contract, reason="too early", actor_id=ACTOR)
 
-    assert _found(client, tenant, q=contract.contract_number, **params) == []
+    assert _found(client, tenant, q=contract.contract_number) == []

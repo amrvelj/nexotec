@@ -52,7 +52,7 @@ interface RecentKind {
   path: string
   /** The screen the role must read; contacts and vehicles are every role's. */
   screen?: ModuleScreen
-  /** null: the record is no longer one of its own (merged into another). */
+  /** null: the record is no longer one of its own (merged into another), or not in a list yet (a draft offer). */
   read: (id: string, session: RecentSession) => Promise<Omit<GlobalSearchResultItem, 'id' | 'href'> | null>
 }
 
@@ -96,9 +96,11 @@ const KINDS: RecentKind[] = [
     screen: '/sales',
     read: async (id, { t }) => {
       const o = await api.get<SalesOfferRead>(`/sales/offers/${id}`)
+      // A draft stands in no list (KAN-1695); once generated it is the same record at the same address.
+      if (o.status === 'draft') return null
       return {
-        identifier: o.offerNumber,
-        label: o.contactLabel ?? o.vehicleLabel ?? o.offerNumber,
+        identifier: o.offerNumber ?? t('salesEnums.withoutNumber'),
+        label: o.contactLabel ?? o.vehicleLabel ?? t('salesEnums.entityType.offer'),
         sublabel: line(t('salesEnums.entityType.offer'), o.contactLabel && o.vehicleLabel),
       }
     },
@@ -204,17 +206,22 @@ export async function readRecents(session: RecentSession): Promise<GlobalSearchR
     })
     .filter(({ entry }) => entry.dealershipId === session.dealershipId)
     .sort((a, b) => b.entry.openedAt.localeCompare(a.entry.openedAt))
-    .slice(0, RECENTS_CAP)
-  const rows = await Promise.all(
-    newest.map(async ({ kind, entry }): Promise<GlobalSearchResultItem | null> => {
-      try {
-        const row = await kind.read(entry.id, session)
-        return row && { id: entry.id, href: `${kind.path}${entry.id}`, ...row }
-      } catch {
-        // Gone or closed since it was opened: no row.
-        return null
-      }
-    }),
-  )
-  return rows.filter((row) => row !== null)
+  const read = async ({ kind, entry }: (typeof newest)[number]): Promise<GlobalSearchResultItem | null> => {
+    try {
+      const row = await kind.read(entry.id, session)
+      return row && { id: entry.id, href: `${kind.path}${entry.id}`, ...row }
+    } catch {
+      // Gone or closed since it was opened: no row.
+      return null
+    }
+  }
+  // A record without a row takes no place: the next older one is read for it (KAN-1695, every new offer
+  // is noted as a draft first).
+  const rows: GlobalSearchResultItem[] = []
+  for (let next = 0; next < newest.length && rows.length < RECENTS_CAP; ) {
+    const batch = newest.slice(next, next + RECENTS_CAP - rows.length)
+    next += batch.length
+    rows.push(...(await Promise.all(batch.map(read))).filter((row) => row !== null))
+  }
+  return rows
 }

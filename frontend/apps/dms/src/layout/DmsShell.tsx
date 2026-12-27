@@ -258,10 +258,9 @@ async function readable<T>(read: () => Promise<T>): Promise<T | null> {
  * rule, KAN-872). Stock's search finds a car by its Stammnummer and
  * Kontrollschild too (Vehicle names the car, `vehicle.public.search_targets`).
  *
- * KAN-1332 (ADR-445): `draftByNumber` lets a draft offer be found by its
- * whole number, though the Sales list never shows one. An article's number is
- * free text, so many articles can hold what was typed: the one whose number it
- * is comes from a read of its own and stands first.
+ * KAN-1332 (ADR-445): an article's number is free text, so many articles can hold what was typed: the
+ * one whose number it is comes from a read of its own and stands first. A draft offer is found by
+ * nothing (KAN-1695).
  *
  * KAN-1641 (ADR-NEW-1641): a cancelled contract gives the deal's one row on the Sales list back to its
  * offer, so the contract whose number was typed is a read of its own too, and stands first.
@@ -303,7 +302,7 @@ function buildGlobalSearch(
         api.get<VehicleSearchResult>(`/vehicle-mdm/search?q=${q}`),
         readsScreen(readableModules, '/stock') ? readable(() => api.get<StockItemPage>(`/inventory/stock-items?q=${q}&limit=${limit}`)) : null,
         readsScreen(readableModules, '/sales')
-          ? readable(() => api.get<SalesDealPage>(`/sales/deals?q=${q}&draftByNumber=true&limit=${limit}`))
+          ? readable(() => api.get<SalesDealPage>(`/sales/deals?q=${q}&limit=${limit}`))
           : null,
         // Every contract number holds a figure (its range's counter).
         readsScreen(readableModules, '/sales') && /\d/.test(query)
@@ -361,8 +360,8 @@ function buildGlobalSearch(
           // An offer listed only for its cancelled contract (KAN-1788) is that contract's answer, given above it.
           items: [...withoutARow, ...deals.items.filter((d) => !d.cancelledContractNumber)].slice(0, limit).map((d) => ({
             id: d.id,
-            identifier: d.number,
-            label: d.contactLabel ?? d.vehicleLabel ?? d.number,
+            identifier: d.number ?? t('salesEnums.withoutNumber'),
+            label: d.contactLabel ?? d.vehicleLabel ?? t(`salesEnums.entityType.${d.entityType}`),
             // The shell reaches no module (module-boundaries.test.ts): the entity type's label by its key.
             sublabel: [
               t(`salesEnums.entityType.${d.entityType}`),
@@ -370,7 +369,6 @@ function buildGlobalSearch(
               d.entityType === 'contract' && d.offerNumber?.toLowerCase().includes(query.toLowerCase())
                 ? `${t('salesEnums.entityType.offer')} ${d.offerNumber}`
                 : null,
-              d.status === 'draft' ? t('salesEnums.dealStatus.draft') : null,
               d.status === 'cancelled' ? t('salesEnums.dealStatus.cancelled') : null,
               d.contactLabel ? d.vehicleLabel : null,
             ]

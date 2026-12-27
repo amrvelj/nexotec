@@ -553,7 +553,11 @@ def test_every_offer_fact_carries_the_offers_envelope(client, db_session):
         assert facts
         for fact in facts:
             assert fact.payload["offerId"] == subject["id"], fact.event_type
-            assert fact.payload["offerNumber"] == subject["offerNumber"], fact.event_type
+            # KAN-1695: what happened on the draft names no number, what happened since does.
+            on_the_draft = fact.event_type not in (
+                "sales.offer.cancelled", "sales.offer.reopened", "sales.offer.deleted"
+            )
+            assert fact.payload["offerNumber"] == (None if on_the_draft else subject["offerNumber"]), fact.event_type
     kinds = {
         fact.event_type
         for fact in db_session.query(OutboxMessage).filter(OutboxMessage.aggregate_id == uuid.UUID(offer["id"]))

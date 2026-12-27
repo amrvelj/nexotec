@@ -10,10 +10,9 @@ import uuid
 import pytest
 
 from app.core.auth import AccessRole, create_access_token
-from app.sales.models.offer import OfferStatus
 from app.sales.services.contract import cancel_contract, create_contract
-from app.sales.services.deal_projection import upsert_deal_projection
 from app.sales.services.offer import create_offer
+from tests.sales.offer_support import as_sent
 from tests.token_support import dealer_group_of
 
 ACTOR = uuid.uuid4()
@@ -56,12 +55,11 @@ def test_the_sales_list_keeps_one_row_and_it_is_the_offers(client, db_session):
 
     tenant = uuid.uuid4()
     offer, contract = _cancelled(db_session, tenant)
-    offer.status = OfferStatus.OPEN
-    upsert_deal_projection(db_session, offer=offer)
+    as_sent(db_session, offer)
     db_session.commit()
 
     for number in (offer.offer_number, contract.contract_number):
-        (row,) = _get(client, tenant, "deals", draftByNumber="true", q=number)
+        (row,) = _get(client, tenant, "deals", q=number)
         assert (row["entityType"], row["number"], row["contractId"]) == ("offer", offer.offer_number, None)
 
 

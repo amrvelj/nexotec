@@ -1,9 +1,8 @@
 """KAN-1332 (FR-UI-08): an offer is found by its number wherever it stands.
 
 A contract's row carries the number of the offer it was made from, and the search matches it. A
-draft never shows on the Sales list (Anto, 2026-10-20) and its search never finds one; the global
-search (⌘K) asks with `draftByNumber`, under which a draft is found by its whole number and by
-nothing else."""
+draft never shows on the Sales list (Anto, 2026-10-20), and since KAN-1695 no search finds one, the
+global search (⌘K) included."""
 
 import uuid
 
@@ -60,50 +59,29 @@ def test_a_contract_made_from_an_offer_is_found_by_its_buyer_and_its_car(client,
     assert [hit["number"] for hit in _found(client, tenant, q)] == [contract.contract_number]
 
 
-def test_a_draft_is_found_by_its_whole_number_when_asked_for(client, db_session):
-    tenant = uuid.uuid4()
-    db_session.add_all([
-        _deal(tenant, "O-000029", contact_label="Anna Meier", vehicle_label="VW Golf"),
-        _deal(tenant, "O-000290"),
-    ])
-    db_session.commit()
+@pytest.mark.parametrize("q", ["O-000029", "o-000029", "000029", "Meier", "Golf"])
+def test_a_draft_is_found_by_nothing(client, db_session, q):
+    """KAN-1695 (Anto, 27.12.2026): not even by the number a draft from before still has. The parameter the
+    global search asked with until then changes nothing any more."""
 
-    for q in ("O-000029", " o-000029 "):
-        (hit,) = _found(client, tenant, q, draftByNumber="true")
-        assert (hit["number"], hit["status"]) == ("O-000029", "draft")
-
-
-@pytest.mark.parametrize("q", ["O-00002", "000029", "O-%", "O_000029", "Meier", "Golf"])
-def test_a_draft_is_not_found_by_a_part_of_its_number_nor_by_its_buyer_or_car(client, db_session, q):
     tenant = uuid.uuid4()
     db_session.add(_deal(tenant, "O-000029", contact_label="Anna Meier", vehicle_label="VW Golf"))
     db_session.commit()
 
+    assert _found(client, tenant, q) == []
     assert _found(client, tenant, q, draftByNumber="true") == []
 
 
-def test_the_sales_list_never_shows_a_draft_whatever_is_typed(client, db_session):
-    tenant = uuid.uuid4()
-    db_session.add(_deal(tenant, "O-000029"))
-    db_session.commit()
-
-    assert _found(client, tenant, "O-000029") == []
-    # The parameter widens a search; without one there is no number to go by.
-    for params in ({"draftByNumber": "true"}, {"draftByNumber": "true", "q": ""}, {"draftByNumber": "true", "q": " "}):
-        response = client.get(LIST, params=params, headers=_headers(tenant))
-        assert response.json()["items"] == []
-
-
-def test_another_betriebs_draft_and_contract_are_not_found(client, db_session):
+def test_another_betriebs_offer_and_contract_are_not_found(client, db_session):
     other = uuid.uuid4()
     db_session.add_all([
-        _deal(other, "O-000029"),
+        _deal(other, "O-000029", status="open"),
         _deal(other, "C-000003", entity_type="contract", status="confirmed", offer_number="O-000030"),
     ])
     db_session.commit()
 
     for q in ("O-000029", "O-000030"):
-        assert _found(client, uuid.uuid4(), q, draftByNumber="true") == []
+        assert _found(client, uuid.uuid4(), q) == []
 
 
 def test_a_wildcard_typed_into_the_search_is_a_letter(client, db_session):

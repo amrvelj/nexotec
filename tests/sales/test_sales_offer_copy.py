@@ -11,6 +11,7 @@ from app.core.outbox_model import OutboxMessage
 from app.sales.models.offer import OfferStatus
 from app.sales.schemas.offer import OfferUpdate
 from app.sales.services.offer import copy_offer, create_offer, update_offer
+from tests.sales.offer_support import as_sent
 from tests.token_support import dealer_group_of
 
 
@@ -37,13 +38,13 @@ def test_copy_offer_starts_a_new_lineage(db_session):
         data=OfferUpdate(vehicle_source="manual", manual_vehicle_condition="used", manual_base_price="28900.00"),
         actor_id=uuid.uuid4(),
     )
-    source.status = OfferStatus.OPEN  # a "pending" offer, per the PRD's own lifecycle table
+    as_sent(db_session, source)  # a "pending" offer, per the PRD's own lifecycle table
     db_session.commit()
 
     copy = copy_offer(db_session, source=source, actor_id=uuid.uuid4())
 
     assert copy.id != source.id
-    assert copy.offer_number != source.offer_number
+    assert source.offer_number is not None and copy.offer_number is None  # KAN-1695: a copy is a draft
     assert copy.version == 1
     assert copy.status == OfferStatus.DRAFT  # never the source's own status
     assert copy.copied_from_offer_id == source.id

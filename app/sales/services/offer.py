@@ -34,9 +34,16 @@ from app.sales.services.contact_attach_lock import lock_contact_for_attach
 from app.sales.services.deal_editing import apply_vehicle_and_pricing_changes
 from app.sales.services.deal_margin import refresh_reopened_deal
 from app.sales.services.deal_projection import remove_deal_projection, upsert_deal_projection
-from app.sales.services.numbering import allocate_offer_number
+from app.sales.services.numbering import take_offer_number
 from app.sales.services.offer_events import offer_envelope
-from app.sales.services.priced_deal import PricedDeal, compute_containers, require_editable, require_no_live_contract
+from app.sales.services.priced_deal import (
+    KEEP_ROW,
+    PricedDeal,
+    compute_containers,
+    refresh_offer_or_404,
+    require_editable,
+    require_no_live_contract,
+)
 from app.sales.services.pricing import apply_build_up
 from app.sales.services.snapshot import freeze_vehicle_snapshot
 from app.sales.services.vehicle_change import flag_reopened_deal
@@ -152,9 +159,10 @@ def get_offer_or_404(
 
 
 def create_offer(db: Session, *, tenant_id: uuid.UUID, actor_id: uuid.UUID | None) -> SalesOffer:
+    """An empty draft: it takes its number when it is generated (KAN-1695)."""
+
     offer = SalesOffer(
         tenant_id=tenant_id,
-        offer_number=allocate_offer_number(db, tenant_id),
         created_by=actor_id,
         updated_by=actor_id,
         # KAN-200: the creator is the responsible seller (when they are a
@@ -304,9 +312,12 @@ def _hold_source_contact(db: Session, source: SalesOffer) -> None:
     while True:
         held = source.contact_id
         lock_contact_for_attach(db, held)
-        db.refresh(source)
+        refresh_offer_or_404(db, source)
         if source.contact_id == held:
-            return
+            break
+    # The copy names its source, which stays until the copy is written (KAN-1695). Not in the loop: a
+    # merge holds the contact's lock while it waits for the offer's row.
+    refresh_offer_or_404(db, source, lock=KEEP_ROW)
 
 
 def copy_offer(db: Session, *, source: SalesOffer, actor_id: uuid.UUID | None) -> SalesOffer:
@@ -314,9 +325,10 @@ def copy_offer(db: Session, *, source: SalesOffer, actor_id: uuid.UUID | None) -
     action available on a `pending`/`open` offer, so the seller can start
     a fresh negotiation from an already-configured one without retyping
     everything. Starts a genuinely new lineage: a fresh `id`, `version=1`
-    (via the model default), a fresh `offer_number`, `status=DRAFT` —
-    never the source offer's own status, since the whole point is a new
-    draft to edit. `copied_from_offer_id` records where it came from.
+    (via the model default), `status=DRAFT` — never the source offer's own
+    status, since the whole point is a new draft to edit — and, as any draft,
+    no number until it is generated (KAN-1695). `copied_from_offer_id`
+    records where it came from.
 
     Copies the identifying/configuration fields only (contact, vehicle
     reference, discount, trade-in reference, leasing) — never the
@@ -341,7 +353,6 @@ def copy_offer(db: Session, *, source: SalesOffer, actor_id: uuid.UUID | None) -
     try:
         offer = SalesOffer(
             tenant_id=source.tenant_id,
-            offer_number=allocate_offer_number(db, source.tenant_id),
             copied_from_offer_id=source.id,
             contact_id=source.contact_id,
             contact_label=source.contact_label,
@@ -425,20 +436,23 @@ def finalize_offer(db: Session, *, offer: SalesOffer, actor_id: uuid.UUID | None
     creation (ADR-005: events are facts, not commands, and nothing
     downstream needs to know an offer stopped being editable) — only
     `status` changes here, which the deal grid already reflects via
-    upsert_deal_projection.
+    upsert_deal_projection, and the offer takes its number (KAN-1695,
+    ADR-NEW-1695). The route holds the offer's row lock and its If-Match, so a
+    second press is refused as stale; a refusal below takes no number.
     """
 
     if offer.status != OfferStatus.DRAFT:
-        raise ConflictError(f"Offer {offer.offer_number} is not a draft (status '{offer.status.value}').")
+        raise ConflictError(f"{offer.named} is not a draft (status '{offer.status.value}').")
     require_no_live_contract(db, offer)  # KAN-408
 
     missing = [c.id for c in compute_containers(offer) if c.requirement == "required" and c.status != "complete"]
     if missing:
         raise ConflictError(
-            f"Offer {offer.offer_number} is missing required containers: {', '.join(missing)}.",
+            f"{offer.named} is missing required containers: {', '.join(missing)}.",
             details={"reason": "missing_containers", "missingContainers": missing},
         )
 
+    take_offer_number(db, offer)
     offer.status = OfferStatus.OPEN
     offer.updated_by = actor_id
     offer.version += 1
@@ -452,7 +466,7 @@ def finalize_offer(db: Session, *, offer: SalesOffer, actor_id: uuid.UUID | None
 
 def cancel_offer(db: Session, *, offer: SalesOffer, reason: str, actor_id: uuid.UUID | None) -> SalesOffer:
     if offer.status == OfferStatus.CANCELLED:
-        raise ConflictError(f"Offer {offer.offer_number} is already cancelled.")
+        raise ConflictError(f"{offer.named} is already cancelled.")
     # KAN-408: an offer with a live contract is closed by cancelling the
     # contract, which frees it; cancelling the offer under it is refused.
     require_no_live_contract(db, offer)
@@ -484,7 +498,7 @@ def cancel_offer(db: Session, *, offer: SalesOffer, reason: str, actor_id: uuid.
 def _require_cancelled(offer: SalesOffer, *, action: str) -> None:
     if offer.status != OfferStatus.CANCELLED:
         raise ConflictError(
-            f"Offer {offer.offer_number} is not cancelled (status '{offer.status.value}') — only a cancelled offer can be {action}.",
+            f"{offer.named} is not cancelled (status '{offer.status.value}') — only a cancelled offer can be {action}.",
             details={"reason": "offer_not_cancelled", "status": offer.status.value},
         )
 
@@ -574,7 +588,7 @@ def delete_offer(db: Session, *, offer: SalesOffer, actor_id: uuid.UUID | None) 
     )
     if contract_number is not None:
         raise ConflictError(
-            f"Offer {offer.offer_number} has contract {contract_number} — an offer a contract was made from is kept with it.",
+            f"{offer.named} has contract {contract_number} — an offer a contract was made from is kept with it.",
             details={"reason": "offer_has_contract_record", "contractNumber": contract_number},
         )
 
@@ -617,7 +631,12 @@ def list_offers(
     updated_since: dt.datetime | None = None,
     params: SortPageParams,
 ) -> tuple[list[SalesOffer], str | None, int, bool]:
-    stmt = select(SalesOffer).where(SalesOffer.tenant_id == tenant_id, SalesOffer.deleted_at.is_(None))
+    """Never a draft (KAN-1695; Anto, 27.12.2026): not on the contact, not on the stock car. Whoever
+    started one is offered it again on a new offer (`recent_drafts.py`)."""
+
+    stmt = select(SalesOffer).where(
+        SalesOffer.tenant_id == tenant_id, SalesOffer.deleted_at.is_(None), SalesOffer.status != OfferStatus.DRAFT
+    )
     if contact_id is not None:
         stmt = stmt.where(SalesOffer.contact_id == contact_id)
     # KAN-927 (FR-I-10, FR-S-14): the stock car's «Offerten & Verträge» tab.

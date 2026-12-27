@@ -597,6 +597,8 @@ const REASON_KEYS: Record<string, string> = {
       'message_invalid',
       // … and Sales' send of a document.
       'document_has_no_contact',
+      // KAN-1695 — a draft offer's document is a preview: it has no number yet.
+      'offer_not_generated',
       'whatsapp_text_fixed',
       'message_text_missing',
       // KAN-810 — the workshop order, its jobs and positions.

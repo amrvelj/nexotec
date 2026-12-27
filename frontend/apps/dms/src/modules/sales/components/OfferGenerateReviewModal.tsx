@@ -223,7 +223,7 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
             ) : (
               <DocumentPreview
                 src={pdfUrl}
-                title={t('offerWorkspace.generate.previewTitle', { number: offer.offerNumber })}
+                title={[t('salesEnums.entityType.offer'), offer.offerNumber].filter(Boolean).join(' ')}
                 correspondenceLanguage={document.correspondenceLanguage?.toUpperCase()}
                 loadingLabel={t('common.loading')}
                 marginPanel={marginPanel}
