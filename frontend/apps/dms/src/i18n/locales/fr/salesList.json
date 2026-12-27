@@ -56,5 +56,6 @@
     "copyIds": "Copier les ID"
   },
   "vehicleChangedMarker": "Véhicule modifié",
-  "vehicleRemovedMarker": "Plus en stock"
+  "vehicleRemovedMarker": "Plus en stock",
+  "cancelledContract": "Contrat {{contractNumber}} annulé"
 }

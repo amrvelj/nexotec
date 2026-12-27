@@ -13322,6 +13322,11 @@ export interface components {
         };
         /** DealRead */
         DealRead: {
+            /**
+             * Cancelledcontractnumber
+             * @description KAN-1788: the deal's cancelled contract whose whole number was typed as `q`, set only when that number is why the row is listed.
+             */
+            cancelledContractNumber?: string | null;
             /** Contactid */
             contactId: string | null;
             /** Contactlabel */
@@ -41687,6 +41692,8 @@ export interface operations {
                 cursor?: string | null;
                 contactId?: string | null;
                 stockItemId?: string | null;
+                /** @description KAN-1641: the contract whose whole number this is, in any letter case; a part of a number finds nothing. The global search's: a cancelled contract gives its row on the Sales list back to its offer, and is found here. */
+                number?: string | null;
                 /** @description KAN-1054: only rows whose `updatedAt` is at or after this instant — RFC 3339 with seconds and an offset, e.g. `2026-12-07T08:00:00Z`; anything else (no offset, no seconds, a Unix timestamp) is 422. Combines with every other filter, the sort and the cursor. For incremental sync: page with `sort=updatedAt:asc`, resume from the largest `updatedAt` seen minus a few minutes (a stamp is taken before its transaction commits) and drop rows already seen by `id`. */
                 updatedSince?: string | null;
             };
@@ -42645,7 +42652,7 @@ export interface operations {
     list_deals_v1_sales_deals_get: {
         parameters: {
             query?: {
-                /** @description The deal's number, the number of the offer a contract was made from, the buyer or the car. */
+                /** @description The deal's number, the number of the offer a contract was made from, the buyer or the car; or the whole number of a cancelled contract, which lists the offer it was made from (`cancelledContractNumber`). */
                 q?: string | null;
                 entityType?: string | null;
                 ownerUserId?: string | null;

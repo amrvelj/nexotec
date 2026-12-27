@@ -111,6 +111,14 @@ def list_contracts(
     contact_id: uuid.UUID | None = Query(default=None, alias="contactId"),  # KAN-464 PR-3: renamed, so camelCase
     # KAN-927: the deals on one stock car, for its detail's «Offerten & Verträge» tab.
     stock_item_id: uuid.UUID | None = Query(default=None, alias="stockItemId"),
+    number: str | None = Query(
+        default=None,
+        description=(
+            "KAN-1641: the contract whose whole number this is, in any letter case; a part of a number finds "
+            "nothing. The global search's: a cancelled contract gives its row on the Sales list back to its "
+            "offer, and is found here."
+        ),
+    ),
     updated_since: UpdatedSince = None,
     principal: Principal = Depends(get_current_principal),
     db: Session = Depends(get_db),
@@ -120,7 +128,8 @@ def list_contracts(
         limit=limit, cursor=decode_cursor_for_sort(cursor, sort_fields), sort_fields=sort_fields
     )
     rows, next_cursor, total, total_is_estimate = contract_service.list_contracts(
-        db, tenant_id=principal.tenant_id, contact_id=contact_id, stock_item_id=stock_item_id, updated_since=updated_since, params=params
+        db, tenant_id=principal.tenant_id, contact_id=contact_id, stock_item_id=stock_item_id, number=number,
+        updated_since=updated_since, params=params,
     )
     return ContractPage(
         items=[_contract_read(r) for r in rows],

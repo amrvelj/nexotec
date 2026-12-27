@@ -44,6 +44,7 @@ import type {
   ContactPage,
   PartsArticlePage,
   ReadableModule,
+  SalesContractPage,
   SalesDealPage,
   ServiceOrderPage,
   StatusState,
@@ -261,6 +262,9 @@ async function readable<T>(read: () => Promise<T>): Promise<T | null> {
  * free text, so many articles can hold what was typed: the one whose number it
  * is comes from a read of its own and stands first.
  *
+ * KAN-1641 (ADR-NEW-1641): a cancelled contract gives the deal's one row on the Sales list back to its
+ * offer, so the contract whose number was typed is a read of its own too, and stands first.
+ *
  * KAN-910 criterion 33: the screens of «Verwaltung» and «Nexotec» the sidebar shows this user are
  * found by name too, after the records (`screens`, `layout/screenSearch.ts`). `recordsAnswer` is
  * false while the Betrieb is being set up: the API answers its users 404 outside its
@@ -292,13 +296,17 @@ function buildGlobalSearch(
         readsScreen(readableModules, '/parts') && dealershipId && asksForAnArticle(query)
           ? `/dealerships/${dealershipId}/parts/articles`
           : null
-      const [contacts, vehicles, stock, deals, valuations, orders, articleOfThatNumber, articlesFound] = await Promise.all([
+      const [contacts, vehicles, stock, deals, contractOfThatNumber, valuations, orders, articleOfThatNumber, articlesFound] = await Promise.all([
         // Contacts and vehicles are every role's and every Betrieb's: any refusal there is a failed search.
         api.get<ContactPage>(`/contacts?q=${q}&limit=${limit}`),
         api.get<VehicleSearchResult>(`/vehicle-mdm/search?q=${q}`),
         readsScreen(readableModules, '/stock') ? readable(() => api.get<StockItemPage>(`/inventory/stock-items?q=${q}&limit=${limit}`)) : null,
         readsScreen(readableModules, '/sales')
           ? readable(() => api.get<SalesDealPage>(`/sales/deals?q=${q}&draftByNumber=true&limit=${limit}`))
+          : null,
+        // Every contract number holds a figure (its range's counter).
+        readsScreen(readableModules, '/sales') && /\d/.test(query)
+          ? readable(() => api.get<SalesContractPage>(`/sales/contracts?number=${q}&limit=1`))
           : null,
         readsScreen(readableModules, '/valuations') ? readable(() => api.get<ValuationPage>(`/valuations?q=${q}&limit=${limit}`)) : null,
         readsScreen(readableModules, '/aftersales')
@@ -343,10 +351,14 @@ function buildGlobalSearch(
         })
       }
       if (deals) {
+        const withoutARow = (contractOfThatNumber?.items ?? [])
+          .filter((c) => !deals.items.some((d) => d.contractId === c.id))
+          .map((c) => ({ ...c, entityType: 'contract' as const, number: c.contractNumber, contractId: c.id }))
         groups.push({
           key: 'deals',
           label: t('shell.nav.sales'),
-          items: deals.items.map((d) => ({
+          // An offer listed only for its cancelled contract (KAN-1788) is that contract's answer, given above it.
+          items: [...withoutARow, ...deals.items.filter((d) => !d.cancelledContractNumber)].slice(0, limit).map((d) => ({
             id: d.id,
             identifier: d.number,
             label: d.contactLabel ?? d.vehicleLabel ?? d.number,
@@ -358,6 +370,7 @@ function buildGlobalSearch(
                 ? `${t('salesEnums.entityType.offer')} ${d.offerNumber}`
                 : null,
               d.status === 'draft' ? t('salesEnums.dealStatus.draft') : null,
+              d.status === 'cancelled' ? t('salesEnums.dealStatus.cancelled') : null,
               d.contactLabel ? d.vehicleLabel : null,
             ]
               .filter(Boolean)

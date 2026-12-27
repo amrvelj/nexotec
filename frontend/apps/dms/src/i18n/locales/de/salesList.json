@@ -56,5 +56,6 @@
     "copyIds": "IDs kopieren"
   },
   "vehicleChangedMarker": "Fahrzeug geändert",
-  "vehicleRemovedMarker": "Nicht mehr im Lager"
+  "vehicleRemovedMarker": "Nicht mehr im Lager",
+  "cancelledContract": "Vertrag {{contractNumber}} storniert"
 }
