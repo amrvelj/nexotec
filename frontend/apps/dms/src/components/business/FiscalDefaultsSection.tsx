@@ -8,7 +8,9 @@ import { api } from '../../api/client'
 import type { ChartOfAccountsVariant, DealershipRead, DealershipSettingsRead, DealershipSettingsUpdate, PeriodLockPolicy } from '../../api/types'
 import { CASH_ROUNDINGS, CHART_VARIANTS, DAY_OPTIONS, MONTHS, PERIOD_LOCK_POLICIES, businessRefusalText, joinFiscalYearStart, orNull, splitFiscalYearStart } from '../../businessOptions'
 import { settingsKey } from './queryKeys'
+import { useAdministeredDealership } from '../../shared/useAdministeredDealership'
 import { SectionCard } from './SectionCard'
+import { StaffReasonField } from './StaffReasonField'
 import { useDealershipPatch } from './useDealershipPatch'
 import { useRecordForm } from './useRecordForm'
 
@@ -30,7 +32,8 @@ interface Form {
  * so the form is never empty. The VAT rate is the dealership's own column
  * (ADR-057's one figure), edited here because this is the one
  * administration surface (A-RULE-0) — its meaning is untouched; it has its
- * own loaded record and If-Match.
+ * own loaded record and If-Match. A Nexotec employee in an active Betrieb
+ * states one reason for the save, kept with each record (KAN-914, D-A-53).
  */
 export function FiscalDefaultsSection({ dealership, settings }: { dealership: DealershipRead; settings: DealershipSettingsRead }) {
   const { t } = useTranslation()
@@ -59,6 +62,8 @@ export function FiscalDefaultsSection({ dealership, settings }: { dealership: De
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const dealershipPatch = useDealershipPatch(dealership.id)
+  const { needsReason } = useAdministeredDealership()
+  const [reason, setReason] = useState('')
 
   const settingsChanges = (): DealershipSettingsUpdate => {
     const c: DealershipSettingsUpdate = {}
@@ -74,6 +79,8 @@ export function FiscalDefaultsSection({ dealership, settings }: { dealership: De
     return c
   }
   const vatRateChanged = String(vat.form.vatRate) !== String(vat.loaded.vatRate ?? '')
+  const hasChanges = (dirty || vat.dirty) && (Object.keys(settingsChanges()).length > 0 || vatRateChanged)
+  const reasonMissing = needsReason && hasChanges && reason.trim() === ''
 
   const save = useMutation({
     mutationFn: async () => {
@@ -81,7 +88,9 @@ export function FiscalDefaultsSection({ dealership, settings }: { dealership: De
       // becomes `loaded` before the cache delivers it), so a second save in
       // a row carries the right version — also when the other PATCH fails.
       const changes = settingsChanges()
+      const stated = needsReason ? reason.trim() : undefined
       if (Object.keys(changes).length > 0) {
+        if (stated) changes.reason = stated
         const updated = await api.patch<DealershipSettingsRead>(`/dealerships/${dealership.id}/settings`, changes, { 'If-Match': String(loaded.version) })
         markSaved(updated)
         queryClient.setQueryData(settingsKey(dealership.id), updated)
@@ -91,7 +100,10 @@ export function FiscalDefaultsSection({ dealership, settings }: { dealership: De
       if (vatRateChanged) {
         const updated = await new Promise<DealershipRead>((resolve, reject) =>
           dealershipPatch.save(
-            { changes: { vatRate: vat.form.vatRate === '' ? null : String(vat.form.vatRate) }, version: vat.loaded.version },
+            {
+              changes: { vatRate: vat.form.vatRate === '' ? null : String(vat.form.vatRate), ...(stated ? { auditNote: stated } : {}) },
+              version: vat.loaded.version,
+            },
             { onSuccess: resolve, onError: reject },
           ),
         )
@@ -103,6 +115,7 @@ export function FiscalDefaultsSection({ dealership, settings }: { dealership: De
     onSuccess: () => {
       setError(null)
       setSaved(true)
+      setReason('')
     },
     onError: (err) => {
       setSaved(false)
@@ -115,7 +128,9 @@ export function FiscalDefaultsSection({ dealership, settings }: { dealership: De
       title={t('business.fiscal.title')}
       icon={<Calculator size={20} />}
       onSave={() => save.mutate()}
-      dirty={(dirty || vat.dirty) && (Object.keys(settingsChanges()).length > 0 || vatRateChanged)}
+      dirty={hasChanges}
+      saveBlocked={reasonMissing}
+      saveBlockedReason={reasonMissing ? t('business.staffReason.missing') : null}
       saving={save.isPending}
       error={error}
       onDismissError={() => setError(null)}
@@ -139,6 +154,7 @@ export function FiscalDefaultsSection({ dealership, settings }: { dealership: De
           <Select label={t('business.fiscal.chartOfAccounts')} data={CHART_VARIANTS.map((v) => ({ value: v, label: t(`business.fiscal.charts.${v}`) }))} value={form.chartOfAccountsVariant} onChange={(v) => v && set('chartOfAccountsVariant', v as ChartOfAccountsVariant)} allowDeselect={false} />
           <Select {...hint(t('business.fiscal.periodLock'), t('business.fiscal.periodLockHint'))} data={PERIOD_LOCK_POLICIES.map((v) => ({ value: v, label: t(`business.fiscal.locks.${v}`) }))} value={form.periodLockPolicy} onChange={(v) => v && set('periodLockPolicy', v as PeriodLockPolicy)} allowDeselect={false} />
         </SimpleGrid>
+        {needsReason && hasChanges && <StaffReasonField value={reason} onChange={setReason} />}
       </Stack>
     </SectionCard>
   )

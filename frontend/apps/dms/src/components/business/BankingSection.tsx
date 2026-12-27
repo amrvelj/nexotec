@@ -10,14 +10,19 @@ import { bankingWriteRefusalText, formatIban } from '../../businessOptions'
 import { BankAccountDialog } from './BankAccountDialog'
 import { SectionCard } from './SectionCard'
 import { bankAccountsKey } from './queryKeys'
+import { StaffReasonField } from './StaffReasonField'
 import { useBankAccounts } from './useBusinessRecords'
+import { useAdministeredDealership } from '../../shared/useAdministeredDealership'
+import { useMissingFields } from '../../shared/useMissingFields'
 
 /**
  * Firmendaten › Banking (KAN-203, D-A-27): the Betrieb's accounts as a
  * collection, one of them the invoice account, chosen explicitly (Anto,
  * 2026-10-24). The API answers 404 to a role outside manager, finance and
  * the auditor (ADR-100) — for them the section is not here at all, as if the
- * Betrieb had no accounts on file: the section renders nothing.
+ * Betrieb had no accounts on file: the section renders nothing. A Nexotec
+ * employee in an active Betrieb states why for every write, «Standard» too
+ * (KAN-914, D-A-53).
  */
 export function BankingSection({ dealershipId }: { dealershipId: string }) {
   const { t } = useTranslation()
@@ -26,15 +31,31 @@ export function BankingSection({ dealershipId }: { dealershipId: string }) {
   const [dialog, setDialog] = useState<{ account: BankAccountRead | null } | null>(null)
   const [deleting, setDeleting] = useState<BankAccountRead | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const { needsReason } = useAdministeredDealership()
+  const [movingDefault, setMovingDefault] = useState<BankAccountRead | null>(null)
+  const [reason, setReason] = useState('')
+  const missing = useMissingFields({ reason: needsReason && reason.trim() === '' ? t('business.staffReason.missing') : undefined })
+  /** A dialog that asks for the reason opens without the last one's. */
+  const askAfresh = () => {
+    setReason('')
+    missing.reset()
+  }
+  const reasonField = needsReason && <StaffReasonField value={reason} onChange={setReason} error={missing.error('reason')} />
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: bankAccountsKey(dealershipId) })
   const makeDefault = useMutation({
-    mutationFn: (a: BankAccountRead) => api.patch<BankAccountRead>(`/dealerships/${dealershipId}/bank-accounts/${a.id}`, { isDefault: true }, { 'If-Match': String(a.version) }),
-    onSuccess: refresh,
+    mutationFn: (a: BankAccountRead) => api.patch<BankAccountRead>(`/dealerships/${dealershipId}/bank-accounts/${a.id}`, { isDefault: true, ...(needsReason ? { reason: reason.trim() } : {}) }, { 'If-Match': String(a.version) }),
+    onSuccess: async () => {
+      setMovingDefault(null)
+      await refresh()
+    },
     onError: (err) => setError(bankingWriteRefusalText(t, err)),
   })
   const remove = useMutation({
-    mutationFn: (a: BankAccountRead) => api.delete(`/dealerships/${dealershipId}/bank-accounts/${a.id}`, { 'If-Match': String(a.version) }),
+    mutationFn: (a: BankAccountRead) => {
+      const stated = needsReason ? `?reason=${encodeURIComponent(reason.trim())}` : ''
+      return api.delete(`/dealerships/${dealershipId}/bank-accounts/${a.id}${stated}`, { 'If-Match': String(a.version) })
+    },
     onSuccess: async () => {
       setDeleting(null)
       await refresh()
@@ -107,12 +128,19 @@ export function BankingSection({ dealershipId }: { dealershipId: string }) {
                           {
                             label: t('business.banking.makeDefault'),
                             icon: <Star size={16} />,
-                            onClick: () => makeDefault.mutate(a),
+                            onClick: () => {
+                              if (!needsReason) return makeDefault.mutate(a)
+                              askAfresh()
+                              setMovingDefault(a)
+                            },
                             disabled: a.isDefault,
                             disabledReason: a.isDefault ? t('business.banking.isAlreadyDefault') : undefined,
                           },
                         ],
-                        destructive: [{ label: t('business.banking.delete'), icon: <Trash2 size={16} />, onClick: () => setDeleting(a) }],
+                        destructive: [{ label: t('business.banking.delete'), icon: <Trash2 size={16} />, onClick: () => {
+                              askAfresh()
+                              setDeleting(a)
+                            } }],
                       }}
                     />
                   </Table.Td>
@@ -133,14 +161,33 @@ export function BankingSection({ dealershipId }: { dealershipId: string }) {
         onClose={() => setDeleting(null)}
         title={t('business.banking.delete')}
         onSubmit={() => {
-          if (deleting) remove.mutate(deleting)
+          if (deleting && missing.guard()) remove.mutate(deleting)
         }}
         submitLabel={t('business.banking.delete')}
         cancelLabel={t('common.cancel')}
         submitting={remove.isPending}
         destructive
       >
-        <Text>{deleting ? t('business.banking.deleteConfirm', { iban: formatIban(deleting.iban) }) : ''}</Text>
+        <Stack gap="md">
+          <Text>{deleting ? t('business.banking.deleteConfirm', { iban: formatIban(deleting.iban) }) : ''}</Text>
+          {reasonField}
+        </Stack>
+      </FormDialog>
+      <FormDialog
+        opened={movingDefault !== null}
+        onClose={() => setMovingDefault(null)}
+        title={t('business.banking.makeDefault')}
+        onSubmit={() => {
+          if (movingDefault && missing.guard()) makeDefault.mutate(movingDefault)
+        }}
+        submitLabel={t('business.banking.makeDefault')}
+        cancelLabel={t('common.cancel')}
+        submitting={makeDefault.isPending}
+      >
+        <Stack gap="md">
+          <Text ff="monospace">{movingDefault ? formatIban(movingDefault.iban) : ''}</Text>
+          {reasonField}
+        </Stack>
       </FormDialog>
     </SectionCard>
   )

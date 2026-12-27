@@ -251,5 +251,10 @@
     "title": "Correspondance",
     "language": "Langue de correspondance de l'entreprise",
     "languageHint": "Pour les documents et les textes standard lorsque le contact n'a pas de langue propre. Les entrées modèles du planning que personne n'a encore modifiées ni confirmées prennent le nom dans cette langue."
+  },
+  "staffReason": {
+    "label": "Motif de la modification",
+    "hint": "L'entreprise est active. Son administrateur lit le motif sous « Modifications par Nexotec ».",
+    "missing": "Indiquez pourquoi vous modifiez cela."
   }
 }

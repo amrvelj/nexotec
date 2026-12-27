@@ -6,7 +6,9 @@ import { useTranslation } from 'react-i18next'
 import type { DealershipRead, DealershipUpdate, FranchiseType } from '../../api/types'
 import { FRANCHISE_TYPES, orNull } from '../../businessOptions'
 import { CANTON_OPTIONS } from '../../shared/cantons'
+import { useAdministeredDealership } from '../../shared/useAdministeredDealership'
 import { SectionCard } from './SectionCard'
+import { StaffReasonField } from './StaffReasonField'
 import { useDealershipPatch } from './useDealershipPatch'
 import { useListOptions } from './useListOptions'
 import { useRecordForm } from './useRecordForm'
@@ -60,7 +62,8 @@ const LEGAL_IDENTITY_KEYS: (keyof DealershipUpdate)[] = ['legalName', 'uid', 'va
  * Legal identity). A change of legal name, UID or VAT is saved only against
  * the manager's confirmation (the matrix row; Anto 2026-10-24: a
  * confirmation, no mandatory note), with an optional note kept in the audit
- * trail.
+ * trail. For a Nexotec employee in an active Betrieb the note is the stated
+ * reason and mandatory (KAN-914, D-A-53).
  */
 export function LegalIdentitySection({ dealership }: { dealership: DealershipRead }) {
   const { t } = useTranslation()
@@ -69,12 +72,15 @@ export function LegalIdentitySection({ dealership }: { dealership: DealershipRea
   const [confirmed, setConfirmed] = useState(false)
   const [auditNote, setAuditNote] = useState('')
   const patch = useDealershipPatch(dealership.id)
+  const { needsReason } = useAdministeredDealership()
   const legalForms = useListOptions('legal_form')
   const oems = useListOptions('oem_affiliations')
 
   const changes = changesOf(loaded, form)
   const touchesIdentity = LEGAL_IDENTITY_KEYS.some((key) => key in changes)
   const hasChanges = Object.keys(changes).length > 0
+  const reasonMissing = touchesIdentity && needsReason && auditNote.trim() === ''
+  const blockedReason = touchesIdentity && !confirmed ? t('business.legal.confirmFirst') : reasonMissing ? t('business.staffReason.missing') : null
 
   const save = () => {
     const body: DealershipUpdate = { ...changes }
@@ -98,8 +104,8 @@ export function LegalIdentitySection({ dealership }: { dealership: DealershipRea
       onSave={save}
       dirty={dirty && hasChanges}
       saving={patch.saving}
-      saveBlocked={touchesIdentity && !confirmed}
-      saveBlockedReason={touchesIdentity && !confirmed ? t('business.legal.confirmFirst') : null}
+      saveBlocked={blockedReason !== null}
+      saveBlockedReason={blockedReason}
       error={patch.error}
       onDismissError={patch.clearError}
       saved={patch.saved}
@@ -132,7 +138,11 @@ export function LegalIdentitySection({ dealership }: { dealership: DealershipRea
               {t('business.legal.confirmHint')}
             </Text>
             <Checkbox label={t('business.legal.confirmLabel')} checked={confirmed} onChange={(e) => setConfirmed(e.currentTarget.checked)} />
-            <TextInput label={t('business.legal.auditNote')} value={auditNote} onChange={(e) => setAuditNote(e.currentTarget.value)} placeholder={t('business.legal.auditNotePlaceholder')} maxLength={500} />
+            {needsReason ? (
+              <StaffReasonField value={auditNote} onChange={setAuditNote} />
+            ) : (
+              <TextInput label={t('business.legal.auditNote')} value={auditNote} onChange={(e) => setAuditNote(e.currentTarget.value)} placeholder={t('business.legal.auditNotePlaceholder')} maxLength={500} />
+            )}
           </Stack>
         )}
       </Stack>
