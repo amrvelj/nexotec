@@ -105,20 +105,25 @@ def test_all_three_roles_count_and_two_roles_on_one_order_count_once(client, db_
     assert _counts(client, betrieb, meier.id, other.id) == [(str(meier.id), 2, 2), (str(other.id), 1, 1)]
 
 
-def test_another_betriebs_orders_are_not_counted_its_sister_included(client, db_session, betrieb):
-    sister = make_betrieb(client, db_session)
+def test_a_sister_betriebs_orders_of_the_same_contact_are_not_counted_and_not_listed(client, db_session, betrieb):
+    """The contact is the group's, the order the Betrieb's (ADR-014)."""
+
+    sister = make_betrieb(client, db_session, sister_of=betrieb)
     contact = make_contact(db_session, betrieb, name="Meier AG")
     mine = _order(client, db_session, betrieb, contact.id)
-    theirs = _order(client, db_session, sister, make_contact(db_session, sister).id)
-    # The contact is the group's (ADR-014): an order of a sister Betrieb may name the same one.
-    db_session.execute(
-        update(ServiceOrder).where(ServiceOrder.id == uuid.UUID(theirs["id"]))
-        .values(contact_id=contact.id, invoice_recipient_contact_id=contact.id)
-    )
-    db_session.commit()
+    theirs = [_order(client, db_session, sister, contact.id, state)["id"] for state in (DRAFT, READY)]
     assert _counts(client, betrieb, contact.id) == [(str(contact.id), 1, 0)]
-    assert _counts(client, sister, contact.id) == [(str(contact.id), 1, 0)]
+    assert _counts(client, sister, contact.id) == [(str(contact.id), 1, 1)]
     assert _listed(client, betrieb, contactId=str(contact.id)) == {mine["id"]}
+    assert _listed(client, sister, contactId=str(contact.id)) == set(theirs)
+
+
+def test_a_betrieb_outside_the_group_learns_nothing_of_a_contact(client, db_session, betrieb):
+    contact = make_contact(db_session, betrieb, name="Meier AG")
+    _order(client, db_session, betrieb, contact.id)
+    stranger = make_betrieb(client, db_session)
+    assert _counts(client, stranger, contact.id) == [(str(contact.id), 0, 0)]
+    assert _listed(client, stranger, contactId=str(contact.id)) == set()
 
 
 def test_except_order_id_leaves_that_order_out(client, db_session, betrieb):

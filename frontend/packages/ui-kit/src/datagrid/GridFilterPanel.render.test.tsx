@@ -162,7 +162,7 @@ describe("the chips line (KAN-1204 PR 3e)", () => {
         />
       );
     }
-    render(<MantineProvider><LinkSet /></MantineProvider>);
+    render(<MantineProvider theme={testTheme}><LinkSet /></MantineProvider>);
     expect(screen.getByText("Contact : X")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Contact : X" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Retirer le filtre : Contact" }));
