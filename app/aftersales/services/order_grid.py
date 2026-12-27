@@ -71,6 +71,9 @@ SERVICE_ORDER_COLUMNS: Registry = (
     ColumnSpec("updatedAt", ServiceOrder.updated_at, "datetime", _L + "updatedAt"),
 )
 
+# KAN-1668: an id is no column a user could read, sort or filter by.
+_CONTACT_PARAMETER = "The list narrows to one contact's orders by its parameter `contactId`"
+
 # KAN-858 (ADR-060): each persisted column that is no grid column, with why — as Stock's
 # `STOCK_ITEM_EXCLUDED_COLUMNS`. A new column of `ServiceOrder` fails the registry test until
 # it is a column or listed here.
@@ -80,11 +83,13 @@ SERVICE_ORDER_EXCLUDED_COLUMNS: dict[str, str] = {
     "version": "If-Match bookkeeping, no business fact",
     "location_id": "the location's id; shown by `locationLabel`",
     "location_label_refreshed_at": "label-refresh bookkeeping (the three-column pattern)",
-    "contact_id": "the ordering party's id; shown by `contactLabel`",
+    "contact_id": f"the ordering party's id; shown by `contactLabel`. {_CONTACT_PARAMETER}",
     "contact_label_refreshed_at": "label-refresh bookkeeping (the three-column pattern)",
-    "invoice_recipient_contact_id": "the invoice recipient's id; shown by `invoiceRecipientLabel`",
+    "invoice_recipient_contact_id": (
+        f"the invoice recipient's id; shown by `invoiceRecipientLabel`. {_CONTACT_PARAMETER}"
+    ),
     "invoice_recipient_label_refreshed_at": "label-refresh bookkeeping (the three-column pattern)",
-    "driver_contact_id": "the driver's id; shown by `driverLabel`",
+    "driver_contact_id": f"the driver's id; shown by `driverLabel`. {_CONTACT_PARAMETER}",
     "driver_label_refreshed_at": "label-refresh bookkeeping (the three-column pattern)",
     "vehicle_id": "the vehicle record's id; shown by `vehicleLabel`",
     "vehicle_label_refreshed_at": "label-refresh bookkeeping (the three-column pattern)",

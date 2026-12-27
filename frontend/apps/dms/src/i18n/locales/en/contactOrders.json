@@ -1,0 +1,25 @@
+{
+  "label": "Workshop orders:",
+  "of": "Workshop orders of {{name}}:",
+  "othersOf": "Other workshop orders of {{name}}:",
+  "open_one": "{{number}} open",
+  "open_other": "{{number}} open",
+  "done_one": "{{number}} done",
+  "done_other": "{{number}} done",
+  "none": "none yet",
+  "noOthers": "none",
+  "inThisBusiness": "in this business",
+  "filter": {
+    "field": "Contact",
+    "named": {
+      "open": "Contact: {{name}} · open",
+      "done": "Contact: {{name}} · done",
+      "all": "Contact: {{name}}"
+    },
+    "unnamed": {
+      "open": "Contact · open",
+      "done": "Contact · done",
+      "all": "Contact"
+    }
+  }
+}

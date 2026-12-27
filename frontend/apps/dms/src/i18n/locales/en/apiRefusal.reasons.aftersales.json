@@ -148,5 +148,9 @@
   "service_package_article_unknown": "This article is not one of this business's.",
   "service_package_article_inactive": "An article of this package is no longer active; it is not put into a package or onto an order.",
   "service_package_article_price_missing": "No price is kept at this location for an article of this package, so the package cannot be put onto the job.",
-  "service_package_article_quantity_unfit": "The unit of an article of this package no longer takes its quantity. Correct the package in the service catalogue."
+  "service_package_article_quantity_unfit": "The unit of an article of this package no longer takes its quantity. Correct the package in the service catalogue.",
+  "service_quick_choice_too_many": "The quick choice holds at most {{maximum}} packages.",
+  "service_quick_choice_named_twice": "A package can be on the quick choice only once.",
+  "service_quick_choice_package_unknown": "A package of this quick choice is not one of this business's.",
+  "service_quick_choice_package_inactive": "A package of this quick choice is inactive and is no longer offered. Reload the list."
 }

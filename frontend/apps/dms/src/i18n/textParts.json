@@ -14,12 +14,14 @@
     "common",
     "contactEnums",
     "contactGroups",
+    "contactOrders",
     "dashboard",
     "documentLink",
     "integrationEnums",
     "legal",
     "notifications",
     "offerContainers",
+    "packageTime",
     "publishingValidation",
     "salesEnums",
     "settings",
@@ -65,6 +67,7 @@
       "valuationCreate"
     ],
     "workshop": [
+      "quickChoice",
       "serviceOrder",
       "serviceOrderBilling",
       "serviceOrderClosing",

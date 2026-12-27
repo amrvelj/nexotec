@@ -1,0 +1,25 @@
+{
+  "label": "Werkstattaufträge:",
+  "of": "Werkstattaufträge von {{name}}:",
+  "othersOf": "Weitere Werkstattaufträge von {{name}}:",
+  "open_one": "{{number}} offen",
+  "open_other": "{{number}} offen",
+  "done_one": "{{number}} erledigt",
+  "done_other": "{{number}} erledigt",
+  "none": "noch keiner",
+  "noOthers": "keine",
+  "inThisBusiness": "in diesem Betrieb",
+  "filter": {
+    "field": "Kontakt",
+    "named": {
+      "open": "Kontakt: {{name}} · offen",
+      "done": "Kontakt: {{name}} · erledigt",
+      "all": "Kontakt: {{name}}"
+    },
+    "unnamed": {
+      "open": "Kontakt · offen",
+      "done": "Kontakt · erledigt",
+      "all": "Kontakt"
+    }
+  }
+}

@@ -7,6 +7,7 @@ public.py — it needs the APIRouter objects, not domain functions.
 from fastapi import APIRouter
 
 from app.aftersales.api.billing import router as aftersales_billing_router
+from app.aftersales.api.contact_orders import router as aftersales_contact_orders_router
 from app.aftersales.api.order_clocks import router as aftersales_order_clocks_router
 from app.aftersales.api.service_orders import router as aftersales_service_orders_router
 from app.aftersales.api.service_packages import router as aftersales_service_packages_router
@@ -155,6 +156,8 @@ api_v1_router.include_router(sales_contracts_router)
 api_v1_router.include_router(sales_contract_registration_router)
 api_v1_router.include_router(sales_documents_router)
 api_v1_router.include_router(valuations_router)
+# KAN-1668: before the order's router, whose `/service-orders/{order_id}` would take its path.
+api_v1_router.include_router(aftersales_contact_orders_router)
 # KAN-810: the workshop order, behind the `aftersales` module switch.
 api_v1_router.include_router(aftersales_service_orders_router)
 api_v1_router.include_router(aftersales_service_packages_router)

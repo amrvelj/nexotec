@@ -74,6 +74,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderState,
 )
 from app.aftersales.models.service_package import ServicePackage, ServicePackagePosition
+from app.aftersales.models.service_quick_choice import ServiceQuickChoice, ServiceQuickChoiceEntry
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceStay
 from app.aftersales.models.stay_payment import ServiceStayPayment
 from app.contact.public import contact_exists, contact_in_group, contact_is_merged, contact_reference_check
@@ -108,7 +109,7 @@ ACTOR_TABLES = (ServiceOrder, ServiceOrderJob, ServiceOrderJobAnswer, ServiceOrd
                 ServiceOrderBookingRelease, ServiceOrderClock, ServiceOrderWorkFollow,
                 ServiceOrderWorkEnd, ServiceOrderClockCorrection, ServiceOrderQualityCheck,
                 ServiceOrderTimeToBill, ServiceOrderBillingPackage, ServiceStayPayment,
-                ServiceOrderBillingWithdrawal, ServiceOrderBillingInvoice)
+                ServiceOrderBillingWithdrawal, ServiceOrderBillingInvoice, ServiceQuickChoice, ServiceQuickChoiceEntry)
 
 # A release decision still pending after this is a finding (the repair runs daily).
 _RELEASE_GRACE = dt.timedelta(days=1)

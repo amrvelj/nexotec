@@ -85,8 +85,25 @@ class ServicePackageRead(CamelModel):
     updated_at: dt.datetime
 
 
+class QuickChoiceRead(CamelModel):
+    """The Betrieb's «Schnellwahl» (KAN-1667): the packages a workshop order offers as buttons, in
+    this order. `version` is the list's own (If-Match of its PUT), 1 before its first write."""
+
+    package_ids: list[uuid.UUID]
+    version: int
+    # How many packages the list may hold: the screens show it and count against it.
+    maximum: int
+
+
+class QuickChoiceWrite(CamelModel):
+    """The whole list, in its order (PUT with If-Match on the list's version)."""
+
+    package_ids: list[uuid.UUID]
+
+
 class ServicePackageList(CamelModel):
     items: list[ServicePackageRead]
+    quick_choice: QuickChoiceRead
 
 
 class PackageArticleChoice(CamelModel):
@@ -106,3 +123,9 @@ class JobPackageCopy(CamelModel):
     service_package_id: uuid.UUID
     # KAN-811, check 6: confirmed while somebody is clocked on an accepted job.
     confirm_while_clocked: bool = False
+
+
+class PackageJobCreate(CamelModel):
+    """KAN-1667: put a package onto the order as a job of its own."""
+
+    service_package_id: uuid.UUID
