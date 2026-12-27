@@ -30,6 +30,7 @@ import {
 import { ApiError, api } from '../../../api/client'
 import type { GridSchemaRead, ServiceOrderPage, ServiceOrderSummary } from '../../../api/types'
 import { useCanWrite } from '../../../auth/useCanWrite'
+import { closeOnly } from '../../../shared/closeOnly'
 import { useDataGridLabels } from '../../../shared/grid/useDataGridLabels'
 import { useGridPreferences } from '../../../shared/grid/useGridPreferences'
 import { useRowMenuLinkLabels } from '../../../shared/grid/useRowMenuLinkLabels'
@@ -611,9 +612,9 @@ export function ServiceOrdersListPage() {
       <CancelServiceOrderDialog
         opened={cancelOf !== null}
         order={cancelOf}
-        onClose={() => setCancelOf(null)}
+        onClose={() => setCancelOf(closeOnly(cancelOf))}
         onCancelled={() => {
-          setCancelOf(null)
+          setCancelOf(closeOnly(cancelOf))
           void queryClient.invalidateQueries({ queryKey: ['service-orders'] })
         }}
         onReload={() => void refetch()}

@@ -14,6 +14,7 @@ import { DeleteConnectionModal } from '../components/DeleteConnectionModal'
 import { MetaWebhookSetup, deliveryReportsStateLabel } from '../components/DeliveryReportsSetup'
 import { RotateSecretModal } from '../components/RotateSecretModal'
 import { translatedConnectionStatusLabel } from '../integrationOptions'
+import { closeOnly } from '../../../shared/closeOnly'
 import { useFieldHint } from '../../../shared/useFieldHint'
 import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
@@ -211,25 +212,25 @@ export function IntegrationDealerView() {
 
       <ConnectDialog
         provider={connectingProvider}
-        onClose={() => setConnectingProvider(null)}
+        onClose={() => setConnectingProvider(closeOnly(connectingProvider))}
         onConnected={() => {
-          setConnectingProvider(null)
+          setConnectingProvider(closeOnly(connectingProvider))
           void invalidate()
         }}
         onCreatedWithoutSecret={() => void invalidate()}
       />
-      <ConnectionUsageModal connection={usageFor} onClose={() => setUsageFor(null)} />
-      <BindLocationModal connection={bindingFor} onClose={() => setBindingFor(null)} onBound={() => void invalidate()} />
+      <ConnectionUsageModal connection={usageFor} onClose={() => setUsageFor(closeOnly(usageFor))} />
+      <BindLocationModal connection={bindingFor} onClose={() => setBindingFor(closeOnly(bindingFor))} onBound={() => void invalidate()} />
       <RotateSecretModal
         connection={rotatingFor}
         requiredSecretSlots={secretSlotsOf(rotatingFor ? providersById.get(rotatingFor.providerId) : undefined)}
-        onClose={() => setRotatingFor(null)}
+        onClose={() => setRotatingFor(closeOnly(rotatingFor))}
         onRotated={() => void invalidate()}
       />
       <DeleteConnectionModal
         connection={deletingFor}
         providerName={deletingFor ? providersById.get(deletingFor.providerId)?.displayName ?? deletingFor.providerCode : ''}
-        onClose={() => setDeletingFor(null)}
+        onClose={() => setDeletingFor(closeOnly(deletingFor))}
         onDeleted={() => void invalidate()}
       />
     </Stack>

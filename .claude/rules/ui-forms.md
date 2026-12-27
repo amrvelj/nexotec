@@ -112,7 +112,11 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
   `FormDialog`, a message stands on the page (`architecture/no-browser-dialogs.test.ts`, app and kit).
 - **A dialog that is sending is held** (KAN-1688, ADR-466): while `submitting` (`sending` on `SendMessageDialog`) neither Escape, ✕,
   a click beside it nor «Abbrechen» closes it, so a refusal is always seen. After 30 s without an answer it says so
-  (`common.overlay.noAnswer`) and lets go; the request goes on. The kit's `useHoldWhileSending`; a `FormDialog` that sends passes `submitting`.
+  (`common.overlay.noAnswer`) and lets go; an ordinary request ends then too, a slow route's goes on (KAN-1719, `api/requestLimits.ts`).
+  The kit's `useHoldWhileSending`; a `FormDialog` that sends passes `submitting`.
+- **An answer closes only the dialog it was sent from** (KAN-1719): a page with several closes with `setDialog(closeOnly(dialog))`
+  (`shared/closeOnly.ts`), never `setDialog(null)` after an `await`; a dialog without a record of its own opens with a fresh object. An
+  answer older than the record on screen is not shown over it (compare `version`).
 - **⌘↵ / Ctrl+↵ submits a form dialog** (KAN-1130): the kit's `submitShortcut`; `FormDialog` and `Wizard` use it, a
   form on a bare Mantine `Modal` puts it on its content and presses its own submit path, never while in flight
   (`architecture/form-dialogs-answer-the-submit-key.test.ts`). `SearchPicker` picks a hit with ↑/↓ and Enter without

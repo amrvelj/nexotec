@@ -27,6 +27,7 @@ import { api, ApiError } from '../../../api/client'
 import { fetchEveryPage } from '../../../api/fetchEveryPage'
 import type { PlatformStaffEntry, PlatformStaffRevoked } from '../../../api/types'
 import { buildStaffFilterFields, filterStaff, staffFullName, staffHomeSortValue, staffStatusRank } from '../components/supportSessions/staffFilters'
+import { closeOnly } from '../../../shared/closeOnly'
 import { useGridToolbarLabels } from '../../../shared/grid/useGridToolbarLabels'
 import { useFilterEditorLabels } from '../../../shared/grid/useFilterEditorLabels'
 import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../shared/grid/useGridFilterLabels'
@@ -84,7 +85,7 @@ export function PlatformUsersPage() {
   const staffUserId = searchParams.get('staffUserId') ?? ''
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: [{ field: 'name', direction: 'asc' }] })
   const [sort, setSort] = useSortInUrl(gridPrefs, 'platformStaffSort')
-  const [granting, setGranting] = useState(false)
+  const [granting, setGranting] = useState<object | null>(null) // one object for each opening
   const [draft, setDraft] = useState({ firstName: '', lastName: '', email: '' })
   const [revoking, setRevoking] = useState<PlatformStaffEntry | null>(null)
   const [reason, setReason] = useState('')
@@ -101,15 +102,16 @@ export function PlatformUsersPage() {
   const refresh = () => void queryClient.invalidateQueries({ queryKey: STAFF_KEY })
 
   const grant = useMutation({
-    mutationFn: () =>
+    mutationFn: (_opening: object) =>
       api.post<PlatformStaffEntry>('/platform/staff', {
         firstName: draft.firstName.trim(),
         lastName: draft.lastName.trim(),
         email: draft.email.trim(),
       }),
-    onSuccess: (entry) => {
-      setGranting(false)
-      setDraft({ firstName: '', lastName: '', email: '' })
+    onSuccess: (entry, opening) => {
+      setGranting(closeOnly(opening))
+      // What is typed for somebody else since stays (KAN-1719).
+      if (granting === null || granting === opening) setDraft({ firstName: '', lastName: '', email: '' })
       setError(null)
       setNotice(t('supportSessions.staff.grantDialog.done', { email: entry.email }))
       refresh()
@@ -120,14 +122,13 @@ export function PlatformUsersPage() {
     mutationFn: (entry: PlatformStaffEntry) =>
       api.post<PlatformStaffRevoked>(`/platform/staff/${entry.id}/revoke`, { reason: reason.trim() }, { 'If-Match': String(entry.version) }),
     onSuccess: (_result, entry) => {
-      setRevoking(null)
-      setReason('')
+      setRevoking(closeOnly(entry))
       setError(null)
       setNotice(t('supportSessions.staff.revokeDialog.done', { name: fullName(entry) }))
       refresh()
     },
-    onError: (err) => {
-      setRevoking(null)
+    onError: (err, entry) => {
+      setRevoking(closeOnly(entry))
       setError(apiRefusalText(t, err, 'supportSessions.staff.revokeDialog.error'))
       refresh()
     },
@@ -362,7 +363,7 @@ export function PlatformUsersPage() {
             leftSection={<UserPlus size={16} />}
             onClick={() => {
               grantMissing.reset()
-              setGranting(true)
+              setGranting({})
             }}
           >
             {t('supportSessions.staff.grant')}
@@ -455,8 +456,8 @@ export function PlatformUsersPage() {
         </>
       )}
 
-      <Modal opened={granting} onClose={() => setGranting(false)} title={t('supportSessions.staff.grantDialog.title')} centered>
-        <Stack gap="sm" onKeyDown={submitShortcut(() => grantMissing.guard() && grant.mutate(), grant.isPending)}>
+      <Modal opened={granting !== null} onClose={() => setGranting(null)} title={t('supportSessions.staff.grantDialog.title')} centered>
+        <Stack gap="sm" onKeyDown={submitShortcut(() => granting && grantMissing.guard() && grant.mutate(granting), grant.isPending)}>
           <Text fz="sm">{t('supportSessions.staff.grantDialog.body')}</Text>
           <TextInput
             label={t('supportSessions.staff.grantDialog.firstName')}
@@ -481,10 +482,10 @@ export function PlatformUsersPage() {
             required
           />
           <Group justify="flex-end">
-            <Button variant="default" onClick={() => setGranting(false)}>
+            <Button variant="default" onClick={() => setGranting(null)}>
               {t('common.cancel')}
             </Button>
-            <Button loading={grant.isPending} onClick={() => grantMissing.guard() && grant.mutate()}>
+            <Button loading={grant.isPending} onClick={() => granting && grantMissing.guard() && grant.mutate(granting)}>
               {t('supportSessions.staff.grantDialog.submit')}
             </Button>
           </Group>
