@@ -33,6 +33,8 @@ export function useHolderOfTheCache(first: string | null = null) {
         queryClient.clear()
         return
       }
+      // What became of the last holder's changes is his too: a refusal names a customer's car (KAN-1702).
+      queryClient.getMutationCache().clear()
       notifyManager.batch(() => queryClient.getQueryCache().getAll().forEach((query) => query.reset()))
       setEmptied((times) => times + 1)
     },

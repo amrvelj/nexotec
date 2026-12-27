@@ -37,7 +37,9 @@ Every grid's rules: `ui-grid.md`.
   `middlewares` and no `overflow` of its own, and nothing drawn outside its box (an arrow, a submenu) shows.
 - **A cut cell ends in «…» and names its full text on hover** (`datagrid/cellTitle.ts`); `meta.fitChars` starts an
   unsized column N characters wide, every VIN column `VIN_LENGTH` (`architecture/vin-columns-fit-a-vin.test.ts`,
-  KAN-1178).
+  KAN-1178). A width comes from the content, never a guessed pixel count (KAN-1651, ADR-NEW-1651): a sized column
+  names `columnWidthForChars(DATE_LENGTH)`, a badge's its longest text in the UI language; automatic columns are
+  weighed by it, so what a list is read for stays whole and a lower rank leaves (`e2e-layout/inFull.ts` proves it).
 - Column minimums and an unsized left-pinned column's width are CSS custom properties on the table
   (`--dg-col-min-<id>`, `--dg-col-w-<id>`), written by the header as it measures, never React state (ADR-385,
   KAN-1158).
