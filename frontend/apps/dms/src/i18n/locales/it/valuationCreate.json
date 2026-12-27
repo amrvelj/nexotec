@@ -58,7 +58,7 @@
     "make": "Inserisca la marca.",
     "model": "Inserisca il modello.",
     "finalOffer": "Inserisca l'offerta di permuta.",
-    "validForDays": "Giorni interi, da {{min}} a {{max}}.",
+    "validForDays": "Giorni interi, da {{min, number}} a {{max, number}}.",
     "vinFromConfiguration": "La configurazione non indica alcun VIN. Lo inserisca prima nella configurazione."
   }
 }

@@ -135,7 +135,7 @@
         "effectiveDate": "Inserisca la data «Valido dal».",
         "title": "Inserisca un titolo.",
         "body": "Inserisca il testo.",
-        "grace": "Giorni interi, da 0 a {{max}}."
+        "grace": "Giorni interi, da 0 a {{max, number}}."
       }
     }
   },
