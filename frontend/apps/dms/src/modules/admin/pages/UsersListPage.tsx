@@ -28,6 +28,7 @@ import { api, ApiError } from '../../../api/client'
 import type { GridSchemaRead, LocationList, OwnershipTransfersRead, UserAdminRead, UserDeactivatedRead, UserPage, UserStatus, UserUpdate } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
 import { UserDeactivateDialog } from '../components/users/UserDeactivateDialog'
+import { closeOnly } from '../../../shared/closeOnly'
 import { UserAvatar } from '../../../shared/UserAvatar'
 import { UserFormDialog } from '../components/users/UserFormDialog'
 import { buildUserRowMenu } from '../components/users/userRowMenu'
@@ -152,7 +153,7 @@ export function UsersListPage() {
   const [appliedViewId, setAppliedViewId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [actionNotice, setActionNotice] = useState<string | null>(null)
-  const [formUser, setFormUser] = useState<UserAdminRead | null | undefined>(undefined) // undefined = closed, null = invite
+  const [form, setForm] = useState<{ user: UserAdminRead | null } | null>(null) // without a user: an invitation
   // The reassignment dialog: deactivating a user, or handing over what a
   // (deactivated) user still owns — the retry after a module failed.
   const [reassigning, setReassigning] = useState<{ user: UserAdminRead; mode: 'deactivate' | 'transfer' } | null>(null)
@@ -624,11 +625,11 @@ export function UsersListPage() {
   )
 
   const onSaved = async () => {
-    setFormUser(undefined)
+    setForm(closeOnly(form))
     await invalidate()
   }
   const onReassigned = async (result: UserDeactivatedRead | OwnershipTransfersRead, mode: 'deactivate' | 'transfer') => {
-    setReassigning(null)
+    setReassigning(closeOnly(reassigning))
     // A module that failed leaves its records with the person: said here, with
     // the retry at hand (the row menu's hand-over). The reason is a stable
     // code (`module_failed`, or the module's own refusal), never an exception.
@@ -644,7 +645,7 @@ export function UsersListPage() {
   return (
     <Stack gap="md">
       <Group justify="flex-end">
-        <PrimaryActionButton leftSection={<UserPlus size={16} />} onClick={() => setFormUser(null)} disabled={forbidden}>
+        <PrimaryActionButton leftSection={<UserPlus size={16} />} onClick={() => setForm({ user: null })} disabled={forbidden}>
           {t('usersAdmin.invite')}
         </PrimaryActionButton>
       </Group>
@@ -675,7 +676,7 @@ export function UsersListPage() {
         // ADR-061: the row menu is the one definition — a deactivated user is
         // not edited (the API refuses; the menu says why), so a click does nothing.
         onRowActivate={(row) => {
-          if (row.status !== 'deactivated') setFormUser(row)
+          if (row.status !== 'deactivated') setForm({ user: row })
         }}
         // A failed schema read is said, never an endless skeleton (as the valuations, KAN-461 PR-4a).
         loading={!schemaFailed && !forbidden && (isLoading || gridSchema === undefined)}
@@ -695,7 +696,7 @@ export function UsersListPage() {
             t,
             row,
             {
-              onEdit: () => setFormUser(row),
+              onEdit: () => setForm({ user: row }),
               onResendInvitation: () => void resendInvitation(row),
               onSuspend: () => void setStatus(row, 'suspended'),
               onReactivate: () => void setStatus(row, 'active'),
@@ -718,7 +719,7 @@ export function UsersListPage() {
           title: t('usersAdmin.emptyState.title'),
           description: t('usersAdmin.emptyState.description'),
           action: (
-            <Button onClick={() => setFormUser(null)} disabled={forbidden}>
+            <Button onClick={() => setForm({ user: null })} disabled={forbidden}>
               {t('usersAdmin.invite')}
             </Button>
           ),
@@ -744,10 +745,10 @@ export function UsersListPage() {
       />
 
       <UserFormDialog
-        opened={formUser !== undefined}
-        onClose={() => setFormUser(undefined)}
+        opened={form !== null}
+        onClose={() => setForm(closeOnly(form))}
         dealershipId={dealershipId}
-        user={formUser ?? null}
+        user={form?.user ?? null}
         locations={locations.data?.items ?? []}
         colleagues={colleagues.data?.items ?? []}
         selfId={me?.id ?? ''}
@@ -756,7 +757,7 @@ export function UsersListPage() {
       />
       <UserDeactivateDialog
         opened={reassigning !== null}
-        onClose={() => setReassigning(null)}
+        onClose={() => setReassigning(closeOnly(reassigning))}
         dealershipId={dealershipId}
         user={reassigning?.user ?? null}
         mode={reassigning?.mode ?? 'deactivate'}

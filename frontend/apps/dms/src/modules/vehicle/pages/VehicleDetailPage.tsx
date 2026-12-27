@@ -16,6 +16,7 @@ import {
 import { api } from '../../../api/client'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { useReadsScreen } from '../../../auth/useReadsScreen'
+import { closeOnly } from '../../../shared/closeOnly'
 import { holdsNowOrLater } from '../../../shared/partyPeriod'
 import { buildVehicleRowMenu, readVehicleOpenAction, type VehicleOpenAction } from '../components/vehicleRowMenu'
 import { IdentityTab } from '../components/vehicle-detail/IdentityTab'
@@ -386,7 +387,7 @@ export function VehicleDetailPage() {
           onEnd={setEndingPlate}
         />}
       <RecordPlateDialog opened={recordingPlate} onClose={() => setRecordingPlate(false)} onRecord={recordPlate} />
-      <EndPlateDialog plate={endingPlate} onClose={() => setEndingPlate(null)} onEnd={endPlate} />
+      <EndPlateDialog plate={endingPlate} onClose={() => setEndingPlate(closeOnly(endingPlate))} onEnd={endPlate} />
       <MergeVehicleDialog opened={merging} onClose={() => setMerging(false)} vehicle={vehicle} onMerged={afterMerge} />
       {activeTab === 'odometer' && (
         <OdometerTab

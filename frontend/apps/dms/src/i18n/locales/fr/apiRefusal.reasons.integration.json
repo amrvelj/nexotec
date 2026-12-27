@@ -11,6 +11,7 @@
   "usage_period_too_long": "Une période couvre au plus une année.",
   "provider_has_no_sandbox": "Ce fournisseur n'offre pas d'accès de test. Connectez-le en production.",
   "provider_sandbox_connections_exist": "{{count, number}} connexions d'accès de test à ce fournisseur existent encore. Supprimez-les d'abord.",
+  "connection_test_not_available": "Il n'existe pas de test de connexion pour ce fournisseur. Vous verrez si la connexion fonctionne en publiant le prochain véhicule.",
   "recipient_refused": "Ce contact ne peut pas recevoir ce message sur ce canal. Vérifiez ses coordonnées et ses consentements.",
   "channel_not_offered": "Ce message n'est pas envoyé sur ce canal. Choisissez un autre canal.",
   "whatsapp_template_not_approved": "WhatsApp n'envoie que les textes que le fournisseur a approuvés comme modèle, et celui-ci ne l'est pas. Vérifiez-le sous Administration › Entreprise › Textes standard.",

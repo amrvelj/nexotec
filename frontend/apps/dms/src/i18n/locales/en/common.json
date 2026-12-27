@@ -27,6 +27,11 @@
   "remove": "Remove",
   "loading": "Loading…",
   "requestFailed": "The request failed. Please try again.",
+  "noAnswer": {
+    "write": "The server did not answer. Your entry may still have been saved. Reload and check before you try again.",
+    "read": "The server did not answer. Please try again.",
+    "earlierAttempt": "Your first attempt reached the server. Reload and check whether it was saved before you try again."
+  },
   "chunkLoadError": {
     "title": "This screen could not be loaded",
     "body": "Nexotec has been updated in the meantime, or the connection dropped. Reload the page to carry on.",
@@ -206,6 +211,12 @@
   "wholeNumber": "Whole numbers only",
   "notNegative": "Must not be negative",
   "notAbove": "Must not exceed {{limit}}",
+  "notBelow": "Must not be below {{limit}}",
+  "notBetween": "Must be between {{lowest}} and {{highest}}",
+  "paste": {
+    "noFigure": "The pasted text is not one clear number and was not taken over. Please type the number.",
+    "twoReadings": "“{{text}}” can mean {{asDecimal, number}} or {{asThousands, number}} and was not taken over. Please type the number."
+  },
   "noMatches": "No matches",
   "typeToSearch": "Enter a search term",
   "searchFailed": "The search failed.",

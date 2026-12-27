@@ -82,7 +82,6 @@
     "translation": "Name auf {{language}}",
     "markup": "Aufschlag in Prozent",
     "markupHint": "Der Aufschlag auf den Einkaufspreis, von 0 bis 9999.99 %. Ein Verkaufspreis wird damit nur vorgeschlagen, wenn der Artikel weder einen von Hand gesetzten Preis noch einen Listenpreis hat. Leer: Aus dem Einkaufspreis wird kein Preis vorgeschlagen.",
-    "markupInvalid": "Der Aufschlag liegt zwischen 0 und 9999.99 %.",
     "withoutAsking": "Darf ohne Rückfrage ergänzt werden",
     "withoutAskingHint": "Lagerartikel dieser Gruppe dürfen einem angenommenen Auftrag ohne Rückfrage hinzugefügt werden, solange die Limite reicht. Die Position wird als «Ohne Rückfrage ergänzt» markiert.",
     "pairwise": "Paarweise",

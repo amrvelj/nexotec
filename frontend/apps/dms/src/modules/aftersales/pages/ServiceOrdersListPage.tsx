@@ -30,6 +30,7 @@ import {
 import { ApiError, api } from '../../../api/client'
 import type { GridSchemaRead, ServiceOrderPage, ServiceOrderSummary } from '../../../api/types'
 import { useCanWrite } from '../../../auth/useCanWrite'
+import { closeOnly } from '../../../shared/closeOnly'
 import { useDataGridLabels } from '../../../shared/grid/useDataGridLabels'
 import { useGridPreferences } from '../../../shared/grid/useGridPreferences'
 import { useRowMenuLinkLabels } from '../../../shared/grid/useRowMenuLinkLabels'
@@ -48,7 +49,7 @@ import { VIN_LENGTH } from '../../../shared/vin'
 import { clockDateTime } from '../phone/workshopTime'
 import { CancelServiceOrderDialog } from '../components/CancelServiceOrderDialog'
 import { OrderStateBadge } from '../components/OrderStateBadge'
-import { WorkshopStatusBadge } from '../components/WorkshopStatusBadge'
+import { WORKSHOP_STATUSES, WorkshopStatusBadge } from '../components/WorkshopStatusBadge'
 import { ServiceOrderCreateDialog } from '../components/ServiceOrderCreateDialog'
 import { buildServiceOrderRowMenu } from '../components/serviceOrderRowMenu'
 import { applyServiceOrderFilters, buildServiceOrderFilterFields, serviceOrderClosingHref, serviceOrderHref } from '../serviceOrderOptions'
@@ -59,15 +60,21 @@ import { useOpenOnCreateRequest } from '../../../shared/createRequest'
 
 const GRID_KEY = 'serviceOrders.list'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'createdAt', direction: 'desc' }]
-/** KAN-1227: «Fahrzeug · Auftraggeber» starts wide enough for a VIN, the separator and a name of about
- * ten characters («Laura Muster»). */
-const VEHICLE_AND_PARTY_CHARS = VIN_LENGTH + 13
-/** KAN-1246: a column holding one badge starts wide enough for the badge's text in the UI language,
- * plus its pill (padding and border, about two characters). A badge never wraps, so a column sized by
- * its shorter heading («Kontrolle») cut «Kontrolle nicht bestanden» to «Kontrolle nicht b». The badge
- * font (11 px) is smaller than the cell font `fitChars` counts in, so this leaves room to spare. */
-const badgeChars = (text: string) => text.length + 2
-
+/** KAN-1227, KAN-1651: «Fahrzeug · Auftraggeber» starts wide enough for both. An order's car is named by its
+ * plate, brand and model («ZH 348 117 · Volkswagen Golf», 28 characters; a VIN is shorter), and the ordering
+ * party stands behind it in the smaller type of a second fact: « · Sandra Zimmermann» takes the room of 16. The
+ * car keeps its width first (KAN-573), so room for the car alone cut the customer. */
+const VEHICLE_AND_PARTY_CHARS = 28 + 16
+/** An ordinary location's name («Hauptsitz Zürich»). */
+const LOCATION_CHARS = 16
+/** A heading's characters: its small capitals, and the room of its sort and filter signs. */
+const headingChars = (heading: string) => heading.length + 4
+/** KAN-1246, KAN-1651: a column holding one badge starts wide enough for its heading and for the longest text
+ * the badge can carry, in the UI language. A badge never wraps, so a column sized by its shorter heading
+ * («Kontrolle») cut «Kontrolle nicht bestanden» to «Kontrolle nicht b». `fitChars` counts in the cell's type
+ * (14 px), the badge's is 11 px; its pill (padding, border and dot) takes the room of four characters. */
+const badgeColumnChars = (heading: string, ...badges: string[]) =>
+  Math.max(headingChars(heading), ...badges.map((text) => Math.ceil((text.length * 11) / 14) + 4))
 
 // KAN-812: the chips whose facts this slice has built so far; the server works each out.
 // KAN-866: «Ohne Berater» is the module's unassigned queue (D-A-35) — open orders nobody is responsible for.
@@ -155,6 +162,9 @@ export function ServiceOrdersListPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedQuery])
 
+  // KAN-1651: what the list is read for (the number, the car with its customer, the workshop status) is always
+  // drawn whole. The other default columns are automatic (`auto`, ADR-377 (6)): they join in their order while they
+  // fit, and leave from the right when the window is too narrow; the user's own on/off in «Ansicht» lies on top.
   const columns: GridColumnDef<ServiceOrderSummary>[] = useMemo(
     () => [
       {
@@ -171,9 +181,6 @@ export function ServiceOrdersListPage() {
         // § Composite cells: the vehicle, then the ordering party as the secondary fact. It sorts by
         // the vehicle; the ordering party sorts in its own column.
         cell: ({ row }) => row.original.vehicleLabel,
-        // KAN-1227: starts wide enough for a VIN (an order's car before its catalogue match is named by
-        // it) and a short name beside it; before, the column took its heading's width and the
-        // ordering party read «Lau…».
         meta: { secondary: (row) => row.contact.label, fitChars: VEHICLE_AND_PARTY_CHARS },
       },
       // KAN-942: the car is named by its plate; its VIN beside it, one click away.
@@ -193,7 +200,7 @@ export function ServiceOrdersListPage() {
         header: t('serviceOrders.columns.state'),
         // KAN-817 (check 41): a cancelled order whose car is still here stays on the list, marked
         // «Storniert» · «Fahrzeug steht noch bei uns» — wide enough for both badges.
-        meta: { width: 300 },
+        meta: { auto: 1, width: 300 },
         cell: ({ row }) => (
           <Group gap={4} wrap="nowrap">
             <OrderStateBadge state={row.original.state} />
@@ -212,6 +219,12 @@ export function ServiceOrdersListPage() {
         header: t('serviceOrders.columns.workshopStatus'),
         cell: ({ row }) =>
           row.original.workshopStatus ? <WorkshopStatusBadge status={row.original.workshopStatus} /> : null,
+        meta: {
+          fitChars: badgeColumnChars(
+            t('serviceOrders.columns.workshopStatus'),
+            ...WORKSHOP_STATUSES.map((status) => t(`serviceOrder.workshopStatus.${status}`)),
+          ),
+        },
       },
       {
         // KAN-815, KAN-891 (section 3.9): «Kontrolle nicht bestanden» — a failed check still open, worked out by the server.
@@ -219,7 +232,10 @@ export function ServiceOrdersListPage() {
         header: t('serviceOrders.columns.qualityCheckFailed'),
         cell: ({ row }) =>
           row.original.qualityCheckFailed ? <Badge tone="destructive">{t('serviceOrders.qualityCheck.failed')}</Badge> : null,
-        meta: { fitChars: badgeChars(t('serviceOrders.qualityCheck.failed')) },
+        meta: {
+          auto: 2,
+          fitChars: badgeColumnChars(t('serviceOrders.columns.qualityCheckFailed'), t('serviceOrders.qualityCheck.failed')),
+        },
       },
       {
         // KAN-862 (ADR-242): «VIN fehlt» — the order names no vehicle record yet; a default column and a filter.
@@ -227,18 +243,22 @@ export function ServiceOrdersListPage() {
         header: t('serviceOrders.columns.vinMissing'),
         cell: ({ row }) =>
           row.original.vinMissing ? <Badge tone="warning">{t('serviceOrders.vinMissing.badge')}</Badge> : null,
-        meta: { fitChars: badgeChars(t('serviceOrders.vinMissing.badge')) },
+        meta: {
+          auto: 3,
+          fitChars: badgeColumnChars(t('serviceOrders.columns.vinMissing'), t('serviceOrders.vinMissing.badge')),
+        },
       },
       {
         id: 'orderDate',
         header: t('serviceOrders.columns.orderDate'),
         cell: ({ row }) => formatDateOnly(row.original.orderDate, locale),
-        meta: { align: 'right' },
+        meta: { auto: 4, align: 'right', fitChars: headingChars(t('serviceOrders.columns.orderDate')) },
       },
       {
         id: 'locationLabel',
         header: t('serviceOrders.columns.location'),
         cell: ({ row }) => row.original.locationLabel,
+        meta: { auto: 5, fitChars: LOCATION_CHARS },
       },
       {
         // KAN-866: the responsible advisor, an optional column (the served schema hides it by default).
@@ -323,6 +343,7 @@ export function ServiceOrdersListPage() {
         label: typeof c.header === 'string' ? c.header : String(c.id),
         defaultVisible: defaultVisible.get(String(c.id)) ?? false,
         locked: c.meta?.locked,
+        auto: c.meta?.auto !== undefined,
       })),
     [columns, defaultVisible],
   )
@@ -611,9 +632,9 @@ export function ServiceOrdersListPage() {
       <CancelServiceOrderDialog
         opened={cancelOf !== null}
         order={cancelOf}
-        onClose={() => setCancelOf(null)}
+        onClose={() => setCancelOf(closeOnly(cancelOf))}
         onCancelled={() => {
-          setCancelOf(null)
+          setCancelOf(closeOnly(cancelOf))
           void queryClient.invalidateQueries({ queryKey: ['service-orders'] })
         }}
         onReload={() => void refetch()}

@@ -28,7 +28,7 @@ ADR-177, KAN-35. Split by KAN-615 (2026-11-13) into this file (what binds every 
 # Anything a user can see
 
 The failure these rules prevent is silent: a screen that works, passes review, and looks like it
-came from a different product. The concern files: `ui-grid.md` (filters: `ui-grid-filters.md`; toolbar line: `ui-grid-toolbar.md`; keys and row links: `ui-grid-keys.md`) · `ui-forms.md` ·
+came from a different product. The concern files: `ui-grid.md` (filters: `ui-grid-filters.md`; toolbar line: `ui-grid-toolbar.md`; keys and row links: `ui-grid-keys.md`) · `ui-forms.md` (number fields: `ui-number-fields.md`) ·
 `ui-detail.md` · `ui-i18n.md` (refusals: `ui-i18n-refusals.md`) · `ui-formats.md` · `ui-shell.md` (global search: `ui-shell-search.md`).
 
 ## Two binding references, in this order
@@ -90,3 +90,6 @@ which never names one of its own `pages/` and holds re-exports only (the build t
 - Loaded data is fresh for 30 s (`api/queryClient.ts`); a refusal is final, so no query retries a 403 or a
   `TooManyPagesError` (the default retry, `shared/refusal.ts::retryUnlessRefused`; ADR-334); a screen following others' work live spreads `LIVE_QUERY`;
   a read sent as POST passes `{ readOnly: true }` (ADR-295, ADR-300).
+- **Every request has a limit** (KAN-1719, ADR-NEW-1719): 30 s without a word from the server, longer only for the routes in
+  `api/requestLimits.ts` (they wait for a provider, a PDF, the secrets manager, a mail; `test_slow_routes_have_a_request_limit.py`)
+  and uploads. Past it `NoAnswerError`: a change may be saved all the same, so it is never called failed (`ui-i18n-refusals.md`).

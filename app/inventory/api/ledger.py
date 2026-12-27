@@ -40,7 +40,7 @@ def record_cost(
     db: Session = Depends(get_db),
 ):
     # KAN-926: under the car's row lock, so a cost is booked before the car is deleted (which is then
-    # refused: it has a Wagenbuch line) or finds it gone, never beside it.
+    # refused unless its dialog named the line, KAN-1727) or finds it gone, never beside it.
     item = stock_item_service.get_stock_item_for_update_or_404(db, principal.tenant_id, stock_item_id)
     entry = ledger_service.record_cost(
         db,

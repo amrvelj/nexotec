@@ -15,6 +15,7 @@ import { onDemandTexts } from './i18n/bundleLoaders'
 import { startRuntimeTranslations } from './i18n/runtimeTranslations'
 import App from './App.tsx'
 import { OverlayCloseLabel } from './shared/OverlayCloseLabel'
+import { NumberRefusals } from './shared/NumberRefusals'
 import { createQueryClient } from './api/queryClient'
 import { removeMirrorsOfNobody } from './shared/persistedPreferenceStorage'
 
@@ -43,7 +44,9 @@ void i18nReady.then(() => runtimeTranslationsReady).then(() => {
       <QueryClientProvider client={queryClient}>
         <MantineProvider theme={theme}>
           <OverlayCloseLabel>
-            <App />
+            <NumberRefusals>
+              <App />
+            </NumberRefusals>
           </OverlayCloseLabel>
         </MantineProvider>
       </QueryClientProvider>

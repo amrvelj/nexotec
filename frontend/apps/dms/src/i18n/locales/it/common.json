@@ -27,6 +27,11 @@
   "remove": "Rimuovi",
   "loading": "Caricamento…",
   "requestFailed": "La richiesta non è riuscita. Riprovi.",
+  "noAnswer": {
+    "write": "Il server non ha risposto. I dati inseriti potrebbero essere stati salvati comunque. Ricarichi e verifichi prima di riprovare.",
+    "read": "Il server non ha risposto. Riprovi.",
+    "earlierAttempt": "Il primo tentativo è arrivato al server. Ricarichi e verifichi se è stato salvato prima di riprovare."
+  },
   "chunkLoadError": {
     "title": "Impossibile caricare questa schermata",
     "body": "Nel frattempo Nexotec è stato aggiornato, oppure la connessione si è interrotta. Ricarichi la pagina per continuare.",
@@ -210,6 +215,12 @@
   "wholeNumber": "Solo numeri interi",
   "notNegative": "Non può essere negativo",
   "notAbove": "Non può superare {{limit}}",
+  "notBelow": "Non può essere inferiore a {{limit}}",
+  "notBetween": "Deve essere compreso tra {{lowest}} e {{highest}}",
+  "paste": {
+    "noFigure": "Il testo incollato non è un numero univoco e non è stato ripreso. Inserisca il numero.",
+    "twoReadings": "«{{text}}» può significare {{asDecimal, number}} o {{asThousands, number}} e non è stato ripreso. Inserisca il numero."
+  },
   "noMatches": "Nessun risultato",
   "typeToSearch": "Inserisca un termine di ricerca",
   "searchFailed": "La ricerca non è riuscita.",

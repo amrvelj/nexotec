@@ -143,12 +143,17 @@ describe('NumberRangeDialog — the start value keeps what is typed (KAN-1652)',
     await user.clear(start)
     expect(start).toHaveValue('')
     await user.click(save)
+    // KAN-1714: below 1 it stays as typed, the field names the bound, and no example is asked for it.
+    expect(await keyByKey(user, start, '-5')).toEqual(['-', '-5'])
+    await user.click(save)
+    expect(await screen.findByText(i18n.t('common.notBelow', { limit: '1' }))).toBeInTheDocument()
+    expect(start).toHaveValue('-5')
     expect(onSave).not.toHaveBeenCalled()
 
     await keyByKey(user, start, '500')
     await user.click(save)
     await waitFor(() => expect(onSave).toHaveBeenCalledOnce())
     expect(onSave.mock.calls[0][1]).toMatchObject({ startValue: 500 })
-    expect(asked.every((value) => Number.isInteger(value))).toBe(true)
+    expect(asked.every((value) => Number.isInteger(value) && value >= 1)).toBe(true)
   })
 })

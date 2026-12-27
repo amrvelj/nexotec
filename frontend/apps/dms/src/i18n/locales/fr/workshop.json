@@ -62,6 +62,10 @@
     "cancelled": "Cet ordre est annulé. On n'y pointe plus.",
     "parts": "Pièces"
   },
+  "refused": {
+    "title": "«{{pressed}}» · {{subject}}",
+    "open": "Ouvrir le groupe"
+  },
   "myTimes": {
     "heading": "Mes temps d'aujourd'hui",
     "none": "Vous n'avez pas encore pointé sur ce groupe aujourd'hui.",

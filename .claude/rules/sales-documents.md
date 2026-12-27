@@ -41,6 +41,10 @@ Last verified against main@e3ef324 (2026-12-21). -->
   unsigned deal's snapshot at each print and at signing: VIN, Stammnummer and first registration follow the car
   while its configuration still bears the frozen name (KAN-955: never one car's name with another's VIN);
   mileage, colour and options wait for «Aktualisieren» (ADR-115). No version bump; a missing snapshot stays missing.
+- **The trade-in car's first registration and mileage** (KAN-1621, ADR-NEW-1621) are its valuation's, frozen on the deal
+  when the valuation is attached (`trade_in.py::_take_facts`, one writer), gone with it, and in the version row. A deal
+  that kept its own car beside another car's valuation gets neither. An unsigned deal that took its valuation before the
+  columns existed takes them at the next print or at signing; a contract signed without them prints none.
 - **The Kaufvertrag's legal texts** (KAN-1329, Anto 2026-12-22, A; FR-S-15, ADR-437; `services/contract_terms.py`)
   print above the signatures: the seller's warranty and payment line, reservation of ownership, AGB, all the Betrieb's
   `contract` texts. The contract holds the picked code only (`warrantyTextCode`, `paymentTextCode`; null = the Betrieb's

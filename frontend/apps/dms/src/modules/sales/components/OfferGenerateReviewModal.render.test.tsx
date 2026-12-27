@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
@@ -395,5 +395,52 @@ describe('OfferGenerateReviewModal — a negative margin is said before the docu
     renderWithProviders(<OfferGenerateReviewModal opened offer={OFFER} onClose={() => {}} onFinalized={() => {}} />)
     await confirmButton()
     expect(screen.queryByTestId('negative-margin')).not.toBeInTheDocument()
+  })
+})
+
+// ADR-466 — closed while «Bestätigen» was on its way, a refused offer looked as if it had gone out.
+describe('OfferGenerateReviewModal — held while it sends (KAN-1700)', () => {
+  const cross = () => screen.getByRole('button', { name: i18n.t('common.overlay.close') })
+  const leave = () => {
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    fireEvent.click(cross())
+    fireEvent.click(document.querySelector('.mantine-Modal-overlay')!)
+  }
+
+  it('is not left while the document is built or the offer is confirmed, and is in between and after', async () => {
+    const user = userEvent.setup()
+    const answer: (() => void)[] = []
+    const onItsWay = () => new Promise<void>((resolve) => void answer.push(resolve))
+    installFakeBackend([
+      {
+        method: 'POST',
+        match: /^\/sales\/offers\/o1\/documents$/,
+        handler: async () => (await onItsWay(), { __status: 201, body: { id: 'd1', version: 1, correspondenceLanguage: 'de' } }),
+      },
+      { method: 'GET', match: /^\/sales\/documents\/d\d+\/pdf$/, handler: () => ({}) },
+      { method: 'POST', match: /^\/sales\/offers\/o1\/finalize$/, handler: async () => (await onItsWay(), unavailable()) },
+    ])
+    const onClose = vi.fn()
+    renderWithProviders(<OfferGenerateReviewModal opened offer={OFFER} onClose={onClose} onFinalized={() => {}} />)
+
+    await waitFor(() => expect(answer).toHaveLength(1))
+    expect(cross()).toBeDisabled()
+    leave()
+    expect(onClose).not.toHaveBeenCalled()
+
+    answer[0]()
+    const confirm = await confirmButton()
+    leave()
+    expect(onClose).toHaveBeenCalledTimes(3)
+
+    await user.click(confirm)
+    await waitFor(() => expect(answer).toHaveLength(2))
+    leave()
+    expect(onClose).toHaveBeenCalledTimes(3)
+
+    answer[1]()
+    expect(await screen.findByText(i18n.t('offerWorkspace.generate.finalizeError'))).toBeInTheDocument()
+    leave()
+    expect(onClose).toHaveBeenCalledTimes(6)
   })
 })

@@ -140,6 +140,10 @@ const ROLE_CODE = 'customer'
 // Source file → why it may hold such a literal, and the exact texts it may hold (KAN-825): any
 // other literal in that file naming the old register fails, as it would anywhere else.
 const ALLOWED_LITERALS: Record<string, [string, RegExp]> = {
+  'api/requestLimits.ts': [
+    "the route /v1/integrations/business-profile/client-status/check (Nexotec's OAuth client)",
+    /^\/v1\/integrations\/business-profile\/client-status\/check$/,
+  ],
   'modules/admin/pages/PlatformStatusPage.tsx': [
     "the route /integrations/business-profile/client-status (Nexotec's OAuth client)",
     /^(\/integrations\/business-profile\/)?client-status(\/check)?$/,
@@ -241,7 +245,7 @@ describe('no half-rename: customers are contacts (KAN-464, ADR-210)', () => {
     expect(unallowed(new Map([['App.tsx', ['"/customers/*']]]), ALLOWED_ROUTE_FILES)).toEqual(['App.tsx: "/customers/*'])
     expect([...'<a href="/customers/new">'.matchAll(OLD_ROUTE_MATCHES)].map((m) => m[0])).toEqual(['"/customers/new'])
     expect(stale(new Map([['App.tsx', ['Kunde']]]), pinnedLiterals)).toEqual(['App.tsx'])
-    expect(stale(new Map([['App.tsx', ['Kunde']]]), ALLOWED_LITERALS)).toEqual(['modules/admin/pages/PlatformStatusPage.tsx'])
+    expect(stale(new Map([['App.tsx', ['Kunde']]]), ALLOWED_LITERALS)).toEqual(['api/requestLimits.ts', 'modules/admin/pages/PlatformStatusPage.tsx'])
   })
 
   it('the patterns find the old name and spare the words that only look like it', () => {

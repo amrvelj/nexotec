@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
@@ -12,6 +12,8 @@ import {
   type FakeRoute,
   type RecordedCall,
 } from '../../../../test/fakeBackend'
+import { REQUEST_LIMIT_MS } from '../../../../api/requestLimits'
+import { keyByKey } from '../../../../test/keyByKey'
 import { ArticleGroupsPage } from './ArticleGroupsPage'
 import { PartsSettingsPage } from './PartsSettingsPage'
 
@@ -138,6 +140,7 @@ function install(options: { canWrite?: boolean; extra?: FakeRoute[] } = {}) {
 const nativeMatches = Element.prototype.matches
 afterEach(async () => {
   Element.prototype.matches = nativeMatches
+  vi.useRealTimers()
   cleanup()
   await i18n.changeLanguage('de')
 })
@@ -191,6 +194,65 @@ describe('Verwaltung › Werkstatt › Artikelgruppen (KAN-963)', () => {
     })
   })
 
+  it('KAN-1719: an answer that comes after its dialog was left closes no dialog opened since', async () => {
+    let answer = () => {}
+    const backend = install({
+      extra: [
+        {
+          method: 'DELETE', match: new RegExp(`${PARTS}/article-groups/g-2$`),
+          handler: () => new Promise((resolve) => (answer = () => resolve(status(204)))),
+        },
+      ],
+    })
+    renderWithProviders(<ArticleGroupsPage />)
+    const groups = await table('partsAdmin.articleGroups.title')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await user.click(within(groups).getByRole('button', { name: i18n.t('partsAdmin.actions.deleteNamed', { name: 'Öl' }) }))
+    const asked = await screen.findByRole('dialog', { name: i18n.t('partsAdmin.articleGroups.deleteTitle') })
+    await user.click(within(asked).getByRole('button', { name: i18n.t('partsAdmin.actions.delete') }))
+    await waitFor(() => expect(calls(backend, 'DELETE', /\/article-groups\/g-2$/)).toHaveLength(1))
+    // The dialog lets go (ADR-466): it is left, and another group's one is opened.
+    await act(() => vi.advanceTimersByTimeAsync(REQUEST_LIMIT_MS))
+    await user.click(within(asked).getByRole('button', { name: i18n.t('common.cancel') }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await user.click(within(groups).getByRole('button', { name: i18n.t('partsAdmin.actions.deleteNamed', { name: 'Bremsbeläge' }) }))
+    await screen.findByRole('dialog', { name: i18n.t('partsAdmin.articleGroups.deleteTitle') })
+    answer()
+    await act(() => vi.advanceTimersByTimeAsync(1_000))
+    expect(screen.getByRole('dialog', { name: i18n.t('partsAdmin.articleGroups.deleteTitle') })).toBeInTheDocument()
+  })
+
+  it('KAN-1719: a new group nobody answered is sent again under the same Idempotency-Key, so there is one', async () => {
+    let silent = true
+    const backend = install({
+      extra: [
+        {
+          method: 'POST', match: new RegExp(`${PARTS}/article-groups$`),
+          handler: (req) => (silent ? new Promise(() => {}) : entry('g-9', 'Filter', req.body as Record<string, unknown>)),
+        },
+      ],
+    })
+    renderWithProviders(<ArticleGroupsPage />)
+    await table('partsAdmin.articleGroups.title')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await user.click(screen.getByRole('button', { name: i18n.t('partsAdmin.articleGroups.add') }))
+    const dialog = await screen.findByRole('dialog', { name: i18n.t('partsAdmin.articleGroups.createTitle') })
+    await user.type(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(i18n.t('partsAdmin.entryDialog.name')) && !n.includes(' auf ') }), 'Filter')
+    const save = within(dialog).getByRole('button', { name: i18n.t('common.save') })
+    await user.click(save)
+    await waitFor(() => expect(calls(backend, 'POST', /\/article-groups$/)).toHaveLength(1))
+    await act(() => vi.advanceTimersByTimeAsync(REQUEST_LIMIT_MS))
+    expect(await within(dialog).findByText(i18n.t('common.noAnswer.write'))).toBeInTheDocument()
+    silent = false
+    await user.click(save)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const [first, second] = calls(backend, 'POST', /\/article-groups$/).map((call) => call.headers.get('Idempotency-Key'))
+    expect(first).toBeTruthy()
+    expect(second).toBe(first)
+  })
+
   it('says what is missing and sends nothing', async () => {
     const user = userEvent.setup()
     const backend = install()
@@ -201,6 +263,25 @@ describe('Verwaltung › Werkstatt › Artikelgruppen (KAN-963)', () => {
     await user.click(within(dialog).getByRole('button', { name: i18n.t('common.save') }))
     expect(await within(dialog).findByText(i18n.t('partsAdmin.missing.name'))).toBeInTheDocument()
     expect(calls(backend, 'POST', /\/article-groups$/)).toHaveLength(0)
+  })
+
+  it('a markup out of its bounds and a lone «-» stay as typed and never clear the stored one (KAN-1714)', async () => {
+    const user = userEvent.setup()
+    const backend = install()
+    renderWithProviders(<ArticleGroupsPage />)
+    const brakes = within(await table('partsAdmin.articleGroups.title')).getByRole('row', { name: (n) => n.includes('Bremsbeläge') })
+    await user.click(within(brakes).getByRole('button', { name: i18n.t('partsAdmin.actions.editNamed', { name: 'Bremsbeläge' }) }))
+    const dialog = await screen.findByRole('dialog')
+    const markup = within(dialog).getByRole('textbox', { name: (n) => n.startsWith(i18n.t('partsAdmin.entryDialog.markup')) })
+    const save = () => user.click(within(dialog).getByRole('button', { name: i18n.t('common.save') }))
+    await keyByKey(user, markup, '-5')
+    await save()
+    expect(await within(dialog).findByText(i18n.t('common.notBetween', { lowest: '0', highest: "9'999.99 %" }))).toBeInTheDocument()
+    expect(markup).toHaveValue('-5 %')
+    await keyByKey(user, markup, '-')
+    await save()
+    expect(await within(dialog).findByText(i18n.t('common.notYetANumber'))).toBeInTheDocument()
+    expect(calls(backend, 'PATCH', /\/article-groups\//)).toHaveLength(0)
   })
 
   it('changes only what changed, with If-Match, and offers a reload on a stale version', async () => {

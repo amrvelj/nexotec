@@ -108,14 +108,19 @@ describe('ValuationCreateDialog — «Wert nach Abzügen» (KAN-948)', () => {
     expect(await sent()).toMatchObject({ providerValue: null, finalOffer: '17000', deductions: [], validForDays: 30 })
   })
 
-  it('«Gültig für (Tage)» takes no «-»: -5 typed over the 30 is 5 on screen and in the valuation', async () => {
-    const { user, fill, submit, sent } = setup()
+  // KAN-1714: «-5» lost its sign on the way and was sent as 5 days.
+  it('«Gültig für (Tage)» refuses -5 typed over the 30: it stays -5 and nothing is sent', async () => {
+    const { user, fill, submit, sent, posted } = setup()
     await fill('Studebaker')
     const days = screen.getByRole('textbox', { name: i18n.t('valuationCreate.validForDays') })
     await user.tripleClick(days)
     await user.keyboard('-5')
     await user.tab()
-    expect(days).toHaveValue('5')
+    expect(days).toHaveValue('-5')
+    await submit()
+    expect(await screen.findByText(i18n.t('common.notBetween', { lowest: '1', highest: '365' }))).toBeInTheDocument()
+    expect(posted()).toHaveLength(0)
+    await keyByKey(user, days, '5')
     await submit()
     expect(await sent()).toMatchObject({ validForDays: 5 })
   })
@@ -204,13 +209,22 @@ describe('ValuationCreateDialog — «Marke» proposes the catalogue’s brands 
 
 // KAN-1652: a valuation of no or minus ten days had expired before it was made.
 describe('ValuationCreateDialog — «Gültig für (Tage)» is 1 to 365 whole days (KAN-1652)', () => {
-  it.each(['0', '366', '0.5', '30,5'])('«%s» stands as typed, is refused at the field and sends nothing', async (typed) => {
+  // KAN-1714: outside the bounds it is the field's own sentence, as everywhere; the form says what is no whole day.
+  const outside = () => i18n.t('common.notBetween', { lowest: '1', highest: '365' })
+  const noWholeDay = () => i18n.t('valuationCreate.missing.validForDays', { min: 1, max: 365 })
+  it.each([
+    ['0', outside],
+    ['366', outside],
+    ['0.5', outside],
+    ['30,5', noWholeDay],
+  ])('«%s» stands as typed, is refused at the field and sends nothing', async (typed, sentence) => {
     const { user, fill, submit, sent, posted } = setup()
     await fill('Studebaker')
     const days = screen.getByRole('textbox', { name: i18n.t('valuationCreate.validForDays') })
     expect((await keyByKey(user, days, typed)).at(-1)).toBe(typed.replace(',', '.'))
     await submit()
-    expect(await screen.findByText(i18n.t('valuationCreate.missing.validForDays', { min: 1, max: 365 }))).toBeInTheDocument()
+    expect(await screen.findByText(sentence())).toBeInTheDocument()
+    expect(days).toHaveValue(typed.replace(',', '.'))
     expect(posted()).toHaveLength(0)
 
     await keyByKey(user, days, '365')

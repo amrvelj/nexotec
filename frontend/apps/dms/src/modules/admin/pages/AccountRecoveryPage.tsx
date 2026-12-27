@@ -24,6 +24,7 @@ import { ApiError } from '../../../api/client'
 import type { RecoveryResult, RecoveryUserRead } from '../../../api/types'
 import { fetchEveryPage } from '../../../api/fetchEveryPage'
 import { buildRecoveryFilterFields, filterRecoveryUsers, RECOVERY_ROLE_RANK, recoveryLockout, recoveryRole, recoveryStatusRank } from '../components/recovery/recoveryFilters'
+import { closeOnly } from '../../../shared/closeOnly'
 import { useGridToolbarLabels } from '../../../shared/grid/useGridToolbarLabels'
 import { useFilterEditorLabels } from '../../../shared/grid/useFilterEditorLabels'
 import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../shared/grid/useGridFilterLabels'
@@ -315,7 +316,7 @@ export function AccountRecoveryPage() {
   const onDone = (result: RecoveryResult) => {
     const name = acting ? userDisplayName(acting.user) : ''
     setNotice(t(`recovery.actions.${result.action}.done`, { name }))
-    setActing(null)
+    setActing(closeOnly(acting))
     void results.refetch()
   }
 
@@ -419,7 +420,7 @@ export function AccountRecoveryPage() {
 
       <RecoveryReasonDialog
         opened={acting !== null}
-        onClose={() => setActing(null)}
+        onClose={() => setActing(closeOnly(acting))}
         user={acting?.user ?? null}
         choice={acting?.choice ?? null}
         onDone={onDone}

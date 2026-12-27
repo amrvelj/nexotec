@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, Button, Checkbox, Group, NumberInput, SegmentedControl, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
+import { Alert, Button, Checkbox, Group, SegmentedControl, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ChfInput, FormDialog } from '@nexotec/ui-kit'
+import { ChfInput, FormDialog, NumberInput } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../api/client'
 import { fetchEveryPage } from '../../../api/fetchEveryPage'
 import type {
@@ -20,8 +20,10 @@ import type {
   PriceEntry,
 } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
+import { figureOf } from '../../../shared/numberEntry'
 import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { useMissingFields } from '../../../shared/useMissingFields'
+import { useOptionalNumberEntry } from '../../../shared/useOptionalNumberEntry'
 import { apiRefusalText } from '../../../shared/apiRefusal'
 import { formatCurrencyChf, formatDate } from '../../../shared/format'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
@@ -222,6 +224,14 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
 
   // Mirrors of the server's shape checks (KAN-847): said beside the field, nothing sent.
   const required = t('parts.dialog.required')
+  const unit = units.data?.items.find((item) => item.id === form.unitId)
+  // KAN-1797: a quantity in a unit without decimals is a whole one. It stays as typed and is refused; here too,
+  // for a figure typed before the unit was chosen.
+  const whole = unit !== undefined && !unit.takesDecimals
+  const fraction = (key: 'minimum' | 'target' | 'purchaseUnitContent') => {
+    const figure = figureOf(form[key])
+    return whole && figure !== '' && !Number.isInteger(figure) && (differs(key) || differs('unitId')) ? t('common.wholeNumber') : undefined
+  }
   const missing = useMissingFields({
     number: form.number.trim() === '' ? required : undefined,
     name: form.name.trim() === '' ? required : undefined,
@@ -236,7 +246,13 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
     // A supplier's article number is the pair: one without the other would be dropped.
     supplierContactId: !supplierLocked && form.supplierContactId === null && form.supplierNumber.trim() !== '' ? required : undefined,
     supplierNumber: !supplierLocked && form.supplierContactId !== null && form.supplierNumber.trim() === '' ? required : undefined,
+    minimum: showShelf ? fraction('minimum') : undefined,
+    target: showShelf ? fraction('target') : undefined,
+    purchaseUnitContent: fraction('purchaseUnitContent'),
   })
+  const minimumInput = useOptionalNumberEntry(form.minimum, (value) => set('minimum', value), { whole })
+  const targetInput = useOptionalNumberEntry(form.target, (value) => set('target', value), { whole })
+  const contentInput = useOptionalNumberEntry(form.purchaseUnitContent, (value) => set('purchaseUnitContent', value), { whole })
 
   useEffect(() => {
     if (!opened) return
@@ -268,7 +284,6 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opened, editing, defaultGroup?.id])
 
-  const unit = units.data?.items.find((item) => item.id === form.unitId)
   // Check 153: a reader without «see purchase prices» gets no purchase block, and the field is not
   // offered. A new article has none to read: every role that writes articles holds the right (ruling 204).
   const seesPurchase = !editing || article.locations.length === 0 || article.locations.some((item) => item.purchase !== null)
@@ -573,8 +588,8 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
         )}
         {showShelf && (
           <SimpleGrid cols={2}>
-            <NumberInput label={t('parts.dialog.minimum')} value={form.minimum} onChange={(value) => set('minimum', value)} min={0} decimalScale={unit?.takesDecimals ? 3 : 0} />
-            <NumberInput label={t('parts.dialog.target')} value={form.target} onChange={(value) => set('target', value)} min={0} decimalScale={unit?.takesDecimals ? 3 : 0} />
+            <NumberInput label={t('parts.dialog.minimum')} {...minimumInput.field(missing.error('minimum'))} min={0} decimalScale={3} />
+            <NumberInput label={t('parts.dialog.target')} {...targetInput.field(missing.error('target'))} min={0} decimalScale={3} />
             <TextInput label={t('parts.dialog.storagePlace')} required error={missing.error('storagePlace')} value={form.storagePlace} onChange={(e) => set('storagePlace', e.currentTarget.value)} />
             <Select
               label={t('parts.dialog.preferredSupplier')}
@@ -597,10 +612,9 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
           <TextInput label={t('parts.dialog.purchaseUnitName')} value={form.purchaseUnitName} onChange={(e) => set('purchaseUnitName', e.currentTarget.value)} />
           <NumberInput
             label={t('parts.dialog.purchaseUnitContent')}
-            value={form.purchaseUnitContent}
-            onChange={(value) => set('purchaseUnitContent', value)}
+            {...contentInput.field(missing.error('purchaseUnitContent'))}
             min={0}
-            decimalScale={unit?.takesDecimals ? 3 : 0}
+            decimalScale={3}
           />
         </SimpleGrid>
         {!stock && (

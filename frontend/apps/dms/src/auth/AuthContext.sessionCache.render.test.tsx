@@ -230,6 +230,27 @@ describe('the stored answers belong to the session that loaded them (KAN-1613)',
     expect(await screen.findByText('Garage Süd AG · Beat')).toBeInTheDocument()
   })
 
+  it.each(['to Süd', 'sign out'])('a change refused to the last holder is gone too, one that is still answered with it (KAN-1702): %s', async (button) => {
+    const user = userEvent.setup()
+    install({ betrieb: NORD, user: USER_A, hold: null })
+    const queryClient = createQueryClient()
+    renderWithProviders(<Screen />, { queryClient })
+    expect(await screen.findByText(NORD_ROW)).toBeInTheDocument()
+    let refuse = () => {}
+    const kept = queryClient.getMutationCache()
+    const send = (mutationFn: () => Promise<never>) =>
+      kept.build(queryClient, { mutationFn, gcTime: Infinity }).execute(undefined).catch(() => undefined)
+    await send(() => Promise.reject(new Error('refused')))
+    const late = send(() => new Promise<never>((_resolve, reject) => (refuse = () => reject(new Error('late')))))
+    expect(kept.getAll()).toHaveLength(2)
+
+    await user.click(screen.getByRole('button', { name: button }))
+    await waitFor(() => expect(screen.queryByText(NORD_ROW)).toBeNull())
+    refuse()
+    await late
+    expect(kept.getAll()).toHaveLength(0)
+  })
+
   it('a refused switch (403) changes nothing on screen', async () => {
     const user = userEvent.setup()
     const server: Server = { betrieb: NORD, user: USER_A, hold: null }

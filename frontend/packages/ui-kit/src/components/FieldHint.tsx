@@ -16,7 +16,8 @@ import { radius, slate, spacing } from "../tokens";
  * control whose label it sits in.
  */
 
-/** Keeps an element for assistive technology only. */
+/** Keeps an element for assistive technology only. Absolutely positioned: the scroll area it stands in is
+ * positioned (`AppShell`'s `<main>`, KAN-1376), or it lengthens the browser page (KAN-1679, `longForms.layout.ts`). */
 export const VISUALLY_HIDDEN: CSSProperties = {
   position: "absolute",
   width: 1,

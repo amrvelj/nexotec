@@ -5,8 +5,10 @@ import { useTranslation } from 'react-i18next'
 import { Badge } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { PartsArticleGroupRead, PartsReasonKind, PartsUnitRead } from '../../../../api/types'
+import { closeOnly } from '../../../../shared/closeOnly'
 import { apiRefusalText } from '../../../../shared/apiRefusal'
 import { formatNumber } from '../../../../shared/format'
+import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
 import { ConfirmDialog } from '../plannerResources/PlannerDialogs'
 import { entryName } from '../plannerResources/refusal'
 import { PartsEntryDialog, type PartsEntry, type PartsList } from './PartsEntryDialog'
@@ -64,6 +66,7 @@ export function PartsListSection({
   const [deleting, setDeleting] = useState<PartsEntry | null>(null)
   const [actionError, setActionError] = useState<{ error: unknown; fallbackKey: string } | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  const createKey = useIdempotencyKey()
 
   const refresh = () => queryClient.invalidateQueries({ queryKey })
   // A stale version: the dialogs close and the list reads what is there now.
@@ -239,16 +242,18 @@ export function PartsListSection({
           list={list}
           entry={dialog.entry}
           title={t(`${words}.${dialog.entry ? 'editTitle' : 'createTitle'}`)}
-          onClose={() => setDialog(null)}
+          onClose={() => setDialog(closeOnly(dialog))}
           onReload={reload}
           onSave={async (body) => {
             const entry = dialog.entry
             if (entry && body) {
               await api.patch(`${path}/${entry.id}`, body, { 'If-Match': String(entry.version) })
             } else if (!entry && body) {
-              await api.post(path, kind ? { kind, ...body } : body)
+              const created = kind ? { kind, ...body } : body
+              await api.post(path, created, createKey.headers([path, created]))
+              createKey.renew()
             }
-            setDialog(null)
+            setDialog(closeOnly(dialog))
             await refresh()
           }}
         />
@@ -258,12 +263,12 @@ export function PartsListSection({
           title={t(`${words}.deleteTitle`)}
           body={t('partsAdmin.actions.deleteBody', { name: name(deleting) })}
           actionLabel={t('partsAdmin.actions.delete')}
-          onClose={() => setDeleting(null)}
+          onClose={() => setDeleting(closeOnly(deleting))}
           onReload={reload}
           fallbackKey="partsAdmin.saveError"
           onConfirm={async () => {
             await api.delete(`${path}/${deleting.id}`, { 'If-Match': String(deleting.version) })
-            setDeleting(null)
+            setDeleting(closeOnly(deleting))
             await refresh()
           }}
         />

@@ -46,7 +46,12 @@ from app.vehicle.services import configuration_host
 from app.vehicle.services.catalogue_entitlements import stored_tyre_specs
 from app.vehicle.services.energy_rating import energy_labels_for_configuration, energy_rating_for_configuration
 from app.vehicle.services.host_configuration import ConfigurationNeedsBrandAndModelError
-from app.vehicle.services.record_writer_fence import car_identity_kept_by_host, held_by_another_host, names_a_stock_car
+from app.vehicle.services.record_writer_fence import (
+    ask_hosts_about_a_typed_vin,
+    car_identity_kept_by_host,
+    held_by_another_host,
+    names_a_stock_car,
+)
 from app.vehicle.services.unmapped_codes import unmapped_codes_of_configuration
 
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
@@ -155,6 +160,19 @@ def _refuse_unnaming_a_stock_car(db: Session, config, body: ConfigurationUpdate)
     ]
     if emptied and names_a_stock_car(db, config.id):
         raise ConfigurationNeedsBrandAndModelError(emptied)
+
+
+def _refuse_vin_of_a_car_in_stock(db: Session, config, body: ConfigurationUpdate) -> None:
+    """KAN-1558 (Anto's ruling 5 on KAN-1263): a VIN the PATCH writes anew on a configuration a stock car
+    holds may not be another held car's (Stock's 409 `vin_already_in_stock`, naming the holder;
+    ADR-NEW-1558). A VIN cleared, or sent back as it is, asks nothing: the other fields of two trade-ins of
+    one car stay editable."""
+
+    if "vin" not in body.model_fields_set or not body.vin:
+        return
+    if config.vin is not None and normalise_vin(config.vin) == body.vin:
+        return
+    ask_hosts_about_a_typed_vin(db, tenant_id=config.tenant_id, configuration_id=config.id, vin=body.vin)
 
 
 def _energy_rating(db: Session, config) -> ConfigurationEnergyRatingRead | None:
@@ -302,6 +320,9 @@ def update_configuration(
     principal: Principal = Depends(require_write(_RECORD_WRITE)),
     db: Session = Depends(get_db),
 ):
+    """KAN-1558: on a configuration a car in this Betrieb's stock holds (pipeline included), a changed
+    `vin` that another held car carries is refused (409 `vin_already_in_stock`, naming the holder)."""
+
     config = configuration_service.get_configuration_or_404(
         db, tenant_id=principal.tenant_id, configuration_id=configuration_id
     )
@@ -309,6 +330,7 @@ def update_configuration(
     check_version(config.version, if_match, entity_name="VehicleConfiguration")
     _refuse_identity_change(db, config, body)
     _refuse_unnaming_a_stock_car(db, config, body)
+    _refuse_vin_of_a_car_in_stock(db, config, body)
     config = configuration_service.update_configuration(
         db, configuration=config, actor_id=principal.user_id, data=body
     )

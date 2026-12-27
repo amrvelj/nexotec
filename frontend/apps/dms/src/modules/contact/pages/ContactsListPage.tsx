@@ -29,6 +29,7 @@ import {
   useSetBreadcrumb,
   PrimaryActionButton,
 } from '@nexotec/ui-kit'
+import { closeOnly } from '../../../shared/closeOnly'
 import { useUiPreferencesContext } from '../../../shared/UiPreferencesContext'
 import { useGridPreferences } from '../../../shared/grid/useGridPreferences'
 import { useFilterConditionLabels } from '../../../shared/grid/useFilterConditionLabels'
@@ -595,10 +596,10 @@ export function ContactsListPage() {
         <ContactBlockDialog
           kind={blockDialog.kind}
           opened
-          onClose={() => setBlockDialog(null)}
+          onClose={() => setBlockDialog(closeOnly(blockDialog))}
           contact={blockDialog.contact}
           onSaved={() => {
-            setBlockDialog(null)
+            setBlockDialog(closeOnly(blockDialog))
             void queryClient.invalidateQueries({ queryKey: ['contacts'] })
           }}
         />

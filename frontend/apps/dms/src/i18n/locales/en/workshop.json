@@ -62,6 +62,10 @@
     "cancelled": "This order is cancelled. No more clocking on it.",
     "parts": "Parts"
   },
+  "refused": {
+    "title": "«{{pressed}}» · {{subject}}",
+    "open": "Open the group"
+  },
   "myTimes": {
     "heading": "My times today",
     "none": "You have not clocked on this group today.",

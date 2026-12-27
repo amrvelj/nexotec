@@ -8,6 +8,8 @@ paths:
   - "frontend/apps/dms/src/i18n/swissNumberInterpolation*"
   - "frontend/apps/dms/src/modules/**/*dateOnly*"
   - "frontend/apps/dms/src/architecture/no-bare-money*"
+  - "frontend/apps/dms/src/architecture/number-inputs-are*"
+  - "frontend/apps/dms/src/shared/NumberRefusals*"
   - "frontend/apps/dms/src/architecture/date-only*"
   - "frontend/apps/dms/src/architecture/no-utc-calendar-day*"
   - "frontend/apps/dms/src/architecture/no-locale-number-format*"
@@ -20,7 +22,11 @@ paths:
   `ChfInput` (or `chfInlineEditor()` inside an `InlineEditField`), never a bare `NumberInput` or
   `<input type="number">`; `no-bare-money-number-input.test.ts` names every NumberInput that is
   not money. A typed comma is the decimal point (the kit's theme), and a figure wholly selected stays so when the
-  server brings a new one (KAN-1652). What a form keeps of it: `ui-forms.md`. A number filter's saved text formats its value through the field's `numberFormat`
+  server brings a new one (KAN-1652). **A pasted text** (dragged in or inserted whole, too) is read for the one figure it
+  stands for (KAN-1718, ADR-485; `format/pastedFigure.ts`, each notation in its test): «0,5» is 0.5, «1.234,50» 1234.50,
+  «Fr. 12’500.–» 12500. One that allows two («12,500», «12.500») or none is refused in words: the figure stays, nothing is sent.
+  So every number field is the kit's `NumberInput` or `ChfInput`, never Mantine's own
+  (`number-inputs-are-the-kits.test.ts`). What a form keeps of it: `ui-number-fields.md`. A number filter's saved text formats its value through the field's `numberFormat`
   (`ui-grid-filters.md`).
   **A shown CHF amount is rounded half-up (away from zero) to the Rappen** (ADR-076 as amended,
   KAN-1049): the kit's `formatCurrencyChf` from the amount's decimal digits (it takes the API's

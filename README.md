@@ -487,8 +487,9 @@ ships it (moved here from the rule files by KAN-615; the script's docstring is t
 - `scripts/backfill_open_deal_margins.py` — cost basis and margin of open offers and pending contracts
   by the one formula (KAN-1327), and of signed contracts that have none (KAN-1067); a confirmed
   contract keeps the figure it has (fixed at its signature by migration `7d3b9e1f4a60`). Run it right after
-  the switch-over with `--signed-before <when the old instance stopped>`, before the new outbox worker
-  starts: a contract the old instance confirmed after the migration keeps its figure only then. Staging runs it at every start, without the option.
+  the switch-over, before the new outbox worker starts. Render stops the old instance of a service with a disk before
+  the new one migrates, so nothing is confirmed in between; only where an old instance served on after the migration add
+  `--signed-before <when it stopped>`, or a contract it confirmed does not keep its figure. Staging runs it at every start, without the option.
 - `scripts/backfill_inventory_sales_contract_projection.py` — fills Stock's contract projection
   (ADR-145); run it once the old worker has stopped.
 - `scripts/backfill_sales_stock_item_labels.py` — the stock number on deals written before it.

@@ -35,7 +35,7 @@ import uuid
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import DECIMAL, JSON, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import DECIMAL, JSON, Date, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, VersionedMixin
@@ -198,6 +198,10 @@ class SalesOffer(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMi
     )
     trade_in_label: Mapped[str | None] = mapped_column(String(200), nullable=True)
     trade_in_vin: Mapped[str | None] = mapped_column(String(17), nullable=True)
+    # KAN-1621: the car's first registration and km as its valuation holds them, printed on the
+    # offer and the Kaufvertrag. Written by `services/trade_in.py` alone; null without a valuation.
+    trade_in_first_registration: Mapped[dt.date | None] = mapped_column(Date(), nullable=True)
+    trade_in_mileage: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # C-F (KAN-10) — a trade-in captured through the valuation path in
     # `record` mode (FR-C-12's carve-out, S-D11) carries the valuation's
     # configuration; trade_in_label is its display label. No vehicle-mdm

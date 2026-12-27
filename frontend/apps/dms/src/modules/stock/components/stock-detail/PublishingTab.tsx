@@ -16,7 +16,7 @@ import type { BlockingCondition, MarketplaceChannel, MediaRead, PublishingRead }
 import { useDealSaveQueue, type DealSaveQueue } from '../../../../shared/useSaveQueue'
 import { useDebouncedTextField } from '../../../../shared/useDebouncedTextField'
 import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
-import { apiRefusalText } from '../../../../shared/apiRefusal'
+import { apiRefusalText, noAnswerText } from '../../../../shared/apiRefusal'
 import { LIVE_QUERY } from '../../../../api/queryClient'
 
 // KAN-949: AutoScout24 is the one marketplace (Anto, 2026-11-15; KAN-72 «Wont Do»
@@ -146,9 +146,12 @@ export function PublishingTab({ stockItemId, locale, canPublish = true, identity
       )
     } catch (err) {
       setListingTextError(
-        err instanceof ApiError && err.status === 409
-          ? t('stockDetail.publishing.listingTextConflict')
-          : t('stockDetail.publishing.listingTextError')
+        noAnswerText(t, err) ??
+          t(
+            err instanceof ApiError && err.status === 409
+              ? 'stockDetail.publishing.listingTextConflict'
+              : 'stockDetail.publishing.listingTextError',
+          ),
       )
       await invalidatePublishing(channel)
       setListingTextResync((counts) => ({ ...counts, [channel]: counts[channel] + 1 }))

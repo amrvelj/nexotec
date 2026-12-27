@@ -48,7 +48,7 @@ const connection: IntegrationConnectionRead = {
   locationBindable: false,
   createdAt: '2026-01-01T00:00:00Z',
   expiresAt: null,
-  lastError: null,
+  lastError: null, lastFailure: null,
   lastVerifiedAt: null,
   rotatedAt: null,
   updatedAt: '2026-01-01T00:00:00Z',

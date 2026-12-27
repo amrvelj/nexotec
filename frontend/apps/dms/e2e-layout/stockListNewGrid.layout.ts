@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { serveStaffSession, test } from './fixtures'
+import { notInFull } from './inFull'
 
 // KAN-1205 (UIR-02): the stock list on the new grid in a real browser. jsdom lays nothing out, so
 // whether the columns the list shows by itself (Marge since KAN-1322, Karosserie, Listenpreis,
@@ -239,3 +240,23 @@ test('a day bound has a calendar, whole in the window, inside the filter panel',
   expect(said.width).toBeGreaterThan(200)
   await shoot('kan1692-filter-refused')
 })
+
+// KAN-1651: «1. Inv.» read «08.09.20…» at any window width; the dates above have narrow digits and hid it.
+for (const width of [1440, 1024]) {
+  test(`«1. Inv.» shows a full date at ${width} px`, async ({ page }) => {
+    const dates = ['2020-09-08', '2008-08-08', '2024-04-04', '2020-06-26', '2000-09-09', '2004-04-24']
+    await page.setViewportSize({ width, height: 800 })
+    await serveStock(page)
+    await page.route('**/v1/inventory/stock-items?**', (route) => {
+      const items = ROWS.map((r, i) => ({ ...r, firstRegistrationDate: dates[i] }))
+      const counted = new URL(route.request().url()).searchParams.get('limit') === '1'
+      return route.fulfill({ json: { items: counted ? [] : items, nextCursor: null, total: items.length, totalIsEstimate: false } })
+    })
+    await page.goto('/stock')
+    await expect(page.getByText('S-000006')).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    const shown = dates.map((date) => date.split('-').reverse().join('.'))
+    expect(await notInFull(page, shown)).toEqual([])
+    if (process.env.KAN1651_SHOTS) await page.screenshot({ path: `${process.env.KAN1651_SHOTS}/kan1651-stock-list-${width}.png` })
+  })
+}

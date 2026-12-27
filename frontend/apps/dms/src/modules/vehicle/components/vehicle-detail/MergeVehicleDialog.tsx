@@ -5,6 +5,7 @@ import { useDebouncedValue } from '@mantine/hooks'
 import { useTranslation } from 'react-i18next'
 import { FormDialog, Picker, purple, semantic } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../../api/client'
+import { noAnswerText } from '../../../../shared/apiRefusal'
 import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { formatDateOnly, formatStammnummer } from '../../../../shared/format'
@@ -153,6 +154,8 @@ export function MergeVehicleDialog({ opened, onClose, vehicle, onMerged }: Merge
   // `currentVersion`) and is said in the user's language — never the API's
   // English message.
   const refusal = (err: unknown): string => {
+    const noAnswer = noAnswerText(t, err)
+    if (noAnswer) return noAnswer
     if (!(err instanceof ApiError)) return t('vehicleDetail.mergeDialog.refused.generic')
     if (err.code === 'unknown_error') return t('common.requestFailed')
     const details = err.details ?? {}

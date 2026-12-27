@@ -10,7 +10,7 @@ import logging
 import uuid
 from collections.abc import Callable
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.contact.public import ContactLifecycleStatus, get_contact_or_404, has_usable_domicile_address
@@ -58,6 +58,7 @@ from app.sales.services.numbering import allocate_contract_number
 from app.sales.services.offer import apply_contact_change, refuse_unattachable_contact, resolve_contact_label
 from app.sales.services.priced_deal import require_editable, require_pending
 from app.sales.services.pricing import apply_margin
+from app.sales.services.trade_in import bring_trade_in_facts_up_to_date
 from app.sales.services.valuation_carry import commit_carrying, record_signed_after_commit, release_after_cancel
 from app.sales.services.vehicle_change import refuse_removed_vehicle
 from app.sales.services.versions import actor_label, record_contract_version
@@ -236,6 +237,8 @@ def create_contract(
         trade_in_vehicle_id=offer.trade_in_vehicle_id if offer is not None else None,
         trade_in_label=offer.trade_in_label if offer is not None else None,
         trade_in_vin=offer.trade_in_vin if offer is not None else None,
+        trade_in_first_registration=offer.trade_in_first_registration if offer is not None else None,
+        trade_in_mileage=offer.trade_in_mileage if offer is not None else None,
         trade_in_configuration_id=offer.trade_in_configuration_id if offer is not None else None,
         trade_in_configuration_label_refreshed_at=(
             offer.trade_in_configuration_label_refreshed_at if offer is not None else None
@@ -598,6 +601,7 @@ def confirm_contract(
         # KAN-1329: what is signed names the car as it is known now (a VIN that arrived since the
         # freeze); snapshot keys only, no price.
         bring_car_facts_up_to_date(db, deal=contract)
+        bring_trade_in_facts_up_to_date(db, deal=contract)  # KAN-1621: and the trade-in car
         if delivery_date is not None:
             # KAN-1563 (Anto, 24.12.2026, A): «Vertrag bestätigen» may name the agreed delivery day;
             # it fills the handover row beside the contract (ADR-408 (1)) in the signing's own
@@ -895,10 +899,15 @@ def list_contracts(
     tenant_id: uuid.UUID,
     contact_id: uuid.UUID | None = None,
     stock_item_id: uuid.UUID | None = None,
+    number: str | None = None,
     updated_since: dt.datetime | None = None,
     params: SortPageParams,
 ) -> tuple[list[SalesContract], str | None, int, bool]:
     stmt = select(SalesContract).where(SalesContract.tenant_id == tenant_id)
+    # KAN-1641: a contract by its whole number, whatever became of its deal's row.
+    number = (number or "").strip()
+    if number:
+        stmt = stmt.where(func.lower(SalesContract.contract_number) == number.lower())
     if contact_id is not None:
         stmt = stmt.where(SalesContract.contact_id == contact_id)
     # KAN-927 (FR-I-10, FR-S-14): the stock car's «Offerten & Verträge» tab.

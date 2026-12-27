@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Alert, Anchor, Button, Grid, Group, List, Loader, Stack, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -14,6 +14,7 @@ import { useDiscardQuestion } from '../../../shared/useDiscardQuestion'
 import { PageLoading } from '../../../shared/PageLoading'
 import { apiRefusalText } from '../../../shared/apiRefusal'
 import { formatCurrencyChf, formatKilometres } from '../../../shared/format'
+import { OrderNotReadAgain } from '../components/OrderNotReadAgain'
 import { OrderStateBadge } from '../components/OrderStateBadge'
 import { WorkshopStatusBadge } from '../components/WorkshopStatusBadge'
 import { ClosingTotals } from '../components/order-closing/ClosingTotals'
@@ -30,7 +31,7 @@ import { HandoverDialog } from '../components/order-detail/HandoverDialog'
 import { RefusalAlert } from '../components/order-detail/RefusalAlert'
 import { WorkTimeTab } from '../components/order-detail/WorkTimeTab'
 import { carNameBesidePlate } from '../carName'
-import { OrderTurnsContext } from '../orderTurns'
+import { OrderTurnsContext, usePageTurns } from '../orderTurns'
 import { clockDateTime } from '../phone/workshopTime'
 import { carIsHere } from '../serviceOrderDueStep'
 import { OPEN_STATES, decimal, serviceOrderHref } from '../serviceOrderOptions'
@@ -80,7 +81,18 @@ function namesTheStops(error: unknown): boolean {
 /** Later than a closed dialog gives the focus back to the button that opened it (Mantine: 10 ms). */
 const FOCUS_IS_BACK_MS = 50
 
-function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onOrder: (order: ServiceOrderRead) => void; reloadOrder: () => Promise<unknown> }) {
+function Closing({
+  order,
+  notReadAgain,
+  onOrder,
+  reloadOrder,
+}: {
+  order: ServiceOrderRead
+  /** Said when the order could not be read again. */
+  notReadAgain: ReactNode
+  onOrder: (order: ServiceOrderRead) => void
+  reloadOrder: () => Promise<unknown>
+}) {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const navigate = useNavigate()
@@ -176,6 +188,8 @@ function Closing({ order, onOrder, reloadOrder }: { order: ServiceOrderRead; onO
           {t('serviceOrderClosing.backToOrder')}
         </Anchor>
       </Group>
+
+      {notReadAgain}
 
       {order.state === 'cancelled' && (
         <Alert color="red" icon={<Ban size={18} />} title={t('serviceOrder.cancel.bannerTitle')} data-testid="cancellation">
@@ -342,8 +356,8 @@ export function ServiceOrderClosingPage() {
     refetchOnMount: 'always',
   })
   const order = orderQuery.data
-  const { refetch } = orderQuery
-  const reloadOrder = useCallback(() => refetch(), [refetch])
+  const turns = usePageTurns(orderQuery)
+  const { reload, underWay } = turns
 
   useSetBreadcrumb([
     { label: t('shell.nav.orders'), href: '/aftersales' },
@@ -360,15 +374,19 @@ export function ServiceOrderClosingPage() {
     )
   }
   return (
-    <Closing
-      key={order.id}
-      order={order}
-      onOrder={(updated) => {
-        queryClient.setQueryData(['service-order', id], updated)
-        void queryClient.invalidateQueries({ queryKey: ['service-orders'] })
-        void queryClient.invalidateQueries({ queryKey: ['planner'] })
-      }}
-      reloadOrder={reloadOrder}
-    />
+    <OrderTurnsContext.Provider value={turns}>
+      <Closing
+        key={order.id}
+        order={order}
+        notReadAgain={orderQuery.isError && <OrderNotReadAgain loading={underWay} onReload={() => void reload()} />}
+        onOrder={(updated) => {
+          // As on the order's page: an answer made before the order on screen is not shown over it.
+          queryClient.setQueryData<ServiceOrderRead>(['service-order', id], (shown) => (shown && updated.version < shown.version ? shown : updated))
+          void queryClient.invalidateQueries({ queryKey: ['service-orders'] })
+          void queryClient.invalidateQueries({ queryKey: ['planner'] })
+        }}
+        reloadOrder={reload}
+      />
+    </OrderTurnsContext.Provider>
   )
 }

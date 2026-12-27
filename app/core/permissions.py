@@ -31,7 +31,7 @@ import uuid
 from collections.abc import Callable, Collection, Mapping
 from types import MappingProxyType
 
-from fastapi import Depends, Path
+from fastapi import Depends, Path, Request
 from sqlalchemy.orm import Session
 
 from app.core.auth import AccessRole, Principal, get_current_principal
@@ -792,6 +792,53 @@ def set_entitlement_version_reader(reader: EntitlementVersionReader) -> None:
     _entitlement_version_reader = reader
 
 
+def reaches_work_of(principal: Principal, dealership_id: uuid.UUID) -> bool:
+    """Whether Nexotec staff may see a Betrieb's **work** in this session — its orders, articles and
+    planner, and with them the names of its customers and suppliers (D-A-52; KAN-1705, KAN-1711;
+    ADR-NEW-1711). The one statement of that rule: the module gates below ask it for a whole route, a
+    Verwaltung answer that names a contact asks it for that field (the agreed labour rates).
+
+    From their own session staff reach a Betrieb's Verwaltung and none of its work: nobody at the
+    dealer allowed the look and no log says it happened. In a support session (`acting_for`; D-A-05,
+    D-A-24) they act for one person of one Betrieb and reach the work of that Betrieb, no other's.
+    True for everyone who is not staff: their token and the tenant match decide, not this."""
+
+    if AccessRole.PLATFORM_ADMIN not in principal.roles:
+        return True
+    return principal.acting_for is not None and principal.tenant_id == dealership_id
+
+
+def _refuse_staff_in_a_betriebs_work(request: Request, principal: Principal) -> None:
+    """The module gates' half of `reaches_work_of`: 404 for staff on a working route whose path names
+    the Betrieb (`/dealerships/{dealership_id}/…`). `require_tenant_match` lets staff through for any
+    Betrieb named there, so without this the modules of the token's own tenant would open another
+    Betrieb's work. A route that names no Betrieb reads the token's tenant and is not asked."""
+
+    named = request.path_params.get("dealership_id")
+    if named is None:
+        return
+    try:
+        dealership_id = uuid.UUID(str(named))
+    except ValueError:
+        return  # no id at all: the route's own validation answers 422
+    if not reaches_work_of(principal, dealership_id):
+        raise NotFoundError("Not found.")
+
+
+def _require_module_of_the_token(db: Session, principal: Principal, modules: Collection[ModuleCode]) -> Principal:
+    """The token's `entitlements` claim names one of `modules` and is current: 401 when the Betrieb's
+    entitlements changed since it was minted, 404 when it names none of them."""
+
+    if _entitlement_version_reader is None:
+        raise RuntimeError("The entitlement gate has no version reader registered (platform not loaded)")
+    current = _entitlement_version_reader(db, principal.tenant_id)
+    if current is not None and current != principal.entitlements_version:
+        raise UnauthorizedError("Your session is out of date — sign in again.")
+    if not any(module.value in principal.entitlements for module in modules):
+        raise NotFoundError("Not found.")
+    return principal
+
+
 def require_entitlement(module: ModuleCode):
     """Dependency factory: `APIRouter(dependencies=[Depends(require_entitlement(ModuleCode.SALES))])`.
 
@@ -804,17 +851,18 @@ def require_entitlement(module: ModuleCode):
     and receives the current set (Anto, 2026-10-17). A dealership that no
     longer exists has no version to compare against; its token cannot read
     anything tenant-scoped anyway.
+
+    This is the gate of a module's **work**. Where the path names the Betrieb,
+    platform staff get 404 outside a support session, whatever modules their
+    token carries (`reaches_work_of`; KAN-1711, ADR-NEW-1711). A module's own
+    screens of Verwaltung carry `require_administration_entitlement` instead.
     """
 
-    def _check(principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)) -> Principal:
-        if _entitlement_version_reader is None:
-            raise RuntimeError("require_entitlement: no entitlement version reader registered (platform not loaded)")
-        current = _entitlement_version_reader(db, principal.tenant_id)
-        if current is not None and current != principal.entitlements_version:
-            raise UnauthorizedError("Your session is out of date — sign in again.")
-        if module.value not in principal.entitlements:
-            raise NotFoundError("Not found.")
-        return principal
+    def _check(
+        request: Request, principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)
+    ) -> Principal:
+        _refuse_staff_in_a_betriebs_work(request, principal)
+        return _require_module_of_the_token(db, principal, (module,))
 
     return _check
 
@@ -844,10 +892,8 @@ def require_administration_entitlement(module: ModuleCode):
 
     A dependency of its own, never a branch inside `require_entitlement`: that one also stands on
     routes with the Betrieb in the path that are work, not Verwaltung (the parts articles and
-    suppliers, the planner's day), and those stay shut to staff. Which routers carry this gate is
+    suppliers, the planner's day), and shuts those to staff (KAN-1711). Which routers carry this gate is
     pinned in tests/architecture/test_sales_routers_carry_entitlement_gate.py; another one is an ADR."""
-
-    dealer_gate = require_entitlement(module)
 
     def _check(
         dealership_id: uuid.UUID = Path(),
@@ -855,7 +901,7 @@ def require_administration_entitlement(module: ModuleCode):
         db: Session = Depends(get_db),
     ) -> Principal:
         if AccessRole.PLATFORM_ADMIN not in principal.roles:
-            return dealer_gate(principal, db)
+            return _require_module_of_the_token(db, principal, (module,))
         if _active_modules_reader is None:
             raise RuntimeError("require_administration_entitlement: no module reader registered (platform not loaded)")
         if module.value not in _active_modules_reader(db, dealership_id):
@@ -878,15 +924,11 @@ def require_any_entitlement(*modules: ModuleCode):
     if len(modules) < 2:
         raise ValueError("require_any_entitlement names two modules or more; one is require_entitlement.")
 
-    def _check(principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)) -> Principal:
-        if _entitlement_version_reader is None:
-            raise RuntimeError("require_any_entitlement: no entitlement version reader registered (platform not loaded)")
-        current = _entitlement_version_reader(db, principal.tenant_id)
-        if current is not None and current != principal.entitlements_version:
-            raise UnauthorizedError("Your session is out of date — sign in again.")
-        if not any(module.value in principal.entitlements for module in modules):
-            raise NotFoundError("Not found.")
-        return principal
+    def _check(
+        request: Request, principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)
+    ) -> Principal:
+        _refuse_staff_in_a_betriebs_work(request, principal)
+        return _require_module_of_the_token(db, principal, modules)
 
     return _check
 

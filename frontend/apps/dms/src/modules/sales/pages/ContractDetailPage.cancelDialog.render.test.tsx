@@ -162,6 +162,17 @@ describe('ContractDetailPage — «Stornieren …» asks in a dialog (KAN-1330)'
     expect(within(await openCancelDialog(user)).getByRole('textbox')).toHaveValue('')
   })
 
+  it('KAN-1719: a cancellation nobody answered may be done: the page does not say it is not, and reads the contract again', async () => {
+    const user = userEvent.setup()
+    const backend = renderContract(PENDING, [() => Promise.reject(new TypeError('Failed to fetch'))])
+    const dialog = await openCancelDialog(user)
+    await user.type(within(dialog).getByRole('textbox'), 'Kunde verzichtet')
+    await user.click(within(dialog).getByRole('button', { name: t('contractDetail.cancelDialog.submit') }))
+    expect(await screen.findByText(t('common.noAnswer.write'))).toBeInTheDocument()
+    expect(screen.queryByText(t('contractDetail.errors.cancelRefused.title'))).not.toBeInTheDocument()
+    await waitFor(() => expect(backend.callsTo(/^\/sales\/contracts\/k1$/, 'GET').length).toBeGreaterThan(1))
+  })
+
   it('a contract changed meanwhile is read again, the page says so and the reason is still there', async () => {
     const user = userEvent.setup()
     const backend = renderContract(PENDING, [

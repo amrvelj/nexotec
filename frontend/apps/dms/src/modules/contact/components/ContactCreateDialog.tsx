@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { Modal } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
+import { useHoldWhileSending } from '@nexotec/ui-kit'
 import { ContactCreateFlow } from './ContactCreateFlow'
 import type { ContactRole, ContactRead, ContactType } from '../../../api/types'
 
@@ -30,15 +32,20 @@ export interface ContactCreateDialogProps {
  */
 export function ContactCreateDialog({ opened, onClose, onCreated, onOpenExisting, initialContactType, initialRoles }: ContactCreateDialogProps) {
   const { t } = useTranslation()
+  // KAN-1700: the flow sends, this Modal is left: held with it. The wizard inside holds its own
+  // «Abbrechen» and says when no answer came.
+  const [submitting, setSubmitting] = useState(false)
+  const hold = useHoldWhileSending({ opened, submitting, onClose })
 
   return (
     // KAN-951: «xl», so a channel row keeps its one-line column template
     // (KAN-460, about 704 px at the compact phone editor); at «lg» (620 px)
     // the rows stacked and «Einwilligung» and the row menu fell to a second line.
-    <Modal opened={opened} onClose={onClose} title={t('contactCreate.title')} size="xl">
+    <Modal opened={opened} onClose={hold.close} closeButtonProps={hold.closeButtonProps} title={t('contactCreate.title')} size="xl">
       <ContactCreateFlow
         onSuccess={onCreated}
-        onCancel={onClose}
+        onCancel={hold.close}
+        onSubmitting={setSubmitting}
         onOpenExisting={onOpenExisting}
         initialContactType={initialContactType}
         initialRoles={initialRoles}

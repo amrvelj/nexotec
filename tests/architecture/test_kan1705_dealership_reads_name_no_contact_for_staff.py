@@ -2,27 +2,30 @@
 none of its customer data — without a support session nobody at the dealer
 allowed it and no log says it was read.
 
-Staff pass the role and module gates of a Betrieb's routes, so the guard is on
-what the answers carry: this walks every GET whose path starts with a Betrieb's
-id (`/v1/dealerships/{…}/…`) and fails on a response model that carries a
+A Betrieb's **work** — articles, suppliers, «Teile ohne Auftrag», the planner — is shut to staff as a
+whole by the module gate (KAN-1711, ADR-NEW-1711): `shut_to_staff` reads that off the route, so a new
+one is judged by itself and none is named here. Every other route below a Betrieb's id
+(`/v1/dealerships/{…}/…`) staff pass by its role gates, so there the guard is on what the answers
+carry: this walks them, reads and writes alike, and fails on a response model that carries a
 contact — a field whose name holds a party's word (`contact`, `customer`, `supplier`, …: an id, a
 label, a copy of the name), or the label of a reference to another context's record, which may be
-built from a contact — unless the read is named below with its reason. It judges names, not values:
-a contact's name under a field called otherwise is not seen (the review of KAN-1705 found the
-planner's reference label that way). A read that hides the
-contact from staff is named with the test that proves it; one still open is
-named with its ticket, and leaves the list when that ticket is fixed.
+built from a contact — unless the route, or the field, is named below with its reason. It judges
+names, not values: a contact's name under a field called otherwise is not seen (the review of
+KAN-1705 found the planner's reference label that way; KAN-1720). A route that hides the contact from
+staff is named with the test that proves it; one still open would be named with its ticket.
 """
 
-import re
 import typing
+from collections.abc import Iterable
+from typing import Any
 
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
+from app.core.permissions import ModuleCode, require_administration_entitlement, require_entitlement
 from app.main import app
 from tests.route_walk import api_routes
-
-_BETRIEB_PATH = re.compile(r"^/v1/dealerships/\{[^}]+\}/")
+from tests.staff_gate_walk import names_a_betrieb, shut_to_staff
 
 # path -> why a staff session gets no contact from it.
 _NAMED = {
@@ -30,31 +33,17 @@ _NAMED = {
         "contactId and contactLabel are null for staff: "
         "tests/cross_context/test_kan1705_staff_read_no_agreement_contact.py"
     ),
-    "/v1/dealerships/{dealership_id}/locations": (
-        "contactPerson is the location's own person, typed by the Betrieb in Verwaltung, not a contact record"
+    "/v1/dealerships/{dealership_id}/labour-rate-agreements/{agreement_id}/withdraw": (
+        "contactId and contactLabel are null for staff: "
+        "tests/cross_context/test_kan1705_staff_read_no_agreement_contact.py"
     ),
-    "/v1/dealerships/{dealership_id}/locations/{location_id}": (
-        "contactPerson is the location's own person, typed by the Betrieb in Verwaltung, not a contact record"
-    ),
-    "/v1/dealerships/{dealership_id}/parts/suppliers": (
-        "read from Contact by the token's group, which for staff is not the Betrieb's: an empty list"
-    ),
-    "/v1/dealerships/{dealership_id}/parts/suppliers/{contact_id}": (
-        "read from Contact by the token's group, which for staff is not the Betrieb's: 404"
-    ),
-    "/v1/dealerships/{dealership_id}/parts/articles/{article_id}": (
-        "OPEN, KAN-1711: the supplier's name and id copied onto the article reach staff"
-    ),
-    "/v1/dealerships/{dealership_id}/parts/without-order": (
-        "OPEN, KAN-1711: the supplier's name and id copied onto the booking reach staff"
-    ),
-    "/v1/dealerships/{dealership_id}/planning/day": (
-        "OPEN, KAN-1711: a workshop booking's reference label is «<order number> · <customer>» (Aftersales'"
-        " appointment.reference_of) and reaches staff"
-    ),
-    "/v1/dealerships/{dealership_id}/publishing-profile": (
-        "lead routing's recipient is a user or a role of the Betrieb, not a contact"
-    ),
+}
+
+# (model, field) -> why the field holds no contact of the Betrieb, on whichever route it is answered.
+_NOT_A_CONTACT = {
+    ("LocationRead", "contact_person"): "the location's own person, typed by the Betrieb in Verwaltung",
+    ("LeadRoutingRead", "recipient_user_id"): "a user of the Betrieb who receives its leads",
+    ("LeadRoutingRead", "recipient_role"): "a role of the Betrieb that receives its leads",
 }
 
 
@@ -72,6 +61,8 @@ _PARTY_WORDS = ("contact", "customer", "buyer", "keeper", "orderer", "recipient"
 
 
 def _carries_a_contact(model: type[BaseModel], name: str) -> bool:
+    if (model.__name__, name) in _NOT_A_CONTACT:
+        return False
     lowered = name.lower()
     if any(word in lowered for word in _PARTY_WORDS):
         return True
@@ -91,30 +82,86 @@ def _contact_fields(model: type[BaseModel], seen: set, prefix: str = "") -> list
     return found
 
 
-def _betrieb_reads() -> dict[str, list[str]]:
-    reads = {}
-    for path, route in api_routes(app.routes):
-        if "GET" in route.methods and _BETRIEB_PATH.match(path):
+def _betrieb_answers(routes: Iterable[Any] = app.routes, *, shut: bool) -> dict[str, list[str]]:
+    """The contact fields of every answer below a Betrieb's id, by path — of the routes the module
+    gate shuts to staff, or of the others."""
+
+    answers: dict[str, list[str]] = {}
+    for path, route in api_routes(routes):
+        if names_a_betrieb(path) and shut_to_staff(path, route) is shut:
             fields = [f for model in _models(route.response_model) for f in _contact_fields(model, set())]
-            reads[path] = fields
-    return reads
+            answers.setdefault(path, []).extend(field for field in fields if field not in answers.get(path, []))
+    return answers
 
 
-def test_no_betrieb_read_hands_staff_a_contact_unless_named():
-    reads = _betrieb_reads()
-    assert len(reads) > 50, "the walk saw too few routes: it would pass whatever they answer"
+def test_no_betrieb_answer_hands_staff_a_contact_unless_named():
+    answers = _betrieb_answers(shut=False)
+    assert len(answers) > 80, "the walk saw too few routes: it would pass whatever they answer"
 
-    unnamed = {path: fields for path, fields in reads.items() if fields and path not in _NAMED}
+    unnamed = {path: fields for path, fields in answers.items() if fields and path not in _NAMED}
 
     assert unnamed == {}, (
-        "These reads of a Betrieb carry a contact, which Nexotec staff may not read (D-A-52, KAN-1705): hide it "
-        f"from a staff session, or name the read in _NAMED with the reason: {unnamed}"
+        "These routes of a Betrieb carry a contact, which Nexotec staff may not read (D-A-52, KAN-1705). A route of "
+        "the Betrieb's work belongs behind `require_entitlement`, which shuts it to staff; one of its Verwaltung hides "
+        f"the contact by `reaches_work_of`, and is named in _NAMED with the test that proves it: {unnamed}"
     )
 
 
-def test_every_named_read_still_exists_and_carries_a_contact():
-    reads = _betrieb_reads()
+def test_every_named_route_still_exists_carries_a_contact_and_is_open_to_staff():
+    answers = _betrieb_answers(shut=False)
 
-    stale = sorted(path for path in _NAMED if not reads.get(path))
+    stale = sorted(path for path in _NAMED if not answers.get(path))
 
-    assert stale == [], f"Named reads that no longer exist or carry no contact — take them off _NAMED: {stale}"
+    assert stale == [], f"Named routes that are gone, shut to staff or carry no contact — take them off _NAMED: {stale}"
+
+
+def test_every_field_said_to_be_no_contact_is_still_answered():
+    seen: set[type[BaseModel]] = set()
+    for path, route in api_routes(app.routes):
+        if names_a_betrieb(path):
+            for model in _models(route.response_model):
+                _contact_fields(model, seen)
+    answered = {(model.__name__, name) for model in seen for name in model.model_fields}
+
+    assert sorted(set(_NOT_A_CONTACT) - answered) == []
+
+
+def test_the_work_that_names_a_contact_is_shut_and_needs_no_name_here():
+    """KAN-1711: the three reads that handed staff a name, and the suppliers, found by the walk itself."""
+
+    shut = {path for path, fields in _betrieb_answers(shut=True).items() if fields}
+
+    assert shut >= {
+        "/v1/dealerships/{dealership_id}/parts/articles/{article_id}",
+        "/v1/dealerships/{dealership_id}/parts/without-order",
+        "/v1/dealerships/{dealership_id}/parts/suppliers",
+        "/v1/dealerships/{dealership_id}/parts/suppliers/{contact_id}",
+        "/v1/dealerships/{dealership_id}/planning/day",
+    }, shut
+
+
+class _Named(BaseModel):
+    supplier_name: str
+
+
+def test_a_new_route_is_judged_by_itself():
+    """Behind the working gate it is shut; behind Verwaltung's gate, behind none, or with the Betrieb's
+    id under a name the gate does not read, its contact is found."""
+
+    router = APIRouter()
+    working = [Depends(require_entitlement(ModuleCode.AFTERSALES))]
+    verwaltung = [Depends(require_administration_entitlement(ModuleCode.AFTERSALES))]
+    for path, gate in (
+        ("/v1/dealerships/{dealership_id}/work", working),
+        ("/v1/dealerships/{dealership_id}/verwaltung", verwaltung),
+        ("/v1/dealerships/{dealership_id}/no-gate", []),
+        ("/v1/dealerships/{betrieb}/work-by-another-name", working),
+    ):
+        router.add_api_route(path, lambda: None, methods=["GET"], response_model=_Named, dependencies=gate)
+
+    assert set(_betrieb_answers(router.routes, shut=True)) == {"/v1/dealerships/{dealership_id}/work"}
+    assert _betrieb_answers(router.routes, shut=False) == {
+        "/v1/dealerships/{dealership_id}/verwaltung": ["supplier_name"],
+        "/v1/dealerships/{dealership_id}/no-gate": ["supplier_name"],
+        "/v1/dealerships/{betrieb}/work-by-another-name": ["supplier_name"],
+    }

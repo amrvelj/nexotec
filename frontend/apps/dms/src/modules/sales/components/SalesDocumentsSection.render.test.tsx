@@ -96,12 +96,12 @@ describe('SalesDocumentsSection — a failed generate says so and keeps its key 
 
     const generate = await screen.findByRole('button', { name: i18n.t('salesDocuments.generate') })
     await user.click(generate)
-    expect(await screen.findByText(i18n.t('salesDocuments.errors.generic'))).toBeInTheDocument()
+    expect(await screen.findByText(i18n.t('common.noAnswer.write'))).toBeInTheDocument()
     await waitFor(() => expect(generate).toBeEnabled())
 
     await user.click(generate)
     await waitFor(() => expect(backend.callsTo(/\/documents$/, 'POST')).toHaveLength(2))
-    await waitFor(() => expect(screen.queryByText(i18n.t('salesDocuments.errors.generic'))).toBeNull())
+    await waitFor(() => expect(screen.queryByText(i18n.t('common.noAnswer.write'))).toBeNull())
 
     const [failedKey, retryKey] = backend.callsTo(/\/documents$/, 'POST').map((call) => call.headers.get('Idempotency-Key'))
     expect(failedKey).toBeTruthy()

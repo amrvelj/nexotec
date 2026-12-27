@@ -395,6 +395,7 @@ def test_a_call_with_no_signed_in_user_is_refused_before_anything_is_sent(db_ses
 
     assert updated.status == ConnectionStatus.ERROR
     assert "signed-in user" in (updated.last_error or "")
+    assert updated.last_failure == "member_required"  # the dealer never reads that their credentials are wrong (KAN-1637)
     assert s.fake.seen == []
 
 
@@ -406,6 +407,7 @@ def test_a_user_who_does_not_act_in_the_betrieb_has_no_token(db_session, monkeyp
 
     assert updated.status == ConnectionStatus.ERROR
     assert "not a member of this connection's business" in (updated.last_error or "")
+    assert updated.last_failure == "member_required"  # the dealer never reads that their credentials are wrong (KAN-1637)
     assert s.fake.seen == []
 
 

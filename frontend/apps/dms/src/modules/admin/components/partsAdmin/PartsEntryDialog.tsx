@@ -1,10 +1,11 @@
 import { useId, useState } from 'react'
-import { Checkbox, NumberInput, Stack, TextInput } from '@mantine/core'
+import { Checkbox, Stack, TextInput } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { FormDialog } from '@nexotec/ui-kit'
+import { FormDialog, NumberInput } from '@nexotec/ui-kit'
 import type { PartsArticleGroupRead, PartsReasonRead, PartsUnitRead } from '../../../../api/types'
 import { useFieldHint } from '../../../../shared/useFieldHint'
 import { useMissingFields } from '../../../../shared/useMissingFields'
+import { useOptionalNumberEntry } from '../../../../shared/useOptionalNumberEntry'
 import { RefusalAlert } from '../plannerResources/RefusalAlert'
 import { useRefusal } from '../plannerResources/refusal'
 
@@ -72,6 +73,7 @@ export function PartsEntryDialog({
   const [markup, setMarkup] = useState<number | string>(
     isArticleGroup(entry) && entry.markupPercent !== null ? Number(entry.markupPercent) : '',
   )
+  const markupInput = useOptionalNumberEntry(markup, setMarkup)
   const [withoutAsking, setWithoutAsking] = useState(isArticleGroup(entry) ? entry.mayAddWithoutAsking : false)
   const [pairwise, setPairwise] = useState(isArticleGroup(entry) ? entry.pairwise : false)
   const [decimals, setDecimals] = useState(isUnit(entry) ? entry.takesDecimals : false)
@@ -79,11 +81,10 @@ export function PartsEntryDialog({
   const [submitting, setSubmitting] = useState(false)
 
   const markupValue = percentString(markup)
-  const markupValid = markupValue === null || (Number(markupValue) >= 0 && Number(markupValue) <= 9999.99)
-  // The submit says what is missing or wrong and sends nothing (ui-forms.md).
+  // The submit says what is missing or wrong and sends nothing (ui-forms.md); a markup out of its bounds, or
+  // a lone «-», which would clear the stored one, its field refuses itself (KAN-1714).
   const missing = useMissingFields({
     name: name.trim() === '' ? t('partsAdmin.missing.name') : undefined,
-    markup: markupValid ? undefined : t('partsAdmin.entryDialog.markupInvalid'),
   })
   const given = Object.fromEntries(
     Object.entries(translations)
@@ -162,11 +163,8 @@ export function PartsEntryDialog({
               min={0}
               max={9999.99}
               decimalScale={2}
-              allowNegative={false}
               suffix=" %"
-              value={markup}
-              onChange={setMarkup}
-              error={markupValid ? undefined : t('partsAdmin.entryDialog.markupInvalid')}
+              {...markupInput.field()}
             />
             <Checkbox
               {...hint(t('partsAdmin.entryDialog.withoutAsking'), t('partsAdmin.entryDialog.withoutAskingHint'), {

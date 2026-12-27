@@ -161,6 +161,11 @@
     "title": "Eliminare il veicolo {{stockNumber}}?",
     "body": "{{vehicle}} scompare dallo stock e non può essere recuperato.",
     "dealsStay": "Le offerte e i contratti aperti con questo veicolo restano. Vi comparirà «Veicolo non più in stock».",
+    "booked_one": "Su questo veicolo è contabilizzato {{count, number}} importo: costi {{costs}}, ricavi {{revenues}}.",
+    "booked_many": "Su questo veicolo sono contabilizzati {{count, number}} importi: costi {{costs}}, ricavi {{revenues}}.",
+    "booked_other": "Su questo veicolo sono contabilizzati {{count, number}} importi: costi {{costs}}, ricavi {{revenues}}.",
+    "bookedStays": "Dopo l’eliminazione nessuna schermata li mostra più. Restano salvati nel registro del veicolo e nel registro delle modifiche.",
+    "bookedHidden": "Su questo veicolo sono contabilizzati degli importi e il suo ruolo non vede i prezzi. Può eliminarlo solo chi vede gli importi.",
     "failed": "Non è stato possibile eliminare il veicolo."
   },
   "notFound": {

@@ -32,6 +32,7 @@ paths:
   - "frontend/apps/dms/src/modules/admin/pages/OnboardingPage*"
   - "frontend/apps/dms/src/shared/useMissingFields*"
   - "frontend/apps/dms/src/architecture/submit-disabled-only-in-flight*"
+  - "frontend/apps/dms/src/architecture/dialogs-hold-while-sending*"
   - "frontend/packages/ui-kit/src/components/SearchPicker*"
   - "frontend/packages/ui-kit/src/components/submitShortcut.ts"
   - "frontend/packages/ui-kit/src/components/DateInput*"
@@ -39,9 +40,6 @@ paths:
   - "frontend/packages/ui-kit/src/components/DateCalendar.tsx"
   - "frontend/packages/ui-kit/src/components/typedEntry.tsx"
   - "frontend/packages/ui-kit/src/components/pressUnderWay.ts"
-  - "frontend/apps/dms/src/shared/*umberEntry*"
-  - "frontend/apps/dms/src/shared/useDraftFigure.ts"
-  - "frontend/apps/dms/src/architecture/number-fields-keep-the-entry*"
   - "frontend/packages/ui-kit/src/components/refusedEntry.ts"
   - "frontend/apps/dms/src/shared/DateField.tsx"
   - "frontend/apps/dms/src/architecture/no-native-date-field*"
@@ -65,11 +63,7 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
   A field whose `onChange` saves to the server takes `onlyWhenLeft`. A text it cannot read stays there, refused, while the form holds the
   last value it got: `FormDialog`, `Wizard`, `SectionCard` and the submit shortcut go back to the field; any other save asks
   `if (focusRefusedEntry(formRef.current)) return` first, and `useDiscardQuestion`'s `form` counts that text as typed.
-- **A number field's state holds the entry as typed** (KAN-1652, ADR-485): `onChange={setPrice}` on a `NumberInput` or `ChfInput`, the figure
-  read beside it with `shared/numberEntry.ts::figureOf` ('' for none, never NaN). Read in the `onChange`, «0.5» becomes 5 and «-» NaN
-  (`architecture/number-fields-keep-the-entry.test.ts`). A field that must have a figure says it is missing; one that may stay empty takes
-  `useOptionalNumberEntry`, which refuses a lone «-» as `DateField` refuses its text; a draft of figures takes `useDraftFigure`.
-  A whole-number field takes the point and refuses the fraction (`common.wholeNumber`): with `allowDecimal={false}` «0.5» is 5.
+- **A number field** keeps what is typed and refuses what it cannot take, never changes it: `ui-number-fields.md`.
 - **A field's hint is an info icon beside the label** (Anto: "we want less text"): in the app
   `const hint = useFieldHint()` then `{...hint(t('label'), t('labelHint'))}` on any Mantine input,
   never a `description` line. The hint shows in a tooltip on hover and keyboard focus and reaches
@@ -101,8 +95,6 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
   (the title is the button, `aria-expanded`; folded content stays mounted; `scope="page"`: a section of a one-page
   record, with its `state` line while folded, KAN-1266), `FieldGrid` (`minmax(200px, 1fr)`)
   and `SpecValue` (`detail/SpecGrid.tsx`).
-- A CHF input is the kit's `ChfInput` (or `chfInlineEditor()` inside an `InlineEditField`), never a
-  bare `NumberInput` (`ui-formats.md`).
 - **A dialog opens on its first field** (KAN-946): `[data-autofocus]`, else the first field, else the
   first tabbable — never the header's close button (`ui-kit/src/shell/initialFocus.ts`, mounted once
   through `DialogInitialFocus` in `shared/OverlayCloseLabel.tsx`; the kit `Overlay` layer and `Picker`
@@ -112,7 +104,13 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
   `FormDialog`, a message stands on the page (`architecture/no-browser-dialogs.test.ts`, app and kit).
 - **A dialog that is sending is held** (KAN-1688, ADR-466): while `submitting` (`sending` on `SendMessageDialog`) neither Escape, ✕,
   a click beside it nor «Abbrechen» closes it, so a refusal is always seen. After 30 s without an answer it says so
-  (`common.overlay.noAnswer`) and lets go; the request goes on. The kit's `useHoldWhileSending`; a `FormDialog` that sends passes `submitting`.
+  (`common.overlay.noAnswer`) and lets go; an ordinary request ends then too, a slow route's goes on (KAN-1719, `api/requestLimits.ts`).
+  The kit's `useHoldWhileSending`; a `FormDialog` that sends passes `submitting`.
+  The `Wizard` holds its own «Abbrechen», the dialog around it its ✕ and Escape. One submit and a cancel is a `FormDialog`; a bare `Modal` takes the
+  hook's `close`, `closeButtonProps` and `noAnswer`, or is named with why it sends nothing (KAN-1700, ADR-NEW-1700; `architecture/dialogs-hold-while-sending.test.ts`).
+- **An answer closes only the dialog it was sent from** (KAN-1719): a page with several closes with `setDialog(closeOnly(dialog))`
+  (`shared/closeOnly.ts`), never `setDialog(null)` after an `await`; a dialog without a record of its own opens with a fresh object. An
+  answer older than the record on screen is not shown over it (compare `version`).
 - **⌘↵ / Ctrl+↵ submits a form dialog** (KAN-1130): the kit's `submitShortcut`; `FormDialog` and `Wizard` use it, a
   form on a bare Mantine `Modal` puts it on its content and presses its own submit path, never while in flight
   (`architecture/form-dialogs-answer-the-submit-key.test.ts`). `SearchPicker` picks a hit with ↑/↓ and Enter without

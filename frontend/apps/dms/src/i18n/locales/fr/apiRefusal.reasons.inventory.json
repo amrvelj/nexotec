@@ -43,7 +43,7 @@
   "stock_item_delete_reserved": "Le véhicule est réservé. Il ne peut être supprimé que lorsqu'il n'est plus réservé.",
   "stock_item_delete_contract_live": "Le véhicule fait partie d'un contrat en cours. Il ne peut être supprimé qu'une fois le contrat annulé.",
   "stock_item_delete_listed": "Le véhicule est encore en ligne. Il ne peut être supprimé qu'une fois l'annonce retirée et disparue.",
-  "stock_item_delete_ledger": "Des montants sont comptabilisés dans le livre de bord de ce véhicule. Il ne peut pas être supprimé.",
+  "stock_item_delete_ledger": "Des montants comptabilisés sur ce véhicule n'étaient pas encore affichés ici. Rechargez le véhicule et vérifiez-les.",
   "stock_item_delete_purchase_draft": "Il existe un brouillon d'achat pour ce véhicule. Supprimez-le d'abord.",
   "vehicle_removed_from_stock": "Le véhicule a été supprimé du stock. Choisissez un autre véhicule."
 }

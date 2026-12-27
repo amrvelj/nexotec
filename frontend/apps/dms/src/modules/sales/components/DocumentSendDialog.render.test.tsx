@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { BETRIEBS_ADMIN_SESSION, installFakeBackend } from '../../../test/fakeBackend'
+import { REQUEST_LIMIT_MS } from '../../../api/requestLimits'
 import { SalesDocumentsSection } from './SalesDocumentsSection'
 
 // KAN-217 PR-6 — the offer's documents open the kit's send dialog: the
@@ -31,7 +32,7 @@ function installWith(channels: unknown[]) {
   return install({ channels })
 }
 
-function install({ sentStatus = 'sent', channels = [EMAIL, SMS, WHATSAPP], betriebsAdmin = true }: { sentStatus?: string; channels?: unknown[]; betriebsAdmin?: boolean } = {}) {
+function install({ sentStatus = 'sent', channels = [EMAIL, SMS, WHATSAPP], betriebsAdmin = true, slowly = (sent) => sent() }: { sentStatus?: string; channels?: unknown[]; betriebsAdmin?: boolean; slowly?: (sent: () => unknown) => unknown } = {}) {
   let delivered: Record<string, unknown> | null = null
   const backend = installFakeBackend([
     {
@@ -54,16 +55,19 @@ function install({ sentStatus = 'sent', channels = [EMAIL, SMS, WHATSAPP], betri
     {
       method: 'POST',
       match: /^\/sales\/documents\/d1\/send$/,
-      handler: () => {
+      handler: () => slowly(() => {
         delivered = { deliveryId: 'x1', channel: 'email', status: sentStatus, sentAt: '2026-11-23T11:00:00Z', failureCode: null, providerStatus: null }
         return { __status: 201, body: { deliveryId: 'x1', channel: 'email', status: sentStatus, senderAddress: 'lea@garage-muster.ch', failureCode: null, providerStatus: null } }
-      },
+      }),
     },
   ])
   return backend
 }
 
-afterEach(() => cleanup())
+afterEach(() => {
+  vi.useRealTimers()
+  cleanup()
+})
 
 async function openDialog() {
   const user = userEvent.setup()
@@ -105,6 +109,27 @@ describe('DocumentSendDialog — the one send dialog on an offer (KAN-217 PR-6)'
     expect(call.headers.get('Idempotency-Key')).toBeTruthy()
     expect(await screen.findByText(i18n.t('salesDocuments.send.success', { channel: i18n.t('salesDocuments.send.channel.email') }))).toBeInTheDocument()
     expect(await screen.findByText((text) => text.startsWith(`${i18n.t('salesDocuments.send.status.sent')} · ${i18n.t('salesDocuments.send.channel.email')}`))).toBeInTheDocument()
+  })
+
+  it('KAN-1719: a slow provider is waited for, and its answer closes no dialog opened since', async () => {
+    let answer = () => {}
+    const backend = install({ slowly: (sent) => new Promise((resolve) => (answer = () => resolve(sent()))) })
+    const { dialog } = await openDialog()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await user.click(within(dialog).getByRole('button', { name: i18n.t('salesDocuments.send.submit') }))
+    await waitFor(() => expect(backend.callsTo(/\/send$/, 'POST')).toHaveLength(1))
+    // The dialog lets go after 30 seconds (ADR-466); the mail server may take longer, so the request goes on.
+    await act(() => vi.advanceTimersByTimeAsync(REQUEST_LIMIT_MS))
+    expect(within(dialog).queryByText(i18n.t('common.noAnswer.write'))).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: i18n.t('salesDocuments.send.cancel') }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: i18n.t('salesDocuments.send.action') }))
+    await screen.findByRole('dialog')
+    answer()
+    expect(await screen.findByText(i18n.t('salesDocuments.send.success', { channel: i18n.t('salesDocuments.send.channel.email') }))).toBeInTheDocument()
+    await act(() => vi.advanceTimersByTimeAsync(1_000))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
   it("sends the author's own wording when they changed it", async () => {

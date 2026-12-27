@@ -3,7 +3,7 @@ import { Checkbox, Group, Select, SimpleGrid, Stack, TagsInput, Text, Textarea, 
 import { Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { InlineEditDisplay, InlineEditField, KeyValueRow, OverviewCard, chfInlineEditor, purple, radius, slate, white } from '@nexotec/ui-kit'
+import { InlineEditDisplay, InlineEditField, KeyValueRow, OverviewCard, purple, radius, slate, white } from '@nexotec/ui-kit'
 import { BlockingFactsStrip } from './BlockingFactsStrip'
 import {
   translatedEmailTypeOptions,
@@ -20,6 +20,7 @@ import {
   isSupplierBusiness,
   translatedLifecycleLabel,
 } from '../../contactOptions'
+import { chfInlineEditor } from '../../../../shared/chfInlineEditor'
 import { formatCurrencyChf, formatDate, formatDateOnly } from '../../../../shared/format'
 import { inlineDateEditor } from '../../../../shared/inlineDateEditor'
 import type { CountryOption } from '../../hooks/useCountryOptions'
@@ -263,7 +264,7 @@ function WebsiteField({
 const chfEditor = chfInlineEditor({ min: 0 })
 
 /** FR-18 region 4 `creditLimit` — advisory only. Shown as CHF, and edited
- * as CHF through the kit's CHF editor (KAN-168). */
+ * as CHF through the shared CHF editor (KAN-168). */
 function MoneyField({
   label,
   value,
