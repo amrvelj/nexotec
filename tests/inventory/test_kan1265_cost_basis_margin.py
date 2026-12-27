@@ -209,13 +209,15 @@ def test_without_a_sale_price_the_cost_basis_shows_and_the_margin_does_not(clien
 
 def test_without_a_vat_rate_only_a_vat_charging_suppliers_car_has_no_cost_basis(client, engine):
     """Never a guessed rate, and never a basis that leaves the VAT out; a car paid for without VAT
-    needs no rate."""
+    needs no rate. Since KAN-1693 a purchase is refused without a rate, so the rate is cleared after the
+    bookings (it can be cleared again; a Betrieb may have traded before it had one)."""
 
     dealership_id = _betrieb(client, engine)
-    _set_vat_rate(engine, dealership_id, None)
+    _set_vat_rate(engine, dealership_id, Decimal("8.10"))
     headers = _headers(engine, dealership_id, I)
     business = _car(engine, dealership_id, vat_registered_supplier=True)
     private = _car(engine, dealership_id)
+    _set_vat_rate(engine, dealership_id, None)
     unknown = {"costBasis": None, "margin": None, "marginPercent": None}
     assert _read(client, headers, business) == unknown
     preview = _preview(client, headers, business, "25000.00")
@@ -261,6 +263,7 @@ def test_the_preview_answers_the_margin_at_a_typed_price(client, engine):
 
 def test_the_preview_refuses_a_price_that_is_not_a_positive_amount(client, engine):
     dealership_id = _betrieb(client, engine)
+    _set_vat_rate(engine, dealership_id, Decimal("8.10"))
     headers = _headers(engine, dealership_id, I)
     item_id = _car(engine, dealership_id)
 
@@ -273,6 +276,7 @@ def test_the_preview_refuses_a_price_that_is_not_a_positive_amount(client, engin
 def test_another_betriebs_car_is_404_to_the_preview(client, engine):
     ours = _betrieb(client, engine, name="Garage Eigen AG")
     theirs = _betrieb(client, engine, name="Garage Fremd AG")
+    _set_vat_rate(engine, theirs, Decimal("8.10"))
     their_car = _car(engine, theirs)
 
     response = _preview(client, _headers(engine, ours, I), their_car, "25000.00")

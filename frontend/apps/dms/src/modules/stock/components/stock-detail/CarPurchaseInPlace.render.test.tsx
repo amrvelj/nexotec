@@ -131,10 +131,12 @@ describe('CarPurchaseInPlace — a pipeline item is bought with its VIN (KAN-446
 
   it.each([
     ['purchase_requires_vin', {}, 'apiRefusal.reasons.purchase_requires_vin', {}],
+    // KAN-1693: the Betrieb has no VAT rate yet — said, and what was typed stays.
+    ['purchase_requires_vat_rate', { stockItemId: 'item-1' }, 'apiRefusal.reasons.purchase_requires_vat_rate', {}],
     ['vin_already_in_stock', { stockNumber: 'S-000042' }, 'apiRefusal.reasons.vin_already_in_stock', { stockNumber: 'S-000042' }],
   ])('says a %s refusal in French', async (reason, extra, key, params) => {
     await i18n.changeLanguage('fr')
-    const status = reason === 'vin_already_in_stock' ? 409 : 422
+    const status = reason === 'vin_already_in_stock' || reason === 'purchase_requires_vat_rate' ? 409 : 422
     const refused = new ApiError(status, 'refused', 'English text for logs only.', { reason, ...extra })
     renderWithProviders(<CarPurchaseInPlace stockItemId="item-1" requiresVin onClose={() => {}} onSubmit={() => Promise.reject(refused)} />)
 
@@ -144,6 +146,7 @@ describe('CarPurchaseInPlace — a pipeline item is bought with its VIN (KAN-446
 
     expect((await screen.findByRole('alert')).textContent).toBe(i18n.t(key, params))
     expect(screen.queryByText(/English text/)).not.toBeInTheDocument()
+    expect(field('stockDetail.purchase.fields.purchasePrice')).toHaveValue("CHF 8'000")
   })
   // KAN-535: a pre-1981 car is bought under its chassis number; what its
   // configuration lacks is said in the UI language. KAN-920: the dialog sends

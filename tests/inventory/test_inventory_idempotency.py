@@ -20,7 +20,7 @@ from app.inventory.models.stock_item_publishing import StockItemMedia
 from tests.configuration_test_support import stock_configuration_id
 from tests.dealership_support import valid_uid
 from tests.stock_support import supplier_for_item
-from tests.token_support import dealer_group_of
+from tests.token_support import dealer_group_of, give_vat_rate
 
 
 def _token(tenant_id: uuid.UUID | None = None, role: AccessRole = AccessRole.INVENTORY) -> str:
@@ -48,6 +48,7 @@ def _dealership_token(client) -> str:
     )
     response = client.post("/v1/dealerships", json=payload, headers={"Authorization": f"Bearer {admin}"})
     assert response.status_code == 201, response.text
+    give_vat_rate(response.json()["id"])
     return _token(uuid.UUID(response.json()["id"]))
 
 

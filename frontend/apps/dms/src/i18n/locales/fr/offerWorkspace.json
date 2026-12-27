@@ -65,6 +65,7 @@
   "tradeIn": {
     "value": "Offre de reprise",
     "fromExistingValuation": "Reprise d'une évaluation existante",
+    "fromExistingValuationOn": "Reprise d'une évaluation existante du {{date}}",
     "offerNotTaken": "Votre offre de reprise de {{typed}} n’a pas été retenue : l’évaluation de ce véhicule, à {{valued}}, fait foi.",
     "unsaved": "Le véhicule de reprise n’est pas encore enregistré : enregistrez ou annulez.",
     "valuationOtherContact": "L’évaluation est au nom de {{name}} et le reste, p. ex. le véhicule de la partenaire.",

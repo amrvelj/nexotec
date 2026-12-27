@@ -65,6 +65,7 @@
   "tradeIn": {
     "value": "Offerta di permuta",
     "fromExistingValuation": "Ripreso da una valutazione esistente",
+    "fromExistingValuationOn": "Ripreso da una valutazione esistente del {{date}}",
     "offerNotTaken": "La sua offerta di permuta di {{typed}} non è stata ripresa: per questo veicolo vale la valutazione di {{valued}}.",
     "unsaved": "Il veicolo in permuta non è ancora salvato: salvi o annulli.",
     "valuationOtherContact": "La valutazione è intestata a {{name}} e resta tale, p. es. il veicolo della partner.",

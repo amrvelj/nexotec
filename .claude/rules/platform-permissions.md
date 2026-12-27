@@ -42,5 +42,8 @@ platform-users.md (KAN-615). Last verified against main@e3ef324 (2026-12-21). --
 - **What only a Verwaltung screen shows is the flag's to read and write, no role's** (KAN-914): `platform-admin-access.md`.
 - **Money rows exclude the technician** (KAN-869): stock, sales, valuation rows read `_NOT_TECHNICIAN`; routers
   gate with `require_read` (`test_technician_reads_no_money.py`).
+- **The Users screen says what each role may change** (KAN-1640): `usersAdmin.accessRoleSummary`, beside each role in the
+  invitation and over the list's «Zugriff» cell; `frontend/…/admin/accessRoleWrites.json` names the rows each text covers and
+  `tests/test_kan1640_role_texts_follow_the_matrix.py` holds it to the matrix — a changed write means rereading the text.
 - Reading is the Betrieb's setting: `platform-read-access.md`.
 - No policy limits in v1 (D-A-18): no `dealer_policy_limit`, screen or row.

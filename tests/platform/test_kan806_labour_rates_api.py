@@ -17,6 +17,7 @@ from app.platform.organisation.services import labour_rates as rates_service
 from tests import setup_checklist_support as s
 from tests.identity_support import create_dealership
 from tests.platform_tenant_support import ensure_platform_tenant
+from tests.route_walk import api_routes
 from tests.token_support import dealer_group_of
 
 
@@ -214,11 +215,58 @@ def test_check_15_through_the_api_a_rate_in_use_stays_one_to_come_is_withdrawn(c
     assert {r["id"]: r["status"] for r in withdrawn.json()["rates"]}[scheduled["id"]] == "withdrawn"
 
 
+def _labour_rate_route_problems(routes) -> tuple[set[tuple[str, str]], list[tuple[str, str]]]:
+    """The labour-rate and agreement routes the walk saw, and the ones among them that edit."""
+
+    seen = {
+        (method, path)
+        for path, route in api_routes(routes)
+        for method in route.methods
+        if "/labour-rates" in path or "/labour-rate-agreements" in path
+    }
+    edits = sorted(
+        (method, path)
+        for method, path in seen
+        if method in {"PUT", "PATCH"} and ("labour-rates/" in path or "labour-rate-agreements/" in path)
+    )
+    return seen, edits
+
+
 def test_no_route_edits_a_rate_or_an_agreement():
+    """A rate and an agreement are never edited, only withdrawn and entered anew. KAN-1704: walked
+    with `api_routes` (`app.routes` alone holds only the top level since FastAPI 0.141, and this
+    test passed whatever the routes were), and it asserts it saw the routes at all."""
+
     from app.main import app
 
-    paths = {(method, route.path) for route in app.routes for method in getattr(route, "methods", ())}
-    assert not [p for p in paths if p[0] in {"PUT", "PATCH"} and ("labour-rates/" in p[1] or "labour-rate-agreements/" in p[1])]
+    seen, edits = _labour_rate_route_problems(app.routes)
+    assert any("/labour-rates/" in path for _, path in seen), "the walk saw no labour-rate route"
+    assert any("/labour-rate-agreements" in path for _, path in seen), "the walk saw no agreement route"
+    assert edits == []
+
+
+def test_a_patch_on_a_rate_is_reported():
+    """KAN-1704, exit criterion 2: the check reports an editing route when one exists."""
+
+    from fastapi import APIRouter, FastAPI
+
+    router = APIRouter(prefix="/v1/dealerships/{dealership_id}")
+
+    @router.patch("/labour-rates/{rate_id}")
+    def edit_rate() -> None:  # pragma: no cover - never called
+        return None
+
+    @router.put("/labour-rate-agreements/{agreement_id}")
+    def edit_agreement() -> None:  # pragma: no cover - never called
+        return None
+
+    sample = FastAPI()
+    sample.include_router(router)
+    _, edits = _labour_rate_route_problems(sample.routes)
+    assert edits == [
+        ("PATCH", "/v1/dealerships/{dealership_id}/labour-rates/{rate_id}"),
+        ("PUT", "/v1/dealerships/{dealership_id}/labour-rate-agreements/{agreement_id}"),
+    ]
 
 
 def test_no_rate_entered_while_o16_is_not_set(client, db_session):

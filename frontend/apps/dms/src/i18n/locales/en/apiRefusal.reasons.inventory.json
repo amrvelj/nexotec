@@ -3,6 +3,7 @@
   "category_automatic_only": "This category is only ever booked automatically, never by hand.",
   "vehicle_left_stock": "This vehicle has already left stock and cannot be reserved.",
   "wagenbuch_closed": "This vehicle has been sold — its vehicle ledger takes no new entries.",
+  "purchase_requires_vat_rate": "This business has no VAT rate yet. Enter it in Administration, then book the purchase.",
   "purchase_requires_vin": "This vehicle cannot be purchased without its VIN.",
   "purchase_vin_mismatch": "This VIN is not the VIN of the vehicle in stock.",
   "configuration_already_linked": "A configuration is already assigned to this vehicle. Please reload the page.",

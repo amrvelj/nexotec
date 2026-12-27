@@ -18,9 +18,9 @@ export interface ValuationRowMenuActions {
   onOpenContact?: () => void
   /** KAN-928 — «Kontakt zuordnen». Passed only when the session may write
    * `valuations`; otherwise hidden, never disabled (KAN-430). Offered only
-   * for a valuation without a contact: one that names a contact keeps it
-   * (whether it may follow the car to another is Anto's open question, KAN-929
-   * Q1). A used valuation is listed disabled with its reason (409 `valuation_used`). */
+   * for a valuation without a contact: one that names a contact keeps it —
+   * within the Betrieb a valuation belongs to the car (Anto, KAN-929 Q1,
+   * 11.12.2026, A; KAN-1696). A used valuation is listed disabled with its reason (409 `valuation_used`). */
   onAttachContact?: () => void
   onOpenVehicle?: () => void
   /** KAN-569 (ADR-061; Anto's answer A on KAN-528) — «Offerte aus dieser

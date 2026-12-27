@@ -1,0 +1,10 @@
+{
+  "_comment": "KAN-1640: the permission-matrix rows each role writes (app/core/permissions.py::CAPABILITY_MATRIX), which its «Zugriff» text (usersAdmin.accessRoleSummary) puts in words. tests/test_kan1640_role_texts_follow_the_matrix.py fails when the matrix changes what a role writes: then the text is read again and this list follows it.",
+  "sales": ["commercial_figures", "configurations", "contact_customer_role", "contact_send_dialog", "contact_vehicle_links", "contacts", "contract_lifecycle", "record_configurations", "sales_contracts", "sales_offers", "stock_condition", "stock_items", "valuations", "vehicle_mdm"],
+  "aftersales": ["contact_customer_role", "contact_send_dialog", "contact_vehicle_links", "contacts", "planner", "record_configurations", "service_orders", "vehicle_mdm"],
+  "parts": ["contact_send_dialog", "parts", "parts_articles"],
+  "inventory": ["configurations", "contact_send_dialog", "contacts", "marketplace_publishing", "record_configurations", "stock_acquisition", "stock_condition", "stock_items", "valuations", "vehicle_mdm"],
+  "finance": ["contact_send_dialog", "invoices"],
+  "technician": ["workshop_clock"],
+  "auditor": []
+}

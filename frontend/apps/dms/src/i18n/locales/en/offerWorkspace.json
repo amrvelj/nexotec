@@ -65,6 +65,7 @@
   "tradeIn": {
     "value": "Trade-in offer",
     "fromExistingValuation": "Taken from an existing valuation",
+    "fromExistingValuationOn": "Taken from an existing valuation of {{date}}",
     "offerNotTaken": "Your trade-in offer of {{typed}} was not taken: this vehicle's valuation of {{valued}} applies.",
     "unsaved": "The trade-in is not saved yet: save or cancel it.",
     "valuationOtherContact": "The valuation is in {{name}}'s name and stays so, e.g. the partner's car.",
