@@ -118,5 +118,17 @@
   },
   "purchaseDraft": {
     "discarded": "Einkaufsentwurf verworfen"
+  },
+  "originContractCancelled": {
+    "kept": "Vertrag {{number}} storniert, Fahrzeug bleibt im Lager",
+    "left": "Vertrag {{number}} storniert",
+    "because": {
+      "leftStock": "Fahrzeug hat den Bestand verlassen",
+      "bought": "Einkauf ist oder war erfasst",
+      "reserved": "reserviert",
+      "listed": "noch inseriert",
+      "ledger": "Beträge im Wagenbuch gebucht",
+      "purchaseDraft": "Einkaufsentwurf vorhanden"
+    }
   }
 }

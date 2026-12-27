@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import type { SalesContractRead } from '../../../../api/types'
+import { hasTradeInCar } from '../../tradeInCar'
 
 /** As long as the server takes (`ContractCancelRequest.reason`). */
 const REASON_MAX_LENGTH = 500
@@ -11,7 +12,9 @@ const REASON_MAX_LENGTH = 500
 /** What cancelling this contract undoes, from the contract itself (`cancel_contract`): the car's
  * reservation where it holds one, and an unsigned contract's trade-in valuation; a signed one's
  * stays used (ADR-066). A configured car's reservation is Stock's own, made at the signing, so the
- * contract names no `reservationId` for it (KAN-158). */
+ * contract names no `reservationId` for it (KAN-158). A signed one's trade-in is on Stock's books, and
+ * Stock deletes that car or keeps it (KAN-1694); what holds it the contract cannot know, so the
+ * sentence names the exceptions. */
 function effectsOf(contract: SalesContractRead): string[] {
   const isSigned = contract.status === 'confirmed'
   const holdsCar = contract.reservationId != null || (isSigned && contract.vehicleSource === 'manual')
@@ -19,6 +22,7 @@ function effectsOf(contract: SalesContractRead): string[] {
     isSigned ? 'whatSigned' : 'whatPending',
     ...(holdsCar ? ['whatReservation'] : []),
     ...(contract.tradeInValuationId != null ? [isSigned ? 'whatValuationUsed' : 'whatValuationFreed'] : []),
+    ...(isSigned && hasTradeInCar(contract) ? ['whatTradeInItem'] : []),
   ]
 }
 

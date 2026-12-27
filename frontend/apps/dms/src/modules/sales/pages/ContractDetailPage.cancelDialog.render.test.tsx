@@ -12,7 +12,7 @@ import { ContractDetailPage } from './ContractDetailPage'
 
 // KAN-1330 (PRD Sales FR-S-11: «Cancel Contract (confirm dialog)»): «Stornieren …» asks in a
 // dialog of the app, never in the browser's box. It says only what cancelling THIS contract
-// undoes — the car's reservation, the trade-in valuation — and takes the reason.
+// undoes — the car's reservation, the trade-in valuation, the trade-in's car in stock — and takes the reason.
 
 const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options)
 
@@ -103,6 +103,41 @@ describe('ContractDetailPage — «Stornieren …» asks in a dialog (KAN-1330)'
     renderContract({ ...SIGNED, vehicleSource: 'manual', reservationId: null } as SalesContractRead)
     const dialog = await openCancelDialog(userEvent.setup())
     expect(within(dialog).getByText(t('contractDetail.cancelDialog.whatReservation'))).toBeInTheDocument()
+  })
+
+  // KAN-1694 (PRD Stock FR-I-02b): Stock deletes the car of a signed contract's trade-in, unless something holds it.
+  it.each([
+    ['its vehicle', { tradeInVehicleId: 'v-1' }],
+    ['its configuration', { tradeInConfigurationId: 'cfg-1' }],
+    ['its VIN', { tradeInVin: 'WVWZZZ1KZAW001694' }],
+  ])('a signed contract with a trade-in, known by %s, says what becomes of that car', async (_, tradeIn) => {
+    renderContract({ ...SIGNED, ...tradeIn } as SalesContractRead)
+    const dialog = await openCancelDialog(userEvent.setup())
+    expect(within(dialog).getByText(t('contractDetail.cancelDialog.whatTradeInItem'))).toBeInTheDocument()
+  })
+
+  it.each([
+    ['de', 'bleibt es im Lager', 'inseriert'],
+    ['en', 'it stays in stock', 'listed'],
+    ['fr', 'il reste en stock', 'en ligne'],
+    ['it', 'resta in stock', 'pubblicato'],
+  ])('never promises that a listed car goes (%s)', async (lng, stays, listed) => {
+    await i18n.changeLanguage(lng)
+    renderContract({ ...SIGNED, tradeInVehicleId: 'v-1' } as SalesContractRead)
+    const sentence = within(await openCancelDialog(userEvent.setup())).getByText(t('contractDetail.cancelDialog.whatTradeInItem'))
+    expect(sentence).toHaveTextContent(stays)
+    expect(sentence).toHaveTextContent(listed)
+  })
+
+  it.each([
+    ['a pending contract: its trade-in is not in stock yet', { ...PENDING, tradeInVehicleId: 'v-1' }],
+    ['a signed contract without a trade-in', SIGNED],
+    // Sales publishes no trade-in without a car, so Stock never took one in (`has_trade_in`).
+    ['a signed contract with a valuation but no car', { ...SIGNED, tradeInValuationId: 'val-1' }],
+  ])('says nothing of a trade-in car for %s', async (_, contract) => {
+    renderContract(contract as SalesContractRead)
+    const dialog = await openCancelDialog(userEvent.setup())
+    expect(within(dialog).queryByText(t('contractDetail.cancelDialog.whatTradeInItem'))).toBeNull()
   })
 
   it('without a reason nothing is sent and the field says so; the field takes no more than the server does', async () => {

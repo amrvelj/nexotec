@@ -6,7 +6,7 @@ Delivery is at-least-once and not in order: a contract's
 retried after backoff, the cancellation is not held back behind it). Stock
 records every cancellation it consumes here, so the confirmation consumer
 never creates a manual configuration's pipeline item reserved for a
-contract that is already cancelled. Stock's own record of a Sales fact,
+contract that is already cancelled, and no trade-in's item for one (KAN-1694). Stock's own record of a Sales fact,
 written only by Stock's consumer — no cross-context read, no shared table.
 
 Both consumers take the same per-contract advisory lock

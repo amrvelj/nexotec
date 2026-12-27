@@ -1,6 +1,7 @@
 ---
 paths:
   - "app/inventory/services/stock_item_deletion.py"
+  - "app/inventory/services/cancelled_trade_in.py"
   - "app/inventory/services/stock_item.py"
   - "app/inventory/services/reconciliation_targets.py"
   - "app/inventory/models/stock_item.py"
@@ -14,7 +15,7 @@ paths:
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/DeleteStockItemDialog.tsx"
   - "frontend/apps/dms/src/modules/stock/pages/StockDetailPage.delete.render.test.tsx"
 ---
-<!-- Maintainer note. KAN-926; PRD-Stock FR-I-04; ADR-461. What Sales does with it: events-stock-sales.md. -->
+<!-- Maintainer note. KAN-926, KAN-1694; PRD-Stock FR-I-04, FR-I-02b; ADR-461. What Sales does with it: events-stock-sales.md. -->
 
 # Deleting a stock car
 
@@ -32,8 +33,14 @@ paths:
   statement, or the function on one of the two lists of `test_stock_item_reads_say_deleted.py` with its count and reason.
   Never a session-wide filter (`do_orm_execute`, `with_loader_criteria`): it would hide the row from reconciliation and
   exports without a word. Raw SQL on the table is refused.
-- **`delete_and_flush(db, item, actor_id, reason)` commits nothing and takes no user**: for a consumer
-  (FR-I-02b, a cancelled contract's unbought trade-in; Anto, KAN-929 question 4; not wired yet).
+- **`delete_and_flush(db, item, actor_id, reason)` commits nothing and takes no user**: for a consumer.
+- **A cancelled contract's trade-in car goes with it** (FR-I-02b; Anto, KAN-929 question 4; KAN-1694, ADR-NEW-1694):
+  `cancelled_trade_in.py`, called by Stock's `sales.contract.cancelled` consumer alone, as it records the cancellation
+  of the contract's newest life, under the contract's lock. The same rule decides; no user, the audit row names the
+  contract. A car with a blocker stays, unchanged: a listed one too (decided 27.12.2026), deleted by hand once its adverts are
+  withdrawn. Its «Verlauf» says «Vertrag … storniert, Fahrzeug bleibt im Lager» with the reasons (audited
+  `origin_contract_cancelled`), and `inventory.stock_item.origin_contract_cancelled` states it (the data-quality fact; no
+  consumer yet). A second delivery and the KAN-166 backfill settle no car.
 - **On screen:** «Löschen» is the row menu's last entry, disabled with the first blocker's words, hidden without
   `stock_items`; `DeleteStockItemDialog` asks once and counts a 404 as done. The address of a deleted car says «Fahrzeug
   nicht im Lager» and leads to the list.

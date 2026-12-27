@@ -170,7 +170,8 @@ def test_a_failure_after_the_write_leaves_the_car_the_log_and_the_outbox_as_they
 
 
 def test_a_consumer_deletes_as_the_system_in_its_own_transaction(client, engine, garage):
-    """The commit-free core, for `sales.contract.cancelled` (FR-I-02b; not wired here)."""
+    """The commit-free core, for `sales.contract.cancelled` (FR-I-02b; wired by KAN-1694,
+    `test_inventory_pipeline_consumer.py`)."""
 
     betrieb, _, peter = garage
     item_id = _car(engine, betrieb, actor_id=peter)

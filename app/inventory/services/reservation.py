@@ -26,7 +26,8 @@ when its consumer creates the item (reserve_and_flush, in the consumer's
 transaction), and released by Stock when it consumes
 `sales.contract.cancelled` (record_contract_cancelled), which also records
 the cancellation so a confirmation delivered after it never reserves. Sales
-never calls reserve() for it.
+never calls reserve() for it. The same consumer then settles the contract's
+trade-in car (KAN-1694, app.inventory.services.cancelled_trade_in).
 """
 
 import datetime as dt
@@ -342,7 +343,7 @@ def record_contract_cancelled(
     contract_label: str,
     cancelled_at: dt.datetime,
     reopen_count: int = 0,
-) -> None:
+) -> bool:
     """KAN-158 — Stock's side of a contract's cancellation, commit-free (the
     consumer harness commits). Under the contract's lock, Stock first records
     that the contract is cancelled, so a confirmation that reaches it later (a
@@ -353,6 +354,10 @@ def record_contract_cancelled(
     matches it any more and nothing is emitted twice. Matching on the holder,
     under a row lock, never touches a reservation another contract has taken
     since.
+
+    Returns whether this call recorded the cancellation of the contract as it
+    stands (KAN-1694): false for a second delivery and for a life that is
+    over, which settle nothing about the contract's cars.
     """
 
     lock_contract(db, tenant_id=tenant_id, contract_id=contract_id)
@@ -362,6 +367,7 @@ def record_contract_cancelled(
             InventoryCancelledContract.contract_id == contract_id,
         )
     )
+    recorded = record is None or reopen_count > record.reopen_count
     if record is None:
         db.add(
             InventoryCancelledContract(
@@ -388,7 +394,7 @@ def record_contract_cancelled(
         # delivered late (a retry after backoff, a replayed dead letter) —
         # the contract was reopened since, and whatever it holds now belongs
         # to its later life. Recorded, never released.
-        return
+        return False
 
     items = db.scalars(
         select(StockItem)
@@ -401,6 +407,7 @@ def record_contract_cancelled(
     ).all()
     for item in items:
         release_and_flush(db, item=item)
+    return recorded
 
 
 def contract_is_cancelled(db: Session, *, tenant_id: uuid.UUID, contract_id: uuid.UUID, reopen_count: int = 0) -> bool:

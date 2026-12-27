@@ -59,6 +59,9 @@ class StockItemAuditAction(StrEnum):
     # KAN-1265 PR 13a (Anto, 26.12.2026, ruling qq): «Entwurf verwerfen» — the one trace a purchase draft
     # leaves (a save is not audited; `services/purchase_draft.py`).
     PURCHASE_DRAFT_DISCARDED = "purchase_draft_discarded"
+    # KAN-1694 (FR-I-02b): the contract a trade-in's car came from was cancelled and the car stays, with what
+    # keeps it (`services/cancelled_trade_in.py`).
+    ORIGIN_CONTRACT_CANCELLED = "origin_contract_cancelled"
     # KAN-926 (FR-I-04): the car's last row; its page and «Verlauf» are 404 from then on.
     DELETED = "deleted"
 

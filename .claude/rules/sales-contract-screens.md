@@ -41,6 +41,7 @@ for them. Last verified against main@6df7f04 (2026-12-25). -->
   its vehicle record shows the note and disabled points.
 - **«Stornieren …» asks in a dialog** (`CancelContractDialog`; KAN-1330, FR-S-11): the reason, and only what this contract
   undoes: a reserved car (`reservationId`, or a signed configured car, whose reservation is Stock's), an unsigned
-  contract's trade-in valuation. A refusal stands on the page and the dialog keeps the reason under its key.
+  contract's trade-in valuation, a signed one's trade-in car (`tradeInCar.ts`; Stock deletes or keeps it, so the
+  sentence promises nothing for a car still listed or reserved; KAN-1694). A refusal stands on the page and the dialog keeps the reason under its key.
 - **What holds «Vertrag bestätigen» back stands under the header** (`ContractMissingLine`; KAN-1330), all of it, each item a
   link to its card (`data-contract-part`) or to the buyer's record. A record page: no process bar (ADR-378).

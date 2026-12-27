@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, installFakeBackend, type FakeRoute } from '../../../../test/fakeBackend'
-import type { StockItemHistoryEntryRead, StockItemRead, WebsiteListingRead } from '../../../../api/types'
+import type { DeleteBlocker, StockItemHistoryEntryRead, StockItemRead, WebsiteListingRead } from '../../../../api/types'
 import { StockDetailPage } from '../../pages/StockDetailPage'
 import { CarHistory } from './CarHistory'
 import { PublishingTab } from './PublishingTab'
@@ -738,5 +738,44 @@ describe('CarHistory — the take-over\'s entries (KAN-1265 PR 12)', () => {
     ]],
   ])('words the low km, the keys, the tyres and the condition in %s', async (language, expected) => {
     expect(await sentences(language)).toEqual(expected)
+  })
+})
+
+// KAN-1694 (FR-I-02b; decided 27.12.2026): a cancelled contract's trade-in that something holds stays in stock: and
+// the Verlauf is where a person reads why.
+describe('CarHistory — the contract of a trade-in cancelled, the car stays (KAN-1694)', () => {
+  const cancelled = (keptBecause: DeleteBlocker[]) =>
+    entry('c-1', '2026-12-28T09:00:00Z', 'origin_contract_cancelled', null, null, { contractNumber: 'V-000042', keptBecause })
+
+  async function sentence(language: string, keptBecause: DeleteBlocker[]): Promise<string | undefined> {
+    install(() => [INTAKE, cancelled(keptBecause)])
+    await i18n.loadLanguages(language)
+    await i18n.changeLanguage(language)
+    try {
+      renderWithProviders(<CarHistory stockItemId={ID} locale="de-CH" />)
+      const texts = (await screen.findByTestId('car-history')).querySelectorAll('li')
+      return texts[1].textContent?.slice('dd.mm.yyyy'.length)
+    } finally {
+      await i18n.changeLanguage('de')
+    }
+  }
+
+  it.each([
+    ['de', 'Vertrag V-000042 storniert, Fahrzeug bleibt im Lager: noch inseriert (System)'],
+    ['en', 'Contract V-000042 cancelled, vehicle stays in stock: still listed (System)'],
+    ['fr', 'Contrat V-000042 annulé, le véhicule reste en stock : encore en ligne (Système)'],
+    ['it', 'Contratto V-000042 annullato, il veicolo resta in stock: ancora pubblicato (Sistema)'],
+  ])('names the contract and that the car is still listed in %s', async (language, expected) => {
+    expect(await sentence(language, ['stock_item_delete_listed'])).toBe(expected)
+  })
+
+  it.each<[DeleteBlocker[], string]>([
+    [['stock_item_delete_bought'], 'Vertrag V-000042 storniert, Fahrzeug bleibt im Lager: Einkauf ist oder war erfasst (System)'],
+    [['stock_item_delete_reserved', 'stock_item_delete_ledger'], 'Vertrag V-000042 storniert, Fahrzeug bleibt im Lager: reserviert, Beträge im Wagenbuch gebucht (System)'],
+    [['stock_item_delete_purchase_draft'], 'Vertrag V-000042 storniert, Fahrzeug bleibt im Lager: Einkaufsentwurf vorhanden (System)'],
+    // A car that is gone is never said to stay.
+    [['stock_item_delete_left_stock', 'stock_item_delete_bought'], 'Vertrag V-000042 storniert: Fahrzeug hat den Bestand verlassen, Einkauf ist oder war erfasst (System)'],
+  ])('words every other reason: %s', async (keptBecause, expected) => {
+    expect(await sentence('de', keptBecause)).toBe(expected)
   })
 })

@@ -24,8 +24,9 @@ KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21). -->
   `inventory_cancelled_contract` (the contract number as rule 2's label), so a confirmation
   delivered after it creates the item unreserved — per life of the contract (KAN-928, ADR-347:
   a confirmation of a later `reopenCount` is not cancelled by the record, and a late cancellation
-  of an earlier life is recorded and releases nothing). Both consumers take a per-contract advisory lock
-  first, so two workers cannot interleave them. Reconciliation checks the record's `contract_id`
+  of an earlier life is recorded and releases nothing). Such a confirmation creates no trade-in item at all, and the
+  cancellation deletes the one that exists (KAN-1694, `inventory-deletion.md`). Both consumers take a per-contract
+  advisory lock first, a trade-in alone included, so two workers cannot interleave them. Reconciliation checks the record's `contract_id`
   and `tenant_id`.
 - **A stock car's reservation is Sales' synchronous call** (ADR-047 Pattern B):
   `reserve_for_contract` and `release`. `reserve_for_contract` is idempotent by (item, contract):

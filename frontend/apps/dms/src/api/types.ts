@@ -365,6 +365,8 @@ export type VehicleAccessoryRead = Schemas['VehicleAccessoryRead']
 // Stock / inventory
 export type StockItemCondition = Schemas['StockItemCondition']
 export type TakeOverTyres = Schemas['TakeOverTyres']
+/** Why a stock car cannot be deleted (KAN-926): the read's `deleteBlockedBy`, the Verlauf's `keptBecause`. */
+export type DeleteBlocker = Schemas['DeleteBlocker']
 export type EarlierOdometerRead = Schemas['EarlierOdometerRead']
 export type PurchaseDraftRead = Schemas['PurchaseDraftRead']
 export type PurchaseDraftWrite = Schemas['PurchaseDraftWrite']

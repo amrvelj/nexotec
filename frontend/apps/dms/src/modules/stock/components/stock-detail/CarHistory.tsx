@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { HistoryList, HistoryRow, OverviewCard } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
-import type { StockItemHistoryEntryRead, StockItemHistoryRead, TakeOverTyres } from '../../../../api/types'
+import type { DeleteBlocker, StockItemHistoryEntryRead, StockItemHistoryRead, TakeOverTyres } from '../../../../api/types'
 import { calendarWeek, formatCurrencyChf, formatDate, formatDateOnly } from '../../../../shared/format'
 import { translatedStockConditionLabel } from '../../stockOptions'
 import { stockItemHistoryKey } from './stockItemWritten'
@@ -13,6 +13,15 @@ const K = 'stockDetail.history'
 // The channels a publish clears «Nicht inserieren» on, each worded as it reads mid-sentence
 // («auf der eigenen Website publiziert»); another code keeps its name.
 const CLEARED_ON = new Set(['autoscout24', 'website'])
+// What keeps a car whose contract was cancelled, by «Löschen»'s own reasons — but «its contract runs», which cannot be one.
+const KEPT_BECAUSE: Partial<Record<DeleteBlocker, string>> = {
+  stock_item_delete_left_stock: 'leftStock',
+  stock_item_delete_bought: 'bought',
+  stock_item_delete_reserved: 'reserved',
+  stock_item_delete_listed: 'listed',
+  stock_item_delete_ledger: 'ledger',
+  stock_item_delete_purchase_draft: 'purchaseDraft',
+}
 
 function who(t: Translate, entry: StockItemHistoryEntryRead): string {
   if (entry.actorId == null) return t(`${K}.system`)
@@ -232,6 +241,17 @@ function historyText(t: Translate, entry: StockItemHistoryEntryRead, locale: str
     // KAN-1265 PR 13a (ruling qq): «Entwurf verwerfen», the one trace a purchase draft leaves.
     case 'purchase_draft_discarded':
       return sentence(t, entry, t(`${K}.purchaseDraft.discarded`))
+    // KAN-1694 (FR-I-02b): the contract the trade-in came with was cancelled, and why the car stays.
+    case 'origin_contract_cancelled': {
+      const keptBecause = p.keptBecause ?? []
+      const left = keptBecause.includes('stock_item_delete_left_stock')
+      return sentence(
+        t,
+        entry,
+        t(`${K}.originContractCancelled.${left ? 'left' : 'kept'}`, { number: p.contractNumber ?? '—' }),
+        keptBecause.map((code) => (KEPT_BECAUSE[code] ? t(`${K}.originContractCancelled.because.${KEPT_BECAUSE[code]}`) : null)),
+      )
+    }
   }
 }
 
