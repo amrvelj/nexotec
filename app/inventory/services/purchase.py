@@ -102,11 +102,12 @@ def record_purchase(
     dealership = get_dealership_or_404(db, item.tenant_id)
     # KAN-1693 (Anto, 11.12.2026, KAN-929 Q3 option A): no purchase while the Betrieb has no VAT rate —
     # whoever the supplier is, a storno's second booking included. Without it the fiktiver Vorsteuerabzug
-    # and the cost basis cannot be computed (`margin.py`). A rate of 0 is a rate. Refused before anything
-    # is locked or written: the car stays in pipeline, no Wagenbuch line, no event.
+    # and the cost basis cannot be computed (`margin.py`). A rate of 0 is a rate. Refused before the service
+    # locks the supplier or writes anything (the route has already locked the item and the supplier): the
+    # car stays in pipeline, no Wagenbuch line, no audit row, no event.
     if dealership.vat_rate is None:
         raise ConflictError(
-            "The Betrieb has no VAT rate yet: enter it in Administration, then book the purchase.",
+            "This business has no VAT rate yet: enter it in Administration, then book the purchase.",
             details={"reason": "purchase_requires_vat_rate", "stockItemId": str(item.id)},
         )
     # Re-entrant: the route took it before the item's row lock (supplier_lock.py).

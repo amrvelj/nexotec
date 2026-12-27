@@ -758,7 +758,7 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
           {deal.tradeInValuationId && (
             <Text size="xs" c="dimmed" data-testid="trade-in-from-valuation">
               {/* KAN-1696 (Anto, 11.12.2026, KAN-929 Q1 A): a valuation is an opinion of one day — its date is said. */}
-              {tradeInValuationQuery.data
+              {tradeInValuationQuery.data?.createdAt
                 ? t('offerWorkspace.tradeIn.fromExistingValuationOn', {
                     date: formatDate(tradeInValuationQuery.data.createdAt, toSwissLocale(i18n.language as SupportedLanguage)),
                   })

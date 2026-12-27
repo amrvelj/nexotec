@@ -91,7 +91,7 @@ describe('UserFormDialog (KAN-200)', () => {
     await user.type(dialog.getByLabelText(/^Nachname/), 'Vogel')
     await user.type(dialog.getByLabelText(/^E-Mail \(Anmeldung\)/), 'dana@example.ch')
     await user.type(dialog.getByLabelText(/^Mobile/), '+41791112233')
-    await user.click(dialog.getByLabelText('Aftersales'))
+    await user.click(dialog.getByRole('checkbox', { name: (n) => n.startsWith('Aftersales') }))
     // KAN-914 (D-A-49): no user is given a category of the standard texts any more.
     expect(dialog.queryByLabelText('Dokumente')).not.toBeInTheDocument()
     await user.type(dialog.getByLabelText(/^Zugang bis/), '31.03.2027')
@@ -245,10 +245,10 @@ describe('UserFormDialog (KAN-200)', () => {
       <UserFormDialog opened onClose={() => {}} dealershipId={DEALERSHIP} user={null} locations={LOCATIONS} colleagues={[COLLEAGUE]} selfId="u-9" onSaved={() => {}} />,
     )
     const dialog = within(await screen.findByRole('dialog'))
-    // The extra roles: each checkbox carries its role's sentence.
-    const aftersales = dialog.getByRole('checkbox', { name: 'Aftersales' })
+    // The extra roles: each checkbox carries its role's sentence in its hint, beside the label.
+    const aftersales = dialog.getByRole('checkbox', { name: (n) => n.startsWith('Aftersales') })
     expect(aftersales.closest('.mantine-Checkbox-root')?.textContent).toContain(i18n.t('usersAdmin.accessRoleSummary.aftersales'))
-    expect(dialog.getByRole('checkbox', { name: i18n.t('usersAdmin.accessRole.auditor') }).closest('.mantine-Checkbox-root')?.textContent).toContain(i18n.t('usersAdmin.accessRoleSummary.auditor'))
+    expect(dialog.getByRole('checkbox', { name: (n) => n.startsWith(i18n.t('usersAdmin.accessRole.auditor')) }).closest('.mantine-Checkbox-root')?.textContent).toContain(i18n.t('usersAdmin.accessRoleSummary.auditor'))
     // The main role's list names what each may change.
     await user.click(dialog.getByRole('textbox', { name: (n) => n.startsWith(i18n.t('usersAdmin.fields.primaryRole')) }))
     const listbox = await screen.findByRole('listbox')

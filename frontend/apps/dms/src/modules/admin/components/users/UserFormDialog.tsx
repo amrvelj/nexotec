@@ -164,6 +164,7 @@ export function UserFormDialog({ opened, onClose, dealershipId, user, locations,
   const { t } = useTranslation()
   const hint = useFieldHint()
   const managerHintId = useId()
+  const roleHintId = useId()
   const [form, setForm] = useState<FormValues>(EMPTY)
   const [signatureFile, setSignatureFile] = useState<File | null>(null)
   const [removeSignature, setRemoveSignature] = useState(false)
@@ -497,7 +498,8 @@ export function UserFormDialog({ opened, onClose, dealershipId, user, locations,
             >
               <Stack gap={4} mt={4}>
                 {additionalRoleOptions.map((r) => (
-                  <Checkbox key={r} value={r} label={accessRoleLabel(t, r)} description={accessRoleSummary(t, r)} />
+                  // KAN-1640: what the role may change, in the field's hint beside it (ui-forms.md).
+                  <Checkbox key={r} value={r} {...hint(accessRoleLabel(t, r), accessRoleSummary(t, r), { descriptionId: `${roleHintId}-${r}` })} />
                 ))}
               </Stack>
             </Checkbox.Group>

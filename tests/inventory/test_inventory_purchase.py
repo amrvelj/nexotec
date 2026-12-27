@@ -153,6 +153,7 @@ def test_a_purchase_is_refused_while_the_betrieb_has_no_vat_rate(db_session, vat
     db_session.commit()
     data = _book_without_rate_request(db_session, dealership.id, vat_registered=vat_registered)
     outbox_before = db_session.query(OutboxMessage).count()
+    audit_before = db_session.scalars(select(AuditEvent).where(AuditEvent.entity_id == item.id)).all()
     with pytest.raises(ConflictError) as refused:
         record_purchase(db_session, item=item, data=data, actor_id=uuid.uuid4())
     assert refused.value.details == {"reason": "purchase_requires_vat_rate", "stockItemId": str(item.id)}
@@ -163,6 +164,7 @@ def test_a_purchase_is_refused_while_the_betrieb_has_no_vat_rate(db_session, vat
     assert item.vehicle_id is None
     assert db_session.query(StockItemLedger).filter(StockItemLedger.stock_item_id == item.id).count() == 0
     assert db_session.query(OutboxMessage).count() == outbox_before
+    assert db_session.scalars(select(AuditEvent).where(AuditEvent.entity_id == item.id)).all() == audit_before
 
 
 def test_a_stornoed_car_is_refused_the_same_way_once_the_rate_is_cleared(db_session):
