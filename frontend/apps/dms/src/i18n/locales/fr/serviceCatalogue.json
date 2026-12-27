@@ -108,6 +108,6 @@
     "inactive": "inactif",
     "full": "complet ({{maximum, number}})",
     "saveError": "La sélection rapide n'a pas pu être enregistrée.",
-    "changedMeanwhile": "Quelqu'un a modifié la sélection rapide entre-temps. Le nouvel état figure ici ; votre dernière modification n'a pas été enregistrée."
+    "changedMeanwhile": "Quelqu'un a modifié la sélection rapide entre-temps. Le nouvel état figure ici ; votre modification n'a pas été enregistrée."
   }
 }

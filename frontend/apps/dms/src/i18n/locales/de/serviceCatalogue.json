@@ -106,6 +106,6 @@
     "inactive": "inaktiv",
     "full": "voll ({{maximum, number}})",
     "saveError": "Die Schnellwahl konnte nicht gespeichert werden.",
-    "changedMeanwhile": "Jemand hat die Schnellwahl inzwischen geändert. Hier steht jetzt der neue Stand; Ihre letzte Änderung wurde nicht gespeichert."
+    "changedMeanwhile": "Jemand hat die Schnellwahl inzwischen geändert. Hier steht jetzt der neue Stand; Ihre Änderung wurde nicht gespeichert."
   }
 }

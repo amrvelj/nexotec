@@ -106,6 +106,6 @@
     "inactive": "inactive",
     "full": "full ({{maximum, number}})",
     "saveError": "The quick choice could not be saved.",
-    "changedMeanwhile": "Somebody changed the quick choice in the meantime. The new state is shown here now; your last change was not saved."
+    "changedMeanwhile": "Somebody changed the quick choice in the meantime. The new state is shown here now; your change was not saved."
   }
 }

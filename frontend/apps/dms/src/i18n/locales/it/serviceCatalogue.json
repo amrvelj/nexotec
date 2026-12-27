@@ -108,6 +108,6 @@
     "inactive": "inattivo",
     "full": "completa ({{maximum, number}})",
     "saveError": "Non è stato possibile salvare la scelta rapida.",
-    "changedMeanwhile": "Qualcuno ha modificato la scelta rapida nel frattempo. Qui figura ora il nuovo stato; la sua ultima modifica non è stata salvata."
+    "changedMeanwhile": "Qualcuno ha modificato la scelta rapida nel frattempo. Qui figura ora il nuovo stato; la sua modifica non è stata salvata."
   }
 }

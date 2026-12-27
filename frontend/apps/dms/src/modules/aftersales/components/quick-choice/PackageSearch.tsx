@@ -1,14 +1,18 @@
-import { useEffect } from 'react'
+import { useEffect, type CSSProperties } from 'react'
 import { Combobox, Group, Text, TextInput, useCombobox } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
+import { purple, slate } from '@nexotec/ui-kit'
 import type { ServicePackageRead } from '../../../../api/types'
 import { entryName } from '../../../../shared/displayNames'
 import { packageTimeText } from '../../../../shared/packageTime'
 import { findPackages } from './findPackages'
 
-/** Quieter than the name beside it, and in the hit's own colour: the marked hit is filled with the primary
- * colour, where a grey of its own could not be read. */
-const ASIDE = { opacity: 0.8 } as const
+/** The marked hit as drawn: the tint of a selected row under the texts' own colours. Mantine fills it with
+ * the primary colour, on which neither the grey nor the purple can be read. */
+const MARKED_HIT = {
+  '--mantine-primary-color-filled': purple[0],
+  '--mantine-color-white': slate[9],
+} as CSSProperties
 
 /**
  * «Anderes Paket suchen» (KAN-1667, criterion 13): searches the active packages already loaded, so it
@@ -76,7 +80,7 @@ export function PackageSearch({
         />
       </Combobox.Target>
       <Combobox.Dropdown hidden={!typed}>
-        <Combobox.Options aria-label={t('quickChoice.find.hits')} mah={320} style={{ overflowY: 'auto' }}>
+        <Combobox.Options aria-label={t('quickChoice.find.hits')} mah={320} style={{ ...MARKED_HIT, overflowY: 'auto' }}>
           {hits.map((pkg) => (
             <Combobox.Option key={pkg.id} value={pkg.id} disabled={held}>
               <Group justify="space-between" wrap="nowrap" gap="sm">
@@ -84,16 +88,16 @@ export function PackageSearch({
                   <Text size="sm" fw={600}>
                     {entryName(pkg, i18n.language)}
                   </Text>
-                  <Text size="xs" c="inherit" style={ASIDE}>
+                  <Text size="xs" c={slate[6]}>
                     {[packageTimeText(t, pkg), quickChoice.includes(pkg.id) ? t('quickChoice.find.inQuickChoice') : null].filter(Boolean).join(' · ')}
                   </Text>
                 </div>
                 {isOnOrder(pkg) ? (
-                  <Text size="sm" c="inherit" style={{ ...ASIDE, flexShrink: 0 }}>
+                  <Text size="sm" c={slate[6]} style={{ flexShrink: 0 }}>
                     {t('quickChoice.find.already')}
                   </Text>
                 ) : (
-                  <Text size="sm" fw={600} c="inherit" style={{ flexShrink: 0 }}>
+                  <Text size="sm" fw={600} c={purple[7]} style={{ flexShrink: 0 }}>
                     + {t('quickChoice.find.add')}
                   </Text>
                 )}
