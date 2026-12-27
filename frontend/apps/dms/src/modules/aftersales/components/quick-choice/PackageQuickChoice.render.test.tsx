@@ -384,4 +384,13 @@ describe('the large buttons (KAN-1667, criterion 16)', () => {
     expect(writes().map(([method]) => method)).toEqual(['POST', 'DELETE'])
     expect(screen.getByRole('button', { name: /^Räderwechsel/ })).toHaveTextContent('0.5 h')
   })
+
+  // A width along the row of chips would be a height in the stack of the large form.
+  it('nothing marked: the sentence takes a width in the row, and only its own height above the search', async () => {
+    openLarge({ marked: [] })
+    expect((await screen.findByTestId('quick-choice-empty')).style.flexBasis).toBe('')
+    cleanup()
+    await openPage({ marked: [] })
+    expect((await screen.findByTestId('quick-choice-empty')).style.flexBasis).toBe('320px')
+  })
 })

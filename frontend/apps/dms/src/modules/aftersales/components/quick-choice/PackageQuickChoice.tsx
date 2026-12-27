@@ -181,13 +181,17 @@ export function PackageQuickChoice({ form, order, onOrder, onReload, onOwnWork }
     )
   }
 
+  /** What stands in place of the buttons fills the rest of the row; the large form stacks, where the same
+   * rule would be a height. */
+  const inPlace = form === 'chips' ? { flex: '1 1 320px' } : undefined
+
   /** In place of the buttons: nothing marked yet, or a catalogue without a package. */
   const instead = (sentence: string) => (
     <Group
       gap="sm"
       px="md"
       py="sm"
-      style={{ flex: '1 1 320px', border: `1px dashed ${slate[3]}`, borderRadius: radius.lg }}
+      style={{ ...inPlace, border: `1px dashed ${slate[3]}`, borderRadius: radius.lg }}
       data-testid="quick-choice-empty"
     >
       <Text size="sm" style={{ flex: '1 1 280px', color: slate[6] }}>
@@ -204,12 +208,12 @@ export function PackageQuickChoice({ form, order, onOrder, onReload, onOwnWork }
   const buttons = (drawn: (list: ServicePackageRead[]) => ReactNode) => {
     if (catalogue.isError) {
       return (
-        <Text size="sm" c="red" role="alert" style={{ flex: '1 1 320px' }}>
+        <Text size="sm" c="red" role="alert" style={inPlace}>
           {apiRefusalText(t, catalogue.error, 'quickChoice.loadError')}
         </Text>
       )
     }
-    if (!catalogue.data) return <Skeleton height={form === 'chips' ? 30 : 76} style={{ flex: '1 1 320px' }} />
+    if (!catalogue.data) return <Skeleton height={form === 'chips' ? 30 : 76} style={inPlace} />
     if (packages.length === 0) return instead(t('quickChoice.noPackage'))
     if (marked.length === 0) return instead(t('quickChoice.noneMarked'))
     return drawn(marked)
