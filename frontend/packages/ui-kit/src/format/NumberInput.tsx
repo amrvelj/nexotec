@@ -45,6 +45,10 @@ function pasteInto(input: HTMLInputElement, pasted: string, { prefix, suffix, un
   // Beside a point of its own the field takes whole figures only.
   const read = own.includes(".") ? readPastedFigure(pasted, signs) : readPastedFigure(before + pasted.trim() + after, signs);
   if ("refused" in read) return read;
+  // A text that allows two figures by itself still does beside other digits: «12,500» behind «6500» would
+  // read 650012.500 only because «650012» is no group of three.
+  const alone = readPastedFigure(pasted, signs);
+  if ("refused" in alone && alone.refused.reason === "twoReadings") return alone;
   if (own.includes(".") && !/^\d+$/.test(read.figure)) return { refused: { reason: "noFigure" } };
   let figure = own.includes(".") ? before + read.figure + after : read.figure;
 

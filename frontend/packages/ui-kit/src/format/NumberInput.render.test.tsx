@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { MantineProvider } from "@mantine/core";
 import { ChfInput, chfInlineEditor } from "./ChfInput";
 import { NumberInput, PasteRefusalText, type NumberInputProps } from "./NumberInput";
-import type { PasteRefusal } from "./pastedFigure";
+import { readPastedFigure, type PasteRefusal } from "./pastedFigure";
 import { InlineEditField } from "../detail/InlineEditField";
 import { testTheme } from "../test/testTheme";
 
@@ -162,6 +162,35 @@ describe("a pasted text beside what the field already holds (KAN-1718)", () => {
   it("digits alone go in as typed ones", async () => {
     expect((await at("34", 2, 12.5, "number")).input.value).toBe("1'234.5"); // 12|.5
   });
+
+  // «12,500» behind a 6500 that was not selected read 650'012.50: the figure before it left the comma
+  // one reading only. Seen in Chromium.
+  it("a text that allows two figures is refused beside other digits as well", async () => {
+    const { input, onChange } = await at("12,500", 8, 6500); // CHF 6500|
+    expect(screen.getByRole("alert")).toHaveTextContent("12,500: 12.5 ou 12500");
+    expect(input.value).toBe("CHF 6'500");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it.each(["12,500", "12.500", "1,234", "-1.234", "0,5", "0,500", "12,50", "1.234,50", "1,234.50", "1'234.50", "1 234,5", "1.234.567", "12'500", "12'500.–", "CHF 500.00"])(
+    "«%s» at any place of a figure is refused, or goes in as the figure it is alone",
+    async (text) => {
+      const alone = readPastedFigure(text, ["CHF"]);
+      for (const own of ["6", "65", "650", "6500", "6500.5"]) {
+        for (let caret = 0; caret <= own.length; caret++) {
+          const { user, input } = setup("number", own, { prefix: "CHF " });
+          await user.click(input);
+          input.setSelectionRange(4 + caret, 4 + caret);
+          await user.paste(text);
+          const place = `${own.slice(0, caret)}|${own.slice(caret)}`;
+          const shown = Number(input.value.replace("CHF ", ""));
+          if (screen.queryByRole("alert")) expect(shown, place).toBe(Number(own));
+          else expect(shown, place).toBe("figure" in alone ? Number(own.slice(0, caret) + alone.figure + own.slice(caret)) : "refused");
+          cleanup();
+        }
+      }
+    },
+  );
 });
 
 describe("a pasted figure in a plain number field (KAN-1718)", () => {

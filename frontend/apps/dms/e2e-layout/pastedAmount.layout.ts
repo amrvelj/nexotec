@@ -10,10 +10,19 @@ test.use({ permissions: ['clipboard-read', 'clipboard-write'] })
 
 const deposit = (page: Page) => page.getByTestId('deal-deposit').getByRole('textbox', { name: /^Anzahlung/ })
 
+const copy = (page: Page, text: string) => page.evaluate((copied) => navigator.clipboard.writeText(copied), text)
+
+/** Over the whole amount. Focused by script, the field rewrites its text and sets a caret in a timer after it:
+ * a «select all» in between, which no hand is quick enough for, is lost. So it is selected until it holds. */
 async function paste(page: Page, text: string) {
-  await page.evaluate((copied) => navigator.clipboard.writeText(copied), text)
+  await copy(page, text)
   await deposit(page).focus()
-  await page.keyboard.press('ControlOrMeta+a')
+  await expect(async () => {
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.waitForTimeout(50)
+    const unselected = await deposit(page).evaluate((el: HTMLInputElement) => el.value.length - (el.selectionEnd! - el.selectionStart!))
+    expect(unselected).toBe(0)
+  }).toPass()
   await page.keyboard.press('ControlOrMeta+v')
 }
 
@@ -53,6 +62,19 @@ test('a pasted «12,500» is refused in words: the amount stays, nothing is save
   await page.keyboard.type('12500')
   await expect(page.getByTestId('deal-deposit').getByRole('alert')).toHaveCount(0)
   await expect.poll(() => saved).toEqual([{ depositAmount: '12500' }])
+})
+
+test('a pasted «12,500» behind the amount is refused as well, never read as one figure with it', async ({ page }) => {
+  const saved = await openPendingContract(page, '6500.00')
+  await copy(page, '12,500')
+  await deposit(page).focus()
+  await page.waitForTimeout(50)
+  await page.keyboard.press('End')
+  await page.keyboard.press('ControlOrMeta+v')
+  // Before, this read CHF 650'012.50.
+  await expect(page.getByTestId('deal-deposit').getByRole('alert')).toContainText('«12,500»')
+  await expect(deposit(page)).toHaveValue("CHF 6'500")
+  expect(saved).toEqual([])
 })
 
 test('an amount dragged into the field is read as a pasted one', async ({ page }) => {
