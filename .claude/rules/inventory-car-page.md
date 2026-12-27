@@ -21,7 +21,7 @@ against d19b6a8 + PR 9a-2. The Stock list and the row menu stay in inventory-scr
   (`detail:stock.openPoints`); none open: «Keine offenen Punkte» with «Offerte erstellen». Nothing is claimed
   before the photo and listing reads answer; a car that left stock and the present overlay show neither.
   The sale price is set in place (`CarPriceInPlace`, PR 3): «Preis ändern» and «Verkaufspreis setzen» open a card
-  between the hero and the open points (`stock_items` only, never in present mode) that sends the Details tab's
+  between the hero and the open points (`stock_items` only, never in present mode) that sends «Übersicht»'s
   `effectivePrice` PATCH (If-Match); an odd price (`pricePlausibility.ts`: the cost basis, the list price, the purchase
   price — a fallback: under the looser setting a reader shown it is shown the cost basis too — then the valuation reference) or a reserved car asks a tick, an
   amount at or below zero or the price as it stands is said and nothing is sent. While it is open its save is the page
@@ -53,8 +53,8 @@ against d19b6a8 + PR 9a-2. The Stock list and the row menu stay in inventory-scr
   `EXCLUDED` with why; all written by `services/stock_item_audit.py` (its enum; `test_stock_history_shows_every_audited_action.py`);
   kinds and facts, never sentences. A day's photo rows of one kind and user fold
   server-side. Names resolved on read, a booking's supplier as Contact names it now, its cost basis `MARGIN_FIGURE`. `CarHistory`
-  ends the Details tab, never in present mode; re-read on every stock write (`stockItemHistoryChanged`).
-- **The order of a car not yet bought (KAN-1265 PR 9a-2; Anto, 24.12.2026):** the Details tab's «Einkauf · noch
+  ends «Übersicht», never in present mode; re-read on every stock write (`stockItemHistoryChanged`).
+- **The order of a car not yet bought (KAN-1265 PR 9a-2; Anto, 24.12.2026):** «Übersicht»'s «Einkauf · noch
   offen», outside the «Einkauf» fold, on every car not yet bought — never a trade-in's (its seller is the contract's);
   a bought car's purchase card is as before. Rows «Bestellt bei» (linking to the contact), «Bestellt am»,
   «Liefertermin» (the Stock list's column name in every language; its week: `ui-formats.md`), «—» while empty; for
@@ -74,5 +74,16 @@ against d19b6a8 + PR 9a-2. The Stock list and the row menu stay in inventory-scr
   rims first, then the options, a credit «− CHF …», then «Listenpreis CHF … inkl. MWST»; a list in a card of the host's,
   not a second configuration card (`configurationHosts.test.ts`).
 - **The purchase on the page** (PR 10–12c): `inventory-car-purchase.md`.
-- **Ruled, not built (ADR-380 (6), (8), (12)):** the rest of the one car page for every car (regrouped tabs,
-  the price asked against a market value, which the stock read does not carry; KAN-1265's later PRs).
+- **The six tabs below the top (KAN-1265 PR 14a; Anto, 21.12.2026):** «Übersicht» (the default, id `details`: the facts, prices,
+  identity, the order, «Einkauf», then «Verlauf»), «Fotos & Inserat» (`publishing`: the listings, texts with «Text vorschlagen»,
+  photos), «Technik & Ausstattung» (`technical`: the configuration with its technical data and the configurator's way in, then
+  the equipment summary, `CarEquipmentCard`), «Wagenbuch», «Bewertungen» (`evaluation`), «Offerten & Verträge» — in that order,
+  `DetailsTab`'s `part` drawing the first and third; the ids are the old ones, so links keep working. A count follows a tab only
+  where it has entries (photos, bookings, valuations, deals). «Wagenbuch» and «Bewertungen» only for a session reading Bestand or
+  Verkauf «mit Preisen» (`useReadsWithPrices(...MARGIN_FIGURE_MODULES)`; «Bewertungen» also needs Bewertungen read): else no tab,
+  no ledger or valuations read, and a link to one opens «Übersicht»; the purchase card's figures follow the server's withholding
+  (KAN-872). A header action opens the tab its work is on (`DETAILS_ACTION_PART`: «Einkauf stornieren» «Übersicht», the
+  configuration's «Technik & Ausstattung»); the open points' steps open «Fotos & Inserat» or the purchase or price in place.
+- **Ruled, not built (ADR-380 (6), (8), (12)):** present mode and «Kundenansicht» as «Übersicht» without the internal card, «Fotos &
+  Inserat» with the photos only and «Technik & Ausstattung» (KAN-1265 PR 14b); the price asked against a market value, which the
+  stock read does not carry (KAN-1265's later PRs).

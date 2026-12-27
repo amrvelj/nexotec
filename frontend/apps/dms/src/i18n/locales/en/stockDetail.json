@@ -7,10 +7,11 @@
     "badge": "Left stock on {{date}}"
   },
   "tabs": {
-    "details": "Details",
+    "details": "Overview",
     "wagenbuch": "Vehicle ledger",
-    "publishing": "Publishing",
-    "evaluation": "Valuation",
+    "publishing": "Photos & listing",
+    "technical": "Technical & equipment",
+    "evaluation": "Valuations",
     "offersContracts": "Offers & contracts"
   },
   "actions": {

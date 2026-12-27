@@ -468,14 +468,14 @@ describe('StockDetailPage — «Einkauf erfassen» on the car page (KAN-1265 PR 
       ...CODED_REFERENCE_ROUTES,
     ])
     renderPage()
-    await user.click(await screen.findByRole('tab', { name: (n) => n.startsWith(t('stockDetail.tabs.wagenbuch')) }))
+    await user.click(await screen.findByRole('tab', { name: (n) => n.startsWith(t('stockDetail.tabs.publishing')) }))
     await openFromOpenPoint(user)
     await user.click(screen.getByRole('button', { name: t('common.moreActions') }))
     await user.click(await screen.findByRole('menuitem', { name: (n) => n.startsWith(t('stockDetail.configuration.edit')) }))
     await user.click(await screen.findByRole('button', { name: t('common.overlay.close') }))
     await user.click(within(bar()).getByRole('button', { name: t('common.cancel') }))
     await waitFor(() => expect(purchase()).toBeNull())
-    expect(screen.getByRole('tab', { name: (n) => n.startsWith(t('stockDetail.tabs.wagenbuch')) })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: (n) => n.startsWith(t('stockDetail.tabs.publishing')) })).toHaveAttribute('aria-selected', 'true')
   })
 })
 

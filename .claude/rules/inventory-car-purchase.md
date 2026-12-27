@@ -22,7 +22,7 @@ over its budget). The rest of the car page stays there; the booking itself is in
 # The purchase on the car page (KAN-1265)
 
 - **«Einkauf erfassen» on the page (KAN-1265 PR 10, ADR-429; Anto, 24.12.2026, rulings v, w, x):** no dialog — the
-  open point, the row menu (here or from the Stock list) and the Details tab's purchase card open `CarPurchaseInPlace`
+  open point, the row menu (here or from the Stock list) and «Übersicht»'s purchase card open `CarPurchaseInPlace`
   under the hero, in place of the open points, the price card (hidden, its draft kept) and the tabs; only where the menu
   offers «Einkauf erfassen». The board's three parts as the kit's `ProcessParts`: «Konfiguration» (PR 11, below), «Technische
   Angaben» (PR 12b, below), «Einkauf» with today's fields, requests and refusals, its price
@@ -31,7 +31,7 @@ over its budget). The rest of the car page stays there; the booking itself is in
   «Noch offen: VIN, Lieferant, Einkaufspreis.» in the board's words and order (red «Es fehlt noch: …» on an early press,
   focusing the first field; «Alles da. Sie können den Einkauf buchen.»), «Einkauf buchen». A booking closes it; «Konfiguration
   bearbeiten» beside a VIN refusal follows the row menu's rule, and the purchase stays under the configurator; so does a
-  header action run on the Details tab (kept mounted, hidden; the tab left open stays). Its title takes the focus on
+  header action run on «Übersicht» or «Technik & Ausstattung» (both kept mounted, hidden; the tab left open stays). Its title takes the focus on
   opening; closing gives it back to the opener if still there, else «Preis ändern» or the selected tab. Hidden, not unmounted, under the present overlay; inside an
   overlay layer its ✕ and Escape ask first too. Not yet: «INS WAGENBUCH», the done line, the odd price inline.
 - **«Konfiguration prüfen» (KAN-1265 PR 11; Anto, 25.12.2026, rulings y, z, aa):** the purchase's first part
@@ -57,7 +57,7 @@ over its budget). The rest of the car page stays there; the booking itself is in
   ändern» is not offered or disabled; «Anzahl Schlüssel» (2), «Reifen dabei» («Sommerreifen montiert»), «Zustand bei der
   Übernahme (freiwillig)». «Noch offen» names «Kilometerstand» and «Anzahl Schlüssel» after the configuration's words; the
   tile says the km or «Kilometer, Schlüssel». A changed Typenschein-Nr. is PATCHed first, keeping «Konfiguration stimmt».
-- **The take-over on the bought car (KAN-1265 PR 12c; Anto, 26.12.2026, rulings ll, mm, nn):** the Details tab's «Einkauf» card
+- **The take-over on the bought car (KAN-1265 PR 12c; Anto, 26.12.2026, rulings ll, mm, nn):** «Übersicht»'s «Einkauf» card
   shows «Anzahl Schlüssel», «Reifen dabei» and «Zustand bei der Übernahme» (`TakeOverFactRows`), each edited in place on its own
   and sent alone to `PATCH …/take-over` (If-Match; one «Verlauf» line); keys outside 0–20 or empty, a condition over 2'000
   characters are said at the field, a blank condition clears it, the tyres change to another of the three (never cleared, as booked);

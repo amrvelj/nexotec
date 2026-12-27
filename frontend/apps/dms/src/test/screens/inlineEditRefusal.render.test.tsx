@@ -169,7 +169,7 @@ describe('an inline-edit refusal is said in the UI language, never the API Engli
       inStockAt: NOW, leftStockAt: null, isInvoiceable: true, createdAt: NOW, updatedAt: NOW, version: 1,
     } as unknown as StockItemRead
     renderWithProviders(
-      <DetailsTab
+      <DetailsTab part="overview"
         item={item}
         locale="fr-CH"
         onSaveField={vi.fn().mockRejectedValue(refusal(403, null))}
@@ -195,7 +195,7 @@ describe('an inline-edit refusal is said in the UI language, never the API Engli
       inStockAt: NOW, leftStockAt: null, isInvoiceable: true, createdAt: NOW, updatedAt: NOW, version: 1,
     } as unknown as StockItemRead
     renderWithProviders(
-      <DetailsTab
+      <DetailsTab part="overview"
         item={item}
         locale="fr-CH"
         onSaveField={vi.fn().mockRejectedValue(refusal(409, { reason: 'vin_already_in_stock', stockNumber: 'S-000042' }))}

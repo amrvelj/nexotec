@@ -62,7 +62,7 @@ function renderTab(item: StockItemRead, extra: FakeRoute[] = []) {
   renderWithProviders(
     <>
       <SessionReady />
-      <DetailsTab item={item} locale="de-CH" onSaveField={async () => {}} onReload={() => {}} />
+      <DetailsTab part="overview" item={item} locale="de-CH" onSaveField={async () => {}} onReload={() => {}} />
     </>,
   )
   return backend

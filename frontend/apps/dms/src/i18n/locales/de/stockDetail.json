@@ -7,10 +7,11 @@
     "badge": "Bestand verlassen am {{date}}"
   },
   "tabs": {
-    "details": "Details",
+    "details": "Übersicht",
     "wagenbuch": "Wagenbuch",
-    "publishing": "Publikation",
-    "evaluation": "Bewertung",
+    "publishing": "Fotos & Inserat",
+    "technical": "Technik & Ausstattung",
+    "evaluation": "Bewertungen",
     "offersContracts": "Offerten & Verträge"
   },
   "actions": {

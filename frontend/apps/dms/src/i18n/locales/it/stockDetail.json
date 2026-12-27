@@ -7,10 +7,11 @@
     "badge": "Uscito dallo stock il {{date}}"
   },
   "tabs": {
-    "details": "Dettagli",
+    "details": "Panoramica",
     "wagenbuch": "Registro veicolo",
-    "publishing": "Pubblicazione",
-    "evaluation": "Valutazione",
+    "publishing": "Foto e annuncio",
+    "technical": "Tecnica e dotazioni",
+    "evaluation": "Valutazioni",
     "offersContracts": "Offerte e contratti"
   },
   "actions": {

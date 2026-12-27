@@ -43,8 +43,12 @@ const ROUTES: FakeRoute[] = [
 ]
 
 function renderTab(item: StockItemRead = ITEM) {
+  // KAN-1265 PR 14: «Übersicht» and «Technik & Ausstattung» together — a fact is said once across both.
   renderWithProviders(
-    <DetailsTab item={item} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} canReloadCatalogueDetails />,
+    <>
+      <DetailsTab part="overview" item={item} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} canReloadCatalogueDetails />
+      <DetailsTab part="technical" item={item} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} canReloadCatalogueDetails />
+    </>,
   )
 }
 

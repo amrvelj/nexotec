@@ -7,10 +7,11 @@
     "badge": "A quitté le stock le {{date}}"
   },
   "tabs": {
-    "details": "Détails",
+    "details": "Aperçu",
     "wagenbuch": "Livre de bord",
-    "publishing": "Publication",
-    "evaluation": "Évaluation",
+    "publishing": "Photos et annonce",
+    "technical": "Technique et équipement",
+    "evaluation": "Évaluations",
     "offersContracts": "Offres et contrats"
   },
   "actions": {

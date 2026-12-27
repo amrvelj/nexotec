@@ -414,7 +414,7 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     renderPage()
     await screen.findByText('Wird nicht inseriert (Peter Keller, 01.12.2026).')
 
-    await user.click(screen.getByRole('tab', { name: i18n.t('stockDetail.tabs.publishing') }))
+    await user.click(screen.getByRole('tab', { name: (n: string) => n.startsWith(i18n.t('stockDetail.tabs.publishing')) }))
     const reads = backend.callsTo(carRead, 'GET').length
     await user.click(await screen.findByRole('button', { name: 'Auf AutoScout24 publizieren' }))
 
@@ -444,7 +444,7 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     renderPage()
     await screen.findByText('Wird nicht inseriert (Peter Keller, 01.12.2026).')
 
-    await user.click(screen.getByRole('tab', { name: i18n.t('stockDetail.tabs.publishing') }))
+    await user.click(screen.getByRole('tab', { name: (n: string) => n.startsWith(i18n.t('stockDetail.tabs.publishing')) }))
     const reads = backend.callsTo(carRead, 'GET').length
     await user.click(await screen.findByRole('button', { name: i18n.t('stockDetail.publishing.website.publish') }))
 
@@ -490,7 +490,7 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     )
     expect(screen.queryByText(/Keine offenen Punkte/)).not.toBeInTheDocument()
     await user.click(within(region).getByRole('button', { name: 'Publikation öffnen' }))
-    await waitFor(() => expect(screen.getByRole('tab', { name: i18n.t('stockDetail.tabs.publishing') })).toHaveAttribute('aria-selected', 'true'))
+    await waitFor(() => expect(screen.getByRole('tab', { name: (n: string) => n.startsWith(i18n.t('stockDetail.tabs.publishing')) })).toHaveAttribute('aria-selected', 'true'))
   })
 
   it('«Auf AutoScout24 publizieren» with conditions open says what is missing and sends nothing', async () => {
@@ -522,7 +522,7 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     renderPage()
 
     await user.click(within(await box()).getByRole('button', { name: 'Fotos hinzufügen' }))
-    await waitFor(() => expect(screen.getByRole('tab', { name: i18n.t('stockDetail.tabs.publishing') })).toHaveAttribute('aria-selected', 'true'))
+    await waitFor(() => expect(screen.getByRole('tab', { name: (n: string) => n.startsWith(i18n.t('stockDetail.tabs.publishing')) })).toHaveAttribute('aria-selected', 'true'))
 
     // KAN-1265 PR 10: the purchase on the page itself, in place of the box and the tabs.
     await user.click(within(await box()).getByRole('button', { name: 'Einkauf erfassen' }))
@@ -536,7 +536,7 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     // KAN-1265 PR 3: on the page, above the box, on the tab the user is on.
     const card = await screen.findByRole('region', { name: i18n.t('stockDetail.hero.price.caption') })
     expect(within(card).getByRole('textbox', { name: i18n.t('stockDetail.priceInPlace.field') })).toHaveFocus()
-    expect(screen.getByRole('tab', { name: i18n.t('stockDetail.tabs.publishing') })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: (n: string) => n.startsWith(i18n.t('stockDetail.tabs.publishing')) })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('none left: the green line with «Offerte erstellen»; without it for a role that may not create offers', async () => {

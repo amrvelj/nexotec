@@ -30,9 +30,13 @@ import { OrderDialog } from './OrderDialog'
 import { TakeOverFactRows, type TakeOverPatch } from './TakeOverFactRows'
 import { orderKnown, useCarOrder } from './useCarOrder'
 
-export type DetailsTabAction = 'stornoPurchase' | 'attachConfiguration' | 'editConfiguration'
+import { DETAILS_ACTION_PART, type DetailsTabAction, type DetailsTabPart } from './detailsTabPart'
+
+export type { DetailsTabAction, DetailsTabPart }
 
 interface DetailsTabProps {
+  /** Which of the two tabs this draws (KAN-1265 PR 14). */
+  part: DetailsTabPart
   item: StockItemRead
   locale: string
   onSaveField: (patch: Record<string, unknown>) => Promise<void>
@@ -103,6 +107,7 @@ class PriceEditStopped extends Error {
 const chfEditor = chfInlineEditor()
 
 export function DetailsTab({
+  part,
   item,
   locale,
   onSaveField,
@@ -168,7 +173,7 @@ export function DetailsTab({
 
   // KAN-571 — the row menu's actions that open this tab's own dialogs.
   useEffect(() => {
-    if (!requestedAction) return
+    if (!requestedAction || DETAILS_ACTION_PART[requestedAction] !== part) return
     onRequestedActionHandled?.()
     const booked = purchaseBooked(item)
     const onStockNow = item.leftStockAt == null
@@ -223,6 +228,61 @@ export function DetailsTab({
         : isTradeIn && item.valuationRefAmount != null
           ? { kind: 'tradeInValue', amount: item.valuationRefAmount }
           : null
+
+  // KAN-1265 PR 14: «Technik & Ausstattung» — the configuration, its technical data and its way to the
+  // configurator; the header's configuration actions run here (`DETAILS_ACTION_PART`).
+  if (part === 'technical') {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {/* KAN-1265 PR 9b (ruling s): an ordered new car's paid extras, above the full card. */}
+        {ordered && item.condition === 'new' && configuration && hasPaidExtras(configuration) && (
+          <OverviewCard title={t('stockDetail.orderedConfiguration.title')}>
+            <ConfigurationPaidExtras configuration={configuration} listPrice={item.listPrice} />
+          </OverviewCard>
+        )}
+        {item.configurationId ? (
+          // C-F (KAN-10, FR-C-13) — the configuration this pipeline item points at.
+          // KAN-459: it carries block 2 of FR-I-07's order, the technical data,
+          // straight after the hero band, in a spec grid of at most four columns.
+          <OverviewCard title={t('stockDetail.configuration.title')}>
+            {/* KAN-510: «Konfiguration bearbeiten» — the configurator on this
+                configuration, in its own mode; the only write is its PATCH.
+                Only where `mayEditConfiguration` allows it (above). */}
+            <HostConfigurationCard
+              configurationId={item.configurationId}
+              technicalDataColumns={4}
+              onOpenConfigurator={mayEditConfiguration ? (configuration) => editConfiguration(configuration) : undefined}
+              openConfiguratorLabel={t('stockDetail.configuration.edit')}
+              canReloadCatalogueDetails={canReloadCatalogueDetails}
+              // KAN-949: the hero above says the first registration and the mileage; the card
+              // does not repeat them (it showed the date a second time, under another name).
+              hostShowsRegistrationAndMileage
+            />
+            {/* An action, not a field: its reason is said (ADR-061). */}
+            {canEditConfiguration && onStock && reservedByContract && (
+              <Group gap="sm" mt="sm" wrap="nowrap" align="flex-start">
+                <Button variant="default" size="xs" disabled aria-describedby={reservedReasonId} style={{ flexShrink: 0 }}>
+                  {t('stockDetail.configuration.editContract')}
+                </Button>
+                <Text id={reservedReasonId} size="sm" c="dimmed">
+                  {t('stockDetail.configuration.reservedByContract')}
+                </Text>
+              </Group>
+            )}
+          </OverviewCard>
+        ) : (
+          // KAN-463 — an item the retired hand-typed intake created has no
+          // configuration, so no technical data; it is repaired here.
+          <OverviewCard title={t('stockDetail.configuration.title')}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+              <span style={{ color: slate[5] }}>{t('stockDetail.configuration.missing')}</span>
+              {canAttachConfiguration && <AttachConfigurationButton item={item} />}
+            </div>
+          </OverviewCard>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -345,53 +405,6 @@ export function DetailsTab({
         ]}
       />
       {usedCarFacts.internalNote}
-
-      {/* KAN-1265 PR 9b (ruling s): an ordered new car's paid extras, above the full card. */}
-      {ordered && item.condition === 'new' && configuration && hasPaidExtras(configuration) && (
-        <OverviewCard title={t('stockDetail.orderedConfiguration.title')}>
-          <ConfigurationPaidExtras configuration={configuration} listPrice={item.listPrice} />
-        </OverviewCard>
-      )}
-      {item.configurationId ? (
-        // C-F (KAN-10, FR-C-13) — the configuration this pipeline item points at.
-        // KAN-459: it carries block 2 of FR-I-07's order, the technical data,
-        // straight after the hero band, in a spec grid of at most four columns.
-        <OverviewCard title={t('stockDetail.configuration.title')}>
-          {/* KAN-510: «Konfiguration bearbeiten» — the configurator on this
-              configuration, in its own mode; the only write is its PATCH.
-              Only where `mayEditConfiguration` allows it (above). */}
-          <HostConfigurationCard
-            configurationId={item.configurationId}
-            technicalDataColumns={4}
-            onOpenConfigurator={mayEditConfiguration ? (configuration) => editConfiguration(configuration) : undefined}
-            openConfiguratorLabel={t('stockDetail.configuration.edit')}
-            canReloadCatalogueDetails={canReloadCatalogueDetails}
-            // KAN-949: the hero above says the first registration and the mileage; the card
-            // does not repeat them (it showed the date a second time, under another name).
-            hostShowsRegistrationAndMileage
-          />
-          {/* An action, not a field: its reason is said (ADR-061). */}
-          {canEditConfiguration && onStock && reservedByContract && (
-            <Group gap="sm" mt="sm" wrap="nowrap" align="flex-start">
-              <Button variant="default" size="xs" disabled aria-describedby={reservedReasonId} style={{ flexShrink: 0 }}>
-                {t('stockDetail.configuration.editContract')}
-              </Button>
-              <Text id={reservedReasonId} size="sm" c="dimmed">
-                {t('stockDetail.configuration.reservedByContract')}
-              </Text>
-            </Group>
-          )}
-        </OverviewCard>
-      ) : (
-        // KAN-463 — an item the retired hand-typed intake created has no
-        // configuration, so no technical data; it is repaired here.
-        <OverviewCard title={t('stockDetail.configuration.title')}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
-            <span style={{ color: slate[5] }}>{t('stockDetail.configuration.missing')}</span>
-            {canAttachConfiguration && <AttachConfigurationButton item={item} />}
-          </div>
-        </OverviewCard>
-      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
         <OverviewCard title={t('stockDetail.commercial.title')}>
