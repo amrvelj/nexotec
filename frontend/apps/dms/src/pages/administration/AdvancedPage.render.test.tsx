@@ -82,7 +82,7 @@ const card = (name: string) => screen.findByRole('link', { name })
 describe('Verwaltung › Erweitert: the overview (criterion 21)', () => {
   it('shows its headings and cards in the ruled order, each card a link to its page', async () => {
     const crumbs = renderOverview()
-    expect(await screen.findByRole('heading', { level: 2, name: 'Erweitert' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Erweitert' })).toBeInTheDocument()
     await card('Grundwerte')
     expect(headings()).toEqual(['Betrieb', 'Dokumente', 'Anbindungen', 'Werkstatt'])
     expect(cards('Betrieb')).toEqual([
