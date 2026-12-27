@@ -90,6 +90,9 @@ const REASON_KEYS: Record<string, string> = {
   use_offboarding_procedure: 'apiRefusal.reasons.use_offboarding_procedure',
   // KAN-844 — the dealership PATCH's VAT rate range (app/core/money.py's, ADR-215).
   vat_rate_out_of_range: 'apiRefusal.reasons.vat_rate_out_of_range',
+  // KAN-1628 — the dealership PATCH's ageing hints.
+  ageing_alert_threshold_below_one: 'apiRefusal.reasons.ageing_alert_threshold_below_one',
+  ageing_alert_threshold_repeated: 'apiRefusal.reasons.ageing_alert_threshold_repeated',
   // KAN-225 — the publishing profile's files and lead routing.
   ...Object.fromEntries(
     [

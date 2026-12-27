@@ -79,7 +79,11 @@ export const ADMINISTRATION_MENUS: readonly AdministrationMenu[] = [
     subtitleKey: 'shell.menuSubtitles.sales',
     icon: Handshake,
     // KAN-225: the publishing profile feeds the website, which only lists stock.
-    tabs: [{ id: 'publishing', labelKey: 'shell.nav.publishing', module: 'sales' }],
+    tabs: [
+      { id: 'publishing', labelKey: 'shell.nav.publishing', module: 'sales' },
+      // KAN-1628 (FR-I-14): the Betrieb's own settings for its stock; Stock is licensed with `sales`.
+      { id: 'stock', labelKey: 'shell.nav.stockSettings', module: 'sales' },
+    ],
   },
   {
     // KAN-963 (ruling 197): every tab is the Aftersales module's (its APIs 404 without it).

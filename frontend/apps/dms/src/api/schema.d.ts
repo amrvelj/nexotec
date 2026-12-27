@@ -13701,7 +13701,10 @@ export interface components {
          */
         DealershipUpdate: {
             address?: components["schemas"]["DealershipAddress"] | null;
-            /** Ageingalertthresholds */
+            /**
+             * Ageingalertthresholds
+             * @description Days on the lot at which the managers are told a car stands long. null: the default 30/60/90; []: no alerts. Each day is at least 1 and named once (422 ageing_alert_threshold_below_one, ageing_alert_threshold_repeated); stored ascending.
+             */
             ageingAlertThresholds?: number[] | null;
             /** Associationmemberships */
             associationMemberships?: string[] | null;

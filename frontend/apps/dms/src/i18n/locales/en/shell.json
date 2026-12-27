@@ -52,7 +52,8 @@
     "baseValues": "Base values",
     "dealerships": "Businesses",
     "content": "Content",
-    "allDealerships": "All businesses"
+    "allDealerships": "All businesses",
+    "stockSettings": "Stock"
   },
   "menuSubtitles": {
     "business": "What changes from day to day: address and contact, locations, users and their read access, contact groups and standard texts.",

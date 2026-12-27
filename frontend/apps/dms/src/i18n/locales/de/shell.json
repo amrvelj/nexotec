@@ -52,7 +52,8 @@
     "baseValues": "Grundwerte",
     "dealerships": "Betriebe",
     "content": "Inhalte",
-    "allDealerships": "Alle Betriebe"
+    "allDealerships": "Alle Betriebe",
+    "stockSettings": "Bestand"
   },
   "menuSubtitles": {
     "business": "Was sich im Alltag ändert: Adresse und Kontakt, Standorte, Benutzer und ihre Leserechte, Kontaktgruppen und Standardtexte.",

@@ -152,8 +152,14 @@ class DealershipUpdate(CamelModel):
     # the one VAT figure in the whole system.
     vat_rate: DecimalStr | None = None
     # WP-7 PR-7 (FR-I-14) — a notification-only consumer, never the grid's
-    # own fixed ageingBucket colour cue.
-    ageing_alert_thresholds: list[int] | None = None
+    # own fixed ageingBucket colour cue. KAN-1628: null is the default
+    # (30/60/90), [] no alerts; a day below 1 or named twice is 422.
+    ageing_alert_thresholds: list[int] | None = Field(
+        default=None,
+        description="Days on the lot at which the managers are told a car stands long. null: the default "
+        "30/60/90; []: no alerts. Each day is at least 1 and named once (422 ageing_alert_threshold_below_one, "
+        "ageing_alert_threshold_repeated); stored ascending.",
+    )
     # KAN-203 — legal identity (PRD "Dealership master data"). `legalForm` and
     # `associationMemberships` are codes of the platform-seeded reference
     # lists; the service checks membership.

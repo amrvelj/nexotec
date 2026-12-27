@@ -52,7 +52,8 @@
     "baseValues": "Valori di base",
     "dealerships": "Aziende",
     "content": "Contenuti",
-    "allDealerships": "Tutte le aziende"
+    "allDealerships": "Tutte le aziende",
+    "stockSettings": "Stock"
   },
   "menuSubtitles": {
     "business": "Ciò che cambia nella quotidianità: indirizzo e contatto, sedi, utenti e i loro diritti di lettura, gruppi di contatti e testi standard.",

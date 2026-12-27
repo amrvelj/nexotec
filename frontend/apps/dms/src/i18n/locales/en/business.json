@@ -255,5 +255,21 @@
     "label": "Reason for the change",
     "hint": "The business is active. Its Betriebs-Admin reads the reason under \"Changes by Nexotec\".",
     "missing": "State why you are changing this."
+  },
+  "ageingAlerts": {
+    "title": "Stock age alerts",
+    "hint": "After how many days in stock the Betriebs-Admins are told that a car has been standing long. Each day is reported once per car. The stock list's age colours stay as they are.",
+    "choice": "Send alerts",
+    "default": "Default: after {{list}} days",
+    "own": "Own days",
+    "none": "No alerts",
+    "days": "Days in stock",
+    "daysHint": "Whole days from 1, separated by commas, e.g. 30, 60, 90. Each day only once.",
+    "noneNote": "The Betriebs-Admins no longer receive stock age alerts.",
+    "problems": {
+      "empty": "Enter at least one day.",
+      "invalid": "Enter whole days from 1 only, e.g. 30, 60, 90.",
+      "repeated": "Enter each day only once."
+    }
   }
 }

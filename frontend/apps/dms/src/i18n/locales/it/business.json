@@ -256,5 +256,21 @@
     "label": "Motivo della modifica",
     "hint": "L'azienda è attiva. Il suo Betriebs-Admin legge il motivo in «Modifiche di Nexotec».",
     "missing": "Indichi perché lo modifica."
+  },
+  "ageingAlerts": {
+    "title": "Avvisi di giacenza",
+    "hint": "Dopo quanti giorni in stock i Betriebs-Admin vengono a sapere che un veicolo è fermo da tempo. Ogni giorno viene segnalato una sola volta per veicolo. I colori della giacenza nell'elenco stock restano invariati.",
+    "choice": "Invio di avvisi",
+    "default": "Standard: dopo {{list}} giorni",
+    "own": "Giorni propri",
+    "none": "Nessun avviso",
+    "days": "Giorni in stock",
+    "daysHint": "Giorni interi a partire da 1, separati da virgola, ad es. 30, 60, 90. Ogni giorno una sola volta.",
+    "noneNote": "I Betriebs-Admin non ricevono più avvisi di giacenza.",
+    "problems": {
+      "empty": "Serve almeno un giorno.",
+      "invalid": "Solo giorni interi a partire da 1, ad es. 30, 60, 90.",
+      "repeated": "Ogni giorno una sola volta."
+    }
   }
 }
