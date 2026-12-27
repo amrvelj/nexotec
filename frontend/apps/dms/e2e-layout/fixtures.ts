@@ -2,7 +2,14 @@ import { readFileSync } from 'node:fs'
 
 import { test as base, type Page } from '@playwright/test'
 
-import type { DealershipMembershipSummary, LoginResponse, ReferenceValueBatch, UserRead } from '../src/api/types'
+import type {
+  ContactOrderCounts,
+  DealershipMembershipSummary,
+  LoginResponse,
+  ReferenceValueBatch,
+  ServicePackageList,
+  UserRead,
+} from '../src/api/types'
 
 // KAN-986: the API as a staff session sees it, answered in the page — the
 // layout lane needs the shell, not the data. A staff user (`platform_admin`)
@@ -81,6 +88,15 @@ function referenceValueBatch(search: URLSearchParams): ReferenceValueBatch {
   return { lists: codes.map((listCode) => ({ listCode, items: [] })), unknownListCodes: [] }
 }
 
+// KAN-1731: how many workshop orders a contact has (KAN-1668) comes as a list, one entry for each
+// contact asked: none. The generic list answer below is no list, and every page naming a contact crashed.
+function contactOrderCounts(search: URLSearchParams): ContactOrderCounts[] {
+  return search.getAll('contactId').map((contactId) => ({ contactId, open: 0, done: 0 }))
+}
+
+// The Betrieb's packages carry the «Schnellwahl» beside the list (KAN-1667): no package, none chosen.
+const NO_PACKAGES: ServicePackageList = { items: [], quickChoice: { packageIds: [], version: 1, maximum: 12 } }
+
 function answer(method: string, path: string, search: URLSearchParams, writableCapabilities: readonly string[]): unknown {
   if (method !== 'GET') return { ok: true }
   if (path === '/reference-data') return referenceValueBatch(search)
@@ -92,6 +108,8 @@ function answer(method: string, path: string, search: URLSearchParams, writableC
   if (path.startsWith('/me/preferences/')) return { payload: {} }
   if (path === '/me/notifications/unread-count') return { count: 0 }
   if (path === '/me/support-session') return { session: null }
+  if (path === '/service-orders/contact-counts') return contactOrderCounts(search)
+  if (/^\/dealerships\/[^/]+\/aftersales\/service-packages$/.test(path)) return NO_PACKAGES
   // Every list the screen behind the sidebar reads: empty.
   const empty = { items: [], nextCursor: null, total: 0, totalIsEstimate: false }
   // The vehicle register's one search box answers in its own shape (`VehicleSearchResult`).
