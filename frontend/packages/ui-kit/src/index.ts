@@ -28,6 +28,7 @@ export * from "./components/SearchPicker";
 export * from "./components/FormDialog";
 export * from "./components/submitShortcut";
 export * from "./components/refusedEntry";
+export * from "./components/pressUnderWay";
 export * from "./components/DateInput";
 export * from "./components/TimeInput";
 export * from "./components/SendMessageDialog";
