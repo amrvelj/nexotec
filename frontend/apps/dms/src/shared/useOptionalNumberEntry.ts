@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { usePressUnderWay } from '@nexotec/ui-kit'
-import { figureOf, isBeginning, type NumberEntry } from './numberEntry'
+import { entryText, figureOf, isBeginning, type NumberEntry } from './numberEntry'
 
 interface Refused {
   entry: NumberEntry
@@ -61,11 +61,6 @@ export function useOptionalNumberEntry(entry: NumberEntry, onEntry: (entry: Numb
   const onBlur = (): boolean => {
     const typed = replaced.current ?? latest.current
     replaced.current = null
-    // «0.» is 0; the input's tidying up leaves a lone «.» of it.
-    if (isBeginning(latest.current) && figureOf(typed) !== '') {
-      latest.current = figureOf(typed)
-      onEntry(latest.current)
-    }
     const emptied = latest.current === '' && isBeginning(typed)
     const left = emptied ? typed : latest.current
     if (refusal(left) === null) return false
@@ -90,7 +85,12 @@ export function useOptionalNumberEntry(entry: NumberEntry, onEntry: (entry: Numb
     setRefused({ entry: latest.current, said: true, returning: false })
   }
 
-  const standing = refused !== null && (refused.returning || refused.entry === entry) ? refused : null
+  // As text: a draft that is text holds «12.5» where the field hands over the number. And only while the entry
+  // is still to be refused: a fraction is not once `whole` has gone (another unit chosen, KAN-1797).
+  const standing =
+    refused !== null && refusal(refused.entry) !== null && (refused.returning || entryText(refused.entry) === entryText(entry))
+      ? refused
+      : null
   return {
     field: (error?: ReactNode) => ({
       value: entry,

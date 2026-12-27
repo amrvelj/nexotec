@@ -15,7 +15,7 @@ import { onDemandTexts } from './i18n/bundleLoaders'
 import { startRuntimeTranslations } from './i18n/runtimeTranslations'
 import App from './App.tsx'
 import { OverlayCloseLabel } from './shared/OverlayCloseLabel'
-import { PasteRefusals } from './shared/PasteRefusals'
+import { NumberRefusals } from './shared/NumberRefusals'
 import { createQueryClient } from './api/queryClient'
 
 // Server state (§ Stack Decisions: TanStack Query) — cursor pagination,
@@ -40,9 +40,9 @@ void i18nReady.then(() => runtimeTranslationsReady).then(() => {
       <QueryClientProvider client={queryClient}>
         <MantineProvider theme={theme}>
           <OverlayCloseLabel>
-            <PasteRefusals>
+            <NumberRefusals>
               <App />
-            </PasteRefusals>
+            </NumberRefusals>
           </OverlayCloseLabel>
         </MantineProvider>
       </QueryClientProvider>

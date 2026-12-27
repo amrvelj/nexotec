@@ -82,7 +82,6 @@
     "translation": "Nom en {{language}}",
     "markup": "Majoration en pour cent",
     "markupHint": "La majoration sur le prix d'achat, de 0 à 9999.99 %. Elle ne sert à proposer un prix de vente que si l'article n'a ni prix fixé à la main ni prix catalogue. Vide : aucun prix n'est proposé à partir du prix d'achat.",
-    "markupInvalid": "La majoration se situe entre 0 et 9999.99 %.",
     "withoutAsking": "Peut être ajouté sans confirmation",
     "withoutAskingHint": "Les articles en stock de ce groupe peuvent être ajoutés à un ordre accepté sans demander, tant que la limite suffit. La position est marquée «Ajouté sans confirmation».",
     "pairwise": "Par paire",

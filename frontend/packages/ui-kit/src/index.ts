@@ -3,7 +3,6 @@ export * from "./theme";
 export * from "./format/swissNumber";
 export * from "./format/ChfInput";
 export * from "./format/NumberInput";
-export type { PasteRefusal } from "./format/pastedFigure";
 export * from "./components/Badge";
 export * from "./components/ContactTypeBadge";
 export * from "./components/LifecycleStatusBadge";

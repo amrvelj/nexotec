@@ -497,19 +497,27 @@ describe('SettingRows: a number is judged as typed (KAN-1712)', () => {
     return { user, input, leave, sent: () => backend.callsTo(PUT, 'PUT').map((call) => call.body) }
   }
 
-  it.each(LEAVE)('a whole-number setting shows «0.5» as typed and refuses it at the cell (%s)', async (how) => {
-    const { user, input, leave, sent } = await edit('wait_minutes')
-    const shown: string[] = []
-    for (const key of '0.5') {
-      await user.keyboard(key)
-      shown.push(input.value)
-    }
-    expect(shown).toEqual(['0', '0.', '0.5'])
-    await leave(how)
-    expect(await screen.findByText('Nur ganze Zahlen')).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: 'Wartezeit · Betrieb' })).toHaveValue('0.5')
-    expect(sent()).toEqual([])
-  })
+  // «0.5» is below the setting's 5 as well, and the bounds are what the field says first (KAN-1714).
+  const FRACTIONS = [
+    ['0.5', ['0', '0.', '0.5'], 'Muss zwischen 5 und 60 liegen'],
+    ['12.5', ['1', '12', '12.', '12.5'], 'Nur ganze Zahlen'],
+  ] as const
+  it.each(FRACTIONS.flatMap((fraction) => LEAVE.map((how) => [...fraction, how] as const)))(
+    'a whole-number setting shows «%s» as typed (%j) and refuses it at the cell, «%s» (%s)',
+    async (typed, stages, sentence, how) => {
+      const { user, input, leave, sent } = await edit('wait_minutes')
+      const shown: string[] = []
+      for (const key of typed) {
+        await user.keyboard(key)
+        shown.push(input.value)
+      }
+      expect(shown).toEqual(stages)
+      await leave(how)
+      expect(await screen.findByText(sentence)).toBeInTheDocument()
+      expect(screen.getByRole('textbox', { name: 'Wartezeit · Betrieb' })).toHaveValue(typed)
+      expect(sent()).toEqual([])
+    },
+  )
 
   it.each((['-', '.'] as const).flatMap((typed) => LEAVE.map((how) => [typed, how] as const)))(
     'a lone «%s» is refused at the cell, and does not clear the setting (%s)',
@@ -525,7 +533,7 @@ describe('SettingRows: a number is judged as typed (KAN-1712)', () => {
 
   it('the figure typed next is saved, and the sentence goes', async () => {
     const { user, input, leave, sent } = await edit('wait_minutes')
-    await user.keyboard('0,5')
+    await user.keyboard('12,5')
     await leave('a click elsewhere')
     await screen.findByText('Nur ganze Zahlen')
     await user.click(input)
@@ -545,11 +553,14 @@ describe('SettingRows: a number is judged as typed (KAN-1712)', () => {
     expect(sent()).toEqual([])
   })
 
-  it('a figure below the bound is the server’s to refuse, never moved to the bound without a word', async () => {
-    const { user, leave, sent } = await edit('wait_minutes')
+  // KAN-1714: the cell names the bounds itself; before, the server refused it (KAN-1712).
+  it.each(LEAVE)('a figure below the bound is refused at the cell, never moved to the bound without a word (%s)', async (how) => {
+    const { user, input, leave, sent } = await edit('wait_minutes')
     await user.keyboard('3')
-    await leave('a click elsewhere')
-    await waitFor(() => expect(sent()).toEqual([{ value: { number: '3' } }]))
+    await leave(how)
+    expect(await screen.findByText('Muss zwischen 5 und 60 liegen')).toBeInTheDocument()
+    expect(input).toHaveValue('3')
+    expect(sent()).toEqual([])
   })
 
   it('an emptied number still clears the setting', async () => {

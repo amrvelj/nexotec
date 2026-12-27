@@ -183,12 +183,10 @@ export function SupplierDialog({ opened, supplier, onClose, onSaved, onReload }:
           <NumberInput
             label={t('parts.supplier.returnDays')}
             {...returnDaysInput.field(errorOf('returnDays'))}
-            clampBehavior="none"
           />
           <NumberInput
             label={t('parts.supplier.oldPartsReturnDays')}
             {...oldPartsReturnDaysInput.field(errorOf('oldPartsReturnDays'))}
-            clampBehavior="none"
           />
         </SimpleGrid>
         {unchanged && (

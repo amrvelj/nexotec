@@ -4,17 +4,18 @@ import { useState } from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MantineProvider } from "@mantine/core";
-import { ChfInput, chfInlineEditor } from "./ChfInput";
-import { NumberInput, PasteRefusalText, type NumberInputProps } from "./NumberInput";
-import { readPastedFigure, type PasteRefusal } from "./pastedFigure";
+import { ChfInput } from "./ChfInput";
+import { NumberInput, NumberRefusalText, type NumberInputProps, type NumberRefusal } from "./NumberInput";
+import { readPastedFigure } from "./pastedFigure";
 import { InlineEditField } from "../detail/InlineEditField";
+import { chfEditor } from "../test/chfEditor";
 import { testTheme } from "../test/testTheme";
 
 // KAN-1718: a pasted «0,5» became 5 and «12,500» twelve thousand five hundred, while the same text typed is
 // 0.5 and 12.5. Which notation reads as what: `pastedFigure.test.ts`. Here: what the fields do with it.
 // The browser's own clipboard and drag: the app's `e2e-layout/pastedAmount.layout.ts`.
 
-const say = (refusal: PasteRefusal) =>
+const say = (refusal: NumberRefusal) =>
   refusal.reason === "twoReadings" ? `${refusal.text}: ${refusal.asDecimal} ou ${refusal.asThousands}` : `refusé: ${refusal.reason}`;
 
 function setup(kind: "chf" | "number", initial: number | string = "", props: Partial<NumberInputProps> = {}) {
@@ -35,10 +36,10 @@ function setup(kind: "chf" | "number", initial: number | string = "", props: Par
   }
   render(
     <MantineProvider theme={testTheme}>
-      <PasteRefusalText say={say}>
+      <NumberRefusalText say={say}>
         <Held />
         <button type="button">elsewhere</button>
-      </PasteRefusalText>
+      </NumberRefusalText>
     </MantineProvider>,
   );
   const input = screen.getByLabelText("Montant") as HTMLInputElement;
@@ -219,12 +220,13 @@ describe("a pasted figure in a plain number field (KAN-1718)", () => {
     expect(input.value).toBe("15000");
   });
 
-  it("a field that takes nothing below zero refuses the minus, never drops it", async () => {
-    const { input, onChange, paste } = setup("number", 3, { allowNegative: false });
+  it("a field that takes nothing below zero shows the minus and refuses it, never drops it", async () => {
+    const { user, input, paste } = setup("number", 3, { min: 0 });
     await paste("-5");
-    expect(screen.getByRole("alert")).toHaveTextContent("refusé: negative");
-    expect(input.value).toBe("3");
-    expect(onChange).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "elsewhere" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("refusé: outside");
+    expect(input.value).toBe("-5");
+    expect(input).toHaveAttribute("data-refused-entry");
   });
 
   it.each([{ decimalScale: 0 }, { allowDecimal: false }])("a field without decimals (%o) refuses a fraction, and takes «5,00»", async (props) => {
@@ -255,10 +257,10 @@ describe("a refused paste in an inline editor (KAN-1718)", () => {
     const onSave = vi.fn(async (_raw: string) => {});
     render(
       <MantineProvider theme={testTheme}>
-        <PasteRefusalText say={say}>
-          <InlineEditField value="affiché" editLabel="Modifier" emptyLabel="vide" editValue="42500.00" onSave={onSave} describeError={() => "refusé"} renderEditor={chfInlineEditor()} />
+        <NumberRefusalText say={say}>
+          <InlineEditField value="affiché" editLabel="Modifier" emptyLabel="vide" editValue="42500.00" onSave={onSave} describeError={() => "refusé"} renderEditor={chfEditor()} />
           <button type="button">elsewhere</button>
-        </PasteRefusalText>
+        </NumberRefusalText>
       </MantineProvider>,
     );
     await user.click(screen.getByText("affiché"));

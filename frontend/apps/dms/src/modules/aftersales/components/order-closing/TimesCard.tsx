@@ -1,7 +1,7 @@
 import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { Button, Group, Stack, Text } from '@mantine/core'
 import { Trans, useTranslation } from 'react-i18next'
-import { NumberInput, radius, semantic, slate, typography } from '@nexotec/ui-kit'
+import { focusRefusedEntry, NumberInput, radius, semantic, slate, typography } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { BillingRead, TimeToBillChoice, TimeToBillChoose, TimeToBillRead } from '../../../../api/types'
 import { figureOf, type NumberEntry } from '../../../../shared/numberEntry'
@@ -163,7 +163,7 @@ function TimeRow({
           noValidate
           onSubmit={(event) => {
             event.preventDefault()
-            take()
+            if (!focusRefusedEntry(event.currentTarget)) take()
           }}
         >
           <Group gap="xs" align="flex-end">
@@ -176,7 +176,6 @@ function TimeRow({
               }}
               min={0}
               max={MAX_MINUTES}
-              clampBehavior="strict"
               decimalScale={2}
               size="xs"
               w={140}

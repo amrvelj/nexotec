@@ -215,6 +215,8 @@
   "wholeNumber": "Solo numeri interi",
   "notNegative": "Non può essere negativo",
   "notAbove": "Non può superare {{limit}}",
+  "notBelow": "Non può essere inferiore a {{limit}}",
+  "notBetween": "Deve essere compreso tra {{lowest}} e {{highest}}",
   "paste": {
     "noFigure": "Il testo incollato non è un numero univoco e non è stato ripreso. Inserisca il numero.",
     "twoReadings": "«{{text}}» può significare {{asDecimal, number}} o {{asThousands, number}} e non è stato ripreso. Inserisca il numero."

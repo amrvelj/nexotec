@@ -13,6 +13,7 @@ import {
   type RecordedCall,
 } from '../../../../test/fakeBackend'
 import { REQUEST_LIMIT_MS } from '../../../../api/requestLimits'
+import { keyByKey } from '../../../../test/keyByKey'
 import { ArticleGroupsPage } from './ArticleGroupsPage'
 import { PartsSettingsPage } from './PartsSettingsPage'
 
@@ -262,6 +263,25 @@ describe('Verwaltung › Werkstatt › Artikelgruppen (KAN-963)', () => {
     await user.click(within(dialog).getByRole('button', { name: i18n.t('common.save') }))
     expect(await within(dialog).findByText(i18n.t('partsAdmin.missing.name'))).toBeInTheDocument()
     expect(calls(backend, 'POST', /\/article-groups$/)).toHaveLength(0)
+  })
+
+  it('a markup out of its bounds and a lone «-» stay as typed and never clear the stored one (KAN-1714)', async () => {
+    const user = userEvent.setup()
+    const backend = install()
+    renderWithProviders(<ArticleGroupsPage />)
+    const brakes = within(await table('partsAdmin.articleGroups.title')).getByRole('row', { name: (n) => n.includes('Bremsbeläge') })
+    await user.click(within(brakes).getByRole('button', { name: i18n.t('partsAdmin.actions.editNamed', { name: 'Bremsbeläge' }) }))
+    const dialog = await screen.findByRole('dialog')
+    const markup = within(dialog).getByRole('textbox', { name: (n) => n.startsWith(i18n.t('partsAdmin.entryDialog.markup')) })
+    const save = () => user.click(within(dialog).getByRole('button', { name: i18n.t('common.save') }))
+    await keyByKey(user, markup, '-5')
+    await save()
+    expect(await within(dialog).findByText(i18n.t('common.notBetween', { lowest: '0', highest: "9'999.99 %" }))).toBeInTheDocument()
+    expect(markup).toHaveValue('-5 %')
+    await keyByKey(user, markup, '-')
+    await save()
+    expect(await within(dialog).findByText(i18n.t('common.notYetANumber'))).toBeInTheDocument()
+    expect(calls(backend, 'PATCH', /\/article-groups\//)).toHaveLength(0)
   })
 
   it('changes only what changed, with If-Match, and offers a reload on a stale version', async () => {

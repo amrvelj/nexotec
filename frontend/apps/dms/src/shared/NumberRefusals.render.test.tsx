@@ -25,7 +25,7 @@ async function form() {
     return (
       <FormDialog opened onClose={() => {}} title="Preis" submitLabel="Speichern" cancelLabel="Abbrechen" onSubmit={() => void sent.push({ price, count })}>
         <ChfInput label="Preis" value={price} onChange={setPrice} />
-        <NumberInput label="Anzahl" value={count} onChange={setCount} allowNegative={false} decimalScale={0} />
+        <NumberInput label="Anzahl" value={count} onChange={setCount} min={0} decimalScale={0} />
       </FormDialog>
     )
   }
@@ -41,15 +41,18 @@ async function form() {
 
 describe('a pasted text a number field does not take (KAN-1718)', () => {
   it('says why beside the field', async () => {
-    const { paste } = await form()
+    const { user, paste } = await form()
     await paste('Preis', '12,500')
     expect(screen.getByRole('alert')).toHaveTextContent("«12,500» kann 12.5 oder 12'500 heissen und wurde nicht übernommen. Bitte eintippen.")
     await paste('Preis', 'EUR 500')
     expect(screen.getByRole('alert')).toHaveTextContent('Der eingefügte Text ist keine eindeutige Zahl und wurde nicht übernommen. Bitte eintippen.')
     await paste('Preis', '500.–')
     expect(screen.queryByRole('alert')).toBeNull()
+    // KAN-1714: a clear figure goes in, and is refused with the bound of the field once that is left.
     await paste('Anzahl', '-5')
-    expect(screen.getByRole('alert')).toHaveTextContent('Darf nicht negativ sein')
+    await user.tab()
+    expect(screen.getByRole('alert')).toHaveTextContent('Darf nicht tiefer als 0 sein')
+    expect(screen.getByRole('textbox', { name: 'Anzahl' })).toHaveValue('-5')
     await paste('Anzahl', '2,5')
     expect(screen.getByRole('alert')).toHaveTextContent('Nur ganze Zahlen')
   })

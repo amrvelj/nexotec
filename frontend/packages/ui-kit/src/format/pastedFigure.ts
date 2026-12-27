@@ -19,8 +19,7 @@ export type PasteRefusal =
   | { reason: "twoReadings"; text: string; asDecimal: number; asThousands: number }
   /** Another notation, another currency or unit, two figures, no figure. */
   | { reason: "noFigure" }
-  /** The figure is clear, but the field takes none below zero, or none with decimals. */
-  | { reason: "negative" }
+  /** The figure is clear, but the field takes none with decimals. */
   | { reason: "fraction" };
 
 const NO_FIGURE: PastedFigure = { refused: { reason: "noFigure" } };

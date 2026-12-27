@@ -116,14 +116,11 @@ export function ListEntryDialog({
 
   const rankValue = rank === '' ? null : Number(rank)
   const factorValue = factorString(factor)
-  const rankValid = rankValue === null || (Number.isInteger(rankValue) && rankValue >= 1 && rankValue <= 99)
-  const factorValid = factorValue === null || (Number(factorValue) >= 0.01 && Number(factorValue) <= 9.99)
-  // KAN-847: the submit says what is missing or wrong and sends nothing; a rank or factor out
-  // of range already says so beside its field.
+  // KAN-847: the submit says what is missing or wrong and sends nothing; a rank or a factor out of its
+  // bounds its field refuses itself (KAN-1714).
   const missing = useMissingFields({
     name: name.trim() === '' ? t('plannerResources.missing.name') : undefined,
-    rank: rankValid ? undefined : t('plannerResources.entryDialog.rankInvalid'),
-    factor: factorValid ? undefined : t('plannerResources.entryDialog.factorInvalid'),
+    rank: rankValue === null || Number.isInteger(rankValue) ? undefined : t('common.wholeNumber'),
   })
   const given = Object.fromEntries(
     Object.entries(translations)
@@ -192,8 +189,7 @@ export function ListEntryDialog({
               {...hint(t('plannerResources.entryDialog.rank'), t('plannerResources.entryDialog.rankHint'))}
               min={1}
               max={99}
-              clampBehavior="none"
-              {...rankInput.field(rankValid ? undefined : t('plannerResources.entryDialog.rankInvalid'))}
+              {...rankInput.field(missing.error('rank'))}
             />
             <NumberInput
               {...hint(t('plannerResources.entryDialog.factor'), t('plannerResources.entryDialog.factorHint'))}
@@ -201,8 +197,7 @@ export function ListEntryDialog({
               max={9.99}
               step={0.05}
               decimalScale={2}
-              clampBehavior="none"
-              {...factorInput.field(factorValid ? undefined : t('plannerResources.entryDialog.factorInvalid'))}
+              {...factorInput.field()}
             />
           </>
         )}
@@ -332,13 +327,12 @@ export function ResourceDialog({
   }
   const types = person ? technicianTypes : workplaceTypes
   const sortValue = sortOrder === '' ? 0 : Number(sortOrder)
-  const sortValid = Number.isInteger(sortValue) && sortValue >= 0 && sortValue <= 9999
   // KAN-847: the submit says what is missing or wrong and sends nothing.
   const missing = useMissingFields({
     person: person && user === null ? t('plannerResources.missing.person') : undefined,
     workplaceName: !person && name.trim() === '' ? t('plannerResources.missing.workplaceName') : undefined,
     location: locationId === null ? t('plannerResources.missing.location') : undefined,
-    sortOrder: sortValid ? undefined : t('plannerResources.missing.sortOrderInvalid'),
+    sortOrder: Number.isInteger(sortValue) ? undefined : t('common.wholeNumber'),
   })
   const moving = resource !== null && locationId !== null && locationId !== resource.locationId
   const rows: PickerRow[] = candidates
@@ -448,7 +442,6 @@ export function ResourceDialog({
             {...hint(t('plannerResources.resourceDialog.sortOrder'), t('plannerResources.resourceDialog.sortOrderHint'))}
             min={0}
             max={9999}
-            clampBehavior="none"
             {...sortOrderInput.field(missing.error('sortOrder'))}
           />
         </Stack>

@@ -474,11 +474,8 @@ export function ValuationCreateDialog({
             <NumberInput
               label={t('valuationCreate.validForDays')}
               value={validityEntry}
-              allowNegative={false}
-              // The two bounds are the arrows'; a figure typed outside them stays and is refused.
               min={MIN_VALIDITY_DAYS}
               max={MAX_VALIDITY_DAYS}
-              clampBehavior="none"
               onChange={setValidForDays}
               // Left empty, or with a lone «.», it is the default again.
               onBlur={() => validForDays === '' && setValidForDays(DEFAULT_VALIDITY_DAYS)}

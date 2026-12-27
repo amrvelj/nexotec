@@ -1,6 +1,6 @@
 import { Component, useRef, useState, type ReactNode } from "react";
-import type { EditorRenderProps } from "../detail/InlineEditField";
 import { NumberInput, type NumberInputProps } from "./NumberInput";
+import { formatCurrencyChf } from "./swissNumber";
 
 // KAN-168, ADR-076: every CHF amount reads `CHF 12'500.00`, inputs included
 // (Anto, 2026-10-06). This is the one CHF input; the display formatter beside
@@ -31,7 +31,7 @@ const FRANCS = ["Fr.", "Fr", "SFr.", "SFr"];
 
 export type ChfInputProps = Omit<
   NumberInputProps,
-  "prefix" | "suffix" | "thousandSeparator" | "decimalSeparator" | "decimalScale" | "fixedDecimalScale" | "allowDecimal" | "pasteUnits"
+  "prefix" | "suffix" | "thousandSeparator" | "decimalSeparator" | "decimalScale" | "fixedDecimalScale" | "allowDecimal" | "pasteUnits" | "showBound"
 >;
 
 function asNumber(value: NumberInputProps["value"]): NumberInputProps["value"] {
@@ -85,7 +85,7 @@ class KeepsWholeSelection extends Component<KeepsWholeSelectionProps> {
   }
 }
 
-export function ChfInput({ value, defaultValue, onFocusCapture, onBlur, ...props }: ChfInputProps) {
+export function ChfInput({ value, defaultValue, onFocusCapture, onBlurCapture, ...props }: ChfInputProps) {
   // Focus is tracked in the capture phase and seeded from autoFocus:
   // react-number-format delays its own onFocus with a timer that React
   // StrictMode's mount cleanup cancels, so an autofocused field (the inline
@@ -106,42 +106,19 @@ export function ChfInput({ value, defaultValue, onFocusCapture, onBlur, ...props
         decimalSeparator="."
         decimalScale={2}
         fixedDecimalScale={!focused}
+        showBound={formatCurrencyChf}
         onFocusCapture={(event) => {
           setFocused(true);
           onFocusCapture?.(event);
         }}
-        onBlur={(event) => {
+        // In the capture phase as well: a figure outside its bounds ends the blur in the field (KAN-1714).
+        onBlurCapture={(event) => {
           // A switch to another tab or window fires blur too, but the field stays the active element: its
           // text stands as it is, so the selection is still there on the return.
           if (document.activeElement !== event.currentTarget) setFocused(false);
-          onBlur?.(event);
+          onBlurCapture?.(event);
         }}
       />
     </KeepsWholeSelection>
   );
-}
-
-/**
- * The `renderEditor` for an InlineEditField holding a CHF amount. The editor
- * exists only while it has focus, so it shows the grouping, never the API's
- * raw `42500.00` (`CHF 42'500` as it opens; `CHF 41'900.5` for 41900.50) —
- * the two fixed decimals are the display value's, `formatCurrencyChf`, once
- * the edit ends. The draft stays a decimal string (`"12500"` after typing
- * 12500; untouched, the API's own `"42500.00"`), so `onSave` receives what it
- * received from a plain text editor.
- */
-export function chfInlineEditor(props: Partial<ChfInputProps> = {}): (editor: EditorRenderProps) => ReactNode {
-  return function ChfInlineEditor({ value, onChange, onKeyDown, onBlur, autoFocus }: EditorRenderProps) {
-    return (
-      <ChfInput
-        size="xs"
-        {...props}
-        value={value}
-        autoFocus={autoFocus}
-        onChange={(next) => onChange(next === "" ? "" : String(next))}
-        onKeyDown={onKeyDown}
-        onBlur={() => onBlur()}
-      />
-    );
-  };
 }

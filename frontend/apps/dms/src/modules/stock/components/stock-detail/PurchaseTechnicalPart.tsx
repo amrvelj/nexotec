@@ -88,8 +88,6 @@ export function PurchaseTechnicalPart({
             onChange={technical.setKeyCount}
             min={0}
             max={MAX_KEYS}
-            allowNegative={false}
-            clampBehavior="none"
             error={errors.keyCount}
             required
           />

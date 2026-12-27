@@ -67,9 +67,10 @@ export function NumberRangeDialog({
   const hint = useFieldHint()
   const [pattern, setPattern] = useState('')
   const [startEntry, setStartValue] = useState<NumberEntry>(1)
-  // '' while no whole number is typed: a fraction is refused, for without its point «1.5» was 15 (KAN-1652).
+  // '' while no whole number from 1 is typed: a fraction is refused, for without its point «1.5» was 15
+  // (KAN-1652), and no preview is asked for a start the field refuses (KAN-1714).
   const typedStart = figureOf(startEntry)
-  const startValue = Number.isInteger(typedStart) ? typedStart : ''
+  const startValue = typedStart !== '' && Number.isInteger(typedStart) && typedStart >= 1 ? typedStart : ''
   const [yearlyReset, setYearlyReset] = useState(false)
   const [reason, setReason] = useState('')
   const [example, setExample] = useState<Example | null>(null)
@@ -86,7 +87,7 @@ export function NumberRangeDialog({
   // preview refuses already says why below; it holds the save back too.
   const missing = useMissingFields({
     pattern: pattern.trim() === '' ? t('numberRanges.missing.pattern') : undefined,
-    startValue: startValue !== '' && startValue >= 1 ? undefined : t('numberRanges.missing.startValue'),
+    startValue: startValue !== '' ? undefined : t('numberRanges.missing.startValue'),
     reason: frozen && reason.trim() === '' ? t('numberRanges.missing.reason') : undefined,
     preview: previewError ?? undefined,
   })

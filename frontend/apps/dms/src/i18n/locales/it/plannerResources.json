@@ -41,10 +41,8 @@
     "translation": "Nome in {{language}}",
     "rank": "Rango",
     "rankHint": "Un numero intero da 1 a 99. Lasci vuoto se non vale alcun rango.",
-    "rankInvalid": "Un rango è un numero intero da 1 a 99.",
     "factor": "Fattore del tempo computato",
     "factorHint": "Tempo computato = tempo timbrato × fattore, da 0.01 a 9.99. Vuoto: conta il tempo timbrato.",
-    "factorInvalid": "Il fattore è compreso tra 0.01 e 9.99.",
     "mandatory": "Qualifica obbligatoria",
     "mandatoryHint": "Viene salvata. Sarà verificata solo quando un gruppo o una postazione richiederà una qualifica."
   },
@@ -145,7 +143,6 @@
     "name": "Inserisca un nome.",
     "person": "Scelga una persona.",
     "workplaceName": "Inserisca il nome della postazione.",
-    "location": "Scelga una sede.",
-    "sortOrderInvalid": "L'ordine è un numero intero da 0 a 9999."
+    "location": "Scelga una sede."
   }
 }

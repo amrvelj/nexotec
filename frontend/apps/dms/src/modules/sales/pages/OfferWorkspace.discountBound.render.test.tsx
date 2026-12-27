@@ -116,6 +116,23 @@ describe('OfferWorkspace — a discount above the price is never sent (KAN-1328)
     expect(screen.queryByText(atMost(max))).not.toBeInTheDocument()
   })
 
+  it('«0.» reads 0 in the percent discount once the field is left, and is saved as 0 (KAN-1714)', async () => {
+    const user = userEvent.setup()
+    const backend = backendFor(offerAt(1, { discountType: 'percent', discountValue: '10.00' }))
+    renderWorkspace()
+
+    const field = await discountField()
+    await user.clear(field)
+    await user.type(field, '0.')
+    expect(field).toHaveValue('0. %')
+    await user.tab()
+    expect(field).toHaveValue('0 %')
+    await waitFor(() => expect(patches(backend).at(-1)?.body).toEqual({ discountType: 'percent', discountValue: '0' }), { timeout: 2000 })
+    await pause()
+    expect(field).toHaveValue('0 %')
+    expect(field).not.toHaveAttribute('aria-invalid', 'true')
+  })
+
   it('an amount turned into a percentage it does not fit is held, and goes out with the figure that fits', async () => {
     const user = userEvent.setup()
     const backend = backendFor(offerAt(1, { discountValue: '500.00', discountAmount: '500.00' }))

@@ -340,7 +340,6 @@ export function ServicePackageDialog({
                       required
                       min={0.01}
                       decimalScale={2}
-                      allowNegative={false}
                       rightSection={<Text fz="xs">{t(`packageTime.${unit}`)}</Text>}
                       rightSectionWidth={40}
                       value={row.time}
