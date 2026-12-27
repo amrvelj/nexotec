@@ -3,7 +3,7 @@ one primary location plus additional ones, replaced as a set. Every id must
 name a location of the user's own dealership (422 otherwise — never a
 cross-tenant row, and never a 404 that would confirm another Betrieb's
 location exists). Flushes, never commits: the caller's user write owns the
-transaction (same as text delegations)."""
+transaction."""
 
 import uuid
 from collections.abc import Iterable

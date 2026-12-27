@@ -32,14 +32,6 @@
     "on_leave": "Abwesend",
     "terminated": "Ausgetreten"
   },
-  "textCategory": {
-    "document": "Dokumente",
-    "email": "E-Mail",
-    "sms": "SMS",
-    "internal_note": "Interne Notizen",
-    "workshop": "Werkstatt",
-    "whatsapp": "WhatsApp"
-  },
   "ownedGroup": {
     "contact": {
       "contacts": "Betreute Kontakte"
@@ -159,8 +151,6 @@
     "isDealerManager": "Manager dieses Betriebs",
     "managerHint": "Verwaltet Benutzer, Einstellungen und Integrationen. Der Betrieb behält immer mindestens einen aktiven Manager.",
     "managerSelfHint": "Ihr eigenes Manager-Kennzeichen ändert ein anderer Manager.",
-    "delegations": "Darf Textbausteine bearbeiten für",
-    "delegationsHint": "Delegation pro Kategorie; der Manager darf sie immer bearbeiten.",
     "validFrom": "Zugang ab",
     "validTo": "Zugang bis",
     "validToHint": "Nach diesem Tag endet der Zugang automatisch, offene Vorgänge gehen in die Warteschlange.",

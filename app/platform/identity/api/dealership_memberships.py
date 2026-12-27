@@ -1,4 +1,4 @@
-"""Memberships, the manager flag and text delegations of a dealership's users
+"""Memberships and the manager flag of a dealership's users
 (KAN-199), split from `dealerships.py` (KAN-668, a pure move). Mounted after
 `dealership_users.py` in `app/api/v1/__init__.py`.
 """
@@ -23,21 +23,17 @@ from app.platform.identity.schemas.membership import (
     MembershipCreate,
     MembershipList,
     MembershipRead,
-    TextDelegationsRead,
-    TextDelegationsUpdate,
 )
 from app.platform.identity.schemas.user import (
     UserAdminRead,
 )
 from app.platform.identity.services import membership as membership_service
-from app.platform.identity.services import text_delegation as text_delegation_service
-from app.platform.identity.services import user as user_service
 from app.platform.identity.services import user_reads as user_reads_service
 
 router = APIRouter(tags=["dealerships"], route_class=IdempotentRoute)
 
 
-# --- Memberships, manager flag, text delegations (KAN-199) ------------------
+# --- Memberships, manager flag (KAN-199) ------------------------------------
 
 
 @router.get("/dealerships/{dealership_id}/users/{user_id}/memberships", response_model=MembershipList)
@@ -135,61 +131,3 @@ def set_home_manager_flag(
         db, user=user, is_dealer_manager=body.is_dealer_manager, actor_id=principal.user_id, actor_roles=principal.roles
     )
     return user_reads_service.user_read(db, user, viewer_id=principal.user_id, viewer_roles=principal.roles)
-
-
-@router.get("/dealerships/{dealership_id}/users/{user_id}/text-delegations", response_model=TextDelegationsRead)
-def get_text_delegations(
-    dealership_id: uuid.UUID,
-    user_id: uuid.UUID,
-    principal: Principal = Depends(require_read("standard_text_delegations")),
-    db: Session = Depends(get_db),
-):
-    require_tenant_match(dealership_id, principal)
-    user = user_reads_service.get_user_or_404(db, dealership_id, user_id)
-    return TextDelegationsRead(
-        categories=text_delegation_service.list_active_categories(db, user_id=user.id), user_version=user.version
-    )
-
-
-@router.put("/dealerships/{dealership_id}/users/{user_id}/text-delegations", response_model=TextDelegationsRead)
-def set_text_delegations(
-    dealership_id: uuid.UUID,
-    user_id: uuid.UUID,
-    body: TextDelegationsUpdate,
-    if_match: int = Depends(require_if_match),
-    principal: Principal = Depends(require_write("standard_text_delegations")),
-    db: Session = Depends(get_db),
-):
-    require_tenant_match(dealership_id, principal)
-    user = user_reads_service.get_user_for_update_or_404(db, dealership_id, user_id)  # KAN-380
-    check_version(user.version, if_match, entity_name="User")
-    user_service.assert_may_touch(user=user, actor_roles=principal.roles)  # KAN-97: never a staff account
-    user_service.assert_user_is_not_deactivated(user)
-    categories, changed = text_delegation_service.set_delegations(
-        db, user=user, categories=set(body.categories), actor_id=principal.user_id
-    )
-    if changed:
-        user.updated_by = principal.user_id
-        user.version += 1
-        db.commit()
-        db.refresh(user)
-    return TextDelegationsRead(categories=categories, user_version=user.version)
-
-
-@router.delete("/dealerships/{dealership_id}/users/{user_id}/text-delegations", status_code=204)
-def end_text_delegations(
-    dealership_id: uuid.UUID,
-    user_id: uuid.UUID,
-    if_match: int = Depends(require_if_match),
-    principal: Principal = Depends(require_write("standard_text_delegations")),
-    db: Session = Depends(get_db),
-):
-    require_tenant_match(dealership_id, principal)
-    user = user_reads_service.get_user_for_update_or_404(db, dealership_id, user_id)  # KAN-380
-    check_version(user.version, if_match, entity_name="User")
-    user_service.assert_may_touch(user=user, actor_roles=principal.roles)  # KAN-97: never a staff account
-    _, changed = text_delegation_service.set_delegations(db, user=user, categories=set(), actor_id=principal.user_id)
-    if changed:
-        user.updated_by = principal.user_id
-        user.version += 1
-        db.commit()

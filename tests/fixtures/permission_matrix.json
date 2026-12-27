@@ -409,12 +409,6 @@
       "write": []
     },
     {
-      "label": "Standard-text delegations",
-      "key": "standard_text_delegations",
-      "read": [],
-      "write": []
-    },
-    {
       "label": "UI translations and seed library",
       "key": "ui_translations",
       "read": null,

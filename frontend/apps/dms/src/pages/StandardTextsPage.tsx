@@ -24,6 +24,7 @@ import {
   PrimaryActionButton,
 } from '@nexotec/ui-kit'
 import { api } from '../api/client'
+import { useCanWrite } from '../auth/useCanWrite'
 import type { StandardTextCategory, StandardTextList, StandardTextRegistryRead } from '../api/types'
 import { StandardTextEditor } from '../components/standardTexts/StandardTextEditor'
 import { TEXT_LANGUAGES, effective, entryKind, entryTitle, groupTexts, seedChanged, type TextEntry } from '../components/standardTexts/standardTextModel'
@@ -55,11 +56,10 @@ const GRID_KEY = 'administration.standardTexts.list'
  * by category — the seeded templates labelled «Vorlage — bitte prüfen»
  * (FR-A-08), the Betrieb's adaptations and its own texts — and one editor
  * with language tabs, the target's placeholders only and a preview on sample
- * data (FR-A-07). Any role reads; a category is written by the manager or by
- * a user holding its delegation (FR-A-28): the library says which
- * (`writableCategories`), and the editor offers no write beyond it — the
- * server's gate stays the authority. The category tab, the filters and the
- * sort live in the URL (ADR-056).
+ * data (FR-A-07). Reading and writing are the Betriebs-Admin's and staff's
+ * (D-A-49, KAN-914): the session's `standard_texts` right decides what is
+ * offered, the server's gate stays the authority. The category tab, the
+ * filters and the sort live in the URL (ADR-056).
  *
  * KAN-516 (Anto, 2026-11-13, option C): the library is the kit's grid — the
  * row menu opens a text (ADR-061), the columns are the user's (ADR-060) —
@@ -72,6 +72,7 @@ const GRID_KEY = 'administration.standardTexts.list'
 export function StandardTextsPage() {
   const { t, i18n } = useTranslation()
   const { dealershipId } = useAdministeredDealership()
+  const canWrite = useCanWrite('standard_texts')
   const queryClient = useQueryClient()
   const { density, setDensity } = useUiPreferencesContext()
   const labels = useDataGridLabels()
@@ -107,8 +108,6 @@ export function StandardTextsPage() {
   })
 
   const entries = useMemo(() => groupTexts(library.data?.items ?? []), [library.data])
-  const writable = new Set(library.data?.writableCategories ?? [])
-  const categoryWritable = writable.has(category)
   const targets = (registry.data?.targets ?? []).filter((target) => target.category === category)
   const inCategory = useMemo(() => entries.filter((entry) => entry.category === category), [entries, category])
   const editingEntry = editing?.code ? (entries.find((entry) => entry.code === editing.code) ?? null) : null
@@ -220,7 +219,7 @@ export function StandardTextsPage() {
   // ADR-061: the one definition of what can be done to a text from the list.
   const rowMenu = (entry: TextEntry): RowMenuGroups => ({
     edit: [
-      categoryWritable
+      canWrite
         ? { label: t('standardTexts.edit'), icon: <Pencil size={16} />, onClick: () => setEditing({ code: entry.code }), shortcut: 'edit' as const }
         : { label: t('standardTexts.view'), icon: <Eye size={16} />, onClick: () => setEditing({ code: entry.code }) },
     ],
@@ -340,7 +339,7 @@ export function StandardTextsPage() {
         <Text c="dimmed" fz="sm">
           {t('standardTexts.subtitle')}
         </Text>
-        {categoryWritable && targets.length > 0 && <PrimaryActionButton onClick={() => setEditing({ code: null })}>{t('standardTexts.newText')}</PrimaryActionButton>}
+        {canWrite && targets.length > 0 && <PrimaryActionButton onClick={() => setEditing({ code: null })}>{t('standardTexts.newText')}</PrimaryActionButton>}
       </Group>
       <Alert color="yellow" variant="light">
         {t('standardTexts.disclaimer')}
@@ -352,7 +351,7 @@ export function StandardTextsPage() {
           {t('standardTexts.loadError')}
         </Alert>
       )}
-      {library.data && !categoryWritable && (
+      {library.data && !canWrite && (
         <Text c="dimmed" fz="sm">
           {t('standardTexts.readOnly')}
         </Text>
@@ -400,7 +399,7 @@ export function StandardTextsPage() {
           category={category}
           entry={editingEntry}
           targets={targets}
-          writable={categoryWritable}
+          writable={canWrite}
           uiLanguage={uiLanguage}
           onSaved={() => void queryClient.invalidateQueries({ queryKey: standardTextsKey(dealershipId) })}
         />

@@ -39,9 +39,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
-from app.platform.documents.models.standard_text import StandardTextAppliesTo, StandardTextSlot
+from app.platform.documents.models.standard_text import StandardTextAppliesTo, StandardTextCategory, StandardTextSlot
 from app.platform.documents.services.standard_text_placeholders import target_for
-from app.platform.identity.models.standard_text_delegation import StandardTextCategory
 
 
 class MessagePurpose(str, enum.Enum):

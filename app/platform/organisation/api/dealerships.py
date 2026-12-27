@@ -14,7 +14,7 @@ used to read _WRITE_ROLES.
 
 KAN-668: this module keeps the dealership itself (CRUD, bank accounts,
 settings, audit log, entitlements). The user routes are in
-`dealership_users.py`, memberships, the manager flag and text delegations in
+`dealership_users.py`, memberships and the manager flag in
 `dealership_memberships.py`, invitations, connected accounts, auth events and
 the auth config in `dealership_identity.py` — same paths, same tag.
 """

@@ -32,14 +32,6 @@
     "on_leave": "Assente",
     "terminated": "Uscito"
   },
-  "textCategory": {
-    "document": "Documenti",
-    "email": "E-mail",
-    "sms": "SMS",
-    "internal_note": "Note interne",
-    "workshop": "Officina",
-    "whatsapp": "WhatsApp"
-  },
   "ownedGroup": {
     "contact": {
       "contacts": "Contatti seguiti"
@@ -159,8 +151,6 @@
     "isDealerManager": "Manager di questa azienda",
     "managerHint": "Amministra utenti, impostazioni e integrazioni. L'azienda mantiene sempre almeno un manager attivo.",
     "managerSelfHint": "Il suo contrassegno di manager viene modificato da un altro manager.",
-    "delegations": "Può modificare i testi standard per",
-    "delegationsHint": "Delega per categoria; il manager può sempre modificarli.",
     "validFrom": "Accesso dal",
     "validTo": "Accesso fino al",
     "validToHint": "Dopo questo giorno l'accesso termina automaticamente e le pratiche aperte vanno in coda.",

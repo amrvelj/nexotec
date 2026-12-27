@@ -41,6 +41,8 @@ export const GATED_CAPABILITIES = [
   'sales_contracts',
   'sales_offers',
   'service_orders',
+  // KAN-914: no category is delegated any more — the row alone decides.
+  'standard_texts',
   'stock_acquisition',
   'stock_condition',
   'stock_items',

@@ -3715,7 +3715,7 @@ export interface paths {
          * @description FR-A-37 / D-A-35: deactivation with the reassignment step. Every
          *     open group needs a decision (422 names the missing ones); the last
          *     active manager cannot be deactivated (FR-A-13); access is cut first
-         *     (sessions, delegations, the stamps), then each module hands its records
+         *     (sessions, the stamps), then each module hands its records
          *     over in its own transaction. There is no delete (A-RULE-5).
          */
         post: operations["deactivate_user_v1_dealerships__dealership_id__users__user_id__deactivate_post"];
@@ -3930,25 +3930,6 @@ export interface paths {
         post?: never;
         /** Delete User Signature */
         delete: operations["delete_user_signature_v1_dealerships__dealership_id__users__user_id__signature_delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/dealerships/{dealership_id}/users/{user_id}/text-delegations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Text Delegations */
-        get: operations["get_text_delegations_v1_dealerships__dealership_id__users__user_id__text_delegations_get"];
-        /** Set Text Delegations */
-        put: operations["set_text_delegations_v1_dealerships__dealership_id__users__user_id__text_delegations_put"];
-        post?: never;
-        /** End Text Delegations */
-        delete: operations["end_text_delegations_v1_dealerships__dealership_id__users__user_id__text_delegations_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -21471,8 +21452,6 @@ export interface components {
         StandardTextList: {
             /** Items */
             items: components["schemas"]["StandardTextRead"][];
-            /** Writablecategories */
-            writableCategories: components["schemas"]["StandardTextCategory"][];
         };
         /** StandardTextPreviewRead */
         StandardTextPreviewRead: {
@@ -23009,22 +22988,6 @@ export interface components {
              * Format: uuid
              */
             requestedBy: string;
-        };
-        /** TextDelegationsRead */
-        TextDelegationsRead: {
-            /** Categories */
-            categories: components["schemas"]["StandardTextCategory"][];
-            /** Userversion */
-            userVersion: number;
-        };
-        /**
-         * TextDelegationsUpdate
-         * @description Full replacement of the user's delegated categories — the categories
-         *     not listed are withdrawn.
-         */
-        TextDelegationsUpdate: {
-            /** Categories */
-            categories: components["schemas"]["StandardTextCategory"][];
         };
         /** TextValueBody */
         TextValueBody: {
@@ -35469,118 +35432,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["UserAdminRead"];
                 };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_text_delegations_v1_dealerships__dealership_id__users__user_id__text_delegations_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                dealership_id: string;
-                user_id: string;
-            };
-            cookie?: {
-                dms_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TextDelegationsRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    set_text_delegations_v1_dealerships__dealership_id__users__user_id__text_delegations_put: {
-        parameters: {
-            query?: never;
-            header?: {
-                "If-Match"?: string | null;
-                authorization?: string | null;
-            };
-            path: {
-                dealership_id: string;
-                user_id: string;
-            };
-            cookie?: {
-                dms_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TextDelegationsUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TextDelegationsRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    end_text_delegations_v1_dealerships__dealership_id__users__user_id__text_delegations_delete: {
-        parameters: {
-            query?: never;
-            header?: {
-                "If-Match"?: string | null;
-                authorization?: string | null;
-            };
-            path: {
-                dealership_id: string;
-                user_id: string;
-            };
-            cookie?: {
-                dms_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Validation Error */
             422: {

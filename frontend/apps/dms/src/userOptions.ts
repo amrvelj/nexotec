@@ -33,10 +33,6 @@ export function employmentStatusLabel(t: T, status: EmploymentStatus): string {
   return t(`usersAdmin.employmentStatus.${status}`)
 }
 
-export function textCategoryLabel(t: T, category: StandardTextCategory): string {
-  return t(`usersAdmin.textCategory.${category}`)
-}
-
 /** The list's status cell: an invited user whose invitation ran out reads
  * "invitation expired", never "active" nor a bare "invited" (FR-A-11). */
 export type DisplayUserStatus = UserStatus | 'invitation_expired'

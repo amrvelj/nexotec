@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../test/renderWithProviders'
-import { installFakeBackend, status, type FakeRoute } from '../test/fakeBackend'
+import { installFakeBackend, readerSession, status, type FakeRoute } from '../test/fakeBackend'
 import i18n from '../i18n'
 import type { StandardTextRead, StandardTextTargetRead } from '../api/types'
 import { StandardTextEditor } from '../components/standardTexts/StandardTextEditor'
@@ -93,12 +93,10 @@ const editorProps = (text: ReturnType<typeof row>) => ({
   onSaved: () => {},
 })
 
-const ALL = ['document', 'email', 'sms', 'whatsapp', 'internal_note', 'workshop']
-
-function routes({ items = SEEDS, writable = ALL, extra = [] }: { items?: unknown[]; writable?: string[]; extra?: FakeRoute[] } = {}): FakeRoute[] {
+function routes({ items = SEEDS, extra = [] }: { items?: unknown[]; extra?: FakeRoute[] } = {}): FakeRoute[] {
   return [
     ...extra,
-    { method: 'GET', match: /\/dealerships\/dealership-1\/standard-texts$/, handler: () => ({ items, writableCategories: writable }) },
+    { method: 'GET', match: /\/dealerships\/dealership-1\/standard-texts$/, handler: () => ({ items }) },
     { method: 'GET', match: /\/standard-text-registry$/, handler: () => REGISTRY },
     {
       method: 'POST',
@@ -117,7 +115,7 @@ async function loadedTable(name = 'Dokumente') {
 }
 
 /** KAN-516 — a text opens from its row menu (ADR-061): «Bearbeiten», or
- * «Ansehen» in a category the user may not write. */
+ * «Ansehen» where the user may not write. */
 async function openFromRowMenu(user: ReturnType<typeof userEvent.setup>, title: string, item: 'Bearbeiten' | 'Ansehen' = 'Bearbeiten') {
   const table = await loadedTable()
   const line = within(table).getByText(title).closest('[role="row"]') as HTMLElement
@@ -286,7 +284,7 @@ describe('StandardTextsPage (KAN-208)', () => {
       routes({
         items: undefined,
         extra: [
-          { method: 'GET', match: /\/dealerships\/dealership-1\/standard-texts$/, handler: () => ({ items, writableCategories: ALL }) },
+          { method: 'GET', match: /\/dealerships\/dealership-1\/standard-texts$/, handler: () => ({ items }) },
           {
             method: 'PATCH',
             match: /\/standard-texts\/document\/own-de$/,
@@ -363,8 +361,8 @@ describe('StandardTextsPage (KAN-208)', () => {
     expect(other).not.toBeChecked()
   })
 
-  it('offers writes only in the categories the user may write (FR-A-28)', async () => {
-    installFakeBackend(routes({ writable: ['email'] }))
+  it('offers no write in any category without the right (KAN-914, D-A-49)', async () => {
+    installFakeBackend(routes({ extra: [readerSession({}, { writableCapabilities: [] })] }))
     const user = userEvent.setup()
     renderWithProviders(<StandardTextsPage />, { route: '/administration/business/texts' })
 
@@ -379,7 +377,8 @@ describe('StandardTextsPage (KAN-208)', () => {
     await user.click(dialog.getByRole('button', { name: 'Abbrechen' }))
 
     await user.click(screen.getByRole('button', { name: 'E-Mail, 1' }))
-    expect(await screen.findByRole('button', { name: 'Neuer Text' })).toBeInTheDocument()
+    expect(within(await loadedTable('E-Mail')).getByText('Offerte versandt')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Neuer Text' })).toBeNull()
   })
 
   it('sorts the library in the browser, the sort in the URL, without asking the API again (KAN-516)', async () => {

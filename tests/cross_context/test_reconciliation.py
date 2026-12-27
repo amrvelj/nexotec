@@ -1026,10 +1026,9 @@ def test_no_hard_delete_endpoint_exists_for_fk_target_entities(client):
     # The only DELETE endpoints that do exist are for genuine child rows
     # that were never a target of any of the nine dropped FKs.
     assert delete_paths == {
-        # KAN-199: both end a grant (`valid_to`), never delete a row — a
+        # KAN-199: ends a grant (`valid_to`), never deletes a row — a
         # removed sister-Betrieb access keeps its record (Anto, 2026-10-17).
         "/v1/dealerships/{dealership_id}/users/{user_id}/memberships/{member_dealership_id}",
-        "/v1/dealerships/{dealership_id}/users/{user_id}/text-delegations",
         # KAN-806: a user's allocation to a labour category (an unversioned row that
         # exists or not); nothing references it.
         "/v1/dealerships/{dealership_id}/labour-rate-categories/{category_id}/members/{user_id}",

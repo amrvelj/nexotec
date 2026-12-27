@@ -25,7 +25,7 @@ came from ui-shell.md with KAN-910 part 3. Last verified against main@5e87174b (
   stays the boundary (FR-A-59, A-RULE-7) — a Verwaltung address opened without the flag renders
   `components/RequireBetriebsAdmin.tsx`'s refusal page, never the screen. The status page left
   Verwaltung: `/status`, the account menu's second entry, every user's (`/administration/status`
-  redirects). Until KAN-914 PR-1 an `inventory` user, a Standardtexte delegate and a `finance` user keep a
+  redirects). Until KAN-914 PR-1 an `inventory` user and a `finance` user keep a
   right at the API with no menu to it — not released to dealers before then (KAN-910 criterion 41).
 - **A link into Verwaltung from a screen outside it is rendered only for `useMayAdministerBetrieb`** (KAN-987;
   Anto, 2026-12-15, option B: hide it). The text around it stays. Places: the status page's item buttons

@@ -43,7 +43,7 @@ const ITEMS = [
 
 function serve(): FakeBackend {
   return installFakeBackend([
-    { method: 'GET', match: LIBRARY, handler: () => ({ items: ITEMS, writableCategories: ['document', 'email'] }) },
+    { method: 'GET', match: LIBRARY, handler: () => ({ items: ITEMS }) },
     { method: 'GET', match: /\/standard-text-registry$/, handler: () => ({ placeholders: [], targets: [] }) },
   ])
 }
@@ -133,7 +133,7 @@ describe('Standardtexte on the toolbar line (KAN-1207)', () => {
     const user = userEvent.setup()
     let fail = true
     const backend = installFakeBackend([
-      { method: 'GET', match: LIBRARY, handler: () => (fail ? status(403, { code: 'forbidden', message: 'x' }) : { items: ITEMS, writableCategories: [] }) },
+      { method: 'GET', match: LIBRARY, handler: () => (fail ? status(403, { code: 'forbidden', message: 'x' }) : { items: ITEMS }) },
       { method: 'GET', match: /\/standard-text-registry$/, handler: () => ({ placeholders: [], targets: [] }) },
     ])
     renderWithProviders(<StandardTextsPage />, { route: '/administration/business/texts' })

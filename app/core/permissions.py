@@ -31,7 +31,7 @@ import uuid
 from collections.abc import Callable, Collection, Mapping
 from types import MappingProxyType
 
-from fastapi import Depends, Request
+from fastapi import Depends
 from sqlalchemy.orm import Session
 
 from app.core.auth import AccessRole, Principal, get_current_principal
@@ -165,8 +165,6 @@ CAPABILITY_MATRIX: dict[str, Capability] = {
     # Number ranges: manager before first use, platform_admin only after
     # (A-RULE-3) — the freeze is the service's rule, not a matrix cell.
     "number_ranges": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY),
-    # Standard texts: manager, plus a per-category delegation (FR-A-28) —
-    # the delegation hook is KAN-199's.
     "standard_texts": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY),
     "labour_rates": Capability(read_roles=frozenset({_AS, _P, _F}), write_roles=_MANAGER_ONLY),
     # KAN-808 (Anto, 2026-11-25): the planner's resources and lists (S7) — aftersales and the manager read.
@@ -196,7 +194,6 @@ CAPABILITY_MATRIX: dict[str, Capability] = {
     # Connected accounts: the user himself links (a self check in the
     # endpoint); the manager sees provider/scopes/status and may revoke.
     "connected_accounts": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
-    "standard_text_delegations": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
     # UI translations: everyone reads at runtime, only platform_admin writes.
     "ui_translations": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY, manager_can_write=False),
     "recovery_actions": Capability(
@@ -664,8 +661,7 @@ def writable_capabilities(
     """KAN-430 (Anto, 2026-10-30, option A): the matrix rows these roles may
     write, for the SPA to hide an action the user's role may never use —
     computed here so the frontend never keeps a second role table. The
-    server's gates stay the authority; a standard-text delegation (FR-A-28)
-    opens a category beyond what this list says. A row of a module the Betrieb's
+    server's gates stay the authority. A row of a module the Betrieb's
     setting closes to these roles is left out (KAN-872): `require_module_read`
     refuses every route of it, writes included; so is a row of a module they read
     only «ohne Preise» (`require_write` refuses it). By default every writer of
@@ -851,60 +847,3 @@ def holds_entitlement(db: Session, principal: Principal, module: ModuleCode) -> 
     if current is not None and current != principal.entitlements_version:
         return False
     return module.value in principal.entitlements
-
-
-# --- Standard-text delegations (FR-A-28, D-A-23, KAN-199) ---------------------------------
-
-# Whether the principal holds a delegation for `category` of `capability`
-# (today only "standard_texts") in their active dealership. Registered by
-# platform at import time (app.platform.identity.services.text_delegation); core never
-# imports a bounded context, so the one lookup the gate needs arrives as a
-# callback, like the entitlement version reader above.
-DelegationChecker = Callable[[Session, Principal, str, str], bool]
-_delegation_checker: DelegationChecker | None = None
-
-
-def set_delegation_checker(checker: DelegationChecker) -> None:
-    global _delegation_checker
-    _delegation_checker = checker
-
-
-def require_write_or_delegated(capability: str, category_param: str = "category"):
-    """Dependency factory: `Depends(require_write_or_delegated("standard_texts"))`.
-
-    The matrix's "Standard texts" write row: the manager (and platform staff,
-    and any listed write role), PLUS a user holding a per-category delegation
-    for that category only (FR-A-28) — the one contained exception to "no
-    per-dealership roles". The category is read from the route's PATH
-    parameter `category_param` only — never from the query string or the
-    body; a route without that path parameter behaves exactly like
-    require_write (a delegation opens nothing there). The caller chooses the
-    path too, so the endpoint behind this gate must bind what it writes to
-    the path's category (look the text up BY category, never by id alone) —
-    otherwise a delegate of `email` could save a document text under
-    `/…/email/{id}`. 403 when neither holds.
-    """
-
-    cap = CAPABILITY_MATRIX[capability]
-
-    def _check(
-        request: Request,
-        principal: Principal = Depends(get_current_principal),
-        db: Session = Depends(get_db),
-    ) -> Principal:
-        if AccessRole.PLATFORM_ADMIN in principal.roles:
-            return principal
-        if principal.roles & cap.write_roles:
-            return principal
-        if cap.manager_can_write and principal.is_dealer_manager:
-            return principal
-        category = request.path_params.get(category_param)
-        if (
-            category is not None
-            and _delegation_checker is not None
-            and _delegation_checker(db, principal, capability, str(category))
-        ):
-            return principal
-        raise ForbiddenError(f"Not permitted to write '{capability}'.")
-
-    return _check

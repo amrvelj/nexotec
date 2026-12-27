@@ -185,7 +185,6 @@ _NO_MODEL: dict[str, str] = {
     "GET /v1/me/photo": "his own photo",
     "POST /v1/auth/password-reset/request": "202, no body",
     "POST /v1/auth/password-reset/confirm": "204, no body",
-    "DELETE /v1/dealerships/{dealership_id}/standard-texts/{category}/{text_id}": "204, no body",
     "DELETE /v1/integrations/mail/own-mailbox/{mailbox_id}": "204, no body",
     "DELETE /v1/me/preferences/{scope}": "204, no body",
     "DELETE /v1/me/grid-layouts": "204, no body",

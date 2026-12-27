@@ -32,14 +32,6 @@
     "on_leave": "On leave",
     "terminated": "Left"
   },
-  "textCategory": {
-    "document": "Documents",
-    "email": "E-mail",
-    "sms": "SMS",
-    "internal_note": "Internal notes",
-    "workshop": "Workshop",
-    "whatsapp": "WhatsApp"
-  },
   "ownedGroup": {
     "contact": {
       "contacts": "Contacts they advise"
@@ -159,8 +151,6 @@
     "isDealerManager": "Manager of this business",
     "managerHint": "Administers users, settings and integrations. The business always keeps at least one active manager.",
     "managerSelfHint": "Your own manager flag is changed by another manager.",
-    "delegations": "May edit standard texts for",
-    "delegationsHint": "Delegation per category; the manager can always edit them.",
     "validFrom": "Access from",
     "validTo": "Access until",
     "validToHint": "After this day the access ends automatically and open records go to the queue.",

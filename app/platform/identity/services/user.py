@@ -23,7 +23,7 @@ from app.platform.identity.models.credential import Credential
 from app.platform.identity.models.dealership_membership import DealershipMembership
 from app.platform.identity.models.user import EmploymentStatus, User, UserStatus
 from app.platform.identity.schemas.user import UserCreate, UserUpdate
-from app.platform.identity.services import auth_events, auth_sessions, connected_account, text_delegation, user_location
+from app.platform.identity.services import auth_events, auth_sessions, connected_account, user_location
 from app.platform.identity.services.user_common import (
     _ACTIVE_USER_STATUSES,
     _TERMINAL_USER_STATUSES,
@@ -59,7 +59,7 @@ _REACTIVATION_FIELDS = {"status", "employment_status", "valid_from", "valid_to"}
 
 def assert_user_is_not_deactivated(user: User) -> None:
     """Nothing is granted to a deactivated user and no flag of theirs changes
-    (until a reactivation): a membership or delegation grant and every
+    (until a reactivation): a membership grant and every
     manager-flag change — the dedicated endpoints and PATCH alike — refuse
     with 409, like a status change on such a row. Ending a deactivated
     user's membership stays possible: cutting access is the safe direction."""
@@ -628,9 +628,6 @@ def update_user(
             ) from exc
         on_email_change(user, old_email)
     if "status" in after and user.status == UserStatus.DEACTIVATED:
-        # FR-A-28: delegations end with deactivation — the terminal status,
-        # not a suspension, which keeps them for the user's return.
-        text_delegation.end_all(db, user=user, actor_id=actor_id, reason="deactivated")
         # FR-AU-24 (KAN-201): deactivating a user revokes every connected
         # account — a leaver's mailbox grant must not outlive the access. Each
         # revoke's event, committed with the status, asks the provider (KAN-412).

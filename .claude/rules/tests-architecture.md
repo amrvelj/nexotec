@@ -39,8 +39,8 @@ the names do not say:
   (`require_any_entitlement`, KAN-862), every planning route behind `aftersales`
   (ADR-221), every `app.aftersales.api` route behind `aftersales` (KAN-810), every `app.parts`
   route behind `aftersales` and the switch's routers behind `parts` too (ADR-258) — and no other route.
-- `test_standard_texts_write_honours_delegations.py`: no standard-text write behind the plain
-  `require_write`; the delegation-aware gate only on a route whose path carries `{category}`.
+- `test_standard_text_writes_are_the_managers.py`: every standard-text write behind
+  `require_write("standard_texts")` alone — no delegation beside the matrix (KAN-914).
 - `test_catalogue_browse_asks_the_provider_at_most_once.py`: a fresh brand tree sends nothing, an
   absent or stale one one request; the filtered list and distinct facets are never asked; the page
   size is ours (≤ 25); no catalogue query in a loop, none allow-listed (ADR-112 as amended, KAN-892).

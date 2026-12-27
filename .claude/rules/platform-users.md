@@ -107,7 +107,7 @@ from platform.md by KAN-614, 2026-11-10. Last verified against main@e3ef324 (202
   `platform_admin` are 422. Every write audits before/after and the granter, mirrored into the
   target. A manager sees only the sister Betriebe they manage themselves (the Users screen's
   «Weitere Betriebe»; a 404 reads «not yours to manage», an empty list never «no access»).
-- **Every route that writes a user's memberships, delegations or user row locks the user row first**
+- **Every route that writes a user's memberships or user row locks the user row first**
   (`user_reads_service.get_user_for_update_or_404`, FOR NO KEY UPDATE) before any child row —
   `tests/platform/test_platform_concurrent_first_grants.py` pins them; a new such route joins it. (Lock order: `platform-identity.md`.)
 - `LoginResponse.user.isDealerManager` is the **home** flag — never gate a screen on it; the

@@ -32,14 +32,6 @@
     "on_leave": "Absent",
     "terminated": "Parti"
   },
-  "textCategory": {
-    "document": "Documents",
-    "email": "E-mail",
-    "sms": "SMS",
-    "internal_note": "Notes internes",
-    "workshop": "Atelier",
-    "whatsapp": "WhatsApp"
-  },
   "ownedGroup": {
     "contact": {
       "contacts": "Contacts suivis"
@@ -159,8 +151,6 @@
     "isDealerManager": "Manager de cette entreprise",
     "managerHint": "Administre les utilisateurs, les paramètres et les intégrations. L'entreprise garde toujours au moins un manager actif.",
     "managerSelfHint": "Votre propre indicateur de manager est modifié par un autre manager.",
-    "delegations": "Peut modifier les textes standard pour",
-    "delegationsHint": "Délégation par catégorie ; le manager peut toujours les modifier.",
     "validFrom": "Accès dès le",
     "validTo": "Accès jusqu'au",
     "validToHint": "Après ce jour, l'accès prend fin automatiquement et les dossiers ouverts vont dans la file d'attente.",

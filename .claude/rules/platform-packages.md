@@ -20,7 +20,7 @@ ADR-133. Written by KAN-751 (2026-11-18) for every platform module. Last verifie
   groups, Betriebe, locations, schedules, holidays, bank accounts, branding, settings,
   what each role may read (`role_read_access`), entitlements, number ranges, contact groups, the dealer-only Betrieb reads (`dealer_dealerships`),
   the location, Betrieb and entitlement facts (`location_facts`, `dealership_facts`,
-  `entitlement_facts`); identity — users, memberships, roles, delegations,
+  `entitlement_facts`); identity — users, memberships, roles,
   credentials, sessions, tokens, MFA, recovery, connected accounts, preferences, onboarding,
   notifications, support sessions, platform staff; documents — templates and rendering,
   letterhead, standard texts, message types and their texts, secure document links; administration — the setup checklist and activation, the publishing profile,

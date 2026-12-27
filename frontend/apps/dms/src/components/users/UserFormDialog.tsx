@@ -22,8 +22,6 @@ import { api, ApiError } from '../../api/client'
 import type {
   AccessRole,
   LocationRead,
-  StandardTextCategory,
-  TextDelegationsRead,
   UserCreate,
   UserAdminRead,
   UserRole,
@@ -38,11 +36,9 @@ import { UserMembershipsSection } from './UserMembershipsSection'
 import { UserAvatar } from './UserAvatar'
 import {
   GRANTABLE_ACCESS_ROLES,
-  TEXT_CATEGORY_VALUES,
   USER_ROLE_VALUES,
   accessRoleLabel,
   refusalText,
-  textCategoryLabel,
   userDisplayName,
   userRoleLabel,
 } from '../../userOptions'
@@ -83,7 +79,6 @@ interface FormValues {
   commissionRelevant: boolean
   validFrom: string
   validTo: string
-  delegations: StandardTextCategory[]
 }
 
 const EMPTY: FormValues = {
@@ -105,7 +100,6 @@ const EMPTY: FormValues = {
   commissionRelevant: false,
   validFrom: '',
   validTo: '',
-  delegations: [],
 }
 
 function fromUser(user: UserAdminRead): FormValues {
@@ -129,7 +123,6 @@ function fromUser(user: UserAdminRead): FormValues {
     commissionRelevant: user.commissionRelevant ?? false,
     validFrom: user.validFrom ?? '',
     validTo: user.validTo ?? '',
-    delegations: [],
   }
 }
 
@@ -210,12 +203,6 @@ export function UserFormDialog({ opened, onClose, dealershipId, user, locations,
     return missing.error(field) ?? (server && server.value === form[field] ? server.text : undefined)
   }
 
-  const delegations = useQuery({
-    queryKey: ['users', dealershipId, user?.id, 'text-delegations'],
-    queryFn: () => api.get<TextDelegationsRead>(`/dealerships/${dealershipId}/users/${user!.id}/text-delegations`),
-    enabled: opened && editing,
-  })
-
   useEffect(() => {
     if (!opened) return
     setForm(user ? fromUser(user) : EMPTY)
@@ -230,10 +217,6 @@ export function UserFormDialog({ opened, onClose, dealershipId, user, locations,
     idempotency.renew()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opened, user?.id])
-
-  useEffect(() => {
-    if (delegations.data) setForm((f) => ({ ...f, delegations: delegations.data.categories }))
-  }, [delegations.data])
 
   const signatureUrl = useQuery({
     queryKey: ['users', dealershipId, user?.id, 'signature', user?.version],
@@ -344,16 +327,6 @@ export function UserFormDialog({ opened, onClose, dealershipId, user, locations,
           Object.keys(patch).length > 0
             ? await api.patch<UserAdminRead>(`/dealerships/${dealershipId}/users/${user.id}`, patch, { 'If-Match': String(userVersion ?? user.version) })
             : { ...user, version: userVersion ?? user.version }
-      }
-      // Delegations are a child collection with their own full-replacement PUT (KAN-199).
-      const currentDelegations = delegations.data?.categories ?? []
-      if (editing ? form.delegations.join(',') !== [...currentDelegations].join(',') : form.delegations.length > 0) {
-        const result = await api.put<TextDelegationsRead>(
-          `/dealerships/${dealershipId}/users/${saved.id}/text-delegations`,
-          { categories: form.delegations },
-          { 'If-Match': String(saved.version) },
-        )
-        saved = { ...saved, version: result.userVersion }
       }
       if (signatureFile) {
         saved = await api.putBinary<UserAdminRead>(
@@ -525,16 +498,6 @@ export function UserFormDialog({ opened, onClose, dealershipId, user, locations,
             onChange={(e) => set('isDealerManager', e.currentTarget.checked)}
             disabled={editing && user.id === selfId}
           />
-          <Checkbox.Group {...hint(t('usersAdmin.fields.delegations'), t('usersAdmin.fields.delegationsHint'))}
-            value={form.delegations}
-            onChange={(value) => set('delegations', value as StandardTextCategory[])}
-          >
-            <Group gap="md" mt={4}>
-              {TEXT_CATEGORY_VALUES.map((c) => (
-                <Checkbox key={c} value={c} label={textCategoryLabel(t, c)} />
-              ))}
-            </Group>
-          </Checkbox.Group>
 
           <Text fw={600} size="sm">
             {t('usersAdmin.form.sections.validity')}
