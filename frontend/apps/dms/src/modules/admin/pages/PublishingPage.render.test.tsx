@@ -4,6 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { BETRIEBS_ADMIN_SESSION, installFakeBackend, type FakeRoute } from '../../../test/fakeBackend'
+import { beginningsLost, keyByKey } from '../../../test/keyByKey'
 import { PublishingPage } from './PublishingPage'
 import { WebsiteListingCard } from '../../stock/components/stock-detail/WebsiteListingCard'
 
@@ -150,6 +151,46 @@ describe('PublishingPage (KAN-225)', () => {
     await waitFor(() => expect(backend.callsTo(/\/publishing-profile\/locations\/loc-1$/, 'POST')).toHaveLength(1))
     expect(backend.callsTo(/\/publishing-profile\/locations\/loc-1$/, 'POST')[0].headers.get('If-Match')).toBe('4')
     expect(await screen.findByRole('heading', { name: 'Öffentlicher Auftritt' })).toBeInTheDocument()
+  })
+})
+
+describe('PublishingPage — its figures keep what is typed (KAN-1652)', () => {
+  const card = async (title: string) => (await screen.findByRole('heading', { name: title })).closest('.mantine-Card-root') as HTMLElement
+
+  it.each([
+    ['Inseratsvorgaben', 'Überführungs- und Lieferkosten', { prefix: 'CHF ' }],
+    ['Finanzierungsbeispiel', 'Laufzeit (Monate)', {}],
+    ['Finanzierungsbeispiel', 'Anzahlung', { prefix: 'CHF ' }],
+    ['Finanzierungsbeispiel', 'Restwert', { prefix: 'CHF ' }],
+    ['Finanzierungsbeispiel', 'Nominaler Jahreszins', { suffix: ' %' }],
+    ['Finanzierungsbeispiel', 'Effektiver Jahreszins', { suffix: ' %' }],
+  ])('%s: «%s» shows every key, and a lone «-» is refused', async (title, label, unit) => {
+    const backend = installFakeBackend(routes())
+    const user = userEvent.setup()
+    renderWithProviders(<PublishingPage />, { route: '/administration/sales/publishing' })
+    const section = within(await card(title))
+    const field = section.getByRole('textbox', { name: (n) => n.startsWith(label) })
+    expect(await beginningsLost(user, field, unit)).toEqual([])
+    await user.click(section.getByRole('button', { name: 'Speichern' }))
+    expect(await section.findByText('Noch keine gültige Zahl')).toBeInTheDocument()
+    expect(backend.callsTo(/\/publishing-profile$/, 'PATCH')).toHaveLength(0)
+  })
+
+  it('the term is a whole number: a fraction is refused, the figure typed next is sent', async () => {
+    const backend = installFakeBackend(routes([{ method: 'PATCH', match: /\/publishing-profile$/, handler: () => profile({ financingTermMonths: 48, version: 5 }) }]))
+    const user = userEvent.setup()
+    renderWithProviders(<PublishingPage />, { route: '/administration/sales/publishing' })
+    const section = within(await card('Finanzierungsbeispiel'))
+    const term = section.getByRole('textbox', { name: 'Laufzeit (Monate)' })
+    await keyByKey(user, term, '12.5')
+    await user.click(section.getByRole('button', { name: 'Speichern' }))
+    expect(await section.findByText('Nur ganze Zahlen')).toBeInTheDocument()
+    expect(backend.callsTo(/\/publishing-profile$/, 'PATCH')).toHaveLength(0)
+
+    await keyByKey(user, term, '48')
+    await user.click(section.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(backend.callsTo(/\/publishing-profile$/, 'PATCH')).toHaveLength(1))
+    expect(backend.callsTo(/\/publishing-profile$/, 'PATCH')[0].body).toEqual({ financingTermMonths: 48 })
   })
 })
 

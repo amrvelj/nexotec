@@ -4,6 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { BETRIEBS_ADMIN_SESSION, installFakeBackend, status, type FakeRoute } from '../../../../test/fakeBackend'
+import { beginningsLost, keyByKey } from '../../../../test/keyByKey'
 import { BusinessAddressPage } from './BusinessAddressPage'
 import { CompanyDataPage } from './CompanyDataPage'
 import { SecurityPage } from './SecurityPage'
@@ -548,6 +549,24 @@ describe('Erweitert › Sicherheit', () => {
     expect(call.body).toEqual({ mfaEnforced: true, sessionIdleMinutes: 30, sessionAbsoluteHours: 8 })
     expect(call.headers.get('If-Match')).toBe('1')
     expect(await section.findByRole('status')).toHaveTextContent('Gespeichert.')
+  })
+
+  it.each([
+    ['Abmeldung bei Inaktivität nach', ' Minuten', '20.5'],
+    ['Längste Sitzungsdauer', ' Stunden', '8.5'],
+  ])('«%s» keeps what is typed; a fraction and a lone «-» are refused and nothing is sent (KAN-1652)', async (label, suffix, fraction) => {
+    const backend = installFakeBackend(routes())
+    renderWithProviders(<SecurityPage />, { route: '/administration/advanced/security' })
+    const user = userEvent.setup()
+    const section = within(await screen.findByRole('region', { name: 'Sicherheit' }))
+    const field = section.getByRole('textbox', { name: (n) => n.startsWith(label) })
+    expect(await beginningsLost(user, field, { suffix })).toEqual([])
+    await user.click(section.getByRole('button', { name: 'Speichern' }))
+    expect(await section.findByText('Noch keine gültige Zahl')).toBeInTheDocument()
+    await keyByKey(user, field, fraction)
+    await user.click(section.getByRole('button', { name: 'Speichern' }))
+    expect(await section.findByText('Nur ganze Zahlen')).toBeInTheDocument()
+    expect(backend.callsTo(/\/auth-config$/, 'PUT')).toHaveLength(0)
   })
 
   it('the security section says a refused bound in the UI language', async () => {

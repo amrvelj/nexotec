@@ -6,7 +6,9 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../../../../api/client'
 import type { AuthConfigRead, AuthConfigUpdate } from '../../../../api/types'
 import { businessRefusalText } from '../../businessOptions'
+import { figureOf, type NumberEntry } from '../../../../shared/numberEntry'
 import { useFieldHint } from '../../../../shared/useFieldHint'
+import { useOptionalNumberEntry } from '../../../../shared/useOptionalNumberEntry'
 import { authConfigKey } from '../../../../shared/dealershipQueryKeys'
 import { SectionCard } from './SectionCard'
 import { useRecordForm } from './useRecordForm'
@@ -24,7 +26,10 @@ const toForm = (c: AuthConfigRead): Form => ({
   sessionAbsoluteHours: c.sessionAbsoluteHours ?? '',
 })
 
-const orNull = (v: number | string): number | null => (v === '' || v === null ? null : Number(v))
+const orNull = (entry: NumberEntry): number | null => {
+  const figure = figureOf(entry)
+  return figure === '' ? null : figure
+}
 
 /**
  * Erweitert › Sicherheit (KAN-229; FR-AU-11, D-A-37 / FR-AU-28; A-RULE-0): the
@@ -51,6 +56,8 @@ function SecurityForm({ dealershipId, config }: { dealershipId: string; config: 
   const queryClient = useQueryClient()
   const toFormCb = useCallback(toForm, [])
   const { form, set, dirty, markSaved, loaded } = useRecordForm(config, toFormCb)
+  const idleMinutesInput = useOptionalNumberEntry(form.sessionIdleMinutes, (v) => set('sessionIdleMinutes', v), { whole: true })
+  const absoluteHoursInput = useOptionalNumberEntry(form.sessionAbsoluteHours, (v) => set('sessionAbsoluteHours', v), { whole: true })
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const bounds = loaded.sessionBounds
@@ -99,21 +106,17 @@ function SecurityForm({ dealershipId, config }: { dealershipId: string; config: 
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
           <NumberInput
             {...hint(t('business.security.idleMinutes'), t('business.security.idleMinutesHint', { min: bounds.idleMinutesMin, max: bounds.idleMinutesMax }))}
-            value={form.sessionIdleMinutes}
-            onChange={(v) => set('sessionIdleMinutes', v)}
+            {...idleMinutesInput.field()}
             min={bounds.idleMinutesMin}
             max={bounds.idleMinutesMax}
-            allowDecimal={false}
             suffix={` ${t('business.security.minutes')}`}
             placeholder={t('business.security.idlePlaceholder', { minutes: bounds.platformIdleMinutes })}
           />
           <NumberInput
             {...hint(t('business.security.absoluteHours'), t('business.security.absoluteHoursHint', { min: bounds.absoluteHoursMin, max: bounds.absoluteHoursMax }))}
-            value={form.sessionAbsoluteHours}
-            onChange={(v) => set('sessionAbsoluteHours', v)}
+            {...absoluteHoursInput.field()}
             min={bounds.absoluteHoursMin}
             max={bounds.absoluteHoursMax}
-            allowDecimal={false}
             suffix={` ${t('business.security.hours')}`}
             placeholder={t('business.security.absolutePlaceholder')}
           />

@@ -2,11 +2,13 @@ import { useEffect, useId, useState } from 'react'
 import { Alert, Anchor, NumberInput, Stack, Switch, Text, TextInput } from '@mantine/core'
 import { useMutation } from '@tanstack/react-query'
 import { Banknote, Globe, Scale, Tag } from 'lucide-react'
+import type { ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { ChfInput } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { LocationOverrideRead, PublishingProfileRead } from '../../../../api/types'
+import { useDraftFigure } from '../../../../shared/useDraftFigure'
 import { useFieldHint } from '../../../../shared/useFieldHint'
 import { advancedSectionPath } from '../../../../shared/administrationMenus'
 import { apiRefusalText } from '../../../../shared/apiRefusal'
@@ -256,12 +258,12 @@ export function ListingDefaultsSection({ profile, target, override, canWrite, on
             onChange={(next) => s.set(field, next)}
           />
         ))}
-        <ChfInput
+        <DraftChfInput
           {...hint(t('publishing.fields.deliveryFeeChf'), t('publishing.listing.deliveryFeeHint'))}
-          value={money(s.draft.deliveryFeeChf)}
+          stored={money(s.draft.deliveryFeeChf)}
           readOnly={!canWrite}
           min={0}
-          onChange={(v) => s.set('deliveryFeeChf', v === '' ? null : String(v))}
+          onFigure={(v) => s.set('deliveryFeeChf', v === '' ? null : String(v))}
         />
       </Stack>
     </SectionCard>
@@ -272,6 +274,9 @@ export function FinancingSection({ profile, target, override, canWrite, onWritte
   const { t } = useTranslation()
   const fields = ['financingTermMonths', ...FINANCING_MONEY, ...FINANCING_RATES, 'financingProvider']
   const s = useSectionSave(profile, target, fields, savedValues(profile, override), onWritten)
+  const term = useDraftFigure(money(s.draft.financingTermMonths), (v) => s.set('financingTermMonths', v === '' ? null : v), { whole: true })
+  const nominalRate = useDraftFigure(money(s.draft.financingNominalRatePct), (v) => s.set('financingNominalRatePct', v === '' ? null : String(v)))
+  const effectiveRate = useDraftFigure(money(s.draft.financingEffectiveRatePct), (v) => s.set('financingEffectiveRatePct', v === '' ? null : String(v)))
   return (
     <SectionCard
       title={t('publishing.sections.financing')}
@@ -289,42 +294,38 @@ export function FinancingSection({ profile, target, override, canWrite, onWritte
         </Alert>
         <NumberInput
           label={t('publishing.fields.financingTermMonths')}
-          value={money(s.draft.financingTermMonths)}
           readOnly={!canWrite}
           min={1}
           max={120}
-          allowDecimal={false}
-          onChange={(v) => s.set('financingTermMonths', v === '' ? null : Number(v))}
+          {...term.field()}
         />
         {FINANCING_MONEY.map((field) => (
-          <ChfInput
+          <DraftChfInput
             key={field}
             label={t(`publishing.fields.${field}`)}
-            value={money(s.draft[field])}
+            stored={money(s.draft[field])}
             readOnly={!canWrite}
             min={0}
-            onChange={(v) => s.set(field, v === '' ? null : String(v))}
+            onFigure={(v) => s.set(field, v === '' ? null : String(v))}
           />
         ))}
         <NumberInput
           label={t('publishing.fields.financingNominalRatePct')}
           suffix=" %"
           decimalScale={3}
-          value={money(s.draft.financingNominalRatePct)}
           readOnly={!canWrite}
           min={0}
           max={30}
-          onChange={(v) => s.set('financingNominalRatePct', v === '' ? null : String(v))}
+          {...nominalRate.field()}
         />
         <NumberInput
           label={t('publishing.fields.financingEffectiveRatePct')}
           suffix=" %"
           decimalScale={3}
-          value={money(s.draft.financingEffectiveRatePct)}
           readOnly={!canWrite}
           min={0}
           max={30}
-          onChange={(v) => s.set('financingEffectiveRatePct', v === '' ? null : String(v))}
+          {...effectiveRate.field()}
         />
         <TextInput
           label={t('publishing.fields.financingProvider')}
@@ -335,4 +336,15 @@ export function FinancingSection({ profile, target, override, canWrite, onWritte
       </Stack>
     </SectionCard>
   )
+}
+
+interface DraftChfInputProps extends Omit<ComponentProps<typeof ChfInput>, 'value' | 'onChange'> {
+  stored: string | number
+  onFigure: (figure: number | '') => void
+}
+
+/** KAN-1652: an amount of the section's draft; its field keeps what is typed and refuses a lone «-». */
+function DraftChfInput({ stored, onFigure, ...props }: DraftChfInputProps) {
+  const input = useDraftFigure(stored, onFigure)
+  return <ChfInput {...props} {...input.field()} />
 }

@@ -23,9 +23,6 @@ const READS_THE_FIGURE = new Set(['Number', 'String', 'parseFloat', 'parseInt', 
 
 // Keyed by file; the list may only shrink.
 const KNOWN: Record<string, string> = {
-  'modules/admin/components/business/SecuritySection.tsx':
-    'another change is under way in this file (KAN-910); the entry is kept, but its save reads it with `Number()`: to read it with `figureOf`',
-  'modules/admin/components/publishing/ProfileSections.tsx': 'another change is under way in this file (KAN-910); its five figures are to take `useDraftFigure`',
   'modules/admin/components/settings/SettingCell.tsx':
     "an inline editor's draft is text: `String` keeps the entry as typed, «-» included, and the server judges what is saved",
 }
@@ -118,10 +115,7 @@ describe('a number field keeps what is typed (KAN-1652)', () => {
   })
 
   it('every known exception still stands', () => {
-    const security = readFileSync(join(APP_ROOT, 'modules/admin/components/business/SecuritySection.tsx'), 'utf8')
     const standing = new Set(offences.map(([file]) => file))
-    // Its fields keep the entry; its save is what reads it with `Number()`.
-    if (/\borNull\b[^\n]*\bNumber\(v\)/.test(security)) standing.add('modules/admin/components/business/SecuritySection.tsx')
     expect(Object.keys(KNOWN).filter((file) => !standing.has(file))).toEqual([])
   })
 
