@@ -20,12 +20,14 @@ import ns_auth from './de/auth.json'
 import ns_common from './de/common.json'
 import ns_contactEnums from './de/contactEnums.json'
 import ns_contactGroups from './de/contactGroups.json'
+import ns_contactOrders from './de/contactOrders.json'
 import ns_dashboard from './de/dashboard.json'
 import ns_documentLink from './de/documentLink.json'
 import ns_integrationEnums from './de/integrationEnums.json'
 import ns_legal from './de/legal.json'
 import ns_notifications from './de/notifications.json'
 import ns_offerContainers from './de/offerContainers.json'
+import ns_packageTime from './de/packageTime.json'
 import ns_publishingValidation from './de/publishingValidation.json'
 import ns_salesEnums from './de/salesEnums.json'
 import ns_settings from './de/settings.json'
@@ -48,12 +50,14 @@ const bundle = {
   common: ns_common,
   contactEnums: ns_contactEnums,
   contactGroups: ns_contactGroups,
+  contactOrders: ns_contactOrders,
   dashboard: ns_dashboard,
   documentLink: ns_documentLink,
   integrationEnums: ns_integrationEnums,
   legal: ns_legal,
   notifications: ns_notifications,
   offerContainers: ns_offerContainers,
+  packageTime: ns_packageTime,
   publishingValidation: ns_publishingValidation,
   salesEnums: ns_salesEnums,
   settings: ns_settings,

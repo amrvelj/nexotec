@@ -33,6 +33,7 @@ import ns_contactCreate from './en/contactCreate.json'
 import ns_contactDetail from './en/contactDetail.json'
 import ns_contactEnums from './en/contactEnums.json'
 import ns_contactGroups from './en/contactGroups.json'
+import ns_contactOrders from './en/contactOrders.json'
 import ns_contactRowMenu from './en/contactRowMenu.json'
 import ns_contactsList from './en/contactsList.json'
 import ns_contractDetail from './en/contractDetail.json'
@@ -56,6 +57,7 @@ import ns_offerContainers from './en/offerContainers.json'
 import ns_offerDetail from './en/offerDetail.json'
 import ns_offerWorkspace from './en/offerWorkspace.json'
 import ns_onboarding from './en/onboarding.json'
+import ns_packageTime from './en/packageTime.json'
 import ns_parts from './en/parts.json'
 import ns_partsAdmin from './en/partsAdmin.json'
 import ns_planner from './en/planner.json'
@@ -63,6 +65,7 @@ import ns_plannerResources from './en/plannerResources.json'
 import ns_providerCaptions from './en/providerCaptions.json'
 import ns_publishing from './en/publishing.json'
 import ns_publishingValidation from './en/publishingValidation.json'
+import ns_quickChoice from './en/quickChoice.json'
 import ns_readAccess from './en/readAccess.json'
 import ns_recovery from './en/recovery.json'
 import ns_referenceData from './en/referenceData.json'
@@ -126,6 +129,7 @@ const bundle = {
   contactDetail: ns_contactDetail,
   contactEnums: ns_contactEnums,
   contactGroups: ns_contactGroups,
+  contactOrders: ns_contactOrders,
   contactRowMenu: ns_contactRowMenu,
   contactsList: ns_contactsList,
   contractDetail: ns_contractDetail,
@@ -149,6 +153,7 @@ const bundle = {
   offerDetail: ns_offerDetail,
   offerWorkspace: ns_offerWorkspace,
   onboarding: ns_onboarding,
+  packageTime: ns_packageTime,
   parts: ns_parts,
   partsAdmin: ns_partsAdmin,
   planner: ns_planner,
@@ -156,6 +161,7 @@ const bundle = {
   providerCaptions: ns_providerCaptions,
   publishing: ns_publishing,
   publishingValidation: ns_publishingValidation,
+  quickChoice: ns_quickChoice,
   readAccess: ns_readAccess,
   recovery: ns_recovery,
   referenceData: ns_referenceData,

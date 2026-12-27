@@ -23,6 +23,7 @@ import { OrderTotalsCard } from './OrderTotalsCard'
 import { PositionDialog } from './PositionDialog'
 import { formatBillMinutes } from './billingTime'
 import { PositionKindIcon } from './PositionKindIcon'
+import { PackageQuickChoice } from '../quick-choice/PackageQuickChoice'
 
 const ANSWER_TONE: Record<JobAnswerState, BadgeTone> = {
   draft: 'slate',
@@ -49,7 +50,7 @@ interface PositionsTabProps {
   frozen: boolean
   onOrder: (order: ServiceOrderRead) => void
   onReload: () => void
-  /** «Gruppe hinzufügen» (the design's toolbar above the jobs). */
+  /** Opens the dialog «Gruppe hinzufügen» («Eigene Gruppe» of the «Schnellwahl», KAN-1667). */
   onAddJob: () => void
 }
 
@@ -311,12 +312,16 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
 
   return (
     <Stack gap="md">
-      {canWrite && (
+      {/* KAN-1667: the «Schnellwahl» stands above the groups while the order takes new ones, and «Eigene
+          Gruppe» in it opens the dialog this button opened. Frozen, the button says why it does nothing. */}
+      {canWrite && !frozen && (
+        <PackageQuickChoice form="chips" order={order} onOrder={onOrder} onReload={onReload} onOwnWork={onAddJob} />
+      )}
+      {canWrite && frozen && (
         <Group>
-          <Tooltip label={frozenReason} disabled={frozenReason === null}>
+          <Tooltip label={frozenReason}>
             <span>
-              {/* KAN-1277: the header names this step too when it is due; a drive finds this one by its test id. */}
-              <Button variant="default" leftSection={<Plus size={16} />} disabled={frozen} onClick={onAddJob} data-testid="jobs-add">
+              <Button variant="default" leftSection={<Plus size={16} />} disabled data-testid="jobs-add">
                 {t('serviceOrder.actions.addJob')}
               </Button>
             </span>

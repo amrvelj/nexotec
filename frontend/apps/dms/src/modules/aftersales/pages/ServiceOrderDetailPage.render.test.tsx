@@ -64,7 +64,7 @@ describe('the workshop order page (KAN-810, D3)', () => {
 
     expect(await screen.findByText('Mercedes-Benz GLC · W1KBMRB80MN6DTN3X · Reto Wyss')).toBeInTheDocument()
     expect(screen.getByText('WA-2026-0406')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: t('serviceOrder.actions.addJob') })).toBeEnabled()
+    expect(screen.getByRole('button', { name: t('quickChoice.ownGroup') })).toBeEnabled()
 
     const job = screen.getByTestId('job-job-1')
     expect(within(job).getByText('Jahresservice Flotte')).toBeInTheDocument()
@@ -103,7 +103,7 @@ describe('the workshop order page (KAN-810, D3)', () => {
     const backend = install({ extra: [{ method: 'POST', match: /\/jobs$/, handler: () => order({ version: 4 }) }] })
     renderPage()
 
-    await user.click(await screen.findByRole('button', { name: t('serviceOrder.actions.addJob') }))
+    await user.click(await screen.findByRole('button', { name: t('quickChoice.ownGroup') }))
     await user.type(screen.getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.jobs.dialog.name')) }), 'Bremsen')
     await user.click(screen.getByRole('button', { name: t('serviceOrder.jobs.dialog.add') }))
     await waitFor(() => expect(backend.callsTo(/\/jobs$/, 'POST')).toHaveLength(1))
@@ -126,7 +126,7 @@ describe('the workshop order page (KAN-810, D3)', () => {
     })
     renderPage()
 
-    await user.click(await screen.findByRole('button', { name: t('serviceOrder.actions.addJob') }))
+    await user.click(await screen.findByRole('button', { name: t('quickChoice.ownGroup') }))
     await user.type(screen.getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.jobs.dialog.name')) }), 'Bremsen')
     await user.click(screen.getByRole('button', { name: t('serviceOrder.jobs.dialog.add') }))
     expect(await screen.findByRole('alert')).toHaveTextContent(t('apiRefusal.staleVersion'))
@@ -530,6 +530,7 @@ describe('cancelling the order (KAN-810 criterion 5, D16)', () => {
     await userEvent.click(buttons[0])
     expect((await screen.findAllByRole('menuitem')).map((entry) => entry.textContent)).toEqual([t('serviceOrder.history.title'), t('serviceOrderClosing.title')])
     expect(screen.queryByRole('button', { name: t('serviceOrder.actions.addJob') })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('quick-choice')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: t('serviceOrder.jobs.addPosition') })).not.toBeInTheDocument()
   })
 })

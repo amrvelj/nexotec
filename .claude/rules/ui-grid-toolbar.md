@@ -29,7 +29,8 @@ Last verified against main@68c8e04 (2026-12-26). -->
   KAN-1207; `StockListPage` the pattern): each `DataGrid` gets `toolbar`, its file drawing `GridToolbar` or a hook that does; a grid that may
   draw without it (a forwarded or conditional `toolbar`) is a ruling first, named in
   `architecture/every-grid-is-on-the-toolbar-line.test.ts` (one: Stock's deal grid, KAN-927). The old controls left the kit. `ownViews` (KAN-1284): ★, «⋯», «+ Ansicht speichern» — an own view the grid narrowed is no
-  tab's (ADR-102 on the line, ADR-404); key figures: kit `KeyFigureLine`.
+  tab's (ADR-102 on the line, ADR-404); key figures: kit `KeyFigureLine`. A filter only a link sets
+  (KAN-1668: one contact's orders) is a chip without an editor (`GridFilterChip.editable: false`), its ✕ alone.
 - **Contact 360's four collection tabs** share `contact-detail/useBrowserTabGrid` (the line, «Alle» counting the tab, the
   heading editors); each tab draws its own `GridFilterPanel` and passes its `offeredPredicates` (the filter guard reads
   them). «Verlauf» puts the line over its cards; Stock's detail draws the deal grid without it (KAN-927).

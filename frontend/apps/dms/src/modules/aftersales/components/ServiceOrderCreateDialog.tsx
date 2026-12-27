@@ -27,6 +27,7 @@ import { apiRefusalText } from '../../../shared/apiRefusal'
 import { ConfiguratorOverlay, HostCommitError, VehicleCreateDialog, holdersOf, vehicleLabel } from '../../vehicle'
 import { WholeWords } from './WholeWords'
 import { ContactChooseDialog, type ChosenContact } from './ContactChooseDialog'
+import { ContactOrdersLine } from './ContactOrdersLine'
 import { PlateQuestion } from './order-detail/PlateQuestion'
 import { knownCar } from './order-detail/usePlateAnswer'
 import { isSwissPlate, plateKey, useKnownCars } from './useKnownCars'
@@ -512,6 +513,9 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
     </Group>
   )
 
+  // KAN-1668: is something of theirs already here? The numbers open a new tab: the dialog keeps what was typed.
+  const contactOrders = contact && <ContactOrdersLine contactId={contact.id} name={contact.label} newTab />
+
   const searchFailed = vehicleSearch.isError || contactSearch.isError || inHouseSearch.isError
 
   return (
@@ -563,6 +567,7 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
             <Text size="sm" fw={600}>
               {t('serviceOrders.create.contactVehicles', { name: contact.label })}
             </Text>
+            {contactOrders}
             {(contactVehicles.data?.items ?? [])
               .filter((row) => row.effectiveTo === null)
               .map((row) => {
@@ -696,6 +701,7 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
               </Text>
             )}
             {headRow('contact', contact, null)}
+            {contactOrders}
             {headRow('invoiceRecipient', invoiceRecipient ?? contact, null)}
             {headRow(
               'driver',

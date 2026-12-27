@@ -18,6 +18,7 @@ import { ServicePackagesPage } from './ServicePackagesPage'
 
 const BASE = '/dealerships/dealership-1'
 const PACKAGES = `${BASE}/aftersales/service-packages`
+const NO_QUICK_CHOICE = { packageIds: [], version: 1, maximum: 12 }
 
 const labour = (id: string, quantity: string, unit: 'hours' | 'work_units' = 'hours', checkNeeded = false) => ({
   id,
@@ -121,7 +122,7 @@ function install(options: { canWrite?: boolean; workUnits?: boolean; extra?: Fak
           : ALL_GATED_CAPABILITIES.filter((capability) => capability !== 'service_packages'),
       }),
     },
-    { method: 'GET', match: new RegExp(`${PACKAGES}$`), handler: () => ({ items: [SERVICE, BRAKES] }) },
+    { method: 'GET', match: new RegExp(`${PACKAGES}$`), handler: () => ({ items: [SERVICE, BRAKES], quickChoice: NO_QUICK_CHOICE }) },
     { method: 'GET', match: new RegExp(`${BASE}/labour-rate-categories$`), handler: () => ({ items: CATEGORIES }) },
     {
       method: 'GET',
@@ -200,7 +201,7 @@ describe('ServicePackagesPage (KAN-818)', () => {
     await userEvent.click(within(first).getByRole('textbox', { name: (n) => n.startsWith(i18n.t('serviceCatalogue.dialog.category')) }))
     await userEvent.click(await screen.findByRole('option', { name: 'Mechanik' }))
     await userEvent.type(within(first).getByRole('textbox', { name: (n) => n.startsWith(i18n.t('serviceCatalogue.dialog.time')) }), '9')
-    expect(within(first).getByText(i18n.t('serviceCatalogue.unitShort.work_units'))).toBeInTheDocument()
+    expect(within(first).getByText(i18n.t('packageTime.work_units'))).toBeInTheDocument()
     await userEvent.click(within(first).getByRole('checkbox', { name: (n) => n.startsWith(i18n.t('serviceCatalogue.dialog.checkNeeded')) }))
     await userEvent.click(within(dialog).getByRole('button', { name: i18n.t('serviceCatalogue.dialog.addText') }))
     const second = within(dialog).getByLabelText(i18n.t('serviceCatalogue.dialog.positionLabel', { position: 2 }))
@@ -336,7 +337,7 @@ describe('ServicePackagesPage (KAN-818)', () => {
     }
     const backend = install({
       extra: [
-        { method: 'GET', match: new RegExp(`${PACKAGES}$`), handler: () => ({ items: [withArticle] }) },
+        { method: 'GET', match: new RegExp(`${PACKAGES}$`), handler: () => ({ items: [withArticle], quickChoice: NO_QUICK_CHOICE }) },
         { method: 'PUT', match: new RegExp(`${PACKAGES}/pkg-1$`), handler: () => ({ ...withArticle, isActive: false, version: 4 }) },
       ],
     })
@@ -366,7 +367,7 @@ describe('ServicePackagesPage (KAN-818)', () => {
         {
           method: 'GET',
           match: new RegExp(`${PACKAGES}$`),
-          handler: () => ({ items: [{ ...BRAKES, isActive: true, positions: [labour('pos-9', quantity, unit)] }] }),
+          handler: () => ({ items: [{ ...BRAKES, isActive: true, positions: [labour('pos-9', quantity, unit)] }], quickChoice: NO_QUICK_CHOICE }),
         },
       ],
     })

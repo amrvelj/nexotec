@@ -3,6 +3,7 @@ KAN-863, KAN-964 PR-6), registered at the composition root through `aftersales.p
 
 Split out of `service_packages.py` (the size ratchet); it writes through that module's own write
 path (`create_package`, `change_package`), so a copied package passes every rule a typed one does.
+It carries no «Schnellwahl» (KAN-1667): which packages stand as buttons is each Betrieb's own choice.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.aftersales.models.service_order import LabourTimeUnit
 from app.aftersales.models.service_package import PackagePositionKind, ServicePackage, ServicePackagePosition
+from app.aftersales.services.catalogue_lock import lock_catalogue
 from app.aftersales.services.service_packages import (
     PackageInput,
     PackagePositionInput,
@@ -24,7 +26,6 @@ from app.aftersales.services.service_packages import (
     clean_translations,
     create_package,
     list_packages,
-    lock_catalogue,
     positions_of,
     snapshot,
     unit_in_force_of,

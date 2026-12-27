@@ -51,6 +51,8 @@ export const REASON_PARAMS: Record<string, (details: Details, t: TFunction) => R
   setup_checklist_item_missing: (d, t) => ({ item: checklistItemTitle(t, String(d.item ?? '')) }),
   // KAN-1328: the most a discount may be, in its own unit.
   discount_exceeds_price: (d) => ({ maximum: d.discountType === 'percent' ? `${String(d.maximum ?? '—')} %` : chfText(d.maximum) }),
+  // KAN-1667: how many packages the «Schnellwahl» holds.
+  service_quick_choice_too_many: (d) => ({ maximum: String(d.maximum ?? '—') }),
   credit_block: (d) => ({ reason: String(d.creditBlockReason ?? '—') }),
   // KAN-1376: the deposit and what limits it; nothing to pay (no price yet) limits it to CHF 0.
   deposit_above_payable: (d) => ({ depositAmount: chfText(d.depositAmount), payable: chfText(d.payable ?? '0') }),

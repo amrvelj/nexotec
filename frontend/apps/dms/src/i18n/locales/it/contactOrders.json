@@ -1,0 +1,27 @@
+{
+  "label": "Ordini d'officina:",
+  "of": "Ordini d'officina di {{name}}:",
+  "othersOf": "Altri ordini d'officina di {{name}}:",
+  "open_one": "{{number}} aperto",
+  "open_many": "{{number}} aperti",
+  "open_other": "{{number}} aperti",
+  "done_one": "{{number}} concluso",
+  "done_many": "{{number}} conclusi",
+  "done_other": "{{number}} conclusi",
+  "none": "ancora nessuno",
+  "noOthers": "nessuno",
+  "inThisBusiness": "in questa azienda",
+  "filter": {
+    "field": "Contatto",
+    "named": {
+      "open": "Contatto: {{name}} · aperti",
+      "done": "Contatto: {{name}} · conclusi",
+      "all": "Contatto: {{name}}"
+    },
+    "unnamed": {
+      "open": "Contatto · aperti",
+      "done": "Contatto · conclusi",
+      "all": "Contatto"
+    }
+  }
+}

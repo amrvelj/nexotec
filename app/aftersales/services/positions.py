@@ -134,9 +134,14 @@ def _name(value: str, what: str) -> str:
     return name
 
 
-def add_job(
-    db: Session, *, order: ServiceOrder, actor_id: uuid.UUID, name: str, billing_category: BillingCategory
+def stage_job(
+    db: Session, *, order: ServiceOrder, actor_id: uuid.UUID, name: str, billing_category: BillingCategory,
+    refresh: bool = True,
 ) -> ServiceOrderJob:
+    """A new job after the order's others, in the caller's transaction: `add_job` commits it, and a
+    package put onto the order commits it with its positions (KAN-1667). `refresh`: as
+    `record_order_change` takes it."""
+
     refuse_frozen(order)
     last = db.scalar(select(func.max(ServiceOrderJob.sort_index)).where(ServiceOrderJob.service_order_id == order.id))
     job = ServiceOrderJob(
@@ -151,7 +156,16 @@ def add_job(
     )
     db.add(job)
     db.flush()
-    record_order_change(db, order, action="service_order_job_added", actor_id=actor_id, after=_job_snapshot(job))
+    record_order_change(
+        db, order, action="service_order_job_added", actor_id=actor_id, after=_job_snapshot(job), refresh=refresh
+    )
+    return job
+
+
+def add_job(
+    db: Session, *, order: ServiceOrder, actor_id: uuid.UUID, name: str, billing_category: BillingCategory
+) -> ServiceOrderJob:
+    job = stage_job(db, order=order, actor_id=actor_id, name=name, billing_category=billing_category)
     db.commit()
     return job
 

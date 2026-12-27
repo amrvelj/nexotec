@@ -75,8 +75,13 @@ def work_units(db: Session, betrieb: Betrieb, per_hour: int) -> None:
 
 
 def make_betrieb(client, db: Session, *, rate: str | None = "150.00", entered: PriceEntry = PriceEntry.NET,
-                 vat_rate: str | None = "8.1", module: bool = True) -> Betrieb:
-    dealership_id = uuid.UUID(create_dealership(client))
+                 vat_rate: str | None = "8.1", module: bool = True, sister_of: Betrieb | None = None) -> Betrieb:
+    """`sister_of`: a Betrieb of the same dealer group (ADR-014); without it, one of a group of its own."""
+
+    group = {} if sister_of is None else {
+        "dealerGroupId": str(db.scalar(select(Dealership.dealer_group_id).where(Dealership.id == sister_of.id)))
+    }
+    dealership_id = uuid.UUID(create_dealership(client, **group))
     if module:
         db.add(ModuleEntitlement(dealership_id=dealership_id, module=ModuleCode.AFTERSALES))
     if vat_rate is not None:

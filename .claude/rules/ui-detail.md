@@ -29,6 +29,7 @@ paths:
   (`src/architecture/detail-header-primary-is-not-a-tab-switch.test.ts`). Disabled-with-explanation
   is for the entity's **state**; an action the role may not write is **hidden** (ADR-104,
   `platform-permissions.md`).
+- A fact that belongs to the record's head and is no badge is `DetailHeader`'s `line`, one line under the badges (KAN-1668).
 - **ADR-059** — opening a record from inside a process renders it as an **overlay**, not a
   navigation; losing a half-built offer is a defect. The naive version (set the hash, set it
   back) fires the router and destroys the screen underneath — the bug the kit's overlay prevents.
