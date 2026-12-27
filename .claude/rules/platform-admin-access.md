@@ -25,7 +25,8 @@ came from ui-shell.md with KAN-910 part 3. Last verified against main@5e87174b (
   (`auth/administrationAccess.ts::useMayAdministerBetrieb`); «Nexotec», Nexotec's own screens, only to
   staff. «Never role-hidden» is retired for the navigation: hiding a menu is presentation, the endpoint
   stays the boundary (FR-A-59, A-RULE-7) — a Verwaltung address opened without the flag renders
-  `components/RequireBetriebsAdmin.tsx`'s refusal page, never the screen. The status page left
+  `components/RequireBetriebsAdmin.tsx`'s refusal page, never the screen; it names the Betrieb's Betriebs-Admins
+  (`GET …/betriebs-admins`, any role, names only, matrix row `betriebs_admin_names`, KAN-914). The status page left
   Verwaltung: `/status`, the account menu's second entry, every user's (`/administration/status`
   redirects).
 - **The API follows (KAN-914 part 1; D-A-49, D-A-51, D-A-56; ADR-NEW-914).** What only a Verwaltung

@@ -221,6 +221,9 @@ CAPABILITY_MATRIX: dict[str, Capability] = {
     "configuration_restore": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
     "dealership_users": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
     "manager_flag": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
+    # KAN-914: the names, and only the names, of the Betrieb's Betriebs-Admins — a colleague at a
+    # Verwaltung address reads whom to ask. Nobody writes it: the flag itself is `manager_flag`.
+    "betriebs_admin_names": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY, manager_can_write=False),
     # WP-6 PR-1 — "visible only to users with the dealer manager flag".
     "integration_connections": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
     "integration_usage": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY, manager_can_write=False),

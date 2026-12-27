@@ -133,6 +133,7 @@ export type UserDeactivatedRead = Schemas['UserDeactivatedRead']
 export type StandardTextCategory = Schemas['StandardTextCategory']
 export type MembershipRead = Schemas['MembershipRead']
 export type MembershipList = Schemas['MembershipList']
+export type BetriebsAdminNameList = Schemas['BetriebsAdminNameList']
 // KAN-208: the standard-text library (Dealer Administration › Standard texts).
 export type StandardTextAppliesTo = Schemas['StandardTextAppliesTo']
 export type StandardTextSlot = Schemas['StandardTextSlot']

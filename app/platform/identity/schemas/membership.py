@@ -36,5 +36,15 @@ class MembershipList(CamelModel):
     user_version: int
 
 
+class BetriebsAdminNameRead(CamelModel):
+    """A holder of the manager flag as a colleague may see him: his name, no id, no address."""
+
+    display_name: str
+
+
+class BetriebsAdminNameList(CamelModel):
+    items: list[BetriebsAdminNameRead]
+
+
 class ManagerFlagUpdate(CamelModel):
     is_dealer_manager: bool

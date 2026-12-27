@@ -19,6 +19,8 @@ from app.core.permissions import (
 from app.core.tenancy import require_tenant_match
 from app.db import get_db
 from app.platform.identity.schemas.membership import (
+    BetriebsAdminNameList,
+    BetriebsAdminNameRead,
     ManagerFlagUpdate,
     MembershipCreate,
     MembershipList,
@@ -34,6 +36,20 @@ router = APIRouter(tags=["dealerships"], route_class=IdempotentRoute)
 
 
 # --- Memberships, manager flag (KAN-199) ------------------------------------
+
+
+@router.get("/dealerships/{dealership_id}/betriebs-admins", response_model=BetriebsAdminNameList)
+def list_betriebs_admin_names(
+    dealership_id: uuid.UUID,
+    principal: Principal = Depends(require_read("betriebs_admin_names")),
+    db: Session = Depends(get_db),
+):
+    """KAN-914: the names of the Betrieb's Betriebs-Admins, for the page a user without the flag
+    sees at a Verwaltung address. Any role reads; names only."""
+
+    require_tenant_match(dealership_id, principal)
+    names = user_reads_service.list_betriebs_admin_names(db, dealership_id=dealership_id)
+    return BetriebsAdminNameList(items=[BetriebsAdminNameRead(display_name=name) for name in names])
 
 
 @router.get("/dealerships/{dealership_id}/users/{user_id}/memberships", response_model=MembershipList)

@@ -105,6 +105,9 @@
   "administrationRefusal": {
     "title": "Questa pagina è riservata all'amministratore dell'azienda",
     "body": "L'amministrazione dell'azienda viene configurata dal suo amministratore. Se le serve una modifica qui, si rivolga all'amministratore della sua azienda.",
+    "holders_one": "Il suo Betriebs-Admin: {{names}}",
+    "holders_many": "I suoi Betriebs-Admin: {{names}}",
+    "holders_other": "I suoi Betriebs-Admin: {{names}}",
     "toDashboard": "Alla dashboard"
   },
   "moduleRefusal": {

@@ -33,8 +33,11 @@ function Where() {
   return <div data-testid="where">{`${location.pathname}${location.search}${location.hash}`}</div>
 }
 
-function app(route: string, me: ReturnType<typeof session>) {
-  installFakeBackend([{ method: 'GET', match: /\/auth\/me$/, handler: () => me }])
+function app(route: string, me: ReturnType<typeof session>, names: () => unknown = () => ({ items: [] })) {
+  installFakeBackend([
+    { method: 'GET', match: /\/auth\/me$/, handler: () => me },
+    { method: 'GET', match: /\/dealerships\/d-1\/betriebs-admins$/, handler: names },
+  ])
   return renderWithProviders(
     <Routes>
       <Route element={<RequireBetriebsAdmin />}>
@@ -56,6 +59,25 @@ describe('a Verwaltung address without the Betriebs-Admin flag (KAN-910 criterio
     expect(screen.queryByText('the users screen')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('link', { name: 'Zum Dashboard' }))
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/$/))
+  })
+
+  it('names the Betriebs-Admins of the active Betrieb (KAN-914 criterion 9)', async () => {
+    app('/administration/business/users', session({ manager: false }), () => ({
+      items: [{ displayName: 'Beat Ämmer' }, { displayName: 'Carla Zürcher' }],
+    }))
+    expect(await screen.findByText('Ihre Betriebs-Admins: Beat Ämmer, Carla Zürcher')).toBeInTheDocument()
+  })
+
+  it('says the same without a name when the names cannot be read', async () => {
+    let asked = 0
+    app('/administration/business/users', session({ manager: false }), () => {
+      asked += 1
+      return new Response(JSON.stringify({ error: { code: 'internal', message: 'boom' } }), { status: 500 })
+    })
+    expect(await screen.findByRole('heading', { name: 'Diese Seite gehört dem Betriebs-Admin' })).toBeInTheDocument()
+    await waitFor(() => expect(asked).toBeGreaterThan(0))
+    expect(screen.queryByText(/^Ihre? Betriebs-Admin/)).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Zum Dashboard' })).toBeInTheDocument()
   })
 
   it('shows the Betriebs-Admin of the active Betrieb the screen', async () => {

@@ -1407,6 +1407,27 @@ export interface paths {
         patch: operations["update_bank_account_v1_dealerships__dealership_id__bank_accounts__account_id__patch"];
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/betriebs-admins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Betriebs Admin Names
+         * @description KAN-914: the names of the Betrieb's Betriebs-Admins, for the page a user without the flag
+         *     sees at a Verwaltung address. Any role reads; names only.
+         */
+        get: operations["list_betriebs_admin_names_v1_dealerships__dealership_id__betriebs_admins_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/branding": {
         parameters: {
             query?: never;
@@ -9372,6 +9393,19 @@ export interface components {
             newPriceSource: components["schemas"]["NewPriceSource"];
             /** Requiresconfirmation */
             requiresConfirmation: boolean;
+        };
+        /** BetriebsAdminNameList */
+        BetriebsAdminNameList: {
+            /** Items */
+            items: components["schemas"]["BetriebsAdminNameRead"][];
+        };
+        /**
+         * BetriebsAdminNameRead
+         * @description A holder of the manager flag as a colleague may see him: his name, no id, no address.
+         */
+        BetriebsAdminNameRead: {
+            /** Displayname */
+            displayName: string;
         };
         /**
          * BillingAddressRead
@@ -28675,6 +28709,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BankAccountRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_betriebs_admin_names_v1_dealerships__dealership_id__betriebs_admins_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BetriebsAdminNameList"];
                 };
             };
             /** @description Validation Error */

@@ -193,6 +193,23 @@ def list_dealer_manager_ids(db: Session, *, dealership_id: uuid.UUID) -> list[uu
     return sorted(set(db.scalars(union(home_managers, managers_by_membership)).all()))
 
 
+def list_betriebs_admin_names(db: Session, *, dealership_id: uuid.UUID) -> list[str]:
+    """KAN-914 — whom a colleague asks for a change in the Betrieb's Verwaltung: the names of its
+    active managers (`list_dealer_manager_ids`), homed there or by an active membership, by name.
+    An invited one is not there yet to be asked; a Nexotec account is never the Betrieb's own."""
+
+    managers = db.scalars(
+        select(User)
+        .where(User.id.in_(list_dealer_manager_ids(db, dealership_id=dealership_id)))
+        .order_by(TextSortKey(User.last_name), TextSortKey(User.first_name), User.id)
+    )
+    return [
+        f"{user.first_name} {user.last_name}".strip()
+        for user in managers
+        if AccessRole.PLATFORM_ADMIN.value not in user.access_roles
+    ]
+
+
 def list_active_users_acting_in(db: Session, *, dealership_id: uuid.UUID) -> list[User]:
     """The users `get_active_user_acting_in` admits for a dealership — homed
     there or an active member, active or invited — ordered by name, for a

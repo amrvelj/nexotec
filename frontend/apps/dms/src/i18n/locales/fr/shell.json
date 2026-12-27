@@ -105,6 +105,9 @@
   "administrationRefusal": {
     "title": "Cette page est réservée à l'administrateur de l'entreprise",
     "body": "L'administration de l'entreprise est configurée par son administrateur. Si vous avez besoin d'une modification ici, adressez-vous à l'administrateur de votre entreprise.",
+    "holders_one": "Votre Betriebs-Admin : {{names}}",
+    "holders_many": "Vos Betriebs-Admins : {{names}}",
+    "holders_other": "Vos Betriebs-Admins : {{names}}",
     "toDashboard": "Vers le tableau de bord"
   },
   "moduleRefusal": {

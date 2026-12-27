@@ -494,6 +494,13 @@
       "write": []
     },
     {
+      "label": "Names of the Betriebs-Admins (row added with KAN-914; names only)",
+      "key": "betriebs_admin_names",
+      "read": null,
+      "write": [],
+      "manager_can_write": false
+    },
+    {
       "label": "Integrations and credentials",
       "key": "integration_connections",
       "read": [],
