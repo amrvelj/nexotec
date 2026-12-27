@@ -660,9 +660,11 @@ function FilterButton({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const setOpened = (next: boolean | ((o: boolean) => boolean)) => onOpenedChange(typeof next === "function" ? next(opened) : next);
   const close = useCallback(() => onOpenedChange(false), [onOpenedChange]);
+  // `useEscapeClosesPanel` closes the panel and leaves an Escape in a popup inside it (a day bound's
+  // calendar, KAN-1692) to that popup; Mantine's own `closeOnEscape` would take both.
   useEscapeClosesPanel(opened, close, dropdownRef);
   return (
-    <Popover opened={opened} onChange={setOpened} position="bottom-end" shadow="md" width={280} trapFocus returnFocus withinPortal>
+    <Popover opened={opened} onChange={setOpened} position="bottom-end" shadow="md" width={280} trapFocus returnFocus withinPortal closeOnEscape={false}>
       <Popover.Target>
         <button
           ref={buttonRef}

@@ -54,6 +54,8 @@ import type {
 import { ADMINISTRATION_ENTRIES, NEXOTEC_ENTRIES } from '../shared/administrationMenus'
 import { readsScreen } from '../auth/moduleScreens'
 import { filterNavGroups } from './navEntitlements'
+import { PendingTrailContext, pendingTrail } from './pendingTrail'
+import { readRecents, useRememberOpened } from './recentRecords'
 import { findScreens } from './screenSearch'
 import { useNavGroupsOpen } from './useNavGroupsOpen'
 import { useUnreadNotificationCount } from '../hooks/useNotifications'
@@ -277,6 +279,8 @@ function buildGlobalSearch(
     recentsLabel: t('shell.globalSearch.recents'),
     noResultsLabel: t('shell.globalSearch.noResults'),
     errorLabel: t('shell.globalSearch.error'),
+    // KAN-946 (FR-UI-08): the records opened last, while nothing is typed.
+    loadRecents: dealershipId ? () => readRecents({ dealershipId, readableModules, t }) : undefined,
     onSearch: async (typed) => {
       // A number pasted with a space around it is still that number.
       const query = typed.trim()
@@ -600,6 +604,8 @@ function DmsShellInner({ children }: { children: ReactNode }) {
     staleTime: Infinity,
   })
 
+  useRememberOpened(location.pathname, mfaEnrolmentRequired ? undefined : activeDealership?.id)
+
   if (!user) return <>{children}</>
   // KAN-946: only the shortcuts that work (the review). KAN-1101 added the grid's ↑ ↓, ⌘↵ and
   // Space, and Esc clearing a grid's selection from its row. KAN-1130: a form dialog's ⌘↵ — the
@@ -757,7 +763,8 @@ function DmsShellInner({ children }: { children: ReactNode }) {
             {switchError}
           </Alert>
         )}
-        {children}
+        {/* KAN-946: what the breadcrumb says while the screen's code is on its way. */}
+        <PendingTrailContext.Provider value={pendingTrail(visibleGroups, activeHref, t)}>{children}</PendingTrailContext.Provider>
         <ResetGridLayoutsDialog opened={resetGridsOpen} onClose={() => setResetGridsOpen(false)} />
       </OverlayProvider>
     </AppShell>

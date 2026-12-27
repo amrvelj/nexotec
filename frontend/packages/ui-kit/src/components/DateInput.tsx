@@ -55,6 +55,9 @@ export interface DateInputProps
   onBlur?: () => void;
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
   labels: DateInputLabels;
+  /** Reads the typed text: `YYYY-MM-DD`, `""` for an emptied field, `null` for a text that is
+   * refused. Omitted, a day alone (`readTypedDay`); a filter's bound takes a year too. */
+  read?: (text: string) => string | null;
   /** Draws the calendar in place instead of in a portal: for a field inside a popover, which reads a
    * click in a portal as a click outside itself and closes. */
   calendarInPlace?: boolean;
@@ -93,6 +96,7 @@ export function DateInput({
   onBlur,
   onKeyDown,
   labels,
+  read = readTypedDay,
   calendarInPlace = false,
   onReadable,
   ref,
@@ -103,7 +107,7 @@ export function DateInput({
   const ownId = useId();
   const fieldId = id ?? ownId;
   const day = isValidIsoDay(value) ? value : "";
-  const entry = useTypedEntry({ value: day, onChange, read: readTypedDay, show: showIsoDay, invalid: labels.invalid, onReadable });
+  const entry = useTypedEntry({ value: day, onChange, read, show: showIsoDay, invalid: labels.invalid, onReadable });
 
   const [wanted, setWanted] = useState(false);
   const [Calendar, setCalendar] = useState<ComponentType<DateCalendarProps> | "unavailable" | null>(null);

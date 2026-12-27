@@ -7,7 +7,8 @@ import { handleShortcutKey } from "./shortcuts";
 import { processBarScrollArea } from "../components/StickyActionFooter";
 import { ShortcutSheet, type ShortcutSheetLabels } from "./ShortcutSheet";
 
-const AUTO_COLLAPSE_BREAKPOINT = 1280;
+/** Below this window width the sidebar is narrow whatever the user chose. */
+export const AUTO_COLLAPSE_BREAKPOINT = 1280;
 
 /** The free strip under every page, in px: `<main>`'s bottom padding. */
 const MAIN_FOOT = 60;

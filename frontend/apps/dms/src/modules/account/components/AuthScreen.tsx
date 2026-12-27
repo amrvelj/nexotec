@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Anchor, Center, Group, Paper, Stack, Text, Title } from '@mantine/core'
+import { Anchor, Center, Group, Paper, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
+import { PageTitle } from '@nexotec/ui-kit'
 import { LEGAL_PRIVACY_PATH, LEGAL_TERMS_PATH } from '../../../config/legalPages'
 import { useDocumentTitle } from '../../../shared/documentTitle'
 
@@ -38,9 +39,7 @@ export function AuthScreen({
         <Paper withBorder radius="md" p="xl" shadow="xs">
           <Stack gap="md">
             <div>
-              <Title order={2} fz="h3">
-                {title}
-              </Title>
+              <PageTitle>{title}</PageTitle>
               {hint && (
                 <Text c="dimmed" fz="sm" mt={4}>
                   {hint}

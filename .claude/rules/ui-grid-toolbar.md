@@ -34,3 +34,8 @@ Last verified against main@68c8e04 (2026-12-26). -->
 - **Contact 360's four collection tabs** share `contact-detail/useBrowserTabGrid` (the line, «Alle» counting the tab, the
   heading editors); each tab draws its own `GridFilterPanel` and passes its `offeredPredicates` (the filter guard reads
   them). «Verlauf» puts the line over its cards; Stock's detail draws the deal grid without it (KAN-927).
+- **A day bound in the filter editor is the kit's `DateInput`** (KAN-1692, Anto): typed as any date, or a year alone
+  (`read`), or picked in its calendar, drawn in place (`calendarInPlace`: the editor sits in a popover). A popover that can
+  hold it closes by a handler that leaves an inner popup's Escape alone (`useEscapeClosesPanel`), with Mantine's own `closeOnEscape` off.
+- **«Ansicht» holds the whole column chooser** (ADR-377, ADR-396; no 320 px side panel), its presets «Alle», «Keine», «Standard» on every
+  list (FR-UI-02, KAN-946): which columns show, never order, widths or pins; «Keine» keeps the locked ones, or the first where none is locked.

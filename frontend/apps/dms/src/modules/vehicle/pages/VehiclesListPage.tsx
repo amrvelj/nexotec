@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Alert, Button, Group, Stack, Title } from '@mantine/core'
+import { Alert, Button, Group, Stack } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { AlertTriangle, Car, Copy, ExternalLink, Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
+  PageTitle,
   type ColumnRegistryEntry,
   DataGrid,
   defaultColumnLayout,
@@ -429,7 +430,7 @@ export function VehiclesListPage() {
   return (
     <Stack gap="md">
       <Group justify="space-between">
-        <Title order={2}>{t('vehiclesList.title')}</Title>
+        <PageTitle>{t('vehiclesList.title')}</PageTitle>
         <PrimaryActionButton onClick={() => setCreateOpen(true)}>{t('vehiclesList.newVehicle')}</PrimaryActionButton>
       </Group>
 

@@ -105,7 +105,7 @@ describe('a module closed to the role (KAN-872)', () => {
     renderApp(path)
     expect(await screen.findByTestId('module-refusal')).toBeInTheDocument()
     expect(
-      screen.getByRole('heading', { level: 2, name: i18n.t('shell.moduleRefusal.title', { module: i18n.t(labelKey) }) }),
+      screen.getByRole('heading', { level: 1, name: i18n.t('shell.moduleRefusal.title', { module: i18n.t(labelKey) }) }),
     ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: i18n.t('shell.administrationRefusal.toDashboard') })).toHaveAttribute('href', '/')
     expect(backend.callsTo(calls)).toHaveLength(0)

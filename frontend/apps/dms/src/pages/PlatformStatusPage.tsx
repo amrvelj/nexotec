@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Alert, Button, Group, Paper, Select, Skeleton, Stack, Table, Text, TextInput, Textarea, Title } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Badge, FormDialog, PrimaryActionButton, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { Badge, FormDialog, PageTitle, PrimaryActionButton, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type {
   BusinessProfileClientCheckRead,
@@ -195,7 +195,7 @@ export function PlatformStatusPage() {
     <Stack gap="md">
       <Group justify="space-between" align="flex-start">
         <div>
-          <Title order={2}>{t('shell.nav.platformStatus')}</Title>
+          <PageTitle>{t('shell.nav.platformStatus')}</PageTitle>
           <Text c="dimmed" fz="sm">
             {t('statusPage.platform.subtitle')}
           </Text>

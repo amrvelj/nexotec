@@ -154,7 +154,7 @@ describe('the real route table (KAN-910 criteria 8, 9, 34)', () => {
   it('opens the same screen for the Betriebs-Admin', async () => {
     signedIn(true)
     renderApp('/administration/advanced/number-ranges')
-    expect(await screen.findByRole('heading', { level: 2, name: 'Nummernkreise' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nummernkreise' })).toBeInTheDocument()
     expect(screen.queryByTestId('administration-refusal')).not.toBeInTheDocument()
   })
 
@@ -163,14 +163,14 @@ describe('the real route table (KAN-910 criteria 8, 9, 34)', () => {
   it('sends an old address on to its tab and shows it inside the menu', async () => {
     signedIn(true)
     renderApp('/administration/contact-groups?from=notification#list')
-    expect(await screen.findByRole('heading', { level: 2, name: 'Betrieb' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Betrieb' })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/administration/business/contact-groups')
     expect(window.location.search).toBe('?from=notification')
     expect(window.location.hash).toBe('#list')
     const tabs = screen.getByRole('navigation', { name: 'Betrieb' })
     expect(within(tabs).getByRole('link', { name: 'Kontaktgruppen' })).toHaveAttribute('aria-current', 'page')
     expect(await screen.findByText(i18n.t('contactGroups.subtitle'))).toBeInTheDocument()
-    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(1)
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     await waitFor(() => expect(document.title).toBe('Kontaktgruppen · Nexotec'))
   })
 

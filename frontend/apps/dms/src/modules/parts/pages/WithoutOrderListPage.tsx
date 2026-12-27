@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, Stack, Text, Title } from '@mantine/core'
+import { Alert, Stack, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { PackageX } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigationType } from 'react-router-dom'
 import {
+  PageTitle,
   DataGrid,
   defaultColumnLayout,
   FilterEditor,
@@ -311,7 +312,7 @@ export function WithoutOrderListPage() {
   return (
     <Stack gap="md">
       <div>
-        <Title order={2}>{t('parts.withoutOrder.title')}</Title>
+        <PageTitle>{t('parts.withoutOrder.title')}</PageTitle>
         <Text c="dimmed" fz="sm">
           {t('parts.withoutOrder.subtitle')}
         </Text>

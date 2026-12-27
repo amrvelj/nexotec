@@ -74,7 +74,9 @@ describe('lazy route screens', () => {
     const loaded = new Promise<{ LazyScreen: () => ReactNode }>((r) => (resolve = r))
     renderRoutes(lazyPage(() => loaded, 'LazyScreen'))
 
-    expect(document.querySelector('.mantine-Loader-root')).not.toBeNull()
+    // KAN-946: the page's shape, said once to a screen reader, never a spinner.
+    expect(screen.getByRole('status')).toHaveTextContent('Lädt…')
+    expect(document.querySelector('.mantine-Loader-root')).toBeNull()
     expect(screen.queryByText('lazy screen')).toBeNull()
 
     resolve({ LazyScreen: () => <div>lazy screen</div> })

@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Alert, Button, Group, Skeleton, Stack, Text, Title } from '@mantine/core'
+import { Alert, Button, Group, Skeleton, Stack, Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { useSetBreadcrumb } from '@nexotec/ui-kit'
+import { PageTitle, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { CurrentLegalDocuments } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
@@ -70,7 +70,7 @@ export function LegalAcceptancePage() {
   return (
     <Stack gap="md" maw={880}>
       <div>
-        <Title order={2}>{t('setup.acceptance.title')}</Title>
+        <PageTitle>{t('setup.acceptance.title')}</PageTitle>
         <Text c="dimmed" fz="sm">
           {t('setup.acceptance.intro')}
         </Text>

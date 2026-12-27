@@ -39,6 +39,11 @@
     "search": "Spalte suchen…",
     "reset": "Standard wiederherstellen",
     "presets": "Vorlagen",
+    "preset": {
+      "all": "Alle",
+      "none": "Keine",
+      "default": "Standard"
+    },
     "lockedTooltip": "Immer sichtbar",
     "pin": "Spalte fixieren",
     "unpin": "Fixierung aufheben",

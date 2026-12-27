@@ -1,9 +1,9 @@
 import { useId, type ReactNode } from 'react'
-import { Alert, Button, Progress, Stack, Text, Title } from '@mantine/core'
+import { Alert, Button, Progress, Stack, Text } from '@mantine/core'
 import { ChevronRight, TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { Badge, radius, slate, typography, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { Badge, PageTitle, radius, slate, typography, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { ADVANCED_MENU, advancedSectionPath, entitledAdvancedGroups, type AdvancedSection } from '../../shared/administrationMenus'
 import { useAdministeredDealership } from '../../shared/useAdministeredDealership'
 import { useAdvancedOverview, type AdvancedOverview } from './useAdvancedOverview'
@@ -30,7 +30,7 @@ export function AdvancedPage() {
   return (
     <Stack gap="lg">
       <div>
-        <Title order={2}>{t(ADVANCED_MENU.labelKey)}</Title>
+        <PageTitle>{t(ADVANCED_MENU.labelKey)}</PageTitle>
         <Text c="dimmed" fz="sm">
           {t('advanced.subtitle')}
           {openCount > 0 && ` ${t('advanced.openSections', { count: openCount })}`}

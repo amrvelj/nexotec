@@ -24,7 +24,7 @@ function labels(): ColumnChooserLabels {
   return {
     search: "Suchen",
     reset: "Zurücksetzen",
-    presets: "Vorlagen",
+    presets: { group: "Vorlagen", all: "Alle", none: "Keine", default: "Standard" },
     lockedTooltip: "Fixiert",
     pin: "Anheften",
     unpin: "Lösen",

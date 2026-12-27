@@ -1,8 +1,8 @@
-import { Stack, Text, Title } from '@mantine/core'
+import { Stack, Text } from '@mantine/core'
 import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, Outlet, useLocation } from 'react-router-dom'
-import { slate, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { PageTitle, slate, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { ADVANCED_MENU, advancedSectionAt, type AdvancedSectionId } from '../../shared/administrationMenus'
 
 /** What each section says of itself under its title. */
@@ -59,7 +59,7 @@ export function AdvancedSectionLayout() {
           <ArrowLeft size={16} aria-hidden="true" />
           {t(ADVANCED_MENU.labelKey)}
         </Link>
-        <Title order={2}>{t(section.labelKey)}</Title>
+        <PageTitle>{t(section.labelKey)}</PageTitle>
         <Text c="dimmed" fz="sm">
           {t(SUBTITLE_KEYS[section.id])}
         </Text>

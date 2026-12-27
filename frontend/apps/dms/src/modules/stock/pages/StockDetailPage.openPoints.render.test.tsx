@@ -121,6 +121,12 @@ function renderPage(route = `/stock/${ID}`) {
 }
 
 const box = () => screen.findByRole('region', { name: /offene[rn]? Punkte?$/ })
+/** The green line is a status; so is the page's skeleton before the car is read (KAN-946). */
+const greenLine = () => waitFor(() => {
+  const line = screen.getByRole('status')
+  expect(line).not.toHaveTextContent(i18n.t('common.loading'))
+  return line
+})
 const rowsOf = (region: HTMLElement) => [...region.querySelectorAll('[data-open-point]')].map((row) => row.getAttribute('data-open-point'))
 const row = (region: HTMLElement, id: string) => region.querySelector(`[data-open-point="${id}"]`) as HTMLElement
 
@@ -274,7 +280,7 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     const sent = backend.callsTo(/\/not-for-listing$/, 'POST')[0]
     expect(sent.headers.get('If-Match')).toBe('3')
     expect(sent.headers.get('Idempotency-Key')).toBeTruthy()
-    const line = await screen.findByRole('status')
+    const line = await greenLine()
     expect(line).toHaveTextContent('Wird nicht inseriert (Peter Keller, heute).')
     expect(within(line).getByRole('button', { name: 'Rückgängig' })).toBeInTheDocument()
     // The board: `wPub: !published && !skipped` — two points left, «Nicht publiziert» gone.
@@ -537,7 +543,7 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     install({ media: PHOTO, publishing: listing('published') })
     renderPage()
 
-    const done = await screen.findByRole('status')
+    const done = await greenLine()
     expect(done).toHaveTextContent('Keine offenen Punkte. Das Fahrzeug ist bereit für den Verkauf.')
     expect(within(done).getByRole('button', { name: 'Offerte erstellen' })).toHaveAttribute('data-variant', 'filled')
     expect(screen.queryByRole('region', { name: /offene/ })).not.toBeInTheDocument()
@@ -545,7 +551,7 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
 
     install({ media: PHOTO, publishing: listing('published'), writable: ['stock_items'] })
     renderPage()
-    expect(within(await screen.findByRole('status')).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(await greenLine()).queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('«Offerte erstellen» on the green line waits, loading, while a deal is being created, the header\'s contract too', async () => {
@@ -553,7 +559,7 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     install({ media: PHOTO, publishing: listing('published'), extra: [{ method: 'POST', match: /^\/sales\/offers$/, handler: () => new Promise(() => {}) }] })
     renderPage()
 
-    const step = within(await screen.findByRole('status')).getByRole('button', { name: 'Offerte erstellen' })
+    const step = within(await greenLine()).getByRole('button', { name: 'Offerte erstellen' })
     await user.click(step)
     // In flight: Mantine's loading (the one disable the forms ruling allows).
     await waitFor(() => expect(step).toHaveAttribute('data-loading', 'true'))
@@ -563,7 +569,7 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     // (the row menu's creatingDeal: one car, one deal at a time).
     const backend = install({ media: PHOTO, publishing: listing('published'), extra: [{ method: 'POST', match: /^\/sales\/contracts$/, handler: () => new Promise(() => {}) }] })
     renderPage()
-    const offer = within(await screen.findByRole('status')).getByRole('button', { name: 'Offerte erstellen' })
+    const offer = within(await greenLine()).getByRole('button', { name: 'Offerte erstellen' })
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.actions.createContract') }))
     await waitFor(() => expect(backend.callsTo(/^\/sales\/contracts$/, 'POST')).toHaveLength(1))
     await waitFor(() => expect(offer).toHaveAttribute('data-loading', 'true'))
@@ -575,7 +581,7 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     install({ media: PHOTO, publishing: listing('published') })
     renderWithProviders(<StockDetailContent stockItemId={ID} embedded />)
 
-    const done = await screen.findByRole('status')
+    const done = await greenLine()
     expect(done).toHaveTextContent('Keine offenen Punkte.')
     expect(within(done).queryByRole('button')).not.toBeInTheDocument()
   })

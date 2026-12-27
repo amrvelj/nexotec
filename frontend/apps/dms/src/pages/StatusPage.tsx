@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
-import { Alert, Button, Paper, Skeleton, Stack, Table, Text, Title } from '@mantine/core'
+import { Alert, Button, Paper, Skeleton, Stack, Table, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { Badge, useSetBreadcrumb, type BadgeTone } from '@nexotec/ui-kit'
+import { Badge, PageTitle, useSetBreadcrumb, type BadgeTone } from '@nexotec/ui-kit'
 import type { StatusState } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { useMayAdministerBetrieb } from '../auth/administrationAccess'
@@ -62,7 +62,7 @@ export function StatusPage() {
   return (
     <Stack gap="md">
       <div>
-        <Title order={2}>{t('statusPage.title')}</Title>
+        <PageTitle>{t('statusPage.title')}</PageTitle>
         <Text c="dimmed" fz="sm">
           {t('statusPage.subtitle')}
         </Text>

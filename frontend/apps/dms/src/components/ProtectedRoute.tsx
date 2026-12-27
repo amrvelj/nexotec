@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
-import { Center, Loader } from '@mantine/core'
+import { useTranslation } from 'react-i18next'
+import { PhoneSkeleton, ShellSkeleton } from '@nexotec/ui-kit'
 import { useAuth } from '../auth/AuthContext'
 import { advancedSectionPath } from '../shared/administrationMenus'
 import { LEGAL_ACCEPTANCE_ROUTE, LegalAcceptancePrompt } from './setup/LegalAcceptancePrompt'
@@ -16,16 +17,15 @@ export const STATUS_PATH = '/status'
 
 const underPath = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(prefix + '/')
 
-export function ProtectedRoute({ children }: { children: ReactNode }) {
+/** `shell`: which shell the screens stand in, so what stands in for it while the session is read has its shape. */
+export function ProtectedRoute({ children, shell = 'desktop' }: { children: ReactNode; shell?: 'desktop' | 'phone' }) {
+  const { t } = useTranslation()
   const { user, loading, mfaEnrolmentRequired, activeDealership, isActiveDealershipManager, legalAcceptanceDue } = useAuth()
   const location = useLocation()
 
   if (loading) {
-    return (
-      <Center h="100vh">
-        <Loader />
-      </Center>
-    )
+    // KAN-946: the shell's own shape, never a spinner on an empty window (§ Feedback: Skeleton).
+    return shell === 'phone' ? <PhoneSkeleton label={t('common.loading')} /> : <ShellSkeleton label={t('common.loading')} />
   }
 
   if (!user) {

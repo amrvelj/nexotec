@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Alert, Button, Group, Stack, Title } from '@mantine/core'
+import { Alert, Button, Group, Stack } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CarFront, ExternalLink } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
+  PageTitle,
   type ColumnRegistryEntry,
   DataGrid,
   defaultColumnLayout,
@@ -485,7 +486,7 @@ export function ValuationsListPage() {
   return (
     <Stack gap="md">
       <Group justify="space-between">
-        <Title order={2}>{t('valuationsList.title')}</Title>
+        <PageTitle>{t('valuationsList.title')}</PageTitle>
         <NewValuationButton answersCreateRequest />
       </Group>
 

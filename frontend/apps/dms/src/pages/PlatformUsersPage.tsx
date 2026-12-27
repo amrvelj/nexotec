@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Headset, ShieldCheck, ShieldUser, UserMinus, UserPlus } from 'lucide-react'
 import {
+  PageTitle,
   Badge,
   DataGrid,
   defaultColumnLayout,
@@ -351,7 +352,7 @@ export function PlatformUsersPage() {
     <Stack gap="md">
       <Group justify="space-between" align="flex-start">
         <div>
-          <Title order={2}>{t('shell.nav.platformUsers')}</Title>
+          <PageTitle>{t('shell.nav.platformUsers')}</PageTitle>
           <Text size="sm" c="dimmed">
             {t('supportSessions.staff.intro')}
           </Text>

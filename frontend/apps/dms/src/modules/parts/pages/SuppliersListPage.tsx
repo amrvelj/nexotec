@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Anchor, Stack, Text, Title } from '@mantine/core'
+import { Anchor, Stack, Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { Building2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import {
+  PageTitle,
   DataGrid,
   defaultColumnLayout,
   FilterEditor,
@@ -294,7 +295,7 @@ export function SuppliersListPage() {
   return (
     <Stack gap="md">
       <div>
-        <Title order={2}>{t('parts.suppliers.title')}</Title>
+        <PageTitle>{t('parts.suppliers.title')}</PageTitle>
         <Text c="dimmed" fz="sm">
           {t('parts.suppliers.subtitle')}
         </Text>

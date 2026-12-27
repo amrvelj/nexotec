@@ -83,7 +83,7 @@ describe('the menus with several tabs', () => {
     const open = menu.tabs[2]
     const { crumbs } = renderMenus(administrationTabPath(menu, open))
     const bar = await screen.findByRole('navigation', { name: title })
-    expect(screen.getAllByRole('heading').map((h) => `${h.tagName} ${h.textContent}`)).toEqual([`H2 ${title}`])
+    expect(screen.getAllByRole('heading').map((h) => `${h.tagName} ${h.textContent}`)).toEqual([`H1 ${title}`])
     expect(screen.getByText(german(menu.subtitleKey))).toBeInTheDocument()
     const links = within(bar).getAllByRole('link')
     expect(links.map((link) => link.textContent)).toEqual(labels)
@@ -117,8 +117,8 @@ describe('the menus with several tabs', () => {
 describe('a menu with one tab (criterion 16)', () => {
   it('shows no tab bar and names the tab as the section heading under the page title', async () => {
     const { crumbs } = renderMenus('/administration/sales/publishing')
-    expect(await screen.findByRole('heading', { level: 3, name: 'Veröffentlichung' })).toBeInTheDocument()
-    expect(screen.getAllByRole('heading').map((h) => `${h.tagName} ${h.textContent}`)).toEqual(['H2 Verkauf', 'H3 Veröffentlichung'])
+    expect(await screen.findByRole('heading', { level: 2, name: 'Veröffentlichung' })).toBeInTheDocument()
+    expect(screen.getAllByRole('heading').map((h) => `${h.tagName} ${h.textContent}`)).toEqual(['H1 Verkauf', 'H2 Veröffentlichung'])
     expect(screen.queryByRole('navigation')).toBeNull()
     expect(screen.getByText('screen of publishing')).toBeInTheDocument()
     await waitFor(() => expect(crumbs.at(-1)).toEqual(['Verwaltung', 'Verkauf', 'Veröffentlichung']))
@@ -131,8 +131,8 @@ describe('a menu with one tab (criterion 16)', () => {
     ['/administration/workshop/parts', ['sales'], 'Werkstatt', 'Teile'],
   ])('%s without its module: no tab bar, the page still named', async (route, entitlements, title, tab) => {
     renderMenus(route, entitlements)
-    expect(await screen.findByRole('heading', { level: 3, name: tab })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: title })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: tab })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument()
     expect(screen.queryByRole('navigation')).toBeNull()
   })
 })

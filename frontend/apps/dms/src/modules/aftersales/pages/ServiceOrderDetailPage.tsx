@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { Alert, Loader, Modal, Stack, Text } from '@mantine/core'
+import { Alert, Modal, Stack, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Ban, CalendarCheck, Car, CarFront, KeyRound, Plus, ReceiptText, UserCheck, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -42,6 +42,7 @@ import { carIsHere, dueStep, type DueStep } from '../serviceOrderDueStep'
 import { dueSection, isOrderSection, sectionState, type OrderSectionId } from '../orderSections'
 import { useGoToSection } from '../useGoToSection'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
+import { PageLoading } from '../../../shared/PageLoading'
 
 /**
  * KAN-812 (criterion 3, check 20; «the advisor is told»): what a change of the order released
@@ -176,7 +177,7 @@ export function ServiceOrderDetailPage() {
 
   // KAN-1266 criterion 3: the former tab «Verrechnung» is the page «Abschluss».
   if (tabParam === 'billing') return <Navigate to={serviceOrderClosingHref(id)} replace />
-  if (orderQuery.isLoading) return <Loader />
+  if (orderQuery.isLoading) return <PageLoading shape="record" />
   if (orderQuery.isError || !order) {
     return (
       // KAN-1238: a refused role reads the list's sentence as the title; the reason stays below.

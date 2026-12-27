@@ -54,7 +54,7 @@ describe('the workshop order routes (KAN-810)', () => {
   it('a Betrieb with Aftersales and without Sales opens /aftersales', async () => {
     signedIn(['aftersales'])
     renderApp('/aftersales')
-    expect(await screen.findByRole('heading', { level: 2, name: i18n.t('serviceOrders.title') })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: i18n.t('serviceOrders.title') })).toBeInTheDocument()
     expect(window.location.pathname).toBe('/aftersales')
   })
 

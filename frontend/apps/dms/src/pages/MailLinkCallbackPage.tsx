@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Alert, Anchor, Group, Loader, Stack, Text, Title } from '@mantine/core'
+import { Alert, Anchor, Group, Loader, Stack, Text } from '@mantine/core'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { PageTitle } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { LinkOutcomeRead } from '../api/types'
 import { apiRefusalText } from '../utils/apiRefusal'
@@ -60,7 +61,7 @@ export function MailLinkCallbackPage() {
   if (phase === 'failed') {
     return (
       <Stack gap="md" p="md" maw={640}>
-        <Title order={2}>{t('mail.callback.failedTitle')}</Title>
+        <PageTitle>{t('mail.callback.failedTitle')}</PageTitle>
         <Alert color="red" variant="light" role="alert">
           {error}
         </Alert>

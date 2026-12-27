@@ -185,3 +185,57 @@ test('a CHF bound in the filter editor keeps a half-typed amount', async ({ page
   await page.waitForTimeout(300)
   if (process.env.KAN1207_SHOTS) await page.screenshot({ path: `${process.env.KAN1207_SHOTS}/kan1207-chf-bound-1600.png` })
 })
+
+// KAN-1692: a day bound's calendar opens inside «Filter»'s popover, at the right edge of the window, and
+// lies whole in the window and above the panel; a pick applies the bound, the panel staying open; a text that
+// is no day is said below both bounds, across the panel. jsdom lays nothing out. `KAN1692_SHOTS=<dir>` writes
+// the ticket's screenshots.
+test('a day bound has a calendar, whole in the window, inside the filter panel', async ({ page }) => {
+  const shoot = async (name: string) => {
+    if (!process.env.KAN1692_SHOTS) return
+    await page.waitForTimeout(300)
+    await page.screenshot({ path: `${process.env.KAN1692_SHOTS}/${name}.png` })
+  }
+  await page.setViewportSize({ width: 1440, height: 768 })
+  await serveStock(page)
+  await page.goto('/stock')
+  await expect(page.getByText('S-000006')).toBeVisible()
+  await page.getByRole('button', { name: 'Filter', exact: true }).click()
+  await page.getByRole('button', { name: 'Einkaufsdatum', exact: true }).click()
+  const panel = page.getByRole('group', { name: 'Einkaufsdatum' })
+  const [low, high] = [panel.getByRole('textbox', { name: 'mindestens' }), panel.getByRole('textbox', { name: 'höchstens' })]
+  await low.fill('2026')
+  await panel.getByRole('button', { name: 'Kalender öffnen' }).nth(1).click()
+  const calendar = page.getByRole('dialog', { name: 'Kalender' })
+  await expect(calendar).toBeVisible()
+  await page.waitForTimeout(300)
+  const box = (await calendar.boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.x + box.width).toBeLessThanOrEqual(1440)
+  expect(box.y + box.height).toBeLessThanOrEqual(768)
+  // Every corner of it is what the browser hits there: nothing clips or covers it.
+  const covered = await calendar.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    return [[r.left + 6, r.top + 6], [r.right - 6, r.top + 6], [r.left + 6, r.bottom - 6], [r.right - 6, r.bottom - 6]].filter(
+      ([x, y]) => !el.contains(document.elementFromPoint(x, y)),
+    )
+  })
+  expect(covered).toEqual([])
+  await shoot('kan1692-filter-calendar')
+  await calendar.locator('table button').filter({ hasText: /^15$/ }).first().click()
+  await expect(calendar).toHaveCount(0)
+  await expect(high).toHaveValue(/^15\.\d{2}\.\d{4}$/)
+  await expect(high).toBeFocused()
+  await expect(low).toHaveValue('01.01.2026')
+  await expect(page.locator('[data-chip-edit]')).toHaveCount(1)
+  await shoot('kan1692-filter-range')
+
+  await high.fill('31.02.2026')
+  await low.focus()
+  const refusal = panel.getByRole('alert')
+  await expect(refusal).toContainText('Dieses Datum gibt es nicht')
+  const [said, field] = [(await refusal.boundingBox())!, (await high.boundingBox())!]
+  expect(said.y).toBeGreaterThan(field.y + field.height)
+  expect(said.width).toBeGreaterThan(200)
+  await shoot('kan1692-filter-refused')
+})

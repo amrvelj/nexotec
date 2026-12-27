@@ -144,6 +144,31 @@ describe("FilterEditor — a number and a date: both bounds, «seulement les vid
     expect(last()).toMatchObject({ condition: "between", value: "2026-06-01", valueTo: "2026-06-30" });
   });
 
+  it("a year alone is a bound, shown as its day once the field is left (KAN-1692)", async () => {
+    const last = host({ field: BOUGHT });
+    await userEvent.type(screen.getByLabelText("au moins"), "2024");
+    expect(last()).toMatchObject({ condition: "atLeast", value: "2024-01-01" });
+    expect((screen.getByLabelText("au moins") as HTMLInputElement).value).toBe("2024");
+    await userEvent.type(screen.getByLabelText("au plus"), "2024{Enter}");
+    expect(last()).toMatchObject({ condition: "between", value: "2024-01-01", valueTo: "2024-12-31" });
+    expect((screen.getByLabelText("au moins") as HTMLInputElement).value).toBe("01.01.2024");
+    expect((screen.getByLabelText("au plus") as HTMLInputElement).value).toBe("31.12.2024");
+  });
+
+  it("a day edited into one that does not exist keeps the bound applied last and says so once the field is left (KAN-1692)", async () => {
+    const last = host({ field: BOUGHT });
+    const low = screen.getByLabelText("au moins") as HTMLInputElement;
+    await userEvent.type(low, "28.02.2026");
+    await userEvent.type(low, "31.02.2026", { initialSelectionStart: 0, initialSelectionEnd: 10 });
+    expect(last()).toMatchObject({ condition: "atLeast", value: "2026-02-28" });
+    expect(screen.queryByRole("alert")).toBeNull();
+    await userEvent.tab();
+    expect(screen.getByRole("alert").textContent).toBe(FR_FILTER_EDITOR_LABELS.dateInput.invalid);
+    expect(low.value).toBe("31.02.2026");
+    await userEvent.clear(low);
+    expect(last()).toBeNull();
+  });
+
   it("a field without a range holds one bound: typing one empties the other (ADR-102)", async () => {
     const noRange: FilterFieldDef = { id: "y", label: "Année", type: "number", conditions: ["atLeast", "atMost"] };
     const last = host({ field: noRange });

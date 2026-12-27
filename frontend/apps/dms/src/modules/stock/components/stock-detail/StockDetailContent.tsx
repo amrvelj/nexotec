@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Anchor, Loader } from '@mantine/core'
+import { Alert, Anchor } from '@mantine/core'
 import { Warehouse } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { DetailHeader, DetailTabs, typography, useOverlay, useSetBreadcrumb, type DetailTab } from '@nexotec/ui-kit'
@@ -39,6 +39,7 @@ import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { formatDate } from '../../../../utils/format'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { useSearchParamsPatch } from '../../../../shared/useSearchParamsPatch'
+import { PageLoading } from '../../../../shared/PageLoading'
 import { stockItemDeleted, stockItemWritten } from './stockItemWritten'
 import { useMarginFiguresShown } from './carMargin'
 
@@ -391,7 +392,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   // KAN-1265 PR 9a-2 (ruling f): the order card's line on cost basis and margin, for a reader shown them.
   const marginFiguresShown = useMarginFiguresShown(itemQuery.data ?? { purchaseDate: null, purchasePrice: null, costBasis: null, supplierIsVatRegistered: null })
 
-  if (itemQuery.isLoading) return <Loader />
+  if (itemQuery.isLoading) return <PageLoading shape="record" />
   // KAN-926: a deleted car reads as any unknown one (404) — an old link, Back after «Löschen».
   if (itemQuery.error instanceof ApiError && itemQuery.error.status === 404) {
     return (

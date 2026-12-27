@@ -1,7 +1,7 @@
 import { Navigate } from 'react-router-dom'
-import { Stack, Title } from '@mantine/core'
+import { Stack } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { useSetBreadcrumb } from '@nexotec/ui-kit'
+import { PageTitle, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { useAuth } from '../auth/AuthContext'
 import { advancedSectionPath } from '../shared/administrationMenus'
 import { IntegrationDealerView } from './IntegrationDealerView'
@@ -41,7 +41,7 @@ export function PlatformProvidersPage() {
   useSetBreadcrumb([t('shell.productName'), t('shell.nav.providers')])
   return (
     <Stack gap="md">
-      <Title order={2}>{t('shell.nav.providers')}</Title>
+      <PageTitle>{t('shell.nav.providers')}</PageTitle>
       <IntegrationPlatformView />
     </Stack>
   )

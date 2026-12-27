@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ActionIcon, Alert, Box, Button, Group, Loader, SimpleGrid, Stack, Text } from '@mantine/core'
+import { ActionIcon, Alert, Box, Button, Group, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { BadgeCheck, Cog, Pencil, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -20,6 +20,7 @@ import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { formatDateTime, formatNumber } from '../../../utils/format'
 import { articleHref, formatUnitPrice, PARTS_PATH, partsTabPath } from '../partsOptions'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
+import { PageLoading } from '../../../shared/PageLoading'
 
 const TABS = ['overview', 'prices'] as const
 type Tab = (typeof TABS)[number]
@@ -155,7 +156,7 @@ export function ArticleDetailPage() {
     }
   }
 
-  if (articleQuery.isLoading) return <Loader />
+  if (articleQuery.isLoading) return <PageLoading shape="record" />
   if (articleQuery.isError || !article) {
     return (
       <Alert color="red" title={t('parts.article.loadError')}>

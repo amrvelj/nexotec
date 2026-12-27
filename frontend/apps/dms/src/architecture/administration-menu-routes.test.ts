@@ -100,7 +100,7 @@ describe('«Nexotec» as a whole (criterion 31)', () => {
       expect(page, `${path}: a route`).toBeDefined()
       const source = readFileSync(join(SRC, pageFile(page!)), 'utf8')
       expect(source, path).toContain(`useSetBreadcrumb([t('shell.productName'), t('${labelKey}')])`)
-      expect(source, path).toContain(`<Title order={2}>{t('${labelKey}')}</Title>`)
+      expect(source, path).toContain(`<PageTitle>{t('${labelKey}')}</PageTitle>`)
     }
   })
 })
