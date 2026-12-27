@@ -54,7 +54,8 @@ async function serveChanges(page: Page) {
   )
 }
 
-const sessionsList = (page: Page) => page.getByRole('region', { name: 'Support-Sitzungen', exact: true })
+// The bar's title is «Support-Sitzungen», so the list under it is «Sitzungen» (KAN-946: a title is said once).
+const sessionsList = (page: Page) => page.getByRole('region', { name: 'Sitzungen', exact: true })
 const changesList = (page: Page) => page.getByRole('region', { name: 'Änderungen durch Nexotec', exact: true })
 
 async function shot(page: Page, name: string) {
