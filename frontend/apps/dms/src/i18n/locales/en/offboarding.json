@@ -1,5 +1,4 @@
 {
-  "title": "Offboard a business",
   "intro": "A business is offboarded only once its management has confirmed an export produced after the last change. Then every user is deactivated, its marketplace listings are withdrawn and its connections disabled. The data stays ten years in the archive; Nexotec then deletes it by hand.",
   "forbidden": {
     "title": "Nexotec staff only",

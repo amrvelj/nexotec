@@ -56,7 +56,7 @@ def load_country_seed() -> list[CountrySeedRow]:
 # share one source. The set is the Swiss one the Dealer Administration PRD
 # names (AG, GmbH, Einzelfirma, Kollektivgesellschaft) extended by the two
 # further forms a garage is commonly run as (Anto, 2026-10-24); a dealer
-# never creates a list, platform_admin adds values on /settings/reference.
+# never creates a list, platform_admin adds values on /platform/content/reference.
 
 # (value_code, label_de, label_fr, label_it, label_en)
 BusinessSeedRow = tuple[str, str, str, str, str]

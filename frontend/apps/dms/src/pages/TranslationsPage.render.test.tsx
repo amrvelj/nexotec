@@ -106,11 +106,11 @@ function install(routes: FakeRoute[] = [], writable = ALL_GATED_CAPABILITIES) {
   ])
 }
 
-function renderPage(route = '/platform/translations') {
+function renderPage(route = '/platform/content/translations') {
   return renderWithProviders(
     <Routes>
       <Route
-        path="/platform/translations"
+        path="/platform/content/translations"
         element={
           <>
             <TranslationsPage />
@@ -132,8 +132,8 @@ describe('TranslationsPage (KAN-209)', () => {
   it('lists keys with their four languages, one tab per source, and the missing-key log', async () => {
     install()
     renderPage()
-    expect(await screen.findByRole('heading', { name: 'Übersetzungen' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'UI-Texte' })).toHaveAttribute('aria-selected', 'true')
+    // KAN-910 PR-4: the page is a tab of Nexotec › Inhalte, so its title is the layout's.
+    expect(await screen.findByRole('tab', { name: 'UI-Texte' })).toHaveAttribute('aria-selected', 'true')
     // KAN-1207: the grid is drawn while it loads, so its rows are waited for; the count is the «Alle» tab's.
     const table = (await screen.findAllByRole('table'))[0]
     expect(await within(table).findByText('shell.nav.business')).toBeInTheDocument()
@@ -207,7 +207,7 @@ describe('TranslationsPage (KAN-209)', () => {
         handler: (req) => row('en', (req.body as { value: string }).value, 'Business', 2),
       },
     ])
-    renderPage('/platform/translations?key=shell.nav.business')
+    renderPage('/platform/content/translations?key=shell.nav.business')
     const de = await screen.findByRole('textbox', { name: 'Deutsch' })
     await user.type(de, ' AG')
     await user.type(screen.getByRole('textbox', { name: 'Englisch' }), ' unit')
@@ -234,7 +234,7 @@ describe('TranslationsPage (KAN-209)', () => {
         handler: () => row('it', 'Azienda', 'Azienda', 4),
       },
     ])
-    renderPage('/platform/translations?key=shell.nav.business')
+    renderPage('/platform/content/translations?key=shell.nav.business')
     await user.click(await screen.findByRole('button', { name: 'Ausgelieferten Text wiederherstellen' }))
     await waitFor(() => expect(backend.callsTo(/\/revert$/, 'POST')).toHaveLength(1))
     expect(backend.callsTo(/\/revert$/, 'POST')[0].headers.get('If-Match')).toBe('3')
@@ -301,7 +301,7 @@ describe('TranslationsPage (KAN-209)', () => {
         }),
       },
     ])
-    renderPage('/platform/translations?missingSort=count:desc')
+    renderPage('/platform/content/translations?missingSort=count:desc')
 
     const log = await screen.findByRole('table', { name: 'Fehlende Schlüssel' })
     await within(log).findByText('kan209.often')
@@ -331,7 +331,7 @@ describe('TranslationsPage (KAN-209)', () => {
     const backend = install([
       { method: 'GET', match: /^\/platform\/ui-translations\/missing$/, handler: () => ({ items: missingReports(100) }) },
     ])
-    renderPage('/platform/translations?missingSort=count:desc')
+    renderPage('/platform/content/translations?missingSort=count:desc')
 
     expect(
       await screen.findByText('Gezeigt werden nur die 100 zuletzt gemeldeten Schlüssel; eine Sortierung oder ein Filter gilt nur für diese.'),
@@ -345,7 +345,7 @@ describe('TranslationsPage (KAN-209)', () => {
     install([
       { method: 'GET', match: /^\/platform\/ui-translations\/missing$/, handler: () => ({ items: missingReports(99) }) },
     ])
-    renderPage('/platform/translations')
+    renderPage('/platform/content/translations')
 
     const log = await screen.findByRole('table', { name: 'Fehlende Schlüssel' })
     await within(log).findByText('kan709.key000')

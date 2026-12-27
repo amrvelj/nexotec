@@ -1,9 +1,10 @@
 ---
 paths:
   - "frontend/apps/dms/src/layout/DmsShell*"
+  - "frontend/apps/dms/src/layout/screenSearch*"
   - "frontend/packages/ui-kit/src/shell/GlobalSearch*"
 ---
-<!-- Maintainer note. ADR-255, ADR-361, ADR-445; KAN-872, KAN-922, KAN-1332. Split out of ui-shell.md (which loads
+<!-- Maintainer note. ADR-255, ADR-361, ADR-445; KAN-872, KAN-910, KAN-922, KAN-1332. Split out of ui-shell.md (which loads
 beside this file) when it crossed the rule budget (2026-12-26). -->
 
 # The global search
@@ -20,3 +21,7 @@ beside this file) when it crossed the rule budget (2026-12-26). -->
   A valuation is found by its car's make or model too, a contract by its offer's number. Only ⌘K sends `draftByNumber`
   (ADR-445): a draft is found by its whole number, never on the grid. The article whose number is typed is a read
   of its own, shown first.
+- **Screens are found by name too** (KAN-910 criterion 33, `layout/screenSearch.ts`): the menus, tabs and sections of
+  «Verwaltung» for whom the sidebar shows them, filtered by entitlement, and the «Nexotec» ones for staff — one group each
+  after the records, at most five, from `shared/administrationMenus.ts`, no request. While the Betrieb is being set up
+  (`pending_onboarding`) the API answers its users 404 for every record (D-A-21), so only the screens are searched.

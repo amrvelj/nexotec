@@ -51,7 +51,12 @@ came from ui-shell.md with KAN-910 part 3. Last verified against main@5e87174b (
   «Einrichtung» is the wide first card with its progress and the button.
 - **A screen inside a menu carries no page title and no `useSetBreadcrumb`** (a page beneath a tab sets its own) and
   reads the Betrieb from `shared/useAdministeredDealership`.
-- One sidebar entry per menu, no sub-entries, the group in its `accessibleName`.
+- **«Nexotec» is built the same way** (`NEXOTEC_MENUS`, `NEXOTEC_ENTRIES`): Betriebe · Plattform-Benutzer · Anbieter ·
+  Inhalte · Nexotec-Status; the first and the fourth hold tabs under the same layout, the others are one page with its
+  own title and the breadcrumb «Nexotec» › menu. Its routes stand outside the guard. A tab with `staffOnly` is in no one
+  else's tab bar: every user reads Referenzdaten (KAN-471), a dealer user sees that tab alone.
+- One sidebar entry per menu, no sub-entries; in Verwaltung the group is in its `accessibleName`.
+- ⌘K finds these screens by name from the same table (`ui-shell-search.md`).
 - **An address is a contract.** One a screen had before redirects for good, with query and anchor (`MovedAddress`);
   notifications, checklist and status links name the new one: `tests/test_backend_links_open_a_screen.py` fails on a
   backend link that no route serves or that only redirects, `architecture/administration-menu-routes.test.ts` on an old

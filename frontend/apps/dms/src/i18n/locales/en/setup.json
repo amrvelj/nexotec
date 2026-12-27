@@ -104,7 +104,6 @@
     "dpa": "Data Processing Agreement"
   },
   "platform": {
-    "title": "Legal documents",
     "subtitle": "Terms of Service and Data Processing Agreement, versioned per language. A published version is never changed – a correction is a new version.",
     "loadError": "The legal documents could not be loaded.",
     "empty": "No version published yet.",

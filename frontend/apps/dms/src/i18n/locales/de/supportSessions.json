@@ -40,7 +40,6 @@
     "loadMore": "Ältere laden"
   },
   "staff": {
-    "title": "Plattform-Benutzer",
     "intro": "Die Nexotec-Mitarbeiter mit Plattformzugang. Wer Zugang erhält, bekommt ein eigenes Konto bei Nexotec und eine Einladung per E-Mail.",
     "ariaLabel": "Plattform-Benutzer",
     "loadError": "Die Plattform-Benutzer konnten nicht geladen werden.",

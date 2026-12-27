@@ -34,7 +34,7 @@ describe('PlatformStatusPage (KAN-223)', () => {
       { method: 'PATCH', match: /^\/platform\/status-incidents\/inc-1$/, handler: () => ({ ...CURRENT, version: 4 }) },
     ])
     renderWithProviders(<PlatformStatusPage />, { route: '/platform/status' })
-    const table = await screen.findByRole('table', { name: t('statusPage.platform.title') })
+    const table = await screen.findByRole('table', { name: t('shell.nav.platformStatus') })
     const row = within(table).getByRole('row', { name: (n) => n.includes('Ausfall der Inserate') })
     expect(within(row).getByText(t('statusPage.platform.current'))).toBeInTheDocument()
     await userEvent.click(within(row).getByRole('button', { name: t('statusPage.platform.end') }))
@@ -90,7 +90,7 @@ describe('PlatformStatusPage (KAN-223)', () => {
       { method: 'PATCH', match: /^\/platform\/status-incidents\/inc-1$/, handler: () => ({ ...CURRENT, version: 4 }) },
     ])
     renderWithProviders(<PlatformStatusPage />, { route: '/platform/status' })
-    const table = await screen.findByRole('table', { name: t('statusPage.platform.title') })
+    const table = await screen.findByRole('table', { name: t('shell.nav.platformStatus') })
     await userEvent.click(within(table).getByRole('button', { name: t('statusPage.platform.edit') }))
     const dialog = await screen.findByRole('dialog')
     const field = (key: string) => within(dialog).getByLabelText(t(`statusPage.platform.form.${key}`))

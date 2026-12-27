@@ -104,7 +104,6 @@
     "dpa": "Contrat de sous-traitance"
   },
   "platform": {
-    "title": "Textes juridiques",
     "subtitle": "Conditions d'utilisation et contrat de sous-traitance, versionnés par langue. Une version publiée n'est jamais modifiée – une correction est une nouvelle version.",
     "loadError": "Les textes juridiques n'ont pas pu être chargés.",
     "empty": "Aucune version publiée.",

@@ -146,23 +146,19 @@ describe('who sees which group (KAN-910 criterion 7)', () => {
     expect(nav.querySelector('a[href^="/administration/"], a[href^="/platform/"]')).toBeNull()
   })
 
-  it('platform staff see «Verwaltung» and «Nexotec», the nine Nexotec entries in the second', async () => {
+  it('platform staff see «Verwaltung» and «Nexotec», its five menus in the second (criterion 31)', async () => {
     renderShell('staff')
     const nav = await sidebar()
     expect(await within(nav).findByRole('button', { name: 'Verwaltung' })).toBeInTheDocument()
     const nexotec = heading(nav, 'Nexotec')
     await userEvent.click(nexotec)
     const entries = document.getElementById(nexotec.getAttribute('aria-controls')!)!
-    expect(within(entries).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
-      '/administration/account-recovery',
-      '/settings/reference',
-      '/platform/translations',
-      '/platform/onboarding',
-      '/platform/users',
-      '/platform/offboarding',
-      '/platform/providers',
-      '/platform/legal-documents',
-      '/platform/status',
+    expect(within(entries).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Betriebe', '/platform/dealerships'],
+      ['Plattform-Benutzer', '/platform/users'],
+      ['Anbieter', '/platform/providers'],
+      ['Inhalte', '/platform/content'],
+      ['Nexotec-Status', '/platform/status'],
     ])
   })
 })
@@ -200,6 +196,19 @@ describe('a collapsible group opens and closes with the page (KAN-910 criterion 
     await waitFor(() => expect(verwaltung).toHaveAttribute('aria-expanded', 'true'))
     const entries = document.getElementById(verwaltung.getAttribute('aria-controls')!)!
     const current = within(entries).getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page')
+    expect(current.map((link) => link.getAttribute('href'))).toEqual([menu])
+  })
+
+  it.each([
+    ['/platform/dealerships/account-recovery', '/platform/dealerships'],
+    ['/platform/content/reference', '/platform/content'],
+    ['/platform/status', '/platform/status'],
+  ])('opens «Nexotec» on arrival at %s and marks its menu current', async (route, menu) => {
+    renderShell('staff', { route })
+    const nav = await sidebar()
+    const nexotec = await within(nav).findByRole('button', { name: 'Nexotec' })
+    await waitFor(() => expect(nexotec).toHaveAttribute('aria-expanded', 'true'))
+    const current = within(nav).getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page')
     expect(current.map((link) => link.getAttribute('href'))).toEqual([menu])
   })
 

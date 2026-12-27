@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Alert, Button, Group, NumberInput, Paper, Select, Skeleton, Stack, Table, Text, TextInput, Textarea, Title } from '@mantine/core'
+import { Alert, Button, Group, NumberInput, Paper, Select, Skeleton, Stack, Table, Text, TextInput, Textarea } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Badge, FormDialog, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { Badge, FormDialog } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { LegalDocumentList, LegalDocumentPublish, LegalDocumentRead, LegalDocumentType } from '../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../i18n'
@@ -16,17 +16,16 @@ const legalDocumentsKey = ['platform-legal-documents']
 const DOCUMENT_TYPES: LegalDocumentType[] = ['tos', 'dpa']
 
 /**
- * Platform Administration › Legal documents (KAN-214; FR-A-39, D-A-34;
+ * Nexotec › Inhalte › Rechtstexte (KAN-214; FR-A-39, D-A-34;
  * Anto, 2026-11-13, Q3 A). Nexotec's Terms of Service and Data Processing
  * Agreement, one row per version and language. A published version is never
  * edited — a correction is a new, higher version; below 1.0 a version is a
  * draft and production refuses activation on it. Staff only at the API (a
- * second factor in the session to publish); its entry is in the «Nexotec» group, platform staff's only (KAN-910, D-A-45).
+ * second factor in the session to publish); its tab is shown to platform staff only (KAN-910, D-A-45).
  */
 export function PlatformLegalDocumentsPage() {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
-  useSetBreadcrumb([t('shell.nav.administration'), t('setup.platform.title')])
   const [publishing, setPublishing] = useState(false)
 
   const documents = useQuery({
@@ -37,12 +36,9 @@ export function PlatformLegalDocumentsPage() {
   return (
     <Stack gap="md">
       <Group justify="space-between" align="flex-start">
-        <div>
-          <Title order={2}>{t('setup.platform.title')}</Title>
-          <Text c="dimmed" fz="sm">
-            {t('setup.platform.subtitle')}
-          </Text>
-        </div>
+        <Text c="dimmed" fz="sm" style={{ flex: '1 1 0' }}>
+          {t('setup.platform.subtitle')}
+        </Text>
         <Button onClick={() => setPublishing(true)}>{t('setup.platform.publish.button')}</Button>
       </Group>
       {documents.isError && (
@@ -54,7 +50,7 @@ export function PlatformLegalDocumentsPage() {
       {documents.data && documents.data.items.length === 0 && <Text c="dimmed">{t('setup.platform.empty')}</Text>}
       {documents.data && documents.data.items.length > 0 && (
         <Paper withBorder radius="md">
-          <Table striped aria-label={t('setup.platform.title')}>
+          <Table striped aria-label={t('shell.nav.legalDocuments')}>
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>{t('setup.platform.columns.documentType')}</Table.Th>

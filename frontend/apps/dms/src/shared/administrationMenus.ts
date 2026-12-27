@@ -1,17 +1,22 @@
 import {
   Building2,
+  Cable,
   FileArchive,
   FileImage,
   Handshake,
   Hash,
   Headset,
+  Languages,
   ListChecks,
   Mail,
   Palette,
   Plug,
   ShieldCheck,
+  ShieldUser,
+  Siren,
   SlidersHorizontal,
   Sparkles,
+  Store,
   Wrench,
 } from 'lucide-react'
 import type { NavIcon } from '@nexotec/ui-kit'
@@ -24,7 +29,8 @@ import type { NavIcon } from '@nexotec/ui-kit'
  * is (`pages/administration/AdministrationMenuLayout.tsx`) read it; `App.tsx`
  * routes each tab, which `architecture/administration-menu-routes.test.ts`
  * holds to this table. The last menu, «Erweitert», holds sections instead of tabs
- * (`ADVANCED_MENU` below).
+ * (`ADVANCED_MENU` below). The menus of the group «Nexotec» follow the same
+ * shape (`NEXOTEC_MENUS`).
  *
  * A menu's and a tab's address is a contract: stored notifications and the
  * setup checklist lead to it (criterion 14). `labelKey` and `subtitleKey` name
@@ -37,6 +43,8 @@ export interface AdministrationTab {
   labelKey: string
   /** The entitlement the tab's screen belongs to; none = every Betrieb. */
   module?: string
+  /** Shown in the tab bar to platform staff only. */
+  staffOnly?: boolean
 }
 
 export interface AdministrationMenu {
@@ -196,3 +204,55 @@ export const entitledAdvancedGroups = (entitlements: readonly string[]): readonl
     ...group,
     sections: group.sections.filter((section) => section.module === undefined || entitlements.includes(section.module)),
   })).filter((group) => group.sections.length > 0)
+
+/**
+ * The menus of «Nexotec», platform staff's own group (KAN-910 criterion 31), that hold tabs —
+ * the same page as a menu of «Verwaltung». The reference lists are the one tab every user reads
+ * (KAN-471): a dealer user who opens the address sees no other tab.
+ */
+export const NEXOTEC_MENUS: readonly AdministrationMenu[] = [
+  {
+    id: 'dealerships',
+    path: '/platform/dealerships',
+    labelKey: 'shell.nav.dealerships',
+    subtitleKey: 'shell.menuSubtitles.dealerships',
+    icon: Store,
+    tabs: [
+      { id: 'onboarding', labelKey: 'shell.nav.onboarding', staffOnly: true },
+      { id: 'offboarding', labelKey: 'shell.nav.offboarding', staffOnly: true },
+      { id: 'account-recovery', labelKey: 'shell.nav.accountRecovery', staffOnly: true },
+    ],
+  },
+  {
+    id: 'content',
+    path: '/platform/content',
+    labelKey: 'shell.nav.content',
+    subtitleKey: 'shell.menuSubtitles.content',
+    icon: Languages,
+    tabs: [
+      { id: 'translations', labelKey: 'shell.nav.translations', staffOnly: true },
+      { id: 'reference', labelKey: 'shell.nav.referenceData' },
+      { id: 'legal-documents', labelKey: 'shell.nav.legalDocuments', staffOnly: true },
+    ],
+  },
+]
+
+const [DEALERSHIPS_MENU, CONTENT_MENU] = NEXOTEC_MENUS
+
+/** The entries of the sidebar's group «Nexotec», in their order. One without tabs is a page of its own. */
+export const NEXOTEC_ENTRIES: readonly { id: string; path: string; labelKey: string; icon: NavIcon }[] = [
+  DEALERSHIPS_MENU,
+  { id: 'platform-users', path: '/platform/users', labelKey: 'shell.nav.platformUsers', icon: ShieldUser },
+  { id: 'providers', path: '/platform/providers', labelKey: 'shell.nav.providers', icon: Cable },
+  CONTENT_MENU,
+  { id: 'platform-status', path: '/platform/status', labelKey: 'shell.nav.platformStatus', icon: Siren },
+]
+
+/** The menu with tabs an address belongs to, and the name of its group (the breadcrumb's first segment). */
+export function administrationMenuAt(pathname: string): { menu: AdministrationMenu; groupLabelKey: string } | undefined {
+  const holds = ({ path }: AdministrationMenu) => pathname === path || pathname.startsWith(`${path}/`)
+  const menu = ADMINISTRATION_MENUS.find(holds)
+  if (menu) return { menu, groupLabelKey: 'shell.nav.administration' }
+  const ofNexotec = NEXOTEC_MENUS.find(holds)
+  return ofNexotec && { menu: ofNexotec, groupLabelKey: 'shell.productName' }
+}

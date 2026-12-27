@@ -98,11 +98,11 @@ function install(routes: FakeRoute[] = [], writable = ALL_GATED_CAPABILITIES, li
   ])
 }
 
-function renderPage(route = '/platform/translations?source=standardTexts') {
+function renderPage(route = '/platform/content/translations?source=standardTexts') {
   return renderWithProviders(
     <Routes>
       <Route
-        path="/platform/translations"
+        path="/platform/content/translations"
         element={
           <>
             <TranslationsPage />
@@ -121,7 +121,7 @@ describe('TranslationsPage › standard-text seeds (KAN-209)', () => {
   it('lists the seeds by code with their use and four languages, the tab in the URL', async () => {
     const user = userEvent.setup()
     const backend = install()
-    renderPage('/platform/translations')
+    renderPage('/platform/content/translations')
     await user.click(await screen.findByRole('tab', { name: 'Standardtext-Vorlagen' }))
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('source=standardTexts'))
     expect(await screen.findByText('offer.footer.validity')).toBeInTheDocument()
@@ -180,7 +180,7 @@ describe('TranslationsPage › standard-text seeds (KAN-209)', () => {
           }),
       },
     ])
-    renderPage('/platform/translations?source=standardTexts&code=offer.footer.validity')
+    renderPage('/platform/content/translations?source=standardTexts&code=offer.footer.validity')
     const bodyEditor = await screen.findByRole('region', { name: 'Text: offer.footer.validity' })
     await user.type(within(bodyEditor).getByRole('textbox', { name: 'Deutsch' }), ' {{{{nonsense}}')
     await user.click(within(bodyEditor).getByRole('button', { name: 'Veröffentlichen' }))
@@ -197,7 +197,7 @@ describe('TranslationsPage › standard-text seeds (KAN-209)', () => {
       ALL_GATED_CAPABILITIES,
       () => [group({ it: seedRow('it', { body: 'Valida 10 giorni.', version: 3 }) })],
     )
-    renderPage('/platform/translations?source=standardTexts&code=offer.footer.validity')
+    renderPage('/platform/content/translations?source=standardTexts&code=offer.footer.validity')
     const bodyEditor = await screen.findByRole('region', { name: 'Text: offer.footer.validity' })
     await user.click(within(bodyEditor).getByRole('button', { name: 'Ausgelieferten Text wiederherstellen' }))
     await waitFor(() => expect(backend.callsTo(/\/revert$/, 'POST')).toHaveLength(1))

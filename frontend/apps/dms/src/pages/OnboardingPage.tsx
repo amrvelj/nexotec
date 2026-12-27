@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, Button, Checkbox, Group, MultiSelect, Paper, Radio, Select, SimpleGrid, Stack, Table, Text, TextInput, Title } from '@mantine/core'
+import { Alert, Button, Checkbox, Group, MultiSelect, Paper, Radio, Select, SimpleGrid, Stack, Table, Text, TextInput } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { CheckCircle2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Picker, Wizard, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { Picker, Wizard } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { AccessRole, DealerGroupOptionList, FranchiseType, OnboardingRequest, OnboardingResult, UserRole } from '../api/types'
 import { useListOptions } from '../components/business/useListOptions'
@@ -115,17 +115,16 @@ const FIELD_STEP: Record<OnboardingField, number> = {
 }
 
 /**
- * Platform Administration › Onboarding (KAN-210; Dealer Administration
+ * Nexotec › Betriebe › Betrieb aufnehmen (KAN-210; Dealer Administration
  * D-A-06, FR-A-24/25): Nexotec staff onboard a Betrieb in five steps —
  * group, legal entity, modules, first manager, review — and one atomic
  * `POST /v1/platform/onboarding`. Nexotec sets nothing commercial: no VAT
  * rate, no bank account; the manager configures those in Dealer
  * Administration after accepting the invitation. Staff-only at the API, the
- * boundary (A-RULE-7); its entry is in the «Nexotec» group, platform staff's only (KAN-910, D-A-45).
+ * boundary (A-RULE-7); its tab is shown to platform staff only (KAN-910, D-A-45).
  */
 export function OnboardingPage() {
   const { t } = useTranslation()
-  useSetBreadcrumb([t('shell.nav.administration'), t('onboarding.title')])
   const [step, setStep] = useState(0)
   const [form, setForm] = useState<Form>(EMPTY)
   const [submitting, setSubmitting] = useState(false)
@@ -255,7 +254,6 @@ export function OnboardingPage() {
   if (result) {
     return (
       <Stack gap="md" data-testid="onboarding-success">
-        <Title order={2}>{t('onboarding.title')}</Title>
         <Alert color="green" icon={<CheckCircle2 size={20} />} title={t('onboarding.success.title', { name: form.legalName })}>
           <Stack gap={4}>
             <Text size="sm">{t('onboarding.success.pending')}</Text>
@@ -296,14 +294,12 @@ export function OnboardingPage() {
   ]
 
   return (
-    // ADR-378: a process page is a column filling the window, so the bar sits at its bottom.
-    <Stack gap="md" style={{ minHeight: '100%' }}>
-      <div>
-        <Title order={2}>{t('onboarding.title')}</Title>
-        <Text c="dimmed" fz="sm">
-          {t('onboarding.subtitle')}
-        </Text>
-      </div>
+    // ADR-378: a process page is a column filling the window, so the bar sits at its bottom. The
+    // menu's layout is that column; the process takes the height under the tabs.
+    <Stack gap="md" style={{ flex: '1 1 auto' }}>
+      <Text c="dimmed" fz="sm">
+        {t('onboarding.subtitle')}
+      </Text>
       {discard.question}
       <Paper withBorder p="lg" radius="md" style={{ flex: '1 1 auto', display: 'flex', flexDirection: 'column' }}>
         <Wizard

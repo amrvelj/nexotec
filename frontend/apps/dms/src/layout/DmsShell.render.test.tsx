@@ -158,14 +158,15 @@ describe('DmsShell sidebar — every chrome string is translated (KAN-152)', () 
 
   // Rewritten by KAN-910 PR-1 (D-A-45): account recovery is one of Nexotec's own screens, in
   // the «Nexotec» group platform staff alone see — it used to be listed under Administration
-  // for everyone (Anto, 2026-10-22, retired by D-A-45 for the navigation).
-  it('shows no Account recovery and no «Nexotec» group to anyone but platform staff (D-A-45)', async () => {
+  // for everyone (Anto, 2026-10-22, retired by D-A-45 for the navigation). Since PR-4 it is a tab
+  // of the group's menu «Betriebe» (criterion 31).
+  it('shows no «Nexotec» group and none of its menus to anyone but platform staff (D-A-45)', async () => {
     renderShell('de')
     const nav = await screen.findByRole('navigation', { name: i18n.getFixedT('de')('shell.sidebar.mainNavigation') })
     expect(await within(nav).findByText('Kontakte')).toBeInTheDocument()
-    expect(within(nav).queryByText('Kontowiederherstellung')).not.toBeInTheDocument()
+    expect(within(nav).queryByText('Betriebe')).not.toBeInTheDocument()
     expect(within(nav).queryByRole('button', { name: 'Nexotec' })).not.toBeInTheDocument()
-    expect(nav.querySelector('a[href="/administration/account-recovery"]')).toBeNull()
+    expect(nav.querySelector('a[href^="/platform/"]')).toBeNull()
   })
 
   it('shows no English chrome to a French user', async () => {

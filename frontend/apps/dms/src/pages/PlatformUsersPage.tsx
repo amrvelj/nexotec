@@ -52,7 +52,7 @@ const STAFF_FILTERS_PARAM = 'staffFilters'
 const fullName = staffFullName
 
 /**
- * KAN-221 PR-6 — Platform Administration › Platform users (FR-A-15, D-A-05;
+ * KAN-221 PR-6 — Nexotec › Plattform-Benutzer (FR-A-15, D-A-05;
  * ADR-188): Nexotec staff with their second factor and running support
  * session, «Zugang erteilen» (a new account in the platform tenant, invited by
  * e-mail) and «Zugang entziehen» (with a reason); below, the support-session
@@ -66,7 +66,7 @@ const fullName = staffFullName
 export function PlatformUsersPage() {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
-  useSetBreadcrumb([t('shell.nav.administration'), t('supportSessions.staff.title')])
+  useSetBreadcrumb([t('shell.productName'), t('shell.nav.platformUsers')])
   const { user } = useAuth()
   const labels = useDataGridLabels()
   const toolbarLabels = useGridToolbarLabels()
@@ -351,7 +351,7 @@ export function PlatformUsersPage() {
     <Stack gap="md">
       <Group justify="space-between" align="flex-start">
         <div>
-          <Title order={2}>{t('supportSessions.staff.title')}</Title>
+          <Title order={2}>{t('shell.nav.platformUsers')}</Title>
           <Text size="sm" c="dimmed">
             {t('supportSessions.staff.intro')}
           </Text>

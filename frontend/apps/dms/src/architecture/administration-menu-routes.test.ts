@@ -10,6 +10,8 @@ import {
   ADVANCED_MENU,
   administrationTabPath,
   ADVANCED_SECTIONS,
+  NEXOTEC_ENTRIES,
+  NEXOTEC_MENUS,
 } from '../shared/administrationMenus'
 
 // KAN-910 criteria 13 to 15, 19 and 36 (Dealer Administration, revision 1.3; ADR-266; FR-A-57,
@@ -19,6 +21,7 @@ import {
 // brings a page title or a breadcrumb of its own — the layout owns both — and nothing in the
 // app still links to an address a screen had before. The last menu, «Erweitert» (PR-3, criteria
 // 21 and 24), is an overview whose sections are pages beneath it; the same is held for them.
+// PR-4 (criterion 31): the menus of «Nexotec» are read the same way; one without tabs is a page.
 // The redirects themselves: `components/MovedAddress.render.test.tsx`.
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -39,7 +42,7 @@ function menuRoute(path: string) {
   return { layout, children }
 }
 
-describe.each(ADMINISTRATION_MENUS.map((menu) => [menu.id, menu] as const))('the menu «%s» in App.tsx', (_id, menu) => {
+describe.each([...ADMINISTRATION_MENUS, ...NEXOTEC_MENUS].map((menu) => [menu.path, menu] as const))('the menu %s in App.tsx', (_id, menu) => {
   const { layout, children } = menuRoute(menu.path)
   const tabs = children.filter((child) => !child.path.includes('/'))
   const beneath = children.filter((child) => child.path.includes('/'))
@@ -78,6 +81,30 @@ describe('«Verwaltung» as a whole', () => {
   })
 })
 
+describe('«Nexotec» as a whole (criterion 31)', () => {
+  it('holds its five menus in the ruled order, outside the Betriebs-Admin\'s guard', () => {
+    expect(NEXOTEC_ENTRIES.map((entry) => entry.path)).toEqual([
+      '/platform/dealerships',
+      '/platform/users',
+      '/platform/providers',
+      '/platform/content',
+      '/platform/status',
+    ])
+    expect(NEXOTEC_MENUS.map((menu) => menu.path)).toEqual(['/platform/dealerships', '/platform/content'])
+  })
+
+  it('a menu without tabs is one page, which names itself after the menu under «Nexotec»', () => {
+    const withTabs = new Set<string>(NEXOTEC_MENUS.map((menu) => menu.path))
+    for (const { path, labelKey } of NEXOTEC_ENTRIES.filter((entry) => !withTabs.has(entry.path))) {
+      const page = new RegExp(`<Route path="${path}" element=\\{<(\\w+) />\\} />`).exec(app)?.[1]
+      expect(page, `${path}: a route`).toBeDefined()
+      const source = readFileSync(join(SRC, pageFile(page!)), 'utf8')
+      expect(source, path).toContain(`useSetBreadcrumb([t('shell.productName'), t('${labelKey}')])`)
+      expect(source, path).toContain(`<Title order={2}>{t('${labelKey}')}</Title>`)
+    }
+  })
+})
+
 describe('«Erweitert» in App.tsx (criteria 21 and 24)', () => {
   const start = app.indexOf(`<Route path="${ADVANCED_MENU.path}">`)
   const rest = app.slice(start)
@@ -112,7 +139,11 @@ describe('«Erweitert» in App.tsx (criteria 21 and 24)', () => {
 })
 
 describe('the addresses the screens had before (FR-A-57)', () => {
-  const OLD = /['"`]\/administration\/(?:users|locations|contact-groups|texts|publishing|labour-rates|service-catalogue|planner-resources|business|setup|branding|letterhead|support-sessions|ai|mail|number-ranges|settings|export|integrations)(?=['"`/?#$])(?!\/(?:company|locations|users|contact-groups|texts))/
+  const OLD = /['"`]\/administration\/(?:users|locations|contact-groups|texts|publishing|labour-rates|service-catalogue|planner-resources|business|setup|branding|letterhead|support-sessions|ai|mail|number-ranges|settings|export|integrations|account-recovery)(?=['"`/?#$])(?!\/(?:company|locations|users|contact-groups|texts))/
+
+  /** PR-4: staff's screens and the reference lists. An API path of the same name (`/platform/onboarding`)
+   *  is a call's argument, so only a link or a navigation counts. */
+  const OLD_NEXOTEC = /(?:\bto=|\bhref[=:]\s*|navigate\(|_PATH = |path: )\{?['"`](?:\/platform\/(?:onboarding|offboarding|translations|legal-documents)|\/settings\/reference)\b/
 
   function sources(dir: string): string[] {
     return readdirSync(dir).flatMap((name) => {
@@ -131,9 +162,15 @@ describe('the addresses the screens had before (FR-A-57)', () => {
       .map((path) => ({ rel: relative(SRC, path), text: readFileSync(path, 'utf8') }))
       .filter(({ rel }) => !allowed.has(rel))
       .flatMap(({ rel, text }) =>
-        text.split('\n').flatMap((line, i) => (OLD.test(line) ? [`${rel}:${i + 1}: ${line.trim()}`] : [])),
+        text.split('\n').flatMap((line, i) => (OLD.test(line) || OLD_NEXOTEC.test(line) ? [`${rel}:${i + 1}: ${line.trim()}`] : [])),
       )
     expect(offenders).toEqual([])
+  })
+
+  it('the scan sees a link to an old address of staff\'s screens, not a call to the API', () => {
+    expect(OLD_NEXOTEC.test(`<Link to="/platform/translations?key=x">`)).toBe(true)
+    expect(OLD_NEXOTEC.test(`navigate('/settings/reference')`)).toBe(true)
+    expect(OLD_NEXOTEC.test(`api.post('/platform/onboarding', body)`)).toBe(false)
   })
 })
 
@@ -148,6 +185,22 @@ describe.each(['de', 'fr', 'it', 'en'])('the ways the %s texts name', (language)
     expect(words, key).toBeTruthy()
     return words
   }
+
+  it('lead to a tab of «Nexotec» through its menu', () => {
+    const { productName } = JSON.parse(readFileSync(join(locale, 'shell.json'), 'utf8')) as { productName: string }
+    const ways = NEXOTEC_MENUS.flatMap((menu) => menu.tabs.map((tab) => ({ menu: label(menu.labelKey)!, tab: label(tab.labelKey)! })))
+    expect(ways).toHaveLength(6)
+    const offenders = readdirSync(locale).flatMap((file) =>
+      readFileSync(join(locale, file), 'utf8')
+        .split('\n')
+        .flatMap((line, i) =>
+          ways.some(({ menu, tab }) => line.includes(`› ${tab}`) && !line.includes(`${productName} › ${menu} › ${tab}`))
+            ? [`${file}:${i + 1}: ${line.trim()}`]
+            : [],
+        ),
+    )
+    expect(offenders).toEqual([])
+  })
 
   it('lead to a tab of «Verwaltung» through its menu, and to a section through «Erweitert»', () => {
     const menus = ADMINISTRATION_ENTRIES.map((menu) => label(menu.labelKey))

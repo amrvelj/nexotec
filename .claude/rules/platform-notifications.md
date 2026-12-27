@@ -109,6 +109,6 @@ KAN-614 (2026-11-10); the status page moved to platform-administration.md (KAN-7
   audited, tenant null. Dealers never override UI strings.
 - `POST /v1/i18n/missing-translations` logs keys that rendered the marker (a session, ≤ 50 keys,
   the log capped at 5000 rows).
-- The screen is `/platform/translations`; its sources (`components/translations/translationSources.ts`)
+- The screen is `/platform/content/translations`; its sources (`components/translations/translationSources.ts`)
   are `ui`, `standardTexts` and `aiPrompts` (KAN-227's seeds, `integration-ai.md`), each a panel on
   the shared `FourLanguageEditor`. The SPA side is `ui-i18n-runtime.md`.

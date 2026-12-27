@@ -1,5 +1,4 @@
 {
-  "title": "Betrieb beenden",
   "intro": "Ein Betrieb wird erst beendet, wenn seine Geschäftsführung einen Export bestätigt hat, der nach der letzten Änderung erstellt wurde. Danach sind alle Benutzer deaktiviert, die Inserate auf Marktplätzen zurückgezogen und die Anbindungen deaktiviert. Die Daten bleiben zehn Jahre im Archiv; danach löscht sie Nexotec von Hand.",
   "forbidden": {
     "title": "Nur für Nexotec-Mitarbeiter",

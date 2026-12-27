@@ -68,9 +68,9 @@ function install(routes: FakeRoute[] = [], writable = ALL_GATED_CAPABILITIES) {
 const renderPage = () =>
   renderWithProviders(
     <Routes>
-      <Route path="/platform/translations" element={<TranslationsPage />} />
+      <Route path="/platform/content/translations" element={<TranslationsPage />} />
     </Routes>,
-    { route: '/platform/translations?source=aiPrompts' },
+    { route: '/platform/content/translations?source=aiPrompts' },
   )
 
 afterEach(cleanup)

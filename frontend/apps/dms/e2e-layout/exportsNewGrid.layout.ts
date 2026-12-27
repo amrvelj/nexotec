@@ -68,10 +68,10 @@ test('/administration/advanced/export: a link\'s «Status ist Bereit», «Alle»
   await shot(page, 'kan1207-exports-filtered-1600')
 })
 
-test('/platform/offboarding at 1600 px: the kind and the reason on the line too', async ({ page }) => {
+test('/platform/dealerships/offboarding at 1600 px: the kind and the reason on the line too', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 })
   await serve(page)
-  await page.goto('/platform/offboarding?dealershipId=dealership-1')
+  await page.goto('/platform/dealerships/offboarding?dealershipId=dealership-1')
   await expect(page.getByText('Frühere Geschäftsführung, Ticket 4711')).toBeVisible()
   await expect(page.getByRole('button', { name: /^Alle, 4\b/ })).toBeVisible()
   // Every value but the reason whole: no cell of the other columns ends in «…» (`ui-grid-keys.md`).

@@ -35,9 +35,9 @@ describe('PlatformLegalDocumentsPage (KAN-214)', () => {
       { method: 'GET', match: /^\/platform\/legal-documents$/, handler: () => ({ items: [draftTos] }) },
       { method: 'POST', match: /^\/platform\/legal-documents$/, handler: () => status(201, { ...draftTos, id: 'doc-2', version: '1.0', draft: false }) },
     ])
-    renderWithProviders(<PlatformLegalDocumentsPage />, { route: '/platform/legal-documents' })
+    renderWithProviders(<PlatformLegalDocumentsPage />, { route: '/platform/content/legal-documents' })
 
-    const table = await screen.findByRole('table', { name: i18n.t('setup.platform.title') })
+    const table = await screen.findByRole('table', { name: i18n.t('shell.nav.legalDocuments') })
     expect(within(table).getByText(i18n.t('setup.legal.draft'))).toBeInTheDocument()
     expect(within(table).getByText(draftTos.title)).toBeInTheDocument()
 
@@ -75,11 +75,11 @@ describe('PlatformLegalDocumentsPage (KAN-214)', () => {
         handler: () => ({ items: [{ ...draftTos, id: 'doc-fr', language: 'fr', title: "Conditions d'utilisation" }] }),
       },
     ])
-    renderWithProviders(<PlatformLegalDocumentsPage />, { route: '/platform/legal-documents' })
+    renderWithProviders(<PlatformLegalDocumentsPage />, { route: '/platform/content/legal-documents' })
 
     // The suite starts in German: a translated name would read «Französisch».
     expect(i18n.language).toBe('de')
-    const table = await screen.findByRole('table', { name: i18n.t('setup.platform.title') })
+    const table = await screen.findByRole('table', { name: i18n.t('shell.nav.legalDocuments') })
     expect(within(table).getByText(languageEndonym('fr'))).toBeInTheDocument()
     expect(within(table).queryByText(/Französisch/)).toBeNull()
   })

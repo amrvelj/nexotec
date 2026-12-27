@@ -4,10 +4,17 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
-import { ADMINISTRATION_MENUS, ADVANCED_MENU, administrationTabPath, ADVANCED_SECTIONS, advancedSectionPath } from '../shared/administrationMenus'
+import {
+  ADMINISTRATION_MENUS,
+  ADVANCED_MENU,
+  ADVANCED_SECTIONS,
+  administrationTabPath,
+  advancedSectionPath,
+  NEXOTEC_MENUS,
+} from '../shared/administrationMenus'
 import { MovedAddress } from './MovedAddress'
 
-// KAN-910 criterion 34 (FR-A-57): every Verwaltung address a screen had before it became a
+// KAN-910 criterion 34 (FR-A-57): every Verwaltung or Nexotec address a screen had before it became a
 // tab of a menu or a section of «Erweitert» leads on to it, for good, with its query string and anchor. The table is
 // the contract — a stored notification, a bookmark — so it is written out here, and held to
 // what App.tsx routes: a redirect removed or pointed elsewhere fails.
@@ -34,6 +41,13 @@ const MOVED: Record<string, string> = {
   '/administration/mail': '/administration/advanced/mail',
   '/administration/ai': '/administration/advanced/ai',
   '/administration/settings': '/administration/advanced',
+  // PR-4: staff's entries that became tabs of a «Nexotec» menu, and the reference lists every role reads.
+  '/administration/account-recovery': '/platform/dealerships/account-recovery',
+  '/platform/onboarding': '/platform/dealerships/onboarding',
+  '/platform/offboarding': '/platform/dealerships/offboarding',
+  '/platform/translations': '/platform/content/translations',
+  '/platform/legal-documents': '/platform/content/legal-documents',
+  '/settings/reference': '/platform/content/reference',
 }
 
 const APP_SOURCE = readFileSync(join(__dirname, '..', 'App.tsx'), 'utf8')
@@ -49,13 +63,13 @@ afterEach(() => {
 
 describe('the addresses that became tabs and sections (KAN-910 criterion 34)', () => {
   it('App.tsx redirects exactly these', () => {
-    const routed = [...APP_SOURCE.matchAll(/<Route path="(\/administration\/[^"]+)" element=\{<MovedAddress to="([^"]+)" \/>\} \/>/g)]
+    const routed = [...APP_SOURCE.matchAll(/<Route path="(\/(?:administration|platform|settings)\/[^"]+)" element=\{<MovedAddress to="([^"]+)" \/>\} \/>/g)]
     expect(Object.fromEntries(routed.map(([, from, to]) => [from, to]))).toEqual(MOVED)
   })
 
   it('each leads to a tab of a menu, to «Erweitert» or to a section of it', () => {
     const pages = new Set([
-      ...ADMINISTRATION_MENUS.flatMap((menu) => menu.tabs.map((tab) => administrationTabPath(menu, tab))),
+      ...[...ADMINISTRATION_MENUS, ...NEXOTEC_MENUS].flatMap((menu) => menu.tabs.map((tab) => administrationTabPath(menu, tab))),
       ADVANCED_MENU.path,
       ...ADVANCED_SECTIONS.map(advancedSectionPath),
     ])

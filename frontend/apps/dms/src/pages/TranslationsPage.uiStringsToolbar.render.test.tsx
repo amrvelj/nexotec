@@ -99,10 +99,10 @@ function serve(): FakeBackend {
   ])
 }
 
-function renderPage(route = '/platform/translations') {
+function renderPage(route = '/platform/content/translations') {
   return renderWithProviders(
     <Routes>
-      <Route path="/platform/translations" element={<><TranslationsPage /><LocationProbe /></>} />
+      <Route path="/platform/content/translations" element={<><TranslationsPage /><LocationProbe /></>} />
     </Routes>,
     { route },
   )
@@ -156,7 +156,7 @@ describe('UI-Texte on the toolbar line (KAN-1207)', () => {
       { id: 'a', fieldId: 'namespace', type: 'select', condition: 'is', value: 'shell' },
       { id: 'b', fieldId: 'edited', type: 'select', condition: 'is', value: 'yes' },
     ])
-    renderPage(`/platform/translations?filters=${encodeURIComponent(filters)}`)
+    renderPage(`/platform/content/translations?filters=${encodeURIComponent(filters)}`)
     expect(await within(await table()).findByText('shell.nav.business')).toBeInTheDocument()
     await waitFor(() =>
       expect(backend.callsTo(LIST, 'GET').some((c) => c.params.get('namespace') === 'shell' && c.params.get('edited') === 'true')).toBe(true),
@@ -167,7 +167,7 @@ describe('UI-Texte on the toolbar line (KAN-1207)', () => {
   it('a search with «Bearbeitet: Ja» keeps a key edited in another language than the one the search found (ADR-430)', async () => {
     const backend = serve()
     const filters = JSON.stringify([{ id: 'b', fieldId: 'edited', type: 'select', condition: 'is', value: 'yes' }])
-    renderPage(`/platform/translations?q=Standorte&filters=${encodeURIComponent(filters)}`)
+    renderPage(`/platform/content/translations?q=Standorte&filters=${encodeURIComponent(filters)}`)
     expect(await within(await table()).findByText('shell.nav.sites')).toBeInTheDocument()
     // With a search the server is not asked for «bearbeitet»: it would ask it of the German row the search found.
     expect(backend.callsTo(LIST, 'GET').some((c) => c.params.get('q') === 'Standorte' && c.params.get('edited') === 'true')).toBe(false)
@@ -208,7 +208,7 @@ describe('UI-Texte on the toolbar line (KAN-1207)', () => {
     ])
     // Only the second page holds a French «Entreprise».
     const filters = JSON.stringify([{ id: 'p', fieldId: 'fr', type: 'text', condition: 'contains', value: 'Entre' }])
-    renderPage(`/platform/translations?filters=${encodeURIComponent(filters)}`)
+    renderPage(`/platform/content/translations?filters=${encodeURIComponent(filters)}`)
     const grid = await table()
     // The first page is in and holds no match; the second is asked for and not yet answered.
     await waitFor(() => expect(secondPageAsked(backend)).toBe(true))

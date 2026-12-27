@@ -29,7 +29,7 @@ async function openOnboarding(page: Page, language: Language): Promise<void> {
   await serveStaffSession(page)
   // Registered after the session's: answers first.
   await page.route('**/v1/me/preferences/ui', (route) => route.fulfill({ json: { payload: { uiLanguage: language } } }))
-  await page.goto('/platform/onboarding')
+  await page.goto('/platform/dealerships/onboarding')
   await expect(page.locator('html')).toHaveAttribute('lang', new RegExp(`^${language}`))
   await expect(page.locator('[data-process-bar]')).toBeVisible()
   await page.evaluate(() => document.fonts.ready)

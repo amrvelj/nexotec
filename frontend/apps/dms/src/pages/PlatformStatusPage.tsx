@@ -155,7 +155,7 @@ function BusinessProfileClientPanel() {
 }
 
 /**
- * Platform Administration › Nexotec status (KAN-223; D-A-38: «Nexotec status
+ * Nexotec › Nexotec-Status (KAN-223; D-A-38: «Nexotec status
  * from a platform-maintained status record — no external status-page
  * dependency in v1»). Staff open an incident with its title and text in the
  * four UI languages; a current one shows on every Betrieb's status page until
@@ -166,7 +166,7 @@ export function PlatformStatusPage() {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const language = (LANGUAGES as readonly string[]).includes(i18n.language) ? (i18n.language as Language) : 'en'
-  useSetBreadcrumb([t('shell.nav.administration'), t('statusPage.platform.title')])
+  useSetBreadcrumb([t('shell.productName'), t('shell.nav.platformStatus')])
   const [editing, setEditing] = useState<StatusIncidentRead | 'new' | null>(null)
   const queryClient = useQueryClient()
   const [endError, setEndError] = useState<string | null>(null)
@@ -195,7 +195,7 @@ export function PlatformStatusPage() {
     <Stack gap="md">
       <Group justify="space-between" align="flex-start">
         <div>
-          <Title order={2}>{t('statusPage.platform.title')}</Title>
+          <Title order={2}>{t('shell.nav.platformStatus')}</Title>
           <Text c="dimmed" fz="sm">
             {t('statusPage.platform.subtitle')}
           </Text>
@@ -211,7 +211,7 @@ export function PlatformStatusPage() {
       {incidents.data && incidents.data.items.length === 0 && <Text c="dimmed">{t('statusPage.platform.empty')}</Text>}
       {incidents.data && incidents.data.items.length > 0 && (
         <Paper withBorder radius="md">
-          <Table striped aria-label={t('statusPage.platform.title')}>
+          <Table striped aria-label={t('shell.nav.platformStatus')}>
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>{t('statusPage.platform.columns.severity')}</Table.Th>

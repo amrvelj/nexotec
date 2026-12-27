@@ -25,7 +25,7 @@ describe('OnboardingPage — «Neu beginnen» asks first (KAN-1286)', () => {
   it('nothing typed: asks nothing', async () => {
     installFakeBackend([LEGAL_FORMS])
     const user = userEvent.setup()
-    renderWithProviders(<OnboardingPage />, { route: '/platform/onboarding' })
+    renderWithProviders(<OnboardingPage />, { route: '/platform/dealerships/onboarding' })
     await screen.findByRole('textbox', { name: /Name der Gruppe/ })
     await user.click(restart())
     expect(question()).toBeNull()
@@ -34,7 +34,7 @@ describe('OnboardingPage — «Neu beginnen» asks first (KAN-1286)', () => {
   it('typed: asks; «Weiter bearbeiten» keeps the entries, «Verwerfen» clears them and returns to the first step', async () => {
     installFakeBackend([LEGAL_FORMS])
     const user = userEvent.setup()
-    renderWithProviders(<OnboardingPage />, { route: '/platform/onboarding' })
+    renderWithProviders(<OnboardingPage />, { route: '/platform/dealerships/onboarding' })
     await user.type(await screen.findByRole('textbox', { name: /Name der Gruppe/ }), 'Garage Muster Gruppe')
     await user.click(within(bar()).getByRole('button', { name: 'Weiter' }))
     await screen.findByRole('textbox', { name: /Firma/ })

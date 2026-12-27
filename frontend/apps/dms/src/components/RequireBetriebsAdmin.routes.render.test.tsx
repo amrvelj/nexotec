@@ -18,7 +18,7 @@ import { ADVANCED_MENU, ADVANCED_SECTIONS, advancedSectionPath } from '../shared
 /** The «Verwaltung» addresses that stay outside the guard, and why. */
 const OUTSIDE_THE_GUARD = new Set([
   '/administration/legal-acceptance', // every user accepts the terms (ADR-108)
-  '/administration/account-recovery', // staff's screen, in the «Nexotec» group
+  '/administration/account-recovery', // a moved address: staff's screen, a tab of Nexotec › Betriebe
   '/administration/status', // the moved address, a redirect to /status
 ])
 

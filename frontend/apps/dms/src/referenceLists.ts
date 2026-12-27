@@ -1,6 +1,6 @@
 /**
  * The canonical reference lists a `platform_admin` administers on
- * `/settings/reference` (UI spec Screen Inventory, FR-V-11).
+ * `/platform/content/reference` (UI spec Screen Inventory, FR-V-11).
  *
  * **Hardcoded on purpose, for now.** No endpoint enumerates the list codes —
  * `GET /v1/reference-data/{list_code}` reads the values of one known list and

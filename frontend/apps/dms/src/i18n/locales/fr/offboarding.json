@@ -1,5 +1,4 @@
 {
-  "title": "Clôturer l'entreprise",
   "intro": "Une entreprise n'est clôturée que lorsque sa direction a confirmé un export créé après la dernière modification. Ensuite, tous les utilisateurs sont désactivés, les annonces sur les places de marché retirées et les connexions désactivées. Les données restent dix ans dans l'archive ; Nexotec les supprime ensuite manuellement.",
   "forbidden": {
     "title": "Réservé au personnel Nexotec",

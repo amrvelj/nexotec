@@ -2,7 +2,9 @@ import { Stack, Text, Title } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { LinkTabs, useSetBreadcrumb } from '@nexotec/ui-kit'
-import { ADMINISTRATION_MENUS, administrationTabPath, entitledTabs } from '../../shared/administrationMenus'
+import { isPlatformStaff } from '../../auth/administrationAccess'
+import { useAuth } from '../../auth/AuthContext'
+import { administrationMenuAt, administrationTabPath, entitledTabs } from '../../shared/administrationMenus'
 import { useAdministeredDealership } from '../../shared/useAdministeredDealership'
 
 /**
@@ -14,16 +16,21 @@ import { useAdministeredDealership } from '../../shared/useAdministeredDealershi
  * shows no tab bar but the tab's name as the section heading. The breadcrumb
  * reads group › menu › tab; the browser's tab is titled by its last segment.
  *
- * One component for every menu: which one this is, is read from the address
- * (`shared/administrationMenus.ts`).
+ * One component for every menu, those of «Nexotec» too (criterion 31): which one
+ * this is, is read from the address (`shared/administrationMenus.ts`). A tab that
+ * is platform staff's alone is not offered to anyone else (criterion 32).
+ *
+ * The page is a column that fills the window, so a tab that is a process
+ * («Betrieb aufnehmen») has its bar at the window's foot (ADR-378).
  */
 export function AdministrationMenuLayout() {
   const { t } = useTranslation()
   const location = useLocation()
   const { entitlements } = useAdministeredDealership()
+  const isStaff = isPlatformStaff(useAuth().user)
   // A trailing slash is the same page (React Router matches it): the tab stays marked.
   const pathname = location.pathname.replace(/\/+$/, '')
-  const menu = ADMINISTRATION_MENUS.find(({ path }) => pathname === path || pathname.startsWith(`${path}/`))
+  const { menu, groupLabelKey = '' } = administrationMenuAt(pathname) ?? {}
   const active = menu?.tabs.find((tab) => {
     const path = administrationTabPath(menu, tab)
     return pathname === path || pathname.startsWith(`${path}/`)
@@ -31,13 +38,13 @@ export function AdministrationMenuLayout() {
   // A page beneath a tab (a location's detail) names itself: null leaves its breadcrumb alone.
   const beneathTab = menu && active && pathname !== administrationTabPath(menu, active)
   useSetBreadcrumb(
-    !menu || beneathTab ? null : [t('shell.nav.administration'), t(menu.labelKey), ...(active ? [t(active.labelKey)] : [])],
+    !menu || beneathTab ? null : [t(groupLabelKey), t(menu.labelKey), ...(active ? [t(active.labelKey)] : [])],
   )
   if (!menu) return <Outlet />
 
-  const tabs = entitledTabs(menu, entitlements)
+  const tabs = entitledTabs(menu, entitlements).filter((tab) => isStaff || !tab.staffOnly)
   return (
-    <Stack gap="md">
+    <Stack gap="md" style={{ minHeight: '100%' }}>
       <div>
         <Title order={2}>{t(menu.labelKey)}</Title>
         <Text c="dimmed" fz="sm">

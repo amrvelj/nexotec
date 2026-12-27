@@ -38,7 +38,7 @@ export function AdministrationIntegrationsPage() {
  */
 export function PlatformProvidersPage() {
   const { t } = useTranslation()
-  useSetBreadcrumb([t('shell.nav.administration'), t('shell.nav.providers')])
+  useSetBreadcrumb([t('shell.productName'), t('shell.nav.providers')])
   return (
     <Stack gap="md">
       <Title order={2}>{t('shell.nav.providers')}</Title>

@@ -67,7 +67,7 @@ async function openMenu(user: ReturnType<typeof userEvent.setup>, which: number 
 describe('AccountRecoveryPage (KAN-202)', () => {
   it('shows each account with its Betrieb, lock, factor and sessions', async () => {
     const backend = installFakeBackend(routes())
-    renderWithProviders(<AccountRecoveryPage />, { route: '/administration/account-recovery?dealershipId=d-1' })
+    renderWithProviders(<AccountRecoveryPage />, { route: '/platform/dealerships/account-recovery?dealershipId=d-1' })
 
     expect(await screen.findByText('Anna Keller')).toBeInTheDocument()
     expect(screen.getByText('Beat Frei')).toBeInTheDocument()
@@ -80,7 +80,7 @@ describe('AccountRecoveryPage (KAN-202)', () => {
   it('«Suchen» with neither an address nor a Betrieb says so and searches nothing (KAN-873)', async () => {
     const user = userEvent.setup()
     const backend = installFakeBackend(routes())
-    renderWithProviders(<AccountRecoveryPage />, { route: '/administration/account-recovery' })
+    renderWithProviders(<AccountRecoveryPage />, { route: '/platform/dealerships/account-recovery' })
     const search = await screen.findByRole('button', { name: i18n.t('recovery.search.submit') })
     // The UI/UX Specification (Forms): disabled only while a request is in flight.
     expect(search).toBeEnabled()
@@ -97,7 +97,7 @@ describe('AccountRecoveryPage (KAN-202)', () => {
   it('disables what the API would refuse and says why', async () => {
     const user = userEvent.setup()
     installFakeBackend(routes())
-    renderWithProviders(<AccountRecoveryPage />, { route: '/administration/account-recovery?dealershipId=d-1' })
+    renderWithProviders(<AccountRecoveryPage />, { route: '/platform/dealerships/account-recovery?dealershipId=d-1' })
     await screen.findByText('Beat Frei')
 
     const annas = await openMenu(user, 'Anna Keller') // a manager, locked
@@ -120,7 +120,7 @@ describe('AccountRecoveryPage (KAN-202)', () => {
         handler: () => ({ action: 'clear-lockout', userId: 'u-1', dealershipId: 'd-1', userVersion: 4, authEventId: 'e-1', occurredAt: '2026-10-22T09:00:00Z' }),
       },
     ])
-    renderWithProviders(<AccountRecoveryPage />, { route: '/administration/account-recovery?email=anna%40garage-nord.ch' })
+    renderWithProviders(<AccountRecoveryPage />, { route: '/platform/dealerships/account-recovery?email=anna%40garage-nord.ch' })
     await screen.findByText('Anna Keller')
 
     const menu = await openMenu(user, 'Anna Keller')
@@ -155,7 +155,7 @@ describe('AccountRecoveryPage (KAN-202)', () => {
         handler: () => ({ action: 'grant-manager', userId: 'u-2', dealershipId: 'd-1', userVersion: 5, authEventId: 'e-2', occurredAt: '2026-10-22T09:00:00Z' }),
       },
     ])
-    renderWithProviders(<AccountRecoveryPage />, { route: '/administration/account-recovery?dealershipId=d-1' })
+    renderWithProviders(<AccountRecoveryPage />, { route: '/platform/dealerships/account-recovery?dealershipId=d-1' })
     await screen.findByText('Beat Frei')
 
     const menu = await openMenu(user, 'Beat Frei')
@@ -180,7 +180,7 @@ describe('AccountRecoveryPage (KAN-202)', () => {
         handler: () => status(409, { error: { code: 'conflict', message: 'This account is not locked out.', details: { rule: 'not_locked' } } }),
       },
     ])
-    renderWithProviders(<AccountRecoveryPage />, { route: '/administration/account-recovery?email=beat%40garage-nord.ch' })
+    renderWithProviders(<AccountRecoveryPage />, { route: '/platform/dealerships/account-recovery?email=beat%40garage-nord.ch' })
     await screen.findByText('Beat Frei')
 
     const menu = await openMenu(user, 0)
@@ -201,7 +201,7 @@ describe('AccountRecoveryPage (KAN-202)', () => {
         handler: () => ({ action: 'change-email', userId: 'u-2', dealershipId: 'd-1', userVersion: 5, authEventId: 'e-3', occurredAt: '2026-10-22T09:00:00Z' }),
       },
     ])
-    renderWithProviders(<AccountRecoveryPage />, { route: '/administration/account-recovery?email=beat%40garage-nord.ch' })
+    renderWithProviders(<AccountRecoveryPage />, { route: '/platform/dealerships/account-recovery?email=beat%40garage-nord.ch' })
     await screen.findByText('Beat Frei')
 
     const menu = await openMenu(user, 0)
@@ -232,7 +232,7 @@ describe('AccountRecoveryPage (KAN-202)', () => {
         handler: (req) => (req.params.get('cursor') ? { items: [BEAT], nextCursor: null } : { items: [account({})], nextCursor: 'c-2' }),
       },
     ])
-    renderWithProviders(<AccountRecoveryPage />, { route: '/administration/account-recovery?dealershipId=d-1&sort=name:desc' })
+    renderWithProviders(<AccountRecoveryPage />, { route: '/platform/dealerships/account-recovery?dealershipId=d-1&sort=name:desc' })
     // Beat arrives from the second request, read at once with the first page's cursor: the result is whole.
     expect(await screen.findByText('Beat Frei')).toBeInTheDocument()
     const calls = backend.callsTo(/\/platform\/users$/, 'GET')
@@ -245,7 +245,7 @@ describe('AccountRecoveryPage (KAN-202)', () => {
 
   it('sorts surname first when the URL names no sort', async () => {
     installFakeBackend(routes())
-    renderWithProviders(<AccountRecoveryPage />, { route: '/administration/account-recovery?dealershipId=d-1' })
+    renderWithProviders(<AccountRecoveryPage />, { route: '/platform/dealerships/account-recovery?dealershipId=d-1' })
     await screen.findByText('Beat Frei')
     const names = screen.getAllByRole('row').slice(1).map((row) => row.textContent ?? '')
     expect(names[0]).toContain('Beat Frei')
@@ -262,7 +262,7 @@ describe('AccountRecoveryPage (KAN-202)', () => {
         handler: () => status(422, { error: { code: 'validation_error', message: 'Request validation failed.', details: null } }),
       },
     ])
-    renderWithProviders(<AccountRecoveryPage />, { route: '/administration/account-recovery?email=beat%40garage-nord.ch' })
+    renderWithProviders(<AccountRecoveryPage />, { route: '/platform/dealerships/account-recovery?email=beat%40garage-nord.ch' })
     await screen.findByText('Beat Frei')
 
     const menu = await openMenu(user, 0)
@@ -277,7 +277,7 @@ describe('AccountRecoveryPage (KAN-202)', () => {
   it('refuses an address that is not one before asking the server, in the UI language', async () => {
     const user = userEvent.setup()
     const backend = installFakeBackend(routes([BEAT]))
-    renderWithProviders(<AccountRecoveryPage />, { route: '/administration/account-recovery?email=beat%40garage-nord.ch' })
+    renderWithProviders(<AccountRecoveryPage />, { route: '/platform/dealerships/account-recovery?email=beat%40garage-nord.ch' })
     await screen.findByText('Beat Frei')
 
     const menu = await openMenu(user, 0)
@@ -301,7 +301,7 @@ describe('AccountRecoveryPage (KAN-202)', () => {
             : { items: [{ id: 'd-1', legalName: 'Garage Nord AG', tradeName: null }], nextCursor: 'c-2' },
       },
     ])
-    renderWithProviders(<AccountRecoveryPage />, { route: '/administration/account-recovery' })
+    renderWithProviders(<AccountRecoveryPage />, { route: '/platform/dealerships/account-recovery' })
     await waitFor(() => expect(backend.callsTo(/\/dealerships$/, 'GET')).toHaveLength(2))
     expect(backend.callsTo(/\/dealerships$/, 'GET')[1].params.get('cursor')).toBe('c-2')
   })
@@ -311,7 +311,7 @@ describe('AccountRecoveryPage (KAN-202)', () => {
       { method: 'GET', match: /\/dealerships$/, handler: () => status(403, { error: { code: 'forbidden', message: 'no', details: null } }) },
       { method: 'GET', match: /\/platform\/users$/, handler: () => status(403, { error: { code: 'forbidden', message: 'no', details: null } }) },
     ])
-    renderWithProviders(<AccountRecoveryPage />, { route: '/administration/account-recovery' })
+    renderWithProviders(<AccountRecoveryPage />, { route: '/platform/dealerships/account-recovery' })
 
     expect(await screen.findByText('Nicht verfügbar')).toBeInTheDocument()
     expect(screen.queryByRole('grid')).not.toBeInTheDocument()

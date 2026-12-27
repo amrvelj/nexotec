@@ -1,5 +1,4 @@
 {
-  "title": "Récupération de compte",
   "intro": "Réservé aux collaborateurs de Nexotec. Trouvez le compte concerné par son adresse e-mail exacte ou par entreprise, puis choisissez l'action dans le menu de la ligne. Chaque action exige un motif : il est consigné avec votre nom dans le journal des connexions de l'entreprise, auquel son manager a accès. Personne ne définit ni ne voit de mot de passe ici.",
   "forbidden": {
     "title": "Non disponible",

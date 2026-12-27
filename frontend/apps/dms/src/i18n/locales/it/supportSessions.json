@@ -40,7 +40,6 @@
     "loadMore": "Carica le meno recenti"
   },
   "staff": {
-    "title": "Utenti della piattaforma",
     "intro": "I collaboratori di Nexotec con accesso alla piattaforma. Chi riceve l'accesso ottiene un proprio account Nexotec e un invito per e-mail.",
     "ariaLabel": "Utenti della piattaforma",
     "loadError": "Non è stato possibile caricare gli utenti della piattaforma.",

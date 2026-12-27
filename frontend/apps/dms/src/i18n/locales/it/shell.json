@@ -49,11 +49,15 @@
     "advanced": "Avanzate",
     "companyData": "Dati aziendali",
     "security": "Sicurezza",
-    "baseValues": "Valori di base"
+    "baseValues": "Valori di base",
+    "dealerships": "Aziende",
+    "content": "Contenuti"
   },
   "menuSubtitles": {
     "business": "Ciò che cambia nella quotidianità: indirizzo e contatto, sedi, utenti e i loro diritti di lettura, gruppi di contatti e testi standard.",
-    "sales": "Ciò che si configura per la vendita: la pubblicazione dei veicoli sul sito web dell'azienda."
+    "sales": "Ciò che si configura per la vendita: la pubblicazione dei veicoli sul sito web dell'azienda.",
+    "dealerships": "Integrazione e chiusura delle aziende sulla piattaforma e recupero dei loro account.",
+    "content": "Ciò che Nexotec cura per tutte le aziende: traduzioni, dati di riferimento e testi legali."
   },
   "signOut": "Disconnetti",
   "environmentNotice": {

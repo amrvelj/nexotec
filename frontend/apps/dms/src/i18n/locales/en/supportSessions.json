@@ -40,7 +40,6 @@
     "loadMore": "Load older"
   },
   "staff": {
-    "title": "Platform users",
     "intro": "The Nexotec staff with platform access. Whoever is given access gets their own Nexotec account and an invitation by e-mail.",
     "ariaLabel": "Platform users",
     "loadError": "The platform users could not be loaded.",

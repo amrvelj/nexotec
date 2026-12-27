@@ -104,7 +104,6 @@
     "dpa": "Auftragsverarbeitungsvertrag"
   },
   "platform": {
-    "title": "Rechtstexte",
     "subtitle": "Nutzungsbedingungen und Auftragsverarbeitungsvertrag, versioniert je Sprache. Eine veröffentlichte Fassung wird nie geändert – eine Korrektur ist eine neue Version.",
     "loadError": "Die Rechtstexte konnten nicht geladen werden.",
     "empty": "Noch keine Fassung veröffentlicht.",

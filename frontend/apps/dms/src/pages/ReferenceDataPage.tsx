@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
-import { Alert, Badge, Button, Card, Group, Select, Stack, Text, TextInput, Title, Tooltip } from '@mantine/core'
+import { Alert, Badge, Button, Card, Group, Select, Stack, Text, TextInput, Tooltip } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Languages, Pencil, ShieldCheck } from 'lucide-react'
@@ -21,7 +21,6 @@ import {
   semantic,
   slate,
   sortRowsInBrowser,
-  useSetBreadcrumb,
   type GridColumnDef,
   type RowMenuGroups,
   PrimaryActionButton,
@@ -80,7 +79,6 @@ export function ReferenceDataPage() {
   const canWrite = useCanWrite('reference_lists')
   // A reader is told a language is missing, not that the row cannot be saved.
   const missingTip = canWrite ? t('referenceData.missingTip') : t('referenceData.missingTipReadOnly')
-  useSetBreadcrumb([t('referenceData.breadcrumb'), t('referenceData.title')])
   const queryClient = useQueryClient()
   const [searchParams, patchSearchParams] = useSearchParamsPatch()
   const locale = toSwissLocale((SUPPORTED_LANGUAGES as readonly string[]).includes(i18n.language) ? (i18n.language as SupportedLanguage) : 'de')
@@ -362,12 +360,9 @@ export function ReferenceDataPage() {
   return (
     <Stack gap="lg">
       <Group justify="space-between" align="flex-start">
-        <Stack gap={2}>
-          <Title order={2}>{t('referenceData.title')}</Title>
-          <Text c="dimmed" size="sm">
-            {t('referenceData.subtitle')}
-          </Text>
-        </Stack>
+        <Text c="dimmed" size="sm" style={{ flex: '1 1 0' }}>
+          {t('referenceData.subtitle')}
+        </Text>
         {/* KAN-515: who maintains the lists, in the UI language — never a role code. */}
         <Badge color="grape" variant="light" leftSection={<ShieldCheck size={14} />}>
           {t('referenceData.maintainedBy')}

@@ -104,7 +104,6 @@
     "dpa": "Contratto di trattamento dei dati"
   },
   "platform": {
-    "title": "Testi legali",
     "subtitle": "Condizioni d'uso e contratto di trattamento dei dati, con versioni per lingua. Una versione pubblicata non viene mai modificata – una correzione è una nuova versione.",
     "loadError": "Non è stato possibile caricare i testi legali.",
     "empty": "Nessuna versione pubblicata.",

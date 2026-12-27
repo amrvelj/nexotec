@@ -55,10 +55,10 @@ function serve(answer: () => unknown = () => ({ items: REPORTS })): FakeBackend 
   ])
 }
 
-function renderPage(route = '/platform/translations') {
+function renderPage(route = '/platform/content/translations') {
   return renderWithProviders(
     <Routes>
-      <Route path="/platform/translations" element={<><TranslationsPage /><LocationProbe /></>} />
+      <Route path="/platform/content/translations" element={<><TranslationsPage /><LocationProbe /></>} />
     </Routes>,
     { route },
   )
@@ -106,7 +106,7 @@ describe('Gemeldete fehlende Schlüssel on the toolbar line (KAN-1207)', () => {
   it('a count filter keeps the reports at least that often', async () => {
     serve()
     const filters = JSON.stringify([{ id: 'p', fieldId: 'count', type: 'number', condition: 'atLeast', value: 3 }])
-    renderPage(`/platform/translations?missingFilters=${encodeURIComponent(filters)}`)
+    renderPage(`/platform/content/translations?missingFilters=${encodeURIComponent(filters)}`)
     const grid = await log()
     expect(await within(grid).findByText('kan209.often')).toBeInTheDocument()
     expect(within(grid).getByText('kan209.gone')).toBeInTheDocument()

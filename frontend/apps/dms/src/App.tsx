@@ -167,7 +167,6 @@ export default function App() {
                 path="/vehicle-mdm/mapping-gaps"
                 element={<Navigate to="/catalogue?tab=mapping-gaps" replace />}
               />
-              <Route path="/settings/reference" element={<ReferenceDataPage />} />
               {/* KAN-910 (D-A-45, D-A-46): «Verwaltung» is the Betriebs-Admin's and platform staff's;
                   anyone else opening one of its addresses sees the refusal page, not the screen.
                   Presentation only: every endpoint keeps its own matrix row (FR-A-59). */}
@@ -257,15 +256,32 @@ export default function App() {
                   colleague sees while the Betrieb is being set up. */}
               <Route path="/administration/legal-acceptance" element={<LegalAcceptancePage />} />
               <Route path="/setup-in-progress" element={<SetupInProgressPage />} />
-              {/* KAN-202 — platform staff's account recovery (FR-AU-25…27); the «Nexotec» group. */}
-              <Route path="/administration/account-recovery" element={<AccountRecoveryPage />} />
-              {/* KAN-209 — Platform Administration › Translations (D-A-23). */}
-              <Route path="/platform/translations" element={<TranslationsPage />} />
-              {/* KAN-210 — Platform Administration › Onboarding (D-A-06, FR-A-24/25). */}
-              <Route path="/platform/onboarding" element={<OnboardingPage />} />
-              <Route path="/platform/offboarding" element={<PlatformOffboardingPage />} />
-              {/* KAN-214 — Platform Administration › Legal documents (FR-A-39). */}
-              <Route path="/platform/legal-documents" element={<PlatformLegalDocumentsPage />} />
+              {/* KAN-910 (criterion 31): the menus of «Nexotec», platform staff's group — the same layout
+                  as Verwaltung's, outside its guard: each screen says itself whom the API refuses. */}
+              <Route path="/platform/dealerships" element={<AdministrationMenuLayout />}>
+                <Route index element={<MovedAddress to="/platform/dealerships/onboarding" />} />
+                {/* KAN-210 — D-A-06, FR-A-24/25. */}
+                <Route path="onboarding" element={<OnboardingPage />} />
+                <Route path="offboarding" element={<PlatformOffboardingPage />} />
+                {/* KAN-202 — platform staff's account recovery (FR-AU-25…27). */}
+                <Route path="account-recovery" element={<AccountRecoveryPage />} />
+              </Route>
+              <Route path="/platform/content" element={<AdministrationMenuLayout />}>
+                <Route index element={<MovedAddress to="/platform/content/translations" />} />
+                {/* KAN-209 — D-A-23. */}
+                <Route path="translations" element={<TranslationsPage />} />
+                {/* KAN-471: every role reads the reference lists, platform staff write. */}
+                <Route path="reference" element={<ReferenceDataPage />} />
+                {/* KAN-214 — FR-A-39. */}
+                <Route path="legal-documents" element={<PlatformLegalDocumentsPage />} />
+              </Route>
+              {/* The addresses these screens had as entries of their own redirect for good (FR-A-57). */}
+              <Route path="/administration/account-recovery" element={<MovedAddress to="/platform/dealerships/account-recovery" />} />
+              <Route path="/platform/onboarding" element={<MovedAddress to="/platform/dealerships/onboarding" />} />
+              <Route path="/platform/offboarding" element={<MovedAddress to="/platform/dealerships/offboarding" />} />
+              <Route path="/platform/translations" element={<MovedAddress to="/platform/content/translations" />} />
+              <Route path="/platform/legal-documents" element={<MovedAddress to="/platform/content/legal-documents" />} />
+              <Route path="/settings/reference" element={<MovedAddress to="/platform/content/reference" />} />
               {/* KAN-223 — the Betrieb's status page (D-A-38, every role reads; since KAN-910 in the
                   account menu, not in Verwaltung — its old address redirects) and Platform
                   Administration › Nexotec status (staff write the incidents). */}

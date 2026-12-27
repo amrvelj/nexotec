@@ -76,7 +76,6 @@
     "attention_many": "État : {{count, number}} points demandent votre attention"
   },
   "platform": {
-    "title": "État de Nexotec",
     "subtitle": "Les incidents de Nexotec. Un incident en cours apparaît sur la page d'état de chaque entreprise.",
     "loadError": "Les incidents n'ont pas pu être chargés.",
     "new": "Saisir un incident",

@@ -1,5 +1,4 @@
 {
-  "title": "Chiudi l'azienda",
   "intro": "Un'azienda viene chiusa solo quando la sua direzione ha confermato un'esportazione creata dopo l'ultima modifica. In seguito tutti gli utenti sono disattivati, gli annunci sui marketplace ritirati e i collegamenti disattivati. I dati restano dieci anni nell'archivio; poi Nexotec li elimina manualmente.",
   "forbidden": {
     "title": "Solo per il personale Nexotec",

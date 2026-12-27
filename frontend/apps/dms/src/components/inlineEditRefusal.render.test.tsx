@@ -227,7 +227,7 @@ describe('an inline-edit refusal is said in the UI language, never the API Engli
         handler: () => status(400, { error: { code: 'bad_request', message: ENGLISH, details: null } }),
       },
     ])
-    renderWithProviders(<ReferenceDataPage />, { route: '/settings/reference' })
+    renderWithProviders(<ReferenceDataPage />, { route: '/platform/content/reference' })
 
     await editAndSave('Gazole')
 

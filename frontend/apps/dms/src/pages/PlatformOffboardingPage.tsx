@@ -3,7 +3,7 @@ import { Alert, Button, Checkbox, Group, Modal, Paper, Select, SimpleGrid, Stack
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Archive, LogOut, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge, submitShortcut, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { Badge, submitShortcut } from '@nexotec/ui-kit'
 import { api, ApiError } from '../api/client'
 import type { DealershipPage, ExportRead, OffboardingRead } from '../api/types'
 import { ExportsGrid } from '../components/dataExport/ExportsGrid'
@@ -31,19 +31,18 @@ const offboardingKey = (dealershipId: string) => ['platform', 'offboarding', dea
 const platformExportsKey = (dealershipId: string) => ['platform', 'exports', dealershipId] as const
 
 /**
- * KAN-218 — Platform Administration › Offboarding (Dealer Administration
+ * KAN-218 — Nexotec › Betriebe › Betrieb beenden (Dealer Administration
  * FR-A-45; Anto, 2026-11-13). Staff pick a Betrieb and see where it stands:
  * its last write, the export its manager acknowledged, and why offboarding is
  * refused while it is. Offboarding deactivates every user and starts the
  * ten-year archive (Q3 A); there is no dealer login after it (Q2 B), so a
  * former manager's copy is an archive export staff produce here, with the
  * reason the audit keeps. Staff-only at the API with a second factor, and a
- * refusal says so (A-RULE-7); its entry is in the «Nexotec» group, platform staff's only (KAN-910, D-A-45).
+ * refusal says so (A-RULE-7); its tab is shown to platform staff only (KAN-910, D-A-45).
  */
 export function PlatformOffboardingPage() {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
-  useSetBreadcrumb([t('shell.nav.administration'), t('offboarding.title')])
   const queryClient = useQueryClient()
   const [searchParams, patchSearchParams] = useSearchParamsPatch()
   const dealershipId = searchParams.get('dealershipId') ?? ''
@@ -140,7 +139,6 @@ export function PlatformOffboardingPage() {
 
   return (
     <Stack gap="md">
-      <Title order={2}>{t('offboarding.title')}</Title>
       <Text size="sm" c="dimmed">
         {t('offboarding.intro')}
       </Text>
