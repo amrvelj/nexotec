@@ -276,11 +276,15 @@ function CustomerPriceBox({ item }: { item: StockItemRead }) {
         <span style={MICRO_LABEL}>{t('stockDetail.overview.vehicleData.price')}</span>
         <span
           data-testid="present-price"
-          style={{ fontSize: typography.pageTitle.size, fontWeight: typography.pageTitle.weight, letterSpacing: typography.pageTitle.letterSpacing, color: slate[9] }}
+          // Each amount stays whole; the struck list price goes to the next line when the box is narrow.
+          style={{
+            display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10,
+            fontSize: typography.pageTitle.size, fontWeight: typography.pageTitle.weight, letterSpacing: typography.pageTitle.letterSpacing, color: slate[9],
+          }}
         >
-          {price != null ? formatCurrencyChf(Number(price)) : t('stockDetail.present.priceOnRequest')}
+          <span style={{ whiteSpace: 'nowrap' }}>{price != null ? formatCurrencyChf(Number(price)) : t('stockDetail.present.priceOnRequest')}</span>
           {discounted && (
-            <span style={{ marginLeft: 10, fontSize: typography.bodyStrong.size, fontWeight: 400, color: slate[4], textDecoration: 'line-through', whiteSpace: 'nowrap' }}>
+            <span style={{ fontSize: typography.bodyStrong.size, fontWeight: 400, color: slate[4], textDecoration: 'line-through', whiteSpace: 'nowrap' }}>
               {formatCurrencyChf(Number(item.listPrice))}
             </span>
           )}
