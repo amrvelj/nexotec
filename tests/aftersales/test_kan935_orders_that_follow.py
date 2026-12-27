@@ -350,9 +350,10 @@ def test_an_older_order_of_the_other_car_neither_blocks_nor_moves(client, db_ses
 
     corrected = _ok(_correct(client, betrieb, first, unique_vin()))
 
-    # KAN-1630: the plate typed for this car was never theirs, and the register no longer says so.
-    assert theirs["vehiclePlate"] is not None
-    assert _read(client, betrieb, theirs) == {**theirs, "vehiclePlate": None}
+    # KAN-1630: the plate typed for this car was never theirs, and the register no longer says so. KAN-1653: nor
+    # was the mileage of its visit, which the order had from the stay it shared.
+    assert (theirs["vehiclePlate"] is not None, theirs["vehicleMileage"]) == (True, 42_010)
+    assert _read(client, betrieb, theirs) == {**theirs, "vehiclePlate": None, "vehicleMileage": None}
     _deliver_stay_facts(db_session, past_id, first["stay"]["id"])
     assert _mileages(db_session, corrected["vehicleId"]) == [42_000, 42_010, 42_050]
     assert _mileages(db_session, theirs["vehicleId"]) == []
