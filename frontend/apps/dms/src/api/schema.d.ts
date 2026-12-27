@@ -19936,6 +19936,11 @@ export interface components {
             /** Keycount */
             keyCount?: number | null;
             /**
+             * Landedcosttotal
+             * @description The sum of the car's Wagenbuch landed-cost lines as booked (the purchase's Nebenkosten and any booked by hand, counter-entries included): what `costBasis` adds to the purchase price. Null for a car whose purchase is not booked, and for a reader of Bestand without prices.
+             */
+            landedCostTotal?: string | null;
+            /**
              * Lastmfkdate
              * @description KAN-1263 «Letzte MFK»: the day of the car's last Motorfahrzeugkontrolle. Never in the future (the Swiss day decides): 422 `last_mfk_date_in_future`. Null when not recorded.
              */
@@ -22749,6 +22754,11 @@ export interface components {
             isInvoiceable: boolean;
             /** Keycount */
             keyCount?: number | null;
+            /**
+             * Landedcosttotal
+             * @description The sum of the car's Wagenbuch landed-cost lines as booked (the purchase's Nebenkosten and any booked by hand, counter-entries included): what `costBasis` adds to the purchase price. Null for a car whose purchase is not booked, and for a reader of Bestand without prices.
+             */
+            landedCostTotal?: string | null;
             /**
              * Lastmfkdate
              * @description KAN-1263 «Letzte MFK»: the day of the car's last Motorfahrzeugkontrolle. Never in the future (the Swiss day decides): 422 `last_mfk_date_in_future`. Null when not recorded.
