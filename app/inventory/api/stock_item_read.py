@@ -26,7 +26,8 @@ def stock_item_reads(db: Session, items: list[StockItem], *, group_id: uuid.UUID
     page's cars in the caller's group's register (`vehicle.public.current_plates`, one query,
     plain values; rule 2) — never stored on the item.
     KAN-1265 PR 4 (KAN-1327): so are each car's cost basis and margin (`services/margin.py`:
-    one query for the page's landed costs, one read of the Betrieb).
+    one query for the page's landed costs, one read of the Betrieb), and since PR 14b-1 those landed costs
+    themselves, the «Nebenkosten» of «Einkauf · intern».
     KAN-1265 PR 13a: so is the purchase draft begun on a car (who began it and when), one query.
     KAN-1321: so are each car's «Treibstoff», «Getriebe» and «PS», Vehicle's answer for the page's
     cars (`services/stock_car_facts.py`, one call, plain values) — never stored on the item.
@@ -59,6 +60,7 @@ def stock_item_reads(db: Session, items: list[StockItem], *, group_id: uuid.UUID
                 "cost_basis": margins[item.id].cost_basis,
                 "margin": margins[item.id].margin,
                 "margin_percent": margins[item.id].margin_percent,
+                "landed_cost_total": margins[item.id].landed_cost_total,
                 "fuel_type": facts.get(item.id, NO_FACTS).fuel_type,
                 "transmission": facts.get(item.id, NO_FACTS).transmission,
                 "power_ps": facts.get(item.id, NO_FACTS).power_ps,
