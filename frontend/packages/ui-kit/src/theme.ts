@@ -2,6 +2,7 @@ import {
   Autocomplete,
   CheckboxGroup,
   FileInput,
+  Menu,
   MultiSelect,
   NumberInput,
   PasswordInput,
@@ -13,6 +14,7 @@ import {
   createTheme,
   type MantineColorsTuple,
 } from "@mantine/core";
+import { MENU_DROPDOWN_STYLE, MENU_IN_WINDOW, showMenuEndOnFocus } from "./components/menuInWindow";
 import { fontFamily, purple, radius, slate } from "./tokens";
 // KAN-946: focus.ring on every focusable element Mantine does not draw a focus
 // for — global, so it comes with the theme every app renders with.
@@ -72,5 +74,8 @@ export const theme = createTheme({
     FileInput: FileInput.extend({ defaultProps: { inputWrapperOrder: INPUT_WRAPPER_ORDER } }),
     CheckboxGroup: CheckboxGroup.extend({ defaultProps: { inputWrapperOrder: INPUT_WRAPPER_ORDER } }),
     RadioGroup: RadioGroup.extend({ defaultProps: { inputWrapperOrder: INPUT_WRAPPER_ORDER } }),
+    // KAN-1724: no menu is higher than the room it has in the window; it scrolls.
+    Menu: Menu.extend({ defaultProps: { middlewares: MENU_IN_WINDOW }, styles: { dropdown: MENU_DROPDOWN_STYLE } }),
+    MenuDropdown: Menu.Dropdown.extend({ defaultProps: { onFocus: showMenuEndOnFocus } }),
   },
 });

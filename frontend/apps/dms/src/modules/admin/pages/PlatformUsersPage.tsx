@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Alert, Button, Group, Modal, Stack, Text, TextInput, Textarea, Title } from '@mantine/core'
+import { Alert, Button, Group, Stack, Text, TextInput, Textarea, Title } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Headset, ShieldCheck, ShieldUser, UserMinus, UserPlus } from 'lucide-react'
@@ -10,6 +10,7 @@ import {
   defaultColumnLayout,
   FilterEditor,
   type FilterPredicate,
+  FormDialog,
   GridFilterPanel,
   gridFilterChips,
   GridToolbar,
@@ -21,7 +22,6 @@ import {
   useSetBreadcrumb,
   type GridColumnDef,
   type RowMenuGroups,
-  submitShortcut,
 } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../api/client'
 import { fetchEveryPage } from '../../../api/fetchEveryPage'
@@ -455,8 +455,18 @@ export function PlatformUsersPage() {
         </>
       )}
 
-      <Modal opened={granting} onClose={() => setGranting(false)} title={t('supportSessions.staff.grantDialog.title')} centered>
-        <Stack gap="sm" onKeyDown={submitShortcut(() => grantMissing.guard() && grant.mutate(), grant.isPending)}>
+      <FormDialog
+        opened={granting}
+        onClose={() => setGranting(false)}
+        title={t('supportSessions.staff.grantDialog.title')}
+        onSubmit={() => {
+          if (grantMissing.guard()) grant.mutate()
+        }}
+        submitLabel={t('supportSessions.staff.grantDialog.submit')}
+        cancelLabel={t('common.cancel')}
+        submitting={grant.isPending}
+      >
+        <Stack gap="sm">
           <Text fz="sm">{t('supportSessions.staff.grantDialog.body')}</Text>
           <TextInput
             label={t('supportSessions.staff.grantDialog.firstName')}
@@ -480,20 +490,23 @@ export function PlatformUsersPage() {
             error={grantMissing.error('email')}
             required
           />
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setGranting(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button loading={grant.isPending} onClick={() => grantMissing.guard() && grant.mutate()}>
-              {t('supportSessions.staff.grantDialog.submit')}
-            </Button>
-          </Group>
         </Stack>
-      </Modal>
+      </FormDialog>
 
-      <Modal opened={revoking !== null} onClose={() => setRevoking(null)} title={t('supportSessions.staff.revokeDialog.title')} centered>
+      <FormDialog
+        opened={revoking !== null}
+        onClose={() => setRevoking(null)}
+        title={t('supportSessions.staff.revokeDialog.title')}
+        onSubmit={() => {
+          if (revoking && revokeMissing.guard()) revoke.mutate(revoking)
+        }}
+        submitLabel={t('supportSessions.staff.revokeDialog.submit')}
+        cancelLabel={t('common.cancel')}
+        submitting={revoke.isPending}
+        destructive
+      >
         {revoking && (
-          <Stack gap="sm" onKeyDown={submitShortcut(() => revokeMissing.guard() && revoke.mutate(revoking), revoke.isPending)}>
+          <Stack gap="sm">
             <Text fz="sm">
               {revoking.inPlatformTenant
                 ? t('supportSessions.staff.revokeDialog.bodyPlatform', { name: fullName(revoking) })
@@ -509,17 +522,9 @@ export function PlatformUsersPage() {
               minRows={2}
               required
             />
-            <Group justify="flex-end">
-              <Button variant="default" onClick={() => setRevoking(null)}>
-                {t('common.cancel')}
-              </Button>
-              <Button color="red" loading={revoke.isPending} onClick={() => revokeMissing.guard() && revoke.mutate(revoking)}>
-                {t('supportSessions.staff.revokeDialog.submit')}
-              </Button>
-            </Group>
           </Stack>
         )}
-      </Modal>
+      </FormDialog>
     </Stack>
   )
 }

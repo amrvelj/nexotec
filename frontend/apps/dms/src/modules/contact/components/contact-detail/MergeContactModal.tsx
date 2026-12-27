@@ -3,7 +3,7 @@ import { Building2, Search, TriangleAlert, User } from 'lucide-react'
 import { Checkbox, Group, Loader, Modal, Stack, Text, TextInput, UnstyledButton } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { Trans, useTranslation } from 'react-i18next'
-import { ContactTypeBadge, LifecycleStatusBadge, purple, semantic, slate, submitShortcut, white } from '@nexotec/ui-kit'
+import { ContactTypeBadge, LifecycleStatusBadge, purple, semantic, slate, submitShortcut, useHoldWhileSending, white } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../../api/client'
 import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
 import { useMissingFields } from '../../../../shared/useMissingFields'
@@ -195,8 +195,11 @@ export function MergeContactModal({ opened, onClose, contact, phones, emails, on
     }
   }
 
+  // KAN-1700: a merge on its way is not left, or a refused one looks as if it had happened.
+  const hold = useHoldWhileSending({ opened, submitting, onClose })
+
   return (
-    <Modal opened={opened} onClose={onClose} title={t('contactDetail.merge.title')} size="lg">
+    <Modal opened={opened} onClose={hold.close} closeButtonProps={hold.closeButtonProps} title={t('contactDetail.merge.title')} size="lg">
       {!survivor ? (
         <Stack gap="sm">
           <Text size="sm" c="dimmed">
@@ -298,8 +301,14 @@ export function MergeContactModal({ opened, onClose, contact, phones, emails, on
             </Text>
           )}
 
+          {hold.noAnswer}
+
           <Group justify="flex-end">
-            <UnstyledButton onClick={onClose} style={{ fontSize: 14, fontWeight: 600, color: slate[6], padding: '8px 14px' }}>
+            <UnstyledButton
+              onClick={hold.close}
+              disabled={hold.stillSubmitting}
+              style={{ fontSize: 14, fontWeight: 600, color: hold.stillSubmitting ? slate[3] : slate[6], padding: '8px 14px', cursor: hold.stillSubmitting ? 'not-allowed' : 'pointer' }}
+            >
               {t('common.cancel')}
             </UnstyledButton>
             <button

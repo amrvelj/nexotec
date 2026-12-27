@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Alert, Group, Loader, Modal, Stack, Text } from '@mantine/core'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
-import { ConnectionStatusBadge, KeyValueRow } from '@nexotec/ui-kit'
+import { ConnectionStatusBadge, KeyValueRow, useHoldWhileSending } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import type { IntegrationConnectionRead } from '../../../api/types'
 import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
@@ -61,6 +61,8 @@ export interface ConnectionTestRun {
   testingId: string | null
   /** The last finished test: the connection as the test left it, or the refusal said in words. */
   result: { connectionId: string; connection: IntegrationConnectionRead | null; error: string | null } | null
+  /** The test in flight was left without an answer (KAN-1700): its dialog stays closed when one comes. */
+  left: boolean
   run: (connection: IntegrationConnectionRead) => Promise<void>
   dismiss: () => void
 }
@@ -76,24 +78,35 @@ export function useConnectionTest(onTested: () => Promise<unknown> | void): Conn
   const [testingId, setTestingId] = useState<string | null>(null)
   const [result, setResult] = useState<ConnectionTestRun['result']>(null)
 
+  const [left, setLeft] = useState(false)
+  // Which test the state belongs to: one that was left makes way for the next, and its answer is not shown there.
+  const latest = useRef(0)
+
   const run = async (connection: IntegrationConnectionRead) => {
-    if (testingId) return
+    if (testingId && !left) return
+    const mine = ++latest.current
     const path = `/integrations/connections/${connection.id}/test`
     setTestingId(connection.id)
+    setLeft(false)
     setResult(null)
     try {
       const tested = await api.post<IntegrationConnectionRead>(path, undefined, testKey.headers([path]))
       testKey.renew()
-      setResult({ connectionId: connection.id, connection: tested, error: null })
+      if (mine === latest.current) setResult({ connectionId: connection.id, connection: tested, error: null })
       await onTested()
     } catch (err) {
-      setResult({ connectionId: connection.id, connection: null, error: apiRefusalText(t, err, 'integrationsList.testFailed') })
+      if (mine === latest.current)
+        setResult({ connectionId: connection.id, connection: null, error: apiRefusalText(t, err, 'integrationsList.testFailed') })
     } finally {
-      setTestingId(null)
+      if (mine === latest.current) setTestingId(null)
     }
   }
 
-  return { testingId, result, run, dismiss: () => setResult(null) }
+  const dismiss = () => {
+    setResult(null)
+    if (testingId) setLeft(true)
+  }
+  return { testingId, result, left, run, dismiss }
 }
 
 /** The answer of one finished test, said in one line: the status it left, or why it was refused. */
@@ -123,19 +136,28 @@ export function ConnectionTestOutcome({ result }: { result: NonNullable<Connecti
 
 /**
  * The platform grid has no card, so its row menu's test opens this dialog: in progress while the
- * request is in flight, then the outcome and the licence options (KAN-918).
+ * request is in flight, then the outcome and the licence options (KAN-918). Held while the test runs,
+ * and let go when no answer comes (KAN-1700): it could never be closed then.
  */
 export function ConnectionTestModal({ run, name }: { run: ConnectionTestRun; name: string | null }) {
+  if (run.left || (run.testingId === null && run.result === null)) return null
+  return <OpenConnectionTest run={run} name={name} />
+}
+
+// Mounted per opening, so a test after one that was left is held for its own thirty seconds.
+function OpenConnectionTest({ run, name }: { run: ConnectionTestRun; name: string | null }) {
   const { t } = useTranslation()
-  const opened = run.testingId !== null || run.result !== null
-  if (!opened) return null
+  const hold = useHoldWhileSending({ opened: true, submitting: run.testingId !== null, onClose: run.dismiss })
   return (
-    <Modal opened onClose={run.dismiss} title={t('integrationsList.testModalTitle', { name: name ?? '' })}>
+    <Modal opened onClose={hold.close} closeButtonProps={hold.closeButtonProps} title={t('integrationsList.testModalTitle', { name: name ?? '' })}>
       {run.testingId ? (
-        <Group gap="sm" role="status" aria-busy="true">
-          <Loader size="sm" />
-          <Text size="sm">{t('integrationsList.testInFlight')}</Text>
-        </Group>
+        <Stack gap="sm">
+          <Group gap="sm" role="status" aria-busy="true">
+            <Loader size="sm" />
+            <Text size="sm">{t('integrationsList.testInFlight')}</Text>
+          </Group>
+          {hold.noAnswer}
+        </Stack>
       ) : run.result ? (
         <Stack gap="sm">
           <ConnectionTestOutcome result={run.result} />
