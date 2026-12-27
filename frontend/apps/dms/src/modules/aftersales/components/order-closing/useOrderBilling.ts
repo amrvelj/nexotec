@@ -1,9 +1,9 @@
-import { useCallback, useContext, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../../../api/client'
 import type { BillingRead, ServiceOrderRead } from '../../../../api/types'
 import { isStaleVersion } from '../../../../shared/apiRefusal'
-import { OrderTurnsContext, usePageTurns, type OrderTurns } from '../../orderTurns'
+import { useOrderTurns, useReading, type OrderTurns } from '../../orderTurns'
 
 /** The order's one billing read, per version of the order (the handover's dialog reads it too). */
 export const orderBillingKey = (orderId: string, version: number) => ['service-order-billing', orderId, version] as const
@@ -15,15 +15,14 @@ export const orderBillingKey = (orderId: string, version: number) => ['service-o
  * (If-Match) and answers the billing as it is now; the order is then read again, and only then is
  * the change over.
  *
- * The changes take turns with the page's others (`orderTurns.ts`, KAN-1686): on «Abschluss» this hook
- * holds the turns and hands them down; in «Übersicht» it takes the order page's. A change of the
- * billing also waits until the billing of the order's newest version is there.
+ * The changes take turns with the page's others (`orderTurns.ts`, KAN-1686), on «Abschluss» and in
+ * «Übersicht» alike. A change of the billing also waits until the billing of the order's newest
+ * version is there.
  */
 export function useOrderBilling(order: ServiceOrderRead, reloadOrder: () => Promise<unknown>) {
   const queryClient = useQueryClient()
-  const own = usePageTurns()
-  const turns = useContext(OrderTurnsContext) ?? own
-  const { whileReading } = own
+  const turns = useOrderTurns()
+  const { reading, whileReading } = useReading()
   const [error, setError] = useState<{ part: string; cause: unknown } | null>(null)
   const query = useQuery({
     queryKey: orderBillingKey(order.id, order.version),
@@ -35,7 +34,7 @@ export function useOrderBilling(order: ServiceOrderRead, reloadOrder: () => Prom
   const billing = query.data
   const { refetch } = query
   // The placeholder is the last version's answer, the new one on its way.
-  const pending = turns.pending || own.pending || query.isPlaceholderData
+  const pending = turns.pending || reading || query.isPlaceholderData
 
   /** One change at a time (`pending`). `part` names the place on the page that shows the refusal;
    * `run` may take several steps and hands each answer to `accept`, so a later refusal never leaves

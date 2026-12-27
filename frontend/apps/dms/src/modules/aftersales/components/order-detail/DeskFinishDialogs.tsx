@@ -40,6 +40,7 @@ export function DoneForDialog({
 }) {
   const { t } = useTranslation()
   const idempotency = useIdempotencyKey()
+  const { renew: renewKey } = idempotency
   const turns = useOrderTurns()
   const technicians = useTechnicianOptions()
   const [userId, setUserId] = useState<string | null>(null)
@@ -59,8 +60,9 @@ export function DoneForDialog({
       setConfirmNames(null)
       setError(null)
       missing.reset()
+      renewKey()
     }
-  }, [position, missing.reset])
+  }, [position, missing.reset, renewKey])
 
   if (!position) return null
   const path = `/service-orders/${order.id}/positions/${position.id}/done-for`
@@ -73,7 +75,7 @@ export function DoneForDialog({
       const body: PositionDoneFor = { userId, reason: reason.trim(), confirmWhileClocked: confirmNames !== null }
       const updated = await api.post<ServiceOrderRead>(path, body, {
         'If-Match': String(order.version),
-        ...idempotency.headers([path, body, order.version]),
+        ...idempotency.headers([path, body]),
       })
       idempotency.renew()
       onOrder(updated)

@@ -5,7 +5,7 @@ import { Clock, Info, ShieldAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Badge, FormDialog, PhoneShell, semantic } from '@nexotec/ui-kit'
-import { ApiError, api } from '../../../api/client'
+import { ApiError, api, NoAnswerError } from '../../../api/client'
 import type {
   ClockRead,
   ClockStarted,
@@ -15,9 +15,11 @@ import type {
   WorkshopPositionRead,
 } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
+import { closeOnly } from '../../../shared/closeOnly'
 import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { CorrectClockDialog } from '../components/CorrectClockDialog'
+import { OrderNotReadAgain } from '../components/OrderNotReadAgain'
 import { RefusalAlert } from '../components/order-detail/RefusalAlert'
 import { carNameBesidePlate } from '../carName'
 import { jobTitleOf } from '../jobTitle'
@@ -87,6 +89,8 @@ export function WorkshopJobPage() {
       clockKey.renew()
     } catch (err) {
       setError(err)
+      // The clock may run, or stand, all the same (KAN-1719): what the screen shows is read again.
+      if (err instanceof NoAnswerError) void job.refetch()
     } finally {
       setClocking(null)
     }
@@ -126,7 +130,7 @@ export function WorkshopJobPage() {
           ...changeKey.headers([path, body]),
         })
         changeKey.renew()
-        setAsked(null)
+        setAsked(closeOnly(asked))
         await show(answer.job)
       } catch (err) {
         // Check 28: a colleague is clocked on it — the phone asks first, naming them.
@@ -149,10 +153,25 @@ export function WorkshopJobPage() {
 
   const back = { label: t('workshop.back'), onClick: () => navigate('/workshop') }
 
-  if (job.isPending || job.isError) {
+  // A job on screen that could not be read again stays and says so (KAN-1719); one refused does not.
+  const refused = job.error instanceof ApiError && (job.error.status === 403 || job.error.status === 404)
+  if (!job.data || refused) {
     return (
       <PhoneShell title={t('workshop.title')} documentTitle={formatDocumentTitle(t, t('workshop.title'))} back={back} actions={<PhoneMenu />} notice={notice}>
-        {job.isPending ? <Loader size="sm" /> : <Alert color="red">{t('workshop.job.loadError')}</Alert>}
+        {job.isPending ? (
+          <Loader size="sm" />
+        ) : (
+          <Alert color="red" role="alert">
+            <Stack gap="xs" align="flex-start">
+              <span>{t('workshop.job.loadError')}</span>
+              {!refused && (
+                <Button size="xs" variant="default" loading={job.isFetching} onClick={() => void job.refetch()}>
+                  {t('serviceOrder.reload')}
+                </Button>
+              )}
+            </Stack>
+          </Alert>
+        )}
       </PhoneShell>
     )
   }
@@ -212,6 +231,7 @@ export function WorkshopJobPage() {
             {t('workshop.job.stoppedElsewhere', { order: stoppedElsewhere.orderNumber, position: stoppedElsewhere.positionText })}
           </Alert>
         )}
+        {job.isError && <OrderNotReadAgain loading={job.isFetching} onReload={() => void job.refetch()} />}
         {error !== null && asked === null && (
           <RefusalAlert error={error} fallbackKey="workshop.job.actionFailed" onReload={reload} onDismiss={() => setError(null)} />
         )}
@@ -325,9 +345,9 @@ export function WorkshopJobPage() {
         clock={correcting}
         path={correcting ? `/technician/clocks/${correcting.id}/corrections` : ''}
         requireReason={false}
-        onClose={() => setCorrecting(null)}
+        onClose={() => setCorrecting(closeOnly(correcting))}
         onSaved={() => {
-          setCorrecting(null)
+          setCorrecting(closeOnly(correcting))
           reload()
         }}
         onReload={reload}
