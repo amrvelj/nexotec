@@ -34,7 +34,7 @@ paths:
   Never a session-wide filter (`do_orm_execute`, `with_loader_criteria`): it would hide the row from reconciliation and
   exports without a word. Raw SQL on the table is refused.
 - **`delete_and_flush(db, item, actor_id, reason)` commits nothing and takes no user**: for a consumer.
-- **A cancelled contract's trade-in car goes with it** (FR-I-02b; Anto, KAN-929 question 4; KAN-1694, ADR-NEW-1694):
+- **A cancelled contract's trade-in car goes with it** (FR-I-02b; Anto, KAN-929 question 4; KAN-1694, ADR-487):
   `cancelled_trade_in.py`, called by Stock's `sales.contract.cancelled` consumer alone, as it records the cancellation
   of the contract's newest life, under the contract's lock. The same rule decides; no user, the audit row names the
   contract. A car with a blocker stays, unchanged: a listed one too (decided 27.12.2026), deleted by hand once its adverts are

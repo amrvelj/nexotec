@@ -94,7 +94,7 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
 - **The production build groups the start-up code by kind** (KAN-991, ADR-280): `react`, `icons`, `vendor`,
   `shared`, no language (KAN-992) (`chunkGroups.ts`, pinned by `src/architecture/chunk-groups.test.ts`); `experimental.chunkImportMap`
   stays off — an edited start-up file renames the files importing it (`vite.config.ts`, KAN-1020, ADR-299); so does
-  `avoidRedundantChunkLoads`, which would make every screen's file import the entry (KAN-1725, ADR-NEW-1725-b).
+  `avoidRedundantChunkLoads`, which would make every screen's file import the entry (KAN-1725, ADR-488).
 - **The technician's phone is the one exception to the 1280 × 720 minimum** (Anto, 2026-11-30; KAN-814 part 4b):
   `/workshop…` renders under the kit's `PhoneShell` (ADR-245; header with back and menu: notifications,
   the user's UI language (KAN-1182), sign-out; one column ≤ 560 px, neutral — purple stays for actions; the same

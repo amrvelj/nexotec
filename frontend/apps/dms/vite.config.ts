@@ -50,7 +50,7 @@ export default defineConfig({
       // KAN-1020 (ADR-299): `experimental.chunkImportMap` stays off. It would keep an edit to a
       // start-up file from renaming the files that import it (measured: 120 renamed to 1), but
       // Vite 8.2 then empties every lazy screen's preload list and does not inject the map.
-      // KAN-1725 (ADR-NEW-1725-b): from rolldown 1.2.5 this pass moves modules the entry has already
+      // KAN-1725 (ADR-488): from rolldown 1.2.5 this pass moves modules the entry has already
       // loaded out of `shared` and `icons` into the entry itself. Measured with 1.2.19: 105 files then
       // imported the entry, whose name changes with every screen (chunkGroups.ts). Off, none does, and
       // the files are the ones 1.2.3 made.
