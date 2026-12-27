@@ -125,7 +125,8 @@ describe('StockDetailPage — «Offerten & Verträge» (KAN-927)', () => {
     // A pasted link to the tab opens the default tab instead (as Contact 360, KAN-377).
     renderPage(`/stock/${ID}?tab=offersContracts`)
 
-    await screen.findByRole('tab', { name: new RegExp(i18n.t('stockDetail.tabs.wagenbuch')) })
+    // KAN-1265 PR 14: without Sales the Betrieb reads no stock figures either, so no Wagenbuch.
+    await screen.findByRole('tab', { name: i18n.t('stockDetail.tabs.technical') })
     expect(screen.queryByRole('tab', { name: tabName() })).not.toBeInTheDocument()
     expect(screen.getByRole('tab', { name: new RegExp(i18n.t('stockDetail.tabs.details')) }).getAttribute('aria-selected')).toBe('true')
     await waitFor(() => expect(backend.callsTo(/^\/sales\//, 'GET')).toHaveLength(0))

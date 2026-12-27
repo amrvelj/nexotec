@@ -44,7 +44,7 @@ function renderTab(onSaveField: (patch: Record<string, unknown>) => Promise<void
         <QueryClientProvider client={new QueryClient()}>
           <AuthProvider>
             <TranslatedOverlayProvider>
-              <DetailsTab item={item} locale="de-CH" onSaveField={onSaveField} onReload={vi.fn()} />
+              <DetailsTab part="overview" item={item} locale="de-CH" onSaveField={onSaveField} onReload={vi.fn()} />
             </TranslatedOverlayProvider>
           </AuthProvider>
         </QueryClientProvider>

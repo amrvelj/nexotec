@@ -5,7 +5,6 @@ import userEvent, { type UserEvent } from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { BETRIEBS_ADMIN_SESSION, installFakeBackend, status, unansweredFakeRequests } from '../../../../test/fakeBackend'
-import type { EquipmentRead } from '../../../../api/types'
 import { PublishingTab } from './PublishingTab'
 
 // KAN-506 — every request a test starts is answered while its screen is
@@ -28,10 +27,6 @@ afterEach(async () => {
   await answered()
 })
 
-// KAN-152 item 3 — the equipment card reads the generated EquipmentRead
-// (the endpoint now declares its response_model), never a hand-written
-// interface. This pins that the card still renders what the API returns.
-
 /** KAN-1330: «Foto hinzufügen» asks for the picture's address in a dialog; `url` is typed, or the one it offers is sent. */
 const addPhotoByUrl = async (user: UserEvent, url?: string) => {
   await user.click(await screen.findByRole('button', { name: i18n.t('stockDetail.publishing.media.addPhoto') }))
@@ -40,28 +35,6 @@ const addPhotoByUrl = async (user: UserEvent, url?: string) => {
   await user.click(within(dialog).getByRole('button', { name: i18n.t('stockDetail.publishing.media.addDialog.submit') }))
 }
 
-const EQUIPMENT: EquipmentRead = {
-  ausstattungCodes: ['A1'],
-  extras: ['Anhängerkupplung'],
-  eigenschaften: ['Nichtraucher'],
-  providerAusstattung: { de: 'Navigationssystem' },
-}
-
-describe('PublishingTab — equipment card', () => {
-  it('renders the three equipment lists the API returns', async () => {
-    installFakeBackend([
-      { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
-      { match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => [] },
-    ])
-    renderWithProviders(<PublishingTab stockItemId="st-1" locale="de-CH" />)
-
-    expect(await screen.findByText(i18n.t('stockDetail.publishing.equipment.title'))).toBeInTheDocument()
-    expect(screen.getByText('A1')).toBeInTheDocument()
-    expect(screen.getByText('Anhängerkupplung')).toBeInTheDocument()
-    expect(screen.getByText('Nichtraucher')).toBeInTheDocument()
-  })
-})
-
 describe('PublishingTab — one Idempotency-Key per photo added (KAN-266)', () => {
   it('the same photo added twice in a row is two submissions, each under its own key', async () => {
     // A successful add retires its key: the second, identical request is a
@@ -69,7 +42,6 @@ describe('PublishingTab — one Idempotency-Key per photo added (KAN-266)', () =
     const user = userEvent.setup()
     const media: { id: string; url: string; position: number }[] = []
     const backend = installFakeBackend([
-      { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
       { method: 'GET', match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => media },
       {
         method: 'POST',
@@ -100,7 +72,6 @@ describe('PublishingTab — «Foto hinzufügen» asks in a dialog of the app (KA
   it('without an address nothing is sent and the field says so; «Abbrechen» drops what was typed', async () => {
     const user = userEvent.setup()
     const backend = installFakeBackend([
-      { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
       { match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => [] },
     ])
     renderWithProviders(<PublishingTab stockItemId="st-1" locale="de-CH" />)
@@ -132,7 +103,6 @@ describe('PublishingTab — one Idempotency-Key per channel write (KAN-266)', ()
       pdfDocumentRef: null, version: 1, blockingConditions: [],
     })
     const backend = installFakeBackend([
-      { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
       { match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => [] },
       { method: 'GET', match: /^\/inventory\/stock-items\/st-1\/publishing\/autoscout24$/, handler: publishing },
       {
@@ -188,7 +158,6 @@ describe('PublishingTab — one Idempotency-Key per channel write (KAN-266)', ()
       pdfDocumentRef: null, version: 1, blockingConditions: [],
     })
     const backend = installFakeBackend([
-      { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
       { match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => [] },
       { method: 'GET', match: /^\/inventory\/stock-items\/st-1\/publishing\/autoscout24$/, handler: publishing },
       { method: 'POST', match: /\/publishing\/autoscout24\/publish$/, handler: publishing },
@@ -219,7 +188,6 @@ describe('PublishingTab — one Idempotency-Key per photo reorder (KAN-266)', ()
       { id: 'm-2', url: 'https://cdn.example.ch/2.jpg', position: 2 },
     ]
     const backend = installFakeBackend([
-      { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
       { method: 'GET', match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => media },
       { method: 'POST', match: /^\/inventory\/stock-items\/st-1\/media\/reorder$/, handler: () => media },
     ])
@@ -275,7 +243,6 @@ describe('PublishingTab — a failed save says so and keeps its key (KAN-272)', 
     const user = userEvent.setup()
     let state: 'not_published' | 'published' = 'not_published'
     const backend = installFakeBackend([
-      { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
       { match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => [] },
       { method: 'GET', match: /\/publishing\/autoscout24$/, handler: () => publishingRow(state) },
       {
@@ -308,7 +275,6 @@ describe('PublishingTab — a failed save says so and keeps its key (KAN-272)', 
     const user = userEvent.setup()
     let state: 'not_published' | 'published' = 'published'
     const backend = installFakeBackend([
-      { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
       { match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => [] },
       { method: 'GET', match: /\/publishing\/autoscout24$/, handler: () => publishingRow(state) },
       {
@@ -352,7 +318,6 @@ describe('PublishingTab — a failed save says so and keeps its key (KAN-272)', 
     await i18n.changeLanguage(lng)
     const user = userEvent.setup()
     installFakeBackend([
-      { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
       { match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => [] },
       { method: 'GET', match: /\/publishing\/autoscout24$/, handler: () => publishingRow('published') },
       {
@@ -388,7 +353,6 @@ describe('PublishingTab — a failed save says so and keeps its key (KAN-272)', 
     const user = userEvent.setup()
     const rows: { id: string; url: string; position: number }[] = []
     const backend = installFakeBackend([
-      { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
       { method: 'GET', match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => rows },
       {
         method: 'POST',
@@ -421,7 +385,6 @@ describe('PublishingTab — a failed save says so and keeps its key (KAN-272)', 
     await i18n.changeLanguage('it')
     const user = userEvent.setup()
     installFakeBackend([
-      { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
       { method: 'GET', match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => media },
       { method: 'DELETE', match: /^\/inventory\/stock-items\/st-1\/media\/m-1$/, handler: dropped },
     ])
@@ -434,7 +397,6 @@ describe('PublishingTab — a failed save says so and keeps its key (KAN-272)', 
   it('a failed reorder says so, and the same move sent again reuses the key', async () => {
     const user = userEvent.setup()
     const backend = installFakeBackend([
-      { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
       { method: 'GET', match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => media },
       {
         method: 'POST',
@@ -478,7 +440,6 @@ describe('PublishingTab — listing text sends If-Match (KAN-396)', () => {
     })
     let patches = 0
     const backend = installFakeBackend([
-      { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
       { match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => [] },
       { method: 'GET', match: /^\/inventory\/stock-items\/st-1\/publishing\/autoscout24$/, handler: () => current },
       {
@@ -517,7 +478,6 @@ describe('PublishingTab — listing text sends If-Match (KAN-396)', () => {
   it('a stale version says someone else changed the text', async () => {
     const user = userEvent.setup()
     installFakeBackend([
-      { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
       { match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => [] },
       { method: 'GET', match: /^\/inventory\/stock-items\/st-1\/publishing\/autoscout24$/, handler: () => row(1, null) },
       {
@@ -545,7 +505,6 @@ describe('PublishingTab — listing text keeps a local draft (KAN-425)', () => {
   const backendFor = (initial: ReturnType<typeof row>) => {
     let current = initial
     const backend = installFakeBackend([
-      { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
       { match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => [] },
       { method: 'GET', match: /^\/inventory\/stock-items\/st-1\/publishing\/autoscout24$/, handler: () => current },
       {
@@ -591,7 +550,6 @@ describe('PublishingTab — listing text keeps a local draft (KAN-425)', () => {
       rowLoaded = resolve
     })
     const backend = installFakeBackend([
-      { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
       { match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => [] },
       {
         method: 'GET',
@@ -611,7 +569,7 @@ describe('PublishingTab — listing text keeps a local draft (KAN-425)', () => {
       },
     ])
     renderWithProviders(<PublishingTab stockItemId="st-1" locale="de-CH" />)
-    expect(await screen.findByText(i18n.t('stockDetail.publishing.equipment.title'))).toBeInTheDocument()
+    expect(await screen.findByText(i18n.t('stockDetail.publishing.listingTextTitle'))).toBeInTheDocument()
     expect(screen.queryByLabelText(label('zusatztitel'))).not.toBeInTheDocument()
 
     rowLoaded()
@@ -640,7 +598,6 @@ describe('PublishingTab — listing text keeps a local draft (KAN-425)', () => {
     const user = userEvent.setup()
     let current = row(1, { zusatztitel: 'Alt' })
     const backend = installFakeBackend([
-      { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
       { match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => [] },
       { method: 'GET', match: /^\/inventory\/stock-items\/st-1\/publishing\/autoscout24$/, handler: () => current },
       {
@@ -680,7 +637,6 @@ describe('PublishingTab — listing text keeps a local draft (KAN-425)', () => {
     })
     let patches = 0
     const backend = installFakeBackend([
-      { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
       { match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => [] },
       { method: 'GET', match: /^\/inventory\/stock-items\/st-1\/publishing\/autoscout24$/, handler: () => current },
       {
@@ -726,7 +682,6 @@ describe('PublishingTab — listing text keeps a local draft (KAN-425)', () => {
 
   it("a channel whose texts cannot be loaded says so instead of waiting forever", async () => {
     installFakeBackend([
-      { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
       { match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => [] },
       {
         method: 'GET',
@@ -758,7 +713,6 @@ describe('PublishingTab — read-only for a role that may not publish (canPublis
 
   const install = () =>
     installFakeBackend([
-      { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
       { match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => [{ id: 'm-1', stockItemId: 'st-1', url: 'https://cdn.example.ch/1.jpg', position: 1 }] },
       {
         method: 'GET',
@@ -815,7 +769,6 @@ describe('PublishingTab — «Text vorschlagen» (KAN-227)', () => {
     let current = { ...row(1), bemerkungen }
     return installFakeBackend([
       ...(betriebsAdmin ? [BETRIEBS_ADMIN_SESSION] : []),
-      { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
       { match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => [] },
       { method: 'GET', match: /^\/inventory\/stock-items\/st-1\/publishing\/autoscout24$/, handler: () => current },
       {
@@ -965,7 +918,6 @@ describe('PublishingTab — each channel is blocked by its own conditions (KAN-9
       pdfDocumentRef: null, version: 1, blockingConditions,
     })
     installFakeBackend([
-      { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
       { match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => [] },
       {
         method: 'GET',
@@ -992,7 +944,6 @@ describe('PublishingTab — AutoScout24 is the one marketplace (KAN-949)', () =>
       pdfDocumentRef: null, version: 1, blockingConditions: [],
     }
     const backend = installFakeBackend([
-      { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
       { match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => [] },
       { method: 'GET', match: /^\/inventory\/stock-items\/st-1\/publishing\/autoscout24$/, handler: () => row },
     ])

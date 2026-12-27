@@ -205,6 +205,20 @@ describe('Stock — one row menu for list and detail (KAN-571)', () => {
     expect(within(dialog).getByRole('heading', { name: i18n.t('stockDetail.purchase.storno.title') })).toBeInTheDocument()
   })
 
+  // KAN-1265 PR 14a: the header runs an action on the tab its work is on — the storno's card is on «Übersicht».
+  it('«Einkauf stornieren» from the header on another tab opens «Übersicht» with the storno dialog', async () => {
+    const user = userEvent.setup()
+    install()
+    render(`/stock/${ID}?tab=technical`)
+    expect(await screen.findByRole('tab', { name: i18n.t('stockDetail.tabs.technical') })).toHaveAttribute('aria-selected', 'true')
+    await user.click(screen.getByRole('button', { name: i18n.t('common.moreActions') }))
+    await user.click(await screen.findByRole('menuitem', { name: new RegExp(i18n.t('stockDetail.purchase.storno.button')) }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('heading', { name: i18n.t('stockDetail.purchase.storno.title') })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: i18n.t('stockDetail.tabs.details') })).toHaveAttribute('aria-selected', 'true')
+  })
+
   describe('«VIN korrigieren» (KAN-557)', () => {
     const label = () => i18n.t('stockDetail.vinCorrection.action')
     const entryIn = (menu: HTMLElement) => within(menu).queryByRole('menuitem', { name: (n) => n.includes(label()) })
