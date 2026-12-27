@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../i18n'
+import { beginningsLost, keyByKey } from '../test/keyByKey'
 import { renderWithProviders } from '../test/renderWithProviders'
 import {
   ALL_ENTITLEMENTS,
@@ -236,6 +237,55 @@ describe('PlannerResourcesPage (KAN-808)', () => {
     expect(patch.headers.get('If-Match')).toBe('1')
     // A decimal string (ADR-217); the name and translations are not sent, unchanged.
     expect(patch.body).toEqual({ rank: 2, countedTimeFactor: '1.25' })
+  })
+
+  it('rank and factor keep what is typed; a fraction of a rank and a lone «-» or «.» send nothing (KAN-1652)', async () => {
+    const user = userEvent.setup()
+    const backend = install()
+    render()
+    const technicianTypes = await listTable('technicianTypes')
+    await user.click(within(technicianTypes).getByRole('button', { name: i18n.t('plannerResources.actions.editNamed', { name: 'Werkstattchef' }) }))
+    const dialog = await screen.findByRole('dialog', { name: i18n.t('plannerResources.technicianTypes.editTitle') })
+    const field = (key: 'rank' | 'factor') =>
+      within(dialog).getByRole('textbox', { name: (n) => n.startsWith(i18n.t(`plannerResources.entryDialog.${key}`)) })
+    const save = () => user.click(within(dialog).getByRole('button', { name: i18n.t('common.save') }))
+
+    expect(await beginningsLost(user, field('rank'))).toEqual([])
+    await save()
+    expect(await within(dialog).findByText(i18n.t('common.notYetANumber'))).toBeInTheDocument()
+    await keyByKey(user, field('rank'), '0.5')
+    await save()
+    expect(await within(dialog).findByText(i18n.t('common.wholeNumber'))).toBeInTheDocument()
+    await keyByKey(user, field('rank'), '1')
+
+    // A lone «.» read as «no factor» would have cleared the stored one.
+    expect(await beginningsLost(user, field('factor'))).toEqual([])
+    await keyByKey(user, field('factor'), '.')
+    await save()
+    expect(await within(dialog).findByText(i18n.t('common.notYetANumber'))).toBeInTheDocument()
+    expect(calls(backend, 'PATCH', /\/technician-types\//)).toHaveLength(0)
+  })
+
+  it('the order of a resource keeps what is typed; a fraction and a lone «-» send nothing (KAN-1652)', async () => {
+    const user = userEvent.setup()
+    const backend = install()
+    render()
+    const filiale = await resourcesAt('Filiale')
+    await user.click(within(filiale).getByRole('button', { name: i18n.t('plannerResources.actions.editNamed', { name: 'Bühne 1' }) }))
+    const dialog = await screen.findByRole('dialog', { name: i18n.t('plannerResources.resourceDialog.workplaceEditTitle') })
+    const order = within(dialog).getByRole('textbox', { name: (n) => n.startsWith(i18n.t('plannerResources.resourceDialog.sortOrder')) })
+    const save = () => user.click(within(dialog).getByRole('button', { name: i18n.t('common.save') }))
+
+    expect(await beginningsLost(user, order)).toEqual([])
+    await save()
+    expect(await within(dialog).findByText(i18n.t('common.notYetANumber'))).toBeInTheDocument()
+    await keyByKey(user, order, '0.5')
+    await save()
+    expect(await within(dialog).findByText(i18n.t('common.wholeNumber'))).toBeInTheDocument()
+    await keyByKey(user, order, '-5')
+    await save()
+    expect(await within(dialog).findByText(i18n.t('plannerResources.missing.sortOrderInvalid'))).toBeInTheDocument()
+    expect(calls(backend, 'PATCH', /\/resources\//)).toHaveLength(0)
   })
 
   // KAN-847 — the save is never held back: it says what is missing or wrong and sends nothing.
