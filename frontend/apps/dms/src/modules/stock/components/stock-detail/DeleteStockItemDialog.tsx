@@ -35,7 +35,8 @@ export function DeleteStockItemDialog({ opened, onClose, item, onDeleted, onRelo
   const { t } = useTranslation()
   const booked = item.bookedOnDelete ?? null
   // Null for a reader «ohne Preise» (KAN-872): there is an amount, and this dialog cannot name it.
-  const amountsHidden = booked !== null && (booked.costs == null || booked.revenues == null)
+  const amounts = booked?.costs != null && booked.revenues != null ? { costs: booked.costs, revenues: booked.revenues } : null
+  const amountsHidden = booked !== null && amounts === null
   const [refusal, setRefusal] = useState<{ text: string; stale: boolean } | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
@@ -82,15 +83,15 @@ export function DeleteStockItemDialog({ opened, onClose, item, onDeleted, onRelo
         {booked && (
           <Alert color={amountsHidden ? 'red' : 'yellow'} icon={<TriangleAlert size={16} aria-hidden />}>
             <Text size="sm">
-              {amountsHidden
-                ? t('stockDetail.delete.bookedHidden')
-                : t('stockDetail.delete.booked', {
+              {amounts
+                ? t('stockDetail.delete.booked', {
                     count: booked.entryCount,
-                    costs: formatCurrencyChf(booked.costs),
-                    revenues: formatCurrencyChf(booked.revenues),
-                  })}
+                    costs: formatCurrencyChf(amounts.costs),
+                    revenues: formatCurrencyChf(amounts.revenues),
+                  })
+                : t('stockDetail.delete.bookedHidden')}
             </Text>
-            {!amountsHidden && <Text size="sm">{t('stockDetail.delete.bookedStays')}</Text>}
+            {amounts && <Text size="sm">{t('stockDetail.delete.bookedStays')}</Text>}
           </Alert>
         )}
         {refusal && (
