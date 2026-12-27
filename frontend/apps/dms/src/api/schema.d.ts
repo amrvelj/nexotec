@@ -20296,7 +20296,12 @@ export interface components {
             /** Sourceref */
             sourceRef: string;
         };
-        /** RecordPurchaseRequest */
+        /**
+         * RecordPurchaseRequest
+         * @description The purchase booking (`POST …/purchase`). KAN-1693 (Anto, 11.12.2026, KAN-929 Q3 option A): refused with 409
+         *     `purchase_requires_vat_rate` (`stockItemId`) while the Betrieb has no VAT rate, whoever the supplier is, before
+         *     anything is written — the fiktiver Vorsteuerabzug and the margin's cost basis need it. A rate of 0 is a rate.
+         */
         RecordPurchaseRequest: {
             /**
              * Additionalcosts

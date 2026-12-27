@@ -62,6 +62,7 @@ def _dealership(db_session) -> Dealership:
         franchise_type=FranchiseType.INDEPENDENT, address_street="Bahnhofstrasse",
         address_house_number="1", address_postal_code="8001", address_locality="Zürich", address_canton="ZH",
         phone="+41441234567", uid=valid_uid(),
+        vat_rate=Decimal("8.10"),  # KAN-1693: a purchase needs the Betrieb's rate
     )
     db_session.add(dealership)
     db_session.commit()

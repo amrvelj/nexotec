@@ -51,8 +51,9 @@ from app.vehicle.public import get_configuration_for_host
 
 def _compute_notional_input_tax(*, purchase_price: Decimal, rate: Decimal | None) -> Decimal | None:
     """Art. 28a MWSTG: amount = rate / (100 + rate) * purchase price. None
-    when the dealership hasn't configured a vat_rate yet — applicable
-    stays recorded, the amount is simply not computable until it does.
+    without a rate — since KAN-1693 `record_purchase` refuses a booking without
+    one, so only a booking from before can lack its amount (the admin's
+    audited override fills it).
     """
 
     if rate is None:
@@ -99,6 +100,15 @@ def record_purchase(
     # KAN-465: the supplier is judged before anything is written — the VIN
     # rules below promote the item.
     dealership = get_dealership_or_404(db, item.tenant_id)
+    # KAN-1693 (Anto, 11.12.2026, KAN-929 Q3 option A): no purchase while the Betrieb has no VAT rate —
+    # whoever the supplier is, a storno's second booking included. Without it the fiktiver Vorsteuerabzug
+    # and the cost basis cannot be computed (`margin.py`). A rate of 0 is a rate. Refused before anything
+    # is locked or written: the car stays in pipeline, no Wagenbuch line, no event.
+    if dealership.vat_rate is None:
+        raise ConflictError(
+            "The Betrieb has no VAT rate yet: enter it in Administration, then book the purchase.",
+            details={"reason": "purchase_requires_vat_rate", "stockItemId": str(item.id)},
+        )
     # Re-entrant: the route took it before the item's row lock (supplier_lock.py).
     lock_supplier_contact(db, data.supplier_contact_id)
     supplier = supplier_contact_or_422(

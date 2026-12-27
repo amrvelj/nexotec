@@ -5,14 +5,22 @@ import datetime as dt
 import uuid
 from decimal import Decimal
 
+import pytest
 from sqlalchemy import select
 
 from app.core.audit_model import AuditEvent
+from app.core.errors import ConflictError
+from app.core.outbox_model import OutboxMessage
 from app.inventory.models.stock_item import LifecycleStatus, StockItemCondition
-from app.inventory.schemas.purchase import NotionalInputTaxOverrideRequest, RecordPurchaseRequest
+from app.inventory.models.stock_item_ledger import StockItemLedger
+from app.inventory.schemas.purchase import (
+    NotionalInputTaxOverrideRequest,
+    PurchaseStornoRequest,
+    RecordPurchaseRequest,
+)
 from app.inventory.schemas.stock_item import StockItemCreate, StockItemRead, StockItemUpdate
 from app.inventory.services.pipeline import promote_to_vehicle_mdm
-from app.inventory.services.purchase import override_notional_input_tax, record_purchase
+from app.inventory.services.purchase import override_notional_input_tax, record_purchase, storno_purchase
 from app.inventory.services.stock_item import create_stock_item
 from app.platform.organisation.models.dealership import DealerGroup, Dealership, FranchiseType
 from tests.dealership_support import valid_uid
@@ -90,16 +98,16 @@ def test_record_purchase_from_vat_registered_business_has_no_notional_input_tax(
     item = create_stock_item(
         db_session,
         tenant_id=dealership.id,
-        data=StockItemCreate(
-            vehicle_label="Škoda Octavia", condition=StockItemCondition.USED, vin="1HGCM82633A004352"
-        ),
+        data=StockItemCreate(vehicle_label="Škoda Octavia", condition=StockItemCondition.USED, vin="1HGCM82633A004352"),
         actor_id=uuid.uuid4(),
     )
     updated = record_purchase(
         db_session,
         item=item,
         data=RecordPurchaseRequest(
-            supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="Auto Grossist AG", business=True),
+            supplier_contact_id=supplier_contact(
+                db_session, tenant_id=item.tenant_id, name="Auto Grossist AG", business=True
+            ),
             odometer_km=42_000,
             key_count=2,
             supplier_is_vat_registered=True,
@@ -112,31 +120,101 @@ def test_record_purchase_from_vat_registered_business_has_no_notional_input_tax(
     assert updated.notional_input_tax_amount is None
 
 
-def test_record_purchase_with_no_configured_vat_rate_leaves_amount_uncomputed(db_session):
+def _book_without_rate_request(db_session, tenant_id, *, vat_registered: bool) -> RecordPurchaseRequest:
+    return RecordPurchaseRequest(
+        supplier_contact_id=supplier_contact(
+            db_session,
+            tenant_id=tenant_id,
+            name="Auto Grossist AG" if vat_registered else "Hans Muster",
+            business=vat_registered,
+        ),
+        odometer_km=42_000,
+        key_count=2,
+        supplier_is_vat_registered=vat_registered,
+        purchase_price=Decimal("20000.00"),
+        purchase_date=dt.date(2026, 8, 1),
+        vin="1HGCM82633A004352",
+    )
+
+
+@pytest.mark.parametrize("vat_registered", [False, True])
+def test_a_purchase_is_refused_while_the_betrieb_has_no_vat_rate(db_session, vat_registered):
+    """KAN-1693 (Anto, 11.12.2026, KAN-929 Q3 option A): whoever the supplier is, no booking without the
+    Betrieb's VAT rate — 409 `purchase_requires_vat_rate`, and nothing written: the car stays in pipeline,
+    no Wagenbuch line, no event, no audit row."""
+
     dealership = _make_dealership(db_session, vat_rate=None)
     item = create_stock_item(
         db_session,
         tenant_id=dealership.id,
-        data=StockItemCreate(
-            vehicle_label="Škoda Octavia", condition=StockItemCondition.USED, vin="1HGCM82633A004352"
-        ),
+        data=StockItemCreate(vehicle_label="Škoda Octavia", condition=StockItemCondition.USED, vin="1HGCM82633A004352"),
+        actor_id=uuid.uuid4(),
+    )
+    db_session.commit()
+    data = _book_without_rate_request(db_session, dealership.id, vat_registered=vat_registered)
+    outbox_before = db_session.query(OutboxMessage).count()
+    with pytest.raises(ConflictError) as refused:
+        record_purchase(db_session, item=item, data=data, actor_id=uuid.uuid4())
+    assert refused.value.details == {"reason": "purchase_requires_vat_rate", "stockItemId": str(item.id)}
+    db_session.rollback()
+    db_session.refresh(item)
+    assert item.lifecycle_status == LifecycleStatus.PIPELINE
+    assert item.purchase_price is None
+    assert item.vehicle_id is None
+    assert db_session.query(StockItemLedger).filter(StockItemLedger.stock_item_id == item.id).count() == 0
+    assert db_session.query(OutboxMessage).count() == outbox_before
+
+
+def test_a_stornoed_car_is_refused_the_same_way_once_the_rate_is_cleared(db_session):
+    """KAN-1693: a car whose purchase was stornoed is booked again only with a rate."""
+
+    dealership = _make_dealership(db_session, vat_rate=Decimal("8.10"))
+    item = create_stock_item(
+        db_session,
+        tenant_id=dealership.id,
+        data=StockItemCreate(vehicle_label="Škoda Octavia", condition=StockItemCondition.USED, vin="1HGCM82633A004352"),
+        actor_id=uuid.uuid4(),
+    )
+    item = record_purchase(
+        db_session,
+        item=item,
+        data=_book_without_rate_request(db_session, dealership.id, vat_registered=False),
+        actor_id=uuid.uuid4(),
+    )
+    item = storno_purchase(
+        db_session, item=item, data=PurchaseStornoRequest(reason="Falsch gebucht"), actor_id=uuid.uuid4()
+    )
+    assert item.lifecycle_status == LifecycleStatus.PIPELINE
+    dealership.vat_rate = None
+    db_session.commit()
+    with pytest.raises(ConflictError) as refused:
+        record_purchase(
+            db_session,
+            item=item,
+            data=_book_without_rate_request(db_session, dealership.id, vat_registered=False),
+            actor_id=uuid.uuid4(),
+        )
+    assert refused.value.details["reason"] == "purchase_requires_vat_rate"
+
+
+def test_a_vat_rate_of_zero_is_a_rate(db_session):
+    """KAN-1693: the check is `is None` — a Betrieb at 0 % books, with a notional input tax of zero."""
+
+    dealership = _make_dealership(db_session, vat_rate=Decimal("0.00"))
+    item = create_stock_item(
+        db_session,
+        tenant_id=dealership.id,
+        data=StockItemCreate(vehicle_label="Škoda Octavia", condition=StockItemCondition.USED, vin="1HGCM82633A004352"),
         actor_id=uuid.uuid4(),
     )
     updated = record_purchase(
         db_session,
         item=item,
-        data=RecordPurchaseRequest(
-            supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="Hans Muster"),
-            odometer_km=42_000,
-            key_count=2,
-            supplier_is_vat_registered=False,
-            purchase_price=Decimal("20000.00"),
-            purchase_date=dt.date(2026, 8, 1),
-        ),
+        data=_book_without_rate_request(db_session, dealership.id, vat_registered=False),
         actor_id=uuid.uuid4(),
     )
     assert updated.notional_input_tax_applicable is True
-    assert updated.notional_input_tax_amount is None
+    assert updated.notional_input_tax_amount == Decimal("0.00")
 
 
 def test_a_pipeline_item_is_bought_with_its_vin_and_is_invoiceable_at_once(db_session):
@@ -178,9 +256,7 @@ def test_override_notional_input_tax_is_audited(db_session):
     item = create_stock_item(
         db_session,
         tenant_id=dealership.id,
-        data=StockItemCreate(
-            vehicle_label="Škoda Octavia", condition=StockItemCondition.USED, vin="1HGCM82633A004352"
-        ),
+        data=StockItemCreate(vehicle_label="Škoda Octavia", condition=StockItemCondition.USED, vin="1HGCM82633A004352"),
         actor_id=uuid.uuid4(),
     )
     record_purchase(

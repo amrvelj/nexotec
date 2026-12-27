@@ -12,6 +12,10 @@ from app.inventory.models.stock_item import TakeOverTyres
 
 
 class RecordPurchaseRequest(CamelModel):
+    """The purchase booking (`POST …/purchase`). KAN-1693 (Anto, 11.12.2026, KAN-929 Q3 option A): refused with 409
+    `purchase_requires_vat_rate` (`stockItemId`) while the Betrieb has no VAT rate, whoever the supplier is, before
+    anything is written — the fiktiver Vorsteuerabzug and the margin's cost basis need it. A rate of 0 is a rate."""
+
     supplier_contact_id: uuid.UUID = Field(
         description=(
             "KAN-465 (PRD-Stock: supplier = reference + label; Anto, 2026-11-21, option A): the supplier — a "
