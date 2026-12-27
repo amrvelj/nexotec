@@ -130,6 +130,7 @@ describe('Stock — one row menu for list and detail (KAN-571)', () => {
       'stockDetail.actions.createContract',
       'stockDetail.actions.createOffer',
       'stockDetail.purchase.storno.button',
+      'stockDetail.delete.action',
     ].map((key) => i18n.t(key))
     expect(detailItems).toHaveLength(expected.length)
     expected.forEach((name, index) => expect(detailItems[index]).toContain(name))

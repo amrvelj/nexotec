@@ -166,6 +166,18 @@
     "reasonLabel": "Motivo",
     "reasonRequired": "Indichi un motivo."
   },
+  "delete": {
+    "action": "Elimina",
+    "title": "Eliminare il veicolo {{stockNumber}}?",
+    "body": "{{vehicle}} scompare dallo stock e non può essere recuperato.",
+    "dealsStay": "Le offerte e i contratti aperti con questo veicolo restano. Vi comparirà «Veicolo non più in stock».",
+    "failed": "Non è stato possibile eliminare il veicolo."
+  },
+  "notFound": {
+    "title": "Veicolo non in stock",
+    "body": "Questo veicolo non è più in stock o non appartiene alla sua azienda.",
+    "toList": "Al magazzino"
+  },
   "vinCorrection": {
     "action": "Correggi il VIN",
     "title": "Correggi il VIN",

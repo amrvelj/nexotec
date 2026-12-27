@@ -36,6 +36,8 @@ export function useChannelPublishing(stockItemId: string) {
     await api.post(path, body, channelKey.headers([path, body]))
     channelKey.renew()
     void invalidate(channel)
+    // KAN-926: a listed car cannot be deleted; the car says so (`deleteBlockedBy`): read it again.
+    void queryClient.invalidateQueries({ queryKey: ['stock-item', stockItemId], exact: true })
     stockItemHistoryChanged(queryClient, stockItemId) // KAN-1265 PR 8b: the withdrawal is an entry
   }
 

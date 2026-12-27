@@ -166,6 +166,18 @@
     "reasonLabel": "Begründung",
     "reasonRequired": "Bitte eine Begründung angeben."
   },
+  "delete": {
+    "action": "Löschen",
+    "title": "Fahrzeug {{stockNumber}} löschen?",
+    "body": "{{vehicle}} verschwindet aus dem Lager und kann nicht zurückgeholt werden.",
+    "dealsStay": "Offene Offerten und Verträge mit diesem Fahrzeug bleiben bestehen. Dort steht dann «Fahrzeug nicht mehr im Lager».",
+    "failed": "Das Fahrzeug konnte nicht gelöscht werden."
+  },
+  "notFound": {
+    "title": "Fahrzeug nicht im Lager",
+    "body": "Dieses Fahrzeug ist nicht mehr im Lager oder gehört nicht zu Ihrem Betrieb.",
+    "toList": "Zum Lagerbestand"
+  },
   "vinCorrection": {
     "action": "VIN korrigieren",
     "title": "VIN korrigieren",

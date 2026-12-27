@@ -259,11 +259,14 @@ export function SalesListPage() {
       },
       {
         // KAN-553 (ADR-115): the marker of a deal whose stock car changed
-        // after it was priced (ADR-060: a stored field is a column).
+        // after it was priced (ADR-060: a stored field is a column). KAN-926: a car deleted
+        // from stock is said instead, as the deal's own banner does.
         id: 'vehicleChanged',
         header: t('salesList.columns.vehicleChanged'),
         cell: ({ row }) =>
-          row.original.vehicleChangedAt ? (
+          row.original.vehicleRemovedFromStockAt ? (
+            <KitBadge tone="warning">{t('salesList.vehicleRemovedMarker')}</KitBadge>
+          ) : row.original.vehicleChangedAt ? (
             <KitBadge tone="warning">{t('salesList.vehicleChangedMarker')}</KitBadge>
           ) : null,
         meta: { sortField: 'vehicleChangedAt', width: 196 },
@@ -304,6 +307,14 @@ export function SalesListPage() {
         header: t('salesList.columns.documentsCount'),
         cell: ({ row }) => row.original.documentsCount,
         meta: { sortField: 'documentsCount', align: 'right' },
+      },
+      {
+        // KAN-926: when the deal's car was deleted from stock.
+        id: 'vehicleRemovedFromStockAt',
+        header: t('salesList.columns.vehicleRemovedFromStock'),
+        cell: ({ row }) =>
+          row.original.vehicleRemovedFromStockAt ? formatDateTime(row.original.vehicleRemovedFromStockAt, locale) : '—',
+        meta: { sortField: 'vehicleRemovedFromStockAt', align: 'right' },
       },
       // KAN-1375 (HO-01): a signed contract's agreed handover; shown in the view «Übergaben».
       {
