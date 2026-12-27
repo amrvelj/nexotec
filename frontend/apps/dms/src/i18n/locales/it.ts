@@ -42,6 +42,7 @@ import ns_dashboard from './it/dashboard.json'
 import ns_dataExport from './it/dataExport.json'
 import ns_dealOwner from './it/dealOwner.json'
 import ns_documentLink from './it/documentLink.json'
+import ns_handoverTrial from './it/handoverTrial.json'
 import ns_integrationEnums from './it/integrationEnums.json'
 import ns_integrationsList from './it/integrationsList.json'
 import ns_labourRates from './it/labourRates.json'
@@ -138,6 +139,7 @@ const bundle = {
   dataExport: ns_dataExport,
   dealOwner: ns_dealOwner,
   documentLink: ns_documentLink,
+  handoverTrial: ns_handoverTrial,
   integrationEnums: ns_integrationEnums,
   integrationsList: ns_integrationsList,
   labourRates: ns_labourRates,

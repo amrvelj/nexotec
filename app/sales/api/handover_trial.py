@@ -3,8 +3,9 @@
 page once the trial's result is written."""
 
 import uuid
+from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, Body, Depends, Path
 from sqlalchemy.orm import Session
 
 from app.core.auth import Principal, get_current_principal
@@ -13,7 +14,7 @@ from app.core.errors import NotFoundError
 from app.core.idempotent_route import IdempotentRoute
 from app.core.permissions import ModuleCode, ReadModule, require_entitlement, require_module_read, require_read
 from app.db import get_db
-from app.sales.schemas.handover_trial import HandoverTrialPart, HandoverTrialReceipt, HandoverTrialSampleWrite
+from app.sales.schemas.handover_trial import PIECE_PATTERN, HandoverTrialReceipt, HandoverTrialSampleWrite
 from app.sales.services import handover_trial
 
 
@@ -55,16 +56,16 @@ def save_handover_trial_sample(
     )
 
 
-@router.post("/{sample_id}/parts/{part}", response_model=HandoverTrialReceipt)
-def save_handover_trial_part(
+@router.post("/{sample_id}/pieces/{piece}", response_model=HandoverTrialReceipt)
+def save_handover_trial_piece(
     sample_id: uuid.UUID,
-    part: HandoverTrialPart,
-    data: bytes = Body(media_type="application/octet-stream", description="The part itself, at most 10 MB."),
+    piece: Annotated[str, Path(pattern=PIECE_PATTERN, description="The part and its piece: «photo-1.0».")],
+    data: bytes = Body(media_type="application/octet-stream", description="The piece itself, at most 1 MB."),
     principal: Principal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ):
-    """Takes one part and keeps its SHA-256 only."""
+    """Takes one piece of a part and keeps its SHA-256 only."""
 
-    return handover_trial.save_part(
-        db, tenant_id=principal.tenant_id, user_id=principal.user_id, sample_id=sample_id, part=part, data=data
+    return handover_trial.save_piece(
+        db, tenant_id=principal.tenant_id, user_id=principal.user_id, sample_id=sample_id, piece=piece, data=data
     )

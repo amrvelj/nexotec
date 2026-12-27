@@ -168,7 +168,7 @@ POST_WITHOUT_IF_MATCH = {
     "/v1/sales/contracts/{contract_id}/documents": "a new document and the grid's deal row (unversioned)",
     # KAN-217 PR-5: sends the document (an unversioned, append-only row) and
     # writes a delivery record and a secure link; nothing versioned changes.
-    "/v1/sales/handover-trial/samples/{sample_id}/parts/{part}": "KAN-1777, the handover trial: one hash on the "
+    "/v1/sales/handover-trial/samples/{sample_id}/pieces/{piece}": "KAN-1777, the handover trial: one hash on the "
     "caller's own unversioned sample row; removed with the trial",
     "/v1/sales/documents/{document_id}/send": "a delivery record and a secure link for an unversioned document",
     # KAN-217 PR-8: Meta's signed delivery report. The caller is the provider,

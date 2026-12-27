@@ -2,8 +2,8 @@
 handover sent by the trial page `/handover-trial`.
 
 A trial, not a feature: it finds out whether a phone's browser keeps an unsent handover. The
-sample is fixed text, drawn lines and test photos; none of it is stored, only each part's SHA-256
-(`parts`) and what the phone reported about itself (`report`). A row lives seven days. The table
+sample is fixed text, drawn lines and test photos; none of it is stored, only each piece's SHA-256
+(`pieces`) and what the phone reported about itself (`report`). A row lives seven days. The table
 goes with the ticket's last PR.
 """
 
@@ -24,7 +24,7 @@ class SalesHandoverTrialSample(PrimaryKeyMixin, TenantScopedMixin, TimestampMixi
     __tablename__ = "sales_handover_trial_sample"
 
     report: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
-    # part name -> SHA-256 of the bytes received. The same part again replaces its own entry.
-    parts: Mapped[dict[str, str]] = mapped_column(JSON, nullable=False)
-    # When the last new part arrived, by the server's clock.
+    # piece name -> SHA-256 of the bytes received. The same piece again replaces its own entry.
+    pieces: Mapped[dict[str, str]] = mapped_column(JSON, nullable=False)
+    # When the last new piece arrived, by the server's clock.
     received_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)

@@ -90,6 +90,7 @@ const SalesListPage = lazyPage(() => import('./modules/sales/pages/SalesListPage
 const OfferCreateRedirectPage = lazyPage(() => import('./modules/sales/pages/OfferDetailPage'), 'OfferCreateRedirectPage', ['sales', 'parts'])
 const OfferDetailPage = lazyPage(() => import('./modules/sales/pages/OfferDetailPage'), 'OfferDetailPage', ['sales', 'parts'])
 const ContractDetailPage = lazyPage(() => import('./modules/sales/pages/ContractDetailPage'), 'ContractDetailPage', ['sales', 'parts'])
+const HandoverTrialPage = lazyPage(() => import('./modules/sales/pages/HandoverTrialPage'), 'HandoverTrialPage', ['sales'])
 const ValuationsListPage = lazyPage(() => import('./modules/valuation/pages/ValuationsListPage'), 'ValuationsListPage', ['sales'])
 const ValuationCreatePage = lazyPage(() => import('./modules/valuation/pages/ValuationCreatePage'), 'ValuationCreatePage', ['sales'])
 const ValuationDetailPage = lazyPage(() => import('./modules/valuation/pages/ValuationDetailPage'), 'ValuationDetailPage', ['sales', 'parts'])
@@ -357,6 +358,9 @@ export default function App() {
                 <Route path="/workshop/notifications" element={<WorkshopNotificationsPage />} />
               </Route>
             </Route>
+            {/* KAN-1777: a trial, reachable by its address only; it opens without reception, so it asks for
+                the session itself. Removed with the trial. */}
+            <Route path="/handover-trial" element={<HandoverTrialPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </RouteSuspense>

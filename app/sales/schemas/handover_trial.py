@@ -24,6 +24,11 @@ class HandoverTrialPart(enum.StrEnum):
     PHOTO_6 = "photo-6"
 
 
+# A part travels in pieces of at most 1 MB, «photo-1.0» to «photo-1.9»: ten make the 10 MB a photo may
+# have. Whole, one such photo would take about 180 MB of the server's memory (measured, KAN-1777).
+PIECE_PATTERN = rf"^({'|'.join(HandoverTrialPart)})\.[0-9]$"
+
+
 class HandoverTrialReport(CamelModel):
     """What the phone says about itself and the sample. No free text."""
 
@@ -42,7 +47,7 @@ class HandoverTrialReport(CamelModel):
     saved_in_this_load: bool
     # When the page was opened on this phone, the latest thirty.
     openings: list[dt.datetime] = Field(max_length=30)
-    # Parts whose bytes no longer have the hash taken when they were saved.
+    # Parts whose bytes no longer have the hashes taken when they were saved.
     damaged_parts: list[HandoverTrialPart] = Field(max_length=len(HandoverTrialPart))
     # The five steps' «ja» (true) or «nein» (false).
     steps: dict[TrialStep, bool]
@@ -55,8 +60,8 @@ class HandoverTrialSampleWrite(CamelModel):
 
 class HandoverTrialReceipt(CamelModel):
     received_at: dt.datetime | None
-    part_count: int
-    # SHA-256 over the sorted «part:sha256» lines; the phone builds the same one.
+    piece_count: int
+    # SHA-256 over the sorted «piece:sha256» lines; the phone builds the same one.
     hash: str
     # The caller's samples on the server: a sample sent twice counts once.
     sample_count: int

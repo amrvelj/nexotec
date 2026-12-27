@@ -1,0 +1,75 @@
+{
+  "title": "Test: consegna senza rete",
+  "intro": "Pagina di test senza dati personali reali. Mostra se il browser di questo telefono conserva una consegna non ancora inviata. La apra sempre nello stesso modo: nello stesso browser o con la stessa icona della schermata Home, mai in una finestra privata.",
+  "ready": {
+    "preparing": "La pagina viene preparata per aprirsi senza rete.",
+    "true": "Questa pagina si apre anche senza rete su questo telefono.",
+    "false": "Questa pagina non si apre ancora senza rete. La ricarichi con la rete."
+  },
+  "send": "Invia",
+  "create": {
+    "title": "Nuovo campione",
+    "photos": "Foto: {{taken}} di al massimo {{most}}",
+    "photo": "Scatta una foto",
+    "buyer": "Firma dell'acquirente",
+    "seller": "Firma del venditore",
+    "clear": "Cancella",
+    "clearOf": "Cancella: {{label}}",
+    "save": "Salva il campione",
+    "incomplete": "Scatti almeno una foto e disegni entrambe le firme.",
+    "photoRefused": "La foto non è stata aggiunta: al massimo sei foto da 10 MB."
+  },
+  "kept": {
+    "title": "Conservato su questo telefono",
+    "none": "Su questo telefono non è salvato alcun campione.",
+    "savedAt": "Salvato il {{at}}",
+    "content": "40 voci, firme: {{signatures}}, foto: {{photos}}, {{size}} MB",
+    "intact": "Tutte le parti sono leggibili e invariate.",
+    "damaged": "Parti danneggiate: {{parts}}",
+    "waiting": "Non ancora trasmesso",
+    "sent": "Trasmesso il {{at}} (ora del server)",
+    "agree": "Le somme di controllo di telefono e server coincidono.",
+    "disagree": "Le somme di controllo di telefono e server non coincidono.",
+    "by": {
+      "button": "Inviato con «Invia».",
+      "online": "Inviato automaticamente al ritorno della rete.",
+      "visible": "Inviato automaticamente quando la pagina è tornata visibile.",
+      "start": "Inviato automaticamente all'apertura della pagina."
+    },
+    "stayedOpen": "La pagina è rimasta aperta tra il salvataggio e l'invio.",
+    "reopened": "La pagina è stata chiusa tra il salvataggio e l'invio.",
+    "onServer": "I Suoi campioni sul server, da tutti i telefoni: {{samples}}",
+    "storage": "Memoria secondo il browser: {{used}} MB occupati, {{available}} MB disponibili.",
+    "storageUnknown": "Il browser non indica quanta memoria è disponibile.",
+    "lasting": {
+      "true": "La memoria permanente è concessa.",
+      "false": "La memoria permanente non è concessa.",
+      "unknown": "Il browser non indica se la memoria è permanente."
+    }
+  },
+  "steps": {
+    "title": "I cinque passi",
+    "hint": "Esegua i passi da 1 a 4 entro due ore, altrimenti l'accesso scade. Dopo l'accesso apra di nuovo questo indirizzo.",
+    "1": "1. Con la rete: scatti due foto, disegni entrambe le firme, prema «Salva il campione», non «Invia». Il campione è elencato sopra?",
+    "2": "2. Attivi la modalità aereo, chiuda completamente il browser, lo riapra e apra questa pagina. Il campione è presente con foto e firme?",
+    "3": "3. Sempre in modalità aereo, riavvii il telefono e apra questa pagina. Il campione è presente?",
+    "4": "4. Disattivi la modalità aereo e lasci aperta la pagina. Dopo un minuto compare «Trasmesso» senza che Lei prema «Invia»? Se no, scelga No e poi prema «Invia».",
+    "5": "5. Salvi un secondo campione. Usi normalmente il telefono e il browser per otto giorni, ma non apra Nexotec su questo telefono. Poi apra questa pagina: il secondo campione è presente?",
+    "yes": "Sì",
+    "no": "No",
+    "waiting": "L'ultima risposta non è ancora arrivata al server. Prema «Invia»."
+  },
+  "problem": {
+    "offline": "Nessuna connessione al server. La pagina invia automaticamente appena torna la rete.",
+    "signedOut": "L'accesso è scaduto; il campione resta sul telefono. Acceda e poi apra di nuovo questo indirizzo.",
+    "signIn": "Accedi",
+    "refused": "Il server ha rifiutato l'invio (errore {{status}}). Il campione resta sul telefono.",
+    "storage": "Il browser ha rifiutato l'accesso alla sua memoria ({{name}})."
+  },
+  "end": {
+    "open": "Termina il test su questo telefono",
+    "text": "Tutti i campioni e le risposte vengono eliminati da questo telefono, anche quelli non trasmessi. Ciò che il server ha ricevuto vi resta sette giorni.",
+    "confirm": "Elimina",
+    "done": "Su questo telefono non è più salvato nulla. Può chiudere la pagina."
+  }
+}

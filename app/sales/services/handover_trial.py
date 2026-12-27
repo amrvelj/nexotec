@@ -1,4 +1,4 @@
-"""The handover trial's server side (KAN-1777, HO-14; ADR-408 (f)): takes a sample part by part and
+"""The handover trial's server side (KAN-1777, HO-14; ADR-408 (f)): takes a sample piece by piece and
 keeps its hashes, per user, for seven days. Removed with the trial.
 
 Staging runs no worker, so no daily job would remove a row there: every call removes what is past
@@ -17,11 +17,11 @@ from sqlalchemy.orm import Session
 from app.core.base import utcnow
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
 from app.sales.models.handover_trial import SalesHandoverTrialSample
-from app.sales.schemas.handover_trial import HandoverTrialPart, HandoverTrialReceipt
+from app.sales.schemas.handover_trial import HandoverTrialReceipt
 
 RETENTION = dt.timedelta(days=7)
 MAX_SAMPLES_PER_USER = 20
-MAX_PART_BYTES = 10 * 1024 * 1024
+MAX_PIECE_BYTES = 1024 * 1024
 
 
 def _remove_expired(db: Session) -> None:
@@ -47,10 +47,10 @@ def _sample_count(db: Session, tenant_id: uuid.UUID, user_id: uuid.UUID) -> int:
 
 
 def _receipt(db: Session, sample: SalesHandoverTrialSample, user_id: uuid.UUID) -> HandoverTrialReceipt:
-    lines = "\n".join(f"{part}:{sha256}" for part, sha256 in sorted(sample.parts.items()))
+    lines = "\n".join(f"{piece}:{sha256}" for piece, sha256 in sorted(sample.pieces.items()))
     return HandoverTrialReceipt(
         received_at=sample.received_at,
-        part_count=len(sample.parts),
+        piece_count=len(sample.pieces),
         hash=hashlib.sha256(lines.encode()).hexdigest(),
         sample_count=_sample_count(db, sample.tenant_id, user_id),
     )
@@ -67,7 +67,7 @@ def save_report(
         if _sample_count(db, tenant_id, user_id) >= MAX_SAMPLES_PER_USER:
             raise ConflictError(f"At most {MAX_SAMPLES_PER_USER} samples are kept per user.")
         sample = SalesHandoverTrialSample(
-            id=sample_id, tenant_id=tenant_id, created_by=user_id, updated_by=user_id, report=report, parts={}
+            id=sample_id, tenant_id=tenant_id, created_by=user_id, updated_by=user_id, report=report, pieces={}
         )
         try:
             with db.begin_nested():
@@ -83,20 +83,20 @@ def save_report(
     return receipt
 
 
-def save_part(
-    db: Session, *, tenant_id: uuid.UUID, user_id: uuid.UUID, sample_id: uuid.UUID, part: HandoverTrialPart, data: bytes
+def save_piece(
+    db: Session, *, tenant_id: uuid.UUID, user_id: uuid.UUID, sample_id: uuid.UUID, piece: str, data: bytes
 ) -> HandoverTrialReceipt:
     """Keeps the hash of what arrived, computed here. The same bytes again change nothing."""
 
-    if not 0 < len(data) <= MAX_PART_BYTES:
-        raise UnprocessableEntityError("A part holds between 1 byte and 10 MB.")
+    if not 0 < len(data) <= MAX_PIECE_BYTES:
+        raise UnprocessableEntityError("A piece holds between 1 byte and 1 MB.")
     _remove_expired(db)
     sample = _own_sample(db, tenant_id, user_id, sample_id)
     if sample is None:
         raise NotFoundError("The sample was not found.")
     sha256 = hashlib.sha256(data).hexdigest()
-    if sample.parts.get(part.value) != sha256:
-        sample.parts = {**sample.parts, part.value: sha256}
+    if sample.pieces.get(piece) != sha256:
+        sample.pieces = {**sample.pieces, piece: sha256}
         sample.received_at = utcnow()
     db.flush()
     receipt = _receipt(db, sample, user_id)

@@ -1,6 +1,6 @@
 """KAN-1777: the handover trial's samples
 
-`sales_handover_trial_sample`: per sample sent by the trial page, the hashes of its parts and what
+`sales_handover_trial_sample`: per sample sent by the trial page, the hashes of its pieces and what
 the phone reported, for seven days. No business data. The table goes with the ticket's last PR.
 
 Downgrade drops the table.
@@ -29,7 +29,7 @@ def upgrade() -> None:
     op.create_table(
         "sales_handover_trial_sample",
         sa.Column("report", sa.JSON(), nullable=False),
-        sa.Column("parts", sa.JSON(), nullable=False),
+        sa.Column("pieces", sa.JSON(), nullable=False),
         sa.Column("received_at", app.core.types.UTCDateTime(), nullable=True),
         sa.Column("id", app.core.types.GUID(), nullable=False),
         sa.Column("tenant_id", app.core.types.GUID(), nullable=False),

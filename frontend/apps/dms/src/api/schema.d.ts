@@ -7004,7 +7004,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/sales/handover-trial/samples/{sample_id}/parts/{part}": {
+    "/v1/sales/handover-trial/samples/{sample_id}/pieces/{piece}": {
         parameters: {
             query?: never;
             header?: never;
@@ -7014,10 +7014,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Save Handover Trial Part
-         * @description Takes one part and keeps its SHA-256 only.
+         * Save Handover Trial Piece
+         * @description Takes one piece of a part and keeps its SHA-256 only.
          */
-        post: operations["save_handover_trial_part_v1_sales_handover_trial_samples__sample_id__parts__part__post"];
+        post: operations["save_handover_trial_piece_v1_sales_handover_trial_samples__sample_id__pieces__piece__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14458,8 +14458,8 @@ export interface components {
         HandoverTrialReceipt: {
             /** Hash */
             hash: string;
-            /** Partcount */
-            partCount: number;
+            /** Piececount */
+            pieceCount: number;
             /** Receivedat */
             receivedAt: string | null;
             /** Samplecount */
@@ -42943,7 +42943,7 @@ export interface operations {
             };
         };
     };
-    save_handover_trial_part_v1_sales_handover_trial_samples__sample_id__parts__part__post: {
+    save_handover_trial_piece_v1_sales_handover_trial_samples__sample_id__pieces__piece__post: {
         parameters: {
             query?: never;
             header?: {
@@ -42953,7 +42953,8 @@ export interface operations {
             };
             path: {
                 sample_id: string;
-                part: components["schemas"]["HandoverTrialPart"];
+                /** @description The part and its piece: «photo-1.0». */
+                piece: string;
             };
             cookie?: {
                 dms_session?: string | null;
