@@ -1,4 +1,4 @@
-"""«Keine Werbung» on a contact (KAN-1683, ADR-NEW-1683).
+"""«Keine Werbung» on a contact (KAN-1683, ADR-464).
 
 The person objected to advertising. The mark belongs to every contact, not
 to the customer role (KAN-464 Q1: consent is no customer data), and to the

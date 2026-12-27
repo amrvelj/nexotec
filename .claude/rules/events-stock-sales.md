@@ -54,7 +54,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   and is flagged with those fields, plus a price that differs without one (KAN-928).
   Those `commercial_changed` outbox rows are history: a prune must keep them (ADR-271;
   tripwire `tests/architecture/test_commercial_change_history_is_kept.py`).
-- **«Fahrzeug nicht mehr im Lager»** (Anto, 2026-12-11; KAN-926, ADR-NEW-926): on `inventory.stock_item.deleted`,
+- **«Fahrzeug nicht mehr im Lager»** (Anto, 2026-12-11; KAN-926, ADR-461): on `inventory.stock_item.deleted`,
   `sales.stock_item_deleted` stamps `vehicle_removed_from_stock_at` on every draft and open offer and pending contract on the
   car (audit row, deal row, **no version bump**; a contract from a stamped offer takes it). A column of its own, not a vehicle-changed
   field: nothing to refresh from or ignore, only another car clears it. The screens show it instead of «geändert», and the

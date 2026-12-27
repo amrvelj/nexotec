@@ -65,7 +65,7 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
   A field whose `onChange` saves to the server takes `onlyWhenLeft`. A text it cannot read stays there, refused, while the form holds the
   last value it got: `FormDialog`, `Wizard`, `SectionCard` and the submit shortcut go back to the field; any other save asks
   `if (focusRefusedEntry(formRef.current)) return` first, and `useDiscardQuestion`'s `form` counts that text as typed.
-- **A number field's state holds the entry as typed** (KAN-1652, ADR-NEW-1652): `onChange={setPrice}` on a `NumberInput` or `ChfInput`, the figure
+- **A number field's state holds the entry as typed** (KAN-1652, ADR-485): `onChange={setPrice}` on a `NumberInput` or `ChfInput`, the figure
   read beside it with `shared/numberEntry.ts::figureOf` ('' for none, never NaN). Read in the `onChange`, «0.5» becomes 5 and «-» NaN
   (`architecture/number-fields-keep-the-entry.test.ts`). A field that must have a figure says it is missing; one that may stay empty takes
   `useOptionalNumberEntry`, which refuses a lone «-» as `DateField` refuses its text; a draft of figures takes `useDraftFigure`.
@@ -110,7 +110,7 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
   `focus.ring` token (`ui-kit/src/focusRing.css`, a zero-specificity `:where(...)` rule).
 - **Never the browser's own box** (KAN-1330, ADR-438): no `window.prompt`, `confirm` or `alert`; a question is a
   `FormDialog`, a message stands on the page (`architecture/no-browser-dialogs.test.ts`, app and kit).
-- **A dialog that is sending is held** (KAN-1688, ADR-NEW-1688): while `submitting` (`sending` on `SendMessageDialog`) neither Escape, ✕,
+- **A dialog that is sending is held** (KAN-1688, ADR-466): while `submitting` (`sending` on `SendMessageDialog`) neither Escape, ✕,
   a click beside it nor «Abbrechen» closes it, so a refusal is always seen. After 30 s without an answer it says so
   (`common.overlay.noAnswer`) and lets go; the request goes on. The kit's `useHoldWhileSending`; a `FormDialog` that sends passes `submitting`.
 - **⌘↵ / Ctrl+↵ submits a form dialog** (KAN-1130): the kit's `submitShortcut`; `FormDialog` and `Wizard` use it, a

@@ -229,7 +229,7 @@ class StockItem(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
             postgresql_where=text("pipeline_ref IS NOT NULL"),
             sqlite_where=text("pipeline_ref IS NOT NULL"),
         ),
-        # KAN-926 (ADR-NEW-926): only a free car never bought is ever deleted, and nothing can
+        # KAN-926 (ADR-461): only a free car never bought is ever deleted, and nothing can
         # reserve, buy or sell a deleted one, whichever writer tries. Reads keyed on a record, a
         # reservation or a purchase rest on it (tests/architecture/test_stock_item_reads_say_deleted.py).
         CheckConstraint(
@@ -476,7 +476,7 @@ class StockItem(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
     )
     not_for_listing_by_label: Mapped[str | None] = mapped_column(String(200), nullable=True)
 
-    # KAN-926 (FR-I-04, ADR-NEW-926): a free pipeline car the dealer deleted. The row stays (Sales'
+    # KAN-926 (FR-I-04, ADR-461): a free pipeline car the dealer deleted. The row stays (Sales'
     # offers and Stock's own redelivery check name it), every read leaves it out through
     # `not_deleted()`, and there is no undo: the car is taken in again as a new item. Who deleted it:
     # the user id and the name as it stood, as `not_for_listing_*`; no name for the system.
@@ -505,7 +505,7 @@ class StockItem(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
 
 
 def not_deleted(item: type[StockItem] = StockItem) -> ColumnElement[bool]:
-    """The car was not deleted (KAN-926, ADR-NEW-926). Every read of `StockItem` carries it in its own
+    """The car was not deleted (KAN-926, ADR-461). Every read of `StockItem` carries it in its own
     statement, or stands with its reason in `tests/architecture/test_stock_item_reads_say_deleted.py`.
     `item` is an alias of the model where a statement reads it twice."""
 

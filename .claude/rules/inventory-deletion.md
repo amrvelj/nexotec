@@ -14,7 +14,7 @@ paths:
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/DeleteStockItemDialog.tsx"
   - "frontend/apps/dms/src/modules/stock/pages/StockDetailPage.delete.render.test.tsx"
 ---
-<!-- Maintainer note. KAN-926; PRD-Stock FR-I-04; ADR-NEW-926. What Sales does with it: events-stock-sales.md. -->
+<!-- Maintainer note. KAN-926; PRD-Stock FR-I-04; ADR-461. What Sales does with it: events-stock-sales.md. -->
 
 # Deleting a stock car
 
@@ -28,7 +28,7 @@ paths:
   The number is never given again; its VIN and configuration are free at once (the two partial unique indexes leave deleted
   rows out). The CHECK `ck_stock_item_deleted_is_a_free_pipeline_car` keeps a deleted row free: a new write path
   cannot buy, reserve or restock one.
-- **Every statement that reads `StockItem` says whether it sees a deleted car** (ADR-NEW-926): `not_deleted()` in the same
+- **Every statement that reads `StockItem` says whether it sees a deleted car** (ADR-461): `not_deleted()` in the same
   statement, or the function on one of the two lists of `test_stock_item_reads_say_deleted.py` with its count and reason.
   Never a session-wide filter (`do_orm_execute`, `with_loader_criteria`): it would hide the row from reconciliation and
   exports without a word. Raw SQL on the table is refused.

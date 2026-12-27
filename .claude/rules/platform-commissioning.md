@@ -20,7 +20,7 @@ paths:
   - "frontend/apps/dms/src/shared/dealershipQueryKeys.ts"
 ---
 <!-- Maintainer note. Dealer Administration D-A-47, D-A-52, D-A-53, D-A-54 (PRD Revision 1.3); KAN-914 part 2;
-ADR-NEW-914-c, ADR-NEW-914-d. Last verified 2026-12-27. -->
+ADR-472, ADR-473. Last verified 2026-12-27. -->
 
 # Commissioning: Nexotec staff work in a customer's Verwaltung (KAN-914 part 2)
 
@@ -53,7 +53,7 @@ ADR-NEW-914-c, ADR-NEW-914-d. Last verified 2026-12-27. -->
   `staffChanges.json`, both held by `test_kan914_commissioning_writes.py` — which also proves each section's
   write; a `reason` counts as stated only where `STATED_REASON_ACTIONS` says a person typed it.
   On screen a field's value shows only if `staffChangeText.ts` knows how it reads: the log holds codes.
-- **The Betrieb a Nexotec employee has open is the screen's state** (ADR-NEW-914-d; `shared/commissioning/`): chosen
+- **The Betrieb a Nexotec employee has open is the screen's state** (ADR-473; `shared/commissioning/`): chosen
   with «Verwaltung öffnen» on Nexotec › Betriebe › Alle Betriebe, kept in `sessionStorage` with the user it belongs
   to, ended by «Beenden», the sign-out or another user. No token, no `switch-dealership`, no support session. A change
   of it empties the query cache first (`auth/holderOfTheCache.ts`): few query keys name their Betrieb.

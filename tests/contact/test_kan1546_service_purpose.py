@@ -1,4 +1,4 @@
-"""KAN-1546 (build slice 11, decision F-8, ruling 366; ADR-NEW-1546): the
+"""KAN-1546 (build slice 11, decision F-8, ruling 366; ADR-465): the
 message purpose «service» and Contacts' verdict for it — a reminder of a
 service or the MFK, which is neither a document the contact asked for nor
 free advertising.

@@ -1,5 +1,5 @@
 """KAN-1612 — an advisor's own value on a provider configuration survives the first save, the reopening and the
-next save (FR-C-03, FR-C-16; ADR-NEW-1612).
+next save (FR-C-03, FR-C-16; ADR-468).
 
 Two things lost it. The configurator reopens a configuration and sends back every field `overriddenFields` names,
 with the value it finds in `spec` under that name: the read named a field of two words in snake_case

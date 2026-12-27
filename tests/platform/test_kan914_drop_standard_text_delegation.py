@@ -1,4 +1,4 @@
-"""KAN-914 (D-A-49, ADR-NEW-914-b): the table `standard_text_delegation` is dropped.
+"""KAN-914 (D-A-49, ADR-471): the table `standard_text_delegation` is dropped.
 
 Platform migration `e3a8c5d2f714`, run for real: at the heads the table is gone; the downgrade
 recreates it in the shape the chain had built — columns, keys, indexes and the CHECK with its six

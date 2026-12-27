@@ -6,7 +6,7 @@ import { PHONE_COLUMN_MAX_WIDTH } from "./PhoneShell";
 import { SIDEBAR_WIDTH_COLLAPSED, SIDEBAR_WIDTH_EXPANDED } from "./Sidebar";
 
 /**
- * KAN-946 (ADR-NEW-946) — what stands in for a screen while it loads (UI/UX Specification, § Feedback: «Any load over
+ * KAN-946 (ADR-476) — what stands in for a screen while it loads (UI/UX Specification, § Feedback: «Any load over
  * ~200ms — shaped like the real content. Spinners are only for in-place actions inside a button»).
  * `ShellSkeleton` is the whole window while the session is read, `PageSkeleton` the content area while a
  * page or its record is fetched, `PhoneSkeleton` the technician's phone. Each says `label` («Lädt…», the

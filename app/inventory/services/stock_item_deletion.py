@@ -1,4 +1,4 @@
-"""«Löschen» of a pipeline car (KAN-926, FR-I-04; Anto, 11.12.2026; ADR-NEW-926).
+"""«Löschen» of a pipeline car (KAN-926, FR-I-04; Anto, 11.12.2026; ADR-461).
 
 Rules held here:
 - **Only a car the Betrieb never bought and nothing holds** can be deleted: `DeleteBlocker` names each

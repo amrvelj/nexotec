@@ -16,7 +16,7 @@ import { readsScreen, type ModuleScreen } from '../auth/moduleScreens'
 import { contactName } from '../shared/displayNames'
 
 /**
- * KAN-946 (FR-UI-08, «Recents»; ADR-NEW-946-d): the records the user opened last, shown by the global search
+ * KAN-946 (FR-UI-08, «Recents»; ADR-479): the records the user opened last, shown by the global search
  * while nothing is typed. Stored per user in the preference model's `recent:<entity>` scopes, ten per kind:
  * the record's id, the Betrieb it was opened in and when — never a name, a plate or a number, so no personal
  * data is copied into a preference and nothing there has to follow a correction, a merge or an erasure. What

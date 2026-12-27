@@ -1,4 +1,4 @@
-"""KAN-914 part 2, criterion 15 (ADR-NEW-914-c): on the three Verwaltung routers of a module —
+"""KAN-914 part 2, criterion 15 (ADR-472): on the three Verwaltung routers of a module —
 planner resources, service catalogue, parts master data — platform staff are gated by the modules
 of the Betrieb **in the path**; a dealer user stays gated by the token, and every other route of a
 module stays shut for staff, whose own tenant holds no module (D-A-52)."""

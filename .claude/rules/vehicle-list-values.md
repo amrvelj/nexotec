@@ -13,9 +13,9 @@ paths:
   - "scripts/measure_vehicle_list_query_performance.py"
   - "tests/**/test_kan1112_*.py"
 ---
-<!-- Maintainer note. KAN-1112, ADR-NEW-1112 (amends ADR-340, ADR-039, ADR-043, ADR-179). -->
+<!-- Maintainer note. KAN-1112, ADR-474 (amends ADR-340, ADR-039, ADR-043, ADR-179). -->
 
-# What the list «Fahrzeuge» sorts and filters by (KAN-1112, ADR-NEW-1112)
+# What the list «Fahrzeuge» sorts and filters by (KAN-1112, ADR-474)
 
 - **One row per dealer group and car** (`vehicle_group_vehicle`) carries every value of the list: copies of the
   record's fields, the catalogue's names, the current mileage, the plate current in that group's register, the

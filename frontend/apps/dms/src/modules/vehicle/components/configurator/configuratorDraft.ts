@@ -25,7 +25,7 @@ export interface Draft {
   modelGroupName: string | null
   variantName: string | null
   spec: VehicleSpecBlockRead
-  /** spec keys the advisor changed after a catalogue copy, named as `spec` names them (ADR-NEW-1612) */
+  /** spec keys the advisor changed after a catalogue copy, named as `spec` names them (ADR-468) */
   overridden: Set<string>
   /** KAN-96 — the five coded fields. Picked from their reference lists on a
    * manual configuration, all five required (Anto, 2026-10-12); on a
@@ -138,7 +138,7 @@ export function emptyManualDraft(): Draft {
   }
 }
 
-/** KAN-1316 (ADR-NEW-1316) — the catalogue's values as they are stored now, under a draft that is not saved
+/** KAN-1316 (ADR-469) — the catalogue's values as they are stored now, under a draft that is not saved
  * yet: opening the car is what made the provider's full data arrive. A field the advisor changed or cleared
  * meanwhile stays theirs; what identification established is untouched. */
 export function withCatalogueValues(draft: Draft, v: CatalogueVariantRead): Draft {

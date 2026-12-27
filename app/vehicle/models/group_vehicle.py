@@ -1,5 +1,5 @@
 """Which vehicle-mdm records a dealer group knows (KAN-1339, ADR-043 as amended), and what its list
-«Fahrzeuge» shows of each (KAN-1112, ADR-NEW-1112).
+«Fahrzeuge» shows of each (KAN-1112, ADR-474).
 
 Vehicle identity is global (ADR-043): any dealer may look a car up by its full
 VIN or Stammnummer. The list «Fahrzeuge» is not a lookup: it shows only the
@@ -137,7 +137,7 @@ class GroupVehicle(PrimaryKeyMixin, Base):
     )
 
 
-# The values an index serves the list's sort by (ADR-NEW-1112): a pair each, (group, value, car) as the list
+# The values an index serves the list's sort by (ADR-474): a pair each, (group, value, car) as the list
 # orders them, no value last in both directions. The descending one is its own index: the ascending one read
 # backwards puts no value first. On Postgres only: SQLite knows no NULLS LAST in an index.
 # `scripts/measure_vehicle_list_query_performance.py` asked for each.

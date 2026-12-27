@@ -1,4 +1,4 @@
-"""The car's mileage now, as an order shows it (KAN-1653, ADR-NEW-1653).
+"""The car's mileage now, as an order shows it (KAN-1653, ADR-482).
 
 The readings are Vehicle's (FR-V-07: the latest by reading date, then the one recorded last). An
 arrival or a departure becomes one of them through the stay's fact, which the worker delivers a

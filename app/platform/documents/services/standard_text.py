@@ -30,7 +30,7 @@ text has changed, review yours" on every override of it.
 Every write is audited with before/after, flushes and commits here (the
 caller owns no transaction around it), and is gated by the route's
 `require_write("standard_texts")`: the Betriebs-Admin and platform staff
-(D-A-49; the per-category delegation of FR-A-28 is gone, ADR-NEW-914-b).
+(D-A-49; the per-category delegation of FR-A-28 is gone, ADR-471).
 Every lookup and every create binds to the path's `{category}`, so a text is
 never reached under another category's address.
 """

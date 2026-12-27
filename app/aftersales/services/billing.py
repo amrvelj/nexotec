@@ -397,7 +397,7 @@ def choose_time(
     replace: bool = False,
 ) -> ServiceOrderTimeToBill:
     """Table 3.3, «choose the time to bill». The minutes are worked out here from the choice,
-    never taken from the client, except a typed time. `replace` (KAN-1653, ADR-NEW-1653-b): the
+    never taken from the client, except a typed time. `replace` (KAN-1653, ADR-483): the
     caller's word that the choice standing goes for this one, in the one transaction; the history
     keeps both steps, and a refusal or a failure leaves the choice standing."""
 
@@ -540,7 +540,7 @@ class BilledLine:
 def billed_lines(
     jobs: list[ServiceOrderJob], positions: list[ServiceOrderPosition], times: list[TimeFacts]
 ) -> list[BilledLine]:
-    """The positions of the billed jobs, group by group (KAN-1646, ADR-NEW-1646); a position by time
+    """The positions of the billed jobs, group by group (KAN-1646, ADR-481); a position by time
     at its chosen time, else (a preview before the choice) its offered time."""
 
     billed = {job.id: job for job in _billed_jobs(jobs)}

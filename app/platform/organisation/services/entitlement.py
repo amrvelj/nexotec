@@ -7,7 +7,7 @@ app.core.permissions.require_entitlement compares the token's `ent_v` with
 `dealership.entitlements_version`, and core cannot import platform, so the
 read arrives as a callback — and so does the set of modules itself, for the
 Verwaltung routers platform staff open by the Betrieb in the path
-(`require_administration_entitlement`, ADR-NEW-914-c). Importing this module is what registers both; the
+(`require_administration_entitlement`, ADR-472). Importing this module is what registers both; the
 dealerships router imports it, so the API process always has it.
 """
 

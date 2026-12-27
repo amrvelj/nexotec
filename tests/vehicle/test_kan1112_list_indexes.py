@@ -1,4 +1,4 @@
-"""KAN-1112 (ADR-NEW-1112): each sort of the list «Fahrzeuge» is one read of its own index, from the
+"""KAN-1112 (ADR-474): each sort of the list «Fahrzeuge» is one read of its own index, from the
 first row, in both directions, for the caller's group alone; and stays so while a fact is pending, when
 a few cars are worked out live and merged in. On Postgres: it reads the plans of the list's own statements."""
 

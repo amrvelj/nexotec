@@ -1,4 +1,4 @@
-"""KAN-926 (Anto, 11.12.2026, Q2 A; ADR-NEW-926): Stock deletes a pipeline car that deals name, and Sales
+"""KAN-926 (Anto, 11.12.2026, Q2 A; ADR-461): Stock deletes a pipeline car that deals name, and Sales
 says «Fahrzeug nicht mehr im Lager» on them.
 
 - `inventory.stock_item.deleted` marks every draft and open offer and every pending contract on the car,

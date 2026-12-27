@@ -27,7 +27,7 @@ column; `_PARTS_SWITCH_ROUTERS`) carry `parts` as a **second** gate, so both mus
 carries `parts` alone, and none an «either» gate: a Betrieb with Parts and without Aftersales sees
 nothing of the context.
 
-KAN-914 part 2 (criterion 15, ADR-NEW-914-c): three of these routers are screens of Verwaltung —
+KAN-914 part 2 (criterion 15, ADR-472): three of these routers are screens of Verwaltung —
 the planner's resources, the service catalogue, the parts master data — and carry the same module
 through `require_administration_entitlement`: platform staff are gated by the modules of the Betrieb
 in the path, everyone else by the token. `_ADMINISTRATION_ROUTERS` names them, all of them and no
@@ -188,7 +188,7 @@ def test_every_route_of_an_aftersales_or_planning_router_is_gated_with_aftersale
 
 
 def test_only_the_verwaltung_routers_ask_the_betrieb_in_the_path_for_staff():
-    """ADR-NEW-914-c, both ways: every route of the three routers carries the gate that opens them to
+    """ADR-472, both ways: every route of the three routers carries the gate that opens them to
     platform staff, on a route that names the Betrieb in its path, and no other route carries it."""
 
     by_path = {

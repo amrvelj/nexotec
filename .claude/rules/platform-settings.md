@@ -97,7 +97,7 @@ screen hint and check by KAN-808 PR-2; the check made the store's exactly (newly
   one change (KAN-839): the rules judge the state after both keys, each key keeps its own history and audit row,
   so source 10/40 lands whole on target 15/45; refused as a whole (a target location's own value), each key is
   tried alone.
-- **No generic screen: each setting is on exactly one** (D-A-48, ADR-NEW-910). `shared/settingScreens.ts` says which:
+- **No generic screen: each setting is on exactly one** (D-A-48, ADR-462). `shared/settingScreens.ts` says which:
   Erweitert › Grundwerte (O6, O7, O16, O18, O19 and the billing step, three areas) or the «Werkstatt» tab «Teile»
   (P1 to P7). A new setting needs its row there (`architecture/setting-screens.test.ts`); a screen that only depends
   on one shows it read-only through `modules/admin/components/administration/BaseValuesLine.tsx`. `/administration/settings/:area`

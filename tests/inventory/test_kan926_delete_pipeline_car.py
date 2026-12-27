@@ -1,4 +1,4 @@
-"""KAN-926 (FR-I-04; Anto, 11.12.2026, Q2 A; ADR-NEW-926): «Löschen» of a pipeline car. Over HTTP, on Postgres.
+"""KAN-926 (FR-I-04; Anto, 11.12.2026, Q2 A; ADR-461): «Löschen» of a pipeline car. Over HTTP, on Postgres.
 
 - `DELETE …/stock-items/{id}` (If-Match, `stock_items`) deletes a car never bought that nothing holds:
   the row stays with who and when, one audit row, one `inventory.stock_item.deleted`, in one transaction.

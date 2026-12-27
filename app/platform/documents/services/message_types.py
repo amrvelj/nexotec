@@ -7,7 +7,7 @@ contract …) and **reminder type** (an appointment reminder, «vehicle ready»
 …) it lets a user send to a contact, and the dialog — and the send service
 behind it (later PRs) — read everything type-specific from here:
 
-- **purpose** — transactional, service or marketing (FR-A-53, ADR-NEW-1546): a
+- **purpose** — transactional, service or marketing (FR-A-53, ADR-465): a
   property of the type, never a choice at send time. Transactional needs a
   usable contact row on the channel; a service message (a reminder that the
   service or the MFK is due) is refused by «kein Kontakt» and goes to a contact

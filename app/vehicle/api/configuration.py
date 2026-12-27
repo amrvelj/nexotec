@@ -212,7 +212,7 @@ def _read(config, db: Session | None = None) -> ConfigurationRead:
         {
             **row,
             "spec": VehicleSpecBlockRead.model_validate(config, from_attributes=True),
-            # KAN-1612 (ADR-NEW-1612): the column holds the model's names; the API names a field as `spec` does.
+            # KAN-1612 (ADR-468): the column holds the model's names; the API names a field as `spec` does.
             "overridden_fields": [to_camel(field) for field in config.overridden_fields or []],
             "energy_rating": _energy_rating(db, config) if db is not None else None,
             "energy_labels": _energy_labels(db, config) if db is not None else [],

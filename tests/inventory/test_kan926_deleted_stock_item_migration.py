@@ -1,4 +1,4 @@
-"""KAN-926 (ADR-NEW-926): the two migrations behind a deleted pipeline car, on Postgres, both ways.
+"""KAN-926 (ADR-461): the two migrations behind a deleted pipeline car, on Postgres, both ways.
 
 `6b2f0c9d41e7` adds who deleted a car and when, and the CHECK that only a free car never bought is
 deleted; `d17a5e8c3f60` frees a deleted car's VIN and configuration. Rows already there are kept as they

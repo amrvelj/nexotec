@@ -3,7 +3,7 @@ article groups and reasons — tabs of Verwaltung's page «Werkstatt».
 
 Every route sits behind the router-level `aftersales` gate and no other (ADR-258: the switch
 «Parts» is not the area; D-A-04: 404 for everyone without the module, before any role check; for
-platform staff the modules of the Betrieb in the path decide, ADR-NEW-914-c),
+platform staff the modules of the Betrieb in the path decide, ADR-472),
 is the Betrieb's own (tenant match; the platform tenant 404) and depends on the matrix row
 `parts_master_data`: the desk, the parts store and the auditor read, the manager writes
 (ADR-262). The session guard counts this router as Dealer Administration, so a manager sets

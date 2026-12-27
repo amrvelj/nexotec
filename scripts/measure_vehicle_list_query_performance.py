@@ -9,7 +9,7 @@ list must not read; that one sells a single brand. ~60% of the cars carry a
 current plate in the group's register (~10% an ended one before it, KAN-1168),
 and as many another group's, which the list must not read either.
 
-KAN-1112 (ADR-NEW-1112): the list reads the values on the group's own row,
+KAN-1112 (ADR-474): the list reads the values on the group's own row,
 which the seed works out as every writer does (`refresh_list_rows`). Beside
 the registry's cases it times the search text, filters few cars match and page
 two; then every case again for the one-brand group, and with five facts

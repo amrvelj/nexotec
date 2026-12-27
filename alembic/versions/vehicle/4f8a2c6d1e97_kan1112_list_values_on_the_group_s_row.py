@@ -3,7 +3,7 @@
 The list worked make, model, variant, mileage, plate and equipment out for every
 car of the group on every request; at 200'000 cars that is seconds. The values
 are now kept on `vehicle_group_vehicle`, one row per dealer group and car, where
-an index on (group, value, car) can serve a sort (ADR-NEW-1112). What each one
+an index on (group, value, car) can serve a sort (ADR-474). What each one
 is: `app/vehicle/services/list_values.py`.
 
 Additive: every column is nullable, none is required of a writer that does not

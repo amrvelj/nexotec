@@ -1,4 +1,4 @@
-"""KAN-914 (D-A-49, ADR-NEW-914-b): every write of a standard text is behind
+"""KAN-914 (D-A-49, ADR-471): every write of a standard text is behind
 `require_write("standard_texts")` — the Betriebs-Admin and platform staff.
 
 The per-category delegation of FR-A-28 (KAN-199) is gone: no gate beside the

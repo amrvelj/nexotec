@@ -11,7 +11,7 @@ import { detailsPresent } from '../../test/catalogueDetails'
 import { specFieldLabelKey } from '../../configurationOptions'
 import { ConfiguratorOverlay } from './ConfiguratorOverlay'
 
-// KAN-1316 (ADR-NEW-1316) — opening a car is what stores the provider's full data for it, and the save copies
+// KAN-1316 (ADR-469) — opening a car is what stores the provider's full data for it, and the save copies
 // what is stored. So the configurator shows those values once the opening has answered, before the save; it asks
 // the provider nothing more for it: the opening stays one request, and what it stored is read from Nexotec
 // (`test_kan1316_…` in `tests/vehicle/test_catalogue_details_on_open.py`).

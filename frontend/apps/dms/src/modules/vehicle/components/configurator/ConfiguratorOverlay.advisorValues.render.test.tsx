@@ -11,7 +11,7 @@ import { detailsPresent } from '../../test/catalogueDetails'
 import { specFieldLabelKey } from '../../configurationOptions'
 import { ConfiguratorOverlay } from './ConfiguratorOverlay'
 
-// KAN-1612 (FR-C-03, ADR-NEW-1612) — what the advisor typed over the catalogue's value survives the first
+// KAN-1612 (FR-C-03, ADR-468) — what the advisor typed over the catalogue's value survives the first
 // save, the reopening and the next save. The backend below keeps what it is sent, as the real one does:
 // `tests/vehicle/test_kan1612_advisor_values_survive.py` holds it to the same names.
 

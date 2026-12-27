@@ -225,7 +225,7 @@ def test_the_second_open_sends_nothing(db_session, monkeypatch):
 def test_kan1316_the_open_stores_the_cars_full_data_and_reading_it_afterwards_asks_the_provider_nothing(
     client, db_session, monkeypatch
 ):
-    """The configurator shows this before the save (ADR-NEW-1316): once the opening has answered it reads the
+    """The configurator shows this before the save (ADR-469): once the opening has answered it reads the
     stored variant again. A browse stored the car without its price, trim and weights; the five requests of the
     opening are all there are, as before."""
 

@@ -3,7 +3,7 @@ section 3.10).
 
 Every route sits behind the router-level `aftersales` gate (D-A-04: 404 for
 everyone without the module, before any role check; for platform staff the
-modules of the Betrieb in the path decide, ADR-NEW-914-c), is the Betrieb's own
+modules of the Betrieb in the path decide, ADR-472), is the Betrieb's own
 (tenant match; the platform tenant 404) and depends on the matrix row
 `service_packages`: the role aftersales reads (the desk picks a package onto a
 job), the manager writes (the ticket's criterion 6). The session guard counts

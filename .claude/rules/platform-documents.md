@@ -89,7 +89,7 @@ A-RULE-3). Last verified against main@e3ef324 (2026-12-21). -->
 - **The Betriebs-Admin's and staff's to write, in every category** (`document · email · sms ·
   whatsapp · internal_note · workshop`; D-A-49, KAN-914): `require_write("standard_texts")`
   (`test_standard_text_writes_are_the_managers.py`). The per-category delegation of FR-A-28 is gone,
-  its table dropped (ADR-NEW-914-b). Every lookup is bound to the path's category; a seed is never written there.
+  its table dropped (ADR-471). Every lookup is bound to the path's category; a seed is never written there.
 - The seed library and the UI strings are edited by `platform_admin` through the Translations panel
   (D-A-23), under the one matrix row `ui_translations`; every seed edit moves its version, so every
   override of it reads `seedChanged`; revert restores the shipped wording

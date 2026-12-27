@@ -1,4 +1,4 @@
-"""What the list «Fahrzeuge» sorts and filters by, worked out once (KAN-1112, ADR-NEW-1112).
+"""What the list «Fahrzeuge» sorts and filters by, worked out once (KAN-1112, ADR-474).
 
 `vehicle_group_vehicle` holds one row per dealer group and car the group knows. Beside that fact the
 row carries every value the list sorts or filters by, so a sort is one index read of the group's own

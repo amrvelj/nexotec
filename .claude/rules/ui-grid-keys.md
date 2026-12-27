@@ -36,6 +36,6 @@ Every grid's rules: `ui-grid.md`.
 - Column minimums and an unsized left-pinned column's width are CSS custom properties on the table
   (`--dg-col-min-<id>`, `--dg-col-w-<id>`), written by the header as it measures, never React state (ADR-385,
   KAN-1158).
-- **A column without a width starts from its content** (KAN-946, ADR-NEW-946-e; `datagrid/useContentWidths.ts`): never narrower than its
+- **A column without a width starts from its content** (KAN-946, ADR-480; `datagrid/useContentWidths.ts`): never narrower than its
   heading or its widest value on screen, up to 240 px (then the grid scrolls sideways); only the spare width is shared. Measured when
   rows arrive, never on a scroll; it only grows. A name column on a main list still names its `width` with `grow`.

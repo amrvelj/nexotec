@@ -1,6 +1,6 @@
 """stock_item: a free pipeline car can be deleted, and the row stays (KAN-926)
 
-`deleted_at`, `deleted_by` and `deleted_by_label` (FR-I-04, ADR-NEW-926), and the CHECK that a deleted
+`deleted_at`, `deleted_by` and `deleted_by_label` (FR-I-04, ADR-461), and the CHECK that a deleted
 row is a free car never bought: nothing can reserve, buy or sell it afterwards. The columns are new and
 null on every row, so nothing is backfilled and the CHECK holds for every existing row.
 

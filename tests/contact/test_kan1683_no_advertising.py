@@ -3,7 +3,7 @@
 The person objected to advertising. The mark belongs to the contact, so the
 whole dealer group shares it, like «Nicht kontaktieren»; it is set and removed
 by hand on the contact's page. The server keeps the day it was set and who set
-it (ADR-NEW-1683) — neither is accepted from the client — because a yes
+it (ADR-464) — neither is accepted from the client — because a yes
 older than the mark does not count (KAN-1546, check 1252). It refuses every
 marketing send with a reason of its own and leaves a transactional send alone.
 """

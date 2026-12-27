@@ -26,7 +26,7 @@ _NOT_GATED = {"app.aftersales.api.workshop": "the technician's phone — his own
 
 
 # `require_administration_entitlement` is `require_entitlement` on a module's own Verwaltung router
-# (KAN-914 part 2, ADR-NEW-914-c): the same licence, asked of the Betrieb in the path for staff.
+# (KAN-914 part 2, ADR-472): the same licence, asked of the Betrieb in the path for staff.
 _LICENCE_GATES = ("require_entitlement", "require_administration_entitlement")
 _GATES = (*_LICENCE_GATES, "require_any_entitlement", "require_module_read")
 

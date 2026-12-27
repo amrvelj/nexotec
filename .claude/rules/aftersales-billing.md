@@ -39,7 +39,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   counted ones rounded up to **O17** `aftersales.billing_step_minutes` (quiet: exact; `billing_settings.py`, check 43).
   A choice locks the position's time (`refuse_time_locked` in `positions.change_position`, 409
   `service_order_position_time_to_bill_chosen`) until reopened (`DELETE …/time-to-bill`, «Wahl öffnen»). A second choice is refused (`service_order_time_to_bill_chosen`) unless the `PUT` says
-  `replace`: one transaction, so the new choice stands or the old one, and the history keeps both steps (KAN-1653, ADR-NEW-1653-b). A clock correction reopens it
+  `replace`: one transaction, so the new choice stands or the old one, and the history keeps both steps (KAN-1653, ADR-483). A clock correction reopens it
   in its own transaction (decision 81, `reopen_after_correction`, named in the correction's history row), and so does a
   yes taking over a changed line's figures (KAN-1005, `additions.take_over_on_yes`, `timeToBillReopened` in its history row). **More time clocked reopens it** (KAN-895, ruling 233; `services/bill_time_reopen.py`): a clock started on the
   position, or a running clock on it ended (his stop, his next start, «done», the customer's stop), sets the choice aside in
@@ -53,7 +53,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   prices it in the order's read (`PositionRead.timeToBillMinutes`, its line, `order_totals`), in `billed_lines` and in
   the package, so order and package show one total (check 14); before the choice, the offered time (a preview).
   The times and the package's lines stand group by group, as «Positionen» does (`_group_by_group`, KAN-1646,
-  ADR-NEW-1646): a position's `sort_index` counts inside its group. A stored package keeps its order.
+  ADR-481): a position's `sort_index` counts inside its group. A stored package keeps its order.
 - **Terms** (`payment_terms`, decision 74): a Kreditsperre → `on_delivery` («Bei Abholung»), locked (409
   `service_order_payment_terms_locked`); else the order's `payment_terms`; else the invoice recipient's
   (`ContactRef.payment_terms`); else the Betrieb's `default_payment_terms_days` («aus Betriebsvorgabe»,
@@ -64,7 +64,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   check 37) and states `aftersales.service_order.ready_for_billing` — the order's one payload shape (ADR-202) with
   `billingPackage`, `readyForBillingAt`, `readyForBillingBy` (null on the order's other facts). Nothing consumes it.
   No invoice, no number (Finance; a later slice).
-- **One change at a time** (`orderTurns.ts`; «Abschluss» KAN-1686, the order page KAN-1689, ADR-NEW-1689): a page of an order has one
+- **One change at a time** (`orderTurns.ts`; «Abschluss» KAN-1686, the order page KAN-1689, ADR-484): a page of an order has one
   version, so every button that changes the order is held on `pending`, from the press until the new version is on screen (a reload
   too). The page provides its turns (`OrderTurnsContext`); a tab, card or dialog reads them (`useOrderTurns`) and sends with
   `takeTurn`, a change that answers the billing with `write` (`useOrderBilling`), which also waits for the new version's billing.

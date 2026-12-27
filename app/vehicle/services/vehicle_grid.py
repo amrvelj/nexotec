@@ -5,7 +5,7 @@ one; beside them the worked-out columns FR-V-16 names — the catalogue match's 
 and variant, the current mileage and the Kontrollschild. `tests/vehicle/test_kan461_vehicle_grid.py`
 holds the lists to the model: a new column fails until someone decides.
 
-**Every column sorts and filters on the list's own row** (KAN-1112, ADR-NEW-1112):
+**Every column sorts and filters on the list's own row** (KAN-1112, ADR-474):
 `vehicle_group_vehicle`, one per dealer group and car, carries each value
 (`services/list_values.py`), so an index on (group, value, car) can serve a sort. Which rows a
 request reads is `group_vehicle.known_rows`' answer: the list runs on `vehicle_columns(rows)`, never

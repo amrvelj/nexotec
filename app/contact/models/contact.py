@@ -393,7 +393,7 @@ class Contact(PrimaryKeyMixin, VersionedMixin, TimestampMixin, Base):
     # criteria) — field stays, default false, no method/timestamp tracking.
     marketing_consent: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
-    # KAN-1683 (ADR-NEW-1683): «Keine Werbung» — the person objected to
+    # KAN-1683 (ADR-464): «Keine Werbung» — the person objected to
     # advertising. The mark IS the time it was set, so the two can never
     # disagree; `no_advertising` below reads it. Written only by
     # services/no_advertising.py: the time and the person are the server's.

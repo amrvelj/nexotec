@@ -3,7 +3,7 @@ import { Alert, useProps, type ModalProps } from "@mantine/core";
 import { AlertTriangle } from "lucide-react";
 import { slate } from "../tokens";
 
-/** KAN-1688 (ADR-NEW-1688) — how long a dialog holds while its request has no answer. The server
+/** KAN-1688 (ADR-466) — how long a dialog holds while its request has no answer. The server
  * gives a provider thirty seconds at most for a message or a mail, and an ordinary save far less:
  * after that the answer is late or lost. */
 export const NO_ANSWER_AFTER_MS = 30_000;
@@ -29,7 +29,7 @@ export interface HeldDialog {
 }
 
 /**
- * KAN-1688 (ADR-NEW-1688) — a dialog that is sending is held. Closed then, a refusal landed in a
+ * KAN-1688 (ADR-466) — a dialog that is sending is held. Closed then, a refusal landed in a
  * dialog nobody saw any more, so a change that did not happen looked as if it had; and the late
  * answer closed whichever dialog was open by that time.
  *

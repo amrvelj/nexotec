@@ -10,7 +10,7 @@ import { DialogNoAnswerMessage, NO_ANSWER_AFTER_MS } from "./holdWhileSending";
 import { OverlayProvider, useOverlay } from "../shell/Overlay";
 import { testTheme } from "../test/testTheme";
 
-// KAN-1688 (ADR-NEW-1688) — while a dialog's request is on its way it is held by all four ways out:
+// KAN-1688 (ADR-466) — while a dialog's request is on its way it is held by all four ways out:
 // Escape, ✕, a click beside it and «Abbrechen». Closed then, a refusal was never seen, and the late
 // answer closed whichever dialog was open by that time. When no answer comes, it lets go.
 

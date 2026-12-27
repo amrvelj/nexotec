@@ -1,7 +1,7 @@
 """stock_item: a deleted car frees its VIN and its configuration (KAN-926)
 
 `uq_stock_item_tenant_id_iso_vin_in_stock` and `uq_stock_item_tenant_id_configuration_id` count a car
-only while it is not deleted (ADR-NEW-926), so the same car can be taken in again. The stock number,
+only while it is not deleted (ADR-461), so the same car can be taken in again. The stock number,
 `pipeline_ref` and chassis-number indexes stay: a number is never given twice, a confirmation delivered
 again must find the deleted row, and a deleted car holds no vehicle record.
 

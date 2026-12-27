@@ -1,4 +1,4 @@
-"""KAN-914 (D-A-46, D-A-49, D-A-51, D-A-56, ADR-NEW-914): what only a Verwaltung screen shows is
+"""KAN-914 (D-A-46, D-A-49, D-A-51, D-A-56, ADR-470): what only a Verwaltung screen shows is
 read and written by the Betriebs-Admin and platform staff, by no role — and every read a work
 screen makes stays open to the people who work there.
 

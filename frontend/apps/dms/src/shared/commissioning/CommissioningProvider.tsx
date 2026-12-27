@@ -39,7 +39,7 @@ function writeChoice(choice: StoredChoice | null) {
 }
 
 /**
- * KAN-914 (D-A-47, D-A-52; ADR-NEW-914-d) — the Betrieb a Nexotec employee is setting up. It is the
+ * KAN-914 (D-A-47, D-A-52; ADR-473) — the Betrieb a Nexotec employee is setting up. It is the
  * screen's state and nothing more: no token is minted, the employee is not switched into the Betrieb and
  * no support session runs. Its Verwaltung is addressed by the Betrieb's id in the path, as the API already
  * lets staff do, and every write names the employee.

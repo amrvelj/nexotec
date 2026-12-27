@@ -12,7 +12,7 @@ export interface PageTitleProps {
 }
 
 /**
- * KAN-946 (ADR-NEW-946-c) — the name of a screen (UI/UX Specification, § Typography: «Page title, 22px / 700 / −0.4px — Screen H1, one
+ * KAN-946 (ADR-478) — the name of a screen (UI/UX Specification, § Typography: «Page title, 22px / 700 / −0.4px — Screen H1, one
  * per screen»): the page's one `h1`, on a list, a detail screen (`DetailHeader` draws it), a settings page and the
  * sign-in. A record opened over a screen (ADR-059's overlay) is an `h2`: the screen under it is still the page.
  */

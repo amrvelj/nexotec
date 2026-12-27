@@ -1,4 +1,4 @@
-"""KAN-1112 (ADR-NEW-1112): the list «Fahrzeuge» reads one stored row per dealer group and car, so that
+"""KAN-1112 (ADR-474): the list «Fahrzeuge» reads one stored row per dealer group and car, so that
 row must always say what the car says. Each writer works it out again in its own transaction; what the
 calendar, a pending fact or a release from before the values left out of date is worked out live.
 

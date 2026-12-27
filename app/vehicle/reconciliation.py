@@ -221,7 +221,7 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
             VehicleMdm.updated_at < utcnow() - _OUTBOX_LAG_GRACE,
         ),
     ),
-    # KAN-1112 (ADR-NEW-1112): a writer that changed a car without working its list rows out again. Both
+    # KAN-1112 (ADR-474): a writer that changed a car without working its list rows out again. Both
     # commit together, so no grace; the fill after this run writes the row.
     StateCheck(
         label="vehicle_group_vehicle list values differ from the car",

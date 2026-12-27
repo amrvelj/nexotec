@@ -5,7 +5,7 @@ import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-// KAN-914 (D-A-51, ADR-NEW-914): what only a Verwaltung screen shows is read by the Betriebs-Admin
+// KAN-914 (D-A-51, ADR-470): what only a Verwaltung screen shows is read by the Betriebs-Admin
 // and staff alone. A work screen (every module but `admin`) is opened by people without that flag, so it never
 // asks one of those routes — it would answer 403 (404 on the bank accounts) to a colleague while
 // the screen's author, a manager, sees it work. What a work screen needs out of a closed row

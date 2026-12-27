@@ -4,7 +4,7 @@ import { api } from '../../../../api/client'
 import type { CatalogueVariantRead } from '../../../../api/types'
 
 /**
- * KAN-1316 (ADR-NEW-1316) — the values the opening of a car stored, for a draft that is not saved yet.
+ * KAN-1316 (ADR-469) — the values the opening of a car stored, for a draft that is not saved yet.
  *
  * A browse or a search stores a car without its price, its class and more; the specification read that opens
  * it (ADR-123) makes the provider's full answer arrive and stores it. The save copies what is stored, so the

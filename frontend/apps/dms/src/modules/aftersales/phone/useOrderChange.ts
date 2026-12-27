@@ -17,7 +17,7 @@ function newestVersion(queryClient: QueryClient, orderId: string): number {
 }
 
 /**
- * KAN-1690 (ADR-NEW-1690) — «Fertig» and «Wieder öffnen» are sent under the order's version, and the
+ * KAN-1690 (ADR-467) — «Fertig» and «Wieder öffnen» are sent under the order's version, and the
  * order has one for all its jobs. They take turns: the next one, sent before the last one is
  * answered, would go out with the version before and come back as changed by somebody else, though
  * it was the technician's own change. `pending` says so to every button that changes the order, on

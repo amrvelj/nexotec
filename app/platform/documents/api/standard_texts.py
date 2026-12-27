@@ -5,7 +5,7 @@ Nested under /dealerships/{dealership_id} like the document template:
 tenant from the token (`require_tenant_match`, 404-not-403 on another
 Betrieb's path id). Every read and every write is the Betriebs-Admin's and
 platform staff's (`require_read` / `require_write("standard_texts")`; D-A-47,
-D-A-49, ADR-NEW-914): a module takes a text through `platform.public`, never
+D-A-49, ADR-470): a module takes a text through `platform.public`, never
 over HTTP. Every write carries `{category}` in its path and the service binds
 what it writes to that category. Seeds are not written
 here: a dealer edit of one creates the Betrieb's override (FR-A-29 keeps the

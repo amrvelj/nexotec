@@ -155,7 +155,7 @@ CAPABILITY_MATRIX: dict[str, Capability] = {
     "record_configurations": Capability(read_roles=_ANY, write_roles=frozenset({_S, _AS, _I})),
     "audit_logs": Capability(read_roles=frozenset({_AU}), write_roles=_MANAGER_ONLY, manager_can_write=False),
     # --- dealer administration (D-A-01…D-A-41) -----------------------------
-    # KAN-914 (D-A-46, D-A-49, D-A-51, ADR-NEW-914): what only a Verwaltung screen shows is read by the
+    # KAN-914 (D-A-46, D-A-49, D-A-51, ADR-470): what only a Verwaltung screen shows is read by the
     # Betriebs-Admin and staff, by no role. A row a work screen reads keeps its readers (locations,
     # labour rates, …); a work screen that needs one fact out of a closed row gets a read of its own.
     "dealership_settings": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),  # Dealership master data
@@ -834,7 +834,7 @@ def set_active_modules_reader(reader: ActiveModulesReader) -> None:
 def require_administration_entitlement(module: ModuleCode):
     """`require_entitlement` for a module's own screens of **Verwaltung**, whose routes name the
     Betrieb in the path (`/dealerships/{dealership_id}/…`): the planner's resources, the service
-    catalogue and the parts master data (KAN-914 part 2, criterion 15; ADR-NEW-914-c).
+    catalogue and the parts master data (KAN-914 part 2, criterion 15; ADR-472).
 
     Platform staff commission a customer's Betrieb from their own session, whose tenant is Nexotec's
     and holds no module (D-A-52: no switch, no dealer token). For them the modules of the Betrieb in

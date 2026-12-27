@@ -22,11 +22,11 @@ beside this file) when it crossed the rule budget (2026-12-26). -->
   A valuation is found by its car's make or model too, a contract by its offer's number. Only ⌘K sends `draftByNumber`
   (ADR-445): a draft is found by its whole number, never on the grid. The article whose number is typed is a read
   of its own, shown first.
-- **Screens are found by name too** (KAN-910 criterion 33, ADR-NEW-910-b, `layout/screenSearch.ts`): the menus, tabs and sections of
+- **Screens are found by name too** (KAN-910 criterion 33, ADR-463, `layout/screenSearch.ts`): the menus, tabs and sections of
   «Verwaltung» for whom the sidebar shows them, filtered by entitlement, and the «Nexotec» ones for staff — one group each
   after the records, at most five, from `shared/administrationMenus.ts`, no request. While the Betrieb is being set up
   (`pending_onboarding`) the API answers its users 404 for every record (D-A-21), so only the screens are searched.
-- **Nothing typed: the records opened last** (FR-UI-08, KAN-946, ADR-NEW-946-d): `layout/recentRecords.ts` notes the record a detail
+- **Nothing typed: the records opened last** (FR-UI-08, KAN-946, ADR-479): `layout/recentRecords.ts` notes the record a detail
   screen's address names in the user's `recent:<entity>` preference, ten per kind — its id, the Betrieb and when, **never a
   name, plate or number**: the row's words are read from the record when the search opens, so a record gone, merged, of
   another Betrieb or closed to the role has none. The ten newest of the active Betrieb show. A new kind with a detail

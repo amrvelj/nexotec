@@ -211,7 +211,7 @@ def _apply_advisor_spec(
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """The spec fields the client sent (`exclude_unset`: a missing one is "leave alone", never "set to null"),
     written where they differ from what the configuration holds. On a catalogue copy such a field is the advisor's
-    from here on (`overridden_fields`): on the first save as on every later one (KAN-1612, ADR-NEW-1612). Answers
+    from here on (`overridden_fields`): on the first save as on every later one (KAN-1612, ADR-468). Answers
     the audit's before and after, by API name."""
 
     before: dict[str, Any] = {}

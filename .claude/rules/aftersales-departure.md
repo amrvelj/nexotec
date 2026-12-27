@@ -28,6 +28,6 @@ Last verified against main@e3ef324 (2026-12-21). -->
   (check 41). The record is stored as shown (`departure_record`); `aftersales.service_stay.departed` carries the mileage to
   `vehicle`. `taken_by_contact_id` follows a contact merge (`order_references.py`) and is reconciled; its name stays as
   shown. D1's `carStillHere` marks a cancelled order whose car is here. The checks of section 7 (1–54; 50, 51 and 52 by KAN-1005, 53 and 54 by KAN-964) and their tests: `test_slice1_acceptance_checks.py`; it also names per check the drives that show it (`e2e-drives/`, `test_every_named_drive_exists`).
-- **The car's mileage on an order** (`ServiceOrderRead.vehicleMileage`, `services/car_mileage.py`, KAN-1653, ADR-NEW-1653): the newer of
+- **The car's mileage on an order** (`ServiceOrderRead.vehicleMileage`, `services/car_mileage.py`, KAN-1653, ADR-482): the newer of
   Vehicle's latest reading (`vehicle.public.latest_odometer_reading`) and the one this order's own stay took, which reaches Vehicle
   only by its fact, a moment later. One read of Vehicle, nothing stored; a car before its VIN shows its stay's.

@@ -19,7 +19,7 @@ It only adds rows, and moves the rows of a record merged since; so it may run at
 the consumers, and twice. The first run that ends is recorded; until then the list also reads
 Vehicle's own rows of the caller's group.
 
-Last it works out again the rows whose values the list may no longer read (KAN-1112, ADR-NEW-1112): a
+Last it works out again the rows whose values the list may no longer read (KAN-1112, ADR-474): a
 plate that started or ended at midnight, a renamed brand, a row nobody has worked out yet. The list is
 right without it, for all but the renamed brand's place in the order: it works such a car out live.
 """

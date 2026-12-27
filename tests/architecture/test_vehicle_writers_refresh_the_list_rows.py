@@ -1,4 +1,4 @@
-"""Architecture test (KAN-1112, ADR-NEW-1112): whoever changes a car, its mileage or a plate of it works
+"""Architecture test (KAN-1112, ADR-474): whoever changes a car, its mileage or a plate of it works
 the car's list rows out again, in the same transaction.
 
 `vehicle_group_vehicle` carries what the list «Fahrzeuge» sorts and filters by. A writer that forgets

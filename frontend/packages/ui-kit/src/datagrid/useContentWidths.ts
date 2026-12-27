@@ -21,7 +21,7 @@ export const contentMinWidth = (name: string, headingMin: string) =>
 export const contentBasis = (name: string) => `min(var(${fitVar(name)}, 0px), ${CONTENT_BASIS_MAX}px)`;
 
 /**
- * KAN-946 (ADR-NEW-946-e) — the columns without a width of their own shared the grid's width equally whatever they
+ * KAN-946 (ADR-480) — the columns without a width of their own shared the grid's width equally whatever they
  * held: a name was cut beside a column that stood empty. Each now starts from the width its content needs, measured
  * from the rows on screen when they arrive, and only the spare width is shared. Written to the table's custom
  * properties, never to React state, as the headings' own widths are (KAN-1158): no second commit. A column only

@@ -32,7 +32,7 @@ came from ui-shell.md with KAN-910 part 3. Last verified against main@5e87174b (
 - **The flag `is_dealer_manager` is called «Betriebs-Admin» in DE, FR, IT and EN** (D-A-50, KAN-914): never «Manager»,
   «Geschäftsführung», «direction» or «gerente» (`i18n/theFlagIsBetriebsAdmin.test.ts`). The job title «Geschäftsführer»
   (`userRole.gm`) is another thing. Column, claim and code keep their name.
-- **The API follows (KAN-914 part 1; D-A-49, D-A-51, D-A-56; ADR-NEW-914).** What only a Verwaltung
+- **The API follows (KAN-914 part 1; D-A-49, D-A-51, D-A-56; ADR-470).** What only a Verwaltung
   screen shows is read and written by the Betriebs-Admin and staff, by no role: finance and the auditor
   included (the auditor keeps the audit log). A read a work screen makes stays on that work's row or on one
   every role reads (`locations`, `planner_resources`, `parts_master_data`; `contact_entry_settings`: the

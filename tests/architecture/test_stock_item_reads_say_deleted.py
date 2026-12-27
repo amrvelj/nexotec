@@ -1,4 +1,4 @@
-"""ADR-NEW-926 (KAN-926): a deleted stock car stays as a row (`stock_item.deleted_at`), so every read
+"""ADR-461 (KAN-926): a deleted stock car stays as a row (`stock_item.deleted_at`), so every read
 of `StockItem` says itself whether it means to see one.
 
 No session-wide filter hides the row: a filter would also hide it from the consumer that looks a car
@@ -217,7 +217,7 @@ def test_every_stock_item_read_says_whether_it_sees_a_deleted_car():
     undecided = {where: count for where, count in found.items() if count != ruled.get(where, (0, ""))[0]}
     assert undecided == {}, (
         "These functions read StockItem without `not_deleted()` in the statement, so a deleted car comes back "
-        "from them (ADR-NEW-926). Add the predicate, or list the function here with its count and its reason: "
+        "from them (ADR-461). Add the predicate, or list the function here with its count and its reason: "
         f"{undecided}"
     )
     stale = {where: count for where, (count, _why) in ruled.items() if where not in found}

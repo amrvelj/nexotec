@@ -28,7 +28,7 @@ as soon as it is bought, and on staging, which runs no worker. A dead-lettered f
 next daily fill adds its car. Until the first fill is recorded (`GroupVehicleFill`) the list also
 reads Vehicle's own rows of the caller's group. Neither ever names another group's car.
 
-**What the list reads** (KAN-1112, ADR-NEW-1112): `known_rows`. A row carries the values the list
+**What the list reads** (KAN-1112, ADR-474): `known_rows`. A row carries the values the list
 sorts and filters by (`list_values.py`), so nearly always the list is one read of the group's rows. The
 cars it cannot read there, those above and the ones whose row is out of date (a plate that changed at
 midnight, a row nobody has worked out), are worked out live and added to it.
