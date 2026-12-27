@@ -272,6 +272,9 @@ def test_the_purchased_event_names_the_vehicle_the_contract_and_the_date(db_sess
         "vehicleId": str(item.vehicle_id),
         "purchaseDate": "2026-10-20",
         "purchasedBy": str(_BUYER_ACTOR),
+        # KAN-1643: the km it was bought with, and that this booking gave the car its record.
+        "odometerKm": 42_000,
+        "promoted": True,
         "originContractId": str(contract.id),
         "originRole": "trade_in",
         # KAN-632: who traded the car in and when, as the confirmation named them.
