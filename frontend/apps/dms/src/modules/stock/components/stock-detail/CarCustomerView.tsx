@@ -6,7 +6,7 @@
 // cost, margin, supplier, Standort, Standtage, Lagernummer, VIN, Kontrollschild, internal note, Wagenbuch,
 // valuation, open point, «Verlauf» or action. A presentation boundary, never a permission check (ADR-049).
 import type { ReactNode } from 'react'
-import { AspectRatio, Image, SimpleGrid, Stack, Text } from '@mantine/core'
+import { AspectRatio, Image, SimpleGrid, Stack } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { DetailTabs, OverviewCard, slate, usePresentMode, type DetailTab } from '@nexotec/ui-kit'
@@ -143,7 +143,8 @@ export function CarCustomerOverview({ item, locale, onOpenPhotos }: { item: Stoc
 
 /**
  * «Fotos & Inserat» with the photos only: the car's own photos, large; a car that is not used with none of its
- * own shows the catalogue's pictures (ruling r), as the hero does; none of either: «Noch keine Fotos».
+ * own shows the catalogue's pictures (ruling r), as the hero does; none of either: nothing, as the hero says nothing —
+ * «Noch keine Fotos» is an open point of the working page, never said to the customer (main's present mode said none).
  */
 function CarCustomerPhotos({ item }: { item: StockItemRead }) {
   const { t } = useTranslation()
@@ -154,11 +155,7 @@ function CarCustomerPhotos({ item }: { item: StockItemRead }) {
     own.length > 0 ? own.map((photo) => ({ key: photo.id, url: photo.url })) : catalogue.photos.flatMap((photo) => (photo.imageUrl ? [{ key: photo.imageKey, url: photo.imageUrl }] : []))
   return (
     <div data-testid="present-photos">
-      {images.length === 0 ? (
-        <Text c="dimmed">{t('stockDetail.overview.photos.none')}</Text>
-      ) : (
-        <PhotoWall images={images} alt={(n) => t('stockDetail.overview.photos.alt', { n, car: item.vehicleLabel })} />
-      )}
+      {images.length > 0 && <PhotoWall images={images} alt={(n) => t('stockDetail.overview.photos.alt', { n, car: item.vehicleLabel })} />}
     </div>
   )
 }

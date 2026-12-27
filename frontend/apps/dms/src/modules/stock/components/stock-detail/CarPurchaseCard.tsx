@@ -99,7 +99,8 @@ export function CarPurchaseCard({
               <span style={{ color: slate[5], fontSize: typography.secondary.size }}>{t('stockDetail.purchase.notRecorded')}</span>
             )}
           </div>
-          {marginFiguresShown && (
+          {/* With the order, as on main (PR 9a-2): a trade-in has no order, so not its line. */}
+          {marginFiguresShown && !tradeIn && (
             <Text size="xs" c="dimmed" mt="sm" style={{ borderTop: `1px solid ${slate[2]}`, paddingTop: 8 }}>
               {t('stockDetail.order.costLater')}
             </Text>

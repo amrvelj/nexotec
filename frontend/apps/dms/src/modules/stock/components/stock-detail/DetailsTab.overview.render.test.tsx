@@ -83,6 +83,17 @@ describe('«Übersicht» as drawn (KAN-1265 PR 14b)', () => {
   })
 })
 
+// ADR-104: a role that may not write the stock item reads «Fahrzeugdaten»; it edits none of its fields.
+it('offers no inline edit of km, Listenpreis or Bezeichnung to a role that may not write the stock item', () => {
+  installFakeBackend([])
+  renderWithProviders(
+    <DetailsTab part="overview" item={{ ...OPEN, configurationId: null } as StockItemRead} locale="de-CH" onSaveField={vi.fn(async () => {})} onReload={vi.fn()} canEditStockItem={false} />,
+  )
+  for (const id of ['odometer', 'listPrice', 'vehicleLabel']) {
+    expect(within(screen.getByTestId(`vehicle-data-${id}`)).queryByRole('button', { name: /bearbeiten|erfassen|eintragen/i })).toBeNull()
+  }
+})
+
 describe('«Einkauf · intern» (KAN-1265 PR 14b, ruling yy)', () => {
   it('shows the board\'s rows in its order, then today\'s', () => {
     renderCard(BOUGHT, true)
@@ -110,7 +121,7 @@ describe('«Einkauf · intern» (KAN-1265 PR 14b, ruling yy)', () => {
     expect(screen.queryByTestId('car-purchase-cost-basis-vat')).toBeNull()
   })
 
-  it('draws a positive margin green and a loss red, as the hero does', () => {
+  it('draws a positive margin green, as the hero does', () => {
     renderCard(BOUGHT, true)
     expect(screen.getByTestId('car-purchase-margin')).toHaveStyle({ color: semantic.success.text })
   })
