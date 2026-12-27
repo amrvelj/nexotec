@@ -126,8 +126,8 @@ Which host offers which mode, and how a host reads and copies a configuration: `
   `catalogueVariantId`, `catalogueMatchStatus` and `spec: null` still mean "leave alone".
 - **The advisor's own value stays theirs** (KAN-1612, ADR-NEW-1612): a provider configuration's first save takes the
   spec fields sent over the variant's copy, as every PATCH does; one that differs joins `overridden_fields` and the
-  audit. The column holds the model's names (`weight_empty_kg`), `overriddenFields` answers the API's, as `spec` does;
-  the screen sends back only names it has a field for (an unknown one sent as `null` would erase the value).
+  audit. The column holds the model's names (`weight_empty_kg`), `overriddenFields` and the re-sync's `field` answer the
+  API's, as `spec` does; the screen sends back only names it has a field for (an unknown one as `null` would erase).
 - **An unsaved car shows what the save will copy** (KAN-1316, ADR-NEW-1316): opening it stores the provider's full
   data (ADR-123), so the configurator then reads the stored variant again (`useOpenedCatalogueValues`; no provider
   call) into the draft, never over a field the advisor changed; those values do not count as typed. A saved one

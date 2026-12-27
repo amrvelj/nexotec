@@ -268,6 +268,8 @@ def find_configuration_for_vehicle(
 
 # --- FR-C-16 re-sync ---------------------------------------------------------
 
+_FIELD_BY_API_NAME = {to_camel(field): field for field in _ALL_SPEC_FIELDS}
+
 
 @dataclasses.dataclass(frozen=True)
 class ResyncField:
@@ -275,6 +277,14 @@ class ResyncField:
     current: Any
     catalogue: Any
     overridden: bool
+
+
+def resync_field_of(api_name: str) -> str:
+    """The model's name of a field the API names (`weightEmptyKg` → `weight_empty_kg`; KAN-1612). Any other name
+    comes back as it was sent: a model's own name is taken (a page loaded before KAN-1612 sends it), and
+    `apply_resync` refuses the rest by the name the caller knows."""
+
+    return _FIELD_BY_API_NAME.get(api_name, api_name)
 
 
 def _catalogue_variant_or_409(db: Session, config: VehicleConfiguration) -> ModelVariant:

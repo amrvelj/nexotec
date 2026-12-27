@@ -165,3 +165,30 @@ def test_the_first_save_refuses_a_retired_list_value_as_every_later_save_does(cl
 
     taken = _first_save(client, tenant_id, variant, spec={"vehicleClass": "large"})
     assert (taken.json()["spec"]["vehicleClass"], taken.json()["overriddenFields"]) == ("large", ["vehicleClass"])
+
+
+def test_the_resync_names_its_fields_in_the_same_spelling_and_gives_a_changed_field_back(client, tenant_id, variant):
+    created = _first_save(client, tenant_id, variant, spec={"weightEmptyKg": 1500, "ps": 210}).json()
+    path = f"/v1/configurations/{created['id']}/resync"
+
+    listed = client.get(path, headers=_headers(tenant_id)).json()
+    assert {row["field"]: (row["current"], row["catalogue"], row["overridden"]) for row in listed} == {
+        "ps": (210, 245, True), "weightEmptyKg": (1500, 1463, True),
+    }
+
+    versioned = _headers(tenant_id, **{"If-Match": str(created["version"])})
+    resynced = client.patch(path, json={"fields": ["weightEmptyKg"]}, headers=versioned)
+    assert resynced.status_code == 200, resynced.text
+    body = resynced.json()
+    assert (body["spec"]["weightEmptyKg"], body["spec"]["ps"], body["overriddenFields"]) == (1463, 210, ["ps"])
+
+    # a page loaded before this change still sends the model's name; a name that is neither is refused as sent
+    versioned = _headers(tenant_id, **{"If-Match": str(body["version"])})
+    unknown = client.patch(path, json={"fields": ["weightOfTheDriver"]}, headers=versioned)
+    assert unknown.json()["error"]["details"] == {"reason": "unknown_fields", "fields": ["weightOfTheDriver"]}
+    created = _first_save(client, tenant_id, variant, spec={"weightEmptyKg": 1500}).json()
+    old_page = client.patch(
+        f"/v1/configurations/{created['id']}/resync", json={"fields": ["weight_empty_kg"]},
+        headers=_headers(tenant_id, **{"If-Match": str(created["version"])}),
+    )
+    assert (old_page.json()["spec"]["weightEmptyKg"], old_page.json()["overriddenFields"]) == (1463, [])

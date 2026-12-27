@@ -387,7 +387,10 @@ def preview_resync(
         db, tenant_id=principal.tenant_id, configuration_id=configuration_id
     )
     _require_mode_write(principal, config.mode, db=db, configuration_id=config.id)
-    return [ResyncFieldRead.model_validate(dataclasses.asdict(f)) for f in configuration_host.preview_resync(db, configuration=config)]
+    return [
+        ResyncFieldRead.model_validate({**dataclasses.asdict(f), "field": to_camel(f.field)})
+        for f in configuration_host.preview_resync(db, configuration=config)
+    ]
 
 
 @router.patch("/configurations/{configuration_id}/resync", response_model=ConfigurationRead)
@@ -406,5 +409,6 @@ def apply_resync(
     )
     _require_mode_write(principal, config.mode, db=db, configuration_id=config.id)
     check_version(config.version, if_match, entity_name="VehicleConfiguration")
-    config = configuration_host.apply_resync(db, configuration=config, actor_id=principal.user_id, fields=body.fields)
+    fields = [configuration_host.resync_field_of(name) for name in body.fields]
+    config = configuration_host.apply_resync(db, configuration=config, actor_id=principal.user_id, fields=fields)
     return _read(config, db)
