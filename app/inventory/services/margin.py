@@ -52,6 +52,9 @@ class CarMargin:
     cost_basis: Decimal | None
     margin: Decimal | None
     margin_percent: Decimal | None
+    # KAN-1265 PR 14b-1 (ruling yy): the «Nebenkosten» the cost basis adds — the car's `landed_cost` lines as
+    # booked, from the same query; None for a car not bought, as its cost basis. Only `car_margins` fills it.
+    landed_cost_total: Decimal | None = None
 
 
 def cost_basis(
@@ -90,30 +93,45 @@ def margin_at(*, price: Decimal | None, basis: Decimal | None) -> CarMargin:
     return CarMargin(cost_basis=basis, margin=margin, margin_percent=margin_percent_of(margin, price))
 
 
-def _bases(
+def _landed_and_bases(
     db: Session, items: list[StockItem], *, booked_until: dt.datetime | None = None
-) -> dict[uuid.UUID, Decimal | None]:
-    """Each car's cost basis, by stock item id: one query for the page's landed costs and none when
-    no car is bought; one read of the Betrieb's VAT rate, only when a VAT-charging supplier's car is
-    among them. The items are one Betrieb's (every caller reads them under the token's tenant)."""
+) -> tuple[dict[uuid.UUID, Decimal | None], dict[uuid.UUID, Decimal | None]]:
+    """Each bought car's landed costs and each car's cost basis, by stock item id (None for a car not
+    bought): one query for the page's landed costs and none when no car is bought; one read of the
+    Betrieb's VAT rate, only when a VAT-charging supplier's car is among them. The items are one
+    Betrieb's (every caller reads them under the token's tenant)."""
 
     bought = [item for item in items if item.purchase_price is not None]
     if not bought:
-        return dict.fromkeys((item.id for item in items), None)
+        nothing: dict[uuid.UUID, Decimal | None] = dict.fromkeys((item.id for item in items), None)
+        return nothing, dict(nothing)
     tenant_id = bought[0].tenant_id
-    landed = landed_cost_totals(
+    totals = landed_cost_totals(
         db, tenant_id=tenant_id, stock_item_ids=[item.id for item in bought], booked_until=booked_until
     )
+    landed: dict[uuid.UUID, Decimal | None] = {
+        item.id: to_rappen(totals.get(item.id, Decimal(0))) if item.purchase_price is not None else None
+        for item in items
+    }
     vat_rate = betrieb_vat_rate(db, tenant_id) if any(item.supplier_is_vat_registered for item in bought) else None
-    return {
+    bases = {
         item.id: cost_basis(
             purchase_price=item.purchase_price,
             supplier_charges_vat=item.supplier_is_vat_registered,
-            landed_cost_total=landed.get(item.id, Decimal(0)),
+            landed_cost_total=landed[item.id] or Decimal(0),
             vat_rate=vat_rate,
         )
         for item in items
     }
+    return landed, bases
+
+
+def _bases(
+    db: Session, items: list[StockItem], *, booked_until: dt.datetime | None = None
+) -> dict[uuid.UUID, Decimal | None]:
+    """Each car's cost basis, by stock item id (`_landed_and_bases`)."""
+
+    return _landed_and_bases(db, items, booked_until=booked_until)[1]
 
 
 def get_stock_item_cost_basis(
@@ -129,10 +147,16 @@ def get_stock_item_cost_basis(
 
 
 def car_margins(db: Session, items: list[StockItem]) -> dict[uuid.UUID, CarMargin]:
-    """The cost basis and the margin at each car's sale price (`effective_price`), by stock item id."""
+    """The cost basis, the margin at each car's sale price (`effective_price`) and the landed costs the
+    basis adds, by stock item id."""
 
-    bases = _bases(db, items)
-    return {item.id: margin_at(price=item.effective_price, basis=bases[item.id]) for item in items}
+    landed, bases = _landed_and_bases(db, items)
+    return {
+        item.id: dataclasses.replace(
+            margin_at(price=item.effective_price, basis=bases[item.id]), landed_cost_total=landed[item.id]
+        )
+        for item in items
+    }
 
 
 def car_margin_at(db: Session, item: StockItem, *, price: Decimal) -> CarMargin:
