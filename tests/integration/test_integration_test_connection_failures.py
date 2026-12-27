@@ -3,8 +3,9 @@
 The route's own docstring promises it: "a dependency being down degrades this
 one connection's own status, it never raises past this endpoint as a 500."
 `gateway.test_connection` only catches `ProviderGatewayError`, so every way the
-real adapter can fail has to end as one of those — and the dealer has to be
-able to read what happened in `lastError`.
+real adapter can fail has to end as one of those — and has to say what happened:
+to the dealer as a kind their screen puts into words (`lastFailure`, KAN-1637),
+to Nexotec staff in our technical words (`lastError`).
 
 KAN-488: the real adapter is the identAPI's (`adapters/auto_i_dat_ident.py`):
 OAuth 2.0 discovery and User Enrollment Grant against `www.autoi.ch`, json:api
@@ -33,10 +34,12 @@ from app.integration.services import gateway, resilience
 from app.main import app as fastapi_app
 from tests import identapi_support as fx
 from tests.identapi_support import FakeAutoi
+from tests.identity_support import platform_admin_headers
 from tests.token_support import dealer_group_of
 
-# One builder per way a real provider connection can fail, each paired with the
-# fragment the dealer must be able to read in `lastError`. Both the service-level
+# One builder per way a real provider connection can fail, each with the fragment
+# Nexotec staff must be able to read in `lastError` and the kind the dealer's
+# screen puts into words (KAN-1637). Both the service-level
 # and the HTTP-level tests below run every entry, so a new failure mode added
 # here is covered at both layers. Each returns the Setup (connection + user).
 
@@ -103,18 +106,18 @@ def _circuit_open(db_session, monkeypatch):
     return s
 
 
-_SCENARIOS: dict[str, tuple[Callable, str]] = {
-    "wrong_secret": (_wrong_secret, "401"),
-    "user_quota_exceeded": (_user_quota_exceeded, "user quota"),
-    "authorization_server_down": (_authorization_server_down, "HTTP 503"),
-    "api_down": (_api_down, "HTTP 500"),
-    "transport_error": (_transport_error, "ConnectError"),
-    "timeout": (_timeout, "ReadTimeout"),
-    "not_entitled_to_captions": (_not_entitled_to_captions, "403"),
-    "discovery_without_basic_auth": (_discovery_without_basic_auth, "client_secret_basic"),
-    "missing_secret": (_missing_secret, "'client_secret' credential"),
-    "missing_client_id": (_missing_client_id, "clientId"),
-    "circuit_open": (_circuit_open, "Circuit breaker"),
+_SCENARIOS: dict[str, tuple[Callable, str, str]] = {
+    "wrong_secret": (_wrong_secret, "401", "credentials_refused"),
+    "user_quota_exceeded": (_user_quota_exceeded, "user quota", "user_limit_reached"),
+    "authorization_server_down": (_authorization_server_down, "HTTP 503", "no_answer"),
+    "api_down": (_api_down, "HTTP 500", "no_answer"),
+    "transport_error": (_transport_error, "ConnectError", "no_answer"),
+    "timeout": (_timeout, "ReadTimeout", "no_answer"),
+    "not_entitled_to_captions": (_not_entitled_to_captions, "403", "request_declined"),
+    "discovery_without_basic_auth": (_discovery_without_basic_auth, "client_secret_basic", "setup_incomplete"),
+    "missing_secret": (_missing_secret, "'client_secret' credential", "setup_incomplete"),
+    "missing_client_id": (_missing_client_id, "clientId", "setup_incomplete"),
+    "circuit_open": (_circuit_open, "Circuit breaker", "paused"),
 }
 
 
@@ -131,13 +134,14 @@ def _reset_state():
 
 @pytest.mark.parametrize("scenario", _SCENARIOS)
 def test_a_provider_failure_marks_the_connection_error_instead_of_raising(db_session, monkeypatch, scenario):
-    build, expected = _SCENARIOS[scenario]
+    build, expected, kind = _SCENARIOS[scenario]
     s = build(db_session, monkeypatch)
 
     updated = gateway.test_connection(db_session, connection=s.connection, actor_id=s.user.id)
 
     assert updated.status == ConnectionStatus.ERROR
     assert expected in (updated.last_error or ""), updated.last_error
+    assert updated.last_failure == kind
     assert updated.last_verified_at is None  # a failed test never stamps "verified"
 
 
@@ -162,7 +166,7 @@ def test_a_wrong_secret_is_a_failed_login_and_never_reaches_entitlement_probing(
 
 
 def test_last_error_never_echoes_a_foreign_exception_message(db_session, monkeypatch):
-    """`last_error` is readable by every dealer manager. A foreign library's
+    """`last_error` is readable by Nexotec staff. A foreign library's
     message can carry a URL, a header, or a server's echo of what it was sent —
     so only the class name of a foreign exception may reach it."""
 
@@ -278,7 +282,7 @@ def _bearer(s: fx.Setup) -> dict[str, str]:
 
 @pytest.mark.parametrize("scenario", _SCENARIOS)
 def test_the_test_endpoint_answers_200_with_an_error_status_never_500(client, db_session, monkeypatch, scenario):
-    build, expected = _SCENARIOS[scenario]
+    build, expected, kind = _SCENARIOS[scenario]
     s = build(db_session, monkeypatch)
     # The shared `client` fixture re-raises server exceptions into the test;
     # this one turns an unhandled exception into the 500 a dealer would see.
@@ -289,7 +293,12 @@ def test_the_test_endpoint_answers_200_with_an_error_status_never_500(client, db
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["status"] == "error"
-    assert expected in body["lastError"], body["lastError"]
+    # KAN-1637: the dealer reads the kind in their own words, never our technical ones; staff read those.
+    assert (body["lastFailure"], body["lastError"]) == (kind, None)
+    assert expected not in response.text
+    staff = client.get(f"/v1/integrations/connections/{s.connection.id}", headers=platform_admin_headers())
+    assert staff.json()["lastFailure"] == kind
+    assert expected in staff.json()["lastError"], staff.json()["lastError"]
 
 
 def test_testing_a_marketplace_connection_is_refused_cleanly_not_a_500(client, db_session):
@@ -333,6 +342,7 @@ def test_testing_a_marketplace_connection_is_refused_cleanly_not_a_500(client, d
 
     assert response.status_code == 409, response.text
     assert "AutoScout24" in response.json()["error"]["message"]
+    assert response.json()["error"]["details"]["reason"] == "connection_test_not_available"  # KAN-1637: said in words
     db_session.refresh(connection)
     assert connection.status == ConnectionStatus.NOT_CONFIGURED  # untouched
     assert db_session.query(IntegrationCallLog).filter_by(connection_id=connection.id).count() == 0

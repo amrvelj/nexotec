@@ -11,7 +11,7 @@ ours — never a library's message, never the key:
 - 403 → `ProviderNotEntitledError` (the account may not use this model);
 - 400 / 404 / 422 → `ProviderRequestError` (a model or deployment that does
   not exist is the usual cause; not charged to the breaker);
-- 429 → `ProviderRejectedError` (rate limit or the account's quota — the
+- 429 → `ProviderAccountLimitError` (rate limit or the account's quota — the
   dealer's provider account, the dealer's bill);
 - 5xx, a transport failure → `ProviderTransportError`; a timeout →
   `ProviderTimeoutError`.
@@ -50,6 +50,7 @@ from sqlalchemy.orm import Session
 from app.core.audit import record_audit_event
 from app.integration.adapters.ai_base import AiCompletion, AiGateway
 from app.integration.errors import (
+    ProviderAccountLimitError,
     ProviderConfigurationError,
     ProviderNotEntitledError,
     ProviderRejectedError,
@@ -188,7 +189,7 @@ class _HttpAiAdapter:
                 f"{self.provider_label} refused the request (HTTP {status}) — check the model or deployment name."
             )
         if status == 429:
-            raise ProviderRejectedError(
+            raise ProviderAccountLimitError(
                 f"{self.provider_label} refused the request (HTTP 429): the account's rate limit or quota is reached."
             )
         raise ProviderTransportError(f"{self.provider_label} failed to answer (HTTP {status}).")

@@ -75,11 +75,14 @@ def _is_platform_admin(principal: Principal) -> bool:
     return AccessRole.PLATFORM_ADMIN in principal.roles
 
 
-def _connection_read(db: Session, connection: IntegrationConnection) -> ConnectionRead:
+def _connection_read(db: Session, connection: IntegrationConnection, principal: Principal) -> ConnectionRead:
     # Not model_validate(connection) + model_copy(update={...}): providerCode
     # is a required field on ConnectionRead but has no matching attribute
     # on the ORM object, so the initial validation pass would fail before
     # ever reaching the copy. Building the full dict up front instead.
+    # KAN-1637: what a provider answered (its HTTP status, its error name, our
+    # technical words) is for Nexotec staff; a dealer reads `last_failure`.
+    staff = _is_platform_admin(principal)
     provider = provider_service.get_provider_or_404(db, connection.provider_id)
     secret_slots = connection_service.list_secret_slots(db, connection_id=connection.id)
     entitlements = connection_service.list_entitlements(db, connection_id=connection.id)
@@ -98,7 +101,8 @@ def _connection_read(db: Session, connection: IntegrationConnection) -> Connecti
         enabled=connection.enabled,
         status=connection.status,
         last_verified_at=connection.last_verified_at,
-        last_error=connection.last_error,
+        last_error=connection.last_error if staff else None,
+        last_failure=connection.last_failure,
         expires_at=connection.expires_at,
         rotated_at=connection.rotated_at,
         account_identifier=account_identifier(provider.provider_code, connection.config),
@@ -107,7 +111,16 @@ def _connection_read(db: Session, connection: IntegrationConnection) -> Connecti
         location_bindable=connection_service.is_location_bindable(provider) and connection.tenant_id is not None,
         secret_slots=[SecretSlotRead.model_validate(s, from_attributes=True) for s in secret_slots],
         entitlements=[EntitlementRead.model_validate(e, from_attributes=True) for e in entitlements],
-        entitlement_probes=[EntitlementProbeRead.model_validate(p, from_attributes=True) for p in probes],
+        entitlement_probes=[
+            EntitlementProbeRead(
+                capability_code=p.capability_code,
+                outcome=p.outcome,
+                http_status=p.http_status if staff else None,
+                provider_error=p.provider_error if staff else None,
+                probed_at=p.probed_at,
+            )
+            for p in probes
+        ],
         delivery_reports=DeliveryReportsRead(**dataclasses.asdict(reports)) if reports is not None else None,
         version=connection.version,
         created_at=connection.created_at,
@@ -149,6 +162,7 @@ def list_connections(
     rows, next_cursor, total, total_is_estimate = connection_list.list_connections(
         db,
         tenant_id=effective_tenant_id,
+        for_dealer=not _is_platform_admin(principal),
         provider_code=provider_code,
         category=category,
         status=status,
@@ -156,7 +170,7 @@ def list_connections(
         q=q,
     )
     return ConnectionPage(
-        items=[_connection_read(db, r) for r in rows],
+        items=[_connection_read(db, r, principal) for r in rows],
         next_cursor=next_cursor,
         total=total,
         total_is_estimate=total_is_estimate,
@@ -171,7 +185,7 @@ def get_connection(
 ):
     tenant_id = None if _is_platform_admin(principal) else principal.tenant_id
     connection = connection_service.get_connection_or_404(db, tenant_id=tenant_id, connection_id=connection_id)
-    return _connection_read(db, connection)
+    return _connection_read(db, connection, principal)
 
 
 @router.get("/integrations/connections/{connection_id}/usage", response_model=UsageRead)
@@ -210,10 +224,12 @@ def create_connection(
     # "never a flag someone can flip") — force it to tenant regardless of
     # what the request body says.
     data = body if _is_platform_admin(principal) else body.model_copy(update={"scope": ConnectionScope.TENANT})
+    if not _is_platform_admin(principal):
+        provider_service.require_provider_shown_to_dealers(db, body.provider_id)
     connection = connection_service.create_connection(
         db, tenant_id=principal.tenant_id, data=data, actor_id=principal.user_id
     )
-    return _connection_read(db, connection)
+    return _connection_read(db, connection, principal)
 
 
 @router.patch("/integrations/connections/{connection_id}", response_model=ConnectionRead)
@@ -234,7 +250,7 @@ def update_connection(
     )
     check_version(connection.version, if_match, entity_name="IntegrationConnection")
     connection = connection_service.update_connection(db, connection=connection, data=body, actor_id=principal.user_id)
-    return _connection_read(db, connection)
+    return _connection_read(db, connection, principal)
 
 
 @router.post("/integrations/connections/{connection_id}/test", response_model=ConnectionRead)
@@ -244,7 +260,7 @@ def test_connection(
     db: Session = Depends(get_db),
 ):
     """The dealer-facing "Test connection" action (PR-7). Updates
-    status/last_verified_at/last_error directly — a dependency being down
+    status/last_verified_at/last_error/last_failure directly — a dependency being down
     degrades this one connection's own status, it never raises past this
     endpoint as a 500.
     """
@@ -252,7 +268,7 @@ def test_connection(
     tenant_id = None if _is_platform_admin(principal) else principal.tenant_id
     connection = connection_service.get_connection_or_404(db, tenant_id=tenant_id, connection_id=connection_id)
     connection = gateway.test_connection(db, connection=connection, actor_id=principal.user_id)
-    return _connection_read(db, connection)
+    return _connection_read(db, connection, principal)
 
 
 @router.post("/integrations/connections/{connection_id}/disable", response_model=ConnectionRead)
@@ -268,7 +284,7 @@ def disable_connection(
     )
     check_version(connection.version, if_match, entity_name="IntegrationConnection")
     connection = connection_service.disable_connection(db, connection=connection, actor_id=principal.user_id)
-    return _connection_read(db, connection)
+    return _connection_read(db, connection, principal)
 
 
 @router.post("/integrations/connections/{connection_id}/enable", response_model=ConnectionRead)
@@ -284,7 +300,7 @@ def enable_connection(
     )
     check_version(connection.version, if_match, entity_name="IntegrationConnection")
     connection = connection_service.enable_connection(db, connection=connection, actor_id=principal.user_id)
-    return _connection_read(db, connection)
+    return _connection_read(db, connection, principal)
 
 
 @router.delete("/integrations/connections/{connection_id}", dependencies=[Depends(refuse_under_impersonation)], status_code=204)

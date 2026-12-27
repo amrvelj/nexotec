@@ -74,14 +74,8 @@ Last verified against main@e3ef324 (2026-12-21). -->
   with no row for the one key asked (`ProviderAnswerEmptyError`, KAN-977), nor is auto-i refusing to enrol one more user (production only: `user_quota_exceeded` →
   `ProviderUserQuotaExceededError`, KAN-586: that user's answer, not the connection's); a transport
   failure, a 5xx and any other refused login (a wrong client secret) charge it.
-- **«Test connection»** = discovery + token + captions + one documented probe per licence option
-  (`ident_basis`, `ausstattung`, `bewertung`, `vin`, `pneu`, `energielabel`), each **the request its
-  feature sends** with auto-i's public OpenAPI try-me example (KAN-918, ADR-251): 200/404 = granted; **a refusal
-  (403, 400, 422) is no licence statement** — that document calls no 403 «not licensed» — so it, like a
-  failure, leaves the entitlement row as it was; every outcome (granted / declined / failed, status,
-  title) lands in `integration_entitlement_probe` and shows on the card as «Im Vertrag» / «Nicht
-  prüfbar» / «Prüfung fehlgeschlagen». The clicking user is the actor; a refused login
-  stops the probes and charges the breaker once (an over-quota user's does not). It is the identAPI's go-live check.
+- **«Test connection»**, its licence-option probes, what a dealer and what staff read of it, and the demo
+  provider on production: `integration-connection-test.md`. It is the identAPI's go-live check.
 - What has run against the **real** service account (2026-11-07, outside the app): discovery, one
   token request, one caption call (production credentials, since deactivated). Staging's `sandbox`
   connection has called the **test environment** through the app since 2026-12-02 at the latest

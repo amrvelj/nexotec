@@ -588,6 +588,8 @@ const REASON_KEYS: Record<string, string> = {
       // a provider flipped to «no sandbox» while sandbox connections remain.
       'provider_has_no_sandbox',
       'provider_sandbox_connections_exist',
+      // KAN-1637 — «Verbindung testen» on a marketplace connection, which has no test.
+      'connection_test_not_available',
       // KAN-796 — the KAN-217 send route: integration's delivery refusals …
       'recipient_refused',
       'channel_not_offered',
