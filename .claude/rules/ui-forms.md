@@ -32,6 +32,7 @@ paths:
   - "frontend/apps/dms/src/modules/admin/pages/OnboardingPage*"
   - "frontend/apps/dms/src/shared/useMissingFields*"
   - "frontend/apps/dms/src/architecture/submit-disabled-only-in-flight*"
+  - "frontend/apps/dms/src/architecture/dialogs-hold-while-sending*"
   - "frontend/packages/ui-kit/src/components/SearchPicker*"
   - "frontend/packages/ui-kit/src/components/submitShortcut.ts"
   - "frontend/packages/ui-kit/src/components/DateInput*"
@@ -113,6 +114,8 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
 - **A dialog that is sending is held** (KAN-1688, ADR-466): while `submitting` (`sending` on `SendMessageDialog`) neither Escape, ✕,
   a click beside it nor «Abbrechen» closes it, so a refusal is always seen. After 30 s without an answer it says so
   (`common.overlay.noAnswer`) and lets go; the request goes on. The kit's `useHoldWhileSending`; a `FormDialog` that sends passes `submitting`.
+  The `Wizard` holds its own «Abbrechen», the dialog around it its ✕ and Escape. One submit and a cancel is a `FormDialog`; a bare `Modal` takes the
+  hook's `close`, `closeButtonProps` and `noAnswer`, or is named with why it sends nothing (KAN-1700, ADR-NEW-1700; `architecture/dialogs-hold-while-sending.test.ts`).
 - **⌘↵ / Ctrl+↵ submits a form dialog** (KAN-1130): the kit's `submitShortcut`; `FormDialog` and `Wizard` use it, a
   form on a bare Mantine `Modal` puts it on its content and presses its own submit path, never while in flight
   (`architecture/form-dialogs-answer-the-submit-key.test.ts`). `SearchPicker` picks a hit with ↑/↓ and Enter without

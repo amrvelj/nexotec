@@ -3,7 +3,7 @@ import { Button, Group, Modal, Stack, Text } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Picker, type PickerRow } from '@nexotec/ui-kit'
+import { Picker, useHoldWhileSending, type PickerRow } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { ContactCreateDialog } from '../../contact'
@@ -75,9 +75,13 @@ export function ValuationAttachContactDialog({ opened, onClose, valuation, onSav
     }
   }
 
+  // KAN-1700: closed while it sends, a refused contact looked as if it had been given.
+  const shown = opened && !createOpen
+  const hold = useHoldWhileSending({ opened: shown, submitting, onClose })
+
   return (
     <>
-      <Modal opened={opened && !createOpen} onClose={onClose} title={t('valuationDetail.attachContactDialog.title')}>
+      <Modal opened={shown} onClose={hold.close} closeButtonProps={hold.closeButtonProps} title={t('valuationDetail.attachContactDialog.title')}>
         <Stack gap="sm">
           <Text size="sm">{t('valuationDetail.attachContactDialog.body', { number: valuation.valuationNumber })}</Text>
           <Picker
@@ -98,8 +102,9 @@ export function ValuationAttachContactDialog({ opened, onClose, valuation, onSav
               {submitError}
             </Text>
           )}
+          {hold.noAnswer}
           <Group justify="flex-end">
-            <Button variant="default" size="xs" onClick={onClose}>
+            <Button variant="default" size="xs" onClick={hold.close} disabled={hold.stillSubmitting}>
               {t('valuationDetail.attachContactDialog.cancel')}
             </Button>
           </Group>

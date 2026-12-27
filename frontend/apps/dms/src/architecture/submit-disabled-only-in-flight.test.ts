@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { reachesRequest } from './requestReach'
 
 // KAN-847 — UI/UX Specification (Forms), verbatim: «The submit button is disabled only while a
 // request is in flight, never because the form is incomplete … Let the user submit and show
@@ -69,82 +70,7 @@ const NOT_A_HELD_BACK_REQUEST: Record<string, string> = {
 // whose `onClick` reaches a request — `api.…`, `.mutate(`/`.mutateAsync(` or `fetch(` — inline or
 // through the functions of the same file it calls (followed a few calls deep: `onClick={grant}` →
 // `grant` → `run(…)` → `api.post`). A button that opens a dialog or moves the page sends nothing and
-// is not one: the dialog's own submit is held to the dialog rule above.
-const SENDS = /\bapi\.\w+\s*[<(]|\.mutate(?:Async)?\(|\bfetch\(/
-
-/** The source of the function named `name` in `source` (`const name = (…) => …`, `function name(…) {…}`), or null. */
-function functionBody(source: string, name: string): string | null {
-  const declared = new RegExp(`(?:const|let)\\s+${name}\\s*=|function\\s+${name}\\s*\\(`).exec(source)
-  if (!declared) return null
-  let i = declared.index + declared[0].length
-  if (declared[0].startsWith('function')) {
-    // Past the parameters (types may carry braces of their own), to the body's brace.
-    i = skipBalanced(source, i - 1)
-    i = source.indexOf('{', i)
-    if (i < 0) return null
-  } else {
-    // The arrow outside the parameter list: `async (build: (l: L[]) => X) => {…}` skips the typed one.
-    let depth = 0
-    for (; i < source.length; i++) {
-      const c = source[i]
-      if (c === '(') depth++
-      else if (c === ')') depth--
-      else if (depth === 0 && source.startsWith('=>', i)) break
-      else if (depth === 0 && (c === '\n' || c === ';')) break
-    }
-    if (!source.startsWith('=>', i)) {
-      // Not an arrow (`const x = useCallback(…)`, `const x = y`): the initialiser's line.
-      const end = source.indexOf('\n', declared.index)
-      return source.slice(declared.index, end < 0 ? undefined : end)
-    }
-    i += 2
-  }
-  while (/\s/.test(source[i] ?? '')) i++
-  const open = source[i]
-  if (open !== '{' && open !== '(') {
-    // An expression body (`run(async () => {…})`): up to the first line end outside brackets.
-    let depth = 0
-    for (let j = i; j < source.length; j++) {
-      const c = source[j]
-      if ('({['.includes(c)) depth++
-      else if (')}]'.includes(c)) depth--
-      if (depth < 0 || (depth === 0 && (c === '\n' || c === ';'))) return source.slice(i, j)
-    }
-    return source.slice(i)
-  }
-  const close = open === '{' ? '}' : ')'
-  let depth = 0
-  for (let j = i; j < source.length; j++) {
-    if (source[j] === open) depth++
-    else if (source[j] === close && --depth === 0) return source.slice(i, j + 1)
-  }
-  return source.slice(i)
-}
-
-/** The index just past the bracket group opening at `start` (`(`, `{`). */
-function skipBalanced(source: string, start: number): number {
-  const open = source[start]
-  const close = open === '(' ? ')' : '}'
-  let depth = 0
-  for (let j = start; j < source.length; j++) {
-    if (source[j] === open) depth++
-    else if (source[j] === close && --depth === 0) return j + 1
-  }
-  return source.length
-}
-
-/** Whether `code` sends a request, directly or through the same file's functions it calls. */
-export function reachesRequest(source: string, code: string, depth = 4, seen: Set<string> = new Set()): boolean {
-  if (SENDS.test(code)) return true
-  if (depth === 0) return false
-  for (const [, name] of code.matchAll(/\b([A-Za-z_$][\w$]*)\s*(?:\(|\}|$)/g)) {
-    if (seen.has(name)) continue
-    seen.add(name)
-    const body = functionBody(source, name)
-    if (body !== null && reachesRequest(source, body, depth - 1, seen)) return true
-  }
-  return false
-}
+// is not one: the dialog's own submit is held to the dialog rule above. Followed by `requestReach.ts`.
 
 /** The `onClick={…}` expression of an opening tag, brace-aware, or ''. */
 function onClickOf(tag: string): string {

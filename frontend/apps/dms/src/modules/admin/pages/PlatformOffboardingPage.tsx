@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
-import { Alert, Button, Checkbox, Group, Modal, Paper, Select, SimpleGrid, Stack, Text, Textarea, Title } from '@mantine/core'
+import { Alert, Button, Checkbox, Group, Paper, Select, SimpleGrid, Stack, Text, Textarea, Title } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Archive, LogOut, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge, submitShortcut } from '@nexotec/ui-kit'
+import { Badge, FormDialog } from '@nexotec/ui-kit'
 import { allDealerships } from '../../../api/allDealerships'
 import { api, ApiError } from '../../../api/client'
 import type { ExportRead, OffboardingRead } from '../../../api/types'
@@ -233,11 +233,19 @@ export function PlatformOffboardingPage() {
         />
       )}
 
-      <Modal opened={confirming && current !== undefined} onClose={() => setConfirming(false)} title={t('offboarding.confirm.title')} centered>
-        <Stack
-          gap="sm"
-          onKeyDown={submitShortcut(() => current && confirmMissing.guard() && offboard.mutate(current), offboard.isPending)}
-        >
+      <FormDialog
+        opened={confirming && current !== undefined}
+        onClose={() => setConfirming(false)}
+        title={t('offboarding.confirm.title')}
+        onSubmit={() => {
+          if (current && confirmMissing.guard()) offboard.mutate(current)
+        }}
+        submitLabel={t('offboarding.confirm.submit')}
+        cancelLabel={t('common.cancel')}
+        submitting={offboard.isPending}
+        destructive
+      >
+        <Stack gap="sm">
           <Text fz="sm">{t('offboarding.confirm.body', { name: current?.legalName ?? '' })}</Text>
           <Textarea
             label={t('offboarding.confirm.reason')}
@@ -252,16 +260,8 @@ export function PlatformOffboardingPage() {
             onChange={(e) => setConfirmed(e.currentTarget.checked)}
             error={confirmMissing.error('check')}
           />
-          <Group justify="flex-end">
-            <Button variant="default" onClick={() => setConfirming(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button color="red" loading={offboard.isPending} onClick={() => current && confirmMissing.guard() && offboard.mutate(current)}>
-              {t('offboarding.confirm.submit')}
-            </Button>
-          </Group>
         </Stack>
-      </Modal>
+      </FormDialog>
     </Stack>
   )
 }
