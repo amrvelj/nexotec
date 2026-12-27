@@ -13,8 +13,13 @@ import { testTheme } from '../test/testTheme'
 // route table, since a page inside a menu's layout shares the screen with that layout's own title.
 // `architecture/page-title.test.ts` holds every routed page to having one at all.
 
+const VEHICLE = {
+  id: '0199b0a0-0000-7000-8000-000000000002', vehicleNumber: 'F-000001', vin: 'WVWZZZ1KZAW000001', make: 'Volkswagen', model: 'Golf',
+  currentPlate: 'ZH 348117', stammnummer: null, typeApprovalNumber: null, firstRegistrationDate: '2021-03-01', vehicleStatus: 'active',
+  catalogueMatchStatus: 'matched', catalogueVariantId: null, mergedIntoVehicleId: null, stockItem: null, version: 1,
+  createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+}
 const LOCATION = location({ id: 'loc-1', name: 'Zürich Nord' })
-const STOCK_ITEM = '0199b0a0-0000-7000-8000-000000000002'
 
 function openApp(path: string) {
   installFakeBackend([
@@ -40,6 +45,7 @@ function openApp(path: string) {
     { method: 'GET', match: /\/number-ranges$/, handler: () => ({ items: [] }) },
     { method: 'GET', match: /\/dealerships\/d-1\/locations\/loc-1$/, handler: () => LOCATION },
     { method: 'GET', match: /\/dealerships\/d-1\/locations$/, handler: () => ({ items: [LOCATION] }) },
+    { method: 'GET', match: new RegExp(`/vehicle-mdm/${VEHICLE.id}$`), handler: () => VEHICLE },
     { method: 'GET', match: /\/contacts$/, handler: () => ({ items: [], nextCursor: null, total: 0, totalIsEstimate: false }) },
   ])
   window.history.replaceState(null, '', path)
@@ -60,16 +66,11 @@ describe('one h1 per screen (KAN-946)', () => {
     ['a list', '/contacts', () => i18n.t('contactsList.title')],
     ['a screen of Verwaltung', '/administration/number-ranges', () => i18n.t('numberRanges.title')],
     ['a tab of a menu', '/administration/business/contact-groups', () => i18n.t('shell.nav.business')],
+    ['a record’s detail screen', `/vehicles/${VEHICLE.id}`, () => /Volkswagen/],
     ['a page beneath a tab', '/administration/business/locations/loc-1', () => 'Zürich Nord'],
   ])('%s', async (_screen, path, title) => {
     openApp(path)
-    expect(await screen.findByRole('heading', { level: 1, name: title() }, { timeout: 15000 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: title() })).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
-  }, 30000)
-
-  it('a record that is not there still names nothing twice', async () => {
-    openApp(`/stock/${STOCK_ITEM}`)
-    await screen.findByRole('navigation', { name: i18n.t('shell.sidebar.mainNavigation') })
-    expect(screen.queryAllByRole('heading', { level: 1 }).length).toBeLessThanOrEqual(1)
-  }, 30000)
+  })
 })

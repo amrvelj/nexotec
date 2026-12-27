@@ -33,6 +33,13 @@
   z-index: 1;
 }
 
+/* KAN-946 — while the grid measures its columns (useContentWidths.ts, one layout before the paint), a cell's
+   content takes the width it needs. */
+[data-dg-measuring] [data-dg-fit] {
+  flex: 0 0 auto !important;
+  width: max-content !important;
+}
+
 /* § Columns — the header's own resize edge-drag. Absolutely positioned
    against the columnheader cell (given `position: relative`/`sticky` in
    DataGrid.tsx precisely so this has something to anchor to). */
