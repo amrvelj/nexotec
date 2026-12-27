@@ -212,7 +212,7 @@
   "notNegative": "Must not be negative",
   "notAbove": "Must not exceed {{limit}}",
   "notBelow": "Must not be below {{limit}}",
-  "notBetween": "Must be between {{min}} and {{max}}",
+  "notBetween": "Must be between {{lowest}} and {{highest}}",
   "paste": {
     "noFigure": "The pasted text is not one clear number and was not taken over. Please type the number.",
     "twoReadings": "“{{text}}” can mean {{asDecimal, number}} or {{asThousands, number}} and was not taken over. Please type the number."

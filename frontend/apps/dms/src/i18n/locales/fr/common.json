@@ -216,7 +216,7 @@
   "notNegative": "Ne peut pas être négatif",
   "notAbove": "Ne peut pas dépasser {{limit}}",
   "notBelow": "Ne peut pas être inférieur à {{limit}}",
-  "notBetween": "Doit être compris entre {{min}} et {{max}}",
+  "notBetween": "Doit être compris entre {{lowest}} et {{highest}}",
   "paste": {
     "noFigure": "Le texte collé n'est pas un nombre univoque et n'a pas été repris. Saisissez le nombre.",
     "twoReadings": "« {{text}} » peut signifier {{asDecimal, number}} ou {{asThousands, number}} et n'a pas été repris. Saisissez le nombre."

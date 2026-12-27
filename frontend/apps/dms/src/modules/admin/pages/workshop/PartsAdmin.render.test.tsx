@@ -276,7 +276,7 @@ describe('Verwaltung › Werkstatt › Artikelgruppen (KAN-963)', () => {
     const save = () => user.click(within(dialog).getByRole('button', { name: i18n.t('common.save') }))
     await keyByKey(user, markup, '-5')
     await save()
-    expect(await within(dialog).findByText(i18n.t('common.notBetween', { min: '0', max: "9'999.99 %" }))).toBeInTheDocument()
+    expect(await within(dialog).findByText(i18n.t('common.notBetween', { lowest: '0', highest: "9'999.99 %" }))).toBeInTheDocument()
     expect(markup).toHaveValue('-5 %')
     await keyByKey(user, markup, '-')
     await save()

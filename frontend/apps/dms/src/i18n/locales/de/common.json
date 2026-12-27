@@ -212,7 +212,7 @@
   "notNegative": "Darf nicht negativ sein",
   "notAbove": "Darf nicht höher als {{limit}} sein",
   "notBelow": "Darf nicht tiefer als {{limit}} sein",
-  "notBetween": "Muss zwischen {{min}} und {{max}} liegen",
+  "notBetween": "Muss zwischen {{lowest}} und {{highest}} liegen",
   "paste": {
     "noFigure": "Der eingefügte Text ist keine eindeutige Zahl und wurde nicht übernommen. Bitte eintippen.",
     "twoReadings": "«{{text}}» kann {{asDecimal, number}} oder {{asThousands, number}} heissen und wurde nicht übernommen. Bitte eintippen."

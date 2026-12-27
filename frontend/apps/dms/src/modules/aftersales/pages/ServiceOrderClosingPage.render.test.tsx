@@ -354,7 +354,7 @@ describe('«Abschluss» (KAN-1266): D11 «Rechnungsbereit» (KAN-816)', () => {
     const field = typedField()
     await user.clear(field)
     // KAN-1714: both stand as typed and are refused with the bounds named; the keys past them were swallowed before.
-    const refusal = t('common.notBetween', { min: '0', max: "99'999.99" })
+    const refusal = t('common.notBetween', { lowest: '0', highest: "99'999.99" })
     await user.type(field, '123456{Enter}')
     expect(field).toHaveValue('123456')
     expect(await screen.findByRole('alert')).toHaveTextContent(refusal)

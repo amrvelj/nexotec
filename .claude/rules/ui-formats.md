@@ -9,7 +9,7 @@ paths:
   - "frontend/apps/dms/src/modules/**/*dateOnly*"
   - "frontend/apps/dms/src/architecture/no-bare-money*"
   - "frontend/apps/dms/src/architecture/number-inputs-are*"
-  - "frontend/apps/dms/src/shared/PasteRefusals*"
+  - "frontend/apps/dms/src/shared/NumberRefusals*"
   - "frontend/apps/dms/src/architecture/date-only*"
   - "frontend/apps/dms/src/architecture/no-utc-calendar-day*"
   - "frontend/apps/dms/src/architecture/no-locale-number-format*"

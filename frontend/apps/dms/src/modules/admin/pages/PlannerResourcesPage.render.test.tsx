@@ -259,7 +259,7 @@ describe('PlannerResourcesPage (KAN-808)', () => {
     // KAN-1714: out of its bounds, the field names them.
     await keyByKey(user, field('rank'), '0.5')
     await save()
-    expect(await within(dialog).findByText(i18n.t('common.notBetween', { min: '1', max: '99' }))).toBeInTheDocument()
+    expect(await within(dialog).findByText(i18n.t('common.notBetween', { lowest: '1', highest: '99' }))).toBeInTheDocument()
     await keyByKey(user, field('rank'), '1')
 
     // A lone «.» read as «no factor» would have cleared the stored one.
@@ -288,7 +288,7 @@ describe('PlannerResourcesPage (KAN-808)', () => {
     expect(await within(dialog).findByText(i18n.t('common.wholeNumber'))).toBeInTheDocument()
     await keyByKey(user, order, '-5')
     await save()
-    expect(await within(dialog).findByText(i18n.t('common.notBetween', { min: '0', max: "9'999" }))).toBeInTheDocument()
+    expect(await within(dialog).findByText(i18n.t('common.notBetween', { lowest: '0', highest: "9'999" }))).toBeInTheDocument()
     expect(calls(backend, 'PATCH', /\/resources\//)).toHaveLength(0)
   })
 

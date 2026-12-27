@@ -118,7 +118,7 @@ describe('ValuationCreateDialog — «Wert nach Abzügen» (KAN-948)', () => {
     await user.tab()
     expect(days).toHaveValue('-5')
     await submit()
-    expect(await screen.findByText(i18n.t('common.notBetween', { min: '1', max: '365' }))).toBeInTheDocument()
+    expect(await screen.findByText(i18n.t('common.notBetween', { lowest: '1', highest: '365' }))).toBeInTheDocument()
     expect(posted()).toHaveLength(0)
     await keyByKey(user, days, '5')
     await submit()
@@ -210,7 +210,7 @@ describe('ValuationCreateDialog — «Marke» proposes the catalogue’s brands 
 // KAN-1652: a valuation of no or minus ten days had expired before it was made.
 describe('ValuationCreateDialog — «Gültig für (Tage)» is 1 to 365 whole days (KAN-1652)', () => {
   // KAN-1714: outside the bounds it is the field's own sentence, as everywhere; the form says what is no whole day.
-  const outside = () => i18n.t('common.notBetween', { min: '1', max: '365' })
+  const outside = () => i18n.t('common.notBetween', { lowest: '1', highest: '365' })
   const noWholeDay = () => i18n.t('valuationCreate.missing.validForDays', { min: 1, max: 365 })
   it.each([
     ['0', outside],

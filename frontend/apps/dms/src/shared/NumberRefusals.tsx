@@ -22,7 +22,7 @@ export function NumberRefusals({ children }: { children: ReactNode }) {
         case 'outside': {
           const { min, max } = refusal
           if (min === undefined) return t('common.notAbove', { limit: max })
-          return max === undefined ? t('common.notBelow', { limit: min }) : t('common.notBetween', { min, max })
+          return max === undefined ? t('common.notBelow', { limit: min }) : t('common.notBetween', { lowest: min, highest: max })
         }
       }
     },
