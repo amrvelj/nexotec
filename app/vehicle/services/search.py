@@ -259,7 +259,7 @@ def filter_vehicles(
     is_merged_away = exists().where(
         VehicleMdm.id == rows.vehicle_id, VehicleMdm.merged_into_vehicle_id.is_not(None)
     )
-    keys = select(rows.vehicle_id).where(*known.scope, ~is_merged_away)
+    keys = select(rows.vehicle_id).where(*known.counted, ~is_merged_away)
     if text:
         like = f"%{text}%"
         # `lower() LIKE`, which reads a row in half the time of ILIKE (KAN-1112).

@@ -32,7 +32,8 @@ paths:
   joins them by UNION ALL: its conditions stay **outside** the union, or Postgres sorts the whole group.
 - **Counted and searched on the group's rows alone** (`run_list_query(keys=…)`), never through the join to
   `vehicle_mdm`: a condition reads only the list row. Up to `FEW_MATCHES` cars are found in one read and then taken by
-  id. A set read from the catalogue stays inside a function (`coalesce(… IN (…), false)`), or Postgres joins it car by car.
+  id. While no row is due the count asks no `refresh_due_on` (`KnownRows.counted`), so the sort's index alone answers it;
+  the page always asks. A set read from the catalogue stays inside a function (`coalesce(… IN (…), false)`), or Postgres joins it car by car.
 - The daily fill writes due rows again; the nightly check reports a value a writer missed and repairs nothing. A
   renamed brand filters by its new name at once and takes its place in the order with the fill.
 - **An index per sort only where the measurement asks for one** (ADR-179), a pair per column: (group, value, car),

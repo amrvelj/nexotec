@@ -17,7 +17,7 @@ What it does, on a throwaway Postgres database (never the dev or test one):
    it with `alembic upgrade heads` — the measured schema is the real one;
 2. seeds `--items` rows for the measured business (or group), plus
    `--other-tenants` × `--items` for others, so the planner sees a table of a
-   realistic size; then ANALYZE;
+   realistic size; then VACUUM ANALYZE;
 3. calls the grid's endpoint in-process (FastAPI's TestClient, a minted
    token), for every registry field sorted both ways and every condition it
    serves (the first page, limit 50, with its count): `--warmup` untimed
@@ -209,9 +209,10 @@ def _measure(grid: "Grid", args, url: str) -> int:
     if not args.reuse:
         for seeded in (scope, *others):
             grid.seed(session_factory, seeded, args.items, rng)
-    with engine.begin() as conn:
+    # What autovacuum does to a table after a load of this size, not left to when it comes round.
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
         for table in grid.tables:
-            conn.execute(text(f"ANALYZE {table}"))
+            conn.execute(text(f"VACUUM (ANALYZE) {table}"))
         rows = conn.execute(text(f"SELECT count(*) FROM {grid.tables[0]}")).scalar()
     print(
         f"{'Reused' if args.reuse else 'Seeded'} {rows} {grid.tables[0]} rows ({args.items} in the measured scope) "

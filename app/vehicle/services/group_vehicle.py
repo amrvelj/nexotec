@@ -258,10 +258,16 @@ def known_vehicles_only(db: Session, *, group_id: uuid.UUID) -> ColumnElement[bo
 class KnownRows:
     """The list rows of the cars a group knows: `rows`, an entity with `GroupVehicle`'s columns to sort
     and filter by and to join `VehicleMdm` to (`rows.vehicle_id`), and `scope`, the conditions without
-    which it is not the group's, nor right today."""
+    which it is not the group's, nor right today.
+
+    `counted` is `scope` for the count: without «right today» while no row of the group is out of date.
+    That condition needs the whole row; without it Postgres counts, and looks a condition up, in the
+    sort's index alone, over the group's cars only (half the time at 200'000). A row that falls due
+    between the two reads is counted once too often in that one answer; no page ever shows it."""
 
     rows: Any
     scope: tuple[ColumnElement[bool], ...]
+    counted: tuple[ColumnElement[bool], ...]
 
 
 def known_rows(db: Session, *, group_id: uuid.UUID) -> KnownRows:
@@ -286,7 +292,8 @@ def known_rows(db: Session, *, group_id: uuid.UUID) -> KnownRows:
         live.append(select(VehicleMdm.id).where(VehicleMdm.id.in_(in_flight)))
     if not group_vehicle_fill_recorded(db):
         live += _own_rows_of(group_id=group_id, dealership_ids=dealership_ids)
-    if db.scalar(select(out_of_date.exists())):
+    any_out_of_date = bool(db.scalar(select(out_of_date.exists())))
+    if any_out_of_date:
         live.append(out_of_date)
 
     rows: Any = GroupVehicle
@@ -298,7 +305,9 @@ def known_rows(db: Session, *, group_id: uuid.UUID) -> KnownRows:
         worked_out_now = list_values.live_rows(group_id=group_id, of=named & ~read_as_stored, today=today)
         both = union_all(select(GroupVehicle.__table__), worked_out_now).subquery("known_rows")
         rows = aliased(GroupVehicle, both, adapt_on_names=True)
-    return KnownRows(rows=rows, scope=(rows.group_id == group_id, list_values.holds_on(rows, today)))
+    in_the_group = rows.group_id == group_id
+    scope = (in_the_group, list_values.holds_on(rows, today))
+    return KnownRows(rows=rows, scope=scope, counted=scope if any_out_of_date else (in_the_group,))
 
 
 def known_vehicle_by_number(db: Session, vehicle_number: str, *, group_id: uuid.UUID) -> VehicleMdm | None:
