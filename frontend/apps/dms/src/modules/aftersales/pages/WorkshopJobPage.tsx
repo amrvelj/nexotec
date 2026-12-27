@@ -15,7 +15,7 @@ import type {
   WorkshopPositionRead,
 } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
-import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
+import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { CorrectClockDialog } from '../components/CorrectClockDialog'
 import { RefusalAlert } from '../components/order-detail/RefusalAlert'
@@ -28,7 +28,7 @@ import { clockDateTime, clockDuration, clockTime, isToday, workshopKeys } from '
 import { useSessionNotice } from '../../../shared/sessionDuties'
 import { formatDocumentTitle } from '../../../shared/documentTitle'
 import { formatLabourTime } from '../serviceOrderOptions'
-import { formatNumber } from '../../../utils/format'
+import { formatNumber } from '../../../shared/format'
 import { LIVE_QUERY } from '../../../api/queryClient'
 
 type ColleaguesAsked = { position: WorkshopPositionRead; names: string }

@@ -14,7 +14,7 @@ import type {
 } from '../../../../api/types'
 import { detailsPresent } from '../../test/catalogueDetails'
 import { optionMatchesSearch } from './optionSearch'
-import { formatCurrencyChf } from '../../../../utils/format'
+import { formatCurrencyChf } from '../../../../shared/format'
 
 // KAN-43 (C-E) exit criteria 1-3, 5: grouped options with relations
 // inline, a conflicting selection warns and proceeds (never blocks), a

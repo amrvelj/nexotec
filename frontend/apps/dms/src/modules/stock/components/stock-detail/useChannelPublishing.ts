@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../../../../api/client'
-import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
+import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
 import type { MarketplaceChannel } from '../../../../api/types'
 import { stockItemHistoryChanged } from './stockItemWritten'
 

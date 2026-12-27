@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import type { OutboxDrainRead } from '../api/types'
-import { apiRefusalText } from '../utils/apiRefusal'
+import { apiRefusalText } from './apiRefusal'
 
 /**
  * KAN-952 (Anto, 2026-12-03, option 1) — «drain on demand»: on an environment

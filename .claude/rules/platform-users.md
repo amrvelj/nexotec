@@ -56,11 +56,12 @@ paths:
   - "tests/platform/test_kan402_*.py"
   - "scripts/retire_staging_shared_demo_user.py"
   - "frontend/apps/dms/src/auth/gatedCapabilities.ts"
-  - "frontend/apps/dms/src/**/useCanWrite*"
-  - "frontend/apps/dms/src/pages/UsersListPage*"
-  - "frontend/apps/dms/src/components/users/**"
-  - "frontend/apps/dms/src/pages/AccountRecoveryPage*"
+  - "frontend/apps/dms/src/auth/useCanWrite*"
+  - "frontend/apps/dms/src/modules/admin/pages/UsersListPage*"
+  - "frontend/apps/dms/src/modules/admin/components/users/**"
+  - "frontend/apps/dms/src/modules/admin/pages/AccountRecoveryPage*"
   - "frontend/apps/dms/src/modules/account/**/*ccount*"
+  - "frontend/apps/dms/src/shared/UserAvatar.tsx"
 ---
 <!-- Maintainer note. ADR-014/081/094/106/113; Dealer Administration D-A-01…05, D-A-24, D-A-35, FR-A-02…17. Cut
 from platform.md by KAN-614, 2026-11-10. Last verified against main@e3ef324 (2026-12-21). -->

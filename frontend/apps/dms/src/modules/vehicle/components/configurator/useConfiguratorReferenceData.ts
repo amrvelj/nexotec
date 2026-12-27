@@ -5,7 +5,7 @@ import {
   fetchActiveReferenceValues,
   fetchAllReferenceValues,
   resolveLanguage,
-} from '../../../../hooks/useReferenceValueOptions'
+} from '../../../../shared/useReferenceValueOptions'
 import { CODED_REF_LIST_CODES, SPEC_REF_LIST_CODES } from '../../configurationOptions'
 import type { ReferenceValueRead } from '../../../../api/types'
 

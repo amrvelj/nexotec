@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../../test/fakeBackend'
-import { formatDate } from '../../../../utils/format'
+import { formatDate } from '../../../../shared/format'
 import { IdentityTab } from './IdentityTab'
 import type { VehicleMdmRead, VehiclePartyAllocationRead } from '../../../../api/types'
 

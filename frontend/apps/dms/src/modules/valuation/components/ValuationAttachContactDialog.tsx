@@ -5,10 +5,10 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Picker, type PickerRow } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
-import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
+import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { ContactCreateDialog } from '../../contact'
 import type { ContactPage, ContactRead, ValuationRead } from '../../../api/types'
-import { apiRefusalText } from '../../../utils/apiRefusal'
+import { apiRefusalText } from '../../../shared/apiRefusal'
 
 interface ValuationAttachContactDialogProps {
   opened: boolean

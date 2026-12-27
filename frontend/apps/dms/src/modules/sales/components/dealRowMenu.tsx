@@ -8,8 +8,8 @@ import { FormDialog, type RowMenuAction, type RowMenuGroups } from '@nexotec/ui-
 import { api } from '../../../api/client'
 import { useAuth } from '../../../auth/AuthContext'
 import type { SalesContractRead, SalesOfferRead } from '../../../api/types'
-import { apiRefusalText } from '../../../utils/apiRefusal'
-import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
+import { apiRefusalText } from '../../../shared/apiRefusal'
+import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { useMissingFields } from '../../../shared/useMissingFields'
 
 /** The statuses a deal is still worked on in: a draft or sent offer, a

@@ -8,7 +8,7 @@ import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, type FakeBackend, type FakeRoute } from '../../../test/fakeBackend'
 import gridSchemas from '../../../api/gridSchemas.json'
 import type { GridSchemaRead, VehicleListItem, VehicleSearchResult } from '../../../api/types'
-import { formatKilometres } from '../../../utils/format'
+import { formatKilometres } from '../../../shared/format'
 import { VehiclesListPage } from './VehiclesListPage'
 
 // KAN-461 PR-3 (ADR-179, ADR-060): the Vehicles grid takes its columns,

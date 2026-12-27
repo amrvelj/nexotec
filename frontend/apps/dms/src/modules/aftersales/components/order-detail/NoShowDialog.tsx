@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { ServiceOrderRead } from '../../../../api/types'
-import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
+import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
 import { useOrderTurns } from '../../orderTurns'
 import { RefusalAlert } from './RefusalAlert'
 

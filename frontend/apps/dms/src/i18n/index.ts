@@ -4,7 +4,7 @@ import { initReactI18next } from 'react-i18next'
 // setup imports this file to wait for the start language (KAN-438), and the
 // barrel would load the kit's dependencies before a test file can mock them.
 import { formatNumber } from '@nexotec/ui-kit/src/format/swissNumber'
-import { readLocalMirror, UI_PREFERENCES_STORAGE_KEY } from '../hooks/persistedPreferenceStorage'
+import { readLocalMirror, UI_PREFERENCES_STORAGE_KEY } from '../shared/persistedPreferenceStorage'
 import type { TextPart } from './textParts'
 
 export const SUPPORTED_LANGUAGES = ['de', 'fr', 'it', 'en'] as const

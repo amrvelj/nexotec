@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../../api/client'
 import type { StockItemRead } from '../../../../api/types'
-import { apiRefusalText, isStaleVersion } from '../../../../utils/apiRefusal'
+import { apiRefusalText, isStaleVersion } from '../../../../shared/apiRefusal'
 
 export interface DeleteStockItemDialogProps {
   opened: boolean

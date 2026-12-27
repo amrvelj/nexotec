@@ -1,7 +1,7 @@
 import { type BrowserFilterValue, type FilterFieldDef, type FilterPredicate, filterRowsInBrowser } from '@nexotec/ui-kit'
 import type { GridSchemaRead, PartsSupplierRead, PartWithoutOrderRead, PriceEntry } from '../../api/types'
-import { filterFieldsFromGridSchema, listQueryFilter } from '../../shared/gridSchema'
-import { formatCurrencyChf } from '../../utils/format'
+import { filterFieldsFromGridSchema, listQueryFilter } from '../../shared/grid/gridSchema'
+import { formatCurrencyChf } from '../../shared/format'
 
 type Translate = (key: string, options?: Record<string, unknown>) => string
 

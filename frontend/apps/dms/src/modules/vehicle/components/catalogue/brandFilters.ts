@@ -1,6 +1,6 @@
 import { type BrowserFilterValue, type FilterFieldDef, type FilterPredicate, filterRowsInBrowser } from '@nexotec/ui-kit'
 import type { BrandRead } from '../../../../api/types'
-import { wallClockIn } from '../../../../utils/format'
+import { wallClockIn } from '../../../../shared/format'
 
 /** KAN-1207 (UIR-04): every column of the brands list filters (Anto, 2026-10-26), keyed by its column id, with only
  * the conditions `filterBrands` applies — the name and the code as text, the two stamps by «ab» / «bis». */

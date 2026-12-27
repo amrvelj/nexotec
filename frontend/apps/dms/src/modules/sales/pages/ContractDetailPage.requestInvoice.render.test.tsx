@@ -7,7 +7,7 @@ import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, status, type FakeRequest } from '../../../test/fakeBackend'
 import type { SalesContractRead } from '../../../api/types'
-import { formatCurrencyChf } from '../../../utils/format'
+import { formatCurrencyChf } from '../../../shared/format'
 import { ContractDetailPage } from './ContractDetailPage'
 
 // KAN-523 — a confirmed contract's primary action is «Rechnung anfordern»,

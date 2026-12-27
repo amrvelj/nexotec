@@ -27,8 +27,8 @@ const row = (valueCode: string, sortOrder: number): ReferenceValueRead =>
     updatedBy: null,
   }) as ReferenceValueRead
 
-vi.mock('../../../../hooks/useReferenceValueOptions', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../../../hooks/useReferenceValueOptions')>()
+vi.mock('../../../../shared/useReferenceValueOptions', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../shared/useReferenceValueOptions')>()
   return {
     ...actual,
     fetchAllReferenceValues: vi.fn(async (code: string) =>

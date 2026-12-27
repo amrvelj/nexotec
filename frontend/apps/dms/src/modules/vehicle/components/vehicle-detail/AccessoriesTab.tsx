@@ -3,9 +3,9 @@ import { ActionIcon, Alert, Button, Group, Loader, Stack, Table, TextInput } fro
 import { Plus, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { formatDateOnly, todayLocalIsoDate } from '../../../../utils/format'
+import { formatDateOnly, todayLocalIsoDate } from '../../../../shared/format'
 import type { VehicleAccessoryRead } from '../../../../api/types'
-import { apiRefusalText } from '../../../../utils/apiRefusal'
+import { apiRefusalText } from '../../../../shared/apiRefusal'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 
 interface AccessoriesTabProps {

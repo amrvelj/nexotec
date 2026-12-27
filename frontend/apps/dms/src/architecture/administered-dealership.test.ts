@@ -10,16 +10,19 @@ import { describe, expect, it } from 'vitest'
 // session's `activeDealership`. For a dealer both are the same Betrieb; for a Nexotec employee
 // with a customer's Betrieb open (KAN-914 part 2) they differ, and a screen that asked the
 // session would write to the wrong one. What is read here: every page App.tsx routes under the Verwaltung guard,
-// and every file those pages import from `pages/`, `components/` and `hooks/`.
+// and every file those pages import from `modules/admin/` and `shared/`.
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..')
 const app = readFileSync(join(SRC, 'App.tsx'), 'utf8')
 
+/** The one hook that turns the session's Betrieb into the administered one. */
+const THE_HOOK = 'shared/useAdministeredDealership.ts'
+
 /** Hooks a module's screens use too. They follow the signed-in Betrieb unless they are given
  *  one; a Verwaltung screen gives the administered one. */
 const SHARED_HOOKS: Record<string, RegExp> = {
-  'hooks/useContactGroups.ts': /useContactGroups\(\)/,
-  'hooks/useAddressAutocompleteConfig.ts': /useAddressAutocompleteConfig\(\)/,
+  'modules/contact/hooks/useContactGroups.ts': /useContactGroups\(\)/,
+  'shared/address/useAddressAutocompleteConfig.ts': /useAddressAutocompleteConfig\(\)/,
 }
 
 function resolve(from: string, spec: string): string | null {
@@ -44,7 +47,7 @@ function administrationFiles(): string[] {
     const file = queue.pop()!
     for (const [, spec] of readFileSync(file, 'utf8').matchAll(/from '(\.[^']+)'/g)) {
       const target = resolve(file, spec)
-      if (target && /^(pages|components|hooks)\//.test(relative(SRC, target)) && !seen.has(target)) {
+      if (target && /^(modules\/admin|shared)\//.test(relative(SRC, target)) && !seen.has(target)) {
         seen.add(target)
         queue.push(target)
       }
@@ -59,19 +62,19 @@ describe('a Verwaltung screen administers one Betrieb, named by one hook (KAN-91
   it('reads the pages and the sections they are built of', () => {
     expect(files).toEqual(
       expect.arrayContaining([
-        'pages/administration/AdministrationMenuLayout.tsx',
-        'pages/administration/AdvancedPage.tsx',
-        'pages/administration/BusinessAddressPage.tsx',
-        'pages/administration/CompanyDataPage.tsx',
-        'pages/businessProfile/BusinessProfileSection.tsx',
-        'components/BindLocationModal.tsx',
-        'components/business/CopyConfigurationSection.tsx',
+        'modules/admin/pages/administration/AdministrationMenuLayout.tsx',
+        'modules/admin/pages/administration/AdvancedPage.tsx',
+        'modules/admin/pages/administration/BusinessAddressPage.tsx',
+        'modules/admin/pages/administration/CompanyDataPage.tsx',
+        'modules/admin/components/businessProfile/BusinessProfileSection.tsx',
+        'modules/admin/components/BindLocationModal.tsx',
+        'modules/admin/components/business/CopyConfigurationSection.tsx',
       ]),
     )
   })
 
   it("none reads the session's active Betrieb itself", () => {
-    const offenders = files.filter((file) => !(file in SHARED_HOOKS) && /\bactiveDealership\b/.test(readFileSync(join(SRC, file), 'utf8')))
+    const offenders = files.filter((file) => file !== THE_HOOK && !(file in SHARED_HOOKS) && /\bactiveDealership\b/.test(readFileSync(join(SRC, file), 'utf8')))
     expect(offenders).toEqual([])
   })
 
@@ -91,6 +94,6 @@ describe('a Verwaltung screen administers one Betrieb, named by one hook (KAN-91
     const fields = files.flatMap((file) =>
       [...readFileSync(join(SRC, file), 'utf8').matchAll(/<AddressSearchField\b[^>]*/g)].map(([tag]) => `${file}: ${/\bdealershipId=\{/.test(tag)}`),
     )
-    expect(fields).toEqual(['components/business/AddressesSection.tsx: true', 'components/locations/LocationSections.tsx: true'])
+    expect(fields).toEqual(['modules/admin/components/business/AddressesSection.tsx: true', 'modules/admin/components/locations/LocationSections.tsx: true'])
   })
 })

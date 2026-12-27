@@ -1,4 +1,4 @@
-import type { LABEL_FIELD } from '../../../../hooks/useReferenceValueOptions'
+import type { LABEL_FIELD } from '../../../../shared/useReferenceValueOptions'
 import type { CODED_FIELDS } from '../../configurationOptions'
 import type { ReferenceValueRead } from '../../../../api/types'
 import type { Draft } from './configuratorDraft'

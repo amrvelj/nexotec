@@ -4,7 +4,7 @@ import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { CircleAlert, Copy, Database, Plug, ShieldOff, Unplug } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { formatCurrencyChf, formatNumber } from '../../../../utils/format'
+import { formatCurrencyChf, formatNumber } from '../../../../shared/format'
 import {
   type ColumnRegistryEntry,
   DataGrid,
@@ -25,13 +25,13 @@ import {
   sortSpecToQueryParam,
   toggleColumnVisibility,
 } from '@nexotec/ui-kit'
-import { useUiPreferencesContext } from '../../../../hooks/UiPreferencesContext'
-import { useGridPreferences } from '../../../../hooks/useGridPreferences'
-import { useGridToolbarLabels } from '../../../../hooks/useGridToolbarLabels'
-import { useFilterEditorLabels } from '../../../../hooks/useFilterEditorLabels'
-import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../../hooks/useGridFilterLabels'
-import { useFilterConditionLabels } from '../../../../hooks/useFilterConditionLabels'
-import { useSavedViews } from '../../../../hooks/useSavedViews'
+import { useUiPreferencesContext } from '../../../../shared/UiPreferencesContext'
+import { useGridPreferences } from '../../../../shared/grid/useGridPreferences'
+import { useGridToolbarLabels } from '../../../../shared/grid/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../../../../shared/grid/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../../shared/grid/useGridFilterLabels'
+import { useFilterConditionLabels } from '../../../../shared/grid/useFilterConditionLabels'
+import { useSavedViews } from '../../../../shared/grid/useSavedViews'
 import { api } from '../../../../api/client'
 import {
   applyCatalogueFilters,
@@ -41,7 +41,7 @@ import {
   catalogueFilterScope,
   readLegacyCataloguePredicates,
 } from '../../catalogueOptions'
-import { fetchAllReferenceValues, LABEL_FIELD, resolveLanguage } from '../../../../hooks/useReferenceValueOptions'
+import { fetchAllReferenceValues, LABEL_FIELD, resolveLanguage } from '../../../../shared/useReferenceValueOptions'
 import type {
   CatalogueBrandPage,
   CatalogueBrowseMode,
@@ -54,14 +54,14 @@ import type {
   GridSchemaRead,
   ReferenceValueRead,
 } from '../../../../api/types'
-import { useDataGridLabels } from '../../../../hooks/useDataGridLabels'
+import { useDataGridLabels } from '../../../../shared/grid/useDataGridLabels'
 import { vehicleLabel } from '../../vehicleLabels'
 import { unmappedCodeText } from '../../unmappedCodes'
 import { UnmappedCodeValue } from '../UnmappedCodeValue'
 import { useSearchParamsPatch } from '../../../../shared/useSearchParamsPatch'
-import { defaultVisibilityOf } from '../../../../shared/gridDefaults'
-import { sortableFieldsOf } from '../../../../shared/gridSchema'
-import { parseFiltersParam } from '../../../../shared/filtersParam'
+import { defaultVisibilityOf } from '../../../../shared/grid/gridDefaults'
+import { sortableFieldsOf } from '../../../../shared/grid/gridSchema'
+import { parseFiltersParam } from '../../../../shared/grid/filtersParam'
 
 const GRID_KEY = 'mdm.catalogue.variants'
 // The server's default order (model, then version — KAN-892); a column sorts server-side.

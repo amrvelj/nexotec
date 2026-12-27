@@ -4,7 +4,7 @@ import { History } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { GridFilterPanel, offeredPredicates, slate, type FilterPredicate } from '@nexotec/ui-kit'
 import { useAuth } from '../../../../auth/AuthContext'
-import { formatCurrencyChf, formatDateOnly, formatDateTime, formatNumber } from '../../../../utils/format'
+import { formatCurrencyChf, formatDateOnly, formatDateTime, formatNumber } from '../../../../shared/format'
 import type { AuditEventRead } from '../../../../api/types'
 import { languageEndonym } from '../../../../i18n/languageEndonyms'
 import {

@@ -19,8 +19,8 @@ const SRC_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (rel: string) => readFileSync(join(SRC_ROOT, rel), 'utf8')
 
 describe('the Google Places module reaches nothing but Google (KAN-37)', () => {
-  const places = read('utils/googlePlaces.ts')
-  const field = read('components/AddressSearchField.tsx')
+  const places = read('shared/address/googlePlaces.ts')
+  const field = read('shared/address/AddressSearchField.tsx')
 
   it('imports no API client and no hook that could carry a suggestion to the backend', () => {
     expect(places).not.toMatch(/from ['"]\.\.\/api\//)

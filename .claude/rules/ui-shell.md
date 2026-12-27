@@ -4,17 +4,17 @@ paths:
   - "frontend/apps/dms/src/App.tsx"
   - "frontend/apps/dms/src/main.tsx"
   - "frontend/apps/dms/src/layout/**"
-  - "frontend/apps/dms/src/pages/workshop/**"
-  - "frontend/apps/dms/src/pages/administration/**"
+  - "frontend/apps/dms/src/modules/admin/pages/workshop/**"
+  - "frontend/apps/dms/src/modules/admin/pages/administration/**"
   - "frontend/apps/dms/src/shared/administrationMenus*"
   - "frontend/apps/dms/src/shared/useAdministeredDealership*"
   - "frontend/apps/dms/src/shared/PhoneStart*"
   - "frontend/apps/dms/src/shared/documentTitle*"
   - "frontend/apps/dms/src/config/**"
-  - "frontend/apps/dms/src/pages/Dashboard*"
-  - "frontend/apps/dms/src/pages/Legal*"
-  - "frontend/apps/dms/src/pages/legal/**"
-  - "frontend/apps/dms/src/pages/DetailBreadcrumb*"
+  - "frontend/apps/dms/src/modules/dashboard/**"
+  - "frontend/apps/dms/src/modules/account/pages/Legal*"
+  - "frontend/apps/dms/src/modules/account/components/LegalDocument*"
+  - "frontend/apps/dms/src/test/screens/DetailBreadcrumb*"
   - "frontend/apps/dms/src/architecture/lazy-routes*"
   - "frontend/apps/dms/src/architecture/chunk-groups*"
   - "frontend/apps/dms/chunkGroups.ts"
@@ -26,6 +26,7 @@ paths:
   - "frontend/apps/dms/src/architecture/admin-list-primary-answers-n*"
   - "frontend/apps/dms/src/architecture/edit-shortcut-marks*"
   - "frontend/apps/dms/src/shared/createRequest*"
+  - "frontend/apps/dms/src/modules/admin/pages/Legal*"
 ---
 <!-- Maintainer note. UI/UX Specification (Application Shell), FR-UI-07, ADR-084, ADR-108, ADR-245, ADR-280, ADR-299. Split out
 of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21). -->
@@ -58,7 +59,7 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
 - **The account menu takes the app's entries** (`SidebarProps.accountEntries`, a link `href` or an
   action `onSelect`, ADR-383): «Mein Konto», then «Status» (`/status`, every user's), then «Alle Grid-Layouts
   zurücksetzen» (KAN-946; spec «Global reset»): a confirmation, then `DELETE /v1/me/grid-layouts` (every
-  `grid:*` scope; saved views stay) and `hooks/usePersistedPreference.resetPersistedScopes` puts each open
+  `grid:*` scope; saved views stay) and `shared/usePersistedPreference.resetPersistedScopes` puts each open
   grid back to its default without a reload. **Its state marker sits on the account card**
   (`accountIndicator`: tone, count, label; KAN-223, moved by KAN-910): the status page's dot and count
   at the right of the user card, a dot on the avatar when collapsed, the label the account button's
@@ -81,8 +82,7 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   (`VITE_OUTBOX_WORKER_ABSENT=true` in `render.yaml`, `src/config/deployment.ts`), never the
   environment's name; its text is an i18n key in all four bundles.
 - **Every screen but the sign-in loads on demand:** a new route's page goes into `App.tsx` through
-  `lazyPage(() => import('./pages/X'), 'X')` — a module's page `import('./modules/<module>/pages/X')`
-  (ADR-161) — never a static import. `LoginPage`, `ProtectedRoute`,
+  `lazyPage(() => import('./modules/<module>/pages/X'), 'X')` (ADR-161), never a static import. `LoginPage`, `ProtectedRoute`,
   `RequireEntitlement`, `RequireModuleRead`, `RequireBetriebsAdmin`, `MovedAddress`, `AuthProvider`, `DmsShell`, `PhoneLayout`, `PhoneStart` and `RouteSuspense` stay eager, and
   `src/architecture/lazy-routes.test.ts` checks that none of them but the two phone ones (not yet in its
   `EAGER_MODULES`), nor `App.tsx` beyond

@@ -26,7 +26,7 @@ import type { NavIcon } from '@nexotec/ui-kit'
  * criteria 13 to 17 and 21): one place says which menus there are, in which order,
  * and which tabs each holds. The sidebar and its entitlement filter
  * (`layout/DmsShell.tsx`, `layout/navEntitlements.ts`) and the page every menu
- * is (`pages/administration/AdministrationMenuLayout.tsx`) read it; `App.tsx`
+ * is (`modules/admin/pages/administration/AdministrationMenuLayout.tsx`) read it; `App.tsx`
  * routes each tab, which `architecture/administration-menu-routes.test.ts`
  * holds to this table. The last menu, «Erweitert», holds sections instead of tabs
  * (`ADVANCED_MENU` below). The menus of the group «Nexotec» follow the same
@@ -108,7 +108,7 @@ export const entitledTabs = (menu: AdministrationMenu, entitlements: readonly st
 /**
  * «Erweitert» (KAN-910 criterion 21, D-A-43), the last menu: what is set up once and rarely
  * changed. Not tabs but an overview of cards under four headings
- * (`pages/administration/AdvancedPage.tsx`), each opening the section's own page
+ * (`modules/admin/pages/administration/AdvancedPage.tsx`), each opening the section's own page
  * (`AdvancedSectionLayout.tsx`). A section's id is its address below the menu's — a contract
  * like a tab's. The headings and the cards' lines are texts of the overview (part `admin`),
  * found by id; the names stand here, because the sidebar and the breadcrumb use them.

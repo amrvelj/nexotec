@@ -20,21 +20,21 @@ import {
   isSupplierBusiness,
   translatedLifecycleLabel,
 } from '../../contactOptions'
-import { formatCurrencyChf, formatDate, formatDateOnly } from '../../../../utils/format'
+import { formatCurrencyChf, formatDate, formatDateOnly } from '../../../../shared/format'
 import { inlineDateEditor } from '../../../../shared/inlineDateEditor'
-import type { CountryOption } from '../../../../hooks/useCountryOptions'
-import { useAdvisorOptions } from '../../../../hooks/useAdvisorOptions'
+import type { CountryOption } from '../../hooks/useCountryOptions'
+import { useAdvisorOptions } from '../../../../shared/useAdvisorOptions'
 import { useCanWrite } from '../../../../auth/useCanWrite'
-import { useInlineEditRefusal } from '../../../../hooks/useInlineEditRefusal'
+import { useInlineEditRefusal } from '../../../../shared/useInlineEditRefusal'
 import { ContactPointsEditor, type ContactPointUpdatePatch } from './ContactPointsEditor'
 import { ContactChannelsSummary, PreferredChannelBadge } from './ContactChannelsSummary'
 import { ContactGroupsField } from './ContactGroupsField'
 import { ContactRolesField } from './ContactRolesField'
 import { NoAdvertisingField } from './NoAdvertisingField'
-import { AddressSearchField } from '../../../../components/AddressSearchField'
-import { PHONE_INPUT_MIN_WIDTH, PhoneInput } from '../../../../components/PhoneInput'
+import { AddressSearchField } from '../../../../shared/address/AddressSearchField'
+import { PHONE_INPUT_MIN_WIDTH, PhoneInput } from '../PhoneInput'
 import type { ContactEmailRead, ContactPhoneRead, ContactRead, ContactUpdateInput, EmailType, PhoneType } from '../../../../api/types'
-import { apiRefusalText } from '../../../../utils/apiRefusal'
+import { apiRefusalText } from '../../../../shared/apiRefusal'
 import { SupplierPartsSection } from '../../../parts'
 
 /** The domicile address form's own field names — mapped onto

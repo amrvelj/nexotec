@@ -2,30 +2,25 @@
 paths:
   - "app/core/list_query.py"
   - "frontend/packages/ui-kit/src/datagrid/**"
-  - "frontend/apps/dms/src/pages/*ListPage*"
   - "frontend/apps/dms/src/modules/*/pages/*ListPage*"
-  - "frontend/apps/dms/src/pages/listGrids*"
-  - "frontend/apps/dms/src/pages/IntegrationPlatformView*"
+  - "frontend/apps/dms/src/test/screens/listGrids*"
+  - "frontend/apps/dms/src/modules/admin/pages/IntegrationPlatformView*"
   - "frontend/apps/dms/src/modules/stock/components/GroupStockGrid*"
   - "frontend/apps/dms/src/modules/vehicle/components/catalogue/CatalogueBrowseGrid*"
-  - "frontend/apps/dms/src/*Options.ts"
   - "frontend/apps/dms/src/modules/*/*Options.ts"
-  - "frontend/apps/dms/src/shared/gridSchema.ts"
-  - "frontend/apps/dms/src/shared/gridDefaults.ts"
+  - "frontend/apps/dms/src/shared/grid/gridSchema.ts"
+  - "frontend/apps/dms/src/shared/grid/gridDefaults.ts"
   - "frontend/apps/dms/src/api/gridSchemas.json"
-  - "frontend/apps/dms/src/hooks/useFilterConditionLabels*"
-  - "frontend/apps/dms/src/hooks/useFilterEditorLabels*"
+  - "frontend/apps/dms/src/shared/grid/useFilter*"
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/useBrowserTabGrid*"
-  - "frontend/apps/dms/src/hooks/useSavedViews.ts"
-  - "frontend/apps/dms/src/hooks/*ersistedPreference*"
-  - "frontend/apps/dms/src/hooks/useSortInUrl*"
-  - "frontend/apps/dms/src/hooks/useGridPreferences.ts"
-  - "frontend/apps/dms/src/components/dataExport/ExportsGrid*"
-  - "frontend/apps/dms/src/components/translations/UiStringsPanel*"
-  - "frontend/apps/dms/src/components/translations/MissingTranslationsCard*"
-  - "frontend/apps/dms/src/components/translations/StandardTextSeedsPanel*"
-  - "frontend/apps/dms/src/pages/ReferenceDataPage*"
-  - "frontend/apps/dms/src/pages/StandardTextsPage*"
+  - "frontend/apps/dms/src/shared/grid/useSavedViews.ts"
+  - "frontend/apps/dms/src/shared/*ersistedPreference*"
+  - "frontend/apps/dms/src/shared/grid/useSortInUrl*"
+  - "frontend/apps/dms/src/shared/grid/useGridPreferences.ts"
+  - "frontend/apps/dms/src/modules/admin/components/dataExport/ExportsGrid*"
+  - "frontend/apps/dms/src/modules/admin/components/translations/**"
+  - "frontend/apps/dms/src/modules/admin/pages/ReferenceDataPage*"
+  - "frontend/apps/dms/src/modules/admin/pages/StandardTextsPage*"
   - "frontend/apps/dms/src/architecture/grid-filters*"
   - "app/**/services/*_grid.py"
   - "tests/platform/test_kan461_user_grid.py"
@@ -56,12 +51,12 @@ Last verified against main@68c8e04 (2026-12-26). -->
   strict bounds, a date's relative and single-day conditions — a chip; the editor replaces or removes it).
   The one editor is the kit's `FilterEditor` (labels `useFilterEditorLabels`; a column's own «Nur …» is
   `FilterFieldDef.emptyLabel`; a rank-sorted one, `sortsByRank`, sorts «Aufsteigend»/«Absteigend», Anto); it opens from a
-  heading's sign (`DataGrid` `headingFilters`, its own Tab stop, never sorting) and «Filter» (`GridFilterPanel`; `hooks/useGridFilterLabels.ts`);
+  heading's sign (`DataGrid` `headingFilters`, its own Tab stop, never sorting) and «Filter» (`GridFilterPanel`; `shared/grid/useGridFilterLabels.ts`);
   a chip (`gridFilterChips`, `GridToolbar` `filter.chips`) opens its field's editor there.
 - **List-query layer** (ADR-179, `app/core/list_query.py`): one column registry per entity; `sort` and
   `filter=field:op[:value]` over it, 422 outside, served at `…/grid-schema` and generated into `src/api/gridSchemas.json` (`make generate-frontend-types`). A grid on it (Stock; Contacts since
   KAN-461 PR-2, ADR-321, its worked-out columns deferred `grid_*` expressions on `Contact`; Vehicles since PR-3,
-  `vehicle/services/vehicle_grid.py`, ADR-340; the articles list, `parts/services/article_grid.py`; the rest below) takes filter fields, `sortableFields` and default visibility from the schema — never a hand list or `meta.sortField`. Default visibility goes through `shared/gridDefaults.ts::defaultVisibilityOf`: the bundled `gridSchemas.json` until the served schema answers, so the default columns stand from the first paint; sort and filters wait for the served one (ADR-446, `grid-defaults-have-one-source.test.ts`). The workshop
+  `vehicle/services/vehicle_grid.py`, ADR-340; the articles list, `parts/services/article_grid.py`; the rest below) takes filter fields, `sortableFields` and default visibility from the schema — never a hand list or `meta.sortField`. Default visibility goes through `shared/grid/gridDefaults.ts::defaultVisibilityOf`: the bundled `gridSchemas.json` until the served schema answers, so the default columns stand from the first paint; sort and filters wait for the served one (ADR-446, `grid-defaults-have-one-source.test.ts`). The workshop
   order list (KAN-848, KAN-858, `aftersales/services/order_grid.py`) does the same: filters from the schema, sent
   with `listQueryFilter`; its registry ∪ `SERVICE_ORDER_EXCLUDED_COLUMNS` is held to the model, as Stock's. Valuations too (KAN-461 PR-4a,
   `valuation/services/valuation_grid.py`): vehicle and status are deferred `grid_*` expressions, the status sorting by its
@@ -77,7 +72,7 @@ Last verified against main@68c8e04 (2026-12-26). -->
   the expected order (`tests/text_sort_support.text_sort_order`), never plain `sorted()`.
 - **ADR-056** — grid state (search, filter, sort, tab, scope) lives in the URL, the shareable unit.
   Layout and density stay out of it: they belong on the user preference record. A grid's filters
-  parameter is read by `src/shared/filtersParam.ts::parseFiltersParam` alone (KAN-1241; malformed →
+  parameter is read by `src/shared/grid/filtersParam.ts::parseFiltersParam` alone (KAN-1241; malformed →
   no filters, a non-predicate entry dropped; `architecture/filters-param-has-one-reader.test.ts`);
   a grid sharing its page's URL with another keeps its own keys (`sessionSort`, `connectionsQ`,
   `wagenbuchSort`, `wagenbuchFilters`; KAN-1240, KAN-1244, KAN-947, KAN-1207). Every screen writes its URL through

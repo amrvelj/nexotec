@@ -2,7 +2,7 @@ import { Badge, Group, Select, Stack, Table, Text, TextInput } from '@mantine/co
 import { ChfInput } from '@nexotec/ui-kit'
 import { useTranslation } from 'react-i18next'
 import type { CatalogueSpecificationRead } from '../../../../api/types'
-import { useDraftFigure } from '../../../../hooks/useDraftFigure'
+import { useDraftFigure } from '../../../../shared/useDraftFigure'
 import type { ConfiguratorMode } from '../../configurationOptions'
 import { DetailStateNotice } from './DetailStateNotice'
 import { axleLabel, rimLabel } from './wheelLabels'

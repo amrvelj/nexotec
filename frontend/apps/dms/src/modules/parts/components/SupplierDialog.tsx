@@ -5,9 +5,9 @@ import { FormDialog } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../api/client'
 import type { PartsSupplierRead, PartsSupplierUpdate } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
-import { useOptionalNumberEntry } from '../../../hooks/useOptionalNumberEntry'
+import { useOptionalNumberEntry } from '../../../shared/useOptionalNumberEntry'
 import { useMissingFields } from '../../../shared/useMissingFields'
-import { refusedField } from '../../../utils/apiRefusal'
+import { refusedField } from '../../../shared/apiRefusal'
 import { ArticleRefusal } from './ArticleRefusal'
 
 interface SupplierDialogProps {

@@ -6,7 +6,7 @@ import { Leaf } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../../../api/client'
 import type { EnergyLabelFetchRead } from '../../../../api/types'
-import { apiRefusalText } from '../../../../utils/apiRefusal'
+import { apiRefusalText } from '../../../../shared/apiRefusal'
 import {
   DETAIL_NOTE_I18N_KEY,
   PROVIDER_CONNECTION_REQUIRED,

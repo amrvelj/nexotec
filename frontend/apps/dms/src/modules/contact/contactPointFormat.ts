@@ -1,4 +1,4 @@
-import type { FormatField } from '../../utils/fieldRefusal'
+import type { FormatField } from '../../shared/fieldRefusal'
 import { isEmailShaped } from '../../shared/emailShape'
 
 /**
@@ -13,7 +13,7 @@ import { isEmailShaped } from '../../shared/emailShape'
  * `tests/test_kan951_e164_rule_shared.py` holds the two equal).
  * The e-mail rule is a subset of the API's `EmailStr`: what fails here
  * fails there too; a rarer fault is refused by the API, said in the same
- * sentence (`utils/fieldRefusal.ts`).
+ * sentence (`shared/fieldRefusal.ts`).
  */
 export const E164_PATTERN = /^\+[1-9]\d{6,14}$/
 

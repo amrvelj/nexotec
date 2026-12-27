@@ -1,7 +1,7 @@
 import { useQueries } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import type { ReferenceValueRead } from '../../../api/types'
-import { LABEL_FIELD, fetchAllReferenceValues, resolveLanguage } from '../../../hooks/useReferenceValueOptions'
+import { LABEL_FIELD, fetchAllReferenceValues, resolveLanguage } from '../../../shared/useReferenceValueOptions'
 
 /** How long a list's labels count as fresh. Labels change only when an admin
  * edits reference data (`ReferenceDataPage`'s `['reference-data', list]`

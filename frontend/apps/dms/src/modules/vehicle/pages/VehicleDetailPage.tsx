@@ -24,7 +24,7 @@ import { EndPlateDialog, RecordPlateDialog, type RecordPlateRequest } from '../c
 import { SpecificationTab } from '../components/vehicle-detail/SpecificationTab'
 import { OdometerTab } from '../components/vehicle-detail/OdometerTab'
 import { AccessoriesTab } from '../components/vehicle-detail/AccessoriesTab'
-import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
+import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { vehicleLabel } from '../vehicleLabels'
 import type {
   ContactPage,
@@ -36,7 +36,7 @@ import type {
   VehiclePartyRole,
   VehiclePlateRead,
 } from '../../../api/types'
-import { apiRefusalText } from '../../../utils/apiRefusal'
+import { apiRefusalText } from '../../../shared/apiRefusal'
 import { stockOpenState } from '../../stock'
 import { MergeVehicleDialog } from '../components/vehicle-detail/MergeVehicleDialog'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Alert, Button, Group, Stack, Text } from '@mantine/core'
 import { PackageX, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { apiRefusalText } from '../../../../utils/apiRefusal'
+import { apiRefusalText } from '../../../../shared/apiRefusal'
 
 /** The fields Stock names, in the order the banner lists them (KAN-553). */
 export const VEHICLE_CHANGED_FIELDS = ['listPrice', 'effectivePrice', 'options', 'exteriorColour', 'odometerKm', 'configurationLabel'] as const

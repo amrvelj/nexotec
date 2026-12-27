@@ -12,11 +12,11 @@ import {
   type RepeatableRowValue,
   type WizardStep,
 } from '@nexotec/ui-kit'
-import { useFieldHint } from '../../../hooks/useFieldHint'
+import { useFieldHint } from '../../../shared/useFieldHint'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { api } from '../../../api/client'
 import { useAuth } from '../../../auth/AuthContext'
-import { useAdvisorOptions } from '../../../hooks/useAdvisorOptions'
+import { useAdvisorOptions } from '../../../shared/useAdvisorOptions'
 import {
   LANGUAGE_OPTIONS,
   translatedEmailTypeOptions,
@@ -31,14 +31,14 @@ import {
   translatedRoleOptions,
 } from '../contactOptions'
 import { SUPPORTED_LANGUAGES } from '../../../i18n'
-import { AddressSearchField } from '../../../components/AddressSearchField'
+import { AddressSearchField } from '../../../shared/address/AddressSearchField'
 import { DuplicateWarningPanel } from './DuplicateWarningPanel'
 import { ContactGroupsPicker } from './contact-detail/ContactGroupsField'
 import { ContactPointFormatError, contactPointFormatFault, type ContactPointKind } from '../contactPointFormat'
 import { contactPointRowLabels } from './contact-detail/contactPointRowLabels'
-import { COMPACT_PHONE_INPUT_MIN_WIDTH, PhoneInput } from '../../../components/PhoneInput'
-import { useCountryOptions } from '../../../hooks/useCountryOptions'
-import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
+import { COMPACT_PHONE_INPUT_MIN_WIDTH, PhoneInput } from './PhoneInput'
+import { useCountryOptions } from '../hooks/useCountryOptions'
+import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import type {
   ContactRole,
   ContactCreateInput,
@@ -57,9 +57,9 @@ import type {
   PreferredChannel,
   Salutation,
 } from '../../../api/types'
-import { fieldFormatText, refusalText } from '../../../utils/fieldRefusal'
+import { fieldFormatText, refusalText } from '../../../shared/fieldRefusal'
 import { ApiError } from '../../../api/client'
-import { refusedBodyKey } from '../../../utils/apiRefusal'
+import { refusedBodyKey } from '../../../shared/apiRefusal'
 import { DateField } from '../../../shared/DateField'
 
 interface FormValues {

@@ -11,8 +11,8 @@ import type {
   ServiceOrderJobRead,
   ServiceOrderRead,
 } from '../../../../api/types'
-import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
-import { formatCurrencyChf } from '../../../../utils/format'
+import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
+import { formatCurrencyChf } from '../../../../shared/format'
 import { decimal } from '../../serviceOrderOptions'
 import { useOrderTurns } from '../../orderTurns'
 import { RefusalAlert } from './RefusalAlert'

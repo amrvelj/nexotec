@@ -12,9 +12,9 @@ import type {
   ServiceOrderPositionRead,
   ServiceOrderPositionUpdate,
 } from '../../../../api/types'
-import { figureOf, type NumberEntry } from '../../../../hooks/numberEntry'
-import { useFieldHint } from '../../../../hooks/useFieldHint'
-import { formatCurrencyChf } from '../../../../utils/format'
+import { figureOf, type NumberEntry } from '../../../../shared/numberEntry'
+import { useFieldHint } from '../../../../shared/useFieldHint'
+import { formatCurrencyChf } from '../../../../shared/format'
 import { decimal } from '../../serviceOrderOptions'
 
 /** A price as the advisor typed it, net or gross (decision 15, as for labour): what the field holds. */

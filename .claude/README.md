@@ -29,7 +29,7 @@ which prints every file's size and the scenarios' totals and fails over any of t
 allowlist and no exception; under **3,000 bytes** of a scenario's headroom it prints a `WARN:` line and
 still passes (KAN-1051) — split then, moving what another audience needs into a file the scenario
 does not load. A file that outgrows its budget is split by sub-area, each part with
-globs for its own files only — in the frontend, a file list until it has module folders (KAN-611).
+globs for its own files only — in the frontend, its module's folder (ADR-161) or a list of files in it.
 `scripts/rule_budget.py scenarios` shows which rule files three typical tickets load, before and
 after a change.
 

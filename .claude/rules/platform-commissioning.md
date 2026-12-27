@@ -10,13 +10,14 @@ paths:
   - "app/parts/api/master_data.py"
   - "tests/cross_context/test_kan914_*.py"
   - "tests/platform/test_kan914_*.py"
-  - "frontend/apps/dms/src/components/business/**"
-  - "frontend/apps/dms/src/components/dealerships/**"
-  - "frontend/apps/dms/src/components/staffChanges/**"
-  - "frontend/apps/dms/src/pages/AllDealershipsPage*"
+  - "frontend/apps/dms/src/modules/admin/components/business/**"
+  - "frontend/apps/dms/src/modules/admin/components/dealerships/**"
+  - "frontend/apps/dms/src/modules/admin/components/staffChanges/**"
+  - "frontend/apps/dms/src/modules/admin/pages/AllDealershipsPage*"
   - "frontend/apps/dms/src/shared/commissioning/**"
   - "frontend/apps/dms/src/shared/useAdministeredDealership*"
   - "frontend/apps/dms/src/i18n/locales/*/staffChanges.json"
+  - "frontend/apps/dms/src/shared/dealershipQueryKeys.ts"
 ---
 <!-- Maintainer note. Dealer Administration D-A-47, D-A-52, D-A-53, D-A-54 (PRD Revision 1.3); KAN-914 part 2;
 ADR-NEW-914-c, ADR-NEW-914-d. Last verified 2026-12-27. -->

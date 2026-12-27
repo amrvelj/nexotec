@@ -128,10 +128,10 @@ describe('a CHF amount is never typed into a bare NumberInput (KAN-168)', () => 
     expect(chfUses.map((file) => relative(APP_ROOT, file)).sort()).toEqual(
       [
         // KAN-806: a labour rate and an agreed rate, per hour.
-        'components/labourRates/LabourRateDialogs.tsx',
+        'modules/admin/components/labourRates/LabourRateDialogs.tsx',
         // KAN-1005: the amount paid at the handover, and its correction.
         'modules/aftersales/components/order-detail/HandoverPayment.tsx',
-        'components/settings/SettingCell.tsx',
+        'modules/admin/components/settings/SettingCell.tsx',
         'modules/sales/components/OfferAccessoriesAndOptions.tsx',
         'modules/sales/components/PriceBuildUp.tsx',
         // KAN-1331: the final offer of a trade-in entered by hand.
@@ -146,7 +146,7 @@ describe('a CHF amount is never typed into a bare NumberInput (KAN-168)', () => 
         'modules/contact/components/contact-detail/OverviewTab.tsx',
         // KAN-951: the credit limit, entered at create as on Contact 360.
         'modules/contact/components/ContactCreateFlow.tsx',
-        'components/publishing/ProfileSections.tsx',
+        'modules/admin/components/publishing/ProfileSections.tsx',
         'modules/stock/components/stock-detail/DetailsTab.tsx',
         // KAN-1265 PR 3: the car page's sale price, set in place.
         'modules/stock/components/stock-detail/CarPriceInPlace.tsx',

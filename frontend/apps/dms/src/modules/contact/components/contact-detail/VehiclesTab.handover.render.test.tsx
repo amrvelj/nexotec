@@ -8,7 +8,7 @@ import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../../test/fakeBackend'
 import { contact } from '../../../../test/fixtures'
 import { ContactDetailPage } from '../../pages/ContactDetailPage'
-import { formatDate } from '../../../../utils/format'
+import { formatDate } from '../../../../shared/format'
 import type { ContactVehicleRead } from '../../../../api/types'
 
 // KAN-644 (Anto, 2026-11-12, A): a role from a later date is upcoming «ab

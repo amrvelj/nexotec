@@ -11,7 +11,7 @@ import frApiRefusal from '../../../i18n/locales/fr/apiRefusal.json'
 import itApiRefusal from '../../../i18n/locales/it/apiRefusal.json'
 import enApiRefusal from '../../../i18n/locales/en/apiRefusal.json'
 import { ContactCreateDialog } from './ContactCreateDialog'
-import { COMPACT_PHONE_INPUT_MIN_WIDTH } from '../../../components/PhoneInput'
+import { COMPACT_PHONE_INPUT_MIN_WIDTH } from './PhoneInput'
 import { OverviewTab } from './contact-detail/OverviewTab'
 
 

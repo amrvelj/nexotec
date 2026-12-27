@@ -1,6 +1,6 @@
 import type { FilterFieldDef, FilterPredicate } from '@nexotec/ui-kit'
 import type { CatalogueBrowseMode, CatalogueFacetsRead, GridSchemaRead } from '../../api/types'
-import { filterFieldsFromGridSchema, listQueryFilter } from '../../shared/gridSchema'
+import { filterFieldsFromGridSchema, listQueryFilter } from '../../shared/grid/gridSchema'
 
 /** The catalogue's mode. On the browse page it only sets the default of
  * «Nur aktuelle Modelle» (PRD `NurNeue`; KAN-932): on in `build`, off in

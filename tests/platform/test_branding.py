@@ -545,7 +545,7 @@ def test_every_write_takes_if_match_on_the_dealerships_version(client, object_st
     ],
 )
 def test_the_contrast_ratio_is_wcags(a, b, ratio):
-    # The same vectors as frontend/apps/dms/src/components/branding/contrast.test.ts.
+    # The same vectors as frontend/apps/dms/src/modules/admin/components/branding/contrast.test.ts.
     assert brand_colors.contrast_ratio(a, b) == pytest.approx(ratio, abs=1e-4)
     assert brand_colors.contrast_ratio(b, a) == pytest.approx(ratio, abs=1e-4)
 

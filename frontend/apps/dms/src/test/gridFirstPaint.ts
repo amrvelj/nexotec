@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { act, screen, waitFor } from '@testing-library/react'
 import gridSchemas from '../api/gridSchemas.json'
-import type { GridSchemaPath } from '../shared/gridDefaults'
+import type { GridSchemaPath } from '../shared/grid/gridDefaults'
 import { installFakeBackend, unansweredFakeRequests, type FakeRoute } from './fakeBackend'
 
 // KAN-946 — a grid shows its default columns from the first paint, not only its locked ones until

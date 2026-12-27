@@ -3,7 +3,7 @@ import { Alert, Button, Card, FileInput, Group, Image, Stack, Text, Textarea } f
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useSetBreadcrumb } from '@nexotec/ui-kit'
-import { useFieldHint } from '../../../hooks/useFieldHint'
+import { useFieldHint } from '../../../shared/useFieldHint'
 import { api, ApiError } from '../../../api/client'
 import type { MeRead } from '../../../api/types'
 import { ME_KEY } from '../accountKeys'

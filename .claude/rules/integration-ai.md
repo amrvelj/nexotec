@@ -9,13 +9,13 @@ paths:
   - "app/inventory/services/listing_suggestion.py"
   - "app/inventory/api/publishing.py"
   - "tests/integration/test_ai_*.py"
-  - "frontend/apps/dms/src/pages/AiAdministrationPage*.tsx"
-  - "frontend/apps/dms/src/components/translations/AiPromptSeedsPanel.tsx"
+  - "frontend/apps/dms/src/modules/admin/pages/AiAdministrationPage*.tsx"
+  - "frontend/apps/dms/src/modules/admin/components/translations/AiPromptSeedsPanel.tsx"
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/ListingTextSuggestion.tsx"
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/PublishingTab*"
   - "frontend/apps/dms/src/i18n/locales/*/aiPrompts.json"
-  - "frontend/apps/dms/src/pages/TranslationsPage.aiPrompts.render.test.tsx"
-  - "frontend/apps/dms/src/pages/IntegrationDealerView.ai.render.test.tsx"
+  - "frontend/apps/dms/src/modules/admin/pages/TranslationsPage.aiPrompts.render.test.tsx"
+  - "frontend/apps/dms/src/modules/admin/pages/IntegrationDealerView.ai.render.test.tsx"
 ---
 <!-- Maintainer note. ADR-181; KAN-227, D-A-33, FR-A-38. Last verified against main@e3ef324 (2026-12-21). -->
 

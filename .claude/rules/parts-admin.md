@@ -11,9 +11,9 @@ paths:
   - "tests/parts/test_kan963_starting_*.py"
   - "tests/parts/test_kan963_master_data_api.py"
   - "tests/parts/test_parts_settings.py"
-  - "frontend/apps/dms/src/components/partsAdmin/**"
-  - "frontend/apps/dms/src/pages/workshop/ArticleGroupsPage*"
-  - "frontend/apps/dms/src/pages/workshop/PartsSettingsPage*"
+  - "frontend/apps/dms/src/modules/admin/components/partsAdmin/**"
+  - "frontend/apps/dms/src/modules/admin/pages/workshop/ArticleGroupsPage*"
+  - "frontend/apps/dms/src/modules/admin/pages/workshop/PartsSettingsPage*"
   - "app/checklist_registry.py"
 ---
 <!-- Maintainer note. ADR-222, ADR-258, ADR-266 (KAN-963, 2026-12-04/05). Summarises section 5 of

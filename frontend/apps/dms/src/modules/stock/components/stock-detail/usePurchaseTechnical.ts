@@ -3,9 +3,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../../../api/client'
 import type { ConfigurationRead, EarlierOdometerRead, TakeOverTyres } from '../../../../api/types'
-import { figureOf, type NumberEntry } from '../../../../hooks/numberEntry'
+import { figureOf, type NumberEntry } from '../../../../shared/numberEntry'
 import { parseMileage } from '../../../../shared/mileage'
-import { formatKilometres } from '../../../../utils/format'
+import { formatKilometres } from '../../../../shared/format'
 
 /** The booking's bound on the keys handed over (`RecordPurchaseRequest`); its km's is the shared
  * `MAX_MILEAGE_KM`, which `parseMileage` holds. */

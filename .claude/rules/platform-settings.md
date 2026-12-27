@@ -7,8 +7,8 @@ paths:
   - "tests/platform/test_kan805_*.py"
   - "tests/setting_store_support.py"
   - "tests/architecture/test_setting_keys_declared_and_read.py"
-  - "frontend/apps/dms/src/components/settings/**"
-  - "frontend/apps/dms/src/pages/administration/BaseValuesPage*"
+  - "frontend/apps/dms/src/modules/admin/components/settings/**"
+  - "frontend/apps/dms/src/modules/admin/pages/administration/BaseValuesPage*"
   - "frontend/apps/dms/src/shared/settingScreens*"
   - "app/platform/administration/services/setup_checklist*.py"
   - "app/platform/administration/services/configuration_copy.py"
@@ -16,7 +16,7 @@ paths:
   - "tests/test_declared_settings_have_labels.py"
   - "tests/platform/test_kan806_setting_*.py"
   - "tests/platform/test_kan808_setting_*.py"
-  - "frontend/apps/dms/src/utils/checklistItem.ts"
+  - "frontend/apps/dms/src/shared/checklistItem.ts"
   - "app/aftersales/services/billing_settings.py"
 ---
 <!-- Maintainer note. ADR-214, ADR-216; Anto's rulings of 2026-11-24 on KAN-805 (restore for the store
@@ -68,7 +68,7 @@ screen hint and check by KAN-808 PR-2; the check made the store's exactly (newly
   zero, or one whose «not set» acts as a value (ADR-235, KAN-840); platform's reconciliation reads a stored
   value only while it still fits its declaration (the store's `_still_fits`, in SQL: `_number_fits`); the copy writes the pair as one change (KAN-839, below); platform's reconciliation reports a scope a
   reactivated location left broken. The area API names both on the declaration (`divides`, `multipleOf`; KAN-808 PR-2); `SettingCell` hints
-  them with the info icon beside the value and checks them before the write (`components/settings/numberRules.ts`): a
+  them with the info icon beside the value and checks them before the write (`modules/admin/components/settings/numberRules.ts`): a
   `divides` number offers only its divisors within the bounds, a multiple is checked against the other number in force
   in that column (the Betrieb's column: also at each active location taking the Betrieb's value), and a divisor whose
   multiple would break is offered disabled — as `unavailableAt` mirrors check 49; the API stays the authority. The
@@ -86,7 +86,7 @@ screen hint and check by KAN-808 PR-2; the check made the store's exactly (newly
   Betrieb is only notified by the daily regression job, whose notice carries `blocks` only for an
   item blocking one — the SPA then says the action is blocked (`body_blocked`; Anto, 2026-11-24).
   In the guide it has words of its own, what to do and why (`setup.settingItems.<area>.<name>.title|description`,
-  KAN-1336; `utils/checklistItem.ts`; `test_checklist_items_have_labels_and_screens.py` fails without them); a refusal
+  KAN-1336; `shared/checklistItem.ts`; `test_checklist_items_have_labels_and_screens.py` fails without them); a refusal
   names it by its label (`settings.keys.<area>.<name>.label`, `settingLabel`). `test_declared_settings_have_labels.py` fails on a declared setting
   without its label in the four languages, and on a checklist setting whose area opens no screen.
 - **Copy from a sister Betrieb** (`administration/services/configuration_copy.py`, subset `settings`):
@@ -100,9 +100,9 @@ screen hint and check by KAN-808 PR-2; the check made the store's exactly (newly
 - **No generic screen: each setting is on exactly one** (D-A-48, ADR-NEW-910). `shared/settingScreens.ts` says which:
   Erweitert › Grundwerte (O6, O7, O16, O18, O19 and the billing step, three areas) or the «Werkstatt» tab «Teile»
   (P1 to P7). A new setting needs its row there (`architecture/setting-screens.test.ts`); a screen that only depends
-  on one shows it read-only through `components/administration/BaseValuesLine.tsx`. `/administration/settings/:area`
+  on one shows it read-only through `modules/admin/components/administration/BaseValuesLine.tsx`. `/administration/settings/:area`
   redirects to the area's screen, an unknown area to «Erweitert».
-- **The rows** (`components/settings/SettingRows.tsx`, given their `keys`; the API's `dealership_settings` row is the boundary). A setting's
+- **The rows** (`modules/admin/components/settings/SettingRows.tsx`, given their `keys`; the API's `dealership_settings` row is the boundary). A setting's
   optional explanation, `settings.keys.<key>.hint`, is the info icon beside its name (P7; KAN-1294). «Not set» is a slate badge (never empty, zero, «off» or the empty-field
   italic; ADR-220, Anto 2026-11-25), with what it acts as or refuses; a location without its own
   value shows the Betrieb's, readable, with a «vom Betrieb» badge; a stale value is removed by its

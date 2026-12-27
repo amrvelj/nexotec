@@ -1,6 +1,6 @@
 import type { GridColumnDef } from '@nexotec/ui-kit'
 import type { StockItemRead } from '../../../api/types'
-import { formatNumber } from '../../../utils/format'
+import { formatNumber } from '../../../shared/format'
 import type { CarFactValues } from './useCarFactValues'
 
 type Translate = (key: string) => string

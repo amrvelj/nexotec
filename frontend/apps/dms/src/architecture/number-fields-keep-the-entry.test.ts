@@ -10,7 +10,7 @@ import ts from 'typescript'
 // KAN-1652 — a number field hands over a figure, or the text of one just begun («-», «.», «0.»).
 // `typeof v === 'number' ? v : ''` empties the field at that moment, so «0.5» became 5;
 // `Number(v)` made «-» NaN, and `String(v)` sent it. So an `onChange` keeps the entry as it comes
-// (`onChange={setPrice}`), and the form reads its figure with `hooks/numberEntry.ts::figureOf`; a
+// (`onChange={setPrice}`), and the form reads its figure with `shared/numberEntry.ts::figureOf`; a
 // field that may stay empty takes `useOptionalNumberEntry`, a draft's figure `useDraftFigure`.
 //
 // Followed: the function in `onChange`, a function of the same file it names, calls or is made by
@@ -23,7 +23,7 @@ const READS_THE_FIGURE = new Set(['Number', 'String', 'parseFloat', 'parseInt', 
 
 // Keyed by file; the list may only shrink.
 const KNOWN: Record<string, string> = {
-  'components/settings/SettingCell.tsx':
+  'modules/admin/components/settings/SettingCell.tsx':
     "an inline editor's draft is text: `String` keeps the entry as typed, «-» included, and the server judges what is saved",
 }
 

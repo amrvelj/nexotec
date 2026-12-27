@@ -22,7 +22,7 @@ import {
 // app still links to an address a screen had before. The last menu, «Erweitert» (PR-3, criteria
 // 21 and 24), is an overview whose sections are pages beneath it; the same is held for them.
 // PR-4 (criterion 31): the menus of «Nexotec» are read the same way; one without tabs is a page.
-// The redirects themselves: `components/MovedAddress.render.test.tsx`.
+// The redirects themselves: `shared/routes/MovedAddress.render.test.tsx`.
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..')
 const app = readFileSync(join(SRC, 'App.tsx'), 'utf8')

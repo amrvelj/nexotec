@@ -41,8 +41,8 @@ paths:
   - "frontend/apps/dms/src/**/*ehicle*"
   - "frontend/apps/dms/src/modules/vehicle/components/vehicle-detail/**"
   - "frontend/apps/dms/src/shared/party*"
-  - "frontend/apps/dms/src/**/*nventoryChanged*"
-  - "frontend/apps/dms/src/utils/vin.ts"
+  - "frontend/apps/dms/src/modules/sales/**/*nventoryChanged*"
+  - "frontend/apps/dms/src/shared/vin.ts"
   - "tests/vehicle/test_kan1129_*.py"
   - "app/vehicle/services/stock_purchase_record.py"
   - "scripts/*vehicle_record*.py"
@@ -68,7 +68,7 @@ the invariants. Last verified against main@e3ef324 (2026-12-21). -->
 - **A typed VIN is one spelling in every write** (FR-V-15): upper-cased, whitespace removed —
   `app.core.validators.NormalisedVin` (stock create; then ISO 3779) or
   `NormalisedVinOrChassisNumber` (valuation, configuration, purchase booking, «VIN korrigieren»;
-  KAN-535; trade-in, KAN-746); the SPA mirrors it (`utils/vin.ts`).
+  KAN-535; trade-in, KAN-746); the SPA mirrors it (`shared/vin.ts`).
   vehicle-mdm's own fields take `Vin`, refusing an unnormalised value.
   The shared lookup and the list search normalise their query the same way; the lookup answers 404
   for a value that is no VIN — a read, never 422. A refused VIN is named on screen

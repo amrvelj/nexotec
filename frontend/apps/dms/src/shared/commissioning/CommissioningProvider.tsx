@@ -5,7 +5,7 @@ import type { DealershipRead, EntitlementsRead } from '../../api/types'
 import { isPlatformStaff } from '../../auth/administrationAccess'
 import { useAuth } from '../../auth/AuthContext'
 import { useHolderOfTheCache } from '../../auth/holderOfTheCache'
-import { dealershipKey } from '../../components/business/queryKeys'
+import { dealershipKey } from '../dealershipQueryKeys'
 import { CommissioningContext, type ChosenBetrieb, type Commissioning } from './useCommissioning'
 
 const STORAGE_KEY = 'nexotec.commissioning'

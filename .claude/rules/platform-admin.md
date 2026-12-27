@@ -13,30 +13,27 @@ paths:
   - "tests/platform/test_*location*.py"
   - "tests/architecture/test_sales_routers_carry_entitlement_gate.py"
   - "scripts/migrate_logo_urls_to_branding_assets.py"
-  - "frontend/apps/dms/src/pages/administration/Business*"
-  - "frontend/apps/dms/src/pages/administration/CompanyData*"
-  - "frontend/apps/dms/src/pages/administration/Security*"
-  - "frontend/apps/dms/src/pages/BrandingPage*"
-  - "frontend/apps/dms/src/pages/MailAdministrationPage*"
-  - "frontend/apps/dms/src/pages/Location*"
-  - "frontend/apps/dms/src/components/business/**"
-  - "frontend/apps/dms/src/components/branding/**"
-  - "frontend/apps/dms/src/components/locations/**"
-  - "frontend/apps/dms/src/**/RequireEntitlement*"
+  - "frontend/apps/dms/src/modules/admin/pages/administration/**"
+  - "frontend/apps/dms/src/modules/admin/pages/BrandingPage*"
+  - "frontend/apps/dms/src/modules/admin/pages/MailAdministrationPage*"
+  - "frontend/apps/dms/src/modules/admin/pages/Location*"
+  - "frontend/apps/dms/src/modules/admin/components/business/**"
+  - "frontend/apps/dms/src/modules/admin/components/branding/**"
+  - "frontend/apps/dms/src/modules/admin/components/locations/**"
+  - "frontend/apps/dms/src/shared/routes/RequireEntitlement*"
   - "frontend/apps/dms/src/layout/navEntitlements.ts"
-  - "frontend/apps/dms/src/**/ReferenceDataPage*"
-  - "frontend/apps/dms/src/utils/googlePlaces.ts"
-  - "frontend/apps/dms/src/components/AddressSearchField.tsx"
-  - "frontend/apps/dms/src/hooks/useAddressAutocompleteConfig.ts"
+  - "frontend/apps/dms/src/modules/admin/pages/ReferenceDataPage*"
+  - "frontend/apps/dms/src/shared/address/**"
   - "frontend/apps/dms/src/architecture/address-autocomplete-never-reaches-the-api.test.ts"
   - "tests/platform/test_kan37_address_autocomplete.py"
-  - "frontend/apps/dms/src/pages/ContactGroupsPage*"
-  - "frontend/apps/dms/src/hooks/useContactGroups.ts"
+  - "frontend/apps/dms/src/modules/admin/pages/ContactGroupsPage*"
+  - "frontend/apps/dms/src/modules/contact/hooks/useContactGroups.ts"
   - "tests/contact/test_contact_groups.py"
   - "tests/architecture/test_contact_group_setting_is_administrations.py"
   - "scripts/restate_module_entitlements.py"
   - "tests/platform/test_kan808_module_entitlement_granted.py"
   - "tests/platform/test_kan940_*.py"
+  - "frontend/apps/dms/src/shared/dealershipQueryKeys.ts"
 ---
 <!-- Maintainer note. Summarises the Dealer Administration PRD v1.2
 (D-A-01…D-A-41, A-RULE-0…10) and ADR-100, ADR-101, ADR-165. Cut from platform.md by KAN-614
@@ -119,7 +116,7 @@ The planner's lists, a «Werkstatt» tab (owned by `planning`): `planning-screen
   (`DMS_GOOGLE_PLACES_BROWSER_KEY`) is **public configuration, not a secret** — a plain env var,
   handed to the SPA only while the switch is on and the key set; Google's restriction to our
   origins and to Places API (New) protects it (verified on staging; production's own key is still
-  to come). The SPA calls Places API (New) directly (`utils/googlePlaces.ts`); the
+  to come). The SPA calls Places API (New) directly (`shared/address/googlePlaces.ts`); the
   suggestion list is never persisted, logged or sent to our API (an architecture scan pins it);
   only the picked address is written; canton is never taken from Google. `AddressSearchField` is an
   app-level input on Mantine's Combobox, not the kit's `Picker`.
@@ -155,7 +152,7 @@ The planner's lists, a «Werkstatt» tab (owned by `planning`): `planning-screen
   sanitised with the standard library (no entity declaration, an element allowlist, no CSS escape
   or nested `style`), or PNG within size limits; JPEG refused.
 - Every write takes If-Match on the **dealership's** version and is audited. The WCAG AA contrast
-  check (`services/brand_colors.py`, mirrored by `components/branding/contrast.ts`) **warns, it does
+  check (`services/brand_colors.py`, mirrored by `modules/admin/components/branding/contrast.ts`) **warns, it does
   not block** — block vs. warn is open with Anto.
 - No public or signed URL: the SPA reads the file through the authenticated GET (private,
   no-store, CSP sandbox); a signed URL comes with the S3-compatible bucket (KAN-874). The old `logo_url` is never

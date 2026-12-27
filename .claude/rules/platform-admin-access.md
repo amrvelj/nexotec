@@ -1,12 +1,12 @@
 ---
 paths:
-  - "frontend/apps/dms/src/**/RequireBetriebsAdmin*"
+  - "frontend/apps/dms/src/shared/routes/RequireBetriebsAdmin*"
   - "frontend/apps/dms/src/auth/administrationAccess.ts"
-  - "frontend/apps/dms/src/pages/administration/**"
-  - "frontend/apps/dms/src/components/administration/**"
+  - "frontend/apps/dms/src/modules/admin/pages/administration/**"
+  - "frontend/apps/dms/src/modules/admin/components/administration/**"
   - "frontend/apps/dms/src/shared/administrationMenus*"
   - "frontend/apps/dms/src/shared/settingScreens*"
-  - "frontend/apps/dms/src/**/MovedAddress*"
+  - "frontend/apps/dms/src/shared/routes/MovedAddress*"
   - "frontend/apps/dms/src/architecture/administration-menu-routes*"
   - "frontend/apps/dms/src/architecture/work-screens-read-no-administration-endpoint*"
   - "tests/cross_context/test_kan914_*.py"
@@ -25,7 +25,7 @@ came from ui-shell.md with KAN-910 part 3. Last verified against main@5e87174b (
   (`auth/administrationAccess.ts::useMayAdministerBetrieb`); «Nexotec», Nexotec's own screens, only to
   staff. «Never role-hidden» is retired for the navigation: hiding a menu is presentation, the endpoint
   stays the boundary (FR-A-59, A-RULE-7) — a Verwaltung address opened without the flag renders
-  `components/RequireBetriebsAdmin.tsx`'s refusal page, never the screen; it names the Betrieb's Betriebs-Admins
+  `shared/routes/RequireBetriebsAdmin.tsx`'s refusal page, never the screen; it names the Betrieb's Betriebs-Admins
   (`GET …/betriebs-admins`, any role, names only, matrix row `betriebs_admin_names`, KAN-914). The status page left
   Verwaltung: `/status`, the account menu's second entry, every user's (`/administration/status`
   redirects).
@@ -53,7 +53,7 @@ came from ui-shell.md with KAN-910 part 3. Last verified against main@5e87174b (
 - **One table, `shared/administrationMenus.ts`, names every menu, tab and section** — for the sidebar, its entitlement
   filter, the pages and their tests: Betrieb · Verkauf · Werkstatt · Erweitert. Five menus at most; a sixth is a
   change of the specification first. A new setting's screen is a tab or a section of «Erweitert», never an entry.
-- **A menu with tabs is one layout route** (`pages/administration/AdministrationMenuLayout.tsx`, ADR-266): it owns the
+- **A menu with tabs is one layout route** (`modules/admin/pages/administration/AdministrationMenuLayout.tsx`, ADR-266): it owns the
   one title, the subtitle and the breadcrumb group › menu › tab; each tab is a page with its own address, shown through
   the kit's `LinkTabs` — a `<nav>` of links, the open one `aria-current="page"`, never `role="tab"` (`DetailTabs` stays
   the bar that switches a panel; one look, `detail/tabStyles`); one tab alone is a section heading, no bar.

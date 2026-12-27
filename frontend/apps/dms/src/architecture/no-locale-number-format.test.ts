@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 
 // KAN-160: every user-visible number and CHF amount goes through
 // formatNumber / formatCurrencyChf (packages/ui-kit/src/format/
-// swissNumber.ts, re-exported by apps/dms/src/utils/format.ts). Anything
+// swissNumber.ts, re-exported by apps/dms/src/shared/format.ts). Anything
 // else takes the runtime's CLDR data — U+2019 grouping under ICU 77, a comma
 // decimal and narrow-space grouping under fr-CH, the browser's language with
 // no locale at all — so the same figure looks different on two screens and
@@ -37,7 +37,7 @@ const FORBIDDEN: { name: string; pattern: RegExp }[] = [
 ]
 
 // The one implementation of date formatting (formatDate / formatDateTime).
-const DATE_EXEMPT_SUFFIXES = ['/apps/dms/src/utils/format.ts']
+const DATE_EXEMPT_SUFFIXES = ['/apps/dms/src/shared/format.ts']
 
 const FORBIDDEN_DATE: { name: string; pattern: RegExp }[] = [
   { name: 'toLocaleDateString', pattern: /\.toLocaleDateString\s*\(/ },

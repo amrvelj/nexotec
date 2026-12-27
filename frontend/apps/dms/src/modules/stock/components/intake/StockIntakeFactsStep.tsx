@@ -13,7 +13,7 @@ import { StickyActionFooter, focusRefusedEntry, radius, semantic, spacing, typog
 import { api } from '../../../../api/client'
 import { useAuth } from '../../../../auth/AuthContext'
 import { useMissingFields } from '../../../../shared/useMissingFields'
-import { todayLocalIsoDate } from '../../../../utils/format'
+import { todayLocalIsoDate } from '../../../../shared/format'
 import { vehicleLabel } from '../../../vehicle'
 import { MAX_INTERNAL_NOTE_LENGTH, isFutureMfkDate, previousOwnerCountOf } from '../../usedCarFactRules'
 import type { ConfigurationRead, LocationList, StockItemCondition } from '../../../../api/types'

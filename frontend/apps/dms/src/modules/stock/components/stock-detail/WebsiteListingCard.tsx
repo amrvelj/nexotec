@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom'
 import { OverviewCard } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { WebsiteListingRead } from '../../../../api/types'
-import { apiRefusalText } from '../../../../utils/apiRefusal'
+import { apiRefusalText } from '../../../../shared/apiRefusal'
 import { useMayAdministerBetrieb } from '../../../../auth/administrationAccess'
 import { stockItemHistoryChanged } from './stockItemWritten'
 

@@ -4,7 +4,7 @@ import { Bell, Check, LogOut, Menu as MenuIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../../auth/AuthContext'
-import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
+import { useUiPreferencesContext } from '../../../shared/UiPreferencesContext'
 import { LANGUAGE_ORDER } from '../../../i18n/languageEndonyms'
 
 /** The phone's own address for the inbox (KAN-1179): the menu's «Benachrichtigungen» opens it. */

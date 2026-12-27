@@ -1,6 +1,6 @@
 import { type BrowserFilterValue, type FilterFieldDef, type FilterPredicate, filterRowsInBrowser } from '@nexotec/ui-kit'
 import type { MappingGapRead } from '../../../api/types'
-import { wallClockIn } from '../../../utils/format'
+import { wallClockIn } from '../../../shared/format'
 
 /** The column ids and their label keys under `mappingGaps.columns` («Zuletzt gesehen» predates the id). */
 const LABEL_KEY: Record<string, string> = {

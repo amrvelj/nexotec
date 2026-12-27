@@ -7,7 +7,7 @@ import { CommissioningBanner } from '../shared/commissioning/CommissioningBanner
 import { useCommissioning } from '../shared/commissioning/useCommissioning'
 import { SupportSessionBanner } from '../shared/supportSession/SupportSessionBanner'
 import { useSupportSession } from '../shared/supportSession/useSupportSession'
-import { rebindPushToThisSession } from '../utils/webPush'
+import { rebindPushToThisSession } from './webPush'
 import { OutboxDrainAction } from './OutboxDrainAction'
 
 /**

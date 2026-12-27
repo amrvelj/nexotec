@@ -24,7 +24,7 @@ import pytest
 from tests.refusal_reason_values import Resolver, Unresolved, read_sites_json
 from tests.test_frontend_knows_backend_refusals import DMS_SRC, not_a_refusal, translated_reasons
 
-USER_OPTIONS_TS = DMS_SRC / "userOptions.ts"
+USER_OPTIONS_TS = DMS_SRC / "modules" / "admin" / "userOptions.ts"
 KINDS = {"refusal", "problem", "notARefusal"}
 
 

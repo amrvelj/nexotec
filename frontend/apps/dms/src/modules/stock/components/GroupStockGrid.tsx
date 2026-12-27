@@ -16,19 +16,19 @@ import {
   type SortSpec,
   sortSpecToQueryParam,
 } from '@nexotec/ui-kit'
-import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
-import { useGridPreferences } from '../../../hooks/useGridPreferences'
-import { useSavedViews } from '../../../hooks/useSavedViews'
-import { useFilterConditionLabels } from '../../../hooks/useFilterConditionLabels'
+import { useUiPreferencesContext } from '../../../shared/UiPreferencesContext'
+import { useGridPreferences } from '../../../shared/grid/useGridPreferences'
+import { useSavedViews } from '../../../shared/grid/useSavedViews'
+import { useFilterConditionLabels } from '../../../shared/grid/useFilterConditionLabels'
 import { applyGroupStockFilters, buildGroupStockFilterFields } from '../stockOptions'
 import { api } from '../../../api/client'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { buildStockGroupColumns } from '../columns/stockGroupColumns'
 import type { GroupStockDealershipList, StockItemGroupPage } from '../../../api/types'
-import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
-import { useGridToolbarLabels } from '../../../hooks/useGridToolbarLabels'
-import { useFilterEditorLabels } from '../../../hooks/useFilterEditorLabels'
-import { useGridFilterPanelLabels, useGridSortedByLabel } from '../../../hooks/useGridFilterLabels'
+import { useDataGridLabels } from '../../../shared/grid/useDataGridLabels'
+import { useGridToolbarLabels } from '../../../shared/grid/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../../../shared/grid/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useGridSortedByLabel } from '../../../shared/grid/useGridFilterLabels'
 
 interface GroupStockGridProps {
   /** Search and sort are owned by StockListPage, which keeps them in the

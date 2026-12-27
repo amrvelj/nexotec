@@ -4,7 +4,7 @@ import { Alert, Anchor, Button, Stack, Text, TextInput } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../../api/client'
 import { AuthScreen } from '../components/AuthScreen'
-import { apiRefusalText } from '../../../utils/apiRefusal'
+import { apiRefusalText } from '../../../shared/apiRefusal'
 
 /** KAN-196 (FR-AU-14/16): asks for the address and says the same thing
  * whether or not an account exists — the mail goes out only where there is

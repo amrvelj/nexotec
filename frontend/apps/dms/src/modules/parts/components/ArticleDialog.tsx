@@ -20,10 +20,10 @@ import type {
   PriceEntry,
 } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
-import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
+import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { useMissingFields } from '../../../shared/useMissingFields'
-import { apiRefusalText } from '../../../utils/apiRefusal'
-import { formatCurrencyChf, formatDate } from '../../../utils/format'
+import { apiRefusalText } from '../../../shared/apiRefusal'
+import { formatCurrencyChf, formatDate } from '../../../shared/format'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { decimalOrNull, formatUnitPrice, otherSide, plainQuantity, priceToRappen } from '../partsOptions'
 

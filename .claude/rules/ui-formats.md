@@ -2,11 +2,11 @@
 paths:
   - "frontend/packages/ui-kit/src/format/**"
   - "frontend/packages/ui-kit/src/datagrid/FilterEditor*"
-  - "frontend/apps/dms/src/utils/format*"
-  - "frontend/apps/dms/src/components/chfInputs*"
+  - "frontend/apps/dms/src/shared/format*"
+  - "frontend/apps/dms/src/test/screens/chfInputs*"
   - "frontend/apps/dms/src/modules/sales/components/PriceBuildUp.tsx"
   - "frontend/apps/dms/src/i18n/swissNumberInterpolation*"
-  - "frontend/apps/dms/src/**/*dateOnly*"
+  - "frontend/apps/dms/src/modules/**/*dateOnly*"
   - "frontend/apps/dms/src/architecture/no-bare-money*"
   - "frontend/apps/dms/src/architecture/date-only*"
   - "frontend/apps/dms/src/architecture/no-utc-calendar-day*"
@@ -29,8 +29,8 @@ paths:
 - **A date-only value** (a backend `dt.date`: birth date, purchase date, first registration, a
   plate's validity …) names a calendar day and renders through `formatDateOnly`; `formatDate` and
   `formatDateTime` are for timestamps, rendered in the browser's zone; a screen that must show the
-  Betrieb's own day (the planner, KAN-809) uses `wallClockIn(instant, timeZone)` (`utils/format.ts`). `formatDateTime` writes the UI/UX Specification's
-  «dd.MM.yyyy HH:mm» in every language, never Intl's joined form (KAN-1214; `utils/formatDateTime.kan1214.test.ts`); the
+  Betrieb's own day (the planner, KAN-809) uses `wallClockIn(instant, timeZone)` (`shared/format.ts`). `formatDateTime` writes the UI/UX Specification's
+  «dd.MM.yyyy HH:mm» in every language, never Intl's joined form (KAN-1214; `shared/formatDateTime.kan1214.test.ts`); the
   planner's and the workshop clock's own day use `zurichDateTime`.
   `expectedDelivery` (Anto, 24.12.2026) shows as the ISO week of the recorded day through `calendarWeek` («KW 4»,
   «KW 4/2027» outside today's year) — the Stock list, the order card, «Nicht eingekauft», the Verlauf — never shown as a day (the dialog takes a day, the list filters by one).
@@ -43,7 +43,7 @@ paths:
   sister-Betrieb membership's end): the ones a screen renders, and every screen that renders a
   date-only field, are checked by that screen's render test under `TZ=Pacific/Honolulu`
   (`dateOnlyTabs`, `UsersListPage.dateOnly`, `LocationsPage`, `AuthScreens`).
-- **Today's date as a pre-fill is `todayLocalIsoDate()`** (`utils/format.ts`), the user's calendar
+- **Today's date as a pre-fill is `todayLocalIsoDate()`** (`shared/format.ts`), the user's calendar
   day — never `toISOString().slice(0, 10)`, the UTC day, which is yesterday between midnight and
   01:00/02:00 Swiss time (`src/architecture/no-utc-calendar-day.test.ts`).
   One exception: where the server judges «today or later» against the business's day, the form

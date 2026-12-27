@@ -28,9 +28,9 @@ import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { showsLifecycleStatus, translatedContactTypeLabel, translatedLifecycleLabel, translatedRoleLabel } from '../../contactOptions'
 import { buildContactRowMenu } from '../contactRowMenu'
 import { OverviewTab, type AddressDraft } from './OverviewTab'
-import { useContactGroups } from '../../../../hooks/useContactGroups'
-import { useCountryOptions } from '../../../../hooks/useCountryOptions'
-import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
+import { useContactGroups } from '../../hooks/useContactGroups'
+import { useCountryOptions } from '../../hooks/useCountryOptions'
+import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
 import type { ContactPointUpdatePatch } from './ContactPointsEditor'
 import { VehiclesTab } from './VehiclesTab'
 import { vehicleLabel } from './vehicleLabel'
@@ -59,7 +59,7 @@ import type {
   SalesContractRead,
   SalesOfferRead,
 } from '../../../../api/types'
-import { apiRefusalText, isStaleVersion } from '../../../../utils/apiRefusal'
+import { apiRefusalText, isStaleVersion } from '../../../../shared/apiRefusal'
 import { useSearchParamsPatch } from '../../../../shared/useSearchParamsPatch'
 import { PageLoading } from '../../../../shared/PageLoading'
 

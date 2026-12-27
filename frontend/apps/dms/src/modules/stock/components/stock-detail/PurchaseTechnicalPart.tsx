@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { semantic } from '@nexotec/ui-kit'
 import type { TakeOverTyres } from '../../../../api/types'
 import { MileageField } from '../../../../shared/MileageField'
-import { formatKilometres } from '../../../../utils/format'
+import { formatKilometres } from '../../../../shared/format'
 import { MAX_KEYS, TYRES, type PurchaseTechnical } from './usePurchaseTechnical'
 
 /**

@@ -6,8 +6,8 @@ import { EnvironmentNotice } from '@nexotec/ui-kit'
 import { api } from '../../api/client'
 import type { SupportSessionBanner as Banner, SupportSessionRead } from '../../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../../i18n'
-import { apiRefusalText } from '../../utils/apiRefusal'
-import { formatTime } from '../../utils/format'
+import { apiRefusalText } from '../apiRefusal'
+import { formatTime } from '../format'
 import { MY_SUPPORT_SESSION_KEY } from './useSupportSession'
 
 /**

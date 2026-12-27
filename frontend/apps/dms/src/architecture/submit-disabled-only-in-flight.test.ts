@@ -33,8 +33,8 @@ const IN_FLIGHT = /^!?\(?[\w.]*(?:[Pp]ending|[Ss]ubmitting)\)?$/
 // is listed here with why it is not a form held back for being incomplete. Keyed by file and
 // the exact expression; the list may only shrink.
 const NOT_A_HELD_BACK_FORM: Record<string, string> = {
-  'pages/PlatformOffboardingPage.tsx: current.refusal !== null': 'opens the confirmation; the refusal is shown beside it',
-  'pages/SetupChecklistPage.tsx: !data.readyForActivation || !data.legalDocumentsFinal': 'opens the activation dialog; the checklist above says what is open (KAN-1267: what activation waits for)',
+  'modules/admin/pages/PlatformOffboardingPage.tsx: current.refusal !== null': 'opens the confirmation; the refusal is shown beside it',
+  'modules/admin/pages/SetupChecklistPage.tsx: !data.readyForActivation || !data.legalDocumentsFinal': 'opens the activation dialog; the checklist above says what is open (KAN-1267: what activation waits for)',
   'ui-kit/components/FormDialog.tsx: submitDisabled': 'the kit passes its prop through; every caller binding it is checked by the test above',
   'ui-kit/components/SendMessageDialog.tsx: stateBlocks':
     'the options are loading or failed, no channel is connected, or the chosen one is blocked — each said in the dialog',
@@ -52,9 +52,9 @@ const NOT_A_HELD_BACK_REQUEST: Record<string, string> = {
   // Moved from NOT_A_HELD_BACK_FORM (KAN-946): the file opens no Modal of its own since the contact
   // picker became the Contacts module's ContactPickerDialog; the exception is the same one.
   'modules/sales/components/deal-workspace/DealWorkspaceContainers.tsx: readOnly': 'a read-only workspace (permission or a closed deal), said by the workspace banner',
-  'components/users/UserMembershipsSection.tsx: busy':
+  'modules/admin/components/users/UserMembershipsSection.tsx: busy':
     "a request of this section is in flight (grant, end, manager switch): all of them write the user's one version, so each waits for the other",
-  'components/settings/SettingHistory.tsx: restoring !== null': "another row's restore is in flight; each row's own is its `loading`",
+  'modules/admin/components/settings/SettingHistory.tsx: restoring !== null': "another row's restore is in flight; each row's own is its `loading`",
   'modules/aftersales/components/order-detail/OverviewTab.tsx: !editable || turns.pending':
     'the role may not write the order, or the order is frozen — said by the tooltip on the button (serviceOrder.actions.frozen); or a change of the page is being saved (KAN-1689)',
   'modules/sales/components/SalesDocumentsSection.tsx: documentRefused':

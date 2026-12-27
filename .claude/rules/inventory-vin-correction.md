@@ -95,7 +95,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   record (make key dropped; the audit row names both identities; the compensation restores the key,
   `previous_chassis_make_key`). A car bought under a VIN takes no chassis number (422 `invalid_vin`).
   The identity PATCH still refuses (`chassis_number_identity_fixed`). The dialog and the
-  configurator's hand-over take a chassis number on such a car (`utils/vin.ts`).
+  configurator's hand-over take a chassis number on such a car (`shared/vin.ts`).
 - Not refused: another Betrieb's live item on the same record (naming it would confirm it exists) —
   its stock VIN then differs and is reported. A sold row keeps the VIN it was sold under.
 - **Rule 10:** inventory's reconciliation reports a car in stock whose VIN its record, or (a bought
