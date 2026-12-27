@@ -36,7 +36,7 @@ describe('query freshness (KAN-993)', () => {
   // Each named file spreads LIVE_QUERY into the named query.
   const LIVE: Array<[file: string, query: RegExp, count: number]> = [
     ['modules/planning/pages/PlannerDayPage.tsx', /\$\{planningPath\}\/day\?/, 1], // the planner day
-    ['pages/NotificationsPage.tsx', /\/me\/notifications\?limit=/, 1], // the notification inbox
+    ['modules/account/components/NotificationInbox.tsx', /\/me\/notifications\?limit=/, 1], // the notification inbox
     ['hooks/useNotifications.ts', /\/me\/notifications\/unread-count/, 1], // the unread count
     ['hooks/useStatusPage.ts', /\/status`/, 1], // the status page and its indicator
     ['shared/supportSession/useSupportSession.ts', /\/me\/support-session/, 1], // the support session

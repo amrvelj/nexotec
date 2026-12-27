@@ -12,3 +12,5 @@ export { LoginPage } from './components/LoginPage'
 export { AuthScreen } from './components/AuthScreen'
 // The Users screen shows a user's connected accounts to the manager (KAN-201).
 export { ConnectedAccountsTable } from './components/ConnectedAccountsTable'
+// The inbox: the desk page and the technician's phone (KAN-1179, aftersales) draw the same one.
+export { NotificationInbox } from './components/NotificationInbox'

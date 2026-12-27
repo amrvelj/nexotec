@@ -25,6 +25,7 @@ paths:
   - "tests/architecture/test_notify_*.py"
   - "scripts/import_ui_translation_bundles.py"
   - "frontend/apps/dms/src/pages/Notifications*"
+  - "frontend/apps/dms/src/modules/account/components/NotificationInbox*"
   - "frontend/apps/dms/src/hooks/useNotifications.ts"
   - "frontend/apps/dms/src/utils/webPush.ts"
   - "frontend/apps/dms/public/sw.js"

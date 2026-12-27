@@ -58,6 +58,7 @@ const TITLE_ELSEWHERE: Record<string, { drawnBy: string } | { none: string }> = 
   AccountMailboxPage: { drawnBy: ACCOUNT },
   AccountSignaturePage: { drawnBy: ACCOUNT },
   AccountNotificationsPage: { drawnBy: ACCOUNT },
+  NotificationsPage: { drawnBy: 'modules/account/components/NotificationInbox.tsx' },
   ContactDetailPage: { drawnBy: 'modules/contact/components/contact-detail/ContactDetailContent.tsx' },
   StockDetailPage: { drawnBy: 'modules/stock/components/stock-detail/StockDetailContent.tsx' },
   PartsLayout: { none: 'the tab bar; each tab’s page carries its own title' },

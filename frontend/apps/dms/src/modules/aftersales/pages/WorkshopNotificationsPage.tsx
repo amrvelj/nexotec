@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { PhoneShell } from '@nexotec/ui-kit'
 import { formatDocumentTitle } from '../../../shared/documentTitle'
 import { useSessionNotice } from '../../../shared/sessionDuties'
-import { NotificationInbox } from '../../../pages/NotificationsPage'
+import { NotificationInbox } from '../../account'
 import { PhoneMenu } from '../phone/PhoneMenu'
 
 /**

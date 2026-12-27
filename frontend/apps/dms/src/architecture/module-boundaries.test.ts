@@ -311,14 +311,17 @@ describe('frontend modules keep their boundary (KAN-636, ADR-161)', () => {
       'modules/contact/components/contact-detail/OffersContractsTab.tsx',
     ])
     // And account's: the router's eager sign-in (KAN-233), the Users screen's view of a user's
-    // connected accounts, and the frame of a contact's document link.
+    // connected accounts, the frame of a contact's document link, and the notification inbox the
+    // desk page and the technician's phone draw (KAN-1179).
     const throughAccountsDoor = [...realFiles].filter(
       ([path, source]) => moduleOf(path) !== 'account' && !isTestCode(path) && importsOf(path, source).some(({ specifier }) => resolveImport(path, specifier, (p) => realFiles.has(p)) === 'modules/account/index.ts'),
     )
     expect(throughAccountsDoor.map(([path]) => path).sort()).toEqual([
       'App.tsx',
       'components/users/UserConnectedAccountsSection.tsx',
+      'modules/aftersales/pages/WorkshopNotificationsPage.tsx',
       'pages/DocumentLinkPage.tsx',
+      'pages/NotificationsPage.tsx',
     ])
   })
 
