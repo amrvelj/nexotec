@@ -359,8 +359,8 @@ function buildGlobalSearch(
           label: t('shell.nav.sales'),
           items: [...withoutARow, ...deals.items].slice(0, limit).map((d) => ({
             id: d.id,
-            identifier: d.number,
-            label: d.contactLabel ?? d.vehicleLabel ?? d.number,
+            identifier: d.number ?? t('salesEnums.withoutNumber'),
+            label: d.contactLabel ?? d.vehicleLabel ?? t(`salesEnums.entityType.${d.entityType}`),
             // The shell reaches no module (module-boundaries.test.ts): the entity type's label by its key.
             sublabel: [
               t(`salesEnums.entityType.${d.entityType}`),

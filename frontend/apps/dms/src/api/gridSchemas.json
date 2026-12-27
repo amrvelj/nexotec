@@ -3751,7 +3751,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,

@@ -11,7 +11,7 @@ export interface CreateOfferFromValuationError {
   text: string
   /** The offer this action created when only a later step failed: it
    * exists, so the screen offers to open it. Null when no offer was made. */
-  offer: Pick<SalesOfferRead, 'id' | 'offerNumber'> | null
+  offer: Pick<SalesOfferRead, 'id'> | null
 }
 
 /**
@@ -30,8 +30,8 @@ export interface CreateOfferFromValuationError {
  *
  * then it opens the offer workspace. A refusal is said, never dropped
  * (ADR-035). When the offer was created but step 2 or 3 was refused, the
- * screen stays where the user acted, says which offer exists and offers to
- * open it; a retry continues that offer (re-read, then only the steps still
+ * screen stays where the user acted, says that the offer exists (a draft, so
+ * without a number, KAN-1695) and offers to open it; a retry continues that offer (re-read, then only the steps still
  * missing), so no second offer appears. Each POST carries an
  * Idempotency-Key that a retry keeps (KAN-119).
  */
@@ -98,10 +98,9 @@ export function useCreateOfferFromValuation(): {
         pending.current = { valuationId: valuation.id, offerId: offer.id }
         setError({
           text: t('valuationDetail.errors.createOfferTradeInFailed', {
-            offerNumber: offer.offerNumber,
             reason: apiRefusalText(t, err, 'valuationDetail.errors.createOfferFailed'),
           }),
-          offer: { id: offer.id, offerNumber: offer.offerNumber },
+          offer: { id: offer.id },
         })
       }
     },

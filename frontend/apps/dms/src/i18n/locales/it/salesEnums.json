@@ -11,6 +11,7 @@
     "cancelled": "Annullato",
     "invoiced": "Fatturato"
   },
+  "withoutNumber": "Senza numero",
   "financing": {
     "cash": "Contanti",
     "leasing": "Leasing",

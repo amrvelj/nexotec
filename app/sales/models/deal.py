@@ -74,7 +74,8 @@ class SalesDeal(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
     __tablename__ = "sales_deal"
 
     entity_type: Mapped[str] = mapped_column(String(16), nullable=False)  # "offer" | "contract"
-    number: Mapped[str] = mapped_column(String(16), nullable=False, index=True, info=IDENTIFIER_TEXT)
+    # Null on a draft offer's row, and on a draft's that was cancelled (KAN-1695).
+    number: Mapped[str | None] = mapped_column(String(16), nullable=True, index=True, info=IDENTIFIER_TEXT)
     status: Mapped[str] = mapped_column(String(16), nullable=False)
 
     offer_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True, index=True)

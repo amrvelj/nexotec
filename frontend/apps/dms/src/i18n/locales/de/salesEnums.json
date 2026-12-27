@@ -11,6 +11,7 @@
     "cancelled": "Storniert",
     "invoiced": "Fakturiert"
   },
+  "withoutNumber": "Ohne Nummer",
   "financing": {
     "cash": "Barkauf",
     "leasing": "Leasing",

@@ -16,7 +16,8 @@ from app.core.schemas import CamelModel
 class DealRead(CamelModel):
     id: uuid.UUID
     entity_type: str
-    number: str
+    # KAN-1695: null for an offer cancelled before it was generated.
+    number: str | None
     status: str
     offer_id: uuid.UUID | None
     offer_number: str | None

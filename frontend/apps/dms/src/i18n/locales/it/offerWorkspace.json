@@ -111,7 +111,6 @@
     "title": "Genera offerta",
     "building": "Il documento viene generato nella lingua di corrispondenza del contatto…",
     "buildError": "Impossibile generare il documento.",
-    "previewTitle": "Offerta {{number}}",
     "regenerate": "Rigenera",
     "confirm": "Conferma",
     "finalizeError": "Impossibile confermare l’offerta.",

@@ -1,7 +1,7 @@
-"""SalesOffer schemas (WP-8 PR-1). Creation takes no body — the confirmed
-reference prototype allocates a number and opens an empty draft before
-anything is chosen; every field is filled in afterward through the
-autosave PATCH the container workspace uses (PR-2).
+"""SalesOffer schemas (WP-8 PR-1). Creation takes no body: it opens an
+empty draft, without a number, before anything is chosen; every field is
+filled in afterward through the autosave PATCH the container workspace
+uses (PR-2).
 """
 
 import datetime as dt
@@ -123,7 +123,12 @@ class OfferUpdate(LeasingFiguresUpdate):
 
 class OfferRead(CamelModel):
     id: uuid.UUID
-    offer_number: str
+    offer_number: str | None = Field(
+        description=(
+            "Taken from the Betrieb's number range when the offer is generated (`finalize`), or when a contract is "
+            "made straight from the draft. Null on a draft (KAN-1695)."
+        ),
+    )
     status: OfferStatus
     contact_id: uuid.UUID | None
     contact_label: str | None

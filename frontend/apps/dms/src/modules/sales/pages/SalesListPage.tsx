@@ -203,7 +203,7 @@ export function SalesListPage() {
       {
         id: 'number',
         header: t('salesList.columns.number'),
-        cell: ({ row }) => row.original.number,
+        cell: ({ row }) => row.original.number ?? t('salesEnums.withoutNumber'),
         meta: { sortField: 'number', pinned: 'left', mono: true, locked: true, fitChars: 11 },
       },
       {

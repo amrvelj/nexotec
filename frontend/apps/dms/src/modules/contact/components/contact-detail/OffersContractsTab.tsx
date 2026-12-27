@@ -60,7 +60,8 @@ import { useBrowserTabGrid } from './useBrowserTabGrid'
 export interface ContactDealRow extends DealRowMenuTarget {
   id: string
   entityType: 'offer' | 'contract'
-  number: string
+  /** Null for an offer cancelled before it was generated (KAN-1695). */
+  number: string | null
   status: SalesDealStatus
   contactLabel: string | null
   vehicleLabel: string | null
@@ -134,7 +135,7 @@ function useDealColumns(locale: string): GridColumnDef<ContactDealRow>[] {
       {
         id: 'number',
         header: t('salesList.columns.number'),
-        cell: ({ row }) => row.original.number,
+        cell: ({ row }) => row.original.number ?? t('salesEnums.withoutNumber'),
         meta: { mono: true, sortField: 'number', sortValue: (row) => row.number },
       },
       {

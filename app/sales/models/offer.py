@@ -1,9 +1,12 @@
 """SalesOffer (WP-8 PR-1, S-D01): "a quote for one contact and one car,
-not yet a deal." An offer starts as a bare draft — the reference prototype
-allocates a number ("O-003347") before Kunde or Fahrzeug are chosen — and
+not yet a deal." An offer starts as a bare draft, without a number, and
 is filled in by the container-based generation workspace (PR-2 onward).
 
-`offer_number` is an immutable business key, never reused (same posture as
+`offer_number` is null on a draft and taken from the Betrieb's range when the
+offer is generated, or when a contract is made straight from the draft
+(`services/numbering.py::take_offer_number`; KAN-1695, Anto 2026-12-11,
+ADR-NEW-1695). A draft started before that kept the number it had. Once taken
+it is an immutable business key, never reused (same posture as
 app.contact's contact_number — see app/contact/services/contact.py's
 own reasoning: a reused number would silently point at two different
 records over time).
@@ -35,10 +38,23 @@ import uuid
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import DECIMAL, JSON, Date, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import (
+    DECIMAL,
+    JSON,
+    CheckConstraint,
+    Date,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+    event,
+    inspect,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, VersionedMixin
+from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, VersionedMixin, utcnow
 from app.core.enum_type import StoredEnum
 from app.core.text_collation import IDENTIFIER_TEXT
 from app.core.types import GUID, UTCDateTime
@@ -53,13 +69,29 @@ class OfferStatus(str, enum.Enum):
 
 class SalesOffer(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMixin, Base):
     __tablename__ = "sales_offer"
-    # One number per Betrieb, held by the database too, not only by the number range's row lock (KAN-1636).
-    __table_args__ = (UniqueConstraint("tenant_id", "offer_number", name="uq_sales_offer_tenant_id_offer_number"),)
+    __table_args__ = (
+        # One number per Betrieb, held by the database too, not only by the number range's row lock
+        # (KAN-1636). Any number of drafts without one: Postgres counts no two nulls as equal.
+        UniqueConstraint("tenant_id", "offer_number", name="uq_sales_offer_tenant_id_offer_number"),
+        # KAN-1695: a sent offer always has its number.
+        CheckConstraint("status <> 'open' OR offer_number IS NOT NULL", name="ck_sales_offer_open_has_number"),
+        # KAN-1695: the drafts a user started, and the ones due for removal.
+        Index(
+            "ix_sales_offer_drafts", "tenant_id", "created_by", "edited_at",
+            postgresql_where=text("status = 'draft'"),
+        ),
+    )
 
-    offer_number: Mapped[str] = mapped_column(String(16), nullable=False, index=True, info=IDENTIFIER_TEXT)
+    # Null until the offer is generated (the module docstring).
+    offer_number: Mapped[str | None] = mapped_column(String(16), nullable=True, index=True, info=IDENTIFIER_TEXT)
     status: Mapped[OfferStatus] = mapped_column(
         StoredEnum(OfferStatus, length=16), nullable=False, default=OfferStatus.DRAFT
     )
+
+    # KAN-1695 (ADR-NEW-1695-b): when somebody last changed the offer, its lines or its trade-in: what a
+    # draft's 30 days count from. `updated_at` does not say it: a refreshed label, a followed contact
+    # merge and a flagged stock price move that one too. Follows `version` (`_stamp_edit` below).
+    edited_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
 
     contact_id: Mapped[uuid.UUID | None] = mapped_column(
         GUID(), nullable=True, index=True, comment="Owned by the contact context. No DB-level FK."
@@ -250,7 +282,23 @@ class SalesOffer(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMi
     # a new lineage at version 1 and records `copiedFromOfferId`." A real
     # FK (unlike the cross-context GUID columns above) — this points at
     # another row in this SAME table/context, so rule 2's "no cross-context
-    # FK" doesn't apply. Nullable: most offers are not copies.
+    # FK" doesn't apply. Nullable: most offers are not copies, and a copy
+    # outlives a source draft that was removed (KAN-1695).
     copied_from_offer_id: Mapped[uuid.UUID | None] = mapped_column(
-        GUID(), ForeignKey("sales_offer.id"), nullable=True, index=True
+        GUID(), ForeignKey("sales_offer.id", ondelete="SET NULL"), nullable=True, index=True
     )
+
+    @property
+    def named(self) -> str:
+        """The offer as a refusal's sentence names it: by its number, or a draft without one."""
+
+        return f"Offer {self.offer_number}" if self.offer_number is not None else "This draft offer"
+
+
+@event.listens_for(SalesOffer, "before_update")
+def _stamp_edit(_mapper: Any, _connection: Any, offer: SalesOffer) -> None:
+    """`version` goes up on every write a person makes to the offer, its lines or its trade-in, and
+    on no other: so it is what `edited_at` follows, whichever service wrote."""
+
+    if inspect(offer).attrs.version.history.has_changes():
+        offer.edited_at = utcnow()

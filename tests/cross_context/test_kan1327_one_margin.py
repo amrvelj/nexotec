@@ -28,6 +28,7 @@ from app.sales.services.contract import create_contract
 from app.sales.services.offer import create_offer, update_offer
 from tests.inventory.test_kan1265_cost_basis_margin import _book_landed_cost, _car, _set_vat_rate
 from tests.platform.test_kan872_role_read_access import _betrieb, _headers
+from tests.sales.offer_support import as_sent
 
 I = AccessRole.INVENTORY
 STOCK = "/v1/inventory/stock-items"
@@ -196,7 +197,7 @@ def test_the_backfill_gives_open_deals_the_one_margin_and_leaves_a_confirmed_con
         for offer_id in (draft, sent, closed, pending_offer, confirmed_offer):
             offer = session.get(SalesOffer, offer_id)
             offer.cost_basis, offer.margin = old["cost_basis"], old["margin"]
-        session.get(SalesOffer, sent).status = OfferStatus.OPEN
+        as_sent(session, sent)
         session.get(SalesOffer, closed).status = OfferStatus.CANCELLED
         for contract_id in (pending, confirmed):
             contract = session.get(SalesContract, contract_id)

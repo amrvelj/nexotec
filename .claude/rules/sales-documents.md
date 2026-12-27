@@ -29,6 +29,10 @@ Last verified against main@e3ef324 (2026-12-21). -->
 - **A cancelled deal prints no new document** (KAN-1034 the offer, `offer_cancelled`; KAN-1047 the
   contract, `contract_cancelled`; Anto, 2026-12-15): 409 with its reason, «Dokument erzeugen» disabled
   with it on the page; the versions printed before stay listed and open.
+- **A draft's document names no number** (KAN-1695, ADR-NEW-1695): its frozen content holds `NUMBER_AT_PRINT`, filled at
+  each print as the watermark is, so the document the seller checked is the one kept, with its number once the offer
+  has one. Until then the title is «Offerte» and `{{document.number}}` prints «(Nummer folgt)»; it cannot be sent
+  (409 `offer_not_generated`).
 - **The wording is the Betrieb's standard text**: offer intro and footer, contract footer, through
   `platform.public.render_standard_text` with Sales' facts; a token Sales cannot fill fails the
   generation before anything is written (a contract being created: `sales-contracts.md`). Sales holds no text column (ADR-051,

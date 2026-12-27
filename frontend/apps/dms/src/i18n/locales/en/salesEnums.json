@@ -11,6 +11,7 @@
     "cancelled": "Cancelled",
     "invoiced": "Invoiced"
   },
+  "withoutNumber": "No number",
   "financing": {
     "cash": "Cash",
     "leasing": "Leasing",

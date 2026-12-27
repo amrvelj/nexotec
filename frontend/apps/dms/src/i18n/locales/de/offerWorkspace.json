@@ -111,7 +111,6 @@
     "title": "Offerte generieren",
     "building": "Das Dokument wird in der Korrespondenzsprache des Kontakts erzeugt …",
     "buildError": "Dokument konnte nicht erzeugt werden.",
-    "previewTitle": "Offerte {{number}}",
     "regenerate": "Neu erzeugen",
     "confirm": "Bestätigen",
     "finalizeError": "Offerte konnte nicht bestätigt werden.",

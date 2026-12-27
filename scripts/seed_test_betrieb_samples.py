@@ -616,7 +616,8 @@ def _stock_cars(
 
 def _open_offer(api: Api, customer: dict[str, Any], car: dict[str, Any], seller_id: str) -> dict[str, Any] | None:
     """The customer's offer for the stock car, owned by the seller and sent (open); the one found as it
-    stands, unless the seed left it a draft. None when the Betrieb cancelled it."""
+    stands. None when the Betrieb cancelled it. A draft stands in no list (KAN-1695): one an earlier run
+    left behind comes back by its idempotency key for a day, and is finished; later a new one is made."""
 
     found = api.call(
         "Searching for the sample offer",
@@ -624,15 +625,18 @@ def _open_offer(api: Api, customer: dict[str, Any], car: dict[str, Any], seller_
         "/v1/sales/offers",
         params={"contactId": customer["id"], "stockItemId": car["id"]},
     )["items"]
-    offer = _one(found, status="open") or _one(found, status="draft") or (found[0] if found else None)
+    offer = _one(found, status="open") or (found[0] if found else None)
     if offer is None:
-        offer = api.call(
+        started = api.call(
             "Starting the sample offer",
             "POST",
             "/v1/sales/offers",
             ok=201,
             once=f"offer:{customer['id']}:{car['id']}",
         )
+        # As it stands now, not as the first answer said it.
+        offer = api.call("Reading the sample offer", "GET", f"/v1/sales/offers/{started['id']}")
+    if offer["status"] == "draft":
         offer = api.call(
             "Filling in the sample offer",
             "PATCH",
@@ -649,9 +653,8 @@ def _open_offer(api: Api, customer: dict[str, Any], car: dict[str, Any], seller_
             },
             headers={"If-Match": str(offer["version"])},
         )
-    if offer["status"] == "draft":
         offer = api.call(
-            f"Sending the offer {offer['offerNumber']}",
+            "Sending the sample offer",
             "POST",
             f"/v1/sales/offers/{offer['id']}/finalize",
             json={},

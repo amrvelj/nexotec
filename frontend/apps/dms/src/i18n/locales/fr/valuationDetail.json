@@ -6,7 +6,7 @@
     "somethingWentWrong": "Une erreur est survenue.",
     "markUsedFailed": "L’évaluation n’a pas pu être marquée comme utilisée. Veuillez réessayer.",
     "createOfferFailed": "L’offre n’a pas pu être créée.",
-    "createOfferTradeInFailed": "L’offre {{offerNumber}} a été créée, mais l’évaluation n’a pas pu être reprise comme véhicule de reprise : {{reason}}",
+    "createOfferTradeInFailed": "L’offre a été créée, mais l’évaluation n’a pas pu être reprise comme véhicule de reprise : {{reason}}",
     "openCreatedOffer": "Ouvrir l’offre"
   },
   "actions": {

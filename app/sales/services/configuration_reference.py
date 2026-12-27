@@ -25,7 +25,7 @@ option C; `app/vehicle/services/configuration_retention.py`).
 """
 
 import uuid
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -54,7 +54,7 @@ def publish_configuration_attached(
     """Writes the outbox row in the caller's transaction (rule 4); the
     caller has flushed the deal and owns the commit."""
 
-    number: dict[str, str | int]
+    number: Mapping[str, str | int | None]
     if isinstance(deal, SalesContract):
         event_type, aggregate_type, number = (
             "sales.contract.configuration_attached",
@@ -67,7 +67,7 @@ def publish_configuration_attached(
         event_type, aggregate_type, number = (
             "sales.offer.configuration_attached",
             "sales_offer",
-            dict(offer_envelope(deal)),  # ADR-253: the offer's common envelope (KAN-928)
+            offer_envelope(deal),  # ADR-253: the offer's common envelope (KAN-928)
         )
     publish(
         db,
@@ -101,12 +101,13 @@ def publish_trade_in_vehicle_linked(db: Session, *, deal: SalesOffer | SalesCont
 
     if deal.trade_in_vehicle_id is None:
         return
+    envelope: Mapping[str, str | int | None]
     if isinstance(deal, SalesContract):
         event_type, aggregate_type = "sales.contract.trade_in_vehicle_linked", "sales_contract"
-        envelope = dict(contract_envelope(deal))
+        envelope = contract_envelope(deal)
     else:
         event_type, aggregate_type = "sales.offer.trade_in_vehicle_linked", "sales_offer"
-        envelope = dict(offer_envelope(deal))
+        envelope = offer_envelope(deal)
     publish(
         db,
         OutboxEvent(

@@ -17,7 +17,6 @@ from sqlalchemy import func, select
 
 from app.core.audit_model import AuditEvent
 from app.core.outbox_model import OutboxMessage
-from app.sales.models.offer import OfferStatus
 from app.sales.schemas.offer import OfferUpdate
 from app.sales.services import offer as offer_service
 from app.sales.services.offer import copy_offer, create_offer, update_offer
@@ -26,6 +25,7 @@ from app.vehicle.schemas.configuration import ConfigurationUpdate
 from app.vehicle.schemas.spec_block import VehicleSpecBlockInput
 from app.vehicle.services import configuration as configuration_service
 from tests.cross_context.test_configurator_hosts import _bearer, _build_configuration, _dealership
+from tests.sales.offer_support import as_sent
 
 
 def _configured_open_offer(db_session):
@@ -36,7 +36,7 @@ def _configured_open_offer(db_session):
         db_session, offer=source, group_id=uuid.uuid4(), data=OfferUpdate(configuration_id=config.id),
         actor_id=uuid.uuid4(),
     )
-    source.status = OfferStatus.OPEN
+    as_sent(db_session, source)
     db_session.commit()
     return dealership, config, source
 

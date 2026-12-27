@@ -111,7 +111,6 @@
     "title": "Générer l’offre",
     "building": "Le document est généré dans la langue de correspondance du contact…",
     "buildError": "Le document n’a pas pu être généré.",
-    "previewTitle": "Offre {{number}}",
     "regenerate": "Régénérer",
     "confirm": "Confirmer",
     "finalizeError": "L’offre n’a pas pu être confirmée.",

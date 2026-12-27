@@ -39,6 +39,13 @@ current). An offer document printed while its offer is still a draft carries
 the Betrieb's draft watermark («ENTWURF», when its template has it on); a
 contract document never does — a contract is printed to be signed.
 
+KAN-1695 (ADR-NEW-1695): a draft offer has no number, and the document the
+seller checks before «Offerte generieren» is the one that is kept. So its
+content holds `NUMBER_AT_PRINT` where the number stands, and the number is
+filled in when the document is printed, as the watermark is: without one the
+title says «Offerte» and a standard text's `{{document.number}}` that the
+number follows.
+
 KAN-1329 (FR-S-15; ADR-436): both documents say which car is sold — the
 facts frozen in the deal's `vehicle_snapshot` (`services/car_facts.py`),
 completed when an unsigned deal is printed; an older snapshot prints what it
@@ -117,6 +124,9 @@ from app.sales.services.trade_in import bring_trade_in_facts_up_to_date
 from app.sales.services.versions import record_contract_version, record_offer_version
 
 _CONDITIONS = frozenset({"new", "used", "demo", "tagesz"})
+
+# Where a draft's document will name its offer's number (KAN-1695); `_with_offer_number` fills it.
+NUMBER_AT_PRINT = "{{offer.number}}"
 
 
 def _vehicle_blocks(
@@ -329,7 +339,7 @@ def build_offer_content(
 
     intro_blocks = [ParagraphBlock(text=intro)] if intro else []
     return ContentDefinition(
-        title=t(language, "offer.title", number=offer.offer_number),
+        title=t(language, "offer.title", number=offer.offer_number or NUMBER_AT_PRINT),
         metadata=[KeyValueRow(label=t(language, "date"), value=printed_day())],
         addressee=Addressee(lines=[offer.contact_label or "—", *address]),
         footer_text=footer,
@@ -632,10 +642,11 @@ def offer_placeholder_values(offer: SalesOffer) -> dict[str, str | None]:
     """The facts Sales supplies to the offer's standard texts. The seller is
     the responsible seller (none on an unassigned offer); the vehicle its
     label. Platform fills the Betrieb's name and phone itself. A token whose
-    value is None fails the render, by A-RULE-4."""
+    value is None fails the render, by A-RULE-4; a draft's number is not
+    missing, it follows (`NUMBER_AT_PRINT`)."""
 
     return {
-        Placeholder.DOCUMENT_NUMBER.value: offer.offer_number,
+        Placeholder.DOCUMENT_NUMBER.value: offer.offer_number or NUMBER_AT_PRINT,
         Placeholder.DOCUMENT_DATE.value: printed_day(),
         Placeholder.VEHICLE_MAKE_MODEL.value: offer.vehicle_label,
         Placeholder.USER_FULL_NAME.value: offer.owner_label,
@@ -701,7 +712,7 @@ def generate_offer_document(db: Session, *, offer: SalesOffer, actor_id: uuid.UU
         # KAN-1034: a cancelled offer is closed (KAN-921) — no new print of
         # it; the ones made before stay listed. The route holds its row lock.
         raise ConflictError(
-            f"Offer {offer.offer_number} is cancelled; no document can be generated from it.",
+            f"{offer.named} is cancelled; no document can be generated from it.",
             details={"reason": "offer_cancelled", "offerNumber": offer.offer_number},
         )
     language = document_language(db, tenant_id=offer.tenant_id, contact_language=offer.contact_language)
@@ -899,32 +910,61 @@ def render_document_pdf(db: Session, *, document: SalesDocument, dealership_id: 
     """Deterministic re-render from the FROZEN content_definition — never
     from live offer/contract data. A reprint after the dealership changes
     its own letterhead is not byte-identical (stationery is current); the
-    content itself never changes (Open Item O-6).
+    content itself never changes (Open Item O-6), but for the number of an
+    offer whose document was made while it was a draft (KAN-1695).
     """
 
     content = ContentDefinition.model_validate(document.content_definition)
     language = SwissLanguage(document.correspondence_language)
+    is_draft = False
+    if document.owner_type == DocumentOwnerType.OFFER:
+        is_draft, number = _offer_at_print(db, document)
+        content = _with_offer_number(content, language=language, number=number)
     return render_document(
         db,
         dealership_id=dealership_id,
         correspondence_language=language,
         content=content,
-        watermark=DocumentWatermark.DRAFT if _is_draft(db, document) else None,
+        watermark=DocumentWatermark.DRAFT if is_draft else None,
         location_id=document.location_id,
     )
 
 
-def _is_draft(db: Session, document: SalesDocument) -> bool:
-    """KAN-206: an offer's document is a draft while its offer is — read when
-    it is printed, so the same document prints clean once the offer is
-    finalised. A contract's document is never a draft."""
+def _offer_at_print(db: Session, document: SalesDocument) -> tuple[bool, str | None]:
+    """Whether the document's offer is a draft, and its number, read when the document is printed:
+    the same document prints clean (KAN-206) and with its number (KAN-1695) once the offer is
+    generated. A contract's document is never a draft and always has its number."""
 
-    if document.owner_type != DocumentOwnerType.OFFER:
-        return False
-    status = db.scalar(
-        select(SalesOffer.status).where(SalesOffer.id == document.owner_id, SalesOffer.tenant_id == document.tenant_id)
+    row = db.execute(
+        select(SalesOffer.status, SalesOffer.offer_number).where(
+            SalesOffer.id == document.owner_id, SalesOffer.tenant_id == document.tenant_id
+        )
+    ).one_or_none()
+    return (row.status == OfferStatus.DRAFT, row.offer_number) if row is not None else (False, None)
+
+
+def _with_offer_number(content: ContentDefinition, *, language: SwissLanguage, number: str | None) -> ContentDefinition:
+    """`content` with the offer's number where a draft's document left it open; without a number yet,
+    the title names none and a standard text says that it follows. Only the title and the standard
+    texts (introduction, footer) can hold the mark."""
+
+    open_title = t(language, "offer.title", number=NUMBER_AT_PRINT)
+    title = t(language, "offer.titleWithoutNumber") if number is None and content.title == open_title else content.title
+    in_text = number if number is not None else t(language, "offer.numberFollows")
+
+    def filled(text: str) -> str:
+        return text.replace(NUMBER_AT_PRINT, in_text)
+
+    return content.model_copy(
+        update={
+            "title": filled(title),
+            "footer_text": filled(content.footer_text) if content.footer_text is not None else None,
+            "blocks": [
+                block.model_copy(update={"text": filled(block.text)}) if isinstance(block, ParagraphBlock) else block
+                for block in content.blocks
+            ],
+        }
     )
-    return status == OfferStatus.DRAFT
 
 
 def _filename(number: str | None, version: int) -> str:

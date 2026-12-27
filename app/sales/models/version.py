@@ -15,7 +15,11 @@ row: a snapshot is never made up afterwards, so their documents stay the
 only record of them.
 
 The database refuses UPDATE and DELETE (`refuse_changes_on`). A soft delete
-of the offer (`deleted_at`) leaves its versions, as FR-S-13 asks.
+of the offer (`deleted_at`) leaves its versions, as FR-S-13 asks. One DELETE
+passes (KAN-1695, ADR-NEW-1695-b): the versions of a **draft** nobody changed
+for 30 days go with it, while the removal holds its door open
+(`services/draft_retention.py`). A draft was never sent, so they record
+nothing anybody was given; a sent offer's are refused through the door too.
 """
 
 import datetime as dt
@@ -23,10 +27,10 @@ import enum
 import uuid
 from typing import Any
 
-from sqlalchemy import JSON, Index, Integer, String, UniqueConstraint
+from sqlalchemy import DDL, JSON, Index, Integer, String, UniqueConstraint, event
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.append_only import refuse_changes_on
+from app.core.append_only import REFUSED_SQLSTATE, door_setting, refuse_changes_on
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, utcnow
 from app.core.enum_type import StoredEnum
 from app.core.types import GUID, UTCDateTime
@@ -82,5 +86,23 @@ class SalesContractVersion(_VersionColumns, Base):
     buyer_address: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
 
 
+# The door the removal of untouched drafts holds open while it deletes their versions.
+DRAFT_REMOVAL = "sales_draft_removal"
+
+# `app.core.append_only`'s own function for the table, with the one DELETE let through. The Sales
+# migration `d5f2a8c03e71` installs the same text.
+_REFUSE_BUT_A_DRAFTS_REMOVAL = (
+    "CREATE OR REPLACE FUNCTION sales_offer_version_refuse_change() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
+    f"IF TG_OP = 'DELETE' AND coalesce(current_setting('{door_setting(DRAFT_REMOVAL)}', true), '') = 'open' "
+    "AND EXISTS (SELECT 1 FROM sales_offer WHERE id = OLD.offer_id AND status = 'draft') THEN RETURN OLD; END IF; "
+    "RAISE EXCEPTION '% on sales_offer_version is refused: its rows are never changed (ADR-276)', TG_OP "
+    f"USING ERRCODE = '{REFUSED_SQLSTATE}'; END $$"
+)
+
 refuse_changes_on(SalesOfferVersion.__table__)  # type: ignore[arg-type]
+event.listen(  # after the line above, whose function it replaces
+    SalesOfferVersion.__table__,
+    "after_create",
+    DDL(_REFUSE_BUT_A_DRAFTS_REMOVAL.replace("%", "%%")).execute_if(dialect="postgresql"),
+)
 refuse_changes_on(SalesContractVersion.__table__)  # type: ignore[arg-type]

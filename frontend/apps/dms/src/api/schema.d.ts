@@ -13350,7 +13350,7 @@ export interface components {
             /** Margin */
             margin: string | null;
             /** Number */
-            number: string;
+            number: string | null;
             /** Offerid */
             offerId: string | null;
             /** Offernumber */
@@ -16857,8 +16857,11 @@ export interface components {
             manualVehicleCondition: string | null;
             /** Margin */
             margin: string | null;
-            /** Offernumber */
-            offerNumber: string;
+            /**
+             * Offernumber
+             * @description Taken from the Betrieb's number range when the offer is generated (`finalize`), or when a contract is made straight from the draft. Null on a draft (KAN-1695).
+             */
+            offerNumber: string | null;
             /** Optionstotal */
             optionsTotal: string | null;
             /** Ownerlabel */

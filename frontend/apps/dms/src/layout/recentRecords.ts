@@ -97,8 +97,8 @@ const KINDS: RecentKind[] = [
     read: async (id, { t }) => {
       const o = await api.get<SalesOfferRead>(`/sales/offers/${id}`)
       return {
-        identifier: o.offerNumber,
-        label: o.contactLabel ?? o.vehicleLabel ?? o.offerNumber,
+        identifier: o.offerNumber ?? t('salesEnums.withoutNumber'),
+        label: o.contactLabel ?? o.vehicleLabel ?? t('salesEnums.entityType.offer'),
         sublabel: line(t('salesEnums.entityType.offer'), o.contactLabel && o.vehicleLabel),
       }
     },

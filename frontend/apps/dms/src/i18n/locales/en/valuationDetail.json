@@ -6,7 +6,7 @@
     "somethingWentWrong": "Something went wrong.",
     "markUsedFailed": "The valuation could not be marked as used. Please try again.",
     "createOfferFailed": "The offer could not be created.",
-    "createOfferTradeInFailed": "Offer {{offerNumber}} was created, but the valuation could not be taken over as its trade-in: {{reason}}",
+    "createOfferTradeInFailed": "The offer was created, but the valuation could not be taken over as its trade-in: {{reason}}",
     "openCreatedOffer": "Open offer"
   },
   "actions": {

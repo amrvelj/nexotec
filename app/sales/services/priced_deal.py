@@ -36,10 +36,6 @@ PricedDeal = SalesOffer | SalesContract
 DealT = TypeVar("DealT", SalesOffer, SalesContract)
 
 
-def number(deal: PricedDeal) -> str:
-    return deal.contract_number if isinstance(deal, SalesContract) else deal.offer_number
-
-
 def lock_editable(db: Session, deal: PricedDeal, *, version_seen: int) -> None:
     """Take the deal's row lock — again, for a contract, whose routes took it
     already — and check, on the row as committed, that it is still editable
@@ -80,7 +76,7 @@ def require_editable(db: Session, deal: PricedDeal) -> None:
             )
         return
     if deal.status != OfferStatus.DRAFT:
-        raise ConflictError(f"Offer {deal.offer_number} can no longer be edited (status '{deal.status.value}').")
+        raise ConflictError(f"{deal.named} can no longer be edited (status '{deal.status.value}').")
     require_no_live_contract(db, deal)
 
 
@@ -96,7 +92,7 @@ def require_no_live_contract(db: Session, offer: SalesOffer) -> None:
     live = live_contract_of(db, offer)
     if live is not None:
         raise ConflictError(
-            f"Offer {offer.offer_number} has contract {live.contract_number} — edit the contract.",
+            f"{offer.named} has contract {live.contract_number} — edit the contract.",
             details={"reason": "offer_has_contract", "contractId": str(live.id), "contractNumber": live.contract_number},
         )
 

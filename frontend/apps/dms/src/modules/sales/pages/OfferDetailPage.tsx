@@ -247,7 +247,7 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
         labels={{ moreActions: t('common.moreActions') }}
         entityMark={<Handshake size={24} />}
         title={offer.vehicleLabel ?? t('offerDetail.untitled')}
-        businessKey={offer.offerNumber}
+        businessKey={offer.offerNumber ?? t('salesEnums.withoutNumber')}
         badges={
           <>
             {/* KAN-1002: the offer says what it is and its state («Offen»,

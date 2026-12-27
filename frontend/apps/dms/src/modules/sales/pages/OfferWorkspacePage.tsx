@@ -311,7 +311,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
       <Group justify="space-between">
         <PageTitle>{t('offerWorkspace.title')}</PageTitle>
         <Group gap="sm" wrap="nowrap">
-          <Text c="dimmed">{offer.offerNumber} · {t(`salesEnums.dealStatus.${offer.status}`)}</Text>
+          <Text c="dimmed">{[offer.offerNumber, t(`salesEnums.dealStatus.${offer.status}`)].filter(Boolean).join(' · ')}</Text>
           <RowMenu
             ariaLabel={t('common.moreActions')}
             groups={(({ navigate: _open, ...rest }) => rest)(

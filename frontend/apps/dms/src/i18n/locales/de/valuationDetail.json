@@ -6,7 +6,7 @@
     "somethingWentWrong": "Etwas ist schiefgelaufen.",
     "markUsedFailed": "Die Bewertung konnte nicht als verwendet markiert werden. Bitte erneut versuchen.",
     "createOfferFailed": "Die Offerte konnte nicht erstellt werden.",
-    "createOfferTradeInFailed": "Die Offerte {{offerNumber}} wurde erstellt, aber die Bewertung konnte nicht als Eintausch übernommen werden: {{reason}}",
+    "createOfferTradeInFailed": "Die Offerte wurde erstellt, aber die Bewertung konnte nicht als Eintausch übernommen werden: {{reason}}",
     "openCreatedOffer": "Offerte öffnen"
   },
   "actions": {

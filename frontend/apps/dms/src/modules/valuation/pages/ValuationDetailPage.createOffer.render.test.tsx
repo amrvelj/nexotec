@@ -24,7 +24,7 @@ const VALUATION = {
   createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z',
 } as unknown as ValuationRead
 
-const OFFER = { id: 'off-1', offerNumber: 'O-000017', version: 1, contactId: null, tradeInValuationId: null }
+const OFFER = { id: 'off-1', offerNumber: null, version: 1, contactId: null, tradeInValuationId: null }
 
 function session(writableCapabilities: string[], entitlements: string[] = ALL_ENTITLEMENTS): FakeRoute {
   return {
@@ -195,7 +195,7 @@ describe('ValuationDetailPage — «Offerte aus dieser Bewertung erstellen» (KA
     expect(screen.queryByRole('menuitem', { name: new RegExp(actionName()) })).toBeNull()
   })
 
-  it('a refused trade-in step names the offer that exists, opens it, and a retry continues that offer', async () => {
+  it('a refused trade-in step says the offer exists, opens it, and a retry continues that offer', async () => {
     const user = userEvent.setup()
     const backend = install({}, { refuseAttach: true })
     renderPage()
@@ -203,7 +203,8 @@ describe('ValuationDetailPage — «Offerte aus dieser Bewertung erstellen» (KA
     await user.click(await headerAction())
 
     const alert = await screen.findByRole('alert')
-    expect(alert.textContent).toContain('O-000017')
+    // A draft, so without a number (KAN-1695).
+    expect(alert.textContent).toContain('Die Offerte wurde erstellt')
     expect(alert.textContent).toContain(i18n.t('apiRefusal.reasons.offer_has_contract', { contractNumber: 'C-000003' }))
     expect(alert.textContent).not.toContain('MISSING')
     expect(screen.getByRole('button', { name: i18n.t('valuationDetail.errors.openCreatedOffer') })).toBeTruthy()

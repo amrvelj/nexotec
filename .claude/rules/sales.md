@@ -90,5 +90,8 @@ Rendering, wording and sending: `sales-documents.md`.
 - **ADR-049** — full commercial visibility in the dealership, the technician aside (KAN-869), unless the Betrieb sets a role to read Verkauf «ohne Preise» (ADR-348, ADR-370: the trade-in purchase price null; margin and cost basis only with Bestand «ohne Preise» too — the looser setting decides; the customer's prices and the discount stay), or closes it (403, writes too; `require_module_read(ReadModule.SALES)`, every Sales router; `platform-read-access.md`); **ADR-029** at the group boundary.
 - Offer and contract numbers are working business keys; the gapless legal number is the
   invoice's (ADR-032, `finance.md`). **Both come from the Betrieb's ranges** (ADR-109,
-  `platform.public.allocate_number`, inside the document's transaction). Sales' old `offer` counter is
+  `platform.public.allocate_number`, inside the document's transaction). **An offer takes its number when its
+  draft ends** (KAN-1695, ADR-NEW-1695; `numbering.take_offer_number`, under the offer's row lock): at the generation, or
+  at a contract straight from the draft. A draft, a copy too, has none (`offer_number`, `sales_deal.number` null; one
+  from before keeps its own): name an offer by `offer.named`, never by the bare number. Sales' old `offer` counter is
   retired (ADR-159); the `contract` one is kept in step for old code only (ADR-443, `platform-documents.md`).
