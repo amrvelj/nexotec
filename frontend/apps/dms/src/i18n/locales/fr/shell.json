@@ -32,7 +32,6 @@
     "numberRanges": "Plages de numéros",
     "onboarding": "Intégrer une entreprise",
     "contactGroups": "Groupes de contacts",
-    "settings": "Réglages",
     "dataExport": "Export des données",
     "offboarding": "Clôturer l'entreprise",
     "providers": "Fournisseurs",
@@ -46,11 +45,19 @@
     "platformUsers": "Utilisateurs de la plateforme",
     "workshop": "Atelier",
     "addressAndContact": "Adresse et contact",
-    "administrationMenu": "Administration : {{menu}}"
+    "administrationMenu": "Administration : {{menu}}",
+    "advanced": "Avancé",
+    "companyData": "Données de l'entreprise",
+    "security": "Sécurité",
+    "baseValues": "Valeurs de base",
+    "dealerships": "Entreprises",
+    "content": "Contenus"
   },
   "menuSubtitles": {
     "business": "Ce qui change au quotidien : adresse et contact, sites, utilisateurs et leurs droits de lecture, groupes de contacts et textes standard.",
-    "sales": "Ce qui se configure pour la vente : la publication des véhicules sur le site web de l'entreprise."
+    "sales": "Ce qui se configure pour la vente : la publication des véhicules sur le site web de l'entreprise.",
+    "dealerships": "Intégrer et clôturer des entreprises sur la plateforme et récupérer leurs comptes.",
+    "content": "Ce que Nexotec gère pour toutes les entreprises : traductions, données de référence et textes juridiques."
   },
   "signOut": "Se déconnecter",
   "environmentNotice": {

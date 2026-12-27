@@ -38,7 +38,7 @@ describe('OnboardingPage — the process bar (KAN-1208)', () => {
   it('lays out the way out, the words, «Weiter» and the pale main action; pressed early it says what is open, in red', async () => {
     installFakeBackend([LEGAL_FORMS])
     const user = userEvent.setup()
-    renderWithProviders(<OnboardingPage />, { route: '/platform/onboarding' })
+    renderWithProviders(<OnboardingPage />, { route: '/platform/dealerships/onboarding' })
     await screen.findByRole('textbox', { name: /Name der Gruppe/ })
 
     // First step: no «Zurück»; the main action on every step, pale but enabled.
@@ -56,7 +56,7 @@ describe('OnboardingPage — the process bar (KAN-1208)', () => {
   it('pressed early on a later step, goes back to the first step still open; «Zurück» sits beside «Weiter»', async () => {
     installFakeBackend([LEGAL_FORMS])
     const user = userEvent.setup()
-    renderWithProviders(<OnboardingPage />, { route: '/platform/onboarding' })
+    renderWithProviders(<OnboardingPage />, { route: '/platform/dealerships/onboarding' })
     await user.type(await screen.findByRole('textbox', { name: /Name der Gruppe/ }), 'Garage Muster Gruppe')
     await user.click(within(bar()).getByRole('button', { name: 'Weiter' }))
     await fillLegal(user)
@@ -75,7 +75,7 @@ describe('OnboardingPage — the process bar (KAN-1208)', () => {
   it('once every step is complete the main action is ready; the last step has no «Weiter»', async () => {
     installFakeBackend([LEGAL_FORMS])
     const user = userEvent.setup()
-    renderWithProviders(<OnboardingPage />, { route: '/platform/onboarding' })
+    renderWithProviders(<OnboardingPage />, { route: '/platform/dealerships/onboarding' })
     await user.type(await screen.findByRole('textbox', { name: /Name der Gruppe/ }), 'Garage Muster Gruppe')
     await user.click(within(bar()).getByRole('button', { name: 'Weiter' }))
     await fillLegal(user)

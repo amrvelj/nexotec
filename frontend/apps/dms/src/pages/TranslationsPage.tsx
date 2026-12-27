@@ -1,20 +1,20 @@
 import { useSearchParams } from 'react-router-dom'
-import { Badge, Group, Stack, Tabs, Text, Title } from '@mantine/core'
+import { Badge, Group, Stack, Tabs, Text } from '@mantine/core'
 import { ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { slate, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { slate } from '@nexotec/ui-kit'
 import { TRANSLATION_SOURCES } from '../components/translations/translationSources'
 
 /**
- * KAN-209 — Platform Administration › Translations (`/platform/translations`;
+ * KAN-209 — Nexotec › Inhalte › Übersetzungen (`/platform/content/translations`;
  * D-A-23, FR-A-29…32): the one panel where platform staff edit the texts
  * Nexotec ships, in DE/FR/IT/EN, served at runtime. One tab per source
  * (`translationSources.ts`); the chosen tab is in the URL. Anyone may open
- * the address and read, the API lets only `platform_admin` write; its entry is in the «Nexotec» group, platform staff's only (KAN-910, D-A-45).
+ * the address and read, the API lets only `platform_admin` write; its tab is shown to platform staff only
+ * (KAN-910, D-A-45). The title and the breadcrumb are the menu's layout's.
  */
 export function TranslationsPage() {
   const { t } = useTranslation()
-  useSetBreadcrumb([t('shell.nav.administration'), t('translations.title')])
   const [searchParams, setSearchParams] = useSearchParams()
   const requested = searchParams.get('source')
   const source = TRANSLATION_SOURCES.find((s) => s.id === requested) ?? TRANSLATION_SOURCES[0]
@@ -28,12 +28,9 @@ export function TranslationsPage() {
   return (
     <Stack gap="lg">
       <Group justify="space-between" align="flex-start">
-        <Stack gap={2}>
-          <Title order={2}>{t('translations.title')}</Title>
-          <Text c={slate[5]} size="sm">
-            {t('translations.subtitle')}
-          </Text>
-        </Stack>
+        <Text c={slate[5]} size="sm" style={{ flex: '1 1 0' }}>
+          {t('translations.subtitle')}
+        </Text>
         <Badge color="grape" variant="light" leftSection={<ShieldCheck size={14} />}>
           {t('translations.badge')}
         </Badge>

@@ -16,9 +16,8 @@ export interface SettingRowsProps {
   dealershipId: string
   /** The area's settings as `GET …/setting-areas/{area}` returns them. */
   data: AreaSettingsRead
-  /** Only these keys, in this order — a topic screen (e.g. «Stundenansätze»)
-   * embedding the settings it holds (ticket criterion 6, 2026-11-25). All
-   * of the area's when omitted. */
+  /** The keys to show, in this order: the screen's own (`settingKeysOn`,
+   * `shared/settingScreens.ts`). All of the area's when omitted. */
   keys?: string[]
   onReload: () => void
 }
@@ -37,10 +36,9 @@ const neverWritten = (locationId: string): SettingSlotRead => ({
  * KAN-805 — the settings screen pattern's one row component: a setting per
  * row, the Betrieb's value, and a column per location while the API says so
  * (`showsLocations`: more than one active location, or any location holding
- * a value of its own — Anto, 2026-11-24). The area screen renders every
- * setting of an area; a topic screen renders the ones it holds, so both show
- * and change the same value and the same history. The history opens under
- * its row. The manager writes; every role reads (`dealership_settings`).
+ * a value of its own — Anto, 2026-11-24). A screen renders the settings it
+ * holds and no other does (D-A-48; `shared/settingScreens.ts`). The history
+ * opens under its row. The manager writes; every role reads (`dealership_settings`).
  * A setting with a `hint` text carries the info icon beside its name (KAN-1294).
  */
 export function SettingRows({ dealershipId, data, keys, onReload }: SettingRowsProps) {

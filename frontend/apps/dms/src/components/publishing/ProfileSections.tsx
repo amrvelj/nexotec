@@ -8,6 +8,7 @@ import { ChfInput } from '@nexotec/ui-kit'
 import { api } from '../../api/client'
 import type { LocationOverrideRead, PublishingProfileRead } from '../../api/types'
 import { useFieldHint } from '../../hooks/useFieldHint'
+import { advancedSectionPath } from '../../shared/administrationMenus'
 import { apiRefusalText } from '../../utils/apiRefusal'
 import { SectionCard } from '../business/SectionCard'
 import { AgbDocumentField } from './AgbDocumentField'
@@ -129,7 +130,7 @@ export function IdentitySection({ profile, target, override, canWrite, onWritten
         {betrieb && (
           <Text fz="sm">
             {t('publishing.identity.tradeName', { name: profile.tradeName ?? t('publishing.identity.noTradeName') })}{' '}
-            <Anchor component={Link} to="/administration/business/company" fz="sm">
+            <Anchor component={Link} to={`${advancedSectionPath({ id: 'company-data' })}#legal-identity`} fz="sm">
               {t('publishing.identity.editInBusiness')}
             </Anchor>
           </Text>

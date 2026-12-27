@@ -8,7 +8,7 @@ import { renderWithProviders } from '../../test/renderWithProviders'
 import { installFakeBackend, type FakeBackend } from '../../test/fakeBackend'
 import { DataExportPage } from '../../pages/DataExportPage'
 
-// KAN-1207 (UIR-04, ADR-377): Verwaltung › Datenexport on the toolbar line — «Alle» and the user's own views, «Filter»
+// KAN-1207 (UIR-04, ADR-377): Verwaltung › Erweitert › Datenexport on the toolbar line — «Alle» and the user's own views, «Filter»
 // on every column, «Ansicht» and refresh; no search, as the list never had one (ADR-418). Read whole, it sorts and
 // filters in the browser (ADR-158, ADR-338), each in the URL under the grid's own key.
 
@@ -46,7 +46,7 @@ function serve(): FakeBackend {
   return installFakeBackend([{ method: 'GET', match: EXPORTS, handler: () => ({ items: ROWS, nextCursor: null }) }])
 }
 
-function render(route = '/administration/export') {
+function render(route = '/administration/advanced/export') {
   return renderWithProviders(
     <>
       <DataExportPage />
@@ -77,7 +77,7 @@ describe('Datenexport on the toolbar line (KAN-1207)', () => {
   it('a link\'s «Status ist Bereit» narrows in the browser, without reading again; «Alle» keeps counting', async () => {
     const backend = serve()
     const filters = JSON.stringify([{ id: 'p', fieldId: 'status', type: 'select', condition: 'is', value: 'ready' }])
-    render(`/administration/export?dataExportsFilters=${encodeURIComponent(filters)}`)
+    render(`/administration/advanced/export?dataExportsFilters=${encodeURIComponent(filters)}`)
     await screen.findByText(t('dataExport.status.ready'))
     expect(screen.queryByText(t('dataExport.status.expired'))).toBeNull()
     expect(backend.callsTo(EXPORTS, 'GET')).toHaveLength(1)
@@ -100,7 +100,7 @@ describe('Datenexport on the toolbar line (KAN-1207)', () => {
     const user = userEvent.setup()
     serve()
     const filters = JSON.stringify([{ id: 'p', fieldId: 'status', type: 'select', condition: 'is', value: 'requested' }])
-    render(`/administration/export?dataExportsFilters=${encodeURIComponent(filters)}`)
+    render(`/administration/advanced/export?dataExportsFilters=${encodeURIComponent(filters)}`)
     await user.click(await screen.findByRole('button', { name: t('dataExport.emptyFiltered.action') }))
     expect(await screen.findByText(t('dataExport.status.ready'))).toBeInTheDocument()
     await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('dataExportsFilters='))

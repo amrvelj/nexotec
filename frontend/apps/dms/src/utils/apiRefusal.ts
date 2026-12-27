@@ -80,7 +80,7 @@ const REASON_KEYS: Record<string, string> = {
   last_platform_admin: 'apiRefusal.reasons.last_platform_admin',
   platform_admin_self_revoke: 'apiRefusal.reasons.platform_admin_self_revoke',
   staff_role_is_the_only_role: 'apiRefusal.reasons.staff_role_is_the_only_role',
-  // KAN-712 — the dealership PATCH's status rule (the Business screen sends no status).
+  // KAN-712 — the dealership PATCH's status rule (no screen sends a status).
   status_not_patchable: 'apiRefusal.reasons.status_not_patchable',
   status_required: 'apiRefusal.reasons.status_required',
   status_transition_not_allowed: 'apiRefusal.reasons.status_transition_not_allowed',

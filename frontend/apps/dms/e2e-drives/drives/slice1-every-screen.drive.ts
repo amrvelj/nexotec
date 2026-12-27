@@ -331,14 +331,16 @@ test('Jeder Bildschirm von Slice 1, einmal angesehen: am Schreibtisch und am Tel
     await expect(main.getByText('Ressourcen', { exact: true }).first()).toBeVisible()
   })
 
-  await step(page, testInfo, 'Verwaltung: Einstellungen des Planers', async () => {
-    await page.goto('/administration/settings/planning')
-    await expect(main.getByText('Planer', { exact: true }).first()).toBeVisible()
+  // KAN-910: the planner's and the order's settings are one screen now, «Grundwerte».
+  await step(page, testInfo, 'Verwaltung: Erweitert, die Übersicht', async () => {
+    await page.goto('/administration/advanced')
+    await expect(main.getByRole('link', { name: 'Grundwerte' })).toBeVisible()
   })
 
-  await step(page, testInfo, 'Verwaltung: Einstellungen des Auftrags', async () => {
-    await page.goto('/administration/settings/aftersales')
-    await expect(page.getByRole('heading', { name: 'Werkstatt' })).toBeVisible()
+  await step(page, testInfo, 'Verwaltung: Grundwerte des Planers und des Auftrags', async () => {
+    await page.goto('/administration/advanced/base-values')
+    await expect(main.getByRole('region', { name: 'Planer' }).getByRole('table')).toBeVisible()
+    await expect(main.getByRole('region', { name: 'Werkstatt' }).getByRole('table')).toBeVisible()
   })
 
   await step(page, testInfo, 'D1 Zurück in der Liste: der erste Auftrag rechnungsbereit, der zweite storniert', async () => {

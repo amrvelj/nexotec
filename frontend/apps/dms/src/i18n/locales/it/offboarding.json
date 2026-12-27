@@ -1,5 +1,4 @@
 {
-  "title": "Chiudi l'azienda",
   "intro": "Un'azienda viene chiusa solo quando la sua direzione ha confermato un'esportazione creata dopo l'ultima modifica. In seguito tutti gli utenti sono disattivati, gli annunci sui marketplace ritirati e i collegamenti disattivati. I dati restano dieci anni nell'archivio; poi Nexotec li elimina manualmente.",
   "forbidden": {
     "title": "Solo per il personale Nexotec",
@@ -25,7 +24,7 @@
   },
   "notYet": "Non ancora possibile",
   "refusal": {
-    "export_not_acknowledged": "La direzione non ha ancora confermato alcuna esportazione. La richiede in Amministrazione › Esportazione dei dati e ne conferma la ricezione.",
+    "export_not_acknowledged": "La direzione non ha ancora confermato alcuna esportazione. La richiede in Amministrazione › Avanzate › Esportazione dei dati e ne conferma la ricezione.",
     "export_out_of_date": "Dei dati sono stati modificati dopo l'esportazione confermata. La direzione crea una nuova esportazione e la conferma.",
     "already_offboarded": "Questa azienda è già chiusa."
   },

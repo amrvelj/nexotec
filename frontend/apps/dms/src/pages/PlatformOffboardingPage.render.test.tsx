@@ -69,7 +69,7 @@ function install(current: Record<string, unknown>, extra: FakeRoute[] = []) {
   ])
 }
 
-const ROUTE = '/platform/offboarding?dealershipId=d-1'
+const ROUTE = '/platform/dealerships/offboarding?dealershipId=d-1'
 
 describe('PlatformOffboardingPage (KAN-218)', () => {
   it('says why a Betrieb cannot be offboarded yet and holds the action back', async () => {

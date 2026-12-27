@@ -67,7 +67,7 @@ describe('ReferenceDataPage — no role code on the screen (KAN-515)', () => {
       { method: 'GET', match: /\/reference-data\/fuel_type$/, handler: () => ({ items: [DIESEL], nextCursor: null }) },
     ])
 
-    renderWithProviders(<ReferenceDataPage />, { route: '/settings/reference' })
+    renderWithProviders(<ReferenceDataPage />, { route: '/platform/content/reference' })
 
     expect(await screen.findByText('Gazole')).toBeInTheDocument()
     expect(screen.getByText(i18n.t('referenceData.maintainedBy'))).toBeInTheDocument()
@@ -85,7 +85,7 @@ describe('ReferenceDataPage — no role code on the screen (KAN-515)', () => {
       },
     ])
 
-    renderWithProviders(<ReferenceDataPage />, { route: '/settings/reference' })
+    renderWithProviders(<ReferenceDataPage />, { route: '/platform/content/reference' })
 
     expect(await screen.findByText(i18n.t('referenceData.forbidden.title'))).toBeInTheDocument()
     expect(screen.getByText(i18n.t('referenceData.forbidden.body'))).toBeInTheDocument()

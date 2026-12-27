@@ -30,7 +30,7 @@ describe('ReferenceDataPage — Idempotency-Key per submission', () => {
         },
       },
     ])
-    renderWithProviders(<ReferenceDataPage />, { route: '/settings/reference' })
+    renderWithProviders(<ReferenceDataPage />, { route: '/platform/content/reference' })
 
     const openDialog = async () => {
       await user.click(await screen.findByRole('button', { name: i18n.t('referenceData.create.trigger') }))
@@ -72,7 +72,7 @@ describe('ReferenceDataPage — Idempotency-Key per submission', () => {
         handler: () => status(503, { error: { code: 'unavailable', message: 'Try again.', details: null } }),
       },
     ])
-    renderWithProviders(<ReferenceDataPage />, { route: '/settings/reference' })
+    renderWithProviders(<ReferenceDataPage />, { route: '/platform/content/reference' })
     const postKeys = () =>
       backend.callsTo(/\/reference-data\/fuel_type$/, 'POST').map((call) => call.headers.get('Idempotency-Key'))
 
@@ -122,7 +122,7 @@ describe('ReferenceDataPage — Idempotency-Key per submission', () => {
           },
         },
       ])
-      renderWithProviders(<ReferenceDataPage />, { route: '/settings/reference' })
+      renderWithProviders(<ReferenceDataPage />, { route: '/platform/content/reference' })
 
       await user.click(await screen.findByRole('button', { name: i18n.t('referenceData.create.trigger') }))
       const dialog = within(await screen.findByRole('dialog'))

@@ -6,7 +6,6 @@
     "endError": "La session de support n'a pas pu être terminée. Veuillez réessayer."
   },
   "log": {
-    "title": "Sessions de support",
     "intro": "Chaque session au cours de laquelle des collaborateurs de Nexotec ont travaillé dans le compte d'une personne de cette entreprise – en cours ou terminée. Le début et la fin figurent aussi dans le journal des modifications de l'entreprise.",
     "platformTitle": "Sessions de support de toutes les entreprises",
     "views": {
@@ -41,7 +40,6 @@
     "loadMore": "Charger les plus anciennes"
   },
   "staff": {
-    "title": "Utilisateurs de la plateforme",
     "intro": "Les collaborateurs de Nexotec disposant de l'accès plateforme. Qui reçoit l'accès obtient son propre compte Nexotec et une invitation par e-mail.",
     "ariaLabel": "Utilisateurs de la plateforme",
     "loadError": "Les utilisateurs de la plateforme n'ont pas pu être chargés.",

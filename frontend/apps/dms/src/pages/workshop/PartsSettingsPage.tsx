@@ -4,6 +4,7 @@ import { useCanWrite } from '../../auth/useCanWrite'
 import { PartsListSection } from '../../components/partsAdmin/PartsListSection'
 import { SettingRows } from '../../components/settings/SettingRows'
 import { useSettingArea } from '../../components/settings/useSettings'
+import { PARTS_SETTINGS_PATH, settingKeysOn } from '../../shared/settingScreens'
 import { useAdministeredDealership } from '../../shared/useAdministeredDealership'
 import { apiRefusalText } from '../../utils/apiRefusal'
 
@@ -11,10 +12,9 @@ const REASON_KINDS = ['return', 'stock_correction', 'close_rest', 'write_off'] a
 
 /**
  * Verwaltung › Werkstatt › Teile (KAN-963; slice 2, sections 4 and 5: S10 and
- * the price switch). Parts' settings P7 and P1 to P6, shown by the shared
- * `SettingRows` — the same rows, value, history and per-location column as the
- * generic `/administration/settings/parts` (KAN-805 criterion 6), which P7's
- * checklist item links to; then the units, each with «nimmt Dezimalstellen»,
+ * the price switch). Parts' settings P7 and P1 to P6 (`SettingRows`), set here
+ * and nowhere else (D-A-48); P7's checklist item leads here
+ * (`shared/settingScreens.ts`). Then the units, each with «nimmt Dezimalstellen»,
  * and the four reason lists. An empty reason list is no gap: the reason is
  * then typed. Nexotec ships no figure and no reason; the units start from the
  * set copied once (ruling 196).
@@ -45,7 +45,12 @@ export function PartsSettingsPage() {
         )}
         {settings.isLoading && <Skeleton height={160} radius="md" />}
         {settings.data && (
-          <SettingRows dealershipId={dealershipId} data={settings.data} onReload={() => void settings.refetch()} />
+          <SettingRows
+            dealershipId={dealershipId}
+            data={settings.data}
+            keys={settingKeysOn(PARTS_SETTINGS_PATH)}
+            onReload={() => void settings.refetch()}
+          />
         )}
       </Stack>
       <PartsListSection dealershipId={dealershipId} list="units" canWrite={canWrite} />

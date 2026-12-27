@@ -19,6 +19,7 @@ import { useAuth } from '../../../auth/AuthContext'
 import { useMayAdministerBetrieb } from '../../../auth/administrationAccess'
 import { formatLongDateOnly } from '../../../utils/format'
 import { useCanWrite } from '../../../auth/useCanWrite'
+import { BASE_VALUES_PATH } from '../../../shared/settingScreens'
 import { BlockResourceDialog } from '../components/BlockResourceDialog'
 import { BookingDialog, type PlannerOption } from '../components/BookingDialog'
 import { clockOf, isoWeekday, minuteOfDay, minutesOf, shiftDay, wallClock, zurichToday } from '../plannerTime'
@@ -324,7 +325,7 @@ export function PlannerDayPage() {
             <Text size="sm">{t('planner.gridNotSet')}</Text>
             {mayAdminister && (
               <Group>
-                <Button size="xs" variant="light" component={Link} to="/administration/settings/planning">
+                <Button size="xs" variant="light" component={Link} to={BASE_VALUES_PATH}>
                   {t('planner.openSettings')}
                 </Button>
               </Group>

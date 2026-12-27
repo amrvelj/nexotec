@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, Anchor, Badge, Button, Card, Group, Skeleton, Stack, Tabs, Text, Textarea, Title } from '@mantine/core'
+import { Alert, Anchor, Badge, Button, Card, Group, Skeleton, Stack, Tabs, Text, Textarea } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { ConnectionStatusBadge, KeyValueRow, slate, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { ConnectionStatusBadge, KeyValueRow, slate } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { AiPromptList, AiPromptRead } from '../api/types'
 import { useCanWrite } from '../auth/useCanWrite'
@@ -11,6 +11,7 @@ import { useFieldHint } from '../hooks/useFieldHint'
 import { useIdempotencyKey } from '../hooks/useIdempotencyKey'
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '../i18n'
 import { translatedConnectionStatusLabel } from '../integrationOptions'
+import { advancedSectionPath } from '../shared/administrationMenus'
 import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 import { apiRefusalText } from '../utils/apiRefusal'
 import { useMissingFields } from '../shared/useMissingFields'
@@ -18,7 +19,7 @@ import { useMissingFields } from '../shared/useMissingFields'
 const promptsKey = (dealershipId: string) => ['ai-prompts', dealershipId]
 
 /**
- * KAN-227 — Dealer Administration › KI-Texte (`/administration/ai`; D-A-33,
+ * KAN-227 — Verwaltung › Erweitert › KI-Texte (`/administration/advanced/ai`; D-A-33,
  * FR-A-36/38, A-RULE-0: the one place the Betrieb configures its AI). Two
  * things: which of the Betrieb's own AI connections writes the suggestions
  * (connected in Integrationen — bring your own key), and the Betrieb's
@@ -31,7 +32,6 @@ const promptsKey = (dealershipId: string) => ['ai-prompts', dealershipId]
  */
 export function AiAdministrationPage() {
   const { t } = useTranslation()
-  useSetBreadcrumb([t('shell.nav.administration'), t('aiPrompts.title')])
   const { dealershipId } = useAdministeredDealership()
   const canWrite = useCanWrite('ai_prompts')
   const library = useQuery({
@@ -42,12 +42,6 @@ export function AiAdministrationPage() {
 
   return (
     <Stack gap="lg">
-      <Stack gap={2}>
-        <Title order={2}>{t('aiPrompts.title')}</Title>
-        <Text c={slate[5]} size="sm">
-          {t('aiPrompts.subtitle')}
-        </Text>
-      </Stack>
       {library.isError && (
         <Alert color="red" variant="light">
           {apiRefusalText(t, library.error, 'aiPrompts.loadError')}
@@ -98,7 +92,7 @@ function ConnectionCard({ data }: { data: AiPromptList }) {
             {t('aiPrompts.connection.none')}
           </Alert>
         )}
-        <Anchor component={Link} to="/administration/integrations" fz="sm">
+        <Anchor component={Link} to={advancedSectionPath({ id: 'integrations' })} fz="sm">
           {t('aiPrompts.connection.manage')}
         </Anchor>
       </Stack>

@@ -79,7 +79,7 @@ describe('ReferenceDataPage — pagination (KAN-59)', () => {
   it('walks every page of a list larger than one page and shows every row, not just the first 100', async () => {
     installFakeBackend([paginatedFuelTypeRoute])
 
-    renderWithProviders(<ReferenceDataPage />, { route: '/settings/reference?list=fuel_type' })
+    renderWithProviders(<ReferenceDataPage />, { route: '/platform/content/reference?list=fuel_type' })
 
     // The first row of the first page.
     await screen.findByText('code_000')

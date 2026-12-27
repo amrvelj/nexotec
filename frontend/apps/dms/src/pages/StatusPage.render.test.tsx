@@ -27,7 +27,7 @@ const item = (overrides: Record<string, unknown>) => ({
   state: 'ok',
   messageKey: 'statusPage.items.numberRange.nearlyExhausted',
   params: { documentType: 'offer', percent: 93 },
-  link: '/administration/number-ranges',
+  link: '/administration/advanced/number-ranges',
   incident: null,
   ...overrides,
 })
@@ -54,7 +54,7 @@ const DEGRADED = {
       state: 'blocked',
       messageKey: 'statusPage.items.integration.error',
       params: { provider: 'AutoScout24', connection: 'Inserate' },
-      link: '/administration/integrations',
+      link: '/administration/advanced/integrations',
     }),
     item({
       key: 'nexotec.incident.inc-1',
@@ -109,7 +109,7 @@ describe('StatusPage (KAN-223)', () => {
       name: (n) => n.includes(t('statusPage.items.integration.error', { provider: 'AutoScout24', connection: 'Inserate' })),
     })
     expect(within(row).getByText(t('statusPage.states.blocked'))).toBeInTheDocument()
-    expect(within(row).getByRole('link', { name: t('statusPage.open') })).toHaveAttribute('href', '/administration/integrations')
+    expect(within(row).getByRole('link', { name: t('statusPage.open') })).toHaveAttribute('href', '/administration/advanced/integrations')
 
     const ranges = screen.getByRole('table', { name: t('statusPage.sources.number_ranges') })
     expect(

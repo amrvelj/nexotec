@@ -1,5 +1,4 @@
 {
-  "title": "E-mails aux contacts",
   "subtitle": "Les offres, contrats et autres e-mails aux contacts partent uniquement d'une boîte de votre entreprise – Microsoft 365 ou Google Workspace. Si une personne a connecté sa propre boîte, ses e-mails partent de celle-ci ; sinon de la boîte de l'entreprise. Si aucune n'est connectée, l'application ne peut envoyer aucun e-mail aux contacts.",
   "loadError": "Les réglages des e-mails aux contacts n'ont pas pu être chargés.",
   "providers": {
@@ -57,7 +56,7 @@
   },
   "links": {
     "ownScreen": "Ma boîte",
-    "businessScreen": "Administration › E-mails aux contacts"
+    "businessScreen": "Administration › Avancé › E-mails aux contacts"
   },
   "callback": {
     "working": "Votre boîte est en cours de connexion …",

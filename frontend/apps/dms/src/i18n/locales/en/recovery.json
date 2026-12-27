@@ -1,5 +1,4 @@
 {
-  "title": "Account recovery",
   "intro": "For Nexotec staff only. Find the account you were asked about by its exact e-mail address or by business, then choose the action from the row menu. Every action needs a reason: it is recorded with your name in the business's sign-in log, which its manager has access to. Nobody sets or sees a password here.",
   "forbidden": {
     "title": "Not available",

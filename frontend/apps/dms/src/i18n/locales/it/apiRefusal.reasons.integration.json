@@ -44,7 +44,7 @@
   "link_expired": "Questo accesso è scaduto o è già stato utilizzato. Ricominci, per favore.",
   "location_already_bound": "Questa sede è già collegata a Google Business Profile. La scolleghi prima.",
   "mail_provider_not_configured": "Nexotec non ha ancora configurato questo fornitore.",
-  "mail_provider_platform_only": "Questo fornitore viene configurato da Nexotec. Colleghi la sua casella sotto Amministrazione › E-mail ai contatti.",
+  "mail_provider_platform_only": "Questo fornitore viene configurato da Nexotec. Colleghi la sua casella sotto Amministrazione › Avanzate › E-mail ai contatti.",
   "mailbox_already_connected": "È già collegata una casella. La scolleghi prima.",
   "mailbox_not_in_tenant": "Questa casella non appartiene all'organizzazione con cui ha effettuato l'accesso.",
   "messaging_provider_tenant_only": "Ogni azienda collega il proprio account SMS e WhatsApp; Nexotec non ne detiene alcuno.",

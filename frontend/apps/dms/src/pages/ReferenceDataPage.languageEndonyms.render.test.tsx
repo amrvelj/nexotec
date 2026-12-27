@@ -25,7 +25,7 @@ describe('ReferenceDataPage — language columns are endonyms (KAN-343)', () => 
   it.each(['de', 'fr', 'it', 'en'] as const)('in %s the four column headers are Deutsch, Français, Italiano, English', async (lng) => {
     await i18n.changeLanguage(lng)
     installFakeBackend([emptyValuesRoute])
-    renderWithProviders(<ReferenceDataPage />, { route: '/settings/reference' })
+    renderWithProviders(<ReferenceDataPage />, { route: '/platform/content/reference' })
 
     const headers = await screen.findAllByRole('columnheader')
     const names = headers.map((h) => h.textContent)

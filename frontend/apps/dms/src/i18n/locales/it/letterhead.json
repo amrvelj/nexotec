@@ -1,5 +1,4 @@
 {
-  "title": "Intestazione e modello",
   "subtitle": "Come viene stampato ogni documento della sua azienda: intestazione, finestra dell'indirizzo, piè di pagina. Ogni modifica viene salvata subito e mostrata nell'anteprima.",
   "loadError": "Non è stato possibile caricare il modello.",
   "readOnly": "Solo la direzione modifica il modello.",

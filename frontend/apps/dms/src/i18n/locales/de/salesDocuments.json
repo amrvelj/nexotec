@@ -20,7 +20,7 @@
     "channels": "Kanal",
     "text": "Text",
     "textFixed": "WhatsApp sendet die freigegebene Vorlage unverändert; der Text kann hier nicht geändert werden.",
-    "noChannel": "Es ist kein Kanal verbunden. Verbinden Sie Ihr Postfach unter «<mailbox>Mein Postfach</mailbox>». Ein Manager verbindet das Postfach des Betriebs unter <businessMailbox>Verwaltung › Mails an Kontakte</businessMailbox> und einen SMS- oder WhatsApp-Anbieter unter <integrations>Verwaltung › Integrationen</integrations>.",
+    "noChannel": "Es ist kein Kanal verbunden. Verbinden Sie Ihr Postfach unter «<mailbox>Mein Postfach</mailbox>». Ein Manager verbindet das Postfach des Betriebs unter <businessMailbox>Verwaltung › Erweitert › Mails an Kontakte</businessMailbox> und einen SMS- oder WhatsApp-Anbieter unter <integrations>Verwaltung › Erweitert › Integrationen</integrations>.",
     "chooseChannel": "Wählen Sie einen Kanal.",
     "textMissing": "Geben Sie den Text der Nachricht ein.",
     "submit": "Senden",

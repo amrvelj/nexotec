@@ -109,7 +109,7 @@
     },
     "integrationExpiring": {
       "title": "Un'integrazione scade a breve",
-      "body": "L'accesso per {{provider}} scade tra {{days, number}} giorni. Lo rinnovi in Amministrazione › Integrazioni, così che il collegamento non si interrompa."
+      "body": "L'accesso per {{provider}} scade tra {{days, number}} giorni. Lo rinnovi in Amministrazione › Avanzate › Integrazioni, così che il collegamento non si interrompa."
     },
     "checklistItemRegressed": {
       "title": "Un punto della configurazione è aperto",

@@ -403,7 +403,7 @@ def test_without_an_enabled_connection_for_the_channel_the_send_is_a_409(db_sess
         )
 
     assert refused.value.details == {
-        "reason": "messaging_not_connected", "channel": "sms", "link": "/administration/integrations"
+        "reason": "messaging_not_connected", "channel": "sms", "link": "/administration/advanced/integrations"
     }
     assert recorder.requests == []
     assert MessagingChannel.SMS not in messaging.connected_channels(db_session, tenant_id=tenant)

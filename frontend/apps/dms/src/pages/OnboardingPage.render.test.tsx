@@ -78,7 +78,7 @@ describe('OnboardingPage (KAN-210)', () => {
       },
     ])
     const user = userEvent.setup()
-    renderWithProviders(<OnboardingPage />, { route: '/platform/onboarding' })
+    renderWithProviders(<OnboardingPage />, { route: '/platform/dealerships/onboarding' })
 
     // KAN-868: «Weiter» is never held back — on an empty step it says what is missing and stays.
     await user.click(await screen.findByRole('button', { name: 'Weiter' }))
@@ -120,7 +120,7 @@ describe('OnboardingPage (KAN-210)', () => {
       },
     ])
     const user = userEvent.setup()
-    renderWithProviders(<OnboardingPage />, { route: '/platform/onboarding' })
+    renderWithProviders(<OnboardingPage />, { route: '/platform/dealerships/onboarding' })
     await fillAll(user)
     await user.click(screen.getByRole('button', { name: 'Betrieb aufnehmen' }))
 
@@ -144,7 +144,7 @@ describe('OnboardingPage (KAN-210)', () => {
       },
     ])
     const user = userEvent.setup()
-    renderWithProviders(<OnboardingPage />, { route: '/platform/onboarding' })
+    renderWithProviders(<OnboardingPage />, { route: '/platform/dealerships/onboarding' })
     await fillAll(user)
     await user.click(screen.getByRole('button', { name: 'Betrieb aufnehmen' }))
     expect(await screen.findByText(/Die Einladung an martina@example.ch konnte nicht zugestellt werden/)).toBeInTheDocument()
@@ -169,7 +169,7 @@ describe('OnboardingPage (KAN-210)', () => {
       },
     ])
     const user = userEvent.setup()
-    renderWithProviders(<OnboardingPage />, { route: '/platform/onboarding' })
+    renderWithProviders(<OnboardingPage />, { route: '/platform/dealerships/onboarding' })
 
     // The new-group path asks for no list at all.
     await screen.findByRole('textbox', { name: /Name der Gruppe/ })

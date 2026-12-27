@@ -150,7 +150,7 @@
   "session_idle_minutes_out_of_bounds": "Sign-out after inactivity must be between 15 and 120 minutes.",
   "setup_checklist_incomplete": "The checklist is not complete yet.",
   "staff_role_is_the_only_role": "Platform access is this account's only role. The business decides about the account in its user administration.",
-  "staff_use_archive_export": "The business's export is its management's. Nexotec produces an archive export under Platform › Offboard a business.",
+  "staff_use_archive_export": "The business's export is its management's. Nexotec produces an archive export under Nexotec › Businesses › Offboard a business.",
   "status_incident_ends_before_start": "An incident ends after it starts.",
   "status_incident_language_missing": "Title and text are needed in German, French, Italian and English.",
   "status_incident_text_too_long": "The title is at most 200 characters, the text at most 2000.",

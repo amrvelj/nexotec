@@ -13,7 +13,9 @@ paths:
   - "tests/platform/test_*location*.py"
   - "tests/architecture/test_sales_routers_carry_entitlement_gate.py"
   - "scripts/migrate_logo_urls_to_branding_assets.py"
-  - "frontend/apps/dms/src/pages/BusinessPage*"
+  - "frontend/apps/dms/src/pages/administration/Business*"
+  - "frontend/apps/dms/src/pages/administration/CompanyData*"
+  - "frontend/apps/dms/src/pages/administration/Security*"
   - "frontend/apps/dms/src/pages/BrandingPage*"
   - "frontend/apps/dms/src/pages/MailAdministrationPage*"
   - "frontend/apps/dms/src/pages/Location*"
@@ -40,7 +42,7 @@ paths:
 (D-A-01…D-A-41, A-RULE-0…10) and ADR-100, ADR-101, ADR-165. Cut from platform.md by KAN-614
 (2026-11-10); the lifecycle moved to platform-administration.md (KAN-751). Last verified against main@e3ef324 (2026-12-21). -->
 
-# Dealer Administration (PRD v1.2; rulings D-A-01…D-A-41)
+# Dealer Administration (PRD v1.2, D-A-01…D-A-41)
 
 Decided rulings live in the PRD; built only where a bullet says so — check the code.
 
@@ -49,7 +51,7 @@ Decided rulings live in the PRD; built only where a bullet says so — check the
   module reads configuration, never owns it. The same for mail (A-RULE-9) and contact messaging
   (A-RULE-10): no module composes a sender or calls a messaging provider; it registers a document
   type with the platform.
-- **Who sees Verwaltung** (KAN-910): `platform-admin-access.md`.
+- **Who sees Verwaltung, its menus and addresses**: `platform-admin-access.md`.
 - **Access = entitlement × role (D-A-04) — built.** `module_entitlement` per Betrieb (`sales`,
   `aftersales`, `parts`, `finance`, `reporting`), written by `platform_admin` only, read by the
   manager; claims `entitlements` + `ent_v`. `require_entitlement(ModuleCode.X)`, a
@@ -93,14 +95,13 @@ Declarations, read, history, restore, API, checklist, copy, screen: `platform-se
 Categories, rates per location from a date, agreed rates, allocations, «which rate applies here»:
 `platform-labour-rates.md`.
 
-## Planner resources (KAN-808, S7) — built, screen too
-The planner's lists, a tab of `/administration/workshop` (owned by `planning`, configured
-here, A-RULE-0): `planning-screens.md`.
+## Planner resources (KAN-808, S7) — built
+The planner's lists, a «Werkstatt» tab (owned by `planning`): `planning-screens.md`.
 
 ## Business master data (D-A-22, D-A-25, D-A-27, FR-A-25) — built
-- `/administration/business/company` is the one screen for the Betrieb's own data: legal identity,
-  addresses (with the Betrieb's `email` and `website`, KAN-206, for the documents' footer), address
-  entry, banking, commercial and fiscal defaults, licences and memberships.
+- Three screens (D-A-43): «Adresse und Kontakt» (addresses, `email` and `website` for the documents' footer,
+  correspondence language), Erweitert › Firmendaten (legal identity, banking, fiscal defaults, licences,
+  address entry, copy) and Erweitert › Sicherheit.
 - `dealership.uid` is plain, public, checksum-validated (`validate_swiss_uid`) and unique; required
   on create, a duplicate is 409. There is no `tax_id`, `dealer_license_number` or `license_state`.
   `vat_rate` stays on `dealership` (ADR-057); `dealership_settings` holds the fiscal defaults and
@@ -148,7 +149,7 @@ here, A-RULE-0): `planning-screens.md`.
   nothing. A channel reads current state through `platform.public.location_channel_facts`.
 
 ## Branding (PRD Logo and brand assets) — built
-- `/administration/branding`: one `branding_asset` row per variant (`primary`, `mono_dark`,
+- Erweitert › Logo und Farben: one `branding_asset` row per variant (`primary`, `mono_dark`,
   `favicon`; a missing variant falls back to `primary`) holding an object-store key, never bytes; a
   replaced file gets a new key. Files are judged by their bytes (`services/logo_validation.py`): SVG
   sanitised with the standard library (no entity declaration, an element allowlist, no CSS escape

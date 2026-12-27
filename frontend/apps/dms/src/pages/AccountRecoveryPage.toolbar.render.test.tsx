@@ -49,7 +49,7 @@ function serve(): FakeBackend {
   ])
 }
 
-function render(route = '/administration/account-recovery?dealershipId=d-1') {
+function render(route = '/platform/dealerships/account-recovery?dealershipId=d-1') {
   return renderWithProviders(
     <>
       <AccountRecoveryPage />
@@ -79,7 +79,7 @@ describe('Kontowiederherstellung on the toolbar line (KAN-1207)', () => {
   it('a link\'s «Zweiter Faktor ist Keiner» narrows in the browser, without reading again', async () => {
     const backend = serve()
     const filters = JSON.stringify([{ id: 'p', fieldId: 'mfa', type: 'select', condition: 'is', value: 'none' }])
-    render(`/administration/account-recovery?dealershipId=d-1&filters=${encodeURIComponent(filters)}`)
+    render(`/platform/dealerships/account-recovery?dealershipId=d-1&filters=${encodeURIComponent(filters)}`)
     await screen.findByText('Beat Frei')
     expect(screen.queryByText('Anna Keller')).toBeNull()
     expect(backend.callsTo(USERS, 'GET')).toHaveLength(1)
@@ -107,7 +107,7 @@ describe('Kontowiederherstellung on the toolbar line (KAN-1207)', () => {
       },
     ])
     const both = JSON.stringify([{ id: 'p', fieldId: 'roles', type: 'select', condition: 'is', value: 'both' }])
-    render(`/administration/account-recovery?dealershipId=d-1&filters=${encodeURIComponent(both)}`)
+    render(`/platform/dealerships/account-recovery?dealershipId=d-1&filters=${encodeURIComponent(both)}`)
     expect(await screen.findByText('Eva Staff')).toBeInTheDocument()
     expect(screen.queryByText('Anna Keller')).toBeNull()
   })
@@ -115,7 +115,7 @@ describe('Kontowiederherstellung on the toolbar line (KAN-1207)', () => {
   it('the name filter finds the e-mail address the name cell shows', async () => {
     serve()
     const filters = JSON.stringify([{ id: 'p', fieldId: 'name', type: 'text', condition: 'contains', value: 'chiara@' }])
-    render(`/administration/account-recovery?dealershipId=d-1&filters=${encodeURIComponent(filters)}`)
+    render(`/platform/dealerships/account-recovery?dealershipId=d-1&filters=${encodeURIComponent(filters)}`)
     expect(await screen.findByText('Chiara Rossi')).toBeInTheDocument()
     expect(screen.queryByText('Anna Keller')).toBeNull()
   })
@@ -124,7 +124,7 @@ describe('Kontowiederherstellung on the toolbar line (KAN-1207)', () => {
     const user = userEvent.setup()
     serve()
     const filters = JSON.stringify([{ id: 'p', fieldId: 'mfa', type: 'select', condition: 'is', value: 'none' }])
-    render(`/administration/account-recovery?dealershipId=d-1&filters=${encodeURIComponent(filters)}`)
+    render(`/platform/dealerships/account-recovery?dealershipId=d-1&filters=${encodeURIComponent(filters)}`)
     await screen.findByText('Beat Frei')
     await user.type(screen.getByLabelText(t('recovery.search.email')), 'anna@garage-nord.ch')
     await user.click(screen.getByRole('button', { name: t('recovery.search.submit') }))
@@ -135,7 +135,7 @@ describe('Kontowiederherstellung on the toolbar line (KAN-1207)', () => {
     const user = userEvent.setup()
     serve()
     const filters = JSON.stringify([{ id: 'p', fieldId: 'roles', type: 'select', condition: 'is', value: 'staff' }])
-    render(`/administration/account-recovery?dealershipId=d-1&filters=${encodeURIComponent(filters)}`)
+    render(`/platform/dealerships/account-recovery?dealershipId=d-1&filters=${encodeURIComponent(filters)}`)
     await user.click(await screen.findByRole('button', { name: t('recovery.emptyFiltered.action') }))
     expect(await screen.findByText('Anna Keller')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('filters='))

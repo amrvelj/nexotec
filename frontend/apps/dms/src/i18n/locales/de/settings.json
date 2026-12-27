@@ -62,7 +62,7 @@
     }
   },
   "areas": {
-    "labour_rates": "Stundensätze",
+    "labour_rates": "Stundenansätze",
     "planning": "Planer",
     "aftersales": "Werkstatt",
     "parts": "Teile"
@@ -74,22 +74,12 @@
     "months": "Monate",
     "hours": "Stunden"
   },
-  "title": "Einstellungen",
-  "subtitle": "Die Einstellungen der Bereiche, die dieser Betrieb nutzt. Jeder Wert gilt für den Betrieb und kann je Standort abweichen.",
-  "areaSubtitle": "Eine Änderung gilt ab sofort. Ein Standort ohne eigenen Wert übernimmt den Wert des Betriebs.",
   "areaNotFound": "Diesen Bereich gibt es für diesen Betrieb nicht.",
   "loadError": "Die Einstellungen konnten nicht geladen werden.",
   "readOnly": "Nur die Geschäftsführung ändert Einstellungen. Sie sehen die Werte und ihren Verlauf.",
   "saveError": "Die Einstellung konnte nicht gespeichert werden.",
   "tableLabel": "Einstellungen",
-  "areasLabel": "Bereiche",
-  "empty": {
-    "title": "Noch keine Einstellungen",
-    "description": "Sobald ein Bereich, den dieser Betrieb nutzt, Einstellungen mitbringt, erscheinen sie hier."
-  },
   "columns": {
-    "area": "Bereich",
-    "count": "Einstellungen",
     "setting": "Einstellung",
     "dealership": "Betrieb",
     "inactive": "(inaktiv)"

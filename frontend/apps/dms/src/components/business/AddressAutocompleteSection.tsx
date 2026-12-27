@@ -17,7 +17,7 @@ interface Form {
 }
 
 /**
- * Business › Address entry (KAN-37, ADR-101; A-RULE-0): the Betrieb's switch
+ * Firmendaten › Address entry (KAN-37, ADR-101; A-RULE-0): the Betrieb's switch
  * for Google Places Autocomplete on every address form — on by default, the
  * manager turns it off (Anto, 2026-10-25). It is a `dealership_settings`
  * field, saved with that record's If-Match like the fiscal defaults; the

@@ -205,7 +205,7 @@ def test_a_number_range_warns_at_ninety_percent_and_blocks_when_full(client, db_
     _range(db_session, dealership_id, last_value=900_000)
     item = _items(db_session, dealership_id)["number_range.offer"]
     assert (item.state, item.params["percent"]) == (StatusState.WARNING, 90)
-    assert item.link == "/administration/number-ranges"
+    assert item.link == "/administration/advanced/number-ranges"
     _range(db_session, dealership_id, last_value=999_999)
     item = _items(db_session, dealership_id)["number_range.offer"]
     assert (item.state, item.message_key) == (StatusState.BLOCKED, "statusPage.items.numberRange.exhausted")
@@ -240,7 +240,7 @@ def test_each_connection_state_maps_to_an_item(client, db_session, status, expir
     assert item.state == state
     assert item.message_key == f"statusPage.items.integration.{message}"
     assert item.notified_by_source is by_source
-    assert item.link == "/administration/integrations"
+    assert item.link == "/administration/advanced/integrations"
     assert item.params["provider"] == "AutoScout24"
 
 

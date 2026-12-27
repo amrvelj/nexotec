@@ -1,5 +1,4 @@
 {
-  "title": "Clôturer l'entreprise",
   "intro": "Une entreprise n'est clôturée que lorsque sa direction a confirmé un export créé après la dernière modification. Ensuite, tous les utilisateurs sont désactivés, les annonces sur les places de marché retirées et les connexions désactivées. Les données restent dix ans dans l'archive ; Nexotec les supprime ensuite manuellement.",
   "forbidden": {
     "title": "Réservé au personnel Nexotec",
@@ -25,7 +24,7 @@
   },
   "notYet": "Pas encore possible",
   "refusal": {
-    "export_not_acknowledged": "La direction n'a encore confirmé aucun export. Elle le demande sous Administration › Export des données et en confirme la réception.",
+    "export_not_acknowledged": "La direction n'a encore confirmé aucun export. Elle le demande sous Administration › Avancé › Export des données et en confirme la réception.",
     "export_out_of_date": "Des données ont été modifiées depuis l'export confirmé. La direction établit un nouvel export et le confirme.",
     "already_offboarded": "Cette entreprise est déjà clôturée."
   },

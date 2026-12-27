@@ -2,16 +2,16 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Route, Routes } from 'react-router-dom'
-import i18n from '../i18n'
-import { renderWithProviders } from '../test/renderWithProviders'
-import { installFakeBackend, ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, type FakeRoute } from '../test/fakeBackend'
-import type { AreaSettingsRead, SettingChangeRead, SettingDeclarationRead, SettingSlotRead } from '../api/types'
-import { SettingsAreaPage } from './SettingsAreaPage'
-import { SettingsIndexPage } from './SettingsIndexPage'
+import i18n from '../../i18n'
+import { renderWithProviders } from '../../test/renderWithProviders'
+import { installFakeBackend, ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, type FakeRoute } from '../../test/fakeBackend'
+import type { AreaSettingsRead, SettingChangeRead, SettingDeclarationRead, SettingSlotRead } from '../../api/types'
+import { SettingRows } from './SettingRows'
+import { useSettingArea } from './useSettings'
 
-// KAN-805 PR-5 — the settings screen pattern (criterion 6) and the three
-// things the ticket's Design section asks it to make visible: «not set» as a
+// KAN-805 PR-5 — the settings store's rows with their query, as «Grundwerte» and «Teile» show
+// them (the generic screen these tests were written against is gone: D-A-48, KAN-910): reading,
+// editing, history and restore, and the three things KAN-805's Design section asks to make visible: «not set» as a
 // state of its own, a location's inherited value marked as such, the history
 // with who, when, before and after (a restore adds an entry).
 
@@ -116,7 +116,6 @@ const change = (overrides: Partial<SettingChangeRead>): SettingChangeRead => ({
 
 beforeAll(() => {
   const add = (key: string, value: string) => i18n.addResource('de', 'translation', `settings.${key}`, value)
-  add('areas.testarea', 'Werkstatt (Test)')
   add('units.minutes', 'Minuten')
   add('keys.testarea.wait_minutes.label', 'Wartezeit')
   add('keys.testarea.typed_with_vat.label', 'Preise inkl. MWST erfasst')
@@ -130,18 +129,19 @@ beforeAll(() => {
 
 afterEach(() => cleanup())
 
+/** An area and its rows, wired as the screens do it. */
+function Area() {
+  const area = useSettingArea('d-1', 'testarea')
+  return area.data ? <SettingRows dealershipId="d-1" data={area.data} onReload={() => void area.refetch()} /> : null
+}
+
 function renderArea(routes: FakeRoute[], canWrite = true) {
   const backend = installFakeBackend([
     ME(canWrite),
     { method: 'GET', match: /\/dealerships\/d-1\/setting-areas\/testarea$/, handler: () => AREA },
     ...routes,
   ])
-  renderWithProviders(
-    <Routes>
-      <Route path="/administration/settings/:area" element={<SettingsAreaPage />} />
-    </Routes>,
-    { route: '/administration/settings/testarea' },
-  )
+  renderWithProviders(<Area />)
   return backend
 }
 
@@ -158,10 +158,9 @@ const cellOf = async (label: string, column: keyof typeof COLUMNS) => {
   return within(row.querySelectorAll('td')[COLUMNS[column]] as HTMLElement)
 }
 
-describe('SettingsAreaPage (KAN-805)', () => {
+describe('SettingRows: reading, editing, history (KAN-805)', () => {
   it('shows «not set» as a state of its own, with what it does', async () => {
     renderArea([])
-    expect(await screen.findByRole('heading', { name: 'Werkstatt (Test)' })).toBeInTheDocument()
     const unit = await cellOf('Zeiteinheit', 'Betrieb')
     // A badge of its own (Anto, 2026-11-25; ADR-220), never the empty-field italic.
     const notSet = unit.getByText('Nicht angegeben')
@@ -387,12 +386,7 @@ describe('SettingsAreaPage (KAN-805)', () => {
       { method: 'GET', match: /\/dealerships\/d-1\/setting-areas\/testarea$/, handler: () => staleUnit },
       { method: 'PUT', match: /\/setting-values\/testarea\.time_unit$/, handler: () => slot({ version: 5 }) },
     ])
-    renderWithProviders(
-      <Routes>
-        <Route path="/administration/settings/:area" element={<SettingsAreaPage />} />
-      </Routes>,
-      { route: '/administration/settings/testarea' },
-    )
+    renderWithProviders(<Area />)
     const user = userEvent.setup()
     await user.click((await cellOf('Zeiteinheit', 'Betrieb')).getByText('Nicht angegeben'))
     await user.click(await screen.findByRole('option', { name: 'Nicht angegeben' }))
@@ -422,21 +416,6 @@ describe('SettingsAreaPage (KAN-805)', () => {
     expect(history.getByRole('button', { name: '«Nicht angegeben» wiederherstellen' })).toBeInTheDocument()
   })
 
-  it('an unknown area is titled «Einstellungen», never by a missing key', async () => {
-    installFakeBackend([
-      ME(true),
-      { method: 'GET', match: /\/setting-areas\/nowhere$/, handler: () => ({ __status: 404, body: { error: { code: 'not_found', message: 'x', details: null } } }) },
-    ])
-    renderWithProviders(
-      <Routes>
-        <Route path="/administration/settings/:area" element={<SettingsAreaPage />} />
-      </Routes>,
-      { route: '/administration/settings/nowhere' },
-    )
-    expect(await screen.findByRole('heading', { name: 'Einstellungen' })).toBeInTheDocument()
-    expect(await screen.findByText('Diesen Bereich gibt es für diesen Betrieb nicht.')).toBeInTheDocument()
-  })
-
   it('with one location and no location value, no location column is shown (criterion 6)', async () => {
     const single: AreaSettingsRead = { ...AREA, showsLocations: false }
     installFakeBackend([
@@ -444,12 +423,7 @@ describe('SettingsAreaPage (KAN-805)', () => {
       { method: 'GET', match: /\/dealerships\/d-1\/setting-areas\/testarea$/, handler: () => single },
       { method: 'GET', match: /\/setting-values\/testarea\.wait_minutes\/history/, handler: () => ({ items: [], nextCursor: null }) },
     ])
-    renderWithProviders(
-      <Routes>
-        <Route path="/administration/settings/:area" element={<SettingsAreaPage />} />
-      </Routes>,
-      { route: '/administration/settings/testarea' },
-    )
+    renderWithProviders(<Area />)
     const table = within(await screen.findByRole('table', { name: 'Einstellungen' }))
     expect(table.queryByRole('columnheader', { name: 'Hauptsitz' })).toBeNull()
     expect(table.queryByRole('columnheader', { name: 'Nord' })).toBeNull()
@@ -471,7 +445,6 @@ describe('SettingsAreaPage (KAN-805)', () => {
       false,
     )
     const user = userEvent.setup()
-    expect(await screen.findByText('Nur die Geschäftsführung ändert Einstellungen. Sie sehen die Werte und ihren Verlauf.')).toBeInTheDocument()
     await user.click((await cellOf('Wartezeit', 'Betrieb')).getByText('15 Minuten'))
     expect(screen.queryByRole('textbox', { name: 'Wartezeit · Betrieb' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Gespeicherten Wert entfernen' })).toBeNull()
@@ -479,22 +452,5 @@ describe('SettingsAreaPage (KAN-805)', () => {
     const history = within(await screen.findByRole('list', { name: 'Verlauf' }))
     expect(history.getAllByRole('listitem')).toHaveLength(2)
     expect(history.queryByRole('button', { name: /wiederherstellen/ })).toBeNull()
-  })
-})
-
-describe('SettingsIndexPage (KAN-805)', () => {
-  it('says so when no area brings settings yet', async () => {
-    installFakeBackend([ME(true), { method: 'GET', match: /\/dealerships\/d-1\/setting-areas$/, handler: () => ({ items: [] }) }])
-    renderWithProviders(<SettingsIndexPage />, { route: '/administration/settings' })
-    expect(await screen.findByText('Noch keine Einstellungen')).toBeInTheDocument()
-  })
-
-  it('lists the areas with a link to each', async () => {
-    installFakeBackend([
-      ME(true),
-      { method: 'GET', match: /\/dealerships\/d-1\/setting-areas$/, handler: () => ({ items: [{ area: 'testarea', settingCount: 4 }] }) },
-    ])
-    renderWithProviders(<SettingsIndexPage />, { route: '/administration/settings' })
-    expect(await screen.findByRole('link', { name: 'Werkstatt (Test)' })).toHaveAttribute('href', '/administration/settings/testarea')
   })
 })

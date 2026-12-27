@@ -1,5 +1,4 @@
 {
-  "title": "Configurazione",
   "subtitle": "Ciò di cui la sua azienda ha bisogno prima di lavorare. Ogni punto è derivato dai suoi dati – lo completi nella schermata collegata.",
   "pendingNotice": "La sua azienda è in fase di configurazione. Fino all'attivazione sono accessibili solo l'amministrazione e «Il mio account».",
   "activeNotice": "La sua azienda è attiva. Se in seguito un punto manca di nuovo, è bloccata al massimo l'azione che ne ha bisogno – alcuni punti non bloccano nulla.",
@@ -105,7 +104,6 @@
     "dpa": "Contratto di trattamento dei dati"
   },
   "platform": {
-    "title": "Testi legali",
     "subtitle": "Condizioni d'uso e contratto di trattamento dei dati, con versioni per lingua. Una versione pubblicata non viene mai modificata – una correzione è una nuova versione.",
     "loadError": "Non è stato possibile caricare i testi legali.",
     "empty": "Nessuna versione pubblicata.",

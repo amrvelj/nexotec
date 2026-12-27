@@ -10,6 +10,7 @@ import type { LinkStartRead, MailboxRead, MailProviderCode, OwnMailboxRead } fro
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { useMayAdministerBetrieb } from '../../../auth/administrationAccess'
+import { advancedSectionPath } from '../../../shared/administrationMenus'
 import { MAIL_PROVIDERS, mailNavigation, OWN_MAILBOX_KEY } from '../../../pages/mail/mailLink'
 
 const STATUS_COLOR: Record<MailboxRead['status'], string> = { active: 'green', error: 'red', disconnected: 'gray' }
@@ -159,7 +160,7 @@ export function AccountMailboxPage() {
                     {t('mail.links.ownScreen')}
                   </Anchor>
                   {mayAdminister && (
-                    <Anchor component={Link} to="/administration/mail" fz="sm">
+                    <Anchor component={Link} to={advancedSectionPath({ id: 'mail' })} fz="sm">
                       {t('mail.links.businessScreen')}
                     </Anchor>
                   )}

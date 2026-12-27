@@ -2,31 +2,21 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { api } from '../../api/client'
 import type {
   AreaSettingsRead,
-  SettingAreaList,
   SettingChangePage,
   SettingSlotRead,
   SettingValueBody,
 } from '../../api/types'
 
-/** KAN-805 — the settings store's reads and writes for the settings screen. */
+/** KAN-805 — the settings store's reads and writes for the screens showing its values (`shared/settingScreens.ts`). */
 
 const HISTORY_PAGE = 20
 
-export const settingAreasKey = (dealershipId: string) => ['dealerships', dealershipId, 'setting-areas'] as const
 export const settingAreaKey = (dealershipId: string, area: string) =>
   ['dealerships', dealershipId, 'setting-areas', area] as const
 export const settingHistoryKey = (dealershipId: string, key: string, locationId: string | null) =>
   ['dealerships', dealershipId, 'setting-history', key, locationId ?? 'dealership'] as const
 
 const base = (dealershipId: string) => `/dealerships/${dealershipId}`
-
-export function useSettingAreas(dealershipId: string) {
-  return useQuery({
-    queryKey: settingAreasKey(dealershipId),
-    queryFn: () => api.get<SettingAreaList>(`${base(dealershipId)}/setting-areas`),
-    enabled: dealershipId !== '',
-  })
-}
 
 export function useSettingArea(dealershipId: string, area: string) {
   return useQuery({

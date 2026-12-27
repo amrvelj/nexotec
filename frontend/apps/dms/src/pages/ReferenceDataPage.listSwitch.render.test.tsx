@@ -77,7 +77,7 @@ describe('Referenzdaten: a list switch (KAN-1589)', () => {
         <LocationProbe />
         <ReferenceDataPage />
       </>,
-      { route: '/settings/reference?list=fuel_type' },
+      { route: '/platform/content/reference?list=fuel_type' },
     )
     const grid = await table()
     await within(grid).findByText('petrol')

@@ -1,7 +1,6 @@
-import { Alert, Grid, Skeleton, Stack, Text, Title } from '@mantine/core'
+import { Alert, Grid, Skeleton, Stack } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { BrandingRead } from '../api/types'
 import { BrandColorsSection } from '../components/branding/BrandColorsSection'
@@ -13,7 +12,7 @@ import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 const brandingKey = (dealershipId: string) => ['branding', dealershipId] as const
 
 /**
- * Dealer Administration › Logo and colours (KAN-205; PRD "Logo and brand
+ * Verwaltung › Erweitert › Logo and colours (KAN-205; PRD "Logo and brand
  * assets"; A-RULE-0: the one place the Betrieb's branding is configured).
  * Three sections — Logo (the three variants) · Colours (with the contrast
  * verdict) · Where the logo appears — each saving on its own, beside the
@@ -24,7 +23,6 @@ const brandingKey = (dealershipId: string) => ['branding', dealershipId] as cons
  */
 export function BrandingPage() {
   const { t } = useTranslation()
-  useSetBreadcrumb([t('shell.nav.administration'), t('branding.title')])
   const { dealershipId } = useAdministeredDealership()
   const queryClient = useQueryClient()
 
@@ -37,12 +35,6 @@ export function BrandingPage() {
 
   return (
     <Stack gap="md">
-      <div>
-        <Title order={2}>{t('branding.title')}</Title>
-        <Text c="dimmed" fz="sm">
-          {t('branding.subtitle')}
-        </Text>
-      </div>
       {branding.isError && (
         <Alert color="red" role="alert">
           {t('branding.loadError')}

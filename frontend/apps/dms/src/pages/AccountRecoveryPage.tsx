@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Alert, Button, Group, Select, Stack, Text, TextInput, Title } from '@mantine/core'
+import { Alert, Button, Group, Select, Stack, Text, TextInput } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { LifeBuoy, Search, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -17,7 +17,6 @@ import {
   type SavedView,
   sortRowsInBrowser,
   toggleColumnVisibility,
-  useSetBreadcrumb,
   type GridColumnDef,
 } from '@nexotec/ui-kit'
 import { api, ApiError } from '../api/client'
@@ -86,7 +85,6 @@ export function AccountRecoveryPage() {
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: [{ field: 'name', direction: 'asc' }] })
   const [sort, setSort] = useSortInUrl(gridPrefs, 'sort')
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
-  useSetBreadcrumb([t('shell.nav.administration'), t('shell.nav.accountRecovery')])
   const { user: me } = useAuth()
   const { density, setDensity } = useUiPreferencesContext()
   const [searchParams, patchSearchParams] = useSearchParamsPatch()
@@ -334,7 +332,6 @@ export function AccountRecoveryPage() {
 
   return (
     <Stack gap="md">
-      <Title order={2}>{t('recovery.title')}</Title>
       <Text size="sm" c="dimmed">
         {t('recovery.intro')}
       </Text>

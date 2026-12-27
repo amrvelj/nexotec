@@ -9,7 +9,7 @@ import { installFakeBackend, status, type FakeRoute } from '../test/fakeBackend'
 import { contact } from '../test/fixtures'
 import { ContactCreateFlow } from '../modules/contact/components/ContactCreateFlow'
 import { ContactDetailPage } from '../modules/contact/pages/ContactDetailPage'
-import { BusinessPage } from '../pages/BusinessPage'
+import { BusinessAddressPage } from '../pages/administration/BusinessAddressPage'
 
 // KAN-37 (ADR-101) — Google Places Autocomplete on the address forms. One
 // search field above each address block, shown only while the Betrieb's
@@ -217,7 +217,7 @@ describe('address autocomplete — the create wizard (KAN-37)', () => {
   })
 })
 
-describe('address autocomplete — the detail screen and the Business screen (KAN-37)', () => {
+describe('address autocomplete — the detail screen and «Adresse und Kontakt» (KAN-37)', () => {
   it('the contact detail address editor offers the search field and a pick fills the draft', async () => {
     installFakeBackend([
       configOn,
@@ -249,7 +249,7 @@ describe('address autocomplete — the detail screen and the Business screen (KA
     expect((screen.getByLabelText(i18n.t('contactDetail.overview.addressForm.line2')) as HTMLInputElement).value).toBe('')
   })
 
-  it("the Business screen's seat address offers the search field; a pick that moves the postal code clears the canton for the manager to re-pick", async () => {
+  it("the seat address on «Adresse und Kontakt» offers the search field; a pick that moves the postal code clears the canton for the manager to re-pick", async () => {
     const backend = installFakeBackend([
       configOn,
       ...googleRoutes(),
@@ -290,7 +290,7 @@ describe('address autocomplete — the detail screen and the Business screen (KA
       { method: 'GET', match: /\/dealerships\/dealership-1\/bank-accounts$/, handler: () => status(404) },
       { method: 'GET', match: /\/reference-data\//, handler: () => ({ items: [], nextCursor: null }) },
     ])
-    renderWithProviders(<BusinessPage />, { route: '/administration/business/company' })
+    renderWithProviders(<BusinessAddressPage />, { route: '/administration/business/company' })
     const user = userEvent.setup()
 
     const addresses = within(await screen.findByRole('region', { name: 'Adressen' }))

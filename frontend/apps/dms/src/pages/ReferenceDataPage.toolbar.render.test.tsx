@@ -61,7 +61,7 @@ afterEach(() => {
 describe('Referenzdaten on the toolbar line (KAN-1207)', () => {
   it('one tab «Alle» with the list\'s values, current; the search on the line; the old «Spalten» is gone', async () => {
     serve()
-    renderWithProviders(<ReferenceDataPage />, { route: '/settings/reference' })
+    renderWithProviders(<ReferenceDataPage />, { route: '/platform/content/reference' })
     await within(await table()).findByText('petrol')
 
     await waitFor(() => expect(all()).toHaveAttribute('aria-label', t('common.gridToolbar.viewWithCount', { label: t('referenceData.views.all'), shown: '3' })))
@@ -74,7 +74,7 @@ describe('Referenzdaten on the toolbar line (KAN-1207)', () => {
   it('the search on the line narrows the values', async () => {
     const user = userEvent.setup()
     serve()
-    renderWithProviders(<ReferenceDataPage />, { route: '/settings/reference' })
+    renderWithProviders(<ReferenceDataPage />, { route: '/platform/content/reference' })
     const grid = await table()
     await within(grid).findByText('petrol')
 
@@ -86,7 +86,7 @@ describe('Referenzdaten on the toolbar line (KAN-1207)', () => {
   it('the «Status» heading filters a missing language in the browser; «Alle» still counts every value and clears it', async () => {
     const user = userEvent.setup()
     serve()
-    renderWithProviders(<ReferenceDataPage />, { route: '/settings/reference' })
+    renderWithProviders(<ReferenceDataPage />, { route: '/platform/content/reference' })
     const grid = await table()
     await within(grid).findByText('diesel')
 
@@ -111,7 +111,7 @@ describe('Referenzdaten on the toolbar line (KAN-1207)', () => {
     })
     const user = userEvent.setup()
     serve()
-    renderWithProviders(<ReferenceDataPage />, { route: '/settings/reference' })
+    renderWithProviders(<ReferenceDataPage />, { route: '/platform/content/reference' })
     await within(await table()).findByText('petrol')
 
     await user.click(screen.getByRole('button', { name: /^Alt/ }))
@@ -123,7 +123,7 @@ describe('Referenzdaten on the toolbar line (KAN-1207)', () => {
   it('refresh reads the list again', async () => {
     const user = userEvent.setup()
     const backend = serve()
-    renderWithProviders(<ReferenceDataPage />, { route: '/settings/reference' })
+    renderWithProviders(<ReferenceDataPage />, { route: '/platform/content/reference' })
     await within(await table()).findByText('petrol')
     // The page reads its list through the batch endpoint (`/reference-data?listCodes=…`).
     const reads = () => referenceDataReads(backend, 'fuel_type').length

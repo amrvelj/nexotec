@@ -72,7 +72,6 @@
     "attention_other": "Status: {{count, number}} items need attention"
   },
   "platform": {
-    "title": "Nexotec status",
     "subtitle": "Incidents of Nexotec itself. A current incident shows on every business's status page.",
     "loadError": "The incidents could not be loaded.",
     "new": "Record an incident",

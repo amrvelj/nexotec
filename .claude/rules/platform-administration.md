@@ -51,7 +51,7 @@ platform-notifications.md) by KAN-751, 2026-11-18, for platform's `administratio
   create services with `commit=False` in one transaction — group, `create_dealership` (seat
   location, number ranges, settings), entitlements, the first manager invited, one
   `platform.dealership.onboarded` row — 409 `uid_already_onboarded`; texts, template and MFA-on
-  come from the platform defaults. Screen: `/platform/onboarding` (five steps).
+  come from the platform defaults. Screen: `/platform/dealerships/onboarding` (five steps).
   `POST /v1/dealerships` is deprecated in OpenAPI.
 - **Activation gate (D-A-21) — built (KAN-214):** `pending_onboarding` until every item of the
   derived checklist (`administration/services/setup_checklist.py`, no stored ticks) that activation

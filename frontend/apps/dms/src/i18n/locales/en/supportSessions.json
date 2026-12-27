@@ -6,7 +6,6 @@
     "endError": "The support session could not be ended. Please try again."
   },
   "log": {
-    "title": "Support sessions",
     "intro": "Every session in which Nexotec staff worked in the account of a person of this business – running or over. Each start and end is also in the business's change log.",
     "platformTitle": "Support sessions of every business",
     "views": {
@@ -41,7 +40,6 @@
     "loadMore": "Load older"
   },
   "staff": {
-    "title": "Platform users",
     "intro": "The Nexotec staff with platform access. Whoever is given access gets their own Nexotec account and an invitation by e-mail.",
     "ariaLabel": "Platform users",
     "loadError": "The platform users could not be loaded.",

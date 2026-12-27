@@ -27,7 +27,7 @@ const toForm = (c: AuthConfigRead): Form => ({
 const orNull = (v: number | string): number | null => (v === '' || v === null ? null : Number(v))
 
 /**
- * Business › Security (KAN-229; FR-AU-11, D-A-37 / FR-AU-28; A-RULE-0): the
+ * Erweitert › Sicherheit (KAN-229; FR-AU-11, D-A-37 / FR-AU-28; A-RULE-0): the
  * manager's switch for a second factor and the Betrieb's session policy —
  * stricter than the platform's, never looser (Anto, 2026-11-11: idle
  * 15–120 minutes, at most 1–12 hours, and never past midnight). An empty

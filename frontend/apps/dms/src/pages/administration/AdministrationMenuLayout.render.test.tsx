@@ -6,7 +6,7 @@ import { Route, Routes, useLocation } from 'react-router-dom'
 import { BreadcrumbProvider, useSetBreadcrumb, type BreadcrumbSegment } from '@nexotec/ui-kit'
 import i18n from '../../i18n'
 import { MovedAddress } from '../../components/MovedAddress'
-import { ADMINISTRATION_MENUS, administrationTabPath } from '../../shared/administrationMenus'
+import { ADMINISTRATION_MENUS, administrationTabPath, NEXOTEC_MENUS } from '../../shared/administrationMenus'
 import { renderWithProviders } from '../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, installFakeBackend } from '../../test/fakeBackend'
 import { AdministrationMenuLayout } from './AdministrationMenuLayout'
@@ -31,7 +31,7 @@ function Beneath() {
   return <p>a page beneath the tab</p>
 }
 
-function renderMenus(route: string, entitlements: string[] = ALL_ENTITLEMENTS) {
+function renderMenus(route: string, entitlements: string[] = ALL_ENTITLEMENTS, accessRoles = ['sales']) {
   installFakeBackend([
     {
       method: 'GET',
@@ -39,7 +39,7 @@ function renderMenus(route: string, entitlements: string[] = ALL_ENTITLEMENTS) {
       handler: () => ({
         user: {
           id: 'user-1', dealershipId: 'd-1', firstName: 'Anna', lastName: 'Chef', email: 'anna@example.ch',
-          phone: null, role: 'gm', accessRoles: ['sales'], isDealerManager: true,
+          phone: null, role: 'gm', accessRoles, isDealerManager: true,
           employmentStatus: 'active', authIdentityId: 'auth-1', status: 'active', version: 1,
           createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
         },
@@ -55,7 +55,7 @@ function renderMenus(route: string, entitlements: string[] = ALL_ENTITLEMENTS) {
     <BreadcrumbProvider value={(segments) => crumbs.push(segments)}>
       <Where />
       <Routes>
-        {ADMINISTRATION_MENUS.map((menu) => (
+        {[...ADMINISTRATION_MENUS, ...NEXOTEC_MENUS].map((menu) => (
           <Route key={menu.id} path={menu.path} element={<AdministrationMenuLayout />}>
             <Route index element={<MovedAddress to={administrationTabPath(menu, menu.tabs[0])} />} />
             {menu.tabs.map((tab) => (
@@ -149,8 +149,33 @@ describe("a page beneath a tab: a location's detail (criterion 16)", () => {
   })
 })
 
+// PR-4 (criteria 31, 32 and 37): the menus of «Nexotec» are the same page.
+describe('the menus of «Nexotec»', () => {
+  it.each([
+    ['dealerships', 'Betriebe', ['Betrieb aufnehmen', 'Betrieb beenden', 'Kontowiederherstellung']],
+    ['content', 'Inhalte', ['Übersetzungen', 'Referenzdaten', 'Rechtstexte']],
+  ])('«%s» shows staff its three tabs under «Nexotec»', async (id, title, labels) => {
+    const menu = NEXOTEC_MENUS.find((m) => m.id === id)!
+    const { crumbs } = renderMenus(administrationTabPath(menu, menu.tabs[1]), ALL_ENTITLEMENTS, ['platform_admin'])
+    const bar = await screen.findByRole('navigation', { name: title })
+    await waitFor(() => expect(within(bar).getAllByRole('link').map((link) => link.textContent)).toEqual(labels))
+    expect(within(bar).getByRole('link', { name: labels[1] })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getAllByRole('heading').map((h) => `${h.tagName} ${h.textContent}`)).toEqual([`H2 ${title}`])
+    expect(screen.getByText(german(menu.subtitleKey))).toBeInTheDocument()
+    await waitFor(() => expect(crumbs.at(-1)).toEqual(['Nexotec', title, labels[1]]))
+  })
+
+  it('shows a dealer user of «Inhalte» only the Referenzdaten, without a tab bar (KAN-471)', async () => {
+    renderMenus('/platform/content/reference')
+    expect(await screen.findByRole('heading', { level: 3, name: 'Referenzdaten' })).toBeInTheDocument()
+    expect(screen.getByText('screen of reference')).toBeInTheDocument()
+    expect(screen.queryByRole('navigation')).toBeNull()
+    expect(screen.queryByText('Übersetzungen')).toBeNull()
+  })
+})
+
 describe("a menu's own address", () => {
-  it.each(ADMINISTRATION_MENUS.map((menu) => [menu.path, menu.tabs[0].id]))('%s opens its first tab, query and anchor kept', async (path, tab) => {
+  it.each([...ADMINISTRATION_MENUS, ...NEXOTEC_MENUS].map((menu) => [menu.path, menu.tabs[0].id]))('%s opens its first tab, query and anchor kept', async (path, tab) => {
     renderMenus(`${path}?from=notification#section`)
     expect(await screen.findByText(`screen of ${tab}`)).toBeInTheDocument()
     expect(address()).toBe(`${path}/${tab}?from=notification#section`)

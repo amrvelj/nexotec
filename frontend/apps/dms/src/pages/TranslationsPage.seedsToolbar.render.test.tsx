@@ -62,10 +62,10 @@ function serve(): FakeBackend {
   ])
 }
 
-function renderPage(route = '/platform/translations?source=standardTexts') {
+function renderPage(route = '/platform/content/translations?source=standardTexts') {
   return renderWithProviders(
     <Routes>
-      <Route path="/platform/translations" element={<><TranslationsPage /><LocationProbe /></>} />
+      <Route path="/platform/content/translations" element={<><TranslationsPage /><LocationProbe /></>} />
     </Routes>,
     { route },
   )

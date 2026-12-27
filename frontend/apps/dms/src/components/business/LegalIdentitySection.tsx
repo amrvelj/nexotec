@@ -56,7 +56,7 @@ function changesOf(d: DealershipRead, f: LegalForm): DealershipUpdate {
 const LEGAL_IDENTITY_KEYS: (keyof DealershipUpdate)[] = ['legalName', 'uid', 'vatNumber', 'vatLiable']
 
 /**
- * Business › Legal identity (KAN-203; PRD "Dealership master data" ›
+ * Firmendaten › Legal identity (KAN-203; PRD "Dealership master data" ›
  * Legal identity). A change of legal name, UID or VAT is saved only against
  * the manager's confirmation (the matrix row; Anto 2026-10-24: a
  * confirmation, no mandatory note), with an optional note kept in the audit

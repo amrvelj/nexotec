@@ -25,7 +25,7 @@ interface Form {
 }
 
 /**
- * Business › Commercial and fiscal defaults (KAN-203, FR-A-25): what every
+ * Firmendaten › Commercial and fiscal defaults (KAN-203, FR-A-25): what every
  * document and module inherits. Every value ships with a neutral default,
  * so the form is never empty. The VAT rate is the dealership's own column
  * (ADR-057's one figure), edited here because this is the one

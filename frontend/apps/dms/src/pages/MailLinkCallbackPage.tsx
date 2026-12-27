@@ -7,6 +7,7 @@ import { api } from '../api/client'
 import type { LinkOutcomeRead } from '../api/types'
 import { apiRefusalText } from '../utils/apiRefusal'
 import { useMayAdministerBetrieb } from '../auth/administrationAccess'
+import { advancedSectionPath } from '../shared/administrationMenus'
 import { callbackBody, mailNavigation } from './mail/mailLink'
 
 /**
@@ -48,7 +49,7 @@ export function MailLinkCallbackPage() {
           return
         }
         await queryClient.invalidateQueries({ queryKey: ['mail'] })
-        navigate(outcome.kind === 'business_mailbox' ? '/administration/mail' : '/account/mailbox', { replace: true })
+        navigate(outcome.kind === 'business_mailbox' ? advancedSectionPath({ id: 'mail' }) : '/account/mailbox', { replace: true })
       })
       .catch((err: unknown) => {
         setPhase('failed')
@@ -68,7 +69,7 @@ export function MailLinkCallbackPage() {
             {t('mail.links.ownScreen')}
           </Anchor>
           {mayAdminister && (
-            <Anchor component={Link} to="/administration/mail">
+            <Anchor component={Link} to={advancedSectionPath({ id: 'mail' })}>
               {t('mail.links.businessScreen')}
             </Anchor>
           )}

@@ -1,4 +1,4 @@
-"""Number ranges — `/administration/number-ranges` (KAN-207; Dealer
+"""Number ranges — `/administration/advanced/number-ranges` (KAN-207; Dealer
 Administration PRD "Number ranges", D-A-17, A-RULE-3).
 
 Nested under /dealerships/{dealership_id}: tenant from the token

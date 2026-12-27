@@ -1,5 +1,4 @@
 {
-  "title": "Betrieb beenden",
   "intro": "Ein Betrieb wird erst beendet, wenn seine Geschäftsführung einen Export bestätigt hat, der nach der letzten Änderung erstellt wurde. Danach sind alle Benutzer deaktiviert, die Inserate auf Marktplätzen zurückgezogen und die Anbindungen deaktiviert. Die Daten bleiben zehn Jahre im Archiv; danach löscht sie Nexotec von Hand.",
   "forbidden": {
     "title": "Nur für Nexotec-Mitarbeiter",
@@ -25,7 +24,7 @@
   },
   "notYet": "Noch nicht möglich",
   "refusal": {
-    "export_not_acknowledged": "Die Geschäftsführung hat noch keinen Export bestätigt. Sie fordert ihn unter Verwaltung › Datenexport an und bestätigt den Erhalt.",
+    "export_not_acknowledged": "Die Geschäftsführung hat noch keinen Export bestätigt. Sie fordert ihn unter Verwaltung › Erweitert › Datenexport an und bestätigt den Erhalt.",
     "export_out_of_date": "Seit dem bestätigten Export wurden Daten geändert. Die Geschäftsführung erstellt einen neuen Export und bestätigt ihn.",
     "already_offboarded": "Dieser Betrieb ist bereits beendet."
   },

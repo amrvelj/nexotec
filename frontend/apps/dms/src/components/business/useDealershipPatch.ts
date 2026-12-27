@@ -7,7 +7,7 @@ import { businessRefusalText } from '../../businessOptions'
 import { dealershipKey } from './queryKeys'
 
 /**
- * One PATCH of the dealership for one section of the Business screen: the
+ * One PATCH of the dealership for one section of the Betrieb's screens: the
  * section's changes only, If-Match from the record the form was loaded
  * from (the caller's `loaded.version`), the refusal in the UI language. A success refreshes the record for
  * every section (the version moved).

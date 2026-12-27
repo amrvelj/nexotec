@@ -72,7 +72,7 @@ afterEach(() => {
 describe('the activation gate in the SPA (KAN-214)', () => {
   it('lands the manager of a Betrieb being set up on the checklist', async () => {
     app('/contacts', session({ activeDealership: { id: 'dealership-1', legalName: 'G', status: 'pending_onboarding' } }))
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/administration/setup'))
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/administration/advanced/setup'))
   })
 
   it('lets that manager work in the administration and in My account', async () => {

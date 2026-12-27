@@ -43,10 +43,10 @@ async function shot(page: Page, name: string) {
 }
 
 for (const width of [1440, 1600]) {
-  test(`/platform/translations at ${width} px: «Alle» with the count, the search, «Filter», «Ansicht» and refresh on the line`, async ({ page }) => {
+  test(`/platform/content/translations at ${width} px: «Alle» with the count, the search, «Filter», «Ansicht» and refresh on the line`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await serve(page)
-    await page.goto('/platform/translations')
+    await page.goto('/platform/content/translations')
     await expect(page.getByText('common.save').first()).toBeVisible()
     await expect(page.locator('[data-grid-toolbar]').first().getByRole('button', { name: /^Alle, 5\b/ })).toBeVisible()
     await expect(page.locator('[data-grid-toolbar] input')).toHaveCount(1) // the keys' search; the log has none
@@ -61,11 +61,11 @@ for (const width of [1440, 1600]) {
   })
 }
 
-test('/platform/translations: a link\'s «Bearbeitet» filter shows the edited key, «Alle» keeps counting the catalogue', async ({ page }) => {
+test('/platform/content/translations: a link\'s «Bearbeitet» filter shows the edited key, «Alle» keeps counting the catalogue', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 })
   await serve(page)
   const filters = JSON.stringify([{ id: 'p', fieldId: 'edited', type: 'select', condition: 'is', value: 'yes' }])
-  await page.goto(`/platform/translations?filters=${encodeURIComponent(filters)}`)
+  await page.goto(`/platform/content/translations?filters=${encodeURIComponent(filters)}`)
   await expect(page.getByText('shell.nav.business').first()).toBeVisible()
   await expect(page.getByText('common.save')).toHaveCount(0)
   await expect(page.locator('[data-grid-toolbar]').first().getByRole('button', { name: /^Alle, 5\b/ })).toBeVisible()

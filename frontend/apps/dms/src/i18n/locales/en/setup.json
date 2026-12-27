@@ -1,5 +1,4 @@
 {
-  "title": "Setup",
   "subtitle": "What your business needs before it starts working. Each item is read from your data – complete it on the linked screen.",
   "pendingNotice": "Your business is being set up. Until it is activated, only Administration and My account are available.",
   "activeNotice": "Your business is active. If an item goes missing later, at most the action that needs it is blocked – some items block nothing.",
@@ -105,7 +104,6 @@
     "dpa": "Data Processing Agreement"
   },
   "platform": {
-    "title": "Legal documents",
     "subtitle": "Terms of Service and Data Processing Agreement, versioned per language. A published version is never changed – a correction is a new version.",
     "loadError": "The legal documents could not be loaded.",
     "empty": "No version published yet.",

@@ -72,7 +72,6 @@
     "attention_other": "Status: {{count, number}} Punkte brauchen Aufmerksamkeit"
   },
   "platform": {
-    "title": "Nexotec-Status",
     "subtitle": "Störungen von Nexotec selbst. Eine laufende Störung erscheint auf der Statusseite jedes Betriebs.",
     "loadError": "Die Störungen konnten nicht geladen werden.",
     "new": "Störung erfassen",

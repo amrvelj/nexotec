@@ -81,7 +81,7 @@ describe('ReferenceDataPage — the kit grid (KAN-516)', () => {
   it('sorts the values in the browser and reads a pasted sort from the URL', async () => {
     const user = userEvent.setup()
     const backend = install(['contacts'])
-    renderWithProviders(<ReferenceDataPage />, { route: '/settings/reference?sort=code:desc' })
+    renderWithProviders(<ReferenceDataPage />, { route: '/platform/content/reference?sort=code:desc' })
 
     const table = await screen.findByRole('table', { name: 'Werte der Referenzliste' })
     await within(table).findByText('petrol')
@@ -98,7 +98,7 @@ describe('ReferenceDataPage — the kit grid (KAN-516)', () => {
 
   it('says a missing language in words in the warning colour, and tints no row (ADR-377 (7), KAN-1304)', async () => {
     install(['contacts'])
-    renderWithProviders(<ReferenceDataPage />, { route: '/settings/reference' })
+    renderWithProviders(<ReferenceDataPage />, { route: '/platform/content/reference' })
 
     const table = await screen.findByRole('table', { name: 'Werte der Referenzliste' })
     const rowOf = (code: string) => within(table).getByText(code).closest('[role="row"]') as HTMLElement
@@ -113,7 +113,7 @@ describe('ReferenceDataPage — the kit grid (KAN-516)', () => {
   it('offers its stored fields as columns in «Ansicht», the bookkeeping ones hidden by default (ADR-060, KAN-1207)', async () => {
     const user = userEvent.setup()
     install(['contacts'])
-    renderWithProviders(<ReferenceDataPage />, { route: '/settings/reference' })
+    renderWithProviders(<ReferenceDataPage />, { route: '/platform/content/reference' })
 
     const table = await screen.findByRole('table', { name: 'Werte der Referenzliste' })
     await within(table).findByText('petrol')
@@ -138,7 +138,7 @@ describe('ReferenceDataPage — the kit grid (KAN-516)', () => {
         },
       ],
     )
-    renderWithProviders(<ReferenceDataPage />, { route: '/settings/reference' })
+    renderWithProviders(<ReferenceDataPage />, { route: '/platform/content/reference' })
 
     const table = await screen.findByRole('table', { name: 'Werte der Referenzliste' })
     const line = (await within(table).findByText('diesel')).closest('[role="row"]') as HTMLElement
@@ -186,7 +186,7 @@ describe('ReferenceDataPage — the kit grid (KAN-516)', () => {
         },
       ],
     )
-    renderWithProviders(<ReferenceDataPage />, { route: '/settings/reference' })
+    renderWithProviders(<ReferenceDataPage />, { route: '/platform/content/reference' })
 
     const table = await screen.findByRole('table', { name: 'Werte der Referenzliste' })
     const line = (await within(table).findByText('diesel')).closest('[role="row"]') as HTMLElement
@@ -212,7 +212,7 @@ describe('ReferenceDataPage — the kit grid (KAN-516)', () => {
 
   it('offers a reader no row menu: there is nothing a reader can do to a value', async () => {
     install(['contacts'])
-    renderWithProviders(<ReferenceDataPage />, { route: '/settings/reference' })
+    renderWithProviders(<ReferenceDataPage />, { route: '/platform/content/reference' })
 
     const table = await screen.findByRole('table', { name: 'Werte der Referenzliste' })
     await within(table).findByText('petrol')

@@ -1,5 +1,4 @@
 {
-  "title": "E-mail ai contatti",
   "subtitle": "Offerte, contratti e altre e-mail ai contatti partono solo da una casella della sua azienda – Microsoft 365 o Google Workspace. Se una persona ha collegato la propria casella, le sue e-mail partono da lì; altrimenti dalla casella dell'azienda. Se nessuna è collegata, l'app non può inviare e-mail ai contatti.",
   "loadError": "Non è stato possibile caricare le impostazioni delle e-mail ai contatti.",
   "providers": {
@@ -57,7 +56,7 @@
   },
   "links": {
     "ownScreen": "La mia casella",
-    "businessScreen": "Amministrazione › E-mail ai contatti"
+    "businessScreen": "Amministrazione › Avanzate › E-mail ai contatti"
   },
   "callback": {
     "working": "La sua casella viene collegata …",

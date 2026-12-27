@@ -11,6 +11,7 @@ import { useFieldHint } from '../../../../hooks/useFieldHint'
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '../../../../i18n'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { useMayAdministerBetrieb } from '../../../../auth/administrationAccess'
+import { advancedSectionPath } from '../../../../shared/administrationMenus'
 
 function refusalReason(err: unknown): string | undefined {
   if (!(err instanceof ApiError)) return undefined
@@ -145,7 +146,7 @@ export function ListingTextSuggestion({
               <Stack gap={4}>
                 <Text size="sm">{error.text}</Text>
                 {mayAdminister && (error.reason === 'ai_not_connected' || error.reason === 'ai_provider_not_configured') && (
-                  <Anchor component={Link} to="/administration/integrations" fz="sm">
+                  <Anchor component={Link} to={advancedSectionPath({ id: 'integrations' })} fz="sm">
                     {t('stockDetail.publishing.suggestion.connect')}
                   </Anchor>
                 )}

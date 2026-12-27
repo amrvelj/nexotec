@@ -6,16 +6,17 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import type { BusinessProfileLinkOutcomeRead } from '../api/types'
 import { apiRefusalText } from '../utils/apiRefusal'
+import { advancedSectionPath } from '../shared/administrationMenus'
 import { businessProfileCallbackBody } from './businessProfile/businessProfileLink'
 
-const INTEGRATIONS = '/administration/integrations'
+const INTEGRATIONS = advancedSectionPath({ id: 'integrations' })
 
 /**
  * KAN-226 PR-4 — `/business-profile-link/callback`: where Google sends the
  * browser back after the manager signed in for one location. The query is
  * posted as it came (the state is single-use: once, even under StrictMode);
  * the server decides everything from the state it issued. Then back to
- * Administration › Integrationen, where the location's card asks for the
+ * Erweitert › Integrationen, where the location's card asks for the
  * Google location to bind. A refusal is said in the UI language with the way
  * back.
  */

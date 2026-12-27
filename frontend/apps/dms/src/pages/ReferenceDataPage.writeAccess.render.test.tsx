@@ -71,7 +71,7 @@ describe('ReferenceDataPage — who is offered the writes (KAN-471)', () => {
     // so the server's list never holds reference_lists for them.
     const backend = install(session(['sales'], true, ['configurations', 'contacts', 'stock_items']))
 
-    renderWithProviders(<ReferenceDataPage />, { route: '/settings/reference' })
+    renderWithProviders(<ReferenceDataPage />, { route: '/platform/content/reference' })
 
     expect(await screen.findByText('Gazole')).toBeInTheDocument()
     for (const label of ['Diesel', 'Gasolio', 'Diesel fuel']) expect(screen.getByText(label)).toBeInTheDocument()
@@ -95,7 +95,7 @@ describe('ReferenceDataPage — who is offered the writes (KAN-471)', () => {
       },
     ])
 
-    renderWithProviders(<ReferenceDataPage />, { route: '/settings/reference' })
+    renderWithProviders(<ReferenceDataPage />, { route: '/platform/content/reference' })
 
     // KAN-1304: the status cell says it in words; its tooltip explains, for a reader without saving.
     const words = await screen.findByText(i18n.t('referenceData.missingShort'))
@@ -109,7 +109,7 @@ describe('ReferenceDataPage — who is offered the writes (KAN-471)', () => {
     const user = userEvent.setup()
     install(session(['platform_admin'], false, ['reference_lists', 'configurations', 'contacts']))
 
-    renderWithProviders(<ReferenceDataPage />, { route: '/settings/reference' })
+    renderWithProviders(<ReferenceDataPage />, { route: '/platform/content/reference' })
 
     expect(await screen.findByRole('button', { name: i18n.t('referenceData.create.trigger') })).toBeInTheDocument()
     expect(screen.queryByText(i18n.t('referenceData.readOnly'))).not.toBeInTheDocument()

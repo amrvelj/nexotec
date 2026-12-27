@@ -47,7 +47,7 @@ function changesOf(d: DealershipRead, f: Form): DealershipUpdate {
 }
 
 /**
- * Business › Licences and memberships (KAN-203; D-A-27): the Händlerschild
+ * Firmendaten › Licences and memberships (KAN-203; D-A-27): the Händlerschild
  * numbers with issuing canton and expiry, the ASTRA/MOFIS operator number
  * (the prerequisite for the registry integration) and the association
  * memberships that print in footers.

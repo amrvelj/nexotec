@@ -1,5 +1,4 @@
 {
-  "title": "Recupero account",
   "intro": "Riservato ai collaboratori di Nexotec. Cerchi l'account richiesto tramite l'indirizzo e-mail esatto o l'azienda, poi scelga l'azione nel menu della riga. Ogni azione richiede un motivo: viene registrato con il suo nome nel registro degli accessi dell'azienda, a cui ha accesso il manager dell'azienda. Qui nessuno imposta né vede una password.",
   "forbidden": {
     "title": "Non disponibile",

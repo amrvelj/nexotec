@@ -563,7 +563,7 @@ def test_the_status_page_says_whatsapp_delivery_reports_are_not_set_up_until_the
 
     (item,) = _status_items(db_session, tenant).values()
     assert item.key == f"integration.delivery_reports.{connection.id}"
-    assert item.state.value == "warning" and item.link == "/administration/integrations"
+    assert item.state.value == "warning" and item.link == "/administration/advanced/integrations"
     assert item.message_key == "statusPage.items.integration.deliveryReportsNotSetUp"
 
     db_session.add(IntegrationSecretRef(connection_id=connection.id, slot=SecretSlot.APP_SECRET, secret_ref="ref/a"))

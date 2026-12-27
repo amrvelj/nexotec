@@ -6,7 +6,6 @@
     "endError": "Die Support-Sitzung konnte nicht beendet werden. Bitte erneut versuchen."
   },
   "log": {
-    "title": "Support-Sitzungen",
     "intro": "Jede Sitzung, in der Nexotec-Mitarbeiter im Konto einer Person dieses Betriebs gearbeitet haben – laufend oder beendet. Beginn und Ende stehen auch im Änderungsprotokoll des Betriebs.",
     "platformTitle": "Support-Sitzungen aller Betriebe",
     "views": {
@@ -41,7 +40,6 @@
     "loadMore": "Ältere laden"
   },
   "staff": {
-    "title": "Plattform-Benutzer",
     "intro": "Die Nexotec-Mitarbeiter mit Plattformzugang. Wer Zugang erhält, bekommt ein eigenes Konto bei Nexotec und eine Einladung per E-Mail.",
     "ariaLabel": "Plattform-Benutzer",
     "loadError": "Die Plattform-Benutzer konnten nicht geladen werden.",

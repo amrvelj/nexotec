@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Alert, Badge, Button, Card, Group, Select, Skeleton, Stack, Text, TextInput, Title } from '@mantine/core'
+import { Alert, Badge, Button, Card, Group, Select, Skeleton, Stack, Text, TextInput } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { KeyValueRow, slate, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { KeyValueRow, slate } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { BusinessMailboxRead, LinkStartRead, MailboxRead, MailProviderCode } from '../api/types'
 import { useCanWrite } from '../auth/useCanWrite'
@@ -15,7 +15,7 @@ import { businessMailboxKey, MAIL_PROVIDERS, mailNavigation } from './mail/mailL
 const STATUS_COLOR: Record<MailboxRead['status'], string> = { active: 'green', error: 'red', disconnected: 'gray' }
 
 /**
- * KAN-215 — Dealer Administration › Mails an Kontakte (`/administration/mail`; D-A-28
+ * KAN-215 — Verwaltung › Erweitert › Mails an Kontakte (`/administration/advanced/mail`; D-A-28
  * as re-cut by Anto on 2026-11-14, A-RULE-0: the one place the Betrieb sets up
  * its contact mail). Contact mail leaves only through a mailbox of the
  * Betrieb: a person's own (My account › Mein Postfach) or, failing that, the
@@ -28,7 +28,6 @@ const STATUS_COLOR: Record<MailboxRead['status'], string> = { active: 'green', e
  */
 export function MailAdministrationPage() {
   const { t } = useTranslation()
-  useSetBreadcrumb([t('shell.nav.administration'), t('mail.title')])
   const { dealershipId } = useAdministeredDealership()
   const canWrite = useCanWrite('sending_identities')
   const mailbox = useQuery({
@@ -39,12 +38,6 @@ export function MailAdministrationPage() {
 
   return (
     <Stack gap="lg">
-      <Stack gap={2}>
-        <Title order={2}>{t('mail.title')}</Title>
-        <Text c={slate[5]} size="sm">
-          {t('mail.subtitle')}
-        </Text>
-      </Stack>
       {mailbox.isError && (
         <Alert color="red" variant="light" role="alert">
           {apiRefusalText(t, mailbox.error, 'mail.loadError')}

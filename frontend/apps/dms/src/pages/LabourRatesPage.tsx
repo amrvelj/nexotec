@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import {
   Alert,
+  Anchor,
   Button,
   Group,
   Paper,
@@ -14,6 +15,7 @@ import {
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { Badge, type BadgeTone } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type {
@@ -26,6 +28,7 @@ import type {
   SettingSlotRead,
 } from '../api/types'
 import { useCanWrite } from '../auth/useCanWrite'
+import { LabourBaseValuesLine } from '../components/administration/BaseValuesLine'
 import {
   AgreementDialog,
   CategoryDialog,
@@ -34,15 +37,13 @@ import {
   type WithdrawTarget,
 } from '../components/labourRates/LabourRateDialogs'
 import { rateAmountText } from '../components/labourRates/rateAmount'
-import { SettingRows } from '../components/settings/SettingRows'
 import { useSettingArea } from '../components/settings/useSettings'
+import { BASE_VALUES_PATH } from '../shared/settingScreens'
 import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 import { apiRefusalText } from '../utils/apiRefusal'
 import { formatDateOnly } from '../utils/format'
 
 const RATES_ENTERED = 'labour_rates.rates_entered'
-const TIME_UNIT = 'labour_rates.time_unit'
-const WORK_UNITS_PER_HOUR = 'labour_rates.work_units_per_hour'
 
 const labourRatesKey = (dealershipId: string) => ['labour-rates', dealershipId]
 
@@ -57,11 +58,10 @@ const STATUS_TONE: Record<string, BadgeTone> = {
  * Dealer Administration › Labour rates (KAN-806; D-A-19; Aftersales slice 1,
  * section 5; rulings 177, 178, 183). The Betrieb's labour categories, a rate
  * per category and location from a date, who works in which category, and
- * the fixed rates agreed with contacts — plus the three settings that belong
- * to them (Aftersales PRD 8.3): O16 net or with VAT, O18 hours or work units,
- * O19 work units per hour, shown by the shared `SettingRows` that the generic
- * `/administration/settings/labour_rates` (O16's checklist link) shows too
- * (KAN-805 criterion 6, ADR-219).
+ * the fixed rates agreed with contacts. The settings they depend on (Aftersales
+ * PRD 8.3: O16 net or with VAT, O18 hours or work units, O19 work units per
+ * hour, O17 the billing step) are Grundwerte: read here, shown in one line and
+ * changed on Erweitert › Grundwerte only (KAN-910 criterion 27, D-A-48).
  *
  * A rate is written once (ruling 178): no edit; a new price is a new rate
  * from today or later; one still to come may be withdrawn. Aftersales,
@@ -79,7 +79,7 @@ export function LabourRatesPage() {
     queryFn: () => api.get<LabourRateCategoryList>(`${base}/labour-rate-categories`),
     enabled: dealershipId !== '',
   })
-  // The settings area's shared query (KAN-805): SettingRows below writes and refreshes it.
+  // The Grundwerte a rate needs; the area's shared query (KAN-805), refreshed when they are changed.
   const settings = useSettingArea(dealershipId, 'labour_rates')
   const locations = useQuery({
     queryKey: ['locations', dealershipId],
@@ -166,20 +166,14 @@ export function LabourRatesPage() {
       )}
 
       {settings.data && (
-        <Stack gap="xs" component="section" aria-label={t('labourRates.settings.title')}>
-          <Title order={4}>{t('labourRates.settings.title')}</Title>
-          {/* KAN-805 criterion 6: the same rows as the generic settings screen
-              (/administration/settings/labour_rates) — the same value, history and
-              per-location column; «not set» shown as a state of its own. */}
-          <SettingRows
-            dealershipId={dealershipId}
-            data={settings.data}
-            keys={[RATES_ENTERED, TIME_UNIT, WORK_UNITS_PER_HOUR]}
-            onReload={() => void settings.refetch()}
-          />
+        <Stack gap="xs">
+          <LabourBaseValuesLine dealershipId={dealershipId} />
           {entered === null && (
             <Alert color="yellow" variant="light">
-              {anyEntered ? t('labourRates.settings.enteredAtLocationsOnly') : t('labourRates.settings.enteredNotSet')}
+              {anyEntered ? t('labourRates.settings.enteredAtLocationsOnly') : t('labourRates.settings.enteredNotSet')}{' '}
+              <Anchor component={Link} to={BASE_VALUES_PATH} fz="sm">
+                {t('labourRates.settings.toBaseValues')}
+              </Anchor>
             </Alert>
           )}
           <Text c="dimmed" fz="xs">

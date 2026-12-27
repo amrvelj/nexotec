@@ -187,8 +187,7 @@ export type ConfigurationCopySubset = Schemas['ConfigurationCopyItem']['subset']
 // KAN-466 — contact groups per Betrieb.
 export type ContactGroupRead = Schemas['ContactGroupRead']
 export type ContactGroupList = Schemas['ContactGroupList']
-// KAN-805 — the settings store (Dealer Administration › Einstellungen).
-export type SettingAreaList = Schemas['SettingAreaList']
+// KAN-805 — the settings store (Verwaltung › Erweitert › Grundwerte; Werkstatt › Teile).
 export type AreaSettingsRead = Schemas['AreaSettingsRead']
 export type AreaSettingRead = Schemas['AreaSettingRead']
 export type SettingDeclarationRead = Schemas['SettingDeclarationRead']
@@ -415,7 +414,7 @@ export type CapabilityCheckRead = Schemas['CapabilityCheckRead']
 // `.legalName`, which are still there, so this is a strict widening.
 export type DealershipRead = Schemas['DealershipRead']
 export type DealershipPage = Schemas['DealershipPage']
-// KAN-203 — Dealer Administration › Business: the master data PATCH, the
+// KAN-203 — Dealer Administration, the Betrieb: the master data PATCH, the
 // bank-account collection (D-A-27) and the commercial and fiscal defaults.
 export type DealershipUpdate = Schemas['DealershipUpdate']
 export type DealershipAddress = Schemas['DealershipAddress']

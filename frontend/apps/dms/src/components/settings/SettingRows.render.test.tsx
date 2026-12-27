@@ -8,7 +8,7 @@ import { installFakeBackend, ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, type Fake
 import type { AreaSettingsRead, SettingDeclarationRead, SettingSlotRead } from '../../api/types'
 import { SettingRows } from './SettingRows'
 
-// KAN-805 criterion 6 (2026-11-25): a topic screen embeds the same rows for
+// KAN-805 criterion 6 (2026-11-25), narrowed by D-A-48: a screen renders the rows of
 // the settings it holds — only those, in its order — and a deactivated
 // location shows only while it still holds a value of its own, read-only.
 

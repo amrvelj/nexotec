@@ -76,7 +76,7 @@ from app.platform.public import (
 logger = logging.getLogger(__name__)
 
 OWN_MAILBOX_SCREEN = "/account/mailbox"
-BUSINESS_MAILBOX_SCREEN = "/administration/mail"
+BUSINESS_MAILBOX_SCREEN = "/administration/advanced/mail"
 
 
 @dataclasses.dataclass(frozen=True)

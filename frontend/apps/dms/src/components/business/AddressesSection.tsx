@@ -117,7 +117,7 @@ function AddressFields({ value, onChange, idPrefix, seat, extra }: { value: Addr
 }
 
 /**
- * Business › Addresses (KAN-203, D-A-25): the registered seat from the
+ * Adresse und Kontakt › Addresses (KAN-203, D-A-25): the registered seat from the
  * Handelsregister, and the two overrides — where post goes, where Nexotec's
  * own invoices go — collapsed behind "differs from the registered seat",
  * because for most garages all three are one building.

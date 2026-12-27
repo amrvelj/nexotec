@@ -46,6 +46,7 @@ export const onDemandTexts: TextSource = {
   partOf: {
     account: 'account',
     addressSearch: 'core',
+    advanced: 'admin',
     aiPrompts: 'admin',
     apiRefusal: 'core',
     auth: 'core',

@@ -1,5 +1,7 @@
 {
-  "subtitle": "Les données de base de votre entreprise : identité juridique, adresses, relations bancaires, paramètres commerciaux, autorisations et affiliations. Elles figurent sur les contrats, les factures et la QR-facture.",
+  "addressAndContactSubtitle": "Où joindre votre entreprise, et la langue dans laquelle elle écrit à ses contacts.",
+  "companyDataElsewhere": "IDE, TVA, comptes bancaires et autorisations se trouvent sous",
+  "companyDataLink": "Avancé › Données de l'entreprise",
   "loadError": "Les données de l'entreprise n'ont pas pu être chargées.",
   "saved": "Enregistré.",
   "errors": {

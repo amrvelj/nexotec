@@ -2,16 +2,18 @@
 import { describe, expect, it } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { renderWithProviders } from '../test/renderWithProviders'
-import { installFakeBackend, status, type FakeRoute } from '../test/fakeBackend'
-import { BusinessPage } from './BusinessPage'
+import { renderWithProviders } from '../../test/renderWithProviders'
+import { BETRIEBS_ADMIN_SESSION, installFakeBackend, status, type FakeRoute } from '../../test/fakeBackend'
+import { BusinessAddressPage } from './BusinessAddressPage'
+import { CompanyDataPage } from './CompanyDataPage'
+import { SecurityPage } from './SecurityPage'
 
-// KAN-203 — Dealer Administration › Business: the sections (five, and since
-// KAN-37 the Address entry switch) render from
-// the dealership, its settings and its bank accounts; the Banking section is
-// absent for a role the API answers 404 to (ADR-100); a change of the legal
-// name shows the confirmation and the save carries `confirmation: true`
-// with the record's If-Match; a settings save sends only what changed.
+// KAN-203 — the Betrieb's own data, since KAN-910 (criterion 25) on three screens: «Adresse und
+// Kontakt», Erweitert › Firmendaten and Erweitert › Sicherheit. Each section renders from the
+// dealership, its settings and its bank accounts, and saves on its own; the Banking section is
+// absent for a role the API answers 404 to (ADR-100) — from the page and from «Auf dieser
+// Seite»; a change of the legal name shows the confirmation and the save carries
+// `confirmation: true` with the record's If-Match; a settings save sends only what changed.
 
 const DEALERSHIP = {
   id: 'dealership-1',
@@ -107,6 +109,13 @@ const list = (code: string, rows: [string, string][]) => ({
   }),
 })
 
+/** A second Betrieb this Betriebs-Admin administers, so «Konfiguration übernehmen von …» is there (KAN-220). */
+const SISTER_BETRIEB: FakeRoute = {
+  method: 'GET',
+  match: /\/dealerships\/dealership-1\/copy-configuration\/sources$/,
+  handler: () => ({ items: [{ id: 'dealership-2', legalName: 'Garage Quelle AG' }] }),
+}
+
 const AUTH_CONFIG = {
   authMethod: 'local',
   mfaEnforced: true,
@@ -133,13 +142,72 @@ function routes(extra: FakeRoute[] = []): FakeRoute[] {
   ]
 }
 
-describe('BusinessPage (KAN-203)', () => {
-  it('renders the six sections from the dealership, its settings and its bank accounts', async () => {
+/** «Auf dieser Seite»: each link's text and anchor. */
+const anchors = () =>
+  within(screen.getByRole('navigation', { name: 'Auf dieser Seite' }))
+    .getAllByRole('link')
+    .map((link) => [link.textContent!, link.getAttribute('href')!.replace(/^[^#]*/, '')])
+
+describe('Verwaltung › Betrieb › Adresse und Kontakt', () => {
+  it('holds the addresses and the correspondence language, and leads on to Firmendaten', async () => {
     installFakeBackend(routes())
-    renderWithProviders(<BusinessPage />, { route: '/administration/business/company' })
+    renderWithProviders(<BusinessAddressPage />, { route: '/administration/business/company' })
+    expect(await screen.findByRole('region', { name: 'Adressen' })).toBeInTheDocument()
+    expect(screen.getAllByRole('region').map((region) => region.getAttribute('aria-label') ?? '')).toHaveLength(2)
+    expect(screen.getByRole('region', { name: 'Korrespondenz' })).toBeInTheDocument()
+    expect(screen.getByText('UID, MWST, Bankkonten und Bewilligungen stehen unter')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Erweitert › Firmendaten' })).toHaveAttribute('href', '/administration/advanced/company-data')
+  })
+
+
+  it('sets the correspondence language of the business and sends only that, with If-Match (KAN-841)', async () => {
+    const backend = installFakeBackend(
+      routes([{ method: 'PATCH', match: /\/dealerships\/dealership-1$/, handler: (req) => ({ ...DEALERSHIP, ...(req.body as object), version: 4 }) }]),
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<BusinessAddressPage />, { route: '/administration/business/company' })
+    const section = within(await screen.findByRole('region', { name: 'Korrespondenz' }))
+
+    const select = section.getByRole('textbox', { name: (n) => n.startsWith('Korrespondenzsprache des Betriebs') })
+    expect(select).toHaveValue('Deutsch')
+    // KAN-868 (Anto, 29.11.2026): nothing changed — Save says so and sends nothing.
+    await user.click(section.getByRole('button', { name: 'Speichern' }))
+    expect(section.getByRole('status')).toHaveTextContent('Keine Änderungen')
+    expect(backend.callsTo(/\/dealerships\/dealership-1$/, 'PATCH')).toHaveLength(0)
+    await user.click(select)
+    await user.click(await screen.findByRole('option', { name: 'Français' }))
+    await user.click(section.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() => expect(backend.callsTo(/\/dealerships\/dealership-1$/, 'PATCH')).toHaveLength(1))
+    const call = backend.callsTo(/\/dealerships\/dealership-1$/, 'PATCH')[0]
+    expect(call.body).toEqual({ defaultCorrespondenceLanguage: 'fr' })
+    expect(call.headers.get('If-Match')).toBe('3')
+    expect(await section.findByRole('status')).toHaveTextContent('Gespeichert.')
+  })
+
+  it("saves the Betrieb's e-mail and website for the documents' footer (KAN-206)", async () => {
+    const backend = installFakeBackend(
+      routes([{ method: 'PATCH', match: /\/dealerships\/dealership-1$/, handler: (req) => ({ ...DEALERSHIP, ...(req.body as object), version: 4 }) }]),
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<BusinessAddressPage />, { route: '/administration/business/company' })
+    const addresses = within(await screen.findByRole('region', { name: 'Adressen' }))
+    await user.type(addresses.getByRole('textbox', { name: (n) => n.startsWith('E-Mail') }), 'info@garage-test.ch')
+    await user.type(addresses.getByRole('textbox', { name: (n) => n.startsWith('Website') }), 'www.garage-test.ch')
+    await user.click(addresses.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(backend.callsTo(/\/dealerships\/dealership-1$/, 'PATCH')).toHaveLength(1))
+    const call = backend.callsTo(/\/dealerships\/dealership-1$/, 'PATCH')[0]
+    expect(call.body).toEqual({ email: 'info@garage-test.ch', website: 'www.garage-test.ch' })
+    expect(call.headers.get('If-Match')).toBe('3')
+  })
+})
+
+describe('Erweitert › Firmendaten', () => {
+  it('renders its sections from the dealership, its settings and its bank accounts', async () => {
+    installFakeBackend(routes())
+    renderWithProviders(<CompanyDataPage />, { route: '/administration/advanced/company-data' })
 
     expect(await screen.findByRole('heading', { name: 'Rechtliche Identität' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Adressen' })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'Adresseingabe' })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'Bankverbindungen' })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'Kaufmännische Vorgaben' })).toBeInTheDocument()
@@ -158,17 +226,26 @@ describe('BusinessPage (KAN-203)', () => {
     expect(screen.getByDisplayValue('30 Tage')).toBeInTheDocument()
     // The Händlerschild row.
     expect(screen.getByDisplayValue('ZH 12345 U')).toBeInTheDocument()
+    // The address and the second factor are other screens' (criterion 25).
+    expect(screen.queryByRole('region', { name: 'Adressen' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Sicherheit' })).toBeNull()
   })
 
   it('shows no Banking section at all when the API answers 404 (ADR-100)', async () => {
     installFakeBackend(routes([{ method: 'GET', match: /\/bank-accounts$/, handler: () => status(404, { error: { code: 'not_found', message: 'Not found.', details: null } }) }]))
-    renderWithProviders(<BusinessPage />, { route: '/administration/business/company' })
+    renderWithProviders(<CompanyDataPage />, { route: '/administration/advanced/company-data' })
 
     expect(await screen.findByRole('heading', { name: 'Kaufmännische Vorgaben' })).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Bankverbindungen' })).toBeNull())
     expect(screen.queryByRole('region', { name: 'Bankverbindungen' })).toBeNull()
     expect(screen.queryByText('Konto hinzufügen')).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
+    expect(anchors()).toEqual([
+      ['Rechtliche Identität', '#legal-identity'],
+      ['Kaufmännische Vorgaben', '#fiscal-defaults'],
+      ['Bewilligungen und Mitgliedschaften', '#licences'],
+      ['Adresseingabe', '#address-entry'],
+    ])
   })
 
   it('asks for the confirmation on a legal-name change and sends it with If-Match', async () => {
@@ -176,7 +253,7 @@ describe('BusinessPage (KAN-203)', () => {
       routes([{ method: 'PATCH', match: /\/dealerships\/dealership-1$/, handler: (req) => ({ ...DEALERSHIP, ...(req.body as object), version: 4 }) }]),
     )
     const user = userEvent.setup()
-    renderWithProviders(<BusinessPage />, { route: '/administration/business/company' })
+    renderWithProviders(<CompanyDataPage />, { route: '/administration/advanced/company-data' })
     const legal = within(await screen.findByRole('region', { name: 'Rechtliche Identität' }))
 
     // A trade-name change alone needs no confirmation.
@@ -201,37 +278,12 @@ describe('BusinessPage (KAN-203)', () => {
     expect(await legal.findByRole('status')).toHaveTextContent('Gespeichert.')
   })
 
-  it('sets the correspondence language of the business and sends only that, with If-Match (KAN-841)', async () => {
-    const backend = installFakeBackend(
-      routes([{ method: 'PATCH', match: /\/dealerships\/dealership-1$/, handler: (req) => ({ ...DEALERSHIP, ...(req.body as object), version: 4 }) }]),
-    )
-    const user = userEvent.setup()
-    renderWithProviders(<BusinessPage />, { route: '/administration/business/company' })
-    const section = within(await screen.findByRole('region', { name: 'Korrespondenz' }))
-
-    const select = section.getByRole('textbox', { name: (n) => n.startsWith('Korrespondenzsprache des Betriebs') })
-    expect(select).toHaveValue('Deutsch')
-    // KAN-868 (Anto, 29.11.2026): nothing changed — Save says so and sends nothing.
-    await user.click(section.getByRole('button', { name: 'Speichern' }))
-    expect(section.getByRole('status')).toHaveTextContent('Keine Änderungen')
-    expect(backend.callsTo(/\/dealerships\/dealership-1$/, 'PATCH')).toHaveLength(0)
-    await user.click(select)
-    await user.click(await screen.findByRole('option', { name: 'Français' }))
-    await user.click(section.getByRole('button', { name: 'Speichern' }))
-
-    await waitFor(() => expect(backend.callsTo(/\/dealerships\/dealership-1$/, 'PATCH')).toHaveLength(1))
-    const call = backend.callsTo(/\/dealerships\/dealership-1$/, 'PATCH')[0]
-    expect(call.body).toEqual({ defaultCorrespondenceLanguage: 'fr' })
-    expect(call.headers.get('If-Match')).toBe('3')
-    expect(await section.findByRole('status')).toHaveTextContent('Gespeichert.')
-  })
-
   it('saves only the changed fiscal default, with the settings version as If-Match', async () => {
     const backend = installFakeBackend(
       routes([{ method: 'PATCH', match: /\/dealerships\/dealership-1\/settings$/, handler: (req) => ({ ...SETTINGS, ...(req.body as object), version: 2 }) }]),
     )
     const user = userEvent.setup()
-    renderWithProviders(<BusinessPage />, { route: '/administration/business/company' })
+    renderWithProviders(<CompanyDataPage />, { route: '/administration/advanced/company-data' })
     const fiscal = within(await screen.findByRole('region', { name: 'Kaufmännische Vorgaben' }))
 
     await user.click(fiscal.getByDisplayValue('0.05 CHF'))
@@ -275,18 +327,17 @@ describe('BusinessPage (KAN-203)', () => {
       ]),
     )
     const user = userEvent.setup()
-    renderWithProviders(<BusinessPage />, { route: '/administration/business/company' })
+    renderWithProviders(<CompanyDataPage />, { route: '/administration/advanced/company-data' })
     const legal = within(await screen.findByRole('region', { name: 'Rechtliche Identität' }))
-    const addresses = within(await screen.findByRole('region', { name: 'Adressen' }))
+    const licences = within(await screen.findByRole('region', { name: 'Bewilligungen und Mitgliedschaften' }))
     const fiscal = within(await screen.findByRole('region', { name: 'Kaufmännische Vorgaben' }))
 
-    // Legal is dirty (a trade name) while Addresses saves first.
+    // Legal is dirty (a trade name) while Licences saves first.
     await user.clear(legal.getByLabelText(/Geschäftsbezeichnung/))
     await user.type(legal.getByLabelText(/Geschäftsbezeichnung/), 'Garage Test 2')
-    await user.clear(addresses.getByLabelText(/Telefon/))
-    await user.type(addresses.getByLabelText(/Telefon/), '+41447654321')
-    await user.click(addresses.getByRole('button', { name: 'Speichern' }))
-    expect(await addresses.findByRole('status')).toHaveTextContent('Gespeichert.')  // the held response arrived
+    await user.type(licences.getByLabelText(/ASTRA\/MOFIS-Betriebsnummer/), '4711')
+    await user.click(licences.getByRole('button', { name: 'Speichern' }))
+    expect(await licences.findByRole('status')).toHaveTextContent('Gespeichert.')  // the held response arrived
     await user.click(legal.getByRole('button', { name: 'Speichern' }))
     await waitFor(() => expect(backend.callsTo(/\/dealerships\/dealership-1$/, 'PATCH')).toHaveLength(2))
     const second = backend.callsTo(/\/dealerships\/dealership-1$/, 'PATCH')[1]
@@ -325,7 +376,7 @@ describe('BusinessPage (KAN-203)', () => {
       ]),
     )
     const user = userEvent.setup()
-    renderWithProviders(<BusinessPage />, { route: '/administration/business/company' })
+    renderWithProviders(<CompanyDataPage />, { route: '/administration/advanced/company-data' })
     const fiscal = within(await screen.findByRole('region', { name: 'Kaufmännische Vorgaben' }))
 
     const rate = fiscal.getByLabelText(/MWST-Satz/)
@@ -338,22 +389,6 @@ describe('BusinessPage (KAN-203)', () => {
     await waitFor(() => expect(backend.callsTo(/\/dealerships\/dealership-1$/, 'PATCH')).toHaveLength(1))
     expect(backend.callsTo(/\/dealerships\/dealership-1$/, 'PATCH')[0].body).toEqual({ vatRate: '810' })
     expect(await fiscal.findByText(/Der MWST-Satz liegt zwischen 0 und unter 100 %/)).toBeInTheDocument()
-  })
-
-  it("saves the Betrieb's e-mail and website for the documents' footer (KAN-206)", async () => {
-    const backend = installFakeBackend(
-      routes([{ method: 'PATCH', match: /\/dealerships\/dealership-1$/, handler: (req) => ({ ...DEALERSHIP, ...(req.body as object), version: 4 }) }]),
-    )
-    const user = userEvent.setup()
-    renderWithProviders(<BusinessPage />, { route: '/administration/business/company' })
-    const addresses = within(await screen.findByRole('region', { name: 'Adressen' }))
-    await user.type(addresses.getByRole('textbox', { name: (n) => n.startsWith('E-Mail') }), 'info@garage-test.ch')
-    await user.type(addresses.getByRole('textbox', { name: (n) => n.startsWith('Website') }), 'www.garage-test.ch')
-    await user.click(addresses.getByRole('button', { name: 'Speichern' }))
-    await waitFor(() => expect(backend.callsTo(/\/dealerships\/dealership-1$/, 'PATCH')).toHaveLength(1))
-    const call = backend.callsTo(/\/dealerships\/dealership-1$/, 'PATCH')[0]
-    expect(call.body).toEqual({ email: 'info@garage-test.ch', website: 'www.garage-test.ch' })
-    expect(call.headers.get('If-Match')).toBe('3')
   })
 
   it('the bank-account dialog drops a QR-IBAN once the reference type no longer takes it, and a 422 names the field', async () => {
@@ -370,7 +405,7 @@ describe('BusinessPage (KAN-203)', () => {
       ]),
     )
     const user = userEvent.setup()
-    renderWithProviders(<BusinessPage />, { route: '/administration/business/company' })
+    renderWithProviders(<CompanyDataPage />, { route: '/administration/advanced/company-data' })
     await screen.findByRole('region', { name: 'Bankverbindungen' })
     await user.click(screen.getByRole('button', { name: 'Konto hinzufügen' }))
     const dialog = within(await screen.findByRole('dialog'))
@@ -395,7 +430,7 @@ describe('BusinessPage (KAN-203)', () => {
   it("a banking write refused with 404 is said as the manager's, not as a failed request", async () => {
     installFakeBackend(routes([{ method: 'PATCH', match: /\/bank-accounts\/acc-2$/, handler: () => status(404, { error: { code: 'not_found', message: 'Not found.', details: null } }) }]))
     const user = userEvent.setup()
-    renderWithProviders(<BusinessPage />, { route: '/administration/business/company' })
+    renderWithProviders(<CompanyDataPage />, { route: '/administration/advanced/company-data' })
     const banking = within(await screen.findByRole('region', { name: 'Bankverbindungen' }))
     const menus = banking.getAllByRole('button', { name: 'Zeilenaktionen' })
     await user.click(menus[1])
@@ -410,7 +445,7 @@ describe('BusinessPage (KAN-203)', () => {
     const backend = installFakeBackend(
       routes([{ method: 'PATCH', match: /\/dealerships\/dealership-1\/settings$/, handler: (req) => ({ ...SETTINGS, ...(req.body as object), version: 2 }) }]),
     )
-    renderWithProviders(<BusinessPage />, { route: '/administration/business/company' })
+    renderWithProviders(<CompanyDataPage />, { route: '/administration/advanced/company-data' })
     const user = userEvent.setup()
 
     const section = within(await screen.findByRole('region', { name: 'Adresseingabe' }))
@@ -434,21 +469,64 @@ describe('BusinessPage (KAN-203)', () => {
 
   it('a failed config read says nothing about a missing key', async () => {
     installFakeBackend(routes([{ method: 'GET', match: /\/address-autocomplete$/, handler: () => status(500, { error: { code: 'internal', message: 'boom', details: null } }) }]))
-    renderWithProviders(<BusinessPage />, { route: '/administration/business/company' })
+    renderWithProviders(<CompanyDataPage />, { route: '/administration/advanced/company-data' })
     const section = within(await screen.findByRole('region', { name: 'Adresseingabe' }))
     expect(section.getByRole('switch', { name: (n) => n.startsWith('Adressvorschläge von Google Places') })).toBeChecked()
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Bankverbindungen' })).toBeInTheDocument())
     expect(section.queryByRole('note')).toBeNull()
   })
 
-  // KAN-229 (D-A-37, FR-AU-28; Anto 2026-11-11): Business › Security holds the
+  it('lists its sections under «Auf dieser Seite», each an anchor on the page', async () => {
+    const scrolled: string[] = []
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.id)
+    }
+    installFakeBackend(routes([BETRIEBS_ADMIN_SESSION, SISTER_BETRIEB]))
+    renderWithProviders(<CompanyDataPage />, { route: '/administration/advanced/company-data' })
+    expect(await screen.findByRole('region', { name: /^Konfiguration übernehmen von/ })).toBeInTheDocument()
+    await screen.findByRole('region', { name: 'Bankverbindungen' })
+    await waitFor(() =>
+      expect(anchors()).toEqual([
+        ['Rechtliche Identität', '#legal-identity'],
+        ['Bankverbindungen', '#banking'],
+        ['Kaufmännische Vorgaben', '#fiscal-defaults'],
+        ['Bewilligungen und Mitgliedschaften', '#licences'],
+        ['Adresseingabe', '#address-entry'],
+        ['Konfiguration übernehmen von …', '#copy-configuration'],
+      ]),
+    )
+    for (const [name, anchor] of anchors()) {
+      expect(within(document.getElementById(anchor.slice(1))!).getByRole('region', { name })).toBeInTheDocument()
+    }
+    // Nothing was asked for by name, so nothing moved; a click brings its section into view.
+    expect(scrolled).toEqual([])
+    await userEvent.click(screen.getByRole('link', { name: 'Bewilligungen und Mitgliedschaften' }))
+    await waitFor(() => expect(scrolled).toEqual(['licences']))
+    expect(screen.getByRole('link', { name: 'Bewilligungen und Mitgliedschaften' })).toHaveAttribute('aria-current', 'location')
+  })
+
+  it('an address with an anchor opens at that section once it is there', async () => {
+    const scrolled: string[] = []
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.id)
+    }
+    installFakeBackend(routes())
+    renderWithProviders(<CompanyDataPage />, { route: '/administration/advanced/company-data#banking' })
+    await screen.findByRole('region', { name: 'Bankverbindungen' })
+    await waitFor(() => expect(scrolled).toContain('banking'))
+    expect(new Set(scrolled)).toEqual(new Set(['banking']))
+  })
+})
+
+describe('Erweitert › Sicherheit', () => {
+  // KAN-229 (D-A-37, FR-AU-28; Anto 2026-11-11): Sicherheit holds the
   // MFA switch and the Betrieb's session policy — empty fields are the
   // platform's values; the save sends all three with the config's If-Match.
   it('the security section saves the session policy with the auth-config If-Match', async () => {
     const backend = installFakeBackend(
       routes([{ method: 'PUT', match: /\/dealerships\/dealership-1\/auth-config$/, handler: (req) => ({ ...AUTH_CONFIG, ...(req.body as object), version: 2 }) }]),
     )
-    renderWithProviders(<BusinessPage />, { route: '/administration/business/company' })
+    renderWithProviders(<SecurityPage />, { route: '/administration/advanced/security' })
     const user = userEvent.setup()
 
     const section = within(await screen.findByRole('region', { name: 'Sicherheit' }))
@@ -483,7 +561,7 @@ describe('BusinessPage (KAN-203)', () => {
         },
       ]),
     )
-    renderWithProviders(<BusinessPage />, { route: '/administration/business/company' })
+    renderWithProviders(<SecurityPage />, { route: '/administration/advanced/security' })
     const user = userEvent.setup()
     const section = within(await screen.findByRole('region', { name: 'Sicherheit' }))
     await user.click(section.getByRole('switch', { name: (n) => n.startsWith('Zweiten Faktor für alle Benutzer verlangen') }))

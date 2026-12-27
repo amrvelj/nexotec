@@ -4,6 +4,7 @@
 // The whole bundle: tests and types read it, the app fetches its parts (KAN-992).
 import ns_account from './de/account.json'
 import ns_addressSearch from './de/addressSearch.json'
+import ns_advanced from './de/advanced.json'
 import ns_aiPrompts from './de/aiPrompts.json'
 import ns_apiRefusal__accessWindow from './de/apiRefusal.accessWindow.json'
 import ns_apiRefusal from './de/apiRefusal.json'
@@ -106,6 +107,7 @@ import ns_workshopAdmin from './de/workshopAdmin.json'
 const bundle = {
   account: ns_account,
   addressSearch: ns_addressSearch,
+  advanced: ns_advanced,
   aiPrompts: ns_aiPrompts,
   apiRefusal: { ...ns_apiRefusal, accessWindow: ns_apiRefusal__accessWindow, reasons: { ...ns_apiRefusal__reasons__aftersales, ...ns_apiRefusal__reasons__common, ...ns_apiRefusal__reasons__contact, ...ns_apiRefusal__reasons__integration, ...ns_apiRefusal__reasons__inventory, ...ns_apiRefusal__reasons__parts, ...ns_apiRefusal__reasons__planning, ...ns_apiRefusal__reasons__platform, ...ns_apiRefusal__reasons__sales, ...ns_apiRefusal__reasons__valuation, ...ns_apiRefusal__reasons__vehicle } },
   auth: ns_auth,

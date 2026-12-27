@@ -195,7 +195,7 @@ describe('Google’s callback (KAN-226 PR-4)', () => {
   const page = (
     <Routes>
       <Route path="/business-profile-link/callback" element={<BusinessProfileLinkCallbackPage />} />
-      <Route path="/administration/integrations" element={<p>integrations</p>} />
+      <Route path="/administration/advanced/integrations" element={<p>integrations</p>} />
     </Routes>
   )
 

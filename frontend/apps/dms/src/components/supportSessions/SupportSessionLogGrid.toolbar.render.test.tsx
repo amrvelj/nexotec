@@ -54,7 +54,7 @@ function serve(): FakeBackend {
 }
 const countReads = (backend: FakeBackend) => backend.callsTo(LOG, 'GET').filter((c) => c.params.get('limit') === '1')
 const logReads = (backend: FakeBackend) => backend.callsTo(LOG, 'GET').filter((c) => c.params.get('limit') !== '1')
-const renderLog = (route = '/administration/support-sessions') =>
+const renderLog = (route = '/administration/advanced/support-sessions') =>
   renderWithProviders(<SupportSessionLogGrid gridKey={GRID_KEY} path={PATH} />, { route })
 
 afterEach(() => window.localStorage.clear())
@@ -63,7 +63,7 @@ describe('the support-session log on the toolbar line (KAN-1207)', () => {
   it('one tab «Alle» counting the whole log, never the filters; «Ansicht» and no search box; the old control is gone', async () => {
     const backend = serve()
     const filters = JSON.stringify([{ id: 'p', fieldId: 'state', type: 'select', condition: 'is', value: 'running' }])
-    renderLog(`/administration/support-sessions?sessionFilters=${encodeURIComponent(filters)}`)
+    renderLog(`/administration/advanced/support-sessions?sessionFilters=${encodeURIComponent(filters)}`)
     await screen.findByText('Petra Support')
 
     await waitFor(() =>

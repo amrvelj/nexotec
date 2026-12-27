@@ -1,11 +1,8 @@
 {
-  "subtitle": "Wer und was im Planer eingeplant wird: Personen und Arbeitsplätze je Standort, ihre Typen und Qualifikationen, dazu das Raster des Planers.",
+  "subtitle": "Wer und was im Planer eingeplant wird: Personen und Arbeitsplätze je Standort, ihre Typen und Qualifikationen.",
   "readOnly": "Nur die Geschäftsführung ändert die Planer-Ressourcen. Sie sehen die Einträge.",
   "loadError": "Die Planer-Ressourcen konnten nicht geladen werden.",
   "saveError": "Die Änderung konnte nicht gespeichert werden.",
-  "settings": {
-    "title": "Raster und Termine"
-  },
   "samples": {
     "badge": "Muster",
     "confirm": "Bestätigen",

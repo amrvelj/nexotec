@@ -24,7 +24,7 @@ describe('ReferenceDataPage — the configurator C-A canonical lists', () => {
     const user = userEvent.setup()
     installFakeBackend([emptyValuesRoute])
 
-    const { container } = renderWithProviders(<ReferenceDataPage />, { route: '/settings/reference' })
+    const { container } = renderWithProviders(<ReferenceDataPage />, { route: '/platform/content/reference' })
 
     // The list picker is a Mantine Select carrying this aria-label.
     const picker = await screen.findByText('Referenzliste fuel_type')

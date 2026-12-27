@@ -7,7 +7,7 @@ import { installFakeBackend, ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, type Fake
 import { CopyConfigurationSection } from './CopyConfigurationSection'
 import i18n from '../../i18n'
 
-// KAN-220 — Business › «Konfiguration übernehmen von …»: only the active
+// KAN-220 — Firmendaten › «Konfiguration übernehmen von …»: only the active
 // Betrieb's manager sees it, and only with a sister Betrieb to copy from; the
 // preview is the server's dry run, the confirmation sends the same request
 // with dryRun false, and the result says what was copied.
