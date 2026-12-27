@@ -6,12 +6,12 @@ import { api } from '../../../../api/client'
 import type { QualityCheckCreate, ServiceOrderRead } from '../../../../api/types'
 import { useAuth } from '../../../../auth/AuthContext'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
+import { useOrderTurns } from '../../orderTurns'
 import { countedLabour } from '../../serviceOrderDueStep'
 import { RefusalAlert } from '../order-detail/RefusalAlert'
 import { ClosingCard } from './ClosingCard'
 import { QualityCheckList } from './QualityCheckList'
 import { NO_CHECK, type CheckDraft } from './checkDraft'
-import type { ChangeTurns } from './useOrderBilling'
 
 /**
  * D10 «Qualitätskontrolle» (KAN-815; the slice page, section 3.6) as a card of «Abschluss» (KAN-1266):
@@ -24,7 +24,6 @@ import type { ChangeTurns } from './useOrderBilling'
 export function QualityCheckCard({
   number,
   order,
-  turns,
   open,
   canWrite,
   draft,
@@ -35,8 +34,6 @@ export function QualityCheckCard({
 }: {
   number: number
   order: ServiceOrderRead
-  /** The page's changes take turns (KAN-1686): the check waits for the others, and they for it. */
-  turns: ChangeTurns
   /** The check holds «Rechnungsbereit» (the server's review). */
   open: boolean
   canWrite: boolean
@@ -49,6 +46,8 @@ export function QualityCheckCard({
   const { t } = useTranslation()
   const { user } = useAuth()
   const idempotency = useIdempotencyKey()
+  // The page's changes take turns (KAN-1686): the check waits for the others, and they for it.
+  const turns = useOrderTurns()
   const [asked, setAsked] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const refusal = order.qualityCheckRefusal ?? null

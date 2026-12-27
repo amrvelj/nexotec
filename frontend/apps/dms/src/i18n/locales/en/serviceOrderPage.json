@@ -1,4 +1,8 @@
 {
+  "notReadAgain": {
+    "title": "The order could not be read again",
+    "body": "What is shown may no longer be up to date. Load the order again before you change anything else."
+  },
   "progress": {
     "label": "Where the order stands",
     "steps": {

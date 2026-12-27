@@ -1,4 +1,8 @@
 {
+  "notReadAgain": {
+    "title": "Non è stato possibile rileggere l'ordine",
+    "body": "Quanto mostrato potrebbe non essere più aggiornato. Ricarichi l'ordine prima di modificarlo ancora."
+  },
   "progress": {
     "label": "Stato dell'ordine",
     "steps": {

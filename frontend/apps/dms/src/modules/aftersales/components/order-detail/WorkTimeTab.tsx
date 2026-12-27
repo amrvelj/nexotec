@@ -9,7 +9,6 @@ import { formatNumber } from '../../../../utils/format'
 import { formatLabourTime } from '../../serviceOrderOptions'
 import { zurichDateTime } from '../../../planning'
 import { CorrectClockDialog } from '../CorrectClockDialog'
-import type { ChangeTurns } from '../order-closing/useOrderBilling'
 import { AddTimeDialog, DoneForDialog } from './DeskFinishDialogs'
 import { jobTitle } from '../../jobTitle'
 import { orderClocksKey, useOrderClocks } from './orderClocks'
@@ -40,15 +39,12 @@ export function WorkTimeTab({
   order,
   canWrite,
   frozen,
-  turns,
   onOrder,
   onReload,
 }: {
   order: ServiceOrderRead
   canWrite: boolean
   frozen: boolean
-  /** «Abschluss»: «Erledigt für» takes its turn among the page's changes (KAN-1686). */
-  turns?: ChangeTurns
   /** KAN-1005: «Erledigt für» answers the whole order (it moves its version). */
   onOrder?: (order: ServiceOrderRead) => void
   onReload?: () => void
@@ -214,7 +210,6 @@ export function WorkTimeTab({
       <DoneForDialog
         order={order}
         position={doneFor}
-        turns={turns}
         onClose={() => setDoneFor(null)}
         onOrder={(updated) => {
           setDoneFor(null)

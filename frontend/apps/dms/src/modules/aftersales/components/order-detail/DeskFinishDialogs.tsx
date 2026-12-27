@@ -8,7 +8,7 @@ import { useAdvisorOptions } from '../../../../hooks/useAdvisorOptions'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { wallClock, zurichInstant } from '../../../planning'
-import type { ChangeTurns } from '../order-closing/useOrderBilling'
+import { useOrderTurns } from '../../orderTurns'
 import { RefusalAlert } from './RefusalAlert'
 import { DateField, TimeField } from '../../../../shared/DateField'
 
@@ -28,21 +28,19 @@ function useTechnicianOptions() {
 export function DoneForDialog({
   order,
   position,
-  turns,
   onClose,
   onOrder,
   onReload,
 }: {
   order: ServiceOrderRead
   position: ServiceOrderPositionRead | null
-  /** On «Abschluss» the page's changes take turns (KAN-1686); the order page has none. */
-  turns?: ChangeTurns
   onClose: () => void
   onOrder: (order: ServiceOrderRead) => void
   onReload: () => void
 }) {
   const { t } = useTranslation()
   const idempotency = useIdempotencyKey()
+  const turns = useOrderTurns()
   const technicians = useTechnicianOptions()
   const [userId, setUserId] = useState<string | null>(null)
   const [reason, setReason] = useState('')
@@ -66,7 +64,6 @@ export function DoneForDialog({
 
   if (!position) return null
   const path = `/service-orders/${order.id}/positions/${position.id}/done-for`
-  const pending = turns?.pending ?? false
 
   const submit = async () => {
     if (!missing.guard() || !userId) return
@@ -82,7 +79,7 @@ export function DoneForDialog({
       onOrder(updated)
     }
     try {
-      await (turns ? turns.takeTurn('doneFor', send) : send())
+      await turns.takeTurn('doneFor', send)
     } catch (err) {
       if (err instanceof ApiError && err.details?.reason === 'service_order_position_colleague_clocked' && confirmNames === null) {
         // Check 28: somebody else is clocked on it — asked once more, naming them.
@@ -105,7 +102,7 @@ export function DoneForDialog({
       submitLabel={t('serviceOrder.workTime.doneForDialog.submit')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
-      submitDisabled={pending}
+      submitDisabled={turns.pending}
     >
       <Stack gap="sm" data-testid="done-for-dialog">
         <Text size="sm" c="dimmed">

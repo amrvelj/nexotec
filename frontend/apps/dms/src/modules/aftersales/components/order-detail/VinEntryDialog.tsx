@@ -6,6 +6,7 @@ import { ApiError, api } from '../../../../api/client'
 import type { ServiceOrderRead, VinEntry } from '../../../../api/types'
 import { useFieldHint } from '../../../../hooks/useFieldHint'
 import { normalisedVinOrChassisNumber } from '../../../../utils/vin'
+import { useOrderTurns } from '../../orderTurns'
 import { PlateQuestion } from './PlateQuestion'
 import { RefusalAlert } from './RefusalAlert'
 import { VinOtherOrdersChecklist } from './VinOtherOrders'
@@ -35,6 +36,7 @@ export function VinEntryDialog({
   onReload: () => void
 }) {
   const { t } = useTranslation()
+  const turns = useOrderTurns()
   const hint = useFieldHint()
   const [vin, setVin] = useState('')
   const [fieldError, setFieldError] = useState<string | null>(null)
@@ -75,10 +77,12 @@ export function VinEntryDialog({
         shownOrderIds: others.shown,
         ...answered.fields,
       }
-      const updated = await api.post<ServiceOrderRead>(`/service-orders/${order.id}/vin`, body, {
-        'If-Match': String(order.version),
+      await turns.takeTurn('vin', async () => {
+        const updated = await api.post<ServiceOrderRead>(`/service-orders/${order.id}/vin`, body, {
+          'If-Match': String(order.version),
+        })
+        onSaved(updated)
       })
-      onSaved(updated)
     } catch (err) {
       if (plate.take(err)) return
       setError(err)
@@ -101,6 +105,7 @@ export function VinEntryDialog({
       submitLabel={t('serviceOrder.vin.submit')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
+      submitDisabled={turns.pending}
       size="lg"
     >
       <Stack gap="md">

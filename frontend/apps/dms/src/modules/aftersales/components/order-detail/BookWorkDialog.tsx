@@ -6,6 +6,7 @@ import { api, ApiError } from '../../../../api/client'
 import type { PlannerWarningConfirmation, ServiceOrderJobRead, ServiceOrderRead, WorkBookingCreate } from '../../../../api/types'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { unconfirmedWarnings, wallClock, zurichInstant, zurichToday } from '../../../planning'
+import { useOrderTurns } from '../../orderTurns'
 import { PlannerWarnings } from './PlannerWarnings'
 import { jobTitle } from '../../jobTitle'
 import { RefusalAlert } from './RefusalAlert'
@@ -34,6 +35,7 @@ export function BookWorkDialog({
   onReload: () => void
 }) {
   const { t } = useTranslation()
+  const turns = useOrderTurns()
   const opened = job !== null
   const resources = usePlannerResources(order.locationId, opened)
   const idempotency = useIdempotencyKey()
@@ -83,12 +85,14 @@ export function BookWorkDialog({
     try {
       const path = `/service-orders/${order.id}/jobs/${job.id}/bookings`
       const body: WorkBookingCreate = { workplaceId, personIds, startsAt, endsAt, confirmedWarnings: warnings ?? [] }
-      const updated = await api.post<ServiceOrderRead>(path, body, {
-        'If-Match': String(order.version),
-        ...idempotency.headers([path, body]),
+      await turns.takeTurn('bookWork', async () => {
+        const updated = await api.post<ServiceOrderRead>(path, body, {
+          'If-Match': String(order.version),
+          ...idempotency.headers([path, body]),
+        })
+        idempotency.renew()
+        onSaved(updated)
       })
-      idempotency.renew()
-      onSaved(updated)
     } catch (err) {
       const shown = err instanceof ApiError ? unconfirmedWarnings(err.details) : null
       if (shown) setWarnings(shown)
@@ -107,6 +111,7 @@ export function BookWorkDialog({
       submitLabel={warnings ? t('planner.booking.saveAnyway') : t('serviceOrder.planning.book')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
+      submitDisabled={turns.pending}
       size="lg"
     >
       <Text size="sm" fw={600} mb="sm">

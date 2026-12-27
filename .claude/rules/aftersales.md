@@ -119,3 +119,4 @@ Last verified against main@e3ef324 (2026-12-21). -->
   line (`serviceOrderProgress.ts`); each former tab a section (`orderSections.ts`: the positions and the next step's
   open, the others one line), `?tab=…` its address; «Verlauf» in «⋯». A section's step buttons are outlined. «Abschluss» is its own process page
   (`ServiceOrderClosingPage`: times, quality check, «Rechnungsbereit», handover); cost ceiling and terms change in «Übersicht».
+  Each page's changes take turns (`orderTurns.ts`, KAN-1689).

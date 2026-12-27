@@ -7,6 +7,7 @@ import type { CancelledDepartureCreate, ServiceOrderRead } from '../../../../api
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { wallClock, zurichInstant } from '../../../planning'
+import { useOrderTurns } from '../../orderTurns'
 import { RefusalAlert } from './RefusalAlert'
 import { DateField, TimeField } from '../../../../shared/DateField'
 
@@ -30,6 +31,7 @@ export function CarLeavesDialog({
   onReload: () => void
 }) {
   const { t } = useTranslation()
+  const turns = useOrderTurns()
   const idempotency = useIdempotencyKey()
   const [who, setWho] = useState('')
   const [date, setDate] = useState('')
@@ -66,12 +68,14 @@ export function CarLeavesDialog({
       const departedAt = shown && date === shown.date && time === shown.time ? shown.at : zurichInstant(date, time)
       const body: CancelledDepartureCreate = { takenByName: who.trim(), departedAt }
       const path = `/service-orders/${order.id}/cancelled-departure`
-      const updated = await api.post<ServiceOrderRead>(path, body, {
-        'If-Match': String(order.version),
-        ...idempotency.headers([path, body]),
+      await turns.takeTurn('carLeaves', async () => {
+        const updated = await api.post<ServiceOrderRead>(path, body, {
+          'If-Match': String(order.version),
+          ...idempotency.headers([path, body]),
+        })
+        idempotency.renew()
+        onSaved(updated)
       })
-      idempotency.renew()
-      onSaved(updated)
     } catch (err) {
       setError(err)
     } finally {
@@ -88,6 +92,7 @@ export function CarLeavesDialog({
       submitLabel={t('serviceOrder.carLeaves.submit')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
+      submitDisabled={turns.pending}
     >
       <Stack gap="sm">
         <Text size="sm" c="dimmed">

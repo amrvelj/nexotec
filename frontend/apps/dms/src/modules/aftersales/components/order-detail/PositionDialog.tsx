@@ -25,6 +25,7 @@ import { useFieldHint } from '../../../../hooks/useFieldHint'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { formatDateOnly, formatNumber } from '../../../../utils/format'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
+import { useOrderTurns } from '../../orderTurns'
 import { decimal, formatLabourTime } from '../../serviceOrderOptions'
 import { RefusalAlert } from './RefusalAlert'
 import { useArticleLine } from './ArticleLineFields'
@@ -93,6 +94,7 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
   const { activeDealership } = useAuth()
   const dealershipId = activeDealership?.id ?? ''
   const idempotency = useIdempotencyKey()
+  const turns = useOrderTurns()
   const hint = useFieldHint()
   // KAN-987 (Anto, 2026-12-15, option B): a link into Verwaltung is not rendered for a session
   // without the Betriebs-Admin flag; the text around it stays.
@@ -279,64 +281,66 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
     setSubmitting(true)
     setError(null)
     try {
-      let updated: ServiceOrderRead
-      const headers = { 'If-Match': String(order.version) }
-      if (ofArticle) {
-        if (!position) {
-          const body = article.createBody()
+      await turns.takeTurn('position', async () => {
+        let updated: ServiceOrderRead
+        const headers = { 'If-Match': String(order.version) }
+        if (ofArticle) {
+          if (!position) {
+            const body = article.createBody()
+            if (confirmed) body.confirmWhileClocked = true
+            const path = `/service-orders/${order.id}/jobs/${jobId}/positions`
+            updated = await api.post<ServiceOrderRead>(path, body, { ...headers, ...idempotency.headers([path, body]) })
+            idempotency.renew()
+          } else {
+            const body = article.updateBody()
+            if (confirmed) body.confirmWhileClocked = true
+            updated = await api.patch<ServiceOrderRead>(`/service-orders/${order.id}/positions/${position.id}`, body, headers)
+          }
+        } else if (fromCatalogue && packageId !== null) {
+          const path = `/service-orders/${order.id}/jobs/${jobId}/service-packages`
+          const body = confirmed ? { servicePackageId: packageId, confirmWhileClocked: true } : { servicePackageId: packageId }
+          updated = await api.post<ServiceOrderRead>(path, body, { ...headers, ...idempotency.headers([path, body]) })
+          idempotency.renew()
+        } else if (!position) {
+          const body: ServiceOrderPositionCreate = { kind, text: text.trim() }
           if (confirmed) body.confirmWhileClocked = true
+          if (labour) {
+            body.labourCategoryId = categoryId
+            if (time !== '' && unit) {
+              body.time = String(time)
+              body.timeUnit = unit
+            }
+            if (typed && typed.amount !== '') {
+              body.unitPrice = String(typed.amount)
+              body.priceEntered = typed.entered
+            }
+            if (checkNeeded) body.checkNeeded = true
+          }
           const path = `/service-orders/${order.id}/jobs/${jobId}/positions`
           updated = await api.post<ServiceOrderRead>(path, body, { ...headers, ...idempotency.headers([path, body]) })
           idempotency.renew()
         } else {
-          const body = article.updateBody()
+          const body: ServiceOrderPositionUpdate = {}
           if (confirmed) body.confirmWhileClocked = true
+          if (text.trim() !== position.text) body.text = text.trim()
+          if (labour) {
+            if (categoryId !== position.labourCategoryId) body.labourCategoryId = categoryId
+            if (time !== timeBefore) {
+              body.time = time === '' ? null : String(time)
+              if (time !== '' && unit) body.timeUnit = unit
+            }
+            if (typed && typed.amount !== '') {
+              body.unitPrice = String(typed.amount)
+              body.priceEntered = typed.entered
+            } else if (backToProposal) {
+              body.unitPrice = null
+            }
+            if (checkNeeded !== position.checkNeeded) body.checkNeeded = checkNeeded
+          }
           updated = await api.patch<ServiceOrderRead>(`/service-orders/${order.id}/positions/${position.id}`, body, headers)
         }
-      } else if (fromCatalogue && packageId !== null) {
-        const path = `/service-orders/${order.id}/jobs/${jobId}/service-packages`
-        const body = confirmed ? { servicePackageId: packageId, confirmWhileClocked: true } : { servicePackageId: packageId }
-        updated = await api.post<ServiceOrderRead>(path, body, { ...headers, ...idempotency.headers([path, body]) })
-        idempotency.renew()
-      } else if (!position) {
-        const body: ServiceOrderPositionCreate = { kind, text: text.trim() }
-        if (confirmed) body.confirmWhileClocked = true
-        if (labour) {
-          body.labourCategoryId = categoryId
-          if (time !== '' && unit) {
-            body.time = String(time)
-            body.timeUnit = unit
-          }
-          if (typed && typed.amount !== '') {
-            body.unitPrice = String(typed.amount)
-            body.priceEntered = typed.entered
-          }
-          if (checkNeeded) body.checkNeeded = true
-        }
-        const path = `/service-orders/${order.id}/jobs/${jobId}/positions`
-        updated = await api.post<ServiceOrderRead>(path, body, { ...headers, ...idempotency.headers([path, body]) })
-        idempotency.renew()
-      } else {
-        const body: ServiceOrderPositionUpdate = {}
-        if (confirmed) body.confirmWhileClocked = true
-        if (text.trim() !== position.text) body.text = text.trim()
-        if (labour) {
-          if (categoryId !== position.labourCategoryId) body.labourCategoryId = categoryId
-          if (time !== timeBefore) {
-            body.time = time === '' ? null : String(time)
-            if (time !== '' && unit) body.timeUnit = unit
-          }
-          if (typed && typed.amount !== '') {
-            body.unitPrice = String(typed.amount)
-            body.priceEntered = typed.entered
-          } else if (backToProposal) {
-            body.unitPrice = null
-          }
-          if (checkNeeded !== position.checkNeeded) body.checkNeeded = checkNeeded
-        }
-        updated = await api.patch<ServiceOrderRead>(`/service-orders/${order.id}/positions/${position.id}`, body, headers)
-      }
-      onSaved(updated)
+        onSaved(updated)
+      })
     } catch (err) {
       setError(err)
     } finally {
@@ -402,6 +406,7 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
       submitLabel={t('serviceOrder.positionDialog.save')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
+      submitDisabled={turns.pending}
       size="lg"
     >
       {!editing && (

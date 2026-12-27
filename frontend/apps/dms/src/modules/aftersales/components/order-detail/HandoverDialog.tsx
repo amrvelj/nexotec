@@ -14,7 +14,7 @@ import { useMissingFields } from '../../../../shared/useMissingFields'
 import { formatCurrencyChf, formatNumber } from '../../../../utils/format'
 import { clockDateTime } from '../../phone/workshopTime'
 import { decimal } from '../../serviceOrderOptions'
-import type { ChangeTurns } from '../order-closing/useOrderBilling'
+import { useOrderTurns } from '../../orderTurns'
 import { PaymentFields, paymentAmount } from './HandoverPayment'
 import { RefusalAlert } from './RefusalAlert'
 
@@ -41,15 +41,12 @@ function termsText(
 export function HandoverDialog({
   opened,
   order,
-  turns,
   onClose,
   onSaved,
   onReload,
 }: {
   opened: boolean
   order: ServiceOrderRead
-  /** On «Abschluss» the page's changes take turns (KAN-1686); the order page has none. */
-  turns?: ChangeTurns
   onClose: () => void
   onSaved: (order: ServiceOrderRead) => void
   onReload: () => void
@@ -57,6 +54,7 @@ export function HandoverDialog({
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const idempotency = useIdempotencyKey()
+  const turns = useOrderTurns()
   const [takenBy, setTakenBy] = useState<TakerKind>('contact')
   const [otherName, setOtherName] = useState('')
   const [keyHandedOver, setKeyHandedOver] = useState(false)
@@ -110,7 +108,6 @@ export function HandoverDialog({
   }, [opened, firstTaker, missing.reset, resetMileageCheck])
 
   if (!stay) return null
-  const pending = turns?.pending ?? false
   const others = stay.orders.filter((held) => held.id !== order.id && held.state !== 'cancelled')
 
   const submit = async () => {
@@ -137,7 +134,7 @@ export function HandoverDialog({
       onSaved(updated)
     }
     try {
-      await (turns ? turns.takeTurn('handover', send) : send())
+      await turns.takeTurn('handover', send)
     } catch (err) {
       setError(err)
     } finally {
@@ -154,7 +151,7 @@ export function HandoverDialog({
       submitLabel={t('serviceOrder.handover.submit')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
-      submitDisabled={pending}
+      submitDisabled={turns.pending}
       size="lg"
     >
       <Stack gap="sm">

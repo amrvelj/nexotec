@@ -10,6 +10,7 @@ import { useMissingFields } from '../../../../shared/useMissingFields'
 import { formatCurrencyChf } from '../../../../utils/format'
 import { clockDateTime } from '../../phone/workshopTime'
 import { decimal } from '../../serviceOrderOptions'
+import { useOrderTurns } from '../../orderTurns'
 import { RefusalAlert } from './RefusalAlert'
 
 export const PAYMENT_METHODS: PaymentMethod[] = ['cash', 'card', 'twint', 'transfer']
@@ -146,6 +147,7 @@ export function PaymentCorrectionDialog({
 }) {
   const { t } = useTranslation()
   const idempotency = useIdempotencyKey()
+  const turns = useOrderTurns()
   const [amount, setAmount] = useState<number | ''>('')
   const [method, setMethod] = useState<PaymentMethod>('cash')
   const [reason, setReason] = useState('')
@@ -173,12 +175,14 @@ export function PaymentCorrectionDialog({
     try {
       const body: PaymentCorrectionCreate = { amount: paymentAmount(amount), method, reason: reason.trim() }
       const path = `/service-orders/${order.id}/handover-payments/${payment.id}/corrections`
-      const updated = await api.post<ServiceOrderRead>(path, body, {
-        'If-Match': String(order.version),
-        ...idempotency.headers([path, body]),
+      await turns.takeTurn('paymentCorrection', async () => {
+        const updated = await api.post<ServiceOrderRead>(path, body, {
+          'If-Match': String(order.version),
+          ...idempotency.headers([path, body]),
+        })
+        idempotency.renew()
+        onSaved(updated)
       })
-      idempotency.renew()
-      onSaved(updated)
     } catch (err) {
       setError(err)
     } finally {
@@ -195,6 +199,7 @@ export function PaymentCorrectionDialog({
       submitLabel={t('serviceOrder.payment.correctSubmit')}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
+      submitDisabled={turns.pending}
     >
       <Stack gap="sm">
         {payment && (

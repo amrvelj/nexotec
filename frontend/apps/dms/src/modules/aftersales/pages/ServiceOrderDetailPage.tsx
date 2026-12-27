@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { Alert, Loader, Modal, Stack, Text } from '@mantine/core'
+import { Alert, Button, Loader, Modal, Stack, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Ban, CalendarCheck, Car, CarFront, KeyRound, Plus, ReceiptText, UserCheck, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -40,6 +40,7 @@ import { buildServiceOrderRowMenu } from '../components/serviceOrderRowMenu'
 import { OPEN_STATES, serviceOrderClosingHref } from '../serviceOrderOptions'
 import { carIsHere, dueStep, type DueStep } from '../serviceOrderDueStep'
 import { dueSection, isOrderSection, sectionState, type OrderSectionId } from '../orderSections'
+import { OrderTurnsContext, usePageTurns } from '../orderTurns'
 import { useGoToSection } from '../useGoToSection'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 
@@ -95,7 +96,8 @@ function releasedByChange(before: ServiceOrderRead, after: ServiceOrderRead): { 
  * überfällig» as the server works them out; the overflow «Einplanen» and «Nicht erschienen»; a
  * change that released bookings in the planner says so (check 20).
  * «Arbeit ohne Antwort» is the server's, worked out (section 3.9). Every change is sent with the order's version (If-Match) and
- * answers the order as it is now; a stale version offers «Neu laden». An
+ * answers the order as it is now; the page's changes take turns (KAN-1689, `orderTurns.ts`), so the
+ * version sent is the one on screen; a stale version offers «Neu laden». An
  * action the role may not write is hidden (ADR-104). The rules are the server's.
  */
 export function ServiceOrderDetailPage() {
@@ -171,25 +173,46 @@ export function ServiceOrderDetailPage() {
   useEffect(() => {
     if (askedSection) goToSection(askedSection)
   }, [askedSection])
+  // KAN-1689: one change of the page at a time (`orderTurns.ts`). A reading asked for that failed holds the
+  // changes until the order is read: they would go under the version before.
+  const turns = usePageTurns()
+  const { whileReading } = turns
   const { refetch } = orderQuery
-  const reload = useCallback(() => refetch(), [refetch])
+  const [unreadSince, setUnreadSince] = useState<number | null>(null)
+  const unread = unreadSince !== null && unreadSince === orderQuery.dataUpdatedAt
+  const reload = useCallback(
+    () =>
+      whileReading(async () => {
+        const read = await refetch()
+        setUnreadSince(read.isError ? read.dataUpdatedAt : null)
+      }),
+    [refetch, whileReading],
+  )
+  // «Abschluss» sends changes of its own: asked for while one is being saved, it opens right after it.
+  const [closingAsked, setClosingAsked] = useState(false)
+  useEffect(() => {
+    if (closingAsked && !turns.pending) navigate(serviceOrderClosingHref(id))
+  }, [closingAsked, turns.pending, navigate, id])
 
   // KAN-1266 criterion 3: the former tab «Verrechnung» is the page «Abschluss».
   if (tabParam === 'billing') return <Navigate to={serviceOrderClosingHref(id)} replace />
   if (orderQuery.isLoading) return <Loader />
-  if (orderQuery.isError || !order) {
+  const refused = orderQuery.error instanceof ApiError ? orderQuery.error.status : null
+  // An order on screen that could not be read again stays, with what is typed, and the page says so (KAN-1689).
+  if (!order || refused === 403 || refused === 404) {
     return (
       // KAN-1238: a refused role reads the list's sentence as the title; the reason stays below.
-      <Alert color="red" title={orderQuery.error instanceof ApiError && orderQuery.error.status === 403 ? t('serviceOrders.forbidden') : t('serviceOrder.loadError')}>
+      <Alert color="red" title={refused === 403 ? t('serviceOrders.forbidden') : t('serviceOrder.loadError')}>
         {apiRefusalText(t, orderQuery.error, 'serviceOrder.loadError')}
       </Alert>
     )
   }
 
   const frozen = !OPEN_STATES.has(order.state)
+  const openClosing = () => setClosingAsked(true)
   const menu = buildServiceOrderRowMenu(t, order, {
     onHistory: () => patchSearchParams({ tab: 'history' }),
-    onClosing: () => navigate(serviceOrderClosingHref(id)),
+    onClosing: openClosing,
     onRecordAnswer: canWrite ? () => setAnswerOpen(true) : undefined,
     onArrive: canWrite ? () => setArrivalOpen(true) : undefined,
     onPlan: canWrite ? () => goToSection('planning') : undefined,
@@ -218,7 +241,6 @@ export function ServiceOrderDetailPage() {
   const addJob = () => setAddJobOpen(true)
   const recordAnswer = () => setAnswerOpen(true)
   const arrive = () => setArrivalOpen(true)
-  const openClosing = () => navigate(serviceOrderClosingHref(id))
   const handOver = () => setHandoverOpen(true)
   const recordCarLeaves = () => setCarLeavesOpen(true)
   const actions: Record<DueStep, DetailHeaderAction> = {
@@ -249,7 +271,7 @@ export function ServiceOrderDetailPage() {
     </OrderSection>
   )
 
-  return (
+  const content = (
     <Stack gap="lg" ref={page}>
       <DetailHeader
         labels={{ moreActions: t('common.moreActions') }}
@@ -290,6 +312,17 @@ export function ServiceOrderDetailPage() {
         alternativeAction={canWrite ? alternative : undefined}
         overflowActions={menu}
       />
+
+      {orderQuery.isError && (
+        <Alert color="red" role="alert" title={t('serviceOrderPage.notReadAgain.title')} data-testid="order-not-read-again">
+          <Stack gap="xs" align="flex-start">
+            <span>{t('serviceOrderPage.notReadAgain.body')}</span>
+            <Button size="xs" variant="default" loading={turns.pending} onClick={() => void reload()}>
+              {t('serviceOrder.reload')}
+            </Button>
+          </Stack>
+        </Alert>
+      )}
 
       <OrderProgressLine order={order} />
 
@@ -497,4 +530,5 @@ export function ServiceOrderDetailPage() {
       />
     </Stack>
   )
+  return <OrderTurnsContext.Provider value={{ ...turns, pending: turns.pending || unread }}>{content}</OrderTurnsContext.Provider>
 }

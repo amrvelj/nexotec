@@ -15,6 +15,8 @@ paths:
   - "tests/aftersales/test_kan895_*.py"
   - "tests/aftersales/test_kan1646_*.py"
   - "tests/aftersales/test_kan1653_replace_time_to_bill.py"
+  - "frontend/apps/dms/src/modules/aftersales/orderTurns.ts"
+  - "frontend/apps/dms/src/modules/aftersales/pages/ServiceOrderDetailPage*"
 ---
 <!-- Maintainer note. KAN-816 (AS1-13); sections 3.1, 3.3 and 3.7 of «Build slice 1 - the order backbone»
 https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74 (version 0.6), rulings 179, 185, 186; decisions 72, 74, 81.
@@ -62,12 +64,14 @@ Last verified against main@e3ef324 (2026-12-21). -->
   check 37) and states `aftersales.service_order.ready_for_billing` — the order's one payload shape (ADR-202) with
   `billingPackage`, `readyForBillingAt`, `readyForBillingBy` (null on the order's other facts). Nothing consumes it.
   No invoice, no number (Finance; a later slice).
-- **One change at a time on «Abschluss»** (KAN-1686): every button there that changes the order is held on the hook's
-  `pending`, from the press until the billing of the new version is there (a reload too). A change that answers the billing
-  is sent with `write`; one that answers the order (check, «Erledigt für», handover) with `takeTurn`, `turns` passed to its
-  card or dialog. The bar's main action is held with them, also while an early press has the page read again. Without
-  it the user's own next press comes back as «in der Zwischenzeit geändert». «Kontrolle speichern» says beside itself that it waits; no answer
-  moves a row of the times under the press that asked for it (KAN-1653: the refusal below them, the typed field kept; `e2e-layout/closingTimes.layout.ts`).
+- **One change at a time** (`orderTurns.ts`; «Abschluss» KAN-1686, the order page KAN-1689, ADR-NEW-1689): a page of an order has one
+  version, so every button that changes the order is held on `pending`, from the press until the new version is on screen (a reload
+  too). The page provides its turns (`OrderTurnsContext`); a tab, card or dialog reads them (`useOrderTurns`) and sends with
+  `takeTurn`, a change that answers the billing with `write` (`useOrderBilling`), which also waits for the new version's billing.
+  The bar's main action is held with them, also while an early press has the page read again. Without it the user's own next press
+  comes back as «in der Zwischenzeit geändert» (`order-changes-take-turns.test.ts`). «Kontrolle speichern» says beside itself that it
+  waits; no answer moves a row of the times under the press that asked for it (KAN-1653: the refusal below them, the typed field kept;
+  `e2e-layout/closingTimes.layout.ts`).
 - **Versions and taking back** (KAN-964; ruling 207, ADR-278 (5)/(6), ADR-319, check 53): each «Rechnungsbereit» makes the
   order's next `version_number`; `POST …/ready-for-billing/take-back` (If-Match, `reason`) returns the order to accepted,
   the version stays with a `service_order_billing_withdrawal` row and `…service_order.ready_for_billing_taken_back` is
