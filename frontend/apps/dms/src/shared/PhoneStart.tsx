@@ -8,7 +8,7 @@ import { useCanWrite } from '../auth/useCanWrite'
 export const PHONE_QUERY = '(max-width: 767px)'
 
 /** A window with room for the desktop, worked with a mouse: a phone turned on its side is as wide, and
- * must keep the technician's day (KAN-946). */
+ * must keep the technician's day (KAN-946, ADR-NEW-946-b). */
 export const DESKTOP_QUERY = '(min-width: 768px) and (hover: hover) and (pointer: fine)'
 
 const WORKSHOP_PATH = '/workshop'
