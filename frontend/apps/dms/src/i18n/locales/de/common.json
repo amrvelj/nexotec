@@ -189,7 +189,8 @@
     "sortedBy": "sortiert nach {{column}} {{arrow}}"
   },
   "overlay": {
-    "close": "Schliessen"
+    "close": "Schliessen",
+    "noAnswer": "Noch keine Antwort vom Server. Sie können warten oder dieses Fenster schliessen. Prüfen Sie dann zuerst, ob die Eingabe angekommen ist, bevor Sie es noch einmal versuchen."
   },
   "fieldHintIcon": "Hinweis",
   "inlineEdit": {

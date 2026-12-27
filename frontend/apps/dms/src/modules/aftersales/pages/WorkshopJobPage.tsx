@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { Alert, Button, Card, Group, Loader, Modal, Stack, Text, Title } from '@mantine/core'
+import { Alert, Button, Card, Group, Loader, Stack, Text, Title } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Clock, Info, ShieldAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Badge, PhoneShell, semantic } from '@nexotec/ui-kit'
+import { Badge, FormDialog, PhoneShell, semantic } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../api/client'
 import type {
   ClockRead,
@@ -23,6 +23,7 @@ import { carNameBesidePlate } from '../carName'
 import { jobTitleOf } from '../jobTitle'
 import { WarningLine } from '../phone/JobCard'
 import { PhoneMenu } from '../phone/PhoneMenu'
+import { useOrderChange } from '../phone/useOrderChange'
 import { clockDateTime, clockDuration, clockTime, isToday, workshopKeys } from '../phone/workshopTime'
 import { useSessionNotice } from '../../../shared/sessionDuties'
 import { formatDocumentTitle } from '../../../shared/documentTitle'
@@ -43,6 +44,7 @@ type ColleaguesAsked = { position: WorkshopPositionRead; names: string }
  * (ADR-361, KAN-1129 PR-4c; a car not here also says so); the notifications of «done», «corrected» and «job stopped» open this screen.
  * KAN-888: while the order's failed check is open, «Kontrolle nicht bestanden» with the note in full,
  * who and when — the notice of the fail opens this screen and carries only the note's start.
+ * KAN-1690: «Fertig» and «Wieder öffnen» take turns, one for all the order's jobs (`useOrderChange`).
  */
 export function WorkshopJobPage() {
   const { jobId = '' } = useParams()
@@ -51,9 +53,11 @@ export function WorkshopJobPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { user } = useAuth()
-  const idempotency = useIdempotencyKey()
+  // A clock and a change of the order may be on their way at once: each kind keeps its own key.
+  const clockKey = useIdempotencyKey()
+  const changeKey = useIdempotencyKey()
   const notice = useSessionNotice()
-  const [busy, setBusy] = useState<string | null>(null)
+  const [clocking, setClocking] = useState<string | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [stoppedElsewhere, setStoppedElsewhere] = useState<ClockRead | null>(null)
   const [asked, setAsked] = useState<ColleaguesAsked | null>(null)
@@ -69,52 +73,61 @@ export function WorkshopJobPage() {
     setError(null)
     void queryClient.invalidateQueries({ queryKey: workshopKeys.all })
   }
-  // An action's answer carries the job without its plate (part 4a); the job's read carries it
-  // whether or not the car is here (ADR-361), so the shown plate is kept.
-  const show = (next: WorkshopJobRead) => {
-    queryClient.setQueryData<WorkshopJobRead>(workshopKeys.job(jobId), (shown) => ({ ...next, plate: shown?.plate ?? next.plate }))
+  const order = useOrderChange(job)
+  const show = async (next: WorkshopJobRead) => {
+    await order.show(next)
     void queryClient.invalidateQueries({ queryKey: workshopKeys.today })
   }
 
-  const act = async (key: string, run: () => Promise<void>) => {
-    setBusy(key)
+  const clockTo = async (key: string, run: () => Promise<void>) => {
+    setClocking(key)
     setError(null)
     try {
       await run()
-      idempotency.renew()
+      clockKey.renew()
     } catch (err) {
       setError(err)
     } finally {
-      setBusy(null)
+      setClocking(null)
     }
   }
 
   const start = (position: WorkshopPositionRead) =>
-    act(`start:${position.id}`, async () => {
+    clockTo(`start:${position.id}`, async () => {
       const path = `/technician/positions/${position.id}/clock`
-      const started = await api.post<ClockStarted>(path, {}, idempotency.headers([path]))
+      const started = await api.post<ClockStarted>(path, {}, clockKey.headers([path]))
       setStoppedElsewhere(started.stoppedClock && started.stoppedClock.jobId !== jobId ? started.stoppedClock : null)
-      show(started.job)
+      await show(started.job)
     })
 
   const stop = (clock: ClockRead) =>
-    act(`stop:${clock.positionId}`, async () => {
+    clockTo(`stop:${clock.positionId}`, async () => {
       const path = `/technician/clocks/${clock.id}/stop`
-      const stopped = await api.post<ClockStopped>(path, {}, idempotency.headers([path]))
-      show(stopped.job)
+      const stopped = await api.post<ClockStopped>(path, {}, clockKey.headers([path]))
+      await show(stopped.job)
     })
 
-  const done = (position: WorkshopPositionRead, version: number, confirmWhileClocked = false) =>
-    act(`done:${position.id}`, async () => {
+  const changeOrder = async (key: string, send: (version: number) => Promise<void>) => {
+    setError(null)
+    try {
+      await order.change(key, send)
+    } catch (err) {
+      setError(err)
+    }
+  }
+
+  const done = (position: WorkshopPositionRead, confirmWhileClocked = false) =>
+    changeOrder(`done:${position.id}`, async (version) => {
       const path = `/technician/positions/${position.id}/done`
       const body = { confirmWhileClocked }
       try {
         const answer = await api.post<PositionDoneRead>(path, body, {
           'If-Match': String(version),
-          ...idempotency.headers([path, body]),
+          ...changeKey.headers([path, body]),
         })
+        changeKey.renew()
         setAsked(null)
-        show(answer.job)
+        await show(answer.job)
       } catch (err) {
         // Check 28: a colleague is clocked on it — the phone asks first, naming them.
         if (err instanceof ApiError && err.details?.reason === 'service_order_position_colleague_clocked') {
@@ -126,11 +139,12 @@ export function WorkshopJobPage() {
       }
     })
 
-  const reopen = (position: WorkshopPositionRead, version: number) =>
-    act(`reopen:${position.id}`, async () => {
+  const reopen = (position: WorkshopPositionRead) =>
+    changeOrder(`reopen:${position.id}`, async (version) => {
       const path = `/technician/positions/${position.id}/reopen`
-      const answer = await api.post<WorkshopJobRead>(path, {}, { 'If-Match': String(version), ...idempotency.headers([path]) })
-      show(answer)
+      const answer = await api.post<WorkshopJobRead>(path, {}, { 'If-Match': String(version), ...changeKey.headers([path]) })
+      changeKey.renew()
+      await show(answer)
     })
 
   const back = { label: t('workshop.back'), onClick: () => navigate('/workshop') }
@@ -216,11 +230,13 @@ export function WorkshopJobPage() {
               position={position}
               myClock={mine && mine.positionId === position.id ? mine : null}
               me={user?.id ?? ''}
-              busy={busy}
+              busy={[clocking, order.saving]}
+              // An unanswered question about a colleague comes first; no other one replaces it.
+              changePending={order.pending || asked !== null}
               onStart={() => start(position)}
               onStop={(clock) => stop(clock)}
-              onDone={() => done(position, data.orderVersion)}
-              onReopen={() => reopen(position, data.orderVersion)}
+              onDone={() => done(position)}
+              onReopen={() => reopen(position)}
             />
           ),
         )}
@@ -279,25 +295,30 @@ export function WorkshopJobPage() {
         </Stack>
       </Stack>
 
-      <Modal opened={asked !== null} onClose={() => { setAsked(null); setError(null) }} title={t('workshop.job.colleagueTitle')} centered>
+      <FormDialog
+        opened={asked !== null}
+        onClose={() => {
+          setAsked(null)
+          setError(null)
+        }}
+        title={t('workshop.job.colleagueTitle')}
+        onSubmit={() => {
+          if (asked) void done(asked.position, true)
+        }}
+        submitLabel={t('workshop.job.colleagueConfirm')}
+        cancelLabel={t('common.cancel')}
+        submitting={asked !== null && order.saving === `done:${asked.position.id}`}
+        destructive
+      >
         {asked && (
           <Stack>
             <Text size="sm">{t('workshop.job.colleagueText', { names: asked.names })}</Text>
             {error !== null && (
               <RefusalAlert error={error} fallbackKey="workshop.job.actionFailed" onReload={reload} />
             )}
-            <Group justify="flex-end">
-              <Button variant="default" onClick={() => setAsked(null)}>
-                {t('common.cancel')}
-              </Button>
-              <Button color="red" loading={busy === `done:${asked.position.id}`}
-                onClick={() => done(asked.position, data.orderVersion, true)}>
-                {t('workshop.job.colleagueConfirm')}
-              </Button>
-            </Group>
           </Stack>
         )}
-      </Modal>
+      </FormDialog>
 
       <CorrectClockDialog
         opened={correcting !== null}
@@ -320,6 +341,7 @@ function PositionCard({
   myClock,
   me,
   busy,
+  changePending,
   onStart,
   onStop,
   onDone,
@@ -328,7 +350,10 @@ function PositionCard({
   position: WorkshopPositionRead
   myClock: ClockRead | null
   me: string
-  busy: string | null
+  /** What is being saved: a clock, a change of the order. */
+  busy: (string | null)[]
+  /** Another change of the order comes first (KAN-1690): «Fertig» and «Wieder öffnen» wait. */
+  changePending: boolean
   onStart: () => void
   onStop: (clock: ClockRead) => void
   onDone: () => void
@@ -378,7 +403,8 @@ function PositionCard({
               size="sm"
               variant="default"
               style={{ flexShrink: 0 }}
-              loading={busy === `reopen:${position.id}`}
+              loading={busy.includes(`reopen:${position.id}`)}
+              disabled={changePending}
               onClick={onReopen}
             >
               {t('workshop.job.reopen')}
@@ -387,15 +413,15 @@ function PositionCard({
         ) : (
           <Group gap="sm" mt={4}>
             {myClock ? (
-              <Button size="md" variant="outline" color="red" loading={busy === `stop:${position.id}`} onClick={() => onStop(myClock)}>
+              <Button size="md" variant="outline" color="red" loading={busy.includes(`stop:${position.id}`)} onClick={() => onStop(myClock)}>
                 {t('workshop.job.stop', { time: clockTime(myClock.startedAt) })}
               </Button>
             ) : (
-              <Button size="md" loading={busy === `start:${position.id}`} onClick={onStart}>
+              <Button size="md" loading={busy.includes(`start:${position.id}`)} onClick={onStart}>
                 {t('workshop.job.start')}
               </Button>
             )}
-            <Button size="md" variant="default" loading={busy === `done:${position.id}`} onClick={onDone}>
+            <Button size="md" variant="default" loading={busy.includes(`done:${position.id}`)} disabled={changePending} onClick={onDone}>
               {t('workshop.job.done')}
             </Button>
           </Group>

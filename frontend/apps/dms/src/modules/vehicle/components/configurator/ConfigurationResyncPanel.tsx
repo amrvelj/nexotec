@@ -31,18 +31,15 @@ const LIST_CODES: Record<string, string> = Object.fromEntries([
   ...ALL_SPEC_FIELDS.filter((f) => f.kind === 'ref').map((f) => [f.key as string, f.listCode!] as const),
 ])
 
-const camelKey = (field: string) => field.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase())
-
 function display(field: string, value: ResyncFieldRead['current'], labels: ReferenceLabelLookup): string {
   if (value === null || value === undefined) return '—'
   if (typeof value === 'boolean') return value ? '✓' : '✗'
-  const listCode = LIST_CODES[camelKey(field)]
+  const listCode = LIST_CODES[field]
   return listCode ? labels.label(listCode, String(value)) : String(value)
 }
 
 function fieldLabelKey(field: string): string {
-  const key = camelKey(field)
-  return CODED_LABEL_KEYS[key] ?? specFieldLabelKey(key)
+  return CODED_LABEL_KEYS[field] ?? specFieldLabelKey(field)
 }
 
 /**
@@ -97,7 +94,7 @@ export function ConfigurationResyncPanel({ configurationId, version, onClose, on
   }
 
   const fields = preview.data ?? []
-  const listCodes = [...new Set(fields.map((f) => LIST_CODES[camelKey(f.field)]).filter((code): code is string => code != null))]
+  const listCodes = [...new Set(fields.map((f) => LIST_CODES[f.field]).filter((code): code is string => code != null))]
   const labels = useReferenceLabelLookup(listCodes)
 
   return (

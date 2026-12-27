@@ -28,8 +28,8 @@ function install() {
       method: 'GET',
       match: /^\/configurations\/cfg-1\/resync$/,
       handler: () => [
-        { field: 'fuel_type', current: 'petrol', catalogue: 'diesel', overridden: false },
-        { field: 'engine_cycle', current: null, catalogue: 'four_stroke', overridden: false },
+        { field: 'fuelType', current: 'petrol', catalogue: 'diesel', overridden: false },
+        { field: 'engineCycle', current: null, catalogue: 'four_stroke', overridden: false },
         { field: 'ps', current: 150, catalogue: 245, overridden: true },
       ],
     },

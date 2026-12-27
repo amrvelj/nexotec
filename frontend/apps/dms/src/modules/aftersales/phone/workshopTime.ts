@@ -12,7 +12,10 @@ export const workshopKeys = {
   all: ['workshop'] as const,
   today: ['workshop', 'today'] as const,
   search: (query: string) => ['workshop', 'search', query] as const,
+  jobs: ['workshop', 'job'] as const,
   job: (jobId: string) => ['workshop', 'job', jobId] as const,
+  /** A change of the order on its way, whichever of its jobs sent it (`useOrderChange`). */
+  orderChange: (orderId: string) => ['workshop', 'order-change', orderId] as const,
 }
 
 /** «08:35», Zurich wall-clock. */

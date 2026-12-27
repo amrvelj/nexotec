@@ -1,4 +1,4 @@
-import type { CodedFieldKey, ConfiguratorMode } from '../../configurationOptions'
+import { ALL_SPEC_FIELDS, type CodedFieldKey, type ConfiguratorMode } from '../../configurationOptions'
 import type {
   CatalogueOptionRead,
   CatalogueSpecificationRead,
@@ -25,7 +25,7 @@ export interface Draft {
   modelGroupName: string | null
   variantName: string | null
   spec: VehicleSpecBlockRead
-  /** spec keys the advisor changed after a catalogue copy */
+  /** spec keys the advisor changed after a catalogue copy, named as `spec` names them (ADR-NEW-1612) */
   overridden: Set<string>
   /** KAN-96 — the five coded fields. Picked from their reference lists on a
    * manual configuration, all five required (Anto, 2026-10-12); on a
@@ -138,6 +138,24 @@ export function emptyManualDraft(): Draft {
   }
 }
 
+/** KAN-1316 (ADR-NEW-1316) — the catalogue's values as they are stored now, under a draft that is not saved
+ * yet: opening the car is what made the provider's full data arrive. A field the advisor changed or cleared
+ * meanwhile stays theirs; what identification established is untouched. */
+export function withCatalogueValues(draft: Draft, v: CatalogueVariantRead): Draft {
+  if (draft.source !== 'provider' || draft.catalogueVariantId !== v.id) return draft
+  const spec: Record<string, unknown> = { ...v.spec }
+  for (const key of draft.overridden) spec[key] = (draft.spec as Record<string, unknown>)[key]
+  return {
+    ...draft,
+    brandDisplayName: v.brandDisplayName,
+    modelGroupName: v.modelGroupName,
+    variantName: v.variantName,
+    spec: spec as VehicleSpecBlockRead,
+    coded: codedFrom(v),
+    unmappedCodes: v.unmappedCodes ?? [],
+  }
+}
+
 /** C-F — reopening a saved configuration: phase 2, every field as stored,
  * catalogue options keyed by the variant option they came from. */
 export function draftFromRead(c: ConfigurationRead): Draft {
@@ -211,11 +229,15 @@ export function withObserved(draft: Draft, start: IdentifiedStart): Draft {
   }
 }
 
+const SPEC_FIELD_KEYS = new Set(ALL_SPEC_FIELDS.map((f) => f.key as string))
+
 /** The spec fields the advisor changed after a catalogue copy — a cleared
- * one as `null`, which the API reads as "clear it" (KAN-247). */
+ * one as `null`, which the API reads as "clear it" (KAN-247). A name this
+ * screen has no field for is left out: looked up in `spec` it finds nothing,
+ * and sent as `null` it would erase the stored value (KAN-1612). */
 export function pickSpec(spec: VehicleSpecBlockRead, keys: Set<string>): Record<string, unknown> {
   const out: Record<string, unknown> = {}
-  for (const k of keys) out[k] = emptyToNull((spec as Record<string, unknown>)[k])
+  for (const k of keys) if (SPEC_FIELD_KEYS.has(k)) out[k] = emptyToNull((spec as Record<string, unknown>)[k])
   return out
 }
 
