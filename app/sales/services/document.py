@@ -113,6 +113,7 @@ from app.sales.services.priced_deal import (
     require_no_live_contract,
     vehicle_condition,
 )
+from app.sales.services.trade_in import bring_trade_in_facts_up_to_date
 from app.sales.services.versions import record_contract_version, record_offer_version
 
 _CONDITIONS = frozenset({"new", "used", "demo", "tagesz"})
@@ -165,13 +166,20 @@ def _printed_stammnummer(value: str | None) -> str | None:
 def _trade_in_blocks(deal: PricedDeal, *, language: SwissLanguage) -> list[KeyValueBlock]:
     """KAN-1329 (FR-S-15's trade-in block): the car taken in trade and the
     value credited for it, as the deal holds them; none without one. The
-    figure is the final trade-in offer, the one the price lines take off."""
+    figure is the final trade-in offer, the one the price lines take off.
+    KAN-1621: with the first registration and km its valuation holds."""
 
     if deal.trade_in_label is None and deal.trade_in_vin is None:
         return []
+    registered, mileage = deal.trade_in_first_registration, deal.trade_in_mileage
     values = [
         ("tradeIn.description", deal.trade_in_label),
         ("tradeIn.vin", deal.trade_in_vin),
+        ("vehicle.firstRegistration", format_date_ch(registered) if registered is not None else None),
+        (
+            "vehicle.mileage",
+            t(language, "vehicle.mileageValue", km=format_number_ch(mileage)) if mileage is not None else None,
+        ),
         ("tradeIn.value", format_currency_chf(deal.trade_in_value) if deal.trade_in_value is not None else None),
     ]
     return [
@@ -700,6 +708,7 @@ def generate_offer_document(db: Session, *, offer: SalesOffer, actor_id: uuid.UU
     dealership = get_dealership_or_404(db, offer.tenant_id)
     # An offer is never signed: every print names the car as it is known now (KAN-1329).
     bring_car_facts_up_to_date(db, deal=offer)
+    bring_trade_in_facts_up_to_date(db, deal=offer)  # KAN-1621
     intro, footer = offer_standard_texts(db, offer=offer, language=language)
     option_lines = _included_option_lines(db, offer=offer, language=language)
     content = build_offer_content(
@@ -812,7 +821,9 @@ def write_contract_document(db: Session, *, contract: SalesContract, actor_id: u
     `contract_document.py` the creation's and the confirmation's (KAN-955)."""
 
     if contract.status == ContractStatus.PENDING:
-        bring_car_facts_up_to_date(db, deal=contract)  # KAN-1329; a signed contract stays as signed
+        # KAN-1329, KAN-1621; a signed contract stays as signed.
+        bring_car_facts_up_to_date(db, deal=contract)
+        bring_trade_in_facts_up_to_date(db, deal=contract)
     now = utcnow()
     printed = print_contract(db, contract, at=now)
     document = SalesDocument(

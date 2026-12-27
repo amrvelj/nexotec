@@ -360,6 +360,8 @@ def copy_offer(db: Session, *, source: SalesOffer, actor_id: uuid.UUID | None) -
             trade_in_vehicle_id=source.trade_in_vehicle_id,
             trade_in_label=source.trade_in_label,
             trade_in_vin=source.trade_in_vin,
+            trade_in_first_registration=source.trade_in_first_registration,
+            trade_in_mileage=source.trade_in_mileage,
             trade_in_valuation_id=source.trade_in_valuation_id,
             # KAN-188, Anto's ruling 2026-10-28 (option A): the trade-in keeps the
             # configuration its valuation was judged on — a copy of its own would
