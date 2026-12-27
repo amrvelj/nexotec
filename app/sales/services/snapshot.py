@@ -228,12 +228,13 @@ def freeze_vehicle_snapshot(db: Session, *, deal: PricedDeal, force: bool = Fals
     return True
 
 
-def carry_seller_lines(db: Session, *, source: PricedDeal, target: PricedDeal) -> None:
+def carry_seller_lines(db: Session, *, source: PricedDeal, target: PricedDeal) -> bool:
     """KAN-1564 (FR-S-23): a copy offers every line its source offered. The seller's accessory lines
     are copied as new rows of the target; the target's factory-option lines, frozen anew from its car,
     take the seller's deselection and per-line discount of the source's line of the same code and
     label (as a re-freeze of the same car keeps them, KAN-553). A line the source's car no longer
-    has is not invented; a per-line discount is resolved again against the target's own price."""
+    has is not invented; a per-line discount is resolved again against the target's own price.
+    Returns whether an accessory was copied: the target then has a price to build even without a car."""
 
     source_rows = db.scalars(
         select(SalesLineItem)
@@ -249,9 +250,11 @@ def carry_seller_lines(db: Session, *, source: PricedDeal, target: PricedDeal) -
         edit = edits.get((row.code, row.label))
         if edit is not None:
             edit.apply(row)
+    copied = False
     for row in source_rows:
         if row.kind != LineItemKind.ACCESSORY:
             continue
+        copied = True
         db.add(
             SalesLineItem(
                 tenant_id=target.tenant_id,
@@ -270,3 +273,4 @@ def carry_seller_lines(db: Session, *, source: PricedDeal, target: PricedDeal) -
             )
         )
     db.flush()
+    return copied

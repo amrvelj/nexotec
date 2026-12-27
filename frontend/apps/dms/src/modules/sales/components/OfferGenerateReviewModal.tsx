@@ -152,7 +152,6 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized, 
       const copy = await api.post<SalesOfferRead>(path, undefined, copyKey.headers([path]))
       copyKey.renew()
       setSavedUncopied(null)
-      queryClient.setQueryData(['sales-offer', saved.id], saved)
       onCopied?.(copy)
     } catch (err) {
       setSavedUncopied(saved)
@@ -175,6 +174,9 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized, 
       })
       finalizeKey.renew()
       if (thenCopy) {
+        // Saved, whatever the copy answers: the page behind shows the offer as it now is, also when
+        // the dialog is closed after a refused copy.
+        queryClient.setQueryData(['sales-offer', finalized.id], finalized)
         setFinalizePending(false)
         await copySaved(finalized)
         return

@@ -6,6 +6,7 @@ import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, status, unansweredFakeRequests } from '../../../test/fakeBackend'
 import type { SalesOfferRead } from '../../../api/types'
+import { QueryClient } from '@tanstack/react-query'
 import { OfferGenerateReviewModal } from './OfferGenerateReviewModal'
 
 // KAN-1564 (PRD Sales FR-S-23): «Bestätigen und kopieren» beside «Bestätigen» saves the reviewed
@@ -76,6 +77,22 @@ describe('OfferGenerateReviewModal — «Bestätigen und kopieren» (KAN-1564)',
     const [first, retry] = backend.callsTo(/\/copy$/, 'POST')
     expect(first.headers.get('Idempotency-Key')).toBeTruthy()
     expect(retry.headers.get('Idempotency-Key')).toBe(first.headers.get('Idempotency-Key'))
+  })
+
+  it('a refused copy has already put the saved offer on the page behind', async () => {
+    const user = userEvent.setup()
+    install({ failFirstCopy: true })
+    // A cache that keeps what no screen observes, as the workspace behind the dialog does.
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    renderWithProviders(
+      <OfferGenerateReviewModal opened offer={OFFER} onClose={() => {}} onFinalized={() => {}} onCopied={() => {}} />,
+      { queryClient },
+    )
+
+    await user.click(await saveAndCopy())
+    expect(await screen.findByText(i18n.t('offerWorkspace.generate.copyError'))).toBeInTheDocument()
+
+    expect(queryClient.getQueryData(['sales-offer', 'o1'])).toEqual(SAVED)
   })
 
   it('«Zur Offerte» after a refused copy goes to the saved offer', async () => {

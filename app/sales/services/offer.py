@@ -385,8 +385,8 @@ def copy_offer(db: Session, *, source: SalesOffer, actor_id: uuid.UUID | None) -
             db.flush()
         # KAN-1564 (FR-S-23): every line of the source — its accessories, and what the seller did to
         # its factory options — before the price is built from them.
-        carry_seller_lines(db, source=source, target=offer)
-        if offer.vehicle_snapshot is not None:
+        accessories_copied = carry_seller_lines(db, source=source, target=offer)
+        if offer.vehicle_snapshot is not None or accessories_copied:
             apply_build_up(db, deal=offer)
             db.flush()
 

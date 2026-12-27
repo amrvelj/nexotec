@@ -1,4 +1,4 @@
-"""KAN-1564 (PRD Sales FR-S-23): «Speichern und kopieren» after the offer review.
+"""KAN-1564 (PRD Sales FR-S-23): «Bestätigen und kopieren» after the offer review (the ticket's «Speichern und kopieren»: on main the review's save is «Bestätigen»).
 
 The review saves the offer (the finalize) and then copies it into a new draft for the next
 variant. The copy is the one `copy_offer`; it now carries every line of its source: the seller's
@@ -147,3 +147,25 @@ def test_a_configured_cars_copy_keeps_the_sellers_choice_on_its_own_configuratio
     assert copied == {line.code: line.included for line in _lines(db_session, offer.id, LineItemKind.FACTORY_OPTION)}
     assert copied["PD2"] is False
     assert copy.gross_price == offer.gross_price
+
+
+def test_the_copy_of_an_offer_without_a_car_prices_its_accessories(db_session):
+    """Review finding: «Offerte kopieren» of an offer whose car was taken off (its accessories stay,
+    KAN-948) copied the lines but built no price from them."""
+
+    dealership = _make_dealership(db_session)
+    offer = create_offer(db_session, tenant_id=dealership.id, actor_id=uuid.uuid4())
+    offer = replace_line_items(
+        db_session, deal=offer,
+        data=LineItemsReplaceRequest(
+            accessories=[LineItemAccessoryInput(code="MATS", label="Fussmatten", unit_price=Decimal("150.00"))]
+        ),
+        actor_id=uuid.uuid4(),
+    )
+    assert offer.vehicle_snapshot is None
+    assert offer.gross_price == Decimal("150.00")
+
+    copy = copy_offer(db_session, source=offer, actor_id=uuid.uuid4())
+
+    assert [line.code for line in _lines(db_session, copy.id, LineItemKind.ACCESSORY)] == ["MATS"]
+    assert (copy.accessories_total, copy.gross_price) == (Decimal("150.00"), Decimal("150.00"))
