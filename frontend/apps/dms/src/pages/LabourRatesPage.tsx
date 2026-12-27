@@ -281,7 +281,14 @@ export function LabourRatesPage() {
                 <Table.Tbody>
                   {agreementRows.map((agreement) => (
                     <Table.Tr key={agreement.id}>
-                      <Table.Td>{agreement.contactLabel}</Table.Td>
+                      <Table.Td>
+                        {/* KAN-1705 (D-A-52): staff read the agreement, never whom it is with. */}
+                        {agreement.contactLabel ?? (
+                          <Text span c="dimmed" fz="sm">
+                            {t('labourRates.agreements.contactHidden')}
+                          </Text>
+                        )}
+                      </Table.Td>
                       <Table.Td>{categoryName(agreement.categoryId)}</Table.Td>
                       <Table.Td>{formatDateOnly(agreement.validFrom)}</Table.Td>
                       <Table.Td>

@@ -41,7 +41,8 @@
       "category": "Category"
     },
     "more": "Load more",
-    "needsCategory": "This needs an active labour category first: an agreement always applies to a category."
+    "needsCategory": "This needs an active labour category first: an agreement always applies to a category.",
+    "contactHidden": "Visible to the business only"
   },
   "columns": {
     "location": "Location",

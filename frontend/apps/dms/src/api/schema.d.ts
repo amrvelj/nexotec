@@ -14735,13 +14735,10 @@ export interface components {
              * Format: uuid
              */
             categoryId: string;
-            /**
-             * Contactid
-             * Format: uuid
-             */
-            contactId: string;
+            /** Contactid */
+            contactId: string | null;
             /** Contactlabel */
-            contactLabel: string;
+            contactLabel: string | null;
             /**
              * Createdat
              * Format: date-time

@@ -41,7 +41,8 @@
       "category": "Kategorie"
     },
     "more": "Weitere laden",
-    "needsCategory": "Dafür braucht es zuerst eine aktive Arbeitskategorie: Eine Vereinbarung gilt immer für eine Kategorie."
+    "needsCategory": "Dafür braucht es zuerst eine aktive Arbeitskategorie: Eine Vereinbarung gilt immer für eine Kategorie.",
+    "contactHidden": "Nur für den Betrieb sichtbar"
   },
   "columns": {
     "location": "Standort",

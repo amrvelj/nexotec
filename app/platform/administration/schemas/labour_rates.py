@@ -95,8 +95,10 @@ class LabourCategoryCandidateList(CamelModel):
 
 class LabourRateAgreementRead(CamelModel):
     id: uuid.UUID
-    contact_id: uuid.UUID
-    contact_label: str
+    # KAN-1705 (D-A-52): null for Nexotec staff, who read a Betrieb's Verwaltung but none of its
+    # contacts; set for everyone else.
+    contact_id: uuid.UUID | None
+    contact_label: str | None
     category_id: uuid.UUID
     # `rate`: a fixed rate from `validFrom`; `end`: the agreement ends from `validFrom`.
     kind: LabourRateAgreementKind
