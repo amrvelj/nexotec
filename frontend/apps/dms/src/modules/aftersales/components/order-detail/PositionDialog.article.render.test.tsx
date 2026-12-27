@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, type FakeRoute } from '../../../../test/fakeBackend'
+import { beginningsLost, keyByKey } from '../../../../test/keyByKey'
 import type { OrderArticleRead, ServiceOrderPositionRead, ServiceOrderRead } from '../../../../api/types'
 import { ServiceOrderDetailPage } from '../../pages/ServiceOrderDetailPage'
 import { PositionDialog } from './PositionDialog'
@@ -202,6 +203,38 @@ describe('D13 «Artikel» (KAN-964 PR-5)', () => {
     const [patch] = backend.callsTo(/\/positions\/pos-oil$/, 'PATCH')
     expect(patch.body).toEqual({ quantity: '6' })
     expect(patch.headers.get('If-Match')).toBe('3')
+  })
+
+  it('KAN-1652: quantity and prices are typed key by key; a lone «-» is no figure and nothing is sent', async () => {
+    const user = userEvent.setup()
+    const backend = install([article()])
+    renderDialog()
+    await findAndChoose(user)
+    const quantity = field(t('serviceOrder.positionDialog.quantity'))
+    expect(await beginningsLost(user, quantity)).toEqual([])
+    expect(await beginningsLost(user, field(t('serviceOrder.articleDialog.priceNet')), { prefix: 'CHF ' })).toEqual([])
+    expect(field(t('serviceOrder.articleDialog.priceGross'))).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: t('serviceOrder.positionDialog.save') }))
+    expect(await screen.findByText(t('serviceOrder.positionDialog.missing.quantity'))).toBeInTheDocument()
+    expect(screen.getByText(t('serviceOrder.positionDialog.missing.price'))).toBeInTheDocument()
+
+    await keyByKey(user, quantity, '0,5')
+    await keyByKey(user, field(t('serviceOrder.articleDialog.priceGross')), '0.5')
+    await user.click(screen.getByRole('button', { name: t('serviceOrder.positionDialog.save') }))
+    await waitFor(() => expect(backend.callsTo(POSITIONS, 'POST')).toHaveLength(1))
+    expect(backend.callsTo(POSITIONS, 'POST')[0].body).toMatchObject({ quantity: '0.5', unitPrice: '0.5', priceEntered: 'gross' })
+  })
+
+  it('KAN-1652: a unit without decimals refuses «0.5» instead of making it 5', async () => {
+    const user = userEvent.setup()
+    const backend = install([article({ unit: 'Stk', unitTakesDecimals: false })])
+    renderDialog()
+    await findAndChoose(user)
+    const quantity = field(t('serviceOrder.positionDialog.quantity'))
+    expect(await keyByKey(user, quantity, '0.5')).toEqual(['0', '0.', '0.5'])
+    await user.click(screen.getByRole('button', { name: t('serviceOrder.positionDialog.save') }))
+    expect(await screen.findByText(t('common.wholeNumber'))).toBeInTheDocument()
+    expect(backend.callsTo(POSITIONS, 'POST')).toHaveLength(0)
   })
 })
 

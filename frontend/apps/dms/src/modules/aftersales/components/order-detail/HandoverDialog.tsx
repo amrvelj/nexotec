@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { BillingRead, HandoverCreate, PaymentMethod, ServiceOrderRead, TakerKind } from '../../../../api/types'
+import { figureOf, type NumberEntry } from '../../../../hooks/numberEntry'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { MileageField } from '../../../../shared/MileageField'
@@ -59,7 +60,8 @@ export function HandoverDialog({
   const [otherName, setOtherName] = useState('')
   const [keyHandedOver, setKeyHandedOver] = useState(false)
   const [mileage, setMileage] = useState('')
-  const [paymentAmountValue, setPaymentAmountValue] = useState<number | ''>('')
+  const [paymentEntry, setPaymentEntry] = useState<NumberEntry>('')
+  const paymentAmountValue = figureOf(paymentEntry)
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<unknown>(null)
@@ -99,7 +101,7 @@ export function HandoverDialog({
       setOtherName('')
       setKeyHandedOver(false)
       setMileage('')
-      setPaymentAmountValue('')
+      setPaymentEntry('')
       setPaymentMethod('cash')
       setError(null)
       missing.reset()
@@ -226,9 +228,9 @@ export function HandoverDialog({
             <Stack gap="xs">
               <span>{t('serviceOrder.handover.creditBlock')}</span>
               <PaymentFields
-                amount={paymentAmountValue}
+                amount={paymentEntry}
                 method={paymentMethod}
-                onAmount={setPaymentAmountValue}
+                onAmount={setPaymentEntry}
                 onMethod={setPaymentMethod}
                 amountError={missing.error('payment')}
               />

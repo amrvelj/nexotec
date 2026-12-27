@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { ChfInput, FormDialog } from '@nexotec/ui-kit'
 import { translatedLedgerCategoryOptions } from '../../stockOptions'
 import type { LedgerCategory } from '../../../../api/types'
+import { figureOf, type NumberEntry } from '../../../../hooks/numberEntry'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { todayLocalIsoDate } from '../../../../utils/format'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
@@ -31,7 +32,8 @@ interface RecordCostDialogProps {
 export function RecordCostDialog({ opened, onClose, onSubmit }: RecordCostDialogProps) {
   const { t } = useTranslation()
   const [category, setCategory] = useState<LedgerCategory | ''>('')
-  const [amount, setAmount] = useState<number | ''>('')
+  const [amountEntry, setAmount] = useState<NumberEntry>('')
+  const amount = figureOf(amountEntry)
   const [occurredAt, setOccurredAt] = useState(() => todayLocalIsoDate())
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -91,8 +93,8 @@ export function RecordCostDialog({ opened, onClose, onSubmit }: RecordCostDialog
         />
         <ChfInput
           label={t('stockDetail.wagenbuch.fields.amount')}
-          value={amount}
-          onChange={(v) => setAmount(typeof v === 'number' ? v : '')}
+          value={amountEntry}
+          onChange={setAmount}
           error={missing.error('amount')}
           required
         />

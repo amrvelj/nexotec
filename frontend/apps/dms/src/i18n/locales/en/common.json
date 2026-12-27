@@ -197,6 +197,7 @@
     "reload": "Reload"
   },
   "notYetANumber": "Not a valid number yet",
+  "wholeNumber": "Whole numbers only",
   "notNegative": "Must not be negative",
   "notAbove": "Must not exceed {{limit}}",
   "noMatches": "No matches",

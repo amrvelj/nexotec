@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { asFigure } from './numberEntry'
 
 /**
  * KAN-8 — a `NumberInput` bound directly to a server-derived value (e.g.
@@ -268,13 +269,4 @@ export function invalidReason(figure: number | '', nonNegative: boolean, max?: n
   if (nonNegative && figure < 0) return 'negative'
   if (max !== undefined && figure > max) return 'tooHigh'
   return null
-}
-
-/**
- * The figure an input value stands for: '' for an empty field, else the
- * number it reads as — NaN for a partial entry such as a lone «-».
- */
-export function asFigure(value: number | string): number | '' {
-  if (typeof value === 'number') return value
-  return value.trim() === '' ? '' : Number(value)
 }

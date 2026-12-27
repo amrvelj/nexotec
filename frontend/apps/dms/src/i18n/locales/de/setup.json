@@ -134,7 +134,8 @@
         "version": "Geben Sie eine Version ein.",
         "effectiveDate": "Geben Sie das Datum «Gültig ab» ein.",
         "title": "Geben Sie einen Titel ein.",
-        "body": "Geben Sie den Text ein."
+        "body": "Geben Sie den Text ein.",
+        "grace": "Ganze Tage, 0 bis {{max}}."
       }
     }
   },

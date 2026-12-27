@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, type FakeRoute } from '../../../../test/fakeBackend'
+import { beginningsLost, keyByKey } from '../../../../test/keyByKey'
 import type { BillingRead, ServiceOrderRead } from '../../../../api/types'
 import { ServiceOrderDetailPage } from '../../pages/ServiceOrderDetailPage'
 import { ORDER_ID, order } from '../../test/serviceOrderFixtures'
@@ -130,6 +131,27 @@ describe('the cost ceiling and the payment terms in «Übersicht» (KAN-1266)', 
     const [call] = backend.callsTo(/billing-terms$/, 'PATCH')
     expect(call.body).toEqual({ costCeiling: '1500.00' })
     expect(call.headers.get('If-Match')).toBe('4')
+  })
+
+  it('KAN-1652: typed key by key; a lone «-» is refused and leaves the saved ceiling as it is', async () => {
+    const backend = renderOverview(() => billing(), [
+      { method: 'PATCH', match: /\/billing-terms$/, handler: () => billing({ version: 4, costCeiling: '0.50' }) },
+    ])
+    const user = userEvent.setup()
+    const field = await ceiling()
+    expect(await beginningsLost(user, field, { prefix: 'CHF ' })).toEqual([])
+    await user.click(save())
+    expect(await screen.findByText(t('common.notYetANumber'))).toBeInTheDocument()
+    await waitFor(() => expect(field).toHaveValue('-'))
+    expect(field).toHaveFocus()
+    // Enter in the field is no way round it.
+    await user.keyboard('{Enter}')
+    expect(backend.callsTo(/billing-terms$/, 'PATCH')).toHaveLength(0)
+
+    await keyByKey(user, field, '0,5')
+    await user.click(save())
+    await waitFor(() => expect(backend.callsTo(/billing-terms$/, 'PATCH')).toHaveLength(1))
+    expect(backend.callsTo(/billing-terms$/, 'PATCH')[0].body).toEqual({ costCeiling: '0.50' })
   })
 
   it('an order\'s own terms are sent, and a refusal is said in the card', async () => {

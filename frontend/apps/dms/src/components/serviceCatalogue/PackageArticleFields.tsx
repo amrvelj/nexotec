@@ -6,7 +6,9 @@ import { useTranslation } from 'react-i18next'
 import { Badge, SearchPicker, type SearchPickerColumn } from '@nexotec/ui-kit'
 import { api } from '../../api/client'
 import type { PackageArticleChoice } from '../../api/types'
+import { figureOf, type NumberEntry } from '../../hooks/numberEntry'
 import { useFieldHint } from '../../hooks/useFieldHint'
+import { fitsUnit } from './packageQuantity'
 
 /** An article as a package row holds it: chosen in the search, or as the package names it. */
 export interface ChosenArticle {
@@ -37,7 +39,7 @@ export function PackageArticleFields({
   dealershipId,
   position,
   article,
-  quantity,
+  quantity: quantityEntry,
   text,
   showMissing,
   onChange,
@@ -45,13 +47,14 @@ export function PackageArticleFields({
   dealershipId: string
   position: number
   article: ChosenArticle | null
-  quantity: number | ''
+  quantity: NumberEntry
   text: string
   showMissing: boolean
-  onChange: (change: { article?: ChosenArticle | null; quantity?: number | ''; text?: string }) => void
+  onChange: (change: { article?: ChosenArticle | null; quantity?: NumberEntry; text?: string }) => void
 }) {
   const { t } = useTranslation()
   const hint = useFieldHint()
+  const quantity = figureOf(quantityEntry)
   const [query, setQuery] = useState('')
   const [searching, setSearching] = useState(article === null)
   // The search waits for a pause in typing, as D13's does (KAN-1142: the kit's SearchPicker).
@@ -75,7 +78,7 @@ export function PackageArticleFields({
       active: true,
     }
     // A unit without decimals takes whole numbers: a fraction typed before is rounded up, never down.
-    const next = !hit.unitTakesDecimals && typeof quantity === 'number' ? Math.max(1, Math.ceil(quantity)) : quantity
+    const next = !hit.unitTakesDecimals && quantity !== '' ? Math.max(1, Math.ceil(quantity)) : quantityEntry
     onChange({ article: chosen, quantity: next })
     setSearching(false)
     setQuery('')
@@ -83,8 +86,13 @@ export function PackageArticleFields({
 
   const hits = search.data ?? []
   const missingArticle = showMissing && article === null ? t('serviceCatalogue.missing.article') : undefined
-  const missingQuantity =
-    showMissing && (quantity === '' || quantity <= 0) ? t('serviceCatalogue.missing.quantity') : undefined
+  const missingQuantity = !showMissing
+    ? undefined
+    : quantity === '' || quantity <= 0
+      ? t('serviceCatalogue.missing.quantity')
+      : fitsUnit(article, quantity)
+        ? undefined
+        : t('common.wholeNumber')
 
   return (
     <Stack gap="xs">
@@ -136,14 +144,13 @@ export function PackageArticleFields({
           label={t('serviceCatalogue.dialog.quantity')}
           required
           min={0}
-          decimalScale={article && !article.unitTakesDecimals ? 0 : 3}
+          decimalScale={3}
           decimalSeparator="."
           thousandSeparator="'"
-          allowNegative={false}
           rightSection={article?.unitName ? <Text fz="xs">{article.unitName}</Text> : null}
           rightSectionWidth={48}
-          value={quantity}
-          onChange={(value) => onChange({ quantity: typeof value === 'number' ? value : '' })}
+          value={quantityEntry}
+          onChange={(value) => onChange({ quantity: value })}
           error={missingQuantity}
         />
       </Group>

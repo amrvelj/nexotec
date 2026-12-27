@@ -58,6 +58,7 @@
     "make": "Enter the make.",
     "model": "Enter the model.",
     "finalOffer": "Enter the trade-in offer.",
+    "validForDays": "Whole days, {{min}} to {{max}}.",
     "vinFromConfiguration": "The configuration names no VIN. Enter it in the configuration first."
   }
 }

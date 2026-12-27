@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { status, type FakeRoute } from '../../../test/fakeBackend'
+import { beginningsLost, keyByKey } from '../../../test/keyByKey'
 import type { BillingRead, StayRead } from '../../../api/types'
 import { LABOUR_BY_TIME, ORDER_ID, order } from '../test/serviceOrderFixtures'
 import {
@@ -325,7 +326,25 @@ describe('«Abschluss» (KAN-1266): D11 «Rechnungsbereit» (KAN-816)', () => {
     await waitFor(async () => expect(await readyButton()).toBeEnabled())
   })
 
-  it('«Andere» takes no minutes the server refuses: no minus sign, nothing from 100\'000 up', async () => {
+  it('KAN-1652: «Andere» shows half a minute as typed; a lone «-» is no time, and nothing is sent', async () => {
+    const backend = renderPage(billing({ stops: [NOT_CHOSEN] }), [
+      { method: 'PUT', match: /\/positions\/pos-1\/time-to-bill$/, handler: () => billing({ times: chosenTimes() }) },
+    ])
+    const user = userEvent.setup()
+    await user.click((await timeGroup()).getByRole('button', { name: t('serviceOrderClosing.times.typed') }))
+    expect(await beginningsLost(user, typedField())).toEqual([])
+    await user.keyboard('{Enter}')
+    expect(await screen.findByText(t('serviceOrderBilling.time.typedMissing'))).toBeInTheDocument()
+    expect(typedField()).toHaveValue('-')
+    expect(backend.callsTo(/time-to-bill$/, 'PUT')).toHaveLength(0)
+
+    await keyByKey(user, typedField(), '0,5')
+    await user.click(screen.getByRole('button', { name: t('serviceOrderBilling.time.take') }))
+    await waitFor(() => expect(backend.callsTo(/time-to-bill$/, 'PUT')).toHaveLength(1))
+    expect(backend.callsTo(/time-to-bill$/, 'PUT')[0].body).toEqual({ choice: 'typed', minutes: '0.5' })
+  })
+
+  it('«Andere» takes no minutes the server refuses: none below zero, nothing from 100\'000 up', async () => {
     const typed = { choice: 'typed' as const, minutes: '60.00', chosenAt: '2026-12-01T10:00:00Z', chosenBy: 'user-1' }
     const backend = renderPage(billing({ times: [{ ...billing().times[0], chosen: typed }] }), [
       { method: 'PUT', match: /\/time-to-bill$/, handler: () => billing({ version: 9, times: chosenTimes() }) },
@@ -337,9 +356,14 @@ describe('«Abschluss» (KAN-1266): D11 «Rechnungsbereit» (KAN-816)', () => {
     await user.type(field, '123456')
     expect(field).toHaveValue('12345')
     await user.clear(field)
+    // KAN-1652: the «-» stands and no figure follows it; the field took the 5 without its sign before.
     await user.type(field, '-5')
-    expect(field).toHaveValue('5')
+    expect(field).toHaveValue('-')
     await user.type(field, '{Enter}')
+    expect(await screen.findByText(t('serviceOrderBilling.time.typedMissing'))).toBeInTheDocument()
+    expect(backend.callsTo(/time-to-bill$/, 'PUT')).toHaveLength(0)
+    await user.clear(field)
+    await user.type(field, '5{Enter}')
     await waitFor(() => expect(backend.callsTo(/time-to-bill$/, 'PUT')).toHaveLength(1))
     expect(backend.callsTo(/time-to-bill$/, 'PUT')[0].body).toEqual({ choice: 'typed', minutes: '5', replace: true })
   })

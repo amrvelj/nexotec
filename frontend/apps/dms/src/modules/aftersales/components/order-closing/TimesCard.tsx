@@ -4,6 +4,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import { radius, semantic, slate, typography } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { BillingRead, TimeToBillChoice, TimeToBillChoose, TimeToBillRead } from '../../../../api/types'
+import { figureOf, type NumberEntry } from '../../../../hooks/numberEntry'
 import { jobTitleOf } from '../../jobTitle'
 import { decimal } from '../../serviceOrderOptions'
 import { formatBillMinutes } from '../order-detail/billingTime'
@@ -14,7 +15,7 @@ import { positionsAboveOffered } from './openPoints'
 import type { OrderBilling } from './useOrderBilling'
 
 /** What is typed under «Andere» and not taken yet, per position; `asked` once taken empty. */
-export type TypedTimes = Record<string, { minutes: number | ''; asked?: boolean }>
+export type TypedTimes = Record<string, { minutes: NumberEntry; asked?: boolean }>
 
 /** One duration as the workshop reads it («1 h 00 min»): one value, so it never breaks across lines (KAN-1234). */
 function Duration({ children }: { children?: ReactNode }) {
@@ -92,11 +93,12 @@ function TimeRow({
     else onChoose({ choice })
   }
   const take = () => {
-    if (!draft || draft.minutes === taken) {
+    const minutes = draft ? figureOf(draft.minutes) : taken
+    if (!draft || minutes === taken) {
       onDraft(null)
       setUnchanged(true)
-    } else if (draft.minutes === '') onDraft({ minutes: '', asked: true })
-    else onChoose({ choice: 'typed', minutes: String(draft.minutes) })
+    } else if (minutes === '') onDraft({ ...draft, asked: true })
+    else onChoose({ choice: 'typed', minutes: String(minutes) })
   }
   return (
     <Stack
@@ -168,14 +170,13 @@ function TimeRow({
             <NumberInput
               label={t('serviceOrderBilling.time.typedLabel')}
               value={draft ? draft.minutes : (taken ?? '')}
-              onChange={(value) => {
+              onChange={(minutes) => {
                 setUnchanged(false)
-                onDraft({ minutes: typeof value === 'number' ? value : '' })
+                onDraft({ minutes })
               }}
               min={0}
               max={MAX_MINUTES}
               clampBehavior="strict"
-              allowNegative={false}
               decimalScale={2}
               size="xs"
               w={140}

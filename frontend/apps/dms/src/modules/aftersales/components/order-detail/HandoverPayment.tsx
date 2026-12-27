@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { ChfInput, FormDialog } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { PaymentCorrectionCreate, PaymentMethod, ServiceOrderRead, StayPaymentRead } from '../../../../api/types'
+import { figureOf, type NumberEntry } from '../../../../hooks/numberEntry'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { useMissingFields } from '../../../../shared/useMissingFields'
@@ -31,9 +32,9 @@ export function PaymentFields({
   onMethod,
   amountError,
 }: {
-  amount: number | ''
+  amount: NumberEntry
   method: PaymentMethod
-  onAmount: (amount: number | '') => void
+  onAmount: (amount: NumberEntry) => void
   onMethod: (method: PaymentMethod) => void
   amountError?: string
 }) {
@@ -43,7 +44,7 @@ export function PaymentFields({
       <ChfInput
         label={t('serviceOrder.payment.amount')}
         value={amount}
-        onChange={(value) => onAmount(typeof value === 'number' ? value : value === '' ? '' : Number(value))}
+        onChange={onAmount}
         min={0}
         required
         error={amountError}
@@ -148,7 +149,8 @@ export function PaymentCorrectionDialog({
   const { t } = useTranslation()
   const idempotency = useIdempotencyKey()
   const turns = useOrderTurns()
-  const [amount, setAmount] = useState<number | ''>('')
+  const [amountEntry, setAmount] = useState<NumberEntry>('')
+  const amount = figureOf(amountEntry)
   const [method, setMethod] = useState<PaymentMethod>('cash')
   const [reason, setReason] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -211,7 +213,7 @@ export function PaymentCorrectionDialog({
           </Text>
         )}
         <PaymentFields
-          amount={amount}
+          amount={amountEntry}
           method={method}
           onAmount={setAmount}
           onMethod={setMethod}
