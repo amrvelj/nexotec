@@ -119,7 +119,7 @@ const TRADE_IN: Partial<SalesOfferRead> = {
 
 // Only the fields the trade-in card reads; the page never renders the rest.
 const valuation = (overrides: Partial<ValuationRead> = {}) =>
-  ({ id: 'val-42', valuationNumber: 'V-000042', source: 'manual', finalOffer: '12000.00', status: 'valid', contactId: null, contactLabel: null, ...overrides }) as ValuationRead
+  ({ id: 'val-42', valuationNumber: 'V-000042', source: 'manual', finalOffer: '12000.00', status: 'valid', contactId: null, contactLabel: null, createdAt: '2026-11-03T09:00:00Z', ...overrides }) as ValuationRead
 
 const shared: FakeRoute[] = [
   { match: /^\/integrations\/capabilities\//, handler: () => ({ capabilityCode: 'x', granted: true }) },
@@ -723,5 +723,44 @@ describe('OfferWorkspace — the valuation the server finds for a VIN brings its
     expect(screen.queryByTestId('trade-in-contact-not-taken')).toBeNull()
     expect(offerPatches(backend)).toHaveLength(0)
     expect(tile(row, 'contact')).toHaveAttribute('data-part-state', 'open')
+  })
+})
+
+describe('OfferWorkspace — the trade-in valuation’s date (KAN-1696)', () => {
+  const attached = () => offerAt(1, { ...TRADE_IN, containers: containersWith([...REQUIRED, 'trade_in']) })
+  const valuationRoute = (overrides: Partial<ValuationRead>): FakeRoute => ({ match: /^\/valuations\/val-42$/, handler: () => valuation(overrides) })
+
+  it('says from which day the valuation is, in the app’s date format', async () => {
+    installOffer(attached(), [valuationRoute({ createdAt: '2026-11-03T09:00:00Z' })])
+    renderWorkspace()
+
+    await tileRow()
+    const said = await within(card('trade_in')).findByText(k('offerWorkspace.tradeIn.fromExistingValuationOn', { date: '03.11.2026' }))
+    expect(said).toHaveAttribute('data-testid', 'trade-in-from-valuation')
+  })
+
+  it('says the date in French too, and keeps the note about another contact', async () => {
+    await i18n.changeLanguage('fr')
+    try {
+      installOffer(attached(), [valuationRoute({ createdAt: '2026-11-03T09:00:00Z', contactId: 'cust-2', contactLabel: 'Petra Muster' })])
+      renderWorkspace()
+
+      const said = await screen.findByTestId('trade-in-from-valuation')
+      await waitFor(() => expect(said.textContent).toBe(k('offerWorkspace.tradeIn.fromExistingValuationOn', { date: '03.11.2026' })))
+      expect(said.textContent).toContain('03.11.2026')
+      expect((await screen.findByTestId('trade-in-other-contact')).textContent).toBe(
+        k('offerWorkspace.tradeIn.valuationOtherContact', { name: 'Petra Muster' }),
+      )
+    } finally {
+      await i18n.changeLanguage('de')
+    }
+  })
+
+  it('a valuation that cannot be read is named without a date', async () => {
+    installOffer(attached(), [{ match: /^\/valuations\/val-42$/, handler: () => status(404, { error: { code: 'not_found', message: 'Valuation not found.' } }) }])
+    renderWorkspace()
+
+    await tileRow()
+    expect((await screen.findByTestId('trade-in-from-valuation')).textContent).toBe(k('offerWorkspace.tradeIn.fromExistingValuation'))
   })
 })

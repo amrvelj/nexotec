@@ -48,7 +48,7 @@ from tests.identity_support import create_dealership as create_trading_dealershi
 from tests.identity_support import create_user as create_user_with_password
 from tests.membership_support import bearer, create_dealership, create_user, grant, token
 from tests.route_walk import api_routes
-from tests.token_support import dealer_group_of
+from tests.token_support import dealer_group_of, give_vat_rate
 
 S, AS, P, I, F, T, AU = (
     AccessRole.SALES,
@@ -180,10 +180,11 @@ def _headers(
 
 
 def _betrieb(client, engine, name: str = "Garage Lesen AG") -> str:
-    """A trading Betrieb, MFA off, licensed for every module."""
+    """A trading Betrieb, MFA off, licensed for every module, with its VAT rate (a purchase needs it, KAN-1693)."""
 
     dealership_id = create_trading_dealership(client, legalName=name)
     _entitle_everything(engine, dealership_id)
+    give_vat_rate(dealership_id)
     return dealership_id
 
 

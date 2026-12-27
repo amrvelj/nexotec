@@ -260,8 +260,9 @@ def take_buyer_as_contact(
     """KAN-928 (Anto, 2026-12-03: «if a valuation is tied to a contract then
     we have a contact behind it — we should map once it's here»): a signed
     contract's buyer becomes the contact of its trade-in valuation when the
-    valuation names none. One that names a contact keeps it — whether a
-    valuation may follow the car to another contact is KAN-929 Q1. Only a
+    valuation names none. One that names a contact keeps it: within the
+    Betrieb a valuation belongs to the car (Anto, KAN-929 Q1, 11.12.2026, A;
+    KAN-1696). Only a
     signed contract hands its buyer over: signing is final (ADR-066), so a
     confirmation that fails never leaves a contact behind. The label is
     Sales' denormalised buyer name (rule 2), never re-read from contact.

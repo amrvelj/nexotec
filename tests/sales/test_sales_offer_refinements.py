@@ -47,6 +47,7 @@ def _make_dealership(db_session) -> Dealership:
         address_canton="ZH",
         phone="+41441234567",
         uid=valid_uid(),
+        vat_rate=Decimal("8.10"),  # KAN-1693: a purchase needs the Betrieb's rate
     )
     db_session.add(dealership)
     db_session.commit()

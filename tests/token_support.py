@@ -21,6 +21,7 @@ the Betrieb exists carries its real group.
 """
 
 import uuid
+from decimal import Decimal
 
 from sqlalchemy import select, update
 from sqlalchemy.engine import Engine
@@ -75,4 +76,16 @@ def mark_trading(dealership_id: uuid.UUID | str) -> None:
             update(Dealership)
             .where(Dealership.id == uuid.UUID(str(dealership_id)))
             .values(status=DealershipStatus.ACTIVE)
+        )
+
+
+def give_vat_rate(dealership_id: uuid.UUID | str, rate: str = "8.10") -> None:
+    """KAN-1693: give a Betrieb the test created through the API its VAT rate. The create takes none (the
+    rate is a setting of the Betrieb's, entered later), and a purchase is refused without one
+    (`purchase_requires_vat_rate`). A test about the refusal itself leaves the rate out."""
+
+    assert _ENGINE, "give_vat_rate needs the test engine (the conftest fixture binds it)"
+    with _ENGINE[0].begin() as conn:
+        conn.execute(
+            update(Dealership).where(Dealership.id == uuid.UUID(str(dealership_id))).values(vat_rate=Decimal(rate))
         )

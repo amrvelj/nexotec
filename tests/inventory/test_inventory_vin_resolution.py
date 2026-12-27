@@ -45,7 +45,7 @@ from app.vehicle.services import vehicle_mdm as vehicle_mdm_service
 from tests.configuration_test_support import stock_configuration_id
 from tests.dealership_support import valid_uid
 from tests.stock_support import supplier_for_item
-from tests.token_support import dealer_group_of
+from tests.token_support import dealer_group_of, give_vat_rate
 
 VIN = "WVWZZZ1KZAW000001"
 
@@ -87,6 +87,7 @@ def _dealership(client) -> uuid.UUID:
     )
     response = client.post("/v1/dealerships", json=payload, headers={"Authorization": f"Bearer {admin}"})
     assert response.status_code == 201, response.text
+    give_vat_rate(response.json()["id"])
     return uuid.UUID(response.json()["id"])
 
 

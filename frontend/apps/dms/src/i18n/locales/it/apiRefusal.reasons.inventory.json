@@ -3,6 +3,7 @@
   "category_automatic_only": "Questa categoria viene registrata solo automaticamente, mai a mano.",
   "vehicle_left_stock": "Questo veicolo ha già lasciato lo stock e non può essere riservato.",
   "wagenbuch_closed": "Questo veicolo è venduto: il suo Wagenbuch non accetta più nuove registrazioni.",
+  "purchase_requires_vat_rate": "L'azienda non ha ancora un'aliquota IVA. La inserisca nell'amministrazione, poi registri l'acquisto.",
   "purchase_requires_vin": "Questo veicolo non può essere acquistato senza il suo VIN.",
   "purchase_vin_mismatch": "Questo VIN non è quello del veicolo in stock.",
   "configuration_already_linked": "A questo veicolo è già assegnata una configurazione. Ricarichi la pagina.",

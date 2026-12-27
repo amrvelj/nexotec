@@ -3,6 +3,7 @@
   "category_automatic_only": "Diese Kategorie wird nur automatisch gebucht, nie von Hand.",
   "vehicle_left_stock": "Dieses Fahrzeug hat den Bestand bereits verlassen und kann nicht reserviert werden.",
   "wagenbuch_closed": "Dieses Fahrzeug ist verkauft – sein Wagenbuch nimmt keine neuen Einträge mehr an.",
+  "purchase_requires_vat_rate": "Der Betrieb hat noch keinen MWST-Satz. Hinterlegen Sie ihn in der Verwaltung, danach kann der Einkauf gebucht werden.",
   "purchase_requires_vin": "Ohne VIN kann dieses Fahrzeug nicht eingekauft werden.",
   "purchase_vin_mismatch": "Diese VIN ist nicht die des Fahrzeugs an Lager.",
   "configuration_already_linked": "Diesem Fahrzeug ist bereits eine Konfiguration zugeordnet. Bitte die Seite neu laden.",
