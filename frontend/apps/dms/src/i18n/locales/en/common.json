@@ -206,6 +206,8 @@
   "wholeNumber": "Whole numbers only",
   "notNegative": "Must not be negative",
   "notAbove": "Must not exceed {{limit}}",
+  "notBelow": "Must not be below {{limit}}",
+  "notBetween": "Must be between {{min}} and {{max}}",
   "noMatches": "No matches",
   "typeToSearch": "Enter a search term",
   "searchFailed": "The search failed.",

@@ -315,6 +315,10 @@ describe('IdentificationPanel', () => {
     await user.click(bestMatch.getByRole('button', { name: i18n.t('configurator.bestMatch.ask') }))
     expect(bestMatch.getByText(i18n.t('configurator.bestMatch.missing.newPrice'))).toBeInTheDocument()
     expect(bestMatch.getByText(i18n.t('configurator.bestMatch.missing.source'))).toBeInTheDocument()
+    // KAN-1714: a price of 0 stays, is refused with its bound, and asks nothing either.
+    await keyByKey(user, bestMatch.getByLabelText(i18n.t('configurator.bestMatch.newPrice')), '0')
+    await user.click(bestMatch.getByRole('button', { name: i18n.t('configurator.bestMatch.ask') }))
+    expect(await bestMatch.findByText(i18n.t('common.notBelow', { limit: 'CHF 1.00' }))).toBeInTheDocument()
     expect(backend.calls.filter((c) => c.pathname === '/vehicle-identification/best-match')).toHaveLength(0)
   })
 

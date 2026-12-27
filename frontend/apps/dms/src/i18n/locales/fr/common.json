@@ -210,6 +210,8 @@
   "wholeNumber": "Nombres entiers uniquement",
   "notNegative": "Ne peut pas être négatif",
   "notAbove": "Ne peut pas dépasser {{limit}}",
+  "notBelow": "Ne peut pas être inférieur à {{limit}}",
+  "notBetween": "Doit être compris entre {{min}} et {{max}}",
   "noMatches": "Aucun résultat",
   "typeToSearch": "Saisissez un terme de recherche",
   "searchFailed": "La recherche a échoué.",

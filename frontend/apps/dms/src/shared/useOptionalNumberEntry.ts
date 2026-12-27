@@ -60,11 +60,6 @@ export function useOptionalNumberEntry(entry: NumberEntry, onEntry: (entry: Numb
   const onBlur = () => {
     const typed = replaced.current ?? latest.current
     replaced.current = null
-    // «0.» is 0; the input's tidying up leaves a lone «.» of it.
-    if (isBeginning(latest.current) && figureOf(typed) !== '') {
-      latest.current = figureOf(typed)
-      onEntry(latest.current)
-    }
     const emptied = latest.current === '' && isBeginning(typed)
     const left = emptied ? typed : latest.current
     if (refusal(left) === null) return

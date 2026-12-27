@@ -41,7 +41,8 @@ paths:
   - "frontend/packages/ui-kit/src/components/pressUnderWay.ts"
   - "frontend/apps/dms/src/shared/*umberEntry*"
   - "frontend/apps/dms/src/shared/useDraftFigure.ts"
-  - "frontend/apps/dms/src/architecture/number-fields-keep-the-entry*"
+  - "frontend/apps/dms/src/architecture/number-fields-*"
+  - "frontend/packages/ui-kit/src/components/NumberInput*"
   - "frontend/packages/ui-kit/src/components/refusedEntry.ts"
   - "frontend/apps/dms/src/shared/DateField.tsx"
   - "frontend/apps/dms/src/architecture/no-native-date-field*"
@@ -70,6 +71,10 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
   (`architecture/number-fields-keep-the-entry.test.ts`). A field that must have a figure says it is missing; one that may stay empty takes
   `useOptionalNumberEntry`, which refuses a lone «-» as `DateField` refuses its text; a draft of figures takes `useDraftFigure`.
   A whole-number field takes the point and refuses the fraction (`common.wholeNumber`): with `allowDecimal={false}` «0.5» is 5.
+- **A figure outside `min`/`max` stays as typed and is refused at the field** (KAN-1714, ADR-NEW-1714): every number field is the kit's
+  `NumberInput` or `ChfInput`, never Mantine's, which makes the bound of it without a word (`architecture/number-fields-refuse-outside-their-bounds.test.ts`).
+  Its sentence names the bounds (`common.notBetween`, `notBelow`, `notAbove`): no sentence of the form's own for them. A form that is none
+  of `FormDialog`, `Wizard`, `SectionCard` or `InlineEditField` asks `focusRefusedEntry` first. No negative figure is `min={0}`, never `allowNegative`.
 - **A field's hint is an info icon beside the label** (Anto: "we want less text"): in the app
   `const hint = useFieldHint()` then `{...hint(t('label'), t('labelHint'))}` on any Mantine input,
   never a `description` line. The hint shows in a tooltip on hover and keyboard focus and reaches

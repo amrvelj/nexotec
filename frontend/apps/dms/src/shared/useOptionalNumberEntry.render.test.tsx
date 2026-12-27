@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { useState } from 'react'
-import { NumberInput } from '@mantine/core'
-import { ChfInput, FormDialog } from '@nexotec/ui-kit'
+import { ChfInput, FormDialog, NumberInput } from '@nexotec/ui-kit'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'

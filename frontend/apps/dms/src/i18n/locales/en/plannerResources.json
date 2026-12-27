@@ -41,10 +41,8 @@
     "translation": "Name in {{language}}",
     "rank": "Rank",
     "rankHint": "A whole number from 1 to 99. Leave empty when no rank applies.",
-    "rankInvalid": "A rank is a whole number from 1 to 99.",
     "factor": "Counted-time factor",
     "factorHint": "Counted time = clocked time × factor, from 0.01 to 9.99. Empty: the clocked time counts.",
-    "factorInvalid": "The factor lies between 0.01 and 9.99.",
     "mandatory": "Mandatory qualification",
     "mandatoryHint": "It is stored. It is only checked once a group or a workplace requires a qualification."
   },
@@ -143,7 +141,6 @@
     "name": "Enter a name.",
     "person": "Choose a person.",
     "workplaceName": "Enter the workplace name.",
-    "location": "Choose a location.",
-    "sortOrderInvalid": "The order is a whole number from 0 to 9999."
+    "location": "Choose a location."
   }
 }
