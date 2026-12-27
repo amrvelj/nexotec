@@ -10,7 +10,7 @@ import {
   NEXOTEC_MENUS,
 } from '../shared/administrationMenus'
 
-// KAN-910 criterion 33: the global search finds a screen of «Verwaltung» or «Nexotec» by its name —
+// KAN-910 criterion 33 (ADR-NEW-910-b): the global search finds a screen of «Verwaltung» or «Nexotec» by its name —
 // a menu, a tab, a section of «Erweitert» — in the language of the UI. It asks no server: the names
 // come from the table the sidebar reads, and a user finds the screens the sidebar shows them, no
 // other (presentation, like the menus: every endpoint keeps its own matrix row).

@@ -1,7 +1,7 @@
 import { ADVANCED_MENU } from './administrationMenus'
 
 /**
- * Which screen shows a stored setting (KAN-910 criteria 26 to 29, D-A-48): each once, on the
+ * Which screen shows a stored setting (KAN-910 criteria 26 to 29, D-A-48, ADR-NEW-910): each once, on the
  * page of the application it belongs to — «Grundwerte» for the values several screens read,
  * Verwaltung › Werkstatt › Teile for the parts warehouse's. Both pages ask this table for their
  * rows, and the address the setup checklist links an area to resolves through it.
