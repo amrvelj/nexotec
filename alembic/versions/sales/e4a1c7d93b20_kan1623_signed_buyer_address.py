@@ -8,7 +8,7 @@ before this holds no address, and it keeps printing the current one (none is inv
 Downgrade drops the column.
 
 Revision ID: e4a1c7d93b20
-Revises: cf27666017a8
+Revises: a3f7c1e58b26
 Create Date: 2026-12-27 05:00:00.000000
 
 """
@@ -21,7 +21,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "e4a1c7d93b20"
-down_revision: str | Sequence[str] | None = "cf27666017a8"
+down_revision: str | Sequence[str] | None = "a3f7c1e58b26"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
