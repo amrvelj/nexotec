@@ -118,8 +118,8 @@ class LocationUpdate(_LocationFields):
 
 class LocationRead(CamelModel):
     """A site of the Betrieb. `bankAccountOverrideId` is filled only for the
-    roles that read banking (manager, finance, auditor, platform staff —
-    ADR-100); for anyone else it is null, as if no override existed.
+    readers of banking (the manager and platform staff — ADR-100,
+    KAN-914); for anyone else it is null, as if no override existed.
     `calendarRef` and `warehouseRef` are Aftersales' and Parts' to fill;
     read-only here."""
 

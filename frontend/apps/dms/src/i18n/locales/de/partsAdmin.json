@@ -1,5 +1,5 @@
 {
-  "readOnly": "Nur die Geschäftsführung ändert diese Einträge. Sie sehen sie.",
+  "readOnly": "Nur ein Betriebs-Admin ändert diese Einträge. Sie sehen sie.",
   "loadError": "Die Einträge konnten nicht geladen werden.",
   "saveError": "Die Änderung konnte nicht gespeichert werden.",
   "settings": {

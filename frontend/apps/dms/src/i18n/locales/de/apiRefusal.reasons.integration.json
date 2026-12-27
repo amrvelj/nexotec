@@ -28,7 +28,7 @@
   "already_disconnected": "Dieses Postfach ist bereits getrennt.",
   "binding_already_disconnected": "Dieser Standort ist bereits getrennt.",
   "binding_not_pending": "Für diesen Standort ist der Google-Standort bereits gewählt.",
-  "business_mailbox_in_error": "Das Postfach des Betriebs kann im Moment nicht senden. Ein Manager verbindet es neu.",
+  "business_mailbox_in_error": "Das Postfach des Betriebs kann im Moment nicht senden. Ein Betriebs-Admin verbindet es neu.",
   "business_profile_breaker_open": "Zu viele fehlgeschlagene Aufrufe bei Google gerade eben. Versuchen Sie es in einer Minute erneut.",
   "business_profile_consent_incomplete": "Google hat Nexotec den Zugriff auf das Unternehmensprofil nicht erteilt. Bitte stimmen Sie bei der Anmeldung allen Berechtigungen zu.",
   "business_profile_grant_refused": "Google gewährt keinen Zugriff mehr auf diesen Standort. Bitte verbinden Sie ihn neu.",

@@ -5,7 +5,7 @@
   "subtitle": "Die Standorte des Betriebs mit Adresse, Kontakten, Öffnungszeiten, Feiertagen und Schliessungen. Ein Standort wird deaktiviert, nie gelöscht.",
   "loadError": "Die Standorte konnten nicht geladen werden.",
   "notFound": "Diesen Standort gibt es in diesem Betrieb nicht.",
-  "readOnly": "Nur ein Manager dieses Betriebs ändert dessen Standorte.",
+  "readOnly": "Nur ein Betriebs-Admin dieses Betriebs ändert dessen Standorte.",
   "new": "Neuer Standort",
   "count": "{{count, number}} Standorte",
   "saveError": "Der Standort konnte nicht gespeichert werden.",

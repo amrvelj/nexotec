@@ -3,7 +3,7 @@
   "subtitle": "How your business numbers its documents: one continuous sequence per document type across all locations.",
   "freezeNotice": "A number range is frozen with the first number it hands out. After that its pattern, start value and yearly restart cannot be changed — only by Nexotec support, with a reason. Check the patterns before you create the first document.",
   "loadError": "The number ranges could not be loaded.",
-  "readOnly": "Only the management can change number ranges.",
+  "readOnly": "Only a Betriebs-Admin can change number ranges.",
   "columns": {
     "documentType": "Document type",
     "pattern": "Pattern",

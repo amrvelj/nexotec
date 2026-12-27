@@ -17,7 +17,7 @@ two steps:
 - `archive_test_dealership` - the seed, at its next run, archives the Betrieb whose request is
   open, then makes the new one: KAN-345's system path (no actor, a `system_reason`), the seed its
   one caller (`tests/architecture/test_test_dealership_archive_has_one_caller.py`). In one
-  transaction: every user deactivated as at an offboarding (sessions, delegations and connected
+  transaction: every user deactivated as at an offboarding (sessions and connected
   accounts end) and each address released («+archiviert-…» before the @, so the new Betrieb's users
   take the address again), every membership into the Betrieb ended, the Betrieb offboarded
   (`offboarded_at`; `retention_until`, so its archive is kept as every offboarded Betrieb's is), its

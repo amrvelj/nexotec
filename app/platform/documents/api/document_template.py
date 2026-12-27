@@ -4,8 +4,8 @@ Nested under /dealerships/{dealership_id}, same shape as
 /dealerships/{id}/users — the caller must be platform_admin or the
 dealership's own principal (require_tenant_match, 404-not-403 on a
 cross-tenant path id), and require_read/require_write("document_templates")
-gates who among that principal's own dealership may act at all (any role
-reads, only platform_admin or the manager flag writes).
+gates who among that principal's own dealership may act at all: only
+platform_admin or the manager flag, reading and writing (KAN-914).
 """
 
 import uuid

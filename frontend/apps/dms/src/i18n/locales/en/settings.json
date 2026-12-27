@@ -76,7 +76,7 @@
   },
   "areaNotFound": "This area does not exist for this business.",
   "loadError": "The settings could not be loaded.",
-  "readOnly": "Only management changes settings. You see the values and their history.",
+  "readOnly": "Only a Betriebs-Admin changes settings. You see the values and their history.",
   "saveError": "The setting could not be saved.",
   "tableLabel": "Settings",
   "columns": {

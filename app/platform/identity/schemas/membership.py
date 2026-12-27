@@ -1,10 +1,9 @@
-"""Membership, manager-flag and standard-text-delegation payloads (KAN-199)."""
+"""Membership and manager-flag payloads (KAN-199)."""
 
 import datetime as dt
 import uuid
 
 from app.core.schemas import CamelModel
-from app.platform.identity.models.standard_text_delegation import StandardTextCategory
 
 
 class MembershipCreate(CamelModel):
@@ -37,17 +36,15 @@ class MembershipList(CamelModel):
     user_version: int
 
 
+class BetriebsAdminNameRead(CamelModel):
+    """A holder of the manager flag as a colleague may see him: his name, no id, no address."""
+
+    display_name: str
+
+
+class BetriebsAdminNameList(CamelModel):
+    items: list[BetriebsAdminNameRead]
+
+
 class ManagerFlagUpdate(CamelModel):
     is_dealer_manager: bool
-
-
-class TextDelegationsUpdate(CamelModel):
-    """Full replacement of the user's delegated categories — the categories
-    not listed are withdrawn."""
-
-    categories: list[StandardTextCategory]
-
-
-class TextDelegationsRead(CamelModel):
-    categories: list[StandardTextCategory]
-    user_version: int

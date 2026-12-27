@@ -2,7 +2,7 @@
   "subtitle": "The business's labour categories, their hourly rates per location from a date, the people in each category, and rates agreed with contacts.",
   "loadError": "The labour rates could not be loaded.",
   "saveError": "The change could not be saved.",
-  "readOnly": "You can view the labour rates; the manager changes them.",
+  "readOnly": "You can view the labour rates; a Betriebs-Admin changes them.",
   "settings": {
     "enteredNotSet": "First set whether the business enters labour rates net or with VAT. Without it no rate can be entered.",
     "perHourNote": "A rate is always per hour. Work units are only a way of showing time; the amount is hours times the hourly rate.",

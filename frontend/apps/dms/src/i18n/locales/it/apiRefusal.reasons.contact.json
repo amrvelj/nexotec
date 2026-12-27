@@ -9,7 +9,7 @@
   "primary_unset_directly": "Il contrassegno «Primario» non può essere rimosso direttamente. Contrassegni un’altra voce come primaria.",
   "vehicle_merge_in_progress": "Questo veicolo è in fase di unione con un'altra scheda. Riprovi tra un momento.",
   "contact_group_unknown": "Questo gruppo di contatti non esiste.",
-  "contact_group_not_enabled": "Questo gruppo di contatti non è attivo nella sua azienda. La direzione lo attiva in Amministrazione › Azienda › Gruppi di contatti.",
+  "contact_group_not_enabled": "Questo gruppo di contatti non è attivo nella sua azienda. Un Betriebs-Admin lo attiva in Amministrazione › Azienda › Gruppi di contatti.",
   "contact_group_read_only": "Questo gruppo di contatti non è attivo nella sua azienda e qui non può essere tolto.",
   "contact_group_assignment_exists": "Un gruppo di contatti di questa modifica è già presente sul contatto: il contatto è stato modificato nel frattempo. Lo ricarichi e riprovi.",
   "customer_role_required": "Questo campo appartiene al ruolo cliente, che questo contatto non ha. Gli dia prima il ruolo cliente.",

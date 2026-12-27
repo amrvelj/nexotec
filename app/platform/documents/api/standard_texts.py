@@ -3,13 +3,11 @@ Administration PRD "Standard texts").
 
 Nested under /dealerships/{dealership_id} like the document template:
 tenant from the token (`require_tenant_match`, 404-not-403 on another
-Betrieb's path id). Any role reads (`require_read("standard_texts")`). Every
-write carries `{category}` in its path behind
-the delegation-aware gate (`require_write_or_delegated` on the
-standard-texts capability) — the manager, platform
-staff, or a user holding a delegation for that one category (FR-A-28,
-D-A-23) — and the service binds what it writes to that category, so a
-delegation never reaches another category's text. Seeds are not written
+Betrieb's path id). Every read and every write is the Betriebs-Admin's and
+platform staff's (`require_read` / `require_write("standard_texts")`; D-A-47,
+D-A-49, ADR-NEW-914): a module takes a text through `platform.public`, never
+over HTTP. Every write carries `{category}` in its path and the service binds
+what it writes to that category. Seeds are not written
 here: a dealer edit of one creates the Betrieb's override (FR-A-29 keeps the
 seed itself to platform_admin).
 """
@@ -22,10 +20,10 @@ from sqlalchemy.orm import Session
 from app.core.auth import Principal, get_current_principal
 from app.core.concurrency import require_if_match
 from app.core.idempotent_route import IdempotentRoute
-from app.core.permissions import require_read, require_write_or_delegated
+from app.core.permissions import require_read, require_write
 from app.core.tenancy import require_tenant_match
 from app.db import get_db
-from app.platform.documents.models.standard_text import StandardText
+from app.platform.documents.models.standard_text import StandardText, StandardTextCategory
 from app.platform.documents.schemas.standard_text import (
     StandardTextCreate,
     StandardTextList,
@@ -38,7 +36,6 @@ from app.platform.documents.schemas.standard_text import (
 )
 from app.platform.documents.services import standard_text as standard_text_service
 from app.platform.documents.services.standard_text_placeholders import TARGETS, Placeholder
-from app.platform.identity.models.standard_text_delegation import StandardTextCategory
 from app.platform.organisation.services.dealership import get_dealer_dealership_or_404
 
 router = APIRouter(tags=["standard-texts"], route_class=IdempotentRoute)
@@ -106,10 +103,7 @@ def list_standard_texts(
     get_dealer_dealership_or_404(db, dealership_id)
     rows = standard_text_service.list_texts(db, dealership_id=dealership_id, category=category)
     versions = standard_text_service.seed_versions(db, rows)
-    return StandardTextList(
-        items=[standard_text_read(row, versions) for row in rows],
-        writable_categories=standard_text_service.writable_categories(db, principal, dealership_id),
-    )
+    return StandardTextList(items=[standard_text_read(row, versions) for row in rows])
 
 
 @router.post("/dealerships/{dealership_id}/standard-text-previews", response_model=StandardTextPreviewRead)
@@ -142,7 +136,7 @@ def create_standard_text(
     dealership_id: uuid.UUID,
     category: StandardTextCategory,
     body: StandardTextCreate,
-    principal: Principal = Depends(require_write_or_delegated("standard_texts")),
+    principal: Principal = Depends(require_write("standard_texts")),
     db: Session = Depends(get_db),
 ):
     require_tenant_match(dealership_id, principal)
@@ -176,7 +170,7 @@ def update_standard_text(
     category: StandardTextCategory,
     text_id: uuid.UUID,
     body: StandardTextUpdate,
-    principal: Principal = Depends(require_write_or_delegated("standard_texts")),
+    principal: Principal = Depends(require_write("standard_texts")),
     if_match: int = Depends(require_if_match),
     db: Session = Depends(get_db),
 ):
@@ -200,7 +194,7 @@ def delete_standard_text(
     dealership_id: uuid.UUID,
     category: StandardTextCategory,
     text_id: uuid.UUID,
-    principal: Principal = Depends(require_write_or_delegated("standard_texts")),
+    principal: Principal = Depends(require_write("standard_texts")),
     if_match: int = Depends(require_if_match),
     db: Session = Depends(get_db),
 ):

@@ -76,7 +76,7 @@
   },
   "areaNotFound": "Questo ambito non esiste per questa azienda.",
   "loadError": "Non è stato possibile caricare le impostazioni.",
-  "readOnly": "Solo la direzione modifica le impostazioni. Lei vede i valori e la loro cronologia.",
+  "readOnly": "Solo un Betriebs-Admin modifica le impostazioni. Lei vede i valori e la loro cronologia.",
   "saveError": "Non è stato possibile salvare l'impostazione.",
   "tableLabel": "Impostazioni",
   "columns": {

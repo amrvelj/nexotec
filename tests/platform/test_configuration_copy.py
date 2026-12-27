@@ -355,11 +355,11 @@ def test_a_text_the_target_cannot_take_is_skipped_and_the_rest_is_copied(client,
     from app.core.i18n import SwissLanguage
     from app.platform.documents.models.standard_text import (
         StandardTextAppliesTo,
+        StandardTextCategory,
         StandardTextScope,
         StandardTextSlot,
         StandardTextSource,
     )
-    from app.platform.identity.models.standard_text_delegation import StandardTextCategory
 
     source, target, _, in_target, in_source = _pair(client, engine)
     _set_header_note(client, source, in_source, "Kopfzeile")
@@ -484,11 +484,11 @@ def test_a_whatsapp_templates_provider_approval_and_id_stay_with_the_source(clie
     from app.core.i18n import SwissLanguage
     from app.platform.documents.models.standard_text import (
         StandardTextAppliesTo,
+        StandardTextCategory,
         StandardTextScope,
         StandardTextSlot,
         StandardTextSource,
     )
-    from app.platform.identity.models.standard_text_delegation import StandardTextCategory
 
     source, target, _, in_target, _ = _pair(client, engine)
     session = sessionmaker(bind=engine)()
@@ -599,11 +599,11 @@ def test_an_overwritten_whatsapp_text_loses_the_targets_approval(client, engine,
     from app.core.i18n import SwissLanguage
     from app.platform.documents.models.standard_text import (
         StandardTextAppliesTo,
+        StandardTextCategory,
         StandardTextScope,
         StandardTextSlot,
         StandardTextSource,
     )
-    from app.platform.identity.models.standard_text_delegation import StandardTextCategory
 
     source, target, _, in_target, _ = _pair(client, engine)
     session = sessionmaker(bind=engine)()

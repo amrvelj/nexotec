@@ -89,7 +89,7 @@ describe('UserMembershipsSection (KAN-407)', () => {
     expect(screen.queryByRole('option', { name: 'Garage Nord AG' })).toBeNull()
     expect(screen.queryByRole('option', { name: 'Garage Süd AG' })).toBeNull()
     await user.click(await screen.findByRole('option', { name: 'Garage West AG' }))
-    await user.click(screen.getByLabelText('Als Manager'))
+    await user.click(screen.getByLabelText('Als Betriebs-Admin'))
     await user.click(screen.getByRole('button', { name: 'Zugang gewähren' }))
 
     await waitFor(() => expect(backend.callsTo(/\/memberships$/, 'POST')).toHaveLength(1))
@@ -146,12 +146,12 @@ describe('UserMembershipsSection (KAN-407)', () => {
     ])
     renderWithProviders(<UserMembershipsSection dealershipId={HOME} userId="u-1" onUserVersion={() => {}} />)
 
-    await user.click(await screen.findByRole('switch', { name: 'Manager in Garage Süd AG' }))
+    await user.click(await screen.findByRole('switch', { name: 'Betriebs-Admin in Garage Süd AG' }))
     await waitFor(() => expect(backend.callsTo(/\/manager-flag$/, 'PUT')).toHaveLength(1))
     const [put] = backend.callsTo(/\/manager-flag$/, 'PUT')
     expect(put.body).toEqual({ isDealerManager: true })
     expect(put.headers.get('If-Match')).toBe('5')
-    await waitFor(() => expect(screen.getByRole('switch', { name: 'Manager in Garage Süd AG' })).toBeChecked())
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Betriebs-Admin in Garage Süd AG' })).toBeChecked())
   })
 
   it('says a Betrieb the manager does not manage, in French, and an empty listing is not «no access»', async () => {

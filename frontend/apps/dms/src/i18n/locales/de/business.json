@@ -5,12 +5,12 @@
   "loadError": "Die Betriebsdaten konnten nicht geladen werden.",
   "saved": "Gespeichert.",
   "errors": {
-    "managerOnly": "Nur ein Manager dieses Betriebs ändert dessen Stammdaten.",
+    "managerOnly": "Nur ein Betriebs-Admin dieses Betriebs ändert dessen Stammdaten.",
     "conflict": "Die Daten wurden inzwischen an anderer Stelle geändert. Laden Sie die Seite neu und erfassen Sie Ihre Änderung erneut.",
     "invalid": "Bitte prüfen Sie Ihre Eingaben.",
     "uidTaken": "Diese UID gehört bereits einem anderen Betrieb.",
     "invalidField": "Bitte prüfen Sie das Feld «{{field}}».",
-    "bankingManagerOnly": "Nur ein Manager dieses Betriebs ändert die Bankverbindungen."
+    "bankingManagerOnly": "Nur ein Betriebs-Admin dieses Betriebs ändert die Bankverbindungen."
   },
   "legal": {
     "title": "Rechtliche Identität",
@@ -124,7 +124,7 @@
       "kaefer": "Kontenrahmen Käfer"
     },
     "periodLock": "Periodensperre",
-    "periodLockHint": "In einer gesperrten Periode schreibt niemand – auch kein Manager.",
+    "periodLockHint": "In einer gesperrten Periode schreibt niemand – auch kein Betriebs-Admin.",
     "locks": {
       "month_end_close": "Nach Monatsabschluss gesperrt",
       "quarter_end_close": "Nach Quartalsabschluss gesperrt",

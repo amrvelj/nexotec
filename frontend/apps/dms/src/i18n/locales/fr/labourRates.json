@@ -2,7 +2,7 @@
   "subtitle": "Les catégories de main-d'œuvre de l'entreprise, leurs taux horaires par site à partir d'une date, les personnes de chaque catégorie et les taux convenus avec des contacts.",
   "loadError": "Les taux horaires n'ont pas pu être chargés.",
   "saveError": "La modification n'a pas pu être enregistrée.",
-  "readOnly": "Vous pouvez consulter les taux horaires ; le directeur les modifie.",
+  "readOnly": "Vous pouvez consulter les taux horaires ; un Betriebs-Admin les modifie.",
   "settings": {
     "enteredNotSet": "Définissez d'abord si l'entreprise saisit les taux nets ou TVA incluse. Sans cela, aucun taux ne peut être saisi.",
     "perHourNote": "Un taux est toujours horaire. Les unités de travail ne sont qu'une façon d'afficher le temps ; le montant est le nombre d'heures fois le taux horaire.",

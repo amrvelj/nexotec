@@ -10,7 +10,7 @@ import { UserFormDialog } from './UserFormDialog'
 
 // KAN-200 — the one user form: an invitation sends every field the PRD
 // names with an Idempotency-Key; an edit PATCHes only what changed with
-// If-Match, replaces the delegations through their own PUT, and shows the
+// If-Match, and shows the
 // last-manager refusal in the UI language (from its reason code).
 
 const DEALERSHIP = 'dealership-1'
@@ -70,7 +70,6 @@ describe('UserFormDialog (KAN-200)', () => {
         match: /\/dealerships\/dealership-1\/users$/,
         handler: (req) => status(201, existing({ id: 'u-new', ...(req.body as object), version: 1 })),
       },
-      { method: 'PUT', match: /\/users\/u-new\/text-delegations$/, handler: () => ({ categories: ['document'], userVersion: 2 }) },
     ])
     renderWithProviders(
       <UserFormDialog
@@ -92,7 +91,8 @@ describe('UserFormDialog (KAN-200)', () => {
     await user.type(dialog.getByLabelText(/^E-Mail \(Anmeldung\)/), 'dana@example.ch')
     await user.type(dialog.getByLabelText(/^Mobile/), '+41791112233')
     await user.click(dialog.getByLabelText('Aftersales'))
-    await user.click(dialog.getByLabelText('Dokumente'))
+    // KAN-914 (D-A-49): no user is given a category of the standard texts any more.
+    expect(dialog.queryByLabelText('Dokumente')).not.toBeInTheDocument()
     await user.type(dialog.getByLabelText(/^Zugang bis/), '31.03.2027')
     await user.click(dialog.getByRole('button', { name: 'Einladung senden' }))
 
@@ -113,16 +113,12 @@ describe('UserFormDialog (KAN-200)', () => {
       validFrom: null,
       commissionRelevant: false,
     })
-    const [put] = backend.callsTo(/\/users\/u-new\/text-delegations$/, 'PUT')
-    expect(put.body).toEqual({ categories: ['document'] })
-    expect(put.headers.get('If-Match')).toBe('1')
-    expect(saved!.version).toBe(2)
+    expect(saved!.version).toBe(1)
   })
 
   it('edits only what changed, with If-Match, and says a last-manager refusal as the API does', async () => {
     const user = userEvent.setup()
     const backend = installFakeBackend([
-      { method: 'GET', match: /\/users\/u-1\/text-delegations$/, handler: () => ({ categories: [], userVersion: 3 }) },
       {
         method: 'PATCH',
         match: /\/users\/u-1$/,
@@ -137,11 +133,11 @@ describe('UserFormDialog (KAN-200)', () => {
     expect(dialog.getByLabelText(/^E-Mail \(Anmeldung\)/)).toBeDisabled() // an active user's address is recovery, not an edit
     await user.clear(dialog.getByLabelText(/^Abteilung/))
     await user.type(dialog.getByLabelText(/^Abteilung/), 'Verkauf')
-    await user.click(dialog.getByRole('switch', { name: /Manager dieses Betriebs/ }))
+    await user.click(dialog.getByRole('switch', { name: /Betriebs-Admin dieses Betriebs/ }))
     await user.click(dialog.getByRole('button', { name: 'Speichern' }))
 
     // FR-A-13's refusal in the UI language, from its reason code — never the API's English.
-    expect(await screen.findByRole('alert')).toHaveTextContent('mindestens einen aktiven Manager')
+    expect(await screen.findByRole('alert')).toHaveTextContent('mindestens einen aktiven Betriebs-Admin')
     expect(screen.getByRole('alert')).not.toHaveTextContent('at least one active manager')
     expect(backend.callsTo(/\/users\/u-1$/, 'PATCH')).toHaveLength(1)
     const [patch] = backend.callsTo(/\/users\/u-1$/, 'PATCH')
@@ -152,7 +148,6 @@ describe('UserFormDialog (KAN-200)', () => {
   it('uploads a new signature image as the raw body with If-Match', async () => {
     const user = userEvent.setup()
     const backend = installFakeBackend([
-      { method: 'GET', match: /\/users\/u-1\/text-delegations$/, handler: () => ({ categories: [], userVersion: 3 }) },
       { method: 'PUT', match: /\/users\/u-1\/signature$/, handler: () => existing({ version: 4, hasSignatureImage: true }) },
     ])
     let saved: UserAdminRead | null = null
@@ -180,7 +175,6 @@ describe('UserFormDialog (KAN-200)', () => {
   it('uploads a photo as the raw body with If-Match (KAN-401)', async () => {
     const user = userEvent.setup()
     const backend = installFakeBackend([
-      { method: 'GET', match: /\/users\/u-1\/text-delegations$/, handler: () => ({ categories: [], userVersion: 3 }) },
       { method: 'PUT', match: /\/users\/u-1\/photo$/, handler: () => existing({ version: 4, hasPhoto: true }) },
     ])
     let saved: UserAdminRead | null = null
@@ -209,7 +203,6 @@ describe('UserFormDialog (KAN-200)', () => {
     const grant = { id: 'grant-1', provider: 'microsoft_365', scopes: ['Mail.Send'], status: 'active', version: 1 }
     let revoked = false
     const backend = installFakeBackend([
-      { method: 'GET', match: /\/users\/u-1\/text-delegations$/, handler: () => ({ categories: [], userVersion: 3 }) },
       {
         method: 'GET',
         match: /\/users\/u-1\/connected-accounts$/,

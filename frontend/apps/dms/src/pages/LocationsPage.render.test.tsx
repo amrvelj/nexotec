@@ -441,7 +441,7 @@ describe('LocationDetailPage (KAN-204)', () => {
     installFakeBackend(routes([READ_ONLY_SESSION]))
     renderDetail()
     expect(await screen.findByRole('heading', { name: 'Stammdaten' })).toBeInTheDocument()
-    expect(screen.getByText('Nur ein Manager dieses Betriebs ändert dessen Standorte.')).toBeInTheDocument()
+    expect(screen.getByText('Nur ein Betriebs-Admin dieses Betriebs ändert dessen Standorte.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Deaktivieren' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Schliessung hinzufügen' })).toBeNull()

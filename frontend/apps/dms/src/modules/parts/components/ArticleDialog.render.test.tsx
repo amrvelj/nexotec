@@ -45,26 +45,8 @@ function install(over: { create?: () => unknown; put?: () => unknown; entitlemen
       }),
     },
     { method: 'GET', match: new RegExp(`^/dealerships/${DEALERSHIP}/locations$`), handler: typeof over.locations === 'function' ? over.locations : () => ({ items: (over.locations as { id: string; name: string }[] | undefined) ?? [{ id: 'location-1', name: 'Hauptsitz' }] }) },
-    {
-      method: 'GET',
-      match: new RegExp(`^/dealerships/${DEALERSHIP}/setting-areas/parts$`),
-      handler: () => ({
-        area: 'parts',
-        showsLocations: false,
-        locations: [],
-        settings: [
-          {
-            // KAN-1268: not set, P7 acts as «inkl. MWST».
-            declaration: { key: 'parts.prices_entered', whenNotSet: 'acts_as', actsAs: { choice: 'gross' } },
-            dealership:
-              over.p7 === null
-                ? { isSet: false, fitsDeclaration: true, value: null, locationId: null, version: 0 }
-                : { isSet: true, fitsDeclaration: true, value: { choice: over.p7 ?? 'gross' }, locationId: null, version: 1 },
-            locations: [],
-          },
-        ],
-      }),
-    },
+    // KAN-914: P7 through Parts' own read — nothing here answers the settings store's routes.
+    { method: 'GET', match: new RegExp(`${P}/price-entry$`), handler: () => ({ entered: over.p7 ?? 'gross' }) },
     { method: 'GET', match: new RegExp(`^/dealerships/${DEALERSHIP}$`), handler: () => ({ id: DEALERSHIP, vatRate: '8.10' }) },
     { method: 'POST', match: new RegExp(`${P}/articles$`), handler: over.create ?? (() => article({ kind: 'without_stock', locations: [] })) },
     { method: 'POST', match: new RegExp(`${P}/stock-articles$`), handler: () => article() },
@@ -385,7 +367,9 @@ describe('the article dialog (KAN-963, T4)', () => {
     renderDialog(article())
     // As the T4 design draws it: the amount, the price it comes from and that price's date.
     expect(await screen.findByText('Verkaufspreis: CHF 14.90 inkl. MWST, Listenpreis vom 01.12.2026.')).toBeTruthy()
-    await user.type(field(t('parts.dialog.manualPrice', { entered: t('parts.article.prices.entered.gross') })), '20')
+    // The side a price is typed on is read for the location once that is known (KAN-914).
+    const manual = await waitFor(() => field(t('parts.dialog.manualPrice', { entered: t('parts.article.prices.entered.gross') })))
+    await user.type(manual, '20')
     expect(screen.getByText(t('parts.dialog.salesPriceAfterSave'))).toBeTruthy()
   })
 

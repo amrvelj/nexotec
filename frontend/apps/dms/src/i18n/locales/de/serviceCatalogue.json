@@ -9,7 +9,7 @@
   "deactivate": "Deaktivieren",
   "deactivateNamed": "{{name}} deaktivieren",
   "empty": "Noch kein Paket. Nexotec liefert keine Pakete mit: Erfassen Sie Ihre eigenen.",
-  "readOnly": "Nur die Geschäftsführung ändert den Servicekatalog.",
+  "readOnly": "Nur ein Betriebs-Admin ändert den Servicekatalog.",
   "loadError": "Der Servicekatalog konnte nicht geladen werden.",
   "saveError": "Das Paket konnte nicht gespeichert werden.",
   "mixedUnits": "Stunden und AW gemischt",

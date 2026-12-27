@@ -28,7 +28,7 @@
     "confirmDisconnect": "Yes, disconnect",
     "disconnectNote": "This disconnects in Nexotec only. The consent in your organisation stays until your IT removes the «Nexotec» app there.",
     "providerNotConfigured": "Nexotec has not set up this provider yet.",
-    "readOnly": "Only a manager can connect or disconnect the business mailbox.",
+    "readOnly": "Only a Betriebs-Admin can connect or disconnect the business mailbox.",
     "grantedTitle": "What you allow",
     "granted": {
       "microsoft_365_mail": "You allow the «Nexotec» app to send mail in your Microsoft 365 organisation. Microsoft grants this for every mailbox of your organisation. Nexotec sends only from the mailbox you connect here. Nexotec reads no mail.",
@@ -52,7 +52,7 @@
       "user_mailbox": "your own mailbox: {{address}}",
       "business_mailbox": "the business mailbox: {{address}}"
     },
-    "privacy": "Nexotec only sends on your behalf and reads no mail. Your manager does not see your address."
+    "privacy": "Nexotec only sends on your behalf and reads no mail. Your Betriebs-Admin does not see your address."
   },
   "links": {
     "ownScreen": "My mailbox",

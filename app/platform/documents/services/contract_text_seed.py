@@ -20,8 +20,7 @@ their own (`e7b3a91d5c28`, as literals), and
 """
 
 from app.core.i18n import SwissLanguage
-from app.platform.documents.models.standard_text import StandardTextAppliesTo, StandardTextSlot
-from app.platform.identity.models.standard_text_delegation import StandardTextCategory
+from app.platform.documents.models.standard_text import StandardTextAppliesTo, StandardTextCategory, StandardTextSlot
 from app.platform.services.standard_text_seed import SeedText
 
 _DE, _FR, _IT, _EN = SwissLanguage.DE, SwissLanguage.FR, SwissLanguage.IT, SwissLanguage.EN

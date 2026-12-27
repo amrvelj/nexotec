@@ -1,5 +1,5 @@
 {
-  "intro": "Réservé aux collaborateurs de Nexotec. Trouvez le compte concerné par son adresse e-mail exacte ou par entreprise, puis choisissez l'action dans le menu de la ligne. Chaque action exige un motif : il est consigné avec votre nom dans le journal des connexions de l'entreprise, auquel son manager a accès. Personne ne définit ni ne voit de mot de passe ici.",
+  "intro": "Réservé aux collaborateurs de Nexotec. Trouvez le compte concerné par son adresse e-mail exacte ou par entreprise, puis choisissez l'action dans le menu de la ligne. Chaque action exige un motif : il est consigné avec votre nom dans le journal des connexions de l'entreprise, auquel son Betriebs-Admin a accès. Personne ne définit ni ne voit de mot de passe ici.",
   "forbidden": {
     "title": "Non disponible",
     "body": "La récupération de compte est réservée aux collaborateurs de Nexotec connectés avec un second facteur."
@@ -39,15 +39,15 @@
     "selfDisabled": "Votre propre compte se gère dans Mon compte.",
     "deactivatedDisabled": "L'utilisateur est désactivé — l'entreprise le réactive d'abord.",
     "notLocked": "Le compte n'est pas verrouillé.",
-    "alreadyManager": "Déjà manager de l'entreprise.",
-    "managerNeedsActive": "Seul un utilisateur actif peut devenir manager."
+    "alreadyManager": "Déjà Betriebs-Admin de l'entreprise.",
+    "managerNeedsActive": "Seul un utilisateur actif peut devenir Betriebs-Admin."
   },
   "dialog": {
-    "notice": "La notification de l'utilisateur n'est pas encore disponible — informez-le vous-même. L'action, votre nom et le motif sont consignés dans le journal des connexions de l'entreprise, auquel son manager a accès.",
-    "noticeByMail": "L'invitation est envoyée à l'utilisateur par e-mail. L'action, votre nom et le motif sont consignés dans le journal des connexions de l'entreprise, auquel son manager a accès.",
+    "notice": "La notification de l'utilisateur n'est pas encore disponible — informez-le vous-même. L'action, votre nom et le motif sont consignés dans le journal des connexions de l'entreprise, auquel son Betriebs-Admin a accès.",
+    "noticeByMail": "L'invitation est envoyée à l'utilisateur par e-mail. L'action, votre nom et le motif sont consignés dans le journal des connexions de l'entreprise, auquel son Betriebs-Admin a accès.",
     "reason": "Motif",
     "reasonHint": "Qui a demandé, et pourquoi — par exemple l'appelant et le numéro de ticket.",
-    "noticeChangeEmail": "L'ancienne adresse est informée par e-mail. L'action, votre nom et le motif sont consignés dans le journal des connexions de l'entreprise, auquel son manager a accès.",
+    "noticeChangeEmail": "L'ancienne adresse est informée par e-mail. L'action, votre nom et le motif sont consignés dans le journal des connexions de l'entreprise, auquel son Betriebs-Admin a accès.",
     "newEmail": "Nouvelle adresse e-mail",
     "missing": {
       "reason": "Saisissez une justification.",
@@ -56,14 +56,14 @@
   },
   "errors": {
     "not_locked": "Le compte n'est pas verrouillé — il n'y a rien à lever.",
-    "already_manager": "Cet utilisateur est déjà manager de l'entreprise.",
+    "already_manager": "Cet utilisateur est déjà Betriebs-Admin de l'entreprise.",
     "reason_required": "Une action de récupération exige un motif.",
     "search_criteria": "Recherchez par adresse e-mail ou par entreprise.",
     "generic": "L'action a été refusée.",
     "forbidden": "Cette action exige une session Nexotec avec un second facteur.",
     "self": "Votre propre compte se gère dans Mon compte, pas ici.",
     "deactivated": "L'utilisateur est désactivé — l'entreprise le réactive d'abord.",
-    "not_active": "Seul un utilisateur actif peut devenir manager.",
+    "not_active": "Seul un utilisateur actif peut devenir Betriebs-Admin.",
     "same_email": "C'est déjà l'adresse e-mail de l'utilisateur.",
     "email_taken": "Un autre utilisateur se connecte déjà avec cette adresse.",
     "notFound": "Le compte n'existe plus — recherchez à nouveau.",
@@ -101,11 +101,11 @@
       "done": "Toutes les sessions de {{name}} ont été terminées."
     },
     "grant-manager": {
-      "menu": "Nommer manager",
-      "title": "Nommer {{name}} manager de {{betrieb}}",
-      "confirm": "Nommer manager",
-      "effect": "{{name}} devient manager de {{betrieb}} et se reconnecte.",
-      "done": "{{name}} est désormais manager de l'entreprise."
+      "menu": "Nommer Betriebs-Admin",
+      "title": "Nommer {{name}} Betriebs-Admin de {{betrieb}}",
+      "confirm": "Nommer Betriebs-Admin",
+      "effect": "{{name}} devient Betriebs-Admin de {{betrieb}} et se reconnecte.",
+      "done": "{{name}} est désormais Betriebs-Admin de l'entreprise."
     },
     "change-email": {
       "menu": "Modifier l'adresse e-mail",
@@ -125,7 +125,7 @@
       "attempts": "Tentatives échouées",
       "none": "Aucun"
     },
-    "roleBoth": "Manager et collaborateur Nexotec"
+    "roleBoth": "Betriebs-Admin et collaborateur Nexotec"
   },
   "emptyFiltered": {
     "title": "Aucun résultat",

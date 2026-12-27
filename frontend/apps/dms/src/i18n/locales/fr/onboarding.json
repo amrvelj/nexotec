@@ -4,7 +4,7 @@
     "group": "Groupe",
     "legal": "Entité juridique",
     "modules": "Modules",
-    "manager": "Premier responsable",
+    "manager": "Premier Betriebs-Admin",
     "review": "Vérifier"
   },
   "actions": {
@@ -38,12 +38,12 @@
     "reporting": "Analyses"
   },
   "manager": {
-    "hint": "Le responsable reçoit une invitation par e-mail et définit lui-même son mot de passe."
+    "hint": "Le Betriebs-Admin reçoit une invitation par e-mail et définit lui-même son mot de passe."
   },
   "review": {
     "group": "Groupe",
     "seat": "Siège",
-    "manager": "Premier responsable",
+    "manager": "Premier Betriebs-Admin",
     "noModules": "Aucun",
     "nothingCommercial": "L'entreprise démarre « en intégration ». Taux de TVA, compte bancaire et conditions restent vides jusqu'à ce que le responsable les saisisse dans l'administration."
   },
@@ -68,10 +68,10 @@
   "success": {
     "title": "{{name}} est intégrée",
     "pending": "Statut : en intégration – l'entreprise devient active dès que la configuration est terminée.",
-    "invited": "L'invitation à {{email}} est envoyée ; le responsable est invité.",
-    "nextSteps": "Le responsable configure la TVA, la banque, les textes et les plages de numéros dans l'administration.",
+    "invited": "L'invitation à {{email}} est envoyée ; le Betriebs-Admin est invité.",
+    "nextSteps": "Le Betriebs-Admin configure la TVA, la banque, les textes et les plages de numéros dans l'administration.",
     "another": "Intégrer une autre entreprise",
-    "invitationFailed": "L'invitation à {{email}} n'a pas pu être distribuée. Le responsable est créé ; renvoyez l'invitation depuis la récupération de compte."
+    "invitationFailed": "L'invitation à {{email}} n'a pas pu être distribuée. Le Betriebs-Admin est créé ; renvoyez l'invitation depuis la récupération de compte."
   },
   "errors": {
     "generic": "L'entreprise n'a pas pu être intégrée."

@@ -31,7 +31,7 @@ import uuid
 from collections.abc import Callable, Collection, Mapping
 from types import MappingProxyType
 
-from fastapi import Depends, Request
+from fastapi import Depends
 from sqlalchemy.orm import Session
 
 from app.core.auth import AccessRole, Principal, get_current_principal
@@ -94,7 +94,7 @@ _T = AccessRole.TECHNICIAN
 # KAN-869 (decision 7; Anto, 2026-11-29 and 2026-11-30): the rows that carry money — stock, sales,
 # valuations — are read by every functional role but the technician. A technician who also holds
 # another role passes through that role; every user holds at least one (`access_roles` min 1).
-# Contacts, vehicle MDM / the catalogue, configurations and the publishing profile stay «Any role».
+# Contacts, vehicle MDM / the catalogue and configurations stay «Any role».
 # The routers of these rows gate their routes with the row's `require_read`
 # (tests/architecture/test_technician_reads_no_money.py).
 _NOT_TECHNICIAN: frozenset[AccessRole] = frozenset({_S, _AS, _P, _I, _F, _AU})
@@ -155,19 +155,24 @@ CAPABILITY_MATRIX: dict[str, Capability] = {
     "record_configurations": Capability(read_roles=_ANY, write_roles=frozenset({_S, _AS, _I})),
     "audit_logs": Capability(read_roles=frozenset({_AU}), write_roles=_MANAGER_ONLY, manager_can_write=False),
     # --- dealer administration (D-A-01…D-A-41) -----------------------------
-    "dealership_settings": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY),  # Dealership master data
-    "dealership_legal_identity": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY),
-    "banking_details": Capability(read_roles=frozenset({_F, _AU}), write_roles=_MANAGER_ONLY),
+    # KAN-914 (D-A-46, D-A-49, D-A-51, ADR-NEW-914): what only a Verwaltung screen shows is read by the
+    # Betriebs-Admin and staff, by no role. A row a work screen reads keeps its readers (locations,
+    # labour rates, …); a work screen that needs one fact out of a closed row gets a read of its own.
+    "dealership_settings": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),  # Dealership master data
+    # KAN-914: the two settings every contact form reads — the contact groups in use and whether the
+    # address search is on. Any role reads; the Betriebs-Admin writes the groups here and the
+    # address search with the settings (`dealership_settings`).
+    "contact_entry_settings": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY),
+    "dealership_legal_identity": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
+    "banking_details": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
     "locations": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY),
-    "publishing_profile": Capability(read_roles=_ANY, write_roles=frozenset({_I})),
-    "branding": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY),
-    "document_templates": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY),
+    "publishing_profile": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
+    "branding": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
+    "document_templates": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
     # Number ranges: manager before first use, platform_admin only after
     # (A-RULE-3) — the freeze is the service's rule, not a matrix cell.
-    "number_ranges": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY),
-    # Standard texts: manager, plus a per-category delegation (FR-A-28) —
-    # the delegation hook is KAN-199's.
-    "standard_texts": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY),
+    "number_ranges": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
+    "standard_texts": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
     "labour_rates": Capability(read_roles=frozenset({_AS, _P, _F}), write_roles=_MANAGER_ONLY),
     # KAN-808 (Anto, 2026-11-25): the planner's resources and lists (S7) — aftersales and the manager read.
     "planner_resources": Capability(read_roles=frozenset({_AS}), write_roles=_MANAGER_ONLY),
@@ -196,7 +201,6 @@ CAPABILITY_MATRIX: dict[str, Capability] = {
     # Connected accounts: the user himself links (a self check in the
     # endpoint); the manager sees provider/scopes/status and may revoke.
     "connected_accounts": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
-    "standard_text_delegations": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
     # UI translations: everyone reads at runtime, only platform_admin writes.
     "ui_translations": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY, manager_can_write=False),
     "recovery_actions": Capability(
@@ -209,17 +213,20 @@ CAPABILITY_MATRIX: dict[str, Capability] = {
     # Send dialog: "any role with write on the document" — the document's
     # own capability gates the send; this row is the dialog itself.
     "contact_send_dialog": Capability(read_roles=_ANY, write_roles=frozenset({_S, _AS, _I, _P, _F})),
-    "sending_identities": Capability(read_roles=frozenset({_F}), write_roles=_MANAGER_ONLY),
-    "ai_prompts": Capability(read_roles=frozenset({_I, _S}), write_roles=_MANAGER_ONLY),
+    "sending_identities": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
+    "ai_prompts": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
     "legal_acceptance": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
     "data_export": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
     "status_page": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY, manager_can_write=False),
     "configuration_restore": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
     "dealership_users": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
     "manager_flag": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
+    # KAN-914: the names, and only the names, of the Betrieb's Betriebs-Admins — a colleague at a
+    # Verwaltung address reads whom to ask. Nobody writes it: the flag itself is `manager_flag`.
+    "betriebs_admin_names": Capability(read_roles=_ANY, write_roles=_MANAGER_ONLY, manager_can_write=False),
     # WP-6 PR-1 — "visible only to users with the dealer manager flag".
     "integration_connections": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY),
-    "integration_usage": Capability(read_roles=frozenset({_F}), write_roles=_MANAGER_ONLY, manager_can_write=False),
+    "integration_usage": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY, manager_can_write=False),
     # Module entitlements: the manager reads what the Betrieb bought; only platform_admin writes (D-A-04).
     "module_entitlements": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY, manager_can_write=False),
     "setup_checklist": Capability(read_roles=_MANAGER_ONLY, write_roles=_MANAGER_ONLY, manager_can_write=False),
@@ -664,8 +671,7 @@ def writable_capabilities(
     """KAN-430 (Anto, 2026-10-30, option A): the matrix rows these roles may
     write, for the SPA to hide an action the user's role may never use —
     computed here so the frontend never keeps a second role table. The
-    server's gates stay the authority; a standard-text delegation (FR-A-28)
-    opens a category beyond what this list says. A row of a module the Betrieb's
+    server's gates stay the authority. A row of a module the Betrieb's
     setting closes to these roles is left out (KAN-872): `require_module_read`
     refuses every route of it, writes included; so is a row of a module they read
     only «ohne Preise» (`require_write` refuses it). By default every writer of
@@ -727,7 +733,8 @@ def require_write(capability: str):
 # the fact that any are on file (an IBAN in a screenshot is a fraud vector;
 # so is "there is a second account for vehicle purchasing"). Reads and writes
 # alike, so a write probe cannot tell more than a read does. Platform staff
-# pass as everywhere.
+# pass as everywhere. Since KAN-914 (D-A-51) finance and the auditor are
+# refused like every other role: bank accounts are the Betriebs-Admin's.
 _BANKING = "banking_details"
 
 
@@ -736,7 +743,7 @@ def _banking_denied() -> NotFoundError:
 
 
 def require_banking_read():
-    """Dependency: a banking read — manager, finance, auditor, platform staff; 404 for anyone else."""
+    """Dependency: a banking read — the manager or platform staff; 404 for anyone else."""
 
     cap = CAPABILITY_MATRIX[_BANKING]
 
@@ -753,9 +760,7 @@ def require_banking_read():
 
 
 def require_banking_write():
-    """Dependency: a banking write — the manager or platform staff; 404 for anyone else, the
-    banking readers (finance, auditor) included: they know the accounts exist, and the
-    refusal of a write says nothing more than that."""
+    """Dependency: a banking write — the manager or platform staff; 404 for anyone else."""
 
     cap = CAPABILITY_MATRIX[_BANKING]
 
@@ -851,60 +856,3 @@ def holds_entitlement(db: Session, principal: Principal, module: ModuleCode) -> 
     if current is not None and current != principal.entitlements_version:
         return False
     return module.value in principal.entitlements
-
-
-# --- Standard-text delegations (FR-A-28, D-A-23, KAN-199) ---------------------------------
-
-# Whether the principal holds a delegation for `category` of `capability`
-# (today only "standard_texts") in their active dealership. Registered by
-# platform at import time (app.platform.identity.services.text_delegation); core never
-# imports a bounded context, so the one lookup the gate needs arrives as a
-# callback, like the entitlement version reader above.
-DelegationChecker = Callable[[Session, Principal, str, str], bool]
-_delegation_checker: DelegationChecker | None = None
-
-
-def set_delegation_checker(checker: DelegationChecker) -> None:
-    global _delegation_checker
-    _delegation_checker = checker
-
-
-def require_write_or_delegated(capability: str, category_param: str = "category"):
-    """Dependency factory: `Depends(require_write_or_delegated("standard_texts"))`.
-
-    The matrix's "Standard texts" write row: the manager (and platform staff,
-    and any listed write role), PLUS a user holding a per-category delegation
-    for that category only (FR-A-28) — the one contained exception to "no
-    per-dealership roles". The category is read from the route's PATH
-    parameter `category_param` only — never from the query string or the
-    body; a route without that path parameter behaves exactly like
-    require_write (a delegation opens nothing there). The caller chooses the
-    path too, so the endpoint behind this gate must bind what it writes to
-    the path's category (look the text up BY category, never by id alone) —
-    otherwise a delegate of `email` could save a document text under
-    `/…/email/{id}`. 403 when neither holds.
-    """
-
-    cap = CAPABILITY_MATRIX[capability]
-
-    def _check(
-        request: Request,
-        principal: Principal = Depends(get_current_principal),
-        db: Session = Depends(get_db),
-    ) -> Principal:
-        if AccessRole.PLATFORM_ADMIN in principal.roles:
-            return principal
-        if principal.roles & cap.write_roles:
-            return principal
-        if cap.manager_can_write and principal.is_dealer_manager:
-            return principal
-        category = request.path_params.get(category_param)
-        if (
-            category is not None
-            and _delegation_checker is not None
-            and _delegation_checker(db, principal, capability, str(category))
-        ):
-            return principal
-        raise ForbiddenError(f"Not permitted to write '{capability}'.")
-
-    return _check

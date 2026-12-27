@@ -9,7 +9,7 @@
   "deactivate": "Désactiver",
   "deactivateNamed": "Désactiver {{name}}",
   "empty": "Aucun forfait pour l'instant. Nexotec ne livre aucun forfait : saisissez les vôtres.",
-  "readOnly": "Seule la direction modifie le catalogue de services.",
+  "readOnly": "Seul un Betriebs-Admin modifie le catalogue de services.",
   "loadError": "Le catalogue de services n'a pas pu être chargé.",
   "saveError": "Le forfait n'a pas pu être enregistré.",
   "mixedUnits": "Heures et UT mélangées",

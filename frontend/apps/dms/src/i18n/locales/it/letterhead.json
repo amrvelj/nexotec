@@ -1,7 +1,7 @@
 {
   "subtitle": "Come viene stampato ogni documento della sua azienda: intestazione, finestra dell'indirizzo, piè di pagina. Ogni modifica viene salvata subito e mostrata nell'anteprima.",
   "loadError": "Non è stato possibile caricare il modello.",
-  "readOnly": "Solo la direzione modifica il modello.",
+  "readOnly": "Solo un Betriebs-Admin modifica il modello.",
   "saving": "Salvataggio …",
   "saved": "Salvato",
   "saveError": "Non è stato possibile salvare la modifica.",
@@ -75,6 +75,6 @@
     "loading": "Creazione dell'anteprima …",
     "error": "Non è stato possibile creare l'anteprima.",
     "note": "Un documento di esempio con i dati reali della sua azienda, con «FACSIMILE» di traverso sulla pagina.",
-    "notAllowed": "L'anteprima mostra le coordinate bancarie dell'azienda ed è disponibile solo per la direzione."
+    "notAllowed": "L'anteprima mostra le coordinate bancarie dell'azienda ed è disponibile solo per il Betriebs-Admin."
   }
 }

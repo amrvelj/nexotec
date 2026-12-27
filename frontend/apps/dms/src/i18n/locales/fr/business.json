@@ -5,12 +5,12 @@
   "loadError": "Les données de l'entreprise n'ont pas pu être chargées.",
   "saved": "Enregistré.",
   "errors": {
-    "managerOnly": "Seul un manager de cette entreprise modifie ses données de base.",
+    "managerOnly": "Seul un Betriebs-Admin de cette entreprise modifie ses données de base.",
     "conflict": "Les données ont été modifiées ailleurs entre-temps. Rechargez la page et saisissez à nouveau votre modification.",
     "invalid": "Veuillez vérifier vos saisies.",
     "uidTaken": "Cet IDE appartient déjà à une autre entreprise.",
     "invalidField": "Veuillez vérifier le champ « {{field}} ».",
-    "bankingManagerOnly": "Seul un manager de cette entreprise modifie les relations bancaires."
+    "bankingManagerOnly": "Seul un Betriebs-Admin de cette entreprise modifie les relations bancaires."
   },
   "legal": {
     "title": "Identité juridique",
@@ -124,7 +124,7 @@
       "kaefer": "Plan comptable Käfer"
     },
     "periodLock": "Verrouillage des périodes",
-    "periodLockHint": "Personne n'écrit dans une période verrouillée – pas même un manager.",
+    "periodLockHint": "Personne n'écrit dans une période verrouillée – pas même un Betriebs-Admin.",
     "locks": {
       "month_end_close": "Verrouillé après la clôture mensuelle",
       "quarter_end_close": "Verrouillé après la clôture trimestrielle",

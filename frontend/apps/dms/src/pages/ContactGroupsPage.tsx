@@ -14,8 +14,9 @@ import { apiRefusalText } from '../utils/apiRefusal'
  * Dealer Administration › Kontaktgruppen (KAN-466; Anto, 2026-10-26).
  * The list — Privat, Gewerbe, Flotte, … — is Nexotec's (platform reference
  * data, edited by staff on Reference data); the Betrieb switches on the groups
- * it uses here, the one place it configures them (A-RULE-0). Any role reads;
- * the manager switches (matrix row «Dealership settings»). A group switched
+ * it uses here, the one place it configures them (A-RULE-0). Any role reads
+ * them (every contact form does); the manager switches (matrix row
+ * `contact_entry_settings`, KAN-914). A group switched
  * off stays on the contacts that carry it; one Nexotec withdrew shows as such
  * and cannot be switched on.
  */
@@ -23,7 +24,7 @@ export function ContactGroupsPage() {
   const { t } = useTranslation()
   const { dealershipId } = useAdministeredDealership()
   const { query, items, label } = useContactGroups(dealershipId)
-  const canWrite = useCanWrite('dealership_settings')
+  const canWrite = useCanWrite('contact_entry_settings')
   const queryClient = useQueryClient()
   // The groups whose save is out, each with the state asked for: the page shows that one until the answer, and a
   // refusal falls back to the list's. Their switches are not disabled: a browser would take the focus off them.

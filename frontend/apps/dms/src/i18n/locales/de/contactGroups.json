@@ -2,7 +2,7 @@
   "title": "Kontaktgruppen",
   "subtitle": "Mit welchen Gruppen Ihr Betrieb Kontakte einordnet. Die Liste pflegt Nexotec; Sie schalten die Gruppen ein, die Sie verwenden.",
   "offNotice": "Eine ausgeschaltete Gruppe bleibt bei den Kontakten, die sie schon tragen. Sie wird nicht mehr angeboten und lässt sich bei ihnen hier nicht mehr entfernen.",
-  "readOnly": "Nur die Geschäftsführung kann Kontaktgruppen ein- und ausschalten.",
+  "readOnly": "Nur ein Betriebs-Admin kann Kontaktgruppen ein- und ausschalten.",
   "loadError": "Die Kontaktgruppen konnten nicht geladen werden.",
   "saveError": "Die Änderung konnte nicht gespeichert werden.",
   "columns": {

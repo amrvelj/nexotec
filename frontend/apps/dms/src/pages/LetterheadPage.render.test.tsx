@@ -211,9 +211,9 @@ describe('LetterheadPage (KAN-206)', () => {
       ]),
     )
     renderWithProviders(<LetterheadPage />, { route: '/administration/advanced/letterhead' })
-    expect(await screen.findByText('Nur die Geschäftsleitung ändert die Vorlage.')).toBeInTheDocument()
+    expect(await screen.findByText('Nur ein Betriebs-Admin ändert die Vorlage.')).toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'Seitenzahlen («Seite 1 von 3»)' })).toBeDisabled()
-    expect(screen.getByText(/steht nur der Geschäftsleitung zur Verfügung/)).toBeInTheDocument()
+    expect(screen.getByText(/steht nur dem Betriebs-Admin zur Verfügung/)).toBeInTheDocument()
     expect(screen.queryByTitle('Vorschau')).toBeNull()
     expect(previewCalls(backend)).toHaveLength(0)
   })

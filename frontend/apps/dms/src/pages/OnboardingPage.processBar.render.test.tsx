@@ -43,12 +43,12 @@ describe('OnboardingPage — the process bar (KAN-1208)', () => {
 
     // First step: no «Zurück»; the main action on every step, pale but enabled.
     expect(barButtons()).toEqual(['Neu beginnen', 'Weiter', 'Betrieb aufnehmen'])
-    expect(bar()).toHaveTextContent('Noch offen: Gruppe, Rechtsträger, Erster Manager')
+    expect(bar()).toHaveTextContent('Noch offen: Gruppe, Rechtsträger, Erster Betriebs-Admin')
     expect(main()).toBeEnabled()
     expect(main()).toHaveAttribute('data-ready', 'false')
 
     await user.click(main())
-    expect(within(bar()).getByRole('alert')).toHaveTextContent('Es fehlt noch: Gruppe, Rechtsträger, Erster Manager')
+    expect(within(bar()).getByRole('alert')).toHaveTextContent('Es fehlt noch: Gruppe, Rechtsträger, Erster Betriebs-Admin')
     // It went to the first open step, and that step says beside its field what it needs.
     expect(await screen.findByText('Geben Sie den Namen der Gruppe ein.')).toBeInTheDocument()
   })
@@ -65,7 +65,7 @@ describe('OnboardingPage — the process bar (KAN-1208)', () => {
 
     expect(barButtons()).toEqual(['Neu beginnen', 'Zurück', 'Weiter', 'Betrieb aufnehmen'])
     expect(within(bar()).getByRole('button', { name: 'Zurück' })).toHaveAttribute('data-variant', 'subtle')
-    expect(bar()).toHaveTextContent('Noch offen: Erster Manager')
+    expect(bar()).toHaveTextContent('Noch offen: Erster Betriebs-Admin')
 
     await user.click(main())
     expect(await screen.findByText('Geben Sie den Vornamen ein.')).toBeInTheDocument()

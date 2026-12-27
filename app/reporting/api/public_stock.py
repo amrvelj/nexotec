@@ -2,8 +2,8 @@
 
 The hosted website is its real reader and reads it through
 `reporting.public`; this route lets the publishing screen show what the
-website shows. Tenant from the token, another Betrieb's id a 404; any role
-that reads the publishing profile reads it. No entitlement gate (it is not a
+website shows. Tenant from the token, another Betrieb's id a 404; who reads
+the publishing profile — the manager and platform staff — reads it. No entitlement gate (it is not a
 licensed module's router): a Betrieb without Sales lists nothing, so it reads
 an empty list.
 """

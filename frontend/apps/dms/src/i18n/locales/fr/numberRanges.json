@@ -3,7 +3,7 @@
   "subtitle": "Comment votre entreprise numérote ses documents : une suite continue par type de document sur tous les sites.",
   "freezeNotice": "Une plage de numéros est gelée dès qu'elle attribue son premier numéro. Ensuite, le modèle, la valeur de départ et le redémarrage annuel ne peuvent plus être modifiés — seulement par le support Nexotec, avec un motif. Vérifiez les modèles avant de créer le premier document.",
   "loadError": "Les plages de numéros n'ont pas pu être chargées.",
-  "readOnly": "Seule la direction peut modifier les plages de numéros.",
+  "readOnly": "Seul un Betriebs-Admin peut modifier les plages de numéros.",
   "columns": {
     "documentType": "Type de document",
     "pattern": "Modèle",

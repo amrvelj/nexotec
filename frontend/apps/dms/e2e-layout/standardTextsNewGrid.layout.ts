@@ -33,7 +33,7 @@ const REGISTRY = {
 async function serve(page: Page) {
   await serveStaffSession(page)
   // Registered after the session's: answered first.
-  await page.route('**/v1/dealerships/dealership-1/standard-texts', (route) => route.fulfill({ json: { items: ITEMS, writableCategories: ['document', 'email'] } }))
+  await page.route('**/v1/dealerships/dealership-1/standard-texts', (route) => route.fulfill({ json: { items: ITEMS } }))
   await page.route('**/v1/standard-text-registry', (route) => route.fulfill({ json: REGISTRY }))
 }
 

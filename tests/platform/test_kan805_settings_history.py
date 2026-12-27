@@ -72,8 +72,8 @@ def test_a_restore_is_an_entry_with_its_own_before_and_after(client, db_session,
     assert (items[0]["origin"], items[0]["valueBefore"]["number"], items[0]["value"]["number"]) == ("restore", "20", "10")
 
 
-def test_the_history_names_who_changed_it_and_every_role_reads_it(client, db_session, declared):
-    dealership_id, boss, clerk = _betrieb(client, db_session)
+def test_the_history_names_who_changed_it(client, db_session, declared):
+    dealership_id, boss, _ = _betrieb(client, db_session)
     assert _put(client, boss, dealership_id, KEY, {"number": "10"}, 0).status_code == 200
     # An id no user of this Betrieb has (see the next test for a real stranger).
     store.change_setting(
@@ -82,7 +82,7 @@ def test_the_history_names_who_changed_it_and_every_role_reads_it(client, db_ses
     )
     db_session.commit()
 
-    items = _history(client, clerk, dealership_id)["items"]
+    items = _history(client, boss, dealership_id)["items"]
     me = client.get("/v1/auth/me", headers=boss).json()["user"]
     assert items[0]["createdByName"] is None
     assert items[1]["createdByName"] == f"{me['firstName']} {me['lastName']}"

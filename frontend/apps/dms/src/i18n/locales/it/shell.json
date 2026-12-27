@@ -103,13 +103,16 @@
   "documentTitle": "{{page}} · Nexotec",
   "productName": "Nexotec",
   "administrationRefusal": {
-    "title": "Questa pagina è riservata all'amministratore dell'azienda",
-    "body": "L'amministrazione dell'azienda viene configurata dal suo amministratore. Se le serve una modifica qui, si rivolga all'amministratore della sua azienda.",
+    "title": "Questa pagina è riservata al Betriebs-Admin",
+    "body": "L'amministrazione dell'azienda viene configurata dal suo Betriebs-Admin. Se le serve una modifica qui, si rivolga al Betriebs-Admin della sua azienda.",
+    "holders_one": "Il suo Betriebs-Admin: {{names}}",
+    "holders_many": "I suoi Betriebs-Admin: {{names}}",
+    "holders_other": "I suoi Betriebs-Admin: {{names}}",
     "toDashboard": "Alla dashboard"
   },
   "moduleRefusal": {
     "title": "Nessun accesso a «{{module}}»",
-    "body": "Il suo ruolo non può leggere questo modulo in questa azienda. Se le serve l'accesso, si rivolga all'amministratore della sua azienda."
+    "body": "Il suo ruolo non può leggere questo modulo in questa azienda. Se le serve l'accesso, si rivolga al Betriebs-Admin della sua azienda."
   },
   "shortcuts": {
     "title": "Scorciatoie da tastiera",

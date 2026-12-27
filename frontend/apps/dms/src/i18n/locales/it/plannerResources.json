@@ -1,6 +1,6 @@
 {
   "subtitle": "Le persone e le postazioni di lavoro che la pianificazione prenota, per sede, i loro tipi e qualifiche.",
-  "readOnly": "Solo la direzione modifica le risorse della pianificazione; può consultare le voci.",
+  "readOnly": "Solo un Betriebs-Admin modifica le risorse della pianificazione; può consultare le voci.",
   "loadError": "Non è stato possibile caricare le risorse della pianificazione.",
   "saveError": "Non è stato possibile salvare la modifica.",
   "samples": {

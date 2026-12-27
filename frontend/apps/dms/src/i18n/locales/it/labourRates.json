@@ -2,7 +2,7 @@
   "subtitle": "Le categorie di manodopera dell'azienda, le loro tariffe orarie per sede a partire da una data, le persone di ogni categoria e le tariffe concordate con i contatti.",
   "loadError": "Non è stato possibile caricare le tariffe orarie.",
   "saveError": "Non è stato possibile salvare la modifica.",
-  "readOnly": "Può consultare le tariffe orarie; le modifica il direttore.",
+  "readOnly": "Può consultare le tariffe orarie; le modifica un Betriebs-Admin.",
   "settings": {
     "enteredNotSet": "Stabilisca prima se l'azienda inserisce le tariffe al netto o IVA inclusa. Senza questa indicazione non è possibile inserire alcuna tariffa.",
     "perHourNote": "Una tariffa è sempre oraria. Le unità di lavoro sono solo un modo di mostrare il tempo; l'importo è ore per tariffa oraria.",

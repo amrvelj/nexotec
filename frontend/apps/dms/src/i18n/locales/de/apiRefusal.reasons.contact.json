@@ -9,7 +9,7 @@
   "primary_unset_directly": "Die Markierung «Primär» lässt sich nicht direkt entfernen. Bitte einen anderen Eintrag als primär markieren.",
   "vehicle_merge_in_progress": "Dieses Fahrzeug wird gerade mit einem anderen Datensatz zusammengeführt. Bitte versuchen Sie es in einem Moment noch einmal.",
   "contact_group_unknown": "Diese Kontaktgruppe gibt es nicht.",
-  "contact_group_not_enabled": "Diese Kontaktgruppe ist in Ihrem Betrieb nicht eingeschaltet. Die Geschäftsführung schaltet sie unter Verwaltung › Betrieb › Kontaktgruppen ein.",
+  "contact_group_not_enabled": "Diese Kontaktgruppe ist in Ihrem Betrieb nicht eingeschaltet. Ein Betriebs-Admin schaltet sie unter Verwaltung › Betrieb › Kontaktgruppen ein.",
   "contact_group_read_only": "Diese Kontaktgruppe ist in Ihrem Betrieb nicht eingeschaltet und kann hier nicht entfernt werden.",
   "contact_group_assignment_exists": "Eine Kontaktgruppe dieser Änderung ist beim Kontakt bereits gesetzt – der Kontakt wurde in der Zwischenzeit geändert. Laden Sie ihn neu und versuchen Sie es erneut.",
   "customer_role_required": "Dieses Feld gehört zur Rolle Kunde, die dieser Kontakt nicht hat. Geben Sie ihm zuerst die Rolle Kunde.",

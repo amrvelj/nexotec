@@ -30,7 +30,7 @@
     },
     "users": {
       "title": "Benutzer eingeladen",
-      "description": "Laden Sie die Personen ein, die mit Nexotec arbeiten, damit jede ihren eigenen Zugang hat. Der Punkt ist erledigt, sobald ein Geschäftsführer aktiv ist – in einem Einpersonenbetrieb genügen Sie selbst."
+      "description": "Laden Sie die Personen ein, die mit Nexotec arbeiten, damit jede ihren eigenen Zugang hat. Der Punkt ist erledigt, sobald ein Betriebs-Admin aktiv ist – in einem Einpersonenbetrieb genügen Sie selbst."
     },
     "publishing_profile": {
       "title": "Veröffentlichungsprofil",
@@ -84,13 +84,13 @@
   },
   "inProgress": {
     "title": "Betrieb wird eingerichtet",
-    "body": "Ihr Betrieb wird gerade eingerichtet. Sobald die Geschäftsführung ihn aktiviert hat, stehen Ihnen alle Bereiche zur Verfügung.",
+    "body": "Ihr Betrieb wird gerade eingerichtet. Sobald ein Betriebs-Admin ihn aktiviert hat, stehen Ihnen alle Bereiche zur Verfügung.",
     "account": "Mein Konto öffnen"
   },
   "acceptance": {
     "title": "Neue Fassung der Rechtstexte",
     "intro": "Es gibt eine neue Fassung der Nutzungsbedingungen oder des Auftragsverarbeitungsvertrags. Bitte lesen und akzeptieren Sie sie im Namen des Betriebs.",
-    "dueBy": "Bitte bis spätestens {{date}} akzeptieren. Danach erreichen Geschäftsführer nur noch diesen Bildschirm; Ihre Kollegen arbeiten weiter.",
+    "dueBy": "Bitte bis spätestens {{date}} akzeptieren. Danach erreichen Betriebs-Admins nur noch diesen Bildschirm; Ihre Kollegen arbeiten weiter.",
     "held": "Die Frist ist abgelaufen. Bis Sie akzeptieren, erreichen Sie nur diesen Bildschirm.",
     "submit": "Akzeptieren",
     "error": "Die Annahme konnte nicht gespeichert werden.",

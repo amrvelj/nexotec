@@ -6,9 +6,9 @@ tenant comes from the token (`require_tenant_match`: another Betrieb's id is
 a 404). No entitlement gate: like every Dealer Administration route it is
 master data of the Betrieb (`test_sales_routers_carry_entitlement_gate.py`
 keeps the gate to the licensed modules); the SPA offers the screen to a
-Betrieb holding `sales`, and only Stock — gated — publishes. Any role reads
-(`publishing_profile` read), the matrix's writers write (inventory and the
-manager, `publishing_profile` write).
+Betrieb holding `sales`, and only Stock — gated — publishes. The manager and
+platform staff read and write (`publishing_profile`; `inventory`'s write is
+withdrawn, D-A-49, KAN-914).
 
 Every write takes If-Match on the profile's version — one version for the
 whole screen — and answers the whole profile with the new version.
@@ -24,7 +24,7 @@ from app.core.auth import Principal
 from app.core.concurrency import check_version, require_if_match
 from app.core.idempotent_route import IdempotentRoute
 from app.core.object_store import ObjectStore, get_object_store
-from app.core.permissions import may_write, require_read, require_write
+from app.core.permissions import require_read, require_write
 from app.core.tenancy import require_tenant_match
 from app.db import get_db
 from app.platform.administration.services import publishing_profile as service
@@ -418,8 +418,7 @@ def set_lead_routing(
 ):
     """Replaces the site's lead routing. Its lead e-mail is the location's
     own column (the Locations master data): saved here, it moves the
-    location's version too — and, as on the Locations screen, only the
-    manager may change it (403 `lead_email_manager_only`, KAN-734)."""
+    location's version too."""
 
     require_tenant_match(dealership_id, principal)
     dealership = dealership_service.get_dealer_dealership_or_404(db, dealership_id)
@@ -431,6 +430,5 @@ def set_lead_routing(
         location=location,
         data=body,
         actor_id=principal.user_id,
-        may_write_lead_email=may_write("locations", roles=principal.roles, is_dealer_manager=principal.is_dealer_manager),
     )
     return profile_read(db, dealership)

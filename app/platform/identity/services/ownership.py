@@ -243,7 +243,7 @@ def deactivate_user(
 ) -> tuple[User, list[OwnershipTransferResult], list[OwnershipTransferFailure]]:
     """Validates the whole step first (the last-manager rule, every group
     decided), then cuts access (platform's own commit: status, sessions,
-    delegations, the stamps), then hands the records over module by module."""
+    the stamps), then hands the records over module by module."""
 
     from app.platform.identity.schemas.user import UserUpdate  # the PATCH shape, reused for the status change
 

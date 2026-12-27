@@ -1,5 +1,5 @@
 {
-  "intro": "A business is offboarded only once its management has confirmed an export produced after the last change. Then every user is deactivated, its marketplace listings are withdrawn and its connections disabled. The data stays ten years in the archive; Nexotec then deletes it by hand.",
+  "intro": "A business is offboarded only once its Betriebs-Admin has confirmed an export produced after the last change. Then every user is deactivated, its marketplace listings are withdrawn and its connections disabled. The data stays ten years in the archive; Nexotec then deletes it by hand.",
   "forbidden": {
     "title": "Nexotec staff only",
     "body": "This page is for the Nexotec team, signed in with a second factor."
@@ -24,13 +24,13 @@
   },
   "notYet": "Not possible yet",
   "refusal": {
-    "export_not_acknowledged": "The management has not confirmed an export yet. It requests one under Administration › Advanced › Data export and confirms the receipt.",
-    "export_out_of_date": "Data changed after the confirmed export. The management produces a new export and confirms it.",
+    "export_not_acknowledged": "No Betriebs-Admin has confirmed an export yet. They request one under Administration › Advanced › Data export and confirm the receipt.",
+    "export_out_of_date": "Data changed after the confirmed export. A Betriebs-Admin produces a new export and confirms it.",
     "already_offboarded": "This business is offboarded already."
   },
   "archive": {
     "title": "Archive export",
-    "intro": "After offboarding there is no sign-in. When the former management asks for a copy, produce an export from the archive here – with a reason, audited.",
+    "intro": "After offboarding there is no sign-in. When the former Betriebs-Admin asks for a copy, produce an export from the archive here – with a reason, audited.",
     "reason": "Reason",
     "reasonPlaceholder": "Who asked for the copy, and when?",
     "request": "Produce the archive export",

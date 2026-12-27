@@ -22,10 +22,14 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import UnprocessableEntityError
 from app.core.i18n import SwissLanguage
-from app.platform.documents.models.standard_text import StandardText, StandardTextAppliesTo, StandardTextSlot
+from app.platform.documents.models.standard_text import (
+    StandardText,
+    StandardTextAppliesTo,
+    StandardTextCategory,
+    StandardTextSlot,
+)
 from app.platform.documents.services import standard_text as library
 from app.platform.documents.services.standard_text_placeholders import render_body
-from app.platform.identity.models.standard_text_delegation import StandardTextCategory
 from app.platform.organisation.services.dealership import get_dealership_or_404
 
 

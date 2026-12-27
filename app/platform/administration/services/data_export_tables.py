@@ -31,7 +31,6 @@ from app.platform.identity.models.notification import (
     PushSubscription,
     UserNotificationPreference,
 )
-from app.platform.identity.models.standard_text_delegation import StandardTextDelegation
 from app.platform.identity.models.support_session import SupportSession
 from app.platform.identity.models.user import User
 from app.platform.identity.models.user_labour_category import UserLabourCategory
@@ -161,9 +160,6 @@ class PlatformExporter(TableExporter):
                 marks_write=False,
             ),
             ExportedTable(table=table_of(StandardText), scope=_by_dealership(table_of(StandardText))),
-            ExportedTable(
-                table=table_of(StandardTextDelegation), scope=_by_dealership(table_of(StandardTextDelegation))
-            ),
             ExportedTable(
                 table=_user,
                 scope=_by_dealership(_user, "tenant_id"),

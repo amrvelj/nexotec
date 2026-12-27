@@ -3,7 +3,7 @@
   "subtitle": "Come la sua azienda numera i documenti: una sequenza continua per tipo di documento su tutte le sedi.",
   "freezeNotice": "Una serie di numeri viene congelata con il primo numero assegnato. Dopo, modello, valore iniziale e ripartenza annuale non si possono più modificare — solo dal supporto Nexotec, con una motivazione. Controlli i modelli prima di creare il primo documento.",
   "loadError": "Non è stato possibile caricare le serie di numeri.",
-  "readOnly": "Solo la direzione può modificare le serie di numeri.",
+  "readOnly": "Solo un Betriebs-Admin può modificare le serie di numeri.",
   "columns": {
     "documentType": "Tipo di documento",
     "pattern": "Modello",

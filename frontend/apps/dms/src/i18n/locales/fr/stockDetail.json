@@ -200,7 +200,7 @@
     "needsPurchase": "Seulement après l'achat — avant, le VIN se corrige dans la configuration.",
     "configuratorHint": "Un VIN modifié est repris après l'enregistrement par « Corriger le VIN » sur le véhicule en stock, la fiche véhicule et la configuration.",
     "configuratorClearRefused": "Sur un véhicule acheté, le VIN se modifie avec « Corriger le VIN » et ne peut pas être vidé.",
-    "configuratorReadOnly": "Seul le manager de l'entreprise corrige le VIN d'un véhicule acheté, avec « Corriger le VIN ».",
+    "configuratorReadOnly": "Seul un Betriebs-Admin de l'entreprise corrige le VIN d'un véhicule acheté, avec « Corriger le VIN ».",
     "notCorrected": "Le VIN n'a pas été corrigé. Les autres modifications sont enregistrées."
   },
   "priceCheck": {

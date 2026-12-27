@@ -435,7 +435,7 @@ describe('Erweitert › Firmendaten', () => {
     const menus = banking.getAllByRole('button', { name: 'Zeilenaktionen' })
     await user.click(menus[1])
     await user.click(await screen.findByRole('menuitem', { name: 'Als Rechnungskonto festlegen' }))
-    expect(await banking.findByRole('alert')).toHaveTextContent('Nur ein Manager dieses Betriebs ändert die Bankverbindungen.')
+    expect(await banking.findByRole('alert')).toHaveTextContent('Nur ein Betriebs-Admin dieses Betriebs ändert die Bankverbindungen.')
   })
 
   // KAN-37 (ADR-101): the Betrieb's switch for Google Places Autocomplete,

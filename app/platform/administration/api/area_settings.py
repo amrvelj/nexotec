@@ -5,9 +5,9 @@ written for the Betrieb or a location, a setting's history, a restore.
 Nested under /dealerships/{dealership_id}: tenant from the token
 (`require_tenant_match`, 404-not-403 on another Betrieb's id); the platform
 tenant is not found (`get_dealer_dealership_or_404`). The matrix row
-«Dealership settings»: every role of the Betrieb reads — the values and,
-by Anto's ruling of 2026-11-24, the history — and only the manager (or
-platform staff, as the row says) writes. A setting of a module the Betrieb
+«Dealership settings»: only the manager (or platform staff, as the row says)
+reads — the values and their history (D-A-51, KAN-914) — and writes. A work
+screen that needs one value asks its module, never these routes. A setting of a module the Betrieb
 does not hold is not found (404) to whoever may call the route; the role
 check runs first, so a non-manager's write is 403 whatever the key.
 

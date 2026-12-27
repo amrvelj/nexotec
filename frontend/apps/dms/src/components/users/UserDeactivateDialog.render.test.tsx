@@ -241,7 +241,7 @@ describe('UserDeactivateDialog (KAN-200)', () => {
     await user.type(dialog.getByLabelText(/^Grund/), 'weg')
     await user.click(dialog.getByRole('button', { name: 'Deaktivieren' }))
     // The sister-Betrieb case reads differently from the home one — and names no Betrieb.
-    expect(await screen.findByRole('alert')).toHaveTextContent('letzte aktive Manager eines anderen Betriebs')
+    expect(await screen.findByRole('alert')).toHaveTextContent('letzte aktive Betriebs-Admin eines anderen Betriebs')
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 

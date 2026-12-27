@@ -154,7 +154,7 @@ describe('My account (KAN-201)', () => {
       },
     ])
 
-    expect(await screen.findByText(/durch einen Manager/)).toBeInTheDocument()
+    expect(await screen.findByText(/durch einen Betriebs-Admin/)).toBeInTheDocument()
   })
 
   it('a Disconnect refused as stale (409) shows the grant as it stands now', async () => {
