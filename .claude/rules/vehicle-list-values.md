@@ -37,6 +37,7 @@ paths:
 - The daily fill writes due rows again; the nightly check reports a value a writer missed and repairs nothing. A
   renamed brand filters by its new name at once and takes its place in the order with the fill.
 - **An index per sort only where the measurement asks for one** (ADR-179), a pair per column: (group, value, car),
-  ascending and descending, both with NULLS LAST; one index read backwards does not serve the other direction.
+  ascending and descending, both with NULLS LAST; one index read backwards does not serve the other direction. One
+  more carries what the search text is looked for in: a new part of the search goes into its INCLUDE.
   `scripts/measure_vehicle_list_query_performance.py` (`--keep`, then `--reuse <name>`) decides, at 200'000 cars.
 - The car's own page still works the mileage out on every read (FR-V-07); only the list keeps a copy.

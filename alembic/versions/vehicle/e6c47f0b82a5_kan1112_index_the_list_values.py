@@ -8,8 +8,9 @@ value first. Words are indexed under the text sort collation (ADR-190), codes an
 numbers in their own order.
 
 Each was asked for by the measurement at 200'000 cars (ADR-179; the list sorted
-the whole group otherwise). One more, partial, answers what every request asks
-first: is a row of the group out of date (`refresh_due_on`)?
+the whole group otherwise). Two more: a partial one answers what every request
+asks first, is a row of the group out of date (`refresh_due_on`)?; and one carries
+what a search text is looked for in, so a search reads no whole row.
 
 `vehicle_group_vehicle` is read by every list request and written by every change
 to a car: each index is built CONCURRENTLY, in an autocommit block, after a DROP
@@ -36,6 +37,7 @@ depends_on: str | Sequence[str] | None = None
 _COLLATION = '"nexotec_text_sort"'
 _TABLE = "vehicle_group_vehicle"
 _DUE = "ix_vehicle_group_vehicle_refresh_due_on"
+_SEARCH = "ix_vehicle_group_vehicle_search"
 _WORDS = (
     "grid_make", "grid_model", "grid_variant", "grid_ausstattung_codes_sort", "grid_extras_sort",
     "grid_eigenschaften_sort", "grid_provider_ausstattung_sort",
@@ -52,6 +54,7 @@ def _indexes() -> dict[str, str]:
     keys = {**{name: f"{name} COLLATE {_COLLATION}" for name in _WORDS}, **{name: name for name in _OTHERS}}
     return {
         _DUE: "(group_id, refresh_due_on) WHERE refresh_due_on IS NOT NULL",
+        _SEARCH: "(group_id, vehicle_id) INCLUDE (vin, vehicle_number, catalogue_variant_id)",
         **{f"ix_{_TABLE}_{name}_asc": f"(group_id, {key}, vehicle_id)" for name, key in keys.items()},
         **{f"ix_{_TABLE}_{name}_desc": f"(group_id, {key} DESC NULLS LAST, vehicle_id)" for name, key in keys.items()},
     }

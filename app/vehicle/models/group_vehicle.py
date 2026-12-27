@@ -75,6 +75,11 @@ class GroupVehicle(PrimaryKeyMixin, Base):
             "ix_vehicle_group_vehicle_refresh_due_on", "group_id", "refresh_due_on",
             postgresql_where=text("refresh_due_on IS NOT NULL"),
         ),
+        # What the search text is looked for in (`search.filter_vehicles`), read without the rows.
+        Index(
+            "ix_vehicle_group_vehicle_search", "group_id", "vehicle_id",
+            postgresql_include=["vin", "vehicle_number", "catalogue_variant_id"],
+        ),
     )
 
     group_id: Mapped[uuid.UUID] = mapped_column(
