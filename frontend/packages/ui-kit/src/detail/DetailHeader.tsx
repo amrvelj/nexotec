@@ -33,6 +33,8 @@ export interface DetailHeaderProps {
   businessKey: string;
   /** Status/type badge row, rendered directly below the title. */
   badges?: ReactNode;
+  /** One line under the badges (KAN-1668: the contact's other workshop orders). */
+  line?: ReactNode;
   /** § ADR-061 — exactly one primary action. Most entities have at least
    * one ("Edit", "Create offer"); omit only for the rare one that
    * genuinely doesn't. */
@@ -61,6 +63,7 @@ export function DetailHeader({
   title,
   businessKey,
   badges,
+  line,
   primaryAction,
   alternativeAction,
   overflowActions,
@@ -106,6 +109,7 @@ export function DetailHeader({
               {badges}
             </Group>
           )}
+          {line}
         </div>
         <Group gap="sm" wrap="nowrap">
           {alternativeAction && <HeaderActionButton action={alternativeAction} variant="default" />}

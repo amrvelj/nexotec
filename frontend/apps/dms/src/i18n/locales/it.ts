@@ -33,6 +33,7 @@ import ns_contactCreate from './it/contactCreate.json'
 import ns_contactDetail from './it/contactDetail.json'
 import ns_contactEnums from './it/contactEnums.json'
 import ns_contactGroups from './it/contactGroups.json'
+import ns_contactOrders from './it/contactOrders.json'
 import ns_contactRowMenu from './it/contactRowMenu.json'
 import ns_contactsList from './it/contactsList.json'
 import ns_contractDetail from './it/contractDetail.json'
@@ -128,6 +129,7 @@ const bundle = {
   contactDetail: ns_contactDetail,
   contactEnums: ns_contactEnums,
   contactGroups: ns_contactGroups,
+  contactOrders: ns_contactOrders,
   contactRowMenu: ns_contactRowMenu,
   contactsList: ns_contactsList,
   contractDetail: ns_contractDetail,

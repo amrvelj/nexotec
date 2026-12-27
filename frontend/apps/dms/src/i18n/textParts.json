@@ -14,6 +14,7 @@
     "common",
     "contactEnums",
     "contactGroups",
+    "contactOrders",
     "dashboard",
     "documentLink",
     "integrationEnums",

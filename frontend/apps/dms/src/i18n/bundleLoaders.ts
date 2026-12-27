@@ -63,6 +63,7 @@ export const onDemandTexts: TextSource = {
     contactDetail: 'sales',
     contactEnums: 'core',
     contactGroups: 'core',
+    contactOrders: 'core',
     contactRowMenu: 'sales',
     contactsList: 'sales',
     contractDetail: 'sales',

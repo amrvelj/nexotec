@@ -264,6 +264,12 @@ const INFRA_ROUTES: FakeRoute[] = [
     match: /\/dealerships\/[^/]+\/aftersales\/service-packages$/,
     handler: () => ({ items: [], quickChoice: { packageIds: [], version: 1, maximum: 12 } }),
   },
+  // KAN-1668 — how many workshop orders a contact has: none by default, for each contact asked.
+  {
+    method: 'GET',
+    match: /^\/service-orders\/contact-counts$/,
+    handler: (req) => req.params.getAll('contactId').map((contactId) => ({ contactId, open: 0, done: 0 })),
+  },
   // KAN-45 — the Contact 360's "Offers & contracts" tab fetches both,
   // filtered by contactId. A test that cares shadows these with its own.
   {

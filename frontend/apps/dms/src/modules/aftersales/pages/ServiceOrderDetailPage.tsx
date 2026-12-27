@@ -13,6 +13,7 @@ import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { apiRefusalText } from '../../../shared/apiRefusal'
 import { clockDateTime } from '../phone/workshopTime'
 import { CancelServiceOrderDialog } from '../components/CancelServiceOrderDialog'
+import { ContactOrdersLine } from '../components/ContactOrdersLine'
 import { jobTitle } from '../jobTitle'
 import { AnswerDialog } from '../components/order-detail/AnswerDialog'
 import { AppointmentDialog, type AppointmentKind } from '../components/order-detail/AppointmentDialog'
@@ -298,6 +299,7 @@ export function ServiceOrderDetailPage() {
             {order.qualityCheckFailed && <Badge tone="destructive">{t('serviceOrders.qualityCheck.failed')}</Badge>}
           </>
         }
+        line={<ContactOrdersLine contactId={order.contact.contactId} name={order.contact.label} exceptOrderId={order.id} mt={6} />}
         primaryAction={
           // Each step's handler named here, so the tab-switch guard follows every primary (ADR-061).
           !canWrite || step === null

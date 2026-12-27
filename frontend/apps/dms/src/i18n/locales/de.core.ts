@@ -20,6 +20,7 @@ import ns_auth from './de/auth.json'
 import ns_common from './de/common.json'
 import ns_contactEnums from './de/contactEnums.json'
 import ns_contactGroups from './de/contactGroups.json'
+import ns_contactOrders from './de/contactOrders.json'
 import ns_dashboard from './de/dashboard.json'
 import ns_documentLink from './de/documentLink.json'
 import ns_integrationEnums from './de/integrationEnums.json'
@@ -49,6 +50,7 @@ const bundle = {
   common: ns_common,
   contactEnums: ns_contactEnums,
   contactGroups: ns_contactGroups,
+  contactOrders: ns_contactOrders,
   dashboard: ns_dashboard,
   documentLink: ns_documentLink,
   integrationEnums: ns_integrationEnums,

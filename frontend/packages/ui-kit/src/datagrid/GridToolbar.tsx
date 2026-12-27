@@ -109,6 +109,9 @@ export interface GridFilterChip {
   /** The field's name, for the chip's ✕ — «Filter entfernen: Status». */
   field: string;
   onRemove: () => void;
+  /** `false`: a filter that only a link sets and that has no editor (KAN-1668: one contact's orders).
+   * Its text is then no button, its ✕ removes it. */
+  editable?: boolean;
 }
 
 /** Every string the toolbar shows or announces, translated by the caller — the kit ships no
@@ -196,8 +199,8 @@ export function GridToolbar({
   // After a chip is removed, the focus goes to the chip now in its place, or to «Filter» when none is left.
   const focusAfterRemoval = useCallback((index: number) => {
     requestAnimationFrame(() => {
-      const left = chipsRef.current?.querySelectorAll<HTMLButtonElement>("[data-chip-edit]") ?? [];
-      (left.length > 0 ? left[Math.min(index, left.length - 1)] : filterButtonRef.current)?.focus();
+      const left = chipsRef.current?.querySelectorAll<HTMLElement>("[data-chip]") ?? [];
+      (left.length > 0 ? left[Math.min(index, left.length - 1)].querySelector("button") : filterButtonRef.current)?.focus();
     });
   }, []);
   // After a deleted view's tab is gone (the next frame), the first tab takes the focus (KAN-1284).
@@ -379,6 +382,7 @@ const ChipsLine = forwardRef<
       {chips.map((chip, index) => (
         <span
           key={chip.fieldId}
+          data-chip=""
           style={{
             display: "inline-flex",
             alignItems: "center",
@@ -389,9 +393,13 @@ const ChipsLine = forwardRef<
             overflow: "hidden",
           }}
         >
-          <button type="button" data-chip-edit="" onClick={() => onEdit(chip.fieldId)} style={{ ...chipButton, color: purple[9], fontSize: 12, fontWeight: 500, padding: "0 4px 0 8px" }}>
-            {chip.label}
-          </button>
+          {chip.editable === false ? (
+            <span style={chipText}>{chip.label}</span>
+          ) : (
+            <button type="button" data-chip-edit="" onClick={() => onEdit(chip.fieldId)} style={{ ...chipButton, ...chipText }}>
+              {chip.label}
+            </button>
+          )}
           <button
             type="button"
             aria-label={L.removeFilter(chip.field)}
@@ -414,6 +422,7 @@ const ChipsLine = forwardRef<
   );
 });
 
+const chipText = { color: purple[9], fontSize: 12, fontWeight: 500, padding: "0 4px 0 8px" } as const;
 const chipButton = { display: "inline-flex", alignItems: "center", height: 24, border: 0, background: "transparent", cursor: "pointer" } as const;
 
 /** A view as a text tab: its name and, when known, its count. */
