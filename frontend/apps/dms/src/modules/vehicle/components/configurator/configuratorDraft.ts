@@ -138,6 +138,24 @@ export function emptyManualDraft(): Draft {
   }
 }
 
+/** KAN-1316 (ADR-NEW-1316) — the catalogue's values as they are stored now, under a draft that is not saved
+ * yet: opening the car is what made the provider's full data arrive. A field the advisor changed or cleared
+ * meanwhile stays theirs; what identification established is untouched. */
+export function withCatalogueValues(draft: Draft, v: CatalogueVariantRead): Draft {
+  if (draft.source !== 'provider' || draft.catalogueVariantId !== v.id) return draft
+  const spec: Record<string, unknown> = { ...v.spec }
+  for (const key of draft.overridden) spec[key] = (draft.spec as Record<string, unknown>)[key]
+  return {
+    ...draft,
+    brandDisplayName: v.brandDisplayName,
+    modelGroupName: v.modelGroupName,
+    variantName: v.variantName,
+    spec: spec as VehicleSpecBlockRead,
+    coded: codedFrom(v),
+    unmappedCodes: v.unmappedCodes ?? [],
+  }
+}
+
 /** C-F — reopening a saved configuration: phase 2, every field as stored,
  * catalogue options keyed by the variant option they came from. */
 export function draftFromRead(c: ConfigurationRead): Draft {

@@ -128,6 +128,10 @@ Which host offers which mode, and how a host reads and copies a configuration: `
   spec fields sent over the variant's copy, as every PATCH does; one that differs joins `overridden_fields` and the
   audit. The column holds the model's names (`weight_empty_kg`), `overriddenFields` answers the API's, as `spec` does;
   the screen sends back only names it has a field for (an unknown one sent as `null` would erase the value).
+- **An unsaved car shows what the save will copy** (KAN-1316, ADR-NEW-1316): opening it stores the provider's full
+  data (ADR-123), so the configurator then reads the stored variant again (`useOpenedCatalogueValues`; no provider
+  call) into the draft, never over a field the advisor changed; those values do not count as typed. A saved one
+  changes only by re-sync.
 - **Re-sync (FR-C-16)** is only ever the advisor's request: disagreeing fields listed, overrides
   marked, only chosen fields applied.
 - Audit rows name a field by its camelCase API name; older rows keep their snake_case keys (the log

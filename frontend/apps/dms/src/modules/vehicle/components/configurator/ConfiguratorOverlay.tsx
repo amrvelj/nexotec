@@ -4,6 +4,7 @@ import {
   Button,
   CloseButton,
   Group,
+  Loader,
   Stack,
   Text,
   TextInput,
@@ -38,6 +39,7 @@ import {
   fullSpec,
   pickSpec,
   previewRead,
+  withCatalogueValues,
   withObserved,
   type Draft,
   type Phase,
@@ -53,6 +55,7 @@ import {
 import { withFeaturesCorrected, withOptionToggled, withOptionsSelected } from './configuratorOptions'
 import type { ConfiguratorOverlayProps } from './configuratorOverlayProps'
 import { useCodedFieldValues, useReferenceLabels } from './useConfiguratorReferenceData'
+import { useOpenedCatalogueValues } from './useOpenedCatalogueValues'
 import { LABEL_FIELD, resolveLanguage } from '../../../../hooks/useReferenceValueOptions'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { isChassisNumber, normalisedVin, normalisedVinOrChassisNumber, vinRefusalKey } from '../../../../utils/vin'
@@ -139,7 +142,8 @@ export function ConfiguratorOverlay({
   // in the first step, an identification the host did not prefill; while configuring, a draft that
   // differs from the one configuring began with, or last saved — and an identification typed in
   // the first step still counts once it found the car, until a save (review of KAN-1286).
-  const [savedDraftText, setSavedDraftText] = useState(() => draftText(existing ? draftFromRead(existing) : null))
+  const [savedDraft, setSavedDraft] = useState<Draft | null>(() => (existing ? draftFromRead(existing) : null))
+  const savedDraftText = useMemo(() => draftText(savedDraft), [savedDraft])
   const [identificationTyped, setIdentificationTyped] = useState(false)
   const findTyped = vinInput.trim() !== '' && vinInput.trim() !== identificationPrefill.trim()
   const draftRef = useRef(draft)
@@ -151,7 +155,7 @@ export function ConfiguratorOverlay({
     if (enteredPhase.current === phase) return
     enteredPhase.current = phase
     if (phase === 'configure') {
-      setSavedDraftText(draftText(draftRef.current))
+      setSavedDraft(draftRef.current)
       setIdentificationTyped(findTypedRef.current)
     }
   }, [phase])
@@ -275,6 +279,18 @@ export function ConfiguratorOverlay({
     refetchOnWindowFocus: false,
     retry: false,
   })
+
+  // KAN-1316: the car's full data, stored by the opening above, in the draft and in what it is compared
+  // with — values that arrived are not «typed». A saved configuration keeps its own (FR-C-16).
+  const catalogueLoading = useOpenedCatalogueValues(
+    phase === 'configure' && configurationId === null ? (draft?.catalogueVariantId ?? null) : null,
+    specQuery.isFetching ? 0 : Math.max(specQuery.dataUpdatedAt, specQuery.errorUpdatedAt),
+    (variant) => {
+      const fill = (prev: Draft | null) => (prev ? withCatalogueValues(prev, variant) : prev)
+      setDraft(fill)
+      setSavedDraft(fill)
+    },
+  )
 
   // What a tick, a package or a feature correction makes of the draft: `configuratorOptions.ts`.
   const changeOptions = (change: (prev: Draft) => Draft) => setDraft((prev) => (prev ? change(prev) : prev))
@@ -502,7 +518,7 @@ export function ConfiguratorOverlay({
       }
 
       // What was sent, with the VIN the host's correction wrote, is what is now saved.
-      let savedDraft: Draft = draft
+      let sentDraft: Draft = draft
       if (vinForHost !== null && vinOwner) {
         // The host's correction rewrites the configuration too (its VIN and
         // version): read it back before committing, so a later save sends
@@ -513,11 +529,11 @@ export function ConfiguratorOverlay({
         setSavedVin(config.vin)
         setLinkedVehicle(config.vehicleId ? { id: config.vehicleId, label: config.vehicleLabel } : null)
         setDraft((current) => (current ? { ...current, vin: config.vin ?? '' } : current))
-        savedDraft = { ...draft, vin: config.vin ?? '' }
+        sentDraft = { ...draft, vin: config.vin ?? '' }
       }
 
       // What is saved is no longer «typed»: leaving now asks nothing.
-      setSavedDraftText(draftText(savedDraft))
+      setSavedDraft(sentDraft)
       setIdentificationTyped(false)
       await onCommitted(config)
     } catch (err) {
@@ -812,6 +828,14 @@ export function ConfiguratorOverlay({
             t('configurator.configure.title')}
         </Title>
         <Group gap="xs">
+          {catalogueLoading && (
+            <Group gap={6} role="status">
+              <Loader size="xs" />
+              <Text size="sm" c="dimmed">
+                {t('configurator.spec.loadingCatalogue')}
+              </Text>
+            </Group>
+          )}
           {configurationId && draft.catalogueVariantId && (
             <Button variant="default" size="xs" onClick={() => setResyncOpen(true)}>
               {t('configurator.resync.open')}
@@ -832,7 +856,7 @@ export function ConfiguratorOverlay({
           onClose={() => setResyncOpen(false)}
           onApplied={(config) => {
             setDraft(draftFromRead(config))
-            setSavedDraftText(draftText(draftFromRead(config)))
+            setSavedDraft(draftFromRead(config))
             setCurrentVersion(config.version)
             setResyncOpen(false)
           }}

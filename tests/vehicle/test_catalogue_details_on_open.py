@@ -18,6 +18,7 @@ import uuid
 
 import httpx
 import pytest
+from pydantic.alias_generators import to_camel
 from sqlalchemy import func, select
 
 from app.core.audit import list_audit_events
@@ -218,6 +219,39 @@ def test_the_second_open_sends_nothing(db_session, monkeypatch):
 
     assert len(s.fake.api_requests()) == seen
     assert _states(result) == dict.fromkeys(_states(result), "present")
+
+
+@NEEDS_ITS_OWN_CONNECTION
+def test_kan1316_the_open_stores_the_cars_full_data_and_reading_it_afterwards_asks_the_provider_nothing(
+    client, db_session, monkeypatch
+):
+    """The configurator shows this before the save (ADR-NEW-1316): once the opening has answered it reads the
+    stored variant again. A browse stored the car without its price, trim and weights; the five requests of the
+    opening are all there are, as before."""
+
+    s, variant = _connected(db_session, monkeypatch, FakeAutoi(api_bodies=fix.detail_bodies()))
+    searched = ("trim_name", "base_price", "base_price_year", "towing_capacity_kg", "co2_gkm", "tank_capacity_l")
+    for field in searched:
+        setattr(variant, field, None)
+    db_session.commit()
+    headers = _bearer(_token(s.connection.tenant_id, manager=False))
+    path = f"/v1/catalogue/variants/{variant.id}"
+    before = client.get(path, headers=headers).json()
+    assert s.fake.api_requests() == []
+
+    _open(db_session, s, variant)
+    assert len(s.fake.api_requests()) == 5
+    logged = db_session.query(IntegrationCallLog).count()
+
+    after = client.get(path, headers=headers).json()
+
+    names = [to_camel(field) for field in searched]
+    assert [before["spec"][name] for name in names] == [None] * len(names)
+    assert None not in [after["spec"][name] for name in names]
+    assert (after["spec"]["towingCapacityKg"], after["spec"]["co2Gkm"]) == (2000, 142)
+    # and that read cost nothing
+    assert len(s.fake.api_requests()) == 5
+    assert db_session.query(IntegrationCallLog).count() == logged
 
 
 @NEEDS_ITS_OWN_CONNECTION
