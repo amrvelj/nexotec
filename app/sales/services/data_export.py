@@ -19,6 +19,7 @@ from app.sales.models.contract_handover import SalesContractHandover
 from app.sales.models.contract_registration import SalesContractRegistration, SalesContractRegistrationPoint
 from app.sales.models.deal import SalesDeal, SalesNumberSequence
 from app.sales.models.document import DocumentOwnerType, SalesDocument
+from app.sales.models.handover_trial import SalesHandoverTrialSample
 from app.sales.models.line_item import SalesLineItem
 from app.sales.models.offer import SalesOffer
 from app.sales.models.stock_item_purchase import SalesStockItemPurchase
@@ -71,6 +72,9 @@ class SalesExporter(TableExporter):
                 SalesStockItemPurchase,
             )
         )
+
+    def excluded_tables(self) -> Mapping[str, str]:
+        return {SalesHandoverTrialSample.__tablename__: "Hashes of a test sample, kept seven days (KAN-1777); no business data."}
 
     def references(self, db: Session, scope: ExportScope) -> Mapping[str, frozenset[uuid.UUID]]:
         ids: set[uuid.UUID] = set()

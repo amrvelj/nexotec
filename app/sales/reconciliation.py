@@ -93,6 +93,7 @@ from app.sales.models.contract_registration import (
 )
 from app.sales.models.deal import SalesDeal, SalesNumberSequence
 from app.sales.models.document import DocumentOwnerType, SalesDocument
+from app.sales.models.handover_trial import SalesHandoverTrialSample
 from app.sales.models.line_item import SalesLineItem
 from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.models.stock_item_purchase import SalesStockItemPurchase
@@ -130,6 +131,7 @@ ACTOR_TABLES = (
     SalesContractHandover,
     SalesContractRegistration,
     SalesContractRegistrationPoint,
+    SalesHandoverTrialSample,
 )
 
 _Deal = type[SalesOffer] | type[SalesContract]
@@ -769,6 +771,12 @@ CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
         source_row_id_column=SalesContractRegistrationPoint.id,
         source_fk_column=SalesContractRegistrationPoint.closed_by,
         nullable=True,
+    ),
+    dealership_reference_check(
+        label="sales_handover_trial_sample.tenant_id -> dealership.id",
+        source_model=SalesHandoverTrialSample,
+        source_row_id_column=SalesHandoverTrialSample.id,
+        source_fk_column=SalesHandoverTrialSample.tenant_id,
     ),
     dealership_reference_check(
         label="sales_line_item.tenant_id -> dealership.id",
