@@ -148,5 +148,9 @@
   "service_package_article_unknown": "Cet article n'appartient pas à cette entreprise.",
   "service_package_article_inactive": "Un article de ce forfait n'est plus actif ; il n'est repris ni dans un forfait ni sur un ordre.",
   "service_package_article_price_missing": "Aucun prix n'est saisi sur ce site pour un article de ce forfait ; le forfait ne peut pas être repris.",
-  "service_package_article_quantity_unfit": "L'unité d'un article de ce forfait n'accepte plus sa quantité. Corrigez le forfait dans le catalogue de services."
+  "service_package_article_quantity_unfit": "L'unité d'un article de ce forfait n'accepte plus sa quantité. Corrigez le forfait dans le catalogue de services.",
+  "service_quick_choice_too_many": "La sélection rapide contient au plus {{maximum}} forfaits.",
+  "service_quick_choice_named_twice": "Un forfait ne figure qu'une fois dans la sélection rapide.",
+  "service_quick_choice_package_unknown": "Un forfait de cette sélection rapide n'appartient pas à cette entreprise.",
+  "service_quick_choice_package_inactive": "Un forfait de cette sélection rapide est inactif et n'est plus proposé. Rechargez la liste."
 }

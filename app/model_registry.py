@@ -27,6 +27,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderQualityCheck,
 )
 from app.aftersales.models.service_package import ServicePackage, ServicePackagePosition
+from app.aftersales.models.service_quick_choice import ServiceQuickChoice, ServiceQuickChoiceEntry
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceOrderWorkshopStatus, ServiceStay
 from app.aftersales.models.stay_payment import ServiceStayPayment
 from app.contact.models.contact import (
@@ -344,6 +345,8 @@ __all__ = [
     "ServiceOrderWorkshopStatus",
     "ServicePackage",
     "ServicePackagePosition",
+    "ServiceQuickChoice",
+    "ServiceQuickChoiceEntry",
     "ServiceStay",
     "ServiceStayPayment",
     "SettingValue",

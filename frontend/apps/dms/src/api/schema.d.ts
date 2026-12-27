@@ -1248,6 +1248,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/aftersales/service-packages/quick-choice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace Quick Choice
+         * @description KAN-1667: the «Schnellwahl» as a whole — which packages a workshop order offers as buttons,
+         *     and in which order. If-Match on the list's own version; no package's version moves.
+         */
+        put: operations["replace_quick_choice_v1_dealerships__dealership_id__aftersales_service_packages_quick_choice_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/aftersales/service-packages/{package_id}": {
         parameters: {
             query?: never;
@@ -7752,6 +7773,27 @@ export interface paths {
          *     has passed, only then; the order's bookings are released.
          */
         post: operations["mark_no_show_v1_service_orders__order_id__no_show_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/service-orders/{order_id}/package-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Package Job
+         * @description KAN-1667 (the «Schnellwahl» and its search): a package put onto the order as a job of its own,
+         *     the job and its positions in one write.
+         */
+        post: operations["add_package_job_v1_service_orders__order_id__package_jobs_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17513,6 +17555,17 @@ export interface components {
             unitTakesDecimals?: boolean | null;
         };
         /**
+         * PackageJobCreate
+         * @description KAN-1667: put a package onto the order as a job of its own.
+         */
+        PackageJobCreate: {
+            /**
+             * Servicepackageid
+             * Format: uuid
+             */
+            servicePackageId: string;
+        };
+        /**
          * PackagePositionKind
          * @description Section 3.10: labour positions with a fixed time, text positions and —
          *     slice 2 (KAN-964 PR-6) — article positions with a quantity.
@@ -20196,6 +20249,27 @@ export interface components {
          */
         QualityCheckRefusal: "service_order_frozen" | "service_order_check_work_not_done" | "service_order_check_not_needed" | "service_order_check_passed_holds";
         /**
+         * QuickChoiceRead
+         * @description The Betrieb's «Schnellwahl» (KAN-1667): the packages a workshop order offers as buttons, in
+         *     this order. `version` is the list's own (If-Match of its PUT), 1 before its first write.
+         */
+        QuickChoiceRead: {
+            /** Maximum */
+            maximum: number;
+            /** Packageids */
+            packageIds: string[];
+            /** Version */
+            version: number;
+        };
+        /**
+         * QuickChoiceWrite
+         * @description The whole list, in its order (PUT with If-Match on the list's version).
+         */
+        QuickChoiceWrite: {
+            /** Packageids */
+            packageIds: string[];
+        };
+        /**
          * RateSource
          * @description Where a labour position's price came from (check 11).
          * @enum {string}
@@ -21173,6 +21247,7 @@ export interface components {
         ServicePackageList: {
             /** Items */
             items: components["schemas"]["ServicePackageRead"][];
+            quickChoice: components["schemas"]["QuickChoiceRead"];
         };
         /** ServicePackageRead */
         ServicePackageRead: {
@@ -28304,6 +28379,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PackageArticleChoice"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_quick_choice_v1_dealerships__dealership_id__aftersales_service_packages_quick_choice_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuickChoiceWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuickChoiceRead"];
                 };
             };
             /** @description Validation Error */
@@ -44515,6 +44630,48 @@ export interface operations {
             };
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_package_job_v1_service_orders__order_id__package_jobs_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackageJobCreate"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {

@@ -51,7 +51,7 @@ from app.aftersales.schemas.service_order import (
     VinOtherOrderRead,
     WorkBookingCreate,
 )
-from app.aftersales.schemas.service_package import JobPackageCopy
+from app.aftersales.schemas.service_package import JobPackageCopy, PackageJobCreate
 from app.aftersales.schemas.workshop import PositionDoneFor
 from app.aftersales.services import (
     answers,
@@ -817,6 +817,24 @@ def add_service_package(
     service_packages.copy_package_onto_job(
         db, order=order, job=job, package_id=body.service_package_id, actor_id=principal.user_id,
         confirmed=body.confirm_while_clocked,
+    )
+    return _read(db, principal, order_id)
+
+
+@router.post("/service-orders/{order_id}/package-jobs", response_model=ServiceOrderRead, status_code=201)
+def add_package_job(
+    order_id: uuid.UUID,
+    body: PackageJobCreate,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write(_READ)),
+    db: Session = Depends(get_db),
+):
+    """KAN-1667 (the «Schnellwahl» and its search): a package put onto the order as a job of its own,
+    the job and its positions in one write."""
+
+    order = _locked(db, principal, order_id, if_match)
+    service_packages.add_package_job(
+        db, order=order, package_id=body.service_package_id, actor_id=principal.user_id
     )
     return _read(db, principal, order_id)
 

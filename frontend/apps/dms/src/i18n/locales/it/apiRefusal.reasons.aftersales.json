@@ -148,5 +148,9 @@
   "service_package_article_unknown": "Questo articolo non appartiene a questa azienda.",
   "service_package_article_inactive": "Un articolo di questo pacchetto non è più attivo; non viene ripreso in un pacchetto né su un ordine.",
   "service_package_article_price_missing": "Per un articolo di questo pacchetto non è registrato alcun prezzo in questa sede; il pacchetto non può essere ripreso.",
-  "service_package_article_quantity_unfit": "L'unità di un articolo di questo pacchetto non accetta più la sua quantità. Corregga il pacchetto nel catalogo dei servizi."
+  "service_package_article_quantity_unfit": "L'unità di un articolo di questo pacchetto non accetta più la sua quantità. Corregga il pacchetto nel catalogo dei servizi.",
+  "service_quick_choice_too_many": "La scelta rapida contiene al massimo {{maximum}} pacchetti.",
+  "service_quick_choice_named_twice": "Un pacchetto figura una sola volta nella scelta rapida.",
+  "service_quick_choice_package_unknown": "Un pacchetto di questa scelta rapida non appartiene a questa azienda.",
+  "service_quick_choice_package_inactive": "Un pacchetto di questa scelta rapida è inattivo e non è più offerto. Ricarichi l'elenco."
 }
