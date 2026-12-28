@@ -15,13 +15,16 @@ has fresh context and cannot edit files, so the work is never graded by whoever 
 
 - `PR-<n>`: `gh api 'repos/{owner}/{repo}/pulls/<n>' --jq '{title, body, head: .head.ref, base_sha:
   .base.sha, head_sha: .head.sha, merge_commit_sha, html_url}'` (REST — `gh pr view` is GraphQL,
-  refused in cloud sessions). The ticket is the `KAN-<n>` in its title or body.
+  refused in cloud sessions). The ticket is the `KAN-<n>` in its title or body. A **run's** PR carries
+  several (ADR-403): its body links each one; audit every ticket on its own commits (`git log --format='%h
+  %s' <base>..<head>`: a subject starts with its ticket's number), then how they work together.
 - `KAN-<n>`: fetch the ticket from the board (see `/ticket` for the query); find its PR with
   `p=1; while out=$(gh api "repos/{owner}/{repo}/pulls?state=all&per_page=100&page=$p") && [ "$out" != "[]" ];
   do echo "$out" | jq -r '.[] | select(.title | test("KAN-<n>\\b")) | [.number, .title, .state] | @tsv';
   p=$((p+1)); done`. The cloud
   proxy accepts only `repos/{owner}/{repo}/...` paths: it refuses `search/...`, and `--paginate`
-  (its next-page links use numeric `repositories/<id>/...` paths), so page explicitly.
+  (its next-page links use numeric `repositories/<id>/...` paths), so page explicitly. No title names it →
+  it was built in a run: the callout at the top of the ticket names the PR, and its range is its own commits there.
 - `WP-<n>`: the work package page in the Build Sequence (Notion, linked in CLAUDE.md); the
   range is the merged head it names against the previous verified head.
 - `<base>..<head>`: as given.

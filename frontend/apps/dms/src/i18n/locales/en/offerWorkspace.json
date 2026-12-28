@@ -166,6 +166,7 @@
     "refresh": "Refresh",
     "dismiss": "Ignore",
     "readOnly": "This offer can no longer be changed and keeps the vehicle data it was priced with.",
+    "readOnlyContract": "The price of this contract can no longer be adjusted. The contract keeps the vehicle data it was priced with.",
     "refused": "The vehicle's data could not be taken over.",
     "fields": {
       "listPrice": "List price",
