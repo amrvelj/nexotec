@@ -132,7 +132,9 @@ describe('the route table while a customer’s Betrieb is open (KAN-1706)', () =
       expect(SIGNED_IN).toContain(path)
     }
     expect(TABLE.filter((route) => !route.layout).map((route) => route.path)).toEqual([
-      '/login', '/password-reset', '/password-reset/confirm', '/invitations/accept', '/d', '/legal/terms', '/legal/privacy', '*',
+      '/login', '/password-reset', '/password-reset/confirm', '/invitations/accept', '/d', '/legal/terms', '/legal/privacy',
+      '/handover-trial', // asks for the session itself, and opens without one where there is no reception (KAN-1777)
+      '*',
     ])
   })
 
