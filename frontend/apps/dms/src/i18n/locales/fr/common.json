@@ -205,7 +205,7 @@
   },
   "overlay": {
     "close": "Fermer",
-    "noAnswer": "Toujours pas de réponse du serveur. Vous pouvez attendre ou fermer cette fenêtre. Vérifiez alors que la saisie a bien été transmise avant de réessayer."
+    "noAnswer": "Toujours pas de réponse du serveur. Vous n'êtes pas obligé d'attendre plus longtemps. Vérifiez d'abord que la saisie a bien été transmise avant de réessayer."
   },
   "fieldHintIcon": "Indication",
   "inlineEdit": {

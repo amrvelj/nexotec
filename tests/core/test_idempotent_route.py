@@ -9,15 +9,18 @@ The per-route tests for the real routes live beside each context's tests
 """
 
 import datetime as dt
+import hashlib
 import os
+import random
 import threading
 import time
+import tracemalloc
 import uuid
 
 import httpx
 import pytest
 import uvicorn
-from fastapi import APIRouter, Depends, FastAPI, Response
+from fastapi import APIRouter, Body, Depends, FastAPI, Response
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
@@ -117,6 +120,13 @@ def _build_app(backend: _Backend, engine) -> FastAPI:
     def decline_thing(body: Thing, principal: Principal = Depends(get_current_principal)) -> JSONResponse:
         backend.calls.append(body.name)
         return JSONResponse(status_code=503, content={"error": {"code": "busy", "message": "Busy."}})
+
+    @router.post("/photos", status_code=201)
+    def upload_photo(
+        photo: bytes = Body(media_type="image/jpeg"), principal: Principal = Depends(get_current_principal)
+    ):
+        backend.calls.append(f"photo:{len(photo)}")
+        return {"id": str(uuid.uuid4()), "length": len(photo)}
 
     @router.get("/things")
     def list_things(principal: Principal = Depends(get_current_principal)):
@@ -233,6 +243,104 @@ def test_body_key_order_and_spacing_do_not_make_another_request(test_client, bac
     assert (first.status_code, second.status_code) == (201, 201)
     assert second.json() == first.json()
     assert backend.calls == ["a"]
+
+
+# --- a body that is not JSON (KAN-1779) ----------------------------------------
+
+_PHOTO_HEADERS = {"Content-Type": "image/jpeg"}
+
+
+def _photo(size: int, seed: int = 0) -> bytes:
+    # Random bytes are what a photo looks like to a hash: mostly invalid UTF-8.
+    return random.Random(seed).randbytes(size)
+
+
+def test_the_same_photo_under_the_same_key_replays(test_client, backend, db_session):
+    key = str(uuid.uuid4())
+    photo = _photo(64 * 1024)
+    first = test_client.post("/v1/photos", content=photo, headers=_headers(key=key, **_PHOTO_HEADERS))
+    second = test_client.post("/v1/photos", content=photo, headers=_headers(key=key, **_PHOTO_HEADERS))
+
+    assert first.status_code == 201, first.text
+    assert second.status_code == 201
+    assert second.json() == first.json()
+    assert backend.calls == [f"photo:{len(photo)}"]
+
+
+def test_another_photo_under_the_same_key_is_a_409(test_client, backend):
+    key = str(uuid.uuid4())
+    photo = _photo(64 * 1024)
+    assert test_client.post("/v1/photos", content=photo, headers=_headers(key=key, **_PHOTO_HEADERS)).status_code == 201
+
+    # One byte changed, the length the same: the hash alone tells them apart.
+    other = bytes([photo[0] ^ 0xFF]) + photo[1:]
+    response = test_client.post("/v1/photos", content=other, headers=_headers(key=key, **_PHOTO_HEADERS))
+
+    assert response.status_code == 409
+    assert response.json()["error"]["details"] == {"idempotencyKey": key}
+    assert backend.calls == [f"photo:{len(photo)}"]
+
+
+def test_a_photo_is_hashed_by_its_digest_and_length_never_as_text():
+    photo = _photo(4096)
+
+    body = idempotent_route._comparable_body("image/jpeg", photo)
+
+    assert body == {"rawBody": {"sha256": hashlib.sha256(photo).hexdigest(), "length": 4096}}
+
+
+def test_a_json_body_is_compared_exactly_as_before():
+    # The stored hash of every JSON request already in the table stays what it was,
+    # so a retry across the deploy still replays.
+    raw = b'{"name": "a", "tags": [1, 2]}'
+    for content_type in ("application/json", "application/json; charset=utf-8", "application/merge-patch+json"):
+        assert idempotent_route._comparable_body(content_type, raw) == {"name": "a", "tags": [1, 2]}
+    assert idempotent_route._comparable_body("application/json", b"") is None
+
+
+def test_a_body_without_a_content_type_is_never_parsed():
+    # FastAPI reads no JSON body without the header (strict Content-Type), so such a body is bytes to us too.
+    raw = b'{"name": "a"}'
+
+    assert idempotent_route._comparable_body(None, raw) == {
+        "rawBody": {"sha256": hashlib.sha256(raw).hexdigest(), "length": len(raw)}
+    }
+
+
+def test_two_photos_that_decode_to_the_same_text_are_two_requests(test_client, backend):
+    # Decoded with replacement, both read «\ufffd\ufffd»: before KAN-1779 the second replayed the first.
+    key = str(uuid.uuid4())
+    assert test_client.post("/v1/photos", content=b"\xff\xfe", headers=_headers(key=key, **_PHOTO_HEADERS)).status_code == 201
+
+    response = test_client.post("/v1/photos", content=b"\xfe\xff", headers=_headers(key=key, **_PHOTO_HEADERS))
+
+    assert response.status_code == 409
+    assert backend.calls == ["photo:2"]
+
+
+# The 10 MB photo the publishing profile takes at most. Before KAN-1779 the hashing
+# alone decoded it into text and wrote that out as JSON: well over 100 MB added.
+_TEN_MB = 10 * 1024 * 1024
+_ADDED_MEMORY_LIMIT = 3 * _TEN_MB
+
+
+def test_a_10_mb_photo_with_a_key_adds_little_memory(test_client, backend):
+    photo = _photo(_TEN_MB)
+    headers = _headers(key=str(uuid.uuid4()), **_PHOTO_HEADERS)
+
+    tracemalloc.start()
+    try:
+        baseline, _ = tracemalloc.get_traced_memory()
+        tracemalloc.reset_peak()
+        response = test_client.post("/v1/photos", content=photo, headers=headers)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    assert response.status_code == 201, response.text
+    # What is left over the baseline holds the body the client sends and the copy
+    # the server reads: about two times the photo. The limit allows three.
+    assert peak - baseline < _ADDED_MEMORY_LIMIT, f"added {(peak - baseline) / 2**20:.0f} MiB"
 
 
 # --- the claim against concurrent twins -----------------------------------

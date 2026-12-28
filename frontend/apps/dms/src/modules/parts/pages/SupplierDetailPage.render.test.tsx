@@ -167,9 +167,24 @@ describe('the supplier (KAN-963, T15)', () => {
     expect(await beginningsLost(user, days)).toEqual([])
     await user.click(screen.getByRole('button', { name: t('common.save') }))
     expect(await screen.findByText(t('common.notYetANumber'))).toBeTruthy()
-    expect(await keyByKey(user, days, '0.5')).toEqual(['0', '0.', '0.5'])
+    // A fraction inside the field's bounds (1 to 3650, KAN-1810): refused as a fraction, kept as typed.
+    expect(await keyByKey(user, days, '1.5')).toEqual(['1', '1.', '1.5'])
     await user.click(screen.getByRole('button', { name: t('common.save') }))
     expect(await screen.findByText(t('common.wholeNumber'))).toBeTruthy()
+    expect(backend.callsTo(SUPPLIER, 'PATCH')).toHaveLength(0)
+  })
+
+  it.each(['returnDays', 'oldPartsReturnDays'] as const)('«%s» 0.5 is below its bounds and says so (KAN-1810)', async (name) => {
+    const user = userEvent.setup()
+    const backend = install(supplier())
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: t('parts.supplier.edit') }))
+    const days = await screen.findByRole('textbox', { name: t(`parts.supplier.${name}`) })
+    await user.clear(days)
+    expect(await keyByKey(user, days, '0.5')).toEqual(['0', '0.', '0.5'])
+    await user.click(screen.getByRole('button', { name: t('common.save') }))
+    expect(await screen.findByText("Muss zwischen 1 und 3'650 liegen")).toBeTruthy()
+    expect(days).toHaveValue('0.5')
     expect(backend.callsTo(SUPPLIER, 'PATCH')).toHaveLength(0)
   })
 
