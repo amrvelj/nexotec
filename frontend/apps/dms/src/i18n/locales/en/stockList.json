@@ -101,8 +101,7 @@
     "end": "End customer view",
     "notice": "Customer view: the list shows only vehicles for sale and only details meant for the customer.",
     "searchPlaceholder": "Search: model, colour …",
-    "price": "Price CHF (incl. VAT)",
-    "priceOnRequest": "on request"
+    "price": "Price CHF (incl. VAT)"
   },
   "columnsShort": {
     "firstRegistrationDate": "1st reg.",
