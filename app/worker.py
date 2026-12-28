@@ -78,6 +78,7 @@ from app.sales.public import (
 from app.setting_registry import register_settings
 from app.status_registry import register_status_providers
 from app.valuation.public import oldest_valuation_configuration_label_age_seconds
+from app.worktime import public as worktime_public
 
 logger = logging.getLogger("app.worker")
 
@@ -172,6 +173,10 @@ def _heartbeat(db, transport: InProcessTransport) -> None:
     record_label_age_seconds("parts.location", parts_public.oldest_location_label_age_seconds(db))
     valuation_configuration_label_age = oldest_valuation_configuration_label_age_seconds(db)
     record_label_age_seconds("valuation.configuration", valuation_configuration_label_age)
+    worktime_person_label_age = worktime_public.oldest_person_label_age_seconds(db)
+    record_label_age_seconds("worktime.person", worktime_person_label_age)
+    worktime_break_location_label_age = worktime_public.oldest_break_location_label_age_seconds(db)
+    record_label_age_seconds("worktime.break_location", worktime_break_location_label_age)
 
     logger.info(
         "outbox heartbeat",
@@ -193,6 +198,8 @@ def _heartbeat(db, transport: InProcessTransport) -> None:
             "servicePackageLabelAgeSeconds": package_label_age,
             "labourRateAgreementLabelAgeSeconds": agreement_label_age,
             "valuationConfigurationLabelAgeSeconds": valuation_configuration_label_age,
+            "worktimePersonLabelAgeSeconds": worktime_person_label_age,
+            "worktimeBreakLocationLabelAgeSeconds": worktime_break_location_label_age,
         },
     )
 

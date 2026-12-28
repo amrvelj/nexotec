@@ -37,6 +37,8 @@ _JOBS_BEFORE_THE_MOVE = [
     "parts.supplier_labels",
     "parts.location_labels",
     "valuation.configuration_labels",
+    "worktime.person_labels",
+    "worktime.break_locations",
     "reconciliation.run_all",
     "inventory.orphaned_reservations.release",
     "inventory.merged_record_items.repair",

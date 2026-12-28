@@ -189,6 +189,10 @@ from app.vehicle.models.stock_holding import VehicleStockHolding
 from app.vehicle.models.vehicle_history import VehicleAccessory, VehicleOdometerReading
 from app.vehicle.models.vehicle_history import VehicleCustodyEvent as VehicleMdmCustodyEvent
 from app.vehicle.models.vehicle_mdm import VehicleMdm, VehicleNumberSequence
+from app.worktime.models.fixed_break import WorktimeBreak
+from app.worktime.models.pattern import WorktimePattern, WorktimePatternDay
+from app.worktime.models.person import WorktimePerson
+from app.worktime.models.template import WorktimeTemplate, WorktimeTemplateDay
 
 __all__ = [
     "ArticleGroup",
@@ -405,4 +409,10 @@ __all__ = [
     "VehicleStockHolding",
     "WorkingHours",
     "WorkplaceType",
+    "WorktimeBreak",
+    "WorktimePattern",
+    "WorktimePatternDay",
+    "WorktimePerson",
+    "WorktimeTemplate",
+    "WorktimeTemplateDay",
 ]

@@ -17,8 +17,8 @@ Last verified against main@e3ef324 (2026-12-21). -->
 
 # Planning — the planner every context books through
 
-- **The thirteenth bounded context (ADR-211)**, directly above `platform`, below `integration`:
-  core · platform · planning · integration · vehicle · contact · valuation · inventory/parts ·
+- **The thirteenth bounded context (ADR-211)**, above `platform` and `worktime` (ADR-522), below `integration`:
+  core · platform · worktime · planning · integration · vehicle · contact · valuation · inventory/parts ·
   sales/aftersales · finance · reporting/compliance. Sales, Aftersales and Stock all book people,
   workplaces and cars; a planner inside one of the peers could not be called by the other, and
   `platform` is already the largest package. **`planning` calls `platform` only** — never
@@ -118,4 +118,4 @@ Last verified against main@e3ef324 (2026-12-21). -->
 - **Section 3.8 in short:** checks 16 and 17 refuse; check 18, the slots and a block warn; a block is
   always possible. Two people on one job, two jobs on one car at one workplace, hours planned above
   hours sold: allowed. No rule lives only in the frontend.
-- Working hours move to Time & Absence once that is specified (ADR-211's revisit trigger).
+- Working hours move to `worktime` (ADR-522 (3), `worktime.md`).

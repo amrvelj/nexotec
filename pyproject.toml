@@ -180,6 +180,7 @@ type = "forbidden"
 source_modules = ["app.core"]
 forbidden_modules = [
     "app.platform",
+    "app.worktime",
     "app.planning",
     "app.contact",
     "app.vehicle",
@@ -212,6 +213,7 @@ forbidden_modules = [
 name = "Only app.platform.public is reachable from outside platform"
 type = "forbidden"
 source_modules = [
+    "app.worktime",
     "app.planning",
     "app.contact",
     "app.vehicle",
@@ -245,6 +247,7 @@ name = "Only app.contact.public is reachable from outside contact"
 type = "forbidden"
 source_modules = [
     "app.platform",
+    "app.worktime",
     "app.planning",
     "app.vehicle",
     "app.sales",
@@ -273,6 +276,7 @@ name = "Only app.vehicle.public is reachable from outside vehicle"
 type = "forbidden"
 source_modules = [
     "app.platform",
+    "app.worktime",
     "app.planning",
     "app.contact",
     "app.sales",
@@ -301,6 +305,7 @@ name = "Only app.sales.public is reachable from outside sales"
 type = "forbidden"
 source_modules = [
     "app.platform",
+    "app.worktime",
     "app.planning",
     "app.contact",
     "app.vehicle",
@@ -334,6 +339,7 @@ name = "Only app.inventory.public is reachable from outside inventory"
 type = "forbidden"
 source_modules = [
     "app.platform",
+    "app.worktime",
     "app.planning",
     "app.contact",
     "app.vehicle",
@@ -368,6 +374,7 @@ name = "Only app.valuation.public is reachable from outside valuation"
 type = "forbidden"
 source_modules = [
     "app.platform",
+    "app.worktime",
     "app.planning",
     "app.contact",
     "app.vehicle",
@@ -406,6 +413,7 @@ name = "Only app.integration.public is reachable from outside integration"
 type = "forbidden"
 source_modules = [
     "app.platform",
+    "app.worktime",
     "app.planning",
     "app.contact",
     "app.vehicle",
@@ -440,6 +448,7 @@ name = "Only app.reporting.public is reachable from outside reporting"
 type = "forbidden"
 source_modules = [
     "app.platform",
+    "app.worktime",
     "app.planning",
     "app.contact",
     "app.vehicle",
@@ -473,6 +482,7 @@ name = "Only app.aftersales.public is reachable from outside aftersales"
 type = "forbidden"
 source_modules = [
     "app.platform",
+    "app.worktime",
     "app.planning",
     "app.contact",
     "app.vehicle",
@@ -502,6 +512,7 @@ name = "Only app.parts.public is reachable from outside parts"
 type = "forbidden"
 source_modules = [
     "app.platform",
+    "app.worktime",
     "app.planning",
     "app.contact",
     "app.vehicle",
@@ -527,7 +538,7 @@ forbidden_modules = [
 allow_indirect_imports = true
 
 # KAN-804: planning, the thirteenth bounded context (Decision A of Aftersales
-# slice 1, amending ADR-131), directly above platform. KAN-808 built its
+# slice 1, amending ADR-131), above platform and worktime. KAN-808 built its
 # first modules; every one but `public` is forbidden to the other contexts
 # (test_import_contracts_cover_every_module.py demands each).
 [[tool.importlinter.contracts]]
@@ -535,6 +546,7 @@ name = "Only app.planning.public is reachable from outside planning"
 type = "forbidden"
 source_modules = [
     "app.platform",
+    "app.worktime",
     "app.contact",
     "app.vehicle",
     "app.sales",
@@ -557,6 +569,34 @@ forbidden_modules = [
 ]
 allow_indirect_imports = true
 
+# KAN-1872: worktime, the fourteenth bounded context (ADR-522), directly above platform and
+# below planning.
+[[tool.importlinter.contracts]]
+name = "Only app.worktime.public is reachable from outside worktime"
+type = "forbidden"
+source_modules = [
+    "app.platform",
+    "app.planning",
+    "app.contact",
+    "app.vehicle",
+    "app.sales",
+    "app.inventory",
+    "app.valuation",
+    "app.integration",
+    "app.aftersales",
+    "app.parts",
+    "app.finance",
+    "app.reporting",
+    "app.compliance",
+]
+forbidden_modules = [
+    "app.worktime.models",
+    "app.worktime.ownership",
+    "app.worktime.reconciliation",
+    "app.worktime.services",
+]
+allow_indirect_imports = true
+
 # Finance (KAN-1183, FIN1-01 PR 1; check 193 of Finance build slice 1): its four inner layers
 # are its only top-level packages; every one is forbidden to the other contexts.
 [[tool.importlinter.contracts]]
@@ -564,6 +604,7 @@ name = "Only app.finance.public is reachable from outside finance"
 type = "forbidden"
 source_modules = [
     "app.platform",
+    "app.worktime",
     "app.planning",
     "app.contact",
     "app.vehicle",
