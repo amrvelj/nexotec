@@ -216,5 +216,6 @@
     "deliveryDate": "Remise le (facultatif)",
     "submit": "Confirmer"
   },
+  "openOffer": "Ouvrir l’offre {{offerNumber}}",
   "signedAt": "Signé le {{date}}"
 }
