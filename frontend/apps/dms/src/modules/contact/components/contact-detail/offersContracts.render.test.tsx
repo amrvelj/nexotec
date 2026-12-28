@@ -266,7 +266,7 @@ describe('contact 360 — a failed new offer or contract says so (KAN-273)', () 
         user.click(within(await emptyState()).getByRole('button', { name: i18n.t('contactRowMenu.newContract') }))
 
       await newContract()
-      expect((await screen.findByRole('alert')).textContent).toBe(i18n.t('contactDetail.errors.createContractFailed'))
+      expect((await screen.findByRole('alert')).textContent).toBe(i18n.t('common.noAnswer.write'))
 
       await waitFor(() =>
         expect(within(screen.getByText(i18n.t('contactDetail.offersContracts.emptyState.title')).parentElement as HTMLElement)

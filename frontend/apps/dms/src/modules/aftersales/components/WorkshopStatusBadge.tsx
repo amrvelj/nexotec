@@ -13,6 +13,9 @@ const TONE: Record<WorkshopStatus, BadgeTone> = {
   handed_over: 'slate',
 }
 
+/** Every workshop status, so a column can be sized for the longest one's words (KAN-1651). */
+export const WORKSHOP_STATUSES = Object.keys(TONE) as WorkshopStatus[]
+
 /** KAN-813 — the order's workshop status (section 3.9): worked out by the server, never set here. An order
  * may have none (KAN-950: cancelled, its car never came); the caller then shows no badge. A tab opened
  * before a deploy may read a status its version does not know: grey, never a page that breaks. */

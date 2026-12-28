@@ -206,6 +206,47 @@ export function draftFromRead(c: ConfigurationRead): Draft {
   }
 }
 
+/** KAN-1703 — a re-sync's answer under a draft that holds unsaved entries. The ticked spec fields take
+ * the catalogue's value (also over the advisor's own); every other field the advisor changed since
+ * `saved` (the configuration as last opened or saved) keeps the typed value, and with it its
+ * «overridden» mark; the rest, and the version, are the answer's. As KAN-1316's `withCatalogueValues`,
+ * field by field. */
+export function withResyncApplied(
+  draft: Draft,
+  saved: Draft | null,
+  config: ConfigurationRead,
+  ticked: ReadonlySet<string>,
+): Draft {
+  const fresh = draftFromRead(config)
+  if (saved === null) return fresh
+  const changed = (mine: unknown, was: unknown) => valueText(mine) !== valueText(was)
+  const result: Draft = { ...fresh }
+  const keep = result as unknown as Record<string, unknown>
+  const mine = draft as unknown as Record<string, unknown>
+  const was = saved as unknown as Record<string, unknown>
+  for (const key of Object.keys(fresh) as (keyof Draft)[]) {
+    if (key === 'spec' || key === 'coded' || key === 'overridden') continue
+    if (changed(mine[key], was[key])) keep[key] = mine[key]
+  }
+  const spec: Record<string, unknown> = { ...fresh.spec }
+  const overridden = new Set(fresh.overridden)
+  const draftSpec = draft.spec as Record<string, unknown>
+  const savedSpec = saved.spec as Record<string, unknown>
+  for (const key of new Set([...Object.keys(draftSpec), ...Object.keys(savedSpec)])) {
+    if (ticked.has(key) || !changed(draftSpec[key], savedSpec[key])) continue
+    spec[key] = draftSpec[key]
+    if (draft.overridden.has(key)) overridden.add(key)
+  }
+  const coded: CodedValues = { ...fresh.coded }
+  for (const key of Object.keys(coded) as CodedFieldKey[]) {
+    if (!ticked.has(key) && changed(draft.coded[key], saved.coded[key])) coded[key] = draft.coded[key]
+  }
+  return { ...result, spec: spec as VehicleSpecBlockRead, coded, overridden }
+}
+
+const valueText = (value: unknown): string =>
+  JSON.stringify(value ?? null, (_key, v: unknown) => (v instanceof Map ? [...v.entries()] : v instanceof Set ? [...v].sort() : v)) ?? ''
+
 /** A draft as text, so «differs from what was opened» is one comparison (its options are a Map, its
  * overridden fields a Set). */
 export const draftText = (draft: Draft | null): string =>

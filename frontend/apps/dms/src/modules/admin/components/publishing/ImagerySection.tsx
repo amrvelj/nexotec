@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { ActionIcon, Alert, Badge, Button, FileInput, Group, Image, Stack, Text, Tooltip } from '@mantine/core'
+import { ActionIcon, Alert, Badge, FileInput, Group, Image, Stack, Text, Tooltip } from '@mantine/core'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { ArrowDown, ArrowUp, Images, Star, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { BusyButton } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { PublishingImageKind, PublishingImageRead, PublishingProfileRead } from '../../../../api/types'
 import { apiRefusalText } from '../../../../shared/apiRefusal'
@@ -131,9 +132,9 @@ function UploadRow({ loading, onUpload }: { loading: boolean; onUpload: (file: F
         error={missing.error('file')}
         clearable
       />
-      <Button
+      <BusyButton
         size="xs"
-        loading={loading}
+        busy={loading}
         onClick={() => {
           if (!missing.guard() || !file) return
           onUpload(file)
@@ -142,10 +143,16 @@ function UploadRow({ loading, onUpload }: { loading: boolean; onUpload: (file: F
         }}
       >
         {t('publishing.imagery.upload')}
-      </Button>
+      </BusyButton>
     </Group>
   )
 }
+
+/**
+ * An arrow or the star with nothing left to do: drawn disabled and ignoring the press, without the attribute
+ * that takes the focus away — the press that got the photo there was often this very one (KAN-1655).
+ */
+const unless = (done: boolean, onClick: () => void) => (done ? { 'data-disabled': true, 'aria-disabled': true } : { onClick })
 
 function ImageTile({
   image,
@@ -183,17 +190,17 @@ function ImageTile({
       {canWrite && (
         <Group gap={2}>
           <Tooltip label={t('publishing.imagery.moveUp')}>
-            <ActionIcon variant="subtle" size="sm" disabled={first} aria-label={t('publishing.imagery.moveUp')} onClick={onUp}>
+            <ActionIcon variant="subtle" size="sm" {...unless(first, onUp)} aria-label={t('publishing.imagery.moveUp')}>
               <ArrowUp size={14} />
             </ActionIcon>
           </Tooltip>
           <Tooltip label={t('publishing.imagery.moveDown')}>
-            <ActionIcon variant="subtle" size="sm" disabled={last} aria-label={t('publishing.imagery.moveDown')} onClick={onDown}>
+            <ActionIcon variant="subtle" size="sm" {...unless(last, onDown)} aria-label={t('publishing.imagery.moveDown')}>
               <ArrowDown size={14} />
             </ActionIcon>
           </Tooltip>
           <Tooltip label={t('publishing.imagery.makePrimary')}>
-            <ActionIcon variant="subtle" size="sm" disabled={image.isPrimary} aria-label={t('publishing.imagery.makePrimary')} onClick={onPrimary}>
+            <ActionIcon variant="subtle" size="sm" {...unless(image.isPrimary, onPrimary)} aria-label={t('publishing.imagery.makePrimary')}>
               <Star size={14} />
             </ActionIcon>
           </Tooltip>

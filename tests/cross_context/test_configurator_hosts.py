@@ -56,6 +56,7 @@ from tests.configuration_test_support import MANUAL_CODED, seed_manual_coded_lis
 from tests.dealership_support import valid_uid
 from tests.postgres_only import NEEDS_ITS_OWN_CONNECTION
 from tests.route_walk import api_routes
+from tests.sales.offer_support import as_sent
 from tests.sales.test_sales_lifecycle_reservation import _with_buyer
 from tests.vin_support import unique_vin
 
@@ -308,7 +309,7 @@ def test_editing_the_configuration_refreezes_a_draft_and_never_an_open_offer(db_
     )
     assert offer.vehicle_snapshot["spec"]["ps"] == 286 != frozen_ps
     # … an open (generated) offer can no longer be edited at all.
-    offer.status = offer.status.__class__.OPEN
+    as_sent(db_session, offer)
     db_session.commit()
     with pytest.raises(ConflictError):
         update_offer(

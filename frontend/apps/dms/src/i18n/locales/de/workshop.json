@@ -62,6 +62,10 @@
     "cancelled": "Dieser Auftrag ist storniert. Darauf wird nicht mehr gestempelt.",
     "parts": "Teile"
   },
+  "refused": {
+    "title": "«{{pressed}}» · {{subject}}",
+    "open": "Gruppe öffnen"
+  },
   "myTimes": {
     "heading": "Meine Zeiten heute",
     "none": "Auf dieser Gruppe haben Sie heute noch nicht gestempelt.",

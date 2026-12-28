@@ -30,7 +30,7 @@ ui.md (KAN-615, 2026-11-13). Last verified against main@e3ef324 (2026-12-21). --
   so far. `locales/<language>.<part>.ts`, `textParts.ts` and `bundleLoaders.ts` are generated
   (`split_locale_bundles.py index`); `locales/<language>.ts` is the whole bundle for tests and
   types, never fetched. A key of a part not yet in fetches that part (a screen that did not name
-  it), nothing reported. i18next starts in the `ui` preference mirror's language (`storedUiLanguage`, else `de`)
+  it), nothing reported. i18next starts in the language this browser showed last (`storedUiLanguage`, else `de`)
   and `main.tsx` paints only once `i18nReady` resolves, so nobody sees another language first
   (`architecture/main-waits-for-i18n.test.ts`); a switch waits for its bundle (`i18n/index.ts`
   fetches and stores the bundles itself and replaces `changeLanguage`; there is no i18next backend).

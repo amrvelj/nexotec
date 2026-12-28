@@ -6,7 +6,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { PageTitle } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import type { LinkOutcomeRead } from '../../../api/types'
-import { apiRefusalText } from '../../../shared/apiRefusal'
+import { apiRefusalText, noAnswerText } from '../../../shared/apiRefusal'
 import { useMayAdministerBetrieb } from '../../../auth/administrationAccess'
 import { advancedSectionPath } from '../../../shared/administrationMenus'
 import { callbackBody, mailNavigation } from '../../../shared/mailLink'
@@ -30,6 +30,8 @@ export function MailLinkCallbackPage() {
   const queryClient = useQueryClient()
   const [phase, setPhase] = useState<'working' | 'consent' | 'failed'>('working')
   const [error, setError] = useState<string | null>(null)
+  // The state is single-use: without an answer the mailbox may be connected (KAN-1719).
+  const [unanswered, setUnanswered] = useState(false)
   const sent = useRef(false)
 
   useEffect(() => {
@@ -54,6 +56,7 @@ export function MailLinkCallbackPage() {
       })
       .catch((err: unknown) => {
         setPhase('failed')
+        setUnanswered(noAnswerText(t, err) !== null)
         setError(apiRefusalText(t, err, 'common.requestFailed'))
       })
   }, [location.search, navigate, queryClient, t])
@@ -61,7 +64,7 @@ export function MailLinkCallbackPage() {
   if (phase === 'failed') {
     return (
       <Stack gap="md" p="md" maw={640}>
-        <PageTitle>{t('mail.callback.failedTitle')}</PageTitle>
+        <PageTitle>{t(unanswered ? 'common.noAnswer.title' : 'mail.callback.failedTitle')}</PageTitle>
         <Alert color="red" variant="light" role="alert">
           {error}
         </Alert>

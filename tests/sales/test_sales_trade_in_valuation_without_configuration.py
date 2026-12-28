@@ -17,7 +17,7 @@ from decimal import Decimal
 import pytest
 
 from app.core.auth import AccessRole, create_access_token
-from app.core.errors import UnprocessableEntityError
+from app.core.errors import ConflictError, UnprocessableEntityError
 from app.core.outbox_model import OutboxMessage
 from app.inventory.models.stock_item import StockItemCondition
 from app.inventory.schemas.stock_item import StockItemCreate
@@ -78,7 +78,12 @@ def test_a_valuation_without_a_configuration_brings_its_car_to_a_deal_without_on
     assert has_trade_in(offer)
 
 
-def test_a_deal_that_already_names_its_trade_in_car_keeps_it(db_session):
+def test_a_valuation_of_another_car_is_refused_on_a_deal_that_names_its_trade_in_car(db_session):
+    """KAN-1786 (rewrites `test_a_deal_that_already_names_its_trade_in_car_keeps_it`): the deal keeps
+    its car, so attaching a valuation of another car (another VIN, no common record) would have
+    lowered the price by the value of a car nobody hands over. Refused with a reason of its own,
+    nothing written."""
+
     dealership = _dealership(db_session)
     group_id = uuid.uuid4()
     offer = create_offer(db_session, tenant_id=dealership.id, actor_id=uuid.uuid4())
@@ -86,12 +91,41 @@ def test_a_deal_that_already_names_its_trade_in_car_keeps_it(db_session):
         db_session, deal=offer, group_id=group_id, vin="TMBJJ7NE0L0569002", plate=None, canton=None,
         vehicle_label="Skoda Octavia Combi", contact_id=None, actor_id=uuid.uuid4(),
     )
+    version = offer.version
     valuation = _valuation(db_session, dealership.id, group_id)
+
+    with pytest.raises(ConflictError) as refused:
+        attach_trade_in_valuation(db_session, deal=offer, valuation_id=valuation.id, actor_id=uuid.uuid4())
+
+    assert refused.value.details == {"reason": "trade_in_valuation_other_car", "valuationId": str(valuation.id)}
+    db_session.rollback()
+    db_session.refresh(offer)
+    assert offer.trade_in_vin == "TMBJJ7NE0L0569002"
+    assert offer.trade_in_label == "Skoda Octavia Combi"
+    assert offer.trade_in_valuation_id is None and offer.trade_in_value is None
+    assert offer.version == version
+
+
+def test_a_valuation_of_the_same_car_is_attached_to_a_deal_that_names_it(db_session):
+    """KAN-1786: the same car — its VIN in another spelling — is attached as before: the deal keeps
+    its own name for the car and takes the valuation's figure."""
+
+    dealership = _dealership(db_session)
+    group_id = uuid.uuid4()
+    offer = create_offer(db_session, tenant_id=dealership.id, actor_id=uuid.uuid4())
+    offer = set_trade_in(
+        db_session, deal=offer, group_id=group_id, vin=VIN, plate=None, canton=None,
+        vehicle_label="Golf des Kunden", contact_id=None, actor_id=uuid.uuid4(),
+    )
+    valuation = _valuation(db_session, dealership.id, group_id)
+    valuation.vehicle_vin = VIN.lower()  # a row written before KAN-331's one spelling
+    db_session.commit()
 
     offer = attach_trade_in_valuation(db_session, deal=offer, valuation_id=valuation.id, actor_id=uuid.uuid4())
 
-    assert offer.trade_in_vin == "TMBJJ7NE0L0569002"
-    assert offer.trade_in_label == "Skoda Octavia Combi"
+    assert offer.trade_in_valuation_id == valuation.id
+    assert offer.trade_in_vin == VIN
+    assert offer.trade_in_label == "Golf des Kunden"
     assert offer.trade_in_value == Decimal("12000.00")
 
 

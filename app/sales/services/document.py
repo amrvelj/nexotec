@@ -39,6 +39,8 @@ current). An offer document printed while its offer is still a draft carries
 the Betrieb's draft watermark («ENTWURF», when its template has it on); a
 contract document never does — a contract is printed to be signed.
 
+A draft offer's document names no number yet (KAN-1695): `number_at_print.py`.
+
 KAN-1329 (FR-S-15; ADR-436): both documents say which car is sold — the
 facts frozen in the deal's `vehicle_snapshot` (`services/car_facts.py`),
 completed when an unsigned deal is printed; an older snapshot prints what it
@@ -107,12 +109,14 @@ from app.sales.services.contract_terms import FrozenTerms, contract_text_values,
 from app.sales.services.deal_editing import financing_of
 from app.sales.services.deal_projection import upsert_deal_projection
 from app.sales.services.document_basics import document_language, printed_day
+from app.sales.services.number_at_print import NUMBER_AT_PRINT, offer_at_print, with_offer_number
 from app.sales.services.priced_deal import (
     PricedDeal,
     line_item_owner_clause,
     require_no_live_contract,
     vehicle_condition,
 )
+from app.sales.services.trade_in import bring_trade_in_facts_up_to_date
 from app.sales.services.versions import record_contract_version, record_offer_version
 
 _CONDITIONS = frozenset({"new", "used", "demo", "tagesz"})
@@ -165,13 +169,20 @@ def _printed_stammnummer(value: str | None) -> str | None:
 def _trade_in_blocks(deal: PricedDeal, *, language: SwissLanguage) -> list[KeyValueBlock]:
     """KAN-1329 (FR-S-15's trade-in block): the car taken in trade and the
     value credited for it, as the deal holds them; none without one. The
-    figure is the final trade-in offer, the one the price lines take off."""
+    figure is the final trade-in offer, the one the price lines take off.
+    KAN-1621: with the first registration and km its valuation holds."""
 
     if deal.trade_in_label is None and deal.trade_in_vin is None:
         return []
+    registered, mileage = deal.trade_in_first_registration, deal.trade_in_mileage
     values = [
         ("tradeIn.description", deal.trade_in_label),
         ("tradeIn.vin", deal.trade_in_vin),
+        ("vehicle.firstRegistration", format_date_ch(registered) if registered is not None else None),
+        (
+            "vehicle.mileage",
+            t(language, "vehicle.mileageValue", km=format_number_ch(mileage)) if mileage is not None else None,
+        ),
         ("tradeIn.value", format_currency_chf(deal.trade_in_value) if deal.trade_in_value is not None else None),
     ]
     return [
@@ -321,7 +332,7 @@ def build_offer_content(
 
     intro_blocks = [ParagraphBlock(text=intro)] if intro else []
     return ContentDefinition(
-        title=t(language, "offer.title", number=offer.offer_number),
+        title=t(language, "offer.title", number=offer.offer_number or NUMBER_AT_PRINT),
         metadata=[KeyValueRow(label=t(language, "date"), value=printed_day())],
         addressee=Addressee(lines=[offer.contact_label or "—", *address]),
         footer_text=footer,
@@ -624,10 +635,11 @@ def offer_placeholder_values(offer: SalesOffer) -> dict[str, str | None]:
     """The facts Sales supplies to the offer's standard texts. The seller is
     the responsible seller (none on an unassigned offer); the vehicle its
     label. Platform fills the Betrieb's name and phone itself. A token whose
-    value is None fails the render, by A-RULE-4."""
+    value is None fails the render, by A-RULE-4; a draft's number is not
+    missing, it follows (`NUMBER_AT_PRINT`)."""
 
     return {
-        Placeholder.DOCUMENT_NUMBER.value: offer.offer_number,
+        Placeholder.DOCUMENT_NUMBER.value: offer.offer_number or NUMBER_AT_PRINT,
         Placeholder.DOCUMENT_DATE.value: printed_day(),
         Placeholder.VEHICLE_MAKE_MODEL.value: offer.vehicle_label,
         Placeholder.USER_FULL_NAME.value: offer.owner_label,
@@ -693,13 +705,14 @@ def generate_offer_document(db: Session, *, offer: SalesOffer, actor_id: uuid.UU
         # KAN-1034: a cancelled offer is closed (KAN-921) — no new print of
         # it; the ones made before stay listed. The route holds its row lock.
         raise ConflictError(
-            f"Offer {offer.offer_number} is cancelled; no document can be generated from it.",
+            f"{offer.named} is cancelled; no document can be generated from it.",
             details={"reason": "offer_cancelled", "offerNumber": offer.offer_number},
         )
     language = document_language(db, tenant_id=offer.tenant_id, contact_language=offer.contact_language)
     dealership = get_dealership_or_404(db, offer.tenant_id)
     # An offer is never signed: every print names the car as it is known now (KAN-1329).
     bring_car_facts_up_to_date(db, deal=offer)
+    bring_trade_in_facts_up_to_date(db, deal=offer)  # KAN-1621
     intro, footer = offer_standard_texts(db, offer=offer, language=language)
     option_lines = _included_option_lines(db, offer=offer, language=language)
     content = build_offer_content(
@@ -812,7 +825,9 @@ def write_contract_document(db: Session, *, contract: SalesContract, actor_id: u
     `contract_document.py` the creation's and the confirmation's (KAN-955)."""
 
     if contract.status == ContractStatus.PENDING:
-        bring_car_facts_up_to_date(db, deal=contract)  # KAN-1329; a signed contract stays as signed
+        # KAN-1329, KAN-1621; a signed contract stays as signed.
+        bring_car_facts_up_to_date(db, deal=contract)
+        bring_trade_in_facts_up_to_date(db, deal=contract)
     now = utcnow()
     printed = print_contract(db, contract, at=now)
     document = SalesDocument(
@@ -888,32 +903,24 @@ def render_document_pdf(db: Session, *, document: SalesDocument, dealership_id: 
     """Deterministic re-render from the FROZEN content_definition — never
     from live offer/contract data. A reprint after the dealership changes
     its own letterhead is not byte-identical (stationery is current); the
-    content itself never changes (Open Item O-6).
+    content itself never changes (Open Item O-6), but for the number of an
+    offer whose document was made while it was a draft (KAN-1695).
     """
 
     content = ContentDefinition.model_validate(document.content_definition)
     language = SwissLanguage(document.correspondence_language)
+    is_draft = False
+    if document.owner_type == DocumentOwnerType.OFFER:
+        is_draft, number = offer_at_print(db, document)
+        content = with_offer_number(content, language=language, number=number)
     return render_document(
         db,
         dealership_id=dealership_id,
         correspondence_language=language,
         content=content,
-        watermark=DocumentWatermark.DRAFT if _is_draft(db, document) else None,
+        watermark=DocumentWatermark.DRAFT if is_draft else None,
         location_id=document.location_id,
     )
-
-
-def _is_draft(db: Session, document: SalesDocument) -> bool:
-    """KAN-206: an offer's document is a draft while its offer is — read when
-    it is printed, so the same document prints clean once the offer is
-    finalised. A contract's document is never a draft."""
-
-    if document.owner_type != DocumentOwnerType.OFFER:
-        return False
-    status = db.scalar(
-        select(SalesOffer.status).where(SalesOffer.id == document.owner_id, SalesOffer.tenant_id == document.tenant_id)
-    )
-    return status == OfferStatus.DRAFT
 
 
 def _filename(number: str | None, version: int) -> str:

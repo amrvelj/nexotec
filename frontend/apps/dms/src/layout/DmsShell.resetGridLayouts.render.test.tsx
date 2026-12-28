@@ -4,6 +4,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../i18n'
 import { renderWithProviders } from '../test/renderWithProviders'
+import { mirrorKey, SignedIn, TEST_USER_ID } from '../test/SignedIn'
 import { installFakeBackend } from '../test/fakeBackend'
 import { resetAllGridLayouts, useGridPreferences } from '../shared/grid/useGridPreferences'
 import { DmsShell } from './DmsShell'
@@ -71,6 +72,18 @@ describe('DmsShell — «Alle Grid-Layouts zurücksetzen» (KAN-946)', () => {
 
     expect(await within(dialog).findByText(i18n.t('shell.resetGridLayouts.failed'))).toBeInTheDocument()
   })
+
+  it('a reset nobody answered is not said to have failed (KAN-1719)', async () => {
+    const drop = () => {
+      throw new TypeError('Failed to fetch')
+    }
+    installFakeBackend([UI_PREFS, { method: 'DELETE', match: /\/me\/grid-layouts$/, handler: drop }])
+    const dialog = await openResetDialog()
+
+    await userEvent.click(within(dialog).getByRole('button', { name: i18n.t('shell.resetGridLayouts.confirm') }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(i18n.t('common.noAnswer.write'))
+  })
 })
 
 function Grid({ gridKey }: { gridKey: string }) {
@@ -85,23 +98,31 @@ function Grid({ gridKey }: { gridKey: string }) {
   )
 }
 
+async function openGrid(gridKey: string) {
+  render(<Grid gridKey={gridKey} />, { wrapper: SignedIn })
+  await screen.findByTestId(`sort-${gridKey}`)
+}
+
 describe('resetAllGridLayouts — an open grid shows its default at once (KAN-946)', () => {
   it('a stored layout goes back to the module default, and the local copy goes with it', async () => {
-    window.localStorage.setItem('dms.preferences.grid.contacts', JSON.stringify({ schemaVersion: 1, columnLayout: null, sort: [{ field: 'city', direction: 'desc' }] }))
-    window.localStorage.setItem('dms.preferences.views.contacts', JSON.stringify({ schemaVersion: 1, views: [] }))
+    window.localStorage.setItem(mirrorKey('dms.preferences.grid.contacts'), JSON.stringify({ schemaVersion: 1, columnLayout: null, sort: [{ field: 'city', direction: 'desc' }] }))
+    window.localStorage.setItem(mirrorKey('dms.preferences.views.contacts'), JSON.stringify({ schemaVersion: 1, views: [] }))
+    // KAN-1655: a colleague's copy at the same browser is no part of it.
+    window.localStorage.setItem(mirrorKey('dms.preferences.grid.contacts', 'user-2'), '{}')
     installFakeBackend([
       { method: 'GET', match: /\/me\/preferences\/grid:contacts$/, handler: () => ({ payload: {} }) },
       { method: 'DELETE', match: /\/me\/grid-layouts$/, handler: () => ({ __status: 204, body: null }) },
     ])
-    render(<Grid gridKey="contacts" />)
+    await openGrid('contacts')
     expect(screen.getByTestId('sort-contacts')).toHaveTextContent('city')
 
-    await act(() => resetAllGridLayouts())
+    await act(() => resetAllGridLayouts(TEST_USER_ID))
 
     expect(screen.getByTestId('sort-contacts')).toHaveTextContent('"name"')
-    expect(window.localStorage.getItem('dms.preferences.grid.contacts')).toBeNull()
+    expect(window.localStorage.getItem(mirrorKey('dms.preferences.grid.contacts'))).toBeNull()
+    expect(window.localStorage.getItem(mirrorKey('dms.preferences.grid.contacts', 'user-2'))).not.toBeNull()
     // saved views are no layout
-    expect(window.localStorage.getItem('dms.preferences.views.contacts')).not.toBeNull()
+    expect(window.localStorage.getItem(mirrorKey('dms.preferences.views.contacts'))).not.toBeNull()
   })
 
   it('a change still waiting on its debounce is dropped, never stored after the delete', async () => {
@@ -110,10 +131,10 @@ describe('resetAllGridLayouts — an open grid shows its default at once (KAN-94
       { method: 'PUT', match: /\/me\/preferences\/grid:stock$/, handler: () => ({ scope: 'grid:stock', payload: {}, updatedAt: null }) },
       { method: 'DELETE', match: /\/me\/grid-layouts$/, handler: () => ({ __status: 204, body: null }) },
     ])
-    render(<Grid gridKey="stock" />)
+    await openGrid('stock')
     await userEvent.click(screen.getByRole('button', { name: 'sort stock' }))
 
-    await act(() => resetAllGridLayouts())
+    await act(() => resetAllGridLayouts(TEST_USER_ID))
     await new Promise((resolve) => setTimeout(resolve, 700)) // past the 500 ms debounce
 
     expect(backend.callsTo(/\/me\/preferences\/grid:stock$/, 'PUT')).toHaveLength(0)
@@ -126,11 +147,11 @@ describe('resetAllGridLayouts — an open grid shows its default at once (KAN-94
       { method: 'PUT', match: /\/me\/preferences\/grid:offers$/, handler: () => ({ scope: 'grid:offers', payload: {}, updatedAt: null }) },
       { method: 'DELETE', match: /\/me\/grid-layouts$/, handler: () => ({ __status: 500, body: { error: { code: 'internal', message: 'x' } } }) },
     ])
-    render(<Grid gridKey="offers" />)
+    await openGrid('offers')
     await userEvent.click(screen.getByRole('button', { name: 'sort offers' }))
 
     await act(async () => {
-      await expect(resetAllGridLayouts()).rejects.toBeTruthy()
+      await expect(resetAllGridLayouts(TEST_USER_ID)).rejects.toBeTruthy()
     })
 
     await waitFor(() => expect(backend.callsTo(/\/me\/preferences\/grid:offers$/, 'PUT')).toHaveLength(1))
@@ -143,15 +164,15 @@ describe('resetAllGridLayouts — an open grid shows its default at once (KAN-94
       { method: 'GET', match: /\/me\/preferences\/grid:deals$/, handler: () => new Promise((resolve) => { answerRead = resolve }) },
       { method: 'DELETE', match: /\/me\/grid-layouts$/, handler: () => ({ __status: 204, body: null }) },
     ])
-    render(<Grid gridKey="deals" />)
+    await openGrid('deals')
 
-    await act(() => resetAllGridLayouts())
+    await act(() => resetAllGridLayouts(TEST_USER_ID))
     await act(async () => {
       answerRead({ payload: { schemaVersion: 1, columnLayout: null, sort: [{ field: 'city', direction: 'desc' }] } })
       await new Promise((resolve) => setTimeout(resolve, 50))
     })
 
     expect(screen.getByTestId('sort-deals')).toHaveTextContent('"name"')
-    expect(window.localStorage.getItem('dms.preferences.grid.deals')).toBeNull()
+    expect(window.localStorage.getItem(mirrorKey('dms.preferences.grid.deals'))).toBeNull()
   })
 })

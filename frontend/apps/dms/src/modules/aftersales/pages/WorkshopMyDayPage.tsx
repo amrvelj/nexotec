@@ -12,7 +12,7 @@ import { jobTitleOf } from '../jobTitle'
 import { JobCard } from '../phone/JobCard'
 import { PhoneMenu } from '../phone/PhoneMenu'
 import { clockTime, MIN_SEARCH, workshopKeys } from '../phone/workshopTime'
-import { useSessionNotice } from '../../../shared/sessionDuties'
+import { usePhoneNotice } from '../phone/PhoneNotice'
 import { formatDocumentTitle } from '../../../shared/documentTitle'
 import { LIVE_QUERY } from '../../../api/queryClient'
 
@@ -32,7 +32,7 @@ export function WorkshopMyDayPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { user } = useAuth()
-  const notice = useSessionNotice()
+  const notice = usePhoneNotice()
   const [typed, setTyped] = useState('')
   const [query, setQuery] = useState('')
 

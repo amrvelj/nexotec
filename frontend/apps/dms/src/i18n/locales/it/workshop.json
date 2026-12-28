@@ -62,6 +62,10 @@
     "cancelled": "Questo ordine è annullato. Non si timbra più.",
     "parts": "Ricambi"
   },
+  "refused": {
+    "title": "«{{pressed}}» · {{subject}}",
+    "open": "Apri il gruppo"
+  },
   "myTimes": {
     "heading": "I miei tempi di oggi",
     "none": "Oggi non ha ancora timbrato su questo gruppo.",

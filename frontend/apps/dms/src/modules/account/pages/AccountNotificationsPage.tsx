@@ -5,6 +5,7 @@ import { Lock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../api/client'
+import { noAnswerText } from '../../../shared/apiRefusal'
 import type {
   NotificationPreferenceList,
   NotificationPreferenceRead,
@@ -54,7 +55,7 @@ export function AccountNotificationsPage() {
       if (err instanceof ApiError && err.status === 409) {
         setError(t('notifications.preferences.conflict'))
         void queryClient.invalidateQueries({ queryKey: NOTIFICATION_PREFERENCES_KEY })
-      } else setError(t('notifications.preferences.failed'))
+      } else setError(noAnswerText(t, err) ?? t('notifications.preferences.failed'))
     },
   })
 
@@ -144,7 +145,7 @@ function ThisDevicePush() {
   const { t } = useTranslation()
   const config = useQuery({ queryKey: PUSH_CONFIG_KEY, queryFn: () => api.get<PushConfigRead>('/me/push/config') })
   const [state, setState] = useState<DeviceState>('checking')
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
 
   useEffect(() => {
     if (!config.data) return
@@ -174,12 +175,12 @@ function ThisDevicePush() {
       return on
     },
     onSuccess: (on) => {
-      setFailed(false)
+      setFailed(null)
       setState(on ? 'on' : 'off')
     },
     onError: (err) => {
       if (err instanceof PushPermissionDenied) setState('denied')
-      else setFailed(true)
+      else setFailed(noAnswerText(t, err) ?? t('notifications.device.failed'))
     },
   })
 
@@ -204,7 +205,7 @@ function ThisDevicePush() {
         {message[state] && <Text fz="sm">{message[state]}</Text>}
         {failed && (
           <Alert color="red" role="alert">
-            {t('notifications.device.failed')}
+            {failed}
           </Alert>
         )}
         {(state === 'on' || state === 'off') && (

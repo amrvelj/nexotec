@@ -28,6 +28,11 @@ written. A chassis number never finds a vehicle-mdm record by itself (KAN-353).
 KAN-1331: a trade-in without a valuation keeps the final offer typed for it
 (`trade_in_value`, the only figure Sales stores of a manual one), and
 `remove_trade_in` takes any trade-in off the deal again.
+
+KAN-1621 (ADR-500): the car's first registration and km come with its
+valuation (`_take_facts`), frozen on the deal for its documents and gone with
+it. `bring_trade_in_facts_up_to_date` completes an unsigned deal that took its
+valuation before the deal kept them.
 """
 
 import dataclasses
@@ -39,7 +44,7 @@ from sqlalchemy.orm import Session
 from app.contact.public import get_contact_or_404
 from app.core.audit import record_audit_event
 from app.core.base import utcnow
-from app.core.errors import ConflictError, UnprocessableEntityError
+from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
 from app.core.validators import (
     PRE_ISO_VIN_CUTOFF,
     is_chassis_number,
@@ -56,7 +61,12 @@ from app.sales.services.configuration_reference import (
 from app.sales.services.contract_deposit import require_deposit_within_payable
 from app.sales.services.priced_deal import DealT, PricedDeal, has_trade_in, lock_editable, project, require_editable
 from app.sales.services.valuation_carry import SessionFactory, commit_carrying
-from app.valuation.public import ValuationSummary, list_valid_valuations_for_vehicle, list_valid_valuations_for_vin
+from app.valuation.public import (
+    ValuationSummary,
+    get_valuation_or_404,
+    list_valid_valuations_for_vehicle,
+    list_valid_valuations_for_vin,
+)
 from app.vehicle.public import get_configuration_for_host, match_vehicle
 
 CHASSIS_NUMBER_REQUIRES_CONFIGURATION = "trade_in_chassis_number_requires_configuration"
@@ -221,9 +231,12 @@ def remove_trade_in(
 
 
 def _clear_figures(deal: PricedDeal) -> None:
-    """What a valuation or the seller said the trade-in car is worth."""
+    """What a valuation or the seller said the trade-in car is worth, and the first registration
+    and km that valuation holds."""
 
     deal.trade_in_valuation_id = None
+    deal.trade_in_first_registration = None
+    deal.trade_in_mileage = None
     deal.trade_in_value = None
     deal.trade_in_purchase_price = None
 
@@ -312,8 +325,6 @@ def attach_trade_in_valuation(
     that left draft is no longer edited either.
     """
 
-    from app.valuation.public import get_valuation_or_404
-
     require_editable(db, deal)
     previous_valuation_id = deal.trade_in_valuation_id
     previous_vehicle_id = deal.trade_in_vehicle_id
@@ -336,6 +347,14 @@ def attach_trade_in_valuation(
         raise UnprocessableEntityError(
             f"Valuation {valuation.valuation_number} names no car a trade-in can take: it has no VIN.",
             details={"reason": "trade_in_valuation_names_no_car", "valuationId": str(valuation.id)},
+        )
+    if _values_another_car(deal, valuation):
+        # KAN-1786: a deal that names its trade-in car keeps it (`_attach`), so a valuation of
+        # another car would lower the price by the value of a car nobody hands over. Refused
+        # before anything is written; «Ändern» on the trade-in names the other car first.
+        raise ConflictError(
+            f"Valuation {valuation.valuation_number} values another car than this deal's trade-in.",
+            details={"reason": TRADE_IN_VALUATION_OTHER_CAR, "valuationId": str(valuation.id)},
         )
     _attach(db, deal, valuation)
     deal.updated_by = actor_id
@@ -369,6 +388,24 @@ def _commit(
         )
     else:
         db.commit()
+
+
+TRADE_IN_VALUATION_OTHER_CAR = "trade_in_valuation_other_car"
+
+
+def _values_another_car(deal: PricedDeal, valuation: ValuationSummary) -> bool:
+    """KAN-1786: the deal already names its trade-in car and the valuation names another — neither
+    the same configuration, nor the same vehicle record, nor the same VIN (compared normalised). A
+    deal naming no car yet takes the valuation's (KAN-569)."""
+
+    deal_vin = _normalised(deal.trade_in_vin)
+    if deal.trade_in_vehicle_id is None and not deal_vin:
+        return False
+    if valuation.configuration_id is not None and valuation.configuration_id == deal.trade_in_configuration_id:
+        return False
+    if deal.trade_in_vehicle_id is not None and valuation.vehicle_id == deal.trade_in_vehicle_id:
+        return False
+    return _normalised(valuation.vehicle_vin) != deal_vin
 
 
 def _attach(db: Session, deal: PricedDeal, valuation: ValuationSummary) -> None:
@@ -412,6 +449,37 @@ def _attach(db: Session, deal: PricedDeal, valuation: ValuationSummary) -> None:
     # figure, not force-kept in sync with it.
     if deal.trade_in_purchase_price is None:
         deal.trade_in_purchase_price = valuation.final_offer
+    _take_facts(deal, valuation)
+
+
+def _take_facts(deal: PricedDeal, valuation: ValuationSummary) -> None:
+    """KAN-1621: the first registration and km the valuation was made at, for the documents. Only
+    of the deal's own car, by VIN or record: a deal from before KAN-1786 may hold the valuation of
+    another (and its configuration), and one car's VIN never stands beside another's mileage."""
+
+    same_car = _normalised(valuation.vehicle_vin) == _normalised(deal.trade_in_vin) or (
+        valuation.vehicle_id is not None and valuation.vehicle_id == deal.trade_in_vehicle_id
+    )
+    deal.trade_in_first_registration = valuation.vehicle_first_registration if same_car else None
+    deal.trade_in_mileage = valuation.mileage if same_car else None
+
+
+def bring_trade_in_facts_up_to_date(db: Session, *, deal: PricedDeal) -> None:
+    """Completes an unsigned deal that took its valuation before KAN-1621, when it is printed and
+    at signing (`car_facts.bring_car_facts_up_to_date` does the sold car's); the caller holds the
+    deal's row lock, decides that the deal is unsigned, and commits. No version bump. A valuation
+    is never edited (ADR-066), so what it says now is what it said when it was attached."""
+
+    held = deal.trade_in_first_registration is not None or deal.trade_in_mileage is not None
+    if deal.trade_in_valuation_id is None or held:
+        return
+    try:
+        valuation = get_valuation_or_404(db, deal.tenant_id, deal.trade_in_valuation_id)
+    except NotFoundError:
+        # A dangling id is the nightly reference check's to report; the car prints by its name.
+        return
+    _take_facts(deal, valuation)
+    db.flush()
 
 
 def _normalised(vin: str | None) -> str | None:

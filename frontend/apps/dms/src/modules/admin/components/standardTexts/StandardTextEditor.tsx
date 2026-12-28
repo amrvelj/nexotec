@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Alert, Button, Group, Modal, Paper, Select, SimpleGrid, Stack, Switch, Tabs, Text, TextInput, Textarea } from '@mantine/core'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Badge, submitShortcut } from '@nexotec/ui-kit'
+import { Badge, submitShortcut, useHoldWhileSending } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../../api/client'
 import type {
   StandardTextAppliesTo,
@@ -223,13 +223,16 @@ export function StandardTextEditor({ opened, onClose, dealershipId, category, en
     if (writable && missing.guard()) save.mutate()
   }
 
+  // KAN-1700: a text on its way (saved, marked as checked, removed) is not left before its answer.
+  const hold = useHoldWhileSending({ opened, submitting: anyPending, onClose })
+
   return (
     <Modal
       opened={opened}
-      onClose={onClose}
+      onClose={hold.close}
       size="80rem"
       title={isNew ? t('standardTexts.editor.newTitle') : t('standardTexts.editor.title')}
-      closeButtonProps={{ 'aria-label': t('standardTexts.editor.close') }}
+      closeButtonProps={{ ...hold.closeButtonProps, 'aria-label': t('standardTexts.editor.close') }}
     >
       {/* KAN-1130: ⌘↵ saves, as the «Speichern» button does — only where there is one (`writable`). */}
       <Stack gap="md" onKeyDown={submitShortcut(() => writable && requestSave(), anyPending)}>
@@ -417,6 +420,8 @@ export function StandardTextEditor({ opened, onClose, dealershipId, category, en
           </Alert>
         )}
 
+        {hold.noAnswer}
+
         <Group justify="space-between">
           <Group>
             {writable && ownRow && (
@@ -436,7 +441,7 @@ export function StandardTextEditor({ opened, onClose, dealershipId, category, en
                 {t('standardTexts.editor.saved')}
               </Text>
             )}
-            <Button variant="default" onClick={onClose}>
+            <Button variant="default" onClick={hold.close} disabled={hold.stillSubmitting}>
               {t('common.cancel')}
             </Button>
             {writable && (

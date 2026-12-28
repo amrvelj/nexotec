@@ -771,3 +771,44 @@ describe('ConfiguratorOverlay — a refused VIN is said in the user language (KA
     }
   })
 })
+
+// KAN-1368 — a Stammnummer that is not nine digits (KAN-1313: 422 on `stammnummer`) names the field
+// and the form it wants, in the user's language, never the general save error. The words are
+// written out, never read back through i18n.t().
+describe('ConfiguratorOverlay — a refused Stammnummer names its form (KAN-1368)', () => {
+  it.each([
+    ['de', 'Stammnummer: Geben Sie die neun Ziffern ein, mit oder ohne Punkte, z. B. 123.456.789.'],
+    ['fr', 'Numéro souche : saisissez les neuf chiffres, avec ou sans points, p. ex. 123.456.789.'],
+  ] as const)('a 422 on stammnummer says the field sentence (%s)', async (language, words) => {
+    await i18n.changeLanguage(language)
+    try {
+      const user = userEvent.setup()
+      install([
+        {
+          method: 'POST',
+          match: /\/configurations$/,
+          handler: () =>
+            status(422, {
+              error: {
+                code: 'unprocessable_entity',
+                message: 'Request validation failed.',
+                details: { errors: [{ loc: ['body', 'stammnummer'], msg: 'Value error, nine digits', type: 'value_error' }] },
+              },
+            }),
+        },
+      ])
+      renderWithProviders(<Host onCommitted={vi.fn()} />)
+      await openOverlay(user)
+      await pickGolfGti(user, screen.getByRole('dialog'))
+      await screen.findByText(i18n.t('configurator.spec.groups.powertrain'))
+
+      await user.click(screen.getByRole('button', { name: i18n.t('configurator.saveNew') }))
+
+      expect(await screen.findByText(words)).toBeInTheDocument()
+      expect(screen.queryByText(i18n.t('configurator.saveError'))).toBeNull()
+      expect(screen.queryByText('Request validation failed.')).toBeNull()
+    } finally {
+      await i18n.changeLanguage('de')
+    }
+  })
+})

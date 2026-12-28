@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Alert, Button, Card, Group, Loader, Stack, Text, Title } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import type { TFunction } from 'i18next'
 import { Clock, Info, ShieldAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Badge, FormDialog, PhoneShell, semantic } from '@nexotec/ui-kit'
-import { ApiError, api } from '../../../api/client'
+import { ApiError, api, NoAnswerError } from '../../../api/client'
 import type {
   ClockRead,
   ClockStarted,
@@ -15,23 +16,32 @@ import type {
   WorkshopPositionRead,
 } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
+import { closeOnly } from '../../../shared/closeOnly'
 import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { CorrectClockDialog } from '../components/CorrectClockDialog'
+import { OrderNotReadAgain } from '../components/OrderNotReadAgain'
 import { RefusalAlert } from '../components/order-detail/RefusalAlert'
 import { carNameBesidePlate } from '../carName'
 import { jobTitleOf } from '../jobTitle'
 import { WarningLine } from '../phone/JobCard'
 import { PhoneMenu } from '../phone/PhoneMenu'
+import { forgetChanges, useClockChange, useRefusedChanges, type JobChange } from '../phone/jobChanges'
+import { usePhoneNotice } from '../phone/PhoneNotice'
 import { useOrderChange } from '../phone/useOrderChange'
 import { clockDateTime, clockDuration, clockTime, isToday, workshopKeys } from '../phone/workshopTime'
-import { useSessionNotice } from '../../../shared/sessionDuties'
 import { formatDocumentTitle } from '../../../shared/documentTitle'
 import { formatLabourTime } from '../serviceOrderOptions'
 import { formatNumber } from '../../../shared/format'
 import { LIVE_QUERY } from '../../../api/queryClient'
 
 type ColleaguesAsked = { position: WorkshopPositionRead; names: string }
+
+/** Check 28: a colleague is clocked on the position, so «Fertig» asks first, naming them. */
+const colleaguesNamed = (error: unknown): string | null =>
+  error instanceof ApiError && error.details?.reason === 'service_order_position_colleague_clocked'
+    ? ((error.details.people as Array<{ label: string }> | undefined) ?? []).map((person) => person.label).join(', ')
+    : null
 
 /**
  * P2, a job on the phone (KAN-814 part 4b; the slice page, sections 3.3, 3.5 and 4): per labour
@@ -45,9 +55,15 @@ type ColleaguesAsked = { position: WorkshopPositionRead; names: string }
  * KAN-888: while the order's failed check is open, «Kontrolle nicht bestanden» with the note in full,
  * who and when — the notice of the fail opens this screen and carries only the note's start.
  * KAN-1690: «Fertig» and «Wieder öffnen» take turns, one for all the order's jobs (`useOrderChange`).
+ * KAN-1702: what was refused stands under the header of every screen of the phone (`usePhoneNotice`).
  */
 export function WorkshopJobPage() {
   const { jobId = '' } = useParams()
+  // A refusal leads from one job straight to another: nothing of the first one stays on the screen.
+  return <JobScreen key={jobId} jobId={jobId} />
+}
+
+function JobScreen({ jobId }: { jobId: string }) {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const navigate = useNavigate()
@@ -56,9 +72,6 @@ export function WorkshopJobPage() {
   // A clock and a change of the order may be on their way at once: each kind keeps its own key.
   const clockKey = useIdempotencyKey()
   const changeKey = useIdempotencyKey()
-  const notice = useSessionNotice()
-  const [clocking, setClocking] = useState<string | null>(null)
-  const [error, setError] = useState<unknown>(null)
   const [stoppedElsewhere, setStoppedElsewhere] = useState<ClockRead | null>(null)
   const [asked, setAsked] = useState<ColleaguesAsked | null>(null)
   const [correcting, setCorrecting] = useState<ClockRead | null>(null)
@@ -69,90 +82,116 @@ export function WorkshopJobPage() {
     ...LIVE_QUERY,
     refetchOnWindowFocus: true,
   })
-  const reload = () => {
-    setError(null)
-    void queryClient.invalidateQueries({ queryKey: workshopKeys.all })
-  }
+  const reload = () => void queryClient.invalidateQueries({ queryKey: workshopKeys.all })
   const order = useOrderChange(job)
+  const clocks = useClockChange()
+  const refusedHere = useRefusedChanges().filter(({ change }) => change.job.jobId === jobId)
+  // A 403 or 404 takes the job off the screen, a reading that merely failed does not (KAN-1719).
+  const closed = job.error instanceof ApiError && (job.error.status === 403 || job.error.status === 404)
+  // A dialog says its own refusal; the others wait behind it.
+  const notice = usePhoneNotice({ jobId, inDialog: !closed && (asked !== null || correcting !== null) })
   const show = async (next: WorkshopJobRead) => {
     await order.show(next)
     void queryClient.invalidateQueries({ queryKey: workshopKeys.today })
   }
 
-  const clockTo = async (key: string, run: () => Promise<void>) => {
-    setClocking(key)
-    setError(null)
-    try {
-      await run()
-      clockKey.renew()
-    } catch (err) {
-      setError(err)
-    } finally {
-      setClocking(null)
+  const named = (key: string, positionText: string, pressed: JobChange['pressed']): JobChange => ({
+    key, positionText, pressed, job: job.data!, fallbackKey: 'workshop.job.actionFailed',
+  })
+
+  const clockTo = (change: JobChange, post: () => Promise<void>) => {
+    forgetChanges(queryClient, jobId)
+    const send = async () => {
+      try {
+        await post()
+        clockKey.renew()
+      } catch (err) {
+        // The clock may run, or stand, all the same (KAN-1719): what the screen shows is read again.
+        if (err instanceof NoAnswerError) void job.refetch()
+        throw err
+      }
     }
+    clocks.send({ ...change, send }).catch(() => {}) // said by `usePhoneNotice`
   }
 
   const start = (position: WorkshopPositionRead) =>
-    clockTo(`start:${position.id}`, async () => {
+    clockTo(named(`start:${position.id}`, position.text, (words) => words('workshop.job.start')), async () => {
       const path = `/technician/positions/${position.id}/clock`
       const started = await api.post<ClockStarted>(path, {}, clockKey.headers([path]))
       setStoppedElsewhere(started.stoppedClock && started.stoppedClock.jobId !== jobId ? started.stoppedClock : null)
       await show(started.job)
     })
 
-  const stop = (clock: ClockRead) =>
-    clockTo(`stop:${clock.positionId}`, async () => {
+  const stop = (clock: ClockRead) => {
+    const pressed = (words: TFunction) => words('workshop.job.stop', { time: clockTime(clock.startedAt) })
+    clockTo(named(`stop:${clock.positionId}`, clock.positionText, pressed), async () => {
       const path = `/technician/clocks/${clock.id}/stop`
       const stopped = await api.post<ClockStopped>(path, {}, clockKey.headers([path]))
       await show(stopped.job)
     })
-
-  const changeOrder = async (key: string, send: (version: number) => Promise<void>) => {
-    setError(null)
-    try {
-      await order.change(key, send)
-    } catch (err) {
-      setError(err)
-    }
   }
 
   const done = (position: WorkshopPositionRead, confirmWhileClocked = false) =>
-    changeOrder(`done:${position.id}`, async (version) => {
-      const path = `/technician/positions/${position.id}/done`
-      const body = { confirmWhileClocked }
-      try {
-        const answer = await api.post<PositionDoneRead>(path, body, {
-          'If-Match': String(version),
-          ...changeKey.headers([path, body]),
-        })
-        changeKey.renew()
-        setAsked(null)
-        await show(answer.job)
-      } catch (err) {
-        // Check 28: a colleague is clocked on it — the phone asks first, naming them.
-        if (err instanceof ApiError && err.details?.reason === 'service_order_position_colleague_clocked') {
-          const people = (err.details.people as Array<{ label: string }> | undefined) ?? []
-          setAsked({ position, names: people.map((p) => p.label).join(', ') })
-          return
+    order.change({
+      ...named(`done:${position.id}`, position.text, (words) => words('workshop.job.done')),
+      send: async (version) => {
+        const path = `/technician/positions/${position.id}/done`
+        const body = { confirmWhileClocked }
+        try {
+          const answer = await api.post<PositionDoneRead>(path, body, {
+            'If-Match': String(version),
+            ...changeKey.headers([path, body]),
+          })
+          changeKey.renew()
+          setAsked(closeOnly(asked))
+          await show(answer.job)
+        } catch (err) {
+          // Asked here while he is on the job. Until he answers it, the position is not done: gone from
+          // the job, he reads that like any refusal (KAN-1702).
+          const names = colleaguesNamed(err)
+          if (names !== null) setAsked({ position, names })
+          throw err
         }
-        throw err
-      }
+      },
     })
 
   const reopen = (position: WorkshopPositionRead) =>
-    changeOrder(`reopen:${position.id}`, async (version) => {
-      const path = `/technician/positions/${position.id}/reopen`
-      const answer = await api.post<WorkshopJobRead>(path, {}, { 'If-Match': String(version), ...changeKey.headers([path]) })
-      changeKey.renew()
-      await show(answer)
+    order.change({
+      ...named(`reopen:${position.id}`, position.text, (words) => words('workshop.job.reopen')),
+      send: async (version) => {
+        const path = `/technician/positions/${position.id}/reopen`
+        const answer = await api.post<WorkshopJobRead>(path, {}, { 'If-Match': String(version), ...changeKey.headers([path]) })
+        changeKey.renew()
+        await show(answer)
+      },
     })
+
+  const correctionKey = correcting && `correct:${correcting.id}`
+  const correct = (clock: ClockRead, send: () => Promise<void>) => {
+    const change = named(`correct:${clock.id}`, clock.positionText, (words) => words('workshop.myTimes.correct'))
+    forgetChanges(queryClient, jobId, change.key)
+    return clocks.send({ ...change, fallbackKey: 'workshop.correct.failed', send })
+  }
 
   const back = { label: t('workshop.back'), onClick: () => navigate('/workshop') }
 
-  if (job.isPending || job.isError) {
+  if (!job.data || closed) {
     return (
       <PhoneShell title={t('workshop.title')} documentTitle={formatDocumentTitle(t, t('workshop.title'))} back={back} actions={<PhoneMenu />} notice={notice}>
-        {job.isPending ? <Loader size="sm" /> : <Alert color="red">{t('workshop.job.loadError')}</Alert>}
+        {job.isPending ? (
+          <Loader size="sm" />
+        ) : (
+          <Alert color="red" role="alert">
+            <Stack gap="xs" align="flex-start">
+              <span>{t('workshop.job.loadError')}</span>
+              {!closed && (
+                <Button size="xs" variant="default" loading={job.isFetching} onClick={() => void job.refetch()}>
+                  {t('serviceOrder.reload')}
+                </Button>
+              )}
+            </Stack>
+          </Alert>
+        )}
       </PhoneShell>
     )
   }
@@ -212,9 +251,7 @@ export function WorkshopJobPage() {
             {t('workshop.job.stoppedElsewhere', { order: stoppedElsewhere.orderNumber, position: stoppedElsewhere.positionText })}
           </Alert>
         )}
-        {error !== null && asked === null && (
-          <RefusalAlert error={error} fallbackKey="workshop.job.actionFailed" onReload={reload} onDismiss={() => setError(null)} />
-        )}
+        {job.isError && <OrderNotReadAgain loading={job.isFetching} onReload={() => void job.refetch()} />}
 
         {data.positions.map((position) =>
           position.kind === 'article' ? null : position.kind === 'text' ? (
@@ -230,7 +267,7 @@ export function WorkshopJobPage() {
               position={position}
               myClock={mine && mine.positionId === position.id ? mine : null}
               me={user?.id ?? ''}
-              busy={[clocking, order.saving]}
+              busy={[clocks.saving, order.saving]}
               // An unanswered question about a colleague comes first; no other one replaces it.
               changePending={order.pending || asked !== null}
               onStart={() => start(position)}
@@ -299,11 +336,11 @@ export function WorkshopJobPage() {
         opened={asked !== null}
         onClose={() => {
           setAsked(null)
-          setError(null)
+          forgetChanges(queryClient, jobId)
         }}
         title={t('workshop.job.colleagueTitle')}
         onSubmit={() => {
-          if (asked) void done(asked.position, true)
+          if (asked) done(asked.position, true)
         }}
         submitLabel={t('workshop.job.colleagueConfirm')}
         cancelLabel={t('common.cancel')}
@@ -313,9 +350,11 @@ export function WorkshopJobPage() {
         {asked && (
           <Stack>
             <Text size="sm">{t('workshop.job.colleagueText', { names: asked.names })}</Text>
-            {error !== null && (
-              <RefusalAlert error={error} fallbackKey="workshop.job.actionFailed" onReload={reload} />
-            )}
+            {refusedHere
+              .filter(({ error }) => colleaguesNamed(error) === null)
+              .map(({ id, change, error, dismiss }) => (
+                <RefusalAlert key={id} error={error} fallbackKey={change.fallbackKey} onReload={() => { dismiss(); reload() }} />
+              ))}
           </Stack>
         )}
       </FormDialog>
@@ -325,9 +364,13 @@ export function WorkshopJobPage() {
         clock={correcting}
         path={correcting ? `/technician/clocks/${correcting.id}/corrections` : ''}
         requireReason={false}
-        onClose={() => setCorrecting(null)}
+        send={(post) => (correcting ? correct(correcting, post) : post())}
+        onClose={() => {
+          if (correctionKey) forgetChanges(queryClient, jobId, correctionKey)
+          setCorrecting(closeOnly(correcting))
+        }}
         onSaved={() => {
-          setCorrecting(null)
+          setCorrecting(closeOnly(correcting))
           reload()
         }}
         onReload={reload}

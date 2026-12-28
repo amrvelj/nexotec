@@ -33,7 +33,8 @@ Cut from platform-users.md by KAN-221 PR-6 (2026-11-21), its budget being full. 
   `platform.support_sessions.close_expired` writes it into the row. **Grants nothing yet: PR 3
   (the `acting_for` token) is not merged** — nothing sets `Principal.acting_for` (`auth.py`), so the
   staff side of the banner read and FR-A-17's refusals below are wired but never fire until it lands
-  (preserved `auth.py`/`audit.py`: attended session only).
+  (preserved `auth.py`/`audit.py`: attended session only). Its token names the user's Betrieb as tenant:
+  `reaches_work_of` opens that Betrieb's work to it and no other's (KAN-1711, `platform-commissioning.md`).
 - **Logs:** `GET /v1/dealerships/{id}/support-sessions` (the manager, own Betrieb; another is 404)
   and `GET /v1/platform/support-sessions` (staff; `dealershipId`, `staffUserId`), each on the list-query
   layer (KAN-1231): `SUPPORT_SESSION_COLUMNS` in `identity/services/support_session_grid.py` (the Betrieb's

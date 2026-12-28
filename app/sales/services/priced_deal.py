@@ -16,10 +16,11 @@ import uuid
 from typing import TypeVar
 
 from sqlalchemy import ColumnElement
+from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.orm import Session
 
 from app.core.concurrency import check_version
-from app.core.errors import ConflictError
+from app.core.errors import ConflictError, NotFoundError
 from app.sales.models.contract import ContractStatus, SalesContract
 from app.sales.models.line_item import SalesLineItem
 from app.sales.models.offer import OfferStatus, SalesOffer
@@ -36,8 +37,18 @@ PricedDeal = SalesOffer | SalesContract
 DealT = TypeVar("DealT", SalesOffer, SalesContract)
 
 
-def number(deal: PricedDeal) -> str:
-    return deal.contract_number if isinstance(deal, SalesContract) else deal.offer_number
+# Keeps the row from being deleted, and lets others edit it.
+KEEP_ROW = {"read": True, "key_share": True}
+
+
+def refresh_offer_or_404(db: Session, offer: SalesOffer, *, lock: bool | dict[str, bool] = False) -> None:
+    """Re-read an offer the caller read without a lock. The daily removal of untouched drafts may have
+    deleted it since (KAN-1695): that is the 404 of any offer that is gone."""
+
+    try:
+        db.refresh(offer, with_for_update=lock or None)  # type: ignore[arg-type]
+    except InvalidRequestError as gone:
+        raise NotFoundError("The offer was not found.") from gone
 
 
 def lock_editable(db: Session, deal: PricedDeal, *, version_seen: int) -> None:
@@ -80,7 +91,7 @@ def require_editable(db: Session, deal: PricedDeal) -> None:
             )
         return
     if deal.status != OfferStatus.DRAFT:
-        raise ConflictError(f"Offer {deal.offer_number} can no longer be edited (status '{deal.status.value}').")
+        raise ConflictError(f"{deal.named} can no longer be edited (status '{deal.status.value}').")
     require_no_live_contract(db, deal)
 
 
@@ -96,7 +107,7 @@ def require_no_live_contract(db: Session, offer: SalesOffer) -> None:
     live = live_contract_of(db, offer)
     if live is not None:
         raise ConflictError(
-            f"Offer {offer.offer_number} has contract {live.contract_number} — edit the contract.",
+            f"{offer.named} has contract {live.contract_number} — edit the contract.",
             details={"reason": "offer_has_contract", "contractId": str(live.id), "contractNumber": live.contract_number},
         )
 

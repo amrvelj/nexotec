@@ -1,4 +1,5 @@
 import { API_BASE_URL } from '../api/client'
+import { REQUEST_LIMIT_MS } from '../api/requestLimits'
 import i18n, { runtimeTranslationHooks, storedUiLanguage, storeTexts, SUPPORTED_LANGUAGES, type SupportedLanguage } from './index'
 
 /**
@@ -80,7 +81,9 @@ function fetchPublished(language: SupportedLanguage): Promise<void> {
   if (running) return running
   const work = (async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/i18n/${language}`, { credentials: 'omit' })
+      // One that hung would keep the language's place in `inFlight` until the page is left (KAN-1719).
+      const signal = AbortSignal.timeout(REQUEST_LIMIT_MS)
+      const response = await fetch(`${API_BASE_URL}/i18n/${language}`, { credentials: 'omit', signal })
       if (!response.ok) return
       const body = (await response.json()) as RuntimeMapBody
       if (body && typeof body.version === 'number' && body.values && typeof body.values === 'object') {

@@ -96,7 +96,22 @@
     "error": "Le site n'a pas pu être attribué."
   },
   "testDone": "Connexion vérifiée :",
-  "testFailed": "La connexion n'a pas pu être vérifiée.",
+  "testFailed": "La connexion n'a pas pu être vérifiée. Refaites le test dans quelques minutes.",
+  "failures": {
+    "credentials_refused": "Le fournisseur a refusé la connexion : les identifiants enregistrés sont faux ou ne sont plus valables. Demandez au fournisseur les identifiants valables, enregistrez-les dans le menu de cette connexion et refaites le test.",
+    "user_limit_reached": "Votre compte chez le fournisseur n'a plus d'utilisateur libre. Demandez davantage d'utilisateurs au fournisseur, puis refaites le test.",
+    "account_limit_reached": "Votre compte chez le fournisseur a atteint sa limite. Vérifiez-y votre crédit et votre limite, ou refaites le test plus tard.",
+    "setup_incomplete": "La connexion n'est pas entièrement configurée : des identifiants ou une autre indication manquent ou sont faux. Enregistrez les identifiants dans le menu de cette connexion et refaites le test. Si rien ne change, contactez le support Nexotec.",
+    "member_required": "Seul un utilisateur de votre entreprise peut faire ce test. Refaites vous-même le test de la connexion.",
+    "request_declined": "Le fournisseur a accepté la connexion, mais refusé la requête. Demandez-lui si votre compte est activé pour cela, puis refaites le test.",
+    "details_not_recognised": "Le fournisseur ne reconnaît pas une indication de cette connexion, par exemple le modèle, le compte ou le numéro. Comparez les indications avec les documents du fournisseur ; si l'une est fausse, supprimez la connexion et créez-la à nouveau. Si rien ne change, contactez le support Nexotec.",
+    "no_answer": "Le fournisseur n'a pas répondu. Refaites le test dans quelques minutes. Si rien ne change, contactez le support Nexotec.",
+    "paused": "Après plusieurs erreurs de suite, Nexotec met cette connexion en pause un court moment. Refaites le test dans une minute.",
+    "test_access_only": "C'est un accès de test, il n'est pas valable ici. Connectez le fournisseur avec vos identifiants pour l'environnement «Production».",
+    "switched_off": "La connexion est désactivée. Activez-la dans le menu et refaites le test.",
+    "other": "Nexotec ne peut pas vérifier cette connexion. Contactez le support Nexotec.",
+    "not_recorded": "Le dernier test a échoué. Refaites le test de la connexion pour en voir la raison."
+  },
   "testInFlight": "Vérification de la connexion … connexion, vocabulaire et chaque option de licence sont interrogés.",
   "testModalTitle": "Tester la connexion : {{name}}",
   "probes": {
@@ -104,7 +119,9 @@
     "granted": "Inclus dans le contrat",
     "declined": "Non vérifiable – le fournisseur a refusé la requête",
     "declinedWith": "Non vérifiable – le fournisseur a refusé la requête ({{answer}})",
+    "declinedAdvice": "«Non vérifiable» ne veut pas dire que l'option vous manque. Si elle ne fonctionne pas au quotidien, demandez au fournisseur.",
     "failed": "Vérification échouée",
+    "failedAdvice": "Si une vérification a échoué, refaites le test de la connexion dans quelques minutes.",
     "options": {
       "ident_basis": "Identification",
       "ausstattung": "Équipement",

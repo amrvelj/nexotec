@@ -120,6 +120,7 @@
     "none": "No text available; the contract prints nothing here.",
     "missing": "No text available. This text is always on the contract: without it the contract can be neither printed nor confirmed. Under Administration › Business › Standard texts, switch on “Active” and “Default text for this position” for the text.",
     "noValue": "This text contains a placeholder that has no value for this contract and cannot be printed.",
+    "noLongerListed": "The chosen text is no longer in the business's list.",
     "unavailable": "The chosen text is no longer in the business's list. Choose another one.",
     "loadFailed": "The contract texts could not be loaded.",
     "confirmBlocked": "A contract text cannot be printed. Check the contract texts.",

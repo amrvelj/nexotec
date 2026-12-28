@@ -7,6 +7,7 @@ import { renderWithProviders } from '../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, installFakeBackend, status } from '../../../test/fakeBackend'
 import type { PartsArticleRead } from '../../../api/types'
 import { ArticleDialog } from './ArticleDialog'
+import { keyByKey } from '../../../test/keyByKey'
 import { article, DEALERSHIP, location } from '../test/articleFixtures'
 
 // KAN-963 (T4): the article dialog — the default group proposed, what is missing said beside the
@@ -184,6 +185,51 @@ describe('the article dialog (KAN-963, T4)', () => {
     expect(backend.callsTo(new RegExp(`${P}/stock-articles$`), 'POST')[0].body).toMatchObject({
       locations: [{ locationId: 'location-1', storagePlace: 'Öllager' }],
     })
+  })
+
+  // KAN-1797: a unit without decimals dropped the point: «0.5» became 5.
+  it.each(['minimum', 'target', 'purchaseUnitContent'] as const)('«0.5» in %s stands as typed; for pieces it is refused, for litres it is sent', async (key) => {
+    const user = userEvent.setup()
+    const backend = install()
+    renderDialog()
+    await waitFor(() => expect((field(t('parts.dialog.articleGroup')) as HTMLInputElement).value).toBe('Ersatzteile'))
+    await user.type(field(t('parts.dialog.number')), 'OL-1')
+    await user.type(field(t('parts.dialog.name')), 'Motoröl')
+    await user.click(field(t('parts.dialog.kind')))
+    await user.click(await screen.findByRole('option', { name: t('parts.article.kind.stock') }))
+    await chooseUnit(user, 'Stück')
+    await user.type(field(t('parts.dialog.storagePlace')), 'A-1')
+    const quantity = field(t(`parts.dialog.${key}`))
+    expect(await keyByKey(user, quantity, '0.5')).toEqual(['0', '0.', '0.5'])
+    await save(user)
+    expect(await screen.findByText('Nur ganze Zahlen')).toBeInTheDocument()
+    expect(quantity).toHaveValue('0.5')
+    // A lone «-» is no figure either, and is not sent as none.
+    await keyByKey(user, quantity, '-')
+    await save(user)
+    expect(await screen.findByText('Noch keine gültige Zahl')).toBeInTheDocument()
+    expect(writes(backend)).toHaveLength(0)
+
+    await keyByKey(user, quantity, '0.5')
+    await chooseUnit(user, 'Liter')
+    await save(user)
+    await waitFor(() => expect(writes(backend)).toHaveLength(1))
+    const body = writes(backend)[0].body as { purchaseUnitContent: string | null; locations: Record<string, string | null>[] }
+    expect(key === 'purchaseUnitContent' ? body[key] : body.locations[0][key]).toBe('0.5')
+  })
+
+  it('a fraction typed before the unit was chosen is refused once the unit takes whole numbers only', async () => {
+    const user = userEvent.setup()
+    const backend = install()
+    renderDialog()
+    await waitFor(() => expect((field(t('parts.dialog.articleGroup')) as HTMLInputElement).value).toBe('Ersatzteile'))
+    await user.type(field(t('parts.dialog.number')), 'OL-1')
+    await user.type(field(t('parts.dialog.name')), 'Motoröl')
+    await keyByKey(user, field(t('parts.dialog.purchaseUnitContent')), '0.5')
+    await chooseUnit(user, 'Stück')
+    await save(user)
+    expect(await screen.findByText('Nur ganze Zahlen')).toBeInTheDocument()
+    expect(writes(backend)).toHaveLength(0)
   })
 
   it('offers no stock article without the module Parts (ADR-258)', async () => {

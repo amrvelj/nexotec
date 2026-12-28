@@ -14,8 +14,11 @@ export const workshopKeys = {
   search: (query: string) => ['workshop', 'search', query] as const,
   jobs: ['workshop', 'job'] as const,
   job: (jobId: string) => ['workshop', 'job', jobId] as const,
+  /** What the phone's jobs sent (`jobChanges.ts`). */
+  changes: ['workshop', 'change'] as const,
   /** A change of the order on its way, whichever of its jobs sent it (`useOrderChange`). */
-  orderChange: (orderId: string) => ['workshop', 'order-change', orderId] as const,
+  orderChange: (orderId: string) => ['workshop', 'change', 'order', orderId] as const,
+  clockChange: ['workshop', 'change', 'clock'] as const,
 }
 
 /** «08:35», Zurich wall-clock. */

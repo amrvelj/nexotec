@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
@@ -33,9 +33,11 @@ const ITEM: StockItemRead = {
 
 function renderTab(item: StockItemRead) {
   installFakeBackend([])
+  const onSaveField = vi.fn(async () => {})
   renderWithProviders(
-    <DetailsTab part="overview" item={item} locale="de-CH" onSaveField={vi.fn(async () => {})} onReload={vi.fn()} />,
+    <DetailsTab part="overview" item={item} locale="de-CH" onSaveField={onSaveField} onReload={vi.fn()} />,
   )
+  return onSaveField
 }
 
 /** «Fahrzeugdaten»'s row `id` (KAN-1265 PR 14b). */
@@ -78,6 +80,23 @@ describe('Stock detail — an editable price shows that it is (KAN-923)', () => 
     const row = vehicleDataRow('listPrice')
     expect(row).toHaveTextContent("CHF 26'500.00")
     expect(row.querySelectorAll('[data-inline-edit-pencil]')).toHaveLength(1)
+  })
+
+  // KAN-1797: the field left with only «-» saved an empty price.
+  it('a lone «-» is refused at the list price and does not clear it; emptied, it does', async () => {
+    const user = userEvent.setup()
+    const onSaveField = renderTab({ ...ITEM, listPrice: '26500.00' })
+    const row = within(vehicleDataRow('listPrice'))
+    await user.click(row.getByText("CHF 26'500.00"))
+    await user.clear(row.getByRole('textbox'))
+    await user.keyboard('-')
+    await user.tab()
+    expect(await row.findByText('Noch keine gültige Zahl')).toBeInTheDocument()
+    expect(onSaveField).not.toHaveBeenCalled()
+
+    await user.clear(row.getByRole('textbox'))
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(onSaveField).toHaveBeenCalledExactlyOnceWith({ listPrice: null }))
   })
 
   it('says «Preis erfassen» in every language', async () => {

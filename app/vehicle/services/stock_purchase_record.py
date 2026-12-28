@@ -29,6 +29,14 @@ so a redelivery writes nothing twice):
 3. **The mileage is recorded** on the record (`stock_purchase`), the item's
    own reading, else its configuration's, dated the day of the fact.
 
+**A purchase booked again** (KAN-1643): a stornoed car keeps its VIN and its record, so
+its next booking assigns nothing. `inventory.stock_item.purchased` names the km of every
+booking (`odometerKm`, additive) and whether it promoted the car (`promoted`);
+`apply_purchase_booked_message` records the km of one that did not, unless it is the km
+this Betrieb's last purchase already gave the record. Delivery is unordered, so the first
+booking's fact, arriving after it, adds no second reading of the same km either. Only the
+km: the configuration and what the record lacks were learnt from the first booking.
+
 ADR-070 holds: no configurator path writes vehicle-mdm — here Vehicle writes its
 own record from a host's fact. A fact published before KAN-949 carries no
 `configurationId`; it records only the mileage it names, if any (none did). Those
@@ -63,6 +71,8 @@ from app.vehicle.services.vehicle_mdm import publish_summary_changed_if_changed,
 
 CONSUMER_NAME = "vehicle.record_on_stock_purchase"
 EVENT_TYPE = "inventory.pipeline_vehicle.vin_assigned"
+BOOKED_CONSUMER_NAME = "vehicle.odometer_on_stock_purchase"
+BOOKED_EVENT_TYPE = "inventory.stock_item.purchased"
 
 _SWISS = ZoneInfo("Europe/Zurich")
 
@@ -96,6 +106,30 @@ def apply_stock_purchase_message(db: Session, message: OutboxMessage) -> None:
         configuration_id=uuid.UUID(payload["configurationId"]) if payload.get("configurationId") else None,
         odometer_km=payload.get("odometerKm"),
         occurred_at=message.occurred_at or utcnow(),
+    )
+
+
+def apply_purchase_booked_message(db: Session, message: OutboxMessage) -> None:
+    """KAN-1643 — the km of a purchase that promoted nothing (see the module docstring). A fact
+    that promoted the car, or from before KAN-1643, says nothing here. Flushes only."""
+
+    if message.tenant_id is None:
+        raise ValueError(f"{message.event_type} message {message.id} has no tenant_id.")
+    payload = message.payload or {}
+    if payload.get("promoted") is not False or not payload.get("vehicleId") or payload.get("odometerKm") is None:
+        return
+    vehicle = db.get(VehicleMdm, resolve_merged_id(db, uuid.UUID(payload["vehicleId"])))
+    if vehicle is None:
+        return
+    known = _last_stock_purchase_reading(db, vehicle_id=vehicle.id, tenant_id=message.tenant_id)
+    if known is not None and known.value == int(payload["odometerKm"]):
+        return
+    _record_mileage(
+        db,
+        vehicle_id=vehicle.id,
+        tenant_id=message.tenant_id,
+        value=int(payload["odometerKm"]),
+        day=_swiss_day(message.occurred_at or utcnow()),
     )
 
 
@@ -167,20 +201,57 @@ def learn_from_stock_purchase(
     mileage = odometer_km
     if mileage is None and configuration is not None:
         mileage = configuration.mileage_km
-    if mileage is not None and int(mileage) >= 0 and not (backfill and _holds_stock_purchase_reading(db, vehicle.id)):
-        record_odometer_reading(
-            db,
-            vehicle_id=vehicle.id,
-            value=int(mileage),
-            reading_date=occurred_at.astimezone(_SWISS).date(),
-            source=OdometerSource.STOCK_PURCHASE,
-            recording_tenant_id=tenant_id,
-            commit=False,
-            plausible_as_of_reading_date=backfill,
-        )
-        recorded = True
+    if mileage is not None and int(mileage) >= 0:
+        day = _swiss_day(occurred_at)
+        if backfill:
+            known = _holds_stock_purchase_reading(db, vehicle.id)
+        else:
+            # KAN-1643: a later booking of the car gave the record this km before this fact arrived.
+            later = _last_stock_purchase_reading(db, vehicle_id=vehicle.id, tenant_id=tenant_id)
+            known = later is not None and later.value == int(mileage) and later.reading_date >= day
+        if not known:
+            _record_mileage(
+                db, vehicle_id=vehicle.id, tenant_id=tenant_id, value=int(mileage), day=day, backfill=backfill
+            )
+            recorded = True
     return StockPurchaseLearned(
         vehicle_found=True, configuration_linked=linked, record_filled=filled, reading_recorded=recorded
+    )
+
+
+def _swiss_day(moment: dt.datetime) -> dt.date:
+    return moment.astimezone(_SWISS).date()
+
+
+def _record_mileage(
+    db: Session, *, vehicle_id: uuid.UUID, tenant_id: uuid.UUID, value: int, day: dt.date, backfill: bool = False
+) -> None:
+    record_odometer_reading(
+        db,
+        vehicle_id=vehicle_id,
+        value=value,
+        reading_date=day,
+        source=OdometerSource.STOCK_PURCHASE,
+        recording_tenant_id=tenant_id,
+        commit=False,
+        plausible_as_of_reading_date=backfill,
+    )
+
+
+def _last_stock_purchase_reading(
+    db: Session, *, vehicle_id: uuid.UUID, tenant_id: uuid.UUID
+) -> VehicleOdometerReading | None:
+    """The newest km this Betrieb's purchases gave the record: another Betrieb's is no booking of its own."""
+
+    return db.scalar(
+        select(VehicleOdometerReading)
+        .where(
+            VehicleOdometerReading.vehicle_id == vehicle_id,
+            VehicleOdometerReading.source == OdometerSource.STOCK_PURCHASE,
+            VehicleOdometerReading.recording_tenant_id == tenant_id,
+        )
+        .order_by(VehicleOdometerReading.reading_date.desc(), VehicleOdometerReading.id.desc())
+        .limit(1)
     )
 
 

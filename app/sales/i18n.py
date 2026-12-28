@@ -28,6 +28,9 @@ DocumentStrings = dict[str, str]
 _STRINGS: dict[SwissLanguage, DocumentStrings] = {
     SwissLanguage.DE: {
         "offer.title": "Offerte {number}",
+        # KAN-1695: a draft's document, printed before the offer has its number.
+        "offer.titleWithoutNumber": "Offerte",
+        "offer.numberFollows": "(Nummer folgt)",
         "contract.title": "Kaufvertrag {number}",
         "date": "Datum",
         "vehicle.heading": "Fahrzeug",
@@ -85,6 +88,9 @@ _STRINGS: dict[SwissLanguage, DocumentStrings] = {
     },
     SwissLanguage.FR: {
         "offer.title": "Offre {number}",
+        # KAN-1695: a draft's document, printed before the offer has its number.
+        "offer.titleWithoutNumber": "Offre",
+        "offer.numberFollows": "(numéro à venir)",
         "contract.title": "Contrat de vente {number}",
         "date": "Date",
         "vehicle.heading": "Véhicule",
@@ -140,6 +146,9 @@ _STRINGS: dict[SwissLanguage, DocumentStrings] = {
     },
     SwissLanguage.IT: {
         "offer.title": "Offerta {number}",
+        # KAN-1695: a draft's document, printed before the offer has its number.
+        "offer.titleWithoutNumber": "Offerta",
+        "offer.numberFollows": "(numero in arrivo)",
         "contract.title": "Contratto di vendita {number}",
         "date": "Data",
         "vehicle.heading": "Veicolo",
@@ -195,6 +204,9 @@ _STRINGS: dict[SwissLanguage, DocumentStrings] = {
     },
     SwissLanguage.EN: {
         "offer.title": "Offer {number}",
+        # KAN-1695: a draft's document, printed before the offer has its number.
+        "offer.titleWithoutNumber": "Offer",
+        "offer.numberFollows": "(number to follow)",
         "contract.title": "Purchase contract {number}",
         "date": "Date",
         "vehicle.heading": "Vehicle",
@@ -261,7 +273,7 @@ _KEYS = set(_STRINGS[SwissLanguage.DE])
 
 def t(language: SwissLanguage, key: str, **kwargs: str) -> str:
     """Look up one document string, formatted with kwargs (e.g.
-    `number=offer.offer_number`, `rate=formatted_vat_rate`). Raises,
+    `number=contract.contract_number`, `rate=formatted_vat_rate`). Raises,
     never falls back — a document generated with a missing key is a bug
     to fix before shipping, not a document to send with a placeholder in
     it.

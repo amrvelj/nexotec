@@ -96,12 +96,12 @@ describe('SalesDocumentsSection — a failed generate says so and keeps its key 
 
     const generate = await screen.findByRole('button', { name: i18n.t('salesDocuments.generate') })
     await user.click(generate)
-    expect(await screen.findByText(i18n.t('salesDocuments.errors.generic'))).toBeInTheDocument()
+    expect(await screen.findByText(i18n.t('common.noAnswer.write'))).toBeInTheDocument()
     await waitFor(() => expect(generate).toBeEnabled())
 
     await user.click(generate)
     await waitFor(() => expect(backend.callsTo(/\/documents$/, 'POST')).toHaveLength(2))
-    await waitFor(() => expect(screen.queryByText(i18n.t('salesDocuments.errors.generic'))).toBeNull())
+    await waitFor(() => expect(screen.queryByText(i18n.t('common.noAnswer.write'))).toBeNull())
 
     const [failedKey, retryKey] = backend.callsTo(/\/documents$/, 'POST').map((call) => call.headers.get('Idempotency-Key'))
     expect(failedKey).toBeTruthy()
@@ -221,7 +221,8 @@ describe('SalesDocumentsSection — a cancelled offer generates no document (KAN
 
     expect(await screen.findByRole('button', { name: i18n.t('salesDocuments.generate') })).toBeDisabled()
     expect(screen.getByText(i18n.t('salesDocuments.contractCancelled'))).toBeInTheDocument()
-    expect(await screen.findByText(i18n.t('salesDocuments.documentNumber', { n: 1 }))).toBeInTheDocument()
+    // Its row in the list; the preview beside it carries the same name.
+    expect(await screen.findByRole('button', { name: new RegExp(i18n.t('salesDocuments.documentNumber', { n: 1 })) })).toBeInTheDocument()
     expect(backend.callsTo(/\/documents$/, 'POST')).toHaveLength(0)
   })
 

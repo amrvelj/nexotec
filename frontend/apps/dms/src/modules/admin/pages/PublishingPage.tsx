@@ -66,6 +66,10 @@ export function PublishingPage() {
     onError: (err) => setToggleError(apiRefusalText(t, err, 'publishing.saveFailed')),
   })
 
+  // KAN-1655: while it is saved, the switch shows what was pressed and ignores another press. It is never
+  // disabled meanwhile: that would take the focus away from whoever uses the keyboard.
+  const ownValues = toggle.isPending ? toggle.variables : override !== undefined
+
   const data = profile.data
   const routing = data?.leadRouting.find((r) => r.locationId === scope)
   const scopes = [
@@ -101,9 +105,11 @@ export function PublishingPage() {
                   {scope !== BETRIEB && (
                     <Switch
                       label={t('publishing.scope.overrideToggle')}
-                      checked={override !== undefined}
-                      disabled={!canWrite || toggle.isPending}
-                      onChange={(e) => toggle.mutate(e.currentTarget.checked)}
+                      checked={ownValues}
+                      disabled={!canWrite}
+                      onChange={(e) => {
+                        if (!toggle.isPending) toggle.mutate(e.currentTarget.checked)
+                      }}
                     />
                   )}
                 </Group>

@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ActionIcon, Alert, Box, Button, Group, SimpleGrid, Stack, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { BadgeCheck, Cog, Pencil, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Badge, DetailHeader, DetailTabs, OverviewCard, SpecGrid, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import type { PartsArticleLocationRead, PartsArticlePriceRead, PartsArticleRead, PartsArticleRefRead, PartsArticleUpdate } from '../../../api/types'
@@ -19,6 +19,7 @@ import { buildArticleRowMenu } from '../components/articleRowMenu'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { formatDateTime, formatNumber } from '../../../shared/format'
 import { articleHref, formatUnitPrice, PARTS_PATH, partsTabPath } from '../partsOptions'
+import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { PageLoading } from '../../../shared/PageLoading'
 
@@ -57,6 +58,7 @@ export function ArticleDetailPage() {
   const queryClient = useQueryClient()
   const canWrite = useCanWrite('parts_articles')
   const [confirming, setConfirming] = useState<string | null>(null)
+  const confirmKey = useIdempotencyKey()
   // A refusal is said in the card of the location it concerns.
   const [confirmError, setConfirmError] = useState<{ locationId: string; error: unknown } | null>(null)
   const dialogParam = searchParams.get('dialog')
@@ -89,8 +91,18 @@ export function ArticleDetailPage() {
     setLinkError(null)
     patchSearchParams({ dialog: next || null })
   }
+  // A dialog closes itself, never the one opened after it (KAN-1719), as on the order's page: an answer comes to the
+  // `onSaved` of the render it was sent from, so the address is read as it is then. Another article is another page.
+  // The same dialog opened again is another entry of the browser's history, so its `opening` differs.
+  const { key: opening } = useLocation()
+  const address = useRef({ id, dialog, opening, setDialog })
+  address.current = { id, dialog, opening, setDialog }
+  const closeDialog = (sent: ArticleDialogParam) => {
+    if (address.current.id === id && address.current.dialog === sent && address.current.opening === opening) address.current.setDialog(null)
+  }
   const setArticle = (saved: PartsArticleRead) => {
-    queryClient.setQueryData(['parts-article', dealershipId, id], saved)
+    // An answer made before the article on screen is not shown over it.
+    queryClient.setQueryData<PartsArticleRead>(['parts-article', dealershipId, id], (shown) => (shown && saved.version < shown.version ? shown : saved))
     void queryClient.invalidateQueries({ queryKey: ['parts-articles'] })
     // A pair or a successor is read from the other article too: its page reads again.
     void queryClient.invalidateQueries({
@@ -109,13 +121,10 @@ export function ArticleDetailPage() {
     setConfirming(locationId)
     setConfirmError(null)
     try {
-      setArticle(
-        await api.post<PartsArticleRead>(
-          `/dealerships/${dealershipId}/parts/articles/${current.id}/list-price-confirmation`,
-          { locationId },
-          { 'If-Match': String(current.version) },
-        ),
-      )
+      const path = `/dealerships/${dealershipId}/parts/articles/${current.id}/list-price-confirmation`
+      const body = { locationId }
+      setArticle(await api.post<PartsArticleRead>(path, body, { 'If-Match': String(current.version), ...confirmKey.headers([path, body]) }))
+      confirmKey.renew()
     } catch (err) {
       setConfirmError({ locationId, error: err })
     } finally {
@@ -126,19 +135,19 @@ export function ArticleDetailPage() {
   const patch = (current: PartsArticleRead, body: PartsArticleUpdate) =>
     api.patch<PartsArticleRead>(`/dealerships/${dealershipId}/parts/articles/${current.id}`, body, { 'If-Match': String(current.version) })
   // Decision 121: the successor, or one more alternative.
-  const chooseLink = async (current: PartsArticleRead, chosen: ChosenArticle) => {
+  const chooseLink = async (current: PartsArticleRead, chosen: ChosenArticle, sent: 'successor' | 'alternative') => {
     setLinkSaving(true)
     setLinkError(null)
     try {
       const body: PartsArticleUpdate =
-        dialog === 'successor'
+        sent === 'successor'
           ? { replacedByArticleId: chosen.id }
           : // The pair to make, never the list as read: a pair made since from the other side stays.
             { addAlternativeIds: [chosen.id] }
       setArticle(await patch(current, body))
-      setDialog(null)
+      closeDialog(sent)
     } catch (err) {
-      setLinkError(err)
+      if (address.current.dialog === sent) setLinkError(err)
     } finally {
       setLinkSaving(false)
     }
@@ -387,14 +396,14 @@ export function ArticleDetailPage() {
         onClose={() => setDialog(null)}
         onSaved={(saved) => {
           setArticle(saved)
-          setDialog(null)
+          closeDialog('edit')
         }}
       />
       <ArticleChooseDialog
         opened={(dialog === 'successor' || dialog === 'alternative') && changeable}
         title={t(dialog === 'successor' ? 'parts.choose.successorTitle' : 'parts.choose.alternativeTitle')}
         onClose={() => setDialog(null)}
-        onChosen={(chosen) => void chooseLink(article, chosen)}
+        onChosen={(chosen) => void chooseLink(article, chosen, dialog === 'successor' ? 'successor' : 'alternative')}
         exclude={[article.id, ...(dialog === 'alternative' ? article.alternatives.map((item) => item.articleId) : [])]}
         saving={linkSaving}
         error={linkError}
@@ -410,7 +419,7 @@ export function ArticleDetailPage() {
         onClose={() => setDialog(null)}
         onSaved={(saved) => {
           setArticle(saved)
-          setDialog(null)
+          if (stateChange) closeDialog(stateChange)
         }}
         onReload={reload}
       />
@@ -420,7 +429,7 @@ export function ArticleDetailPage() {
         onClose={() => setDialog(null)}
         onSaved={(saved) => {
           setArticle(saved)
-          setDialog(null)
+          closeDialog('keep')
         }}
         onReload={reload}
       />
@@ -430,7 +439,7 @@ export function ArticleDetailPage() {
         onClose={() => setDialog(null)}
         onSaved={(saved) => {
           setArticle(saved)
-          setDialog(null)
+          closeDialog('takeoff')
         }}
         onReload={reload}
       />
@@ -445,8 +454,8 @@ export function ArticleDetailPage() {
           void queryClient.invalidateQueries({
             predicate: (query) => query.queryKey[0] === 'parts-article' && query.queryKey[1] === dealershipId && query.queryKey[2] !== survivor.id,
           })
-          if (survivor.id === id) setDialog(null)
-          else navigate(articleHref(survivor.id), { replace: true })
+          if (survivor.id === id) closeDialog('merge')
+          else if (address.current.id === id) navigate(articleHref(survivor.id), { replace: true })
         }}
         onReload={reload}
       />

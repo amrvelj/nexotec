@@ -9,6 +9,8 @@ import uuid
 from decimal import Decimal
 from typing import Annotated
 
+from pydantic import Field
+
 from app.core.permissions import MARGIN_FIGURE, SALES_FIGURE
 from app.core.schemas import CamelModel
 
@@ -16,12 +18,20 @@ from app.core.schemas import CamelModel
 class DealRead(CamelModel):
     id: uuid.UUID
     entity_type: str
-    number: str
+    # KAN-1695: null for an offer cancelled before it was generated.
+    number: str | None
     status: str
     offer_id: uuid.UUID | None
     offer_number: str | None
     contract_id: uuid.UUID | None
     contract_number: str | None
+    cancelled_contract_number: str | None = Field(
+        default=None,
+        description=(
+            "KAN-1788: the deal's cancelled contract whose whole number was typed as `q`, set only when that number "
+            "is why the row is listed."
+        ),
+    )
     contact_id: uuid.UUID | None
     contact_label: str | None
     contact_locality: str | None

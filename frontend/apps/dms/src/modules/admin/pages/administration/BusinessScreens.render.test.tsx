@@ -350,7 +350,7 @@ describe('Erweitert › Firmendaten', () => {
     // Fiscal: a setting and the VAT rate together, then another setting.
     await user.click(fiscal.getByDisplayValue('0.05 CHF'))
     await user.click(await screen.findByRole('option', { name: '0.10 CHF' }))
-    await user.type(fiscal.getByLabelText(/MWST-Satz/), '8.2')
+    await keyByKey(user, fiscal.getByLabelText(/MWST-Satz/), '8.2')
     await user.click(fiscal.getByRole('button', { name: 'Speichern' }))
     await waitFor(() => expect(backend.callsTo(/\/settings$/, 'PATCH')).toHaveLength(1))
     await waitFor(() => expect(backend.callsTo(/\/dealerships\/dealership-1$/, 'PATCH')).toHaveLength(3))
@@ -365,7 +365,7 @@ describe('Erweitert › Firmendaten', () => {
     expect(fiscal.queryByRole('alert')).toBeNull()
   })
 
-  it('a mistyped VAT rate is sent as typed, never clamped to another rate, and its refusal is said (KAN-844)', async () => {
+  it('a mistyped VAT rate stays as typed and is refused at the field, never clamped to another rate; a refusal of the server is said (KAN-844, KAN-1714)', async () => {
     const backend = installFakeBackend(
       routes([
         {
@@ -381,14 +381,16 @@ describe('Erweitert › Firmendaten', () => {
     const fiscal = within(await screen.findByRole('region', { name: 'Kaufmännische Vorgaben' }))
 
     const rate = fiscal.getByLabelText(/MWST-Satz/)
-    await user.clear(rate)
-    await user.type(rate, '810')
-    await user.tab()
-    expect(rate).toHaveValue('810 %')
+    await keyByKey(user, rate, '810')
     await user.click(fiscal.getByRole('button', { name: 'Speichern' }))
+    expect(await fiscal.findByText('Muss zwischen 0 und 99.99 % liegen')).toBeInTheDocument()
+    expect(rate).toHaveValue('810 %')
+    expect(backend.callsTo(/\/dealerships\/dealership-1$/, 'PATCH')).toHaveLength(0)
 
+    await keyByKey(user, rate, '81')
+    await user.click(fiscal.getByRole('button', { name: 'Speichern' }))
     await waitFor(() => expect(backend.callsTo(/\/dealerships\/dealership-1$/, 'PATCH')).toHaveLength(1))
-    expect(backend.callsTo(/\/dealerships\/dealership-1$/, 'PATCH')[0].body).toEqual({ vatRate: '810' })
+    expect(backend.callsTo(/\/dealerships\/dealership-1$/, 'PATCH')[0].body).toEqual({ vatRate: '81' })
     expect(await fiscal.findByText(/Der MWST-Satz liegt zwischen 0 und unter 100 %/)).toBeInTheDocument()
   })
 

@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { ApiError } from '../api/client'
+import { ApiError, NoAnswerError } from '../api/client'
 import { REASON_PARAMS } from './apiRefusalParams'
 
 type Details = Record<string, unknown>
@@ -366,6 +366,8 @@ const REASON_KEYS: Record<string, string> = {
       'trade_in_chassis_number_requires_configuration',
       // KAN-574 — a valuation names its car; a trade-in is a car.
       'trade_in_valuation_names_no_car',
+      // KAN-1786 — a valuation of another car than the deal's trade-in car.
+      'trade_in_valuation_other_car',
       // KAN-955 — a contract's confirmation takes the trade-in into stock.
       'trade_in_needs_brand_and_model',
       'ui_translation_blank',
@@ -588,6 +590,8 @@ const REASON_KEYS: Record<string, string> = {
       // a provider flipped to «no sandbox» while sandbox connections remain.
       'provider_has_no_sandbox',
       'provider_sandbox_connections_exist',
+      // KAN-1799 — «Verbindung testen» on a connection whose provider has no check (a marketplace, a mailbox).
+      'connection_test_not_available',
       // KAN-796 — the KAN-217 send route: integration's delivery refusals …
       'recipient_refused',
       'channel_not_offered',
@@ -595,6 +599,8 @@ const REASON_KEYS: Record<string, string> = {
       'message_invalid',
       // … and Sales' send of a document.
       'document_has_no_contact',
+      // KAN-1695 — a draft offer's document is a preview: it has no number yet.
+      'offer_not_generated',
       'whatsapp_text_fixed',
       'message_text_missing',
       // KAN-810 — the workshop order, its jobs and positions.
@@ -868,10 +874,13 @@ export function refusalReasonKey(reason: string): string | null {
  * request validation's `details.errors`) say that much; anything else — a
  * business rule refused without a reason included, and an error that is not
  * the API's — is the screen's own `fallbackKey`. A response without the
- * API's error body (a gateway's 504, KAN-271) is a failed request. The API's
- * English `message` is never shown: it is for logs.
+ * API's error body (a gateway's 504, KAN-271) is a failed request. A request
+ * nobody answered is not a refusal, and is never said to have failed
+ * (`noAnswerText`). The API's English `message` is never shown: it is for logs.
  */
 export function apiRefusalText(t: TFunction, err: unknown, fallbackKey: string): string {
+  const noAnswer = noAnswerText(t, err)
+  if (noAnswer) return noAnswer
   if (!(err instanceof ApiError)) return t(fallbackKey)
   if (err.code === 'unknown_error') return t('common.requestFailed')
   const details: Details = err.details ?? {}
@@ -885,6 +894,25 @@ export function apiRefusalText(t: TFunction, err: unknown, fallbackKey: string):
   if (err.status === 422 && Array.isArray(details.errors)) return t('apiRefusal.invalid')
   return t(fallbackKey)
 }
+
+/**
+ * KAN-1719 (ADR-499) — a change whose outcome nobody knows, else null: the server did not answer (the
+ * change may be saved), or it refused the user's second attempt because it holds the first one under
+ * the same Idempotency-Key (still at work, or done with what was typed then). A screen with its own
+ * words for a refusal asks this first.
+ */
+export function noAnswerText(t: TFunction, err: unknown): string | null {
+  if (err instanceof NoAnswerError) return t(err.mayHaveWritten ? 'common.noAnswer.write' : 'common.noAnswer.read')
+  return isEarlierAttempt(err) ? t('common.noAnswer.earlierAttempt') : null
+}
+
+const isEarlierAttempt = (err: unknown): boolean =>
+  err instanceof ApiError && err.status === 409 && err.details?.idempotencyKey != null
+
+/** What the user looks at again before he tries once more: a record somebody changed, or a request whose
+ * outcome nobody knows. The screen offers «Neu laden» beside the words. */
+export const asksToReload = (err: unknown): boolean =>
+  isStaleVersion(err) || err instanceof NoAnswerError || isEarlierAttempt(err)
 
 /** A stale If-Match refusal: a 409 that names the record's current version
  * (`app/core/concurrency.py`). Only this one offers a reload — a 409 for a

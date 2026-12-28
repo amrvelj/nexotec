@@ -981,6 +981,7 @@ CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
         tenant_column=SalesOffer.tenant_id,
         number_column=SalesOffer.offer_number,
         document_type=NumberRangeDocumentType.OFFER,
+        source_where=lambda: SalesOffer.offer_number.is_not(None),  # a draft has none yet (KAN-1695)
     ),
     number_known_to_range_check(
         label="sales_contract.contract_number is not a number the business's range has handed out",

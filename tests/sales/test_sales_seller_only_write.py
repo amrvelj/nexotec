@@ -14,8 +14,8 @@ from sqlalchemy import select
 from app.sales.models.contract import SalesContract
 from app.sales.models.deal import SalesDeal
 from app.sales.models.offer import OfferStatus, SalesOffer
-from app.sales.services.deal_projection import upsert_deal_projection
 from tests.identity_support import create_dealership, create_user
+from tests.sales.offer_support import as_sent
 from tests.sales.test_sales_contract_edit import _buyerless_contract_priced_without_inputs
 from tests.sales.test_sales_lifecycle_reservation import _dealership
 from tests.sales.test_sales_owner import _as
@@ -42,9 +42,7 @@ def _open_unassigned_offer(client, db_session, seller: dict) -> dict:
         headers={**_as(seller), "If-Match": str(priced.json()["version"])},
     )
     assert cleared.status_code == 200, cleared.text
-    stored = db_session.get(SalesOffer, uuid.UUID(offer["id"]))
-    stored.status = OfferStatus.OPEN
-    upsert_deal_projection(db_session, offer=stored)
+    as_sent(db_session, uuid.UUID(offer["id"]))
     db_session.commit()
     return client.get(f"/v1/sales/offers/{offer['id']}", headers=_as(seller)).json()
 

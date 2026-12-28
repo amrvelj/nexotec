@@ -20,6 +20,7 @@ from app.core.pagination import SortPageParams, count_capped, paginate_query_sor
 from app.core.sorting import build_page_for_sort
 from app.integration.models.connection import ConnectionStatus, IntegrationConnection
 from app.integration.models.provider import IntegrationProvider
+from app.integration.services.demo_providers import connection_shown_to_dealers
 
 
 def search_clause(term: str) -> ColumnElement[bool]:
@@ -41,6 +42,7 @@ def list_connections(
     db: Session,
     *,
     tenant_id: uuid.UUID | None,
+    for_dealer: bool,
     provider_code: str | None,
     category: str | None,
     status: ConnectionStatus | None,
@@ -50,6 +52,8 @@ def list_connections(
     stmt = select(IntegrationConnection)
     if tenant_id is not None:
         stmt = stmt.where(IntegrationConnection.tenant_id == tenant_id)
+    if for_dealer:  # KAN-1637; staff filtering by a Betrieb see every connection of it
+        stmt = stmt.where(connection_shown_to_dealers())
     if provider_code is not None or category is not None:
         stmt = stmt.join(IntegrationProvider, IntegrationProvider.id == IntegrationConnection.provider_id)
         if provider_code is not None:

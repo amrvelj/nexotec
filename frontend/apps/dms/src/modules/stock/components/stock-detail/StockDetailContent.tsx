@@ -362,7 +362,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
     await api.post(path, data, costKey.headers([path, data]))
     costKey.renew()
     void queryClient.invalidateQueries({ queryKey: ['stock-item', id, 'ledger-entries'] })
-    // KAN-926: a car with a booked amount cannot be deleted; its read says so.
+    // KAN-1727: «Löschen» names what is booked on a car never bought, from its read.
     void queryClient.invalidateQueries({ queryKey: ['stock-item', id], exact: true })
   }
 

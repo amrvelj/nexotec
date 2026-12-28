@@ -1,5 +1,15 @@
 {
   "title": "Créer une offre",
+  "recentDrafts": {
+    "title": "Commencés récemment",
+    "body": "Vos brouillons des 30 derniers jours. Sans modification, un brouillon est supprimé après 30 jours.",
+    "withoutContact": "Sans contact",
+    "withoutVehicle": "Sans véhicule",
+    "changedToday": "modifié aujourd’hui, {{time}}",
+    "changedYesterday": "modifié hier, {{time}}",
+    "changedOn": "modifié le {{date}}",
+    "continue": "Continuer"
+  },
   "requirement": {
     "required": "Obligatoire",
     "optional": "Facultatif"
@@ -111,7 +121,6 @@
     "title": "Générer l’offre",
     "building": "Le document est généré dans la langue de correspondance du contact…",
     "buildError": "Le document n’a pas pu être généré.",
-    "previewTitle": "Offre {{number}}",
     "regenerate": "Régénérer",
     "confirm": "Confirmer",
     "finalizeError": "L’offre n’a pas pu être confirmée.",

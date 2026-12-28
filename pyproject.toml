@@ -316,6 +316,7 @@ source_modules = [
 forbidden_modules = [
     "app.sales.api",
     "app.sales.consumers",
+    "app.sales.daily_jobs",
     "app.sales.i18n",
     "app.sales.message_types",
     "app.sales.models",

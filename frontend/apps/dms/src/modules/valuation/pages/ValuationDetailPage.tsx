@@ -67,7 +67,8 @@ export function ValuationDetailContent({ valuationId: id, embedded = false }: Va
   // KAN-253 — «Verwendung aufheben», the dealer manager's correction.
   const canRevertUse = useCanWrite('valuation_use_reversal')
   const [revertUseOpen, setRevertUseOpen] = useState(false)
-  // KAN-928 — «Kontakt zuordnen», for a walk-in's valuation.
+  // «Neu bewerten», «Als verwendet markieren» (KAN-1649) and «Kontakt zuordnen», for a walk-in's
+  // valuation (KAN-928).
   const canWriteValuations = useCanWrite('valuations')
   const [attachContactOpen, setAttachContactOpen] = useState(false)
   // KAN-569 — «Offerte aus dieser Bewertung erstellen»: hidden without the
@@ -125,8 +126,8 @@ export function ValuationDetailContent({ valuationId: id, embedded = false }: Va
   const vehicleTitle = [valuation.vehicleMake, valuation.vehicleModel, valuation.vehicleTrim].filter(Boolean).join(' ') || valuation.vehicleVin || t('valuationDetail.untitled')
 
   const menu = buildValuationRowMenu(t, valuation, {
-    onRevalue: () => navigate(`/valuations/new?supersedes=${id}`),
-    onMarkUsed: () => void markUsed(),
+    onRevalue: canWriteValuations ? () => navigate(`/valuations/new?supersedes=${id}`) : undefined,
+    onMarkUsed: canWriteValuations ? () => void markUsed() : undefined,
     onRevertUse: canRevertUse ? () => setRevertUseOpen(true) : undefined,
     onOpenContact: valuation.contactId ? () => openContactOverlay(valuation.contactId!) : undefined,
     onAttachContact: canWriteValuations ? () => setAttachContactOpen(true) : undefined,

@@ -85,7 +85,7 @@ export function AccountSecurityPage() {
   })
   const addPasskey = useMutation({
     mutationFn: async () => {
-      const options = await api.post<PasskeyOptionsResponse>('/auth/mfa/passkeys/options')
+      const options = await api.post<PasskeyOptionsResponse>('/auth/mfa/passkeys/options', undefined, undefined, { mayRepeat: true })
       const credential = await createPasskey(options.options)
       return api.post<PasskeyRead>('/auth/mfa/passkeys', {
         challengeId: options.challengeId,

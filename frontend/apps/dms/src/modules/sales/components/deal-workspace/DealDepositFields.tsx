@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Group } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { ChfInput } from '@nexotec/ui-kit'
+import { ChfInput, EmptyFieldLabel, KeyValueRow } from '@nexotec/ui-kit'
 import { asFigure } from '../../../../shared/numberEntry'
 import { numberFieldError, useDebouncedNumberField } from '../../../../shared/useDebouncedNumberField'
 import { useFieldHint } from '../../../../shared/useFieldHint'
 import { DateField } from '../../../../shared/DateField'
+import { formatCurrencyChf, formatDateOnly } from '../../../../shared/format'
+import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import type { SalesContractRead } from '../../../../api/types'
 import { depositRefusalText, isDayWithoutAmount, isOverDepositAmount } from '../../depositRefusal'
 
@@ -18,6 +20,8 @@ interface DealDepositFieldsProps {
   onUnsavedChange: (unsaved: boolean) => void
   /** Told why an entry here is not saved until the seller changes it, or null. */
   onHeldChange: (reason: string | null) => void
+  /** KAN-1649 (ADR-104): without the right to write the contract the two are text. */
+  canWrite?: boolean
 }
 
 /**
@@ -25,9 +29,26 @@ interface DealDepositFieldsProps {
  * «Anzahlung», free up to «Zu bezahlen», and its optional «Zahlbar bis». Not shown where nothing is
  * left to pay. The hint tells it from the leasing's down payment, a field of its own.
  */
-export function DealDepositFields(props: DealDepositFieldsProps) {
+export function DealDepositFields({ canWrite = true, ...props }: DealDepositFieldsProps) {
   const { payable } = props.deal
-  return payable != null && Number(payable) > 0 ? <DepositFields key={props.deal.id} {...props} /> : null
+  if (payable == null || Number(payable) <= 0) return null
+  return canWrite ? <DepositFields key={props.deal.id} {...props} /> : <DepositFigures deal={props.deal} />
+}
+
+function DepositFigures({ deal }: Pick<DealDepositFieldsProps, 'deal'>) {
+  const { t, i18n } = useTranslation()
+  const hint = useFieldHint()
+  const notSet = <EmptyFieldLabel>{t('common.notSet')}</EmptyFieldLabel>
+  return (
+    <div data-testid="deal-deposit">
+      <KeyValueRow label={hint(t('contractDetail.deposit.amount'), t('contractDetail.deposit.amountHint')).label}>
+        {deal.depositAmount != null ? formatCurrencyChf(Number(deal.depositAmount)) : notSet}
+      </KeyValueRow>
+      <KeyValueRow label={t('contractDetail.deposit.dueDate')}>
+        {deal.depositDueDate ? formatDateOnly(deal.depositDueDate, toSwissLocale(i18n.language as SupportedLanguage)) : notSet}
+      </KeyValueRow>
+    </div>
+  )
 }
 
 /** A due day entered and not saved: it waits for an amount, is on its way, or was refused. */
@@ -35,7 +56,7 @@ type EnteredDay = { value: string; waits: boolean; error?: string }
 /** An amount the server refused, kept as typed: over itself, or over the due day saved beside it. */
 type RefusedAmount = { figure: number; error?: string; dayError?: string }
 
-function DepositFields({ deal, patch, onUnsavedChange, onHeldChange }: DealDepositFieldsProps) {
+function DepositFields({ deal, patch, onUnsavedChange, onHeldChange }: Omit<DealDepositFieldsProps, 'canWrite'>) {
   const { t } = useTranslation()
   const hint = useFieldHint()
   // The field hands its day over once it is left or picked (`onlyWhenLeft`), and it is saved then.

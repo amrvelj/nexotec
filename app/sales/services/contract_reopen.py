@@ -96,7 +96,7 @@ def reopen_contract(
     if offer is not None:
         if offer.status == OfferStatus.CANCELLED or offer.deleted_at is not None:
             raise ConflictError(
-                f"Offer {offer.offer_number} is cancelled; contract {contract.contract_number} cannot be reopened "
+                f"{offer.named} is cancelled; contract {contract.contract_number} cannot be reopened "
                 f"from it.",
                 details={"reason": "offer_cancelled", "offerNumber": offer.offer_number},
             )
@@ -112,7 +112,7 @@ def reopen_contract(
         )
         if live is not None:
             raise ConflictError(
-                f"Offer {offer.offer_number} already has contract {live}; contract {contract.contract_number} "
+                f"{offer.named} already has contract {live}; contract {contract.contract_number} "
                 f"cannot be reopened beside it.",
                 details={"reason": "offer_already_contracted", "contractNumber": live},
             )

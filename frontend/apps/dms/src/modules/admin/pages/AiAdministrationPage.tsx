@@ -15,6 +15,7 @@ import { advancedSectionPath } from '../../../shared/administrationMenus'
 import { useAdministeredDealership } from '../../../shared/useAdministeredDealership'
 import { apiRefusalText } from '../../../shared/apiRefusal'
 import { useMissingFields } from '../../../shared/useMissingFields'
+import { useTypedEntries } from '../../../shared/typedEntries'
 
 const promptsKey = (dealershipId: string) => ['ai-prompts', dealershipId]
 
@@ -180,6 +181,7 @@ function PromptEditor({
     () => effective !== undefined && (systemPrompt !== effective.systemPrompt || userPrompt !== effective.userPrompt),
     [effective, systemPrompt, userPrompt],
   )
+  useTypedEntries(dirty)
   // KAN-868 (Anto, 29.11.2026): «Speichern» with nothing changed says so and sends nothing.
   const unchanged = useMissingFields({ form: dirty ? undefined : t('common.noChanges') })
   if (!seed || !effective) return null

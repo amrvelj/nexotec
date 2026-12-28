@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Alert, Box, Button, Group, Modal, NumberInput, Stack, Text, TextInput, Textarea, UnstyledButton } from '@mantine/core'
+import { Alert, Box, Button, Group, Modal, Stack, Text, TextInput, Textarea, UnstyledButton } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { ChfInput, focusRefusedEntry, FormDialog, Picker, type PickerRow } from '@nexotec/ui-kit'
+import { ChfInput, focusRefusedEntry, FormDialog, NumberInput, Picker, type PickerRow } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../api/client'
 import { figureOf, type NumberEntry } from '../../../shared/numberEntry'
 import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
@@ -474,11 +474,8 @@ export function ValuationCreateDialog({
             <NumberInput
               label={t('valuationCreate.validForDays')}
               value={validityEntry}
-              allowNegative={false}
-              // The two bounds are the arrows'; a figure typed outside them stays and is refused.
               min={MIN_VALIDITY_DAYS}
               max={MAX_VALIDITY_DAYS}
-              clampBehavior="none"
               onChange={setValidForDays}
               // Left empty, or with a lone «.», it is the default again.
               onBlur={() => validForDays === '' && setValidForDays(DEFAULT_VALIDITY_DAYS)}

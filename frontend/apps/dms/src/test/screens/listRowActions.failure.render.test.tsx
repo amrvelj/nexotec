@@ -99,7 +99,7 @@ describe('ContactsListPage — a failed create from the row menu says so (KAN-27
     }
 
     await newContract()
-    expect((await screen.findByRole('alert')).textContent).toBe(i18n.t('contactsList.createContractError'))
+    expect((await screen.findByRole('alert')).textContent).toBe(i18n.t('common.noAnswer.write'))
 
     await newContract()
     await waitFor(() => expect(keys(backend, /^\/sales\/contracts$/)).toHaveLength(2))
@@ -111,8 +111,7 @@ describe('ContactsListPage — a failed create from the row menu says so (KAN-27
 })
 
 // KAN-308 — "Nicht kontaktieren" from the row menu: a refused PATCH is said
-// above the grid (the server's message, or the translated fallback when the
-// request never reached it), and a version conflict refetches the grid.
+// above the grid in the UI language, a request without an answer too, and a version conflict refetches the grid.
 describe('ContactsListPage — a failed do-not-contact toggle says so (KAN-308)', () => {
   const install = (patch: () => unknown) =>
     installFakeBackend([
@@ -140,7 +139,7 @@ describe('ContactsListPage — a failed do-not-contact toggle says so (KAN-308)'
     await waitFor(() => expect(backend.callsTo(/^\/contacts$/, 'GET').length).toBeGreaterThan(listCallsBefore))
   })
 
-  it('a request that never reached the server shows the translated fallback', async () => {
+  it('a connection lost during the change says in the UI language that it may be saved (KAN-1719)', async () => {
     await i18n.changeLanguage('fr')
     const user = userEvent.setup()
     install(() => {
@@ -150,7 +149,7 @@ describe('ContactsListPage — a failed do-not-contact toggle says so (KAN-308)'
 
     await toggle(user)
 
-    expect((await screen.findByRole('alert')).textContent).toBe(i18n.t('contactsList.doNotContactError'))
+    expect((await screen.findByRole('alert')).textContent).toBe(i18n.t('common.noAnswer.write'))
   })
 })
 
@@ -190,7 +189,7 @@ describe('ValuationsListPage — a failed «Als verwendet markieren» says so (K
 
     await markUsed()
     const alert = await screen.findByRole('alert')
-    expect(alert.textContent).toBe(i18n.t('valuationsList.markUsedError'))
+    expect(alert.textContent).toBe(i18n.t('common.noAnswer.write'))
     // Above the grid, not inside it.
     expect(within(screen.getByRole('table')).queryByRole('alert')).toBeNull()
 

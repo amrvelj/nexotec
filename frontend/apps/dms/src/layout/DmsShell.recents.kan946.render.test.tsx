@@ -164,6 +164,27 @@ describe('the global search’s recently opened records (KAN-946, FR-UI-08)', ()
     expect(backend.callsTo(/\/service-orders\//)).toHaveLength(0)
   })
 
+  it('a draft offer has no row, and takes the place of none (KAN-1695)', async () => {
+    const drafts = Array.from({ length: 10 }, (_, i) => uuid(200 + i))
+    const SENT = uuid(300)
+    const offer = (id: string, offerStatus: string, offerNumber: string | null) => ({
+      method: 'GET' as const,
+      match: new RegExp(`^/sales/offers/${id}$`),
+      handler: () => ({ id, status: offerStatus, offerNumber, contactLabel: 'Laura Muster', vehicleLabel: 'Kia Ceed' }),
+    })
+    renderShell(
+      '/contacts',
+      { 'recent:offer': [...drafts.slice(0, 9).map((id, i) => entry(id, 50 - i)), entry(SENT, 20)], 'recent:contact': [entry(CONTACT, 10)] },
+      { routes: [...drafts.map((id) => offer(id, 'draft', null)), offer(SENT, 'open', 'O-000029')] },
+    )
+    const dialog = await openSearch()
+    expect(await within(dialog).findByText('Hans Kia')).toBeInTheDocument()
+    expect(within(dialog).getAllByRole('option').map((row) => row.textContent)).toEqual([
+      'O-000029Laura MusterOfferte · Kia Ceed',
+      'K-000123Hans KiaKontakte · 3011 Bern',
+    ])
+  })
+
   it('shows nothing, and no error, when they cannot be read', async () => {
     renderShell('/contacts', {}, { routes: [{ method: 'GET', match: /\/me\/preferences$/, handler: () => status(500, {}) }] })
     const dialog = await openSearch()

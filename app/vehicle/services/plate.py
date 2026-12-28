@@ -137,6 +137,34 @@ def lock_plate(db: Session, *, group_id: uuid.UUID, plate: str, canton: str) -> 
     db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": int.from_bytes(digest[:8], "big", signed=True)})
 
 
+def lock_for_merge(db: Session, *, duplicate_id: uuid.UUID, survivor_id: uuid.UUID) -> None:
+    """The locks of a merge (FR-V-12), in the order every writer of a plate takes them (KAN-1664): the
+    lock of each plate the duplicate has an assignment of, in every group's register and ended ones too,
+    since the merge moves them all; then the two cars. The cars first would end in a deadlock with a
+    recording that holds the plate and wants the car. Nobody else takes several plates, and a merge takes
+    them in one order, so two merges do not cross either.
+
+    A plate recorded on the duplicate while this waited has a lock this does not hold. Once the cars are
+    held nobody can add one, so the plates are read again there; if one is new, everything taken is given
+    back (the savepoint's locks go with it) and taken again."""
+
+    of_the_duplicate = (
+        select(VehiclePlate.group_id, VehiclePlate.canton, VehiclePlate.plate)
+        .where(VehiclePlate.vehicle_id == duplicate_id)
+        .distinct()
+    )
+    while True:
+        attempt = db.begin_nested()
+        locked = {tuple(row) for row in db.execute(of_the_duplicate)}
+        for group_id, canton, plate in sorted(locked):
+            lock_plate(db, group_id=group_id, plate=plate, canton=canton)
+        list_values.lock_cars(db, [duplicate_id, survivor_id])
+        if {tuple(row) for row in db.execute(of_the_duplicate)} <= locked:
+            attempt.commit()
+            return
+        attempt.rollback()
+
+
 def _audit_after(row: VehiclePlate) -> dict[str, object]:
     return {
         "plate": row.plate,

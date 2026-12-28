@@ -3,7 +3,7 @@ import { Modal, Stack } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Picker, type PickerRow } from '@nexotec/ui-kit'
+import { Picker, useHoldWhileSending, type PickerRow } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import type { PartsArticlePage, PartsArticleRead } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
@@ -73,10 +73,15 @@ export function ArticleChooseDialog({ opened, title, onClose, onChosen, exclude,
     onChosen({ id: row.id, number: row.identifier ?? '', name: row.label })
   }
 
+  // KAN-1700: the caller's save is sent from here, so its refusal is read here.
+  const shown = opened && !createOpen
+  const hold = useHoldWhileSending({ opened: shown, submitting: Boolean(saving), onClose })
+
   return (
     <>
-      <Modal opened={opened && !createOpen} onClose={onClose} title={title}>
+      <Modal opened={shown} onClose={hold.close} closeButtonProps={hold.closeButtonProps} title={title}>
         <Stack gap="sm">
+          {hold.noAnswer}
           {error != null && <ArticleRefusal error={error} fallbackKey={errorKey} onReload={onReload} />}
           <Picker
             rows={rows}

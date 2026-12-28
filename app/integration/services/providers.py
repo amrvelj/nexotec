@@ -13,6 +13,7 @@ from app.core.text_collation import TextSortKey
 from app.integration.models.connection import ConnectionEnvironment, IntegrationConnection
 from app.integration.models.provider import IntegrationProvider
 from app.integration.schemas.provider import ProviderCreate, ProviderUpdate
+from app.integration.services.demo_providers import hidden_from_dealers
 
 
 def get_provider_or_404(db: Session, provider_id: uuid.UUID) -> IntegrationProvider:
@@ -36,8 +37,22 @@ def get_provider_for_update_or_404(db: Session, provider_id: uuid.UUID) -> Integ
     return provider
 
 
-def list_providers(db: Session) -> list[IntegrationProvider]:
-    return list(db.scalars(select(IntegrationProvider).order_by(TextSortKey(IntegrationProvider.display_name), IntegrationProvider.id)).all())
+def list_providers(db: Session, *, for_dealer: bool) -> list[IntegrationProvider]:
+    """The catalogue; `for_dealer` leaves out the demo provider where a dealer
+    is never shown it (KAN-1637)."""
+
+    rows = db.scalars(
+        select(IntegrationProvider).order_by(TextSortKey(IntegrationProvider.display_name), IntegrationProvider.id)
+    )
+    return [row for row in rows if not (for_dealer and hidden_from_dealers(row.provider_code))]
+
+
+def require_provider_shown_to_dealers(db: Session, provider_id: uuid.UUID) -> None:
+    """404 for a provider a dealer is never shown, the same as for one that
+    does not exist (KAN-1637)."""
+
+    if hidden_from_dealers(get_provider_or_404(db, provider_id).provider_code):
+        raise NotFoundError(f"Integration provider {provider_id} was not found.")
 
 
 def create_provider(db: Session, *, data: ProviderCreate) -> IntegrationProvider:

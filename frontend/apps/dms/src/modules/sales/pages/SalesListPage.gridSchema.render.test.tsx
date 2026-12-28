@@ -5,6 +5,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
+import { mirrorKey } from '../../../test/SignedIn'
 import { installFakeBackend, status, type FakeRoute } from '../../../test/fakeBackend'
 import gridSchemas from '../../../api/gridSchemas.json'
 import type { GridSchemaRead, SalesDealRead } from '../../../api/types'
@@ -28,7 +29,7 @@ vi.mock('@tanstack/react-virtual', () => ({
 }))
 
 const SCHEMA = (gridSchemas as Record<string, GridSchemaRead>)['/v1/sales/deals']
-const GRID_STORAGE_KEY = 'dms.preferences.grid.sales.deals.list'
+const GRID_STORAGE_KEY = mirrorKey('dms.preferences.grid.sales.deals.list')
 const LIST = /^\/sales\/deals$/
 const tr = (key: string) => i18n.t(key)
 

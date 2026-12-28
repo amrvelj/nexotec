@@ -1,7 +1,8 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { Alert, Button, Card, Group, Text } from '@mantine/core'
+import { Alert, Card, Group, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { focusRefusedEntry } from '@nexotec/ui-kit'
+import { BusyButton, focusRefusedEntry } from '@nexotec/ui-kit'
+import { useTypedEntries } from '../../../../shared/typedEntries'
 
 export interface SectionCardProps {
   title: string
@@ -24,9 +25,10 @@ export interface SectionCardProps {
 /**
  * One section of the Betrieb's own screens (KAN-203): a card with its own Save,
  * its refusal said in the UI language beneath the fields, never a modal.
- * KAN-868 (UI/UX Specification, Forms; Anto, 29.11.2026): Save is disabled only
- * while its request is in flight — with nothing changed it says «Keine
- * Änderungen» and sends nothing; a blocked one says why and sends nothing.
+ * KAN-868 (UI/UX Specification, Forms; Anto, 29.11.2026): Save is held only
+ * while its request is in flight, and keeps the focus then (KAN-1655) — with
+ * nothing changed it says «Keine Änderungen» and sends nothing; a blocked one
+ * says why and sends nothing.
  */
 export function SectionCard({
   title,
@@ -44,6 +46,7 @@ export function SectionCard({
   const { t } = useTranslation()
   const [noChanges, setNoChanges] = useState(false)
   const cardRef = useRef<HTMLDivElement>(null)
+  useTypedEntries(dirty)
   const save = () => {
     // KAN-1045: a date the field could not read is no change, and not the value from before either.
     if (focusRefusedEntry(cardRef.current)) return
@@ -86,9 +89,9 @@ export function SectionCard({
               {saveBlockedReason}
             </Text>
           )}
-          <Button onClick={save} loading={saving}>
+          <BusyButton onClick={save} busy={saving}>
             {t('common.save')}
-          </Button>
+          </BusyButton>
         </Group>
       )}
     </Card>

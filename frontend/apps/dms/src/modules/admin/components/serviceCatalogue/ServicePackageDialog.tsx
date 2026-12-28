@@ -5,7 +5,6 @@ import {
   Button,
   Checkbox,
   Group,
-  NumberInput,
   Paper,
   Select,
   Stack,
@@ -16,7 +15,7 @@ import {
 } from '@mantine/core'
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { FormDialog } from '@nexotec/ui-kit'
+import { FormDialog, NumberInput } from '@nexotec/ui-kit'
 import type { LabourRateCategoryRead, PackagePositionWrite, ServicePackageRead, ServicePackageWrite } from '../../../../api/types'
 import type { NumberEntry } from '../../../../shared/numberEntry'
 import { useFieldHint } from '../../../../shared/useFieldHint'
@@ -341,7 +340,6 @@ export function ServicePackageDialog({
                       required
                       min={0.01}
                       decimalScale={2}
-                      allowNegative={false}
                       rightSection={<Text fz="xs">{t(`packageTime.${unit}`)}</Text>}
                       rightSectionWidth={40}
                       value={row.time}

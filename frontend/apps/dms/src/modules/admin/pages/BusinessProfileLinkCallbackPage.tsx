@@ -6,7 +6,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { PageTitle } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import type { BusinessProfileLinkOutcomeRead } from '../../../api/types'
-import { apiRefusalText } from '../../../shared/apiRefusal'
+import { apiRefusalText, noAnswerText } from '../../../shared/apiRefusal'
 import { advancedSectionPath } from '../../../shared/administrationMenus'
 import { businessProfileCallbackBody } from '../components/businessProfile/businessProfileLink'
 
@@ -27,6 +27,8 @@ export function BusinessProfileLinkCallbackPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [error, setError] = useState<string | null>(null)
+  // The state is single-use: without an answer the profile may be connected (KAN-1719).
+  const [unanswered, setUnanswered] = useState(false)
   const sent = useRef(false)
 
   useEffect(() => {
@@ -43,13 +45,16 @@ export function BusinessProfileLinkCallbackPage() {
         await queryClient.invalidateQueries({ queryKey: ['business-profile'] })
         navigate(INTEGRATIONS, { replace: true })
       })
-      .catch((err: unknown) => setError(apiRefusalText(t, err, 'common.requestFailed')))
+      .catch((err: unknown) => {
+        setUnanswered(noAnswerText(t, err) !== null)
+        setError(apiRefusalText(t, err, 'common.requestFailed'))
+      })
   }, [location.search, navigate, queryClient, t])
 
   if (error) {
     return (
       <Stack gap="md" p="md" maw={640}>
-        <PageTitle>{t('businessProfile.card.callback.failedTitle')}</PageTitle>
+        <PageTitle>{t(unanswered ? 'common.noAnswer.title' : 'businessProfile.card.callback.failedTitle')}</PageTitle>
         <Alert color="red" variant="light" role="alert">
           {error}
         </Alert>

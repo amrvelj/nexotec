@@ -262,6 +262,23 @@ describe('The provider callback (KAN-215)', () => {
     expect(screen.queryByRole('link', { name: i18n.t('mail.links.businessScreen') })).not.toBeInTheDocument()
   })
 
+  // The state is single-use, so the mailbox may be connected although no answer came.
+  it('does not call a link failed that nobody answered (KAN-1719)', async () => {
+    installFakeBackend([
+      {
+        method: 'POST',
+        match: /^\/integrations\/mail\/link-callback$/,
+        handler: () => {
+          throw new TypeError('Failed to fetch')
+        },
+      },
+    ])
+    renderWithProviders(routes, { route: '/mail-link/callback?state=abc&code=xyz' })
+    expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('common.noAnswer.write'))
+    expect(screen.getByRole('heading', { name: i18n.t('common.noAnswer.title') })).toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('mail.callback.failedTitle'))).not.toBeInTheDocument()
+  })
+
   it('a refusal offers the Betriebs-Admin the business mailbox screen too (KAN-987)', async () => {
     installFakeBackend([
       BETRIEBS_ADMIN_SESSION,

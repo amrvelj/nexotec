@@ -4,6 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
+import { mirrorKey } from '../../../test/SignedIn'
 import { installFakeBackend, status, type FakeBackend } from '../../../test/fakeBackend'
 import { location } from '../../../test/fixtures'
 import { UsersListPage } from './UsersListPage'
@@ -327,7 +328,7 @@ describe('UsersListPage (KAN-200)', () => {
     await expectViewInUrl('lastName:desc', [])
     // … and into the grid preference (its local mirror), the fallback when a URL carries no sort.
     await waitFor(() => {
-      const stored = JSON.parse(window.localStorage.getItem('dms.preferences.grid.administration.users.list') ?? '{}')
+      const stored = JSON.parse(window.localStorage.getItem(mirrorKey('dms.preferences.grid.administration.users.list')) ?? '{}')
       expect(JSON.stringify(stored)).toContain('"field":"lastName","direction":"desc"')
     })
     await waitFor(() => {

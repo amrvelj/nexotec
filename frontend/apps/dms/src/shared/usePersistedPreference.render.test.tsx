@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
-import { act, renderHook } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { installFakeBackend, status } from '../test/fakeBackend'
+import { mirrorKey, SignedIn } from '../test/SignedIn'
 import { usePersistedPreference } from './usePersistedPreference'
 import { readLocalMirror } from './persistedPreferenceStorage'
 
@@ -28,10 +29,17 @@ function setVisibility(state: DocumentVisibilityState) {
 }
 const puts = (backend: ReturnType<typeof installFakeBackend>, scope: string) => backend.callsTo(new RegExp(`/me/preferences/${scope}$`), 'PUT')
 
+/** The preference is the signed-in user's (KAN-1655), so the hook is mounted once the user is known. */
+async function openHook<R, P>(hook: (props: P) => R, options?: { initialProps: P }) {
+  const opened = renderHook(hook, { ...options, wrapper: SignedIn })
+  await waitFor(() => expect(opened.result.current).not.toBeNull())
+  return opened
+}
+
 describe('usePersistedPreference — a pending write is never left behind (KAN-531)', () => {
-  it('sends the pending write when the screen unmounts, without waiting for the debounce', () => {
+  it('sends the pending write when the screen unmounts, without waiting for the debounce', async () => {
     const backend = installFakeBackend([])
-    const { result, unmount } = renderHook(() => usePersistedPreference<Prefs>('grid:test', 'test-grid', DEFAULTS))
+    const { result, unmount } = await openHook(() => usePersistedPreference<Prefs>('grid:test', 'test-grid', DEFAULTS))
 
     act(() => result.current.update({ density: 'compact' }))
     expect(puts(backend, 'grid:test')).toHaveLength(0) // still debounced while mounted
@@ -44,7 +52,7 @@ describe('usePersistedPreference — a pending write is never left behind (KAN-5
 
   it('sends nothing on unmount when no write is pending', async () => {
     const backend = installFakeBackend([])
-    const { result, unmount } = renderHook(() => usePersistedPreference<Prefs>('grid:test', 'test-grid', DEFAULTS))
+    const { result, unmount } = await openHook(() => usePersistedPreference<Prefs>('grid:test', 'test-grid', DEFAULTS))
     act(() => result.current.update({ density: 'compact' }))
     await act(() => new Promise((resolve) => setTimeout(resolve, 600)))
     expect(puts(backend, 'grid:test')).toHaveLength(1) // the debounced write went out
@@ -53,9 +61,9 @@ describe('usePersistedPreference — a pending write is never left behind (KAN-5
     expect(puts(backend, 'grid:test')).toHaveLength(1)
   })
 
-  it('sends a pending write under its own scope when the scope changes', () => {
+  it('sends a pending write under its own scope when the scope changes', async () => {
     const backend = installFakeBackend([])
-    const { result, rerender } = renderHook(({ scope }) => usePersistedPreference<Prefs>(scope, `mirror-${scope}`, DEFAULTS), {
+    const { result, rerender } = await openHook(({ scope }) => usePersistedPreference<Prefs>(scope, `mirror-${scope}`, DEFAULTS), {
       initialProps: { scope: 'grid:first' },
     })
     act(() => result.current.update({ density: 'compact' }))
@@ -68,7 +76,7 @@ describe('usePersistedPreference — a pending write is never left behind (KAN-5
 describe('usePersistedPreference — a pending write survives the tab closing (KAN-532)', () => {
   it('sends the pending write with keepalive when the page is hidden (pagehide)', async () => {
     const backend = installFakeBackend([])
-    const { result, unmount } = renderHook(() => usePersistedPreference<Prefs>('grid:test', 'test-grid', DEFAULTS))
+    const { result, unmount } = await openHook(() => usePersistedPreference<Prefs>('grid:test', 'test-grid', DEFAULTS))
 
     act(() => result.current.update({ density: 'compact' }))
     expect(puts(backend, 'grid:test')).toHaveLength(0)
@@ -88,9 +96,9 @@ describe('usePersistedPreference — a pending write survives the tab closing (K
     expect(puts(backend, 'grid:test')).toHaveLength(1)
   })
 
-  it('sends the pending write with keepalive when the document turns hidden', () => {
+  it('sends the pending write with keepalive when the document turns hidden', async () => {
     const backend = installFakeBackend([])
-    const { result } = renderHook(() => usePersistedPreference<Prefs>('grid:test', 'test-grid', DEFAULTS))
+    const { result } = await openHook(() => usePersistedPreference<Prefs>('grid:test', 'test-grid', DEFAULTS))
     act(() => result.current.update({ density: 'compact' }))
     try {
       setVisibility('hidden')
@@ -107,7 +115,7 @@ describe('usePersistedPreference — a pending write survives the tab closing (K
 
   it('keeps the debounce while the page stays visible, and sends nothing on hide when nothing is pending', async () => {
     const backend = installFakeBackend([])
-    const { result } = renderHook(() => usePersistedPreference<Prefs>('grid:test', 'test-grid', DEFAULTS))
+    const { result } = await openHook(() => usePersistedPreference<Prefs>('grid:test', 'test-grid', DEFAULTS))
     act(() => result.current.update({ density: 'compact' }))
     act(() => {
       document.dispatchEvent(new Event('visibilitychange')) // still visible: no flush
@@ -124,11 +132,11 @@ describe('usePersistedPreference — a pending write survives the tab closing (K
     expect(puts(backend, 'grid:test')).toHaveLength(1)
   })
 
-  it('a write made after a scope change goes out under the new scope only when the page is hidden', () => {
+  it('a write made after a scope change goes out under the new scope only when the page is hidden', async () => {
     // The listeners of the scope that was left are gone: one still attached
     // would read the shared pending write and send it under the old scope.
     const backend = installFakeBackend([])
-    const { result, rerender } = renderHook(({ scope }) => usePersistedPreference<Prefs>(scope, `mirror-${scope}`, DEFAULTS), {
+    const { result, rerender } = await openHook(({ scope }) => usePersistedPreference<Prefs>(scope, `mirror-${scope}`, DEFAULTS), {
       initialProps: { scope: 'grid:first' },
     })
     rerender({ scope: 'grid:second' })
@@ -169,7 +177,7 @@ describe('usePersistedPreference — a pending write survives the tab closing (K
         return delivered(input, init)
       }),
     )
-    const { result } = renderHook(() => usePersistedPreference<Prefs>('grid:test', 'test-grid', DEFAULTS))
+    const { result } = await openHook(() => usePersistedPreference<Prefs>('grid:test', 'test-grid', DEFAULTS))
     act(() => result.current.update({ density: 'compact' }))
     act(() => {
       window.dispatchEvent(new Event('pagehide')) // A: keepalive, hangs
@@ -202,7 +210,7 @@ describe('usePersistedPreference — a pending write survives the tab closing (K
         return delivered(input, init)
       }),
     )
-    const { result } = renderHook(() => usePersistedPreference<Prefs>('grid:test', 'test-grid', DEFAULTS))
+    const { result } = await openHook(() => usePersistedPreference<Prefs>('grid:test', 'test-grid', DEFAULTS))
     act(() => result.current.update({ density: 'compact' }))
     act(() => {
       window.dispatchEvent(new Event('pagehide'))
@@ -219,7 +227,7 @@ describe('usePersistedPreference — a pending write survives the tab closing (K
       { method: 'PUT', match: /\/me\/preferences\/grid:test$/, handler: () => status(422, { error: { code: 'validation_error', message: 'too big' } }) },
     ])
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const { result } = renderHook(() => usePersistedPreference<Prefs>('grid:test', 'test-grid', DEFAULTS))
+    const { result } = await openHook(() => usePersistedPreference<Prefs>('grid:test', 'test-grid', DEFAULTS))
     act(() => result.current.update({ density: 'compact' }))
     act(() => {
       window.dispatchEvent(new Event('pagehide'))
@@ -238,11 +246,11 @@ describe('usePersistedPreference — the server answer is the next first frame (
     const backend = installFakeBackend([
       { method: 'GET', match: /\/me\/preferences\/ui$/, handler: () => ({ scope: 'ui', payload: { density: 'compact' }, updatedAt: null }) },
     ])
-    const { result } = renderHook(() => usePersistedPreference<Prefs>('ui', 'test-ui-mirror', DEFAULTS))
+    const { result } = await openHook(() => usePersistedPreference<Prefs>('ui', 'test-ui-mirror', DEFAULTS))
 
     await vi.waitFor(() => expect(result.current.value.density).toBe('compact'))
 
-    expect(readLocalMirror<Prefs>('test-ui-mirror', DEFAULTS).density).toBe('compact')
+    expect(readLocalMirror<Prefs>(mirrorKey('test-ui-mirror'), DEFAULTS).density).toBe('compact')
     expect(puts(backend, 'ui')).toHaveLength(0)
   })
 })

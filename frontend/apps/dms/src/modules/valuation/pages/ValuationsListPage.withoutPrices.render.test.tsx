@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, screen } from '@testing-library/react'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
+import { mirrorKey } from '../../../test/SignedIn'
 import { installFakeBackend, readerSession, withheldSchemaRoute } from '../../../test/fakeBackend'
 import type { ValuationRead } from '../../../api/types'
 import { ValuationsListPage } from './ValuationsListPage'
@@ -35,7 +36,7 @@ afterEach(() => {
 
 it('the valuations list without prices has neither value column (KAN-872)', async () => {
   window.localStorage.setItem(
-    'dms.preferences.grid.valuations.list',
+    mirrorKey('dms.preferences.grid.valuations.list'),
     JSON.stringify({ schemaVersion: 1, sort: [], columnLayout: { order: [], hidden: [], widths: {}, pinnedLeft: [] } }),
   )
   installFakeBackend([

@@ -439,11 +439,14 @@ describe('ContractDetailPage — the block «Einlösung» (KAN-1378)', () => {
   })
 
   it('is read, not written, without the right to write contracts', async () => {
-    const points = [point('insurance', { state: 'done', date: '2026-12-18', insurer: 'AXA', version: 1 })]
+    const points = [point('insurance', { state: 'done', date: '2026-12-18', insurer: 'AXA', version: 1 }), point('plates')]
     backend({ ...GARAGE, remark: 'Schilder im Tresor', points }, undefined, [READER])
     renderPage()
     const insurance = await row('insurance')
-    expect(insurance.getByRole('checkbox')).toBeDisabled()
+    // KAN-1649: a mark, not a disabled box.
+    expect(insurance.getByRole('img', { name: i18n.t('common.yes') })).toBeInTheDocument()
+    expect((await row('plates')).getByRole('img', { name: i18n.t('common.no') })).toBeInTheDocument()
+    expect(within(screen.getByTestId('handover-registration')).queryByRole('checkbox')).toBeNull()
     expect(insurance.getByText('Datum des Nachweises: 18.12.2026 · AXA')).toBeInTheDocument()
     const registration = within(screen.getByTestId('handover-registration'))
     expect(registration.queryAllByRole('button')).toHaveLength(0)

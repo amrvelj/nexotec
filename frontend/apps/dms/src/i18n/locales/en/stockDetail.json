@@ -161,6 +161,10 @@
     "title": "Delete vehicle {{stockNumber}}?",
     "body": "{{vehicle}} disappears from stock and cannot be brought back.",
     "dealsStay": "Open offers and contracts with this vehicle stay. They will say “Vehicle no longer in stock”.",
+    "booked_one": "{{count, number}} amount is booked on this vehicle: costs {{costs}}, revenues {{revenues}}.",
+    "booked_other": "{{count, number}} amounts are booked on this vehicle: costs {{costs}}, revenues {{revenues}}.",
+    "bookedStays": "Once deleted, no screen shows them any more. They stay stored in the ledger and in the change log.",
+    "bookedHidden": "Amounts are booked on this vehicle, and your role does not see prices. Only somebody who sees the amounts can delete it.",
     "failed": "The vehicle could not be deleted."
   },
   "notFound": {

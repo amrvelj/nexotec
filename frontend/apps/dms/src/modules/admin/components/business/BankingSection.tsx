@@ -9,6 +9,7 @@ import type { BankAccountRead } from '../../../../api/types'
 import { bankingWriteRefusalText, formatIban } from '../../businessOptions'
 import { BankAccountDialog } from './BankAccountDialog'
 import { SectionCard } from './SectionCard'
+import { closeOnly } from '../../../../shared/closeOnly'
 import { bankAccountsKey } from '../../../../shared/dealershipQueryKeys'
 import { StaffReasonField } from './StaffReasonField'
 import { useBankAccounts } from './useBusinessRecords'
@@ -45,8 +46,8 @@ export function BankingSection({ dealershipId }: { dealershipId: string }) {
   const refresh = () => queryClient.invalidateQueries({ queryKey: bankAccountsKey(dealershipId) })
   const makeDefault = useMutation({
     mutationFn: (a: BankAccountRead) => api.patch<BankAccountRead>(`/dealerships/${dealershipId}/bank-accounts/${a.id}`, { isDefault: true, ...(needsReason ? { reason: reason.trim() } : {}) }, { 'If-Match': String(a.version) }),
-    onSuccess: async () => {
-      setMovingDefault(null)
+    onSuccess: async (_saved, account) => {
+      setMovingDefault(closeOnly(account))
       await refresh()
     },
     onError: (err) => setError(bankingWriteRefusalText(t, err)),
@@ -56,8 +57,8 @@ export function BankingSection({ dealershipId }: { dealershipId: string }) {
       const stated = needsReason ? `?reason=${encodeURIComponent(reason.trim())}` : ''
       return api.delete(`/dealerships/${dealershipId}/bank-accounts/${a.id}${stated}`, { 'If-Match': String(a.version) })
     },
-    onSuccess: async () => {
-      setDeleting(null)
+    onSuccess: async (_gone, account) => {
+      setDeleting(closeOnly(account))
       await refresh()
     },
     onError: (err) => setError(bankingWriteRefusalText(t, err)),
@@ -155,7 +156,7 @@ export function BankingSection({ dealershipId }: { dealershipId: string }) {
           </Button>
         </Group>
       </Stack>
-      <BankAccountDialog opened={dialog !== null} onClose={() => setDialog(null)} dealershipId={dealershipId} account={dialog?.account ?? null} />
+      <BankAccountDialog opened={dialog !== null} onClose={() => setDialog(closeOnly(dialog))} dealershipId={dealershipId} account={dialog?.account ?? null} />
       <FormDialog
         opened={deleting !== null}
         onClose={() => setDeleting(null)}

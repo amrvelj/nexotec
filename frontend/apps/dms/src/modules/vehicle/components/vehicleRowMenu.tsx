@@ -22,14 +22,19 @@ export interface VehicleRowMenuHandlers {
   /** KAN-467 — «Kontrollschild erfassen» (FR-V-16's overflow). */
   onRecordPlate: () => void
   onCopyVin: () => void
-  /** Passed only when the active Betrieb holds `sales`. */
+  /** Passed only when the active Betrieb holds `sales` and the user may create a valuation. */
   onRequestValuation?: () => void
+  /** KAN-524 — «Zusammenführen mit…» (FR-V-12). */
+  onMerge: () => void
+}
+
+export interface VehicleRowMenuRights {
   /**
-   * KAN-524 — «Zusammenführen mit…» (FR-V-12). Passed only when the user may
-   * edit vehicles (`vehicle_mdm`); without it the entry is left out — an action
-   * the role may never use is hidden (KAN-430), unlike one the state refuses.
+   * `vehicle_mdm`: what every entry that changes the car asks at its endpoint — «Allocate to
+   * contact» included, which is the vehicle's own route. Without it they are left out, the
+   * unbuilt re-sync among them (KAN-430, KAN-1649).
    */
-  onMerge?: () => void
+  mayWriteVehicle: boolean
 }
 
 /**
@@ -54,14 +59,19 @@ export function readVehicleOpenAction(state: unknown): VehicleOpenAction | null 
 }
 
 export interface VehicleRowMenu {
-  primary: DetailHeaderAction
+  /** Absent for a role that may not write the vehicle. */
+  primary?: DetailHeaderAction
   alternative?: DetailHeaderAction
   overflow: RowMenuGroups
 }
 
 type T = (key: string, options?: Record<string, unknown>) => string
 
-export function buildVehicleRowMenu(t: T, handlers: VehicleRowMenuHandlers): VehicleRowMenu {
+export function buildVehicleRowMenu(
+  t: T,
+  handlers: VehicleRowMenuHandlers,
+  { mayWriteVehicle }: VehicleRowMenuRights,
+): VehicleRowMenu {
   const allocate = {
     label: t('vehicleDetail.header.allocate'),
     icon: <UserPlus size={16} />,
@@ -90,17 +100,15 @@ export function buildVehicleRowMenu(t: T, handlers: VehicleRowMenuHandlers): Veh
   ]
 
   return {
-    primary: allocate,
+    primary: mayWriteVehicle ? allocate : undefined,
     alternative: requestValuation,
     overflow: {
-      edit,
+      edit: mayWriteVehicle ? edit : [],
       createFrom: requestValuation ? [requestValuation] : [],
       exportPrint: [{ label: t('vehicleDetail.header.copyVin'), icon: <Copy size={16} />, onClick: handlers.onCopyVin }],
-      destructive: [
-        ...(handlers.onMerge
-          ? [{ label: t('vehicleDetail.header.merge'), icon: <GitMerge size={16} />, onClick: handlers.onMerge }]
-          : []),
-      ],
+      destructive: mayWriteVehicle
+        ? [{ label: t('vehicleDetail.header.merge'), icon: <GitMerge size={16} />, onClick: handlers.onMerge }]
+        : [],
     },
   }
 }

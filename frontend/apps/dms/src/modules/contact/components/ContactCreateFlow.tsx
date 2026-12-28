@@ -145,6 +145,8 @@ const EMPTY_VALUES: FormValues = {
 export interface ContactCreateFlowProps {
   onSuccess: (contact: ContactRead) => void;
   onCancel: () => void;
+  /** Whether the request is on its way: the dialog around the form is held while it is (KAN-1700). */
+  onSubmitting?: (submitting: boolean) => void;
   /** The type the form opens with (the user may still change it) — e.g. an
    * "Add business contact" entry point elsewhere in the app. */
   initialContactType?: ContactType;
@@ -176,7 +178,7 @@ const FRONT_FIELDS = new Set([
  * chrome, so every door (the list, a picker, an offer, a valuation, a purchase, a workshop order)
  * opens the same form through `ContactCreateDialog`.
  */
-export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onOpenExisting, initialRoles }: ContactCreateFlowProps) {
+export function ContactCreateFlow({ onSuccess, onCancel, onSubmitting, initialContactType, onOpenExisting, initialRoles }: ContactCreateFlowProps) {
   const { t, i18n } = useTranslation()
   const hint = useFieldHint()
   // One page: a single step, so the kit's wizard draws no step line (KAN-1308).
@@ -222,6 +224,12 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
   // Shown beside the channel groups once a submit lacked both (KAN-924).
   const [contactPointMissing, setContactPointMissing] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  // Also said over when the form goes away with its answer: the dialog may stay mounted, closed.
+  useEffect(() => {
+    if (!submitting || !onSubmitting) return
+    onSubmitting(true)
+    return () => onSubmitting(false)
+  }, [submitting, onSubmitting])
   const [error, setError] = useState<string | null>(null)
   const [duplicates, setDuplicates] = useState<ContactDuplicateCandidate[]>([])
 
