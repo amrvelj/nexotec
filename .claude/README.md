@@ -125,7 +125,7 @@ ticket whose number its subject starts with (a subject without one: to the ticke
   commit of main is the work of the ticket that does it.
 - **A lost session.** `scripts/dev/gate rebuild` in a new checkout takes over the seals and registers their
   tickets; when the branch is on GitHub it registers the push too and opens the hand-over. The session start
-  names the run and says when this is due (both fetch `origin/main` first where a cloud clone lacks it). Reviews and screenshots of a ticket without a seal are lost, and so
+  names the run and says when this is due (both fetch `origin/main` first where a cloud clone lacks it, and add it to that clone's `remote.origin.fetch` so that it stays current). On a detached HEAD, as a cloud session may start, `rebuild` asks for `git switch <branch>` first. Reviews and screenshots of a ticket without a seal are lost, and so
   is the confirming review. What was written to Notion comes back by reading each page: for a
   ticket taken over, a `notion-fetch` counts when the Status is In Review or Done, the callout names this
   branch's PR and the page was edited since the seal; for one that session had taken off, when the page was edited

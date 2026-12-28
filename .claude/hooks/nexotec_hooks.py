@@ -4014,6 +4014,10 @@ def rebuild_run(root):
     if not seals and not any(rec["seal"] for rec in record.values()):
         return 1, "No sealed ticket on this branch: there is no run to rebuild."
     branch = current_branch(root)
+    if not branch:  # a cloud session may start so: its push would stay unknown, and the hand-over that is due unasked
+        there = git(root, "for-each-ref", "--format=%(refname:lstrip=3)", "--points-at", "HEAD", "refs/remotes/origin")[1]
+        return 1, "This copy stands on no branch (detached HEAD), so what is pushed cannot be told: `git switch {}`, " \
+                  "then again.".format(next((name for name in there.split() if name != "HEAD"), "<the run's branch>"))
     pushed = git(root, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/{}".format(branch))[1]
     at_remote = next((c for c in record_chain(record) if c["sha"] == pushed), None)
 
@@ -5616,6 +5620,12 @@ def selftest_run():
         git(base, "clone", "-q", "-b", "run-x", store, whole)
         assert "gate rebuild" in start(whole) and not os.path.exists(os.path.join(git_dir(whole), "FETCH_HEAD")), \
             "fetched, though origin/main is there"
+        # a cloud session may start on a detached HEAD: the push would stay unknown, and the due hand-over unasked
+        git(whole, "checkout", "-q", "--detach")
+        rc, said = rebuild_run(whole)
+        assert rc == 1 and "`git switch run-x`" in said and not load_state(whole).get("events"), said
+        git(whole, "switch", "-q", "run-x")
+        assert "Pushed: " + head_commit(whole)[:10] in rebuild_run(whole)[1] and events(load_state(whole), "handover-open")
         rc, said = gate("rebuild")
         assert rc == 0 and "KAN-1 sealed" in said and "KAN-3 taken off" in said and "lost: KAN-4" in said, said
         assert registered(load_state(work), "KAN-2")["page_id"] == pages["KAN-2"]
