@@ -72,6 +72,14 @@ async function opened() {
   return result
 }
 
+// With a clock of its own a test says when time passes. Reading an answer and hashing take real time:
+// `until` lets that happen while the clock stands still, or a loaded machine would run into the limits.
+const ownClock = () => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
+async function until(done: () => boolean) {
+  while (!done()) await act(() => new Promise<void>((resolve) => void setImmediate(resolve)))
+}
+
 describe('the handover trial on the phone', () => {
   beforeEach(() => {
     Object.assign(phone, { samples: [], parts: [], steps: {} })
@@ -153,7 +161,7 @@ describe('the handover trial on the phone', () => {
     ['fail at once', () => Promise.reject(new TypeError('Failed to fetch'))],
     ['are cut off', () => Promise.resolve(new Response('{"received', { status: 200 }))],
   ])('sends by itself once requests get through, however long they %s, with no further event', async (_, unusable) => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    ownClock()
     const backend = server()
     const answered = fetch
     let usable = false
@@ -166,28 +174,29 @@ describe('the handover trial on the phone', () => {
     phone.samples = [{ id: 'a', savedAt: '2026-12-19T08:00:00Z', persisted: null, sent: null }]
     phone.parts = [{ sampleId: 'a', name: 'entries', type: 'application/json', bytes: new ArrayBuffer(1), hashes: ['f'] }]
     const { result: trial, unmount } = renderHook(() => useHandoverTrial())
-    const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
     for (let n = 0; n < 18; n++) await pass(5_000)
+    await until(() => trial.current.problem !== null)
     expect(tries).toBeGreaterThan(4)
     expect(trial.current.problem).toEqual({ kind: 'offline' })
     expect(trial.current.samples?.[0].sent).toBeNull()
 
     usable = true
-    for (let n = 0; n < 4; n++) await pass(5_000)
-    vi.useRealTimers()
-    await waitFor(() => expect(trial.current.samples?.[0].sent).toMatchObject({ by: 'online', hashesAgree: true }))
+    for (let n = 0; n < 4 && backend.calls.length === 0; n++) await pass(5_000)
+    await until(() => !!trial.current.samples?.[0].sent && !trial.current.submitting)
+    expect(trial.current.samples?.[0].sent).toMatchObject({ by: 'online', hashesAgree: true })
     expect(trial.current.problem).toBeNull()
     expect(pieces(backend)).toHaveLength(1)
     unmount()
   })
 
   it('does not ask again and again once the server has refused', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    ownClock()
     const refused = { error: { code: 'conflict', message: '', details: null } }
     const backend = installFakeBackend([{ method: 'POST', match: /\/samples$/, handler: () => status(409, refused) }])
     phone.samples = [{ id: 'a', savedAt: '2026-12-19T08:00:00Z', persisted: null, sent: null }]
     const { result: trial, unmount } = renderHook(() => useHandoverTrial())
-    for (let n = 0; n < 6; n++) await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)))
+    await until(() => trial.current.problem !== null)
+    for (let n = 0; n < 6; n++) await pass(5_000)
     expect(reports(backend)).toHaveLength(1)
     expect(trial.current.problem).toEqual({ kind: 'refused', status: 409 })
     unmount()

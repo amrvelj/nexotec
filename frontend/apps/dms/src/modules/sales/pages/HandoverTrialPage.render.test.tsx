@@ -48,6 +48,8 @@ describe('the handover trial page', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     let asked = 0
     openWith(() => (asked++ === 0 ? status(503, null) : new Promise(() => {})))
+    // Reading the first answer takes real time, during which this clock stands still.
+    while (asked < 2) await act(() => new Promise<void>((resolve) => void setImmediate(resolve)))
     for (let n = 0; n < 5; n++) await act(async () => void (await vi.advanceTimersByTimeAsync(1_000)))
     expect(screen.getByText('Auf diesem Telefon ist kein Muster gespeichert.')).toBeInTheDocument()
     for (let n = 0; n < 5; n++) await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)))
