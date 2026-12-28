@@ -29,6 +29,7 @@ const APP_SOURCE = readFileSync(join(__dirname, '..', '..', 'App.tsx'), 'utf8')
 const PAGES_IN_MENUS = [
   'company', 'locations', 'locations/:locationId', 'users', 'read-access', 'contact-groups', 'texts',
   'publishing',
+  'stock',
   'labour-rates', 'service-catalogue', 'planner-resources', 'article-groups', 'parts',
   ...ADVANCED_SECTIONS.map((section) => section.id),
 ]
@@ -136,6 +137,7 @@ describe('the real route table (KAN-910 criteria 8, 9, 34)', () => {
     '/administration/business/users',
     '/administration/business/locations/loc-1',
     '/administration/sales/publishing',
+    '/administration/sales/stock',
     '/administration/workshop/parts',
     '/administration/advanced',
     '/administration/advanced/security',

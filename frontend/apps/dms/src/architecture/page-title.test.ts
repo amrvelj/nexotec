@@ -28,6 +28,7 @@ const TITLE_ELSEWHERE: Record<string, { drawnBy: string } | { none: string }> = 
   ContactGroupsPage: { drawnBy: MENU },
   StandardTextsPage: { drawnBy: MENU },
   PublishingPage: { drawnBy: MENU },
+  StockSettingsPage: { drawnBy: MENU },
   LabourRatesPage: { drawnBy: MENU },
   ServicePackagesPage: { drawnBy: MENU },
   PlannerResourcesPage: { drawnBy: MENU },

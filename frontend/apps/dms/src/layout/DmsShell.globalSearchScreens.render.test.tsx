@@ -89,8 +89,8 @@ describe('the global search finds screens (KAN-910 criterion 33)', () => {
   it('finds a menu and a tab, the ones whose name begins with what was typed first', async () => {
     renderShell({ manager: true })
     await search('st')
-    // «Standorte», «Standardtexte» and «Stundenansätze» begin with it; «Werkstatt» holds it.
-    expect(await found()).toEqual(['StandorteBetrieb', 'StandardtexteBetrieb', 'StundenansätzeWerkstatt', 'Werkstatt'])
+    // «Standorte», «Standardtexte» and «Stundenansätze» begin with it; «Bestand» (KAN-1628) and «Werkstatt» hold it.
+    expect(await found()).toEqual(['StandorteBetrieb', 'StandardtexteBetrieb', 'StundenansätzeWerkstatt', 'BestandVerkauf', 'Werkstatt'])
   })
 
   it('needs no accent', async () => {

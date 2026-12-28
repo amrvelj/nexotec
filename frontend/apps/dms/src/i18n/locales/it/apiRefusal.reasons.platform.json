@@ -164,5 +164,7 @@
   "user_last_manager_of_sister": "Un utente di questa azienda è l'ultimo Betriebs-Admin di un'altra azienda. Dia prima a quell'azienda un altro Betriebs-Admin.",
   "vat_rate_out_of_range": "L'aliquota IVA è compresa tra 0 e meno del 100 % e ha al massimo due decimali, p. es. 8.10.",
   "read_without_prices_writer": "«Può leggere, senza prezzi» non è possibile per un ruolo che lavora esso stesso in questo modulo.",
-  "finance_reads_every_figure": "Il ruolo «Finanze» legge ogni modulo con i prezzi; questa impostazione non si può modificare."
+  "finance_reads_every_figure": "Il ruolo «Finanze» legge ogni modulo con i prezzi; questa impostazione non si può modificare.",
+  "ageing_alert_threshold_below_one": "Ogni giorno di un avviso di giacenza è un numero intero a partire da 1.",
+  "ageing_alert_threshold_repeated": "Ogni giorno di un avviso di giacenza può comparire una sola volta."
 }
