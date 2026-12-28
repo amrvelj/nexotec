@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { installFakeBackend, status, type FakeHandler } from '../../../test/fakeBackend'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { HandoverTrialPage } from './HandoverTrialPage'
@@ -31,6 +31,8 @@ function openWith(session?: FakeHandler) {
 }
 
 describe('the handover trial page', () => {
+  afterEach(() => void vi.useRealTimers())
+
   it('opens for a signed-in user, with the five steps', async () => {
     openWith()
     expect(await screen.findByRole('heading', { level: 1, name: 'Test: Übergabe ohne Empfang' })).toBeInTheDocument()
@@ -40,6 +42,17 @@ describe('the handover trial page', () => {
   it('opens without reception, when nobody can say who is signed in', async () => {
     openWith(noAnswer)
     expect(await screen.findByText('Auf diesem Telefon ist kein Muster gespeichert.')).toBeInTheDocument()
+  })
+
+  it('stays open when a hanging request is given up long after', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    let asked = 0
+    openWith(() => (asked++ === 0 ? status(503, null) : new Promise(() => {})))
+    for (let n = 0; n < 5; n++) await act(async () => void (await vi.advanceTimersByTimeAsync(1_000)))
+    expect(screen.getByText('Auf diesem Telefon ist kein Muster gespeichert.')).toBeInTheDocument()
+    for (let n = 0; n < 5; n++) await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)))
+    expect(asked).toBe(2)
+    expect(screen.getByText('Auf diesem Telefon ist kein Muster gespeichert.')).toBeInTheDocument()
   })
 
   it('leads to the sign-in when the server says the session has ended', async () => {

@@ -37,7 +37,8 @@ export function HandoverTrialPage() {
     const slow = setTimeout(() => setAccess('withoutSession'), PATIENCE_MS)
     if (!loading) {
       refresh().catch((error: unknown) =>
-        setAccess(error instanceof ApiError && error.status < 500 ? 'signedOut' : 'withoutSession'),
+        // Status 0 is no answer at all (`NoAnswerError`).
+        setAccess(error instanceof ApiError && error.status >= 400 && error.status < 500 ? 'signedOut' : 'withoutSession'),
       )
     }
     return () => clearTimeout(slow)

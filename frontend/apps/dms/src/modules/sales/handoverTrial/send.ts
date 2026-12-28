@@ -1,5 +1,5 @@
 // KAN-1777 — builds a sample and sends it, each piece under its own Idempotency-Key. Removed with the trial.
-import { ApiError, api } from '../../../api/client'
+import { ApiError, NoAnswerError, api } from '../../../api/client'
 import type { HandoverTrialReceipt, HandoverTrialReport } from '../../../api/types'
 import {
   hashesOf, piecesOf, sha256, type KeptSample, type Part, type PartName, type SentBy, type SentSample, type Steps,
@@ -35,8 +35,9 @@ export class NoConnection extends Error {}
 const REPORT_MS = 10_000
 const PIECE_MS = 30_000
 
-/** Gives up on a request that hangs: right after the reception returns one can stay without an answer
- * for minutes, and everything else on the page waits for it. */
+/** Gives up on a request that hangs, sooner than the client does (`requestLimits.ts`: 30 s, 5 min for a
+ * file): right after the reception returns one can stay without an answer that long, and everything
+ * else on the page waits for it. */
 async function reach<T>(request: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<never>((_, reject) => {
@@ -48,8 +49,9 @@ async function reach<T>(request: Promise<T>, ms: number): Promise<T> {
     if (!answer) throw new NoConnection('no whole answer')
     return answer
   } catch (error) {
-    // `fetch` says «no connection» with a TypeError; 502 to 504 come from in front of the server.
-    const unreachable = error instanceof ApiError ? [502, 503, 504].includes(error.status) : error instanceof TypeError
+    // A connection that is missing (`fetch`: a TypeError) or broke, or an answer from in front of the server.
+    const unreachable = error instanceof TypeError || error instanceof NoAnswerError
+      || (error instanceof ApiError && [502, 503, 504].includes(error.status))
     throw unreachable ? new NoConnection('no connection') : error
   } finally {
     clearTimeout(timer)

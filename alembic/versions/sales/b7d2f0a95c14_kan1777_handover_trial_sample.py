@@ -6,7 +6,7 @@ the phone reported, for seven days. No business data. The table goes with the ti
 Downgrade drops the table.
 
 Revision ID: b7d2f0a95c14
-Revises: e4a1c7d93b20
+Revises: d5f2a8c03e71
 Create Date: 2026-12-27 21:00:00.000000
 
 """
@@ -20,7 +20,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "b7d2f0a95c14"
-down_revision: str | Sequence[str] | None = "e4a1c7d93b20"
+down_revision: str | Sequence[str] | None = "d5f2a8c03e71"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
