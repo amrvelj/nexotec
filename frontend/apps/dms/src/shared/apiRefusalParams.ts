@@ -135,6 +135,10 @@ export const REASON_PARAMS: Record<string, (details: Details, t: TFunction) => R
   standard_text_placeholder_unresolved: (d) => ({ placeholders: placeholderTokens(d.placeholders) }),
   too_many_images: (d) => ({ max: typeof d.maxImages === 'number' ? d.maxImages : 16 }),
   vin_already_in_stock: (d) => ({ stockNumber: String(d.stockNumber ?? '—') }),
+  // KAN-1587: the contract that holds the car, unless its number is not known (i18next's context
+  // picks `vehicle_reserved_unnamed`).
+  vehicle_reserved: (d) =>
+    d.reservedByContractNumber ? { contractNumber: String(d.reservedByContractNumber) } : { context: 'unnamed' },
   // KAN-667: the caller's own Betrieb's stock car that holds the record.
   vin_change_needs_vin_correction: (d) => ({ stockNumber: String(d.stockNumber ?? '—') }),
   vehicle_merge_both_in_stock: (d) => ({

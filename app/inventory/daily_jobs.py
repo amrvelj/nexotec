@@ -32,13 +32,15 @@ def run_daily_reservation_sweep(db: Session) -> None:
     counts = {
         "released": len(result.released),
         "keptSigned": result.kept_signed,
+        "keptPending": result.kept_pending,
         "keptRecent": result.kept_recent,
         "keptUnsynced": result.kept_unsynced,
         "changed": result.changed,
         "failed": len(result.failed),
     }
     summary = (
-        f"released={counts['released']} kept_signed={counts['keptSigned']} kept_recent={counts['keptRecent']} "
+        f"released={counts['released']} kept_signed={counts['keptSigned']} "
+        f"kept_pending={counts['keptPending']} kept_recent={counts['keptRecent']} "
         f"kept_unsynced={counts['keptUnsynced']} changed={counts['changed']} failed={counts['failed']}"
     )
     if result.failed:

@@ -2,7 +2,8 @@
 
 Stock no longer asks Sales; it keeps what its orphan sweep and «Einkauf
 stornieren» need from Sales' own facts (`sales.contract.created`,
-`.confirmed`, `.invoice_requested`, `.cancelled`), consumed idempotently and
+`.vehicle_changed`, `.confirmed`, `.invoice_requested`, `.cancelled`,
+`.reopened`), consumed idempotently and
 in any order, filled for older contracts by the backfill script, and
 compared with Sales every night. On Postgres.
 """
@@ -24,7 +25,7 @@ from app.inventory.models.sales_contract import (
     InventorySalesContractBackfill,
     ProjectedContractStatus,
 )
-from app.inventory.services.sales_contract import CONSUMERS, ContractFact, apply_contract_fact
+from app.inventory.services.sales_contract import CONSUMERS, ContractFact, NamedCar, apply_contract_fact, named_cars
 from app.sales.models.contract import ContractStatus, SalesContract
 from app.sales.services.contract import cancel_contract, request_invoice
 from app.worker import register_handlers
@@ -37,7 +38,7 @@ from tests.sales.test_sales_manual_configuration_link import (
     _stock_buys_it,
     _stock_creates_the_pipeline_item,
 )
-from tests.sales_contract_projection_support import deliver_contract_fact, feed_projection
+from tests.sales_contract_projection_support import deliver_contract_fact, feed_projection, state_named_car
 
 
 def _row(db_session, contract_id) -> InventorySalesContract | None:
@@ -65,6 +66,7 @@ def test_the_worker_registers_one_consumer_per_contract_fact():
     assert set(CONSUMERS.values()) <= transport.registered_consumer_names()
     assert set(CONSUMERS) == {
         "sales.contract.created",
+        "sales.contract.vehicle_changed",  # KAN-1587
         "sales.contract.confirmed",
         "sales.contract.invoice_requested",
         "sales.contract.cancelled",
@@ -118,6 +120,95 @@ def test_an_invoice_request_records_when_and_for_which_car(db_session, engine):
     assert (row.status, row.stock_item_id, row.invoice_requested_at) == (
         ProjectedContractStatus.CONFIRMED, item.id, requested.occurred_at
     )
+
+
+# --- KAN-1587: the car a contract names ----------------------------------------------
+
+
+def _named(db_session, tenant_id, contract_id) -> NamedCar | None:
+    db_session.expire_all()
+    return named_cars(db_session, tenant_id=tenant_id, contract_ids=[contract_id]).get(contract_id)
+
+
+@pytest.mark.parametrize("order", [(0, 1, 2), (2, 1, 0), (1, 2, 0), (0, 0, 2, 1, 2)], ids=str)
+def test_the_newest_change_of_the_car_wins_whatever_order_they_arrive_in(db_session, order):
+    """Set to A, changed to B, removed: by when Sales wrote them, a redelivery
+    of any of them changing nothing."""
+
+    tenant_id, contract_id = uuid.uuid4(), uuid.uuid4()
+    facts = [
+        state_named_car(db_session, tenant_id=tenant_id, contract_id=contract_id, stock_item_id=car)
+        for car in (uuid.uuid4(), uuid.uuid4(), None)
+    ]
+    assert len({fact.occurred_at for fact in facts}) == 3
+
+    for index in order:
+        deliver_contract_fact(db_session, facts[index])
+
+    assert _named(db_session, tenant_id, contract_id) == NamedCar(known=True, stock_item_id=None)
+    assert _named(db_session, uuid.uuid4(), contract_id) is None, "another Betrieb is told nothing"
+
+
+def test_a_change_that_overtakes_the_creation_stands(db_session):
+    """`sales.contract.created` names a car in `stockItemId`; one that arrives after
+    a newer change does not bring the first car back."""
+
+    tenant_id = uuid.uuid4()
+    first, second = _item(db_session, tenant_id, "A"), _item(db_session, tenant_id, "B")
+    contract = _contract_for(db_session, tenant_id, first)
+    created = _facts(db_session, contract.id)["sales.contract.created"]
+    created.payload = {**created.payload, "stockItemId": str(first.id)}
+    changed = state_named_car(db_session, tenant_id=tenant_id, contract_id=contract.id, stock_item_id=second.id)
+
+    deliver_contract_fact(db_session, changed)
+    deliver_contract_fact(db_session, created)
+
+    assert _named(db_session, tenant_id, contract.id) == NamedCar(known=True, stock_item_id=second.id)
+    assert _row(db_session, contract.id).status == ProjectedContractStatus.PENDING
+
+
+def test_a_fact_without_the_key_leaves_the_car_as_it_is(db_session, engine):
+    """An older creation, or a cancellation: it says nothing, and nothing is
+    read as «names none». Nor does it empty a car Stock was told."""
+
+    tenant_id = uuid.uuid4()
+    item = _item(db_session, tenant_id)
+    contract = _contract_for(db_session, tenant_id, item)
+    created = _facts(db_session, contract.id)["sales.contract.created"]
+    created.payload = {key: value for key, value in created.payload.items() if key != "stockItemId"}
+    db_session.commit()
+    deliver_contract_fact(db_session, created)
+    assert _named(db_session, tenant_id, contract.id) == NamedCar(known=False, stock_item_id=None)
+
+    state_named_car(db_session, tenant_id=tenant_id, contract_id=contract.id, stock_item_id=item.id)
+    cancel_contract(
+        db_session, contract=contract, reason="Später", actor_id=uuid.uuid4(), session_factory=_session_factory(engine)
+    )
+    feed_projection(db_session)
+
+    assert _named(db_session, tenant_id, contract.id) == NamedCar(known=True, stock_item_id=item.id)
+    assert _row(db_session, contract.id).status == ProjectedContractStatus.CANCELLED
+
+
+def test_a_changed_car_lowers_no_status(db_session):
+    """Delivered after the signature, the change of the then pending contract
+    names the car and leaves the status as it is."""
+
+    tenant_id = uuid.uuid4()
+    item = _item(db_session, tenant_id)
+    contract = _contract_for(db_session, tenant_id, item)
+    changed = state_named_car(db_session, tenant_id=tenant_id, contract_id=contract.id, stock_item_id=item.id)
+    apply_contract_fact(
+        db_session,
+        ContractFact(tenant_id=tenant_id, contract_id=contract.id, status=ProjectedContractStatus.CONFIRMED),
+        observed_at=utcnow(),
+    )
+    db_session.commit()
+
+    deliver_contract_fact(db_session, changed)
+
+    assert _row(db_session, contract.id).status == ProjectedContractStatus.CONFIRMED
+    assert _named(db_session, tenant_id, contract.id) == NamedCar(known=True, stock_item_id=item.id)
 
 
 # --- reconciliation (rule 10): a missed fact is caught -----------------------------

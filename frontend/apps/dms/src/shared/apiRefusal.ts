@@ -394,6 +394,8 @@ const REASON_KEYS: Record<string, string> = {
       'vehicle_label_blank',
       'vehicle_left_stock',
       'vehicle_not_purchased',
+      // KAN-1587 — another contract holds the car (with its number, or `…_unnamed`).
+      'vehicle_reserved',
       'vin_already_in_stock',
       // KAN-1263 — «Letzte MFK» is never in the future.
       'last_mfk_date_in_future',

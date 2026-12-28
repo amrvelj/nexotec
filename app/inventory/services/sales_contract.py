@@ -1,14 +1,15 @@
 """Stock's projection of Sales' contracts (KAN-630, ADR-131): what Stock knows
 of a contract from Sales' own facts, and what its two rules read.
 
-Fed by five facts Sales publishes through the outbox, one consumer each
+Fed by six facts Sales publishes through the outbox, one consumer each
 (`CONSUMERS`, registered in app/worker.py), and by the backfill
 (`apply_backfilled_contract`, `record_backfill`) for contracts older than
 the consumers. Every write is a merge that is order-free and idempotent:
 the status only rises (`RANK`, cancelled final) within one life of the
 contract — a reopen (KAN-928, `sales.contract.reopened`) starts a new one, and
 every fact carries the life it is of (`reopenCount`), so the merge compares
-(reopen count, rank) — the invoice request and its car are set once, so a
+(reopen count, rank) — the invoice request and its car are set once, and the
+car the contract names is the one its newest fact states (KAN-1587), so a
 redelivered or overtaken fact changes nothing.
 
 A projection is late by the outbox's delay. The two rules it serves would
@@ -62,6 +63,7 @@ from app.inventory.models.sales_contract import (
 )
 
 CREATED = "sales.contract.created"
+VEHICLE_CHANGED = "sales.contract.vehicle_changed"
 CONFIRMED = "sales.contract.confirmed"
 INVOICE_REQUESTED = "sales.contract.invoice_requested"
 CANCELLED = "sales.contract.cancelled"
@@ -70,6 +72,7 @@ REOPENED = "sales.contract.reopened"
 # Event type -> Stock's consumer of it (app/worker.py registers exactly these).
 CONSUMERS: dict[str, str] = {
     CREATED: "inventory.sales_contract_projection_on_created",
+    VEHICLE_CHANGED: "inventory.sales_contract_projection_on_vehicle_changed",
     CONFIRMED: "inventory.sales_contract_projection_on_confirmed",
     INVOICE_REQUESTED: "inventory.sales_contract_projection_on_invoice_requested",
     CANCELLED: "inventory.sales_contract_projection_on_cancelled",
@@ -80,6 +83,9 @@ CONSUMERS: dict[str, str] = {
 # contract and leaves it confirmed (INVOICED is Finance's, WP-9).
 _STATUS_OF: dict[str, ProjectedContractStatus] = {
     CREATED: ProjectedContractStatus.PENDING,
+    # KAN-1587: only a pending contract's car changes; the lowest rank, so a
+    # fact delivered late never lowers a contract signed or cancelled since.
+    VEHICLE_CHANGED: ProjectedContractStatus.PENDING,
     CONFIRMED: ProjectedContractStatus.CONFIRMED,
     INVOICE_REQUESTED: ProjectedContractStatus.CONFIRMED,
     CANCELLED: ProjectedContractStatus.CANCELLED,
@@ -105,6 +111,19 @@ class ContractFact:
     stock_item_id: uuid.UUID | None = None
     # KAN-928: the life of the contract the fact is of (0 before any reopen).
     reopen_count: int = 0
+    # KAN-1587: the car the contract names (None: it names none), and whether
+    # the source says anything about it at all.
+    named_stock_item_id: uuid.UUID | None = None
+    named_stock_item_known: bool = False
+
+
+@dataclass(frozen=True)
+class NamedCar:
+    """The stock car a contract names, as Stock was told: `known` false means
+    nobody told Stock, which is never «it names none» (KAN-1587)."""
+
+    known: bool
+    stock_item_id: uuid.UUID | None
 
 
 def reopen_count_of(payload: dict | None) -> int:
@@ -137,6 +156,9 @@ def apply_contract_fact(db: Session, fact: ContractFact, *, observed_at: dt.date
             contract_label_refreshed_at=observed_at if fact.contract_label is not None else None,
             stock_item_id=fact.stock_item_id,
             invoice_requested_at=fact.invoice_requested_at,
+            named_stock_item_id=fact.named_stock_item_id,
+            named_stock_item_known=fact.named_stock_item_known,
+            named_stock_item_stated_at=observed_at if fact.named_stock_item_known else None,
             created_at=now,
             updated_at=now,
         )
@@ -170,6 +192,18 @@ def apply_contract_fact(db: Session, fact: ContractFact, *, observed_at: dt.date
     if fact.stock_item_id is not None and row.stock_item_id is None:
         row.stock_item_id = fact.stock_item_id
         changed = True
+    if fact.named_stock_item_known and (
+        row.named_stock_item_stated_at is None or observed_at > row.named_stock_item_stated_at
+    ):
+        # KAN-1587: the newest fact that names a car (or none) wins, by when
+        # Sales wrote it: a contract's changes are serialised by its row lock,
+        # so their order is that of `occurred_at`, whatever order they arrive in.
+        changed = (
+            changed or not row.named_stock_item_known or row.named_stock_item_id != fact.named_stock_item_id
+        )
+        row.named_stock_item_id = fact.named_stock_item_id
+        row.named_stock_item_known = True
+        row.named_stock_item_stated_at = observed_at
     if fact.contract_label is not None and (
         row.contract_label_refreshed_at is None or observed_at > row.contract_label_refreshed_at
     ):
@@ -183,13 +217,16 @@ def apply_contract_fact(db: Session, fact: ContractFact, *, observed_at: dt.date
 
 
 def apply_contract_message(db: Session, message: OutboxMessage) -> None:
-    """One of Sales' five contract facts, as its consumer receives it. The
-    contract is the message's aggregate."""
+    """One of Sales' contract facts, as its consumer receives it. The contract
+    is the message's aggregate. A payload that has the key `stockItemId` says
+    which car the contract names (null: none); one without it, an older row or
+    a fact that does not concern the car, says nothing (KAN-1587)."""
 
     if message.tenant_id is None:
         raise ValueError(f"{message.event_type} message {message.id} has no tenant_id.")
     payload = message.payload or {}
-    stock_item_id = payload.get("stockItemId") if message.event_type == INVOICE_REQUESTED else None
+    named = payload.get("stockItemId")
+    named_stock_item_id = uuid.UUID(named) if named else None
     apply_contract_fact(
         db,
         ContractFact(
@@ -198,8 +235,10 @@ def apply_contract_message(db: Session, message: OutboxMessage) -> None:
             status=_STATUS_OF[message.event_type],
             contract_label=payload.get("contractNumber"),
             invoice_requested_at=message.occurred_at if message.event_type == INVOICE_REQUESTED else None,
-            stock_item_id=uuid.UUID(stock_item_id) if stock_item_id else None,
+            stock_item_id=named_stock_item_id if message.event_type == INVOICE_REQUESTED else None,
             reopen_count=reopen_count_of(payload),
+            named_stock_item_id=named_stock_item_id,
+            named_stock_item_known="stockItemId" in payload,
         ),
         observed_at=message.occurred_at,
     )
@@ -267,14 +306,44 @@ def contract_statuses(
     return statuses
 
 
+def named_cars(db: Session, *, tenant_id: uuid.UUID, contract_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, NamedCar]:
+    """KAN-1587: the stock car each of `contract_ids` names, as the projection
+    holds it; a contract it does not know is absent."""
+
+    ids = list(dict.fromkeys(contract_ids))
+    cars: dict[uuid.UUID, NamedCar] = {}
+    for start in range(0, len(ids), _CHUNK):
+        rows = db.execute(
+            select(
+                InventorySalesContract.contract_id,
+                InventorySalesContract.named_stock_item_known,
+                InventorySalesContract.named_stock_item_id,
+            ).where(
+                InventorySalesContract.tenant_id == tenant_id,
+                InventorySalesContract.contract_id.in_(ids[start : start + _CHUNK]),
+            )
+        ).all()
+        cars.update({row.contract_id: NamedCar(row.named_stock_item_known, row.named_stock_item_id) for row in rows})
+    return cars
+
+
 def contracts_with_unapplied_facts(
     db: Session, *, tenant_id: uuid.UUID, contract_ids: Collection[uuid.UUID]
 ) -> set[uuid.UUID]:
     """Which of `contract_ids` have a fact Sales committed that the
-    projection does not hold yet: their projected status may be behind."""
+    projection does not hold yet: their projected status may be behind.
+
+    KAN-1587: a changed car counts as unapplied even once it is published, for
+    as long as no consumer of Stock's processed it. A worker of the version
+    before, still running during a deploy, knows no consumer for it and marks
+    it published; the backfill, which covers the older facts published so, does
+    not state the car."""
 
     ids = list(dict.fromkeys(contract_ids))
-    unapplied = _unapplied(db)
+    never_processed = ~exists().where(
+        ProcessedEvent.event_id == OutboxMessage.id, ProcessedEvent.consumer_name == CONSUMERS[VEHICLE_CHANGED]
+    )
+    unapplied = _unapplied(db) | (OutboxMessage.event_type == VEHICLE_CHANGED) & never_processed
     found: set[uuid.UUID] = set()
     for start in range(0, len(ids), _CHUNK):
         found.update(
@@ -426,6 +495,28 @@ def record_backfill(db: Session, *, contracts_read: int, rows_written: int) -> N
 
     db.add(InventorySalesContractBackfill(contracts_read=contracts_read, rows_written=rows_written))
     db.flush()
+
+
+def newest_contract_number(db: Session, *, tenant_id: uuid.UUID, contract_id: uuid.UUID) -> str | None:
+    """KAN-1587: the contract's number for a refusal that names it — the
+    projection's, else the one its newest fact in the outbox carries (a
+    contract seconds old, or an environment without a worker), else None."""
+
+    known = contract_numbers(db, tenant_id=tenant_id, contract_ids={contract_id}).get(contract_id)
+    if known is not None:
+        return known
+    number = OutboxMessage.payload["contractNumber"].as_string()
+    return db.scalar(
+        select(number)
+        .where(
+            OutboxMessage.tenant_id == tenant_id,
+            OutboxMessage.aggregate_id == contract_id,
+            OutboxMessage.event_type.in_(list(CONSUMERS)),
+            number.is_not(None),
+        )
+        .order_by(OutboxMessage.occurred_at.desc())
+        .limit(1)
+    )
 
 
 def contract_numbers(db: Session, *, tenant_id: uuid.UUID, contract_ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:

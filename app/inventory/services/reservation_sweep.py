@@ -1,14 +1,20 @@
-"""The nightly orphan-reservation sweep (KAN-122; KAN-173): Stock frees a car
-whose reservation no longer has a signed contract behind it.
+"""The nightly orphan-reservation sweep (KAN-122; KAN-173; KAN-1587): Stock
+frees a car whose reservation no longer has an open contract behind it.
 
-A reservation is an orphan when the contract holding it is not signed —
-cancelled, still pending, or missing from Sales altogether (Anto,
-2026-10-07: "Contract needs to be signed"). A confirmed or invoiced
-contract keeps its car (KAN-173). Since KAN-158 Stock's own
-`sales.contract.cancelled` consumer releases what a cancelled contract
-holds, so this catches what that path and Sales' synchronous calls left
-behind: a confirmation whose compensating release failed, an event that
-dead-lettered, a contract Sales no longer has.
+A contract holds its car from the day it is created until somebody cancels
+it, signed or not (Anto, 2026-12-24: «Ab Erstellen des Vertrags»; ADR-420).
+That replaces the rule of 2026-10-07 ("Contract needs to be signed"), under
+which a pending contract's car was free again an hour later. So a
+reservation is an orphan when the contract holding it is cancelled, is
+missing from Sales altogether, or is still pending and names another stock
+car, or none. A confirmed or invoiced contract keeps whatever it holds (KAN-173),
+also a car it no longer names (a release that failed before the signature):
+freeing a signed contract's car is the one outcome this sweep must never
+produce. Such a car is free when the contract is cancelled. Since KAN-158
+Stock's own `sales.contract.cancelled` consumer releases what a cancelled
+contract holds, so this catches what that path and Sales' synchronous calls
+left behind: a creation or a change of car whose compensating or following
+release failed, an event that dead-lettered, a contract Sales no longer has.
 
 Since KAN-630 (ADR-131: Stock sits below Sales) Stock no longer asks Sales:
 the statuses come from its own projection of Sales' contract facts
@@ -18,8 +24,8 @@ committed that the projection has not applied yet. Three steps:
 1. Stock lists its own reserved items, and ends that read.
 2. Per tenant, the outbox answers which owning contracts have a fact still
    in flight (outbox lag, a dead letter), then the projection their
-   statuses — in that order, so a fact applied between the two reads is
-   seen by one of them (comment in the code).
+   statuses and the cars they name — in that order, so a fact applied
+   between the reads is seen by one of them (comment in the code).
 3. Each orphan is released by `release()` on a session of its own: it
    locks the item, finds it by the reservation id read in step 1, and
    commits — so one failing release never rolls back another. A
@@ -33,18 +39,21 @@ however late the other facts are) — unless Sales has stated a later life
 (KAN-928, ADR-347: a contract cancelled before signing, reopened and
 perhaps signed since), which keeps its car until the projection has caught
 up; a contract with a fact not applied yet keeps its car this night
-(`kept_unsynced`) — its confirmation may be the fact in flight, and freeing
-a signed contract's car is the one outcome this sweep must never produce;
-and a contract the projection has never heard of counts as missing only
-once its backfill is recorded, because before it a contract older than the
-consumers (a legacy sale among them) is simply not in the projection.
+(`kept_unsynced`) — its confirmation, or the change to this very car, may be
+the fact in flight; a pending contract whose car the projection was never
+told keeps it too (KAN-1587: unknown is never read as none); and a contract
+the projection has never heard of counts as missing only once its backfill
+is recorded, because before it a contract older than the consumers (a legacy
+sale among them) is simply not in the projection.
 
-Safety margin: a pending contract's reservation made less than
-`PENDING_MARGIN` ago is left for the next run. `confirm_contract` commits
-the reservation before its own CONFIRMED commit, so between the two the
-contract reads as pending; freeing the car then would leave a signed
-contract on a car another contract can take (the KAN-114 end state). The
-stock item's `updated_at` is the clock: reserving writes the row, and any
+Safety margin: a reservation made less than `PENDING_MARGIN` ago, whose
+contract the projection does not know or knows pending on another car or
+none, is left for the next run (KAN-1587). Sales commits a reservation on a
+session of its own before the contract that asked for it, or that moved to
+this car, is committed (ADR-047); between the two Stock cannot tell it from
+an orphan, and freeing the car then would leave a contract on a car another
+one can take (the KAN-114 end state). A pending contract that names the car
+needs no margin. The stock item's `updated_at` is the clock: reserving writes the row, and any
 later edit only moves it forward, which can delay a release but never
 hasten one — and a confirmation retried on a reservation it already holds
 touches it too (`reserve_for_contract`'s replay, KAN-1062), so the margin
@@ -84,10 +93,12 @@ from app.inventory.models.sales_contract import ProjectedContractStatus
 from app.inventory.models.stock_item import ReservationState, StockItem
 from app.inventory.services.reservation import release
 from app.inventory.services.sales_contract import (
+    NamedCar,
     backfill_recorded,
     contract_statuses,
     contracts_with_unapplied_facts,
     lives_in_outbox,
+    named_cars,
     projected_lives,
 )
 
@@ -95,8 +106,7 @@ logger = logging.getLogger(__name__)
 
 PENDING_MARGIN = dt.timedelta(hours=1)
 
-# A signed contract keeps its car; every other status, and no contract at
-# all, makes the reservation an orphan.
+# A signed contract keeps whatever it holds.
 _SIGNED = frozenset({ProjectedContractStatus.CONFIRMED, ProjectedContractStatus.INVOICED})
 
 
@@ -112,12 +122,14 @@ class _Reservation:
 @dataclasses.dataclass
 class SweepResult:
     """What one run did. `released` holds stock item ids; the rest count
-    reservations: kept for a signed contract, kept inside the pending
-    margin, kept while the projection may be behind (KAN-630), changed
-    since they were read (skipped), or failed to release."""
+    reservations: kept for a signed contract, kept for a pending contract
+    that names the car (KAN-1587), kept inside the margin, kept while the
+    projection may be behind (KAN-630), changed since they were read
+    (skipped), or failed to release."""
 
     released: list[uuid.UUID] = dataclasses.field(default_factory=list)
     kept_signed: int = 0
+    kept_pending: int = 0
     kept_recent: int = 0
     kept_unsynced: int = 0
     changed: int = 0
@@ -161,14 +173,16 @@ def release_orphaned_reservations(db: Session, *, now: dt.datetime | None = None
             # beside the new life.
             projected = projected_lives(projection_db, tenant_id=tenant_id, contract_ids=contract_ids)
             statuses = contract_statuses(projection_db, tenant_id=tenant_id, contract_ids=contract_ids)
+            cars = named_cars(projection_db, tenant_id=tenant_id, contract_ids=contract_ids)
 
         for reservation in tenant_reservations:
-            status = statuses.get(reservation.contract_id) if reservation.contract_id is not None else None
+            contract_id = reservation.contract_id
             verdict = _verdict(
                 reservation,
-                status=status,
-                in_flight=reservation.contract_id in in_flight,
-                later_life=_later_life(reservation.contract_id, stated, projected),
+                status=statuses.get(contract_id) if contract_id is not None else None,
+                car=cars.get(contract_id) if contract_id is not None else None,
+                in_flight=contract_id in in_flight,
+                later_life=_later_life(contract_id, stated, projected),
                 reserved_at=reservation.reserved_at,
                 now=now,
                 backfilled=backfilled,
@@ -195,6 +209,7 @@ def _verdict(
     reservation: _Reservation,
     *,
     status: ProjectedContractStatus | None,
+    car: NamedCar | None,
     in_flight: bool,
     reserved_at: dt.datetime,
     now: dt.datetime,
@@ -215,11 +230,20 @@ def _verdict(
         return "kept_unsynced"
     if status in _SIGNED:
         return "kept_signed"
-    if status == ProjectedContractStatus.PENDING and now - reserved_at < PENDING_MARGIN:
-        return "kept_recent"
-    if status is None and reservation.contract_id is not None and not backfilled:
+    if reservation.contract_id is None:
+        return _RELEASE
+    if status == ProjectedContractStatus.PENDING:
+        if car is None or not car.known:
+            # KAN-1587: nobody told Stock which car the contract names, which
+            # is never «it names none».
+            return "kept_unsynced"
+        if car.stock_item_id == reservation.stock_item_id:
+            return "kept_pending"
+    elif not backfilled:
         return "kept_unsynced"
-    return _RELEASE
+    # Missing, or pending on another car or none: an orphan, unless Sales may
+    # still be committing the contract that asked for this reservation.
+    return "kept_recent" if now - reserved_at < PENDING_MARGIN else _RELEASE
 
 
 def _count_kept(result: SweepResult, verdict: str) -> None:
@@ -245,9 +269,11 @@ def _verdict_under_lock(
     stated = lives_in_outbox(db, tenant_id=reservation.tenant_id, contract_ids=ids)
     projected = projected_lives(db, tenant_id=reservation.tenant_id, contract_ids=ids)  # before the status (step 2)
     status = contract_statuses(db, tenant_id=reservation.tenant_id, contract_ids=ids).get(reservation.contract_id)
+    car = named_cars(db, tenant_id=reservation.tenant_id, contract_ids=ids).get(reservation.contract_id)
     return _verdict(
         reservation,
         status=status,
+        car=car,
         in_flight=reservation.contract_id in in_flight,
         later_life=_later_life(reservation.contract_id, stated, projected),
         reserved_at=item.updated_at,

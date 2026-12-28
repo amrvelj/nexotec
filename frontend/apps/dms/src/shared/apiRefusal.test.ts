@@ -65,6 +65,18 @@ describe('apiRefusalText — the API refusal in the UI language, never its Engli
     expect(text).toBe(fr.apiRefusal.reasons.vin_already_in_stock.replace('{{stockNumber}}', 'S-000042'))
   })
 
+  // KAN-1587: the contract that holds the car, by its number, or without one when nobody knows it.
+  it('names the contract that holds a reserved car', async () => {
+    for (const [language, bundle] of [['de', de], ['fr', fr], ['it', it_], ['en', en]] as const) {
+      await i18n.changeLanguage(language)
+      const say = (reservedByContractNumber: string | null) =>
+        apiRefusalText(t, refusal(409, { reason: 'vehicle_reserved', reservedByContractNumber }), FALLBACK)
+      const { vehicle_reserved, vehicle_reserved_unnamed } = bundle.apiRefusal.reasons
+      expect(say('V-000042')).toBe(vehicle_reserved.replace('{{contractNumber}}', 'V-000042'))
+      expect(say(null)).toBe(vehicle_reserved_unnamed)
+    }
+  })
+
   // KAN-1005 D2 = A: a payment below the total names what was paid, the total and what is missing, in CHF.
   it('names the amounts of a payment below the total in CHF', async () => {
     await i18n.changeLanguage('de')
