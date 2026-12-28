@@ -32,6 +32,7 @@ import { SpecFieldInput } from './ConfiguratorSpecFields'
 import { HostCommitError, saveRefusalText } from './hostCommitError'
 import {
   draftFromRead,
+  withResyncApplied,
   draftFromVariant,
   draftText,
   emptyManualDraft,
@@ -854,8 +855,10 @@ export function ConfiguratorOverlay({
           configurationId={configurationId}
           version={currentVersion}
           onClose={() => setResyncOpen(false)}
-          onApplied={(config) => {
-            setDraft(draftFromRead(config))
+          onApplied={(config, ticked) => {
+            // KAN-1703: only the ticked fields and the version come from the answer; what the
+            // advisor typed and has not saved stays in the form, and still counts as unsaved.
+            setDraft((current) => (current ? withResyncApplied(current, savedDraft, config, ticked) : draftFromRead(config)))
             setSavedDraft(draftFromRead(config))
             setCurrentVersion(config.version)
             setResyncOpen(false)
