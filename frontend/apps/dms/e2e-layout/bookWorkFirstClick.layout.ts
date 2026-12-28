@@ -79,7 +79,7 @@ test('«Buchung ändern»: an end corrected after «vor dem Beginn» is sent by 
     id: 'booking-1', kind: 'work', status: 'booked', startsAt: '2027-03-01T08:00:00Z', endsAt: '2027-03-01T09:30:00Z',
     resources: [{ resourceId: 'res-lift', kind: 'workplace', label: 'Lift 1' }],
     reference: { type: 'aftersales.order', id: ORDER_ID, label: 'WA-2026-0406' }, job: null, vehicle: null,
-    note: null, replan: null, overruledWarnings: [], version: 2,
+    note: null, blockReason: null, replan: null, overruledWarnings: [], version: 2,
   }
   const day: PlannerDayRead = {
     date: '2027-03-01', locationId: 'loc-1', startsAt: '2027-02-28T23:00:00Z', endsAt: '2027-03-01T23:00:00Z', gridMinutes: 15, bookings: [booking],

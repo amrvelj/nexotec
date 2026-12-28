@@ -9915,9 +9915,14 @@ export interface components {
         };
         /**
          * BlockCreate
-         * @description Block people and/or workplaces, with an optional note (Anto, 2026-11-25).
+         * @description Block people and/or workplaces, for a reason of the fixed list (ADR-518)
+         *     with an optional note (Anto, 2026-11-25). Without `blockReason` the reason
+         *     is «Sonstiges»: the field is not required, so a caller written before it
+         *     existed is not broken (a newly required field is a contract change).
          */
         BlockCreate: {
+            /** @default other */
+            blockReason?: components["schemas"]["BlockReason"];
             /**
              * Endsat
              * Format: date-time
@@ -9933,6 +9938,14 @@ export interface components {
              */
             startsAt: string;
         };
+        /**
+         * BlockReason
+         * @description Why a resource is blocked (slice 6, 3.2; ADR-518). The list has no reason
+         *     about health, on purpose; a note says more, and is never shown on a wall
+         *     screen or a phone.
+         * @enum {string}
+         */
+        BlockReason: "absent" | "school" | "course" | "other";
         /**
          * BlockingCondition
          * @description `field` is the marketplace's OWN field name (never inventory's own
@@ -10037,6 +10050,7 @@ export interface components {
         };
         /** BookingRead */
         BookingRead: {
+            blockReason: components["schemas"]["BlockReason"] | null;
             /**
              * Endsat
              * Format: date-time
@@ -19123,6 +19137,8 @@ export interface components {
         };
         /** PersonCreate */
         PersonCreate: {
+            /** Departments */
+            departments?: components["schemas"]["WorkshopDepartment"][] | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -21292,6 +21308,8 @@ export interface components {
              * Format: date-time
              */
             createdAt: string;
+            /** Departments */
+            departments: components["schemas"]["WorkshopDepartment"][];
             /**
              * Id
              * Format: uuid
@@ -21299,6 +21317,8 @@ export interface components {
             id: string;
             /** Isactive */
             isActive: boolean;
+            /** Isparkingplace */
+            isParkingPlace: boolean | null;
             kind: components["schemas"]["ResourceKind"];
             /**
              * Locationid
@@ -21331,12 +21351,17 @@ export interface components {
         /**
          * ResourceUpdate
          * @description Each field sent is changed; a field of the other kind is refused.
-         *     `workplaceTypeId` and `technicianTypeId` clear with null. A field no
+         *     `workplaceTypeId` and `technicianTypeId` clear with null; `departments`
+         *     replaces the set, null leaves it. A field no
          *     resource has (`userId`, `kind`, …) is a schema 422, never silently dropped.
          */
         ResourceUpdate: {
+            /** Departments */
+            departments?: components["schemas"]["WorkshopDepartment"][] | null;
             /** Isactive */
             isActive?: boolean | null;
+            /** Isparkingplace */
+            isParkingPlace?: boolean | null;
             /** Locationid */
             locationId?: string | null;
             /** Name */
@@ -23704,6 +23729,11 @@ export interface components {
             nameTranslations?: {
                 [key: string]: string;
             } | null;
+            /**
+             * Onlywithtrainedperson
+             * @default false
+             */
+            onlyWithTrainedPerson?: boolean;
             /** Rank */
             rank?: number | null;
             /**
@@ -23739,6 +23769,8 @@ export interface components {
             nameTranslations: {
                 [key: string]: string;
             };
+            /** Onlywithtrainedperson */
+            onlyWithTrainedPerson: boolean;
             /** Rank */
             rank: number | null;
             /** Seedcode */
@@ -23758,6 +23790,8 @@ export interface components {
             nameTranslations?: {
                 [key: string]: string;
             } | null;
+            /** Onlywithtrainedperson */
+            onlyWithTrainedPerson?: boolean | null;
             /** Rank */
             rank?: number | null;
             /** Sortorder */
@@ -25725,6 +25759,13 @@ export interface components {
         };
         /** WorkplaceCreate */
         WorkplaceCreate: {
+            /** Departments */
+            departments?: components["schemas"]["WorkshopDepartment"][] | null;
+            /**
+             * Isparkingplace
+             * @default false
+             */
+            isParkingPlace?: boolean;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -25816,6 +25857,12 @@ export interface components {
             /** Unit */
             unit: string;
         };
+        /**
+         * WorkshopDepartment
+         * @description A workshop department, in the order the board shows its tabs.
+         * @enum {string}
+         */
+        WorkshopDepartment: "workshop" | "body_shop" | "paint_shop";
         /**
          * WorkshopFailedCheckRead
          * @description KAN-888: the order's quality check while it failed and the fail is still open (decision 58:
