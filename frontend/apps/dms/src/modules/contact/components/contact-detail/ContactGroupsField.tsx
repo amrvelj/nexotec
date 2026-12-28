@@ -1,8 +1,9 @@
+import { useState } from 'react'
 import { Group, MultiSelect, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { Badge, KeyValueRow } from '@nexotec/ui-kit'
-import type { ContactUpdateInput } from '../../../../api/types'
 import { useContactGroups } from '../../hooks/useContactGroups'
+import { FieldRefusal, useRefusableSave, type SaveField } from './FieldRefusal'
 
 /**
  * KAN-466 — the contact groups picker (full replace, like tags). It offers
@@ -78,14 +79,26 @@ export function ContactGroupsField({
   label,
   value,
   onSaveField,
+  isConflict,
+  onReload,
 }: {
   label: string
   value: string[]
-  onSaveField: (patch: Partial<ContactUpdateInput>) => Promise<unknown> | void
+  onSaveField: SaveField
+  isConflict?: (err: unknown) => boolean
+  onReload?: () => void
 }) {
+  // KAN-1699: a refused change keeps the picked groups beside the refusal.
+  const { save, refusal, reloadLabel } = useRefusableSave(onSaveField, isConflict)
+  const [refused, setRefused] = useState<string[] | null>(null)
+  const change = async (next: string[]) => {
+    setRefused(next)
+    if (await save({ contactGroups: next })) setRefused(null)
+  }
   return (
     <KeyValueRow label={label}>
-      <ContactGroupsPicker label={label} value={value} onChange={(next) => void onSaveField({ contactGroups: next })} />
+      <ContactGroupsPicker label={label} value={refusal && refused ? refused : value} onChange={(next) => void change(next)} />
+      <FieldRefusal refusal={refusal} onReload={onReload} reloadLabel={reloadLabel} />
     </KeyValueRow>
   )
 }

@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useCanWrite } from '../../../../auth/useCanWrite'
 import { MultiSelect, Text } from '@mantine/core'
-import type { ContactRole, ContactUpdateInput } from '../../../../api/types'
+import type { ContactRole } from '../../../../api/types'
 import { FormDialog, KeyValueRow } from '@nexotec/ui-kit'
 import { useTranslation } from 'react-i18next'
 import { translatedRoleOptions } from '../../contactOptions'
+import { FieldRefusal, useRefusableSave, type SaveField } from './FieldRefusal'
 
 /**
  * KAN-464 — the roles the contact holds (Kunde, Lieferant), edited inline
@@ -21,10 +22,14 @@ export function ContactRolesField({
   label,
   value,
   onSaveField,
+  isConflict,
+  onReload,
 }: {
   label: string
   value: ContactRole[]
-  onSaveField: (patch: Partial<ContactUpdateInput>) => Promise<unknown> | void
+  onSaveField: SaveField
+  isConflict?: (err: unknown) => boolean
+  onReload?: () => void
 }) {
   const { t } = useTranslation()
   const mayWriteCustomerRole = useCanWrite('contact_customer_role')
@@ -32,17 +37,13 @@ export function ContactRolesField({
     option.value === 'customer' && !mayWriteCustomerRole ? { ...option, disabled: true } : option,
   )
   const [pending, setPending] = useState<ContactRole[] | null>(null)
-  const [saving, setSaving] = useState(false)
+  // KAN-1699: a refused change says why under the field; the roles shown stay the stored ones.
+  const { save, saving, refusal, reloadLabel } = useRefusableSave(onSaveField, isConflict)
 
   const confirm = async () => {
     if (!pending) return
-    setSaving(true)
-    try {
-      await onSaveField({ roles: pending })
-    } finally {
-      setSaving(false)
-      setPending(null)
-    }
+    await save({ roles: pending })
+    setPending(null)
   }
 
   return (
@@ -57,10 +58,11 @@ export function ContactRolesField({
           // The customer role stays as it is for a user who may not give it.
           if (!mayWriteCustomerRole && value.includes('customer') !== next.includes('customer')) return
           if (value.includes('customer') && !next.includes('customer')) setPending(next)
-          else void onSaveField({ roles: next })
+          else void save({ roles: next })
         }}
         comboboxProps={{ withinPortal: true }}
       />
+      <FieldRefusal refusal={refusal} onReload={onReload} reloadLabel={reloadLabel} />
       <FormDialog
         opened={pending !== null}
         onClose={() => setPending(null)}
