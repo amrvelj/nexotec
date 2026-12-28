@@ -5,6 +5,7 @@ import type { ContactRole, ContactUpdateInput } from '../../../../api/types'
 import { FormDialog, KeyValueRow } from '@nexotec/ui-kit'
 import { useTranslation } from 'react-i18next'
 import { translatedRoleOptions } from '../../contactOptions'
+import { ReadOnlyBadges } from './ReadOnlyValue'
 
 /**
  * KAN-464 — the roles the contact holds (Kunde, Lieferant), edited inline
@@ -21,10 +22,13 @@ export function ContactRolesField({
   label,
   value,
   onSaveField,
+  disabled = false,
 }: {
   label: string
   value: ContactRole[]
   onSaveField: (patch: Partial<ContactUpdateInput>) => Promise<unknown> | void
+  /** The user may not write the contact: the roles alone (KAN-1649). */
+  disabled?: boolean
 }) {
   const { t } = useTranslation()
   const mayWriteCustomerRole = useCanWrite('contact_customer_role')
@@ -43,6 +47,14 @@ export function ContactRolesField({
       setSaving(false)
       setPending(null)
     }
+  }
+
+  if (disabled) {
+    return (
+      <KeyValueRow label={label}>
+        <ReadOnlyBadges labels={options.filter((option) => value.includes(option.value as ContactRole)).map((option) => option.label)} />
+      </KeyValueRow>
+    )
   }
 
   return (

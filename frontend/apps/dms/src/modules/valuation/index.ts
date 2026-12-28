@@ -6,3 +6,5 @@
 export { ValuationCreateDialog } from './components/ValuationCreateDialog'
 export { ValuationSourceMarker } from './components/ValuationSourceMarker'
 export { translatedValuationStatusLabel } from './valuationOptions'
+// KAN-1649: a vehicle's «Bewertung anfordern» asks what a new valuation takes.
+export { useCanCreateValuation } from './hooks/useCanCreateValuation'

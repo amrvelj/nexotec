@@ -162,9 +162,11 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
     queryFn: () => api.get<ContactEmailPage>(`/contacts/${id}/emails`),
     enabled: Boolean(id),
   })
-  // KAN-583 (ruling 2A): «Eintrag beenden» on the Vehicles tab — Disconnect,
-  // which ends a current entry now and cancels a planned one.
-  const canEndVehicleEntry = useCanWrite('contact_vehicle_links')
+  // KAN-1649: the contact's own fields and points, do-not-contact, the blocks, the merge.
+  const mayWriteContact = useCanWrite('contacts')
+  // «Fahrzeug verknüpfen», and KAN-583 (ruling 2A) «Eintrag beenden» on the Vehicles
+  // tab — Disconnect, which ends a current entry now and cancels a planned one.
+  const canWriteVehicleLinks = useCanWrite('contact_vehicle_links')
   const mayWriteCustomerRole = useCanWrite('contact_customer_role')
   // KAN-884 (ADR-104, KAN-430): a role that may not write offers or contracts
   // (the technician, aftersales) is not offered «Neue Offerte» / «Neuer
@@ -481,13 +483,17 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
   // KAN-1331: an overlay opens on the contact's first field. Its fields are values at rest, no
   // inputs, so the layer's own rule (KAN-946) found the first input further down, «Rollen», and
   // nothing while the contact was loading. A focus already inside the overlay is left alone.
+  // KAN-1649: a user who may not write the contact has no field to stand in — the open tab.
   const contentRef = useRef<HTMLDivElement>(null)
   const shown = contact !== undefined
   useEffect(() => {
     if (!embedded || !shown) return
     const layer = contentRef.current?.closest('[role="dialog"]')
     if (!layer || layer.contains(document.activeElement)) return
-    contentRef.current?.querySelector<HTMLElement>('[data-inline-editable]')?.focus({ preventScroll: true })
+    const content = contentRef.current
+    const target =
+      content?.querySelector<HTMLElement>('[data-inline-editable]') ?? content?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+    target?.focus({ preventScroll: true })
   }, [embedded, shown])
 
   if (contactQuery.isLoading) return <PageLoading shape="record" />
@@ -513,8 +519,8 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
     onManageCreditBlock: () => setCreditBlockOpen(true),
     onManageBlock: () => setBlockOpen(true),
     onMergeInto: () => setMergeModalOpen(true),
-    onLinkVehicle: () => setLinkVehicleOpen(true),
-  }, { mayWriteCustomerRole })
+    onLinkVehicle: canWriteVehicleLinks ? () => setLinkVehicleOpen(true) : undefined,
+  }, { mayWriteContact, mayWriteCustomerRole })
 
   // buildContactRowMenu has no concept of an in-flight request (it's a
   // pure function of contact business state, shared with the list's row
@@ -581,6 +587,7 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
       {activeTab === 'overview' && (
         <OverviewTab
           contact={contact}
+          canWrite={mayWriteContact}
           phones={phonesQuery.data?.items ?? []}
           emails={emailsQuery.data?.items ?? []}
           onSaveField={saveField}
@@ -603,8 +610,8 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
           loading={vehiclesQuery.isLoading}
           error={vehiclesQuery.isError ? t('contactDetail.errors.failedToLoadVehicles') : null}
           locale={locale}
-          onAdd={() => setLinkVehicleOpen(true)}
-          canEndEntry={canEndVehicleEntry}
+          onAdd={canWriteVehicleLinks ? () => setLinkVehicleOpen(true) : undefined}
+          canEndEntry={canWriteVehicleLinks}
           onEndEntry={endVehicleEntry}
           onRefresh={() => void vehiclesQuery.refetch()}
           refreshing={vehiclesQuery.isRefetching}

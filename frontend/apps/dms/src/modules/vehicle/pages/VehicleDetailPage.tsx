@@ -39,6 +39,7 @@ import type {
 } from '../../../api/types'
 import { apiRefusalText } from '../../../shared/apiRefusal'
 import { stockOpenState } from '../../stock'
+import { useCanCreateValuation } from '../../valuation'
 import { MergeVehicleDialog } from '../components/vehicle-detail/MergeVehicleDialog'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { PageLoading } from '../../../shared/PageLoading'
@@ -73,6 +74,7 @@ export function VehicleDetailPage() {
   const navigate = useNavigate()
   // KAN-198 (D-A-04), KAN-872: valuations and the stock car only for a user who reads them.
   const readsValuations = useReadsScreen('/valuations')
+  const canCreateValuation = useCanCreateValuation()
   const readsStock = useReadsScreen('/stock')
 
   const setActiveTab = (tab: string) => {
@@ -169,8 +171,9 @@ export function VehicleDetailPage() {
   // KAN-667: «VIN korrigieren» is the dealer manager's (KAN-557); a link anyone else could
   // only follow to a stock car that offers it nothing is not shown (KAN-430).
   const canCorrectVin = useCanWrite('stock_vin_correction')
-  // KAN-524 (FR-V-12): any user who may edit vehicles may merge two records (Anto, Q1 B).
-  const canMerge = useCanWrite('vehicle_mdm')
+  // KAN-1649: what changes the car — its fields, readings, accessories, plates, «Kontakt zuordnen»
+  // and the merge (KAN-524: any user who may edit vehicles may merge; Anto, Q1 B).
+  const canWriteVehicle = useCanWrite('vehicle_mdm')
   const [merging, setMerging] = useState(false)
   const afterMerge = (survivorId: string) => {
     setMerging(false)
@@ -290,21 +293,25 @@ export function VehicleDetailPage() {
   const openAction = readVehicleOpenAction(location.state)
   const vehicleLoaded = Boolean(vehicleQuery.data)
   useEffect(() => {
-    if (openAction && vehicleLoaded) startAction[openAction]()
+    if (openAction && vehicleLoaded && canWriteVehicle) startAction[openAction]()
     // startAction is recreated on every render; the action runs once per
     // navigation that carries it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openAction, vehicleLoaded])
 
-  const rowMenu = buildVehicleRowMenu(t, {
-    onAllocate: startAllocating,
-    onRecordOdometer: startRecordingOdometer,
-    onRecordAccessory: startRecordingAccessory,
-    onRecordPlate: startRecordingPlate,
-    onCopyVin: () => void navigator.clipboard.writeText(vehicle?.vin ?? ''),
-    onRequestValuation: readsValuations && id ? () => navigate(`/valuations/new?vehicle=${id}`) : undefined,
-    onMerge: canMerge ? () => setMerging(true) : undefined,
-  })
+  const rowMenu = buildVehicleRowMenu(
+    t,
+    {
+      onAllocate: startAllocating,
+      onRecordOdometer: startRecordingOdometer,
+      onRecordAccessory: startRecordingAccessory,
+      onRecordPlate: startRecordingPlate,
+      onCopyVin: () => void navigator.clipboard.writeText(vehicle?.vin ?? ''),
+      onRequestValuation: readsValuations && canCreateValuation && id ? () => navigate(`/valuations/new?vehicle=${id}`) : undefined,
+      onMerge: () => setMerging(true),
+    },
+    { mayWriteVehicle: canWriteVehicle },
+  )
 
   if (vehicleQuery.isLoading) return <PageLoading shape="record" />
   if (vehicleQuery.isError || !vehicle) {
@@ -354,6 +361,7 @@ export function VehicleDetailPage() {
       {activeTab === 'identity' && (
         <IdentityTab
           vehicle={vehicle}
+          canWrite={canWriteVehicle}
           parties={partiesQuery.data ?? []}
           // KAN-644: a row ending later (a current holder until a planned handover)
           // is not former; a cancelled planned entry is (KAN-583).
@@ -382,8 +390,8 @@ export function VehicleDetailPage() {
       {activeTab === 'plates' && <PlatesTab
           plates={platesQuery.data ?? []}
           loading={platesQuery.isLoading}
-          onRecord={startRecordingPlate}
-          onEnd={setEndingPlate}
+          onRecord={canWriteVehicle ? startRecordingPlate : undefined}
+          onEnd={canWriteVehicle ? setEndingPlate : undefined}
         />}
       <RecordPlateDialog opened={recordingPlate} onClose={() => setRecordingPlate(false)} onRecord={recordPlate} />
       <EndPlateDialog plate={endingPlate} onClose={() => setEndingPlate(closeOnly(endingPlate))} onEnd={endPlate} />
@@ -392,7 +400,7 @@ export function VehicleDetailPage() {
         <OdometerTab
           readings={odometerQuery.data ?? []}
           loading={odometerQuery.isLoading}
-          onAdd={addOdometerReading}
+          onAdd={canWriteVehicle ? addOdometerReading : undefined}
           focusRequested={formToFocus === 'odometer'}
           onFocusHandled={formFocusHandled}
         />
@@ -401,8 +409,8 @@ export function VehicleDetailPage() {
         <AccessoriesTab
           accessories={accessoriesQuery.data ?? []}
           loading={accessoriesQuery.isLoading}
-          onAdd={addAccessory}
-          onRemove={removeAccessory}
+          onAdd={canWriteVehicle ? addAccessory : undefined}
+          onRemove={canWriteVehicle ? removeAccessory : undefined}
           focusRequested={formToFocus === 'accessories'}
           onFocusHandled={formFocusHandled}
         />

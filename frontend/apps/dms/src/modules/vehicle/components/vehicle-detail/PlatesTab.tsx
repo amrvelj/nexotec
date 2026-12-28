@@ -9,10 +9,11 @@ import type { VehiclePlateRead } from '../../../../api/types'
 interface PlatesTabProps {
   plates: VehiclePlateRead[]
   loading: boolean
-  /** KAN-467 — opens «Kontrollschild erfassen». */
-  onRecord: () => void
+  /** KAN-467 — opens «Kontrollschild erfassen». Absent, as `onEnd`, for a role that may not
+   * write the vehicle: the history alone (KAN-1649). */
+  onRecord?: () => void
   /** KAN-467 — «beenden» on a current assignment. */
-  onEnd: (plate: VehiclePlateRead) => void
+  onEnd?: (plate: VehiclePlateRead) => void
 }
 
 /** FR-V-16 Plates tab — this vehicle's own Kontrollschild history in the
@@ -30,11 +31,13 @@ export function PlatesTab({ plates, loading, onRecord, onEnd }: PlatesTabProps) 
 
   return (
     <Stack gap="md">
-    <Group>
-      <Button leftSection={<Plus size={14} />} onClick={onRecord}>
-        {t('vehicleDetail.header.recordPlate')}
-      </Button>
-    </Group>
+    {onRecord && (
+      <Group>
+        <Button leftSection={<Plus size={14} />} onClick={onRecord}>
+          {t('vehicleDetail.header.recordPlate')}
+        </Button>
+      </Group>
+    )}
     <Table>
       <Table.Thead>
         <Table.Tr>
@@ -67,7 +70,7 @@ export function PlatesTab({ plates, loading, onRecord, onEnd }: PlatesTabProps) 
               </Group>
             </Table.Td>
             <Table.Td>
-              {(p.validTo === null || p.validTo >= today) && (
+              {onEnd && (p.validTo === null || p.validTo >= today) && (
                 <Button variant="subtle" size="xs" onClick={() => onEnd(p)}>
                   {t('vehicleDetail.plates.end')}
                 </Button>

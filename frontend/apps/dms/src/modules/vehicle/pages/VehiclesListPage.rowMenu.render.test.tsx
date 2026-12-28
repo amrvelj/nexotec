@@ -259,7 +259,8 @@ describe('Vehicles list — the row menu is Vehicle 360\'s (KAN-503)', () => {
     render()
 
     const menu = await openRowMenu(user)
-    expect(within(menu).getByRole('menuitem', { name: new RegExp(label('allocate')) })).toBeInTheDocument()
+    // The rights come with the session, which may land after the rows (KAN-1649).
+    expect(await item('allocate')).toBeInTheDocument()
     expect(within(menu).queryByRole('menuitem', { name: new RegExp(label('requestValuation')) })).toBeNull()
   })
 })

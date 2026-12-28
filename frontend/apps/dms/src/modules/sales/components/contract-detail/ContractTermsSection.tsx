@@ -47,9 +47,12 @@ export function ContractTermsSection({ query, isPending, canWrite, onPick }: Con
         </Alert>
       ) : (
         <Stack gap="md">
-          <Text size="sm" c="dimmed">
-            {isPending ? t('contractDetail.terms.hint') : t('contractDetail.terms.signedHint')}
-          </Text>
+          {/* The open contract's hint asks for a choice: only of a user who makes it (KAN-1649). */}
+          {(canWrite || !isPending) && (
+            <Text size="sm" c="dimmed">
+              {isPending ? t('contractDetail.terms.hint') : t('contractDetail.terms.signedHint')}
+            </Text>
+          )}
           {terms.map((term) => {
             const field = isPending ? CHOICE_FIELD[term.slot] : undefined
             const label = t(`contractDetail.terms.slot.${term.slot}`)

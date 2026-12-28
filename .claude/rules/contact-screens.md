@@ -27,7 +27,9 @@ budget; the backend rules stay in contact.md, vehicle parties in contact-vehicle
   verknüpfen» is the primary and there is no alternative (KAN-377); «Neuer Vertrag» likewise needs
   `sales_contracts`, on the list's row menu and the empty Offerten tab too. **No
   «Bearbeiten»**: every field is edited inline (Anto, KAN-468). The list's row menu opens the
-  record with «Öffnen». A contact card offers `tel:` / `mailto:` links and marks the preferred
+  record with «Öffnen». Fields, contact points, do-not-contact, both blocks and the merge show an editor or
+  action only with `contacts`, linking a car and ending its entry only with `contact_vehicle_links`; without
+  the right the values stay as text (`RepeatableRowGroup`'s `readOnly`, KAN-1649). A contact card offers `tel:` / `mailto:` links and marks the preferred
   channel.
 - **Address autocomplete** (ADR-101): the create form's address block (under «Weitere Angaben») and the detail's address
   editor carry one `AddressSearchField` while the Betrieb's switch is on and the platform holds a
