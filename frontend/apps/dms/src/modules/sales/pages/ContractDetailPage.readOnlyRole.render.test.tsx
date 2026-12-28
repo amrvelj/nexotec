@@ -79,14 +79,14 @@ const TERMS = {
   ],
 }
 
-function renderContract(writable: string[], over: Partial<SalesContractRead> = {}) {
+function renderContract(writable: string[], over: Partial<SalesContractRead> = {}, terms: unknown = TERMS) {
   const backend = installFakeBackend([
     readerSession({}, { writableCapabilities: writable }),
     { method: 'GET', match: /^\/sales\/contracts\/k1$/, handler: () => ({ ...PENDING, ...over }) },
     { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [DOCUMENT], nextCursor: null }) },
     { match: /^\/sales\/documents\/d1\/pdf$/, handler: () => status(404, { message: 'no preview here' }) },
     { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
-    { match: /^\/sales\/contracts\/k1\/terms$/, handler: () => TERMS },
+    { match: /^\/sales\/contracts\/k1\/terms$/, handler: () => terms },
     {
       match: /^\/sales\/contracts\/k1\/line-items$/,
       handler: () => ({
@@ -182,6 +182,14 @@ describe('a pending contract read by a role that may not write contracts (KAN-16
     expect(screen.getByText('Panoramadach').closest('s')).toBeNull()
     // The change in stock is still said.
     expect(screen.getByTestId('vehicle-changed-banner')).toBeTruthy()
+  })
+
+  it('says that a chosen text is no longer offered, and asks only a role that may to choose another', async () => {
+    const [warranty] = TERMS.terms
+    const withdrawn = { terms: [{ ...warranty, code: 'withdrawn', text: null, chosenUnavailable: true }] }
+    renderContract([], {}, withdrawn)
+    expect(await screen.findByText(t('contractDetail.terms.noLongerListed'))).toBeTruthy()
+    expect(screen.queryByText(t('contractDetail.terms.unavailable'))).toBeNull()
   })
 
   it('keeps what only reads: the buyer, the stock car, the document', async () => {

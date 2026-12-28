@@ -80,7 +80,7 @@ export function ContractTermsSection({ query, isPending, canWrite, onPick }: Con
                     </Text>
                     {hasChoice && term.chosenUnavailable && (
                       <Text size="sm" c="red">
-                        {t('contractDetail.terms.unavailable')}
+                        {t('contractDetail.terms.noLongerListed')}
                       </Text>
                     )}
                     {hasChoice && !term.chosenUnavailable && chosen && <Text size="sm">{nameOf(chosen)}</Text>}

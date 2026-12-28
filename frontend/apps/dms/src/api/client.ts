@@ -111,8 +111,8 @@ function reportWrite(method: string | undefined) {
 // writing the cache, a refused one putting back what was there, a second request with the first one's
 // result — it does in whatever session is on when the answer arrives. So the answer to a request of a
 // session that has ended reaches nobody: its promise stays open for good, neither kept nor refused, and
-// is forgotten with the page that waited for it (which the shell takes down, `PerSession`). Nor does its
-// 401 end the next session. The request itself is not taken back: what the server saved is saved.
+// is forgotten with the page that waited for it (which the shell takes down, `PerSession`; opening or
+// ending a customer's Betrieb leaves the page). Nor does its 401 end the next session. The request itself is not taken back: what the server saved is saved.
 let session = 0
 const nobody = () => new Promise<never>(() => undefined)
 
