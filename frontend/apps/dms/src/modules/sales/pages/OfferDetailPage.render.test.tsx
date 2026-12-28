@@ -73,6 +73,21 @@ describe('OfferDetailContent — the copy carries a key (KAN-266)', () => {
   })
 })
 
+// KAN-1820 — the banner names the document on screen: here the offer, on a contract the contract.
+describe('OfferDetailContent — the car changed in stock after the offer was sent', () => {
+  it('says that this offer keeps its car', async () => {
+    installFakeBackend([
+      { method: 'GET', match: /^\/sales\/offers\/o1$/, handler: () => ({ ...OFFER, vehicleChangedAt: '2026-12-20T10:00:00Z', vehicleChangedFields: ['listPrice'] }) },
+      { match: /^\/sales\/offers\/o1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/offers\/o1\/versions$/, handler: () => ({ items: [] }) },
+    ])
+    renderWithProviders(<OfferDetailContent offerId="o1" embedded />)
+
+    const banner = await screen.findByTestId('vehicle-changed-banner')
+    expect(banner).toHaveTextContent(i18n.t('offerWorkspace.vehicleChanged.readOnly'))
+  })
+})
+
 // KAN-273 — a failed create or copy says so; its retry carries the same key.
 describe('OfferDetailPage — a failed create or copy says so and keeps its key (KAN-273)', () => {
   afterEach(async () => {

@@ -1,7 +1,7 @@
 ---
 name: ticket
-description: Run one Nexotec Kanban ticket end to end - read it from Notion, plan, build, check, independent review, push, PR, Notion hand-over (CI confirmed at close). Use when Anto asks to work on, implement or fix a KAN ticket (`/ticket KAN-71`), with `land` when he is about to merge its PR (`/ticket KAN-71 land`), and with `close` after he has merged it (`/ticket KAN-71 close`).
-argument-hint: "KAN-<n> [land|close]"
+description: Run one Nexotec Kanban ticket, or a run of several on one branch and one PR, end to end - read it from Notion, plan, build, check, independent review, push, PR, Notion hand-over (CI confirmed at close). Use when Anto asks to work on, implement or fix a KAN ticket (`/ticket KAN-71`) or several (`/ticket KAN-71 KAN-72`), with `land` when he is about to merge its PR (`/ticket KAN-71 land`), and with `close` after he has merged it (`/ticket KAN-71 close`).
+argument-hint: "KAN-<n> [KAN-<m> ...] [land|close]"
 ---
 
 # /ticket $ARGUMENTS
@@ -16,13 +16,17 @@ the PR open for the final commit with no check failed, a reviewer `VERDICT: PASS
 and a Notion update — all for the final code. Green CI is a condition of merging, confirmed at
 `/ticket … close` (KAN-619). Do the steps in order and you will never meet a gate by surprise.
 
+**Several tickets are a run** (ADR-403): one branch, one draft PR. Steps 2–4 are done ticket by
+ticket; **A run** (after step 5) says how steps 5–7 differ. A single ticket is one PR, however large.
+
 Workspace when this skill was invoked:
 
 !`git status -sb | head -5`
 
 !`scripts/dev/gate status 2>&1 | head -14`
 
-If the argument ends in `land`, skip to **Land before the merge**; if it ends in `close`, to
+If the status says that a seal was not made in this checkout, another session was cut off: start at
+**A run**, point 6. If the argument ends in `land`, skip to **Land before the merge**; if it ends in `close`, to
 **Close after merge** at the bottom.
 
 ## 1. Preconditions
@@ -60,7 +64,8 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
    Review** → stop and ask Anto: the ticket may not be vetted yet. **Anto Review** → a business
    question waits for him: stop and show him the open question from the callout at the top of
    the page; continue only once the callout carries his answer (then Status → In Progress, and
-   build on the branch the callout names, if it names one). An answered ticket whose property
+   build on the branch the callout names, if it names one; a ticket that was taken off a run is
+   cherry-picked instead: **A run**, point 3). An answered ticket whose property
    «Attended Session» is Yes goes on as an **Attended Session** ticket: a session that is not
    attended sets that Status and stops as said next (unless Anto asked for it in words: the
    exception below). **Attended Session** → the ticket needs
@@ -88,8 +93,9 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
 3. Register it: `scripts/dev/gate start KAN-<n> <ticket url>`. From now on, writes to this
    ticket page count as the ticket's hand-over evidence. No Notion write asks Anto (his ruling,
    2026-10-11).
-4. Name the branch `kan-<n>-<short-slug>`: `git branch -m kan-<n>-<slug>` if the session
-   started on a generated name, `git switch -c kan-<n>-<slug>` if it started on `main`.
+4. Name the branch `kan-<n>-<short-slug>` (a run: `run-<YYYY-MM-DD>-<slug>`): `git branch -m <name>`
+   if the session started on a generated name, `git switch -c <name>` if it started on `main`. A
+   session that was told which branch to push to keeps that one.
 5. Set the ticket's Status to **In Progress** and comment: branch name, start time.
 
 ## 3. Re-verify, then plan
@@ -111,16 +117,18 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
   - **One decision.** The plan names the one decision the ticket makes. A ticket that holds a
     measurement and a change, more than one decision, or more than one context's code is split into
     tickets on the board (the board's format, linked from this one) before any code is written; the
-    measurement goes first and the change waits for its result (as KAN-1088 did).
-  - **About 800 lines.** The plan estimates the slice's changed lines: code, tests, rules and docs, not
-    `schema.d.ts`, `gridSchemas.json`, evidence or lockfiles (about 400 lines of `app/` and `src/` code
-    is about 800 in all: tests are half). Over about 800, the slice is cut before building into a
-    numbered sequence, each part mergeable on its own («Small PRs», CLAUDE.md), and the plan names the
-    cut; or it says in one sentence why it cannot be cut.
+    measurement goes first and the change waits for its result (as KAN-1088 did). A fact's new
+    payload and its first consumer are one decision and may be one ticket, although two contexts'
+    code changes; the same holds for a `public` read added for its first caller (ADR-403).
+  - **About 800 lines is what one review reads, not the size of a PR** (ADR-403). The plan estimates the
+    ticket's changed lines: code, tests, rules and docs, not `schema.d.ts`, `gridSchemas.json`, evidence
+    or lockfiles (about 400 lines of `app/` and `src/` code is about 800 in all: tests are half). Over
+    about 800, the plan names the slices it is built and reviewed in, each ending in a commit; the PR is
+    never cut for size.
   - **Wide reach.** A small diff with a wide reach (a build setting, a guard or hook, a change proved
-    only by measuring) asks the same: split, or say how it will be proved before the review.
-  - The threshold is measured, not guessed: of the 30 PRs merged 2026-12-12…15, every one that took four
-    or more review rounds was over 800 lines, every one at or under 800 passed in two or three (ADR-374).
+    only by measuring) is split into tickets too, or the plan says how it will be proved before the review.
+  - The threshold is measured: of the 30 PRs merged 2026-12-12…15, every one that took four or more
+    review rounds was over 800 lines, every one at or under 800 passed in two or three (ADR-374).
 - **Business questions go to Anto; technical decisions are yours, as architect** (CLAUDE.md,
   «How we work»; ADR-126). State the plan, then sort every open point in it:
   - **Technical** — structure, a context boundary, patterns, a migration, tooling, a public API
@@ -144,9 +152,9 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
   a cloud session nobody watches — or the question stays unanswered → first finish the work that
   does not depend on the answer, then put the question in a callout at the top of the ticket (the
   question, the options, your recommendation, what is done so far, the branch and head), set
-  Status → **Anto Review**, and stop that ticket. A run with several tickets goes on with the
-  next one (`scripts/dev/gate start` for it); the run's final reply ends with a
-  `DECISION NEEDED:` line naming every parked ticket and its question.
+  Status → **Anto Review**, and stop that ticket. In a run, whatever is committed of it leaves the branch
+  first, a finished part too (**A run**, point 3: the PR never waits); then the run goes on with the next
+  ticket, and its final reply ends with a `DECISION NEEDED:` line naming every parked ticket and its question.
 - **Needs Anto at the desk** (Status **Attended Session**; Anto, 2026-12-05; ADR-281). It is not
   a question, so it never goes to **Anto Review**, which holds questions only. The signs: the
   hook refuses an edit the ticket needs, to a preserved file or to the setup · the work needs
@@ -155,8 +163,9 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
   other mode first finish the work that needs no desk, then put a note in a callout at the top
   of the ticket (what is left, why it needs him, the branch and head), set the property
   «Attended Session» to Yes and Status → **Attended Session**, and stop that ticket. The hook's
-  own denial of such an edit says the same. A run with several tickets goes on with the next one; its
-  final reply ends with the `DECISION NEEDED:` line naming every ticket parked this way and
+  own denial of such an edit says the same. In a run, whatever is committed of it leaves the branch first
+  (**A run**, point 3), then the run goes on with the next one; its final reply ends with the
+  `DECISION NEEDED:` line naming every ticket parked this way and
   what is left. A ticket that also holds an open question goes to **Anto Review** first, with
   the property already set to Yes and what needs the desk named in the question's callout;
   once the callout carries his answer, the session that reads it moves the ticket to
@@ -166,7 +175,8 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
 
 ## 4. Build
 
-- Honest, small commits. Follow CLAUDE.md and the area rules. Respect "Do not touch".
+- Honest, small commits, each subject starting with `KAN-<n>`: the gate reads from it which ticket a
+  commit belongs to. Follow CLAUDE.md and the area rules. Respect "Do not touch".
 - A decision the spec does not make is never settled silently in code. Technical: decide it,
   write it as an ADR in the Target Architecture, and tell Anto in one plain sentence. Business:
   **Asking Anto** (step 3) — work that depends on the answer waits; the rest goes on.
@@ -192,6 +202,12 @@ needs no passed tests, so a finding no longer costs a full check before the next
    (`notion-search` with `page_url`) or a row query on the Gap register, never a full fetch
    of the PRD, the Gap Analysis or the Target Architecture; a full fetch only for a statement
    the search cannot confirm (ADR-157).
+   A ticket over about 800 changed lines is read in **slices**: one full review per slice, each briefed
+   with the ticket, the commit before the slice (`SLICE FROM:`) and its last one (`REVIEWED:`), and at
+   the end one confirming review (`TICKET: RUN`): it rules on every criterion the slices split between them
+   and reads the seams, not the slices again. In a run of several tickets the review of the ticket's last slice
+   does that, before the seal (**A run**, point 1). Fix a slice's findings before the next slice is built; it
+   is read again as any review: a re-review when `review-scope` allows it, else that slice in full, its fixes included.
    This first review is always a **full review**. `VERDICT: FINDINGS` → fix them (or explain in
    your reply why a finding is wrong) and commit — no review and no check in between.
 3. `scripts/dev/check` **once**, on the final tree. It passes, the review said PASS and nothing
@@ -199,7 +215,8 @@ needs no passed tests, so a finding no longer costs a full check before the next
    findings, or anything changed to make the check pass (a fix, a regenerated `schema.d.ts`, a
    comment included): commit, run the check again if the check forced the change, then a short
    **confirming re-review** of the checked commit. It is a **re-review** when
-   `scripts/dev/gate review-scope <previously reviewed sha>` allows it (KAN-620): give it, on top
+   `scripts/dev/gate review-scope <previously reviewed sha>` allows it (KAN-620; with `RUN` after the sha, and
+   `TICKET: RUN`, when the confirming review is the one repeated): give it, on top
    of the above, the previous report in full, the previously reviewed sha, the range
    `<that sha>..HEAD` and any check output that forced a change. It then rules only on each
    previous finding, each criterion clause not yet met and the scope of the new commits, and ends
@@ -225,6 +242,46 @@ needs no passed tests, so a finding no longer costs a full check before the next
 
 Any code change after the checked commit invalidates 3–4: check again, confirm again, screenshot again.
 
+**A run** — several tickets, one branch, one PR (ADR-403; KAN-1306). The gate keeps a record per
+ticket and refuses a hand-over in which one ticket lacks its review, its screenshot or its Notion update.
+
+1. **One after the other.** For each ticket: `scripts/dev/gate start`, steps 2–4, its tests on Postgres,
+   its screenshot (taken while it is the active ticket), and its own independent review of its own commits
+   against its own criteria (`TICKET: KAN-<n>` in the brief), until that review says PASS. For a
+   ticket read in slices, say in the brief of the last one that it is the last: it also rules on every
+   criterion of the ticket as a whole and reads the seams, so no criterion waits for the end of the run. The
+   check waits for point 4, unless the run is pushed between two tickets (point 6).
+2. **Seal it:** `scripts/dev/gate seal KAN-<n>` proves the review and the screenshot and makes one empty
+   commit that says so. Until then the hook refuses the next ticket's first commit: it reads the ticket from
+   the command's message, else takes the active one (an `--amend` without a message: the commit's own). A wrong or missing number in a subject counts for the
+   wrong ticket: `git commit --amend -m` when it is one commit, the last; several are reverted, newest
+   first, and committed again. A commit and its exact revert do not open a seal.
+   Every later commit of a sealed ticket opens it again: start it again, show it, have the fix read, seal it.
+3. **Nothing waits inside the PR.** Decide whether a ticket can be built before its first commit. One that
+   needs Anto or his desk is parked as step 3 says; one that waits for another ticket goes back to **Ready for
+   Development** with a callout that names what it waits for; the run goes on. One that parks
+   half-way leaves: `git branch kan-<n>-parked`, then `git revert --no-edit <sha>` for each of its commits, newest first, one revert per commit, nothing else in it. Its callout, written after that, names
+   the branch and every sha of it: the side branch is local and dies with a cloud machine, the shas stay
+   reachable in the run's history on GitHub. It is taken up again by cherry-picking them onto
+   a new branch from `origin/main`, because merging `main` into the parked branch would bring the reverts
+   along. The gate asks for that callout, and takes no parked ticket whose code is still on the branch, nor a
+   taken-off one that says In Review or Done.
+4. **Then once for the whole:** merge `origin/main` if it moved, `scripts/dev/check` on the final tree, and one **confirming review**
+   of `origin/main..HEAD` (`TICKET: RUN`). It does not read the tickets again; it reads what their own
+   reviews could not see: how they work together, the files several of them changed, the order of the
+   migrations, the merges. Give it the list of tickets with what each claims. A finding reopens that ticket
+   (point 2); the re-review (`scripts/dev/gate review-scope <sha> RUN`) reads the fix.
+5. **Push, PR, hand-over** as in steps 6 and 7, with what they say about a run.
+6. **A session that is cut off costs one ticket.** Seals are commits, so the next session on the branch runs
+   `scripts/dev/gate rebuild` first, before a push or `land`: until then a seal it did not make counts for
+   nothing. It takes the sealed tickets over as their seals say, names the one whose evidence is lost, and
+   says whether the hand-over is due; then read each ticket's page (`notion-fetch`): for a ticket taken over,
+   the gate takes the page as its Notion update when the Status is In Review or Done, the callout names this PR and
+   it was edited since the seal. Anto's approval of a preserved file is not rebuilt: he is asked again. **Unpushed
+   commits die with a cloud machine:** in a cloud session with a ticket still to come, run the check and push
+   after each seal, `gate start` the next ticket and go on. When a turn has to end before the run is finished,
+   its reply ends with a line `RUN GOES ON: <what is next>`; the hand-over stays open.
+
 **Staging** (KAN-686; Anto, 2026-11-13) is read through Render's connector, never changed: a
 deploy comes from a merge, a data correction goes through the API as a platform_admin. SQL only
 for a check an exit criterion names or to diagnose a failure; **a query result never enters the
@@ -243,10 +300,16 @@ tables that are counted and never listed: `.claude/README.md`, «Staging».
 2. Open the PR over GitHub's **REST** API — `gh pr create`/`view`/`checks` use GraphQL, which
    cloud sessions refuse (KAN-155). Use the GitHub MCP tools where the session has them, else
    `gh api -X POST 'repos/{owner}/{repo}/pulls' -f title="KAN-<n>: <what changed>" -f head=<branch>
-   -f base=main -F body=@<body file>`. The body: the ticket link; what changed; an
+   -f base=main -F body=@<body file>`, for a run with `-F draft=true`. The body: the ticket link; what changed; an
    exit-criteria table (met / **NOT met**, with the evidence for each); the verification commands
    and results; what you did not verify; the Overlaps line; follow-up tickets. It names no head
-   commit: GitHub shows it (KAN-1096).
+   commit: GitHub shows it (KAN-1096). **A run:** the title says what the run is and names its tickets as
+   far as they fit; the body links every ticket and holds, per ticket, an exit-criteria table and the
+   screenshots, then what was left out and why, what was not verified, **which tickets build on which**
+   (taking one back takes those with it), and the output of `scripts/dev/gate status`. It merges with a
+   merge commit, so each ticket's commits stay addressable; the repository allows squash and rebase too, so the
+   body's first line and every callout say it to Anto: «Ready for review, then **Create a merge commit** -
+   neither squash nor rebase».
 3. **Do not wait for CI** (Anto, 2026-11-10; KAN-619). Route B: your `scripts/dev/check` is the
    merge gate (the push hook writes it on the commit as the `nexotec/check` status, KAN-625 - a cloud
    session's GitHub access refuses that write, so there the push carries it as an empty evidence commit
@@ -256,6 +319,9 @@ tables that are counted and never listed: `.claude/README.md`, «Staging».
    then fix, check → commit → review → push again.
 
 ## 7. Hand over
+
+A run hands over **every** ticket: 1 and 2 below once per ticket, each naming the same PR, each in its own
+module's PRD; a parked ticket's callout says it is not in the PR.
 
 1. Ticket Status → **In Review**. At the top of the page, a callout: `In Review — PR #<n>
    (<branch>)`; one line `CI was pending at hand-over — <PR link>` (or what had
@@ -323,10 +389,11 @@ Notion is unreachable, the reply also carries the exact ticket text (status, cal
 table) for Anto to paste. If you need Anto's decision before you can finish (CI red for a
 reason outside the ticket, say), end your reply with a line starting `DECISION NEEDED:` and the
 question, and stop: the gate lets that through on the second attempt and keeps the hand-over
-open until it is complete. Parking a ticket in **Anto Review** (step 3 of «Re-verify, then plan») is itself a legitimate
+open until it is complete. On a branch with one ticket (in a run a parked ticket leaves the branch and the others
+are handed over: **A run**, point 3), parking it in **Anto Review** (step 3 of «Re-verify, then plan») is itself a legitimate
 stop: once the Status write and the question's callout are on the ticket after the push, the
 gate lets the first stop through (KAN-639); the reply still ends with the `DECISION NEEDED:`
-line, so the run's question is in one place. Parking a ticket in **Attended Session** after a
+line, so the question is in one place. Parking it in **Attended Session** after a
 push (**Needs Anto at the desk**) is a legitimate stop too (ADR-281 (5)): once the note's callout and
 the Status write are on the ticket after the push, the gate lets the first stop through, and
 the reply still ends with the `DECISION NEEDED:` line naming the ticket and what is left. Never skip an update silently.
@@ -346,13 +413,17 @@ re-check to the session either way.
    `git diff origin/main...HEAD` is the same patch as before (byte-identical, or per file the same
    `git patch-id --verbatim`, KAN-704) carries the reviewer's PASS and the screenshot over, recorded
    with both shas. A conflict, an edited merge or a different patch carries nothing: review the resolution — a re-review when `scripts/dev/gate review-scope
-   <previously reviewed sha>` allows it (for a merge it measures the resolution only and prints the
+   <previously reviewed sha>` (a run: `RUN` after the sha) allows it (for a merge it measures the resolution only and prints the
    `git diff` to give the reviewer as the range), else a full review.
 4. `scripts/dev/check` always (the tree is new), then `git push -u origin HEAD`.
 5. The ticket's In Review callout gets one line, no head (KAN-1096): `Landed — contains main
-   <short sha>, check passed, evidence carried | re-reviewed`.
+   <short sha>, check passed, evidence carried | re-reviewed`. In a run the seals stay valid, what must
+   carry over is the confirming review (else `TICKET: RUN` again), and the line goes into the PR body once.
 
 ## Close after merge (`/ticket KAN-<n> close`)
+
+A run is closed ticket by ticket: for each, `scripts/dev/gate start KAN-<n> <url>`, then the steps below
+with `--pr <n>`; the gate knows the ticket by its seal among the PR's commits, whatever the title names.
 
 1. `gh api 'repos/{owner}/{repo}/pulls/<n>' --jq '{merged, merged_at, merge_commit_sha, html_url}'`
    (REST; or the MCP tools). Not merged → stop and say so.

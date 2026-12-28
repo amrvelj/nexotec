@@ -239,6 +239,19 @@ describe('ContractDetailPage — a pending contract can be completed (KAN-67)', 
     expect(screen.getByRole('button', { name: i18n.t('contractDetail.actions.confirm') })).toBeEnabled()
   })
 
+  it('such a contract says of itself, not of an offer, that its car changed in stock (KAN-1820)', async () => {
+    installFakeBackend(
+      baseRoutes(() => ({
+        ...PRICED, vehicleSnapshotFrozenAt: null, manualBasePrice: null, vehicleChangedAt: '2026-12-20T10:00:00Z', vehicleChangedFields: ['listPrice'],
+      })),
+    )
+    renderPage()
+
+    const banner = await screen.findByTestId('vehicle-changed-banner')
+    expect(within(banner).getByText(i18n.t('offerWorkspace.vehicleChanged.readOnlyContract'))).toBeInTheDocument()
+    expect(within(banner).queryByRole('button')).toBeNull()
+  })
+
   // KAN-315 (Anto, 2026-10-12) — such a contract without a buyer could be
   // neither given one (the edit section was hidden) nor confirmed
   // (KAN-307). It now offers the contact container alone: the buyer, never

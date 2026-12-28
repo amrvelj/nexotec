@@ -43,6 +43,8 @@
       "Bash(scripts/dev/bootstrap*)",
       "Bash(scripts/dev/gate status*)",
       "Bash(scripts/dev/gate start *)",
+      "Bash(scripts/dev/gate seal *)",
+      "Bash(scripts/dev/gate rebuild)",
       "Bash(scripts/dev/gate review-scope *)",
       "Bash(scripts/dev/gate no-visual *)",
       "Bash(scripts/dev/gate evidence *)",
