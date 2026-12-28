@@ -7,7 +7,7 @@ those entries as frozen records of plain values (ADR-162): which list, the name 
 label it keeps), and a technician type's rank. A read on the caller's session; Planning reads or calls nothing above it.
 
 `list_entry_not_of_dealership` is the predicate Aftersales' nightly reconciliation runs (ADR-107,
-ADR-221 T6, as Parts' `article_not_of_dealership`): the id names an entry of that list of the
+ADR-221 T6, as Parts' predicate for an article of the row's Betrieb): the id names an entry of that list of the
 row's own Betrieb — a finding otherwise: an entry the Betrieb deleted since, another list's, or
 another Betrieb's (a row written wrong). The label refresh restamps such a copy (ADR-517 (8));
 this check is what reports it.

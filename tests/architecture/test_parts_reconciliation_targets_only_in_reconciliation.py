@@ -5,6 +5,9 @@ A builder is an EXISTS over Parts' tables answering about any Betrieb; embedded 
 would read across out of `test_no_cross_context_orm_query.py`'s and the tenant filter's sight. So
 this test confines its users: the parts context itself and the `reconciliation.py` modules, which
 only report. A new caller is an ADR plus an entry here.
+
+KAN-1389 (ADR-517 (8)): Planning's `list_entry_not_of_dealership` is the same kind of builder over the
+planner lists, confined the same way (its owner is the planning context).
 """
 
 from __future__ import annotations
@@ -15,19 +18,24 @@ from pathlib import Path
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _APP = _REPO_ROOT / "app"
 
-_BUILDERS = ("article_not_of_dealership",)
+# Each builder and the context that owns it.
+_OWNER = {"article_not_of_dealership": "app/parts/", "list_entry_not_of_dealership": "app/planning/"}
+_BUILDERS = tuple(_OWNER)
 
-_NAMED = re.compile(r"\b(" + "|".join(_BUILDERS) + r")\b")
+_NAMED = {name: re.compile(r"\b" + name + r"\b") for name in _BUILDERS}
 
 
-def _may_use_them(relative: str) -> bool:
-    return relative.startswith("app/parts/") or relative.endswith("/reconciliation.py")
+def _may_use(name: str, relative: str) -> bool:
+    return relative.startswith(_OWNER[name]) or relative.endswith("/reconciliation.py")
 
 
 def _users_outside_reconciliation(sources: dict[str, str]) -> list[str]:
     """The `app/…` paths, of `sources` (path -> text), that name a builder but may not."""
 
-    return [path for path, text in sorted(sources.items()) if _NAMED.search(text) and not _may_use_them(path)]
+    return [
+        path for path, text in sorted(sources.items())
+        if any(pattern.search(text) and not _may_use(name, path) for name, pattern in _NAMED.items())
+    ]
 
 
 def test_the_parts_builders_are_used_only_by_reconciliation():
@@ -55,4 +63,8 @@ def test_the_guard_reports_a_user_outside_reconciliation():
         "app/aftersales/reconciliation.py": "article_not_of_dealership(model.article_id, model.tenant_id)\n",
         # A longer name is not a use.
         "app/aftersales/services/other.py": "def article_not_of_dealership_label(): ...\n",
-    }) == ["app/aftersales/services/positions.py"]
+        # KAN-1389: Planning's builder, outside reconciliation and in another context's own code.
+        "app/aftersales/services/job_needs.py": "from app.planning.public import list_entry_not_of_dealership\n",
+        "app/planning/services/list_records.py": "def list_entry_not_of_dealership(): ...\n",
+        "app/parts/services/other.py": "list_entry_not_of_dealership\n",
+    }) == ["app/aftersales/services/job_needs.py", "app/aftersales/services/positions.py", "app/parts/services/other.py"]
