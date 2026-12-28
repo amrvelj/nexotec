@@ -3279,9 +3279,9 @@ def carry_merge_evidence(root):
     def record(st):
         new = st.setdefault("events", [])
         if event["review"]:
-            new.append({"kind": "review", "at": now(), "verdict": "PASS", "tree": to_tree, "commit": verdict["to"],
-                        "mode": "carried", "carried_from": verdict["from"], "agent": review.get("agent"),
-                        "session": review.get("session"), "ticket": review.get("ticket")})
+            new.append(dict({"kind": "review", "at": now(), "verdict": "PASS", "tree": to_tree, "commit": verdict["to"],
+                             "mode": "carried", "carried_from": verdict["from"], "agent": review.get("agent"),
+                             "session": review.get("session")}, **{k: review[k] for k in ("ticket",) if k in review}))
         if event["screenshot"]:
             new.append(dict(shot, at=now(), tree=to_tree, carried_from=verdict["from"]))
         new.append(event)
@@ -3871,10 +3871,13 @@ def waived_for(state, tree, ticket, gate):
 
 
 def on_another_branch(root, ticket, chain):
-    """True for a ticket whose commits lie on another branch: this checkout is used for it too. Commits that grew
-    on this branch and were set aside, or lie on a `kan-<n>-parked` branch, are a parked ticket's."""
+    """True for a ticket whose commits lie on another branch: this checkout is used for it too. Commits that were
+    set aside from this branch (they grew on its first commit, or its log shows that it held them since it was
+    created and main does not), or that lie on a `kan-<n>-parked` branch, are a parked ticket's."""
+    held = git(root, "log", "--walk-reflogs", "--format=%H", current_branch(root) or "HEAD")[1].split()
+    aside = git(root, "rev-list", *(held + ["--not", "refs/remotes/origin/main"] + held[-1:]))[1].split() if held else []
     found = git(root, "log", "--exclude=refs/*-parked", "--all", "--format=%H%x01%s", "-E", "--grep=^{}([^0-9]|$)".format(ticket))[1]
-    return any((SUBJECT_TICKET.match(subject) or [None, None])[1] == ticket and
+    return any((SUBJECT_TICKET.match(subject) or [None, None])[1] == ticket and sha not in aside and
                git(root, "merge-base", "--is-ancestor", chain[0]["sha"], sha)[0] != 0
                for sha, _sep, subject in (line.partition("\x01") for line in found.splitlines()))
 
@@ -3920,7 +3923,8 @@ def run_problems(root, state, record, push, number=None):
             problems.append(("notion", "{0} was started on this branch and nothing of it is in the PR. Write why in a callout "
                                        "on its ticket (parked, or what it waits for); its Status is neither In Review nor Done. If it was built after all, its commits "
                                        "do not start with {0}.{1}".format(ticket, "" if registered(state, ticket).get("url") else
-                                                                    " Only a wrong number, taken back before this session: `scripts/dev/gate start {0} <ticket "
+                                                                    " This checkout did not know its page: read it (notion-fetch) once the callout is "
+                                                                    "there. Only a wrong number: `scripts/dev/gate start {0} <ticket "
                                                                     "url>`, then `scripts/dev/gate waive notion \"<why>\"`.".format(ticket))))
     return problems
 
