@@ -6,6 +6,8 @@ import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, status, unansweredFakeRequests } from '../../../test/fakeBackend'
 import type { SalesOfferRead } from '../../../api/types'
+import { QueryClient } from '@tanstack/react-query'
+import { REQUEST_LIMIT_MS } from '../../../api/requestLimits'
 import { OfferGenerateReviewModal } from './OfferGenerateReviewModal'
 
 // KAN-1564 (PRD Sales FR-S-23): «Bestätigen und kopieren» beside «Bestätigen» saves the reviewed
@@ -16,7 +18,9 @@ const OFFER = { id: 'o1', offerNumber: null, status: 'draft', version: 5, costBa
 const SAVED = { ...OFFER, offerNumber: 'O-000001', status: 'open', version: 6 } as unknown as SalesOfferRead
 const COPY = { ...OFFER, id: 'o2', version: 1 } as unknown as SalesOfferRead
 
-function install({ failFirstCopy = false } = {}) {
+let answerTheCopy = () => {}
+
+function install({ failFirstCopy = false, copyNeverAnswers = false } = {}) {
   let copies = 0
   return installFakeBackend([
     { method: 'POST', match: /^\/sales\/offers\/o1\/documents$/, handler: () => ({ __status: 201, body: { id: 'd1', version: 1, correspondenceLanguage: 'de' } }) },
@@ -27,6 +31,7 @@ function install({ failFirstCopy = false } = {}) {
       match: /^\/sales\/offers\/o1\/copy$/,
       handler: () => {
         copies += 1
+        if (copyNeverAnswers) return new Promise((resolve) => (answerTheCopy = () => resolve(status(503, { error: { code: 'unavailable', message: 'late', details: null } }))))
         if (failFirstCopy && copies === 1) return status(503, { error: { code: 'unavailable', message: 'Service unavailable', details: null } })
         return { __status: 201, body: COPY }
       },
@@ -91,6 +96,39 @@ describe('OfferGenerateReviewModal — «Bestätigen und kopieren» (KAN-1564)',
 
     await waitFor(() => expect(onFinalized).toHaveBeenCalledWith(SAVED))
     expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('a copy made puts the saved offer into the page\'s cache as the dialog leaves', async () => {
+    const user = userEvent.setup()
+    // A cache that keeps what no screen observes, as the page behind the dialog does.
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    install()
+    renderWithProviders(<OfferGenerateReviewModal opened offer={OFFER} onClose={() => {}} onFinalized={() => {}} onCopied={() => {}} />, { queryClient })
+
+    await user.click(await saveAndCopy())
+
+    await waitFor(() => expect(queryClient.getQueryData(['sales-offer', 'o1'])).toEqual(SAVED))
+  })
+
+  it('a dialog let go while its copy goes unanswered leaves to the saved offer', { timeout: 20_000 }, async () => {
+    const onFinalized = vi.fn()
+    const onClose = vi.fn()
+    install({ copyNeverAnswers: true })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      renderWithProviders(<OfferGenerateReviewModal opened offer={OFFER} onClose={onClose} onFinalized={onFinalized} onCopied={() => {}} />)
+      await user.click(await saveAndCopy())
+      // ADR-466: the dialog lets go after 30 seconds without an answer.
+      await act(() => vi.advanceTimersByTimeAsync(REQUEST_LIMIT_MS))
+      await user.keyboard('{Escape}')
+
+      await waitFor(() => expect(onFinalized).toHaveBeenCalledWith(SAVED))
+      expect(onClose).not.toHaveBeenCalled()
+    } finally {
+      answerTheCopy()
+      vi.useRealTimers()
+    }
   })
 
   it('«Zur Offerte» after a refused copy goes to the saved offer', async () => {
