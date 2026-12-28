@@ -2,11 +2,14 @@
 # Command line for the Nexotec gates (.claude/hooks/nexotec_hooks.py).
 #   scripts/dev/gate status                          what push and hand-over still need
 #   scripts/dev/gate start KAN-71 <notion url>       set the active ticket (/ticket does this)
+#   scripts/dev/gate seal KAN-71                     a ticket of a run is reviewed and shown: one empty commit says so
+#   scripts/dev/gate rebuild                         take over a run another session began, from its seals
+#   scripts/dev/gate review-scope <sha> [RUN]        may the next review be a re-review (RUN: the run's own)
 #   scripts/dev/gate no-visual "<why>"               this change has no screen to show
 #   scripts/dev/gate evidence screenshot <file>      register a screenshot saved to a file
 #   scripts/dev/gate waive <ci|review|screenshot|notion|all> "<reason>"   Anto approves
 #   scripts/dev/gate approve-setup "<why>"           Anto approves setup edits once for this session (KAN-648)
 #   scripts/dev/gate approve-preserved <file>...     Anto approves a preserved file's content (KAN-418)
-#   scripts/dev/gate close                           clear the active ticket (/ticket close)
+#   scripts/dev/gate close [--pr <n>]                clear the active ticket (/ticket close)
 set -euo pipefail
 exec python3 "$(git rev-parse --show-toplevel)/.claude/hooks/nexotec_hooks.py" cli "$@"

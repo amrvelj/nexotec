@@ -340,6 +340,7 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
       {/* KAN-553 (ADR-115): a sent offer says it, without actions. */}
       {offer.status === 'open' && (
         <VehicleChangedBanner
+          ownerType="offer"
           vehicleRemovedAt={offer.vehicleRemovedFromStockAt}
           vehicleChangedAt={offer.vehicleChangedAt}
           vehicleChangedFields={offer.vehicleChangedFields}
