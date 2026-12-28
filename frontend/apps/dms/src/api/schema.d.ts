@@ -781,6 +781,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/contacts/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Contact Candidates
+         * @description KAN-1516 (slice 10, O-5; ADR-515): the contacts of the caller's group that fit a typed
+         *     person — the same e-mail or phone first, then the same name — and the one exact hit, picked
+         *     beforehand. The matching of an online booking reads it; it writes nothing. Declared before
+         *     `/contacts/{contact_id}` so the literal path is matched first.
+         */
+        get: operations["list_contact_candidates_v1_contacts_candidates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/contacts/duplicate-check": {
         parameters: {
             query?: never;
@@ -11992,6 +12015,40 @@ export interface components {
             blocked: boolean;
             /** Reason */
             reason?: string | null;
+        };
+        /**
+         * ContactCandidate
+         * @description KAN-1516 (slice 10, O-5): a contact that fits a typed person, and on what it fits.
+         */
+        ContactCandidate: {
+            /** Companyname */
+            companyName?: string | null;
+            /** Contactnumber */
+            contactNumber: string;
+            contactType: components["schemas"]["ContactType"];
+            /** Firstname */
+            firstName?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lastname */
+            lastName?: string | null;
+            lifecycleStatus: components["schemas"]["ContactLifecycleStatus"];
+            /** Matchedon */
+            matchedOn: ("email" | "phone" | "name")[];
+            /** Primaryemail */
+            primaryEmail?: string | null;
+            /** Primaryphone */
+            primaryPhone?: string | null;
+        };
+        /** ContactCandidateList */
+        ContactCandidateList: {
+            /** Items */
+            items: components["schemas"]["ContactCandidate"][];
+            /** Pickedid */
+            pickedId?: string | null;
         };
         /**
          * ContactCreate
@@ -27059,6 +27116,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContactAdvisorOptionList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_contact_candidates_v1_contacts_candidates_get: {
+        parameters: {
+            query?: {
+                email?: string | null;
+                phone?: string | null;
+                firstName?: string | null;
+                lastName?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactCandidateList"];
                 };
             };
             /** @description Validation Error */
