@@ -46,10 +46,11 @@ const shopAddressFits = (value: string) => {
   }
 }
 const emailFits = (value: string) => value.trim() === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
-/** The server's `PERIOD_DAYS_MAXIMUM` (`app/parts/models/supplier.py`). */
+/** The server's bounds of a period in days (`app/parts/models/supplier.py`, `PERIOD_DAYS_MAXIMUM`). */
+const PERIOD_DAYS_MINIMUM = 1
 const PERIOD_DAYS_MAXIMUM = 3650
 const daysFit = (value: string | number) =>
-  value === '' || (Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= PERIOD_DAYS_MAXIMUM)
+  value === '' || (Number.isInteger(Number(value)) && Number(value) >= PERIOD_DAYS_MINIMUM && Number(value) <= PERIOD_DAYS_MAXIMUM)
 /** The API's field (camelCase or snake_case in a 422's location) → the dialog's. */
 const FIELD_OF: Record<string, keyof Form> = {
   shopUrl: 'shopUrl',
@@ -179,13 +180,18 @@ export function SupplierDialog({ opened, supplier, onClose, onSaved, onReload }:
           {text('orderEmail', t('parts.supplier.orderEmail'), 'email')}
           {text('deliveryTimes', t('parts.supplier.deliveryTimes'))}
           {text('orderCutoff', t('parts.supplier.orderCutoff'))}
-          {/* Whole days, 1 to 3650: what the server allows; a figure outside it is refused there with its reason. */}
+          {/* Whole days, 1 to 3650: what the server allows. A figure outside is refused at the field, which
+              names the bounds once it is left (KAN-1714, KAN-1810); the dialog then sends nothing. */}
           <NumberInput
             label={t('parts.supplier.returnDays')}
+            min={PERIOD_DAYS_MINIMUM}
+            max={PERIOD_DAYS_MAXIMUM}
             {...returnDaysInput.field(errorOf('returnDays'))}
           />
           <NumberInput
             label={t('parts.supplier.oldPartsReturnDays')}
+            min={PERIOD_DAYS_MINIMUM}
+            max={PERIOD_DAYS_MAXIMUM}
             {...oldPartsReturnDaysInput.field(errorOf('oldPartsReturnDays'))}
           />
         </SimpleGrid>
