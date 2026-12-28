@@ -91,6 +91,13 @@ class LeasingFiguresUpdate(CamelModel):
     leasing_km_per_year: int | None = Field(default=None, ge=0)
 
 
+class OfferCreateRequest(CamelModel):
+    """KAN-1816: `/sales/offers/new` takes the user's own empty offer again. A caller that fills its offer at
+    once leaves it out: the one it would get may be open in another tab."""
+
+    reuse_empty: bool = False
+
+
 class OfferUpdate(LeasingFiguresUpdate):
     """The container workspace's own autosave PATCH (FR-S-05) — every
     field optional, applied incrementally as the seller fills in whichever

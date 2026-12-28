@@ -34,7 +34,8 @@ import { PageLoading } from '../../../shared/PageLoading'
 
 /** `/sales/offers/new` — an empty draft exists before anything is chosen,
  * as in the reference prototype; it has no number until it is generated
- * (KAN-1695). This route creates it (POST, then redirect to the real id)
+ * (KAN-1695). This route creates it, or takes the user's own empty one
+ * again (KAN-1816; POST, then redirect to the real id)
  * rather than rendering a separate "new" form. The container-based generation
  * workspace itself (Kunde/Fahrzeug/Preisaufbau/Eintauschfahrzeug/Leasing)
  * is PR-2 — this page is the minimal PR-1 shell that makes an offer
@@ -58,7 +59,8 @@ export function OfferCreateRedirectPage() {
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     let cancelled = false
-    created.current ??= api.post<SalesOfferRead>('/sales/offers', undefined, idempotency.headers())
+    // KAN-1816: the user's own empty offer again, if there is one. The pages that fill theirs at once ask for a new one.
+    created.current ??= api.post<SalesOfferRead>('/sales/offers', { reuseEmpty: true }, idempotency.headers())
     created.current.then(
       (offer) => {
         if (!cancelled) navigate(`/sales/offers/${offer.id}`, { replace: true })

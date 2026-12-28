@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
+import de from '../../../i18n/locales/de/contractDetail.json'
+import en from '../../../i18n/locales/en/contractDetail.json'
+import fr from '../../../i18n/locales/fr/contractDetail.json'
+import it_ from '../../../i18n/locales/it/contractDetail.json'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { ALL_GATED_CAPABILITIES, installFakeBackend, readerSession, status } from '../../../test/fakeBackend'
 import { contact } from '../../../test/fixtures'
@@ -210,10 +214,12 @@ describe('a pending contract read by a role that may not write contracts (KAN-16
     expect(within(missing).queryAllByRole('button')).toEqual([])
   })
 
-  it('may still send a document with that right alone (parts)', async () => {
+  // KAN-1841: sending a contract is an act of the sale.
+  it('may open a document but not send it, although the send dialog is open to that role (parts)', async () => {
     renderContract(['contact_send_dialog', 'parts'])
     await loaded()
-    await waitFor(() => expect(button('salesDocuments.send.action')).not.toBeNull())
+    await screen.findByRole('button', { name: new RegExp(i18n.t('salesDocuments.documentNumber', { n: 1 })) })
+    expect(button('salesDocuments.send.action')).toBeNull()
     expect(button('salesDocuments.generate')).toBeNull()
     expect(button('contractDetail.actions.confirm')).toBeNull()
   })
@@ -230,5 +236,40 @@ describe('a contract past editing, read without the right (KAN-1649)', () => {
     expect(button('salesDocuments.generate')).toBeNull()
     expect(screen.queryByText(t('salesDocuments.contractCancelled'))).toBeNull()
     expect(screen.queryAllByRole('textbox')).toEqual([])
+  })
+})
+
+// KAN-1843 (Anto, 28.12.2026) — the deal of a cancelled contract went back to its offer, which a draft's
+// absence from every list would hide.
+describe('the way from a cancelled contract back to its offer (KAN-1843)', () => {
+  const link = () => screen.queryByRole('link', { name: i18n.t('contractDetail.openOffer', { offerNumber: 'O-000007' }) })
+  const shown = async (writable: string[], over: Partial<SalesContractRead>) => {
+    renderContract(writable, over)
+    await screen.findByText(t('salesDocuments.title'))
+  }
+  const cancelled = { status: 'cancelled' } as Partial<SalesContractRead>
+
+  it.each([
+    ['who may write contracts', ALL_GATED_CAPABILITIES],
+    ['who only reads', [] as string[]],
+  ])('links to the offer by its number for %s', async (_who, writable) => {
+    await shown(writable, cancelled)
+    expect(link()).toHaveAttribute('href', '/sales/offers/o1')
+  })
+
+  it('has no link when no offer was there', async () => {
+    await shown(ALL_GATED_CAPABILITIES, { ...cancelled, offerId: null, offerNumber: null })
+    expect(screen.queryAllByRole('link').filter((a) => a.getAttribute('href')?.startsWith('/sales/offers'))).toEqual([])
+  })
+
+  it.each(['pending', 'confirmed', 'invoiced'])('has none while the contract is %s', async (contractStatus) => {
+    await shown(ALL_GATED_CAPABILITIES, { status: contractStatus } as Partial<SalesContractRead>)
+    expect(link()).toBeNull()
+  })
+
+  it('is worded in the four languages', () => {
+    expect([de, fr, it_, en].map((texts) => texts.openOffer.replace('{{offerNumber}}', 'O-000007'))).toEqual([
+      'Offerte O-000007 öffnen', 'Ouvrir l’offre O-000007', 'Apri l’offerta O-000007', 'Open offer O-000007',
+    ])
   })
 })

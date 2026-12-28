@@ -13,6 +13,9 @@ from app.core.idempotent_route import IdempotentRoute
 from app.core.permissions import (
     ModuleCode,
     ReadModule,
+    ReadSettings,
+    principal_read_settings,
+    refuse_unless_may_write,
     require_entitlement,
     require_module_read,
     require_read,
@@ -43,6 +46,9 @@ from app.sales.services import versions as version_service
 router = APIRouter(
     tags=["sales"], route_class=IdempotentRoute, dependencies=[Depends(require_entitlement(ModuleCode.SALES)), Depends(require_read("sales_offers")), Depends(require_module_read(ReadModule.SALES))]
 )
+
+# KAN-1841: the matrix row a document's deal is written with.
+_DEAL_ROW = {DocumentOwnerType.OFFER: "sales_offers", DocumentOwnerType.CONTRACT: "sales_contracts"}
 
 
 def _page(db: Session, *, tenant_id: uuid.UUID, documents: list[SalesDocument]) -> DocumentPage:
@@ -181,14 +187,20 @@ def send_document(
     document_id: uuid.UUID,
     body: DocumentSendRequest,
     principal: Principal = Depends(require_write("contact_send_dialog")),
+    settings: ReadSettings = Depends(principal_read_settings),
     db: Session = Depends(get_db),
 ):
     """KAN-217 PR-5 (D-A-41, FR-A-51–54): sends the document to its contact
     on one channel — consent from Contacts, the text from the Betrieb's
     library, the sender or provider and the delivery record from integration
     (`services/message_send.py`). 201 with the delivery record, `failed`
-    included: the record says what the provider answered."""
+    included: the record says what the provider answered.
 
+    Asks the right to write the document's deal beside the send dialog's own
+    (KAN-1841; Anto, 2026-12-28): sending a contract is an act of the sale."""
+
+    document = document_service.get_document_or_404(db, tenant_id=principal.tenant_id, document_id=document_id)
+    refuse_unless_may_write(_DEAL_ROW[document.owner_type], principal=principal, settings=settings)
     record = message_send.send_document(
         db,
         tenant_id=principal.tenant_id,

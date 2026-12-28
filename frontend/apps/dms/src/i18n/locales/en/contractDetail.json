@@ -216,5 +216,6 @@
     "deliveryDate": "Handover on (optional)",
     "submit": "Confirm"
   },
+  "openOffer": "Open offer {{offerNumber}}",
   "signedAt": "Signed on {{date}}"
 }

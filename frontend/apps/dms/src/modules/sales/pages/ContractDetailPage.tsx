@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Group, Stack, Text, Title } from '@mantine/core'
+import { Alert, Anchor, Group, Stack, Text, Title } from '@mantine/core'
 import { Ban, FileSignature } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -649,6 +649,14 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
         <Text size="sm" c="dimmed" data-testid="contract-signed-at">
           {t('contractDetail.signedAt', { date: formatDate(contract.signedAt, toSwissLocale(i18n.language as SupportedLanguage)) })}
         </Text>
+      )}
+      {/* KAN-1843 (Anto, 28.12.2026): the deal went back to the offer. One that was never generated is a
+          draft again and stands in no list (KAN-1695), so this is the way to it. It only opens a record:
+          a role that may not write has it too. */}
+      {contract.status === 'cancelled' && contract.offerId && (
+        <Anchor component={Link} to={`/sales/offers/${contract.offerId}`} size="sm" fw={600} style={{ alignSelf: 'flex-start' }}>
+          {t('contractDetail.openOffer', { offerNumber: contract.offerNumber ?? '' }).trim()}
+        </Anchor>
       )}
       {contract.financing && <Text size="sm" c="dimmed">{t('contractDetail.financing')}: {t(`salesEnums.financing.${contract.financing}`)}</Text>}
 

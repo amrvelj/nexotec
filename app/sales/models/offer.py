@@ -92,7 +92,8 @@ class SalesOffer(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMi
 
     # KAN-1695 (ADR-508): when somebody last changed the offer, its lines or its trade-in: what a
     # draft's 30 days count from. `updated_at` does not say it: a refreshed label, a followed contact
-    # merge and a flagged stock price move that one too. Follows `version` (`_stamp_edit` below).
+    # merge and a flagged stock price move that one too. Follows `version` (`_stamp_edit` below);
+    # an empty offer taken again starts anew without one (KAN-1816, `services/empty_offer.py`).
     edited_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
 
     contact_id: Mapped[uuid.UUID | None] = mapped_column(

@@ -538,7 +538,7 @@ export type SalesOfferRead = Omit<Schemas['OfferRead'], 'vehicleSource' | 'disco
   vehicleSource: 'stock' | 'manual' | null
   discountType: 'percent' | 'amount' | null
 }
-/** KAN-1695: the user's own drafts a new offer suggests. */
+/** KAN-1695, KAN-1842: the drafts a new offer suggests, begun by the user or theirs to look after. */
 export type RecentDraftList = Schemas['RecentDraftList']
 export type SalesOfferPage = Omit<Schemas['OfferPage'], 'items'> & { items: SalesOfferRead[] }
 

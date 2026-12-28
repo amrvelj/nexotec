@@ -6958,6 +6958,9 @@ export interface paths {
          *     library, the sender or provider and the delivery record from integration
          *     (`services/message_send.py`). 201 with the delivery record, `failed`
          *     included: the record says what the provider answered.
+         *
+         *     Asks the right to write the document's deal beside the send dialog's own
+         *     (KAN-1841; Anto, 2026-12-28): sending a contract is an act of the sale.
          */
         post: operations["send_document_v1_sales_documents__document_id__send_post"];
         delete?: never;
@@ -7040,7 +7043,11 @@ export interface paths {
         /** List Offers */
         get: operations["list_offers_v1_sales_offers_get"];
         put?: never;
-        /** Create Offer */
+        /**
+         * Create Offer
+         * @description An empty offer to fill in. With `reuseEmpty` (KAN-1816) it is the user's own offer in which nothing was
+         *     ever entered, if there is one; else, and without it, a new one.
+         */
         post: operations["create_offer_v1_sales_offers_post"];
         delete?: never;
         options?: never;
@@ -7057,8 +7064,9 @@ export interface paths {
         };
         /**
          * List Recent Drafts
-         * @description KAN-1695 — «Zuletzt begonnen»: the signed-in user's own drafts in this Betrieb, changed within the
-         *     last 30 days, with a contact or a car, the newest first, at most five. No other read lists a draft.
+         * @description KAN-1695 — «Zuletzt begonnen»: the drafts the signed-in user started or is responsible for (KAN-1842) in
+         *     this Betrieb, changed within the last 30 days, with a contact or a car, the newest first, at most five. No
+         *     other read lists a draft.
          */
         get: operations["list_recent_drafts_v1_sales_offers_recent_drafts_get"];
         put?: never;
@@ -16939,6 +16947,18 @@ export interface components {
             requirement: string;
             /** Status */
             status: string;
+        };
+        /**
+         * OfferCreateRequest
+         * @description KAN-1816: `/sales/offers/new` takes the user's own empty offer again. A caller that fills its offer at
+         *     once leaves it out: the one it would get may be open in another tab.
+         */
+        OfferCreateRequest: {
+            /**
+             * Reuseempty
+             * @default false
+             */
+            reuseEmpty?: boolean;
         };
         /** OfferPage */
         OfferPage: {
@@ -43143,7 +43163,11 @@ export interface operations {
                 dms_session?: string | null;
             };
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["OfferCreateRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {
