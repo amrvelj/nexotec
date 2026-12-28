@@ -12,7 +12,7 @@ paths:
 https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74 and «Architecture decisions of slice 1»
 https://app.notion.com/p/4223e79334dd816e941bf780af822854. The slice page is binding; read the section
 behind a line before building against it. Its tickets: KAN-804 to KAN-818.
-Last verified against main@e3ef324 (2026-12-21). -->
+Last verified against main@e3ef324 (2026-12-21); the due date added by KAN-1529. -->
 
 # Aftersales (workshop orders)
 
@@ -115,6 +115,14 @@ Last verified against main@e3ef324 (2026-12-21). -->
   ADR-047, ADR-236), after platform's subsets: a category or O18/O19 arriving in the same copy counts
   (KAN-863, ADR-241). A copy never reactivates a package the target set inactive (`package_inactive_here`). An article is found in the target by its number (`article_missing`, or `article_quantity_unfit` for a quantity its unit does not take, skips the package). An article position typed without a text keeps it empty; the job takes the article's name of that day. Nexotec ships no package (ruling 174).
   «Schnellwahl» (KAN-1667): `aftersales-quick-choice.md`.
+- **The due date** (slice 11 «the due list», KAN-1529, ADR-516; `services/due_dates.py`, `due_kinds.py`, the pure
+  `due_date_rules.py`): `service_due_date` is one car at one Betrieb (car by the three-column pattern, **never a contact**),
+  a kind, a date and/or a mileage, «was ansteht», `proposed`/`open`/`done`/`dismissed` (with a reason), versioned; «gebucht»,
+  «ruht», «erinnert» are never stored (F-2). One open per car, Betrieb and kind (car lock + three partial unique indexes;
+  declined work one per declined job). The fixed kinds are `DueKind`; the garage's own are `service_due_kind` (switched off,
+  never deleted). Every rule takes «now» as a value. `/v1/due-dates`, `/v1/due-date-kinds`; gated by `service_orders` and
+  `service_packages` until AS11-05. No fact yet. A vehicle merge moves them (`due_date_merge.py`); names nightly
+  (`aftersales.due_date_labels`).
 - **The order is one page** (KAN-1266, ADR-380 (9)): the header's one filled button is the due step
   (`serviceOrderDueStep.ts`, KAN-1173: from the read alone, none while nothing is due or once the car was handed over, KAN-1333, never disabled); the progress
   line (`serviceOrderProgress.ts`); each former tab a section (`orderSections.ts`: the positions and the next step's
