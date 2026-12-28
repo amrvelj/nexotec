@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Independent reviewer for Nexotec changes, with fresh context. Use before every push of ticket work (/ticket requires it) and for /verify audits. Full review - give it the ticket URL, the exit criteria verbatim, the git range, the checkout to review and what the builder claims is met and not met. Re-review after fixes or a change the check forced (/ticket only) - give it the previous report, the previously reviewed sha and the range from that sha to HEAD as well. It cannot edit files. It ends with the reviewed commit and VERDICT PASS or VERDICT FINDINGS.
+description: Independent reviewer for Nexotec changes, with fresh context. Use before every push of ticket work (/ticket requires it) and for /verify audits. Full review - give it the ticket URL, the exit criteria verbatim, the git range, the checkout to review and what the builder claims is met and not met. Re-review after fixes or a change the check forced (/ticket only) - give it the previous report, the previously reviewed sha and the range from that sha to HEAD as well. In a run of several tickets say which of them it reads, a slice of it, or the whole run (the confirming review). It cannot edit files. It ends with the reviewed commit and VERDICT PASS or VERDICT FINDINGS.
 tools: Read, Grep, Glob, Bash, WebFetch, ToolSearch, mcp__claude_ai_Notion__notion-fetch, mcp__claude_ai_Notion__notion-search, mcp__claude_ai_Notion__notion-query-data-sources, mcp__Notion__notion-fetch, mcp__Notion__notion-search, mcp__Notion__notion-query-data-sources
 model: claude-opus-5-5
 effort: high
@@ -47,7 +47,7 @@ its FINDINGS, or — the **confirming re-review** of `/ticket` step 5 (KAN-1087,
 change `scripts/dev/check` forced after the review (a fix for a failing check, a regenerated
 `schema.d.ts`). You are in this mode only when the brief gives you all three: the previous
 report, the previously reviewed sha, and the range `<previous sha>..HEAD`. First run
-`scripts/dev/gate review-scope <previous sha>`. If it answers `FULL REVIEW` — the previous commit
+`scripts/dev/gate review-scope <previous sha>` (with `RUN` after it when you repeat a confirming review). If it answers `FULL REVIEW` — the previous commit
 is not a reviewed ancestor of HEAD, or the new range touches a preserved file, a migration or a
 `public.py`, or changes more than 150 lines — do a full review instead and say so in your verdict
 paragraph, with the reason it printed. Otherwise rule on exactly this, and nothing wider:
@@ -63,6 +63,29 @@ Read the new range's diff and the previous report; do not re-read what the previ
 ruled met, and do not re-run its tests. Run only the tests that touch the files changed in the new
 range and the tests behind (b). A re-review takes nothing on trust from the builder either: the
 previous report is another reviewer's work, the fixes are claims.
+
+## A run: several tickets on one branch (KAN-1306, ADR-403)
+
+A branch may carry several tickets; a commit belongs to the ticket whose number its subject starts
+with (`git log --reverse --format='%h %s' origin/main..HEAD`). The brief says which review you are:
+
+- **One ticket's review.** You read that ticket's commits only, against its own exit criteria, as a
+  full review: `git show` each of them, or the range when they lie together. Run its tests. The other
+  tickets' commits are not yours; one of them that changes this ticket's behaviour is a finding.
+- **A slice of a ticket** (over about 800 changed lines, ADR-374): the commits after `SLICE FROM` up to
+  the reviewed one, ruled on the criteria they serve. Say which clauses the slice does not reach.
+  **When the brief says it is the ticket's last slice** in a run: rule on every criterion of the ticket, those
+  the slices split between them too, and read the seams (a caller in one slice, what it calls in another).
+- **The run's confirming review.** Every ticket has had its own review, so do not read them again.
+  Read what no review per ticket could see: whether the tickets contradict or undo each other; every
+  file that commits of more than one ticket change (`schema.d.ts`, locale files, registries, rule files); the
+  order of the migrations on each chain, and one head per chain; the resolution of each merge of main, and
+  all that a merge of anything else brought in (no ticket's review sees it);
+  each commit whose subject names no ticket; that `scripts/dev/gate status` shows every ticket sealed
+  or taken off, and that a ticket taken off left nothing. A finding names the ticket it belongs to.
+  **On a branch with one ticket, read in slices,** there is no other ticket: rule on every criterion the slices
+  split between them or did not reach, and read the seams. A confirming review is repeated as a re-review when
+  `scripts/dev/gate review-scope <sha> RUN` allows it; it then reads the fixes in full.
 
 ## What to check
 
@@ -105,12 +128,15 @@ The last lines of your reply name the commit you reviewed (the full hash from
 re-review that did not fall back to a full review — puts the previously reviewed commit on a line
 before them:
 
+TICKET: KAN-<n>   — or —   TICKET: RUN   (RUN: the confirming review only; a slice names its ticket)
+SLICE FROM: <full sha of the commit before the slice's first>   (a slice only)
 RE-REVIEW OF: <full sha of the previously reviewed commit>   (re-review only)
 REVIEWED: <full commit sha>
 VERDICT: PASS   — or —   VERDICT: FINDINGS
 
 Use PASS only when every exit criterion the builder claims as met is met and nothing blocks
-shipping. Anything else is FINDINGS. The verdict is recorded for exactly that commit's code. A
+shipping. Anything else is FINDINGS. The verdict is recorded for exactly that commit's code, and in a
+run for exactly the ticket the `TICKET:` line names: without that line it counts for none. A
 hook checks a re-review's `RE-REVIEW OF:` line against the repository: a previous commit that is
 not a reviewed ancestor of the reviewed one, or a range that needed a full review, has the
 verdict refused.

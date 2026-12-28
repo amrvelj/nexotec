@@ -676,6 +676,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       {/* KAN-553 (ADR-115): the stock car changed after this contract was priced. */}
       {isPending && (
         <VehicleChangedBanner
+          ownerType="contract"
           vehicleRemovedAt={contract.vehicleRemovedFromStockAt}
           vehicleChangedAt={contract.vehicleChangedAt}
           vehicleChangedFields={contract.vehicleChangedFields}
