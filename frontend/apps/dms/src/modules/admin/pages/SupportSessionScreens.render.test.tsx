@@ -383,16 +383,12 @@ describe('PlatformUsersPage (staff)', () => {
   })
 
   it('revokes access with a reason and If-Match; a refusal is said in the dialog, in the UI language, and the reason stays', async () => {
-    let version = 4
     const backend = installFakeBackend([
-      { method: 'GET', match: /\/platform\/staff$/, handler: () => ({ items: [staff({ version })], nextCursor: null }) },
+      { method: 'GET', match: /\/platform\/staff$/, handler: () => ({ items: [staff()], nextCursor: null }) },
       {
         method: 'POST',
         match: /\/platform\/staff\/staff-2\/revoke$/,
-        handler: () => {
-          version = 5
-          return status(422, { error: { code: 'unprocessable', message: 'x', details: { reason: 'last_platform_admin' } } })
-        },
+        handler: () => status(422, { error: { code: 'unprocessable', message: 'x', details: { reason: 'last_platform_admin' } } }),
       },
       ...PLATFORM_ROUTES,
     ])
@@ -417,11 +413,48 @@ describe('PlatformUsersPage (staff)', () => {
     expect(call.body).toEqual({ reason: 'Austritt' })
     expect(call.headers.get('If-Match')).toBe('4')
 
-    // Sent again from the same dialog, it carries the version the list was re-read with (KAN-1782).
-    await vi.waitFor(() => expect(backend.callsTo(/\/platform\/staff$/, 'GET').length).toBeGreaterThan(1))
-    await userEvent.click(submit)
-    await vi.waitFor(() => expect(backend.callsTo(/\/revoke$/, 'POST')).toHaveLength(2))
-    expect(backend.callsTo(/\/revoke$/, 'POST')[1].headers.get('If-Match')).toBe('5')
+  })
+
+  it('sends the version of the holder the dialog shows: the one it was opened with, and after a refusal the re-read one (KAN-1782)', async () => {
+    let holder = staff({ version: 4, inPlatformTenant: false, homeDealershipName: 'Garage Nord AG' })
+    const backend = installFakeBackend([
+      { method: 'GET', match: /\/platform\/staff$/, handler: () => ({ items: [holder], nextCursor: null }) },
+      {
+        method: 'POST',
+        match: /\/platform\/staff\/staff-2\/revoke$/,
+        handler: (req) => {
+          if (req.headers.get('If-Match') === '6') return { endedSessions: 0 }
+          holder = staff({ version: 6, inPlatformTenant: true })
+          return status(409, { error: { code: 'conflict', message: 'x', details: { currentVersion: 6 } } })
+        },
+      },
+      ...PLATFORM_ROUTES,
+    ])
+    const { queryClient } = renderWithProviders(<PlatformUsersPage />, { route: '/platform/users' })
+    const grid = await screen.findByRole('table', { name: i18n.t('supportSessions.staff.ariaLabel') })
+    await within(grid).findByText('Marco Hilfe')
+    await userEvent.click(within(grid).getAllByRole('button', { name: i18n.t('common.rowActionsLabel') })[0])
+    await userEvent.click(await screen.findByRole('menuitem', { name: i18n.t('supportSessions.staff.rowMenu.revoke') }))
+    const dialog = await screen.findByRole('dialog')
+    const name = 'Marco Hilfe'
+    const opened = i18n.t('supportSessions.staff.revokeDialog.bodyLegacy', { name, home: holder.homeDealershipName })
+    expect(within(dialog).getByText(opened)).toBeInTheDocument()
+
+    // Somebody changes the holder and the list is re-read under the open dialog; then a second change comes.
+    holder = staff({ version: 5, inPlatformTenant: true })
+    await act(() => queryClient.invalidateQueries())
+    expect(backend.callsTo(/\/platform\/staff$/, 'GET').length).toBeGreaterThan(1)
+    expect(within(dialog).getByText(opened)).toBeInTheDocument()
+    await userEvent.type(within(dialog).getByLabelText(new RegExp(i18n.t('supportSessions.staff.revokeDialog.reason'))), 'Austritt')
+    const submit = () => userEvent.click(within(dialog).getByRole('button', { name: i18n.t('supportSessions.staff.revokeDialog.submit') }))
+    await submit()
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(i18n.t('apiRefusal.staleVersion'))
+    expect(await within(dialog).findByText(i18n.t('supportSessions.staff.revokeDialog.bodyPlatform', { name }))).toBeInTheDocument()
+    await submit()
+    expect(await screen.findByText(i18n.t('supportSessions.staff.revokeDialog.done', { name }))).toBeInTheDocument()
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(backend.callsTo(/\/revoke$/, 'POST').map((call) => call.headers.get('If-Match'))).toEqual(['4', '6'])
   })
 
   it('a grant without names or e-mail says what is missing and sends nothing (KAN-847)', async () => {

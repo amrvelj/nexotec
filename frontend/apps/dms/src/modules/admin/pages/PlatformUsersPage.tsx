@@ -102,9 +102,8 @@ export function PlatformUsersPage() {
     retry: false,
   })
   const forbidden = staff.error instanceof ApiError && staff.error.status === 403
-  const refresh = () => void queryClient.invalidateQueries({ queryKey: STAFF_KEY })
-  /** The holder as last read: after a refusal the open dialog sends the version the list has by then. */
-  const latest = (entry: PlatformStaffEntry) => staff.data?.find((row) => row.id === entry.id) ?? entry
+  const reread = () => queryClient.invalidateQueries({ queryKey: STAFF_KEY })
+  const refresh = () => void reread()
 
   const grant = useMutation({
     mutationFn: (_opening: object) =>
@@ -126,7 +125,7 @@ export function PlatformUsersPage() {
   })
   const revoke = useMutation({
     mutationFn: (entry: PlatformStaffEntry) =>
-      api.post<PlatformStaffRevoked>(`/platform/staff/${entry.id}/revoke`, { reason: reason.trim() }, { 'If-Match': String(latest(entry).version) }),
+      api.post<PlatformStaffRevoked>(`/platform/staff/${entry.id}/revoke`, { reason: reason.trim() }, { 'If-Match': String(entry.version) }),
     onMutate: () => setRefusal(null),
     onSuccess: (_result, entry) => {
       setRevoking(closeOnly(entry))
@@ -134,10 +133,13 @@ export function PlatformUsersPage() {
       setNotice(t('supportSessions.staff.revokeDialog.done', { name: fullName(entry) }))
       refresh()
     },
-    onError: (err, entry) => {
+    onError: async (err, entry) => {
       const shown = revoking === entry ? setRefusal : setError
       shown(apiRefusalText(t, err, 'supportSessions.staff.revokeDialog.error'))
-      refresh()
+      // The dialog goes on from the holder as re-read: what it says is what the next «entziehen» sends.
+      await reread()
+      const now = queryClient.getQueryData<PlatformStaffEntry[]>(STAFF_KEY)?.find((row) => row.id === entry.id)
+      setRevoking((open) => (open === entry && now ? now : open))
     },
   })
 
