@@ -661,7 +661,7 @@ def block(
         "endsAt": _iso(ends_at),
         "resourceIds": _ids(resource_ids),
         "note": note,
-        "reason": reason.value,
+        "blockReason": reason.value,
     }
     lock_bookings(db, dealership_id)
     replayed = _replay(db, dealership_id=dealership_id, idempotency_key=idempotency_key, path=path, body=body)
