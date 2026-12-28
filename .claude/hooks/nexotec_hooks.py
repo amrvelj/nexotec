@@ -841,6 +841,17 @@ def fetch_main(root):
                    "once the network is back.")
 
 
+FETCH_MISSING_MAIN = "git fetch origin +refs/heads/main:refs/remotes/origin/main"
+
+
+def ensure_main(root, timeout=10):
+    """KAN-1306: fetch origin/main when this copy has none - a cloud session's clone can hold its own branch only,
+    and without main no commit can be told to be the branch's own. False when it is still missing."""
+    return git(root, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}")[0] == 0 or \
+        git(root, "remote", "get-url", "origin")[0] != 0 or \
+        git(root, "fetch", "--quiet", *FETCH_MISSING_MAIN.split()[2:], timeout=timeout)[0] == 0
+
+
 def behind_main_problem(root, src):
     """KAN-683: why the commit `src` would be pushed without current main in it, or None. Landing is one
     at a time: a head that does not contain origin/main was never checked together with it."""
@@ -1981,6 +1992,7 @@ def cmd_session_start(data):
     wt = is_worktree(root)
     cloud = os.environ.get("CLAUDE_CODE_REMOTE") == "true"
     branch = current_branch(root) or "(detached HEAD)"
+    main_known = ensure_main(root)
     lines.append("Nexotec session status (from .claude/hooks - trust this over memory):")
     if wt:
         where = "worktree " + os.path.basename(root)
@@ -2061,6 +2073,9 @@ def cmd_session_start(data):
         lines.append("  Gates: run `scripts/dev/gate status` to see what push and hand-over still need.")
     else:
         lines.append("- Active ticket: none (ticket work starts with `/ticket KAN-n`)")
+    if not main_known:
+        lines.append("- origin/main is not in this copy and could not be fetched, so a run on this branch cannot be "
+                     "seen: `{}`, then `scripts/dev/gate status`.".format(FETCH_MISSING_MAIN))
     try:  # KAN-1306: a run's record is read from the branch, so a new session sees what the last one finished
         record = run_record(root, state)
         if is_run(record):
@@ -3974,6 +3989,8 @@ def rebuild_run(root):
     """`gate rebuild` (exit code, message): in a checkout that did not build the run, trust the seals it finds
     on the branch, register their tickets and the push that carried them, and say what is lost: the ticket
     that was not sealed. A seal that was committed here came from no other session: the gate would know it."""
+    if not ensure_main(root, timeout=60):
+        return 1, "origin/main is not in this copy and could not be fetched: `{}`, then again.".format(FETCH_MISSING_MAIN)
     if not merge_base_main(root):
         return 1, "This copy holds no common commit with origin/main: `git fetch --unshallow origin`, then again."
     state = load_state(root)
@@ -5557,6 +5574,18 @@ def selftest_run():
         git(base, "init", "-q", "-b", "run-x", os.path.join(base, "w4"))
         git(os.path.join(base, "w4"), "pull", "-q", os.path.join(base, "origin.git"), "run-x")
         assert head_commit(os.path.join(base, "w4")) == remote and not made_here(os.path.join(base, "w4"), remote)
+        # a cloud session's clone can hold the run's branch only: the start and the rebuild fetch main themselves
+        for i, told in enumerate(("gate rebuild", "KAN-1 sealed")):
+            alone = os.path.join(base, "alone{}".format(i))
+            git(base, "clone", "-q", "--single-branch", "-b", "run-x", os.path.join(base, "origin.git"), alone)
+            assert not merge_base_main(alone)
+            git(alone, "remote", "set-url", "origin", os.path.join(base, "gone.git"))
+            said = said_by(cmd_session_start, {"cwd": alone, "session_id": "s3"})[1]
+            assert "could not be fetched" in said and "Run on this branch" not in said, said
+            assert rebuild_run(alone)[0] == 1 and "could not be fetched" in rebuild_run(alone)[1]
+            git(alone, "remote", "set-url", "origin", os.path.join(base, "origin.git"))
+            said = str(rebuild_run(alone) if i else said_by(cmd_session_start, {"cwd": alone, "session_id": "s3"}))
+            assert told in said and "could not be fetched" not in said, said
         rc, said = gate("rebuild")
         assert rc == 0 and "KAN-1 sealed" in said and "KAN-3 taken off" in said and "lost: KAN-4" in said, said
         assert registered(load_state(work), "KAN-2")["page_id"] == pages["KAN-2"]
