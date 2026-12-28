@@ -174,9 +174,10 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized, 
       })
       finalizeKey.renew()
       if (thenCopy) {
-        // Saved, whatever the copy answers: the page behind shows the offer as it now is, also when
-        // the dialog is closed after a refused copy.
-        queryClient.setQueryData(['sales-offer', finalized.id], finalized)
+        // The page's cache is left alone until the dialog is left: the page behind shows the
+        // workspace only while the offer is a draft, so writing the saved offer now would close
+        // this dialog before a refused copy could be said. Every way out of it after a refused
+        // copy goes through `onFinalized` (`leave` below).
         setFinalizePending(false)
         await copySaved(finalized)
         return
@@ -220,7 +221,9 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized, 
 
   // KAN-1700: held while it sends — the build, which writes a version of the document, and the confirm.
   const building = !document && !buildError
-  const hold = useHoldWhileSending({ opened, submitting: opened && (building || finalizePending), onClose })
+  // KAN-1564: after a refused copy the offer is saved: ✕ and Escape leave to it as «Zur Offerte» does.
+  const leave = () => (savedUncopied ? onFinalized(savedUncopied) : onClose())
+  const hold = useHoldWhileSending({ opened, submitting: opened && (building || finalizePending || copyPending), onClose: leave })
 
   return (
     <Modal opened={opened} onClose={hold.close} closeButtonProps={hold.closeButtonProps} title={t('offerWorkspace.generate.title')} size={1280}>

@@ -6,16 +6,15 @@ import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, status, unansweredFakeRequests } from '../../../test/fakeBackend'
 import type { SalesOfferRead } from '../../../api/types'
-import { QueryClient } from '@tanstack/react-query'
 import { OfferGenerateReviewModal } from './OfferGenerateReviewModal'
 
 // KAN-1564 (PRD Sales FR-S-23): «Bestätigen und kopieren» beside «Bestätigen» saves the reviewed
 // offer and opens a new draft copied from it. A copy refused after the save leaves the offer saved,
 // says so, and offers the copy again (under the same key) or the way to the saved offer.
 
-const OFFER = { id: 'o1', offerNumber: 'O-000001', status: 'draft', version: 5, costBasis: null, margin: null, discountAmount: null } as unknown as SalesOfferRead
-const SAVED = { ...OFFER, status: 'open', version: 6 } as unknown as SalesOfferRead
-const COPY = { ...OFFER, id: 'o2', offerNumber: 'O-000002', version: 1 } as unknown as SalesOfferRead
+const OFFER = { id: 'o1', offerNumber: null, status: 'draft', version: 5, costBasis: null, margin: null, discountAmount: null } as unknown as SalesOfferRead
+const SAVED = { ...OFFER, offerNumber: 'O-000001', status: 'open', version: 6 } as unknown as SalesOfferRead
+const COPY = { ...OFFER, id: 'o2', version: 1 } as unknown as SalesOfferRead
 
 function install({ failFirstCopy = false } = {}) {
   let copies = 0
@@ -79,20 +78,19 @@ describe('OfferGenerateReviewModal — «Bestätigen und kopieren» (KAN-1564)',
     expect(retry.headers.get('Idempotency-Key')).toBe(first.headers.get('Idempotency-Key'))
   })
 
-  it('a refused copy has already put the saved offer on the page behind', async () => {
+  it('closing the dialog after a refused copy leaves to the saved offer, as «Zur Offerte» does', async () => {
     const user = userEvent.setup()
+    const onFinalized = vi.fn()
+    const onClose = vi.fn()
     install({ failFirstCopy: true })
-    // A cache that keeps what no screen observes, as the workspace behind the dialog does.
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-    renderWithProviders(
-      <OfferGenerateReviewModal opened offer={OFFER} onClose={() => {}} onFinalized={() => {}} onCopied={() => {}} />,
-      { queryClient },
-    )
+    renderWithProviders(<OfferGenerateReviewModal opened offer={OFFER} onClose={onClose} onFinalized={onFinalized} onCopied={() => {}} />)
 
     await user.click(await saveAndCopy())
     expect(await screen.findByText(i18n.t('offerWorkspace.generate.copyError'))).toBeInTheDocument()
+    await user.keyboard('{Escape}')
 
-    expect(queryClient.getQueryData(['sales-offer', 'o1'])).toEqual(SAVED)
+    await waitFor(() => expect(onFinalized).toHaveBeenCalledWith(SAVED))
+    expect(onClose).not.toHaveBeenCalled()
   })
 
   it('«Zur Offerte» after a refused copy goes to the saved offer', async () => {
