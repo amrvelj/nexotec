@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ApiError } from '../api/client'
+import { ApiError, NoAnswerError } from '../api/client'
 import { TooManyPagesError } from '../api/fetchEveryPage'
 import { isRefused, retryUnlessRefused } from './refusal'
 
@@ -18,9 +18,21 @@ describe('a refusal is final (KAN-1084)', () => {
     expect(retryUnlessRefused(0, new TooManyPagesError())).toBe(false)
   })
 
+  it('asks once more for a reading nobody answered, which has waited its whole limit already (KAN-1719)', () => {
+    expect([0, 1].map((failureCount) => retryUnlessRefused(failureCount, new NoAnswerError(false)))).toEqual([true, false])
+  })
+
   it('tries anything else three times, as TanStack Query does by default', () => {
     for (const error of [apiError(500), apiError(404), new Error('network')]) {
       expect([0, 1, 2, 3].map((failureCount) => retryUnlessRefused(failureCount, error))).toEqual([true, true, true, false])
     }
+  })
+})
+
+describe('a query with a `retry` of its own (KAN-1719)', () => {
+  it('asks `retryUnlessRefused` for the count, so a missing answer is waited for twice, never four times', () => {
+    const files = import.meta.glob('../**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+    const own = Object.entries(files).filter(([path, source]) => !path.includes('.test.') && /failureCount\s*</.test(source))
+    expect(own.map(([path]) => path)).toEqual(['./refusal.ts'])
   })
 })

@@ -6,7 +6,7 @@
     "somethingWentWrong": "Qualcosa è andato storto.",
     "markUsedFailed": "Non è stato possibile contrassegnare la valutazione come utilizzata. Riprovi.",
     "createOfferFailed": "Non è stato possibile creare l’offerta.",
-    "createOfferTradeInFailed": "L’offerta {{offerNumber}} è stata creata, ma la valutazione non è stata ripresa come permuta: {{reason}}",
+    "createOfferTradeInFailed": "L’offerta è stata creata, ma la valutazione non è stata ripresa come permuta: {{reason}}",
     "openCreatedOffer": "Apri offerta"
   },
   "actions": {

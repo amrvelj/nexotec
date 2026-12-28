@@ -38,6 +38,7 @@ from app.integration.models.secret_ref import IntegrationSecretRef, SecretSlot
 from app.integration.schemas.connection import ConnectionCreate, ConnectionUpdate
 from app.integration.services import providers as provider_service
 from app.integration.services import secrets_backend
+from app.integration.services.demo_providers import connection_shown_to_dealers
 from app.integration.services.secrets_backend import SecretsBackendNotConfigured
 
 _ENTITY_TYPE = "integration_connection"
@@ -124,7 +125,8 @@ def _refuse_sandbox_without_one(provider: IntegrationProvider, environment: Conn
 def _connection_query(*, tenant_id: uuid.UUID | None, connection_id: uuid.UUID):
     stmt = select(IntegrationConnection).where(IntegrationConnection.id == connection_id)
     if tenant_id is not None:
-        stmt = stmt.where(IntegrationConnection.tenant_id == tenant_id)
+        # A dealer caller: their own Betrieb's, and none they are never shown (KAN-1637).
+        stmt = stmt.where(IntegrationConnection.tenant_id == tenant_id, connection_shown_to_dealers())
     return stmt
 
 

@@ -1,8 +1,9 @@
 import { Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { Link, Outlet, useLocation } from 'react-router-dom'
+import { Link, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { BackLink, PageTitle, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { ADVANCED_MENU, advancedSectionAt, type AdvancedSectionId } from '../../../../shared/administrationMenus'
+import { useWayOutWithoutModule } from '../../../../shared/useWayOutWithoutModule'
 
 /** What each section says of itself under its title. */
 const SUBTITLE_KEYS: Record<AdvancedSectionId, string> = {
@@ -26,7 +27,8 @@ const SUBTITLE_KEYS: Record<AdvancedSectionId, string> = {
  * own screen follows. The breadcrumb reads Verwaltung › Erweitert › section, «Erweitert» a link
  * back to the overview (criterion 37): unlike a tab's menu it is a page of its own.
  *
- * Which section this is, is read from the address (`shared/administrationMenus.ts`).
+ * Which section this is, is read from the address (`shared/administrationMenus.ts`). One whose
+ * module the Betrieb does not have is left (KAN-1655).
  */
 export function AdvancedSectionLayout() {
   const { t } = useTranslation()
@@ -37,7 +39,9 @@ export function AdvancedSectionLayout() {
       ? [t('shell.nav.administration'), { label: t(ADVANCED_MENU.labelKey), href: ADVANCED_MENU.path }, t(section.labelKey)]
       : null,
   )
+  const wayOut = useWayOutWithoutModule(section?.module)
   if (!section) return <Outlet />
+  if (wayOut) return <Navigate to={wayOut} replace />
 
   return (
     <Stack gap="md">

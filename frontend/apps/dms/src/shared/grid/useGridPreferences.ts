@@ -46,6 +46,6 @@ export function useGridPreferences(gridKey: string, moduleDefaults: { sort: Sort
  * (`DELETE /v1/me/grid-layouts`, every `grid:*` scope), and each open grid
  * shows its module default at once. Saved views stay: they are no layout.
  */
-export function resetAllGridLayouts(): Promise<void> {
-  return resetPersistedScopes('grid:', 'dms.preferences.grid.', () => api.delete('/me/grid-layouts'))
+export function resetAllGridLayouts(userId: string): Promise<void> {
+  return resetPersistedScopes('grid:', 'dms.preferences.grid.', userId, () => api.delete('/me/grid-layouts'))
 }

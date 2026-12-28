@@ -18,7 +18,7 @@ from decimal import Decimal
 import pytest
 
 from app.sales.models.deal import SalesDeal
-from app.sales.models.offer import OfferStatus, SalesOffer
+from app.sales.models.offer import SalesOffer
 from app.sales.services.deal_projection import upsert_deal_projection
 from tests.identity_support import PasswordLogin, create_dealership, create_user
 from tests.platform.test_user_deactivation import (
@@ -27,6 +27,7 @@ from tests.platform.test_user_deactivation import (
     _offer_for,
     deactivate,
 )
+from tests.sales.offer_support import as_sent
 
 
 @pytest.fixture()
@@ -182,13 +183,19 @@ def test_a_cancelled_contract_makes_its_offer_editable_again(client):
 # --- KAN-409 ------------------------------------------------------------------
 
 
+def _number(client, user: dict, offer: dict) -> str:
+    """The offer's number as it stands: taken when the contract was made from the draft (KAN-1695)."""
+
+    number = client.get(f"/v1/sales/offers/{offer['id']}", headers=_as(user)).json()["offerNumber"]
+    assert number is not None
+    return number
+
+
 def _open(db_session, offer_id: str) -> None:
     """Finalize needs a priced vehicle and a document; the grid reads only the
     status, so it is set as finalize sets it and re-projected."""
 
-    offer = db_session.get(SalesOffer, uuid.UUID(offer_id))
-    offer.status = OfferStatus.OPEN
-    upsert_deal_projection(db_session, offer=offer)
+    as_sent(db_session, uuid.UUID(offer_id))
     db_session.commit()
 
 
@@ -202,7 +209,7 @@ def test_a_cancelled_contract_hands_the_row_back_to_its_offer(client, db_session
 
     deal = _deal(client, seller, offer["id"])
     assert deal["entityType"] == "offer"
-    assert deal["number"] == offer["offerNumber"]
+    assert deal["number"] == _number(client, seller, offer)
     assert deal["status"] == "open"
     assert deal["contractId"] is None and deal["contractNumber"] is None
     assert deal["contactId"] == offer["contactId"] != beat["id"]
@@ -311,7 +318,7 @@ def test_the_nightly_check_reports_a_deal_row_that_differs_from_its_live_entity(
     db_session.expire_all()
     row = db_session.get(SalesDeal, uuid.UUID(shown_as_offer["id"]))
     row.entity_type, row.contract_id, row.contract_number = "offer", None, None
-    row.number, row.status = shown_as_offer["offerNumber"], "draft"
+    row.number, row.status = row.offer_number, "draft"
     db_session.commit()
 
     assert _deal_row_findings(db_session) == {
@@ -354,7 +361,7 @@ def test_the_backfill_reprojects_a_row_left_in_a_cancelled_contracts_shape(clien
     assert len(done) == 2 and remaining == []
     db_session.expire_all()
     row = db_session.get(SalesDeal, uuid.UUID(freed["id"]))
-    assert (row.entity_type, row.number, row.contract_id) == ("offer", freed["offerNumber"], None)
+    assert (row.entity_type, row.number, row.contract_id) == ("offer", _number(client, seller, freed), None)
     assert db_session.get(SalesDeal, uuid.UUID(counted_wrong["id"])).documents_count == 2
     assert reproject(db_session, commit=True) == ([], [])
 

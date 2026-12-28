@@ -31,12 +31,10 @@ KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last ve
   is `mainAction`, the only filled button. Not ready, in order: a live contract, a do-not-contact
   buyer (missing parts beside it), missing parts, a held figure, an unsaved edit; an early press
   says it and focuses that part (`data-offer-part`).
-- **The five pricing inputs never send a negative figure** (base price, discount, the three
-  leasing figures): `useDebouncedNumberField`'s `nonNegative` holds one like a partial entry —
-  shown as typed, marked `common.notNegative`, never committed. The inputs still take «-» (an
-  input refusing it would empty itself, and that clear would be saved). Its `max` holds a discount
-  above the price the same way (KAN-1328). A price of CHF 0.00 still
-  shows the pricing container as "in progress".
+- **«Zuletzt begonnen»** (KAN-1695, `RecentDraftsCard.tsx`), the one place that shows a draft: on a new offer nothing was
+  entered in, the user's own drafts (at most five); gone for good at the first entry. «Weiterfahren» replaces the empty
+  offer in the history, so the way out leads to where the user came from.
+- What the five pricing inputs hold back (a negative figure, a discount above the price): `ui-number-fields.md`.
 - **An offer with a live contract** (sales.md) renders read-only in the draft workspace — disabled
   fieldsets over every write control, «Offerte generieren» pale with the reason — under a
   banner naming the contract with «Vertrag öffnen»; a save refused `offer_has_contract` is worded
@@ -45,10 +43,7 @@ KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last ve
   overlay, the stock number and «Lagerbestand öffnen» still open. On a sent offer the seller picker
   and «Übernehmen» are disabled before the click (`OfferRead.liveContractId`/`Number`), and
   «Dokument erzeugen» is disabled and says why.
-- **The responsible seller:** `DealOwnerSelect` on the offer workspace, the sent offer and the
-  pending contract; «Übernehmen» is one action (`modules/sales/components/dealRowMenu.tsx`) in the Sales list's
-  row menu, both detail overflows and the embedded deals grid (KAN-953; ADR-061; it reads every page, `fetchEveryPage`, ADR-264) and takes an unassigned open deal for the signed-in
-  user. The Sales list's tabs (Anto, 24.12.2026, C; `salesViews.ts`): Alle, Meine (`ownerUserId` = me), Offerten, Verträge, «Nicht zugewiesen», Fahrzeug geändert, Übergaben, one at a time; the «Verantwortlich» column.
+- **The responsible seller** (`DealOwnerSelect`, «Übernehmen»): `sales-owner.md`. **The Sales list** (tabs, search): `sales-list.md`.
 - **The stock number is on screen** (Anto): «Lagernummer S-…» (`InventoryNumberLink`) beside the car
   in the offer workspace's and the pending contract's vehicle container and in the header of a sent
   offer and of a contract past editing, opening the stock detail as an overlay (ADR-059); on the
@@ -56,8 +51,6 @@ KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last ve
 - **The buyer is picked inside a pending contract** as on the offer (`DealContactContainer`,
   shared). The stock detail's «Vertrag erstellen» creates a pending contract with the car;
   «Offerte erstellen» creates an offer and then sets the same car.
-- **«Vertrag erstellen» from an offer** (KAN-921, `dealRowMenu.tsx`): a sent offer's primary
-  and row (KAN-944: contracted → «Vertrag öffnen», cancelled → «Offerte kopieren»).
 - **The contract page** («Rechnung anfordern», «Vertrag bestätigen»): `sales-contract-screens.md`.
 - **A draft's car, buyer and trade-in change and come off** (KAN-948, KAN-1331): their cards carry
   «ändern» (a trade-in's only if entered by hand) and «entfernen» (a trade-in's asks first)

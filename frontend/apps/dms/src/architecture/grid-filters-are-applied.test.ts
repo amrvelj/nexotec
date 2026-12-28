@@ -1172,7 +1172,8 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     const fields = buildContactDealFilterFields(t)
     expect(fields.map((f) => f.id)).toEqual(['number', 'entityType', 'contactLabel', 'vehicleLabel', 'grossPrice', 'status', 'margin', 'updatedAt'])
     // A pending contract reads «Offen», as an open offer does (ADR-375).
-    expect(fields.find((f) => f.id === 'status')!.options!.map((o) => o.value)).toEqual(['draft', 'open', 'confirmed', 'invoiced', 'cancelled'])
+    // No draft: it stands in no list (KAN-1695).
+    expect(fields.find((f) => f.id === 'status')!.options!.map((o) => o.value)).toEqual(['open', 'confirmed', 'invoiced', 'cancelled'])
     const empty = {
       id: 'd', entityType: 'offer', number: '', status: 'open', contactLabel: null, vehicleLabel: null, grossPrice: null, margin: null,
       updatedAt: '2026-01-01T00:00:00Z', href: '/', offerId: 'd', contractId: null, ownerUserId: null, ownerLabel: null,

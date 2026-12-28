@@ -8,7 +8,8 @@ import { radius, slate, spacing, typography, white, zIndex } from "../tokens";
  * the sidebar — the UI spec's one exception to the 1280 × 720 minimum).
  *
  * A header (an optional back control, the title, optional actions at its end), the notice slot
- * below it (ADR-084: the support-access banner and the deployment notice, as on the desktop),
+ * below it (ADR-084: the support-access banner and the deployment notice, as on the desktop, and
+ * what was refused on another screen, KAN-1702),
  * and one scrolling column no wider than a phone held upright. Neutral like the desktop top
  * bar: purple means a primary action and nothing else (tokens.css), so the header is never a
  * coloured bar. The kit ships no string: the back control's accessible name is the app's.
@@ -29,6 +30,19 @@ export interface PhoneShellProps {
 
 /** The column's widest: a large phone held upright. On a desktop the column stays centred. */
 export const PHONE_COLUMN_MAX_WIDTH = 560;
+
+/** The header's height, its border included. */
+const HEADER_HEIGHT = 57;
+
+/** Within the notice slot, what must be seen however far the page is scrolled (KAN-1702: a change refused
+ * while its sender was on another screen): it stays below the header, and scrolls in itself when it is long. */
+export function PhoneNoticeInSight({ children }: { children: ReactNode }) {
+  return (
+    <div style={{ position: "sticky", top: HEADER_HEIGHT, zIndex: zIndex.stickyBar, maxHeight: "50dvh", overflowY: "auto" }}>
+      {children}
+    </div>
+  );
+}
 
 export function PhoneShell({ title, back, actions, notice, documentTitle, children }: PhoneShellProps) {
   useEffect(() => {
@@ -52,7 +66,7 @@ export function PhoneShell({ title, back, actions, notice, documentTitle, childr
           style={{
             maxWidth: PHONE_COLUMN_MAX_WIDTH,
             margin: "0 auto",
-            minHeight: 56,
+            minHeight: HEADER_HEIGHT - 1,
             display: "flex",
             alignItems: "center",
             gap: spacing.sm,

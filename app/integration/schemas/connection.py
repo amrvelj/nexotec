@@ -10,6 +10,7 @@ import uuid
 from pydantic import Field
 
 from app.core.schemas import CamelModel
+from app.integration.errors import ConnectionFailure
 from app.integration.models.connection import ConnectionEnvironment, ConnectionScope, ConnectionStatus
 from app.integration.models.entitlement import ProbeOutcome
 from app.integration.models.secret_ref import SecretSlot
@@ -48,7 +49,8 @@ class EntitlementProbeRead(CamelModel):
     """KAN-918: what the last «Test connection» probe of one licence option
     came to — `granted`, `declined` (the provider refused the request: «could
     not be checked», never «not licensed») or `failed`. `providerError` is
-    the provider's identifier (json:api `title`), never its free text."""
+    the provider's identifier (json:api `title`), never its free text. It and
+    `httpStatus` are for Nexotec staff; null for a dealer (KAN-1637)."""
 
     capability_code: str
     outcome: ProbeOutcome
@@ -94,7 +96,12 @@ class ConnectionRead(CamelModel):
     enabled: bool
     status: ConnectionStatus
     last_verified_at: dt.datetime | None
+    # KAN-1637: a failed test's technical words, for Nexotec staff only (null
+    # for a dealer), and its kind, from which the dealer's screen says what
+    # failed and what to do. `lastFailure` is null while the last test passed
+    # and on a failure from before the kind was recorded.
     last_error: str | None
+    last_failure: ConnectionFailure | None
     expires_at: dt.datetime | None
     rotated_at: dt.datetime | None
     # KAN-222 (FR-A-20): who the account is at the provider, derived from the

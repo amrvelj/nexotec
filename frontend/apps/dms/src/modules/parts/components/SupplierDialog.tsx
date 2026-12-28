@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { NumberInput, SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
+import { SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { FormDialog } from '@nexotec/ui-kit'
+import { FormDialog, NumberInput } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../api/client'
 import type { PartsSupplierRead, PartsSupplierUpdate } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
@@ -183,12 +183,10 @@ export function SupplierDialog({ opened, supplier, onClose, onSaved, onReload }:
           <NumberInput
             label={t('parts.supplier.returnDays')}
             {...returnDaysInput.field(errorOf('returnDays'))}
-            clampBehavior="none"
           />
           <NumberInput
             label={t('parts.supplier.oldPartsReturnDays')}
             {...oldPartsReturnDaysInput.field(errorOf('oldPartsReturnDays'))}
-            clampBehavior="none"
           />
         </SimpleGrid>
         {unchanged && (

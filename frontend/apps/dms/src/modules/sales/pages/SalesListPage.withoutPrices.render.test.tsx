@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen } from '@testing-library/react'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
+import { mirrorKey } from '../../../test/SignedIn'
 import { installFakeBackend, readerSession, withheldSchemaRoute, type FakeRoute } from '../../../test/fakeBackend'
 import type { SalesDealRead } from '../../../api/types'
 import { SalesListPage } from './SalesListPage'
@@ -42,7 +43,7 @@ afterEach(() => {
 describe('the sales list without prices (KAN-872)', () => {
   it('has no margin column, by default or in a layout that hides nothing, and keeps the price', async () => {
     window.localStorage.setItem(
-      'dms.preferences.grid.sales.deals.list',
+      mirrorKey('dms.preferences.grid.sales.deals.list'),
       JSON.stringify({ schemaVersion: 1, sort: [], columnLayout: { order: ['number', 'margin'], hidden: [], widths: {}, pinnedLeft: [] } }),
     )
     const backend = installFakeBackend([readerSession({ stock: false, sales: false }), withheldSchemaRoute('/v1/sales/deals', ['margin']), LIST])

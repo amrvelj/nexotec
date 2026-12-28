@@ -29,6 +29,7 @@ import {
   useSetBreadcrumb,
   PrimaryActionButton,
 } from '@nexotec/ui-kit'
+import { closeOnly } from '../../../shared/closeOnly'
 import { useUiPreferencesContext } from '../../../shared/UiPreferencesContext'
 import { useGridPreferences } from '../../../shared/grid/useGridPreferences'
 import { useFilterConditionLabels } from '../../../shared/grid/useFilterConditionLabels'
@@ -81,6 +82,8 @@ export function ContactsListPage() {
   const rowMenuLinkLabels = useRowMenuLinkLabels()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   // KAN-464 Q3: whether the row menu offers the customer role's actions.
+  // KAN-1649: «Neuer Kontakt» and every row action that changes the contact.
+  const mayWriteContact = useCanWrite('contacts')
   const mayWriteCustomerRole = useCanWrite('contact_customer_role')
   // KAN-884 (ADR-104): the row menu offers «Neue Offerte» / «Neuer Vertrag» only to a role that may write them.
   const canCreateOffer = useCanWrite('sales_offers')
@@ -472,7 +475,9 @@ export function ContactsListPage() {
     <Stack gap="md">
       <Group justify="space-between">
         <PageTitle>{t('contactsList.title')}</PageTitle>
-        <PrimaryActionButton onClick={() => setCreateOpen(true)}>{t('contactsList.newContact')}</PrimaryActionButton>
+        {mayWriteContact && (
+          <PrimaryActionButton onClick={() => setCreateOpen(true)}>{t('contactsList.newContact')}</PrimaryActionButton>
+        )}
       </Group>
 
       {actionError && (
@@ -545,7 +550,7 @@ export function ContactsListPage() {
             icon: <Users size={24} />,
             title: t('contactsList.emptyState.title'),
             description: t('contactsList.emptyState.description'),
-            action: <Button onClick={() => setCreateOpen(true)}>{t('contactsList.newContact')}</Button>,
+            action: mayWriteContact ? <Button onClick={() => setCreateOpen(true)}>{t('contactsList.newContact')}</Button> : undefined,
           }}
           emptyFilteredState={{
             icon: <Users size={24} />,
@@ -577,7 +582,7 @@ export function ContactsListPage() {
               onToggleDoNotContact: () => void toggleDoNotContact(row),
               onManageCreditBlock: () => setBlockDialog({ contact: row, kind: 'credit' }),
               onManageBlock: () => setBlockDialog({ contact: row, kind: 'contact' }),
-            }, { mayWriteCustomerRole })
+            }, { mayWriteContact, mayWriteCustomerRole })
             return {
               navigate: [
                 {
@@ -595,10 +600,10 @@ export function ContactsListPage() {
         <ContactBlockDialog
           kind={blockDialog.kind}
           opened
-          onClose={() => setBlockDialog(null)}
+          onClose={() => setBlockDialog(closeOnly(blockDialog))}
           contact={blockDialog.contact}
           onSaved={() => {
-            setBlockDialog(null)
+            setBlockDialog(closeOnly(blockDialog))
             void queryClient.invalidateQueries({ queryKey: ['contacts'] })
           }}
         />

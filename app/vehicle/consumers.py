@@ -54,7 +54,7 @@ from app.vehicle.services.plate import PlateVersionRef
 from app.vehicle.services.plate_handover import record_plate_on_invoice_requested
 from app.vehicle.services.service_stay_readings import apply_stay_message
 from app.vehicle.services.stock_holding import apply_stock_holding_message
-from app.vehicle.services.stock_purchase_record import apply_stock_purchase_message
+from app.vehicle.services.stock_purchase_record import apply_purchase_booked_message, apply_stock_purchase_message
 from app.vehicle.services.workshop_plate import PlateAnswer
 
 
@@ -157,6 +157,14 @@ def handle_stock_purchase_message(db: Session, message: OutboxMessage) -> None:
     apply_stock_purchase_message(db, message)
 
 
+def handle_purchase_booked_message(db: Session, message: OutboxMessage) -> None:
+    """KAN-1643 — `inventory.stock_item.purchased` as "vehicle.odometer_on_stock_purchase": a
+    stornoed car booked again has its record already, so no `vin_assigned` names the new take-over
+    km; this fact does (`services/stock_purchase_record.py`). Flushes only."""
+
+    apply_purchase_booked_message(db, message)
+
+
 def handle_stay_arrived_message(db: Session, message: OutboxMessage) -> None:
     """KAN-813 — Aftersales received a car: its mileage is recorded on the car's record
     (`services/service_stay_readings.py`, which takes the stay's facts in any order). A car
@@ -197,15 +205,21 @@ def handle_group_vehicle_message(db: Session, message: OutboxMessage) -> None:
 def stock_fact_consumers() -> list[tuple[str, str, Callable[[Session, OutboxMessage], None]]]:
     """(event type, consumer name, handler) of every Vehicle consumer of Stock's
     facts about the records a Betrieb holds — the worker registers exactly these:
-    the stock-holding projection (KAN-667) and, on `vin_assigned`, the bought car's
-    record learning the car (KAN-949)."""
+    the stock-holding projection (KAN-667), on `vin_assigned` the bought car's record
+    learning the car (KAN-949), and on `purchased` the km of a car booked again (KAN-1643)."""
 
     from app.vehicle.services.stock_holding import CONSUMERS as stock_holding_consumers
-    from app.vehicle.services.stock_purchase_record import CONSUMER_NAME, EVENT_TYPE
+    from app.vehicle.services.stock_purchase_record import (
+        BOOKED_CONSUMER_NAME,
+        BOOKED_EVENT_TYPE,
+        CONSUMER_NAME,
+        EVENT_TYPE,
+    )
 
     return [
         *((event, name, handle_stock_holding_message) for event, name in stock_holding_consumers.items()),
         (EVENT_TYPE, CONSUMER_NAME, handle_stock_purchase_message),
+        (BOOKED_EVENT_TYPE, BOOKED_CONSUMER_NAME, handle_purchase_booked_message),
     ]
 
 

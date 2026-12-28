@@ -96,7 +96,22 @@
     "error": "The location could not be assigned."
   },
   "testDone": "Connection checked:",
-  "testFailed": "The connection could not be checked.",
+  "testFailed": "The connection could not be checked. Test again in a few minutes.",
+  "failures": {
+    "credentials_refused": "The provider refused the login: the stored credentials are wrong or no longer valid. Ask the provider for the valid credentials, store them in this connection's menu and test again.",
+    "user_limit_reached": "Your account at the provider has no free user left. Ask the provider for more users, then test again.",
+    "account_limit_reached": "Your account at the provider has reached its limit. Check your credit and limit there, or test again later.",
+    "setup_incomplete": "The connection is not fully set up: credentials or another detail are missing or wrong. Store the credentials in this connection's menu and test again. If nothing changes, tell Nexotec support.",
+    "member_required": "Only a user of your business can run this test. Test the connection again yourself.",
+    "request_declined": "The provider accepted the login but declined the request. Ask the provider whether your account is enabled for this, then test again.",
+    "details_not_recognised": "The provider does not recognise a detail of this connection, for example the model, the account or the number. Compare the details with the provider's documents; if one is wrong, delete the connection and create it again. If nothing changes, tell Nexotec support.",
+    "no_answer": "The provider did not answer. Test again in a few minutes. If nothing changes, tell Nexotec support.",
+    "paused": "After several errors in a row, Nexotec is pausing this connection for a moment. Test again in a minute.",
+    "test_access_only": "This is a test access; it is not valid here. Connect the provider with your credentials for the «Production» environment.",
+    "switched_off": "The connection is switched off. Enable it in the menu and test again.",
+    "other": "Nexotec cannot check this connection. Please tell Nexotec support.",
+    "not_recorded": "The last test failed. Test the connection again to see the reason."
+  },
   "testInFlight": "Checking the connection … login, vocabulary and every licence option are being queried.",
   "testModalTitle": "Test connection: {{name}}",
   "probes": {
@@ -104,7 +119,9 @@
     "granted": "In the contract",
     "declined": "Could not be checked – the provider declined the request",
     "declinedWith": "Could not be checked – the provider declined the request ({{answer}})",
+    "declinedAdvice": "«Could not be checked» does not mean that you lack the option. If it does not work in daily use, ask the provider.",
     "failed": "Check failed",
+    "failedAdvice": "If a check failed, test the connection again in a few minutes.",
     "options": {
       "ident_basis": "Identification",
       "ausstattung": "Equipment",

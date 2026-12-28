@@ -27,4 +27,11 @@ describe('the first paint waits for the start language (KAN-438)', () => {
     expect(handedIn).toBeGreaterThan(-1)
     expect(main.indexOf('i18nReady.then(')).toBeGreaterThan(handedIn)
   })
+  // KAN-1655 — the layouts and views kept under names that say no user are nobody's: they go before a screen reads.
+  it('main.tsx removes the preference copies that name no user before it paints', () => {
+    const main = readFileSync(MAIN, 'utf8')
+    const removed = main.indexOf('\nremoveMirrorsOfNobody()')
+    expect(removed).toBeGreaterThan(-1)
+    expect(main.indexOf('i18nReady.then(')).toBeGreaterThan(removed)
+  })
 })

@@ -85,7 +85,7 @@ function renderList(route = '/aftersales') {
 }
 
 describe('the workshop order list (KAN-810, D1)', () => {
-  it('KAN-1227: the order number column is sized for its number, «Fahrzeug · Auftraggeber» for a VIN and a name', async () => {
+  it('KAN-1227, KAN-1651: the number, the car with its customer and the workshop status are sized for what they hold', async () => {
     install()
     renderList()
     await screen.findByText('WA-2026-0407')
@@ -101,8 +101,11 @@ describe('the workshop order list (KAN-810, D1)', () => {
     // «SA-2026-00001» (13) is whole, where the heading's 120 px cut it to «SA-2026-0…».
     expect(floor(i18n.t('serviceOrders.columns.orderNumber'))).toBe(Math.ceil(16 * 14 * 0.61) + 28)
     expect(floor(i18n.t('serviceOrders.columns.orderNumber'))).toBeGreaterThan(Math.ceil(13 * 14 * 0.61) + 28)
-    // A VIN, « · » and about ten characters of a name in 14 px sans (0.62 em), where «Lau…» stood.
-    expect(floor(i18n.t('serviceOrders.columns.vehicleAndContact'))).toBe(Math.ceil(30 * 14 * 0.62) + 28)
+    // «ZH 348 117 · Volkswagen Golf» (28) and « · Sandra Zimmermann» in the smaller type (16), in 14 px sans
+    // (0.62 em): room for a VIN and ten characters cut the customer behind a car with a plate and a model.
+    expect(floor(i18n.t('serviceOrders.columns.vehicleAndContact'))).toBe(Math.ceil((28 + 16) * 14 * 0.62) + 28)
+    // The heading's 15 characters and its signs (19) are wider here than the longest badge, «Nicht eingeplant».
+    expect(floor(i18n.t('serviceOrders.columns.workshopStatus'))).toBe(Math.ceil(19 * 14 * 0.62) + 28)
   })
 
   it('a cancelled order whose car is still here stays listed with «Storniert: Fahrzeug steht noch bei uns» (KAN-817, check 41)', async () => {

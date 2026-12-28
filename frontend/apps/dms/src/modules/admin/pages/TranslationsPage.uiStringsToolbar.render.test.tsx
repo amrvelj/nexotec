@@ -4,6 +4,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import { renderWithProviders } from '../../../test/renderWithProviders'
+import { mirrorKey } from '../../../test/SignedIn'
 import i18n from '../../../i18n'
 import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, type FakeBackend, type FakeRequest } from '../../../test/fakeBackend'
 import { TranslationsPage } from './TranslationsPage'
@@ -222,7 +223,7 @@ describe('UI-Texte on the toolbar line (KAN-1207)', () => {
 
   it('an own view whose filter the grid does not offer is no tab\'s (ADR-102)', async () => {
     window.localStorage.setItem(
-      'dms.preferences.views.platform.translations.uiStrings',
+      mirrorKey('dms.preferences.views.platform.translations.uiStrings', 'u-1'),
       JSON.stringify({ schemaVersion: 1, views: [{ id: 'v-old', name: 'Alt', snapshot: { filters: [{ id: 'p', fieldId: 'retired', type: 'text', condition: 'equals', value: 'x' }] } }] }),
     )
     const user = userEvent.setup()

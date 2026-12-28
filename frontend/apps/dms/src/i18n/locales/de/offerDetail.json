@@ -28,6 +28,7 @@
   "lifecycleBusy": "Wird gerade ausgeführt …",
   "deleteDialog": {
     "title": "Offerte {{offerNumber}} löschen?",
+    "titleWithoutNumber": "Offerte löschen?",
     "body": "Die stornierte Offerte verschwindet aus allen Listen und kann nicht mehr geöffnet werden. Sie wird gemäss den Aufbewahrungsfristen archiviert."
   },
   "cancelDisabled": {
@@ -35,6 +36,7 @@
   },
   "cancelDialog": {
     "title": "Offerte {{offerNumber}} stornieren?",
+    "titleWithoutNumber": "Offerte stornieren?",
     "body": "Die Offerte wird storniert. Danach kann sie wieder geöffnet oder gelöscht werden.",
     "reason": "Grund",
     "reasonMissing": "Bitte einen Grund angeben."

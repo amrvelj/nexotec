@@ -68,6 +68,7 @@ from app.platform.daily_jobs import (
     run_daily_user_expiry,
 )
 from app.reconciliation_runner import run_all_daily
+from app.sales.daily_jobs import run_daily_untouched_draft_purge
 from app.sales.public import (
     refresh_contact_labels,
     refresh_owner_labels,
@@ -339,6 +340,9 @@ def register_daily_jobs() -> None:
        (app.integration.daily_jobs). Retention, not a repair.
     17e. ``integration.business_profile_link_states.purge`` — KAN-226: the
        same for a Google Business Profile link state. Retention, not a repair.
+    17f. ``sales.drafts.purge_untouched`` — KAN-1695 (Anto, 27.12.2026): a
+       draft offer nobody changed for 30 days is deleted for good, never one
+       a contract was made from (app.sales.daily_jobs). Retention, not a repair.
     18. ``valuation.provider_quotes.purge_unused`` — KAN-599 (Anto,
        2026-11-13, option A): a provider quote no valuation references is
        deleted ten years after it was fetched, with an audit row; one a
@@ -414,6 +418,8 @@ def register_daily_jobs() -> None:
     register_daily_job("integration.mail_link_states.purge", run_daily_mail_link_state_purge)
     # 17e. KAN-226: a Business Profile link state used or expired more than a day ago goes.
     register_daily_job("integration.business_profile_link_states.purge", run_daily_business_profile_link_state_purge)
+    # 17f. KAN-1695: a draft offer nobody changed for 30 days goes, its lines, previews and deal row with it.
+    register_daily_job("sales.drafts.purge_untouched", run_daily_untouched_draft_purge)
     # 18. KAN-599: a provider quote no valuation references goes ten years after it was fetched.
     register_daily_job("valuation.provider_quotes.purge_unused", run_daily_unused_provider_quote_purge)
     # 19. KAN-270 (registered last): a configuration no host ever took goes after 30 days.

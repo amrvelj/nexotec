@@ -18,13 +18,15 @@ import { goToDealPart } from '../components/deal-workspace/goToDealPart'
 import { buildDealRowActions, useCancelOffer, useCreateContractRowMenu, useTakeOverDeal } from '../components/dealRowMenu'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { LockedWhile } from '../components/deal-workspace/LockedWhile'
+import { RecentDraftsCard } from '../components/deal-workspace/RecentDraftsCard'
+import { isUntouchedOffer } from '../components/deal-workspace/isUntouchedOffer'
 import { DealLeasingContainer } from '../components/deal-workspace/DealLeasingContainer'
 import { useDealSaveQueue } from '../../../shared/useSaveQueue'
 import { PageLoading } from '../../../shared/PageLoading'
 import { ContactDetailContent } from '../../contact'
 import { StockDetailContent } from '../../stock'
 import type { SalesOfferRead } from '../../../api/types'
-import { apiRefusalText } from '../../../shared/apiRefusal'
+import { apiRefusalText, noAnswerText } from '../../../shared/apiRefusal'
 import { formatCurrencyChf } from '../../../shared/format'
 import { VehicleChangedBanner } from '../components/deal-workspace/InventoryChangedBanner'
 
@@ -140,6 +142,8 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   // shape (never the backend's English message), and the offer is reloaded
   // so the screen shows what it now is.
   const saveRefusalMessage = (err: unknown): string => {
+    const noAnswer = noAnswerText(t, err)
+    if (noAnswer) return noAnswer
     if (err instanceof ApiError && err.status === 409 && (err.details ?? {}).currentVersion != null) {
       return t('offerWorkspace.errors.saveRefused.staleVersion')
     }
@@ -290,8 +294,8 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
     if (part === heldPart) focusHeldPart(part)
     else focusPart(part)
   }
-  // ADR-378 (1): the way out. The draft is saved as it is typed and is found again from its
-  // contact, so it is «Später weitermachen»: back where the user came from (the Sales list when
+  // ADR-378 (1): the way out. The draft is saved as it is typed and suggested on the next new
+  // offer (KAN-1695), so it is «Später weitermachen»: back where the user came from (the Sales list when
   // the workspace was opened directly). An edit still in its debounce or queued is saved first —
   // a field leaving drops the value it still waits on (KAN-288) — so the page leaves once nothing
   // is pending, and stays to show a refused save.
@@ -311,7 +315,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
       <Group justify="space-between">
         <PageTitle>{t('offerWorkspace.title')}</PageTitle>
         <Group gap="sm" wrap="nowrap">
-          <Text c="dimmed">{offer.offerNumber} · {t(`salesEnums.dealStatus.${offer.status}`)}</Text>
+          <Text c="dimmed">{[offer.offerNumber, t(`salesEnums.dealStatus.${offer.status}`)].filter(Boolean).join(' · ')}</Text>
           <RowMenu
             ariaLabel={t('common.moreActions')}
             groups={(({ navigate: _open, ...rest }) => rest)(
@@ -376,6 +380,9 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
           {saveError}
         </Alert>
       )}
+
+      {/* KAN-1695: the user's own drafts, while nothing is entered in this new offer. */}
+      <RecentDraftsCard offerId={id} untouched={isUntouchedOffer(offer) && !readOnly && !editPending && !tradeInUnsaved} />
 
       {/* KAN-426: disabled fieldsets (`LockedWhile`) make every input and
           button of the containers below read-only while a live contract exists; the

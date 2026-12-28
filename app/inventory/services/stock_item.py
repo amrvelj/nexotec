@@ -243,7 +243,10 @@ def _lock_configuration(db: Session, *, tenant_id: uuid.UUID, configuration_id: 
     configuration), released by the transaction's commit or rollback. Create
     and attach take it before they look for another holder, so two writers
     linking one configuration to two items run one after the other and the
-    second sees the first's item. SQLite (the fast local lane, ADR-011) has
+    second sees the first's item. KAN-1558: they take it before they read the
+    configuration, and always before `stock_holding.lock_vin`: a VIN typed on
+    it meanwhile (`configuration_vin.py`, the same two locks in the same
+    order) is the one they judge, and the two never deadlock. SQLite (the fast local lane, ADR-011) has
     no advisory locks and serialises writers on its own, so this is a no-op
     there. Same idiom as app.inventory.services.reservation.lock_contract.
     """
@@ -403,7 +406,7 @@ def _build_and_flush_stock_item(
     return item
 
 
-def mark_purchased_if_ready(db: Session, item: StockItem) -> bool:
+def mark_purchased_if_ready(db: Session, item: StockItem, *, promoted: bool) -> bool:
     """WP-7 PR-5 (ADR-052): the dealership cannot invoice a vehicle it has
     not bought (Anto, 2026-10-04 — the gate is at invoicing, not at contract
     confirmation; KAN-100). A stock item becomes invoiceable the moment
@@ -414,6 +417,10 @@ def mark_purchased_if_ready(db: Session, item: StockItem) -> bool:
     it first, so record_purchase is the one that flips it. Idempotent: a no-op past
     the first time. Returns True iff it just flipped is_invoiceable and
     emitted the event — callers decide whether to commit.
+
+    `promoted` (KAN-1643): whether this same write gave the car its record, so
+    a `vin_assigned` fact names the km already; a car booked again after its
+    storno has its record, and only this fact names the km.
     """
 
     if item.is_invoiceable:
@@ -433,6 +440,9 @@ def mark_purchased_if_ready(db: Session, item: StockItem) -> bool:
                 "vehicleId": str(item.vehicle_id) if item.vehicle_id else None,
                 "purchaseDate": item.purchase_date.isoformat() if item.purchase_date else None,
                 "purchasedBy": str(item.updated_by) if item.updated_by else None,
+                # KAN-1643 (additive): what Vehicle's record of a car booked again learns the km from.
+                "odometerKm": item.odometer_km,
+                "promoted": promoted,
                 **pipeline_origin(item.pipeline_ref),
                 **trade_in_seller_fields(item),
             },
@@ -543,6 +553,7 @@ def create_stock_item(
         # makes the offer workspace's `build`-only rule safe: a used car
         # bought but not yet received is this pipeline item, which Path A
         # finds. 404 for another tenant's configuration.
+        _lock_configuration(db, tenant_id=tenant_id, configuration_id=data.configuration_id)
         configuration = get_configuration_for_host(db, tenant_id=tenant_id, configuration_id=data.configuration_id)
         configuration.require_mode(host="stock pipeline", allowed=(CONFIGURATION_MODE_BUILD, CONFIGURATION_MODE_RECORD))
         configuration.require_brand_and_model()  # KAN-955
@@ -567,7 +578,6 @@ def create_stock_item(
     if data.configuration_id is not None:
         # KAN-509: after the VIN check, so the same car posted twice is still
         # refused as `vin_already_in_stock`, the refusal that names it.
-        _lock_configuration(db, tenant_id=tenant_id, configuration_id=data.configuration_id)
         _check_configuration_not_held(db, tenant_id=tenant_id, configuration_id=data.configuration_id)
     # KAN-554 (ADR-116; Anto, 2026-11-05, option A): a VIN given on create is
     # stored (normalised and validated by StockItemCreate, KAN-244) on a
@@ -683,23 +693,34 @@ def attach_configuration(
     `configuration_already_linked`: a configuration is replaced by editing
     it, never by linking another), when it names no brand or model (KAN-955),
     when both carry a VIN and they differ
-    (422 `configuration_vin_differs`: it would describe another car), and
+    (422 `configuration_vin_differs`: it would describe another car),
     when another stock item holds it (409 `configuration_held_by_stock_item`,
-    KAN-509). Allowed on an item that has left stock too: its record keeps the car's
-    data. Audited; the caller has checked If-Match."""
+    KAN-509), and when its VIN is another held car's (409
+    `vin_already_in_stock`, KAN-1558). Allowed on an item that has left stock too: its record keeps the car's
+    data, and it is no second car in stock, so its VIN is not asked about.
+    Audited; the caller has checked If-Match."""
 
     if item.configuration_id is not None:
         raise ConflictError(
             "This stock item already has a configuration.",
             details={"reason": "configuration_already_linked", "configurationId": str(item.configuration_id)},
         )
+    _lock_configuration(db, tenant_id=item.tenant_id, configuration_id=configuration_id)
     configuration = get_configuration_for_host(db, tenant_id=item.tenant_id, configuration_id=configuration_id)
     configuration.require_mode(host="stock pipeline", allowed=(CONFIGURATION_MODE_BUILD, CONFIGURATION_MODE_RECORD))
     configuration.require_brand_and_model()  # KAN-955
     if configuration_vin_differs(configuration.vin, item.vin):
         raise configuration_vin_differs_error()
-    _lock_configuration(db, tenant_id=item.tenant_id, configuration_id=configuration.id)
     _check_configuration_not_held(db, tenant_id=item.tenant_id, configuration_id=configuration.id)
+    if item.left_stock_at is None:
+        stock_holding.refuse_car_already_held(
+            db,
+            tenant_id=item.tenant_id,
+            vin=None,
+            configuration_vin=configuration.vin,
+            configuration_id=configuration.id,
+            item_id=item.id,
+        )
     item.configuration_id = configuration.id
     # Rule 2's three columns: the label is a copy of the configuration's,
     # refreshed now — and the car's name follows it from now on (ADR-117 (2),

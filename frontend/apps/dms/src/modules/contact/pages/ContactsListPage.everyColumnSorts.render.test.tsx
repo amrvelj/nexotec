@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/react'
 import { renderWithProviders } from '../../../test/renderWithProviders'
+import { mirrorKey } from '../../../test/SignedIn'
 import { installFakeBackend } from '../../../test/fakeBackend'
 import gridSchemas from '../../../api/gridSchemas.json'
 import type { ContactPage, GridSchemaRead } from '../../../api/types'
@@ -25,7 +26,7 @@ vi.mock('@tanstack/react-virtual', () => ({
 
 const SCHEMA = (gridSchemas as Record<string, GridSchemaRead>)['/v1/contacts']
 const EMPTY: ContactPage = { items: [], nextCursor: null, total: 0, totalIsEstimate: false }
-const GRID_STORAGE_KEY = 'dms.preferences.grid.mdm.contacts.list'
+const GRID_STORAGE_KEY = mirrorKey('dms.preferences.grid.mdm.contacts.list')
 
 afterEach(() => window.localStorage.clear())
 

@@ -19,6 +19,10 @@ export function formatDateOnly(isoDate: string, locale = 'de-CH'): string {
   )
 }
 
+/** The characters of a date as `formatDateOnly` writes it, in each of the four languages
+ * («08.09.2020», «08/09/2020»): a column that holds one is sized by it (KAN-1651). */
+export const DATE_LENGTH = 10
+
 // KAN-1265 PR 9a (Anto, 24.12.2026: a date, shown as KW) — the ISO 8601 week of a date-only
 // value: «4», or «4/2027» when the week belongs to another year than today's (a delivery next
 // January read in December). The week's year, not the calendar year: 1 January 2027 is in week 53

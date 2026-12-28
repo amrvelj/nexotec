@@ -32,7 +32,7 @@ the planner's resources, the service catalogue, the parts master data — and ca
 through `require_administration_entitlement`: platform staff are gated by the modules of the Betrieb
 in the path, everyone else by the token. `_ADMINISTRATION_ROUTERS` names them, all of them and no
 other: with that gate on a working router (articles, orders, the planner's day) staff would read a
-dealer's work, against D-A-52.
+dealer's work, against D-A-52. The working gate shuts such a route to them (KAN-1711, `reaches_work_of`).
 
 The walk uses tests.route_walk (KAN-241): under FastAPI 0.141 `app.routes`
 and `api_v1_router.routes` hold `_IncludedRouter` objects, not APIRoutes, so a

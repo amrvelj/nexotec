@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next'
 import {
   PageTitle,
   type ColumnRegistryEntry,
+  columnWidthForChars,
   DataGrid,
   defaultColumnLayout,
   FilterEditor,
@@ -48,7 +49,7 @@ import {
   translatedStockReservationLabel,
 } from '../stockOptions'
 import { stockViewOf, stockViews, type StockViewId } from '../stockViews'
-import { calendarWeek, formatCurrencyChf, formatDate, formatDateOnly, formatNumber, formatKilometres } from '../../../shared/format'
+import { calendarWeek, DATE_LENGTH, formatCurrencyChf, formatDate, formatDateOnly, formatNumber, formatKilometres } from '../../../shared/format'
 import { VIN_LENGTH } from '../../../shared/vin'
 import { GroupStockGrid } from '../components/GroupStockGrid'
 import { buildStockGroupColumns } from '../columns/stockGroupColumns'
@@ -299,7 +300,8 @@ export function StockListPage() {
         // KAN-1205: the drawing's short heading; the column chooser and the filters keep the full name.
         header: t('stockList.columnsShort.firstRegistrationDate'),
         cell: ({ row }) => (row.original.firstRegistrationDate ? formatDateOnly(row.original.firstRegistrationDate, locale) : '—'),
-        meta: { width: 104, columnLabel: t('stockList.columns.firstRegistrationDate') },
+        // KAN-1651: a whole date, by its characters: at 104 px it read «08.09.20…».
+        meta: { width: columnWidthForChars(DATE_LENGTH), columnLabel: t('stockList.columns.firstRegistrationDate') },
       },
       {
         id: 'odometerKm',

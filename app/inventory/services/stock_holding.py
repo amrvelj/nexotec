@@ -9,6 +9,17 @@ item, on its vehicle-mdm record, or only on its configuration — a pipeline
 car's, ADR-116), its Stammnummer, its current Kontrollschild in the group's
 register, or its vehicle-mdm record. What Stock does not hold itself, Vehicle
 names (`vehicle.public.search_targets` / `vin_targets`, ids only; rule 2).
+
+KAN-1558 (ADR-503): four paths ask it, each under `lock_vin` — the
+create, «Konfiguration zuordnen», a VIN typed on the configuration a stock car
+holds (`configuration_vin.py`) and a purchase booked with a typed VIN
+(`pipeline.promote_and_flush`). A path that also takes the configuration's lock
+(`stock_item._lock_configuration`) takes that one **first**: the
+configuration's VIN is then read as it stands, and no two paths wait for each
+other. What a contract's confirmation takes in is not asked: one valuation may
+back several contracts (Anto, KAN-101), so one trade-in may be in pipeline
+twice; its purchase asks only for the VIN on another item, as before, and so
+does «VIN korrigieren» on a bought car (`stock_vin_correction.py`).
 """
 
 import hashlib
@@ -32,6 +43,7 @@ def _held(
     vehicle_ids: Collection[uuid.UUID],
     configuration_ids: Collection[uuid.UUID],
     excluding_configuration_id: uuid.UUID | None = None,
+    excluding_item_id: uuid.UUID | None = None,
 ) -> list[StockItem]:
     matches: list[ColumnElement[bool]] = []
     if vin is not None:
@@ -43,13 +55,12 @@ def _held(
         matches.append(StockItem.configuration_id.in_(configuration_ids))
     if not matches:
         return []
-    return list(
-        db.scalars(
-            select(StockItem)
-            .where(StockItem.tenant_id == tenant_id, StockItem.left_stock_at.is_(None), not_deleted(), or_(*matches))
-            .order_by(StockItem.created_at, StockItem.id)
-        ).all()
+    held = select(StockItem).where(
+        StockItem.tenant_id == tenant_id, StockItem.left_stock_at.is_(None), not_deleted(), or_(*matches)
     )
+    if excluding_item_id is not None:
+        held = held.where(StockItem.id != excluding_item_id)
+    return list(db.scalars(held.order_by(StockItem.created_at, StockItem.id)).all())
 
 
 def held_in_stock(
@@ -87,14 +98,21 @@ def held_in_stock(
 
 
 def held_with_vin(
-    db: Session, *, tenant_id: uuid.UUID, vin: str, excluding_configuration_id: uuid.UUID | None = None
+    db: Session,
+    *,
+    tenant_id: uuid.UUID,
+    vin: str,
+    excluding_configuration_id: uuid.UUID | None = None,
+    excluding_item_id: uuid.UUID | None = None,
 ) -> StockItem | None:
     """The oldest item of the Betrieb, not out of stock, that is the car with
     this ISO VIN (in the one spelling): by the item's VIN, by its record, or by
-    its configuration's VIN alone. For the create, which holds the VIN and no
+    its configuration's VIN alone. For a write, which holds the VIN and no
     group. `excluding_configuration_id` leaves out the configuration being
     taken in itself — another item holding that one is the create's own 409
-    (`configuration_held_by_stock_item`). None for anything that is no ISO VIN."""
+    (`configuration_held_by_stock_item`); `excluding_item_id` (KAN-1558) the
+    stock car the VIN is for, which may carry it already. None for anything
+    that is no ISO VIN."""
 
     if not is_valid_vin(vin):
         return None
@@ -106,6 +124,7 @@ def held_with_vin(
         vehicle_ids=targets.vehicle_ids,
         configuration_ids=targets.configuration_ids,
         excluding_configuration_id=excluding_configuration_id,
+        excluding_item_id=excluding_item_id,
     )
     return held[0] if held else None
 
@@ -126,9 +145,10 @@ def vin_already_in_stock(held_by: StockItem) -> ConflictError:
 
 def lock_vin(db: Session, *, tenant_id: uuid.UUID, vin: str) -> None:
     """pg_advisory_xact_lock on (tenant, VIN), released by the transaction's
-    end — the idiom of `stock_item._lock_configuration`. The create takes it
-    before it asks whether the car is already held, so a second create naming
-    the same car waits and then sees the first's item. A no-op on SQLite."""
+    end — the idiom of `stock_item._lock_configuration`, which a path needing
+    both takes first (KAN-1558). Taken before asking whether the car is
+    already held, so a second writer naming the same car waits and then sees
+    the first's item. A no-op on SQLite."""
 
     if db.get_bind().dialect.name != "postgresql":
         return
@@ -144,18 +164,20 @@ def refuse_car_already_held(
     vin: str | None,
     configuration_vin: str | None,
     configuration_id: uuid.UUID | None,
+    item_id: uuid.UUID | None = None,
 ) -> None:
-    """The create's check (Anto's ruling 5): 409 `vin_already_in_stock`, naming
-    the holder, when the Betrieb already holds the car being taken in —
-    whatever the client sent. The car's VIN is the one sent, else its
+    """The check of the four paths of the module's docstring (Anto's ruling 5):
+    409 `vin_already_in_stock`, naming the holder, when another car the Betrieb
+    holds is that one — whatever the client sent. `item_id` is the stock car
+    the VIN is for; the create has none yet. The car's VIN is the one sent, else its
     configuration's when that is an ISO VIN; a chassis number that is none is
     not used (unique only with its make, KAN-535), and without either there is
     nothing to tell the car by.
 
     The configuration's VIN is only checked, never copied onto the item: it
     lives on the configuration, where it is corrected (KAN-575). So no unique
-    index tells two such creates apart — they run one after the other under
-    `lock_vin`."""
+    index tells two such cars apart — their writers run one after the other
+    under `lock_vin`."""
 
     car_vin = vin
     if car_vin is None and configuration_vin is not None and is_valid_vin(normalise_vin(configuration_vin)):
@@ -163,6 +185,8 @@ def refuse_car_already_held(
     if car_vin is None:
         return
     lock_vin(db, tenant_id=tenant_id, vin=car_vin)
-    held_by = held_with_vin(db, tenant_id=tenant_id, vin=car_vin, excluding_configuration_id=configuration_id)
+    held_by = held_with_vin(
+        db, tenant_id=tenant_id, vin=car_vin, excluding_configuration_id=configuration_id, excluding_item_id=item_id
+    )
     if held_by is not None:
         raise vin_already_in_stock(held_by)

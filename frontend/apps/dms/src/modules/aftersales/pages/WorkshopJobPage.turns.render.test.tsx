@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient } from '@tanstack/react-query'
 import { Link, Route, Routes } from 'react-router-dom'
 import { act, screen, waitFor, within } from '@testing-library/react'
@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event'
 import type { WorkshopJobRead } from '../../../api/types'
 import i18n from '../../../i18n'
 import { DEFAULT_STALE_TIME_MS } from '../../../api/queryClient'
+import { REQUEST_LIMIT_MS } from '../../../api/requestLimits'
 import { installFakeBackend, status, type FakeRoute } from '../../../test/fakeBackend'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { at, clock, job, JOB_A, JOB_B, myDay, POS_A, POS_B, position, technicianSession } from '../test/workshopFixtures'
@@ -224,5 +225,122 @@ describe('one change of the order at a time on the phone (KAN-1690)', () => {
     expect(within(screen.getAllByTestId('workshop-position')[1]).getByRole('button', { name: t('workshop.job.done'), hidden: true })).toBeDisabled()
     await user.click(within(dialog).getByRole('button', { name: t('common.cancel') }))
     await waitFor(async () => expect(await done(BRAKES.text)).toBeEnabled())
+  })
+})
+
+describe('a request nobody answers, on the phone (KAN-1719)', () => {
+  const NOT_ANSWERED = t('common.noAnswer.write')
+  const never = () => new Promise(() => {})
+  const withClock = () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    return userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  }
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+  /** The order's server: «Fertig» on the first position is saved and never answered; `read` answers the job. */
+  const silentServer = (read: (job: WorkshopJobRead, readings: number) => unknown) => {
+    let version = 7
+    let readings = 0
+    const shown = () => job({ orderVersion: version, positions: [version === 7 ? position() : position(DONE), position(BRAKES)] })
+    return installFakeBackend([
+      ...always,
+      reads(JOB_A, () => read(shown(), (readings += 1))),
+      reads(JOB_B, () => ({ ...shown(), jobId: JOB_B, jobName: 'Bremsen vorne' })),
+      answers(doneAt(POS_A), () => {
+        version = 8
+        return never()
+      }),
+      answers(doneAt(POS_B), () => ({ job: job({ orderVersion: 9, positions: [position(DONE), position({ ...BRAKES, ...DONE })] }), colleaguesEnded: [] })),
+    ])
+  }
+
+  afterEach(() => vi.useRealTimers())
+
+  it('«Fertig» ends after its limit in words that it may be saved, and the next one goes once the job is read again', async () => {
+    const reading = gate()
+    const backend = silentServer((current, readings) => (readings === 1 ? current : reading.then(() => current)))
+    renderJob()
+    await done()
+    const user = withClock()
+    await user.click(await done())
+    await pass(REQUEST_LIMIT_MS - 1_000)
+    expect(screen.queryByText(NOT_ANSWERED)).not.toBeInTheDocument()
+    expect(await done(BRAKES.text)).toBeDisabled()
+
+    await pass(1_000)
+    expect(await screen.findByText(NOT_ANSWERED)).toBeInTheDocument()
+    expect(await done(BRAKES.text)).toBeDisabled()
+    await reading.release()
+    // It had been saved: the screen shows it, and the next one goes under the version it made.
+    expect(await reopen()).toBeEnabled()
+    await user.click(await done(BRAKES.text))
+    expect(await reopen(BRAKES.text)).toBeInTheDocument()
+    expect(backend.callsTo(CALLS, 'POST').map((call) => call.headers.get('If-Match'))).toEqual(['7', '8'])
+  })
+
+  it('a job that is not read again either stays on screen, says so and holds the changes until «Neu laden»', async () => {
+    let silent = true
+    silentServer((current, readings) => (readings > 1 && silent ? never() : current))
+    renderJob()
+    await done()
+    const user = withClock()
+    await user.click(await done())
+    await pass(REQUEST_LIMIT_MS)
+    expect(await screen.findByText(NOT_ANSWERED)).toBeInTheDocument()
+    await pass(REQUEST_LIMIT_MS)
+    const alert = await screen.findByTestId('order-not-read-again')
+    expect(await done(BRAKES.text)).toBeDisabled()
+    // The clock has no part in the version.
+    expect(await button(BRAKES.text, t('workshop.job.start'))).toBeEnabled()
+
+    silent = false
+    await user.click(within(alert).getByRole('button', { name: t('serviceOrder.reload') }))
+    await waitFor(async () => expect(await done(BRAKES.text)).toBeEnabled())
+    expect(screen.queryByTestId('order-not-read-again')).not.toBeInTheDocument()
+    expect(await reopen()).toBeInTheDocument()
+  })
+
+  it('sent again it goes under the same Idempotency-Key, and an answer made before the job on screen is not shown over it', async () => {
+    let sent = 0
+    const backend = installFakeBackend([
+      ...always,
+      // Somebody else reopened the position meanwhile: the order is two versions on.
+      reads(JOB_A, () => job({ orderVersion: sent === 0 ? 7 : 9, positions: [position(), position(BRAKES)] })),
+      answers(doneAt(POS_A), () => {
+        sent += 1
+        return sent === 1 ? never() : { job: job({ orderVersion: 8, positions: [position(DONE), position(BRAKES)] }), colleaguesEnded: [] }
+      }),
+    ])
+    renderJob()
+    await done()
+    const user = withClock()
+    await user.click(await done())
+    await pass(REQUEST_LIMIT_MS)
+    await waitFor(async () => expect(await done()).toBeEnabled())
+    await user.click(await done())
+    await waitFor(() => expect(sent).toBe(2))
+    await pass(100)
+    const [first, second] = backend.callsTo(CALLS, 'POST').map((call) => call.headers.get('Idempotency-Key'))
+    expect(first).toBeTruthy()
+    expect(second).toBe(first)
+    expect(await done()).toBeInTheDocument()
+  })
+
+  it('a clock nobody answers is read again: it may run all the same', async () => {
+    let running = false
+    installFakeBackend([
+      ...always,
+      reads(JOB_A, () => job({ myRunningClock: running ? clock() : null })),
+      answers(/\/clock$/, () => {
+        running = true
+        return never()
+      }),
+    ])
+    renderJob()
+    const start = await button(position().text, t('workshop.job.start'))
+    const user = withClock()
+    await user.click(start)
+    await pass(REQUEST_LIMIT_MS)
+    expect(await screen.findByText(NOT_ANSWERED)).toBeInTheDocument()
+    expect(await button(position().text, t('workshop.job.stop', { time: '08:35' }))).toBeInTheDocument()
   })
 })

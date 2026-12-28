@@ -1411,8 +1411,7 @@ def test_the_sales_queue_lists_an_open_offer_without_a_seller(client, db_session
     """The offer half of the queue: an OPEN offer with no seller is listed
     (a draft is not — drafts stay hidden on the grid, Anto 2026-10-20)."""
 
-    from app.sales.models.deal import SalesDeal
-    from app.sales.models.offer import OfferStatus, SalesOffer
+    from tests.sales.offer_support import as_sent
 
     dealership = create_dealership(client)
     seller = create_user(client, dealership)
@@ -1427,8 +1426,7 @@ def test_the_sales_queue_lists_an_open_offer_without_a_seller(client, db_session
         )
         assert cleared.status_code == 200, cleared.text
     # Finalize needs a priced vehicle; the queue only reads the status, so set it as finalize would.
-    db_session.get(SalesOffer, uuid.UUID(opened["id"])).status = OfferStatus.OPEN
-    db_session.get(SalesDeal, uuid.UUID(opened["id"])).status = OfferStatus.OPEN.value
+    as_sent(db_session, uuid.UUID(opened["id"]))
     db_session.commit()
     queue = client.get("/v1/sales/deals?unassigned=true", headers=_as(seller)).json()
     assert [d["offerId"] for d in queue["items"]] == [opened["id"]]

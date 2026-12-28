@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { cleanup, waitFor } from '@testing-library/react'
-import { Route, Routes, useLocation } from 'react-router-dom'
-import { screen } from '@testing-library/react'
+import { Link, Route, Routes, useLocation } from 'react-router-dom'
+import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
@@ -72,6 +72,8 @@ function renderPage(route = '/parts/articles/article-1') {
           <>
             <ArticleDetailPage />
             <Search />
+            <Link to="?dialog=edit">to the other dialog</Link>
+            <Link to="?dialog=deactivate">to the same dialog</Link>
           </>
         }
       />
@@ -315,17 +317,62 @@ describe('the article\'s links and states (KAN-963, T3; decisions 121, 122)', ()
     expect(backend.callsTo(ARTICLE, 'PATCH')[0].body).toEqual({ isActive: false })
   })
 
-  it('a reader who may not change articles gets none of these: no menu items, no dialog from the URL, no remove buttons (ADR-104)', async () => {
+  it('KAN-1719: an answer that comes once another dialog is open closes only its own, and is shown', async () => {
     const user = userEvent.setup()
+    let answer = () => {}
+    const backend = install(article(), ['parts_articles'], () => new Promise((resolve) => (answer = () => resolve(article({ isActive: false, version: 4 })))))
+    renderPage('/parts/articles/article-1?dialog=deactivate')
+    await user.click(await screen.findByRole('button', { name: t('parts.articles.actions.deactivate') }))
+    await waitFor(() => expect(backend.callsTo(ARTICLE, 'PATCH')).toHaveLength(1))
+    // Browser back and another dialog: the address leaves the dialog that is being saved.
+    await user.click(screen.getByText('to the other dialog'))
+    const edit = await screen.findByRole('dialog', { name: t('parts.dialog.editTitle') })
+    answer()
+    // The answer is there: the inactive article offers «Aktivieren» once the dialog is left.
+    await waitFor(() => expect(screen.getAllByText(t('parts.articles.marks.inactive')).length).toBeGreaterThan(0))
+    // The router follows an address a moment after it was set.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)))
+    expect(edit).toBeInTheDocument()
+    expect(screen.getByTestId('search')).toHaveTextContent('?dialog=edit')
+  })
+
+  it('KAN-1719: the same dialog opened again is another one: the late answer to the first leaves it open', async () => {
+    const user = userEvent.setup()
+    let answer = () => {}
+    const backend = install(article(), ['parts_articles'], () => new Promise((resolve) => (answer = () => resolve(article({ name: 'Motoröl neu', version: 4 })))))
+    renderPage('/parts/articles/article-1?dialog=deactivate')
+    await user.click(await screen.findByRole('button', { name: t('parts.articles.actions.deactivate') }))
+    await waitFor(() => expect(backend.callsTo(ARTICLE, 'PATCH')).toHaveLength(1))
+    await user.click(screen.getByText('to the other dialog'))
+    await screen.findByRole('dialog', { name: t('parts.dialog.editTitle') })
+    await user.click(screen.getByText('to the same dialog'))
+    await screen.findByText(t('parts.state.deactivate.title'))
+    answer()
+    await waitFor(() => expect(screen.getAllByText('Motoröl neu').length).toBeGreaterThan(0))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)))
+    expect(screen.getByTestId('search')).toHaveTextContent('?dialog=deactivate')
+    expect(screen.getByText(t('parts.state.deactivate.title'))).toBeInTheDocument()
+  })
+
+  it('KAN-1719: an answer made before the article on screen is not shown over it', async () => {
+    const user = userEvent.setup()
+    // The change sent again under its Idempotency-Key is answered as the first time, two versions ago.
+    install(article({ version: 5, name: 'Bremsbelag, neu benannt' }), ['parts_articles'], () => article({ version: 4, name: 'Bremsbelag, alter Name' }))
+    renderPage('/parts/articles/article-1?dialog=deactivate')
+    await user.click(await screen.findByRole('button', { name: t('parts.articles.actions.deactivate') }))
+    await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^$/))
+    expect(screen.getAllByText(/Bremsbelag, neu benannt/).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/Bremsbelag, alter Name/)).not.toBeInTheDocument()
+  })
+
+  it('a reader who may not change articles gets none of these: no menu, no dialog from the URL, no remove buttons (ADR-104, KAN-1649)', async () => {
     install(article({ isUnchecked: true, replacedBy: { articleId: 'article-5', number: 'OL-5W30-NEU', name: 'Motoröl 5W-30 neu', isActive: true } }), [])
     renderPage('/parts/articles/article-1?dialog=check')
     await screen.findByText('OL-5W30-NEU · Motoröl 5W-30 neu')
     expect(screen.queryByText(t('parts.state.check.title'))).toBeNull()
     expect(screen.queryByRole('button', { name: new RegExp(t('parts.articles.actions.removeSuccessor')) })).toBeNull()
-    await openMenu(user)
-    for (const key of ['successor', 'alternative', 'check', 'deactivate', 'keep', 'takeOff', 'merge']) {
-      expect(screen.queryByRole('menuitem', { name: new RegExp(t(`parts.articles.actions.${key}`)) })).toBeNull()
-    }
+    // Nothing is left to do, so the page draws no empty «⋯».
+    expect(screen.queryByRole('button', { name: t('common.moreActions') })).toBeNull()
   })
 
   it('a merged article shows every change disabled with the reason and opens no dialog from the URL (ruling 205)', async () => {

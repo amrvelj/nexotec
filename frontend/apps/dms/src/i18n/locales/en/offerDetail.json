@@ -28,6 +28,7 @@
   "lifecycleBusy": "In progress …",
   "deleteDialog": {
     "title": "Delete offer {{offerNumber}}?",
+    "titleWithoutNumber": "Delete offer?",
     "body": "The cancelled offer disappears from every list and can no longer be opened. It is archived under the retention periods."
   },
   "cancelDisabled": {
@@ -35,6 +36,7 @@
   },
   "cancelDialog": {
     "title": "Cancel offer {{offerNumber}}?",
+    "titleWithoutNumber": "Cancel offer?",
     "body": "The offer is cancelled. It can then be reopened or deleted.",
     "reason": "Reason",
     "reasonMissing": "Please give a reason."

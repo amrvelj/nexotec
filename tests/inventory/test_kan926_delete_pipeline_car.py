@@ -35,7 +35,7 @@ from app.inventory.models.stock_item import (
     StockItem,
     StockItemCondition,
 )
-from app.inventory.models.stock_item_ledger import LedgerCategory
+from app.inventory.models.stock_item_ledger import LedgerCategory, StockItemLedger
 from app.inventory.models.stock_item_publishing import MarketplaceChannel, PublishingState, StockItemPublishing
 from app.inventory.models.website_listing import StockItemWebsiteListing
 from app.inventory.schemas.ledger import RecordCostRequest
@@ -72,10 +72,10 @@ def _read(client, headers, item_id) -> dict:
     return response.json()
 
 
-def _delete(client, headers, item_id, version: int | None = None):
+def _delete(client, headers, item_id, version: int | None = None, **params):
     if version is None:
         version = _read(client, headers, item_id)["version"]
-    return client.delete(_url(item_id), headers={**headers, "If-Match": str(version)})
+    return client.delete(_url(item_id), headers={**headers, "If-Match": str(version)}, params=params)
 
 
 def _row(engine, item_id) -> StockItem:
@@ -309,7 +309,6 @@ _REFUSALS: list[tuple[DeleteBlocker, Callable]] = [
     (DeleteBlocker.CONTRACT_LIVE, _from_a_live_contract),
     (DeleteBlocker.LISTED, _on_the_website),
     (DeleteBlocker.LISTED, _still_at_the_marketplace),
-    (DeleteBlocker.LEDGER, _with_a_cost),
     (DeleteBlocker.PURCHASE_DRAFT, _with_a_draft),
 ]
 
@@ -343,7 +342,95 @@ def test_several_reasons_are_all_named_the_first_one_leads_and_the_list_says_the
     assert details["reasons"] == [blocker.value for blocker in expected]
     assert details["channels"] == ["autoscout24", "website"]
     page = client.get("/v1/inventory/stock-items", headers=headers).json()["items"]
-    assert {i["id"]: i["deleteBlockedBy"] for i in page} == {str(item_id): details["reasons"], str(free): []}
+    # The booked cost alone is named apart (`bookedOnDelete`, KAN-1727): it stops only who was not told of it.
+    held = [reason for reason in details["reasons"] if reason != DeleteBlocker.LEDGER.value]
+    assert {i["id"]: i["deleteBlockedBy"] for i in page} == {str(item_id): held, str(free): []}
+    assert {i["id"]: i["bookedOnDelete"] for i in page} == {
+        str(item_id): {"costs": "100.00", "revenues": "0.00", "entryCount": 1}, str(free): None,
+    }
+
+
+# --- a booked cost: named first, then no obstacle (KAN-1727; Anto, 27.12.2026, option B) ----
+
+
+def _book(engine, betrieb, item_id, amount: str, category: LedgerCategory = LedgerCategory.LANDED_COST):
+    _in_session(engine, lambda s: _book_cost(s, _principal(betrieb), item_id, amount=amount, category=category))
+
+
+def _lines(engine, item_id) -> list[tuple[str, Decimal]]:
+    lines = select(StockItemLedger).where(StockItemLedger.stock_item_id == item_id).order_by(StockItemLedger.id)
+    return _in_session(engine, lambda s: [(line.category.value, line.amount) for line in s.scalars(lines)])
+
+
+_BOOKINGS = {
+    "a cost": ([("120.50", LedgerCategory.LANDED_COST)], ("120.50", "0.00")),
+    "a cost and its reversal": (
+        [("120.50", LedgerCategory.LANDED_COST), ("-120.50", LedgerCategory.LANDED_COST)], ("0.00", "0.00"),
+    ),
+    "costs and a revenue": (
+        [("300.00", LedgerCategory.LANDED_COST), ("80.00", LedgerCategory.GUTACHTEN), ("50.00", LedgerCategory.KICKBACK)],
+        ("380.00", "50.00"),
+    ),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("booked", _BOOKINGS)
+def test_a_car_with_a_booked_amount_goes_once_the_amount_was_named(client, engine, garage, booked):
+    """Criteria 1 and 2: the read names the amounts, the entries stay in the database, the audit row keeps both."""
+
+    betrieb, headers, peter = garage
+    item_id = _car(engine, betrieb, actor_id=peter)
+    entries, (costs, revenues) = _BOOKINGS[booked]
+    for amount, category in entries:
+        _book(engine, betrieb, item_id, amount, category)
+    lines = _lines(engine, item_id)
+
+    read = _read(client, headers, item_id)
+    assert read["deleteBlockedBy"] == []
+    assert read["bookedOnDelete"] == {"costs": costs, "revenues": revenues, "entryCount": len(entries)}
+
+    assert _delete(client, headers, item_id, bookedEntries=len(entries)).status_code == 204
+    assert _row(engine, item_id).deleted_at is not None
+    assert _lines(engine, item_id) == lines and len(lines) == len(entries)
+    audited = _in_session(
+        engine,
+        lambda s: list_audit_events(s, entity_type="stock_item", entity_id=item_id, tenant_id=uuid.UUID(betrieb)),
+    )[-1]
+    assert audited.action == "deleted"
+    named = {key: audited.before[key] for key in ("bookedCosts", "bookedRevenues", "bookedEntries")}
+    assert named == {"bookedCosts": costs, "bookedRevenues": revenues, "bookedEntries": len(entries)}
+    # A cost is private to the Betrieb (ADR-029): the fact other areas hear carries no amount.
+    assert not [key for key in _facts(engine, item_id)[0].payload if "booked" in key.lower()]
+
+
+@pytest.mark.parametrize("named", [0, 1, 3], ids=["not named", "one booked since", "more than there are"])
+def test_an_amount_the_dialog_did_not_name_refuses_and_nothing_changes(client, engine, garage, named):
+    betrieb, headers, peter = garage
+    item_id = _car(engine, betrieb, actor_id=peter)
+    for amount in ("120.50", "30.00"):
+        _book(engine, betrieb, item_id, amount)
+
+    response = _delete(client, headers, item_id, bookedEntries=named)
+
+    assert response.status_code == 409, response.text
+    details = response.json()["error"]["details"]
+    assert (details["reason"], details["reasons"]) == (DeleteBlocker.LEDGER.value, [DeleteBlocker.LEDGER.value])
+    assert _row(engine, item_id).deleted_at is None and _facts(engine, item_id) == []
+
+
+def test_an_amount_named_does_not_help_against_any_other_reason(client, engine, garage):
+    betrieb, headers, peter = garage
+    begun, bought = _car(engine, betrieb, actor_id=peter), _car(engine, betrieb, actor_id=peter)
+    for item_id in (begun, bought):
+        _with_a_cost(engine, betrieb, item_id)
+    _with_a_draft(engine, betrieb, begun)
+    _write(engine, bought, purchase_price=Decimal("20000.00"))
+
+    for item_id, reason in ((begun, DeleteBlocker.PURCHASE_DRAFT), (bought, DeleteBlocker.BOUGHT)):
+        details = _delete(client, headers, item_id, bookedEntries=1).json()["error"]["details"]
+        assert details["reasons"] == [reason.value]
+    # What a bought car cost is on its own figures; here it would read as if the car could go.
+    assert _read(client, headers, bought)["bookedOnDelete"] is None
 
 
 # --- the contract the car came from ---------------------------------------------------
@@ -539,11 +626,14 @@ def _principal(betrieb: str) -> Principal:
     )
 
 
-def _book_cost(session: Session, principal: Principal, item_id: uuid.UUID, *_):
+def _book_cost(
+    session: Session, principal: Principal, item_id: uuid.UUID, *_, amount: str = "100.00",
+    category: LedgerCategory = LedgerCategory.LANDED_COST,
+):  # fmt: skip
     ledger_api.record_cost(
         item_id,
         RecordCostRequest(
-            category=LedgerCategory.LANDED_COST, amount=Decimal("100.00"), occurred_at=utcnow(),
+            category=category, amount=Decimal(amount), occurred_at=utcnow(),
             source_ref=str(uuid.uuid4()),
         ),
         principal,
@@ -575,7 +665,9 @@ def _list_it(session: Session, principal: Principal, item_id: uuid.UUID, *_):
 
 
 def _delete_it(session: Session, principal: Principal, item_id: uuid.UUID, version: int):
-    stock_items_api.delete_stock_item(item_id, version, principal, session)
+    stock_items_api.delete_stock_item(
+        item_id, booked_entries=0, if_match=version, principal=principal, db=session
+    )
 
 
 _RIVALS = {

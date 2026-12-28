@@ -27,7 +27,7 @@ import uuid
 from collections.abc import Callable
 from typing import TypeVar
 
-from app.integration.errors import ProviderGatewayError
+from app.integration.errors import ConnectionFailure, ProviderGatewayError
 
 T = TypeVar("T")
 
@@ -41,6 +41,8 @@ DEFAULT_TIMEOUT_SECONDS = 10.0
 
 
 class CircuitOpenError(ProviderGatewayError):
+    failure = ConnectionFailure.PAUSED
+
     def __init__(self, connection_id: uuid.UUID) -> None:
         super().__init__(f"Circuit breaker is open for connection {connection_id} — too many recent failures.")
 

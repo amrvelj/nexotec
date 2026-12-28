@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../../test/renderWithProviders'
+import { mirrorKey } from '../../../test/SignedIn'
 import { installFakeBackend } from '../../../test/fakeBackend'
 import { location } from '../../../test/fixtures'
 import { LocationsListPage } from './LocationsListPage'
@@ -25,7 +26,7 @@ vi.mock('@tanstack/react-virtual', () => ({
   },
 }))
 
-const GRID_STORAGE_KEY = 'dms.preferences.grid.administration.locations.list'
+const GRID_STORAGE_KEY = mirrorKey('dms.preferences.grid.administration.locations.list')
 
 const calendar = (id: string, label: string) => ({ id, code: id, canton: 'ZH', labelDe: label, labelFr: label, labelIt: label, labelEn: label, source: 'SECO', holidays: [] })
 const CALENDARS = { items: [calendar('cal-a', 'Kalender A'), calendar('cal-b', 'Kalender B'), calendar('cal-c', 'Kalender C')] }

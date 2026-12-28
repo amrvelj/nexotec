@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import i18n from '../i18n'
 import { renderWithProviders } from '../test/renderWithProviders'
-import { ALL_ENTITLEMENTS, installFakeBackend } from '../test/fakeBackend'
+import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend } from '../test/fakeBackend'
 import { contactPage } from '../test/fixtures'
 import { ContactsListPage } from '../modules/contact/pages/ContactsListPage'
 import { DmsShell } from './DmsShell'
@@ -44,6 +44,8 @@ function renderContacts() {
         activeDealership: { id: 'd-1', legalName: 'Garage Nord AG' },
         memberships: [{ id: 'd-1', legalName: 'Garage Nord AG' }],
         entitlements: ALL_ENTITLEMENTS,
+        // «Neuer Kontakt» is there for a user who may write contacts (KAN-1649).
+        writableCapabilities: ALL_GATED_CAPABILITIES,
       }),
     },
     { match: /^\/contacts$/, handler: () => contactPage([]) },

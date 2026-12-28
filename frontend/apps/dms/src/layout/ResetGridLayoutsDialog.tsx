@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Alert, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
+import { useAuth } from '../auth/AuthContext'
+import { noAnswerText } from '../shared/apiRefusal'
 import { resetAllGridLayouts } from '../shared/grid/useGridPreferences'
 
 /**
@@ -13,22 +15,24 @@ import { resetAllGridLayouts } from '../shared/grid/useGridPreferences'
  */
 export function ResetGridLayoutsDialog({ opened, onClose }: { opened: boolean; onClose: () => void }) {
   const { t } = useTranslation()
+  const { user } = useAuth()
   const [submitting, setSubmitting] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
 
   const close = () => {
-    setFailed(false)
+    setFailed(null)
     onClose()
   }
 
   const confirm = async () => {
+    if (!user) return
     setSubmitting(true)
-    setFailed(false)
+    setFailed(null)
     try {
-      await resetAllGridLayouts()
+      await resetAllGridLayouts(user.id)
       close()
-    } catch {
-      setFailed(true)
+    } catch (err) {
+      setFailed(noAnswerText(t, err) ?? t('shell.resetGridLayouts.failed'))
     } finally {
       setSubmitting(false)
     }
@@ -47,7 +51,7 @@ export function ResetGridLayoutsDialog({ opened, onClose }: { opened: boolean; o
     >
       {failed && (
         <Alert color="red" role="alert" mb="sm">
-          {t('shell.resetGridLayouts.failed')}
+          {failed}
         </Alert>
       )}
       <Text size="sm">{t('shell.resetGridLayouts.body')}</Text>

@@ -53,6 +53,9 @@ came from ui-shell.md with KAN-910 part 3. Last verified against main@5e87174b (
 - **One table, `shared/administrationMenus.ts`, names every menu, tab and section** — for the sidebar, its entitlement
   filter, the pages and their tests: Betrieb · Verkauf · Werkstatt · Erweitert. Five menus at most; a sixth is a
   change of the specification first. A new setting's screen is a tab or a section of «Erweitert», never an entry.
+- **A page whose module the active Betrieb does not have goes to the dashboard**, as the module's own pages do (KAN-1655;
+  `shared/useWayOutWithoutModule.ts`): after a switch, from a bookmark, each tab and section that names a module; with a
+  customer's Betrieb open, to that Betrieb's first page. Nothing is decided while the session, or its modules, are read.
 - **A menu with tabs is one layout route** (`modules/admin/pages/administration/AdministrationMenuLayout.tsx`, ADR-266): it owns the
   one title, the subtitle and the breadcrumb group › menu › tab; each tab is a page with its own address, shown through
   the kit's `LinkTabs` — a `<nav>` of links, the open one `aria-current="page"`, never `role="tab"` (`DetailTabs` stays

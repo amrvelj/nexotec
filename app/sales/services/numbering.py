@@ -5,6 +5,10 @@ out inside the caller's transaction (`platform.public.allocate_number`): a
 rolled back offer or contract gives its number back, and concurrent callers
 wait on the range's row lock.
 
+An offer takes its number once, when its draft ends (`take_offer_number`;
+KAN-1695, ADR-507): at «Offerte generieren», or when a contract is made
+straight from the draft. A draft has none, so one nobody finished uses none up.
+
 Offers draw from the `offer` range alone since KAN-540 (ADR-159). Contracts
 switched with KAN-1335 (ADR-443): the `sales_contract` range continues
 each Betrieb's sequence, and until every environment runs this code the
@@ -27,6 +31,7 @@ from sqlalchemy.orm import Session
 
 from app.platform.public import NumberRangeDocumentType, allocate_number
 from app.sales.models.deal import SalesNumberSequence
+from app.sales.models.offer import SalesOffer
 
 _CONTRACT_SERIES = "contract"
 
@@ -57,6 +62,16 @@ def allocate_offer_number(db: Session, tenant_id: uuid.UUID) -> str:
     the caller's transaction."""
 
     return allocate_number(db, dealership_id=tenant_id, document_type=NumberRangeDocumentType.OFFER).number
+
+
+def take_offer_number(db: Session, offer: SalesOffer) -> str:
+    """The offer's number, taken now if it has none — in the transaction that ends its draft
+    (KAN-1695). The caller holds the offer's row lock and has read the row under it, so of two
+    callers the second finds the number the first took."""
+
+    if offer.offer_number is None:
+        offer.offer_number = allocate_offer_number(db, offer.tenant_id)
+    return offer.offer_number
 
 
 def allocate_contract_number(db: Session, tenant_id: uuid.UUID) -> str:

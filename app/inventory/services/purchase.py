@@ -75,7 +75,8 @@ def record_purchase(
     promoted (FR-V-04) in this same transaction before the purchase facts
     are written, so `mark_purchased_if_ready` below publishes
     `inventory.stock_item.purchased` at once. A refused promotion (a VIN
-    already in stock) writes neither, nor does a VIN that is not the item's
+    already in stock; for a factory order's typed VIN also one another held car
+    carries only on its record or its configuration, KAN-1558) writes neither, nor does a VIN that is not the item's
     configuration's (422 `configuration_vin_differs`, KAN-510) or, for a
     trade-in whose configuration carries none, not the one its contract
     holds (422 `trade_in_vin_differs`, KAN-536).
@@ -117,12 +118,14 @@ def record_purchase(
     )
 
     # KAN-1265 PR 12 (Anto, 25.12.2026, ruling cc): the take-over km is the car's km from now on,
-    # set before promotion, whose `vin_assigned` hands it to Vehicle as the record's reading. Below
+    # set before promotion, whose `vin_assigned` hands it to Vehicle as the record's reading; a car
+    # that has its record is not promoted, and `purchased` hands it over (KAN-1643). Below
     # the km known before (`odometer_mark.py`) it is booked and marked, never refused (ruling hh:
     # every car). A changed km is a commercial change (ADR-115): open offers learn it.
     commercial_before = commercial_change.commercial_state(db, item)
     earlier = earlier_odometer(db, item)
     item.odometer_km = data.odometer_km
+    promoted = item.vehicle_id is None
 
     if item.lifecycle_status == LifecycleStatus.PIPELINE and item.vehicle_id is not None:
         # A stornoed car (KAN-146): it kept its VIN and its vehicle-mdm record
@@ -219,6 +222,7 @@ def record_purchase(
             correct_vin=corrects_item_vin,
             chassis_make=chassis_make,
             first_registration_date=first_registration,
+            vin_newly_named=item.vin is None and configuration_vin is None and item.trade_in_vin is None,
         )
         if corrects_item_vin:
             record_stock_item_audit(
@@ -316,7 +320,7 @@ def record_purchase(
     commercial_change.publish_if_changed(db, item=item, before=commercial_before, actor_id=actor_id)
     # The website's snapshot carries the km too (a car not yet bought may be listed, KAN-1264).
     website_listing.restate_if_listed(db, item)
-    mark_purchased_if_ready(db, item)
+    mark_purchased_if_ready(db, item, promoted=promoted)
     # KAN-1265 PR 13a (ruling pp): the booking takes the draft's place, in its own transaction.
     purchase_draft.drop(db, item)
     db.commit()

@@ -13,8 +13,8 @@ describe('buildValuationRowMenu (ADR-061 anti-drift)', () => {
       { status: 'draft', hasSignedContract: true, contactId: null, vehicleId: null, vehicleVin: null },
       { onRevalue: vi.fn(), onMarkUsed: vi.fn() }
     )
+    expect(menu.primary?.label).toBe('valuationDetail.actions.revalue')
     const allLabels = [
-      menu.primary.label,
       ...(menu.overflow.edit ?? []).map((a) => a.label),
       ...(menu.overflow.navigate ?? []).map((a) => a.label),
     ]

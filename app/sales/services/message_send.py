@@ -6,6 +6,9 @@ the document, so Sales runs the send — every call goes down the layers:
 
 1. the document, in the acting Betrieb (another Betrieb's is 404), and its
    offer or contract: the contact, the number, the vehicle;
+   A draft was never generated, whether or not it still has a number from before:
+   409 `offer_not_generated` (KAN-1695). So no draft the daily job deletes was
+   ever sent since;
 2. **the recipient and the consent verdict** from Contacts
    (`contact.public.message_recipient`): the address on the channel, the
    correspondence language, the letter opening and whether this send may go;
@@ -37,7 +40,7 @@ from sqlalchemy.orm import Session
 
 from app.contact.public import MessageRecipient, message_recipient, preselected_message_channel
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
-from app.core.i18n import SwissLanguage, format_date_ch
+from app.core.i18n import SwissLanguage
 from app.integration.public import (
     DeliveryRecord,
     MailAttachment,
@@ -66,12 +69,14 @@ from app.sales.i18n import t
 from app.sales.message_types import OFFER, SALES_CONTRACT
 from app.sales.models.contract import SalesContract
 from app.sales.models.document import DocumentOwnerType, SalesDocument
-from app.sales.models.offer import SalesOffer
+from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.services.document import get_document_or_404, render_document_pdf
+from app.sales.services.document_basics import printed_day
 
 WHATSAPP_TEXT_FIXED = "whatsapp_text_fixed"
 NO_CONTACT = "document_has_no_contact"
 TEXT_MISSING = "message_text_missing"
+OFFER_NOT_GENERATED = "offer_not_generated"
 
 _MESSAGE_TYPE = {DocumentOwnerType.OFFER: OFFER, DocumentOwnerType.CONTRACT: SALES_CONTRACT}
 _TITLE_KEY = {DocumentOwnerType.OFFER: "offer.title", DocumentOwnerType.CONTRACT: "contract.title"}
@@ -99,7 +104,14 @@ def _owner(db: Session, document: SalesDocument) -> SalesOffer | SalesContract:
 
 
 def _number(owner: SalesOffer | SalesContract) -> str:
-    return owner.offer_number if isinstance(owner, SalesOffer) else owner.contract_number
+    if isinstance(owner, SalesContract):
+        return owner.contract_number
+    if owner.offer_number is None or owner.status == OfferStatus.DRAFT:
+        # KAN-1695: what the seller previews on a draft is not an offer yet; a message would name none.
+        raise ConflictError(
+            "This offer was not generated yet; its document cannot be sent.", details={"reason": OFFER_NOT_GENERATED}
+        )
+    return owner.offer_number
 
 
 def _author_name(db: Session, *, tenant_id: uuid.UUID, user_id: uuid.UUID) -> str | None:
@@ -120,6 +132,7 @@ def _document_and_type(
     owner = _owner(db, document)
     message_type = get_message_type(_MESSAGE_TYPE[document.owner_type])
     assert message_type is not None  # registered at start-up by app/message_type_registry.py
+    _number(owner)  # refuses an offer that has none, before the contact is looked at
     if owner.contact_id is None:
         raise ConflictError("This document names no contact to send it to.", details={"reason": NO_CONTACT})
     return document, owner, message_type, owner.contact_id
@@ -142,7 +155,7 @@ def _text(
 
     values: dict[str, str | None] = {
         Placeholder.DOCUMENT_NUMBER.value: _number(owner),
-        Placeholder.DOCUMENT_DATE.value: format_date_ch(document.rendered_at.date()),
+        Placeholder.DOCUMENT_DATE.value: printed_day(document.rendered_at),
         Placeholder.VEHICLE_MAKE_MODEL.value: owner.vehicle_label,
         Placeholder.USER_FULL_NAME.value: _author_name(db, tenant_id=tenant_id, user_id=author_user_id),
     }

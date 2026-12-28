@@ -41,6 +41,7 @@ from tests.data_export_support import (
 )
 from tests.membership_support import bearer, token
 from tests.postgres_only import NEEDS_ITS_OWN_CONNECTION
+from tests.sales.offer_support import as_sent
 
 
 def _contact(client, headers, **fields) -> dict:
@@ -228,6 +229,7 @@ def _issue_documents(engine, dealership_id: str, count: int) -> list[str]:
     session = sessionmaker(bind=engine, expire_on_commit=False)()
     try:
         offer = create_offer(session, tenant_id=uuid.UUID(dealership_id), actor_id=uuid.uuid4())
+        as_sent(session, offer)
         for version in range(1, count + 1):
             session.add(
                 SalesDocument(

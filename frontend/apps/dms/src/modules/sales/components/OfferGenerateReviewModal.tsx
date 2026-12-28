@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Group, Loader, Modal, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { DocumentPreview } from '@nexotec/ui-kit'
+import { DocumentPreview, useHoldWhileSending } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { formatCurrencyChf } from '../../../shared/format'
@@ -179,17 +179,23 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
     </Stack>
   )
 
+  // KAN-1700: held while it sends — the build, which writes a version of the document, and the confirm.
+  const building = !document && !buildError
+  const hold = useHoldWhileSending({ opened, submitting: opened && (building || finalizePending), onClose })
+
   return (
-    <Modal opened={opened} onClose={onClose} title={t('offerWorkspace.generate.title')} size={1280}>
+    <Modal opened={opened} onClose={hold.close} closeButtonProps={hold.closeButtonProps} title={t('offerWorkspace.generate.title')} size={1280}>
       <Stack gap="md" ref={content} tabIndex={-1} data-autofocus style={{ outline: 'none' }}>
         {/* KAN-1328: also before the document is on screen, then in the panel beside it; it stops nothing (D-A-18). */}
         {!pdfUrl && <NegativeMarginNotice deal={offer} />}
-        {!document && !buildError && (
+        {building && (
           <Group gap="sm" role="status">
             <Loader size="sm" />
             <Text size="sm" c="dimmed">{t('offerWorkspace.generate.building')}</Text>
           </Group>
         )}
+
+        {hold.noAnswer}
 
         {buildError && (
           <Stack gap="sm" align="flex-start">
@@ -217,7 +223,7 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized }
             ) : (
               <DocumentPreview
                 src={pdfUrl}
-                title={t('offerWorkspace.generate.previewTitle', { number: offer.offerNumber })}
+                title={[t('salesEnums.entityType.offer'), offer.offerNumber].filter(Boolean).join(' ')}
                 correspondenceLanguage={document.correspondenceLanguage?.toUpperCase()}
                 loadingLabel={t('common.loading')}
                 marginPanel={marginPanel}

@@ -3,7 +3,7 @@ import { Group, Select, SimpleGrid, Stack, TagsInput, Text, Textarea, TextInput 
 import { Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { InlineEditDisplay, InlineEditField, KeyValueRow, OverviewCard, chfInlineEditor, purple, radius, slate, white } from '@nexotec/ui-kit'
+import { InlineEditDisplay, InlineEditField, KeyValueRow, OverviewCard, purple, radius, slate, white } from '@nexotec/ui-kit'
 import { BlockingFactsStrip } from './BlockingFactsStrip'
 import {
   translatedEmailTypeOptions,
@@ -20,6 +20,7 @@ import {
   isSupplierBusiness,
   translatedLifecycleLabel,
 } from '../../contactOptions'
+import { chfInlineEditor } from '../../../../shared/chfInlineEditor'
 import { formatCurrencyChf, formatDate, formatDateOnly } from '../../../../shared/format'
 import { inlineDateEditor } from '../../../../shared/inlineDateEditor'
 import type { CountryOption } from '../../hooks/useCountryOptions'
@@ -32,6 +33,7 @@ import { ContactGroupsField } from './ContactGroupsField'
 import { ContactRolesField } from './ContactRolesField'
 import { NoAdvertisingField } from './NoAdvertisingField'
 import { FieldRefusal, RefusableCheckboxRow } from './FieldRefusal'
+import { ReadOnlyBadges } from './ReadOnlyValue'
 import { leavesForTheRefusal, useRefusableSave } from './useRefusableSave'
 import { AddressSearchField } from '../../../../shared/address/AddressSearchField'
 import { PHONE_INPUT_MIN_WIDTH, PhoneInput } from '../PhoneInput'
@@ -53,6 +55,8 @@ export interface AddressDraft {
 
 interface OverviewTabProps {
   contact: ContactRead
+  /** `contacts`: without it every field is its value as text, none opens an editor (KAN-1649). */
+  canWrite?: boolean
   phones: ContactPhoneRead[]
   emails: ContactEmailRead[]
   onSaveField: (patch: Partial<ContactUpdateInput>) => Promise<void>
@@ -85,6 +89,8 @@ interface FieldProps {
   reloadLabel: string
   locale: string
   emptyLabel: string
+  /** The user may not write the contact: the value as plain text (KAN-1649). */
+  disabled: boolean
 }
 
 function TextField({
@@ -97,6 +103,7 @@ function TextField({
   describeError,
   reloadLabel,
   emptyLabel,
+  disabled,
 }: FieldProps & { label: string; value: string | null; patchKey: keyof ContactUpdateInput }) {
   const { t } = useTranslation()
   // KAN-1113: the value is a button named for the field it edits.
@@ -108,6 +115,7 @@ function TextField({
         isEmpty={!value}
         emptyLabel={emptyLabel}
         editLabel={editLabel}
+        disabled={disabled}
         onSave={(raw) => onSaveField({ [patchKey]: raw.trim() || null } as Partial<ContactUpdateInput>)}
         describeError={describeError}
         isConflict={isConflict}
@@ -129,6 +137,7 @@ function DateField({
   reloadLabel,
   locale,
   emptyLabel,
+  disabled,
 }: FieldProps & { label: string; value: string | null; patchKey: keyof ContactUpdateInput }) {
   const { t } = useTranslation()
   // KAN-1113: the value is a button named for the field it edits.
@@ -140,6 +149,7 @@ function DateField({
         isEmpty={!value}
         emptyLabel={emptyLabel}
         editLabel={editLabel}
+        disabled={disabled}
         editValue={value ?? ''}
         onSave={(raw) => onSaveField({ [patchKey]: raw || null } as Partial<ContactUpdateInput>)}
         describeError={describeError}
@@ -164,6 +174,7 @@ function SelectField({
   describeError,
   reloadLabel,
   emptyLabel,
+  disabled,
   readOnly,
 }: FieldProps & {
   label: string
@@ -171,20 +182,14 @@ function SelectField({
   options: { value: string; label: string }[]
   patchKey: keyof ContactUpdateInput
   clearable?: boolean
-  /** Shown, never edited — a field the user's role may not write (KAN-464 Q3). */
+  /** Shown, never edited, though the user writes the contact: the customer role's own
+   * field, which his role may not write (KAN-464 Q3). */
   readOnly?: boolean
 }) {
   const { t } = useTranslation()
   // KAN-1113: the value is a button named for the field it edits.
   const editLabel = t('common.editField', { field: label })
   const displayLabel = options.find((o) => o.value === value)?.label
-  if (readOnly) {
-    return (
-      <KeyValueRow label={label}>
-        <Text fz="sm">{displayLabel ?? emptyLabel}</Text>
-      </KeyValueRow>
-    )
-  }
   return (
     <KeyValueRow label={label}>
       <InlineEditField
@@ -192,6 +197,7 @@ function SelectField({
         isEmpty={!value}
         emptyLabel={emptyLabel}
         editLabel={editLabel}
+        disabled={disabled || readOnly}
         editValue={value ?? ''}
         onSave={(raw) => onSaveField({ [patchKey]: raw || null } as Partial<ContactUpdateInput>)}
         describeError={describeError}
@@ -223,7 +229,8 @@ function WebsiteField({
   isConflict,
   onReload,
   emptyLabel,
-}: Pick<FieldProps, 'onSaveField' | 'isConflict' | 'onReload' | 'emptyLabel'> & { label: string; value: string | null }) {
+  disabled,
+}: Pick<FieldProps, 'onSaveField' | 'isConflict' | 'onReload' | 'emptyLabel' | 'disabled'> & { label: string; value: string | null }) {
   const { t } = useTranslation()
   // KAN-1113: the value is a button named for the field it edits.
   const editLabel = t('common.editField', { field: label })
@@ -275,13 +282,15 @@ function WebsiteField({
           <a href={value} target="_blank" rel="noreferrer noopener" style={{ color: purple[6] }}>
             {value}
           </a>
-          <button type="button" aria-label={editLabel} onClick={() => { setDraft(value); setEditing(true) }} style={{ border: 'none', background: 'none', cursor: 'pointer', color: slate[4], fontSize: 12 }}>
-            ✎
-          </button>
+          {!disabled && (
+            <button type="button" aria-label={editLabel} onClick={() => { setDraft(value); setEditing(true) }} style={{ border: 'none', background: 'none', cursor: 'pointer', color: slate[4], fontSize: 12 }}>
+              ✎
+            </button>
+          )}
         </Group>
       ) : (
         // KAN-923: the kit's look of an editable value — the pencil at rest.
-        <InlineEditDisplay isEmpty emptyLabel={emptyLabel} editLabel={editLabel} onStartEdit={() => { setDraft(''); setEditing(true) }}>
+        <InlineEditDisplay isEmpty emptyLabel={emptyLabel} editLabel={editLabel} disabled={disabled} onStartEdit={() => { setDraft(''); setEditing(true) }}>
           {null}
         </InlineEditDisplay>
       )}
@@ -293,7 +302,7 @@ function WebsiteField({
 const chfEditor = chfInlineEditor({ min: 0 })
 
 /** FR-18 region 4 `creditLimit` — advisory only. Shown as CHF, and edited
- * as CHF through the kit's CHF editor (KAN-168). */
+ * as CHF through the shared CHF editor (KAN-168). */
 function MoneyField({
   label,
   value,
@@ -304,6 +313,7 @@ function MoneyField({
   describeError,
   reloadLabel,
   emptyLabel,
+  disabled,
 }: FieldProps & { label: string; value: string | null; patchKey: keyof ContactUpdateInput }) {
   const { t } = useTranslation()
   // KAN-1113: the value is a button named for the field it edits.
@@ -316,6 +326,7 @@ function MoneyField({
         isEmpty={value == null || value === ''}
         emptyLabel={emptyLabel}
         editLabel={editLabel}
+        disabled={disabled}
         editValue={value ?? ''}
         onSave={(raw) => onSaveField({ [patchKey]: raw.trim() || null } as Partial<ContactUpdateInput>)}
         describeError={describeError}
@@ -337,7 +348,8 @@ function NotesField({
   isConflict,
   onReload,
   emptyLabel,
-}: Pick<FieldProps, 'onSaveField' | 'isConflict' | 'onReload' | 'emptyLabel'> & { label: string; value: string | null }) {
+  disabled,
+}: Pick<FieldProps, 'onSaveField' | 'isConflict' | 'onReload' | 'emptyLabel' | 'disabled'> & { label: string; value: string | null }) {
   const { t } = useTranslation()
   // KAN-1113: the value is a button named for the field it edits.
   const editLabel = t('common.editField', { field: label })
@@ -388,7 +400,8 @@ function NotesField({
         <InlineEditDisplay
           isEmpty={!value}
           emptyLabel={emptyLabel}
-        editLabel={editLabel}
+          editLabel={editLabel}
+          disabled={disabled}
           onStartEdit={() => {
             setDraft(value ?? '')
             setEditing(true)
@@ -409,7 +422,8 @@ function TagsField({
   onSaveField,
   isConflict,
   onReload,
-}: Pick<FieldProps, 'onSaveField' | 'isConflict' | 'onReload'> & { label: string; value: string[] }) {
+  disabled,
+}: Pick<FieldProps, 'onSaveField' | 'isConflict' | 'onReload' | 'disabled'> & { label: string; value: string[] }) {
   // KAN-1699: a refused change keeps the tags as typed beside the refusal;
   // once saved, or on «Neu laden», the field shows the stored tags again.
   const { save, refusal, clearRefusal, reloadLabel } = useRefusableSave(onSaveField, isConflict)
@@ -425,14 +439,20 @@ function TagsField({
   }
   return (
     <KeyValueRow label={label}>
-      <TagsInput
-        size="xs"
-        aria-label={label}
-        value={refusal && refused ? refused : value}
-        onChange={(next) => void change(next)}
-        comboboxProps={{ withinPortal: true }}
-      />
-      <FieldRefusal refusal={refusal} onReload={reload} reloadLabel={reloadLabel} />
+      {disabled ? (
+        <ReadOnlyBadges labels={value} />
+      ) : (
+        <>
+          <TagsInput
+            size="xs"
+            aria-label={label}
+            value={refusal && refused ? refused : value}
+            onChange={(next) => void change(next)}
+            comboboxProps={{ withinPortal: true }}
+          />
+          <FieldRefusal refusal={refusal} onReload={reload} reloadLabel={reloadLabel} />
+        </>
+      )}
     </KeyValueRow>
   )
 }
@@ -442,7 +462,8 @@ function AddressField({
   onSaveAddress,
   countryOptions,
   t,
-}: {
+  disabled,
+}: Pick<FieldProps, 'disabled'> & {
   contact: ContactRead
   onSaveAddress: OverviewTabProps['onSaveAddress']
   countryOptions: CountryOption[]
@@ -586,6 +607,7 @@ function AddressField({
         emptyLabel={t('common.notSet')}
         editLabel={t('common.editField', { field: t('contactDetail.overview.fields.address') })}
         emptyAction={t('contactDetail.overview.enterAddress')}
+        disabled={disabled}
         onStartEdit={startEdit}
       >
         {line}
@@ -596,6 +618,7 @@ function AddressField({
 
 export function OverviewTab({
   contact,
+  canWrite = true,
   phones,
   emails,
   onSaveField,
@@ -613,9 +636,10 @@ export function OverviewTab({
 }: OverviewTabProps) {
   const { t } = useTranslation()
   const { describeError, reloadLabel } = useInlineEditRefusal()
-  const fieldProps: FieldProps = { onSaveField, isConflict, onReload, describeError, reloadLabel, locale, emptyLabel: t('common.notSet') }
+  const disabled = !canWrite
+  const fieldProps: FieldProps = { onSaveField, isConflict, onReload, describeError, reloadLabel, locale, emptyLabel: t('common.notSet'), disabled }
   // KAN-1699: what a field that saves at once needs to say a refusal beside itself.
-  const boxProps = { onSaveField, isConflict, onReload }
+  const boxProps = { onSaveField, isConflict, onReload, disabled }
   const f = t('contactDetail.overview.fields', { returnObjects: true }) as Record<string, string>
   // KAN-50 / D-24 — everyone who may advise in the acting Betrieb (its
   // active users and its active members, KAN-410), for the advisor picker.
@@ -694,7 +718,7 @@ export function OverviewTab({
         )}
         <SelectField label={f.source} value={contact.source} options={translatedSourceOptions(t)} patchKey="source" clearable {...fieldProps} />
         <RefusableCheckboxRow label={f.marketingConsent} checked={contact.marketingConsent} patch={(checked) => ({ marketingConsent: checked })} {...boxProps} />
-        <NoAdvertisingField contact={contact} locale={locale} onSaveField={onSaveField} />
+        <NoAdvertisingField contact={contact} locale={locale} onSaveField={onSaveField} disabled={disabled} />
       </OverviewCard>
 
       {/* FR-18 region 4 — "on what terms may I sell to them?". Finance's
@@ -745,7 +769,7 @@ export function OverviewTab({
       </OverviewCard>
 
       <OverviewCard title={t('contactDetail.overview.cards.address')}>
-        <AddressField contact={contact} onSaveAddress={onSaveAddress} countryOptions={countryOptions} t={t} />
+        <AddressField contact={contact} onSaveAddress={onSaveAddress} countryOptions={countryOptions} t={t} disabled={disabled} />
         {/* D-20 / KAN-55 — the address is optional at creation but a
             contract cannot be confirmed without one. A LIGHT note here
             (not a region-1 strip — this is a missing field, not a
@@ -824,6 +848,7 @@ export function OverviewTab({
               consentTimestamp: p.consentTimestamp,
             }))}
             newRowType="mobile"
+            readOnly={disabled}
             valueLabel={t('contactDetail.contactPoints.phoneValueColumn')}
             renderValueEditor={(value, onChange) => <PhoneInput label={t('contactDetail.phoneInput.country')} value={value} onChange={onChange} />}
             valueEditorMinWidth={PHONE_INPUT_MIN_WIDTH}
@@ -850,6 +875,7 @@ export function OverviewTab({
               consentTimestamp: e.consentTimestamp,
             }))}
             newRowType="personal"
+            readOnly={disabled}
             valueLabel={t('contactDetail.contactPoints.emailValueColumn')}
             renderValueEditor={(value, onChange, autoFocus, name) => (
               <TextInput size="xs" type="email" aria-label={name} value={value} onChange={(e) => onChange(e.currentTarget.value)} autoFocus={autoFocus} />

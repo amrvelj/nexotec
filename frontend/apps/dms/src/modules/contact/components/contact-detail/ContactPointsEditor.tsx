@@ -43,6 +43,8 @@ interface ContactPointsEditorProps<TType extends string> {
   typeOptions: { value: TType; label: string }[]
   rows: ContactPointRow<TType>[]
   newRowType: TType
+  /** The user may not write the contact: the rows as text (KAN-1649). */
+  readOnly?: boolean
   /** The value column's name — its header and the editor's accessible name (KAN-460). */
   valueLabel: string
   renderValueEditor: (value: string, onChange: (v: string) => void, autoFocus: boolean, accessibleName: string) => ReactNode
@@ -69,6 +71,7 @@ export function ContactPointsEditor<TType extends string>({
   typeOptions,
   rows,
   newRowType,
+  readOnly,
   renderValueEditor,
   valueEditorMinWidth,
   onCreate,
@@ -84,6 +87,7 @@ export function ContactPointsEditor<TType extends string>({
       </Text>
       <RepeatableRowGroup
         mode="detail"
+        readOnly={readOnly}
         label={label}
         valueLabel={valueLabel}
         addLabel={addLabel}

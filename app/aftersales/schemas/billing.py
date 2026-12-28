@@ -1,4 +1,4 @@
-"""«Rechnungsbereit» (KAN-816; D11 on the tab «Verrechnung»): the API shapes. camelCase JSON;
+"""«Rechnungsbereit» (KAN-816; D11 on the page «Abschluss», KAN-1266): the API shapes. camelCase JSON;
 every decimal in a request is a decimal string (`DecimalStr`, KAN-827)."""
 
 from __future__ import annotations

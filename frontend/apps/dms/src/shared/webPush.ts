@@ -70,7 +70,8 @@ function asCreate(subscription: PushSubscription): PushSubscriptionCreate {
 }
 
 async function register(subscription: PushSubscription): Promise<PushSubscriptionRead> {
-  const created = await api.post<PushSubscriptionRead>('/me/push-subscriptions', asCreate(subscription))
+  // The browser's own, whoever is signed in once it answers (KAN-1645).
+  const created = await api.post<PushSubscriptionRead>('/me/push-subscriptions', asCreate(subscription), undefined, { outlivesSession: true })
   remember(created.id)
   return created
 }
@@ -99,7 +100,7 @@ export async function disablePushOnThisDevice(): Promise<void> {
   const id = rememberedId()
   if (id) {
     try {
-      await api.delete<void>(`/me/push-subscriptions/${id}`)
+      await api.delete<void>(`/me/push-subscriptions/${id}`, undefined, undefined, { outlivesSession: true })
     } catch {
       // Already gone (a revoked session took it): nothing to undo server-side.
     }

@@ -1,5 +1,15 @@
 {
   "title": "Create offer",
+  "recentDrafts": {
+    "title": "Recently started",
+    "body": "Your drafts from the last 30 days. A draft that is not changed is deleted after 30 days.",
+    "withoutContact": "No contact",
+    "withoutVehicle": "No vehicle",
+    "changedToday": "changed today, {{time}}",
+    "changedYesterday": "changed yesterday, {{time}}",
+    "changedOn": "changed on {{date}}",
+    "continue": "Continue"
+  },
   "requirement": {
     "required": "Required",
     "optional": "Optional"
@@ -111,7 +121,6 @@
     "title": "Generate offer",
     "building": "The document is being generated in the contact's correspondence language…",
     "buildError": "The document could not be generated.",
-    "previewTitle": "Offer {{number}}",
     "regenerate": "Regenerate",
     "confirm": "Confirm",
     "finalizeError": "The offer could not be confirmed.",

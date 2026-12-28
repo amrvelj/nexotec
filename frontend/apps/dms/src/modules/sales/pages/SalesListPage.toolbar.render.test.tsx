@@ -4,6 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
+import { mirrorKey } from '../../../test/SignedIn'
 import { installFakeBackend, type FakeBackend } from '../../../test/fakeBackend'
 import { seedSavedView } from '../../../test/savedViewUrl'
 import { SalesListPage } from './SalesListPage'
@@ -147,7 +148,7 @@ describe('SalesListPage — the toolbar line (KAN-1207)', () => {
 
 describe('SalesListPage — own views keep their queue and the list\'s preferences (KAN-1207)', () => {
   const layout = (hidden: string[]) => ({ order: [], hidden, widths: {}, pinnedLeft: [] })
-  const stored = (key: string) => JSON.parse(window.localStorage.getItem(`dms.preferences.grid.${key}`) ?? 'null')
+  const stored = (key: string) => JSON.parse(window.localStorage.getItem(mirrorKey(`dms.preferences.grid.${key}`)) ?? 'null')
 
   it('an own view applied on «Übergaben» opens the list with its layout and sort; «Übergaben» keeps its own', async () => {
     window.localStorage.clear()

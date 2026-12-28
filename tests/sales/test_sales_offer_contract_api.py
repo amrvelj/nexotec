@@ -71,7 +71,7 @@ def test_create_and_get_offer(client):
     assert created.status_code == 201, created.text
     body = created.json()
     assert body["status"] == "draft"
-    assert body["offerNumber"].startswith("O-")
+    assert body["offerNumber"] is None  # KAN-1695: taken when it is generated
 
     fetched = client.get(f"/v1/sales/offers/{body['id']}", headers=_bearer(token))
     assert fetched.status_code == 200, fetched.text
@@ -130,7 +130,9 @@ def test_create_contract_from_offer(client):
     assert created.status_code == 201, created.text
     body = created.json()
     assert body["offerId"] == offer["id"]
-    assert body["offerNumber"] == offer["offerNumber"]
+    # KAN-1695: a contract straight from the draft gives the offer its number.
+    read = client.get(f"/v1/sales/offers/{offer['id']}", headers=_bearer(token)).json()
+    assert body["offerNumber"] == read["offerNumber"] == "O-000001"
 
 
 # --- KAN-58: POST /sales/contracts { contactId } — "New contract" from the

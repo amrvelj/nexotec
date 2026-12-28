@@ -27,3 +27,12 @@ export function figureOf(entry: NumberEntry): number | '' {
 export function isBeginning(entry: NumberEntry): boolean {
   return asFigure(entry) !== '' && figureOf(entry) === ''
 }
+
+/**
+ * The entry as text, exactly as it stands in the field: for an inline editor, whose draft is a string
+ * (`EditorRenderProps`). Not a way to send it: a lone «-» stays «-», so the editor refuses it first
+ * (`useOptionalNumberEntry`).
+ */
+export function entryText(entry: NumberEntry): string {
+  return String(entry)
+}

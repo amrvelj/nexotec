@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor } from '@testing-library/react'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
+import { mirrorKey } from '../../../test/SignedIn'
 import { installFakeBackend, readerSession, withheldSchemaRoute, type FakeBackend } from '../../../test/fakeBackend'
 import type { StockItemRead } from '../../../api/types'
 import { StockListPage } from './StockListPage'
@@ -31,7 +32,7 @@ const CAR = {
   createdAt: NOW, updatedAt: NOW, version: 1,
 } as unknown as StockItemRead
 const WITHHELD = ['purchasePrice', 'notionalInputTaxAmount', 'margin', 'valuationRefAmount']
-const GRID_STORAGE_KEY = 'dms.preferences.grid.stock.list'
+const GRID_STORAGE_KEY = mirrorKey('dms.preferences.grid.stock.list')
 
 const install = (): FakeBackend =>
   installFakeBackend([

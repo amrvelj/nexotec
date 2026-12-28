@@ -7,6 +7,7 @@ future context that needs to post a cost or revenue against a vehicle,
 never given direct table access.
 """
 
+import dataclasses
 import datetime as dt
 import uuid
 from collections.abc import Collection
@@ -23,6 +24,7 @@ from app.inventory.models.stock_item_ledger import (
     AUTOMATIC_ONLY_CATEGORIES,
     DIRECTION_BY_CATEGORY,
     LedgerCategory,
+    LedgerDirection,
     StockItemLedger,
 )
 from app.inventory.services.stock_item_events import stock_item_event
@@ -200,18 +202,44 @@ def post_purchase_entries(
     return entries
 
 
-def cars_with_entries(db: Session, *, tenant_id: uuid.UUID, stock_item_ids: Collection[uuid.UUID]) -> set[uuid.UUID]:
-    """Which of the cars have a Wagenbuch line, reversed ones included (KAN-926): one query for a page."""
+@dataclasses.dataclass(frozen=True)
+class BookedAmounts:
+    """What is booked on one car (KAN-1727): a line and its counter-entry cancel out in the sums and
+    count as two entries. Lines are only ever added, so the count tells one state of the book from the next."""
+
+    costs: Decimal
+    revenues: Decimal
+    entry_count: int
+
+
+def booked_amounts(
+    db: Session, *, tenant_id: uuid.UUID, stock_item_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, BookedAmounts]:
+    """What the Wagenbuch holds of each car, by stock item id, for the cars with a line (KAN-926,
+    KAN-1727): one query for a page."""
 
     if not stock_item_ids:
-        return set()
-    return set(
-        db.scalars(
-            select(StockItemLedger.stock_item_id)
-            .where(StockItemLedger.tenant_id == tenant_id, StockItemLedger.stock_item_id.in_(stock_item_ids))
-            .distinct()
+        return {}
+    of_direction = {
+        direction: func.coalesce(
+            func.sum(StockItemLedger.amount).filter(StockItemLedger.direction == direction), Decimal("0.00")
         )
+        for direction in LedgerDirection
+    }
+    rows = db.execute(
+        select(
+            StockItemLedger.stock_item_id,
+            of_direction[LedgerDirection.COST],
+            of_direction[LedgerDirection.REVENUE],
+            func.count(),
+        )
+        .where(StockItemLedger.tenant_id == tenant_id, StockItemLedger.stock_item_id.in_(stock_item_ids))
+        .group_by(StockItemLedger.stock_item_id)
     )
+    return {
+        item_id: BookedAmounts(costs=costs, revenues=revenues, entry_count=count)
+        for item_id, costs, revenues, count in rows
+    }
 
 
 def landed_cost_totals(

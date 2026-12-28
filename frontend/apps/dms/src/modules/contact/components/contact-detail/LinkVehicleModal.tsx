@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Group, Modal, Select, Stack, Text, TextInput } from '@mantine/core'
-import { submitShortcut } from '@nexotec/ui-kit'
+import { Button, Group, Select, Stack, Text, TextInput } from '@mantine/core'
+import { FormDialog } from '@nexotec/ui-kit'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../../../api/client'
 import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
@@ -97,15 +97,19 @@ export function LinkVehicleModal({ opened, onClose, onLinked, contactId }: LinkV
   }
 
   return (
-    <Modal
+    <FormDialog
       opened={opened}
       onClose={() => {
         reset()
         onClose()
       }}
       title={t('contactDetail.linkVehicle.title')}
+      onSubmit={submit}
+      submitLabel={t('contactDetail.linkVehicle.confirm')}
+      cancelLabel={t('common.cancel')}
+      submitting={submitting}
     >
-      <Stack gap="sm" onKeyDown={submitShortcut(submit, submitting)}>
+      <Stack gap="sm">
         {error && <Text size="sm" c="red">{error}</Text>}
         {selectedVehicle ? (
           <Group justify="space-between">
@@ -149,14 +153,7 @@ export function LinkVehicleModal({ opened, onClose, onLinked, contactId }: LinkV
           value={role}
           onChange={(v) => setRole((v as VehiclePartyRole) ?? 'owner')}
         />
-
-        <Group justify="flex-end">
-          <Button variant="default" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button onClick={() => void submit()} loading={submitting}>
-            {t('contactDetail.linkVehicle.confirm')}
-          </Button>
-        </Group>
       </Stack>
-    </Modal>
+    </FormDialog>
   )
 }

@@ -27,7 +27,7 @@ const CONNECTION = {
 
 const unavailable = () => status(503, { error: { code: 'unavailable', message: 'Service unavailable', details: null } })
 
-function install({ connected = true, failFirstCreate = false, failFirstSecret = false } = {}) {
+function install({ connected = true, failFirstCreate = false, failFirstSecret = false, dropSecret = false } = {}) {
   let creates = 0
   let secrets = 0
   return installFakeBackend([
@@ -52,6 +52,7 @@ function install({ connected = true, failFirstCreate = false, failFirstSecret = 
       match: /^\/integrations\/connections\/conn-1\/secrets\/client_secret$/,
       handler: () => {
         secrets += 1
+        if (dropSecret) throw new TypeError('Failed to fetch')
         if (failFirstSecret && secrets === 1) return unavailable()
         return { slot: 'client_secret', rotatedAt: null }
       },
@@ -105,6 +106,18 @@ describe('IntegrationDealerView — one Idempotency-Key per submission (KAN-266)
     )
     expect(screen.queryByText(i18n.t('integrationsList.connectError'))).not.toBeInTheDocument()
     expect(keysTo(backend, /^\/integrations\/connections$/)).toHaveLength(1)
+  })
+
+  it('a secret write nobody answered is not said to have failed (KAN-1719)', async () => {
+    const user = userEvent.setup()
+    install({ connected: false, dropSecret: true })
+    renderWithProviders(<IntegrationDealerView />)
+
+    await user.click(await screen.findByRole('button', { name: i18n.t('integrationsList.actions.connect') }))
+    await connect(user)
+    const alert = await within(screen.getByRole('dialog')).findByRole('alert')
+    expect(alert).toHaveTextContent(i18n.t('common.noAnswer.write'))
+    expect(alert).not.toHaveTextContent(i18n.t('integrationsList.connectModal.secretFailed', { reason: '' }).trim())
   })
 
   it('reopening the connect dialog after a failure gets a new key', async () => {

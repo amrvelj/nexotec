@@ -5,6 +5,7 @@ import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
+import { mirrorKey } from '../../../test/SignedIn'
 import { installFakeBackend, type FakeBackend, type FakeRoute } from '../../../test/fakeBackend'
 import gridSchemas from '../../../api/gridSchemas.json'
 import type { GridSchemaRead, VehicleListItem, VehicleSearchResult } from '../../../api/types'
@@ -31,7 +32,7 @@ vi.mock('@tanstack/react-virtual', () => ({
 }))
 
 const SCHEMA = (gridSchemas as Record<string, GridSchemaRead>)['/v1/vehicle-mdm/search']
-const GRID_STORAGE_KEY = 'dms.preferences.grid.mdm.vehicles.list'
+const GRID_STORAGE_KEY = mirrorKey('dms.preferences.grid.mdm.vehicles.list')
 const SEARCH = /^\/vehicle-mdm\/search$/
 const tr = (key: string) => i18n.t(key)
 

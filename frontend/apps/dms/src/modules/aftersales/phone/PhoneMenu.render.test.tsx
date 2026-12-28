@@ -4,7 +4,6 @@ import { Route, Routes } from 'react-router-dom'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
-import { clearLocalMirrors, UI_PREFERENCES_STORAGE_KEY } from '../../../shared/persistedPreferenceStorage'
 import { PhoneLayout } from '../../../layout/PhoneLayout'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../test/fakeBackend'
@@ -49,7 +48,7 @@ const chosen = (menu: HTMLElement, language: string) =>
     .map((item) => item.textContent)
 
 afterEach(async () => {
-  clearLocalMirrors(UI_PREFERENCES_STORAGE_KEY)
+  window.localStorage.clear()
   await i18n.changeLanguage('de')
 })
 

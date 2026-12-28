@@ -87,6 +87,10 @@ export interface RepeatableRowGroupProps {
   /** The scope a freshly granted consent starts as — `marketing` unless
    * overridden, which is the meaning a bare `granted` has always had. */
   defaultConsentScope?: string;
+  /** KAN-1649 — the user may not write the record: every row is its values as
+   * text on the same columns, with no input, star button, row menu or add
+   * button. The former rows stay behind their toggle, which only reads. */
+  readOnly?: boolean;
   /** Turns a thrown `onCreate`/`onUpdate`/`onDelete` error into row-level
    * text in the UI language (the app's `apiRefusalText`). Without it a failed
    * write shows `labels.genericError` — never the error's own `message`,
@@ -132,6 +136,9 @@ export interface RepeatableRowGroupLabels {
   consentHint: string;
   /** The hint icon's accessible name ("Hinweis"). */
   hintIcon: string;
+  /** A read-only row's consent, in words (KAN-1649). */
+  yes: string;
+  no: string;
   /** KAN-291 — the row menu trigger's accessible name, given the group's
    * `label` ("Phone" → "Phone row actions"). */
   rowActions: (label: string) => string;
@@ -210,6 +217,7 @@ export function RepeatableRowGroup({
   consentScopeOptions,
   consentSourceOptions,
   defaultConsentScope = "marketing",
+  readOnly = false,
   describeError,
   checkValue,
   onDraftChange,
@@ -513,6 +521,42 @@ export function RepeatableRowGroup({
     );
   };
 
+  /** KAN-1649 — a row a role may only read: the same cells on the same columns, as text. */
+  const renderReadOnlyRow = (row: RepeatableRowValue) => {
+    const showStar = (byType.get(row.type) ?? []).length > 1 && row.isPrimary;
+    const typeLabel = typeOptions.find((o) => o.value === row.type)?.label ?? row.type;
+    const scope = consentScopeOptions?.find((o) => o.value === (row.consentScope ?? "marketing"))?.label;
+    const source = consentSourceOptions?.find((o) => o.value === row.consentSource)?.label;
+    return (
+      <div key={row.id} data-row-read-only="">
+        <div
+          data-row-layout={stacked ? "stacked" : "template"}
+          data-column-template={stacked ? undefined : template}
+          style={stacked ? stackedRowStyle : templateRowStyle(template)}
+        >
+          {(!stacked || showStar) && cell("star", null, showStar && (
+            <Star size={14} fill={purple[6]} color={purple[6]} role="img" aria-label={`${L.primary} (${typeLabel})`} />
+          ))}
+          {cell("type", L.typeColumn, <span style={readOnlyTextStyle}>{typeLabel}</span>)}
+          {cell("value", valueLabel, <span style={readOnlyTextStyle}>{row.value}</span>)}
+          {cell("label", labelHeading, <span style={readOnlyTextStyle}>{row.label ?? ""}</span>)}
+          {cell(
+            "consent",
+            consentHeading,
+            <span style={readOnlyTextStyle}>{row.consentGranted ? L.yes : L.no}</span>,
+            stacked ? undefined : { display: "flex", justifyContent: "center" },
+          )}
+        </div>
+        {row.consentGranted && scope && (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: spacing.sm, marginLeft: stacked ? 0 : STAR_COLUMN + COLUMN_GAP, marginTop: 2, fontSize: 11, color: slate[5] }}>
+            <span>{L.consentScope}: {scope}</span>
+            {source && <span>{L.consentSource}: {source}</span>}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const renderFormerRow = (row: RepeatableRowValue) => {
     const reason = row.doNotUse ? row.doNotUseReason : null;
     return (
@@ -528,7 +572,7 @@ export function RepeatableRowGroup({
       {/* The hints the label and consent inputs of every row point at —
           only once a row exists (KAN-923, Anto: the create dialog said both
           before there was any row they could be about). */}
-      {current.length > 0 && (
+      {current.length > 0 && !readOnly && (
         <>
           <span id={labelHintId} style={VISUALLY_HIDDEN}>
             {L.labelHint}
@@ -554,9 +598,9 @@ export function RepeatableRowGroup({
         </div>
       )}
 
-      {current.map(renderRow)}
+      {current.map(readOnly ? renderReadOnlyRow : renderRow)}
 
-      {adding ? (
+      {readOnly ? null : adding ? (
         <AddRow
           typeOptions={typeOptions}
           defaultType={defaultType}
@@ -735,6 +779,9 @@ const typeSelectStyle: React.CSSProperties = {
   fontSize: 13,
   background: white,
 };
+
+// The line height of the inputs beside which it stands in an editable group.
+const readOnlyTextStyle: React.CSSProperties = { display: "block", padding: "4px 0", fontSize: 13, color: slate[6], overflowWrap: "anywhere" };
 
 const labelInputStyle: React.CSSProperties = {
   width: "100%",

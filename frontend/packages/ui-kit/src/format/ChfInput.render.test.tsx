@@ -4,8 +4,9 @@ import { StrictMode, useState } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MantineProvider } from "@mantine/core";
-import { ChfInput, chfInlineEditor } from "./ChfInput";
+import { ChfInput } from "./ChfInput";
 import { InlineEditField } from "../detail/InlineEditField";
+import { chfEditor } from "../test/chfEditor";
 import { testTheme } from "../test/testTheme";
 
 // KAN-168 / ADR-076: a CHF input reads like every other CHF amount —
@@ -98,12 +99,12 @@ describe("ChfInput (KAN-168)", () => {
   });
 });
 
-describe("chfInlineEditor (KAN-168)", () => {
+describe("a ChfInput as an inline editor (KAN-168)", () => {
   function renderField(editValue: string) {
     const onSave = vi.fn(async (_raw: string) => {});
     render(
       <MantineProvider theme={testTheme}>
-        <InlineEditField value="shown" editLabel="Wert bearbeiten" emptyLabel="Non renseigné" editValue={editValue} onSave={onSave} describeError={() => "refusé"} renderEditor={chfInlineEditor()} />
+        <InlineEditField value="shown" editLabel="Wert bearbeiten" emptyLabel="Non renseigné" editValue={editValue} onSave={onSave} describeError={() => "refusé"} renderEditor={chfEditor()} />
       </MantineProvider>,
     );
     return { onSave };
@@ -137,14 +138,14 @@ describe("chfInlineEditor (KAN-168)", () => {
 // the dev build: react-number-format delays its focus callback, and
 // StrictMode's mount cleanup cancels it, so an autofocused editor must not
 // depend on that callback to know it has focus (found in the review of PR 213).
-describe("chfInlineEditor under StrictMode (KAN-168)", () => {
+describe("a ChfInput as an inline editor under StrictMode (KAN-168)", () => {
   it("opens grouped and takes a digit typed at the end", async () => {
     const user = userEvent.setup();
     const onSave = vi.fn(async (_raw: string) => {});
     render(
       <StrictMode>
         <MantineProvider theme={testTheme}>
-          <InlineEditField value="shown" editLabel="Wert bearbeiten" emptyLabel="Non renseigné" editValue="42500.00" onSave={onSave} describeError={() => "refusé"} renderEditor={chfInlineEditor()} />
+          <InlineEditField value="shown" editLabel="Wert bearbeiten" emptyLabel="Non renseigné" editValue="42500.00" onSave={onSave} describeError={() => "refusé"} renderEditor={chfEditor()} />
         </MantineProvider>
       </StrictMode>,
     );

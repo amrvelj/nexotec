@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { NumberInput } from "@mantine/core";
 import { ArrowDown, ArrowUp, ChevronLeft, X } from "lucide-react";
 import { purple, radius, semantic, slate, spacing, white } from "../tokens";
 import { ChfInput } from "../format/ChfInput";
+import { NumberInput } from "../format/NumberInput";
 import { formatNumber } from "../format/swissNumber";
 import { VISUALLY_HIDDEN } from "../components/FieldHint";
 import { DateInput, type DateInputLabels } from "../components/DateInput";

@@ -19,6 +19,8 @@ import { QuickChoiceCell } from '../components/serviceCatalogue/QuickChoiceCell'
 import { useQuickChoice } from '../components/serviceCatalogue/useQuickChoice'
 import { ServicePackageDialog, type TimeUnitInForce } from '../components/serviceCatalogue/ServicePackageDialog'
 import { useSettingArea } from '../components/settings/useSettings'
+import { closeOnly } from '../../../shared/closeOnly'
+import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { useAdministeredDealership } from '../../../shared/useAdministeredDealership'
 import { apiRefusalText } from '../../../shared/apiRefusal'
 import { formatNumber } from '../../../shared/format'
@@ -91,6 +93,7 @@ function ServiceCatalogue({ dealershipId }: { dealershipId: string }) {
   // A package set inactive leaves the «Schnellwahl», whose version moves with it: no change of the list
   // until the catalogue is read again.
   const [savingPackage, setSavingPackage] = useState(false)
+  const createKey = useIdempotencyKey()
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: catalogueKey(dealershipId) })
   const reload = () => {
@@ -104,9 +107,10 @@ function ServiceCatalogue({ dealershipId }: { dealershipId: string }) {
       if (pkg) {
         await api.put(`${base}/aftersales/service-packages/${pkg.id}`, body, { 'If-Match': String(pkg.version) })
       } else {
-        await api.post(`${base}/aftersales/service-packages`, body)
+        const path = `${base}/aftersales/service-packages`
+        await api.post(path, body, createKey.headers([path, body]))
+        createKey.renew()
       }
-      setDialog(null)
       await refresh()
     } finally {
       setSavingPackage(false)
@@ -288,7 +292,11 @@ function ServiceCatalogue({ dealershipId }: { dealershipId: string }) {
           categories={categories.data?.items ?? []}
           unitInForce={unitInForce}
           onClose={() => setDialog(null)}
-          onSave={(body) => save(dialog.pkg, body)}
+          onSave={async (body) => {
+            await save(dialog.pkg, body)
+            // Another package set inactive meanwhile saves through `save` too: it closes no dialog.
+            setDialog(closeOnly(dialog))
+          }}
         />
       )}
     </Stack>

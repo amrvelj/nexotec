@@ -36,6 +36,8 @@ import { useCreateOfferFromValuation } from '../hooks/useCreateOfferFromValuatio
 import { CreateOfferFromValuationAlert } from '../components/CreateOfferFromValuationAlert'
 import { ValuationSourceMarker } from '../components/ValuationSourceMarker'
 import { NewValuationButton } from '../components/NewValuationButton'
+import { useCanCreateValuation } from '../hooks/useCanCreateValuation'
+import { closeOnly } from '../../../shared/closeOnly'
 import { useGridPreferences } from '../../../shared/grid/useGridPreferences'
 import { useFilterConditionLabels } from '../../../shared/grid/useFilterConditionLabels'
 import { useGridToolbarLabels } from '../../../shared/grid/useGridToolbarLabels'
@@ -95,6 +97,7 @@ export function ValuationsListPage() {
   const [revertUseOf, setRevertUseOf] = useState<ValuationRead | null>(null)
   // KAN-928 — «Kontakt zuordnen», the detail's overflow item in the row menu too (ADR-061).
   const canWriteValuations = useCanWrite('valuations')
+  const canCreateValuation = useCanCreateValuation()
   const [attachContactOf, setAttachContactOf] = useState<ValuationRead | null>(null)
   // KAN-569 — the row menu's «Offerte aus dieser Bewertung erstellen», the
   // detail's alternative (ADR-061: one definition, buildValuationRowMenu).
@@ -533,9 +536,7 @@ export function ValuationsListPage() {
             icon: <CarFront size={24} />,
             title: t('valuationsList.emptyState.title'),
             description: t('valuationsList.emptyState.description'),
-            action: (
-              <NewValuationButton />
-            ),
+            action: canCreateValuation ? <NewValuationButton /> : undefined,
           }}
           emptyFilteredState={{
             icon: <CarFront size={24} />,
@@ -557,8 +558,8 @@ export function ValuationsListPage() {
           }}
           rowActions={(row) => {
             const menu = buildValuationRowMenu(t, row, {
-              onRevalue: () => navigate(`/valuations/new?supersedes=${row.id}`),
-              onMarkUsed: () => void markUsed(row),
+              onRevalue: canWriteValuations ? () => navigate(`/valuations/new?supersedes=${row.id}`) : undefined,
+              onMarkUsed: canWriteValuations ? () => void markUsed(row) : undefined,
               onRevertUse: canRevertUse ? () => setRevertUseOf(row) : undefined,
               onAttachContact: canWriteValuations ? () => setAttachContactOf(row) : undefined,
               // ADR-061: the detail's «Kontakt öffnen» and «Fahrzeug öffnen» too; from a list they navigate.
@@ -577,7 +578,7 @@ export function ValuationsListPage() {
       {attachContactOf && (
         <ValuationAttachContactDialog
           opened
-          onClose={() => setAttachContactOf(null)}
+          onClose={() => setAttachContactOf(closeOnly(attachContactOf))}
           valuation={attachContactOf}
           onSaved={() => void queryClient.invalidateQueries({ queryKey: ['valuations'] })}
         />
@@ -585,7 +586,7 @@ export function ValuationsListPage() {
       {revertUseOf && (
         <ValuationRevertUseDialog
           opened
-          onClose={() => setRevertUseOf(null)}
+          onClose={() => setRevertUseOf(closeOnly(revertUseOf))}
           valuation={revertUseOf}
           onSaved={() => void queryClient.invalidateQueries({ queryKey: ['valuations'] })}
         />

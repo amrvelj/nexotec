@@ -24,7 +24,9 @@ export function SupportSessionBanner({ session }: { session: Banner }) {
   const [error, setError] = useState<string | null>(null)
   const end = useMutation({
     // A second click is a 409 `support_session_ended`, never a second ending.
-    mutationFn: () => api.post<SupportSessionRead>(`/platform/support-sessions/${session.id}/end`),
+    // Its answer only has the banner read again, whatever Betrieb is on by then (KAN-1645).
+    mutationFn: () =>
+      api.post<SupportSessionRead>(`/platform/support-sessions/${session.id}/end`, undefined, undefined, { outlivesSession: true }),
     onSuccess: () => {
       setError(null)
       void queryClient.invalidateQueries({ queryKey: MY_SUPPORT_SESSION_KEY })

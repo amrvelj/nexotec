@@ -9,8 +9,10 @@ import { normalisedVin, normalisedVinOrChassisNumber } from '../../../shared/vin
 const CONFIRMATION_GRACE_MS = 60 * 60 * 1000
 
 export interface ValuationRowMenuActions {
-  onRevalue: () => void
-  onMarkUsed: () => void
+  /** KAN-1649 — «Neu bewerten» and «Als verwendet markieren». Passed only when the session may
+   * write `valuations`; otherwise hidden, never disabled (KAN-430). */
+  onRevalue?: () => void
+  onMarkUsed?: () => void
   /** KAN-253 — «Verwendung aufheben». Passed only when the session may
    * write `valuation_use_reversal` (the dealer manager); otherwise the
    * entry is hidden, never disabled (KAN-430). */
@@ -34,7 +36,8 @@ export interface ValuationRowMenuActions {
 }
 
 export interface ValuationRowMenu {
-  primary: DetailHeaderAction
+  /** «Neu bewerten»; none for a role that may not write valuations. */
+  primary?: DetailHeaderAction
   /** «Offerte aus dieser Bewertung erstellen» beside «Neu bewerten», when
    * the session may write offers (KAN-569); also in the overflow's
    * `createFrom` group, so the grid's row menu carries the same entry. */
@@ -148,13 +151,17 @@ export function buildValuationRowMenu(
             },
           ]
         : []),
-      {
-        label: t('valuationDetail.actions.markUsed'),
-        icon: <CheckCircle size={16} />,
-        onClick: actions.onMarkUsed,
-        disabled: markUsedDisabledReason !== undefined,
-        disabledReason: markUsedDisabledReason,
-      },
+      ...(actions.onMarkUsed
+        ? [
+            {
+              label: t('valuationDetail.actions.markUsed'),
+              icon: <CheckCircle size={16} />,
+              onClick: actions.onMarkUsed,
+              disabled: markUsedDisabledReason !== undefined,
+              disabledReason: markUsedDisabledReason,
+            },
+          ]
+        : []),
       ...(actions.onRevertUse
         ? [
             {
@@ -171,7 +178,7 @@ export function buildValuationRowMenu(
   }
 
   return {
-    primary: {
+    primary: actions.onRevalue && {
       label: t('valuationDetail.actions.revalue'),
       icon: <RefreshCw size={16} />,
       onClick: actions.onRevalue,

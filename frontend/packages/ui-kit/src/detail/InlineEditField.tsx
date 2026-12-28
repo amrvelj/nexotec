@@ -111,6 +111,7 @@ export function InlineEditField({
   // KAN-710 — inside a DataGrid cell the line below the editor is clipped.
   const insideGridCell = useInsideGridCell();
   const popoverRef = useRef<HTMLDivElement>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const reloadRef = useRef<HTMLButtonElement>(null);
   const editorBoxRef = useRef<HTMLDivElement>(null);
   // The editor field focus left for «reload», so Shift+Tab returns to it.
@@ -144,6 +145,9 @@ export function InlineEditField({
 
   const commit = async (overrideValue?: string, focusBack = false) => {
     if (committingRef.current) return;
+    // KAN-1718: a pasted text the field refused is not in the draft. Saving now would end the edit
+    // with the old value, and the refusal with it; a value picked explicitly is the user's.
+    if (overrideValue === undefined && wrapperRef.current?.querySelector("[data-refused-entry]")) return;
     committingRef.current = true;
     const raw = overrideValue ?? draftRef.current;
     setSaving(true);
@@ -227,6 +231,7 @@ export function InlineEditField({
     );
     return (
       <div
+        ref={wrapperRef}
         style={{ textAlign: "left" }}
         // Belt-and-suspenders on top of editorProps.onKeyDown/onBlur:
         // custom renderEditor implementations (e.g. a compound editor with

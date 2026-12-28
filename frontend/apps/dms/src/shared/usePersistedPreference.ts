@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../api/client'
-import { clearLocalMirrors, readLocalMirror, writeLocalMirror } from './persistedPreferenceStorage'
+import { useAuth } from '../auth/AuthContext'
+import { signedInUserId } from '../auth/signedInUser'
+import { clearLocalMirrors, readLocalMirror, userMirrorKey, writeLocalMirror } from './persistedPreferenceStorage'
 
 const WRITE_DEBOUNCE_MS = 500
 
@@ -16,13 +18,30 @@ const WRITE_DEBOUNCE_MS = 500
  * hardcoded `ui` scope it was written against — `useUiPreferences` and the
  * newer `useGridPreferences`/`useSavedViews` all build on this one hook
  * rather than each re-implementing the same debounce/mirror machinery.
+ *
+ * KAN-1655 — a preference is the signed-in user's: his mirror carries his id
+ * (`userMirrorKey`), and when another user takes over a mounted screen it
+ * starts from that user's own mirror; a write of the first one still waiting
+ * is dropped, for it would be stored under the second one's name. Without a
+ * user nothing is read or stored.
  */
 export function usePersistedPreference<T extends { schemaVersion: number }>(
   scope: string,
   storageKey: string,
   defaults: T
 ): { value: T; update: (patch: Partial<T>) => void } {
-  const [value, setValue] = useState<T>(() => readLocalMirror(storageKey, defaults))
+  const userId = useAuth().user?.id ?? null
+  const mirrorKey = userId === null ? null : userMirrorKey(storageKey, userId)
+  const [held, setHeld] = useState(() => ({ mirrorKey, value: readMirror(mirrorKey, defaults) }))
+  let value = held.value
+  if (held.mirrorKey !== mirrorKey) {
+    // Another user, or another scope: his own mirror, before anything of the one before is drawn.
+    value = readMirror(mirrorKey, defaults)
+    setHeld({ mirrorKey, value })
+  }
+  const setValue = useCallback((next: (current: T) => T) => {
+    setHeld((current) => ({ ...current, value: next(current.value) }))
+  }, [])
   const writeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   // KAN-531 — the write the timer will send, so an unmount (or a scope
   // change) can send it at once instead of leaving it on the timer.
@@ -47,23 +66,26 @@ export function usePersistedPreference<T extends { schemaVersion: number }>(
       resend: (payload) => sendPreference(scope, payload),
       reset: () => {
         resetEpoch.current += 1
-        setValue(defaultsRef.current)
+        setValue(() => defaultsRef.current)
       },
     }
     mountedScopes.add(entry)
     return () => {
       mountedScopes.delete(entry)
     }
-  }, [scope])
+  }, [scope, setValue])
 
   useEffect(() => {
-    // Sends a write still waiting on its debounce at once, under this scope.
-    const flushPending = (keepalive: boolean) => {
-      if (!writeTimer.current) return
-      clearTimeout(writeTimer.current)
+    const dropPending = () => {
+      if (writeTimer.current) clearTimeout(writeTimer.current)
       writeTimer.current = null
       const pending = pendingWrite.current
       pendingWrite.current = null
+      return pending
+    }
+    // Sends a write still waiting on its debounce at once, under this scope.
+    const flushPending = (keepalive: boolean) => {
+      const pending = dropPending()
       if (pending) sendPreference(scope, pending, keepalive)
     }
     // KAN-532 — closing or reloading the tab runs no React cleanup, so the
@@ -84,15 +106,20 @@ export function usePersistedPreference<T extends { schemaVersion: number }>(
       // KAN-531 — runs on unmount and before a scope change, with this
       // scope: a write still waiting on its debounce goes out now, under the
       // scope it was made for — never 500 ms after its screen has gone.
-      flushPending(false)
+      if (signedInUserId() === userId) flushPending(false)
+      else dropPending()
     }
-  }, [scope])
+  }, [scope, userId])
 
   useEffect(() => {
+    if (mirrorKey === null) return
     const epoch = resetEpoch.current
+    let left = false
     api
-      .get<{ payload: Partial<T> }>(`/me/preferences/${scope}`)
+      // The user's own, whichever Betrieb is on once it answers; `left` says when it is no longer his (KAN-1645).
+      .get<{ payload: Partial<T> }>(`/me/preferences/${scope}`, undefined, { outlivesSession: true })
       .then((res) => {
+        if (left) return // another user or scope since
         if (resetEpoch.current !== epoch) return // reset since this read left: the row is gone
         if (Object.keys(res.payload).length > 0) {
           // The server's answer is also the next load's optimistic mirror, so
@@ -101,7 +128,7 @@ export function usePersistedPreference<T extends { schemaVersion: number }>(
           // last user).
           setValue((current) => {
             const next = { ...current, ...res.payload }
-            writeLocalMirror(storageKey, next)
+            writeLocalMirror(mirrorKey, next)
             return next
           })
         }
@@ -109,13 +136,15 @@ export function usePersistedPreference<T extends { schemaVersion: number }>(
       .catch(() => {
         // Never blocks the UI on a failed read — local mirror / defaults stand.
       })
-    // Deliberately runs once per distinct scope, not on every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scope])
+    return () => {
+      left = true
+    }
+  }, [scope, mirrorKey, setValue])
 
   const persist = useCallback(
     (next: T) => {
-      writeLocalMirror(storageKey, next)
+      if (mirrorKey === null) return
+      writeLocalMirror(mirrorKey, next)
       if (writeTimer.current) clearTimeout(writeTimer.current)
       pendingWrite.current = next
       writeTimer.current = setTimeout(() => {
@@ -124,7 +153,7 @@ export function usePersistedPreference<T extends { schemaVersion: number }>(
         sendPreference(scope, next)
       }, WRITE_DEBOUNCE_MS)
     },
-    [scope, storageKey]
+    [scope, mirrorKey]
   )
 
   const update = useCallback(
@@ -135,11 +164,14 @@ export function usePersistedPreference<T extends { schemaVersion: number }>(
         return next
       })
     },
-    [persist]
+    [persist, setValue]
   )
 
   return { value, update }
 }
+
+const readMirror = <T,>(mirrorKey: string | null, defaults: T): T =>
+  mirrorKey === null ? defaults : readLocalMirror(mirrorKey, defaults)
 
 interface MountedScope {
   scope: string
@@ -159,7 +191,7 @@ const writesInFlight = new Set<Promise<unknown>>()
 /**
  * KAN-946 — UI/UX Specification, «Global reset»: deletes every stored scope
  * under `scopePrefix` through `remove` (the server's own delete), then clears
- * their local mirrors (`storageKeyPrefix`) and puts every mounted screen
+ * this user's local mirrors of them (`storageKeyPrefix`) and puts every mounted screen
  * holding one back to its module default — at once, without a reload, so
  * the screen underneath is never lost. A write still waiting on its debounce
  * is dropped first and one already sent is waited for, so neither lands
@@ -169,6 +201,7 @@ const writesInFlight = new Set<Promise<unknown>>()
 export async function resetPersistedScopes(
   scopePrefix: string,
   storageKeyPrefix: string,
+  userId: string,
   remove: () => Promise<unknown>,
 ): Promise<void> {
   const affected = [...mountedScopes].filter((entry) => entry.scope.startsWith(scopePrefix))
@@ -181,7 +214,7 @@ export async function resetPersistedScopes(
     for (const [entry, pending] of dropped) if (pending != null) entry.resend(pending)
     throw err
   }
-  clearLocalMirrors(storageKeyPrefix)
+  clearLocalMirrors(storageKeyPrefix, userId)
   for (const entry of affected) entry.reset()
 }
 
@@ -204,8 +237,10 @@ let sendCounter = 0
  * retried. */
 function sendPreference(scope: string, payload: unknown, keepalive = false): void {
   const send = ++sendCounter
+  const userId = signedInUserId()
   latestSendPerScope.set(scope, send)
-  const write = api.put(`/me/preferences/${scope}`, payload, undefined, { keepalive })
+  // It writes nothing back, and a reset waits for its answer (KAN-1645).
+  const write = api.put(`/me/preferences/${scope}`, payload, undefined, { keepalive, outlivesSession: true })
   writesInFlight.add(write)
   void write.then(
     () => writesInFlight.delete(write),
@@ -213,7 +248,8 @@ function sendPreference(scope: string, payload: unknown, keepalive = false): voi
   )
   write.catch((err) => {
     if (keepalive && !(err instanceof ApiError)) {
-      if (latestSendPerScope.get(scope) === send) sendPreference(scope, payload, false)
+      // KAN-1655: nor under the name of whoever signed in meanwhile.
+      if (latestSendPerScope.get(scope) === send && signedInUserId() === userId) sendPreference(scope, payload, false)
       return
     }
     console.error(`Failed to persist "${scope}" preferences:`, err instanceof ApiError ? err.message : err)
