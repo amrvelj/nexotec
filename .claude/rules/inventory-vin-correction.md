@@ -52,6 +52,8 @@ Last verified against main@e3ef324 (2026-12-21). -->
   configuration. Locks: (tenant, configuration) **first**, then (tenant, VIN); the VIN is read under the first. Not asked:
   a confirmation's cars and a booking under the VIN a trade-in's contract or configuration brought (one valuation,
   several contracts: Anto), an item out of stock, a chassis number, «VIN korrigieren» (other items' VINs only).
+  Nightly, reconciliation reports two held cars carrying one ISO VIN in any pairing of item, record and configuration
+  (KAN-1805; both rows, never repaired), two confirmations' trade-ins excepted.
 - A car that left stock comes back as a new item, its sold row kept as history; a stornoed car is
   back in pipeline with its VIN and still blocks it. The same car may be in pipeline twice (an item
   a confirmation creates carries no VIN until promotion).
