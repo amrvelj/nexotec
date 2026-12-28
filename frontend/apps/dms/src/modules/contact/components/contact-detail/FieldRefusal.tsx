@@ -1,8 +1,8 @@
-import { useCallback, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Checkbox, Stack } from '@mantine/core'
 import { KeyValueRow, purple, semantic } from '@nexotec/ui-kit'
 import type { ContactUpdateInput } from '../../../../api/types'
-import { useInlineEditRefusal } from '../../../../shared/useInlineEditRefusal'
+import { useRefusableSave, type Refusal, type SaveField } from './useRefusableSave'
 
 /**
  * KAN-1699 — the contact page's fields that save at once (a box, the website,
@@ -12,39 +12,6 @@ import { useInlineEditRefusal } from '../../../../shared/useInlineEditRefusal'
  * does. A refusal must never look like a saved change: «Nicht kontaktieren»
  * stops offers and contracts (ADR-065).
  */
-export interface Refusal {
-  text: string
-  conflict: boolean
-}
-
-export type SaveField = (patch: Partial<ContactUpdateInput>) => Promise<unknown> | void
-
-/** Wraps `onSaveField`: resolves `true` once saved, `false` once refused (the
- * refusal is then held for `FieldRefusal`). Never throws. */
-export function useRefusableSave(onSaveField: SaveField, isConflict?: (err: unknown) => boolean) {
-  const { describeError, reloadLabel } = useInlineEditRefusal()
-  const [saving, setSaving] = useState(false)
-  const [refusal, setRefusal] = useState<Refusal | null>(null)
-  const save = useCallback(
-    async (patch: Partial<ContactUpdateInput>) => {
-      setSaving(true)
-      setRefusal(null)
-      try {
-        await onSaveField(patch)
-        return true
-      } catch (err) {
-        setRefusal({ text: describeError(err), conflict: isConflict?.(err) ?? false })
-        return false
-      } finally {
-        setSaving(false)
-      }
-    },
-    [onSaveField, isConflict, describeError],
-  )
-  const clearRefusal = useCallback(() => setRefusal(null), [])
-  return { save, saving, refusal, clearRefusal, reloadLabel }
-}
-
 /** The refusal under a field, in the kit's look; «Neu laden» on a stale version. */
 export function FieldRefusal({
   refusal,
@@ -59,12 +26,16 @@ export function FieldRefusal({
   return (
     <div
       role="alert"
+      data-field-refusal
       style={{ fontSize: 12, color: semantic.destructive.text, marginTop: 4, display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}
     >
       <span>{refusal.text}</span>
       {refusal.conflict && onReload && (
         <button
           type="button"
+          // As the kit's InlineEditField: pressing it must not blur an open editor first, whose
+          // blur would send the refused value again and take the button away before the click.
+          onMouseDown={(e) => e.preventDefault()}
           onClick={onReload}
           style={{ border: 'none', background: 'none', color: purple[6], cursor: 'pointer', fontWeight: 600, padding: 0, whiteSpace: 'nowrap' }}
         >

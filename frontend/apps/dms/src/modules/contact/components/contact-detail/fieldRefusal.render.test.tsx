@@ -158,3 +158,48 @@ describe('the contact page drops no save result (KAN-1699)', () => {
     expect(offenders).toEqual([])
   })
 })
+
+describe('«Neu laden» after a refused save reads the contact again (KAN-1699, review)', () => {
+  it.each([
+    { label: 'Website', typed: 'www.muster.ch' },
+    { label: 'Notizen', typed: 'Ruft nur abends an' },
+  ])('$label: pressed while the editor has the focus, it sends nothing again and reloads', async ({ label, typed }) => {
+    const backend = openPage()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: `${label} bearbeiten` }))
+    await user.type(screen.getByRole('textbox', { name: label }), typed)
+    await user.tab()
+    const alert = await screen.findByRole('alert')
+    await user.click(screen.getByRole('textbox', { name: label }))
+    const before = backend.callsTo(/^\/contacts\/c1$/, 'GET').length
+
+    await user.click(within(alert).getByRole('button', { name: 'Neu laden' }))
+
+    await waitFor(() => expect(backend.callsTo(/^\/contacts\/c1$/, 'GET').length).toBeGreaterThan(before))
+    expect(backend.callsTo(/^\/contacts\/c1$/, 'PATCH')).toHaveLength(1)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByRole('textbox', { name: label })).toBeNull()
+  })
+
+  it('Tags: the refused tag goes with the refusal, the stored tags show again', async () => {
+    openPage()
+    const user = userEvent.setup()
+    await user.type(await screen.findByRole('textbox', { name: 'Tags' }), 'Stammkunde{Enter}')
+    const alert = await screen.findByRole('alert')
+    expect(screen.getByText('Stammkunde')).toBeInTheDocument()
+    await user.click(within(alert).getByRole('button', { name: 'Neu laden' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(screen.queryByText('Stammkunde')).toBeNull()
+    expect(screen.getByText('VIP')).toBeInTheDocument()
+  })
+
+  it('Rollen keeps the refused pick beside the refusal, as Kontaktgruppen and Tags do', async () => {
+    openPage()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('textbox', { name: 'Rollen' }))
+    await user.click(await screen.findByRole('option', { name: 'Kunde' }))
+    await screen.findByRole('alert')
+    const field = screen.getByRole('textbox', { name: 'Rollen' }).closest('.mantine-MultiSelect-root, .mantine-InputWrapper-root') ?? document.body
+    expect(within(field as HTMLElement).getByText('Kunde')).toBeInTheDocument()
+  })
+})

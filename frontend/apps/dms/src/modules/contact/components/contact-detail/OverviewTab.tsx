@@ -31,7 +31,8 @@ import { ContactChannelsSummary, PreferredChannelBadge } from './ContactChannels
 import { ContactGroupsField } from './ContactGroupsField'
 import { ContactRolesField } from './ContactRolesField'
 import { NoAdvertisingField } from './NoAdvertisingField'
-import { FieldRefusal, RefusableCheckboxRow, useRefusableSave } from './FieldRefusal'
+import { FieldRefusal, RefusableCheckboxRow } from './FieldRefusal'
+import { leavesForTheRefusal, useRefusableSave } from './useRefusableSave'
 import { AddressSearchField } from '../../../../shared/address/AddressSearchField'
 import { PHONE_INPUT_MIN_WIDTH, PhoneInput } from '../PhoneInput'
 import type { ContactEmailRead, ContactPhoneRead, ContactRead, ContactUpdateInput, EmailType, PhoneType } from '../../../../api/types'
@@ -239,6 +240,12 @@ function WebsiteField({
     }
     if (await save({ website: draft.trim() || null })) setEditing(false)
   }
+  // «Neu laden» shows the stored value again: the typed one was refused.
+  const reload = () => {
+    clearRefusal()
+    setEditing(false)
+    onReload()
+  }
   return (
     <KeyValueRow label={label}>
       {editing ? (
@@ -251,9 +258,9 @@ function WebsiteField({
             disabled={saving}
             onChange={(e) => setDraft(e.currentTarget.value)}
             onKeyDown={(e) => e.key === 'Enter' && void commit()}
-            onBlur={() => void commit()}
+            onBlur={(e) => !leavesForTheRefusal(e) && void commit()}
           />
-          <FieldRefusal refusal={refusal} onReload={onReload} reloadLabel={reloadLabel} />
+          <FieldRefusal refusal={refusal} onReload={reload} reloadLabel={reloadLabel} />
         </div>
       ) : value ? (
         <Group gap={6} wrap="nowrap">
@@ -339,6 +346,12 @@ function NotesField({
     }
     if (await save({ notes: draft.trim() || null })) setEditing(false)
   }
+  // «Neu laden» shows the stored value again: the typed one was refused.
+  const reload = () => {
+    clearRefusal()
+    setEditing(false)
+    onReload()
+  }
   return (
     <KeyValueRow label={label}>
       {editing ? (
@@ -352,9 +365,9 @@ function NotesField({
             value={draft}
             disabled={saving}
             onChange={(e) => setDraft(e.currentTarget.value)}
-            onBlur={() => void commit()}
+            onBlur={(e) => !leavesForTheRefusal(e) && void commit()}
           />
-          <FieldRefusal refusal={refusal} onReload={onReload} reloadLabel={reloadLabel} />
+          <FieldRefusal refusal={refusal} onReload={reload} reloadLabel={reloadLabel} />
         </div>
       ) : (
         // KAN-923: the kit's look of an editable value — the pencil at rest.
@@ -384,12 +397,17 @@ function TagsField({
   onReload,
 }: Pick<FieldProps, 'onSaveField' | 'isConflict' | 'onReload'> & { label: string; value: string[] }) {
   // KAN-1699: a refused change keeps the tags as typed beside the refusal;
-  // once saved (or reloaded) the field shows the stored tags again.
-  const { save, refusal, reloadLabel } = useRefusableSave(onSaveField, isConflict)
+  // once saved, or on «Neu laden», the field shows the stored tags again.
+  const { save, refusal, clearRefusal, reloadLabel } = useRefusableSave(onSaveField, isConflict)
   const [refused, setRefused] = useState<string[] | null>(null)
   const change = async (next: string[]) => {
     setRefused(next)
     if (await save({ tags: next })) setRefused(null)
+  }
+  const reload = () => {
+    clearRefusal()
+    setRefused(null)
+    onReload()
   }
   return (
     <KeyValueRow label={label}>
@@ -400,7 +418,7 @@ function TagsField({
         onChange={(next) => void change(next)}
         comboboxProps={{ withinPortal: true }}
       />
-      <FieldRefusal refusal={refusal} onReload={onReload} reloadLabel={reloadLabel} />
+      <FieldRefusal refusal={refusal} onReload={reload} reloadLabel={reloadLabel} />
     </KeyValueRow>
   )
 }

@@ -8,7 +8,6 @@ import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../../test/fakeBackend'
 import { CODED_REFERENCE_ROUTES, catalogueVariant, configurationRead } from '../../test/configuratorFixtures'
 import type { ConfigurationRead } from '../../../../api/types'
-import type { ConfiguratorMode } from '../../configurationOptions'
 import { ConfiguratorOverlay } from './ConfiguratorOverlay'
 
 // KAN-1703 — «Aus dem Katalog aktualisieren» changes only what was ticked: an unsaved entry in
