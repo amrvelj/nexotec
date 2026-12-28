@@ -252,9 +252,8 @@ def _two_live_items_name_one_record() -> StateCheck:
     )
 
 
-# KAN-1805: the `pipeline_ref` every trade-in a contract's confirmation takes in carries,
-# `contract:<id>:trade_in` (`trade_in_ref`): its two ends.
-_TRADE_IN_REF_START, _TRADE_IN_REF_END = trade_in_ref(uuid.UUID(int=0)).split(str(uuid.UUID(int=0)))
+# KAN-1805: the `pipeline_ref` every trade-in a contract's confirmation takes in carries.
+_TRADE_IN_REF = trade_in_ref(uuid.UUID(int=0)).replace(str(uuid.UUID(int=0)), "%")
 
 
 def _two_held_items_carry_one_vin() -> StateCheck:
@@ -276,10 +275,7 @@ def _two_held_items_carry_one_vin() -> StateCheck:
         return select(
             StockItem.id.label("item_id"),
             StockItem.tenant_id.label("tenant_id"),
-            (
-                StockItem.pipeline_ref.startswith(_TRADE_IN_REF_START, autoescape=True)
-                & StockItem.pipeline_ref.endswith(_TRADE_IN_REF_END, autoescape=True)
-            ).label("trade_in"),
+            (StockItem.pipeline_ref.like(_TRADE_IN_REF)).label("trade_in"),
             car_vin.label("vin"),
         ).where(StockItem.left_stock_at.is_(None), not_deleted(), func.char_length(car_vin) == 17)
 

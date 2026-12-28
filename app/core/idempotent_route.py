@@ -255,13 +255,11 @@ class _KeyedRequest:
 
 
 def _is_json_media_type(content_type: str | None) -> bool:
-    """``application/json`` or an ``application/…+json`` type: what FastAPI
-    reads a JSON body from (its routes are strict about the Content-Type, so a
-    body sent without one is never parsed as JSON and never validates as a
-    model)."""
+    """No Content-Type, ``application/json`` or a ``+json`` type: what FastAPI
+    itself reads a JSON body from."""
 
     if not content_type:
-        return False
+        return True
     media_type = content_type.split(";", 1)[0].strip().lower()
     return media_type == "application/json" or (media_type.startswith("application/") and media_type.endswith("+json"))
 
@@ -269,13 +267,13 @@ def _is_json_media_type(content_type: str | None) -> bool:
 def _comparable_body(content_type: str | None, raw: bytes) -> Any:
     """What the stored request hash is taken over (KAN-1779).
 
-    A body sent as JSON is compared as parsed JSON, exactly as before, so key
-    order and spacing make no other request and a retry across a deploy still
-    replays. Any other body (a photo, a PDF, or one sent with no Content-Type)
-    is compared by its SHA-256 and length and is never decoded into text:
-    decoding a 10 MB photo and writing it out as JSON for the hash cost the
-    process over 100 MB, and decoding with replacement made two different
-    photos one request. Only a body sent as JSON is parsed at all.
+    A JSON body is compared as parsed JSON, exactly as before, so key order and
+    spacing make no other request and a retry across a deploy still replays.
+    Any other body (a photo, a PDF) is compared by its SHA-256 and length and is
+    never decoded into text: decoding a 10 MB photo and writing it out as JSON
+    for the hash cost the process over 100 MB. Only a body sent as JSON (or
+    with no Content-Type) is parsed at all, so a binary body is never copied
+    into a string on the way either.
     """
 
     if not raw:

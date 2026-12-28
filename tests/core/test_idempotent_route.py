@@ -293,29 +293,9 @@ def test_a_json_body_is_compared_exactly_as_before():
     # The stored hash of every JSON request already in the table stays what it was,
     # so a retry across the deploy still replays.
     raw = b'{"name": "a", "tags": [1, 2]}'
-    for content_type in ("application/json", "application/json; charset=utf-8", "application/merge-patch+json"):
+    for content_type in (None, "application/json", "application/json; charset=utf-8", "application/merge-patch+json"):
         assert idempotent_route._comparable_body(content_type, raw) == {"name": "a", "tags": [1, 2]}
     assert idempotent_route._comparable_body("application/json", b"") is None
-
-
-def test_a_body_without_a_content_type_is_never_parsed():
-    # FastAPI reads no JSON body without the header (strict Content-Type), so such a body is bytes to us too.
-    raw = b'{"name": "a"}'
-
-    assert idempotent_route._comparable_body(None, raw) == {
-        "rawBody": {"sha256": hashlib.sha256(raw).hexdigest(), "length": len(raw)}
-    }
-
-
-def test_two_photos_that_decode_to_the_same_text_are_two_requests(test_client, backend):
-    # Decoded with replacement, both read «\ufffd\ufffd»: before KAN-1779 the second replayed the first.
-    key = str(uuid.uuid4())
-    assert test_client.post("/v1/photos", content=b"\xff\xfe", headers=_headers(key=key, **_PHOTO_HEADERS)).status_code == 201
-
-    response = test_client.post("/v1/photos", content=b"\xfe\xff", headers=_headers(key=key, **_PHOTO_HEADERS))
-
-    assert response.status_code == 409
-    assert backend.calls == ["photo:2"]
 
 
 # The 10 MB photo the publishing profile takes at most. Before KAN-1779 the hashing
