@@ -62,6 +62,7 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized, 
   // saved, the dialog says so and offers the copy again, or to go to the saved offer.
   const [savedUncopied, setSavedUncopied] = useState<SalesOfferRead | null>(null)
   const [copyPending, setCopyPending] = useState(false)
+  const saved = useRef<SalesOfferRead | null>(null)
   // Which opening a build belongs to: an answer landing after the dialog was closed is dropped.
   const opening = useRef(0)
   const built = useRef(false)
@@ -106,6 +107,7 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized, 
       finalizeKey.renew()
       copyKey.renew()
       setSavedUncopied(null)
+      saved.current = null
       setDocument(null)
       setPdfUrl(null)
       setBuildError(null)
@@ -152,6 +154,8 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized, 
       const copy = await api.post<SalesOfferRead>(path, undefined, copyKey.headers([path]))
       copyKey.renew()
       setSavedUncopied(null)
+      // The dialog leaves now: the saved offer may stand in the page's cache.
+      queryClient.setQueryData(['sales-offer', saved.id], saved)
       onCopied?.(copy)
     } catch (err) {
       setSavedUncopied(saved)
@@ -174,6 +178,7 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized, 
       })
       finalizeKey.renew()
       if (thenCopy) {
+        saved.current = finalized
         // The page's cache is left alone until the dialog is left: the page behind shows the
         // workspace only while the offer is a draft, so writing the saved offer now would close
         // this dialog before a refused copy could be said. Every way out of it after a refused
@@ -222,7 +227,11 @@ export function OfferGenerateReviewModal({ opened, onClose, offer, onFinalized, 
   // KAN-1700: held while it sends — the build, which writes a version of the document, and the confirm.
   const building = !document && !buildError
   // KAN-1564: after a refused copy the offer is saved: ✕ and Escape leave to it as «Zur Offerte» does.
-  const leave = () => (savedUncopied ? onFinalized(savedUncopied) : onClose())
+  // `saved` also while its copy is still asked for (a dialog let go after 30 s without an answer).
+  const leave = () => {
+    const kept = savedUncopied ?? saved.current
+    return kept ? onFinalized(kept) : onClose()
+  }
   const hold = useHoldWhileSending({ opened, submitting: opened && (building || finalizePending || copyPending), onClose: leave })
 
   return (
