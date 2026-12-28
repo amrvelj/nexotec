@@ -4040,6 +4040,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/worktime/breaks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Breaks */
+        get: operations["list_breaks_v1_dealerships__dealership_id__worktime_breaks_get"];
+        put?: never;
+        /** Create Break */
+        post: operations["create_break_v1_dealerships__dealership_id__worktime_breaks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/worktime/breaks/{break_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Break */
+        put: operations["update_break_v1_dealerships__dealership_id__worktime_breaks__break_id__put"];
+        post?: never;
+        /** Delete Break */
+        delete: operations["delete_break_v1_dealerships__dealership_id__worktime_breaks__break_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/worktime/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Templates */
+        get: operations["list_templates_v1_dealerships__dealership_id__worktime_templates_get"];
+        put?: never;
+        /** Create Template */
+        post: operations["create_template_v1_dealerships__dealership_id__worktime_templates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/worktime/templates/{template_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Template
+         * @description With `isFullTime` true the template that had it loses it and gets a new version.
+         */
+        put: operations["update_template_v1_dealerships__dealership_id__worktime_templates__template_id__put"];
+        post?: never;
+        /** Delete Template */
+        delete: operations["delete_template_v1_dealerships__dealership_id__worktime_templates__template_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/document-links/current": {
         parameters: {
             query?: never;
@@ -21877,7 +21952,7 @@ export interface components {
          * @description The part of the Verwaltung a change was made in, as the screens name it.
          * @enum {string}
          */
-        StaffChangeArea: "business" | "bank_accounts" | "number_ranges" | "locations" | "branding" | "standard_texts" | "settings" | "labour_rates" | "planner" | "service_catalogue" | "parts" | "users" | "sign_in" | "modules" | "publishing" | "ai_prompts" | "integrations" | "other";
+        StaffChangeArea: "business" | "bank_accounts" | "number_ranges" | "locations" | "branding" | "standard_texts" | "settings" | "labour_rates" | "working_time" | "planner" | "service_catalogue" | "parts" | "users" | "sign_in" | "modules" | "publishing" | "ai_prompts" | "integrations" | "other";
         /**
          * StaffChangeField
          * @description One field of the write, by the name the audit log keeps (camelCase). A value is given where it is
@@ -25718,6 +25793,147 @@ export interface components {
          * @enum {string}
          */
         WorkshopStatus: "not_planned" | "planned" | "car_here" | "in_work" | "work_done" | "checked" | "ready_for_pickup" | "handed_over";
+        /** WorktimeBreakList */
+        WorktimeBreakList: {
+            /** Items */
+            items: components["schemas"]["WorktimeBreakRead"][];
+        };
+        /** WorktimeBreakRead */
+        WorktimeBreakRead: {
+            /** Countsasworkingtime */
+            countsAsWorkingTime: boolean;
+            /**
+             * Endsat
+             * Format: time
+             */
+            endsAt: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Locationid */
+            locationId: string | null;
+            /** Locationlabel */
+            locationLabel: string | null;
+            /** Minutes */
+            minutes: number;
+            /** Name */
+            name: string;
+            /**
+             * Startsat
+             * Format: time
+             */
+            startsAt: string;
+            /** Version */
+            version: number;
+            /** Weekdays */
+            weekdays: number[];
+        };
+        /**
+         * WorktimeBreakWrite
+         * @description The whole break, on create and on change.
+         */
+        WorktimeBreakWrite: {
+            /**
+             * Countsasworkingtime
+             * @default false
+             */
+            countsAsWorkingTime?: boolean;
+            /**
+             * Endsat
+             * Format: time
+             */
+            endsAt: string;
+            /** Locationid */
+            locationId?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Startsat
+             * Format: time
+             */
+            startsAt: string;
+            /** Weekdays */
+            weekdays: number[];
+        };
+        /**
+         * WorktimeDay
+         * @description One working weekday (ISO: 1 = Monday … 7 = Sunday) of week 1, or of week 2 of a two-week
+         *     rhythm; local times to the minute. A weekday that is not listed is not worked.
+         */
+        WorktimeDay: {
+            /**
+             * Endsat
+             * Format: time
+             */
+            endsAt: string;
+            /** Secondendsat */
+            secondEndsAt?: string | null;
+            /** Secondstartsat */
+            secondStartsAt?: string | null;
+            /**
+             * Startsat
+             * Format: time
+             */
+            startsAt: string;
+            /**
+             * Week
+             * @default 1
+             */
+            week?: number;
+            /** Weekday */
+            weekday: number;
+        };
+        /** WorktimeTemplateList */
+        WorktimeTemplateList: {
+            /** Items */
+            items: components["schemas"]["WorktimeTemplateRead"][];
+        };
+        /** WorktimeTemplateRead */
+        WorktimeTemplateRead: {
+            /** Days */
+            days: components["schemas"]["WorktimeDay"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Isfulltime */
+            isFullTime: boolean;
+            /** Name */
+            name: string;
+            /** Stamps */
+            stamps: boolean;
+            /** Twoweeks */
+            twoWeeks: boolean;
+            /** Version */
+            version: number;
+            /** Weekminutes */
+            weekMinutes: number;
+        };
+        /**
+         * WorktimeTemplateWrite
+         * @description The whole template, on create and on change.
+         */
+        WorktimeTemplateWrite: {
+            /** Days */
+            days: components["schemas"]["WorktimeDay"][];
+            /**
+             * Isfulltime
+             * @default false
+             */
+            isFullTime?: boolean;
+            /** Name */
+            name: string;
+            /** Stamps */
+            stamps: boolean;
+            /**
+             * Twoweeks
+             * @default false
+             */
+            twoWeeks?: boolean;
+        };
     };
     responses: never;
     parameters: never;
@@ -36191,6 +36407,310 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["UserAdminRead"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_breaks_v1_dealerships__dealership_id__worktime_breaks_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeBreakList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_break_v1_dealerships__dealership_id__worktime_breaks_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorktimeBreakWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeBreakRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_break_v1_dealerships__dealership_id__worktime_breaks__break_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                break_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorktimeBreakWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeBreakRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_break_v1_dealerships__dealership_id__worktime_breaks__break_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                break_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_templates_v1_dealerships__dealership_id__worktime_templates_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeTemplateList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_template_v1_dealerships__dealership_id__worktime_templates_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorktimeTemplateWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeTemplateRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_template_v1_dealerships__dealership_id__worktime_templates__template_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                template_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorktimeTemplateWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeTemplateRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_template_v1_dealerships__dealership_id__worktime_templates__template_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                template_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

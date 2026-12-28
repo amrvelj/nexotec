@@ -229,6 +229,21 @@ def test_planner_resources(work):
     assert work.audited("planning_resource", "working_hours_replaced").after is not None
 
 
+def test_breaks_and_pattern_templates(work):
+    znueni = {"name": "Znüni", "startsAt": "09:00", "endsAt": "09:20", "weekdays": [1, 2, 3, 4, 5]}
+    kept = work.call("POST", "/worktime/breaks", json=znueni, ok=201)
+    assert work.audited("worktime_break", "create").after["name"] == "Znüni"
+    work.call("PUT", f"/worktime/breaks/{kept['id']}", version=1, json={**znueni, "endsAt": "09:15", "countsAsWorkingTime": True})
+    row = work.audited("worktime_break", "update")
+    assert (row.before["endsAt"], row.after["endsAt"]) == ("09:20", "09:15")
+    day = {"weekday": 1, "startsAt": "07:30", "endsAt": "12:00"}
+    full = {"name": "Vollzeit", "stamps": True, "isFullTime": True, "days": [day]}
+    template = work.call("POST", "/worktime/templates", json=full, ok=201)
+    assert work.audited("worktime_template", "create").after["name"] == "Vollzeit"
+    work.call("DELETE", f"/worktime/templates/{template['id']}", version=1, ok=204)
+    assert work.audited("worktime_template", "delete").before["name"] == "Vollzeit"
+
+
 def test_service_catalogue(work):
     body = {"name": "Radwechsel", "positions": [{"kind": "text", "text": "Räder einlagern"}]}
     package = work.call("POST", "/aftersales/service-packages", json=body, ok=201)

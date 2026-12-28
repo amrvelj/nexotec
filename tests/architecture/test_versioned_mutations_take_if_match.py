@@ -103,6 +103,11 @@ POST_WITHOUT_IF_MATCH = {
     "/v1/dealerships/{dealership_id}/planning/technician-types": _NEW_ROW,
     "/v1/dealerships/{dealership_id}/planning/qualifications": _NEW_ROW,
     "/v1/dealerships/{dealership_id}/planning/resources": _NEW_ROW,
+    # KAN-1872: the fixed breaks and the pattern templates (Verwaltung → Betrieb → Arbeitszeit).
+    "/v1/dealerships/{dealership_id}/worktime/breaks": _NEW_ROW,
+    "/v1/dealerships/{dealership_id}/worktime/templates": "a new template row; with isFullTime the previous full week "
+    "loses the mark under the Betrieb's settings lock: a row the caller did not name, audited as its own update and "
+    "with a new version, so no If-Match applies to it (as the default bank account, KAN-203)",
     # KAN-963: Parts' units, article groups and reasons (Verwaltung → Werkstatt).
     "/v1/dealerships/{dealership_id}/parts/units": _NEW_ROW,
     "/v1/dealerships/{dealership_id}/parts/article-groups": _NEW_ROW,

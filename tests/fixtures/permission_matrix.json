@@ -335,6 +335,12 @@
       "write": []
     },
     {
+      "label": "Breaks, pattern templates, absence categories, stamping screens",
+      "key": "worktime_settings",
+      "read": [],
+      "write": []
+    },
+    {
       "label": "Planner resources",
       "key": "planner_resources",
       "read": [

@@ -30,6 +30,15 @@ a line). Written by KAN-1872 (2026-12-28). -->
 - **`worktime_break`**: `weekdays` is a bit mask (Monday 1 … Sunday 64); no location means every location; it is taken
   off the hours unless `counts_as_working_time`. Undated: a changed break changes past hours too, to be settled before
   balances are built.
+- **The settings API** (`…/worktime/breaks`, `…/worktime/templates`; matrix row `worktime_settings`, the manager's alone):
+  Verwaltung, so staff reach it and it opens before activation, and behind no module gate: working time is part of every
+  Betrieb. A PUT replaces the whole record; one that says what is stored writes nothing. The session guard names these two
+  modules, never the package: a router for a person's time is work and must not pass there.
+- **«Vollzeit» moves:** giving it to a template takes it off the one that had it, with a new version and an audit row of
+  its own, under the Betrieb's `lock_settings`. A full week has at least one working day.
+- **Minutes (`services/weeks.py`, pure):** unpaid breaks are taken off as far as they lie within the hours, overlapping
+  ones once; a two-week rhythm counts as the average, kept exact and rounded only for reading. A template, which has no
+  location, is measured with the breaks that hold everywhere.
 - **Every table carries `tenant_id`**, child tables too, and a child's foreign key is composite with it.
 - **Labels:** `worktime.person_labels` and `worktime.break_locations` (`services/labels.py`, rules in
   `events-worker.md`); gauges `worktime.person` and `worktime.break_location`.

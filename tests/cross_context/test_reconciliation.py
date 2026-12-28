@@ -1052,6 +1052,11 @@ def test_no_hard_delete_endpoint_exists_for_fk_target_entities(client):
         "/v1/dealerships/{dealership_id}/planning/workplace-types/{entry_id}",
         "/v1/dealerships/{dealership_id}/planning/technician-types/{entry_id}",
         "/v1/dealerships/{dealership_id}/planning/qualifications/{entry_id}",
+        # KAN-1872: a fixed break or a pattern template (Verwaltung → Betrieb → Arbeitszeit). Worktime's
+        # own rows; no other context holds their ids, and a person's pattern is a copy of the template
+        # that keeps its name only.
+        "/v1/dealerships/{dealership_id}/worktime/breaks/{break_id}",
+        "/v1/dealerships/{dealership_id}/worktime/templates/{template_id}",
         # KAN-963: a unit, an article group or a reason of Parts' lists. Parts' own rows; no
         # other context holds their ids. Nothing uses an entry before the article exists; the
         # refusal for an entry in use (409) arrives with the article, in the same ticket.

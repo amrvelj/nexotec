@@ -1,0 +1,6 @@
+{
+  "worktime_break_invalid": "Die Pause ist nicht gültig: Sie endet nach ihrem Beginn und gilt an mindestens einem Wochentag.",
+  "worktime_full_week_empty": "Ein Modell, das als Vollzeit gilt, braucht mindestens einen Arbeitstag.",
+  "worktime_name_taken": "Es gibt bereits ein Arbeitszeitmodell mit diesem Namen.",
+  "worktime_pattern_invalid": "Die Arbeitszeiten passen nicht zusammen: Jede Zeit endet nach ihrem Beginn, die zweite beginnt nach dem Ende der ersten, und jeder Wochentag kommt pro Woche einmal vor."
+}

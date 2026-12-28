@@ -590,9 +590,11 @@ source_modules = [
     "app.compliance",
 ]
 forbidden_modules = [
+    "app.worktime.api",
     "app.worktime.models",
     "app.worktime.ownership",
     "app.worktime.reconciliation",
+    "app.worktime.schemas",
     "app.worktime.services",
 ]
 allow_indirect_imports = true

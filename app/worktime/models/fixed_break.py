@@ -1,4 +1,4 @@
-"""The Betrieb's fixed breaks (Znüni, midday; FR-Z-14): a time of day on some weekdays, at one
+"""The Betrieb's fixed breaks (Znüni, midday; FR-Z-08): a time of day on some weekdays, at one
 location or, with no location, at all of them. A break that does not count as working time is
 taken off a person's hours."""
 

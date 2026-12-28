@@ -16,6 +16,7 @@ import ns_apiRefusal__reasons__platform from './de/apiRefusal.reasons.platform.j
 import ns_apiRefusal__reasons__sales from './de/apiRefusal.reasons.sales.json'
 import ns_apiRefusal__reasons__valuation from './de/apiRefusal.reasons.valuation.json'
 import ns_apiRefusal__reasons__vehicle from './de/apiRefusal.reasons.vehicle.json'
+import ns_apiRefusal__reasons__worktime from './de/apiRefusal.reasons.worktime.json'
 import ns_auth from './de/auth.json'
 import ns_common from './de/common.json'
 import ns_contactEnums from './de/contactEnums.json'
@@ -45,7 +46,7 @@ import ns_workshopAdmin from './de/workshopAdmin.json'
 
 const bundle = {
   addressSearch: ns_addressSearch,
-  apiRefusal: { ...ns_apiRefusal, accessWindow: ns_apiRefusal__accessWindow, reasons: { ...ns_apiRefusal__reasons__aftersales, ...ns_apiRefusal__reasons__common, ...ns_apiRefusal__reasons__contact, ...ns_apiRefusal__reasons__integration, ...ns_apiRefusal__reasons__inventory, ...ns_apiRefusal__reasons__parts, ...ns_apiRefusal__reasons__planning, ...ns_apiRefusal__reasons__platform, ...ns_apiRefusal__reasons__sales, ...ns_apiRefusal__reasons__valuation, ...ns_apiRefusal__reasons__vehicle } },
+  apiRefusal: { ...ns_apiRefusal, accessWindow: ns_apiRefusal__accessWindow, reasons: { ...ns_apiRefusal__reasons__aftersales, ...ns_apiRefusal__reasons__common, ...ns_apiRefusal__reasons__contact, ...ns_apiRefusal__reasons__integration, ...ns_apiRefusal__reasons__inventory, ...ns_apiRefusal__reasons__parts, ...ns_apiRefusal__reasons__planning, ...ns_apiRefusal__reasons__platform, ...ns_apiRefusal__reasons__sales, ...ns_apiRefusal__reasons__valuation, ...ns_apiRefusal__reasons__vehicle, ...ns_apiRefusal__reasons__worktime } },
   auth: ns_auth,
   common: ns_common,
   contactEnums: ns_contactEnums,

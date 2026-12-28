@@ -1,0 +1,6 @@
+{
+  "worktime_break_invalid": "The break is not valid: it ends after it starts and holds on at least one weekday.",
+  "worktime_full_week_empty": "A pattern that counts as full time needs at least one working day.",
+  "worktime_name_taken": "A working time pattern of this name already exists.",
+  "worktime_pattern_invalid": "The working hours do not fit together: each time ends after it starts, the second starts after the first ends, and each weekday appears once per week."
+}
