@@ -52,7 +52,9 @@ contains a dot or a colon (``abc:def``, ``my.key``) is the client's. Every
 internal key in ``app/`` must match the pattern
 (``tests/architecture/test_internal_idempotency_keys_are_reserved.py``).
 
-The stored request is the path and the JSON body, and the replay restores the
+The stored request is the path and the JSON body — a body that is not JSON
+(an uploaded photo) by its SHA-256 and length, never decoded (KAN-1779,
+``_comparable_body``) — and the replay restores the
 status and JSON body only. Routes that would break either assumption are
 refused when they are built (``TypeError``): a POST with query parameters or a
 form/file body, and an endpoint that takes ``Response`` to set cookies or
@@ -72,6 +74,7 @@ that never names a scope is a programming error (500), never an unkeyed run.
 import dataclasses
 import datetime as dt
 import functools
+import hashlib
 import inspect
 import json
 import logging
@@ -251,6 +254,38 @@ class _KeyedRequest:
             db.commit()
 
 
+def _is_json_media_type(content_type: str | None) -> bool:
+    """No Content-Type, ``application/json`` or a ``+json`` type: what FastAPI
+    itself reads a JSON body from."""
+
+    if not content_type:
+        return True
+    media_type = content_type.split(";", 1)[0].strip().lower()
+    return media_type == "application/json" or (media_type.startswith("application/") and media_type.endswith("+json"))
+
+
+def _comparable_body(content_type: str | None, raw: bytes) -> Any:
+    """What the stored request hash is taken over (KAN-1779).
+
+    A JSON body is compared as parsed JSON, exactly as before, so key order and
+    spacing make no other request and a retry across a deploy still replays.
+    Any other body (a photo, a PDF) is compared by its SHA-256 and length and is
+    never decoded into text: decoding a 10 MB photo and writing it out as JSON
+    for the hash cost the process over 100 MB. Only a body sent as JSON (or
+    with no Content-Type) is parsed at all, so a binary body is never copied
+    into a string on the way either.
+    """
+
+    if not raw:
+        return None
+    if _is_json_media_type(content_type):
+        try:
+            return json.loads(raw)
+        except ValueError:
+            pass
+    return {"rawBody": {"sha256": hashlib.sha256(raw).hexdigest(), "length": len(raw)}}
+
+
 async def _keyed_request(
     request: Request,
     # The Header inside Annotated, so the AfterValidator runs: a reserved-shape
@@ -275,13 +310,7 @@ async def _keyed_request(
 ) -> _KeyedRequest | None:
     if not idempotency_key:
         return None
-    raw = await request.body()
-    body: Any
-    try:
-        body = json.loads(raw) if raw else None
-    except ValueError:
-        # A route without a body parameter never parses what was sent; hash it as text.
-        body = raw.decode("utf-8", "replace")
+    body = _comparable_body(request.headers.get("content-type"), await request.body())
     keyed = _KeyedRequest(
         key=idempotency_key, tenant_id=principal.tenant_id, path=request.url.path, body=body, bind=own_bind(db)
     )
@@ -334,12 +363,7 @@ async def _scoped_keyed_request(
         )
     if not idempotency_key:
         return None
-    raw = await request.body()
-    body: Any
-    try:
-        body = json.loads(raw) if raw else None
-    except ValueError:
-        body = raw.decode("utf-8", "replace")
+    body = _comparable_body(request.headers.get("content-type"), await request.body())
     keyed = _KeyedRequest(key=idempotency_key, tenant_id=scope.tenant_id, path=scope.path, body=body, bind=own_bind(db))
     setattr(request.state, _STATE_ATTR, keyed)
     return keyed
