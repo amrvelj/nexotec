@@ -240,6 +240,7 @@
       "contact_group_inactive": "Nexotec ha ritirato questo gruppo di contatti.",
       "setting_value_stale": "Il valore non corrisponde più a questa impostazione e lì vale come non impostato.",
       "labour_category_missing": "Questa azienda non ha una categoria di lavoro attiva con il nome di una categoria di questo pacchetto.",
+      "planner_need_missing": "Questa azienda non ha, nelle liste della pianificazione, alcuna voce con il nome di un requisito di questo pacchetto (tipo di tecnico, qualifica o tipo di postazione).",
       "module_not_held": "Una delle due aziende non ha il modulo Aftersales.",
       "subset_not_available": "Questo ambito non può essere ripreso al momento.",
       "time_unit_differs": "I tempi di questo pacchetto sono inseriti in un'altra unità rispetto a quella di questa azienda.",
