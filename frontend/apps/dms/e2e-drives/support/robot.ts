@@ -2,7 +2,7 @@
 // staging - .github/workflows/drives.yml calls it, one command per step:
 //
 //   node e2e-drives/support/robot.ts secrets        the three passwords are set (names a missing one)
-//   node e2e-drives/support/robot.ts wait <sha>     until staging's /v1/healthz names <sha> (30 minutes at most)
+//   node e2e-drives/support/robot.ts wait <sha>     until staging's /v1/healthz names <sha> steadily (30 minutes at most)
 //   node e2e-drives/support/robot.ts prepare        the Geschäftsführer delivers the pending events
 //   node e2e-drives/support/robot.ts verdict <code> the run's exit code first, then the secret scan's verdict
 //   node e2e-drives/support/robot.ts reset          the Geschäftsführer asks for the test Betrieb's reset
@@ -54,6 +54,25 @@ const FULL_SHA = /^[0-9a-f]{40}$/
 // before the new one serves: the bound scripts/staging_test_betrieb_run.py waits for a deploy too.
 export const WAIT_DEADLINE_MS = 30 * 60_000
 export const WAIT_POLL_MS = 30_000
+// KAN-1840: for a few seconds after the switch Render's routing still answers 502 between two good
+// answers (three runs in December 2026, 0.7 to 0.9 s after the first good one; where the app's log was
+// read, over within 3 s). So one good answer is not enough: five in a row, five seconds apart, are 20
+// quiet seconds, several times what was seen, and cost a run no more than that.
+export const STEADY_LOOKS = 5
+export const STEADY_POLL_MS = 5_000
+// KAN-1840: the answers of a router without an instance behind it. A request that got one is sent
+// again after each of these pauses (30 seconds in all), then the robot stops as for any other answer.
+const PASSING_STATUSES = new Set([502, 503, 504])
+export const REPEAT_PAUSES_MS = [5_000, 10_000, 15_000]
+const LOGIN = '/v1/auth/login'
+const DRAIN = '/v1/platform/outbox/drain'
+const RESET = '/v1/platform/test-dealership/reset'
+// The writes that may be sent again although the server may have carried the first one out:
+// - the sign-in: a second session beside a lost one that ends by itself; only a wrong password counts;
+// - the reset: asking again answers the open request (dealership_reset.py::request_reset).
+// Not the drain: it would deliver nothing twice, but while the first is still at work a second finds
+// nothing due and says so, and the drives would start before their events are delivered.
+const REPEATABLE_WRITES = new Set([LOGIN, RESET])
 const DELIVERY_ROUNDS = 20
 const REQUEST_TIMEOUT_MS = 60_000
 
@@ -103,38 +122,58 @@ export type Clock = { now: () => number; sleep: (ms: number) => Promise<void> }
 
 const realClock: Clock = { now: () => Date.now(), sleep: (ms) => new Promise((done) => setTimeout(done, ms)) }
 
-/** Looks every `pollMs` until staging names `sha`; RobotStop when it has not within `deadlineMs`.
- * Reports what it sees when that changes, so the log shows the deploy's course in a few lines. */
+type WaitOptions = { clock?: Clock; deadlineMs?: number; pollMs?: number; steadyLooks?: number; steadyPollMs?: number }
+
+/** Looks every `pollMs` until staging names `sha`, then every `steadyPollMs` until it has named it
+ * `steadyLooks` times in a row; any other answer in between starts the count again (KAN-1840).
+ * RobotStop when that has not happened within `deadlineMs`. Reports what it sees when that changes,
+ * so the log shows the deploy's course in a few lines. */
 export async function waitForCommit(
   sha: string,
   look: () => Promise<Look>,
   report: Report,
-  { clock = realClock, deadlineMs = WAIT_DEADLINE_MS, pollMs = WAIT_POLL_MS }: { clock?: Clock; deadlineMs?: number; pollMs?: number } = {},
+  {
+    clock = realClock,
+    deadlineMs = WAIT_DEADLINE_MS,
+    pollMs = WAIT_POLL_MS,
+    steadyLooks = STEADY_LOOKS,
+    steadyPollMs = STEADY_POLL_MS,
+  }: WaitOptions = {},
 ): Promise<void> {
   if (!FULL_SHA.test(sha)) throw new RobotStop('Waiting for the merge: no full commit SHA was given.')
   const deadline = clock.now() + deadlineMs
   let seen = ''
+  let steady = 0
   for (;;) {
     const found = await look()
-    if (found.kind === 'commit' && found.commit === sha) {
-      report(`Staging serves ${short(sha)}.`)
+    steady = found.kind === 'commit' && found.commit === sha ? steady + 1 : 0
+    if (steady >= steadyLooks) {
+      report(`Staging serves ${short(sha)} (${steady} looks in a row).`)
       return
     }
     if (described(found) !== seen) {
       seen = described(found)
-      report(`Waiting for ${short(sha)}: ${seen}.`)
+      report(`Waiting for ${short(sha)}: ${seen}${steady > 0 ? `; going on after ${steadyLooks} such looks in a row` : ''}.`)
     }
-    if (clock.now() + pollMs > deadline) {
+    const pause = steady > 0 ? steadyPollMs : pollMs
+    if (clock.now() + pause > deadline) {
+      const minutes = Math.round(deadlineMs / 60_000)
+      if (steady > 0) {
+        throw new RobotStop(
+          `Staging did not serve ${short(sha)} steadily within ${minutes} minutes: it named it at the last ${steady} of the ` +
+            `${steadyLooks} looks in a row the robot asks for. Render's log for dms-staging says why.`,
+        )
+      }
       const unnamed =
         found.kind === 'unnamed'
           ? ' Its /v1/healthz names the commit only where Render sets RENDER_GIT_COMMIT (app/platform/health.py).'
           : ''
       throw new RobotStop(
-        `Staging did not serve ${short(sha)} within ${Math.round(deadlineMs / 60_000)} minutes: at the last look ${seen}.` +
+        `Staging did not serve ${short(sha)} within ${minutes} minutes: at the last look ${seen}.` +
           `${unnamed} A deploy of main that failed, or that Render skipped? Render's log for dms-staging says why.`,
       )
     }
-    await clock.sleep(pollMs)
+    await clock.sleep(pause)
   }
 }
 
@@ -146,15 +185,19 @@ export type Session = { cookie: string; me: Record<string, unknown> }
 export class StagingApi {
   readonly origin: string
   readonly fetchFn: Fetch
+  readonly report: Report
+  readonly clock: Clock
 
-  constructor(origin: string, fetchFn: Fetch = fetch) {
+  constructor(origin: string, fetchFn: Fetch = fetch, report: Report = console.log, clock: Clock = realClock) {
     this.origin = origin
     this.fetchFn = fetchFn
+    this.report = report
+    this.clock = clock
   }
 
   async signIn(user: DriveUser, password: string): Promise<Session> {
     const step = `Signing in as the ${user}`
-    const response = await this.send(step, 'POST', '/v1/auth/login', {
+    const response = await this.send(step, 'POST', LOGIN, {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: USERS[user].email, password }),
     })
@@ -187,7 +230,20 @@ export class StagingApi {
     }
   }
 
+  /** One request; sent again after a pause while a passing 502, 503 or 504 answers it (KAN-1840), a
+   * write only when REPEATABLE_WRITES says why that is harmless. No answer at all is not repeated. */
   private async send(step: string, method: string, path: string, init: RequestInit): Promise<Response> {
+    const pauses = method === 'GET' || REPEATABLE_WRITES.has(path) ? REPEAT_PAUSES_MS : []
+    for (const [at, pause] of pauses.entries()) {
+      const response = await this.sendOnce(step, method, path, init)
+      if (!PASSING_STATUSES.has(response.status)) return response
+      this.report(`${step}: the server answered ${response.status}; trying again in ${pause / 1000} s (${at + 1} of ${pauses.length}).`)
+      await this.clock.sleep(pause)
+    }
+    return this.sendOnce(step, method, path, init)
+  }
+
+  private async sendOnce(step: string, method: string, path: string, init: RequestInit): Promise<Response> {
     try {
       return await this.fetchFn(`${this.origin}${path}`, {
         ...init,
@@ -246,7 +302,7 @@ export async function prepare(api: StagingApi, env: Env, report: Report): Promis
   const manager = await signInManager(api, env)
   let published = 0
   for (let round = 0; round < DELIVERY_ROUNDS; round += 1) {
-    const answer = asRecord(await api.call('Delivering the pending events', 'POST', '/v1/platform/outbox/drain', manager))
+    const answer = asRecord(await api.call('Delivering the pending events', 'POST', DRAIN, manager))
     published += Number(answer.published ?? 0)
     if (answer.morePending !== true) {
       report(`The Geschäftsführer of «${LEGAL_NAME}» delivered the pending events (${published}).`)
@@ -259,7 +315,7 @@ export async function prepare(api: StagingApi, env: Env, report: Report): Promis
 /** After the drives: the Geschäftsführer asks for the reset, which the next deploy carries out. */
 export async function askForReset(api: StagingApi, env: Env, report: Report): Promise<void> {
   const manager = await signInManager(api, env)
-  await api.call('Asking for the reset', 'POST', '/v1/platform/test-dealership/reset', manager, 202)
+  await api.call('Asking for the reset', 'POST', RESET, manager, 202)
   report(`The Geschäftsführer asked for the reset of «${LEGAL_NAME}»: the next deploy of staging carries it out.`)
 }
 
@@ -423,7 +479,7 @@ export async function main(argv: string[], env: Env, report: Report = console.lo
   try {
     const target = resolveTarget(env.DRIVE_BASE_URL)
     if (target instanceof Error) throw new RobotStop(target.message)
-    const api = new StagingApi(target.origin)
+    const api = new StagingApi(target.origin, fetch, report)
     switch (command) {
       case 'secrets': {
         const missing = missingPasswords(env)
