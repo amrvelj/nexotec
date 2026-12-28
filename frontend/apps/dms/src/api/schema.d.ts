@@ -7043,7 +7043,11 @@ export interface paths {
         /** List Offers */
         get: operations["list_offers_v1_sales_offers_get"];
         put?: never;
-        /** Create Offer */
+        /**
+         * Create Offer
+         * @description An empty offer to fill in. With `reuseEmpty` (KAN-1816) it is the user's own offer in which nothing was
+         *     ever entered, if there is one; else, and without it, a new one.
+         */
         post: operations["create_offer_v1_sales_offers_post"];
         delete?: never;
         options?: never;
@@ -16940,6 +16944,18 @@ export interface components {
             requirement: string;
             /** Status */
             status: string;
+        };
+        /**
+         * OfferCreateRequest
+         * @description KAN-1816: `/sales/offers/new` takes the user's own empty offer again. A caller that fills its offer at
+         *     once leaves it out: the one it would get may be open in another tab.
+         */
+        OfferCreateRequest: {
+            /**
+             * Reuseempty
+             * @default false
+             */
+            reuseEmpty?: boolean;
         };
         /** OfferPage */
         OfferPage: {
@@ -43144,7 +43160,11 @@ export interface operations {
                 dms_session?: string | null;
             };
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["OfferCreateRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {

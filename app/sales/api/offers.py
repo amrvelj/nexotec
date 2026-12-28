@@ -27,6 +27,7 @@ from app.sales.schemas.line_item import LineItemPage, LineItemRead, LineItemsRep
 from app.sales.schemas.offer import (
     AttachValuationRequest,
     OfferCancelRequest,
+    OfferCreateRequest,
     OfferPage,
     OfferRead,
     OfferUpdate,
@@ -34,9 +35,9 @@ from app.sales.schemas.offer import (
     RecentDraftRead,
     TradeInRequest,
 )
+from app.sales.services import empty_offer, recent_drafts, vehicle_change
 from app.sales.services import line_items as line_items_service
 from app.sales.services import offer as offer_service
-from app.sales.services import recent_drafts, vehicle_change
 from app.sales.services import trade_in as trade_in_service
 from app.sales.services.contact_attach_lock import lock_contact_for_attach
 from app.sales.services.deal_projection import live_contracts_of
@@ -87,10 +88,18 @@ def _offer_read(db: Session, offer: SalesOffer) -> OfferRead:
 
 @router.post("/sales/offers", response_model=OfferRead, status_code=201)
 def create_offer(
+    body: OfferCreateRequest | None = None,
     principal: Principal = Depends(require_write("sales_offers")),
     db: Session = Depends(get_db),
 ):
-    offer = offer_service.create_offer(db, tenant_id=principal.tenant_id, actor_id=principal.user_id)
+    """An empty offer to fill in. With `reuseEmpty` (KAN-1816) it is the user's own offer in which nothing was
+    ever entered, if there is one; else, and without it, a new one."""
+
+    offer = None
+    if body is not None and body.reuse_empty:
+        offer = empty_offer.take_empty_offer(db, tenant_id=principal.tenant_id, user_id=principal.user_id)
+    if offer is None:
+        offer = offer_service.create_offer(db, tenant_id=principal.tenant_id, actor_id=principal.user_id)
     return _offer_read(db, offer)
 
 

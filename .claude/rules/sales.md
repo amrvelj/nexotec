@@ -81,6 +81,8 @@ Rendering, wording and sending: `sales-documents.md`.
 - **A draft stands in no list and no search** (KAN-1695; Anto, 27.12.2026): only whoever started it, or is responsible
   for it (KAN-1842), is suggested it, on a new offer (`services/recent_drafts.py`). 30 days after its last change (`edited_at`) it is deleted for good, unless a
   contract was ever made from it (ADR-508, `services/draft_retention.py`; the database refuses any other DELETE).
+  «Offerte erstellen» sends `reuseEmpty` and gets the user's own empty offer again, begun today (KAN-1816,
+  `services/empty_offer.py`; empty = `version` 1 and no copy); a caller that fills its offer at once never sends it.
 - Offer and contract numbers are working business keys; the gapless legal number is the
   invoice's (ADR-032, `finance.md`). **Both come from the Betrieb's ranges** (ADR-109,
   `platform.public.allocate_number`, inside the document's transaction). **An offer takes its number when its
