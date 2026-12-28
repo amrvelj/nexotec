@@ -1,4 +1,4 @@
-"""KAN-1637 (ADR-NEW-1637), cut from KAN-1336 point 5: what a dealer manager
+"""KAN-1637 (ADR-502), cut from KAN-1336 point 5: what a dealer manager
 reads about their connections.
 
 - On a production deployment the demo provider (`auto_i_dat_mock`) does not

@@ -107,7 +107,7 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
   (`common.overlay.noAnswer`) and lets go; an ordinary request ends then too, a slow route's goes on (KAN-1719, `api/requestLimits.ts`).
   The kit's `useHoldWhileSending`; a `FormDialog` that sends passes `submitting`.
   The `Wizard` holds its own «Abbrechen», the dialog around it its ✕ and Escape. One submit and a cancel is a `FormDialog`; a bare `Modal` takes the
-  hook's `close`, `closeButtonProps` and `noAnswer`, or is named with why it sends nothing (KAN-1700, ADR-NEW-1700; `architecture/dialogs-hold-while-sending.test.ts`).
+  hook's `close`, `closeButtonProps` and `noAnswer`, or is named with why it sends nothing (KAN-1700, ADR-498; `architecture/dialogs-hold-while-sending.test.ts`).
 - **An answer closes only the dialog it was sent from** (KAN-1719): a page with several closes with `setDialog(closeOnly(dialog))`
   (`shared/closeOnly.ts`), never `setDialog(null)` after an `await`; a dialog without a record of its own opens with a fresh object. An
   answer older than the record on screen is not shown over it (compare `version`).

@@ -177,7 +177,7 @@ def create_contract(
                 f"{offer.named} already has contract {live}; only a cancelled contract frees an offer.",
                 details={"reason": "offer_already_contracted", "contractNumber": live},
             )
-        # KAN-1695 (ADR-NEW-1695): a contract made straight from a draft ends it, so the offer takes
+        # KAN-1695 (ADR-507): a contract made straight from a draft ends it, so the offer takes
         # its number here, under the lock above; the contract names it.
         take_offer_number(db, offer)
 

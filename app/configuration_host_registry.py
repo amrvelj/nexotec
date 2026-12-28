@@ -16,7 +16,7 @@ app.setting_registry.
   its VIN arrives through the workshop's «the VIN arrives»).
 - `HOSTS_NAMING_STOCK_CARS` — KAN-955 (Anto, 2026-12-15): the host whose cars are named by their
   configuration and need brand and model — Stock. The configurator's PATCH empties neither.
-- `HOSTS_JUDGING_A_TYPED_VIN` — KAN-1558 (Anto's ruling 5 on KAN-1263; ADR-NEW-1558): the host whose
+- `HOSTS_JUDGING_A_TYPED_VIN` — KAN-1558 (Anto's ruling 5 on KAN-1263; ADR-503): the host whose
   cars are held once — Stock. The configurator's PATCH asks it before it writes a changed VIN; it refuses one
   that another car the Betrieb holds carries.
 

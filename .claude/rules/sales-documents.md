@@ -29,7 +29,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
 - **A cancelled deal prints no new document** (KAN-1034 the offer, `offer_cancelled`; KAN-1047 the
   contract, `contract_cancelled`; Anto, 2026-12-15): 409 with its reason, «Dokument erzeugen» disabled
   with it on the page; the versions printed before stay listed and open.
-- **A draft's document names no number** (KAN-1695, ADR-NEW-1695): its frozen content holds `NUMBER_AT_PRINT`, filled at
+- **A draft's document names no number** (KAN-1695, ADR-507): its frozen content holds `NUMBER_AT_PRINT`, filled at
   each print as the watermark is, so the document the seller checked is the one kept, with its number once the offer
   has one. Until then the title is «Offerte» and `{{document.number}}` prints «(Nummer folgt)»; it cannot be sent
   (409 `offer_not_generated`).
@@ -45,7 +45,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   unsigned deal's snapshot at each print and at signing: VIN, Stammnummer and first registration follow the car
   while its configuration still bears the frozen name (KAN-955: never one car's name with another's VIN);
   mileage, colour and options wait for «Aktualisieren» (ADR-115). No version bump; a missing snapshot stays missing.
-- **The trade-in car's first registration and mileage** (KAN-1621, ADR-NEW-1621) are its valuation's, frozen on the deal
+- **The trade-in car's first registration and mileage** (KAN-1621, ADR-500) are its valuation's, frozen on the deal
   when the valuation is attached (`trade_in.py::_take_facts`, one writer), gone with it, and in the version row. A deal
   that kept its own car beside another car's valuation gets neither. An unsigned deal that took its valuation before the
   columns existed takes them at the next print or at signing; a contract signed without them prints none.

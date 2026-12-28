@@ -24,7 +24,7 @@ import enum
 
 class ConnectionFailure(enum.StrEnum):
     """Why the last «Test connection» failed, as the dealer is told it
-    (KAN-1637, ADR-NEW-1637): the screen has one sentence per member, naming
+    (KAN-1637, ADR-502): the screen has one sentence per member, naming
     what failed and what to do (`integrationsList.failures`). Stored on the
     connection; a new member is a migration, a sentence in four languages and
     the exception that carries it."""

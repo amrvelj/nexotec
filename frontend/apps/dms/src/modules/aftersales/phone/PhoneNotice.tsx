@@ -17,7 +17,7 @@ interface OnScreen {
 }
 
 /**
- * KAN-1702 (ADR-NEW-1702) — the phone's one notice slot (ADR-084): the session's notices, and below them
+ * KAN-1702 (ADR-505) — the phone's one notice slot (ADR-084): the session's notices, and below them
  * every change of a job that was refused or never answered, on whichever screen the technician is by then.
  * A refusal is no fact of the session: it names its button and its job, leads there, and he closes it.
  * It stays in sight under the header while the screen scrolls.

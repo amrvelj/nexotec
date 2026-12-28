@@ -1,4 +1,4 @@
-"""KAN-1558 (Anto's ruling 5 on KAN-1263; ADR-NEW-1558) — a car the Betrieb holds is never named by
+"""KAN-1558 (Anto's ruling 5 on KAN-1263; ADR-503) — a car the Betrieb holds is never named by
 a second car in stock, whichever way the VIN arrives. Beside the create (`test_kan1263_held_in_stock.py`)
 three paths bring a VIN to a stock car: «Konfiguration zuordnen», a VIN typed later on the
 configuration a stock car holds (Vehicle's PATCH, which asks Stock through the composition root) and

@@ -1,4 +1,4 @@
-"""KAN-1637 (ADR-NEW-1637): why a connection's last test failed, as its kind.
+"""KAN-1637 (ADR-502): why a connection's last test failed, as its kind.
 
 `integration_connection.last_failure` beside `last_error`: the dealer's screen
 says what failed and what to do from the kind, `last_error` (our technical

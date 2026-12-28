@@ -23,7 +23,7 @@ paths:
   - "frontend/apps/dms/src/shared/dealershipQueryKeys.ts"
 ---
 <!-- Maintainer note. Dealer Administration D-A-47, D-A-52, D-A-53, D-A-54 (PRD Revision 1.3); KAN-914 part 2;
-ADR-472, ADR-473; KAN-1705, KAN-1706, KAN-1711, ADR-NEW-1711. Last verified 2026-12-27. -->
+ADR-472, ADR-473; KAN-1705, KAN-1706, KAN-1711, ADR-496. Last verified 2026-12-27. -->
 
 # Commissioning: Nexotec staff work in a customer's Verwaltung (KAN-914 part 2)
 
@@ -40,7 +40,7 @@ ADR-472, ADR-473; KAN-1705, KAN-1706, KAN-1711, ADR-NEW-1711. Last verified 2026
   A fourth router is an ADR
   (`test_sales_routers_carry_entitlement_gate.py`, `test_kan914_staff_module_gate.py`). Labour rates ask the
   path's Betrieb themselves (`platform-labour-rates.md`).
-- **A Betrieb's work is shut to staff by the working gate** (KAN-1711, ADR-NEW-1711), for it names the Betrieb's
+- **A Betrieb's work is shut to staff by the working gate** (KAN-1711, ADR-496), for it names the Betrieb's
   customers and suppliers. Where the path names the Betrieb, `require_entitlement` and `require_any_entitlement` answer a
   `platform_admin` 404 outside a support session, whatever modules the token carries (a staff account still homed in a
   Betrieb carries that Betrieb's). `reaches_work_of` (`app/core/permissions.py`) is the one statement of who may: in a
@@ -72,7 +72,7 @@ ADR-472, ADR-473; KAN-1705, KAN-1706, KAN-1711, ADR-NEW-1711. Last verified 2026
   `CommissioningGate` holds the screens back until both are read. While one is open the sidebar offers its Verwaltung
   and «Nexotec» only, ⌘K finds screens and no records, «+ Neu» and the breadcrumb's dashboard are away, and the banner
   stands in the one notice slot, below a support session's, above the deployment notice.
-- **Any other address is refused while one is open** (KAN-1706, ADR-NEW-1706; `CommissioningBounds.tsx`, in both shells): the page
+- **Any other address is refused while one is open** (KAN-1706, ADR-513; `CommissioningBounds.tsx`, in both shells): the page
   says why, with «Beenden», which opens that same address (the banner's too, there), and the way back to the Verwaltung. Beside the Verwaltung only
   «Nexotec», the person's own pages (`/account…`, the inbox), `/status` and the provider callbacks stay open. A new route
   is refused until it is named in `addressesWhileOpen.ts`; `CommissioningBounds.routes.render.test.tsx` walks the route table of `App.tsx`.

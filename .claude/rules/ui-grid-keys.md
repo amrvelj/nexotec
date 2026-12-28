@@ -32,12 +32,12 @@ Every grid's rules: `ui-grid.md`.
   before any other (ADR-394); with none of the caller's they form the group alone (FR-UI-05, KAN-947). No test
   enforces it. A link inside an unpinned cell of such a row carries the kit's `DG_CELL_LINK_CLASS`, or the row link
   covers it in a browser (jsdom cannot tell; `e2e-layout/contactVehiclesCellLinks.layout.ts`).
-- **A menu never leaves the window** (KAN-1724, ADR-NEW-1724): the kit's theme gives every Mantine `Menu`, the row menu first,
+- **A menu never leaves the window** (KAN-1724, ADR-497): the kit's theme gives every Mantine `Menu`, the row menu first,
   the height it has room for, and scrolling (`components/menuInWindow.ts`; `e2e-layout/menuInWindow.layout.ts`). A menu passes no
   `middlewares` and no `overflow` of its own, and nothing drawn outside its box (an arrow, a submenu) shows.
 - **A cut cell ends in «…» and names its full text on hover** (`datagrid/cellTitle.ts`); `meta.fitChars` starts an
   unsized column N characters wide, every VIN column `VIN_LENGTH` (`architecture/vin-columns-fit-a-vin.test.ts`,
-  KAN-1178). A width comes from the content, never a guessed pixel count (KAN-1651, ADR-NEW-1651): a sized column
+  KAN-1178). A width comes from the content, never a guessed pixel count (KAN-1651, ADR-504): a sized column
   names `columnWidthForChars(DATE_LENGTH)`, a badge's its longest text in the UI language; automatic columns are
   weighed by it, so what a list is read for stays whole and a lower rank leaves (`e2e-layout/inFull.ts` proves it).
 - Column minimums and an unsized left-pinned column's width are CSS custom properties on the table

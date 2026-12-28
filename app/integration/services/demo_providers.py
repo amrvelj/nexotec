@@ -1,4 +1,4 @@
-"""The demo provider is Nexotec's, not a dealer's (KAN-1637, ADR-NEW-1637).
+"""The demo provider is Nexotec's, not a dealer's (KAN-1637, ADR-502).
 
 `auto_i_dat_mock` answers invented vehicle data for local development, the
 tests and the staging demo. Its catalogue row is seeded on every database

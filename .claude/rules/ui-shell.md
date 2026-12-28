@@ -83,7 +83,7 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   (`VITE_OUTBOX_WORKER_ABSENT=true` in `render.yaml`, `src/config/deployment.ts`), never the
   environment's name; its text is an i18n key in all four bundles.
   On the technician's phone the slot also carries, below those, what became of a job's change that was refused or not
-  answered (`aftersales/phone/PhoneNotice.tsx`, KAN-1702, ADR-NEW-1702): `role="alert"`, closable, in sight under the header while the page scrolls.
+  answered (`aftersales/phone/PhoneNotice.tsx`, KAN-1702, ADR-505): `role="alert"`, closable, in sight under the header while the page scrolls.
 - **Every screen but the sign-in loads on demand:** a new route's page goes into `App.tsx` through
   `lazyPage(() => import('./modules/<module>/pages/X'), 'X')` (ADR-161), never a static import. `LoginPage`, `ProtectedRoute`,
   `RequireEntitlement`, `RequireModuleRead`, `RequireBetriebsAdmin`, `CommissioningBounds`, `MovedAddress`, `AuthProvider`, `DmsShell`, `PhoneLayout`, `PhoneStart` and `RouteSuspense` stay eager, and

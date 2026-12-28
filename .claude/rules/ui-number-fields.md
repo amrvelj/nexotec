@@ -7,6 +7,10 @@ paths:
   - "frontend/apps/dms/src/shared/chfInlineEditor*"
   - "frontend/apps/dms/src/shared/NumberRefusals*"
   - "frontend/apps/dms/src/shared/useDraftFigure.ts"
+  - "frontend/apps/dms/src/shared/useDebouncedNumberField*"
+  - "frontend/apps/dms/src/modules/sales/components/PriceBuildUp*"
+  - "frontend/apps/dms/src/modules/sales/components/deal-workspace/DealDepositFields*"
+  - "frontend/apps/dms/src/modules/sales/components/deal-workspace/DealLeasingContainer*"
   - "frontend/apps/dms/src/architecture/number-*"
   - "frontend/apps/dms/src/architecture/no-bare-money-number-input*"
   - "frontend/apps/dms/src/**/*Dialog*"
@@ -15,7 +19,7 @@ paths:
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/OverviewTab.tsx"
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/DetailsTab.tsx"
 ---
-<!-- Maintainer note. ADR-485, ADR-NEW-1714. Split out of ui-forms.md by KAN-1714 (2026-12-27), which it had
+<!-- Maintainer note. ADR-485, ADR-506. Split out of ui-forms.md by KAN-1714 (2026-12-27), which it had
 outgrown. How a figure is written and pasted: ui-formats.md. Last verified against main@459bda06 (2026-12-27). -->
 
 # Number fields
@@ -34,7 +38,13 @@ what the field cannot take is refused at the field in words, and nothing is sent
   checks the fraction at the save too (`ArticleDialog`): the unit may be chosen after the figure.
 - **In an `InlineEditField`** the draft is text: `useInlineNumberEntry(editor)` on the field, `chfInlineEditor()` for an amount
   (KAN-1712, KAN-1797). A refused entry ends the edit neither with Enter nor by leaving it; emptied on purpose, the value is cleared.
-- **A figure outside `min`/`max` stays as typed and is refused** (KAN-1714, ADR-NEW-1714), where Mantine's own makes the bound of it. The
+- **A figure outside `min`/`max` stays as typed and is refused** (KAN-1714, ADR-506), where Mantine's own makes the bound of it. The
   field's sentence names the bounds (`common.notBetween`, `notBelow`, `notAbove`): no sentence of the form's own for them. A form that is
   none of `FormDialog`, `Wizard`, `SectionCard` or `InlineEditField` asks `focusRefusedEntry` before it sends
   (`architecture/number-fields-refuse-outside-their-bounds.test.ts`). No negative figure is `min={0}`, never `allowNegative`.
+- **The five pricing inputs of a deal never send a negative figure** (base price, discount, the three
+  leasing figures): `useDebouncedNumberField`'s `nonNegative` holds one like a partial entry —
+  shown as typed, marked `common.notNegative`, never committed. The inputs still take «-» (an
+  input refusing it would empty itself, and that clear would be saved). Its `max` holds a discount
+  above the price the same way (KAN-1328). A price of CHF 0.00 still
+  shows the pricing container as "in progress".

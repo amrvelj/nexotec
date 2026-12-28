@@ -1,4 +1,4 @@
-"""KAN-1695 (Anto, 27.12.2026; ADR-NEW-1695-b): an untouched draft is deleted for good after 30 days.
+"""KAN-1695 (Anto, 27.12.2026; ADR-508): an untouched draft is deleted for good after 30 days.
 
 `sales.drafts.purge_untouched` takes the offer, its lines, its previews with their versions and its deal
 row. «Untouched» is the last change somebody made to the offer, its lines or its trade-in. Never an offer

@@ -75,6 +75,38 @@ MOVED = [
             "frontend/apps/dms/src/modules/sales/components/contract-detail/ConfirmContractDialog.tsx",
         ],
     ),
+    # KAN-1649's batch: the seller, the list and the pricing inputs out of the scenario (481 bytes were left).
+    (
+        "sales-owner.md",
+        "`owner_user_id` + label on offer, contract and deal (rule 2)",
+        [
+            "app/sales/services/ownership.py",
+            "app/sales/services/deal_projection.py",
+            "tests/sales/test_sales_owner.py",
+            "frontend/apps/dms/src/modules/sales/components/deal-workspace/DealOwnerSelect.tsx",
+            "frontend/apps/dms/src/modules/sales/components/dealRowMenu.tsx",
+        ],
+    ),
+    (
+        "sales-list.md",
+        "**The Sales list's search finds a deal by its cancelled contract**",
+        [
+            "app/sales/services/deal.py",
+            "app/sales/api/deals.py",
+            "tests/sales/test_kan1788_sales_list_finds_a_cancelled_contracts_offer.py",
+            "frontend/apps/dms/src/modules/sales/pages/SalesListPage.tsx",
+            "frontend/apps/dms/src/modules/sales/salesViews.ts",
+        ],
+    ),
+    (
+        "ui-number-fields.md",
+        "**The five pricing inputs of a deal never send a negative figure**",
+        [
+            "frontend/apps/dms/src/shared/useDebouncedNumberField.ts",
+            "frontend/apps/dms/src/modules/sales/components/PriceBuildUp.tsx",
+            "frontend/apps/dms/src/modules/sales/components/deal-workspace/DealLeasingContainer.tsx",
+        ],
+    ),
     # KAN-1643: what a stock purchase teaches the vehicle record out of vehicle-mdm.md, over its byte budget.
     (
         "vehicle-stock-purchase.md",
@@ -313,7 +345,8 @@ def test_the_offer_workspace_ticket_no_longer_loads_the_moved_files() -> None:
     moved = {
         "valuation-trade-in-contract.md", "ui-i18n-kit.md", "ui-i18n-address.md", "sales-contract-screens.md",
         "migrations-models.md", "migrations-seeds.md", "ui-i18n-endonyms.md", "vehicle-configurator-paid-extras.md",
-        "ui-grid-toolbar.md", "sales-contracts.md", "tests-architecture.md",
+        "ui-grid-toolbar.md", "sales-contracts.md", "tests-architecture.md", "sales-owner.md", "sales-list.md",
+        "ui-number-fields.md",
     }
     assert moved.isdisjoint(Path(rule.name).name for rule in loaded)
 
@@ -340,6 +373,10 @@ def _passages(name: str) -> list[str]:
     ("ui-grid.md", "**The toolbar line**", "ui-grid-toolbar.md"),
     ("ui-shell.md", "**Global search (⌘K)", "ui-shell-search.md"),
     ("sales.md", "The contract's own lifecycle", "sales-contracts.md"),
+    ("sales.md", "`owner_user_id` + label on offer, contract and deal; `created_by`", "sales-owner.md"),
+    ("sales-screens.md", "**The responsible seller** (`DealOwnerSelect`, «Übernehmen»)", "sales-owner.md"),
+    ("sales-screens.md", "**The Sales list** (tabs, search)", "sales-list.md"),
+    ("sales-screens.md", "What the five pricing inputs hold back", "ui-number-fields.md"),
     ("tests.md", "append_only_support.past_the_refusal", "tests-architecture.md"),
 ])
 def test_the_file_a_ruling_left_names_its_new_home(source: str, topic: str, moved_to: str) -> None:

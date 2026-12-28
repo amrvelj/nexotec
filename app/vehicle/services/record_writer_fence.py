@@ -25,7 +25,7 @@ KAN-955 (Anto, 2026-12-15): a stock car needs at least brand and model, and its 
 configuration's (ADR-117 (2)). The composition root hands in Stock's reader as
 `register_hosts_naming_stock_cars`: the PATCH empties neither on a configuration a stock car holds.
 
-KAN-1558 (Anto's ruling 5 on KAN-1263; ADR-NEW-1558): a car the Betrieb holds is never named by a second
+KAN-1558 (Anto's ruling 5 on KAN-1263; ADR-503): a car the Betrieb holds is never named by a second
 car in stock. Which cars are in stock is the host's to judge, so the composition root hands in a judgement,
 not a reader (`register_hosts_judging_a_typed_vin`): the PATCH asks it before it writes a changed VIN, in its own
 transaction, and the host's refusal (409 `vin_already_in_stock`, naming the holder) is the answer. The

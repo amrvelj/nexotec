@@ -264,7 +264,7 @@ async function readable<T>(read: () => Promise<T>): Promise<T | null> {
  * one whose number it is comes from a read of its own and stands first. A draft offer is found by
  * nothing (KAN-1695).
  *
- * KAN-1641 (ADR-NEW-1641): a cancelled contract gives the deal's one row on the Sales list back to its
+ * KAN-1641 (ADR-501): a cancelled contract gives the deal's one row on the Sales list back to its
  * offer, so the contract whose number was typed is a read of its own too, and stands first.
  *
  * KAN-910 criterion 33: the screens of «Verwaltung» and «Nexotec» the sidebar shows this user are

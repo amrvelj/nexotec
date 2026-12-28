@@ -38,18 +38,8 @@ sales-reconciliation.md; KAN-1138 (2026-12-15) moved the contract-only rules to 
   line items.
 
 ## The responsible seller (Anto)
-- `owner_user_id` + label on offer, contract and deal (rule 2): the creator by default when they
-  act in the Betrieb (`platform.public.get_active_user_acting_in` — homed or an active member,
-  active or invited; the contact advisor's rule too), a colleague after a hand-over, nobody once a
-  leaver's deals went to the unassigned queue (open offers and pending contracts; drafts stay
-  hidden). `created_by` stays who typed it (A-RULE-5). The PATCH takes `ownerUserId` (422 for
-  someone who cannot act there); alone, also on an open offer without a live contract and on a
-  pending contract priced without inputs. A contract takes its offer's seller only while that
-  seller is active or invited, else its creator. `services/ownership.py` is Sales' ownership
-  provider (`platform-users.md`, D-A-35). The labels follow a rename overnight
-  (`events-worker.md`); the buyer's name and language move on open work only, signed work keeps
-  its name, and an offer with a live contract of its own buyer mirrors it. `contact_locality`
-  stays unfilled (ruled).
+`owner_user_id` + label on offer, contract and deal; `created_by` stays who typed it (A-RULE-5). Who it is by default, a
+hand-over, a leaver's deals, what a rename moves: `sales-owner.md`.
 
 ## Price and VAT (ADR-057)
 One gross price (vehicle sales, ADR-212), the printed VAT line (ADR-098), the fiktiver Vorsteuerabzug, the pricing bounds
@@ -90,11 +80,11 @@ Rendering, wording and sending: `sales-documents.md`.
 - **ADR-049** — full commercial visibility in the dealership, the technician aside (KAN-869), unless the Betrieb sets a role to read Verkauf «ohne Preise» (ADR-348, ADR-370: the trade-in purchase price null; margin and cost basis only with Bestand «ohne Preise» too — the looser setting decides; the customer's prices and the discount stay), or closes it (403, writes too; `require_module_read(ReadModule.SALES)`, every Sales router; `platform-read-access.md`); **ADR-029** at the group boundary.
 - **A draft stands in no list and no search** (KAN-1695; Anto, 27.12.2026): only whoever started it is suggested it, on a
   new offer (`services/recent_drafts.py`). 30 days after its last change (`edited_at`) it is deleted for good, unless a
-  contract was ever made from it (ADR-NEW-1695-b, `services/draft_retention.py`; the database refuses any other DELETE).
+  contract was ever made from it (ADR-508, `services/draft_retention.py`; the database refuses any other DELETE).
 - Offer and contract numbers are working business keys; the gapless legal number is the
   invoice's (ADR-032, `finance.md`). **Both come from the Betrieb's ranges** (ADR-109,
   `platform.public.allocate_number`, inside the document's transaction). **An offer takes its number when its
-  draft ends** (KAN-1695, ADR-NEW-1695; `numbering.take_offer_number`, under the offer's row lock): at the generation, or
+  draft ends** (KAN-1695, ADR-507; `numbering.take_offer_number`, under the offer's row lock): at the generation, or
   at a contract straight from the draft. A draft, a copy too, has none (`offer_number`, `sales_deal.number` null; one
   from before keeps its own): name an offer by `offer.named`, never by the bare number. Sales' old `offer` counter is
   retired (ADR-159); the `contract` one is kept in step for old code only (ADR-443, `platform-documents.md`).

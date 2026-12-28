@@ -1,4 +1,4 @@
-"""KAN-1711 (D-A-52, ADR-NEW-1711): Nexotec staff work in a customer's Verwaltung from their own
+"""KAN-1711 (D-A-52, ADR-496): Nexotec staff work in a customer's Verwaltung from their own
 session and reach none of its work — the article with its suppliers, «Teile ohne Auftrag», the
 planner's day — because that work names the Betrieb's customers and suppliers, and without a support
 session nobody at the dealer allowed the look and no log says it happened.

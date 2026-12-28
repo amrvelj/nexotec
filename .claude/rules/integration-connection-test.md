@@ -21,7 +21,7 @@ paths:
   - "frontend/apps/dms/src/modules/admin/pages/IntegrationDealerView*"
   - "frontend/apps/dms/src/i18n/locales/*/integrationsList.json"
 ---
-<!-- Maintainer note. ADR-251 (KAN-918), ADR-NEW-1637. Split out of vehicle-gateway.md (which loads beside
+<!-- Maintainer note. ADR-251 (KAN-918), ADR-502. Split out of vehicle-gateway.md (which loads beside
 this file, and was at its size limit) by KAN-1637 (2026-12-27). -->
 
 # «Test connection» and what a dealer reads of a connection
@@ -35,7 +35,7 @@ this file, and was at its size limit) by KAN-1637 (2026-12-27). -->
   as «Im Vertrag» / «Nicht prüfbar» / «Prüfung fehlgeschlagen». The clicking user is the actor; a refused
   login stops the probes and charges the breaker once (an over-quota user's does not). A marketplace has no
   test: 409 `connection_test_not_available`.
-- **A dealer reads their own words, Nexotec staff the technical ones** (KAN-1637, ADR-NEW-1637). A failure is
+- **A dealer reads their own words, Nexotec staff the technical ones** (KAN-1637, ADR-502). A failure is
   stored twice: `last_error` (our English sentence, the HTTP status) and `last_failure`, a `ConnectionFailure`
   each exception class of `errors.py` names (`failure`). The API gives `lastError` and a probe's `httpStatus`
   and `providerError` to `platform_admin` only, null to everyone else; the dealer's card says

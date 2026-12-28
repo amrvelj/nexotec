@@ -22,7 +22,7 @@ export class ApiError extends Error {
 }
 
 /**
- * KAN-1719 (ADR-NEW-1719) — nobody knows what became of the request: the server stayed silent past the
+ * KAN-1719 (ADR-499) — nobody knows what became of the request: the server stayed silent past the
  * request's limit (`requestLimits.ts`), or the connection broke after a change was sent.
  *
  * A change may have been written (`mayHaveWritten`), so it is never said to have failed. The caller

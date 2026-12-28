@@ -437,7 +437,7 @@ def finalize_offer(db: Session, *, offer: SalesOffer, actor_id: uuid.UUID | None
     downstream needs to know an offer stopped being editable) — only
     `status` changes here, which the deal grid already reflects via
     upsert_deal_projection, and the offer takes its number (KAN-1695,
-    ADR-NEW-1695). The route holds the offer's row lock and its If-Match, so a
+    ADR-507). The route holds the offer's row lock and its If-Match, so a
     second press is refused as stale; a refusal below takes no number.
     """
 

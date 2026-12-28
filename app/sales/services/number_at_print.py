@@ -1,4 +1,4 @@
-"""The number on a draft offer's document (KAN-1695, ADR-NEW-1695).
+"""The number on a draft offer's document (KAN-1695, ADR-507).
 
 A draft offer has no number, and the document the seller checks before «Offerte generieren» is the one
 that is kept. So its content holds `NUMBER_AT_PRINT` where the number stands, and the number is filled in

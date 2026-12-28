@@ -1,7 +1,7 @@
 import type { paths } from './schema'
 
 /**
- * KAN-1719 (ADR-NEW-1719) — how long the app waits for the server, the one place it is said.
+ * KAN-1719 (ADR-499) — how long the app waits for the server, the one place it is said.
  *
  * A limit is how long the server may stay silent: it runs from the request, starts again when the
  * answer begins, and in a download with every part that arrives. Past it the request ends as

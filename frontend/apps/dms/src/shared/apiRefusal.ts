@@ -894,7 +894,7 @@ export function apiRefusalText(t: TFunction, err: unknown, fallbackKey: string):
 }
 
 /**
- * KAN-1719 (ADR-NEW-1719) — a change whose outcome nobody knows, else null: the server did not answer (the
+ * KAN-1719 (ADR-499) — a change whose outcome nobody knows, else null: the server did not answer (the
  * change may be saved), or it refused the user's second attempt because it holds the first one under
  * the same Idempotency-Key (still at work, or done with what was typed then). A screen with its own
  * words for a refusal asks this first.

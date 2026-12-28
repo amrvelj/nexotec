@@ -795,7 +795,7 @@ def set_entitlement_version_reader(reader: EntitlementVersionReader) -> None:
 def reaches_work_of(principal: Principal, dealership_id: uuid.UUID) -> bool:
     """Whether Nexotec staff may see a Betrieb's **work** in this session — its orders, articles and
     planner, and with them the names of its customers and suppliers (D-A-52; KAN-1705, KAN-1711;
-    ADR-NEW-1711). The one statement of that rule: the module gates below ask it for a whole route, a
+    ADR-496). The one statement of that rule: the module gates below ask it for a whole route, a
     Verwaltung answer that names a contact asks it for that field (the agreed labour rates).
 
     From their own session staff reach a Betrieb's Verwaltung and none of its work: nobody at the
@@ -854,7 +854,7 @@ def require_entitlement(module: ModuleCode):
 
     This is the gate of a module's **work**. Where the path names the Betrieb,
     platform staff get 404 outside a support session, whatever modules their
-    token carries (`reaches_work_of`; KAN-1711, ADR-NEW-1711). A module's own
+    token carries (`reaches_work_of`; KAN-1711, ADR-496). A module's own
     screens of Verwaltung carry `require_administration_entitlement` instead.
     """
 

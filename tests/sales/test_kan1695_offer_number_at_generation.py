@@ -1,4 +1,4 @@
-"""KAN-1695 (ADR-NEW-1695): an offer takes its number when it is generated.
+"""KAN-1695 (ADR-507): an offer takes its number when it is generated.
 
 A draft, a copied offer included, has none. The number comes from the Betrieb's range (ADR-109) in the
 transaction that ends the draft: at «Offerte generieren», or when a contract is made straight from it;

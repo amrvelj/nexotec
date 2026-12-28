@@ -19,7 +19,7 @@ export interface JobChange {
 }
 
 /**
- * KAN-1702 (ADR-NEW-1702) — the app keeps what became of a change, not the page that sent it: a
+ * KAN-1702 (ADR-505) — the app keeps what became of a change, not the page that sent it: a
  * technician on a weak connection is often on another screen when the answer arrives. A refused one, or
  * one nobody answered (KAN-1719), stays in the mutation cache until he closes it or the job is changed
  * again, whichever screen he is on, and is gone with the session (`auth/holderOfTheCache.ts`).

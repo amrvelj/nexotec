@@ -1,4 +1,4 @@
-"""KAN-1695 (Anto, 27.12.2026; ADR-NEW-1695-b): an untouched draft offer is deleted for good 30 days after
+"""KAN-1695 (Anto, 27.12.2026; ADR-508): an untouched draft offer is deleted for good 30 days after
 its last change, by the daily job `sales.drafts.purge_untouched` (`app/sales/daily_jobs.py`).
 
 - **Untouched** is `edited_at`: nobody changed the offer, its lines or its trade-in since. A refreshed

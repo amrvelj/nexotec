@@ -10,7 +10,7 @@ import { NoAnswerError } from '../../api/client'
  * laden»): what it brings is not on screen yet. Every button that changes the order waits, seen by the
  * user, so no press is lost.
  *
- * A change nobody answers (KAN-1719, ADR-NEW-1719) may have been saved, so the version on screen may be
+ * A change nobody answers (KAN-1719, ADR-499) may have been saved, so the version on screen may be
  * the one before it: its words are said at once, and the others wait until the order is read again.
  */
 export interface OrderTurns {

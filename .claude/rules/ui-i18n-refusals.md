@@ -31,7 +31,7 @@ KAN-1164/KAN-1275 (2026-12-21): a locale file of another namespace does not need
   `architecture/no-api-error-message-render.test.ts` refuses a `.message` render in the app and
   the kit (its allow-list: `ConfiguratorOverlay`'s `HostCommitError`, `FormDialog`'s
   existing-record notice, both built from `t(...)`).
-- **A change nobody answered is unknown, not refused** (KAN-1719, ADR-NEW-1719): `NoAnswerError` (`api/client.ts`: the limit passed,
+- **A change nobody answered is unknown, not refused** (KAN-1719, ADR-499): `NoAnswerError` (`api/client.ts`: the limit passed,
   or the connection was lost while online) says `common.noAnswer.write`, a read `common.noAnswer.read`. A helper with
   wording of its own asks `noAnswerText` first, and no title or frame around it says «nicht möglich». The typed values and the
   Idempotency-Key stay (`useIdempotencyKey`, renewed only after a success), so sending again does it once; a create without a key

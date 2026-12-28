@@ -1,4 +1,4 @@
-"""KAN-1621 (ADR-NEW-1621): the offer and the Kaufvertrag say when the trade-in car was first
+"""KAN-1621 (ADR-500): the offer and the Kaufvertrag say when the trade-in car was first
 registered and how many km it had, as its valuation holds them. The two are frozen on the deal when
 the valuation is attached, completed at a print or the signing of a deal that took its valuation
 before they existed, and never moved once the contract is signed."""

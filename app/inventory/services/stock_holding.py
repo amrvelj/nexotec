@@ -10,7 +10,7 @@ car's, ADR-116), its Stammnummer, its current Kontrollschild in the group's
 register, or its vehicle-mdm record. What Stock does not hold itself, Vehicle
 names (`vehicle.public.search_targets` / `vin_targets`, ids only; rule 2).
 
-KAN-1558 (ADR-NEW-1558): four paths ask it, each under `lock_vin` — the
+KAN-1558 (ADR-503): four paths ask it, each under `lock_vin` — the
 create, «Konfiguration zuordnen», a VIN typed on the configuration a stock car
 holds (`configuration_vin.py`) and a purchase booked with a typed VIN
 (`pipeline.promote_and_flush`). A path that also takes the configuration's lock

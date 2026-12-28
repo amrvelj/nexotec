@@ -6,7 +6,7 @@ rolled back offer or contract gives its number back, and concurrent callers
 wait on the range's row lock.
 
 An offer takes its number once, when its draft ends (`take_offer_number`;
-KAN-1695, ADR-NEW-1695): at «Offerte generieren», or when a contract is made
+KAN-1695, ADR-507): at «Offerte generieren», or when a contract is made
 straight from the draft. A draft has none, so one nobody finished uses none up.
 
 Offers draw from the `offer` range alone since KAN-540 (ADR-159). Contracts

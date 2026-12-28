@@ -29,7 +29,7 @@ mileage, colour and chosen options, for Sales to freeze and print; plain values.
 `referenced_configuration_ids` (KAN-270) is vehicle's: which of the
 configurations it names a stock item holds, for its daily purge of the
 configurations no host ever took. A SELECT only.
-`refuse_configuration_vin_of_a_held_car` (KAN-1558, ADR-NEW-1558) is Vehicle's
+`refuse_configuration_vin_of_a_held_car` (KAN-1558, ADR-503) is Vehicle's
 configuration PATCH asking, through the composition root, whether a VIN may go
 onto a configuration a stock car holds: a refusal or nothing. It writes
 nothing; its locks are the caller's transaction's. `get_stock_numbers`

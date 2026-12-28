@@ -45,7 +45,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   the caller's work); the loser of an insert race takes the winner's record and carries on.
   Promotion leaves the item itself out of its uniqueness check, and the record it creates names the
   booking user.
-- **Four ways a VIN arrives refuse a car already held** (KAN-1558, ADR-NEW-1558; Anto's ruling 5 on KAN-1263): the create,
+- **Four ways a VIN arrives refuse a car already held** (KAN-1558, ADR-503; Anto's ruling 5 on KAN-1263): the create,
   «Konfiguration zuordnen», a VIN typed on a held car's configuration (Vehicle's PATCH asks `services/configuration_vin.py`
   through `app/configuration_host_registry.py`; only a changed VIN) and a booking that first names the car (a factory order's
   typed VIN) are 409 `vin_already_in_stock` when another held item carries it on itself, its record or only its

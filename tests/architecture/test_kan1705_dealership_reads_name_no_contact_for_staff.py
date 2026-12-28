@@ -3,7 +3,7 @@ none of its customer data — without a support session nobody at the dealer
 allowed it and no log says it was read.
 
 A Betrieb's **work** — articles, suppliers, «Teile ohne Auftrag», the planner — is shut to staff as a
-whole by the module gate (KAN-1711, ADR-NEW-1711): `shut_to_staff` reads that off the route, so a new
+whole by the module gate (KAN-1711, ADR-496): `shut_to_staff` reads that off the route, so a new
 one is judged by itself and none is named here. Every other route below a Betrieb's id
 (`/v1/dealerships/{…}/…`) staff pass by its role gates, so there the guard is on what the answers
 carry: this walks them, reads and writes alike, and fails on a response model that carries a

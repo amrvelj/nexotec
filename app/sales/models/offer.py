@@ -5,7 +5,7 @@ is filled in by the container-based generation workspace (PR-2 onward).
 `offer_number` is null on a draft and taken from the Betrieb's range when the
 offer is generated, or when a contract is made straight from the draft
 (`services/numbering.py::take_offer_number`; KAN-1695, Anto 2026-12-11,
-ADR-NEW-1695). A draft started before that kept the number it had. Once taken
+ADR-507). A draft started before that kept the number it had. Once taken
 it is an immutable business key, never reused (same posture as
 app.contact's contact_number — see app/contact/services/contact.py's
 own reasoning: a reused number would silently point at two different
@@ -90,7 +90,7 @@ class SalesOffer(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMi
         StoredEnum(OfferStatus, length=16), nullable=False, default=OfferStatus.DRAFT
     )
 
-    # KAN-1695 (ADR-NEW-1695-b): when somebody last changed the offer, its lines or its trade-in: what a
+    # KAN-1695 (ADR-508): when somebody last changed the offer, its lines or its trade-in: what a
     # draft's 30 days count from. `updated_at` does not say it: a refreshed label, a followed contact
     # merge and a flagged stock price move that one too. Follows `version` (`_stamp_edit` below).
     edited_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
@@ -306,7 +306,7 @@ def _stamp_edit(_mapper: Any, _connection: Any, offer: SalesOffer) -> None:
         offer.edited_at = utcnow()
 
 
-# KAN-1695 (ADR-NEW-1695-b): an offer is deleted for good only while it is a draft no contract was ever
+# KAN-1695 (ADR-508): an offer is deleted for good only while it is a draft no contract was ever
 # made from. The database holds it too, as it does for the versions that go with the offer (`version.py`).
 # «Löschen» is no such delete: it sets `deleted_at`. The Sales migration `d5f2a8c03e71` installs the same text.
 _REFUSE_DELETION = (

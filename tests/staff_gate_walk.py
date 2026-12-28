@@ -1,4 +1,4 @@
-"""Which routes the module gate shuts to Nexotec staff (KAN-1711, ADR-NEW-1711), read off the route
+"""Which routes the module gate shuts to Nexotec staff (KAN-1711, ADR-496), read off the route
 itself — so a route added to a module's working router is judged without anyone naming it.
 
 `require_entitlement` (and `require_any_entitlement`, a surface of two modules) is that gate: on a path

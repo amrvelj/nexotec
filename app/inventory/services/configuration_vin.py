@@ -1,4 +1,4 @@
-"""KAN-1558 (Anto's ruling 5 on KAN-1263; ADR-NEW-1558) — a VIN typed on the configuration a stock car
+"""KAN-1558 (Anto's ruling 5 on KAN-1263; ADR-503) — a VIN typed on the configuration a stock car
 holds is refused when another car the Betrieb holds is that one.
 
 The configuration is Vehicle's and so is its PATCH; which cars are in stock is Stock's (ADR-131: Vehicle

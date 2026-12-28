@@ -29,7 +29,7 @@ KAN-1331: a trade-in without a valuation keeps the final offer typed for it
 (`trade_in_value`, the only figure Sales stores of a manual one), and
 `remove_trade_in` takes any trade-in off the deal again.
 
-KAN-1621 (ADR-NEW-1621): the car's first registration and km come with its
+KAN-1621 (ADR-500): the car's first registration and km come with its
 valuation (`_take_facts`), frozen on the deal for its documents and gone with
 it. `bring_trade_in_facts_up_to_date` completes an unsigned deal that took its
 valuation before the deal kept them.

@@ -71,7 +71,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   The bar's main action is held with them, also while an early press has the page read again. Without it the user's own next press
   comes back as «in der Zwischenzeit geändert» (`order-changes-take-turns.test.ts`). «Kontrolle speichern» says beside itself that it
   waits; no answer moves a row of the times under the press that asked for it (KAN-1653: the refusal below them, the typed field kept;
-  `e2e-layout/closingTimes.layout.ts`). A change nobody answered (KAN-1719, ADR-NEW-1719) says so at once and has the order read
+  `e2e-layout/closingTimes.layout.ts`). A change nobody answered (KAN-1719, ADR-499) says so at once and has the order read
   again (`usePageTurns`); the turn is free once it is read, and `OrderNotReadAgain` offers «Neu laden» when that fails too.
 - **Versions and taking back** (KAN-964; ruling 207, ADR-278 (5)/(6), ADR-319, check 53): each «Rechnungsbereit» makes the
   order's next `version_number`; `POST …/ready-for-billing/take-back` (If-Match, `reason`) returns the order to accepted,

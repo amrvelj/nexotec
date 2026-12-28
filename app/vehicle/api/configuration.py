@@ -165,7 +165,7 @@ def _refuse_unnaming_a_stock_car(db: Session, config, body: ConfigurationUpdate)
 def _refuse_vin_of_a_car_in_stock(db: Session, config, body: ConfigurationUpdate) -> None:
     """KAN-1558 (Anto's ruling 5 on KAN-1263): a VIN the PATCH writes anew on a configuration a stock car
     holds may not be another held car's (Stock's 409 `vin_already_in_stock`, naming the holder;
-    ADR-NEW-1558). A VIN cleared, or sent back as it is, asks nothing: the other fields of two trade-ins of
+    ADR-503). A VIN cleared, or sent back as it is, asks nothing: the other fields of two trade-ins of
     one car stay editable."""
 
     if "vin" not in body.model_fields_set or not body.vin:

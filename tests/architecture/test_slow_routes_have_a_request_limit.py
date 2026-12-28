@@ -1,4 +1,4 @@
-"""KAN-1719 (ADR-NEW-1719): a route that waits for somebody else's server has a limit of its own in the browser.
+"""KAN-1719 (ADR-499): a route that waits for somebody else's server has a limit of its own in the browser.
 
 The app gives up a request after 30 seconds without a word from the server. A route that itself waits for a
 provider, the secrets manager or the mail server, or draws a PDF, may take longer: cut off, its change is reported

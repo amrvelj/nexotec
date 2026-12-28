@@ -1,4 +1,4 @@
-"""KAN-1641 (FR-UI-08; ADR-NEW-1641): a cancelled contract is found by its number.
+"""KAN-1641 (FR-UI-08; ADR-501): a cancelled contract is found by its number.
 
 Cancelling a contract made from an offer gives the deal's one row back to the offer (KAN-409; Anto,
 2026-10-21, option A), and the row drops the contract's number. The contract is still there, so its

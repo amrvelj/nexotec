@@ -16,7 +16,7 @@ only record of them.
 
 The database refuses UPDATE and DELETE (`refuse_changes_on`). A soft delete
 of the offer (`deleted_at`) leaves its versions, as FR-S-13 asks. One DELETE
-passes (KAN-1695, ADR-NEW-1695-b): a version whose offer is gone for good. An
+passes (KAN-1695, ADR-508): a version whose offer is gone for good. An
 offer goes only while it is a draft (`offer.py`, its own refusal),
 30 days after its last change (`services/draft_retention.py`): it was never
 sent, so its versions record nothing anybody was given.
