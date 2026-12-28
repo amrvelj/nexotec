@@ -1,0 +1,76 @@
+{
+  "title": "Test: Übergabe ohne Empfang",
+  "intro": "Testseite ohne echte Personendaten. Sie zeigt, ob der Browser dieses Telefons eine noch nicht gesendete Übergabe behält. Öffnen Sie sie immer auf dem gleichen Weg: im gleichen Browser oder über das gleiche Symbol auf dem Startbildschirm, nie in einem privaten Fenster.",
+  "ready": {
+    "preparing": "Die Seite wird für das Öffnen ohne Empfang vorbereitet.",
+    "true": "Diese Seite öffnet auf diesem Telefon auch ohne Empfang.",
+    "false": "Diese Seite öffnet noch nicht ohne Empfang. Laden Sie sie mit Empfang neu."
+  },
+  "send": "Senden",
+  "create": {
+    "title": "Muster anlegen",
+    "photos": "Fotos: {{taken}} von höchstens {{most}}",
+    "photo": "Foto aufnehmen",
+    "buyer": "Unterschrift Käufer",
+    "seller": "Unterschrift Verkäufer",
+    "clear": "Löschen",
+    "clearOf": "{{label}} löschen",
+    "save": "Muster speichern",
+    "incomplete": "Nehmen Sie mindestens ein Foto auf und zeichnen Sie beide Unterschriften.",
+    "photoRefused": "Das Foto wurde nicht übernommen: Es gehen höchstens sechs Fotos zu je 10 MB."
+  },
+  "kept": {
+    "title": "Auf diesem Telefon behalten",
+    "none": "Auf diesem Telefon ist kein Muster gespeichert.",
+    "savedAt": "Gespeichert am {{at}}",
+    "content": "40 Einträge, Unterschriften: {{signatures}}, Fotos: {{photos}}, {{size}} MB",
+    "intact": "Alle Teile sind unverändert lesbar.",
+    "damaged": "Beschädigte Teile: {{parts}}",
+    "waiting": "Noch nicht übertragen",
+    "sent": "Übertragen am {{at}} (Zeit des Servers)",
+    "agree": "Die Prüfsummen von Telefon und Server stimmen überein.",
+    "disagree": "Die Prüfsummen von Telefon und Server stimmen nicht überein.",
+    "by": {
+      "button": "Gesendet mit «Senden».",
+      "online": "Von selbst gesendet, als der Empfang zurückkam.",
+      "visible": "Von selbst gesendet, als die Seite wieder sichtbar wurde.",
+      "start": "Von selbst gesendet, als die Seite geöffnet wurde."
+    },
+    "stayedOpen": "Die Seite blieb zwischen Speichern und Senden offen.",
+    "reopened": "Die Seite war zwischen Speichern und Senden geschlossen.",
+    "onServer": "Ihre Muster auf dem Server, von allen Telefonen: {{samples}}",
+    "storage": "Speicher laut Browser: {{used}} MB belegt, {{available}} MB verfügbar.",
+    "storageUnknown": "Der Browser meldet nicht, wie viel Speicher verfügbar ist.",
+    "lasting": {
+      "true": "Dauerhafter Speicher ist zugesagt.",
+      "false": "Dauerhafter Speicher ist nicht zugesagt.",
+      "unknown": "Ob der Speicher dauerhaft ist, meldet der Browser nicht."
+    }
+  },
+  "steps": {
+    "title": "Die fünf Schritte",
+    "hint": "Erledigen Sie die Schritte 1 bis 4 ohne längere Pause und vor Mitternacht, sonst läuft die Anmeldung ab. Nach dem Anmelden öffnen Sie diese Adresse nochmals.",
+    "1": "1. Mit Empfang: warten, bis oben «Diese Seite öffnet auf diesem Telefon auch ohne Empfang» steht. Dann zwei Fotos aufnehmen, beide Unterschriften zeichnen, «Muster speichern» drücken, nicht «Senden». Ist das Muster oben aufgeführt?",
+    "2": "2. Flugmodus einschalten, den Browser ganz schliessen, wieder öffnen und diese Seite öffnen. Ist das Muster mit Fotos und Unterschriften da?",
+    "3": "3. Im Flugmodus das Telefon neu starten und diese Seite öffnen. Ist das Muster da?",
+    "4": "4. Flugmodus ausschalten und die Seite offen lassen. Steht nach zwei Minuten «Übertragen» da, ohne dass Sie «Senden» drücken? Wenn nicht, wählen Sie Nein und drücken dann «Senden».",
+    "5": "5. Ein zweites Muster speichern. Telefon und Browser acht Tage lang normal benutzen, Nexotec auf diesem Telefon aber nicht öffnen. Dann diese Seite öffnen: Ist das zweite Muster da?",
+    "yes": "Ja",
+    "no": "Nein",
+    "waiting": "Die letzte Antwort ist noch nicht beim Server. Drücken Sie «Senden»."
+  },
+  "problem": {
+    "offline": "Keine Verbindung zum Server. Die Seite sendet von selbst, sobald der Empfang zurück ist.",
+    "signedOut": "Die Anmeldung ist abgelaufen, das Muster bleibt auf dem Telefon. Melden Sie sich an und öffnen Sie danach diese Adresse nochmals.",
+    "signIn": "Anmelden",
+    "refused": "Der Server hat das Senden abgelehnt (Fehler {{status}}). Das Muster bleibt auf dem Telefon.",
+    "storage": "Der Browser hat den Zugriff auf seinen Speicher abgelehnt ({{name}}).",
+    "fault": "Die Testseite selbst hat einen Fehler ({{name}}). Das ist kein Ergebnis des Tests."
+  },
+  "end": {
+    "open": "Test auf diesem Telefon beenden",
+    "text": "Alle Muster und Antworten werden von diesem Telefon gelöscht, auch nicht übertragene. Was der Server hat, bleibt dort sieben Tage.",
+    "confirm": "Löschen",
+    "done": "Auf diesem Telefon ist nichts mehr gespeichert. Sie können die Seite schliessen."
+  }
+}

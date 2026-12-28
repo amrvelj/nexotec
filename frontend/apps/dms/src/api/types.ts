@@ -557,6 +557,9 @@ export type SalesContractRegistrationRead = Schemas['ContractRegistrationRead']
 export type SalesContractRegistrationPointRead = Schemas['ContractRegistrationPointRead']
 export type SalesContractRegistrationUpdate = Schemas['ContractRegistrationUpdate']
 export type SalesContractRegistrationPointUpdate = Schemas['ContractRegistrationPointUpdate']
+// KAN-1777 (HO-14): the handover trial's route; removed with the trial.
+export type HandoverTrialReport = Schemas['HandoverTrialReport']
+export type HandoverTrialReceipt = Schemas['HandoverTrialReceipt']
 
 // KAN-67 (ADR-083) — an offer draft and a pending contract are edited by
 // the same containers (modules/sales/components/deal-workspace/); either read model

@@ -23,6 +23,7 @@ describe('a request ends with its session (KAN-1645)', () => {
     expect(filesWith(/(?<![\w.])fetch\(/)).toEqual([
       'api/client.ts',
       'i18n/runtimeTranslations.ts', // the published texts, everybody's, and the report of a missing one
+      'modules/sales/handoverTrial/offline.ts', // the page's own HTML, kept to open without reception (KAN-1777)
       'shared/address/googlePlaces.ts', // Google, not the API
     ])
   })
