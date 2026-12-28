@@ -6804,6 +6804,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sales/contracts/{contract_id}/trade-in-received": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Note Trade In Received
+         * @description KAN-1566 (FR-S-33) — «Eintausch ist da». 409 `contract_not_confirmed`, `legacy_sale`,
+         *     `no_trade_in`, `trade_in_already_received` (with `tradeInReceivedAt`).
+         */
+        post: operations["note_trade_in_received_v1_sales_contracts__contract_id__trade_in_received_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sales/contracts/{contract_id}/trade-in-received/take-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take Back Trade In Received
+         * @description KAN-1566 — «Zurücknehmen» of a seller's note. 409 as for the note, `trade_in_not_received`,
+         *     and `trade_in_received_not_by_seller` for one that came with the invoice request or the handover.
+         */
+        post: operations["take_back_trade_in_received_v1_sales_contracts__contract_id__trade_in_received_take_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sales/contracts/{contract_id}/trade-in/valuation": {
         parameters: {
             query?: never;
@@ -13052,6 +13094,11 @@ export interface components {
             tradeInLabel: string | null;
             /** Tradeinpurchaseprice */
             tradeInPurchasePrice: string | null;
+            /** Tradeinreceivedat */
+            tradeInReceivedAt?: string | null;
+            /** Tradeinreceivedbylabel */
+            tradeInReceivedByLabel?: string | null;
+            tradeInReceivedSource?: components["schemas"]["TradeInReceivedSource"] | null;
             /** Tradeinvaluationid */
             tradeInValuationId: string | null;
             /** Tradeinvalue */
@@ -23644,6 +23691,12 @@ export interface components {
             /** Secret */
             secret: string;
         };
+        /**
+         * TradeInReceivedSource
+         * @description How a contract came to say that its trade-in is in the house (KAN-1566, FR-S-33).
+         * @enum {string}
+         */
+        TradeInReceivedSource: "seller" | "handover" | "invoice_request";
         /**
          * TradeInRequest
          * @description WP-8 PR-5 (S-D18/ADR-064) — the one-step trade-in action. Not a
@@ -42648,6 +42701,82 @@ export interface operations {
             header?: {
                 authorization?: string | null;
                 "If-Match"?: string | null;
+            };
+            path: {
+                contract_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    note_trade_in_received_v1_sales_contracts__contract_id__trade_in_received_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                contract_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_back_trade_in_received_v1_sales_contracts__contract_id__trade_in_received_take_back_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
             };
             path: {
                 contract_id: string;

@@ -217,5 +217,15 @@
     "submit": "Confirm"
   },
   "openOffer": "Open offer {{offerNumber}}",
-  "signedAt": "Signed on {{date}}"
+  "signedAt": "Signed on {{date}}",
+  "tradeInArrival": {
+    "withContact": "Trade-in {{vehicle}}: still with the contact.",
+    "note": "Trade-in has arrived",
+    "notedBy": "Trade-in here since {{date}} · noted by {{name}}",
+    "noted": "Trade-in here since {{date}}",
+    "withInvoiceRequest": "Trade-in here since {{date}} · with the invoice request",
+    "withHandover": "Trade-in here since {{date}} · with the handover",
+    "takeBack": "Take back",
+    "failed": "The arrival of the trade-in could not be saved. Please try again."
+  }
 }

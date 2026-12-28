@@ -86,12 +86,9 @@ export const REASON_PARAMS: Record<string, (details: Details, t: TFunction) => R
   parts_unit_fractions_held: (d) => ({ articles: String(d.articles ?? '—') }),
   parts_article_merge_units_differ: (d) => ({ unit: String(d.unit ?? '—'), otherUnit: String(d.otherUnit ?? '—') }),
   // KAN-539: the instant of the first request, as a day in the user's locale.
-  invoice_already_requested: (d) => ({
-    date:
-      typeof d.invoiceRequestedAt === 'string' && !Number.isNaN(Date.parse(d.invoiceRequestedAt))
-        ? formatDate(d.invoiceRequestedAt, toSwissLocale(i18n.language as SupportedLanguage))
-        : '—',
-  }),
+  invoice_already_requested: (d) => ({ date: instantDayText(d.invoiceRequestedAt) }),
+  // KAN-1566: since when the trade-in is noted.
+  trade_in_already_received: (d) => ({ date: instantDayText(d.tradeInReceivedAt) }),
   contact_do_not_contact: (d) => ({ contactNumber: String(d.contactNumber ?? '—') }),
   // KAN-680: the surviving record's VIN, where the entry is edited instead.
   vehicle_merged_party_row: (d) => ({ vin: String(d.mergedIntoVehicleVin ?? '—') }),
@@ -182,6 +179,13 @@ const listed = (value: unknown, label: (item: string) => string = (item) => item
   Array.isArray(value) && value.length > 0 ? value.map((item) => label(String(item))).join(', ') : '—'
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
+
+/** The day of an instant in the user's locale, else '—'. */
+function instantDayText(value: unknown): string {
+  return typeof value === 'string' && !Number.isNaN(Date.parse(value))
+    ? formatDate(value, toSwissLocale(i18n.language as SupportedLanguage))
+    : '—'
+}
 
 /** An ISO calendar day in the user's locale, else '—' (a refusal never throws on a bad value). */
 export function isoDayText(value: unknown): string {

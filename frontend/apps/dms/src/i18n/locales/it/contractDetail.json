@@ -217,5 +217,15 @@
     "submit": "Conferma"
   },
   "openOffer": "Apri l’offerta {{offerNumber}}",
-  "signedAt": "Firmato il {{date}}"
+  "signedAt": "Firmato il {{date}}",
+  "tradeInArrival": {
+    "withContact": "Permuta {{vehicle}}: ancora presso il contatto.",
+    "note": "La permuta è arrivata",
+    "notedBy": "Permuta arrivata il {{date}} · annotata da {{name}}",
+    "noted": "Permuta arrivata il {{date}}",
+    "withInvoiceRequest": "Permuta arrivata il {{date}} · con la richiesta di fattura",
+    "withHandover": "Permuta arrivata il {{date}} · con la consegna",
+    "takeBack": "Annulla",
+    "failed": "Non è stato possibile registrare l'arrivo della permuta. Riprovare."
+  }
 }

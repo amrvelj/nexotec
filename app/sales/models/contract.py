@@ -35,6 +35,14 @@ from app.db import Base
 from app.sales.models.stock_item_purchase import SalesStockItemPurchase
 
 
+class TradeInReceivedSource(str, enum.Enum):
+    """How a contract came to say that its trade-in is in the house (KAN-1566, FR-S-33)."""
+
+    SELLER = "seller"  # the click «Eintausch ist da»; the only one that can be taken back
+    HANDOVER = "handover"  # the handover record (FR-S-32), once it is built
+    INVOICE_REQUEST = "invoice_request"  # «Rechnung anfordern», when nobody had noted it
+
+
 class FinancingKind(str, enum.Enum):
     CASH = "cash"
     LEASING = "leasing"
@@ -271,6 +279,18 @@ class SalesContract(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, Timestam
         GUID(), nullable=True, comment="Owned by the platform context (User). No DB-level FK."
     )
     invoice_requested_by_label: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
+    # KAN-1566 (Anto, 2026-12-23; FR-S-33): the trade-in is in the house, since when, noted by whom
+    # and how. Written by `services/trade_in_arrival.py` alone, all four together; empty until noted.
+    # The name is a record of its moment, as `invoice_requested_by_label`.
+    trade_in_received_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    trade_in_received_by: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, comment="Owned by the platform context (User). No DB-level FK."
+    )
+    trade_in_received_by_label: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    trade_in_received_source: Mapped[TradeInReceivedSource | None] = mapped_column(
+        StoredEnum(TradeInReceivedSource, length=16), nullable=True
+    )
 
     @declared_attr
     def is_invoiceable(cls) -> Mapped[bool]:

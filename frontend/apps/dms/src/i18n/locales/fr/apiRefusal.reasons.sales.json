@@ -44,5 +44,10 @@
   "registration_keeper_is_buyer": "Ce contact est l'acheteur et donc déjà le détenteur. Ne choisissez un détenteur que s'il s'agit de quelqu'un d'autre.",
   "registration_keeper_merged": "Ce contact a été fusionné avec un autre. Choisissez comme détenteur le contact dans lequel il a été fusionné.",
   "registration_point_not_listed": "Ce point ne figure plus dans la liste, car quelqu'un a entre-temps modifié qui immatricule. La liste est rechargée.",
-  "registration_vehicle_unknown": "Ce véhicule n'a pas encore de fiche véhicule. Les points pourront être traités dès qu'elle existe."
+  "registration_vehicle_unknown": "Ce véhicule n'a pas encore de fiche véhicule. Les points pourront être traités dès qu'elle existe.",
+  "contract_not_confirmed": "Le contrat n'est pas confirmé. L'arrivée de la reprise se note une fois le contrat confirmé.",
+  "no_trade_in": "Ce contrat n'a pas de reprise.",
+  "trade_in_already_received": "L'arrivée de la reprise est déjà notée, depuis le {{date}}.",
+  "trade_in_not_received": "L'arrivée de la reprise n'est pas notée ; il n'y a rien à annuler.",
+  "trade_in_received_not_by_seller": "Cette note est venue avec la demande de facture ou la remise et ne peut pas être annulée."
 }

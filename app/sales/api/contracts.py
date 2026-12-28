@@ -44,7 +44,14 @@ from app.sales.schemas.contract import (
 from app.sales.schemas.line_item import LineItemPage, LineItemRead, LineItemsReplaceRequest
 from app.sales.schemas.offer import AttachValuationRequest, TradeInRequest
 from app.sales.services import contract as contract_service
-from app.sales.services import contract_deposit, contract_handover, contract_reopen, contract_terms, vehicle_change
+from app.sales.services import (
+    contract_deposit,
+    contract_handover,
+    contract_reopen,
+    contract_terms,
+    trade_in_arrival,
+    vehicle_change,
+)
 from app.sales.services import line_items as line_items_service
 from app.sales.services import offer as offer_service
 from app.sales.services import trade_in as trade_in_service
@@ -448,6 +455,36 @@ def request_invoice(
         db, contract=contract, actor_id=principal.user_id, group_id=principal.group_id, plate=plate
     )
     return _contract_read(contract)
+
+
+@router.post("/sales/contracts/{contract_id}/trade-in-received", response_model=ContractRead)
+def note_trade_in_received(
+    contract_id: uuid.UUID,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write("sales_contracts")),
+    db: Session = Depends(get_db),
+):
+    """KAN-1566 (FR-S-33) — «Eintausch ist da». 409 `contract_not_confirmed`, `legacy_sale`,
+    `no_trade_in`, `trade_in_already_received` (with `tradeInReceivedAt`)."""
+
+    contract = contract_service.get_contract_or_404(db, principal.tenant_id, contract_id, for_update=True)
+    check_version(contract.version, if_match, entity_name="SalesContract")
+    return _contract_read(trade_in_arrival.note_by_seller(db, contract=contract, actor_id=principal.user_id))
+
+
+@router.post("/sales/contracts/{contract_id}/trade-in-received/take-back", response_model=ContractRead)
+def take_back_trade_in_received(
+    contract_id: uuid.UUID,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write("sales_contracts")),
+    db: Session = Depends(get_db),
+):
+    """KAN-1566 — «Zurücknehmen» of a seller's note. 409 as for the note, `trade_in_not_received`,
+    and `trade_in_received_not_by_seller` for one that came with the invoice request or the handover."""
+
+    contract = contract_service.get_contract_or_404(db, principal.tenant_id, contract_id, for_update=True)
+    check_version(contract.version, if_match, entity_name="SalesContract")
+    return _contract_read(trade_in_arrival.take_back(db, contract=contract, actor_id=principal.user_id))
 
 
 @router.post("/sales/contracts/{contract_id}/cancel", response_model=ContractRead)

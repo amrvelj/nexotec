@@ -12,7 +12,7 @@ from app.core.permissions import MARGIN_FIGURE, SALES_FIGURE
 from app.core.schemas import CamelModel
 from app.core.validators import DecimalStr
 from app.platform.public import StandardTextSlot
-from app.sales.models.contract import ContractStatus, FinancingKind
+from app.sales.models.contract import ContractStatus, FinancingKind, TradeInReceivedSource
 from app.sales.schemas.offer import LeasingFiguresUpdate, OfferContainerState
 
 
@@ -177,6 +177,11 @@ class ContractRead(CamelModel):
     # KAN-1176 — who asked, by the name as it stood; null before KAN-1176 and for a system request.
     invoice_requested_by: uuid.UUID | None = None
     invoice_requested_by_label: str | None = None
+    # KAN-1566 (FR-S-33) — «Eintausch ist da»: since when, noted by whom (the name as it stood) and
+    # how; empty until noted. Only a note with the source `seller` can be taken back.
+    trade_in_received_at: dt.datetime | None = None
+    trade_in_received_by_label: str | None = None
+    trade_in_received_source: TradeInReceivedSource | None = None
     is_invoiceable: bool
     # KAN-147 — migrated from the legacy `transaction` table (ADR-050): the
     # old system invoiced it, so it can be neither invoiced nor cancelled.
