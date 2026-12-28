@@ -282,8 +282,9 @@ ticket and refuses a hand-over in which one ticket lacks its review, its screens
    after each seal, `gate start` the next ticket and go on. When a turn has to end before the run is finished,
    its reply ends with a line `RUN GOES ON: <what is next>`; the hand-over stays open.
 7. **Merged in the middle of a run.** Until the last ticket is handed over, the body's first line says «Not finished, do
-   not merge yet». Is it merged all the same: hand over and close what it carried (the gate no longer asks for those
-   tickets, they are on `main`), merge `origin/main`, and go on with a new PR for the rest.
+   not merge yet». Is it merged all the same: merge `origin/main` and open a new PR for the rest. A ticket the merged PR
+   carried whole is handed over and closed (the gate no longer asks for it, it is on `main`). One with commits left on
+   the branch is not closed: its callout says which part is merged, and it is handed over with the new PR.
 
 **Staging** (KAN-686; Anto, 2026-11-13) is read through Render's connector, never changed: a
 deploy comes from a merge, a data correction goes through the API as a platform_admin. SQL only
@@ -310,7 +311,7 @@ tables that are counted and never listed: `.claude/README.md`, «Staging».
    far as they fit; the body links every ticket and holds, per ticket, an exit-criteria table and the
    screenshots (GitHub's API takes no image: attach each to its ticket, the body says which shows what), then what
    was left out and why, what was not verified, **which tickets build on which** (taking one back takes those with
-   it), and the output of `scripts/dev/gate status`. It stays a draft until every ticket is handed over. It merges with a
+   it), and the output of `scripts/dev/gate status`. It stays a draft until every ticket is handed over; Anto marks it ready. It merges with a
    merge commit, so each ticket's commits stay addressable; the repository allows squash and rebase too, so the
    body's first line and every callout say it to Anto: «Ready for review, then **Create a merge commit** -
    neither squash nor rebase».
