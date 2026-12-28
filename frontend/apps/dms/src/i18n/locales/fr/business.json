@@ -257,5 +257,21 @@
     "label": "Motif de la modification",
     "hint": "L'entreprise est active. Son Betriebs-Admin lit le motif sous « Modifications par Nexotec ».",
     "missing": "Indiquez pourquoi vous modifiez cela."
+  },
+  "ageingAlerts": {
+    "title": "Alertes de durée en stock",
+    "hint": "Après combien de jours en stock les Betriebs-Admins apprennent qu'un véhicule attend depuis longtemps. Chaque jour est signalé une seule fois par véhicule. Les couleurs de durée en stock de la liste ne changent pas.",
+    "choice": "Envoyer des alertes",
+    "default": "Standard : après {{list}} jours",
+    "own": "Jours personnalisés",
+    "none": "Aucune alerte",
+    "days": "Jours en stock",
+    "daysHint": "Jours entiers à partir de 1, séparés par des virgules, p. ex. 30, 60, 90. Chaque jour une seule fois.",
+    "noneNote": "Les Betriebs-Admins ne reçoivent plus d'alertes de durée en stock.",
+    "problems": {
+      "empty": "Indiquez au moins un jour.",
+      "invalid": "Indiquez uniquement des jours entiers à partir de 1, p. ex. 30, 60, 90.",
+      "repeated": "Indiquez chaque jour une seule fois."
+    }
   }
 }

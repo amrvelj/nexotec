@@ -13,6 +13,7 @@ import ns_contactsList from './it/contactsList.json'
 import ns_contractDetail from './it/contractDetail.json'
 import ns_creditBlockDialog from './it/creditBlockDialog.json'
 import ns_dealOwner from './it/dealOwner.json'
+import ns_handoverTrial from './it/handoverTrial.json'
 import ns_mappingGaps from './it/mappingGaps.json'
 import ns_offerDetail from './it/offerDetail.json'
 import ns_offerWorkspace from './it/offerWorkspace.json'
@@ -45,6 +46,7 @@ const bundle = {
   contractDetail: ns_contractDetail,
   creditBlockDialog: ns_creditBlockDialog,
   dealOwner: ns_dealOwner,
+  handoverTrial: ns_handoverTrial,
   mappingGaps: ns_mappingGaps,
   offerDetail: ns_offerDetail,
   offerWorkspace: ns_offerWorkspace,

@@ -1,0 +1,76 @@
+{
+  "title": "Test : remise sans réseau",
+  "intro": "Page de test sans données personnelles réelles. Elle montre si le navigateur de ce téléphone conserve une remise pas encore envoyée. Ouvrez-la toujours de la même façon : dans le même navigateur ou avec la même icône de l'écran d'accueil, jamais dans une fenêtre privée.",
+  "ready": {
+    "preparing": "La page est en préparation pour s'ouvrir sans réseau.",
+    "true": "Cette page s'ouvre aussi sans réseau sur ce téléphone.",
+    "false": "Cette page ne s'ouvre pas encore sans réseau. Rechargez-la avec du réseau."
+  },
+  "send": "Envoyer",
+  "create": {
+    "title": "Créer un échantillon",
+    "photos": "Photos : {{taken}} sur {{most}} au plus",
+    "photo": "Prendre une photo",
+    "buyer": "Signature de l'acheteur",
+    "seller": "Signature du vendeur",
+    "clear": "Effacer",
+    "clearOf": "Effacer : {{label}}",
+    "save": "Enregistrer l'échantillon",
+    "incomplete": "Prenez au moins une photo et dessinez les deux signatures.",
+    "photoRefused": "La photo n'a pas été ajoutée : six photos de 10 Mo au plus."
+  },
+  "kept": {
+    "title": "Conservé sur ce téléphone",
+    "none": "Aucun échantillon n'est enregistré sur ce téléphone.",
+    "savedAt": "Enregistré le {{at}}",
+    "content": "40 saisies, signatures : {{signatures}}, photos : {{photos}}, {{size}} Mo",
+    "intact": "Toutes les parties sont lisibles et inchangées.",
+    "damaged": "Parties endommagées : {{parts}}",
+    "waiting": "Pas encore transmis",
+    "sent": "Transmis le {{at}} (heure du serveur)",
+    "agree": "Les sommes de contrôle du téléphone et du serveur concordent.",
+    "disagree": "Les sommes de contrôle du téléphone et du serveur ne concordent pas.",
+    "by": {
+      "button": "Envoyé avec « Envoyer ».",
+      "online": "Envoyé automatiquement au retour du réseau.",
+      "visible": "Envoyé automatiquement quand la page est redevenue visible.",
+      "start": "Envoyé automatiquement à l'ouverture de la page."
+    },
+    "stayedOpen": "La page est restée ouverte entre l'enregistrement et l'envoi.",
+    "reopened": "La page a été fermée entre l'enregistrement et l'envoi.",
+    "onServer": "Vos échantillons sur le serveur, de tous les téléphones : {{samples}}",
+    "storage": "Mémoire selon le navigateur : {{used}} Mo utilisés, {{available}} Mo disponibles.",
+    "storageUnknown": "Le navigateur n'indique pas la mémoire disponible.",
+    "lasting": {
+      "true": "Le stockage durable est accordé.",
+      "false": "Le stockage durable n'est pas accordé.",
+      "unknown": "Le navigateur n'indique pas si le stockage est durable."
+    }
+  },
+  "steps": {
+    "title": "Les cinq étapes",
+    "hint": "Effectuez les étapes 1 à 4 sans longue pause et avant minuit, sinon la connexion expire. Après la connexion, ouvrez de nouveau cette adresse.",
+    "1": "1. Avec du réseau : attendez que « Cette page s'ouvre aussi sans réseau sur ce téléphone » s'affiche ci-dessus. Prenez ensuite deux photos, dessinez les deux signatures, appuyez sur « Enregistrer l'échantillon », pas sur « Envoyer ». L'échantillon figure-t-il ci-dessus ?",
+    "2": "2. Activez le mode avion, fermez complètement le navigateur, rouvrez-le et ouvrez cette page. L'échantillon est-il là avec les photos et les signatures ?",
+    "3": "3. Toujours en mode avion, redémarrez le téléphone et ouvrez cette page. L'échantillon est-il là ?",
+    "4": "4. Désactivez le mode avion et laissez la page ouverte. « Transmis » apparaît-il après deux minutes sans que vous appuyiez sur « Envoyer » ? Sinon, choisissez Non, puis appuyez sur « Envoyer ».",
+    "5": "5. Enregistrez un deuxième échantillon. Utilisez normalement le téléphone et son navigateur pendant huit jours, mais n'ouvrez pas Nexotec sur ce téléphone. Ouvrez ensuite cette page : le deuxième échantillon est-il là ?",
+    "yes": "Oui",
+    "no": "Non",
+    "waiting": "La dernière réponse n'est pas encore arrivée au serveur. Appuyez sur « Envoyer »."
+  },
+  "problem": {
+    "offline": "Pas de connexion au serveur. La page envoie automatiquement dès que le réseau revient.",
+    "signedOut": "La connexion a expiré ; l'échantillon reste sur le téléphone. Connectez-vous, puis ouvrez de nouveau cette adresse.",
+    "signIn": "Se connecter",
+    "refused": "Le serveur a refusé l'envoi (erreur {{status}}). L'échantillon reste sur le téléphone.",
+    "storage": "Le navigateur a refusé l'accès à sa mémoire ({{name}}).",
+    "fault": "La page de test elle-même a une erreur ({{name}}). Ce n'est pas un résultat du test."
+  },
+  "end": {
+    "open": "Terminer le test sur ce téléphone",
+    "text": "Tous les échantillons et toutes les réponses sont supprimés de ce téléphone, même ceux qui n'ont pas été transmis. Ce que le serveur a reçu y reste sept jours.",
+    "confirm": "Supprimer",
+    "done": "Plus rien n'est enregistré sur ce téléphone. Vous pouvez fermer la page."
+  }
+}

@@ -226,3 +226,51 @@ def freeze_vehicle_snapshot(db: Session, *, deal: PricedDeal, force: bool = Fals
     deal.vehicle_change_dismissed_prices = None
     db.flush()
     return True
+
+
+def carry_seller_lines(db: Session, *, source: PricedDeal, target: PricedDeal) -> bool:
+    """KAN-1564 (FR-S-23): a copy offers every line its source offered. The seller's accessory lines
+    are copied as new rows of the target; the target's factory-option lines, frozen anew from its car,
+    take the seller's deselection and per-line discount of the source's line of the same code and
+    label (as a re-freeze of the same car keeps them, KAN-553). A line the source's car no longer
+    has is not invented; a per-line discount is resolved again against the target's own price.
+    Returns whether an accessory was copied: the target then has a price to build even without a car."""
+
+    source_rows = db.scalars(
+        select(SalesLineItem)
+        .where(SalesLineItem.tenant_id == source.tenant_id, line_item_owner_clause(source))
+        .order_by(SalesLineItem.position)
+    ).all()
+    edits = {
+        (row.code, row.label): _SellerEdit.of(row) for row in source_rows if row.kind == LineItemKind.FACTORY_OPTION
+    }
+    for row in db.scalars(
+        select(SalesLineItem).where(line_item_owner_clause(target), SalesLineItem.kind == LineItemKind.FACTORY_OPTION)
+    ).all():
+        edit = edits.get((row.code, row.label))
+        if edit is not None:
+            edit.apply(row)
+    copied = False
+    for row in source_rows:
+        if row.kind != LineItemKind.ACCESSORY:
+            continue
+        copied = True
+        db.add(
+            SalesLineItem(
+                tenant_id=target.tenant_id,
+                **line_item_owner(target),
+                kind=LineItemKind.ACCESSORY,
+                code=row.code,
+                label=row.label,
+                unit_price=row.unit_price,
+                quantity=row.quantity,
+                included=row.included,
+                discount_type=row.discount_type,
+                discount_value=row.discount_value,
+                discount_resolved_amount=row.discount_resolved_amount,
+                discount_suppressed_reason=row.discount_suppressed_reason,
+                position=row.position,
+            )
+        )
+    db.flush()
+    return copied

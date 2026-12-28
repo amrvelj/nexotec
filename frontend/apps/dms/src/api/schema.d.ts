@@ -7148,6 +7148,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sales/handover-trial/samples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save Handover Trial Sample
+         * @description Opens the caller's sample under the phone's id, or replaces its report. 409 past the
+         *     number of samples a user may keep.
+         */
+        post: operations["save_handover_trial_sample_v1_sales_handover_trial_samples_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sales/handover-trial/samples/{sample_id}/pieces/{piece}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save Handover Trial Piece
+         * @description Takes one piece of a part and keeps its SHA-256 only.
+         */
+        post: operations["save_handover_trial_piece_v1_sales_handover_trial_samples__sample_id__pieces__piece__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sales/offers": {
         parameters: {
             query?: never;
@@ -14032,7 +14073,10 @@ export interface components {
          */
         DealershipUpdate: {
             address?: components["schemas"]["DealershipAddress"] | null;
-            /** Ageingalertthresholds */
+            /**
+             * Ageingalertthresholds
+             * @description Days on the lot at which the managers are told a car stands long. null: the default 30/60/90; []: no alerts. Each day is at least 1 and named once (422 ageing_alert_threshold_below_one, ageing_alert_threshold_repeated); stored ascending.
+             */
             ageingAlertThresholds?: number[] | null;
             /** Associationmemberships */
             associationMemberships?: string[] | null;
@@ -14930,6 +14974,57 @@ export interface components {
              */
             amount: string;
             method: components["schemas"]["PaymentMethod"];
+        };
+        /**
+         * HandoverTrialPart
+         * @enum {string}
+         */
+        HandoverTrialPart: "entries" | "buyer-signature" | "seller-signature" | "photo-1" | "photo-2" | "photo-3" | "photo-4" | "photo-5" | "photo-6";
+        /** HandoverTrialReceipt */
+        HandoverTrialReceipt: {
+            /** Hash */
+            hash: string;
+            /** Piececount */
+            pieceCount: number;
+            /** Receivedat */
+            receivedAt: string | null;
+            /** Samplecount */
+            sampleCount: number;
+        };
+        /**
+         * HandoverTrialReport
+         * @description What the phone says about itself and the sample. No free text.
+         */
+        HandoverTrialReport: {
+            /** Browser */
+            browser: string;
+            /** Damagedparts */
+            damagedParts: components["schemas"]["HandoverTrialPart"][];
+            /** Installed */
+            installed: boolean;
+            /** Openings */
+            openings: string[];
+            /** Persisted */
+            persisted: boolean | null;
+            /** Savedat */
+            savedAt: string | null;
+            /** Savedinthisload */
+            savedInThisLoad: boolean;
+            /** Sentby */
+            sentBy: ("button" | "online" | "visible" | "start") | null;
+            /** Steps */
+            steps: {
+                [key: string]: boolean;
+            };
+        };
+        /** HandoverTrialSampleWrite */
+        HandoverTrialSampleWrite: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            report: components["schemas"]["HandoverTrialReport"];
         };
         /**
          * HeaderLayout
@@ -44095,6 +44190,88 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SendOptionsRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_handover_trial_sample_v1_sales_handover_trial_samples_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandoverTrialSampleWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverTrialReceipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_handover_trial_piece_v1_sales_handover_trial_samples__sample_id__pieces__piece__post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                sample_id: string;
+                /** @description The part and its piece: «photo-1.0». */
+                piece: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverTrialReceipt"];
                 };
             };
             /** @description Validation Error */

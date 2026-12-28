@@ -82,6 +82,7 @@ from app.sales.api.contract_registration import router as sales_contract_registr
 from app.sales.api.contracts import router as sales_contracts_router
 from app.sales.api.deals import router as sales_deals_router
 from app.sales.api.documents import router as sales_documents_router
+from app.sales.api.handover_trial import router as sales_handover_trial_router
 from app.sales.api.offers import router as sales_offers_router
 from app.valuation.api.valuations import router as valuations_router
 from app.vehicle.api.catalogue import router as vehicle_catalogue_router
@@ -158,6 +159,8 @@ api_v1_router.include_router(sales_offers_router)
 api_v1_router.include_router(sales_contracts_router)
 api_v1_router.include_router(sales_contract_registration_router)
 api_v1_router.include_router(sales_documents_router)
+# KAN-1777: a trial on staging, removed with its page once the result is written.
+api_v1_router.include_router(sales_handover_trial_router)
 api_v1_router.include_router(valuations_router)
 # KAN-1668: before the order's router, whose `/service-orders/{order_id}` would take its path.
 api_v1_router.include_router(aftersales_contact_orders_router)

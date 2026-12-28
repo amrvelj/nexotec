@@ -45,7 +45,7 @@ from app.sales.services.priced_deal import (
     require_no_live_contract,
 )
 from app.sales.services.pricing import apply_build_up
-from app.sales.services.snapshot import freeze_vehicle_snapshot
+from app.sales.services.snapshot import carry_seller_lines, freeze_vehicle_snapshot
 from app.sales.services.vehicle_change import flag_reopened_deal
 from app.vehicle.public import HostConfiguration, copy_configuration_for_host, discard_configuration_copy
 
@@ -330,8 +330,10 @@ def copy_offer(db: Session, *, source: SalesOffer, actor_id: uuid.UUID | None) -
     no number until it is generated (KAN-1695). `copied_from_offer_id`
     records where it came from.
 
-    Copies the identifying/configuration fields only (contact, vehicle
-    reference, discount, trade-in reference, leasing) — never the
+    Copies the identifying/configuration fields (contact, vehicle
+    reference, discount, trade-in reference, leasing) and, since KAN-1564
+    (FR-S-23, «Bestätigen und kopieren»), every line: the seller's
+    accessories and what they did to the factory options — never the
     source's own frozen `vehicle_snapshot`/computed pricing verbatim.
     Those are re-derived immediately below via the exact same
     `freeze_vehicle_snapshot`/`apply_build_up` calls `update_offer` makes
@@ -394,7 +396,10 @@ def copy_offer(db: Session, *, source: SalesOffer, actor_id: uuid.UUID | None) -
 
         if freeze_vehicle_snapshot(db, deal=offer):
             db.flush()
-        if offer.vehicle_snapshot is not None:
+        # KAN-1564 (FR-S-23): every line of the source — its accessories, and what the seller did to
+        # its factory options — before the price is built from them.
+        accessories_copied = carry_seller_lines(db, source=source, target=offer)
+        if offer.vehicle_snapshot is not None or accessories_copied:
             apply_build_up(db, deal=offer)
             db.flush()
 

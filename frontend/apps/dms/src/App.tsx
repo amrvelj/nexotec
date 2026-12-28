@@ -49,6 +49,7 @@ const LocationsListPage = lazyPage(() => import('./modules/admin/pages/Locations
 const LocationDetailPage = lazyPage(() => import('./modules/admin/pages/LocationDetailPage'), 'LocationDetailPage', ['admin'])
 const BrandingPage = lazyPage(() => import('./modules/admin/pages/BrandingPage'), 'BrandingPage', ['admin'])
 const PublishingPage = lazyPage(() => import('./modules/admin/pages/PublishingPage'), 'PublishingPage', ['admin'])
+const StockSettingsPage = lazyPage(() => import('./modules/admin/pages/StockSettingsPage'), 'StockSettingsPage', ['admin'])
 const LetterheadPage = lazyPage(() => import('./modules/admin/pages/LetterheadPage'), 'LetterheadPage', ['admin'])
 const StandardTextsPage = lazyPage(() => import('./modules/admin/pages/StandardTextsPage'), 'StandardTextsPage', ['admin'])
 const AiAdministrationPage = lazyPage(() => import('./modules/admin/pages/AiAdministrationPage'), 'AiAdministrationPage', ['sales', 'admin'])
@@ -91,6 +92,7 @@ const SalesListPage = lazyPage(() => import('./modules/sales/pages/SalesListPage
 const OfferCreateRedirectPage = lazyPage(() => import('./modules/sales/pages/OfferDetailPage'), 'OfferCreateRedirectPage', ['sales', 'parts'])
 const OfferDetailPage = lazyPage(() => import('./modules/sales/pages/OfferDetailPage'), 'OfferDetailPage', ['sales', 'parts'])
 const ContractDetailPage = lazyPage(() => import('./modules/sales/pages/ContractDetailPage'), 'ContractDetailPage', ['sales', 'parts'])
+const HandoverTrialPage = lazyPage(() => import('./modules/sales/pages/HandoverTrialPage'), 'HandoverTrialPage', ['sales'])
 const ValuationsListPage = lazyPage(() => import('./modules/valuation/pages/ValuationsListPage'), 'ValuationsListPage', ['sales'])
 const ValuationCreatePage = lazyPage(() => import('./modules/valuation/pages/ValuationCreatePage'), 'ValuationCreatePage', ['sales'])
 const ValuationDetailPage = lazyPage(() => import('./modules/valuation/pages/ValuationDetailPage'), 'ValuationDetailPage', ['sales', 'parts'])
@@ -197,6 +199,8 @@ export default function App() {
                 <Route path="/administration/sales" element={<AdministrationMenuLayout />}>
                   <Route index element={<MovedAddress to="/administration/sales/publishing" />} />
                   <Route path="publishing" element={<PublishingPage />} />
+                  {/* KAN-1628: the ageing hints; the Betriebs-Admin's, like every Verwaltung screen. */}
+                  <Route path="stock" element={<StockSettingsPage />} />
                 </Route>
                 <Route path="/administration/workshop" element={<AdministrationMenuLayout />}>
                   <Route index element={<MovedAddress to="/administration/workshop/labour-rates" />} />
@@ -360,6 +364,9 @@ export default function App() {
                 <Route path="/workshop/notifications" element={<WorkshopNotificationsPage />} />
               </Route>
             </Route>
+            {/* KAN-1777: a trial, reachable by its address only; it opens without reception, so it asks for
+                the session itself. Removed with the trial. */}
+            <Route path="/handover-trial" element={<HandoverTrialPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </RouteSuspense>

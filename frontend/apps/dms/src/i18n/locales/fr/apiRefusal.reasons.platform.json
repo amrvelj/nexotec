@@ -164,5 +164,7 @@
   "user_last_manager_of_sister": "Un utilisateur de cette entreprise est le dernier Betriebs-Admin d'une autre entreprise. Donnez d'abord un autre Betriebs-Admin à celle-ci.",
   "vat_rate_out_of_range": "Le taux de TVA est compris entre 0 et moins de 100 % et a au plus deux décimales, p. ex. 8.10.",
   "read_without_prices_writer": "« Peut lire, sans prix » n'est pas possible pour un rôle qui travaille lui-même dans ce module.",
-  "finance_reads_every_figure": "Le rôle « Finances » lit chaque module avec les prix ; ce réglage ne peut pas être modifié."
+  "finance_reads_every_figure": "Le rôle « Finances » lit chaque module avec les prix ; ce réglage ne peut pas être modifié.",
+  "ageing_alert_threshold_below_one": "Chaque jour d'alerte de durée en stock est un nombre entier à partir de 1.",
+  "ageing_alert_threshold_repeated": "Chaque jour d'alerte de durée en stock ne peut figurer qu'une fois."
 }
