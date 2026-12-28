@@ -31,6 +31,12 @@ from app.aftersales.models.service_package import ServicePackage, ServicePackage
 from app.aftersales.models.service_quick_choice import ServiceQuickChoice, ServiceQuickChoiceEntry
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceOrderWorkshopStatus, ServiceStay
 from app.aftersales.models.stay_payment import ServiceStayPayment
+from app.aftersales.models.work_needs import (
+    ServiceOrderJobQualification,
+    ServicePackageQualification,
+    ServiceWorkKind,
+    ServiceWorkKindQualification,
+)
 from app.contact.models.contact import (
     Contact,
     ContactAddress,
@@ -339,6 +345,7 @@ __all__ = [
     "ServiceOrderJob",
     "ServiceOrderJobAnswer",
     "ServiceOrderJobAnswerLine",
+    "ServiceOrderJobQualification",
     "ServiceOrderNoShow",
     "ServiceOrderPosition",
     "ServiceOrderQualityCheck",
@@ -349,10 +356,13 @@ __all__ = [
     "ServiceOrderWorkshopStatus",
     "ServicePackage",
     "ServicePackagePosition",
+    "ServicePackageQualification",
     "ServiceQuickChoice",
     "ServiceQuickChoiceEntry",
     "ServiceStay",
     "ServiceStayPayment",
+    "ServiceWorkKind",
+    "ServiceWorkKindQualification",
     "SettingValue",
     "SettingValueChange",
     "SetupChecklistRegression",

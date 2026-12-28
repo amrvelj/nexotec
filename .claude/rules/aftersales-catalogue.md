@@ -34,4 +34,4 @@ paths:
   sister Betrieb by `ServiceCatalogueCopier` through `app.core.configuration_copy` (its own session,
   ADR-047, ADR-236), after platform's subsets: a category or O18/O19 arriving in the same copy counts
   (KAN-863, ADR-241). A copy never reactivates a package the target set inactive (`package_inactive_here`). An article is found in the target by its number (`article_missing`, or `article_quantity_unfit` for a quantity its unit does not take, skips the package). An article position typed without a text keeps it empty; the job takes the article's name of that day. Nexotec ships no package (ruling 174).
-  «Schnellwahl» (KAN-1667): `aftersales-quick-choice.md`.
+  «Schnellwahl» (KAN-1667): `aftersales-quick-choice.md`. What a package's work needs (KAN-1389): `aftersales-job-needs.md`.

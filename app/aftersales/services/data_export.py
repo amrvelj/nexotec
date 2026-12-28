@@ -2,7 +2,8 @@
 orders with their jobs, the customer's answers (KAN-811) and positions (KAN-810), the stays of
 the cars with the workshop status (KAN-813), and the service catalogue's
 packages with their positions (KAN-818), the «Schnellwahl» (KAN-1667), and the due dates with
-the garage's own kinds (KAN-1529). They are all the Betrieb's
+the garage's own kinds (KAN-1529), and what a package, a kind of work and a job need
+(KAN-1389). They are all the Betrieb's
 own (`tenant_id`); the contacts they name are exported for the Betrieb's
 relationship through `references`."""
 
@@ -39,6 +40,12 @@ from app.aftersales.models.service_package import ServicePackage, ServicePackage
 from app.aftersales.models.service_quick_choice import ServiceQuickChoice, ServiceQuickChoiceEntry
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceOrderWorkshopStatus, ServiceStay
 from app.aftersales.models.stay_payment import ServiceStayPayment
+from app.aftersales.models.work_needs import (
+    ServiceOrderJobQualification,
+    ServicePackageQualification,
+    ServiceWorkKind,
+    ServiceWorkKindQualification,
+)
 from app.core.export import ExportedTable, ExportScope, TableExporter, table_of
 
 
@@ -84,6 +91,11 @@ class AftersalesExporter(TableExporter):
             # KAN-1529: the due dates of the Betrieb's cars and the garage's own kinds.
             _tenant(ServiceDueKind),
             _tenant(ServiceDueDate),
+            # KAN-1389: what a package, a kind of work and a job need.
+            _tenant(ServicePackageQualification),
+            _tenant(ServiceWorkKind),
+            _tenant(ServiceWorkKindQualification),
+            _tenant(ServiceOrderJobQualification),
         )
 
     def references(self, db: Session, scope: ExportScope) -> Mapping[str, frozenset[uuid.UUID]]:

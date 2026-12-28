@@ -78,11 +78,22 @@ from app.aftersales.models.service_package import ServicePackage, ServicePackage
 from app.aftersales.models.service_quick_choice import ServiceQuickChoice, ServiceQuickChoiceEntry
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceStay
 from app.aftersales.models.stay_payment import ServiceStayPayment
+from app.aftersales.models.work_needs import (
+    ServiceOrderJobQualification,
+    ServicePackageQualification,
+    ServiceWorkKind,
+    ServiceWorkKindQualification,
+)
 from app.contact.public import contact_exists, contact_in_group, contact_is_merged, contact_reference_check
 from app.core.base import utcnow
 from app.core.reconciliation import ReconciliationRun, ReferenceCheck, RowsCheck, StateCheck, run_reconciliation
 from app.parts.public import article_not_of_dealership
-from app.planning.public import booking_reference_check, booking_starts_elsewhere
+from app.planning.public import (
+    PlannerList,
+    booking_reference_check,
+    booking_starts_elsewhere,
+    list_entry_reference_check,
+)
 from app.platform.public import (
     NumberRangeDocumentType,
     actor_reference_checks,
@@ -111,7 +122,27 @@ ACTOR_TABLES = (ServiceOrder, ServiceOrderJob, ServiceOrderJobAnswer, ServiceOrd
                 ServiceOrderWorkEnd, ServiceOrderClockCorrection, ServiceOrderQualityCheck,
                 ServiceOrderTimeToBill, ServiceOrderBillingPackage, ServiceStayPayment,
                 ServiceOrderBillingWithdrawal, ServiceOrderBillingInvoice, ServiceQuickChoice, ServiceQuickChoiceEntry,
-                ServiceDueKind, ServiceDueDate)
+                ServiceDueKind, ServiceDueDate, ServicePackageQualification, ServiceWorkKind,
+                ServiceWorkKindQualification, ServiceOrderJobQualification)
+
+
+# KAN-1389 (ADR-517): every copy of a planner list entry what work needs names (rule 2) — an entry
+# the Betrieb deleted since leaves an orphan the label refresh leaves alone; this reports it.
+def _need_reference_checks() -> list[ReferenceCheck]:
+    checks: list[ReferenceCheck] = []
+    for model in (ServicePackage, ServiceWorkKind, ServiceOrderJob):
+        for kind, column in ((PlannerList.TECHNICIAN_TYPE, model.technician_type_id),
+                             (PlannerList.WORKPLACE_TYPE, model.workplace_type_id)):
+            checks.append(list_entry_reference_check(
+                kind, label=f"{model.__tablename__}.{column.key} -> planning_{kind.value}.id", source_model=model,
+                source_row_id_column=model.id, source_fk_column=column, nullable=True,
+            ))
+    for qualified in (ServicePackageQualification, ServiceWorkKindQualification, ServiceOrderJobQualification):
+        checks.append(list_entry_reference_check(
+            PlannerList.QUALIFICATION, label=f"{qualified.__tablename__}.qualification_id -> planning_qualification.id",
+            source_model=qualified, source_row_id_column=qualified.id, source_fk_column=qualified.qualification_id,
+        ))
+    return checks
 
 # A release decision still pending after this is a finding (the repair runs daily).
 _RELEASE_GRACE = dt.timedelta(days=1)
@@ -237,6 +268,7 @@ def _vin_corrected_but_not_followed(model: type[ServiceOrder] | type[ServiceStay
 
 
 CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
+    *_need_reference_checks(),
     _names_an_untaken_configuration(),
     _vin_entered_but_not_followed(ServiceOrder),
     _vin_entered_but_not_followed(ServiceStay),

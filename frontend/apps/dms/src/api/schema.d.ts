@@ -1314,6 +1314,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/aftersales/work-kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Work Kinds */
+        get: operations["list_work_kinds_v1_dealerships__dealership_id__aftersales_work_kinds_get"];
+        put?: never;
+        /** Create Work Kind */
+        post: operations["create_work_kind_v1_dealerships__dealership_id__aftersales_work_kinds_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/aftersales/work-kinds/{work_kind_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Work Kind */
+        get: operations["get_work_kind_v1_dealerships__dealership_id__aftersales_work_kinds__work_kind_id__get"];
+        /** Change Work Kind */
+        put: operations["change_work_kind_v1_dealerships__dealership_id__aftersales_work_kinds__work_kind_id__put"];
+        post?: never;
+        /**
+         * Delete Work Kind
+         * @description A kind no longer wanted; a job keeps the copy it took and the name it was picked under.
+         */
+        delete: operations["delete_work_kind_v1_dealerships__dealership_id__aftersales_work_kinds__work_kind_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/ai-prompts": {
         parameters: {
             query?: never;
@@ -7866,6 +7906,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/service-orders/{order_id}/jobs/{job_id}/hours-to-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Job Hours To Plan
+         * @description Check 605 (ruling 279): the hours to plan typed on the job; null clears them.
+         */
+        put: operations["set_job_hours_to_plan_v1_service_orders__order_id__jobs__job_id__hours_to_plan_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/service-orders/{order_id}/jobs/{job_id}/needs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Job Needs
+         * @description Check 602: the advisor's needs replace the job's; the package they came from is unchanged.
+         */
+        put: operations["set_job_needs_v1_service_orders__order_id__jobs__job_id__needs_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/service-orders/{order_id}/jobs/{job_id}/positions": {
         parameters: {
             query?: never;
@@ -7897,6 +7977,26 @@ export interface paths {
          * @description D13 «from the catalogue» (KAN-818, check 44): the package's positions copied into the job.
          */
         post: operations["add_service_package_v1_service_orders__order_id__jobs__job_id__service_packages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/service-orders/{order_id}/jobs/{job_id}/work-kind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Pick Job Work Kind
+         * @description Check 603 (ruling 31): the job takes the needs of the kind of work picked, as a copy.
+         */
+        put: operations["pick_job_work_kind_v1_service_orders__order_id__jobs__job_id__work_kind_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -14974,6 +15074,18 @@ export interface components {
          * @enum {string}
          */
         HolidayRule: "fixed_date" | "easter_offset" | "naefelser_fahrt" | "jeune_genevois" | "federal_fast_monday";
+        /** HoursToPlanRead */
+        HoursToPlanRead: {
+            /** Hours */
+            hours: string | null;
+            source: components["schemas"]["HoursToPlanSource"] | null;
+        };
+        /**
+         * HoursToPlanSource
+         * @description Where a job's hours to plan come from (section 3.1).
+         * @enum {string}
+         */
+        HoursToPlanSource: "typed" | "sold" | "grid_step";
         /**
          * IdentificationNote
          * @description Why the waterfall did what it did — rendered as a hint, never as an
@@ -15144,6 +15256,38 @@ export interface components {
             name: string;
         };
         /**
+         * JobHoursToPlanWrite
+         * @description The hours to plan typed on the job, in hours (two decimals); null clears them.
+         */
+        JobHoursToPlanWrite: {
+            /** Hours */
+            hours?: string | null;
+        };
+        /** JobNeedsRead */
+        JobNeedsRead: {
+            /** Noworkplaceneeded */
+            noWorkplaceNeeded: boolean;
+            /** Qualifications */
+            qualifications: components["schemas"]["NamedEntryRead"][];
+            source: components["schemas"]["JobNeedsSource"] | null;
+            state: components["schemas"]["JobNeedsState"];
+            technicianType: components["schemas"]["NamedEntryRead"] | null;
+            workKind: components["schemas"]["NamedEntryRead"] | null;
+            workplaceType: components["schemas"]["NamedEntryRead"] | null;
+        };
+        /**
+         * JobNeedsSource
+         * @description Where a job's needs came from (ADR-517). None stored: nobody gave the job needs.
+         * @enum {string}
+         */
+        JobNeedsSource: "package" | "work_kind" | "typed";
+        /**
+         * JobNeedsState
+         * @description What the planner says about a job's needs (section 3.1).
+         * @enum {string}
+         */
+        JobNeedsState: "unknown" | "none" | "named";
+        /**
          * JobPackageCopy
          * @description D13: put a package from the catalogue onto the job.
          */
@@ -15172,11 +15316,13 @@ export interface components {
             hoursPlanned: string;
             /** Hourssold */
             hoursSold: string | null;
+            hoursToPlan: components["schemas"]["HoursToPlanRead"];
             /**
              * Jobid
              * Format: uuid
              */
             jobId: string;
+            needsState: components["schemas"]["JobNeedsState"];
             /** People */
             people: number;
         };
@@ -15206,6 +15352,7 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            needs: components["schemas"]["JobNeedsRead"];
             /** Positions */
             positions: components["schemas"]["PositionRead"][];
             /** Sortindex */
@@ -15230,6 +15377,17 @@ export interface components {
         JobUpdate: {
             /** Name */
             name: string;
+        };
+        /**
+         * JobWorkKindPick
+         * @description Ruling 31: the kind of work picked on the job; the job takes its needs as a copy.
+         */
+        JobWorkKindPick: {
+            /**
+             * Workkindid
+             * Format: uuid
+             */
+            workKindId: string;
         };
         /**
          * KnownCarRead
@@ -16869,6 +17027,45 @@ export interface components {
         /** MySupportSessionRead */
         MySupportSessionRead: {
             session: components["schemas"]["SupportSessionBanner"] | null;
+        };
+        /**
+         * NamedEntryRead
+         * @description A planner list entry (or a kind of work) by id, with the name it was read under.
+         */
+        NamedEntryRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** NeedsRead */
+        NeedsRead: {
+            /** Noworkplaceneeded */
+            noWorkplaceNeeded: boolean;
+            /** Qualifications */
+            qualifications: components["schemas"]["NamedEntryRead"][];
+            technicianType: components["schemas"]["NamedEntryRead"] | null;
+            workplaceType: components["schemas"]["NamedEntryRead"] | null;
+        };
+        /**
+         * NeedsWrite
+         * @description The three needs (decision 11), each optional: the Betrieb's planner list entries by id.
+         */
+        NeedsWrite: {
+            /**
+             * Noworkplaceneeded
+             * @default false
+             */
+            noWorkplaceNeeded?: boolean;
+            /** Qualificationids */
+            qualificationIds?: string[];
+            /** Techniciantypeid */
+            technicianTypeId?: string | null;
+            /** Workplacetypeid */
+            workplaceTypeId?: string | null;
         };
         /**
          * NewPriceSource
@@ -21781,6 +21978,7 @@ export interface components {
             nameTranslations: {
                 [key: string]: string;
             };
+            needs: components["schemas"]["NeedsRead"];
             /** Positions */
             positions: components["schemas"]["PackagePositionRead"][];
             /**
@@ -21807,6 +22005,7 @@ export interface components {
             nameTranslations?: {
                 [key: string]: string;
             } | null;
+            needs?: components["schemas"]["NeedsWrite"] | null;
             /** Positions */
             positions?: components["schemas"]["PackagePositionWrite"][];
         };
@@ -25725,6 +25924,46 @@ export interface components {
              */
             workplaceId: string;
         };
+        /** WorkKindList */
+        WorkKindList: {
+            /** Items */
+            items: components["schemas"]["WorkKindRead"][];
+        };
+        /** WorkKindRead */
+        WorkKindRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations: {
+                [key: string]: string;
+            };
+            needs: components["schemas"]["NeedsRead"];
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * WorkKindWrite
+         * @description A new kind of work, or the whole kind on a change (PUT with If-Match).
+         */
+        WorkKindWrite: {
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations?: {
+                [key: string]: string;
+            } | null;
+            needs?: components["schemas"]["NeedsWrite"];
+        };
         /**
          * WorkingDay
          * @description One working weekday (ISO: 1 = Monday … 7 = Sunday), local times to the
@@ -29091,6 +29330,194 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ServicePackageRead"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_work_kinds_v1_dealerships__dealership_id__aftersales_work_kinds_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkKindList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_work_kind_v1_dealerships__dealership_id__aftersales_work_kinds_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkKindWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkKindRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_work_kind_v1_dealerships__dealership_id__aftersales_work_kinds__work_kind_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                work_kind_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkKindRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_work_kind_v1_dealerships__dealership_id__aftersales_work_kinds__work_kind_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                work_kind_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkKindWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkKindRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_work_kind_v1_dealerships__dealership_id__aftersales_work_kinds__work_kind_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                work_kind_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -45495,6 +45922,88 @@ export interface operations {
             };
         };
     };
+    set_job_hours_to_plan_v1_service_orders__order_id__jobs__job_id__hours_to_plan_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                order_id: string;
+                job_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobHoursToPlanWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_job_needs_v1_service_orders__order_id__jobs__job_id__needs_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                order_id: string;
+                job_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NeedsWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     add_position_v1_service_orders__order_id__jobs__job_id__positions_post: {
         parameters: {
             query?: never;
@@ -45563,6 +46072,47 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pick_job_work_kind_v1_service_orders__order_id__jobs__job_id__work_kind_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                order_id: string;
+                job_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobWorkKindPick"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

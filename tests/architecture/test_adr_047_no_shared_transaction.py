@@ -633,6 +633,12 @@ _READS = {
     "app.planning.public.booking_starts_elsewhere",
     # KAN-814: the technician's planner person and its counted-time factor (a SELECT).
     "app.planning.public.person_of_user",
+    # KAN-1389: Planning's list entries a job's needs name (SELECTs), O6 at a location (a setting read),
+    # and the ReferenceCheck Aftersales' reconciliation runs against them (ADR-221 T6) — none writes.
+    "app.planning.public.list_entries_of",
+    "app.planning.public.all_list_entries",
+    "app.planning.public.grid_minutes_or_none",
+    "app.planning.public.list_entry_reference_check",
     # KAN-123 step 7: what reconciliation checks against `dealer_group`,
     # `dealership`, `location` and `user`, built by platform so its mapped
     # classes never leave it — a ReferenceCheck, an EXISTS or a scalar

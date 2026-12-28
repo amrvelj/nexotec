@@ -9,6 +9,7 @@ from fastapi import APIRouter
 from app.aftersales.api.billing import router as aftersales_billing_router
 from app.aftersales.api.contact_orders import router as aftersales_contact_orders_router
 from app.aftersales.api.due_dates import router as aftersales_due_dates_router
+from app.aftersales.api.job_needs import router as aftersales_job_needs_router
 from app.aftersales.api.order_clocks import router as aftersales_order_clocks_router
 from app.aftersales.api.public_booking import router as aftersales_public_booking_router
 from app.aftersales.api.service_orders import router as aftersales_service_orders_router
@@ -162,6 +163,8 @@ api_v1_router.include_router(valuations_router)
 api_v1_router.include_router(aftersales_contact_orders_router)
 # KAN-810: the workshop order, behind the `aftersales` module switch.
 api_v1_router.include_router(aftersales_service_orders_router)
+# KAN-1389: what a job needs and its hours to plan (slice 6, 3.1).
+api_v1_router.include_router(aftersales_job_needs_router)
 api_v1_router.include_router(aftersales_service_packages_router)
 # KAN-814: the technician's clock (P2), behind the `aftersales` module switch.
 api_v1_router.include_router(aftersales_workshop_router)

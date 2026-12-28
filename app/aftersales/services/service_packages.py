@@ -96,13 +96,15 @@ from app.aftersales.models.service_package import (
     ServicePackage,
     ServicePackagePosition,
 )
-from app.aftersales.services import additions, answers, package_quick_choice, workshop_status
+from app.aftersales.models.work_needs import ServicePackageQualification
+from app.aftersales.services import additions, answers, job_needs, package_quick_choice, work_needs, workshop_status
 from app.aftersales.services import positions as order_positions
 from app.aftersales.services.catalogue_lock import lock_catalogue
 from app.aftersales.services.positions import _snapshot as position_snapshot
 from app.aftersales.services.positions import propose_rate
 from app.aftersales.services.service_order import ENTITY_TYPE as ORDER_ENTITY_TYPE
 from app.aftersales.services.service_order import record_order_change, refuse_frozen
+from app.aftersales.services.work_needs import NeedSet, NeedsInput
 from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.concurrency import check_version
@@ -151,6 +153,8 @@ class PackageInput:
     name_translations: dict[str, str] | None = None
     is_active: bool = True
     positions: list[PackagePositionInput] = field(default_factory=list)
+    # KAN-1389 (slice 6, 3.1): what the package's work needs; None keeps what it has.
+    needs: NeedsInput | None = None
 
 
 # --- the reads --------------------------------------------------------------------------------
@@ -380,13 +384,31 @@ def _position_snapshot(position: ServicePackagePosition) -> dict[str, Any]:
     }
 
 
-def snapshot(package: ServicePackage, positions: list[ServicePackagePosition]) -> dict[str, Any]:
+def snapshot(package: ServicePackage, positions: list[ServicePackagePosition], needs: NeedSet) -> dict[str, Any]:
     return {
         "name": package.name,
         "nameTranslations": package.name_translations,
         "isActive": package.is_active,
         "positions": [_position_snapshot(position) for position in positions],
+        # KAN-1389: its needs (`technicianTypeId`, `qualificationIds`, `workplaceTypeId`, `noWorkplaceNeeded`).
+        **work_needs.snapshot(needs),
     }
+
+
+def needs_of_packages(db: Session, packages: list[ServicePackage]) -> dict[uuid.UUID, NeedSet]:
+    """KAN-1389: each package's needs."""
+
+    rows = work_needs.qualification_rows(
+        db, ServicePackageQualification, ServicePackageQualification.package_id, [package.id for package in packages]
+    )
+    return {package.id: work_needs.stored(package, rows[package.id]) for package in packages}
+
+
+def _write_needs(db: Session, package: ServicePackage, needs: NeedSet, actor_id: uuid.UUID | None) -> None:
+    work_needs.write(
+        db, owner=package, tenant_id=package.tenant_id, needs=needs, model=ServicePackageQualification,
+        owner_column=ServicePackageQualification.package_id, actor_id=actor_id, now=utcnow(),
+    )
 
 
 # --- writes -----------------------------------------------------------------------------------
@@ -488,6 +510,7 @@ class _Prepared:
     translations: dict[str, str] | None
     labels: dict[uuid.UUID, str]
     articles: dict[uuid.UUID, ArticleForPackage]
+    needs: NeedSet | None
 
 
 def _prepare(db: Session, dealership_id: uuid.UUID, data: PackageInput, *,
@@ -504,6 +527,7 @@ def _prepare(db: Session, dealership_id: uuid.UUID, data: PackageInput, *,
         translations=translations,
         labels=_category_labels(db, dealership_id, category_ids),
         articles=_articles(db, dealership_id, data.positions, held=held or set()),
+        needs=work_needs.resolve(db, dealership_id=dealership_id, data=data.needs) if data.needs is not None else None,
     )
 
 
@@ -532,9 +556,11 @@ def create_package(
         db, package=package, old=[], data=data.positions, actor_id=actor_id,
         unit_in_force=unit_in_force_of(db, dealership_id), labels=prepared.labels, articles=prepared.articles,
     )
+    needs = prepared.needs or work_needs.NO_NEEDS
+    _write_needs(db, package, needs, actor_id)
     record_audit_event(
         db, entity_type=ENTITY_TYPE, entity_id=package.id, tenant_id=dealership_id, action="create",
-        actor_id=actor_id, after=snapshot(package, positions),
+        actor_id=actor_id, after=snapshot(package, positions, needs),
     )
     if commit:
         db.commit()
@@ -571,14 +597,18 @@ def change_package(
             "The service catalogue already has a package of this name.",
             details={"reason": "service_package_name_taken"},
         )
-    before = snapshot(package, old)
+    current_needs = needs_of_packages(db, [package])[package.id]
+    before = snapshot(package, old, current_needs)
     nested = db.begin_nested()
     package.name, package.name_translations, package.is_active = name, translations, data.is_active
     positions = _write_positions(
         db, package=package, old=old, data=data.positions, actor_id=actor_id,
         unit_in_force=unit_in_force_of(db, dealership_id), labels=prepared.labels, articles=prepared.articles,
     )
-    after = snapshot(package, positions)
+    needs = prepared.needs if prepared.needs is not None else current_needs
+    if needs != current_needs:
+        _write_needs(db, package, needs, actor_id)
+    after = snapshot(package, positions, needs)
     if after == before:
         nested.rollback()
         db.expire_all()
@@ -748,6 +778,8 @@ def copy_package_onto_job(
     # job's «Ergänzung», which alone waits for the answer.
     target = additions.target_job(db, order=order, job=job, new_lines=copied, actor_id=actor_id)
     _put_lines(db, order=order, job=target, lines=copied)
+    # KAN-1389 (check 601): the job the lines landed on takes the package's needs as a copy.
+    job_needs.take_package_needs(db, order=order, job=target, package=package, actor_id=actor_id)
     # One request, one change of the order: its version moves once; each position gets its row.
     for index, position in enumerate(copied):
         if index == 0:
@@ -777,6 +809,8 @@ def add_package_job(
     _put_lines(db, order=order, job=job, lines=lines)
     for position in lines:
         _record_line(db, order=order, package=package, position=position, actor_id=actor_id)
+    # KAN-1389 (check 601): the job takes the package's needs as a copy.
+    job_needs.take_package_needs(db, order=order, job=job, package=package, actor_id=actor_id)
     workshop_status.refresh(db, order)
     db.commit()
     return job
