@@ -162,6 +162,7 @@ UNTYPED = {
     "ServicePackageRead.name_translations": "texts",
     "TechnicianTypeRead.name_translations": "texts",
     "WorkplaceTypeRead.name_translations": "texts",
+    "WorkKindRead.name_translations": "texts",
 }
 
 
