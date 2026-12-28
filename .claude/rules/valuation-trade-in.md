@@ -40,7 +40,8 @@ KAN-615. Last verified against main@e3ef324 (2026-12-21). -->
 - A valuation made **without a configuration** brings its car to a deal that names no trade-in car
   yet — its VIN, linked record and «Make Model Trim», or the VIN as the label without make or model
   (`sales/services/trade_in.py::_attach`); the confirmation publishes the label and Stock names the
-  pipeline item by it. A deal that already names its car keeps it.
+  pipeline item by it. A deal that already names its car keeps it, and a valuation of another car (no common
+  configuration, record or VIN) is refused there: 409 `trade_in_valuation_other_car`, nothing written (KAN-1786).
 - **A VIN trade-in creates no vehicle-mdm record** (ADR-070, FR-S-08 amended): `set_trade_in` keeps
   `trade_in_vin`, only links the record vehicle-mdm holds, allocates no owner/keeper party (the car
   is on the contact's Vehicles tab once bought, `contact-vehicle-party.md`), and finds an existing valid

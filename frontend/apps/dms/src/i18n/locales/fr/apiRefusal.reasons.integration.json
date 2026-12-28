@@ -52,5 +52,6 @@
   "not_a_business_account": "Veuillez vous connecter avec le compte de votre entreprise, pas avec un compte privé.",
   "not_an_administrator": "Seul un administrateur de votre organisation peut connecter la boîte de l'entreprise.",
   "provider_declined": "La connexion chez le fournisseur a été interrompue ou refusée.",
-  "tenant_bound_elsewhere": "L'organisation de cette boîte est déjà connectée à une entreprise d'un autre groupe."
+  "tenant_bound_elsewhere": "L'organisation de cette boîte est déjà connectée à une entreprise d'un autre groupe.",
+  "connection_test_not_available": "Cette connexion ne peut pas être testée ici. Une place de marché se vérifie à la prochaine transmission, une boîte mail lors de la connexion et de l'envoi."
 }

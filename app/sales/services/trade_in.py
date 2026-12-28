@@ -337,6 +337,14 @@ def attach_trade_in_valuation(
             f"Valuation {valuation.valuation_number} names no car a trade-in can take: it has no VIN.",
             details={"reason": "trade_in_valuation_names_no_car", "valuationId": str(valuation.id)},
         )
+    if _values_another_car(deal, valuation):
+        # KAN-1786: a deal that names its trade-in car keeps it (`_attach`), so a valuation of
+        # another car would lower the price by the value of a car nobody hands over. Refused
+        # before anything is written; «Ändern» on the trade-in names the other car first.
+        raise ConflictError(
+            f"Valuation {valuation.valuation_number} values another car than this deal's trade-in.",
+            details={"reason": TRADE_IN_VALUATION_OTHER_CAR, "valuationId": str(valuation.id)},
+        )
     _attach(db, deal, valuation)
     deal.updated_by = actor_id
     deal.version += 1
@@ -369,6 +377,24 @@ def _commit(
         )
     else:
         db.commit()
+
+
+TRADE_IN_VALUATION_OTHER_CAR = "trade_in_valuation_other_car"
+
+
+def _values_another_car(deal: PricedDeal, valuation: ValuationSummary) -> bool:
+    """KAN-1786: the deal already names its trade-in car and the valuation names another — neither
+    the same configuration, nor the same vehicle record, nor the same VIN (compared normalised). A
+    deal naming no car yet takes the valuation's (KAN-569)."""
+
+    deal_vin = _normalised(deal.trade_in_vin)
+    if deal.trade_in_vehicle_id is None and not deal_vin:
+        return False
+    if valuation.configuration_id is not None and valuation.configuration_id == deal.trade_in_configuration_id:
+        return False
+    if deal.trade_in_vehicle_id is not None and valuation.vehicle_id == deal.trade_in_vehicle_id:
+        return False
+    return _normalised(valuation.vehicle_vin) != deal_vin
 
 
 def _attach(db: Session, deal: PricedDeal, valuation: ValuationSummary) -> None:
