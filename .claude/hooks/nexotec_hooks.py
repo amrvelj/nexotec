@@ -5651,6 +5651,12 @@ def selftest_run():
         git(work, "branch", "-f", "kan-8-x")
         git(work, "reset", "-q", "--hard", tip)
         assert missing() == {"KAN-8": {"notion"}}, "the run's first ticket, set aside, counted as built elsewhere"
+        # what a branch held when it was created came from the other one: that ticket was built there
+        branch = current_branch(work)
+        git(work, "switch", "-q", "-c", "run-y", "kan-8-x")
+        git(work, "reset", "-q", "--hard", tip)
+        assert missing() == {}, "a ticket of the branch this one was cut from counted as set aside"
+        git(work, "switch", "-q", branch)
         update_state(work, lambda st: st.__setitem__("tickets", [t for t in st["tickets"] if t["id"] != "KAN-8"]))
         # a waiver given for a ticket that is not in the PR excuses nothing of the one that is
         push()

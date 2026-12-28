@@ -253,7 +253,7 @@ ticket and refuses a hand-over in which one ticket lacks its review, its screens
    check waits for point 4, unless the run is pushed between two tickets (point 6).
 2. **Seal it:** `scripts/dev/gate seal KAN-<n>` proves the review and the screenshot and makes one empty
    commit that says so. Until then the hook refuses the next ticket's first commit: it reads the ticket from
-   the command's message, else takes the active one. A wrong or missing number in a subject counts for the
+   the command's message, else takes the active one (an `--amend` without a message: the commit's own). A wrong or missing number in a subject counts for the
    wrong ticket: `git commit --amend -m` when it is one commit, the last; several are reverted, newest
    first, and committed again. A commit and its exact revert do not open a seal.
    Every later commit of a sealed ticket opens it again: start it again, show it, have the fix read, seal it.
@@ -389,10 +389,11 @@ Notion is unreachable, the reply also carries the exact ticket text (status, cal
 table) for Anto to paste. If you need Anto's decision before you can finish (CI red for a
 reason outside the ticket, say), end your reply with a line starting `DECISION NEEDED:` and the
 question, and stop: the gate lets that through on the second attempt and keeps the hand-over
-open until it is complete. Parking a ticket in **Anto Review** (step 3 of «Re-verify, then plan») is itself a legitimate
+open until it is complete. On a branch with one ticket (in a run a parked ticket leaves the branch and the others
+are handed over: **A run**, point 3), parking it in **Anto Review** (step 3 of «Re-verify, then plan») is itself a legitimate
 stop: once the Status write and the question's callout are on the ticket after the push, the
 gate lets the first stop through (KAN-639); the reply still ends with the `DECISION NEEDED:`
-line, so the run's question is in one place. Parking a ticket in **Attended Session** after a
+line, so the question is in one place. Parking it in **Attended Session** after a
 push (**Needs Anto at the desk**) is a legitimate stop too (ADR-281 (5)): once the note's callout and
 the Status write are on the ticket after the push, the gate lets the first stop through, and
 the reply still ends with the `DECISION NEEDED:` line naming the ticket and what is left. Never skip an update silently.
@@ -412,7 +413,7 @@ re-check to the session either way.
    `git diff origin/main...HEAD` is the same patch as before (byte-identical, or per file the same
    `git patch-id --verbatim`, KAN-704) carries the reviewer's PASS and the screenshot over, recorded
    with both shas. A conflict, an edited merge or a different patch carries nothing: review the resolution — a re-review when `scripts/dev/gate review-scope
-   <previously reviewed sha>` allows it (for a merge it measures the resolution only and prints the
+   <previously reviewed sha>` (a run: `RUN` after the sha) allows it (for a merge it measures the resolution only and prints the
    `git diff` to give the reviewer as the range), else a full review.
 4. `scripts/dev/check` always (the tree is new), then `git push -u origin HEAD`.
 5. The ticket's In Review callout gets one line, no head (KAN-1096): `Landed — contains main
