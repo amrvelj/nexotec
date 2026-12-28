@@ -4,8 +4,11 @@ A package, a kind of work and a job name Planning's list entries by the three-co
 (`models/work_needs.py`): a technician type and a workplace type on the owner's row, each
 qualification on a row of its own. Each copy of a name is re-read through `planning.public` and
 refreshed in place under the shared label rules (`events-worker.md`): no version moves, a current
-name is only restamped, an id naming nothing is left alone (an entry the Betrieb deleted;
-reconciliation reports it), batches `FOR NO KEY UPDATE SKIP LOCKED`. It runs with
+name is only restamped, and so is an id naming nothing: an entry the Betrieb deleted (Planning's
+lists are hard-deleted when no resource uses them, and Planning cannot see Aftersales' copies). Its
+copy keeps the last name, as ADR-517 says, reconciliation reports the orphan every night, and the
+age gauge is not held up by a delete the Betrieb was allowed to make (the run's confirming review,
+F1). Batches `FOR NO KEY UPDATE SKIP LOCKED`. It runs with
 `aftersales.package_labels`; the gauge `dms.label.age_seconds{label="aftersales.package"}` takes
 the oldest of these stamps too.
 """
@@ -104,7 +107,9 @@ def _refresh(db: Session, copy: _Copy, report: PackageLabelReport, finish: Calla
         for row in batch:
             entry = names[row.tenant_id].get(getattr(row, copy.id_column))
             if entry is None:
+                # Deleted in Planning: the last name stays, the copy counts as read (module docstring).
                 report.unresolved.append(row.id)
+                restamp.append(row.id)
                 continue
             current = entry.name[:NEED_LABEL_LENGTH]
             if current == getattr(row, copy.label_column):

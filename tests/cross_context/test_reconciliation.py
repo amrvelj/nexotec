@@ -1047,8 +1047,10 @@ def test_no_hard_delete_endpoint_exists_for_fk_target_entities(client):
         # (`role_read_access`, platform's own) goes, the change is audited on the Betrieb, and
         # nothing else holds its id.
         "/v1/dealerships/{dealership_id}/read-access/{role}/{module}",
-        # KAN-808: a planner list entry (S7) no resource uses. Planning's own rows; no
-        # other context holds their ids, and an entry in use is refused (409).
+        # KAN-808: a planner list entry (S7) no resource uses. Planning's own rows; an entry a
+        # resource uses is refused (409). KAN-1389 (ADR-517): Aftersales keeps copies of their ids
+        # on a package, a kind of work and a job; Planning cannot see them, so the copy keeps the
+        # last name and aftersales' reconciliation reports the orphan every night.
         "/v1/dealerships/{dealership_id}/planning/workplace-types/{entry_id}",
         "/v1/dealerships/{dealership_id}/planning/technician-types/{entry_id}",
         "/v1/dealerships/{dealership_id}/planning/qualifications/{entry_id}",

@@ -9,6 +9,7 @@ copies of Planning's names (the nightly refresh, the copy from a sister Betrieb)
 
 from __future__ import annotations
 
+import datetime as dt
 import uuid
 
 import pytest
@@ -361,6 +362,36 @@ def test_the_nightly_refresh_follows_a_renamed_entry_on_package_kind_and_job(cli
     assert _named(read["needs"])[1] == ["Hochvolt (HV2)"] and read["version"] == package["version"]
     listed = _ok(client.get(f"{_kinds(betrieb)}/{kind['id']}", headers=headers(betrieb)))
     assert _named(listed["needs"])[1] == ["Hochvolt (HV2)"] and listed["version"] == kind["version"]
+
+
+def test_an_entry_deleted_in_planning_keeps_its_last_name_is_restamped_and_reported(client, db_session, betrieb, lists):
+    """The run's confirming review, F1: Planning deletes a list entry no resource uses (it cannot see
+    Aftersales' copies). The copy keeps its last name and is restamped, so the label-age gauge is not
+    held up by a delete the Betrieb may make; reconciliation reports the orphan."""
+
+    from sqlalchemy import delete
+
+    from app.aftersales import reconciliation
+    from app.aftersales.models.service_package import ServicePackage
+    from app.aftersales.services.need_labels import oldest_need_label_stamp
+
+    package = _package_with_needs(client, betrieb, lists)
+    db_session.execute(update(ServicePackage).values(technician_type_label_refreshed_at=func.now() - dt.timedelta(days=3)))
+    db_session.commit()
+    stale = oldest_need_label_stamp(db_session)
+    db_session.execute(delete(TechnicianType).where(TechnicianType.id == uuid.UUID(lists.mechatroniker)))
+    db_session.commit()
+
+    report = refresh_package_labels(db_session)
+
+    assert report.unresolved
+    assert oldest_need_label_stamp(db_session) > stale
+    row = db_session.scalar(select(ServicePackage).where(ServicePackage.id == uuid.UUID(package["id"])))
+    assert row.technician_type_label == "Automobil-Mechatroniker"
+    from app.core.reconciliation import find_orphans
+
+    found = [hit for check in reconciliation._need_reference_checks() for hit in find_orphans(db_session, check)]
+    assert found == [(row.id, uuid.UUID(lists.mechatroniker))]
 
 
 def test_the_copy_from_a_sister_finds_the_needs_by_name_or_skips_the_package(client, db_session, engine, betrieb, lists):
