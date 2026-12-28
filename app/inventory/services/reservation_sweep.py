@@ -8,9 +8,10 @@ which a pending contract's car was free again an hour later. So a
 reservation is an orphan when the contract holding it is cancelled, is
 missing from Sales altogether, or is still pending and names another stock
 car, or none. A confirmed or invoiced contract keeps whatever it holds (KAN-173),
-also a car it no longer names (a release that failed before the signature):
-freeing a signed contract's car is the one outcome this sweep must never
-produce. Such a car is free when the contract is cancelled. Since KAN-158
+also a car it does not name: the ordered car of a manual configuration, which
+Stock creates reserved for the signed contract and Sales links later, or one
+whose release failed before the signature. Freeing a signed contract's car is
+the one outcome this sweep must never produce (ADR-420, addendum of 2026-12-28). Such a car is free when the contract is cancelled. Since KAN-158
 Stock's own `sales.contract.cancelled` consumer releases what a cancelled
 contract holds, so this catches what that path and Sales' synchronous calls
 left behind: a creation or a change of car whose compensating or following
@@ -41,7 +42,8 @@ perhaps signed since), which keeps its car until the projection has caught
 up; a contract with a fact not applied yet keeps its car this night
 (`kept_unsynced`) — its confirmation, or the change to this very car, may be
 the fact in flight; a pending contract whose car the projection was never
-told keeps it too (KAN-1587: unknown is never read as none); and a contract
+told keeps it too (`kept_car_unknown`, KAN-1587: unknown is never read as none,
+and no later night clears it by itself); and a contract
 the projection has never heard of counts as missing only once its backfill
 is recorded, because before it a contract older than the consumers (a legacy
 sale among them) is simply not in the projection.
@@ -123,13 +125,14 @@ class _Reservation:
 class SweepResult:
     """What one run did. `released` holds stock item ids; the rest count
     reservations: kept for a signed contract, kept for a pending contract
-    that names the car (KAN-1587), kept inside the margin, kept while the
-    projection may be behind (KAN-630), changed since they were read
-    (skipped), or failed to release."""
+    that names the car (KAN-1587) or whose car Stock was never told, kept
+    inside the margin, kept while the projection may be behind (KAN-630),
+    changed since they were read (skipped), or failed to release."""
 
     released: list[uuid.UUID] = dataclasses.field(default_factory=list)
     kept_signed: int = 0
     kept_pending: int = 0
+    kept_car_unknown: int = 0
     kept_recent: int = 0
     kept_unsynced: int = 0
     changed: int = 0
@@ -236,7 +239,7 @@ def _verdict(
         if car is None or not car.known:
             # KAN-1587: nobody told Stock which car the contract names, which
             # is never «it names none».
-            return "kept_unsynced"
+            return "kept_car_unknown"
         if car.stock_item_id == reservation.stock_item_id:
             return "kept_pending"
     elif not backfilled:

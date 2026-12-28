@@ -68,6 +68,8 @@ CONFIRMED = "sales.contract.confirmed"
 INVOICE_REQUESTED = "sales.contract.invoice_requested"
 CANCELLED = "sales.contract.cancelled"
 REOPENED = "sales.contract.reopened"
+# The facts that say which stock car a contract names (ADR-420 (4)).
+_NAMES_THE_CAR = frozenset({CREATED, VEHICLE_CHANGED})
 
 # Event type -> Stock's consumer of it (app/worker.py registers exactly these).
 CONSUMERS: dict[str, str] = {
@@ -218,15 +220,18 @@ def apply_contract_fact(db: Session, fact: ContractFact, *, observed_at: dt.date
 
 def apply_contract_message(db: Session, message: OutboxMessage) -> None:
     """One of Sales' contract facts, as its consumer receives it. The contract
-    is the message's aggregate. A payload that has the key `stockItemId` says
-    which car the contract names (null: none); one without it, an older row or
-    a fact that does not concern the car, says nothing (KAN-1587)."""
+    is the message's aggregate. Which car the contract names, only
+    `_NAMES_THE_CAR` say, in the key `stockItemId` (null: none); a row without
+    the key says nothing (KAN-1587). `confirmed` carries the key too and is not
+    asked: it is null for a manual configuration, whose ordered car Stock
+    creates reserved for this very contract."""
 
     if message.tenant_id is None:
         raise ValueError(f"{message.event_type} message {message.id} has no tenant_id.")
     payload = message.payload or {}
     named = payload.get("stockItemId")
     named_stock_item_id = uuid.UUID(named) if named else None
+    says_the_car = message.event_type in _NAMES_THE_CAR and "stockItemId" in payload
     apply_contract_fact(
         db,
         ContractFact(
@@ -237,8 +242,8 @@ def apply_contract_message(db: Session, message: OutboxMessage) -> None:
             invoice_requested_at=message.occurred_at if message.event_type == INVOICE_REQUESTED else None,
             stock_item_id=named_stock_item_id if message.event_type == INVOICE_REQUESTED else None,
             reopen_count=reopen_count_of(payload),
-            named_stock_item_id=named_stock_item_id,
-            named_stock_item_known="stockItemId" in payload,
+            named_stock_item_id=named_stock_item_id if says_the_car else None,
+            named_stock_item_known=says_the_car,
         ),
         observed_at=message.occurred_at,
     )

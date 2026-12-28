@@ -9,7 +9,8 @@ own facts through the outbox: `sales.contract.created`, `.vehicle_changed`,
 consumed idempotently (app.inventory.consumers), and by
 `scripts/backfill_inventory_sales_contract_projection.py` for contracts that
 existed before. Written only by Stock; Sales' tables are never read here
-(the nightly reconciliation compares the two, rule 10).
+(the nightly reconciliation compares the two, rule 10; the car a contract
+names not yet, KAN-1588 brings that comparison).
 
 Delivery is at-least-once and unordered, so every write is a merge that
 gives the same row whatever order the facts arrive in: the status only

@@ -33,6 +33,7 @@ def run_daily_reservation_sweep(db: Session) -> None:
         "released": len(result.released),
         "keptSigned": result.kept_signed,
         "keptPending": result.kept_pending,
+        "keptCarUnknown": result.kept_car_unknown,
         "keptRecent": result.kept_recent,
         "keptUnsynced": result.kept_unsynced,
         "changed": result.changed,
@@ -40,7 +41,8 @@ def run_daily_reservation_sweep(db: Session) -> None:
     }
     summary = (
         f"released={counts['released']} kept_signed={counts['keptSigned']} "
-        f"kept_pending={counts['keptPending']} kept_recent={counts['keptRecent']} "
+        f"kept_pending={counts['keptPending']} kept_car_unknown={counts['keptCarUnknown']} "
+        f"kept_recent={counts['keptRecent']} "
         f"kept_unsynced={counts['keptUnsynced']} changed={counts['changed']} failed={counts['failed']}"
     )
     if result.failed:

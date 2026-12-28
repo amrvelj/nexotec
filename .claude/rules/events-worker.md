@@ -40,8 +40,6 @@ small; ADR-047 addendum, ADR-081, ADR-105, ADR-107. Last verified against main@e
   `app/core/daily_scheduler.py`. A repair is registered after `reconciliation.run_all`;
   Vehicle's configuration purge is last (retention, not a repair). Sales deletes a draft offer 30 days after its last
   change (`sales.drafts.purge_untouched`, ADR-508; `app/sales/services/draft_retention.py`).
-- **`sales.contract.vehicle_changed`** (ADR-420): a pending contract's stock car set, changed or removed. The contract's envelope
-  (`contractId`, `contractNumber`, `reopenCount`), `previousStockItemId`, `stockItemId`; either may be null; ids only.
 - **A daily job that raises is retried the same day**, 1 min doubling to 1 h: the first failure
   of an episode logs ERROR, retries WARNING, a still-failing episode re-alarms after 24 h, the
   first success logs "daily job recovered". The episode lives in process memory.

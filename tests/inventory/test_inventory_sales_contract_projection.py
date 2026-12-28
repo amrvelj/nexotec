@@ -149,7 +149,8 @@ def test_the_newest_change_of_the_car_wins_whatever_order_they_arrive_in(db_sess
     assert _named(db_session, uuid.uuid4(), contract_id) is None, "another Betrieb is told nothing"
 
 
-def test_a_change_that_overtakes_the_creation_stands(db_session):
+@pytest.mark.parametrize("overtaken", [False, True], ids=["in_order", "overtaken"])
+def test_a_change_after_the_creation_stands_whichever_arrives_first(db_session, overtaken):
     """`sales.contract.created` names a car in `stockItemId`; one that arrives after
     a newer change does not bring the first car back."""
 
@@ -160,8 +161,8 @@ def test_a_change_that_overtakes_the_creation_stands(db_session):
     created.payload = {**created.payload, "stockItemId": str(first.id)}
     changed = state_named_car(db_session, tenant_id=tenant_id, contract_id=contract.id, stock_item_id=second.id)
 
-    deliver_contract_fact(db_session, changed)
-    deliver_contract_fact(db_session, created)
+    for fact in (changed, created) if overtaken else (created, changed):
+        deliver_contract_fact(db_session, fact)
 
     assert _named(db_session, tenant_id, contract.id) == NamedCar(known=True, stock_item_id=second.id)
     assert _row(db_session, contract.id).status == ProjectedContractStatus.PENDING

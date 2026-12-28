@@ -73,7 +73,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   in-flight request compare it too; a cancellation of an earlier life arriving late is recorded
   and releases or deletes nothing (`newest_life`: outbox facts, then the projection), and the orphan sweep
   keeps a car whose contract has a later life in the outbox than the projection holds. The car a contract names
-  (KAN-1587, ADR-420) is what the newest fact with the key `stockItemId` says, by `occurred_at`; until one does it is unknown,
+  (KAN-1587, ADR-420) is what the newest `created` or `vehicle_changed` with the key `stockItemId` says, by `occurred_at` (never `confirmed`: null for a manual configuration); until one does it is unknown,
   never «none». The orphan sweep and «Einkauf stornieren» read it **plus the facts the consumer has not
   applied** (no processed-event row and not published, or published before the consumers existed
   until a backfill run is recorded in `inventory_sales_contract_backfill`): an unapplied fact
@@ -81,6 +81,8 @@ Last verified against main@e3ef324 (2026-12-21). -->
   the reverse lets a fact applied between the two escape both. Reconciliation reports a row
   differing from its contract (unchanged for an hour), a contract over an hour old with no row,
   and a row naming no contract or Betrieb.
+- **`sales.contract.vehicle_changed`** (ADR-420): a pending contract's stock car set, changed or removed. The contract's envelope
+  (`contractId`, `contractNumber`, `reopenCount`), `previousStockItemId`, `stockItemId`; either may be null; ids only.
 - **Vehicle's projection of the records a Betrieb holds in stock** (KAN-667, ADR-160; ADR-131: no call
   into Stock): `vehicle_stock_holding` (vehicle migration `01f4dda679ea`), fed by
   `inventory.pipeline_vehicle.vin_assigned` (with `stockNumber`) and `inventory.stock_item.sold`

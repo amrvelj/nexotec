@@ -31,7 +31,7 @@ from app.inventory.services import reservation_sweep
 from app.inventory.services import sales_contract as projection
 from app.inventory.services.reservation import reserve, reserve_for_contract
 from app.inventory.services.reservation_sweep import PENDING_MARGIN, release_orphaned_reservations
-from app.inventory.services.sales_contract import ContractFact, apply_contract_fact
+from app.inventory.services.sales_contract import ContractFact, NamedCar, apply_contract_fact, named_cars
 from app.inventory.services.stock_item import create_stock_item, get_stock_item_or_404
 from app.platform.organisation.models.dealership import DealerGroup, Dealership, FranchiseType
 from app.sales.schemas.offer import OfferUpdate
@@ -39,6 +39,11 @@ from app.sales.services.contract import confirm_contract, create_contract
 from app.sales.services.offer import create_offer, update_offer
 from tests.dealership_support import valid_uid
 from tests.sales.test_sales_lifecycle_reservation import _contact
+from tests.sales.test_sales_manual_configuration_link import (
+    _confirmed_manual_contract,
+    _dealership,
+    _stock_creates_the_pipeline_item,
+)
 from tests.sales_contract_projection_support import (
     feed_projection,
     record_backfill_run,
@@ -261,23 +266,42 @@ def test_a_pending_contract_whose_car_stock_was_never_told_keeps_it(db_session, 
 
     result = release_orphaned_reservations(db_session, now=_later())
 
-    assert result.released == [] and result.kept_unsynced == 1
+    assert result.released == [] and (result.kept_car_unknown, result.kept_unsynced) == (1, 0)
     assert _state(db_session, tenant_id, item.id) == ReservationState.RESERVED
 
 
-def test_a_signed_contract_keeps_a_car_it_does_not_name(db_session, engine):
+@pytest.mark.parametrize("names", [uuid.uuid4(), None], ids=["another_car", "no_car"])
+def test_a_signed_contract_keeps_a_car_it_does_not_name(db_session, engine, names):
     """The release of the car before failed and the contract was signed since:
     the sweep never frees what a signed contract holds (KAN-1587)."""
 
     tenant_id = uuid.uuid4()
     item = _item(db_session, tenant_id)
     contract = _confirmed(db_session, engine, tenant_id, item)
-    state_named_car(db_session, tenant_id=tenant_id, contract_id=contract.id, stock_item_id=uuid.uuid4())
+    state_named_car(db_session, tenant_id=tenant_id, contract_id=contract.id, stock_item_id=names)
     feed_projection(db_session)
 
     result = release_orphaned_reservations(db_session, now=_later())
 
     assert result.released == [] and result.kept_signed == 1
+
+
+def test_the_ordered_car_of_a_signed_manual_configuration_is_kept(db_session, engine, backfilled):
+    """K-12: Stock creates it reserved for the contract, whose confirmation named no
+    stock car. That null is not «it names none»: the projection stays untold."""
+
+    dealership = _dealership(db_session)
+    contract = _confirmed_manual_contract(db_session, engine, dealership)
+    item = _stock_creates_the_pipeline_item(db_session, contract)
+    db_session.commit()
+    feed_projection(db_session)
+    named = named_cars(db_session, tenant_id=dealership.id, contract_ids=[contract.id])[contract.id]
+    assert named == NamedCar(known=False, stock_item_id=None)
+
+    result = release_orphaned_reservations(db_session, now=_later())
+
+    assert result.released == [] and result.kept_signed == 1
+    assert _state(db_session, dealership.id, item.id) == ReservationState.RESERVED
 
 
 @pytest.mark.parametrize("published", [False, True], ids=["pending", "published_by_an_older_worker"])
@@ -301,13 +325,14 @@ def test_a_change_to_this_car_not_applied_yet_keeps_it(db_session, backfilled, p
     assert _state(db_session, tenant_id, item.id) == ReservationState.RESERVED
 
 
-def test_a_reservation_inside_the_margin_is_kept_while_its_contract_names_another_car(db_session):
+@pytest.mark.parametrize("names", [uuid.uuid4(), None], ids=["another_car", "no_car"])
+def test_a_reservation_inside_the_margin_is_kept_while_its_contract_names_another_car_or_none(db_session, names):
     """Sales commits the new car's reservation before the contract's own
     change (ADR-047); the sweep must not free it in between."""
 
     tenant_id = uuid.uuid4()
     item = _item(db_session, tenant_id)
-    _pending_with_reservation(db_session, tenant_id, item, names=uuid.uuid4())
+    _pending_with_reservation(db_session, tenant_id, item, names=names)
     feed_projection(db_session)
 
     result = release_orphaned_reservations(db_session)
@@ -632,7 +657,7 @@ def test_the_daily_job_records_its_counts(db_session, engine, caplog, backfilled
     [record] = [r for r in caplog.records if r.name == daily_jobs.__name__]
     assert record.levelno == logging.INFO
     assert record.getMessage() == (
-        "inventory.reservation_sweep: released=1 kept_signed=1 kept_pending=1 kept_recent=0 kept_unsynced=0 "
+        "inventory.reservation_sweep: released=1 kept_signed=1 kept_pending=1 kept_car_unknown=0 kept_recent=0 kept_unsynced=0 "
         "changed=0 failed=0"
     )
 
@@ -656,7 +681,7 @@ def test_a_failed_release_alarms_without_failing_the_job(db_session, caplog, mon
     [record] = [r for r in caplog.records if r.name == daily_jobs.__name__]
     assert record.levelno == logging.ERROR
     assert record.getMessage() == (
-        "inventory.reservation_sweep: released=0 kept_signed=0 kept_pending=0 kept_recent=0 kept_unsynced=0 "
+        "inventory.reservation_sweep: released=0 kept_signed=0 kept_pending=0 kept_car_unknown=0 kept_recent=0 kept_unsynced=0 "
         f"changed=0 failed=1 failed_stock_item_ids={item.id}"
     )
     assert _state(db_session, tenant_id, item.id) == ReservationState.RESERVED
