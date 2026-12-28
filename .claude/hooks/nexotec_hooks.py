@@ -3863,11 +3863,16 @@ def notion_since(state, ticket, since):
             (elsewhere and e.get("edited", "") >= since if e.get("read") else e.get("at", "") >= since)]
 
 
-def notion_update(state, ticket, since, number=None):
+def notion_update(state, ticket, since, number=None, run=False):
     """The latest proof that `ticket`'s page was updated at or after `since`: a write, or a page read back
-    (`notion_since`) that says In Review or Done with PR `number`."""
-    return latest([e for e in notion_since(state, ticket, since) if not e.get("read") or (
-        e.get("status") in HANDED_OVER and bool(e.get("pr")) and (number is None or number in e["pr"]))])
+    (`notion_since`) that says In Review or Done with PR `number`. In a `run` the write is one that sets that
+    Status, the last one set: a ticket pushed while others are still built gets notes and pictures too, and they
+    hand nothing over."""
+    found = notion_since(state, ticket, since)
+    if run and last_status(found) not in HANDED_OVER:
+        return None
+    return latest([e for e in found if (e.get("status") in HANDED_OVER or not (run or e.get("read"))) and
+                   (not e.get("read") or (bool(e.get("pr")) and (number is None or number in e["pr"])))])
 
 
 def last_status(found):
@@ -3939,8 +3944,8 @@ def run_problems(root, state, record, push, number=None):
         if waits and not waived_for(state, tree, ticket, "notion"):
             problems.append(("notion", "{} is parked and its code is on this branch: the PR never waits (ADR-403). Take it "
                                        "off (`git revert` each of its commits), or set it In Review when nothing is open.".format(ticket)))
-        elif not (notion_update(state, ticket, since, number) or waived_for(state, tree, ticket, "notion")):
-            problems.append(("notion", "{}: its Notion ticket was not updated after its code was pushed. Set In Review and "
+        elif not (notion_update(state, ticket, since, number, run=True) or waived_for(state, tree, ticket, "notion")):
+            problems.append(("notion", "{}: its Notion ticket was not set In Review after its code was pushed (a note or a picture alone hands nothing over). Set it and "
                                        "write what shipped: PR link, each exit criterion met / NOT met, verification, "
                                        "screenshot.".format(ticket)))
     for ticket, since in left_tickets(root, state, record):
@@ -4014,6 +4019,10 @@ def rebuild_run(root):
     if not seals and not any(rec["seal"] for rec in record.values()):
         return 1, "No sealed ticket on this branch: there is no run to rebuild."
     branch = current_branch(root)
+    if not branch:  # a cloud session may start so: its push would stay unknown, and the hand-over that is due unasked
+        there = git(root, "for-each-ref", "--format=%(refname:lstrip=3)", "--points-at", "HEAD", "refs/remotes/origin")[1]
+        return 1, "This copy stands on no branch (detached HEAD), so what is pushed cannot be told: `git switch {}`, " \
+                  "then again.".format(next((name for name in there.split() if name != "HEAD"), "<the run's branch>"))
     pushed = git(root, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/{}".format(branch))[1]
     at_remote = next((c for c in record_chain(record) if c["sha"] == pushed), None)
 
@@ -5469,9 +5478,18 @@ def selftest_run():
         update_state(work, lambda st: st.__setitem__("events", [e for e in st["events"] if e["kind"] != "waiver"]))
         read("KAN-1", "In Review", 7)
         assert "KAN-1" in missing(), "the page read back stood for the write in the checkout that built the ticket"
+        # KAN-1820 in the first run: a picture put on the page of a ticket that was pushed in the middle of it
+        notion("KAN-2")
+        notion("KAN-2", "In Progress")
+        assert missing() == {"KAN-1": {"notion"}, "KAN-2": {"notion"}}, "a write that hands nothing over counted"
+        notion("KAN-2", "In Review")
+        assert missing() == {"KAN-1": {"notion"}}, missing()
+        notion("KAN-2", "In Progress")
+        assert missing() == {"KAN-1": {"notion"}, "KAN-2": {"notion"}}, "a ticket taken up again still counted"
         notion("KAN-1", "Anto Review")
         assert missing() == {"KAN-1": {"notion"}, "KAN-2": {"notion"}} and stop() == "block", \
             "a parked ticket let the run stop, or its code stay in the PR"
+        assert "KAN-1 is parked and its code is on this branch" in hook(cmd_stop, last_assistant_message="Done.")["reason"]
         notion("KAN-1", "In Review")
         assert missing() == {"KAN-2": {"notion"}}, missing()
         notion("KAN-2", "In Review")
@@ -5616,6 +5634,12 @@ def selftest_run():
         git(base, "clone", "-q", "-b", "run-x", store, whole)
         assert "gate rebuild" in start(whole) and not os.path.exists(os.path.join(git_dir(whole), "FETCH_HEAD")), \
             "fetched, though origin/main is there"
+        # a cloud session may start on a detached HEAD: the push would stay unknown, and the due hand-over unasked
+        git(whole, "checkout", "-q", "--detach")
+        rc, said = rebuild_run(whole)
+        assert rc == 1 and "`git switch run-x`" in said and not load_state(whole).get("events"), said
+        git(whole, "switch", "-q", "run-x")
+        assert "Pushed: " + head_commit(whole)[:10] in rebuild_run(whole)[1] and events(load_state(whole), "handover-open")
         rc, said = gate("rebuild")
         assert rc == 0 and "KAN-1 sealed" in said and "KAN-3 taken off" in said and "lost: KAN-4" in said, said
         assert registered(load_state(work), "KAN-2")["page_id"] == pages["KAN-2"]

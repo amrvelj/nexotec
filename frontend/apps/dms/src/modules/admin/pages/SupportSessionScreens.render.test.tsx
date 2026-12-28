@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, screen, within } from '@testing-library/react'
+import { act, cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router-dom'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, status, type FakeBackend, type FakeRoute } from '../../../test/fakeBackend'
 import gridSchemas from '../../../api/gridSchemas.json'
+import { REQUEST_LIMIT_MS } from '../../../api/requestLimits'
 import { PlatformUsersPage } from './PlatformUsersPage'
 import { SupportSessionLogPage } from './SupportSessionLogPage'
 
@@ -301,7 +302,87 @@ describe('PlatformUsersPage (staff)', () => {
     expect(backend.callsTo(/\/platform\/staff$/, 'POST')[0].body).toEqual({ firstName: 'Neu', lastName: 'Staff', email: 'neu@nexotec.example' })
   })
 
-  it('revokes access with a reason and If-Match, and says a refusal in the UI language', async () => {
+  it('a refused grant says so in the dialog and keeps what was typed (KAN-1782)', async () => {
+    let answers = 0
+    const backend = installFakeBackend([
+      { method: 'GET', match: /\/platform\/staff$/, handler: () => ({ items: [staff()], nextCursor: null }) },
+      {
+        method: 'POST',
+        match: /\/platform\/staff$/,
+        handler: (req) => {
+          answers += 1
+          if (answers === 1) return status(409, { error: { code: 'conflict', message: 'x', details: null } })
+          return staff({ id: 'staff-9', ...(req.body as object), status: 'invited' })
+        },
+      },
+      ...PLATFORM_ROUTES,
+    ])
+    renderWithProviders(<PlatformUsersPage />, { route: '/platform/users' })
+    const open = await screen.findByRole('button', { name: i18n.t('supportSessions.staff.grant') })
+    await userEvent.click(open)
+    let dialog = await screen.findByRole('dialog')
+    const field = (key: string) => within(dialog).getByLabelText(new RegExp(`^${i18n.t(`supportSessions.staff.grantDialog.${key}`)}`))
+    await userEvent.type(field('firstName'), 'Neu')
+    await userEvent.type(field('lastName'), 'Staff')
+    await userEvent.type(field('email'), 'neu@nexotec.example')
+    const submit = () => userEvent.click(within(dialog).getByRole('button', { name: i18n.t('supportSessions.staff.grantDialog.submit') }))
+    await submit()
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(i18n.t('supportSessions.staff.grantDialog.error'))
+    expect(screen.getAllByText(i18n.t('supportSessions.staff.grantDialog.error'))).toHaveLength(1)
+    expect(field('firstName')).toHaveValue('Neu')
+    expect(field('email')).toHaveValue('neu@nexotec.example')
+
+    // The next opening starts without the old refusal; the next answer is said on the page, as before.
+    await userEvent.click(within(dialog).getByRole('button', { name: i18n.t('common.cancel') }))
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await userEvent.click(open)
+    dialog = await screen.findByRole('dialog')
+    expect(within(dialog).queryByRole('alert')).toBeNull()
+    await submit()
+    expect(await screen.findByText(i18n.t('supportSessions.staff.grantDialog.done', { email: 'neu@nexotec.example' }))).toBeInTheDocument()
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(backend.callsTo(/\/platform\/staff$/, 'POST')).toHaveLength(2)
+  })
+
+  it('a refusal that comes after its dialog was left is said on the page, never in the dialog opened since (KAN-1782)', async () => {
+    let refuse = () => {}
+    const backend = installFakeBackend([
+      { method: 'GET', match: /\/platform\/staff$/, handler: () => ({ items: [staff()], nextCursor: null }) },
+      {
+        method: 'POST',
+        match: /\/platform\/staff$/,
+        handler: () => new Promise((resolve) => (refuse = () => resolve(status(409, { error: { code: 'conflict', message: 'x', details: null } })))),
+      },
+      ...PLATFORM_ROUTES,
+    ])
+    renderWithProviders(<PlatformUsersPage />, { route: '/platform/users' })
+    const open = await screen.findByRole('button', { name: i18n.t('supportSessions.staff.grant') })
+    await userEvent.click(open)
+    const dialog = await screen.findByRole('dialog')
+    for (const [key, value] of [['firstName', 'Neu'], ['lastName', 'Staff'], ['email', 'neu@nexotec.example']]) {
+      await userEvent.type(within(dialog).getByLabelText(new RegExp(`^${i18n.t(`supportSessions.staff.grantDialog.${key}`)}`)), value)
+    }
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      await user.click(within(dialog).getByRole('button', { name: i18n.t('supportSessions.staff.grantDialog.submit') }))
+      await vi.waitFor(() => expect(backend.callsTo(/\/platform\/staff$/, 'POST')).toHaveLength(1))
+      // The dialog lets go after 30 seconds (ADR-466); the invitation's mail server may take longer.
+      await act(() => vi.advanceTimersByTimeAsync(REQUEST_LIMIT_MS))
+      await user.click(within(dialog).getByRole('button', { name: i18n.t('common.cancel') }))
+      await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      await user.click(open)
+      const next = await screen.findByRole('dialog')
+      refuse()
+      const said = await screen.findByText(i18n.t('supportSessions.staff.grantDialog.error'))
+      expect(next).not.toContainElement(said)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('revokes access with a reason and If-Match; a refusal is said in the dialog, in the UI language, and the reason stays', async () => {
     const backend = installFakeBackend([
       { method: 'GET', match: /\/platform\/staff$/, handler: () => ({ items: [staff()], nextCursor: null }) },
       {
@@ -325,10 +406,55 @@ describe('PlatformUsersPage (staff)', () => {
     expect(backend.callsTo(/\/revoke$/, 'POST')).toHaveLength(0)
     await userEvent.type(within(dialog).getByLabelText(new RegExp(i18n.t('supportSessions.staff.revokeDialog.reason'))), 'Austritt')
     await userEvent.click(submit)
-    expect(await screen.findByText(i18n.t('apiRefusal.reasons.last_platform_admin'))).toBeInTheDocument()
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(i18n.t('apiRefusal.reasons.last_platform_admin'))
+    expect(screen.getAllByText(i18n.t('apiRefusal.reasons.last_platform_admin'))).toHaveLength(1)
+    expect(within(dialog).getByLabelText(new RegExp(i18n.t('supportSessions.staff.revokeDialog.reason')))).toHaveValue('Austritt')
     const [call] = backend.callsTo(/\/revoke$/, 'POST')
     expect(call.body).toEqual({ reason: 'Austritt' })
     expect(call.headers.get('If-Match')).toBe('4')
+
+  })
+
+  it('sends the version of the holder the dialog shows: the one it was opened with, and after a refusal the re-read one (KAN-1782)', async () => {
+    let holder = staff({ version: 4, inPlatformTenant: false, homeDealershipName: 'Garage Nord AG' })
+    const backend = installFakeBackend([
+      { method: 'GET', match: /\/platform\/staff$/, handler: () => ({ items: [holder], nextCursor: null }) },
+      {
+        method: 'POST',
+        match: /\/platform\/staff\/staff-2\/revoke$/,
+        handler: (req) => {
+          if (req.headers.get('If-Match') === '6') return { endedSessions: 0 }
+          holder = staff({ version: 6, inPlatformTenant: true })
+          return status(409, { error: { code: 'conflict', message: 'x', details: { currentVersion: 6 } } })
+        },
+      },
+      ...PLATFORM_ROUTES,
+    ])
+    const { queryClient } = renderWithProviders(<PlatformUsersPage />, { route: '/platform/users' })
+    const grid = await screen.findByRole('table', { name: i18n.t('supportSessions.staff.ariaLabel') })
+    await within(grid).findByText('Marco Hilfe')
+    await userEvent.click(within(grid).getAllByRole('button', { name: i18n.t('common.rowActionsLabel') })[0])
+    await userEvent.click(await screen.findByRole('menuitem', { name: i18n.t('supportSessions.staff.rowMenu.revoke') }))
+    const dialog = await screen.findByRole('dialog')
+    const name = 'Marco Hilfe'
+    const opened = i18n.t('supportSessions.staff.revokeDialog.bodyLegacy', { name, home: holder.homeDealershipName })
+    expect(within(dialog).getByText(opened)).toBeInTheDocument()
+
+    // Somebody changes the holder and the list is re-read under the open dialog; then a second change comes.
+    holder = staff({ version: 5, inPlatformTenant: true })
+    await act(() => queryClient.invalidateQueries())
+    expect(backend.callsTo(/\/platform\/staff$/, 'GET').length).toBeGreaterThan(1)
+    expect(within(dialog).getByText(opened)).toBeInTheDocument()
+    await userEvent.type(within(dialog).getByLabelText(new RegExp(i18n.t('supportSessions.staff.revokeDialog.reason'))), 'Austritt')
+    const submit = () => userEvent.click(within(dialog).getByRole('button', { name: i18n.t('supportSessions.staff.revokeDialog.submit') }))
+    await submit()
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(i18n.t('apiRefusal.staleVersion'))
+    expect(await within(dialog).findByText(i18n.t('supportSessions.staff.revokeDialog.bodyPlatform', { name }))).toBeInTheDocument()
+    await submit()
+    expect(await screen.findByText(i18n.t('supportSessions.staff.revokeDialog.done', { name }))).toBeInTheDocument()
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(backend.callsTo(/\/revoke$/, 'POST').map((call) => call.headers.get('If-Match'))).toEqual(['4', '6'])
   })
 
   it('a grant without names or e-mail says what is missing and sends nothing (KAN-847)', async () => {

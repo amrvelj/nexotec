@@ -281,6 +281,11 @@ ticket and refuses a hand-over in which one ticket lacks its review, its screens
    commits die with a cloud machine:** in a cloud session with a ticket still to come, run the check and push
    after each seal, `gate start` the next ticket and go on. When a turn has to end before the run is finished,
    its reply ends with a line `RUN GOES ON: <what is next>`; the hand-over stays open.
+7. **Merged in the middle of a run.** Until the last ticket is handed over, the body's first line says «Not finished, do
+   not merge yet» (step 7 changes it). Is it merged all the same: merge `origin/main` and open a new PR for the rest. A
+   ticket the merged PR carried whole is handed over and closed (the gate no longer asks for it, it is on `main`). One
+   with commits left on the branch is not closed: its callout says which part is merged, and it is handed over with the
+   new PR.
 
 **Staging** (KAN-686; Anto, 2026-11-13) is read through Render's connector, never changed: a
 deploy comes from a merge, a data correction goes through the API as a platform_admin. SQL only
@@ -305,11 +310,12 @@ tables that are counted and never listed: `.claude/README.md`, «Staging».
    and results; what you did not verify; the Overlaps line; follow-up tickets. It names no head
    commit: GitHub shows it (KAN-1096). **A run:** the title says what the run is and names its tickets as
    far as they fit; the body links every ticket and holds, per ticket, an exit-criteria table and the
-   screenshots, then what was left out and why, what was not verified, **which tickets build on which**
-   (taking one back takes those with it), and the output of `scripts/dev/gate status`. It merges with a
-   merge commit, so each ticket's commits stay addressable; the repository allows squash and rebase too, so the
-   body's first line and every callout say it to Anto: «Ready for review, then **Create a merge commit** -
-   neither squash nor rebase».
+   screenshots (GitHub's API takes no image: attach each to its ticket, the body says which shows what), then what
+   was left out and why, what was not verified, **which tickets build on which** (taking one back takes those with
+   it), and the output of `scripts/dev/gate status`. It stays a draft until every ticket is handed over, and its first line
+   says so until then («Not finished, do not merge yet»). It merges with a merge commit, so each ticket's commits stay
+   addressable; the repository allows squash and rebase too, so every callout says it to Anto, and step 7 writes it in
+   the first line: «Ready for review, then **Create a merge commit** - neither squash nor rebase».
 3. **Do not wait for CI** (Anto, 2026-11-10; KAN-619). Route B: your `scripts/dev/check` is the
    merge gate (the push hook writes it on the commit as the `nexotec/check` status, KAN-625 - a cloud
    session's GitHub access refuses that write, so there the push carries it as an empty evidence commit
@@ -321,7 +327,9 @@ tables that are counted and never listed: `.claude/README.md`, «Staging».
 ## 7. Hand over
 
 A run hands over **every** ticket: 1 and 2 below once per ticket, each naming the same PR, each in its own
-module's PRD; a parked ticket's callout says it is not in the PR.
+module's PRD; the gate waits for each one's Status In Review, set after its code was pushed; a parked ticket's
+callout says it is not in the PR. After the last one, replace the first line of the PR's body («Not finished, …») with
+«Ready for review, then **Create a merge commit** - neither squash nor rebase»; Anto marks the draft ready.
 
 1. Ticket Status → **In Review**. At the top of the page, a callout: `In Review — PR #<n>
    (<branch>)`; one line `CI was pending at hand-over — <PR link>` (or what had
