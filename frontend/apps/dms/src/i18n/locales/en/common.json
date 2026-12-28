@@ -201,7 +201,7 @@
   },
   "overlay": {
     "close": "Close",
-    "noAnswer": "Still no answer from the server. You can wait or cancel. If you cancel, check whether your entry got through before you try again."
+    "noAnswer": "Still no answer from the server. You need not wait any longer. Before you try again, check whether your entry got through."
   },
   "fieldHintIcon": "Hint",
   "inlineEdit": {

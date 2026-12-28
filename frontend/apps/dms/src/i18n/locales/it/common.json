@@ -205,7 +205,7 @@
   },
   "overlay": {
     "close": "Chiudi",
-    "noAnswer": "Ancora nessuna risposta dal server. Può attendere o annullare. In tal caso, prima di riprovare, verifichi che i dati inseriti siano arrivati."
+    "noAnswer": "Ancora nessuna risposta dal server. Non è necessario attendere oltre. Prima di riprovare, verifichi che i dati inseriti siano arrivati."
   },
   "fieldHintIcon": "Indicazione",
   "inlineEdit": {
