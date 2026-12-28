@@ -162,6 +162,7 @@
     "refresh": "Actualiser",
     "dismiss": "Ignorer",
     "readOnly": "Cette offre ne peut plus être modifiée et garde les données du véhicule de son calcul de prix.",
+    "readOnlyContract": "Le prix de ce contrat ne peut plus être ajusté. Le contrat garde les données du véhicule de son calcul de prix.",
     "refused": "Les données du véhicule n'ont pas pu être reprises.",
     "fields": {
       "listPrice": "Prix catalogue",

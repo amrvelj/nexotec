@@ -162,6 +162,7 @@
     "refresh": "Aggiorna",
     "dismiss": "Ignora",
     "readOnly": "Questa offerta non può più essere modificata e mantiene i dati del veicolo del suo calcolo del prezzo.",
+    "readOnlyContract": "Il prezzo di questo contratto non può più essere modificato. Il contratto mantiene i dati del veicolo del suo calcolo del prezzo.",
     "refused": "Non è stato possibile riprendere i dati del veicolo.",
     "fields": {
       "listPrice": "Prezzo di listino",

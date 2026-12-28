@@ -161,8 +161,8 @@ describe('a pending contract read by a role that may not write contracts (KAN-16
     // The section's invitation to complete the contract goes with its inputs, the terms' to choose too.
     expect(screen.queryByText(t('contractDetail.edit.title'))).toBeNull()
     expect(screen.queryByText(t('contractDetail.terms.hint'))).toBeNull()
-    // Said of an offer, so not on a contract somebody else can still change.
-    expect(screen.queryByText(t('offerWorkspace.vehicleChanged.readOnly'))).toBeNull()
+    // The change is said, but not that the price is fixed: somebody else can still change this contract.
+    for (const key of ['readOnly', 'readOnlyContract']) expect(screen.queryByText(t(`offerWorkspace.vehicleChanged.${key}`)), key).toBeNull()
   })
 
   it('shows the same values as text', async () => {

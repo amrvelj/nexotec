@@ -357,6 +357,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
 
       {/* KAN-553 (ADR-115): the stock car changed after this offer was priced. */}
       <VehicleChangedBanner
+        ownerType="offer"
         vehicleRemovedAt={offer.vehicleRemovedFromStockAt}
         vehicleChangedAt={offer.vehicleChangedAt}
         vehicleChangedFields={offer.vehicleChangedFields}

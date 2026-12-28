@@ -2,12 +2,15 @@ import { useState } from 'react'
 import { Alert, Button, Group, Stack, Text } from '@mantine/core'
 import { PackageX, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import type { SalesDealOwnerType } from '../../../../api/types'
 import { apiRefusalText } from '../../../../shared/apiRefusal'
 
 /** The fields Stock names, in the order the banner lists them (KAN-553). */
 export const VEHICLE_CHANGED_FIELDS = ['listPrice', 'effectivePrice', 'options', 'exteriorColour', 'odometerKm', 'configurationLabel'] as const
 
 export interface VehicleChangedBannerProps {
+  /** KAN-1820: the document on screen, which the sentence without actions names. */
+  ownerType: SalesDealOwnerType
   /** KAN-926: the car was deleted from stock. Said instead of «geändert»: there is nothing to refresh
    * from, and it stays until the deal takes another car. */
   vehicleRemovedAt: string | null | undefined
@@ -16,7 +19,8 @@ export interface VehicleChangedBannerProps {
   /**
    * The two actions, each sent through the page's save queue (one after the
    * other, with the version the previous save returned). Absent on a deal
-   * that cannot be edited (a sent offer): the banner then only says it.
+   * that cannot be edited (a sent offer, a contract priced without its
+   * inputs): the banner then only says it.
    */
   onRefresh?: () => Promise<unknown>
   onDismiss?: () => Promise<unknown>
@@ -38,7 +42,7 @@ export interface VehicleChangedBannerProps {
  * «Fahrzeug nicht mehr im Lager» (KAN-926; Anto, 2026-12-11) takes its place on a deal whose stock car
  * was deleted: no action, and only where the car can still be changed does it ask for another one.
  */
-export function VehicleChangedBanner({ vehicleRemovedAt, vehicleChangedAt, vehicleChangedFields, onRefresh, onDismiss, busy = false, canWrite = true }: VehicleChangedBannerProps) {
+export function VehicleChangedBanner({ ownerType, vehicleRemovedAt, vehicleChangedAt, vehicleChangedFields, onRefresh, onDismiss, busy = false, canWrite = true }: VehicleChangedBannerProps) {
   const { t } = useTranslation()
   const [running, setRunning] = useState<'refresh' | 'dismiss' | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -80,7 +84,7 @@ export function VehicleChangedBanner({ vehicleRemovedAt, vehicleChangedAt, vehic
           </Group>
         ) : (
           <Text size="sm" c="dimmed">
-            {t('offerWorkspace.vehicleChanged.readOnly')}
+            {t(ownerType === 'contract' ? 'offerWorkspace.vehicleChanged.readOnlyContract' : 'offerWorkspace.vehicleChanged.readOnly')}
           </Text>
         )}
         {error && (
