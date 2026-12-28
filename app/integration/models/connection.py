@@ -36,6 +36,7 @@ from app.core.base import PrimaryKeyMixin, TimestampMixin, VersionedMixin
 from app.core.enum_type import StoredEnum
 from app.core.types import GUID, UTCDateTime
 from app.db import Base
+from app.integration.errors import ConnectionFailure
 from app.integration.models.provider import IntegrationProvider
 
 
@@ -115,7 +116,14 @@ class IntegrationConnection(PrimaryKeyMixin, VersionedMixin, TimestampMixin, Bas
         default=ConnectionStatus.NOT_CONFIGURED,
     )
     last_verified_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    # The last failed «Test connection» twice (KAN-1637): in our technical
+    # words, read by Nexotec staff only, and by its kind, from which the
+    # dealer's screen says what failed and what to do. Both cleared by a test
+    # that passes; a failure from before KAN-1637 has no kind.
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    last_failure: Mapped[ConnectionFailure | None] = mapped_column(
+        StoredEnum(ConnectionFailure, length=32), nullable=True
+    )
     # A contract/certificate expiry the dealer manager counts down against
     # (ADR-025's T-30/14/7 warnings need something to count from — no
     # table in the original 5-table model carried one). Nullable: most

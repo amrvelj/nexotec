@@ -538,6 +538,8 @@ export type SalesOfferRead = Omit<Schemas['OfferRead'], 'vehicleSource' | 'disco
   vehicleSource: 'stock' | 'manual' | null
   discountType: 'percent' | 'amount' | null
 }
+/** KAN-1695: the user's own drafts a new offer suggests. */
+export type RecentDraftList = Schemas['RecentDraftList']
 export type SalesOfferPage = Omit<Schemas['OfferPage'], 'items'> & { items: SalesOfferRead[] }
 
 export type SalesContractRead = Omit<Schemas['ContractRead'], 'vehicleSource' | 'discountType'> & {
@@ -739,7 +741,7 @@ export type NoShowMenuRefusal = Schemas['NoShowMenuRefusal']
 export type QualityCheckCreate = Schemas['QualityCheckCreate']
 export type QualityCheckRead = Schemas['QualityCheckRead']
 export type QualityCheckRefusal = Schemas['QualityCheckRefusal']
-// KAN-816 — D11 «Rechnungsbereit» on the tab «Verrechnung»
+// KAN-816 — D11 «Rechnungsbereit» on the page «Abschluss» (KAN-1266)
 export type BillingRead = Schemas['BillingRead']
 // KAN-964 (ruling 207): the package's versions, «Rechnungsbereit» taken back
 export type BillingPackageVersionRead = Schemas['BillingPackageVersionRead']

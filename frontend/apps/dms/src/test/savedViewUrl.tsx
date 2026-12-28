@@ -3,6 +3,7 @@ import { screen, waitFor } from '@testing-library/react'
 import type { UserEvent } from '@testing-library/user-event'
 import { expect } from 'vitest'
 import type { SavedView } from '@nexotec/ui-kit'
+import { mirrorKey } from './SignedIn'
 
 // KAN-1107: applying a saved view must put both its sort and its filters into
 // the URL, over a sort the URL already holds. Shared by every grid's test.
@@ -12,9 +13,9 @@ export function SavedViewUrlProbe() {
   return <div data-testid="kan1107-search">{useLocation().search}</div>
 }
 
-/** Stores one saved view for `gridKey` where `useSavedViews` reads it first (the local mirror). */
-export function seedSavedView(gridKey: string, view: SavedView) {
-  window.localStorage.setItem(`dms.preferences.views.${gridKey}`, JSON.stringify({ schemaVersion: 1, views: [view] }))
+/** Stores one saved view for `gridKey` where `useSavedViews` reads it first (this user's local mirror). */
+export function seedSavedView(gridKey: string, view: SavedView, userId?: string) {
+  window.localStorage.setItem(mirrorKey(`dms.preferences.views.${gridKey}`, userId), JSON.stringify({ schemaVersion: 1, views: [view] }))
 }
 
 /** Opens the toolbar's view control named `controlName` and applies the view `viewName`. */

@@ -13,6 +13,7 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from app.core.export import ROW_BATCH, ExportDocument, ExportedTable, ExportScope, TableExporter, table_of
+from app.core.relative_dates import today_in_session_zone
 from app.sales.models.contract import SalesContract
 from app.sales.models.contract_deposit_agreement import SalesContractDepositAgreement
 from app.sales.models.contract_handover import SalesContractHandover
@@ -110,7 +111,7 @@ class SalesExporter(TableExporter):
         )
         for document_id, owner_type, owner_id, version, rendered_at, owner_number in rows:
             label = (owner_number or str(owner_id)).replace("/", "-").replace(" ", "_")
-            day = rendered_at.date().isoformat()
+            day = today_in_session_zone(rendered_at)[0].isoformat()  # the day it prints (KAN-1664)
             yield ExportDocument(
                 path=f"documents/sales/{owner_type.value}-{label}-v{version}-{day}.pdf",
                 kind=f"sales_{owner_type.value}",

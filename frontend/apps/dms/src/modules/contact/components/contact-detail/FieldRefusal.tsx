@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Checkbox, Stack } from '@mantine/core'
 import { KeyValueRow, purple, semantic } from '@nexotec/ui-kit'
 import type { ContactUpdateInput } from '../../../../api/types'
+import { YesNo } from './ReadOnlyValue'
 import { useRefusableSave, type Refusal, type SaveField } from './useRefusableSave'
 
 /**
@@ -47,7 +48,8 @@ export function FieldRefusal({
 }
 
 /** A box of the contact that saves at once; the box shows what is stored, the
- * refusal says why a click did not change it. */
+ * refusal says why a click did not change it. A user who may not write the
+ * contact reads the answer in words, without a box (KAN-1649). */
 export function RefusableCheckboxRow({
   label,
   checked,
@@ -55,6 +57,7 @@ export function RefusableCheckboxRow({
   onSaveField,
   isConflict,
   onReload,
+  disabled = false,
   children,
 }: {
   label: string
@@ -63,19 +66,24 @@ export function RefusableCheckboxRow({
   onSaveField: SaveField
   isConflict?: (err: unknown) => boolean
   onReload?: () => void
+  disabled?: boolean
   children?: ReactNode
 }) {
   const { save, saving, refusal, reloadLabel } = useRefusableSave(onSaveField, isConflict)
   return (
     <KeyValueRow label={label}>
       <Stack gap={2} align="flex-end">
-        <Checkbox
-          aria-label={label}
-          checked={checked}
-          disabled={saving}
-          onChange={(e) => void save(patch(e.currentTarget.checked))}
-          styles={{ root: { display: 'inline-flex' } }}
-        />
+        {disabled ? (
+          <YesNo value={checked} />
+        ) : (
+          <Checkbox
+            aria-label={label}
+            checked={checked}
+            disabled={saving}
+            onChange={(e) => void save(patch(e.currentTarget.checked))}
+            styles={{ root: { display: 'inline-flex' } }}
+          />
+        )}
         {children}
         <FieldRefusal refusal={refusal} onReload={onReload} reloadLabel={reloadLabel} />
       </Stack>

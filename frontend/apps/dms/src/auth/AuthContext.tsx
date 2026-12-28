@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { api, ApiError, onUnauthorized } from '../api/client'
 import type { DealershipMembershipSummary, LegalAcceptanceDue, LoginResponse, LoginStepResponse, ReadableModule, UserRead } from '../api/types'
 import { useHolderOfTheCache } from './holderOfTheCache'
+import { setSignedInUser } from './signedInUser'
 
 interface AuthContextValue {
   user: UserRead | null
@@ -75,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const applySession = useCallback((res: LoginResponse) => {
     holdCacheFor(`${res.user.id}/${res.activeDealership.id}`)
+    setSignedInUser(res.user.id)
     setUser(res.user)
     setActiveDealership(res.activeDealership)
     setMemberships(res.memberships)
@@ -89,6 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const clearSession = useCallback(() => {
     holdCacheFor(null)
+    setSignedInUser(null)
     setUser(null)
     setActiveDealership(null)
     setMemberships([])
@@ -119,7 +122,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (email: string, password: string) => {
-      const step = await api.post<LoginStepResponse>('/auth/login', { email, password })
+      const step = await api.post<LoginStepResponse>('/auth/login', { email, password }, undefined, { mayRepeat: true, outlivesSession: true })
       // A new sign-in prompts again (FR-A-39: «at every login»).
       setLegalPromptDismissed(false)
       if (step.session) applySession(step.session)
@@ -134,7 +137,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
-      await api.post('/auth/logout')
+      await api.post('/auth/logout', undefined, undefined, { outlivesSession: true })
     } finally {
       clearSession()
     }
@@ -143,7 +146,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const switchDealership = useCallback(
     async (dealershipId: string) => {
       try {
-        const res = await api.post<LoginResponse>('/auth/switch-dealership', { dealershipId })
+        const res = await api.post<LoginResponse>('/auth/switch-dealership', { dealershipId }, undefined, { outlivesSession: true })
         applySession(res)
       } catch (err) {
         // A 403 is a membership revoked since the switcher was filled:

@@ -9,6 +9,7 @@ import { useAuth } from '../../../auth/AuthContext'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { NumberRangeDialog, type NumberRangeChange } from '../components/numberRanges/NumberRangeDialog'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
+import { closeOnly } from '../../../shared/closeOnly'
 import { useAdministeredDealership } from '../../../shared/useAdministeredDealership'
 import { apiRefusalText } from '../../../shared/apiRefusal'
 import { formatDateTime } from '../../../shared/format'
@@ -177,7 +178,7 @@ export function NumberRangesPage() {
           </Table>
         </Paper>
       )}
-      <NumberRangeDialog dealershipId={dealershipId} range={editing} onClose={() => setEditing(null)} onSave={save} />
+      <NumberRangeDialog dealershipId={dealershipId} range={editing} onClose={() => setEditing(closeOnly(editing))} onSave={save} />
     </Stack>
   )
 }

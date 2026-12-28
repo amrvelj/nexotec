@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { REQUEST_LIMIT_MS } from '../../../api/requestLimits'
 import { status } from '../../../test/fakeBackend'
 import type { BillingRead } from '../../../api/types'
 import { LABOUR_BY_TIME, ORDER_ID, order } from '../test/serviceOrderFixtures'
@@ -319,5 +320,48 @@ describe('the page\'s changes take turns, each under the version the last one ma
     await user.click(submit)
     await waitFor(() => expect(backend.callsTo(/\/ready-for-billing$/, 'POST')).toHaveLength(1))
     expect(backend.callsTo(/\/ready-for-billing$/, 'POST')[0].headers.get('If-Match')).toBe('8')
+  })
+
+  describe('a request nobody answers (KAN-1719)', () => {
+    afterEach(() => vi.useRealTimers())
+
+    it('a time chosen ends in words that it may be saved; an order that is not read again holds the changes until «Neu laden»', async () => {
+      let silent = false
+      const quiet = <T,>(answer: () => T): T | Promise<never> => (silent ? new Promise<never>(() => {}) : answer())
+      let current = billing({ stops: [NOT_CHOSEN] })
+      let shown = doneOrder(CHECK_DUE)
+      renderPage(
+        (() => quiet(() => current)) as () => BillingRead,
+        [
+          {
+            method: 'PUT', match: /\/time-to-bill$/,
+            handler: () => {
+              current = billing({ version: 8, times: chosenTimes() })
+              shown = doneOrder({ ...CHECK_DUE, version: 8 })
+              silent = true
+              return new Promise(() => {})
+            },
+          },
+        ],
+        (() => quiet(() => shown)) as () => typeof shown,
+      )
+      const button = await offered()
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+      await user.click(button)
+      await pass(REQUEST_LIMIT_MS)
+      expect(await screen.findByText(t('common.noAnswer.write'))).toBeInTheDocument()
+      expect(await offered()).toBeDisabled()
+      await pass(REQUEST_LIMIT_MS)
+      const alert = await screen.findByTestId('order-not-read-again')
+      expect(await offered()).toBeDisabled()
+
+      silent = false
+      await user.click(within(alert).getByRole('button', { name: t('serviceOrder.reload') }))
+      await waitFor(async () => expect(await offered()).toBeEnabled())
+      expect(screen.queryByTestId('order-not-read-again')).not.toBeInTheDocument()
+      expect(await offered()).toHaveAttribute('aria-pressed', 'true')
+    })
   })
 })

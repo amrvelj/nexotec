@@ -60,7 +60,8 @@ Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@e3
 - **«Technische Angaben» (KAN-1265 PR 12a, ADR-432; Anto, 25.12.2026, rulings bb–ee, gg, hh):** the booking takes
   `odometerKm` (0–9'999'999, the SPA's one mileage bound), `keyCount` (0–20), `tyres` (`TakeOverTyres`: the board's three) and `takeOverCondition` (free text,
   blank is none); the km and the keys are required (bb; since PR 12b, every test and `scripts/seed_test_betrieb_samples.py` send them). The
-  km becomes the car's, set before promotion so `vin_assigned` hands it to Vehicle, and a changed km is
+  km becomes the car's, set before promotion so `vin_assigned` hands it to Vehicle (a stornoed car booked again:
+  `purchased`, `promoted: false`; KAN-1643), and a changed km is
   `commercial_changed` and restates the website listing. Below the km known before (`services/odometer_mark.py`) —
   the trade-in's valuation's (`valuation.public.valuation_mileage`), else the one recorded of the car (its km, else its
   configuration's), on every car (hh) — it is booked and marked, never refused (cc): `odometer_earlier_*` on the item

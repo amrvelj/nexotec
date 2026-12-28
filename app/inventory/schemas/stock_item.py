@@ -289,6 +289,16 @@ class PurchaseDraftSummaryRead(CamelModel):
     updated_at: dt.datetime
 
 
+class BookedOnDeleteRead(CamelModel):
+    """KAN-1727 (Anto, 27.12.2026): what is booked on a car never bought. «Löschen» names it first."""
+
+    costs: Annotated[Decimal | None, STOCK_FIGURE] = Field(
+        description="The Wagenbuch's cost lines, counter-entries netted out; null for a reader of Bestand without prices."
+    )
+    revenues: Annotated[Decimal | None, STOCK_FIGURE] = Field(description="Its revenue lines, likewise.")
+    entry_count: int = Field(description="Every line, reversed ones and counter-entries included.")
+
+
 class StockItemRead(CamelModel):
     id: uuid.UUID
     stock_number: str
@@ -450,6 +460,14 @@ class StockItemRead(CamelModel):
             "KAN-926 (FR-I-04): why `DELETE …/stock-items/{id}` would refuse this car (409, the same codes, the "
             "first one as `details.reason`); empty for a car that can be deleted. Facts only, no figure. Computed "
             "on read from the rule the DELETE uses; not on the group read."
+        ),
+    )
+    booked_on_delete: BookedOnDeleteRead | None = Field(
+        default=None,
+        description=(
+            "KAN-1727: what the Wagenbuch holds of a car never bought, named before it is deleted; its "
+            "`entryCount` goes with the DELETE as `bookedEntries`. Null with nothing booked, and for a car that "
+            "was bought or left stock. Not on the group read."
         ),
     )
     odometer_below_earlier: OdometerBelowEarlierRead | None = Field(

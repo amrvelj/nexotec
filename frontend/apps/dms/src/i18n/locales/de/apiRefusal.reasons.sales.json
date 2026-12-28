@@ -17,6 +17,7 @@
   "trade_in_chassis_number_requires_configuration": "Ein Fahrzeug mit Fahrgestellnummer statt VIN wird mit seiner Konfiguration eingetauscht: Bewerten Sie es über «Identifizieren und bewerten» – dort werden Fahrgestellnummer, Marke und Erstinverkehrsetzung erfasst.",
   "vehicle_not_changed": "Das Lagerfahrzeug wurde seit der Preisberechnung nicht geändert.",
   "document_has_no_contact": "Dieses Dokument nennt keinen Kontakt, an den es gesendet werden kann.",
+  "offer_not_generated": "Diese Offerte ist noch nicht generiert – ihr Dokument kann erst danach gesendet werden.",
   "whatsapp_text_fixed": "Auf WhatsApp wird die freigegebene Vorlage unverändert gesendet; ihr Text kann hier nicht geändert werden.",
   "message_text_missing": "Für diesen Kanal gibt es keinen Text zum Senden. Schreiben Sie einen Text oder legen Sie einen Standardtext an.",
   "offer_has_contract_record": "Aus dieser Offerte wurde Vertrag {{contractNumber}} erstellt – sie bleibt mit ihm erhalten und kann nicht gelöscht werden.",

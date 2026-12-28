@@ -13,6 +13,7 @@ import type {
   VehicleMdmDetailRead,
 } from '../api/types'
 import { readsScreen, type ModuleScreen } from '../auth/moduleScreens'
+import { signedInUserId } from '../auth/signedInUser'
 import { contactName } from '../shared/displayNames'
 
 /**
@@ -52,7 +53,7 @@ interface RecentKind {
   path: string
   /** The screen the role must read; contacts and vehicles are every role's. */
   screen?: ModuleScreen
-  /** null: the record is no longer one of its own (merged into another). */
+  /** null: the record is no longer one of its own (merged into another), or not in a list yet (a draft offer). */
   read: (id: string, session: RecentSession) => Promise<Omit<GlobalSearchResultItem, 'id' | 'href'> | null>
 }
 
@@ -96,9 +97,11 @@ const KINDS: RecentKind[] = [
     screen: '/sales',
     read: async (id, { t }) => {
       const o = await api.get<SalesOfferRead>(`/sales/offers/${id}`)
+      // A draft stands in no list (KAN-1695); once generated it is the same record at the same address.
+      if (o.status === 'draft') return null
       return {
-        identifier: o.offerNumber,
-        label: o.contactLabel ?? o.vehicleLabel ?? o.offerNumber,
+        identifier: o.offerNumber ?? t('salesEnums.withoutNumber'),
+        label: o.contactLabel ?? o.vehicleLabel ?? t('salesEnums.entityType.offer'),
         sublabel: line(t('salesEnums.entityType.offer'), o.contactLabel && o.vehicleLabel),
       }
     },
@@ -164,17 +167,24 @@ const entriesOf = (payload: Partial<RecentPayload>): RecentEntry[] => (Array.isA
 
 // One after the other: two records opened in quick succession would else both read the list without the other.
 let writing: Promise<void> = Promise.resolve()
+const OUTLIVES_SESSION = { outlivesSession: true }
 
 /** Puts a record first in its kind's list. Read before it is written, so another tab's or device's entries
  * stay. Never blocks and never says anything: a list of shortcuts is no reason for an error. */
 export function rememberOpened(record: { entity: string; id: string }, dealershipId: string): Promise<void> {
   const openedAt = new Date().toISOString()
+  // The user's own list, whichever Betrieb is on by then, and never another user's (KAN-1645): the next record
+  // waits for this one, so its answer has to arrive.
+  const userId = signedInUserId()
+  const isGone = () => signedInUserId() !== userId
   writing = writing.then(async () => {
     const scope = `${SCOPE_PREFIX}${record.entity}`
     try {
-      const { payload } = await api.get<{ payload: Partial<RecentPayload> }>(`/me/preferences/${scope}`)
+      if (isGone()) return
+      const { payload } = await api.get<{ payload: Partial<RecentPayload> }>(`/me/preferences/${scope}`, undefined, OUTLIVES_SESSION)
+      if (isGone()) return
       const items = [{ id: record.id, dealershipId, openedAt }, ...entriesOf(payload).filter(({ id }) => id !== record.id)]
-      await api.put(`/me/preferences/${scope}`, { schemaVersion: 1, items: items.slice(0, RECENTS_CAP) } satisfies RecentPayload)
+      await api.put(`/me/preferences/${scope}`, { schemaVersion: 1, items: items.slice(0, RECENTS_CAP) } satisfies RecentPayload, undefined, OUTLIVES_SESSION)
     } catch (err) {
       console.error(`Failed to persist "${scope}" preferences:`, err instanceof ApiError ? err.message : err)
     }
@@ -204,17 +214,22 @@ export async function readRecents(session: RecentSession): Promise<GlobalSearchR
     })
     .filter(({ entry }) => entry.dealershipId === session.dealershipId)
     .sort((a, b) => b.entry.openedAt.localeCompare(a.entry.openedAt))
-    .slice(0, RECENTS_CAP)
-  const rows = await Promise.all(
-    newest.map(async ({ kind, entry }): Promise<GlobalSearchResultItem | null> => {
-      try {
-        const row = await kind.read(entry.id, session)
-        return row && { id: entry.id, href: `${kind.path}${entry.id}`, ...row }
-      } catch {
-        // Gone or closed since it was opened: no row.
-        return null
-      }
-    }),
-  )
-  return rows.filter((row) => row !== null)
+  const read = async ({ kind, entry }: (typeof newest)[number]): Promise<GlobalSearchResultItem | null> => {
+    try {
+      const row = await kind.read(entry.id, session)
+      return row && { id: entry.id, href: `${kind.path}${entry.id}`, ...row }
+    } catch {
+      // Gone or closed since it was opened: no row.
+      return null
+    }
+  }
+  // A record without a row takes no place: the next older one is read for it (KAN-1695, every new offer
+  // is noted as a draft first).
+  const rows: GlobalSearchResultItem[] = []
+  for (let next = 0; next < newest.length && rows.length < RECENTS_CAP; ) {
+    const batch = newest.slice(next, next + RECENTS_CAP - rows.length)
+    next += batch.length
+    rows.push(...(await Promise.all(batch.map(read))).filter((row) => row !== null))
+  }
+  return rows
 }

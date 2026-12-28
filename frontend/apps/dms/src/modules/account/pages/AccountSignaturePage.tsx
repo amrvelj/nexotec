@@ -4,8 +4,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useSetBreadcrumb } from '@nexotec/ui-kit'
 import { useFieldHint } from '../../../shared/useFieldHint'
+import { useTypedEntries } from '../../../shared/typedEntries'
 import { api, ApiError } from '../../../api/client'
 import type { MeRead } from '../../../api/types'
+import { noAnswerText } from '../../../shared/apiRefusal'
 import { ME_KEY } from '../accountKeys'
 
 const MAX_BLOCK = 1000
@@ -58,7 +60,7 @@ export function AccountSignaturePage() {
       void queryClient.invalidateQueries({ queryKey: ME_KEY })
     }
     else if (err instanceof ApiError && err.status === 422) setError(t('account.signature.invalid'))
-    else setError(t('common.requestFailed'))
+    else setError(noAnswerText(t, err) ?? t('common.requestFailed'))
   }
   // After our own write: the block's baseline moves to what we saved; an
   // image change moves only the version, so an open block edit stays valid.
@@ -93,10 +95,11 @@ export function AccountSignaturePage() {
     onError: say,
   })
 
+  const blockDirty = loaded !== null && block !== null && blockChanged(loaded, block)
+  useTypedEntries(blockDirty)
   if (me.isError) return <Alert color="red" role="alert">{t('common.requestFailed')}</Alert>
   if (!loaded || block === null) return null
   const current = loaded
-  const blockDirty = blockChanged(loaded, block)
 
   return (
     <Stack gap="lg">

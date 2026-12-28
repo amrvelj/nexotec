@@ -120,6 +120,7 @@
     "none": "Aucun texte disponible ; le contrat n'imprime rien ici.",
     "missing": "Aucun texte disponible. Ce texte figure toujours sur le contrat : sans lui, le contrat ne peut être ni imprimé ni confirmé. Sous Administration › Entreprise › Textes standard, activez « Actif » et « Texte par défaut pour cette position » pour le texte.",
     "noValue": "Ce texte contient un espace réservé sans valeur pour ce contrat et ne peut pas être imprimé.",
+    "noLongerListed": "Le texte choisi ne figure plus dans la liste de l'entreprise.",
     "unavailable": "Le texte choisi ne figure plus dans la liste de l'entreprise. Choisissez-en un autre.",
     "loadFailed": "Les textes du contrat n'ont pas pu être chargés.",
     "confirmBlocked": "Un texte du contrat ne peut pas être imprimé. Vérifiez les textes du contrat.",

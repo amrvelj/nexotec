@@ -161,6 +161,11 @@
     "title": "Supprimer le véhicule {{stockNumber}} ?",
     "body": "{{vehicle}} disparaît du stock et ne peut pas être récupéré.",
     "dealsStay": "Les offres et contrats ouverts avec ce véhicule restent. Ils indiqueront « Véhicule plus en stock ».",
+    "booked_one": "{{count, number}} montant est comptabilisé sur ce véhicule : coûts {{costs}}, produits {{revenues}}.",
+    "booked_many": "{{count, number}} montants sont comptabilisés sur ce véhicule : coûts {{costs}}, produits {{revenues}}.",
+    "booked_other": "{{count, number}} montants sont comptabilisés sur ce véhicule : coûts {{costs}}, produits {{revenues}}.",
+    "bookedStays": "Après la suppression, aucun écran ne les affiche plus. Ils restent enregistrés dans le livre de bord et dans le journal des modifications.",
+    "bookedHidden": "Des montants sont comptabilisés sur ce véhicule et votre rôle ne voit pas les prix. Seule une personne qui voit les montants peut le supprimer.",
     "failed": "Le véhicule n'a pas pu être supprimé."
   },
   "notFound": {

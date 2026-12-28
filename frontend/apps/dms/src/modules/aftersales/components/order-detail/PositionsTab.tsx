@@ -11,6 +11,7 @@ import type {
   ServiceOrderRead,
 } from '../../../../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
+import { closeOnly } from '../../../../shared/closeOnly'
 import { formatCurrencyChf, formatNumber } from '../../../../shared/format'
 import { clockDateTime } from '../../phone/workshopTime'
 import { decimal, formatLabourTime } from '../../serviceOrderOptions'
@@ -83,7 +84,7 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
 
   const done = (updated: ServiceOrderRead) => {
     onOrder(updated)
-    setPending(null)
+    setPending(closeOnly(pending))
   }
 
   const quantity = (position: ServiceOrderPositionRead) => {
@@ -344,7 +345,7 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
         title={t('serviceOrder.jobs.dialog.renameTitle')}
         submitLabel={t('common.save')}
         initialName={pending?.kind === 'renameJob' ? pending.job.name : ''}
-        onClose={() => setPending(null)}
+        onClose={() => setPending(closeOnly(pending))}
         onSave={async (name) => {
           if (pending?.kind !== 'renameJob') return
           done(await api.patch<ServiceOrderRead>(`/service-orders/${order.id}/jobs/${pending.job.id}`, { name }, ifMatch))
@@ -362,7 +363,7 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
               })
             : ''
         }
-        onClose={() => setPending(null)}
+        onClose={() => setPending(closeOnly(pending))}
         onConfirm={async () => {
           if (pending?.kind !== 'deleteJob') return
           done(await api.delete<ServiceOrderRead>(`/service-orders/${order.id}/jobs/${pending.job.id}`, ifMatch))
@@ -373,7 +374,7 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
         opened={pending?.kind === 'deletePosition'}
         title={t('serviceOrder.positions.delete')}
         body={pending?.kind === 'deletePosition' ? t('serviceOrder.positions.deleteBody', { text: pending.position.text }) : ''}
-        onClose={() => setPending(null)}
+        onClose={() => setPending(closeOnly(pending))}
         onConfirm={async (confirmed) => {
           if (pending?.kind !== 'deletePosition') return
           const confirm = confirmed ? '?confirmWhileClocked=true' : ''
@@ -387,7 +388,7 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
           order={order}
           jobId={pending.jobId}
           position={pending.position}
-          onClose={() => setPending(null)}
+          onClose={() => setPending(closeOnly(pending))}
           onSaved={done}
           onReload={onReload}
         />

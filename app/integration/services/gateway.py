@@ -46,6 +46,7 @@ from app.integration.adapters.base import ProviderAdapter
 from app.integration.adapters.mail_base import MAIL_CATEGORY
 from app.integration.adapters.messaging_base import MESSAGING_CATEGORY
 from app.integration.errors import (
+    ConnectionFailure,
     ProviderAccountRefusedError,
     ProviderConfigurationError,
     ProviderGatewayError,
@@ -81,6 +82,8 @@ _NON_PRODUCTION_DEPLOYMENTS = frozenset(
 
 
 class ConnectionDisabledError(ProviderGatewayError):
+    failure = ConnectionFailure.SWITCHED_OFF
+
     def __init__(self, connection_id: uuid.UUID) -> None:
         super().__init__(f"Connection {connection_id} is disabled.")
 
@@ -93,6 +96,8 @@ class SandboxConnectionOnProductionError(ProviderGatewayError):
     (`_NON_PRODUCTION_DEPLOYMENTS`) every call on it is refused before the
     provider is reached, with an audit row; "Test connection" turns the
     card's badge to error like any other failure."""
+
+    failure = ConnectionFailure.TEST_ACCESS_ONLY
 
     def __init__(self, connection_id: uuid.UUID) -> None:
         super().__init__(
@@ -537,11 +542,13 @@ def test_connection(
     entitlements (`entitlement_probes.access_check`: for the identAPI the
     login plus `GET /caption/code`, for the demo provider its German
     captions, `fetch_captions("de")`), then the entitlement probes. Updates
-    status/last_verified_at/last_error directly.
+    status/last_verified_at/last_error/last_failure directly.
 
     Any `ProviderGatewayError` — a refusal, a rejected login, a maintenance
     window, a transport failure, an open circuit — becomes `ERROR` with the
-    exception's message in `last_error`, never an HTTP 500. That holds only
+    exception's message in `last_error` (Nexotec staff's) and its kind in
+    `last_failure` (the sentence the dealer reads, KAN-1637), never an HTTP
+    500. That holds only
     because adapters translate what their third-party client throws into that
     type (`app/integration/errors.py`); this function deliberately does NOT
     catch `Exception`, which would file a programmer error under "the
@@ -569,7 +576,7 @@ def test_connection(
     if provider.category in _CATEGORIES_WITHOUT_A_TEST:
         raise ConflictError(
             f"Connection testing is not available for {provider.display_name}.",
-            details={"reason": CONNECTION_TEST_NOT_AVAILABLE},
+            details={"reason": CONNECTION_TEST_NOT_AVAILABLE, "providerCode": provider.provider_code},
         )
 
     # KAN-488: the identAPI's access check is the login plus
@@ -602,10 +609,12 @@ def test_connection(
         )
         connection.status = ConnectionStatus.ERROR
         connection.last_error = str(exc)
+        connection.last_failure = exc.failure
     else:
         connection.status = ConnectionStatus.CONNECTED
         connection.last_verified_at = utcnow()
         connection.last_error = None
+        connection.last_failure = None
         healthy = True
     db.commit()
     if healthy and not verifies_itself:

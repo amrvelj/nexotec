@@ -37,9 +37,10 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   `topbar.breadcrumbRoot` (`shell.nav.dashboard`, `/`) and its router `Link`; the kit's `Topbar`
   puts it first on every screen as a link — drawn as the dashboard icon alone, the label its
   accessible name and tooltip — and names the dashboard once on the dashboard itself. A page's own
-  segments: `ui-detail.md`. Account chrome lives only in the sidebar footer; the top bar carries
+  segments: `ui-detail.md`. With a customer's Betrieb open there is no root (`platform-commissioning.md`). Account chrome lives only in the sidebar footer; the top bar carries
   the breadcrumb, search and, at its right end, the kit's `actions` slot — the DMS puts «+ Neu» there
   and nothing else (ADR-380 (1), ADR-393, KAN-1259).
+- What a change of the user or the Betrieb takes away, and what it asks first: `ui-session.md`.
 - **«+ Neu»** (`layout/NewMenu.tsx`, KAN-1259): Mantine's menu with three groups — Verkauf (Offerte,
   Eintausch bewerten), Fahrzeuge und Kontakte (Lagerfahrzeug, Kontakt; «Kunden» is «Kontakte», ADR-210),
   Arbeit (Werkstattauftrag; «Aufgabe» joins when a task module exists). A choice is left out without its
@@ -81,9 +82,11 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   open (`shared/commissioning/`, KAN-914), both stacked above the deployment notice, never a second banner. A build-time setting switches it on
   (`VITE_OUTBOX_WORKER_ABSENT=true` in `render.yaml`, `src/config/deployment.ts`), never the
   environment's name; its text is an i18n key in all four bundles.
+  On the technician's phone the slot also carries, below those, what became of a job's change that was refused or not
+  answered (`aftersales/phone/PhoneNotice.tsx`, KAN-1702, ADR-505): `role="alert"`, closable, in sight under the header while the page scrolls.
 - **Every screen but the sign-in loads on demand:** a new route's page goes into `App.tsx` through
   `lazyPage(() => import('./modules/<module>/pages/X'), 'X')` (ADR-161), never a static import. `LoginPage`, `ProtectedRoute`,
-  `RequireEntitlement`, `RequireModuleRead`, `RequireBetriebsAdmin`, `MovedAddress`, `AuthProvider`, `DmsShell`, `PhoneLayout`, `PhoneStart` and `RouteSuspense` stay eager, and
+  `RequireEntitlement`, `RequireModuleRead`, `RequireBetriebsAdmin`, `CommissioningBounds`, `MovedAddress`, `AuthProvider`, `DmsShell`, `PhoneLayout`, `PhoneStart` and `RouteSuspense` stay eager, and
   `src/architecture/lazy-routes.test.ts` checks that none of them but the two phone ones (not yet in its
   `EAGER_MODULES`), nor `App.tsx` beyond
   `LoginPage`, imports a page statically. `RouteSuspense` shows a translated reload screen when a chunk cannot be

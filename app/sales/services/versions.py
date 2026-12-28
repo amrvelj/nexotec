@@ -53,6 +53,8 @@ PRICING_FIELDS = (
 TRADE_IN_FIELDS = (
     "trade_in_label",
     "trade_in_vin",
+    "trade_in_first_registration",
+    "trade_in_mileage",
     "trade_in_valuation_id",
     "trade_in_value",
     "trade_in_purchase_price",

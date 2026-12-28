@@ -157,6 +157,11 @@
   "commissioning": {
     "banner": "Sie arbeiten im Betrieb {{name}}",
     "end": "Beenden",
-    "loadError": "Der Betrieb {{name}} konnte nicht geladen werden. Bitte erneut versuchen."
+    "loadError": "Der Betrieb {{name}} konnte nicht geladen werden. Bitte erneut versuchen.",
+    "notHere": {
+      "title": "In diesem Betrieb nicht verfügbar",
+      "body": "Sie arbeiten im Betrieb {{name}}. Diese Seite zeigt die eigenen Daten von Nexotec. «{{end}}» schliesst den Betrieb und öffnet die Seite.",
+      "toAdministration": "Zur Verwaltung des Betriebs"
+    }
   }
 }

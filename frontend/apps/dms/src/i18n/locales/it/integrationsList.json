@@ -96,7 +96,22 @@
     "error": "Non è stato possibile assegnare la sede."
   },
   "testDone": "Connessione verificata:",
-  "testFailed": "Non è stato possibile verificare la connessione.",
+  "testFailed": "Non è stato possibile verificare la connessione. Ripeta il test tra qualche minuto.",
+  "failures": {
+    "credentials_refused": "Il fornitore ha rifiutato l'accesso: le credenziali registrate sono errate o non più valide. Chieda al fornitore le credenziali valide, le registri nel menu di questa connessione e ripeta il test.",
+    "user_limit_reached": "Il conto della sua azienda presso il fornitore non ha più utenti liberi. Chieda al fornitore altri utenti e poi ripeta il test.",
+    "account_limit_reached": "Il conto della sua azienda presso il fornitore ha raggiunto il limite. Verifichi lì il credito e il limite oppure ripeta il test più tardi.",
+    "setup_incomplete": "La connessione non è configurata del tutto: le credenziali o un altro dato mancano o sono errati. Registri le credenziali nel menu di questa connessione e ripeta il test. Se non cambia nulla, contatti il supporto Nexotec.",
+    "member_required": "Solo un utente della sua azienda può eseguire questo test. Ripeta personalmente il test della connessione.",
+    "request_declined": "Il fornitore ha accettato l'accesso, ma ha rifiutato la richiesta. Chieda al fornitore se il conto della sua azienda è abilitato per questo servizio e poi ripeta il test.",
+    "details_not_recognised": "Il fornitore non riconosce un dato di questa connessione, per esempio il modello, il conto o il numero. Confronti i dati con i documenti del fornitore; se uno è errato, elimini la connessione e la crei di nuovo. Se non cambia nulla, contatti il supporto Nexotec.",
+    "no_answer": "Il fornitore non ha risposto. Ripeta il test tra qualche minuto. Se non cambia nulla, contatti il supporto Nexotec.",
+    "paused": "Dopo diversi errori di seguito, Nexotec mette in pausa questa connessione per un breve momento. Ripeta il test tra un minuto.",
+    "test_access_only": "Questo è un accesso di prova e qui non è valido. Colleghi il fornitore con le credenziali per l'ambiente «Produzione».",
+    "switched_off": "La connessione è disattivata. La attivi nel menu e ripeta il test.",
+    "other": "Nexotec non può verificare questa connessione. Contatti il supporto Nexotec.",
+    "not_recorded": "L'ultimo test non è riuscito. Ripeta il test della connessione per vedere il motivo."
+  },
   "testInFlight": "Verifica della connessione in corso … accesso, vocabolario e ogni opzione di licenza vengono interrogati.",
   "testModalTitle": "Testa connessione: {{name}}",
   "probes": {
@@ -104,7 +119,9 @@
     "granted": "Incluso nel contratto",
     "declined": "Non verificabile – il fornitore ha rifiutato la richiesta",
     "declinedWith": "Non verificabile – il fornitore ha rifiutato la richiesta ({{answer}})",
+    "declinedAdvice": "«Non verificabile» non significa che l'opzione le manchi. Se nell'uso quotidiano non funziona, chieda al fornitore.",
     "failed": "Verifica non riuscita",
+    "failedAdvice": "Se una verifica non è riuscita, ripeta il test della connessione tra qualche minuto.",
     "options": {
       "ident_basis": "Identificazione",
       "ausstattung": "Equipaggiamento",

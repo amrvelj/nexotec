@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge, KeyValueRow } from '@nexotec/ui-kit'
 import { useContactGroups } from '../../hooks/useContactGroups'
 import { FieldRefusal } from './FieldRefusal'
+import { ReadOnlyBadges } from './ReadOnlyValue'
 import { useRefusableSave, type SaveField } from './useRefusableSave'
 
 /**
@@ -82,13 +83,17 @@ export function ContactGroupsField({
   onSaveField,
   isConflict,
   onReload,
+  disabled = false,
 }: {
   label: string
   value: string[]
   onSaveField: SaveField
   isConflict?: (err: unknown) => boolean
   onReload?: () => void
+  /** The user may not write the contact: its groups alone (KAN-1649). */
+  disabled?: boolean
 }) {
+  const groups = useContactGroups()
   // KAN-1699: a refused change keeps the picked groups beside the refusal; once saved, or on
   // «Neu laden», the field shows the stored groups again.
   const { save, refusal, clearRefusal, reloadLabel } = useRefusableSave(onSaveField, isConflict)
@@ -104,8 +109,14 @@ export function ContactGroupsField({
   }
   return (
     <KeyValueRow label={label}>
-      <ContactGroupsPicker label={label} value={refusal && refused ? refused : value} onChange={(next) => void change(next)} />
-      <FieldRefusal refusal={refusal} onReload={onReload && reload} reloadLabel={reloadLabel} />
+      {disabled ? (
+        <ReadOnlyBadges labels={value.map(groups.label)} />
+      ) : (
+        <>
+          <ContactGroupsPicker label={label} value={refusal && refused ? refused : value} onChange={(next) => void change(next)} />
+          <FieldRefusal refusal={refusal} onReload={onReload && reload} reloadLabel={reloadLabel} />
+        </>
+      )}
     </KeyValueRow>
   )
 }

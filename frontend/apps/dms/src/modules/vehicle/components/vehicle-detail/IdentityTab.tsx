@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge as KitBadge, CatalogueMatchBadge, FieldLabel, InlineEditField, KeyValueRow, OverviewCard, Picker, purple, RowMenu, OverlayContent, useOverlay } from '@nexotec/ui-kit'
 import { useInlineEditRefusal } from '../../../../shared/useInlineEditRefusal'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { isStaleVersion } from '../../../../shared/apiRefusal'
+import { isStaleVersion, noAnswerText } from '../../../../shared/apiRefusal'
 import { formatDate, formatDateOnly, formatStammnummer } from '../../../../shared/format'
 import { inlineDateEditor } from '../../../../shared/inlineDateEditor'
 import { vehiclePartyRefusalMessage } from '../../../../shared/partyAllocationRefusal'
@@ -20,6 +20,8 @@ import type {
 
 interface IdentityTabProps {
   vehicle: VehicleMdmRead
+  /** `vehicle_mdm`: without it the fields are plain text and nobody is allocated here (KAN-1649). */
+  canWrite?: boolean
   parties: VehiclePartyAllocationRead[]
   formerParties: VehiclePartyAllocationRead[]
   onSaveField: (patch: Record<string, unknown>) => Promise<void>
@@ -62,6 +64,7 @@ const PARTY_LINK_STYLE = { color: purple[6], background: 'none', border: 'none',
  */
 export function IdentityTab({
   vehicle,
+  canWrite = true,
   parties,
   formerParties,
   onSaveField,
@@ -94,8 +97,8 @@ export function IdentityTab({
     setEndError(null)
     try {
       await onEndEntry(party)
-    } catch {
-      setEndError(t('vehicleDetail.parties.endEntryError'))
+    } catch (err) {
+      setEndError(noAnswerText(t, err) ?? t('vehicleDetail.parties.endEntryError'))
     } finally {
       setEndingId(null)
     }
@@ -193,6 +196,7 @@ export function IdentityTab({
           ) : (
             <InlineEditField
               value={vehicle.vin}
+              disabled={!canWrite}
               emptyLabel={t('common.notSet')}
               editLabel={t('common.editField', { field: t('vehicleDetail.identity.vin') })}
               onSave={(v) => onSaveField({ vin: v.toUpperCase() })}
@@ -211,6 +215,7 @@ export function IdentityTab({
             value={formatStammnummer(vehicle.stammnummer ?? '')}
             editValue={vehicle.stammnummer ?? ''}
             isEmpty={!vehicle.stammnummer}
+            disabled={!canWrite}
             emptyLabel={t('common.notSet')}
             editLabel={t('common.editField', { field: t('vehicleDetail.identity.stammnummer') })}
             onSave={(v) => onSaveField({ stammnummer: v || null })}
@@ -224,6 +229,7 @@ export function IdentityTab({
           <InlineEditField
             value={vehicle.typeApprovalNumber ?? ''}
             isEmpty={!vehicle.typeApprovalNumber}
+            disabled={!canWrite}
             emptyLabel={t('common.notSet')}
             editLabel={t('common.editField', { field: t('vehicleDetail.identity.typeApprovalNumber') })}
             onSave={(v) => onSaveField({ typeApprovalNumber: v || null })}
@@ -238,6 +244,7 @@ export function IdentityTab({
             value={vehicle.firstRegistrationDate ? formatDateOnly(vehicle.firstRegistrationDate, locale) : ''}
             editValue={vehicle.firstRegistrationDate ?? ''}
             isEmpty={!vehicle.firstRegistrationDate}
+            disabled={!canWrite}
             emptyLabel={t('common.notSet')}
             editLabel={t('common.editField', { field: t('vehicleDetail.identity.firstRegistrationDate') })}
             onSave={(v) => onSaveField({ firstRegistrationDate: v || null })}
@@ -288,13 +295,13 @@ export function IdentityTab({
             </Alert>
           )}
 
-          {!allocating && (
+          {canWrite && !allocating && (
             <Button size="xs" variant="light" leftSection={<UserPlus size={14} />} onClick={() => setAllocating(true)}>
               {t('vehicleDetail.parties.allocate')}
             </Button>
           )}
 
-          {allocating && (
+          {canWrite && allocating && (
             <Stack gap="xs">
               <Select
                 label={t('vehicleDetail.parties.roleLabel')}

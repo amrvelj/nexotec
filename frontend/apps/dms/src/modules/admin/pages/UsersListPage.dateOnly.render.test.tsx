@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/react'
 import { renderWithProviders } from '../../../test/renderWithProviders'
+import { mirrorKey } from '../../../test/SignedIn'
 import { installFakeBackend } from '../../../test/fakeBackend'
 import { UsersListPage } from './UsersListPage'
 
@@ -69,7 +70,7 @@ describe('UsersListPage — validity dates keep their day west of Greenwich (KAN
     // The two columns are hidden by default (ADR-060: available, not visible); the
     // grid preference the column chooser writes shows them.
     window.localStorage.setItem(
-      'dms.preferences.grid.administration.users.list',
+      mirrorKey('dms.preferences.grid.administration.users.list'),
       JSON.stringify({ schemaVersion: 1, sort: [], columnLayout: { order: ['name', 'validFrom', 'validTo'], hidden: [], widths: {}, pinnedLeft: [] } }),
     )
     renderWithProviders(<UsersListPage />, { route: '/administration/business/users' })

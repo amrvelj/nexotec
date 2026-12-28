@@ -10,6 +10,7 @@ import { apiRefusalText } from '../../../../shared/apiRefusal'
 import { formatDateOnly } from '../../../../shared/format'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { DateField, TimeField } from '../../../../shared/DateField'
+import { useTypedEntries } from '../../../../shared/typedEntries'
 import { useDealSaveQueue } from '../../../../shared/useSaveQueue'
 import { HandoverDeposit, type PutHandover } from './HandoverDeposit'
 import { HandoverRegistration } from './HandoverRegistration'
@@ -94,6 +95,7 @@ export function HandoverSection({ contract, canWrite }: HandoverSectionProps) {
   }, [original.date, original.time, original.tentative])
 
   const dirty = draft.date !== original.date || draft.time !== original.time || draft.tentative !== original.tentative
+  useTypedEntries(dirty)
   // A time or «voraussichtlich» needs a day (the server says so too): said beside the field.
   const needsDay = draft.date === '' && (draft.time !== '' || draft.tentative)
 

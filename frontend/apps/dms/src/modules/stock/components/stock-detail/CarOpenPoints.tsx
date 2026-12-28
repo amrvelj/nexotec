@@ -9,7 +9,7 @@ import { Anchor } from '@mantine/core'
 import { Badge, OpenPointsBox, OpenPointsDone, OpenPointsNote, semantic, spacing, typography, type OpenPoint, type OpenPointAction } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import { LIVE_QUERY } from '../../../../api/queryClient'
-import { apiRefusalText, isStaleVersion } from '../../../../shared/apiRefusal'
+import { apiRefusalText, asksToReload } from '../../../../shared/apiRefusal'
 import { calendarWeek, formatDate, formatDateOnly, todayLocalIsoDate } from '../../../../shared/format'
 import { purchaseBooked } from '../stockRowMenu'
 import { draftStartedLine } from './purchaseDraftLine'
@@ -322,7 +322,7 @@ function NotForListingRefusal({ refusal, onReload }: { refusal: unknown; onReloa
   return (
     <div role="alert" style={{ color: semantic.destructive.text, fontSize: typography.secondary.size, fontWeight: 600 }}>
       {apiRefusalText(t, refusal, 'stockDetail.openPoints.notForListing.failed')}{' '}
-      {isStaleVersion(refusal) && (
+      {asksToReload(refusal) && (
         <Anchor component="button" type="button" fz="sm" onClick={onReload}>
           {t('common.inlineEdit.reload')}
         </Anchor>

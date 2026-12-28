@@ -158,6 +158,11 @@
   "commissioning": {
     "banner": "Vous travaillez dans l'entreprise {{name}}",
     "end": "Terminer",
-    "loadError": "L'entreprise {{name}} n'a pas pu être chargée. Veuillez réessayer."
+    "loadError": "L'entreprise {{name}} n'a pas pu être chargée. Veuillez réessayer.",
+    "notHere": {
+      "title": "Non disponible dans cette entreprise",
+      "body": "Vous travaillez dans l'entreprise {{name}}. Cette page affiche les données propres à Nexotec. « {{end}} » ferme l'entreprise et ouvre la page.",
+      "toAdministration": "Vers l'administration de l'entreprise"
+    }
   }
 }

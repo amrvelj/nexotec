@@ -3,7 +3,7 @@ import { Alert, Anchor, Button, Group, Modal, SegmentedControl, Stack, Text } fr
 import { Sparkles } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { CounterTextarea, submitShortcut } from '@nexotec/ui-kit'
+import { CounterTextarea, submitShortcut, useHoldWhileSending } from '@nexotec/ui-kit'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { api, ApiError } from '../../../../api/client'
 import type { ListingTextSuggestionRead } from '../../../../api/types'
@@ -83,6 +83,10 @@ export function ListingTextSuggestion({
     setConfirmReplace(false)
   }
 
+  // KAN-1700: held while a suggestion is written or taken over; an answer that came after closing
+  // landed in the next opening.
+  const hold = useHoldWhileSending({ opened, submitting: loading || taking, onClose: close })
+
   const suggest = async () => {
     setLoading(true)
     setError(null)
@@ -91,6 +95,8 @@ export function ListingTextSuggestion({
       const answer = await api.post<ListingTextSuggestionRead>(
         `/inventory/stock-items/${stockItemId}/listing-text-suggestions`,
         { language },
+        undefined,
+        { mayRepeat: true },
       )
       setDraft(answer.text)
     } catch (err) {
@@ -124,7 +130,7 @@ export function ListingTextSuggestion({
           {t('stockDetail.publishing.suggestion.open')}
         </Button>
       </Group>
-      <Modal opened={opened} onClose={close} title={t('stockDetail.publishing.suggestion.title')} size="lg">
+      <Modal opened={opened} onClose={hold.close} closeButtonProps={hold.closeButtonProps} title={t('stockDetail.publishing.suggestion.title')} size="lg">
         <Stack
           gap="sm"
           // KAN-1130: ⌘↵ presses the dialog's filled button — «Übernehmen» once there is a draft
@@ -175,6 +181,7 @@ export function ListingTextSuggestion({
               {t('stockDetail.publishing.suggestion.tooLong', { count: maxLength })}
             </Text>
           )}
+          {hold.noAnswer}
           {confirmReplace ? (
             <Alert color="yellow" variant="light" title={t('stockDetail.publishing.suggestion.replaceTitle')}>
               <Stack gap="xs">
@@ -191,7 +198,7 @@ export function ListingTextSuggestion({
             </Alert>
           ) : (
             <Group justify="flex-end">
-              <Button variant="default" onClick={close}>
+              <Button variant="default" onClick={hold.close} disabled={hold.stillSubmitting}>
                 {t('stockDetail.publishing.suggestion.discard')}
               </Button>
               <Button variant={draft === null ? 'filled' : 'light'} loading={loading} onClick={() => void suggest()}>

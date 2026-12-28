@@ -1,9 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Anchor, Group, NumberInput, SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
+import { Anchor, Group, SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Badge, ChfInput, SearchPicker, type SearchPickerColumn } from '@nexotec/ui-kit'
+import { Badge, ChfInput, NumberInput, SearchPicker, type SearchPickerColumn } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type {
   OrderArticleRead,

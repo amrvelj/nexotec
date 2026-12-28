@@ -13,20 +13,50 @@ The rule this module exists to keep: **an adapter translates what its
 third-party client throws into one of these, at the one place it calls that
 client** — never a blanket `except Exception` in the gateway, which would file
 programmer errors under "the connection failed".
+
+Each class also says which `ConnectionFailure` it is (KAN-1637): the reason a
+dealer manager is told in their own words when «Test connection» fails. The
+message is for Nexotec staff.
 """
+
+import enum
+
+
+class ConnectionFailure(enum.StrEnum):
+    """Why the last «Test connection» failed, as the dealer is told it
+    (KAN-1637, ADR-502): the screen has one sentence per member, naming
+    what failed and what to do (`integrationsList.failures`). Stored on the
+    connection; a new member is a migration, a sentence in four languages and
+    the exception that carries it."""
+
+    CREDENTIALS_REFUSED = "credentials_refused"
+    USER_LIMIT_REACHED = "user_limit_reached"
+    ACCOUNT_LIMIT_REACHED = "account_limit_reached"
+    SETUP_INCOMPLETE = "setup_incomplete"
+    MEMBER_REQUIRED = "member_required"
+    REQUEST_DECLINED = "request_declined"
+    DETAILS_NOT_RECOGNISED = "details_not_recognised"
+    NO_ANSWER = "no_answer"
+    PAUSED = "paused"
+    TEST_ACCESS_ONLY = "test_access_only"
+    SWITCHED_OFF = "switched_off"
+    OTHER = "other"
 
 
 class ProviderGatewayError(Exception):
     """Base for every failure a provider connection can end a call with —
     never a bare exception reaching a caller outside this context.
 
-    **The message is persisted and shown.** `gateway.test_connection` stores
-    `str(exc)` in `integration_connection.last_error`, which every dealer
-    manager can read. Raise these with text you wrote, never with `str()` of a
-    foreign exception: a library's message can carry a URL, a header, or a
-    server's echo of what it was sent. Chain the original with `from exc`
-    instead — the traceback keeps it, the dealer never sees it.
+    **The message is persisted and shown to Nexotec staff.**
+    `gateway.test_connection` stores `str(exc)` in
+    `integration_connection.last_error`; a dealer manager reads `failure` in
+    their own words instead (KAN-1637). Raise these with text you wrote, never
+    with `str()` of a foreign exception: a library's message can carry a URL, a
+    header, or a server's echo of what it was sent. Chain the original with
+    `from exc` instead — the traceback keeps it, the screen never shows it.
     """
+
+    failure: ConnectionFailure = ConnectionFailure.OTHER
 
 
 class ProviderTransportError(ProviderGatewayError):
@@ -34,6 +64,8 @@ class ProviderTransportError(ProviderGatewayError):
     a timeout, an HTTP fault. Worded from
     the original exception's CLASS NAME only, and always raised `from` it.
     """
+
+    failure = ConnectionFailure.NO_ANSWER
 
 
 class ProviderTimeoutError(ProviderTransportError):
@@ -61,6 +93,19 @@ class ProviderConfigurationError(ProviderGatewayError):
     can fix, as opposed to a provider that is down.
     """
 
+    failure = ConnectionFailure.SETUP_INCOMPLETE
+
+
+class ProviderMemberRequiredError(ProviderConfigurationError):
+    """auto-i enrols the acting user, and nobody could be named: no user at
+    all, or one who is no member of the connection's business — Nexotec staff
+    testing a dealer's connection. Handled like any other configuration error;
+    a type of its own so that such a test never leaves the dealer reading that
+    their credentials are missing (KAN-1637).
+    """
+
+    failure = ConnectionFailure.MEMBER_REQUIRED
+
 
 class ProviderAccountConfigurationError(ProviderConfigurationError):
     """KAN-780: the credential of ONE account behind a shared connection
@@ -80,6 +125,19 @@ class ProviderRejectedError(ProviderGatewayError):
     help.
     """
 
+    failure = ConnectionFailure.CREDENTIALS_REFUSED
+
+
+class ProviderAccountLimitError(ProviderRejectedError):
+    """The provider refused the call because the account's rate limit or quota
+    is reached (an AI provider's or Twilio's HTTP 429, Meta's rate-limit
+    codes). Handled everywhere like the refusal it is, the breaker's charge
+    included; a type of its own so that a failed test never tells the dealer
+    that their credentials are wrong (KAN-1637).
+    """
+
+    failure = ConnectionFailure.ACCOUNT_LIMIT_REACHED
+
 
 class ProviderUserQuotaExceededError(ProviderRejectedError):
     """auto-i refused to enrol the acting user (`user_quota_exceeded` at the
@@ -91,6 +149,8 @@ class ProviderUserQuotaExceededError(ProviderRejectedError):
     the users who hold a token. A wrong client secret (401) stays a plain,
     charged `ProviderRejectedError`.
     """
+
+    failure = ConnectionFailure.USER_LIMIT_REACHED
 
 
 class ProviderAccountRefusedError(ProviderRejectedError):
@@ -123,6 +183,8 @@ class ProviderNotEntitledError(ProviderGatewayError):
     refusal (json:api `title`), never its free text.
     """
 
+    failure = ConnectionFailure.REQUEST_DECLINED
+
     def __init__(self, operation: str, message: str | None = None, *, provider_error: str | None = None) -> None:
         self.operation = operation
         self.provider_error = provider_error
@@ -137,6 +199,8 @@ class ProviderRequestError(ProviderGatewayError):
     message carries the status and the provider's bounded `title`, never its
     free-text `detail` and never a credential.
     """
+
+    failure = ConnectionFailure.DETAILS_NOT_RECOGNISED
 
     def __init__(self, message: str, *, http_status: int | None = None, provider_error: str | None = None) -> None:
         # Both optional (KAN-918): set where the HTTP answer is at hand, so a

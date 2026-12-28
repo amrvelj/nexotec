@@ -1,7 +1,8 @@
-import { useEffect, type ReactNode } from 'react'
+import { Fragment, useEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { EnvironmentNotice } from '@nexotec/ui-kit'
 import { useAuth } from '../auth/AuthContext'
+import { rememberUiLanguage } from './persistedPreferenceStorage'
 import { outboxWorkerAbsent } from '../config/deployment'
 import { CommissioningBanner } from '../shared/commissioning/CommissioningBanner'
 import { useCommissioning } from '../shared/commissioning/useCommissioning'
@@ -18,11 +19,24 @@ import { OutboxDrainAction } from './OutboxDrainAction'
  * session (FR-A-49).
  */
 
-/** FR-13: the stored UI language retranslates the app, whatever screen the session opens on. */
+/**
+ * KAN-1655: what a page holds — a notice, a chosen location, ticked rows, an open overlay — is one person's in
+ * one Betrieb, as the loaded answers are (`auth/holderOfTheCache.ts`, which empties those first). So the page
+ * is mounted anew at the same address once either changes. A refused switch and a session read again change
+ * nothing here. What was typed goes with it: the shell asks first (`shared/typedEntries.ts`).
+ */
+export function PerSession({ children }: { children: ReactNode }) {
+  const { user, activeDealership } = useAuth()
+  return <Fragment key={`${user?.id}/${activeDealership?.id}`}>{children}</Fragment>
+}
+
+/** FR-13: the stored UI language retranslates the app, whatever screen the session opens on; the
+ * browser keeps it as the one the sign-in page opens in next time (KAN-438). */
 export function useApplyUiLanguage(uiLanguage: string) {
   const { i18n } = useTranslation()
   useEffect(() => {
     void i18n.changeLanguage(uiLanguage)
+    rememberUiLanguage(uiLanguage)
   }, [uiLanguage, i18n])
 }
 

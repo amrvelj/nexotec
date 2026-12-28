@@ -42,6 +42,7 @@ import { useCanWrite } from '../../../auth/useCanWrite'
 import { useReadsScreen } from '../../../auth/useReadsScreen'
 import { api } from '../../../api/client'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
+import { useCanCreateValuation } from '../../valuation'
 import { VehicleCreateDialog } from '../components/VehicleCreateDialog'
 import { buildVehicleRowMenu, vehicleOpenState, type VehicleOpenAction } from '../components/vehicleRowMenu'
 import type { GridSchemaRead, VehicleListItem, VehicleSearchResult } from '../../../api/types'
@@ -102,8 +103,9 @@ export function VehiclesListPage() {
   const savedViews = useSavedViews(GRID_KEY)
   // KAN-198 (D-A-04), KAN-872: a valuation is offered only to a user who reads Bewertungen.
   const readsValuations = useReadsScreen('/valuations')
-  // KAN-524: «Zusammenführen mit…» opens Vehicle 360's merge dialog for users who may edit vehicles.
-  const canMerge = useCanWrite('vehicle_mdm')
+  const canCreateValuation = useCanCreateValuation()
+  // «Neues Fahrzeug» and every row action that changes a car ask the vehicle's own right (KAN-1649).
+  const canWriteVehicle = useCanWrite('vehicle_mdm')
 
   // KAN-461 PR-3: the grid's served column registry.
   const { data: gridSchema, isError: schemaFailed, refetch: refetchSchema } = useQuery({
@@ -431,7 +433,9 @@ export function VehiclesListPage() {
     <Stack gap="md">
       <Group justify="space-between">
         <PageTitle>{t('vehiclesList.title')}</PageTitle>
-        <PrimaryActionButton onClick={() => setCreateOpen(true)}>{t('vehiclesList.newVehicle')}</PrimaryActionButton>
+        {canWriteVehicle && (
+          <PrimaryActionButton onClick={() => setCreateOpen(true)}>{t('vehiclesList.newVehicle')}</PrimaryActionButton>
+        )}
       </Group>
 
       {selectedIds.size > 0 && (
@@ -515,15 +519,19 @@ export function VehiclesListPage() {
           // car right there.
           const openAt = (action: VehicleOpenAction) =>
             navigate(`/vehicles/${row.id}`, { state: vehicleOpenState(action) })
-          const menu = buildVehicleRowMenu(t, {
-            onAllocate: () => openAt('allocate'),
-            onRecordOdometer: () => openAt('recordOdometer'),
-            onRecordAccessory: () => openAt('recordAccessory'),
-            onRecordPlate: () => openAt('recordPlate'),
-            onCopyVin: () => void navigator.clipboard.writeText(row.vin),
-            onRequestValuation: readsValuations ? () => navigate(`/valuations/new?vehicle=${row.id}`) : undefined,
-            onMerge: canMerge ? () => openAt('merge') : undefined,
-          })
+          const menu = buildVehicleRowMenu(
+            t,
+            {
+              onAllocate: () => openAt('allocate'),
+              onRecordOdometer: () => openAt('recordOdometer'),
+              onRecordAccessory: () => openAt('recordAccessory'),
+              onRecordPlate: () => openAt('recordPlate'),
+              onCopyVin: () => void navigator.clipboard.writeText(row.vin),
+              onRequestValuation: readsValuations && canCreateValuation ? () => navigate(`/valuations/new?vehicle=${row.id}`) : undefined,
+              onMerge: () => openAt('merge'),
+            },
+            { mayWriteVehicle: canWriteVehicle },
+          )
           return {
             navigate: [
               {
@@ -563,7 +571,7 @@ export function VehiclesListPage() {
           icon: <Car size={24} />,
           title: t('vehiclesList.emptyState.title'),
           description: t('vehiclesList.emptyState.description'),
-          action: <Button onClick={() => setCreateOpen(true)}>{t('vehiclesList.newVehicle')}</Button>,
+          action: canWriteVehicle ? <Button onClick={() => setCreateOpen(true)}>{t('vehiclesList.newVehicle')}</Button> : undefined,
         }}
         emptyFilteredState={{
           icon: <Car size={24} />,

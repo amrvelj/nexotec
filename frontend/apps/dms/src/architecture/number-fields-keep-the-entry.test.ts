@@ -11,7 +11,12 @@ import ts from 'typescript'
 // `typeof v === 'number' ? v : ''` empties the field at that moment, so «0.5» became 5;
 // `Number(v)` made «-» NaN, and `String(v)` sent it. So an `onChange` keeps the entry as it comes
 // (`onChange={setPrice}`), and the form reads its figure with `shared/numberEntry.ts::figureOf`; a
-// field that may stay empty takes `useOptionalNumberEntry`, a draft's figure `useDraftFigure`.
+// field that may stay empty takes `useOptionalNumberEntry`, a draft's figure `useDraftFigure`. An inline
+// editor, whose draft is text, keeps it with `entryText` and refuses it with the same hook (KAN-1712).
+//
+// Nor may the field itself drop the point: with a `decimalScale` of 0, or `allowDecimal`, «0.5» is 5 before
+// any `onChange` hears of it (KAN-1797). A whole-number field takes the fraction and refuses it: the hook's
+// `whole`.
 //
 // Followed: the function in `onChange`, a function of the same file it names, calls or is made by
 // (`onChange={typePrice('net')}`), and those the value is handed on to. Not followed: another file.
@@ -22,10 +27,7 @@ const NUMBER_FIELDS = new Set(['NumberInput', 'ChfInput'])
 const READS_THE_FIGURE = new Set(['Number', 'String', 'parseFloat', 'parseInt', 'figureOf', 'asFigure', 'Number.parseFloat', 'Number.parseInt'])
 
 // Keyed by file; the list may only shrink.
-const KNOWN: Record<string, string> = {
-  'modules/admin/components/settings/SettingCell.tsx':
-    "an inline editor's draft is text: `String` keeps the entry as typed, «-» included, and the server judges what is saved",
-}
+const KNOWN: Record<string, string> = {}
 
 function productionTsx(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -60,10 +62,37 @@ function wrongForms(source: string): string[] {
     ts.forEachChild(node, collect)
   }
   collect(file)
+  const constants = new Map<string, ts.Expression>()
+  const scales: ts.Expression[] = []
+  const dropsThePoint: ts.Node[] = []
+  const collectScales = (node: ts.Node) => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) constants.set(node.name.text, node.initializer)
+    if ((ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) && NUMBER_FIELDS.has(node.tagName.getText()))
+      for (const attribute of node.attributes.properties) {
+        if (!ts.isJsxAttribute(attribute)) continue
+        if (attribute.name.getText() === 'allowDecimal') dropsThePoint.push(attribute)
+        if (attribute.name.getText() !== 'decimalScale' || !attribute.initializer || !ts.isJsxExpression(attribute.initializer)) continue
+        if (attribute.initializer.expression) scales.push(attribute.initializer.expression)
+      }
+    ts.forEachChild(node, collectScales)
+  }
+  collectScales(file)
+  /** Whether the scale can be a written 0: in a branch, after `??`, or in a constant of this file. */
+  const canBeZero = (node: ts.Expression, seen: ReadonlySet<string> = new Set()): boolean => {
+    if (ts.isNumericLiteral(node)) return Number(node.text) === 0
+    if (ts.isParenthesizedExpression(node)) return canBeZero(node.expression, seen)
+    if (ts.isConditionalExpression(node)) return canBeZero(node.whenTrue, seen) || canBeZero(node.whenFalse, seen)
+    if (ts.isBinaryExpression(node) && [ts.SyntaxKind.QuestionQuestionToken, ts.SyntaxKind.BarBarToken, ts.SyntaxKind.AmpersandAmpersandToken].includes(node.operatorToken.kind))
+      return canBeZero(node.left, seen) || canBeZero(node.right, seen)
+    const constant = ts.isIdentifier(node) && !seen.has(node.text) ? constants.get(node.text) : undefined
+    return constant !== undefined && canBeZero(constant, new Set([...seen, (node as ts.Identifier).text]))
+  }
 
   const found = new Set<string>()
   const report = (node: ts.Node) =>
     found.add(`${file.getLineAndCharacterOfPosition(node.getStart()).line + 1}: ${node.getText().replace(/\s+/g, ' ')}`)
+  dropsThePoint.forEach(report)
+  scales.filter((scale) => canBeZero(scale)).forEach(report)
   const seen = new Set<string>()
 
   const inspect = (fn: Fn, index: number) => {
@@ -110,7 +139,7 @@ describe('a number field keeps what is typed (KAN-1652)', () => {
   const files = productionTsx(APP_ROOT)
   const offences = files.map((path) => [relative(APP_ROOT, path), wrongForms(readFileSync(path, 'utf8'))] as const).filter(([, found]) => found.length > 0)
 
-  it('no `onChange` reads the figure at once: it is lost while it is typed', () => {
+  it('no `onChange` reads the figure at once, and no field drops the point: it is lost while it is typed', () => {
     expect(offences.filter(([file]) => !(file in KNOWN)).map(([file, found]) => `${file}: ${found.join(' | ')}`)).toEqual([])
   })
 
@@ -129,6 +158,15 @@ describe('a number field keeps what is typed (KAN-1652)', () => {
     expect(field("typePrice('net')", "const typePrice = (entered) => (v) => { setTyped({ amount: typeof v === 'number' ? v : '', entered }) }")).toHaveLength(1)
     expect(field('take', 'function take(v) { setPrice(Number(v)) }')).toHaveLength(1)
     expect(field('(v) => setPrice(asAmount(v))', "function asAmount(value) { return typeof value === 'number' ? value : '' }")).toHaveLength(1)
+    // The field drops the point itself.
+    const scaled = (attributes: string, before = '') => wrongForms(`${before}\nexport const X = () => <NumberInput label="x" onChange={setCount} ${attributes} />`)
+    expect(scaled('decimalScale={0}')).toHaveLength(1)
+    expect(scaled('decimalScale={unit?.takesDecimals ? 3 : 0}')).toHaveLength(1)
+    expect(scaled('decimalScale={scale}', 'const scale = takesDecimals ? 3 : 0')).toHaveLength(1)
+    expect(scaled('decimalScale={unit?.decimals ?? 0}')).toHaveLength(1)
+    expect(scaled('allowDecimal={decimals > 0}')).toHaveLength(1)
+    expect(scaled('decimalScale={declaration.decimals > 0 ? declaration.decimals : undefined}')).toEqual([])
+    expect(scaled('decimalScale={3}')).toEqual([])
     // The entry as it comes; another value beside it may be read as it likes.
     expect(field('setPrice')).toEqual([])
     expect(field('(v) => { setPrice(v); setCount(Number(count)) }')).toEqual([])

@@ -1,9 +1,9 @@
 import { useEffect, useId, useMemo, useState } from 'react'
-import { Anchor, Checkbox, Group, NumberInput, SegmentedControl, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
+import { Anchor, Checkbox, Group, SegmentedControl, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { ChfInput, FormDialog } from '@nexotec/ui-kit'
+import { ChfInput, FormDialog, NumberInput } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type {
   DealershipRead,

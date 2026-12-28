@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { SavedViewUrlProbe, applySavedView, expectViewInUrl, seedSavedView } from '../../../../test/savedViewUrl'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
+import { mirrorKey } from '../../../../test/SignedIn'
 import { installFakeBackend, status, type FakeRequest, type FakeRoute } from '../../../../test/fakeBackend'
 import { CatalogueBrowseGrid } from './CatalogueBrowseGrid'
 
@@ -916,7 +917,7 @@ describe('CatalogueBrowseGrid — the served schema is the column registry (KAN-
 
   it('every column but the trim and the CO₂ sorts on the server', async () => {
     window.localStorage.setItem(
-      'dms.preferences.grid.mdm.catalogue.variants',
+      mirrorKey('dms.preferences.grid.mdm.catalogue.variants'),
       JSON.stringify({ schemaVersion: 1, sort: [], columnLayout: { order: [], hidden: [], widths: {}, pinnedLeft: [] } }),
     )
     installFakeBackend(catalogueRoutes([]))

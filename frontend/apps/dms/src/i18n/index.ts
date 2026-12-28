@@ -249,11 +249,11 @@ function partOfKey(key: string): TextPart | undefined {
 // default behaviour renders as the bare key path — legible enough to spot
 // in a code review, but not the deliberate, impossible-to-mistake-for-
 // content marker this app wants a tester or a screen-reader user to see.
-/** The `ui` preference mirror's language — the user's last choice in this
- * browser, or the server's answer it last mirrored (since KAN-104 item 2, a
- * new user's starting language, the home Betrieb's) — the shell's first
- * frame, else German. The server's preference still wins once it arrives
- * (DmsShell switches to it). */
+/** The language this browser showed last (`rememberUiLanguage`) — a user's
+ * choice, or a new user's starting language from the server (KAN-104 item 2)
+ * — else German: the sign-in page's and the shell's first frame. The signed-in
+ * user's own preference still wins (`useApplyUiLanguage`). It is the browser's,
+ * not a user's: the user's own copy carries their id (KAN-1655). */
 export function storedUiLanguage(): SupportedLanguage {
   const { uiLanguage } = readLocalMirror<{ uiLanguage?: unknown }>(UI_PREFERENCES_STORAGE_KEY, {})
   return (SUPPORTED_LANGUAGES as readonly unknown[]).includes(uiLanguage) ? (uiLanguage as SupportedLanguage) : 'de'

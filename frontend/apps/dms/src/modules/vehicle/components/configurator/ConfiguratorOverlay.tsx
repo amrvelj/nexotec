@@ -58,6 +58,7 @@ import type { ConfiguratorOverlayProps } from './configuratorOverlayProps'
 import { useCodedFieldValues, useReferenceLabels } from './useConfiguratorReferenceData'
 import { useOpenedCatalogueValues } from './useOpenedCatalogueValues'
 import { LABEL_FIELD, resolveLanguage } from '../../../../shared/useReferenceValueOptions'
+import { noAnswerText } from '../../../../shared/apiRefusal'
 import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
 import { isChassisNumber, normalisedVin, normalisedVinOrChassisNumber, vinRefusalKey } from '../../../../shared/vin'
 import { useFieldHint } from '../../../../shared/useFieldHint'
@@ -139,6 +140,11 @@ export function ConfiguratorOverlay({
   const [resyncOpen, setResyncOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // The page is long and the refusal stands at its top: a save refused from further down brings it into view.
+  const errorRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+  }, [error])
   // KAN-1286 (Anto, 21.12.2026): leaving with something typed asks «Eingaben verwerfen?». Typed means:
   // in the first step, an identification the host did not prefill; while configuring, a draft that
   // differs from the one configuring began with, or last saved — and an identification typed in
@@ -512,8 +518,8 @@ export function ConfiguratorOverlay({
             { 'If-Match': String(config.version) },
           )
           setCurrentVersion(config.version)
-        } catch {
-          setError(t('configurator.saveOptionsError'))
+        } catch (err) {
+          setError(noAnswerText(t, err) ?? t('configurator.saveOptionsError'))
           return
         }
       }
@@ -600,7 +606,7 @@ export function ConfiguratorOverlay({
           onReuse={(configuration) => {
             setError(null)
             Promise.resolve(onCommitted(configuration)).catch((err: unknown) =>
-              setError(err instanceof HostCommitError ? err.message : t('configurator.saveError')),
+              setError(err instanceof HostCommitError ? err.message : (noAnswerText(t, err) ?? t('configurator.saveError'))),
             )
           }}
           setVinInput={setVinInput}
@@ -882,7 +888,11 @@ export function ConfiguratorOverlay({
         onTabChange={(id) => focusRefusedEntry(pageRef.current) || setSection(id as Section)}
       />
 
-      {error && <Alert color="red">{error}</Alert>}
+      {error && (
+        <Alert ref={errorRef} color="red">
+          {error}
+        </Alert>
+      )}
 
       {section === 'specification' && (
         <Stack gap="lg">

@@ -670,7 +670,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update Configuration */
+        /**
+         * Update Configuration
+         * @description KAN-1558: on a configuration a car in this Betrieb's stock holds (pipeline included), a changed
+         *     `vin` that another held car carries is refused (409 `vin_already_in_stock`, naming the holder).
+         */
         patch: operations["update_configuration_v1_configurations__configuration_id__patch"];
         trace?: never;
     };
@@ -4453,7 +4457,7 @@ export interface paths {
         /**
          * Test Connection
          * @description The dealer-facing "Test connection" action (PR-7). Updates
-         *     status/last_verified_at/last_error directly — a dependency being down
+         *     status/last_verified_at/last_error/last_failure directly — a dependency being down
          *     degrades this one connection's own status, it never raises past this
          *     endpoint as a 500.
          */
@@ -4804,7 +4808,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Stock Item
-         * @description KAN-926 «Löschen» (FR-I-04): a pipeline car the business never bought and nothing holds. There is no undo: the car is taken in again as a new stock item, and its VIN and configuration are free for it. Open offers and pending contracts that name it are told it is gone. 409 with the first reason as `details.reason` and every one in `details.reasons`: `stock_item_delete_left_stock`, `stock_item_delete_bought` (a stornoed car too), `stock_item_delete_reserved`, `stock_item_delete_contract_live` (a trade-in whose contract is not cancelled), `stock_item_delete_listed` (`details.channels`), `stock_item_delete_ledger`, `stock_item_delete_purchase_draft` — the read's `deleteBlockedBy`. 404 once it is deleted.
+         * @description KAN-926 «Löschen» (FR-I-04): a pipeline car the business never bought and nothing holds. There is no undo: the car is taken in again as a new stock item, and its VIN and configuration are free for it. Open offers and pending contracts that name it are told it is gone. 409 with the first reason as `details.reason` and every one in `details.reasons`: `stock_item_delete_left_stock`, `stock_item_delete_bought` (a stornoed car too), `stock_item_delete_reserved`, `stock_item_delete_contract_live` (a trade-in whose contract is not cancelled), `stock_item_delete_listed` (`details.channels`), `stock_item_delete_purchase_draft` — the read's `deleteBlockedBy` — and `stock_item_delete_ledger` when `bookedEntries` is not the number of Wagenbuch entries the car has (the read's `bookedOnDelete.entryCount`): amounts nobody was told of. 404 once it is deleted.
          */
         delete: operations["delete_stock_item_v1_inventory_stock_items__stock_item_id__delete"];
         options?: never;
@@ -4844,7 +4848,9 @@ export interface paths {
         put?: never;
         /**
          * Attach Configuration
-         * @description KAN-463 — «Konfiguration zuordnen» for an item without one.
+         * @description KAN-463 — «Konfiguration zuordnen» for an item without one. KAN-1558: a configuration whose VIN
+         *     another car the Betrieb holds in stock carries — on its item, its record or its configuration — is
+         *     refused (409 `vin_already_in_stock`, naming the holder).
          */
         post: operations["attach_configuration_v1_inventory_stock_items__stock_item_id__configuration_post"];
         delete?: never;
@@ -6995,6 +7001,27 @@ export interface paths {
         put?: never;
         /** Create Offer */
         post: operations["create_offer_v1_sales_offers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sales/offers/recent-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Recent Drafts
+         * @description KAN-1695 — «Zuletzt begonnen»: the signed-in user's own drafts in this Betrieb, changed within the
+         *     last 30 days, with a contact or a car, the newest first, at most five. No other read lists a draft.
+         */
+        get: operations["list_recent_drafts_v1_sales_offers_recent_drafts_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9818,6 +9845,27 @@ export interface components {
             /** Label */
             label: string;
         };
+        /**
+         * BookedOnDeleteRead
+         * @description KAN-1727 (Anto, 27.12.2026): what is booked on a car never bought. «Löschen» names it first.
+         */
+        BookedOnDeleteRead: {
+            /**
+             * Costs
+             * @description The Wagenbuch's cost lines, counter-entries netted out; null for a reader of Bestand without prices.
+             */
+            costs: string | null;
+            /**
+             * Entrycount
+             * @description Every line, reversed ones and counter-entries included.
+             */
+            entryCount: number;
+            /**
+             * Revenues
+             * @description Its revenue lines, likewise.
+             */
+            revenues: string | null;
+        };
         /** BookedResourceRead */
         BookedResourceRead: {
             kind: components["schemas"]["ResourceKind"];
@@ -11651,6 +11699,16 @@ export interface components {
          * @enum {string}
          */
         ConnectionEnvironment: "sandbox" | "production";
+        /**
+         * ConnectionFailure
+         * @description Why the last «Test connection» failed, as the dealer is told it
+         *     (KAN-1637, ADR-502): the screen has one sentence per member, naming
+         *     what failed and what to do (`integrationsList.failures`). Stored on the
+         *     connection; a new member is a migration, a sentence in four languages and
+         *     the exception that carries it.
+         * @enum {string}
+         */
+        ConnectionFailure: "credentials_refused" | "user_limit_reached" | "account_limit_reached" | "setup_incomplete" | "member_required" | "request_declined" | "details_not_recognised" | "no_answer" | "paused" | "test_access_only" | "switched_off" | "other";
         /** ConnectionPage */
         ConnectionPage: {
             /** Items */
@@ -11694,6 +11752,7 @@ export interface components {
             id: string;
             /** Lasterror */
             lastError: string | null;
+            lastFailure: components["schemas"]["ConnectionFailure"] | null;
             /** Lastverifiedat */
             lastVerifiedAt: string | null;
             /** Locationbindable */
@@ -13301,6 +13360,11 @@ export interface components {
         };
         /** DealRead */
         DealRead: {
+            /**
+             * Cancelledcontractnumber
+             * @description KAN-1788: the deal's cancelled contract whose whole number was typed as `q`, set only when that number is why the row is listed.
+             */
+            cancelledContractNumber?: string | null;
             /** Contactid */
             contactId: string | null;
             /** Contactlabel */
@@ -13350,7 +13414,7 @@ export interface components {
             /** Margin */
             margin: string | null;
             /** Number */
-            number: string;
+            number: string | null;
             /** Offerid */
             offerId: string | null;
             /** Offernumber */
@@ -14105,7 +14169,8 @@ export interface components {
          * @description KAN-918: what the last «Test connection» probe of one licence option
          *     came to — `granted`, `declined` (the provider refused the request: «could
          *     not be checked», never «not licensed») or `failed`. `providerError` is
-         *     the provider's identifier (json:api `title`), never its free text.
+         *     the provider's identifier (json:api `title`), never its free text. It and
+         *     `httpStatus` are for Nexotec staff; null for a dealer (KAN-1637).
          */
         EntitlementProbeRead: {
             /** Capabilitycode */
@@ -16857,8 +16922,11 @@ export interface components {
             manualVehicleCondition: string | null;
             /** Margin */
             margin: string | null;
-            /** Offernumber */
-            offerNumber: string;
+            /**
+             * Offernumber
+             * @description Taken from the Betrieb's number range when the offer is generated (`finalize`), or when a contract is made straight from the draft. Null on a draft (KAN-1695).
+             */
+            offerNumber: string | null;
             /** Optionstotal */
             optionsTotal: string | null;
             /** Ownerlabel */
@@ -19872,6 +19940,8 @@ export interface components {
              * @description «Karosserie» (KAN-1310): on a configured car the canonical `body_style` reference code (ADR-044) of its configuration, which it follows; else the stock item's own text.
              */
             bodyStyle: string | null;
+            /** @description KAN-1727: what the Wagenbuch holds of a car never bought, named before it is deleted; its `entryCount` goes with the DELETE as `bookedEntries`. Null with nothing booked, and for a car that was bought or left stock. Not on the group read. */
+            bookedOnDelete?: components["schemas"]["BookedOnDeleteRead"] | null;
             condition: components["schemas"]["StockItemCondition"];
             /**
              * Conditionchangetargets
@@ -20393,6 +20463,31 @@ export interface components {
             /** Withprices */
             withPrices: boolean;
         };
+        /** RecentDraftList */
+        RecentDraftList: {
+            /** Items */
+            items: components["schemas"]["RecentDraftRead"][];
+        };
+        /**
+         * RecentDraftRead
+         * @description One draft the user may continue (KAN-1695). Without a contact or without a car, never without both.
+         */
+        RecentDraftRead: {
+            /**
+             * Changedat
+             * Format: date-time
+             */
+            changedAt: string;
+            /** Contactlabel */
+            contactLabel: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Vehiclelabel */
+            vehicleLabel: string | null;
+        };
         /** RecordCostRequest */
         RecordCostRequest: {
             /**
@@ -20464,7 +20559,7 @@ export interface components {
             tyres?: components["schemas"]["TakeOverTyres"] | null;
             /**
              * Vin
-             * @description KAN-446 (ADR-045, FR-V-04): the car's VIN. Required to book the purchase of a pipeline item, which the booking promotes into stock with it (422 `purchase_requires_vin` without one; 409 `vin_already_in_stock` when another item of this dealership holds it in stock) — unless the item already carries its VIN (created with one, KAN-554; or stornoed, KAN-146): then it may be left out and, when sent, must be the item's own (422 `purchase_vin_mismatch`). One created with its VIN and never bought is the exception: when its configuration's VIN has changed since, the configuration's wins and the booking corrects the item's (audited `vin_corrected_at_purchase`, KAN-575). When the item's configuration carries a VIN, it must be that one (422 `configuration_vin_differs`, KAN-510; the VIN is corrected on the configuration). A trade-in whose configuration carries none is bought under the VIN its contract holds (the item's `tradeInVin`; 422 `trade_in_vin_differs`, KAN-536). On an item already in stock it may be sent and must be the item's own (422 `purchase_vin_mismatch`). KAN-535 (ADR-103 as amended): a car first registered before 1981 may be bought under its chassis number (1 to 17 letters and digits) instead: its configuration must carry that number (422 `chassis_number_requires_configuration`), a first registration before 1981 (422 `chassis_number_requires_pre_1981_registration`) and the make (422 `chassis_number_requires_make`); its vehicle-mdm record is the number together with the make.
+             * @description KAN-446 (ADR-045, FR-V-04): the car's VIN. Required to book the purchase of a pipeline item, which the booking promotes into stock with it (422 `purchase_requires_vin` without one; 409 `vin_already_in_stock` when another item of this dealership holds it in stock; a VIN typed for a car that had none, a factory order's, also when another held item carries it only on its record or its configuration, KAN-1558) — unless the item already carries its VIN (created with one, KAN-554; or stornoed, KAN-146): then it may be left out and, when sent, must be the item's own (422 `purchase_vin_mismatch`). One created with its VIN and never bought is the exception: when its configuration's VIN has changed since, the configuration's wins and the booking corrects the item's (audited `vin_corrected_at_purchase`, KAN-575). When the item's configuration carries a VIN, it must be that one (422 `configuration_vin_differs`, KAN-510; the VIN is corrected on the configuration). A trade-in whose configuration carries none is bought under the VIN its contract holds (the item's `tradeInVin`; 422 `trade_in_vin_differs`, KAN-536). On an item already in stock it may be sent and must be the item's own (422 `purchase_vin_mismatch`). KAN-535 (ADR-103 as amended): a car first registered before 1981 may be bought under its chassis number (1 to 17 letters and digits) instead: its configuration must carry that number (422 `chassis_number_requires_configuration`), a first registration before 1981 (422 `chassis_number_requires_pre_1981_registration`) and the make (422 `chassis_number_requires_make`); its vehicle-mdm record is the number together with the make.
              */
             vin?: string | null;
         };
@@ -22706,6 +22801,8 @@ export interface components {
              * @description «Karosserie» (KAN-1310): on a configured car the canonical `body_style` reference code (ADR-044) of its configuration, which it follows; else the stock item's own text.
              */
             bodyStyle: string | null;
+            /** @description KAN-1727: what the Wagenbuch holds of a car never bought, named before it is deleted; its `entryCount` goes with the DELETE as `bookedEntries`. Null with nothing booked, and for a car that was bought or left stock. Not on the group read. */
+            bookedOnDelete?: components["schemas"]["BookedOnDeleteRead"] | null;
             condition: components["schemas"]["StockItemCondition"];
             /**
              * Conditionchangetargets
@@ -37701,7 +37798,10 @@ export interface operations {
     };
     delete_stock_item_v1_inventory_stock_items__stock_item_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description How many Wagenbuch entries the person was told of before deleting (KAN-1727). */
+                bookedEntries?: number;
+            };
             header?: {
                 authorization?: string | null;
                 "If-Match"?: string | null;
@@ -41659,6 +41759,8 @@ export interface operations {
                 cursor?: string | null;
                 contactId?: string | null;
                 stockItemId?: string | null;
+                /** @description KAN-1641: the contract whose whole number this is, in any letter case; a part of a number finds nothing. The global search's: a cancelled contract gives its row on the Sales list back to its offer, and is found here. */
+                number?: string | null;
                 /** @description KAN-1054: only rows whose `updatedAt` is at or after this instant — RFC 3339 with seconds and an offset, e.g. `2026-12-07T08:00:00Z`; anything else (no offset, no seconds, a Unix timestamp) is 422. Combines with every other filter, the sort and the cursor. For incremental sync: page with `sort=updatedAt:asc`, resume from the largest `updatedAt` seen minus a few minutes (a stamp is taken before its transaction commits) and drop rows already seen by `id`. */
                 updatedSince?: string | null;
             };
@@ -42617,7 +42719,7 @@ export interface operations {
     list_deals_v1_sales_deals_get: {
         parameters: {
             query?: {
-                /** @description The deal's number, the number of the offer a contract was made from, the buyer or the car. */
+                /** @description The deal's number, the number of the offer a contract was made from, the buyer or the car; or the whole number of a cancelled contract, which lists the offer it was made from (`cancelledContractNumber`). */
                 q?: string | null;
                 entityType?: string | null;
                 ownerUserId?: string | null;
@@ -42627,8 +42729,6 @@ export interface operations {
                 vehicleChanged?: boolean | null;
                 /** @description KAN-1375 (HO-01): the view «Übergaben» — signed contracts (confirmed or invoiced); without a `sort`, by the agreed handover day and time, undated last. */
                 handovers?: boolean;
-                /** @description KAN-1332, the global search's: also list a draft offer whose whole number is `q`. Without it, drafts never show here. */
-                draftByNumber?: boolean;
                 /** @description Repeatable, ANDed: `field:operator[:value]` over the fields of `GET /v1/sales/deals/grid-schema` (KAN-461 PR-4c); anything else is 422 (`details.reason`: unknown_field, operator_not_allowed, filter_malformed, invalid_filter_value, field_withheld). */
                 filter?: string[] | null;
                 /** @description Any grid-schema field that sorts, e.g. 'status:asc,updatedAt:desc' */
@@ -42875,6 +42975,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OfferRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_recent_drafts_v1_sales_offers_recent_drafts_get: {
+        parameters: {
+            query?: {
+                /** @description The offer that is open: never suggested to itself. */
+                exceptOfferId?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentDraftList"];
                 };
             };
             /** @description Validation Error */

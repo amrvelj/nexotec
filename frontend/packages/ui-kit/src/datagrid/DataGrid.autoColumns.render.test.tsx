@@ -127,6 +127,20 @@ describe("DataGrid — automatic columns (KAN-1204 PR 4b)", () => {
     expect(headings()).toEqual(["NR", "NAME", "COLOUR"]);
   });
 
+  it("an unsized column weighs what its `fitChars` keeps free, so no later column crowds it out of sight (KAN-1651)", () => {
+    // nr 80 and an unsized name of 40 characters: 40 × 14 px × 0.62 em + 28 px of padding = 376. km (90) fits
+    // from 546 px on (the grid measures in steps of 20), not from 290 as at the bare 120 px.
+    const wide = [columns[0], col("name", { fitChars: 40 }), columns[4]];
+    const layout = defaultColumnLayout(registryFromColumns(wide));
+    gridWidth = 540;
+    const { unmount } = render(grid({ columns: wide, columnLayout: layout, onColumnLayoutChange: () => {} }));
+    expect(headings()).toEqual(["NR", "NAME"]);
+    unmount();
+    gridWidth = 560;
+    render(grid({ columns: wide, columnLayout: layout, onColumnLayoutChange: () => {} }));
+    expect(headings()).toEqual(["NR", "NAME", "KM"]);
+  });
+
   it("draws every column while the width is unknown, and on a grid without a column layout (ADR-092, ADR-060)", () => {
     gridWidth = 0;
     const { unmount } = render(grid({ columnLayout: defaultColumnLayout(registry), onColumnLayoutChange: () => {} }));

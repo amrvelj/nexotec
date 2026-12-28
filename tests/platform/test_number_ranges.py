@@ -27,6 +27,7 @@ from app.sales.models.deal import SalesNumberSequence
 from app.sales.services.offer import create_offer
 from tests.dealership_support import valid_uid
 from tests.postgres_only import ROW_LOCKS, SAVEPOINT_ROLLBACK
+from tests.sales.offer_support import as_sent
 
 OFFER = NumberRangeDocumentType.OFFER
 INVOICE = NumberRangeDocumentType.INVOICE
@@ -282,6 +283,15 @@ def test_a_new_betrieb_gets_every_range_unfrozen(db_session, client):
 # --- the offer draws from its range alone (KAN-540) ----------------------------------
 
 
+def _numbered_offer(db_session, dealership) -> str | None:
+    """The number of a new offer once its draft ends (KAN-1695)."""
+
+    offer = create_offer(db_session, tenant_id=dealership.id, actor_id=uuid.uuid4())
+    as_sent(db_session, offer)
+    db_session.commit()
+    return offer.offer_number
+
+
 def test_offers_draw_from_the_range_and_never_touch_sales_old_offer_counter(db_session):
     """KAN-540 (Anto, 2026-11-13): Sales' own `offer` counter is retired. A
     row left behind (test data from before the switch) neither floors the
@@ -291,17 +301,16 @@ def test_offers_draw_from_the_range_and_never_touch_sales_old_offer_counter(db_s
     db_session.add(SalesNumberSequence(tenant_id=dealership.id, series="offer", next_value=124))
     db_session.commit()
 
-    first = create_offer(db_session, tenant_id=dealership.id, actor_id=uuid.uuid4())
-    second = create_offer(db_session, tenant_id=dealership.id, actor_id=uuid.uuid4())
+    first, second = _numbered_offer(db_session, dealership), _numbered_offer(db_session, dealership)
 
-    assert (first.offer_number, second.offer_number) == ("O-000001", "O-000002")
+    assert (first, second) == ("O-000001", "O-000002")
     assert _range(db_session, dealership.id).last_value == 2
     assert db_session.get(SalesNumberSequence, (dealership.id, "offer")).next_value == 124  # neither read nor written
 
 
 def test_an_offer_writes_no_sales_counter_row(db_session):
     dealership = _dealership(db_session)
-    create_offer(db_session, tenant_id=dealership.id, actor_id=uuid.uuid4())
+    _numbered_offer(db_session, dealership)
     assert db_session.scalars(select(SalesNumberSequence)).all() == []
 
 
@@ -323,7 +332,7 @@ def test_a_yearly_offer_range_restarts_at_its_start_value_in_a_new_year(db_sessi
     dealership = _dealership(db_session)
     monkeypatch.setattr(service, "swiss_year", lambda: 2026)
     row = _offer_range_restarting_yearly(db_session, dealership, start_value=10)
-    numbers = [create_offer(db_session, tenant_id=dealership.id, actor_id=uuid.uuid4()).offer_number for _ in range(3)]
+    numbers = [_numbered_offer(db_session, dealership) for _ in range(3)]
     assert numbers == ["O-2026-00010", "O-2026-00011", "O-2026-00012"]
 
     monkeypatch.setattr(service, "swiss_year", lambda: 2027)
@@ -331,8 +340,8 @@ def test_a_yearly_offer_range_restarts_at_its_start_value_in_a_new_year(db_sessi
     example = service.next_number_example(db_session, row)
 
     assert example == "O-2027-00010"
-    assert create_offer(db_session, tenant_id=dealership.id, actor_id=uuid.uuid4()).offer_number == example
-    assert create_offer(db_session, tenant_id=dealership.id, actor_id=uuid.uuid4()).offer_number == "O-2027-00011"
+    assert _numbered_offer(db_session, dealership) == example
+    assert _numbered_offer(db_session, dealership) == "O-2027-00011"
     db_session.refresh(row)
     assert (row.last_value, row.last_year) == (11, 2027)
 
@@ -396,7 +405,7 @@ def test_the_fit_check_follows_a_yearly_restart(db_session, monkeypatch):
 
 def test_a_betrieb_without_offers_starts_its_offer_range_at_one(db_session):
     dealership = _dealership(db_session)
-    assert create_offer(db_session, tenant_id=dealership.id, actor_id=uuid.uuid4()).offer_number == "O-000001"
+    assert _numbered_offer(db_session, dealership) == "O-000001"
 
 
 # --- the API ---------------------------------------------------------------------------
@@ -541,7 +550,7 @@ def test_api_a_yearly_offer_range_shows_its_restart_in_a_new_year(client, db_ses
     dealership = _dealership(db_session)
     monkeypatch.setattr(service, "swiss_year", lambda: 2026)
     _offer_range_restarting_yearly(db_session, dealership)
-    create_offer(db_session, tenant_id=dealership.id, actor_id=uuid.uuid4())
+    _numbered_offer(db_session, dealership)
 
     monkeypatch.setattr(service, "swiss_year", lambda: 2027)
     listed = client.get(f"/v1/dealerships/{dealership.id}/number-ranges", headers=_headers(dealership))

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Alert, Button, Group, Stack } from '@mantine/core'
+import { Alert, Button, Group, Stack, Text } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query'
 import { Copy, Handshake } from 'lucide-react'
@@ -70,6 +70,8 @@ const HANDOVER_VIEW_SORT: SortSpec[] = [
 // the same on every row here, comes after. A heading keeps the width it needs, so the order is what gives.
 const HANDOVER_COLUMNS = ['number', 'deliveryDate', 'deliveryTime', 'depositOverdue', 'papersOpen', 'contactLabel', 'vehicleLabel', 'deliveryTentative']
 const HANDOVER_GRID_KEY = 'sales.deals.handovers'
+// KAN-1788: the number's column while a row says beside its number which cancelled contract it was found by.
+const NUMBER_WIDTH_WITH_CANCELLED_CONTRACT = 330
 const DEFAULT_SORT: SortSpec[] = [{ field: 'updatedAt', direction: 'desc' }]
 
 /**
@@ -181,6 +183,7 @@ export function SalesListPage() {
   const rows = useMemo(() => data?.pages.flatMap((page) => page.items) ?? [], [data])
   const total = data?.pages[0]?.total ?? null
   const totalIsEstimate = data?.pages[0]?.totalIsEstimate ?? false
+  const namesCancelledContract = rows.some((row) => row.cancelledContractNumber)
 
   // Each tab's count, a one-row read of its queue alone — never the current search or filters.
   const viewCounts = useQueries({
@@ -203,8 +206,19 @@ export function SalesListPage() {
       {
         id: 'number',
         header: t('salesList.columns.number'),
-        cell: ({ row }) => row.original.number,
-        meta: { sortField: 'number', pinned: 'left', mono: true, locked: true, fitChars: 11 },
+        cell: ({ row }) => row.original.number ?? t('salesEnums.withoutNumber'),
+        meta: {
+          sortField: 'number', pinned: 'left', mono: true, locked: true, fitChars: 11,
+          // KAN-1788 (Anto, 2026-12-27): a cancelled contract gave its deal's row back to the offer; searched by
+          // that contract's number, the row says why it is here — in the one column that is always on screen.
+          ...(namesCancelledContract && {
+            width: NUMBER_WIDTH_WITH_CANCELLED_CONTRACT,
+            secondary: ({ cancelledContractNumber: contractNumber }) => {
+              const hint = contractNumber ? t('salesList.cancelledContract', { contractNumber }) : null
+              return hint && <Text span inherit ff="text" title={hint}>{hint}</Text>
+            },
+          }),
+        },
       },
       {
         id: 'entityType',
@@ -372,7 +386,7 @@ export function SalesListPage() {
         meta: { sortField: 'createdAt', align: 'right' },
       },
     ],
-    [t, locale]
+    [t, locale, namesCancelledContract]
   )
 
   // Each column's header sorts only when the served schema sorts its field, and shows by default as

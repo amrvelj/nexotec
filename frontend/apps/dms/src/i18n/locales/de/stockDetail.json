@@ -161,6 +161,10 @@
     "title": "Fahrzeug {{stockNumber}} löschen?",
     "body": "{{vehicle}} verschwindet aus dem Lager und kann nicht zurückgeholt werden.",
     "dealsStay": "Offene Offerten und Verträge mit diesem Fahrzeug bleiben bestehen. Dort steht dann «Fahrzeug nicht mehr im Lager».",
+    "booked_one": "Auf dieses Fahrzeug ist {{count, number}} Betrag gebucht: Kosten {{costs}}, Erlöse {{revenues}}.",
+    "booked_other": "Auf dieses Fahrzeug sind {{count, number}} Beträge gebucht: Kosten {{costs}}, Erlöse {{revenues}}.",
+    "bookedStays": "Nach dem Löschen zeigt sie kein Bildschirm mehr. Im Wagenbuch und im Änderungsprotokoll bleiben sie gespeichert.",
+    "bookedHidden": "Auf dieses Fahrzeug sind Beträge gebucht, und Ihre Rolle sieht keine Preise. Löschen kann es nur jemand, der die Beträge sieht.",
     "failed": "Das Fahrzeug konnte nicht gelöscht werden."
   },
   "notFound": {

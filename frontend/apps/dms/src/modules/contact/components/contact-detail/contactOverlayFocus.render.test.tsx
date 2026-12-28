@@ -7,7 +7,7 @@ import { useOverlay } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
-import { installFakeBackend } from '../../../../test/fakeBackend'
+import { installFakeBackend, readerSession } from '../../../../test/fakeBackend'
 import { contact } from '../../../../test/fixtures'
 import type { ContactRead } from '../../../../api/types'
 import { ContactDetailContent } from './ContactDetailContent'
@@ -16,9 +16,10 @@ import { ContactDetailContent } from './ContactDetailContent'
 // input on the screen, past every field above it. It opens on the first field, whether the contact
 // was already read (the offer's contact card reads it) or is still loading.
 
-function install(overrides: Partial<ContactRead>) {
+function install(overrides: Partial<ContactRead>, writableCapabilities?: string[]) {
   const list = () => ({ items: [], nextCursor: null })
   installFakeBackend([
+    ...(writableCapabilities ? [readerSession({}, { writableCapabilities })] : []),
     { match: /^\/contacts\/c1\/(phones|emails|vehicles|external-ids|audit-log)$/, handler: list },
     { match: /^\/sales\/(offers|contracts)$/, handler: list },
     { match: /^\/contacts\/advisor-options$/, handler: () => ({ items: [] }) },
@@ -55,5 +56,18 @@ describe('a contact opened as an overlay (KAN-1331)', () => {
     await waitFor(() => expect(firstField).toHaveFocus())
     // The roles' input stands further down, on the same screen.
     expect(within(layer).getByRole('textbox', { name: i18n.t('contactDetail.overview.fields.roles') })).not.toHaveFocus()
+  })
+
+  // KAN-1649: nothing to edit, so no field to stand in — never left on the covered button behind.
+  it.each([true, false])('for a role that may not write contacts it opens on its tab (already read: %s)', async (read) => {
+    install({ contactType: 'individual' as const }, [])
+    const user = userEvent.setup()
+    renderWithProviders(<Host read={read} />)
+    await user.click(await screen.findByRole('button', { name: 'open' }))
+
+    const layer = await screen.findByRole('dialog')
+    const tab = await within(layer).findByRole('tab', { name: i18n.t('contactDetail.tabs.overview') })
+    await waitFor(() => expect(tab).toHaveFocus())
+    expect(layer.querySelector('[data-inline-editable]')).toBeNull()
   })
 })

@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import { ApiError } from '../api/client'
-import { apiRefusalText } from './apiRefusal'
+import { apiRefusalText, noAnswerText } from './apiRefusal'
 
 /**
  * KAN-369, KAN-389 — a refused vehicle-party allocation, said in the user's
@@ -11,6 +11,8 @@ import { apiRefusalText } from './apiRefusal'
  * surface's own translated `fallbackKey`.
  */
 export function vehiclePartyRefusalMessage(t: TFunction, err: unknown, fallbackKey: string): string {
+  const noAnswer = noAnswerText(t, err)
+  if (noAnswer) return noAnswer
   if (!(err instanceof ApiError)) return t(fallbackKey)
   if (err.code === 'unknown_error') return t('common.requestFailed')
   if (err.status === 404) return t('contactDetail.linkVehicleRefused.notFound')

@@ -52,8 +52,8 @@ const NOT_MONEY_LABELS = new Set([
   // its two prices render ChfInputs (the CHF file list below).
   'labourTimeLabel',
   // The settings screen's `number` kind (KAN-805: minutes, a count, a factor);
-  // its `amount` kind renders `chfInlineEditor` — SettingCell is on the CHF
-  // file list below, and its render test types an amount through it.
+  // its `amount` kind renders a ChfInput — SettingCell is on the CHF file list
+  // below, and its render test types an amount through it.
   'settingNumberLabel',
   // PriceBuildUp: the discount value as a percentage (or disabled with no
   // discount type); an amount discount renders a ChfInput instead — the label
@@ -148,6 +148,8 @@ describe('a CHF amount is never typed into a bare NumberInput (KAN-168)', () => 
         'modules/contact/components/ContactCreateFlow.tsx',
         'modules/admin/components/publishing/ProfileSections.tsx',
         'modules/stock/components/stock-detail/DetailsTab.tsx',
+        // KAN-1797: the inline editor of an amount, for OverviewTab and DetailsTab.
+        'shared/chfInlineEditor.tsx',
         // KAN-1265 PR 3: the car page's sale price, set in place.
         'modules/stock/components/stock-detail/CarPriceInPlace.tsx',
         // KAN-1265 PR 10: «Einkauf erfassen» on the car page (the purchase dialog's fields, moved).

@@ -41,7 +41,10 @@ def get_deal_grid_schema():
 def list_deals(
     q: str | None = Query(
         default=None,
-        description="The deal's number, the number of the offer a contract was made from, the buyer or the car.",
+        description=(
+            "The deal's number, the number of the offer a contract was made from, the buyer or the car; or the whole "
+            "number of a cancelled contract, which lists the offer it was made from (`cancelledContractNumber`)."
+        ),
     ),
     entity_type: str | None = Query(default=None, alias="entityType"),
     owner_user_id: uuid.UUID | None = Query(default=None, alias="ownerUserId"),
@@ -59,14 +62,6 @@ def list_deals(
         description=(
             "KAN-1375 (HO-01): the view «Übergaben» — signed contracts (confirmed or invoiced); without a `sort`, "
             "by the agreed handover day and time, undated last."
-        ),
-    ),
-    draft_by_number: bool = Query(
-        default=False,
-        alias="draftByNumber",
-        description=(
-            "KAN-1332, the global search's: also list a draft offer whose whole number is `q`. Without it, drafts "
-            "never show here."
         ),
     ),
     filter: list[str] | None = Query(
@@ -89,6 +84,7 @@ def list_deals(
         default_sort=deal_grid.HANDOVER_VIEW_SORT if handovers else deal_grid.DEFAULT_DEAL_SORT,
         limit=limit, cursor=cursor,
     )
+    cancelled_contracts = deal_service.offers_of_a_cancelled_contract(db, tenant_id=principal.tenant_id, number=q)
     rows, next_cursor, total, total_is_estimate = deal_service.list_deals(
         db,
         tenant_id=principal.tenant_id,
@@ -100,10 +96,19 @@ def list_deals(
         vehicle_changed=vehicle_changed,
         handovers=handovers,
         updated_since=updated_since,
-        draft_by_number=draft_by_number,
+        cancelled_contracts=cancelled_contracts,
     )
     return DealPage(
-        items=[DealRead.model_validate(r, from_attributes=True) for r in rows],
+        items=[
+            DealRead.model_validate(r, from_attributes=True).model_copy(
+                update={
+                    "cancelled_contract_number": deal_service.found_by_cancelled_contract(
+                        r, q=q, cancelled_contracts=cancelled_contracts
+                    )
+                }
+            )
+            for r in rows
+        ],
         next_cursor=next_cursor,
         total=total,
         total_is_estimate=total_is_estimate,

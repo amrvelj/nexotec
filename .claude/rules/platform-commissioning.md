@@ -10,6 +10,9 @@ paths:
   - "app/parts/api/master_data.py"
   - "tests/cross_context/test_kan914_*.py"
   - "tests/platform/test_kan914_*.py"
+  - "tests/cross_context/test_kan1705_staff_read_no_agreement_contact.py"
+  - "tests/cross_context/test_kan1711_staff_reach_no_work_of_a_betrieb.py"
+  - "tests/staff_gate_walk.py"
   - "frontend/apps/dms/src/modules/admin/components/business/**"
   - "frontend/apps/dms/src/modules/admin/components/dealerships/**"
   - "frontend/apps/dms/src/modules/admin/components/staffChanges/**"
@@ -20,7 +23,7 @@ paths:
   - "frontend/apps/dms/src/shared/dealershipQueryKeys.ts"
 ---
 <!-- Maintainer note. Dealer Administration D-A-47, D-A-52, D-A-53, D-A-54 (PRD Revision 1.3); KAN-914 part 2;
-ADR-472, ADR-473. Last verified 2026-12-27. -->
+ADR-472, ADR-473; KAN-1705, KAN-1706, KAN-1711, ADR-496. Last verified 2026-12-27. -->
 
 # Commissioning: Nexotec staff work in a customer's Verwaltung (KAN-914 part 2)
 
@@ -32,11 +35,18 @@ ADR-472, ADR-473. Last verified 2026-12-27. -->
   `app.aftersales.api.service_packages`, `app.parts.api.master_data`) is
   `require_administration_entitlement(ModuleCode.X)`: for staff the modules of the Betrieb **in the path**
   decide, read at the request (404 without the module); a dealer user is judged by the token as by
-  `require_entitlement`, stale-token 401 included. Never a branch inside `require_entitlement`: that one also
-  stands on working routes with the Betrieb in the path (parts articles and suppliers, the planner's day), and
-  Nexotec's tenant, which holds no module, keeps staff out of them. A fourth router is an ADR
+  `require_entitlement`, stale-token 401 included. Never opened inside `require_entitlement`: that one also
+  stands on working routes with the Betrieb in the path (parts articles and suppliers, the planner's day).
+  A fourth router is an ADR
   (`test_sales_routers_carry_entitlement_gate.py`, `test_kan914_staff_module_gate.py`). Labour rates ask the
   path's Betrieb themselves (`platform-labour-rates.md`).
+- **A Betrieb's work is shut to staff by the working gate** (KAN-1711, ADR-496), for it names the Betrieb's
+  customers and suppliers. Where the path names the Betrieb, `require_entitlement` and `require_any_entitlement` answer a
+  `platform_admin` 404 outside a support session, whatever modules the token carries (a staff account still homed in a
+  Betrieb carries that Betrieb's). `reaches_work_of` (`app/core/permissions.py`) is the one statement of who may: in a
+  support session, that Betrieb only. A Verwaltung answer that names a contact asks the same function and leaves name
+  and id null (the agreed labour rates). A new route needs no entry: `test_kan1705_dealership_reads_name_no_contact_for_staff.py`
+  reads the gate off it and fails on a contact in any answer staff can reach.
 - **The stated reason** (D-A-53): until the Betrieb is activated staff enter everything freely; in any status
   but `pending_onboarding` (never judged by `activated_at`, null on a Betrieb KAN-214's migration set active) a
   staff write that really changes legal name, UID, VAT number or liability, the VAT rate (`STAFF_REASON_FIELDS`),
@@ -60,8 +70,12 @@ ADR-472, ADR-473. Last verified 2026-12-27. -->
   of it empties the query cache first (`auth/holderOfTheCache.ts`): few query keys name their Betrieb.
   `useAdministeredDealership` alone hands it to the Verwaltung screens, with that Betrieb's modules and status;
   `CommissioningGate` holds the screens back until both are read. While one is open the sidebar offers its Verwaltung
-  and «Nexotec» only, ⌘K finds screens and no records, «+ Neu» is away, and the banner stands in the one notice slot,
-  below a support session's, above the deployment notice.
+  and «Nexotec» only, ⌘K finds screens and no records, «+ Neu» and the breadcrumb's dashboard are away, and the banner
+  stands in the one notice slot, below a support session's, above the deployment notice.
+- **Any other address is refused while one is open** (KAN-1706, ADR-513; `CommissioningBounds.tsx`, in both shells): the page
+  says why, with «Beenden», which opens that same address (the banner's too, there), and the way back to the Verwaltung. Beside the Verwaltung only
+  «Nexotec», the person's own pages (`/account…`, the inbox), `/status` and the provider callbacks stay open. A new route
+  is refused until it is named in `addressesWhileOpen.ts`; `CommissioningBounds.routes.render.test.tsx` walks the route table of `App.tsx`.
 - **What is the Betriebs-Admin's own is not offered to staff** (`byStaff`): confirming number ranges, accepting the
   legal texts and activating, copying from a sister, fixed rates agreed with a contact. `needsReason` says when a
   section of Firmendaten or of a location asks for the stated reason (`StaffReasonField`).

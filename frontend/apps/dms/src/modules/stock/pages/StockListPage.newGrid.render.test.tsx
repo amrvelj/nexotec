@@ -4,6 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
+import { mirrorKey } from '../../../test/SignedIn'
 import { installFakeBackend, type FakeBackend } from '../../../test/fakeBackend'
 import type { StockFiguresRead, StockItemPage, StockItemRead } from '../../../api/types'
 import { StockListPage } from './StockListPage'
@@ -226,7 +227,7 @@ describe('«Kundenansicht» (KAN-1205)', () => {
     stockBackend()
     renderWithProviders(<StockListPage />, { route: '/stock' })
     await screen.findByText('S-000006')
-    const stored = () => window.localStorage.getItem('dms.preferences.grid.inventory.stock.list')
+    const stored = () => window.localStorage.getItem(mirrorKey('dms.preferences.grid.inventory.stock.list'))
     const before = stored()
     await userEvent.click(start())
     await screen.findByText(i18n.t('stockList.customerView.notice'))

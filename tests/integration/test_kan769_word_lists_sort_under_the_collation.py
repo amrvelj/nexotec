@@ -55,7 +55,7 @@ def test_kan769_list_providers_sorts_by_display_name_under_the_collation(db_sess
         _provider(db_session, name)
     db_session.commit()
 
-    assert [provider.display_name for provider in list_providers(db_session)] == _collated(db_session, NAMES)
+    assert [provider.display_name for provider in list_providers(db_session, for_dealer=False)] == _collated(db_session, NAMES)
 
 
 @POSTGRES_SQL

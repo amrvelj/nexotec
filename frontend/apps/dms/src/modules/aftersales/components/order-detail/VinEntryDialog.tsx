@@ -5,6 +5,7 @@ import { FormDialog } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../../api/client'
 import type { ServiceOrderRead, VinEntry } from '../../../../api/types'
 import { useFieldHint } from '../../../../shared/useFieldHint'
+import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
 import { normalisedVinOrChassisNumber } from '../../../../shared/vin'
 import { useOrderTurns } from '../../orderTurns'
 import { PlateQuestion } from './PlateQuestion'
@@ -37,6 +38,8 @@ export function VinEntryDialog({
 }) {
   const { t } = useTranslation()
   const turns = useOrderTurns()
+  const idempotency = useIdempotencyKey()
+  const { renew: renewKey } = idempotency
   const hint = useFieldHint()
   const [vin, setVin] = useState('')
   const [fieldError, setFieldError] = useState<string | null>(null)
@@ -52,8 +55,9 @@ export function VinEntryDialog({
       setFieldError(null)
       setError(null)
       resetPlate()
+      renewKey()
     }
-  }, [opened, resetPlate])
+  }, [opened, resetPlate, renewKey])
 
   const submit = async () => {
     setError(null)
@@ -78,9 +82,12 @@ export function VinEntryDialog({
         ...answered.fields,
       }
       await turns.takeTurn('vin', async () => {
-        const updated = await api.post<ServiceOrderRead>(`/service-orders/${order.id}/vin`, body, {
+        const path = `/service-orders/${order.id}/vin`
+        const updated = await api.post<ServiceOrderRead>(path, body, {
           'If-Match': String(order.version),
+          ...idempotency.headers([path, body]),
         })
+        idempotency.renew()
         onSaved(updated)
       })
     } catch (err) {

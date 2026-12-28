@@ -25,7 +25,8 @@ verify token), and SMS or WhatsApp on a deployment with no public API address
 link). Until then the messages stay «Gesendet».
 
 A connection switched off (`enabled` false, `disabled`) is the Betrieb's
-deliberate choice and is not an item. Platform-scope connections have no
+deliberate choice and is not an item, and neither is one to the demo provider
+where a dealer is never shown it (KAN-1637, `demo_providers.py`). Platform-scope connections have no
 Betrieb and are not read here; Nexotec's Business Profile client, the one that
 serves Betriebe, has its own source (`gbp_status.py`, KAN-776). Registered with `app.core.status` by
 `app/status_registry.py`; platform never imports this module.
@@ -44,6 +45,7 @@ from app.integration.models.connection import ConnectionScope, ConnectionStatus,
 from app.integration.models.notification import IntegrationNotification, NotificationKind
 from app.integration.models.provider import IntegrationProvider
 from app.integration.models.secret_ref import IntegrationSecretRef, SecretSlot
+from app.integration.services.demo_providers import connection_shown_to_dealers
 from app.integration.settings import public_api_base_url
 
 SOURCE = "integration"
@@ -123,6 +125,7 @@ class IntegrationStatusProvider:
                 IntegrationConnection.tenant_id == dealership_id,
                 IntegrationConnection.enabled.is_(True),
                 IntegrationConnection.status != ConnectionStatus.DISABLED,
+                connection_shown_to_dealers(),
             )
             .order_by(
                 TextSortKey(IntegrationProvider.display_name),

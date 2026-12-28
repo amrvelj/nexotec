@@ -151,6 +151,29 @@ describe('PlannerDayPage (KAN-809)', () => {
     const [call] = backend.callsTo(/\/bookings\/b-1$/, 'PATCH')
     expect(call.headers.get('If-Match')).toBe('2')
     expect(call.body).toMatchObject({ startsAt: '2027-03-01T10:00:00+01:00', endsAt: '2027-03-01T10:30:00+01:00', confirmedWarnings: [] })
+    expect(alert).toHaveTextContent(i18n.t('planner.booking.refusedTitle'))
+  })
+
+  it('a change nobody answered is not called impossible (KAN-1719)', async () => {
+    const user = userEvent.setup()
+    install({
+      extra: [{
+        method: 'PATCH',
+        match: new RegExp(`${PLANNING}/bookings/b-1$`),
+        handler: () => {
+          throw new TypeError('Failed to fetch')
+        },
+      }],
+    })
+    render()
+
+    await user.click((await screen.findAllByRole('button', { name: /Auftrag 1001/ }))[0])
+    const dialog = await screen.findByRole('dialog', { name: i18n.t('planner.booking.title') })
+    await user.click(within(dialog).getByRole('button', { name: i18n.t('planner.booking.save') }))
+
+    const alert = await within(dialog).findByRole('alert')
+    expect(alert).toHaveTextContent(i18n.t('common.noAnswer.write'))
+    expect(alert).not.toHaveTextContent(i18n.t('planner.booking.refusedTitle'))
   })
 
   it('a warning is listed, can be overruled, says it is recorded, and is sent back exactly as shown', async () => {

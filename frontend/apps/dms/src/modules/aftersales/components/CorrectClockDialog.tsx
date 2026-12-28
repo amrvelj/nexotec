@@ -24,6 +24,7 @@ export function CorrectClockDialog({
   path,
   requireReason,
   withDates = false,
+  send = (post) => post(),
   onClose,
   onSaved,
   onReload,
@@ -36,6 +37,8 @@ export function CorrectClockDialog({
   /** The desk (D21) corrects a clock of any day, so each time comes with its date; the phone
    * corrects today's only and shows times alone. */
   withDates?: boolean
+  /** Sends the correction. The phone keeps what becomes of it, for the screen he is on by then (KAN-1702). */
+  send?: (post: () => Promise<void>) => Promise<void>
   onClose: () => void
   onSaved: (corrected: CorrectedClockRead) => void
   onReload: () => void
@@ -93,9 +96,11 @@ export function CorrectClockDialog({
         stoppedAt: instant(endDate, end, stoppedAt),
         reason: reason.trim() || null,
       }
-      const corrected = await api.post<CorrectedClockRead>(path, body, idempotency.headers([path, body]))
-      idempotency.renew()
-      onSaved(corrected)
+      await send(async () => {
+        const corrected = await api.post<CorrectedClockRead>(path, body, idempotency.headers([path, body]))
+        idempotency.renew()
+        onSaved(corrected)
+      })
     } catch (err) {
       setError(err)
     } finally {

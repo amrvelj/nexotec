@@ -43,7 +43,7 @@
   "stock_item_delete_reserved": "The vehicle is reserved. It can only be deleted once it is no longer reserved.",
   "stock_item_delete_contract_live": "The vehicle belongs to a live contract. It can only be deleted once the contract is cancelled.",
   "stock_item_delete_listed": "The vehicle is still listed. It can only be deleted once the listing is withdrawn and no longer shows.",
-  "stock_item_delete_ledger": "Amounts are booked in this vehicle's ledger. It cannot be deleted.",
+  "stock_item_delete_ledger": "Amounts are booked on this vehicle that were not shown here yet. Reload the vehicle and check them.",
   "stock_item_delete_purchase_draft": "There is a purchase draft for this vehicle. Discard it first.",
   "vehicle_removed_from_stock": "The vehicle was deleted from stock. Choose another vehicle."
 }

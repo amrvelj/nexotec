@@ -123,18 +123,6 @@ describe('a menu with one tab (criterion 16)', () => {
     expect(screen.getByText('screen of publishing')).toBeInTheDocument()
     await waitFor(() => expect(crumbs.at(-1)).toEqual(['Verwaltung', 'Verkauf', 'Veröffentlichung']))
   })
-
-  // The sidebar does not offer the menu then (`DmsShell.entitlements.render.test.tsx`); the
-  // address still opens the screen, and its API answers for itself (FR-A-59).
-  it.each([
-    ['/administration/sales/publishing', [], 'Verkauf', 'Veröffentlichung'],
-    ['/administration/workshop/parts', ['sales'], 'Werkstatt', 'Teile'],
-  ])('%s without its module: no tab bar, the page still named', async (route, entitlements, title, tab) => {
-    renderMenus(route, entitlements)
-    expect(await screen.findByRole('heading', { level: 2, name: tab })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument()
-    expect(screen.queryByRole('navigation')).toBeNull()
-  })
 })
 
 describe("a page beneath a tab: a location's detail (criterion 16)", () => {

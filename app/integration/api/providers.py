@@ -9,7 +9,7 @@ import uuid
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.core.auth import Principal, get_current_principal, require_access_role
+from app.core.auth import AccessRole, Principal, get_current_principal, require_access_role
 from app.core.concurrency import check_version, require_if_match
 from app.core.idempotent_route import IdempotentRoute
 from app.db import get_db
@@ -31,7 +31,7 @@ def list_providers(
     principal: Principal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ):
-    rows = provider_service.list_providers(db)
+    rows = provider_service.list_providers(db, for_dealer=AccessRole.PLATFORM_ADMIN not in principal.roles)
     return ProviderPage(items=[_read(p) for p in rows])
 
 

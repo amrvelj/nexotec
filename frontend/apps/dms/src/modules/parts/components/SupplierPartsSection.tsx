@@ -6,6 +6,7 @@ import { ApiError, api } from '../../../api/client'
 import type { PartsSupplierRead } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
 import { useReadsScreen } from '../../../auth/useReadsScreen'
+import { retryUnlessRefused } from '../../../shared/refusal'
 import { supplierHref } from '../partsOptions'
 import { SupplierPartsCard } from './SupplierPartsCard'
 
@@ -30,7 +31,7 @@ export function SupplierPartsSection({ contactId }: { contactId: string }) {
     queryKey: ['parts-supplier', dealershipId, contactId],
     queryFn: () => api.get<PartsSupplierRead>(`/dealerships/${dealershipId}/parts/suppliers/${contactId}`),
     enabled: readsParts && dealershipId !== '' && contactId !== '',
-    retry: (failureCount, error) => !isQuiet(error) && failureCount < 3,
+    retry: (failureCount, error) => !isQuiet(error) && retryUnlessRefused(failureCount, error),
   })
   if (!readsParts || supplierQuery.isPending) return null
   if (supplierQuery.isError) {

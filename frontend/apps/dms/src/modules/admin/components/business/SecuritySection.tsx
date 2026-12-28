@@ -1,5 +1,6 @@
 import { useCallback, useId, useState } from 'react'
-import { NumberInput, SimpleGrid, Stack, Switch, Text } from '@mantine/core'
+import { SimpleGrid, Stack, Switch, Text } from '@mantine/core'
+import { NumberInput } from '@nexotec/ui-kit'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'

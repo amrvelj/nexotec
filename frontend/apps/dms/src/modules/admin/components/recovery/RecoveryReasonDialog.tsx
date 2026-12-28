@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { Alert, Stack, Text, Textarea, TextInput } from '@mantine/core'
 import { FormDialog } from '@nexotec/ui-kit'
 import { useFieldHint } from '../../../../shared/useFieldHint'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../../../../api/client'
 import type { ChangeEmailRequest, GrantManagerRequest, RecoveryRequest, RecoveryResult, RecoveryUserRead } from '../../../../api/types'
+import { noAnswerText } from '../../../../shared/apiRefusal'
 import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { userDisplayName } from '../../userOptions'
@@ -147,13 +149,13 @@ export function RecoveryReasonDialog({ opened, onClose, user, choice, onDone }: 
   )
 }
 
-type T = (key: string | string[], options?: Record<string, unknown>) => string
-
 /** The API's refusal in the UI language — by its stable `rule`; a missing
  * account and a version that moved on are said as such; a refusal the
  * bundles do not know is the translated generic, never the API's own
  * sentence (KAN-437). */
-function recoveryErrorText(t: T, err: unknown): string {
+function recoveryErrorText(t: TFunction, err: unknown): string {
+  const noAnswer = noAnswerText(t, err)
+  if (noAnswer) return noAnswer
   if (err instanceof ApiError) {
     const rule = typeof err.details?.rule === 'string' ? err.details.rule : null
     if (rule) return t([`recovery.errors.${rule}`, 'recovery.errors.generic'])

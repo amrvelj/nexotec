@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Checkbox, Group, NumberInput, Stack, Text, TextInput, UnstyledButton } from '@mantine/core'
+import { Button, Checkbox, Group, Stack, Text, TextInput, UnstyledButton } from '@mantine/core'
 import { Trash2 } from 'lucide-react'
-import { ChfInput, focusRefusedEntry } from '@nexotec/ui-kit'
+import { ChfInput, focusRefusedEntry, NumberInput } from '@nexotec/ui-kit'
 import { useFieldHint } from '../../../shared/useFieldHint'
 import { useTranslation } from 'react-i18next'
 import { providerText } from '../../../shared/providerText'
@@ -29,6 +29,8 @@ export interface OfferAccessoriesAndOptionsProps<D extends SalesPricedDealRead> 
   deal: D
   /** KAN-314 — the host's save queue (see DealContainerProps.save). */
   save: DealSaveQueue<D>['save']
+  /** KAN-1649 (ADR-104) — without the right to write the deal its lines are read, not changed. */
+  canWrite?: boolean
 }
 
 /**
@@ -51,6 +53,7 @@ export function OfferAccessoriesAndOptions<D extends SalesPricedDealRead>({
   ownerType,
   deal,
   save,
+  canWrite = true,
 }: OfferAccessoriesAndOptionsProps<D>) {
   const { t, i18n } = useTranslation()
   const hint = useFieldHint()
@@ -220,6 +223,11 @@ export function OfferAccessoriesAndOptions<D extends SalesPricedDealRead>({
   }
 
   if (deal.vehicleSnapshotFrozenAt == null && deal.vehicleSource !== 'manual') return null
+  if (!canWrite && items.length === 0) return null
+  // KAN-595: a configured car's option in the UI language as the
+  // provider delivered it; the printed offer uses the contact's.
+  const optionText = (option: SalesLineItemRead) =>
+    providerText({ de: option.labelDe, fr: option.labelFr, it: option.labelIt, en: option.labelEn }, i18n.language, option.label)
 
   return (
     <Stack gap="sm" mt="sm" pt="sm" style={{ borderTop: '1px solid var(--mantine-color-gray-3)' }}>
@@ -231,17 +239,18 @@ export function OfferAccessoriesAndOptions<D extends SalesPricedDealRead>({
           )}
           {factoryOptions.map((option) => (
             <Group key={option.id} justify="space-between">
-              <Checkbox
-                // KAN-595: a configured car's option in the UI language as the
-                // provider delivered it; the printed offer uses the contact's.
-                label={providerText(
-                  { de: option.labelDe, fr: option.labelFr, it: option.labelIt, en: option.labelEn },
-                  i18n.language,
-                  option.label,
-                )}
-                checked={option.included}
-                onChange={(e) => toggleOption(option, e.currentTarget.checked)}
-              />
+              {canWrite ? (
+                <Checkbox
+                  label={optionText(option)}
+                  checked={option.included}
+                  onChange={(e) => toggleOption(option, e.currentTarget.checked)}
+                />
+              ) : (
+                // An option taken off is struck through in the markup too, for a screen reader.
+                <Text size="sm" component={option.included ? 'span' : 's'} c={option.included ? undefined : 'dimmed'}>
+                  {optionText(option)}
+                </Text>
+              )}
               <Text size="sm" c={option.included ? undefined : 'dimmed'} td={option.included ? undefined : 'line-through'}>
                 {formatCurrencyChf(Number(option.unitPrice))}
               </Text>
@@ -250,23 +259,25 @@ export function OfferAccessoriesAndOptions<D extends SalesPricedDealRead>({
         </Stack>
       )}
 
-      <Stack gap={4}>
+      {(canWrite || accessories.length > 0) && <Stack gap={4}>
         <Text size="sm" fw={600}>{t('offerWorkspace.lineItems.accessoriesTitle')}</Text>
         {accessories.map((a) => (
           <Group key={a.id} justify="space-between">
             <Text size="sm">{a.label}</Text>
             <Group gap="xs">
               <Text size="sm">{formatCurrencyChf(Number(a.unitPrice) * a.quantity)}</Text>
-              <UnstyledButton onClick={() => removeAccessory(a.id)} aria-label={t('common.remove')}>
-                <Trash2 size={14} />
-              </UnstyledButton>
+              {canWrite && (
+                <UnstyledButton onClick={() => removeAccessory(a.id)} aria-label={t('common.remove')}>
+                  <Trash2 size={14} />
+                </UnstyledButton>
+              )}
             </Group>
           </Group>
         ))}
 
         {error && <Text size="xs" c="red">{error}</Text>}
 
-        <Group gap="xs" align="flex-end" wrap="wrap" ref={accessoryForm}>
+        {canWrite && <Group gap="xs" align="flex-end" wrap="wrap" ref={accessoryForm}>
           <TextInput
             size="xs"
             label={t('offerWorkspace.lineItems.accessoryLabel')}
@@ -298,7 +309,7 @@ export function OfferAccessoriesAndOptions<D extends SalesPricedDealRead>({
           <Button size="xs" variant="default" onClick={addAccessory}>
             {t('offerWorkspace.lineItems.add')}
           </Button>
-        </Group>
+        </Group>}
         {isUsed && newDiscount !== '' && Number(newDiscount) > 0 && (
           <TextInput
             size="xs"
@@ -307,7 +318,7 @@ export function OfferAccessoriesAndOptions<D extends SalesPricedDealRead>({
             onChange={(e) => setNewReason(e.currentTarget.value)}
           />
         )}
-      </Stack>
+      </Stack>}
     </Stack>
   )
 }

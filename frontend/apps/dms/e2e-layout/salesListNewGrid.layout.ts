@@ -127,3 +127,41 @@ for (const [language, marks] of Object.entries(MARKS)) {
     await shot(page, `kan1376-handovers-1440-${language}`)
   })
 }
+
+// KAN-1788 (Anto, 2026-12-27, 1 A): searched by its cancelled contract's number, the offer's row says so beside its
+// own number — whole, in every language, while the sidebar is open at 1440 px; the search emptied, the column is
+// as narrow as before.
+const CANCELLED_CONTRACT = {
+  de: 'Vertrag V-2026-0079 storniert',
+  fr: 'Contrat V-2026-0079 annulé',
+  it: 'Contratto V-2026-0079 annullato',
+  en: 'Contract V-2026-0079 cancelled',
+}
+for (const [language, hint] of Object.entries(CANCELLED_CONTRACT)) {
+  test(`a deal found by its cancelled contract says so, whole (${language})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await serveDeals(page)
+    await page.route('**/v1/sales/deals?*q=V-2026-0079*', (route) =>
+      route.fulfill({
+        json: { items: [{ ...ROWS[0], cancelledContractNumber: 'V-2026-0079' }], nextCursor: null, total: 1, totalIsEstimate: false },
+      }),
+    )
+    await page.route('**/v1/me/preferences/ui', (route) => route.fulfill({ json: { payload: { uiLanguage: language } } }))
+    await page.goto('/sales')
+    const numberCell = page.getByRole('row').filter({ hasText: 'O-2026-0141' }).getByRole('cell').filter({ hasText: 'O-2026-0141' })
+    await expect(numberCell).toBeVisible()
+    await expect(page.locator('html')).toHaveAttribute('lang', new RegExp(`^${language}`))
+    const before = (await numberCell.boundingBox())!.width
+
+    const search = page.locator('input[data-shortcut="search"], [data-shortcut="search"] input').first()
+    await search.fill('V-2026-0079')
+    await expect(numberCell).toContainText(hint)
+    await expect(page.getByRole('row').filter({ hasText: 'V-2026-0087' })).toHaveCount(0)
+    expect(await cut(page)).toEqual([])
+    await shot(page, `kan1788-cancelled-contract-1440-${language}`)
+
+    await search.fill('')
+    await expect(numberCell).not.toContainText(hint)
+    expect((await numberCell.boundingBox())!.width).toBe(before)
+  })
+}

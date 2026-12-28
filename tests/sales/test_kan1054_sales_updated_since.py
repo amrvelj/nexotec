@@ -13,10 +13,10 @@ import pytest
 
 from app.sales.models.contract import SalesContract
 from app.sales.models.deal import SalesDeal
-from app.sales.models.offer import SalesOffer
 from app.sales.public import refresh_owner_labels
 from tests.identity_support import create_dealership
 from tests.platform.test_user_deactivation import _as, _contact_for, _contract_for
+from tests.sales.offer_support import as_sent
 from tests.sales.test_sales_owner_label_refresh import _backdate, _rename, _rows, _seller_with_deals
 
 _BASE = dt.datetime(2026, 11, 1, 8, 0, tzinfo=dt.UTC)
@@ -81,7 +81,7 @@ def test_the_offer_list_filters_too(client, db_session):
     seller, offer, _contract = _seller_with_deals(client, dealership, firstName="Rey", lastName="Ortiz")
     headers = _as(seller)
     db_session.expire_all()
-    _set_updated_at(db_session, [db_session.get(SalesOffer, uuid.UUID(offer["id"]))], _BASE - dt.timedelta(days=1))
+    _set_updated_at(db_session, [as_sent(db_session, uuid.UUID(offer["id"]))], _BASE - dt.timedelta(days=1))
 
     assert offer["id"] not in _ids(client.get(f"/v1/sales/offers?{_since(_BASE)}", headers=headers))
     assert offer["id"] in _ids(
@@ -126,6 +126,8 @@ def test_an_unparseable_or_offsetless_value_is_422(client, path, value):
 def test_an_owner_label_refresh_counts_as_an_update(client, db_session):
     dealership = create_dealership(client)
     seller, offer, contract = _seller_with_deals(client, dealership, firstName="Lena", lastName="Meier")
+    as_sent(db_session, uuid.UUID(offer["id"]))
+    db_session.commit()
     then = _backdate(db_session, _rows(db_session, seller["id"]), hours=30)
     instant = then + dt.timedelta(hours=1)
     headers = _as(seller)
@@ -137,4 +139,5 @@ def test_an_owner_label_refresh_counts_as_an_update(client, db_session):
 
     assert _ids(client.get(f"/v1/sales/offers?{_since(instant)}", headers=headers)) == [offer["id"]]
     assert _ids(client.get(f"/v1/sales/contracts?{_since(instant)}", headers=headers)) == [contract["id"]]
-    assert _deal_contract_ids(client.get(f"/v1/sales/deals?{_since(instant)}", headers=headers)) == [contract["id"]]
+    deals = client.get(f"/v1/sales/deals?entityType=contract&{_since(instant)}", headers=headers)
+    assert _deal_contract_ids(deals) == [contract["id"]]

@@ -5,6 +5,7 @@ another Betrieb's valuation still reads as missing (rule 7, ADR-029).
 """
 
 import dataclasses
+import datetime as dt
 import uuid
 from decimal import Decimal
 
@@ -26,6 +27,7 @@ def _valuation(db_session, tenant_id: uuid.UUID) -> Valuation:
         group_id=uuid.uuid4(),
         data=ValuationCreate(
             vin=_VIN, vehicle_make="VW", vehicle_model="Golf", vehicle_trim="Life",
+            vehicle_first_registration=dt.date(2019, 5, 7), mileage=84250,
             source=ValuationSource.MANUAL, final_offer=Decimal("12000.00"), is_draft=False,
         ),
         actor_id=uuid.uuid4(),
@@ -38,7 +40,7 @@ def _assert_is_the_summary_of(summary: object, row: Valuation) -> None:
     assert summary == public.ValuationSummary(
         id=row.id, tenant_id=row.tenant_id, valuation_number=row.valuation_number,
         vehicle_id=row.vehicle_id, vehicle_vin=row.vehicle_vin, vehicle_make="VW", vehicle_model="Golf",
-        vehicle_trim="Life", configuration_id=None, configuration_label=None,
+        vehicle_trim="Life", vehicle_first_registration=dt.date(2019, 5, 7), mileage=84250, configuration_id=None, configuration_label=None,
         final_offer=Decimal("12000.00"), source=ValuationSource.MANUAL, created_at=row.created_at,
     )
     with pytest.raises(dataclasses.FrozenInstanceError):

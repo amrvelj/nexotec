@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import { ApiError } from '../../../../api/client'
-import { apiRefusalText } from '../../../../shared/apiRefusal'
+import { apiRefusalText, noAnswerText } from '../../../../shared/apiRefusal'
 import { fieldRefusalText } from '../../../../shared/fieldRefusal'
 
 /** Thrown by a host's `onCommitted` when its own step after the save fails
@@ -17,5 +17,5 @@ export function saveRefusalText(t: TFunction, err: unknown): string {
   const field = fieldRefusalText(t, err)
   if (field) return field
   const hasReason = err instanceof ApiError && typeof err.details?.reason === 'string'
-  return hasReason ? apiRefusalText(t, err, 'configurator.saveError') : t('configurator.saveError')
+  return hasReason ? apiRefusalText(t, err, 'configurator.saveError') : (noAnswerText(t, err) ?? t('configurator.saveError'))
 }

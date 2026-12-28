@@ -3,6 +3,7 @@ import { Alert, Badge, Button, Card, Checkbox, Group, Loader, Stack, Table, Text
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../../../api/client'
+import { noAnswerText } from '../../../../shared/apiRefusal'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { ALL_SPEC_FIELDS, CODED_FIELDS, specFieldLabelKey } from '../../configurationOptions'
 import { useReferenceLabelLookup, type ReferenceLabelLookup } from '../../hooks/useReferenceLabelLookup'
@@ -88,8 +89,8 @@ export function ConfigurationResyncPanel({ configurationId, version, onClose, on
       setChosen(new Set())
       missing.reset()
       onApplied(updated, ticked)
-    } catch {
-      setError(t('configurator.resync.error'))
+    } catch (err) {
+      setError(noAnswerText(t, err) ?? t('configurator.resync.error'))
     } finally {
       setSubmitting(false)
     }

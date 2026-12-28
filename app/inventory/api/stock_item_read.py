@@ -6,13 +6,13 @@ import uuid
 from sqlalchemy.orm import Session
 
 from app.inventory.models.stock_item import StockItem
-from app.inventory.schemas.stock_item import PurchaseDraftSummaryRead, StockItemRead
+from app.inventory.schemas.stock_item import BookedOnDeleteRead, PurchaseDraftSummaryRead, StockItemRead
 from app.inventory.services import stock_item as stock_item_service
 from app.inventory.services.margin import car_margins
 from app.inventory.services.purchase_draft import drafts_for_items
 from app.inventory.services.sales_contract import contract_numbers
 from app.inventory.services.stock_car_facts import NO_FACTS, car_facts_for_items
-from app.inventory.services.stock_item_deletion import deletion_blockers
+from app.inventory.services.stock_item_deletion import check_deletion
 from app.vehicle.public import current_plates
 
 
@@ -32,7 +32,8 @@ def stock_item_reads(db: Session, items: list[StockItem], *, group_id: uuid.UUID
     KAN-1321: so are each car's «Treibstoff», «Getriebe» and «PS», Vehicle's answer for the page's
     cars (`services/stock_car_facts.py`, one call, plain values) — never stored on the item.
     KAN-926: so is why each car cannot be deleted, from the rule the DELETE itself refuses by
-    (`services/stock_item_deletion.py`, one query per fact for the page's pipeline cars).
+    (`services/stock_item_deletion.py`, one query per fact for the page's pipeline cars), and what is
+    booked on it, which «Löschen» names first (KAN-1727).
     """
 
     numbers = (
@@ -48,7 +49,7 @@ def stock_item_reads(db: Session, items: list[StockItem], *, group_id: uuid.UUID
     margins = car_margins(db, items)
     facts = car_facts_for_items(db, items)
     drafts = drafts_for_items(db, items)
-    blockers = deletion_blockers(db, items, drafted=drafts.keys())
+    deletions = check_deletion(db, items, drafted=drafts.keys())
     return [
         StockItemRead.model_validate(item, from_attributes=True).model_copy(
             update={
@@ -69,7 +70,12 @@ def stock_item_reads(db: Session, items: list[StockItem], *, group_id: uuid.UUID
                     if item.id in drafts
                     else None
                 ),
-                "delete_blocked_by": blockers[item.id],
+                "delete_blocked_by": list(deletions[item.id].held_by),
+                "booked_on_delete": (
+                    BookedOnDeleteRead.model_validate(booked, from_attributes=True)
+                    if (booked := deletions[item.id].booked) is not None
+                    else None
+                ),
             }
         )
         for item in items

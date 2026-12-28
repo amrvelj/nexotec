@@ -11,12 +11,12 @@ from decimal import Decimal
 
 from app.core.list_query import ListQuery, parse_list_query
 from app.sales.models.deal import SalesDeal
-from app.sales.models.offer import OfferStatus
 from app.sales.services.contract import create_contract
 from app.sales.services.deal import list_deals
 from app.sales.services.deal_grid import DEAL_COLUMNS, DEFAULT_DEAL_SORT
 from app.sales.services.deal_projection import upsert_deal_projection
 from app.sales.services.offer import create_offer
+from tests.sales.offer_support import as_sent
 
 
 def _default_query() -> ListQuery:
@@ -32,7 +32,7 @@ def test_creating_an_offer_projects_a_deal_row(db_session):
     deal = db_session.get(SalesDeal, offer.id)
     assert deal is not None
     assert deal.entity_type == "offer"
-    assert deal.number == offer.offer_number
+    assert deal.number is None and deal.offer_number is None  # KAN-1695: a draft has no number yet
     assert deal.status == "draft"
 
 
@@ -53,7 +53,7 @@ def test_creating_a_contract_from_an_offer_updates_the_same_row_in_place(db_sess
     assert deal.number == contract.contract_number
     assert deal.contract_id == contract.id
     assert deal.offer_id == offer.id
-    assert deal.offer_number == offer.offer_number
+    assert deal.offer_number == offer.offer_number is not None  # taken with the contract (KAN-1695)
 
     total_rows = db_session.query(SalesDeal).filter_by(tenant_id=tenant_id).count()
     assert total_rows == 1
@@ -88,9 +88,7 @@ def test_list_deals_filters_by_entity_type(db_session):
     tenant_id = uuid.uuid4()
     for _ in range(2):
         offer = create_offer(db_session, tenant_id=tenant_id, actor_id=uuid.uuid4())
-        offer.status = OfferStatus.OPEN
-        db_session.flush()
-        upsert_deal_projection(db_session, offer=offer)
+        as_sent(db_session, offer)
     create_contract(db_session, tenant_id=tenant_id, offer=None, actor_id=uuid.uuid4())
 
     query = _default_query()

@@ -19,15 +19,18 @@ before, this script fills it (reason `backfill:KAN-1067`): the cost as it is
 now or, once the invoice was requested, as it stood at that moment (the
 Nebenkosten booked by then). Only a missing figure is filled.
 
-Confirmed while the deploy ran: migration 7d3b9e1f4a60 fixed the figure of every
-contract signed before it, but the old instance keeps serving until the new one is
-up, and a contract it confirms in between has a figure by the old formula and no
-`margin_fixed_at`. `--signed-before <when the old instance stopped>` fixes those at
-their signature too (audit `margin_fixed`, reason `backfill:KAN-1067`), figure
-untouched. Left alone: one the new code has already refreshed or filled — its figure
-is by the new formula and follows the car's cost. So run it right after the switch-over
-and before the new outbox worker starts: a purchase still queued for such a car
-refreshes its contract as soon as the worker drains it.
+Confirmed by the old code after the migration: 7d3b9e1f4a60 fixed the figure of
+every contract signed before it. Render stops the old instance of a service with a
+disk before the new one starts and migrates (`render.yaml`: staging, and production
+as a copy of it), so there nothing is confirmed in between and the option below finds
+nothing. Where an old instance did serve on after the migration, a contract it
+confirmed has a figure by the old formula and no `margin_fixed_at`.
+`--signed-before <when the old instance stopped>` fixes those at their signature too
+(audit `margin_fixed`, reason `backfill:KAN-1067`), figure untouched. Left alone: one
+the new code has already refreshed or filled — its figure is by the new formula and
+follows the car's cost. So run it right after the switch-over and before the new
+outbox worker starts: a purchase still queued for such a car refreshes its contract as
+soon as the worker drains it.
 
 MANDATORY DRY RUN. The default writes nothing: the real path runs in one
 transaction that is rolled back. Re-run with --commit after reading it.

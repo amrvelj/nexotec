@@ -4,7 +4,7 @@ import { Alert, Button, Group, Stack, Text, TextInput, UnstyledButton } from '@m
 import { useDebouncedValue } from '@mantine/hooks'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { ChfInput, OverviewCard, Picker, SalesStatusBadge, useOverlay, type PickerRow } from '@nexotec/ui-kit'
+import { ChfInput, EmptyFieldLabel, OverviewCard, Picker, SalesStatusBadge, useOverlay, type PickerRow } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../../api/client'
 import { useReadsScreen } from '../../../../auth/useReadsScreen'
 import { ContactCreateDialog, ContactPickerDialog } from '../../../contact'
@@ -27,7 +27,7 @@ import { contactName } from '../../../../shared/displayNames'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { formatCurrencyChf, formatDate } from '../../../../shared/format'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { apiRefusalText } from '../../../../shared/apiRefusal'
+import { apiRefusalText, noAnswerText } from '../../../../shared/apiRefusal'
 import { isVinRefusal } from '../../../../shared/vin'
 import type {
   ConfigurationRead,
@@ -61,12 +61,17 @@ import type {
  * them (KAN-288). It reads the deal's current version when the save is
  * sent, never from a render's closure, which is what lets the configurator
  * overlay call it from a closure that outlives the render it was made in.
+ *
+ * `canWrite` (KAN-1649, ADR-104): whether the user's role may write this deal.
+ * Without it a container draws no write control and shows its values as text;
+ * `readOnly` is the deal's own state, whose controls stay, disabled (ADR-061).
  */
 export interface DealContainerProps<D extends SalesPricedDealRead> {
   ownerType: SalesDealOwnerType
   deal: D
   patch: (patch: Record<string, unknown>) => Promise<void>
   save: DealSaveQueue<D>['save']
+  canWrite?: boolean
 }
 
 const routeSegment = (ownerType: SalesDealOwnerType) => (ownerType === 'offer' ? 'offers' : 'contracts')
@@ -119,7 +124,8 @@ export function DealContactContainer<D extends SalesPricedDealRead>({
   patch,
   onOpenContact,
   readOnly = false,
-}: Pick<DealContainerProps<D>, 'ownerType' | 'deal' | 'patch'> & { onOpenContact: () => void; readOnly?: boolean }) {
+  canWrite = true,
+}: Pick<DealContainerProps<D>, 'ownerType' | 'deal' | 'patch' | 'canWrite'> & { onOpenContact: () => void; readOnly?: boolean }) {
   const { t } = useTranslation()
   const selectedContact = useDealContact(deal.contactId).data ?? null
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -177,16 +183,18 @@ export function DealContactContainer<D extends SalesPricedDealRead>({
           </UnstyledButton>
           {/* KAN-948 — the buyer is changed or taken off again while the deal is
               editable; the name stays a link to the record (ADR-059). */}
-          <LockedWhile readOnly={readOnly}>
-            <Group gap="xs">
-              <Button variant="default" size="xs" onClick={() => setPickerOpen(true)}>
-                {t('offerWorkspace.contact.change')}
-              </Button>
-              <Button variant="subtle" size="xs" onClick={() => void patch({ contactId: null }).then(moveFocus).catch(reportedByHost)}>
-                {t('offerWorkspace.contact.remove')}
-              </Button>
-            </Group>
-          </LockedWhile>
+          {canWrite && (
+            <LockedWhile readOnly={readOnly}>
+              <Group gap="xs">
+                <Button variant="default" size="xs" onClick={() => setPickerOpen(true)}>
+                  {t('offerWorkspace.contact.change')}
+                </Button>
+                <Button variant="subtle" size="xs" onClick={() => void patch({ contactId: null }).then(moveFocus).catch(reportedByHost)}>
+                  {t('offerWorkspace.contact.remove')}
+                </Button>
+              </Group>
+            </LockedWhile>
+          )}
           {selectedContact?.creditBlock && (
             <Alert color="orange" title={t('offerWorkspace.contact.creditBlockTitle')} py="xs">
               {t('offerWorkspace.contact.creditBlockBody', { reason: selectedContact.creditBlockReason ?? '—' })}
@@ -204,14 +212,16 @@ export function DealContactContainer<D extends SalesPricedDealRead>({
           <Text size="sm" c="dimmed">
             {ownerType === 'contract' ? t('offerWorkspace.contact.emptyHintContract') : t('offerWorkspace.contact.emptyHint')}
           </Text>
-          <Group gap="xs">
-            <Button variant="default" size="xs" disabled={readOnly} onClick={() => setPickerOpen(true)}>
-              {t('offerWorkspace.contact.search')}
-            </Button>
-            <Button variant="subtle" size="xs" disabled={readOnly} onClick={() => setCreateOpen(true)}>
-              {t('offerWorkspace.contact.createNew')}
-            </Button>
-          </Group>
+          {canWrite && (
+            <Group gap="xs">
+              <Button variant="default" size="xs" disabled={readOnly} onClick={() => setPickerOpen(true)}>
+                {t('offerWorkspace.contact.search')}
+              </Button>
+              <Button variant="subtle" size="xs" disabled={readOnly} onClick={() => setCreateOpen(true)}>
+                {t('offerWorkspace.contact.createNew')}
+              </Button>
+            </Group>
+          )}
           {mergedNotice}
         </Stack>
       )}
@@ -254,6 +264,7 @@ export function DealVehicleContainer<D extends SalesPricedDealRead>({
   patch,
   onOpenStockItem,
   readOnly = false,
+  canWrite = true,
 }: DealContainerProps<D> & { onOpenStockItem?: () => void; readOnly?: boolean }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -282,7 +293,7 @@ export function DealVehicleContainer<D extends SalesPricedDealRead>({
             try {
               await patch({ configurationId: configuration.id })
             } catch (err) {
-              throw new HostCommitError(liveContractRefusal(t, err) ?? depositRefusalText(t, err) ?? t('offerWorkspace.vehicle.attachError'))
+              throw new HostCommitError(noAnswerText(t, err) ?? liveContractRefusal(t, err) ?? depositRefusalText(t, err) ?? t('offerWorkspace.vehicle.attachError'))
             }
             await queryClient.invalidateQueries({ queryKey: ['configuration', configuration.id] })
             overlay.pop()
@@ -307,7 +318,7 @@ export function DealVehicleContainer<D extends SalesPricedDealRead>({
     setChanging(false)
     setVehicleMode('idle')
   }, [deal.stockItemId, deal.configurationId, deal.vehicleLabel])
-  const vehicleActions = (
+  const vehicleActions = canWrite && (
     <LockedWhile readOnly={readOnly}>
       <Group gap="xs">
         <Button variant="default" size="xs" onClick={() => setChanging(true)}>
@@ -337,7 +348,7 @@ export function DealVehicleContainer<D extends SalesPricedDealRead>({
         <Stack gap={4} data-testid="offer-vehicle-configured">
           <Text size="xs" c="dimmed">{t('offerWorkspace.vehicle.configured')}</Text>
           <LockedWhile readOnly={readOnly}>
-            <HostConfigurationCard configurationId={deal.configurationId} onOpenConfigurator={openConfigurator} />
+            <HostConfigurationCard configurationId={deal.configurationId} onOpenConfigurator={canWrite ? openConfigurator : undefined} />
           </LockedWhile>
           {stockNumber}
           {vehicleActions}
@@ -350,6 +361,8 @@ export function DealVehicleContainer<D extends SalesPricedDealRead>({
           </Group>
           {vehicleActions}
         </Stack>
+      ) : !canWrite ? (
+        <EmptyFieldLabel>{t('common.notSet')}</EmptyFieldLabel>
       ) : vehicleMode === 'search' ? (
         <LockedWhile readOnly={readOnly}>
           <Picker
@@ -416,6 +429,7 @@ export function DealPricingContainer<D extends SalesPricedDealRead>({
   onUnsavedChange,
   onHeldChange,
   readOnly = false,
+  canWrite = true,
   children,
 }: DealContainerProps<D> & {
   onOpenStockItem?: () => void
@@ -435,7 +449,7 @@ export function DealPricingContainer<D extends SalesPricedDealRead>({
       {pricingStatus === 'in_progress' && (
         <Alert color="orange" title={t('offerWorkspace.pricing.noPriceTitle')} py="xs" mb="xs">
           <Stack gap={4}>
-            <Text size="sm">{t('offerWorkspace.pricing.noPriceBody')}</Text>
+            {canWrite && <Text size="sm">{t('offerWorkspace.pricing.noPriceBody')}</Text>}
             {deal.stockItemId && !deal.vehicleRemovedFromStockAt && onOpenStockItem && readsStock && (
               <UnstyledButton onClick={onOpenStockItem}>
                 <Text size="sm" fw={600} c="purple">{t('offerWorkspace.pricing.noPriceLink')}</Text>
@@ -455,9 +469,10 @@ export function DealPricingContainer<D extends SalesPricedDealRead>({
         onUnsavedChange={onUnsavedChange}
         onHeldChange={onHeldChange}
         disabled={readOnly}
+        canWrite={canWrite}
       />
       <LockedWhile readOnly={readOnly}>
-        <OfferAccessoriesAndOptions ownerType={ownerType} deal={deal} save={save} />
+        <OfferAccessoriesAndOptions ownerType={ownerType} deal={deal} save={save} canWrite={canWrite} />
       </LockedWhile>
       {children}
     </OverviewCard>
@@ -483,6 +498,7 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
   save,
   onUnsavedChange,
   askToSave = false,
+  canWrite = true,
 }: DealContainerProps<D> & { onUnsavedChange?: (unsaved: boolean) => void; askToSave?: boolean }) {
   const { t, i18n } = useTranslation()
   const overlay = useOverlay()
@@ -737,6 +753,9 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
     }
   }
 
+  // Optional, so without the right to add one there is nothing to read here.
+  if (!canWrite && !hasTradeIn) return null
+
   return (
     <OverviewCard title={t('offerContainers.tradeIn')} badge={<RequirementBadge requirement="optional" />}>
       {hasTradeIn && !tradeInMode ? (
@@ -773,20 +792,22 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
           {tradeInNotice && <Alert color="yellow" variant="light" p="xs">{tradeInNotice}</Alert>}
           {/* A take-over the contact card's save refused is said here, until a contact is chosen. */}
           {tradeInError && !deal.contactId && <Alert color="red" py="xs" data-testid="trade-in-contact-not-taken">{tradeInError}</Alert>}
-          <Group gap="xs" mt="xs">
-            {enteredByHand && (
-              <Button variant="default" size="xs" onClick={openTradeInForm}>
-                {t('offerWorkspace.tradeIn.change')}
+          {canWrite && (
+            <Group gap="xs" mt="xs">
+              {enteredByHand && (
+                <Button variant="default" size="xs" onClick={openTradeInForm}>
+                  {t('offerWorkspace.tradeIn.change')}
+                </Button>
+              )}
+              <Button
+                variant="subtle"
+                size="xs"
+                onClick={() => askRemoval(deal)}
+              >
+                {t('offerWorkspace.tradeIn.remove')}
               </Button>
-            )}
-            <Button
-              variant="subtle"
-              size="xs"
-              onClick={() => askRemoval(deal)}
-            >
-              {t('offerWorkspace.tradeIn.remove')}
-            </Button>
-          </Group>
+            </Group>
+          )}
         </Stack>
       ) : tradeInMode ? (
         <Stack gap="xs" ref={card}>

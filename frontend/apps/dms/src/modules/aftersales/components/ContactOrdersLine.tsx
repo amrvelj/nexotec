@@ -7,6 +7,7 @@ import { ApiError, api } from '../../../api/client'
 import type { ContactOrderCounts } from '../../../api/types'
 import { useReadsScreen } from '../../../auth/useReadsScreen'
 import { formatNumber } from '../../../shared/format'
+import { retryUnlessRefused } from '../../../shared/refusal'
 import { contactOrdersHref, type ContactOrders } from '../contactOrders'
 
 /** A refusal is final: the line is simply not there (ADR-104). */
@@ -48,7 +49,7 @@ export function ContactOrdersLine({ contactId, contactIds = [contactId], name, e
       return api.get<ContactOrderCounts[]>(`/service-orders/contact-counts?${params.toString()}`)
     },
     enabled: readsOrders,
-    retry: (failureCount, error) => !isQuiet(error) && failureCount < 3,
+    retry: (failureCount, error) => !isQuiet(error) && retryUnlessRefused(failureCount, error),
   })
   if (!readsOrders || counts.isError) return null
   if (counts.isPending) {

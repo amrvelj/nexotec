@@ -155,9 +155,11 @@ describe('a cancelled offer — «Wieder öffnen» and «Löschen» in its overf
     renderDetail()
 
     await user.click(await screen.findByRole('button', { name: i18n.t('common.moreActions') }))
-    await screen.findByRole('menuitem', { name: new RegExp(i18n.t('dealOwner.takeOver')) })
+    await screen.findByRole('menuitem', { name: new RegExp(i18n.t('offerDetail.actions.createContract')) })
     expect(screen.queryByRole('menuitem', { name: new RegExp(reopen()) })).toBeNull()
     expect(screen.queryByRole('menuitem', { name: new RegExp(remove()) })).toBeNull()
+    // «Übernehmen» writes the offer as well (KAN-1649).
+    expect(screen.queryByRole('menuitem', { name: new RegExp(i18n.t('dealOwner.takeOver')) })).toBeNull()
   })
 
   it('reads in Italian', async () => {

@@ -28,6 +28,7 @@
   "lifecycleBusy": "En cours …",
   "deleteDialog": {
     "title": "Supprimer l'offre {{offerNumber}} ?",
+    "titleWithoutNumber": "Supprimer l'offre ?",
     "body": "L'offre annulée disparaît de toutes les listes et ne peut plus être ouverte. Elle est archivée selon les délais de conservation."
   },
   "cancelDisabled": {
@@ -35,6 +36,7 @@
   },
   "cancelDialog": {
     "title": "Annuler l'offre {{offerNumber}} ?",
+    "titleWithoutNumber": "Annuler l'offre ?",
     "body": "L'offre est annulée. Elle peut ensuite être rouverte ou supprimée.",
     "reason": "Motif",
     "reasonMissing": "Veuillez indiquer un motif."

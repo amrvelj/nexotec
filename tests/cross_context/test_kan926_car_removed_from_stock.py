@@ -43,6 +43,7 @@ from app.sales.services.contract import cancel_contract, confirm_contract, creat
 from app.sales.services.contract_reopen import reopen_contract
 from app.sales.services.offer import cancel_offer, copy_offer, reopen_offer, update_offer
 from app.sales.services.vehicle_change import dismiss_vehicle_change, refresh_vehicle
+from tests.sales.offer_support import as_sent
 from tests.sales.test_sales_lifecycle_reservation import _dealership, _session_factory, _stock_contract
 from tests.sales.test_sales_offer_refinements import _offer_with_vehicle
 from tests.token_support import dealer_group_of
@@ -96,8 +97,8 @@ def test_the_open_deals_on_the_car_are_marked_and_no_other(db_session):
         _offer_with_vehicle(db_session, tenant_id, car) for car in (item, item, item, item, other_car)
     )
     pending, invoiced, dropped = (_pending_contract(db_session, tenant_id, item) for _ in range(3))
+    as_sent(db_session, sent.id)
     for offer, values in (
-        (sent, {"status": OfferStatus.OPEN}),
         (cancelled, {"status": OfferStatus.CANCELLED}),
         (deleted, {"deleted_at": utcnow()}),
     ):
@@ -272,8 +273,7 @@ def test_the_reads_the_list_and_its_filter_say_it(client, db_session):
     tenant_id, _, offer = _marked_offer(db_session)
     other = _offer_with_vehicle(db_session, tenant_id, _pipeline_car(db_session, tenant_id))
     for deal in (offer, other):
-        db_session.execute(update(SalesOffer).where(SalesOffer.id == deal.id).values(status=OfferStatus.OPEN))
-        db_session.execute(update(SalesDeal).where(SalesDeal.id == deal.id).values(status="open"))
+        as_sent(db_session, deal.id)
     db_session.commit()
     token = create_access_token(
         user_id=uuid.uuid4(), tenant_id=tenant_id, group_id=dealer_group_of(str(tenant_id)),

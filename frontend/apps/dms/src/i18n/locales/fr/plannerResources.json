@@ -41,10 +41,8 @@
     "translation": "Nom en {{language}}",
     "rank": "Rang",
     "rankHint": "Un nombre entier de 1 à 99. Laissez vide si aucun rang ne s'applique.",
-    "rankInvalid": "Un rang est un nombre entier de 1 à 99.",
     "factor": "Facteur du temps imputé",
     "factorHint": "Temps imputé = temps pointé × facteur, de 0.01 à 9.99. Vide : le temps pointé compte.",
-    "factorInvalid": "Le facteur est compris entre 0.01 et 9.99.",
     "mandatory": "Qualification obligatoire",
     "mandatoryHint": "Elle est enregistrée. Elle ne sera vérifiée que lorsqu'un groupe ou un poste exigera une qualification."
   },
@@ -145,7 +143,6 @@
     "name": "Saisissez un nom.",
     "person": "Choisissez une personne.",
     "workplaceName": "Saisissez le nom du poste de travail.",
-    "location": "Choisissez un site.",
-    "sortOrderInvalid": "L'ordre est un nombre entier de 0 à 9999."
+    "location": "Choisissez un site."
   }
 }

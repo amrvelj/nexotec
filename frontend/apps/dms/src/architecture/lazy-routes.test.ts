@@ -32,6 +32,8 @@ const EAGER_MODULES = [
   // KAN-872: the reading guard, and the refusal page it shares with the one above.
   'shared/routes/RequireModuleRead.tsx',
   'shared/routes/ScreenRefusal.tsx',
+  // KAN-1706: around both shells' screens, so it loads with them.
+  'shared/commissioning/CommissioningBounds.tsx',
   'auth/AuthContext.tsx',
   'layout/DmsShell.tsx',
   'layout/RouteSuspense.tsx',

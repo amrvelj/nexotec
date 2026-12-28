@@ -114,6 +114,20 @@ describe("RowMenu default trigger", () => {
 
 // § FR-UI-05 (KAN-947) — the standard skeleton's navigate group: the caller's «Öffnen», then
 // «In neuem Tab öffnen» and «Link kopieren» for the row's own URL.
+// KAN-1649 (ADR-104) — an action hidden for a role is left out of its group; with every group empty
+// a header or row still showed a `⋯` that opened an empty menu.
+describe("RowMenu without an entry", () => {
+  it("draws no trigger, its own or the caller's", () => {
+    wrap(
+      <>
+        <RowMenu ariaLabel="Zeilenaktionen" groups={{ navigate: [], edit: [], destructive: [] }} />
+        <RowMenu ariaLabel="Weitere Aktionen" groups={{}} trigger={<button type="button">Weitere Aktionen</button>} />
+      </>,
+    );
+    expect(screen.queryAllByRole("button")).toEqual([]);
+  });
+});
+
 describe("RowMenu link items", () => {
   const linkLabels = { openInNewTab: "In neuem Tab öffnen", copyLink: "Link kopieren", linkCopied: "Link kopiert" };
   const groups = {

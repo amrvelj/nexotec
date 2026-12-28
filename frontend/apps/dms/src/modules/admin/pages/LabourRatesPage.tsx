@@ -38,6 +38,7 @@ import {
 } from '../components/labourRates/LabourRateDialogs'
 import { rateAmountText } from '../components/labourRates/rateAmount'
 import { useSettingArea } from '../components/settings/useSettings'
+import { closeOnly } from '../../../shared/closeOnly'
 import { BASE_VALUES_PATH } from '../../../shared/settingScreens'
 import { useAdministeredDealership } from '../../../shared/useAdministeredDealership'
 import { apiRefusalText } from '../../../shared/apiRefusal'
@@ -337,7 +338,7 @@ export function LabourRatesPage() {
       {categoryDialog && (
         <CategoryDialog
           category={categoryDialog.category}
-          onClose={() => setCategoryDialog(null)}
+          onClose={() => setCategoryDialog(closeOnly(categoryDialog))}
           onSave={async (body) => {
             const category = categoryDialog.category
             if (category) {
@@ -347,7 +348,7 @@ export function LabourRatesPage() {
             } else {
               await api.post(`${base}/labour-rate-categories`, body)
             }
-            setCategoryDialog(null)
+            setCategoryDialog(closeOnly(categoryDialog))
             await refresh()
           }}
         />
@@ -358,10 +359,10 @@ export function LabourRatesPage() {
           enteredAt={enteredAt}
           today={categories.data?.today ?? ''}
           locations={(locations.data?.items ?? []).filter((location) => location.isActive)}
-          onClose={() => setRateFor(null)}
+          onClose={() => setRateFor(closeOnly(rateFor))}
           onSave={async (body) => {
             await api.post(`${base}/labour-rate-categories/${rateFor.id}/rates`, body)
-            setRateFor(null)
+            setRateFor(closeOnly(rateFor))
             await refresh()
           }}
         />
@@ -382,7 +383,7 @@ export function LabourRatesPage() {
       {withdrawing && (
         <WithdrawDialog
           target={withdrawing}
-          onClose={() => setWithdrawing(null)}
+          onClose={() => setWithdrawing(closeOnly(withdrawing))}
           onConfirm={async (endChoice) => {
             const path =
               withdrawing.kind === 'rate'
@@ -390,7 +391,7 @@ export function LabourRatesPage() {
                 : `${base}/labour-rate-agreements/${withdrawing.id}/withdraw`
             const body = endChoice
             await api.post(path, body, { 'If-Match': String(withdrawing.version) })
-            setWithdrawing(null)
+            setWithdrawing(closeOnly(withdrawing))
             await refresh()
           }}
         />

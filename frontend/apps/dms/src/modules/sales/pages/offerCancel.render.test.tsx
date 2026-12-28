@@ -154,8 +154,10 @@ describe('«Offerte stornieren» on a sent offer (KAN-944)', () => {
     expect(await screen.findByRole('button', { name: i18n.t('offerDetail.actions.createContract') })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: copyLabel() })).toBeNull()
     await openOverflow(user)
-    await screen.findByRole('menuitem', { name: new RegExp(i18n.t('dealOwner.takeOver')) })
+    await screen.findByRole('menuitem', { name: new RegExp(i18n.t('offerDetail.actions.createContract')) })
     expect(screen.queryByRole('menuitem', { name: new RegExp(cancelLabel()) })).toBeNull()
+    // «Übernehmen» writes the offer as well (KAN-1649).
+    expect(screen.queryByRole('menuitem', { name: new RegExp(i18n.t('dealOwner.takeOver')) })).toBeNull()
   })
 
   it('a cancelled offer offers no second cancel', async () => {

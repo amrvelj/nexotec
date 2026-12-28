@@ -6,8 +6,10 @@ Why it exists. `sqlalchemy.Enum(..., native_enum=False)` without a
 rename that matched zero rows, then a 500 on `GET /v1/contacts`) and
 KAN-91 (a migration that lowercased `consent_source` into values the ORM
 could not decode). KAN-86 moved every enum column to storing `.value`, in
-three steps, because a deploy runs old and new code side by side for a
-while (Render migrates on startup while the old instances still serve):
+three steps, each safe while the code of the step before still ran beside
+it. Render ran the two side by side then; since the service has a disk it
+stops the old instance before the new one starts and migrates
+(`render.yaml`, KAN-402):
 
 1. Every column read EITHER form, and every equality filter matched EITHER
    form. Writes still stored the NAME.
