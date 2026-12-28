@@ -2,7 +2,6 @@
 paths:
   - "app/sales/services/deal.py"
   - "app/sales/api/deals.py"
-  - "tests/sales/*deal_list*"
   - "tests/sales/test_kan1788*"
   - "frontend/apps/dms/src/modules/sales/pages/SalesListPage*"
   - "frontend/apps/dms/src/modules/sales/**/salesViews*"

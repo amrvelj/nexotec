@@ -15,6 +15,8 @@ export interface NumberInputProps extends Omit<MantineNumberInputProps, "clampBe
   pasteUnits?: readonly string[];
   /** A bound as the user reads it; `ChfInput`'s is an amount. */
   showBound?: (bound: number) => string;
+  /** The field was left, also with a figure it refuses: `onBlur` does not hear of that one. */
+  onLeft?: (field: HTMLInputElement) => void;
   ref?: Ref<HTMLInputElement>;
 }
 
@@ -121,6 +123,7 @@ function enter(input: HTMLInputElement, text: string, caret: number) {
 export function NumberInput({
   pasteUnits = [],
   showBound = formatNumber,
+  onLeft,
   ref,
   value,
   defaultValue,
@@ -206,6 +209,7 @@ export function NumberInput({
         onInput?.(event);
       }}
       onBlur={(event) => {
+        onLeft?.(event.currentTarget);
         if (outside) {
           // Refused before, its sentence stands and stays. The blur ends here, as a refused date's does
           // (DateInput): an inline editor saves on it.

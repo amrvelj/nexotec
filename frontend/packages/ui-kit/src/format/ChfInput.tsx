@@ -31,7 +31,7 @@ const FRANCS = ["Fr.", "Fr", "SFr.", "SFr"];
 
 export type ChfInputProps = Omit<
   NumberInputProps,
-  "prefix" | "suffix" | "thousandSeparator" | "decimalSeparator" | "decimalScale" | "fixedDecimalScale" | "allowDecimal" | "pasteUnits" | "showBound"
+  "prefix" | "suffix" | "thousandSeparator" | "decimalSeparator" | "decimalScale" | "fixedDecimalScale" | "allowDecimal" | "pasteUnits" | "showBound" | "onLeft"
 >;
 
 function asNumber(value: NumberInputProps["value"]): NumberInputProps["value"] {
@@ -85,7 +85,7 @@ class KeepsWholeSelection extends Component<KeepsWholeSelectionProps> {
   }
 }
 
-export function ChfInput({ value, defaultValue, onFocusCapture, onBlurCapture, ...props }: ChfInputProps) {
+export function ChfInput({ value, defaultValue, onFocusCapture, ...props }: ChfInputProps) {
   // Focus is tracked in the capture phase and seeded from autoFocus:
   // react-number-format delays its own onFocus with a timer that React
   // StrictMode's mount cleanup cancels, so an autofocused field (the inline
@@ -111,12 +111,12 @@ export function ChfInput({ value, defaultValue, onFocusCapture, onBlurCapture, .
           setFocused(true);
           onFocusCapture?.(event);
         }}
-        // In the capture phase as well: a figure outside its bounds ends the blur in the field (KAN-1714).
-        onBlurCapture={(event) => {
+        // Not in the capture phase: a browser renders between the two, and react-number-format, whose text
+        // changes while it does not know yet that the field was left, takes the focus back. Tab never got out.
+        onLeft={(field) => {
           // A switch to another tab or window fires blur too, but the field stays the active element: its
           // text stands as it is, so the selection is still there on the return.
-          if (document.activeElement !== event.currentTarget) setFocused(false);
-          onBlurCapture?.(event);
+          if (document.activeElement !== field) setFocused(false);
         }}
       />
     </KeepsWholeSelection>

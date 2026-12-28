@@ -24,8 +24,8 @@ const ROWS = PEOPLE.map(([contactNumber, firstName, lastName, phoneMobile, email
   }),
 )
 
-async function serveContacts(page: Page) {
-  await serveStaffSession(page)
+async function serveContacts(page: Page, writableCapabilities: readonly string[] = []) {
+  await serveStaffSession(page, { writableCapabilities })
   await page.route('**/v1/contacts?**', (route) => {
     const params = new URL(route.request().url()).searchParams
     const filters = params.getAll('filter')
@@ -97,7 +97,7 @@ test('at a wide window the automatic columns join, in Anto’s order', async ({ 
 
 test('a filter on «Rollen» from its heading, and the short form (screenshots)', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 })
-  await serveContacts(page)
+  await serveContacts(page, ['contacts']) // «Neuer Kontakt» is for a role that may create one (KAN-1649)
   await page.goto('/contacts')
   await expect(page.getByText('K-000101')).toBeVisible()
   await page.getByRole('button', { name: 'Filtern, sortieren, ausblenden: Rollen' }).click()
