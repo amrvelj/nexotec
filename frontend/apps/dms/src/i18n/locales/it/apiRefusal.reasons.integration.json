@@ -11,7 +11,6 @@
   "usage_period_too_long": "Un periodo copre al massimo un anno.",
   "provider_has_no_sandbox": "Questo fornitore non offre un accesso di prova. Lo colleghi come produzione.",
   "provider_sandbox_connections_exist": "Esistono ancora {{count, number}} connessioni di accesso di prova a questo fornitore. Le elimini prima.",
-  "connection_test_not_available": "Per questo fornitore non esiste un test di connessione. Vedrà se la connessione funziona pubblicando il prossimo veicolo.",
   "recipient_refused": "Questo contatto non può ricevere questo messaggio su questo canale. Verifichi i suoi dati di contatto e i consensi.",
   "channel_not_offered": "Questo messaggio non viene inviato su questo canale. Scelga un altro canale.",
   "whatsapp_template_not_approved": "WhatsApp invia solo i testi che il fornitore ha approvato come modello, e questo non lo è. Lo verifichi in Amministrazione › Azienda › Testi standard.",
@@ -53,5 +52,6 @@
   "not_a_business_account": "Acceda con l'account della sua azienda, non con un account privato.",
   "not_an_administrator": "Solo un amministratore della sua organizzazione può collegare la casella dell'azienda.",
   "provider_declined": "L'accesso presso il fornitore è stato interrotto o rifiutato.",
-  "tenant_bound_elsewhere": "L'organizzazione di questa casella è già collegata a un'azienda di un altro gruppo."
+  "tenant_bound_elsewhere": "L'organizzazione di questa casella è già collegata a un'azienda di un altro gruppo.",
+  "connection_test_not_available": "Questo collegamento non può essere testato qui. Un marketplace si verifica alla prossima trasmissione, una casella di posta all'accesso e all'invio."
 }

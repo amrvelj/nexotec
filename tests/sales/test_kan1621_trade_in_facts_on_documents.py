@@ -222,8 +222,8 @@ def test_a_deal_whose_valuation_is_gone_still_prints(db_session):
 
 
 def test_the_valuation_of_another_car_lends_the_deals_car_nothing(db_session):
-    """A deal that names its trade-in car keeps it when another car's valuation is attached
-    (KAN-569): that car's VIN never stands beside the other's mileage."""
+    """A deal that named its trade-in car could take another car's valuation until KAN-1786
+    refused it. Such a deal prints its car's VIN without the other's mileage."""
 
     dealership = _dealership(db_session)
     offer = set_trade_in(
@@ -231,9 +231,9 @@ def test_the_valuation_of_another_car_lends_the_deals_car_nothing(db_session):
         group_id=dealership.dealer_group_id, vin=OTHER_VIN, plate=None, canton=None,
         vehicle_label="Skoda Octavia", contact_id=None, actor_id=ACTOR,
     )
-    offer = attach_trade_in_valuation(
-        db_session, deal=offer, valuation_id=_valuation(db_session, dealership).id, actor_id=ACTOR
-    )
+    offer.trade_in_valuation_id = _valuation(db_session, dealership).id
+    offer.trade_in_value = Decimal("12000.00")
+    db_session.commit()
 
     printed = generate_offer_document(db_session, offer=offer, actor_id=ACTOR)
 

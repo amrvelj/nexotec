@@ -11,7 +11,6 @@
   "usage_period_too_long": "Ein Zeitraum umfasst höchstens ein Jahr.",
   "provider_has_no_sandbox": "Dieser Anbieter bietet keinen Testzugang. Verbinden Sie ihn als Produktion.",
   "provider_sandbox_connections_exist": "Zu diesem Anbieter bestehen noch {{count, number}} Testzugangs-Verbindungen. Löschen Sie diese zuerst.",
-  "connection_test_not_available": "Für diesen Anbieter gibt es keinen Verbindungstest. Ob die Verbindung funktioniert, zeigt sich, wenn Sie das nächste Fahrzeug publizieren.",
   "recipient_refused": "Dieser Kontakt kann diese Nachricht auf diesem Kanal nicht erhalten. Prüfen Sie seine Kontaktangaben und Einwilligungen.",
   "channel_not_offered": "Diese Nachricht wird auf diesem Kanal nicht gesendet. Wählen Sie einen anderen Kanal.",
   "whatsapp_template_not_approved": "WhatsApp sendet nur Texte, die der Anbieter als Vorlage freigegeben hat, und dieser ist nicht freigegeben. Prüfen Sie ihn unter Verwaltung › Betrieb › Standardtexte.",
@@ -53,5 +52,6 @@
   "not_a_business_account": "Bitte melden Sie sich mit dem Konto Ihrer Firma an, nicht mit einem privaten Konto.",
   "not_an_administrator": "Das Postfach des Betriebs kann nur ein Administrator Ihrer Organisation verbinden.",
   "provider_declined": "Die Anmeldung beim Anbieter wurde abgebrochen oder abgelehnt.",
-  "tenant_bound_elsewhere": "Die Organisation dieses Postfachs ist bereits mit einem Betrieb einer anderen Gruppe verbunden."
+  "tenant_bound_elsewhere": "Die Organisation dieses Postfachs ist bereits mit einem Betrieb einer anderen Gruppe verbunden.",
+  "connection_test_not_available": "Diese Verbindung lässt sich hier nicht testen. Ein Marktplatz zeigt sich bei der nächsten Übermittlung, ein Postfach bei der Anmeldung und beim Senden."
 }

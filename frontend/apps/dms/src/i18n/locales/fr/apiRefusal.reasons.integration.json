@@ -11,7 +11,6 @@
   "usage_period_too_long": "Une période couvre au plus une année.",
   "provider_has_no_sandbox": "Ce fournisseur n'offre pas d'accès de test. Connectez-le en production.",
   "provider_sandbox_connections_exist": "{{count, number}} connexions d'accès de test à ce fournisseur existent encore. Supprimez-les d'abord.",
-  "connection_test_not_available": "Il n'existe pas de test de connexion pour ce fournisseur. Vous verrez si la connexion fonctionne en publiant le prochain véhicule.",
   "recipient_refused": "Ce contact ne peut pas recevoir ce message sur ce canal. Vérifiez ses coordonnées et ses consentements.",
   "channel_not_offered": "Ce message n'est pas envoyé sur ce canal. Choisissez un autre canal.",
   "whatsapp_template_not_approved": "WhatsApp n'envoie que les textes que le fournisseur a approuvés comme modèle, et celui-ci ne l'est pas. Vérifiez-le sous Administration › Entreprise › Textes standard.",
@@ -53,5 +52,6 @@
   "not_a_business_account": "Veuillez vous connecter avec le compte de votre entreprise, pas avec un compte privé.",
   "not_an_administrator": "Seul un administrateur de votre organisation peut connecter la boîte de l'entreprise.",
   "provider_declined": "La connexion chez le fournisseur a été interrompue ou refusée.",
-  "tenant_bound_elsewhere": "L'organisation de cette boîte est déjà connectée à une entreprise d'un autre groupe."
+  "tenant_bound_elsewhere": "L'organisation de cette boîte est déjà connectée à une entreprise d'un autre groupe.",
+  "connection_test_not_available": "Cette connexion ne peut pas être testée ici. Une place de marché se vérifie à la prochaine transmission, une boîte mail lors de la connexion et de l'envoi."
 }

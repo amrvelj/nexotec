@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Checkbox, Group, Select, SimpleGrid, Stack, TagsInput, Text, Textarea, TextInput } from '@mantine/core'
+import { Group, Select, SimpleGrid, Stack, TagsInput, Text, Textarea, TextInput } from '@mantine/core'
 import { Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -32,7 +32,9 @@ import { ContactChannelsSummary, PreferredChannelBadge } from './ContactChannels
 import { ContactGroupsField } from './ContactGroupsField'
 import { ContactRolesField } from './ContactRolesField'
 import { NoAdvertisingField } from './NoAdvertisingField'
-import { ReadOnlyBadges, YesNo } from './ReadOnlyValue'
+import { FieldRefusal, RefusableCheckboxRow } from './FieldRefusal'
+import { ReadOnlyBadges } from './ReadOnlyValue'
+import { leavesForTheRefusal, useRefusableSave } from './useRefusableSave'
 import { AddressSearchField } from '../../../../shared/address/AddressSearchField'
 import { PHONE_INPUT_MIN_WIDTH, PhoneInput } from '../PhoneInput'
 import type { ContactEmailRead, ContactPhoneRead, ContactRead, ContactUpdateInput, EmailType, PhoneType } from '../../../../api/types'
@@ -224,29 +226,57 @@ function WebsiteField({
   label,
   value,
   onSaveField,
+  isConflict,
+  onReload,
   emptyLabel,
   disabled,
-}: Pick<FieldProps, 'onSaveField' | 'emptyLabel' | 'disabled'> & { label: string; value: string | null }) {
+}: Pick<FieldProps, 'onSaveField' | 'isConflict' | 'onReload' | 'emptyLabel' | 'disabled'> & { label: string; value: string | null }) {
   const { t } = useTranslation()
   // KAN-1113: the value is a button named for the field it edits.
   const editLabel = t('common.editField', { field: label })
   const [draft, setDraft] = useState(value ?? '')
   const [editing, setEditing] = useState(false)
-  const commit = () => {
+  // KAN-1699: a refused save stays in the editor with what was typed, and says why.
+  const { save, saving, refusal, clearRefusal, reloadLabel } = useRefusableSave(onSaveField, isConflict)
+  const commit = async () => {
+    if (saving) return
+    if ((draft.trim() || null) === (value ?? null)) {
+      clearRefusal()
+      setEditing(false)
+      return
+    }
+    if (await save({ website: draft.trim() || null })) setEditing(false)
+  }
+  // «Neu laden» shows the stored value again: the typed one was refused. Escape leaves the editor on
+  // the stored value whatever the refusal was, as the kit's InlineEditField does.
+  const cancel = () => {
+    clearRefusal()
+    setDraft(value ?? '')
     setEditing(false)
-    if ((draft.trim() || null) !== (value ?? null)) void onSaveField({ website: draft.trim() || null })
+  }
+  const reload = () => {
+    cancel()
+    onReload()
   }
   return (
     <KeyValueRow label={label}>
       {editing ? (
-        <TextInput
-          autoFocus
-          size="xs"
-          value={draft}
-          onChange={(e) => setDraft(e.currentTarget.value)}
-          onKeyDown={(e) => e.key === 'Enter' && commit()}
-          onBlur={commit}
-        />
+        <div data-field-editor>
+          <TextInput
+            autoFocus
+            size="xs"
+            aria-label={label}
+            value={draft}
+            disabled={saving}
+            onChange={(e) => setDraft(e.currentTarget.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void commit()
+              else if (e.key === 'Escape') cancel()
+            }}
+            onBlur={(e) => !leavesForTheRefusal(e) && void commit()}
+          />
+          <FieldRefusal refusal={refusal} onReload={reload} reloadLabel={reloadLabel} />
+        </div>
       ) : value ? (
         <Group gap={6} wrap="nowrap">
           <a href={value} target="_blank" rel="noreferrer noopener" style={{ color: purple[6] }}>
@@ -315,29 +345,56 @@ function NotesField({
   label,
   value,
   onSaveField,
+  isConflict,
+  onReload,
   emptyLabel,
   disabled,
-}: Pick<FieldProps, 'onSaveField' | 'emptyLabel' | 'disabled'> & { label: string; value: string | null }) {
+}: Pick<FieldProps, 'onSaveField' | 'isConflict' | 'onReload' | 'emptyLabel' | 'disabled'> & { label: string; value: string | null }) {
   const { t } = useTranslation()
   // KAN-1113: the value is a button named for the field it edits.
   const editLabel = t('common.editField', { field: label })
   const [draft, setDraft] = useState(value ?? '')
   const [editing, setEditing] = useState(false)
+  // KAN-1699: a refused save stays in the editor with what was typed, and says why.
+  const { save, saving, refusal, clearRefusal, reloadLabel } = useRefusableSave(onSaveField, isConflict)
+  const commit = async () => {
+    if (saving) return
+    if ((draft.trim() || null) === (value ?? null)) {
+      clearRefusal()
+      setEditing(false)
+      return
+    }
+    if (await save({ notes: draft.trim() || null })) setEditing(false)
+  }
+  // «Neu laden» shows the stored value again: the typed one was refused. Escape leaves the editor on
+  // the stored value whatever the refusal was, as the kit's InlineEditField does.
+  const cancel = () => {
+    clearRefusal()
+    setDraft(value ?? '')
+    setEditing(false)
+  }
+  const reload = () => {
+    cancel()
+    onReload()
+  }
   return (
     <KeyValueRow label={label}>
       {editing ? (
-        <Textarea
-          autoFocus
-          size="xs"
-          autosize
-          minRows={2}
-          value={draft}
-          onChange={(e) => setDraft(e.currentTarget.value)}
-          onBlur={() => {
-            setEditing(false)
-            if ((draft.trim() || null) !== (value ?? null)) void onSaveField({ notes: draft.trim() || null })
-          }}
-        />
+        <div data-field-editor>
+          <Textarea
+            autoFocus
+            size="xs"
+            autosize
+            minRows={2}
+            aria-label={label}
+            value={draft}
+            disabled={saving}
+            onChange={(e) => setDraft(e.currentTarget.value)}
+            onKeyDown={(e) => e.key === 'Escape' && cancel()}
+            onBlur={(e) => !leavesForTheRefusal(e) && void commit()}
+          />
+          <FieldRefusal refusal={refusal} onReload={reload} reloadLabel={reloadLabel} />
+        </div>
       ) : (
         // KAN-923: the kit's look of an editable value — the pencil at rest.
         <InlineEditDisplay
@@ -363,44 +420,38 @@ function TagsField({
   label,
   value,
   onSaveField,
+  isConflict,
+  onReload,
   disabled,
-}: Pick<FieldProps, 'onSaveField' | 'disabled'> & { label: string; value: string[] }) {
+}: Pick<FieldProps, 'onSaveField' | 'isConflict' | 'onReload' | 'disabled'> & { label: string; value: string[] }) {
+  // KAN-1699: a refused change keeps the tags as typed beside the refusal;
+  // once saved, or on «Neu laden», the field shows the stored tags again.
+  const { save, refusal, clearRefusal, reloadLabel } = useRefusableSave(onSaveField, isConflict)
+  const [refused, setRefused] = useState<string[] | null>(null)
+  const change = async (next: string[]) => {
+    setRefused(next)
+    if (await save({ tags: next })) setRefused(null)
+  }
+  const reload = () => {
+    clearRefusal()
+    setRefused(null)
+    onReload()
+  }
   return (
     <KeyValueRow label={label}>
       {disabled ? (
         <ReadOnlyBadges labels={value} />
       ) : (
-        <TagsInput
-          size="xs"
-          value={value}
-          onChange={(next) => void onSaveField({ tags: next })}
-          comboboxProps={{ withinPortal: true }}
-        />
-      )}
-    </KeyValueRow>
-  )
-}
-
-/** A yes/no of the contact: a box, saved at once — or its answer in words for a user who may not
- * write the contact (KAN-1649). */
-function YesNoField({
-  label,
-  checked,
-  onChange,
-  disabled,
-  accessibleName,
-}: Pick<FieldProps, 'disabled'> & { label: string; checked: boolean; onChange: (checked: boolean) => void; accessibleName?: string }) {
-  return (
-    <KeyValueRow label={label}>
-      {disabled ? (
-        <YesNo value={checked} />
-      ) : (
-        <Checkbox
-          aria-label={accessibleName}
-          checked={checked}
-          onChange={(e) => onChange(e.currentTarget.checked)}
-          styles={{ root: { display: 'inline-flex' } }}
-        />
+        <>
+          <TagsInput
+            size="xs"
+            aria-label={label}
+            value={refusal && refused ? refused : value}
+            onChange={(next) => void change(next)}
+            comboboxProps={{ withinPortal: true }}
+          />
+          <FieldRefusal refusal={refusal} onReload={reload} reloadLabel={reloadLabel} />
+        </>
       )}
     </KeyValueRow>
   )
@@ -587,6 +638,8 @@ export function OverviewTab({
   const { describeError, reloadLabel } = useInlineEditRefusal()
   const disabled = !canWrite
   const fieldProps: FieldProps = { onSaveField, isConflict, onReload, describeError, reloadLabel, locale, emptyLabel: t('common.notSet'), disabled }
+  // KAN-1699: what a field that saves at once needs to say a refusal beside itself.
+  const boxProps = { onSaveField, isConflict, onReload, disabled }
   const f = t('contactDetail.overview.fields', { returnObjects: true }) as Record<string, string>
   // KAN-50 / D-24 — everyone who may advise in the acting Betrieb (its
   // active users and its active members, KAN-410), for the advisor picker.
@@ -645,18 +698,17 @@ export function OverviewTab({
       </OverviewCard>
 
       <OverviewCard title={t('contactDetail.overview.cards.status')}>
-        <ContactRolesField label={t('contactDetail.overview.fields.roles')} value={contact.roles ?? []} onSaveField={onSaveField} disabled={disabled} />
+        <ContactRolesField label={t('contactDetail.overview.fields.roles')} value={contact.roles ?? []} {...boxProps} />
         {/* KAN-464 (Q1): the lifecycle status is the customer role's. A contact
             without it keeps only do-not-contact, which belongs to every contact. */}
         {isCustomer ? (
           <SelectField label={f.lifecycleStatus} value={contact.lifecycleStatus} options={translatedLifecycleOptions(t)} patchKey="lifecycleStatus" readOnly={!mayWriteCustomerRole} {...fieldProps} />
         ) : (
-          <YesNoField
+          <RefusableCheckboxRow
             label={translatedLifecycleLabel(t, 'do_not_contact')}
-            accessibleName={translatedLifecycleLabel(t, 'do_not_contact')}
             checked={contact.lifecycleStatus === 'do_not_contact'}
-            onChange={(checked) => void onSaveField({ lifecycleStatus: checked ? 'do_not_contact' : 'active' })}
-            disabled={disabled}
+            patch={(checked) => ({ lifecycleStatus: checked ? 'do_not_contact' : 'active' })}
+            {...boxProps}
           />
         )}
         {!isCustomer && (
@@ -665,7 +717,7 @@ export function OverviewTab({
           </Text>
         )}
         <SelectField label={f.source} value={contact.source} options={translatedSourceOptions(t)} patchKey="source" clearable {...fieldProps} />
-        <YesNoField label={f.marketingConsent} checked={contact.marketingConsent} onChange={(marketingConsent) => void onSaveField({ marketingConsent })} disabled={disabled} />
+        <RefusableCheckboxRow label={f.marketingConsent} checked={contact.marketingConsent} patch={(checked) => ({ marketingConsent: checked })} {...boxProps} />
         <NoAdvertisingField contact={contact} locale={locale} onSaveField={onSaveField} disabled={disabled} />
       </OverviewCard>
 
@@ -685,11 +737,11 @@ export function OverviewTab({
         {/* Advisory only — surfaced, never enforced (FR-18 region 4). */}
         <MoneyField label={f.creditLimit} value={contact.creditLimit} patchKey="creditLimit" {...fieldProps} />
         <TextField label={f.iban} value={contact.iban} patchKey="iban" {...fieldProps} />
-        <YesNoField label={f.vatRegistered} checked={contact.vatRegistered} onChange={(vatRegistered) => void onSaveField({ vatRegistered })} disabled={disabled} />
+        <RefusableCheckboxRow label={f.vatRegistered} checked={contact.vatRegistered} patch={(checked) => ({ vatRegistered: checked })} {...boxProps} />
         {/* KAN-295 — someone has checked "VAT-registered" (its "no" is also the
             default). The legacy import holds a non-registered contact's
             trade-in until this is ticked. */}
-        <YesNoField label={f.vatStatusConfirmed} checked={contact.vatStatusConfirmed} onChange={(vatStatusConfirmed) => void onSaveField({ vatStatusConfirmed })} disabled={disabled} />
+        <RefusableCheckboxRow label={f.vatStatusConfirmed} checked={contact.vatStatusConfirmed} patch={(checked) => ({ vatStatusConfirmed: checked })} {...boxProps} />
       </OverviewCard>
 
       {/* FR-18 region 5 — "what is our history and what happens next?".
@@ -709,11 +761,11 @@ export function OverviewTab({
         )}
         <DateField label={f.contactSince} value={contact.contactSince} patchKey="contactSince" {...fieldProps} />
         <DateField label={f.nextFollowUp} value={contact.nextFollowUp} patchKey="nextFollowUp" {...fieldProps} />
-        <WebsiteField label={f.website} value={contact.website} onSaveField={onSaveField} emptyLabel={fieldProps.emptyLabel} disabled={disabled} />
-        <YesNoField label={f.newsletter} checked={contact.newsletter} onChange={(newsletter) => void onSaveField({ newsletter })} disabled={disabled} />
-        <ContactGroupsField label={f.contactGroups} value={contact.contactGroups ?? []} onSaveField={onSaveField} disabled={disabled} />
-        <TagsField label={f.tags} value={contact.tags ?? []} onSaveField={onSaveField} disabled={disabled} />
-        <NotesField label={f.notes} value={contact.notes} onSaveField={onSaveField} emptyLabel={fieldProps.emptyLabel} disabled={disabled} />
+        <WebsiteField label={f.website} value={contact.website} {...boxProps} emptyLabel={fieldProps.emptyLabel} />
+        <RefusableCheckboxRow label={f.newsletter} checked={contact.newsletter} patch={(checked) => ({ newsletter: checked })} {...boxProps} />
+        <ContactGroupsField label={f.contactGroups} value={contact.contactGroups ?? []} {...boxProps} />
+        <TagsField label={f.tags} value={contact.tags ?? []} {...boxProps} />
+        <NotesField label={f.notes} value={contact.notes} {...boxProps} emptyLabel={fieldProps.emptyLabel} />
       </OverviewCard>
 
       <OverviewCard title={t('contactDetail.overview.cards.address')}>

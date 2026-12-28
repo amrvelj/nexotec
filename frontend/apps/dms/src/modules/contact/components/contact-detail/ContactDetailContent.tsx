@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Building2, User } from 'lucide-react'
-import { Alert } from '@mantine/core'
+import { Alert, Button } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import {
   Badge,
@@ -122,6 +122,8 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
   const [creatingOffer, setCreatingOffer] = useState(false)
   const [creatingContract, setCreatingContract] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
+  // KAN-1699: the alert's refusal was a stale version: it offers «Neu laden».
+  const [actionConflict, setActionConflict] = useState(false)
   // KAN-266: one Idempotency-Key per submission of each create — a retry
   // after a failed save reuses it, so the server replays instead of
   // creating the row twice; a different request (another value, another
@@ -284,6 +286,7 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
     if (!id) return
     setCreatingOffer(true)
     setCreateError(null)
+    setActionConflict(false)
     try {
       // A retry after a failed POST replays the offer the first POST
       // created instead of making a second one, then sets its contact. If
@@ -313,6 +316,7 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
     if (!id) return
     setCreatingContract(true)
     setCreateError(null)
+    setActionConflict(false)
     try {
       const body = { contactId: id }
       const created = await api.post<SalesContractRead>('/sales/contracts', body, contractCreateKey.headers(body))
@@ -330,8 +334,16 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
   // new endpoint. Reverts to `active` when unset — ADR-065's own
   // distinction is that do-not-contact stops contact, never credit, and
   // is always reversible, unlike merge/anonymise.
-  const toggleDoNotContact = () => {
-    void saveField({ lifecycleStatus: contact?.lifecycleStatus === 'do_not_contact' ? 'active' : 'do_not_contact' })
+  // KAN-1699: a refused toggle is said in the page's alert, with «Neu laden» on a stale version.
+  const toggleDoNotContact = async () => {
+    setCreateError(null)
+    setActionConflict(false)
+    try {
+      await saveField({ lifecycleStatus: contact?.lifecycleStatus === 'do_not_contact' ? 'active' : 'do_not_contact' })
+    } catch (err) {
+      setCreateError(apiRefusalText(t, err, 'common.inlineEdit.saveFailed'))
+      setActionConflict(isConflict(err))
+    }
   }
 
   const reload = () => {
@@ -515,7 +527,7 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
     onNewOffer,
     onNewContract: readsSales && canCreateContract ? () => void createContractForContact() : undefined,
     onCopyContactNumber: () => void navigator.clipboard.writeText(contact.contactNumber),
-    onToggleDoNotContact: toggleDoNotContact,
+    onToggleDoNotContact: () => void toggleDoNotContact(),
     onManageCreditBlock: () => setCreditBlockOpen(true),
     onManageBlock: () => setBlockOpen(true),
     onMergeInto: () => setMergeModalOpen(true),
@@ -577,8 +589,22 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
       {id && <ContactOrdersLine contactId={id} saysBusiness newTab={embedded} />}
 
       {createError && (
-        <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={() => setCreateError(null)}>
+        <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={() => { setCreateError(null); setActionConflict(false) }}>
           {createError}
+          {actionConflict && (
+            <Button
+              variant="subtle"
+              size="compact-xs"
+              ml="xs"
+              onClick={() => {
+                setCreateError(null)
+                setActionConflict(false)
+                reload()
+              }}
+            >
+              {t('common.inlineEdit.reload')}
+            </Button>
+          )}
         </Alert>
       )}
 

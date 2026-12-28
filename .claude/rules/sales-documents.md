@@ -47,7 +47,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   mileage, colour and options wait for «Aktualisieren» (ADR-115). No version bump; a missing snapshot stays missing.
 - **The trade-in car's first registration and mileage** (KAN-1621, ADR-500) are its valuation's, frozen on the deal
   when the valuation is attached (`trade_in.py::_take_facts`, one writer), gone with it, and in the version row. A deal
-  that kept its own car beside another car's valuation gets neither. An unsigned deal that took its valuation before the
+  that kept its own car beside another car's valuation (possible before KAN-1786) gets neither. An unsigned deal that took its valuation before the
   columns existed takes them at the next print or at signing; a contract signed without them prints none.
 - **The Kaufvertrag's legal texts** (KAN-1329, Anto 2026-12-22, A; FR-S-15, ADR-437; `services/contract_terms.py`)
   print above the signatures: the seller's warranty and payment line, reservation of ownership, AGB, all the Betrieb's

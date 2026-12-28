@@ -43,6 +43,7 @@ from app.core.own_session import own_session
 from app.integration.adapters.ai_base import AI_CATEGORY
 from app.integration.adapters.auto_i_dat_mock import MockAutoIDatAdapter
 from app.integration.adapters.base import ProviderAdapter
+from app.integration.adapters.mail_base import MAIL_CATEGORY
 from app.integration.adapters.messaging_base import MESSAGING_CATEGORY
 from app.integration.errors import (
     ConnectionFailure,
@@ -528,6 +529,11 @@ def _maybe_capture_payload(
         db.commit()
 
 
+# KAN-1799: the categories whose adapters have no access check a test could run.
+CONNECTION_TEST_NOT_AVAILABLE = "connection_test_not_available"
+_CATEGORIES_WITHOUT_A_TEST = frozenset({"marketplace", MAIL_CATEGORY})
+
+
 def test_connection(
     db: Session, *, connection: IntegrationConnection, actor_id: uuid.UUID | None = None
 ) -> IntegrationConnection:
@@ -551,7 +557,10 @@ def test_connection(
     A marketplace connection has no such probe (`MarketplaceAdapter` has no
     access check), so it is refused with a 409 before anything is
     resolved: nothing is logged, the breaker is not charged, and a healthy
-    connection is not marked `ERROR` for a call that never happened.
+    connection is not marked `ERROR` for a call that never happened. KAN-1799:
+    a mail connection (`calendar_mail`) is refused the same way — its adapters
+    check nothing without a user's mailbox grant, and the grant and the send
+    are where a mail connection proves itself (Administration › Mail).
 
     KAN-38 PR 2b: once the access check has succeeded, also probes the
     capabilities `services/entitlement_probes.py` can probe honestly and
@@ -564,10 +573,10 @@ def test_connection(
     """
 
     provider = provider_service.get_provider_or_404(db, connection.provider_id)
-    if provider.category == "marketplace":
+    if provider.category in _CATEGORIES_WITHOUT_A_TEST:
         raise ConflictError(
             f"Connection testing is not available for {provider.display_name}.",
-            details={"reason": "connection_test_not_available", "providerCode": provider.provider_code},
+            details={"reason": CONNECTION_TEST_NOT_AVAILABLE, "providerCode": provider.provider_code},
         )
 
     # KAN-488: the identAPI's access check is the login plus

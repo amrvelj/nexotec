@@ -13,7 +13,8 @@ export interface ConfigurationResyncPanelProps {
   configurationId: string
   version: number
   onClose: () => void
-  onApplied: (configuration: ConfigurationRead) => void
+  /** The answer, and the fields that were ticked (the API's names): only those changed (KAN-1703). */
+  onApplied: (configuration: ConfigurationRead, fields: ReadonlySet<string>) => void
 }
 
 // The five coded fields sit on the carriers beside the spec block; their
@@ -79,14 +80,15 @@ export function ConfigurationResyncPanel({ configurationId, version, onClose, on
     setSubmitting(true)
     setError(null)
     try {
+      const ticked = new Set(chosen)
       const updated = await api.patch<ConfigurationRead>(
         `/configurations/${configurationId}/resync`,
-        { fields: [...chosen] },
+        { fields: [...ticked] },
         { 'If-Match': String(version) },
       )
       setChosen(new Set())
       missing.reset()
-      onApplied(updated)
+      onApplied(updated, ticked)
     } catch (err) {
       setError(noAnswerText(t, err) ?? t('configurator.resync.error'))
     } finally {
