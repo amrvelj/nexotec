@@ -242,6 +242,19 @@ def test_1210_an_own_kind_proposes_its_months_and_switched_off_is_offered_for_no
     assert client.delete(f"/v1/due-date-kinds/{kind['id']}", headers=headers(betrieb, manager=True)).status_code == 405
 
 
+@pytest.mark.parametrize("field", ["isActive", "name"])
+def test_a_kind_field_sent_as_null_is_refused_and_changes_nothing(client, db_session, betrieb, field):
+    """Review finding: `{"isActive": null}` switched the kind off. Left out a field stays; sent as null it is 422."""
+
+    kind = _created_kind(client, betrieb)
+    refused = client.patch(f"/v1/due-date-kinds/{kind['id']}", json={field: None},
+                           headers=headers(betrieb, manager=True, if_match=kind["version"]))
+    assert refused.status_code == 422, refused.text
+
+    after = client.get(f"/v1/due-date-kinds/{kind['id']}", headers=headers(betrieb))
+    assert (after.json()["isActive"], after.json()["name"], after.json()["version"]) == (True, "Klimaservice", kind["version"])
+
+
 def test_an_own_kind_is_one_open_slot_per_kind(client, db_session, betrieb):
     car = make_vehicle(db_session)
     klima = _created_kind(client, betrieb)

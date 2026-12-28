@@ -3,7 +3,7 @@
 import datetime as dt
 import uuid
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from app.aftersales.models.due_date import (
     MAX_DUE_MILEAGE,
@@ -36,6 +36,16 @@ class DueKindUpdate(CamelModel):
     months: int | None = Field(default=None, ge=1, le=MAX_KIND_MONTHS)
     kilometres: int | None = Field(default=None, ge=1, le=MAX_KIND_KILOMETRES)
     is_active: bool | None = None
+
+    @field_validator("name", "is_active")
+    @classmethod
+    def _not_null(cls, value):
+        """Left out, a field stays as it is; sent as `null` it is refused (422), never read as
+        «false» or an empty name (KAN-1529 review)."""
+
+        if value is None:
+            raise ValueError("may be left out, but not sent as null")
+        return value
 
 
 class DueKindRead(CamelModel):
