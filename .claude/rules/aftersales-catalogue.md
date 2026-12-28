@@ -7,6 +7,9 @@ paths:
   - "app/aftersales/api/service_packages.py"
   - "app/aftersales/schemas/service_package.py"
   - "frontend/apps/dms/src/modules/aftersales/**"
+  - "frontend/apps/dms/src/modules/admin/pages/ServicePackagesPage*"
+  - "frontend/apps/dms/src/modules/admin/components/serviceCatalogue/**"
+  - "tests/aftersales/**"
 ---
 
 # Aftersales: the service catalogue
