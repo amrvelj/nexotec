@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { readLocalMirror, writeLocalMirror } from './persistedPreferenceStorage'
+import { clearLocalMirrors, readLocalMirror, removeMirrorsOfNobody, rememberUiLanguage, userMirrorKey, writeLocalMirror } from './persistedPreferenceStorage'
 
 // This project's vitest runs with `environment: 'node'` (vite.config.ts),
 // so there is no real `localStorage` global — a tiny in-memory stand-in is
@@ -10,6 +10,10 @@ function installFakeLocalStorage() {
     getItem: (key: string) => store.get(key) ?? null,
     setItem: (key: string, value: string) => void store.set(key, value),
     removeItem: (key: string) => void store.delete(key),
+    key: (index: number) => [...store.keys()][index] ?? null,
+    get length() {
+      return store.size
+    },
   })
   return store
 }
@@ -67,5 +71,33 @@ describe('writeLocalMirror', () => {
       },
     })
     expect(() => writeLocalMirror('some-key', DEFAULTS)).not.toThrow()
+  })
+})
+
+describe('whose copy it is (KAN-1655)', () => {
+  it('the copies that name no user go, the browser\'s last language and other keys stay', () => {
+    const store = installFakeLocalStorage()
+    rememberUiLanguage('fr')
+    for (const old of ['grid.contacts', 'views.contacts', 'list.stock.keyFigures', 'detail.stock.openPoints']) store.set(`dms.preferences.${old}`, '{}')
+    store.set(userMirrorKey('dms.preferences.grid.contacts', 'anna'), '{}')
+    store.set('nexotec.push.optOut', '1')
+
+    removeMirrorsOfNobody()
+
+    expect([...store.keys()]).toEqual(['dms.preferences.ui', 'dms.preferences.grid.contacts@anna', 'nexotec.push.optOut'])
+  })
+
+  it('a reset clears the copies of its own user only', () => {
+    const store = installFakeLocalStorage()
+    for (const user of ['anna', 'beat']) for (const kind of ['grid', 'views']) store.set(userMirrorKey(`dms.preferences.${kind}.contacts`, user), '{}')
+
+    clearLocalMirrors('dms.preferences.grid.', 'anna')
+
+    expect([...store.keys()]).toEqual(['dms.preferences.views.contacts@anna', 'dms.preferences.grid.contacts@beat', 'dms.preferences.views.contacts@beat'])
+  })
+
+  it('a browser that denies storage is no failure', () => {
+    vi.stubGlobal('localStorage', { get length() { throw new Error('denied') } })
+    expect(() => removeMirrorsOfNobody()).not.toThrow()
   })
 })

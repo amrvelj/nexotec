@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useSetBreadcrumb } from '@nexotec/ui-kit'
 import { useFieldHint } from '../../../shared/useFieldHint'
+import { useTypedEntries } from '../../../shared/typedEntries'
 import { api, ApiError } from '../../../api/client'
 import type { MeRead } from '../../../api/types'
 import { noAnswerText } from '../../../shared/apiRefusal'
@@ -94,10 +95,11 @@ export function AccountSignaturePage() {
     onError: say,
   })
 
+  const blockDirty = loaded !== null && block !== null && blockChanged(loaded, block)
+  useTypedEntries(blockDirty)
   if (me.isError) return <Alert color="red" role="alert">{t('common.requestFailed')}</Alert>
   if (!loaded || block === null) return null
   const current = loaded
-  const blockDirty = blockChanged(loaded, block)
 
   return (
     <Stack gap="lg">

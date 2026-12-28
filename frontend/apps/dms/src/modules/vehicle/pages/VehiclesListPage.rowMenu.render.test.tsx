@@ -212,15 +212,19 @@ describe('Vehicles list — the row menu is Vehicle 360\'s (KAN-503)', () => {
     )
   })
 
-  it('the action is used up once it has run: a reload, Back or Forward never repeats it', async () => {
+  it.each([
+    ['allocate', () => screen.findByPlaceholderText(i18n.t('vehicleDetail.parties.searchContact'))],
+    // KAN-1655: the merge changes no tab, and its action stayed: a reload or a switch of the Betrieb asked again.
+    ['merge', () => screen.findByText(i18n.t('vehicleDetail.mergeDialog.title'))],
+  ])('the action «%s» is used up once it has run: a reload, Back or Forward never repeats it', async (key, opened) => {
     const user = userEvent.setup()
     install()
     render()
 
     await openRowMenu(user)
-    await user.click(await item('allocate'))
+    await user.click(await item(key))
 
-    expect(await screen.findByPlaceholderText(i18n.t('vehicleDetail.parties.searchContact'))).toBeInTheDocument()
+    expect(await opened()).toBeInTheDocument()
     await waitFor(() => expect(screen.getByTestId('router-state')).toHaveTextContent('null'))
   })
 

@@ -9,6 +9,7 @@ import { asFigure } from '../../../../shared/numberEntry'
 import { useFieldHint } from '../../../../shared/useFieldHint'
 import { DateField } from '../../../../shared/DateField'
 import { useMissingFields } from '../../../../shared/useMissingFields'
+import { useTypedEntries } from '../../../../shared/typedEntries'
 import { apiRefusalText } from '../../../../shared/apiRefusal'
 import { formatCurrencyChf, formatDate, formatDateOnly } from '../../../../shared/format'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
@@ -57,6 +58,7 @@ export function HandoverDeposit({ contract, handover, queryKey, put, canWrite }:
     amount: typeof figure === 'number' && figure > 0 ? undefined : t('contractDetail.deposit.amountMissing'),
   })
   const dirty = figure !== savedAmount || day !== savedDay
+  useTypedEntries(dirty)
 
   // A reader «ohne Preise» gets no amount, and is told that one is agreed and until when (ADR-348).
   const hasPayable = contract.payable != null && Number(contract.payable) > 0

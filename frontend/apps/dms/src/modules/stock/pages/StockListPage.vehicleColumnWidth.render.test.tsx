@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/react'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
+import { mirrorKey } from '../../../test/SignedIn'
 import { installFakeBackend } from '../../../test/fakeBackend'
 import type { StockItemPage, StockItemRead } from '../../../api/types'
 import { StockListPage } from './StockListPage'
@@ -33,7 +34,7 @@ const ITEM: StockItemRead = {
   createdAt: NOW, updatedAt: NOW, version: 1,
 }
 const page = (items: StockItemRead[]): StockItemPage => ({ items, nextCursor: null, total: items.length, totalIsEstimate: false })
-const GRID_STORAGE_KEY = 'dms.preferences.grid.inventory.stock.list'
+const GRID_STORAGE_KEY = mirrorKey('dms.preferences.grid.inventory.stock.list')
 
 function vehicleCell(): HTMLElement {
   return screen.getByText('Škoda Octavia Combi 2.0 TDI RS 4x4').closest('[role="cell"]') as HTMLElement

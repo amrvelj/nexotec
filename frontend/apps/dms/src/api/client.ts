@@ -107,6 +107,20 @@ function reportWrite(method: string | undefined) {
   }
 }
 
+// KAN-1645: an answer belongs to the session that asked for it. What a page does with one — a save
+// writing the cache, a refused one putting back what was there, a second request with the first one's
+// result — it does in whatever session is on when the answer arrives. So the answer to a request of a
+// session that has ended reaches nobody: its promise stays open for good, neither kept nor refused, and
+// is forgotten with the page that waited for it (which the shell takes down, `PerSession`). Nor does its
+// 401 end the next session. The request itself is not taken back: what the server saved is saved.
+let session = 0
+const nobody = () => new Promise<never>(() => undefined)
+
+/** Said by `auth/holderOfTheCache.ts` alone: the user or the Betrieb changes now. */
+export function endTheSessionOfRequests(): void {
+  session += 1
+}
+
 // KAN-1037: a few endpoints are reads the API takes as a POST because the
 // question is a body (the standard-text preview). Such a call passes
 // `{ readOnly: true }`: it is not announced as a write, so asking it does not
@@ -117,7 +131,13 @@ function reportWrite(method: string | undefined) {
 // KAN-1719: `{ mayRepeat: true }` — a request that saves nothing the user
 // entered (a sign-in, a suggested text). Without an answer it is said to be
 // tried again, not to be looked up first.
-type RequestOptions = { readOnly?: boolean; mayRepeat?: boolean }
+type RequestOptions = {
+  readOnly?: boolean
+  mayRepeat?: boolean
+  /** KAN-1645: the caller has to hear the answer even when the session has changed meanwhile — the change of
+   * session itself, or something kept for this browser or for all Betriebe. It writes nothing of a session. */
+  outlivesSession?: boolean
+}
 
 /**
  * Every request of the app goes through here: it ends when `read` has its answer, or as a
@@ -129,11 +149,15 @@ async function exchange<T>(
   path: string,
   init: RequestInit,
   read: (response: Response, heard: () => void) => Promise<T>,
-  { readOnly = false, mayRepeat = false }: RequestOptions = {},
+  { readOnly = false, mayRepeat = false, outlivesSession = false }: RequestOptions = {},
   limitMs?: number,
 ): Promise<T> {
   const method = (init.method ?? 'GET').toUpperCase()
   const limit = limitMs ?? limitOf(method, path)
+  // KAN-1645: what goes without the cookie (a secure document link) is of no session.
+  const ofASession = init.credentials !== 'omit'
+  const asked = session
+  const hasEnded = () => ofASession && asked !== session
   const mayHaveWritten = method !== 'GET' && !readOnly && !mayRepeat
   // Without a connection (the device says so) nothing leaves it; a keepalive body the browser finds
   // too large never does either (`put` below).
@@ -166,9 +190,11 @@ async function exchange<T>(
   try {
     const answered = await Promise.race([answer(), silence])
     if (!readOnly) reportWrite(method)
-    return answered
+    return hasEnded() && !outlivesSession ? nobody() : answered
   } catch (cause) {
     if (cause instanceof NoAnswerError && !readOnly) reportWrite(method)
+    if (hasEnded() && !outlivesSession) return nobody()
+    if (ofASession && !hasEnded() && cause instanceof ApiError) reportUnauthorized(cause.status)
     throw cause
   } finally {
     clearTimeout(timer)
@@ -186,9 +212,8 @@ async function jsonOf(response: Response): Promise<unknown> {
   }
 }
 
-/** The refusal of `response`, thrown; a 401 of the app's own session ends it. */
-async function refuse(response: Response, ownSession = true): Promise<never> {
-  if (ownSession) reportUnauthorized(response.status)
+/** The refusal of `response`, thrown; `exchange` says whether its 401 ends the session. */
+async function refuse(response: Response): Promise<never> {
   throw toApiError(response.status, (await response.json().catch(() => null)) as ApiErrorBody | null)
 }
 
@@ -247,7 +272,7 @@ async function getBlobUrl(path: string): Promise<string> {
  * server's uniform 404 as an `ApiError`. */
 async function getDocumentLink(token: string): Promise<{ url: string; filename: string | null }> {
   return exchange('/document-links/current', asLinkHolder(token), async (response, heard) => {
-    if (!response.ok) return refuse(response, false)
+    if (!response.ok) return refuse(response)
     const disposition = response.headers.get('content-disposition') ?? ''
     const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? null
     return { url: await blobUrl(response, heard), filename }
@@ -260,7 +285,7 @@ const asLinkHolder = (token: string): RequestInit => ({ credentials: 'omit', hea
  * the link's token, in the same header, never in the URL. */
 async function getDocumentLinkSender(token: string): Promise<{ name: string; hasLogo: boolean }> {
   return exchange('/document-links/current/sender', asLinkHolder(token), async (response) => {
-    if (!response.ok) return refuse(response, false)
+    if (!response.ok) return refuse(response)
     return (await response.json()) as { name: string; hasLogo: boolean }
   })
 }
@@ -268,7 +293,7 @@ async function getDocumentLinkSender(token: string): Promise<{ name: string; has
 /** KAN-217 PR-7: the sender's logo as an object URL; the caller revokes it. */
 async function getDocumentLinkLogo(token: string): Promise<string> {
   return exchange('/document-links/current/logo', asLinkHolder(token), async (response, heard) => {
-    if (!response.ok) return refuse(response, false)
+    if (!response.ok) return refuse(response)
     return blobUrl(response, heard)
   })
 }
@@ -305,7 +330,8 @@ async function sendBinary<T>(
 }
 
 export const api = {
-  get: <T>(path: string, extraHeaders?: HeadersInit) => request<T>(path, extraHeaders ? { headers: extraHeaders } : {}),
+  get: <T>(path: string, extraHeaders?: HeadersInit, options?: RequestOptions) =>
+    request<T>(path, extraHeaders ? { headers: extraHeaders } : {}, options),
   getBlobUrl,
   getDocumentLink,
   getDocumentLinkSender,
@@ -316,7 +342,7 @@ export const api = {
     request<T>(path, { method: 'POST', body: body ? JSON.stringify(body) : undefined, headers: extraHeaders }, options),
   patch: <T>(path: string, body: unknown, extraHeaders?: HeadersInit) =>
     request<T>(path, { method: 'PATCH', body: JSON.stringify(body), headers: extraHeaders }),
-  put: <T>(path: string, body: unknown, extraHeaders?: HeadersInit, options?: { keepalive?: boolean }) =>
+  put: <T>(path: string, body: unknown, extraHeaders?: HeadersInit, options?: RequestOptions & { keepalive?: boolean }) =>
     request<T>(path, {
       method: 'PUT',
       body: JSON.stringify(body),
@@ -327,8 +353,8 @@ export const api = {
       // the caller decides what to do then (usePersistedPreference retries
       // without it).
       ...(options?.keepalive ? { keepalive: true } : {}),
-    }),
+    }, options),
   // KAN-603 — a DELETE may carry a body: the connection delete's `{ confirm: true }`.
-  delete: <T>(path: string, extraHeaders?: HeadersInit, body?: unknown) =>
-    request<T>(path, { method: 'DELETE', headers: extraHeaders, body: body ? JSON.stringify(body) : undefined }),
+  delete: <T>(path: string, extraHeaders?: HeadersInit, body?: unknown, options?: RequestOptions) =>
+    request<T>(path, { method: 'DELETE', headers: extraHeaders, body: body ? JSON.stringify(body) : undefined }, options),
 }

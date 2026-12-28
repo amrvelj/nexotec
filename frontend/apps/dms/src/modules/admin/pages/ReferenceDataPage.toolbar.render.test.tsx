@@ -108,7 +108,7 @@ describe('Referenzdaten on the toolbar line (KAN-1207)', () => {
   it('an own view whose filter the grid does not offer is no tab\'s (ADR-102)', async () => {
     seedSavedView('platform.referenceData.values', {
       id: 'v-1', name: 'Alt', snapshot: { filters: [{ id: 'p', fieldId: 'retired', type: 'text', condition: 'equals', value: 'x' }] },
-    })
+    }, 'u-1')
     const user = userEvent.setup()
     serve()
     renderWithProviders(<ReferenceDataPage />, { route: '/platform/content/reference' })

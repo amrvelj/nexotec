@@ -283,14 +283,15 @@ export function VehicleDetailPage() {
 
   // KAN-503 — the Vehicles list's row menu opens the car at the action
   // picked there (router state, never the URL). It runs once the vehicle has
-  // loaded, exactly as the header's would. The tab change it makes is a
-  // navigation without state, which drops the action: a reload, Back or
-  // Forward never runs it again.
+  // loaded, exactly as the header's would, and the state is dropped: a reload,
+  // Back or Forward never runs it again.
   const location = useLocation()
   const openAction = readVehicleOpenAction(location.state)
   const vehicleLoaded = Boolean(vehicleQuery.data)
   useEffect(() => {
-    if (openAction && vehicleLoaded) startAction[openAction]()
+    if (!openAction || !vehicleLoaded) return
+    navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, { replace: true, state: null })
+    startAction[openAction]()
     // startAction is recreated on every render; the action runs once per
     // navigation that carries it.
     // eslint-disable-next-line react-hooks/exhaustive-deps

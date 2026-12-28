@@ -17,11 +17,15 @@ import App from './App.tsx'
 import { OverlayCloseLabel } from './shared/OverlayCloseLabel'
 import { NumberRefusals } from './shared/NumberRefusals'
 import { createQueryClient } from './api/queryClient'
+import { removeMirrorsOfNobody } from './shared/persistedPreferenceStorage'
 
 // Server state (§ Stack Decisions: TanStack Query) — cursor pagination,
 // cache, scroll-position restore on back navigation for every list. Its
 // freshness default is KAN-993's (api/queryClient.ts).
 const queryClient = createQueryClient()
+
+// KAN-1655: layouts and views this browser kept before their keys named a user.
+removeMirrorsOfNobody()
 
 // KAN-438: the first paint waits for the start language's bundle, so a user
 // whose last language was French or Italian never sees German first. No

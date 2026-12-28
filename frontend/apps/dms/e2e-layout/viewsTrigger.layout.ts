@@ -19,10 +19,10 @@ const SUPPLIER = {
 for (const language of ['de', 'fr', 'it', 'en'] as const) {
   test(`the view tabs on ${PATH} are whole in ${language}`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
-    // An own view, where `useSavedViews` reads it first (the local mirror).
+    // An own view, where `useSavedViews` reads it first (this user's local mirror).
     await page.addInitScript((name) => {
       window.localStorage.setItem(
-        'dms.preferences.views.parts.supplier.articles',
+        'dms.preferences.views.parts.supplier.articles@user-1',
         JSON.stringify({ schemaVersion: 1, views: [{ id: 'v-1', name, snapshot: { filters: [] } }] }),
       )
     }, OWN_VIEW_NAME)

@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { notifyManager, useQueryClient } from '@tanstack/react-query'
+import { endTheSessionOfRequests } from '../api/client'
 
 /**
  * KAN-1613, KAN-872: every loaded answer — rows, figures, a list's column registry — belongs to one
@@ -11,6 +12,9 @@ import { notifyManager, useQueryClient } from '@tanstack/react-query'
  * On a change of Betrieb or user the screens stay mounted, and only once they have rendered without
  * the old answers do they ask again. `resetQueries` would ask at once, with what the old answers led
  * to, such as a sort by a figure the new Betrieb withholds.
+ *
+ * KAN-1645: the answer to a save still on its way reaches nobody (`endTheSessionOfRequests`), so it writes nothing
+ * back, whichever way its page would; and no save of the next holder waits for it.
  *
  * KAN-914: the Betrieb a Nexotec employee opens (`shared/commissioning`) changes hands the same way, with
  * `first` its holder from the start: a choice is a change of session's subject, though not of session.
@@ -29,6 +33,7 @@ export function useHolderOfTheCache(first: string | null = null) {
       const before = last.current
       last.current = holder
       if (before === null || before === holder) return
+      endTheSessionOfRequests()
       if (holder === null) {
         queryClient.clear()
         return
