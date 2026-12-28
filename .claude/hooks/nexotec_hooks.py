@@ -841,15 +841,26 @@ def fetch_main(root):
                    "once the network is back.")
 
 
-FETCH_MISSING_MAIN = "git fetch origin +refs/heads/main:refs/remotes/origin/main"
+FOLLOW_MAIN = "git remote set-branches --add origin main && git fetch origin main"
 
 
-def ensure_main(root, timeout=10):
-    """KAN-1306: fetch origin/main when this copy has none - a cloud session's clone can hold its own branch only,
-    and without main no commit can be told to be the branch's own. False when it is still missing."""
-    return git(root, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}")[0] == 0 or \
-        git(root, "remote", "get-url", "origin")[0] != 0 or \
-        git(root, "fetch", "--quiet", *FETCH_MISSING_MAIN.split()[2:], timeout=timeout)[0] == 0
+def main_missing(root, timeout=10):
+    """KAN-1306: None when the branch can be told from main, else why not and the command that helps. Fetches
+    origin/main when this copy has none: a cloud session's clone can hold its own branch only. Such a clone is also
+    told to follow main - a ref fetched once would stand still, and `land` and the push gate would judge by it."""
+    def known():
+        return git(root, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}")[0] == 0
+
+    def fetched():
+        return git(root, "fetch", "--quiet", "origin", "main", timeout=timeout)[0] == 0
+    if not known() and fetched() and not known():
+        git(root, "remote", "set-branches", "--add", "origin", "main")
+        fetched()
+    if not known():
+        return "origin/main is not in this copy and could not be fetched: `{}`".format(FOLLOW_MAIN)
+    if not merge_base_main(root):
+        return "This copy holds no common commit with origin/main: `git fetch --unshallow origin`"
+    return None
 
 
 def behind_main_problem(root, src):
@@ -1992,7 +2003,7 @@ def cmd_session_start(data):
     wt = is_worktree(root)
     cloud = os.environ.get("CLAUDE_CODE_REMOTE") == "true"
     branch = current_branch(root) or "(detached HEAD)"
-    main_known = ensure_main(root)
+    no_main = main_missing(root)
     lines.append("Nexotec session status (from .claude/hooks - trust this over memory):")
     if wt:
         where = "worktree " + os.path.basename(root)
@@ -2073,9 +2084,8 @@ def cmd_session_start(data):
         lines.append("  Gates: run `scripts/dev/gate status` to see what push and hand-over still need.")
     else:
         lines.append("- Active ticket: none (ticket work starts with `/ticket KAN-n`)")
-    if not main_known:
-        lines.append("- origin/main is not in this copy and could not be fetched, so a run on this branch cannot be "
-                     "seen: `{}`, then `scripts/dev/gate status`.".format(FETCH_MISSING_MAIN))
+    if no_main:
+        lines.append("- {}, then `scripts/dev/gate status`. Until then a run on this branch cannot be seen.".format(no_main))
     try:  # KAN-1306: a run's record is read from the branch, so a new session sees what the last one finished
         record = run_record(root, state)
         if is_run(record):
@@ -3989,10 +3999,9 @@ def rebuild_run(root):
     """`gate rebuild` (exit code, message): in a checkout that did not build the run, trust the seals it finds
     on the branch, register their tickets and the push that carried them, and say what is lost: the ticket
     that was not sealed. A seal that was committed here came from no other session: the gate would know it."""
-    if not ensure_main(root, timeout=60):
-        return 1, "origin/main is not in this copy and could not be fetched: `{}`, then again.".format(FETCH_MISSING_MAIN)
-    if not merge_base_main(root):
-        return 1, "This copy holds no common commit with origin/main: `git fetch --unshallow origin`, then again."
+    no_main = main_missing(root, timeout=60)
+    if no_main:
+        return 1, no_main + ", then again."
     state = load_state(root)
     record = run_record(root, state)
     strange = {t: rec["strange"] for t, rec in record.items() if rec["strange"]}
@@ -5575,17 +5584,38 @@ def selftest_run():
         git(os.path.join(base, "w4"), "pull", "-q", os.path.join(base, "origin.git"), "run-x")
         assert head_commit(os.path.join(base, "w4")) == remote and not made_here(os.path.join(base, "w4"), remote)
         # a cloud session's clone can hold the run's branch only: the start and the rebuild fetch main themselves
+        store = os.path.join(base, "origin.git")
+
+        def alone(name, *how):
+            git(base, "clone", "-q", "--single-branch", *how, "-b", "run-x", "file://" + store, os.path.join(base, name))
+            return toplevel(os.path.join(base, name))
+
+        def start(root):
+            return said_by(cmd_session_start, {"cwd": root, "session_id": "s3"})[1]
         for i, told in enumerate(("gate rebuild", "KAN-1 sealed")):
-            alone = os.path.join(base, "alone{}".format(i))
-            git(base, "clone", "-q", "--single-branch", "-b", "run-x", os.path.join(base, "origin.git"), alone)
-            assert not merge_base_main(alone)
-            git(alone, "remote", "set-url", "origin", os.path.join(base, "gone.git"))
-            said = said_by(cmd_session_start, {"cwd": alone, "session_id": "s3"})[1]
-            assert "could not be fetched" in said and "Run on this branch" not in said, said
-            assert rebuild_run(alone)[0] == 1 and "could not be fetched" in rebuild_run(alone)[1]
-            git(alone, "remote", "set-url", "origin", os.path.join(base, "origin.git"))
-            said = str(rebuild_run(alone) if i else said_by(cmd_session_start, {"cwd": alone, "session_id": "s3"}))
+            copy = alone("alone{}".format(i))
+            assert not merge_base_main(copy)
+            git(copy, "remote", "set-url", "origin", os.path.join(base, "gone.git"))
+            assert "could not be fetched" in start(copy) and "Run on this branch" not in start(copy), start(copy)
+            assert rebuild_run(copy)[0] == 1 and "could not be fetched" in rebuild_run(copy)[1]
+            git(copy, "remote", "set-url", "origin", "file://" + store)
+            said = str(rebuild_run(copy)) if i else start(copy)
             assert told in said and "could not be fetched" not in said, said
+            # main moves on: this copy follows it, so the push gate and `land` do not judge by the main of its start
+            was = git(copy, "rev-parse", "origin/main")[1]
+            git(store, "update-ref", "refs/heads/main", git(store, "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                                                            "commit-tree", "main^{tree}", "-p", "main", "-m", "main moves on")[1])
+            assert fetch_main(copy)[0] and git(copy, "rev-parse", "origin/main")[1] != was, "origin/main stands still"
+            assert "does not contain origin/main" in (behind_main_problem(copy, "HEAD") or "")
+            git(store, "update-ref", "refs/heads/main", was)
+        shallow = alone("shallow", "--depth", "1")
+        assert "no common commit" in start(shallow) and "no common commit" in rebuild_run(shallow)[1], start(shallow)
+        git(shallow, "fetch", "-q", "--unshallow", "origin")
+        assert "gate rebuild" in start(shallow), start(shallow)
+        whole = os.path.join(base, "whole")
+        git(base, "clone", "-q", "-b", "run-x", store, whole)
+        assert "gate rebuild" in start(whole) and not os.path.exists(os.path.join(git_dir(whole), "FETCH_HEAD")), \
+            "fetched, though origin/main is there"
         rc, said = gate("rebuild")
         assert rc == 0 and "KAN-1 sealed" in said and "KAN-3 taken off" in said and "lost: KAN-4" in said, said
         assert registered(load_state(work), "KAN-2")["page_id"] == pages["KAN-2"]
