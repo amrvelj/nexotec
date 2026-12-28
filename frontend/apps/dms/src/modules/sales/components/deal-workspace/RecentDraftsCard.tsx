@@ -22,8 +22,8 @@ function changedText(t: TFunction, changedAt: string, locale: string, now: Date)
 }
 
 /** KAN-1695 (Anto, 27.12.2026, option A) — «Zuletzt begonnen» above an empty new offer: the drafts the
- * user started, the only place that shows a draft. Gone, for good on this page, as soon as something is
- * entered (`untouched` turns false); no draft, no card. A list that cannot be read is no card either:
+ * user started or is responsible for (KAN-1842), the only place that shows a draft. Gone, for good on this
+ * page, as soon as something is entered (`untouched` turns false); no draft, no card. A list that cannot be read is no card either:
  * the new offer does not need it. */
 export function RecentDraftsCard({ offerId, untouched }: { offerId: string; untouched: boolean }) {
   const { t, i18n } = useTranslation()

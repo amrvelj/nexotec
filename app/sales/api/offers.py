@@ -129,8 +129,9 @@ def list_recent_drafts(
     principal: Principal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ):
-    """KAN-1695 — «Zuletzt begonnen»: the signed-in user's own drafts in this Betrieb, changed within the
-    last 30 days, with a contact or a car, the newest first, at most five. No other read lists a draft."""
+    """KAN-1695 — «Zuletzt begonnen»: the drafts the signed-in user started or is responsible for (KAN-1842) in
+    this Betrieb, changed within the last 30 days, with a contact or a car, the newest first, at most five. No
+    other read lists a draft."""
 
     rows = recent_drafts.list_recent_drafts(
         db, tenant_id=principal.tenant_id, user_id=principal.user_id, except_offer_id=except_offer_id

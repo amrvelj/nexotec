@@ -1,9 +1,10 @@
 """KAN-1695 (Anto, 27.12.2026, option A): a draft stands in no list; a new offer suggests it to whoever
-started it.
+started it, and to the colleague it was handed to (KAN-1842; Anto, 28.12.2026).
 
 Not on the contact, not on the stock car, not on the Sales list and in no search. `GET
-/v1/sales/offers/recent-drafts` hands the signed-in user their own drafts in this Betrieb: with a contact
-or a car, changed within 30 days, the newest first, at most five, never one with a live contract."""
+/v1/sales/offers/recent-drafts` hands the signed-in user the drafts they started or are
+responsible for in this Betrieb: with a contact or a car, changed within 30 days, the newest first, at most
+five, never one with a live contract."""
 
 import datetime as dt
 import uuid
@@ -17,7 +18,7 @@ from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.services.contract import cancel_contract, create_contract
 from app.sales.services.offer import create_offer
 from app.sales.services.recent_drafts import RECENT_DRAFTS_SHOWN, UNTOUCHED_FOR, list_recent_drafts
-from tests.identity_support import create_dealership, create_user
+from tests.identity_support import PasswordLogin, create_dealership, create_user, deactivate
 from tests.sales.offer_support import as_sent
 from tests.sales.test_sales_offer_refinements import _make_dealership, _offer_with_vehicle, _stock_item
 from tests.sales.test_sales_owner import _as, _buyer
@@ -109,15 +110,41 @@ def test_a_new_offer_is_told_the_drafts_the_user_started_newest_first(client):
 
 def test_only_ones_own_drafts_in_this_betrieb(client, db_session):
     dealership = create_dealership(client)
-    seller, colleague = create_user(client, dealership), create_user(client, dealership)
-    tenant, me = uuid.UUID(dealership), uuid.UUID(seller["id"])
+    seller, colleague, third = (create_user(client, dealership) for _ in range(3))
+    tenant, me, them = uuid.UUID(dealership), uuid.UUID(seller["id"]), uuid.UUID(colleague["id"])
     mine = _started(db_session, tenant, me)
-    _started(db_session, tenant, uuid.UUID(colleague["id"]))
-    _started(db_session, uuid.uuid4(), me)  # the same person in another Betrieb
-    # Handed to a colleague: still the draft its starter began.
-    handed_over = _started(db_session, tenant, me, days_ago=1, owner_user_id=uuid.UUID(colleague["id"]))
+    theirs = _started(db_session, tenant, them, days_ago=2)
+    # The same people in another Betrieb: what they started there, and what they were handed there.
+    _started(db_session, uuid.uuid4(), me, owner_user_id=them)
+    # Handed to a colleague: still the draft its starter began, and the colleague's too (KAN-1842).
+    handed_over = _started(db_session, tenant, me, days_ago=1, owner_user_id=them)
 
     assert [i["id"] for i in _items(client, _as(seller))] == [str(mine.id), str(handed_over.id)]
+    assert [i["id"] for i in _items(client, _as(colleague))] == [str(handed_over.id), str(theirs.id)]
+    assert _items(client, _as(third)) == []
+
+
+def test_the_colleague_a_leavers_drafts_go_to_is_suggested_them(client, mailbox):
+    """KAN-1842, through the deactivation itself: the draft was in no list and suggested to nobody."""
+
+    dealership = create_dealership(client)
+    leaver, colleague, third = (create_user(client, dealership) for _ in range(3))
+    PasswordLogin(client, mailbox).accept_invitation(colleague)  # records go to an active colleague
+    buyer = _buyer(client, third)
+    draft = client.post("/v1/sales/offers", headers=_as(leaver)).json()
+    chosen = client.patch(
+        f"/v1/sales/offers/{draft['id']}", json={"contactId": buyer["id"]}, headers={**_as(leaver), "If-Match": "1"}
+    )
+    assert chosen.status_code == 200, chosen.text
+    assert _items(client, _as(colleague)) == []
+
+    left = deactivate(
+        client, dealership, leaver, transfers=[{"module": "sales", "group": "offers", "toUserId": colleague["id"]}]
+    )
+
+    assert left.status_code == 200, left.text
+    assert [(i["id"], i["contactLabel"]) for i in _items(client, _as(colleague))] == [(draft["id"], "Ursula Vogt")]
+    assert _items(client, _as(third)) == []
 
 
 def test_at_most_five(db_session):
