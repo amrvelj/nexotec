@@ -91,9 +91,10 @@ const user = userEvent.setup()
 beforeEach(() => sessionStorage.clear())
 afterEach(() => sessionStorage.clear())
 
-it('walks the tab of «Verkauf», the five of «Werkstatt» and the section «Grundwerte»', () => {
+it('walks the two tabs of «Verkauf», the five of «Werkstatt» and the section «Grundwerte»', () => {
   expect(PAGES.map(([path]) => path)).toEqual([
     '/administration/sales/publishing',
+    '/administration/sales/stock', // KAN-1628: «Bestand», licensed with `sales` like Stock
     ...['labour-rates', 'service-catalogue', 'planner-resources', 'article-groups', 'parts'].map((tab) => `/administration/workshop/${tab}`),
     '/administration/advanced/base-values',
   ])
