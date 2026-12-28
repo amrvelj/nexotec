@@ -5489,6 +5489,7 @@ def selftest_run():
         notion("KAN-1", "Anto Review")
         assert missing() == {"KAN-1": {"notion"}, "KAN-2": {"notion"}} and stop() == "block", \
             "a parked ticket let the run stop, or its code stay in the PR"
+        assert "KAN-1 is parked and its code is on this branch" in hook(cmd_stop, last_assistant_message="Done.")["reason"]
         notion("KAN-1", "In Review")
         assert missing() == {"KAN-2": {"notion"}}, missing()
         notion("KAN-2", "In Review")
