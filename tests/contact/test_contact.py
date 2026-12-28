@@ -4,7 +4,10 @@ import uuid
 import pytest
 from sqlalchemy import text
 
+from app.contact.schemas.contact import ContactRead
+from app.contact.services import contact as contact_service
 from app.core.auth import AccessRole, create_access_token
+from app.core.redact import REDACTED_PLACEHOLDER
 from tests.dealership_support import valid_uid
 from tests.token_support import dealer_group_of
 
@@ -717,13 +720,44 @@ def test_merge_logs_both_source_ids(client):
     assert merge_event["after"]["duplicateOfContactId"] == survivor["id"]
 
 
-@pytest.mark.parametrize("role", [AccessRole.SALES, AccessRole.INVENTORY])
-def test_non_admin_auditor_roles_cannot_read_audit_log(client, role):
+def test_every_role_that_reads_a_contact_reads_its_whole_change_log(client):
+    """KAN-1584 (Anto, 2026-12-24, «Alles»): no role is refused, and none gets less than the Betriebs-Admin."""
+
     dealer_id = _create_dealer(client)
     contact = _create_contact(client, dealer_id)
-    token = _token(role, tenant_id=uuid.UUID(dealer_id))
-    response = client.get(f"/v1/contacts/{contact['id']}/audit-log", headers=_bearer(token))
-    assert response.status_code == 403
+    admin = _bearer(_token(is_dealer_manager=True, tenant_id=uuid.UUID(dealer_id)))
+    client.patch(f"/v1/contacts/{contact['id']}", json={"lastName": "Neuname"}, headers={**admin, "If-Match": "1"})
+    whole = client.get(f"/v1/contacts/{contact['id']}/audit-log", headers=admin).json()
+    assert [item["action"] for item in whole["items"]] == ["create", "update"]
+
+    for role in AccessRole:
+        headers = _bearer(_token(role, tenant_id=uuid.UUID(dealer_id)))
+        assert client.get(f"/v1/contacts/{contact['id']}", headers=headers).status_code == 200, role
+        response = client.get(f"/v1/contacts/{contact['id']}/audit-log", headers=headers)
+        assert response.status_code == 200, role
+        assert response.json() == whole, role
+
+
+def test_a_contacts_change_log_is_404_outside_its_group(client):
+    dealer_id = _create_dealer(client)
+    contact = _create_contact(client, dealer_id)
+    for stranger in (_token(AccessRole.SALES), _token(is_dealer_manager=True)):  # random tenant, another group
+        response = client.get(f"/v1/contacts/{contact['id']}/audit-log", headers=_bearer(stranger))
+        assert response.status_code == 404
+
+
+def test_the_change_log_logs_no_field_the_contact_hides():
+    """KAN-1584 criterion 4: what the contact's own read leaves out is redacted in the log. A field that joins
+    `_AUDITED_FIELDS` without being on the read fails here."""
+
+    shown = set(ContactRead.model_fields) | {
+        "address_street", "address_house_number", "address_postal_code", "address_locality", "address_canton",
+        "address_country",  # the read shows them as `address`
+    }
+    assert "address" in ContactRead.model_fields
+    hidden = [field for field in contact_service._AUDITED_FIELDS if field not in shown]
+    assert hidden == ["tax_id"]
+    assert contact_service._redact("tax_id", "CHE-987.654.326") == REDACTED_PLACEHOLDER
 
 
 # --- Contact PRD Phase A: business/individual conditional fields -----------
