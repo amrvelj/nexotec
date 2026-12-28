@@ -6,23 +6,24 @@ entries of the Betrieb's planner lists, by rule 2's three-column pattern. It ask
 those entries as frozen records of plain values (ADR-162): which list, the name as typed (the
 label it keeps), and a technician type's rank. A read on the caller's session; Planning reads or calls nothing above it.
 
-`list_entry_reference_check` is the builder Aftersales' nightly reconciliation runs (ADR-107,
-ADR-221 T6): the id names an entry of that list (an orphan otherwise — an entry the Betrieb
-deleted since).
+`list_entry_not_of_dealership` is the predicate Aftersales' nightly reconciliation runs (ADR-107,
+ADR-221 T6, as Parts' `article_not_of_dealership`): the id names an entry of that list of the
+row's own Betrieb — a finding otherwise: an entry the Betrieb deleted since, another list's, or
+another Betrieb's (a row written wrong). The label refresh restamps such a copy (ADR-517 (8));
+this check is what reports it.
 """
 
 from __future__ import annotations
 
 import enum
 import uuid
-from collections.abc import Callable, Collection
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import ColumnElement, select
 from sqlalchemy.orm import DeclarativeBase, InstrumentedAttribute, Session
 
-from app.core.reconciliation import ReferenceCheck
 from app.planning.models.lists import Qualification, TechnicianType, WorkplaceType
 
 
@@ -81,26 +82,17 @@ def all_list_entries(db: Session, kind: PlannerList, *, dealership_id: uuid.UUID
     return _records(db, kind, dealership_id=dealership_id, ids=None)
 
 
-def list_entry_reference_check(
+def list_entry_not_of_dealership(
     kind: PlannerList,
+    entry_id: InstrumentedAttribute[Any],
+    tenant_id: InstrumentedAttribute[Any],
     *,
-    label: str,
-    source_model: type[DeclarativeBase],
-    source_row_id_column: InstrumentedAttribute[Any],
-    source_fk_column: InstrumentedAttribute[Any],
-    nullable: bool = False,
-    source_where: Callable[[], ColumnElement[bool]] | None = None,
-) -> ReferenceCheck:
-    """`source_fk_column` names an entry of the planner list `kind`."""
+    correlate: type[DeclarativeBase] | None = None,
+) -> ColumnElement[bool]:
+    """`entry_id` is set and names no entry of the planner list `kind` of the Betrieb `tenant_id` names."""
 
     model = _MODELS[kind]
-    return ReferenceCheck(
-        label=label,
-        source_model=source_model,
-        source_row_id_column=source_row_id_column,
-        source_fk_column=source_fk_column,
-        target_model=model,
-        target_id_column=model.id,
-        nullable=nullable,
-        source_where=source_where,
-    )
+    query = select(model.id).where(model.id == entry_id, model.tenant_id == tenant_id)
+    if correlate is not None:
+        query = query.correlate(correlate)
+    return entry_id.is_not(None) & ~query.exists()

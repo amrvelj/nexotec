@@ -371,7 +371,6 @@ def test_an_entry_deleted_in_planning_keeps_its_last_name_is_restamped_and_repor
 
     from sqlalchemy import delete
 
-    from app.aftersales import reconciliation
     from app.aftersales.models.service_package import ServicePackage
     from app.aftersales.services.need_labels import oldest_need_label_stamp
 
@@ -388,10 +387,35 @@ def test_an_entry_deleted_in_planning_keeps_its_last_name_is_restamped_and_repor
     assert oldest_need_label_stamp(db_session) > stale
     row = db_session.scalar(select(ServicePackage).where(ServicePackage.id == uuid.UUID(package["id"])))
     assert row.technician_type_label == "Automobil-Mechatroniker"
-    from app.core.reconciliation import find_orphans
+    assert _need_findings(db_session) == [row.id]
 
-    found = [hit for check in reconciliation._need_reference_checks() for hit in find_orphans(db_session, check)]
-    assert found == [(row.id, uuid.UUID(lists.mechatroniker))]
+
+def _need_findings(db) -> list[uuid.UUID]:
+    from app.aftersales import reconciliation
+    from app.core.reconciliation import find_rows_in_state
+
+    return [hit for check in reconciliation._need_reference_checks() for hit, _ in find_rows_in_state(db, check)]
+
+
+def test_a_need_naming_another_betrieb_s_entry_is_reported_though_the_refresh_restamps_it(
+    client, db_session, betrieb, lists
+):
+    """The re-review of the run's F1 fix: the refresh restamps any id its Betrieb's lists do not return,
+    so reconciliation must report a sister Betrieb's entry too, not only a deleted one."""
+
+    from app.aftersales.models.service_package import ServicePackage
+
+    sister = make_betrieb(client, db_session, sister_of=betrieb)
+    theirs = Lists(db_session, sister)
+    package = _package_with_needs(client, betrieb, lists)
+    assert _need_findings(db_session) == []
+
+    db_session.execute(update(ServicePackage).where(ServicePackage.id == uuid.UUID(package["id"]))
+                       .values(workplace_type_id=uuid.UUID(theirs.hebebuehne)))
+    db_session.commit()
+    refresh_package_labels(db_session)
+
+    assert _need_findings(db_session) == [uuid.UUID(package["id"])]
 
 
 def test_the_copy_from_a_sister_finds_the_needs_by_name_or_skips_the_package(client, db_session, engine, betrieb, lists):

@@ -638,7 +638,7 @@ _READS = {
     "app.planning.public.list_entries_of",
     "app.planning.public.all_list_entries",
     "app.planning.public.grid_minutes_or_none",
-    "app.planning.public.list_entry_reference_check",
+    "app.planning.public.list_entry_not_of_dealership",
     # KAN-123 step 7: what reconciliation checks against `dealer_group`,
     # `dealership`, `location` and `user`, built by platform so its mapped
     # classes never leave it — a ReferenceCheck, an EXISTS or a scalar

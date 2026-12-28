@@ -45,7 +45,7 @@ two writes that never refuse, `follow_work_start` (decision 43) and
 
 KAN-1389 (AS6-01, ADR-517): the planner lists as Aftersales names them in what a job needs —
 `list_entries_of` and `all_list_entries` (frozen `ListEntryRecord`s: list, name, rank), the
-reconciliation builder `list_entry_reference_check`, and `grid_minutes_or_none` (O6 at a
+reconciliation predicate `list_entry_not_of_dealership`, and `grid_minutes_or_none` (O6 at a
 location, for the hours to plan of a job with none, section 3.1).
 
 KAN-1336: `planner_resources_checklist_item`, planning's item on the setup
@@ -100,7 +100,7 @@ from app.planning.services.list_records import (
     PlannerList,
     all_list_entries,
     list_entries_of,
-    list_entry_reference_check,
+    list_entry_not_of_dealership,
 )
 from app.planning.services.person_records import PersonRecord
 from app.planning.services.person_records import person_of_user as _person_of_user
@@ -367,7 +367,7 @@ __all__ = [
     "follow_work_start",
     "grid_minutes_or_none",
     "list_entries_of",
-    "list_entry_reference_check",
+    "list_entry_not_of_dealership",
     "move",
     "move_bookings_of_merged_vehicle",
     "oldest_location_label_age_seconds",

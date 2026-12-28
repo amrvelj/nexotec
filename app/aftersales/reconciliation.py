@@ -92,7 +92,7 @@ from app.planning.public import (
     PlannerList,
     booking_reference_check,
     booking_starts_elsewhere,
-    list_entry_reference_check,
+    list_entry_not_of_dealership,
 )
 from app.platform.public import (
     NumberRangeDocumentType,
@@ -126,22 +126,30 @@ ACTOR_TABLES = (ServiceOrder, ServiceOrderJob, ServiceOrderJobAnswer, ServiceOrd
                 ServiceWorkKindQualification, ServiceOrderJobQualification)
 
 
-# KAN-1389 (ADR-517): every copy of a planner list entry what work needs names (rule 2) — an entry
-# the Betrieb deleted since leaves an orphan the label refresh leaves alone; this reports it.
-def _need_reference_checks() -> list[ReferenceCheck]:
-    checks: list[ReferenceCheck] = []
+# KAN-1389 (ADR-517 (8)): every copy of a planner list entry what work needs names (rule 2) must name an
+# entry of that list of its own Betrieb. A finding is an entry the Betrieb deleted since (the label
+# refresh keeps its last name and restamps it, so this is what reports it), another list's, or another
+# Betrieb's (a row written wrong).
+def _need_not_of_its_betrieb(
+    kind: PlannerList, model: type[Any], column: InstrumentedAttribute[Any], label: str
+) -> StateCheck:
+    def where() -> ColumnElement[bool]:
+        return list_entry_not_of_dealership(kind, column, model.tenant_id, correlate=model)
+
+    return StateCheck(label=label, source_model=model, source_row_id_column=model.id, where=where)
+
+
+def _need_reference_checks() -> list[StateCheck]:
+    checks: list[StateCheck] = []
     for model in (ServicePackage, ServiceWorkKind, ServiceOrderJob):
         for kind, column in ((PlannerList.TECHNICIAN_TYPE, model.technician_type_id),
                              (PlannerList.WORKPLACE_TYPE, model.workplace_type_id)):
-            checks.append(list_entry_reference_check(
-                kind, label=f"{model.__tablename__}.{column.key} -> planning_{kind.value}.id", source_model=model,
-                source_row_id_column=model.id, source_fk_column=column, nullable=True,
-            ))
+            checks.append(_need_not_of_its_betrieb(
+                kind, model, column, f"{model.__tablename__}.{column.key} names no planning_{kind.value} of its business"))
     for qualified in (ServicePackageQualification, ServiceWorkKindQualification, ServiceOrderJobQualification):
-        checks.append(list_entry_reference_check(
-            PlannerList.QUALIFICATION, label=f"{qualified.__tablename__}.qualification_id -> planning_qualification.id",
-            source_model=qualified, source_row_id_column=qualified.id, source_fk_column=qualified.qualification_id,
-        ))
+        checks.append(_need_not_of_its_betrieb(
+            PlannerList.QUALIFICATION, qualified, qualified.qualification_id,
+            f"{qualified.__tablename__}.qualification_id names no planning_qualification of its business"))
     return checks
 
 # A release decision still pending after this is a finding (the repair runs daily).
