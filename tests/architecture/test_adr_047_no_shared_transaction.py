@@ -478,6 +478,8 @@ _READS = {
     # at start-up (planning.public.register_settings, from app/setting_registry.py); no session.
     "app.platform.public.read_setting",
     "app.platform.public.register_setting",
+    # KAN-1504 (ADR-519): the public page's Betrieb and location from its code; one SELECT only.
+    "app.platform.public.resolve_public_page",
     # KAN-410: the advisor picker — users homed in the Betrieb or members of it; a SELECT only.
     "app.platform.public.list_active_users_acting_in",
     "app.platform.public.list_dealer_manager_emails",

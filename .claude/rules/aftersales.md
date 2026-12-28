@@ -86,7 +86,7 @@ Last verified against main@e3ef324 (2026-12-21); the due date added by KAN-1529.
   technician has what is on their phone (no prices: not the money rows, decision 7); the manager has everything.
   Every screen sits behind the `aftersales` module switch (off → 404 for everybody); the desk's routers
   also take the Betrieb's read setting for Werkstatt (`require_module_read(ReadModule.WORKSHOP)`, 403;
-  ADR-348) — the technician's `api/workshop.py` does not.
+  ADR-348) — the technician's `api/workshop.py` does not; `api/public_booking.py` has no principal (ADR-519).
 - **An order follows a merge** (KAN-837, `services/order_references.py`): `aftersales.contact_merged` and
   `aftersales.vehicle_merged` move every order naming the duplicate (any state; prices untouched, ruling 178),
   audited, with the survivor's name; a vehicle merge moves the car's stays too, two running stays of one
@@ -115,14 +115,7 @@ Last verified against main@e3ef324 (2026-12-21); the due date added by KAN-1529.
   ADR-047, ADR-236), after platform's subsets: a category or O18/O19 arriving in the same copy counts
   (KAN-863, ADR-241). A copy never reactivates a package the target set inactive (`package_inactive_here`). An article is found in the target by its number (`article_missing`, or `article_quantity_unfit` for a quantity its unit does not take, skips the package). An article position typed without a text keeps it empty; the job takes the article's name of that day. Nexotec ships no package (ruling 174).
   «Schnellwahl» (KAN-1667): `aftersales-quick-choice.md`.
-- **The due date** (slice 11 «the due list», KAN-1529, ADR-516; `services/due_dates.py`, `due_kinds.py`, the pure
-  `due_date_rules.py`): `service_due_date` is one car at one Betrieb (car by the three-column pattern, **never a contact**),
-  a kind, a date and/or a mileage, «was ansteht», `proposed`/`open`/`done`/`dismissed` (with a reason), versioned; «gebucht»,
-  «ruht», «erinnert» are never stored (F-2). One open per car, Betrieb and kind (car lock + three partial unique indexes;
-  declined work one per declined job). The fixed kinds are `DueKind`; the garage's own are `service_due_kind` (switched off,
-  never deleted). Every rule takes «now» as a value. `/v1/due-dates`, `/v1/due-date-kinds`; gated by `service_orders` and
-  `service_packages` until AS11-05. No fact yet. A vehicle merge moves them (`due_date_merge.py`); names nightly
-  (`aftersales.due_date_labels`).
+- **The due date** (slice 11, KAN-1529, ADR-516): `aftersales-due-dates.md`.
 - **The order is one page** (KAN-1266, ADR-380 (9)): the header's one filled button is the due step
   (`serviceOrderDueStep.ts`, KAN-1173: from the read alone, none while nothing is due or once the car was handed over, KAN-1333, never disabled); the progress
   line (`serviceOrderProgress.ts`); each former tab a section (`orderSections.ts`: the positions and the next step's

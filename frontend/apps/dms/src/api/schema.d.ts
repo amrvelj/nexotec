@@ -6518,6 +6518,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/public/booking/{pageCode}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Probe Public Booking Page
+         * @description KAN-1504: whether the booking page of this code may be shown. Unauthenticated; the code alone names the location. Every refusal is the same 404.
+         */
+        get: operations["probe_public_booking_page_v1_public_booking__pageCode__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/readyz": {
         parameters: {
             query?: never;
@@ -19831,6 +19851,15 @@ export interface components {
             requiredConfigKeys?: string[] | null;
             /** Supportssandbox */
             supportsSandbox?: boolean | null;
+        };
+        /**
+         * PublicBookingPageProbe
+         * @description The page exists and may be shown: nothing but the code the caller typed. The page's read
+         *     (the Betrieb, the location, its hours and services) is AS10-05's.
+         */
+        PublicBookingPageProbe: {
+            /** Pagecode */
+            pageCode: string;
         };
         /**
          * PublicStockListingRead
@@ -42223,6 +42252,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecoveryResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    probe_public_booking_page_v1_public_booking__pageCode__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pageCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicBookingPageProbe"];
                 };
             };
             /** @description Validation Error */

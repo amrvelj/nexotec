@@ -10,6 +10,7 @@ from app.aftersales.api.billing import router as aftersales_billing_router
 from app.aftersales.api.contact_orders import router as aftersales_contact_orders_router
 from app.aftersales.api.due_dates import router as aftersales_due_dates_router
 from app.aftersales.api.order_clocks import router as aftersales_order_clocks_router
+from app.aftersales.api.public_booking import router as aftersales_public_booking_router
 from app.aftersales.api.service_orders import router as aftersales_service_orders_router
 from app.aftersales.api.service_packages import router as aftersales_service_packages_router
 from app.aftersales.api.workshop import router as aftersales_workshop_router
@@ -169,6 +170,8 @@ api_v1_router.include_router(aftersales_order_clocks_router)
 api_v1_router.include_router(aftersales_billing_router)
 # KAN-1529: the due date and the garage's own kinds (build slice 11).
 api_v1_router.include_router(aftersales_due_dates_router)
+# KAN-1504 (ADR-519): online booking's public routes under /v1/public/ — no principal, the tenant from the page's code.
+api_v1_router.include_router(aftersales_public_booking_router)
 api_v1_router.include_router(integration_providers_router)
 api_v1_router.include_router(integration_connections_router)
 api_v1_router.include_router(integration_ai_prompts_router)
