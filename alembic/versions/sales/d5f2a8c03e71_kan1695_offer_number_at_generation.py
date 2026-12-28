@@ -75,6 +75,7 @@ def upgrade() -> None:
     op.alter_column("sales_deal", "number", existing_type=sa.String(length=16), nullable=True)
     op.execute(
         f"UPDATE sales_offer SET offer_number = NULL WHERE offer_number = {_STAND_IN} AND status <> 'open' "
+        "AND status_before_cancel IS DISTINCT FROM 'open' "
         "AND NOT EXISTS (SELECT 1 FROM sales_contract WHERE sales_contract.offer_id = sales_offer.id)"
     )
     op.execute(

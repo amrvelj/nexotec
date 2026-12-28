@@ -225,6 +225,23 @@ describe('Google’s callback (KAN-226 PR-4)', () => {
     expect(screen.getByRole('link', { name: i18n.t('businessProfile.card.callback.back') })).toBeInTheDocument()
   })
 
+  it('does not call a link failed that nobody answered (KAN-1719)', async () => {
+    installFakeBackend([
+      {
+        method: 'POST',
+        match: /\/integrations\/business-profile\/link-callback$/,
+        handler: () => {
+          throw new TypeError('Failed to fetch')
+        },
+      },
+    ])
+    renderWithProviders(page, { route: '/business-profile-link/callback?state=abcdefghijklmnop&code=xyz' })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('common.noAnswer.write'))
+    expect(screen.getByRole('heading', { name: i18n.t('common.noAnswer.title') })).toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('businessProfile.card.callback.failedTitle'))).not.toBeInTheDocument()
+  })
+
   it('a callback without a state is refused without asking the server', async () => {
     const backend = installFakeBackend([])
     renderWithProviders(page, { route: '/business-profile-link/callback' })

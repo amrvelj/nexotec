@@ -23,6 +23,7 @@ import { confirmConfiguration, pickSupplier, SUPPLIER, supplierSearchRoute, fill
 // is the only write: Stock writes nothing of it.
 
 afterEach(async () => {
+  Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
   await i18n.changeLanguage('de')
 })
 
@@ -384,8 +385,13 @@ describe('Stock detail — «Konfiguration bearbeiten» (KAN-510)', () => {
   it.each([
     ['de', 'Diese VIN ist bereits im Bestand als S-000313.'],
     ['fr', 'Ce VIN est déjà en stock sous S-000313.'],
-  ])('says in %s which car in stock already has the VIN typed, and stays open with it', async (lng, said) => {
+  ])('says in %s which car in stock already has the VIN typed, brings that into view, and stays open with it', async (lng, said) => {
     const user = userEvent.setup()
+    // The VIN stands at the end of a long page, the refusal at its top (seen in the running app).
+    const broughtIntoView: (string | null)[] = []
+    Element.prototype.scrollIntoView = function (this: Element) {
+      broughtIntoView.push(this.textContent)
+    }
     await i18n.changeLanguage(lng)
     const { patches } = configurationBackend(configurationRead(RECORDED), [
       {
@@ -409,6 +415,7 @@ describe('Stock detail — «Konfiguration bearbeiten» (KAN-510)', () => {
     await user.click(screen.getByRole('button', { name: i18n.t('configurator.save') }))
 
     expect(await screen.findByText(said)).toBeInTheDocument()
+    expect(broughtIntoView).toEqual([said])
     expect((vin as HTMLInputElement).value).toBe(CORRECTED_VIN)
     expect(patches).toEqual([])
   })

@@ -365,17 +365,14 @@ describe('the article\'s links and states (KAN-963, T3; decisions 121, 122)', ()
     expect(screen.queryByText(/Bremsbelag, alter Name/)).not.toBeInTheDocument()
   })
 
-  it('a reader who may not change articles gets none of these: no menu items, no dialog from the URL, no remove buttons (ADR-104)', async () => {
-    const user = userEvent.setup()
+  it('a reader who may not change articles gets none of these: no menu, no dialog from the URL, no remove buttons (ADR-104, KAN-1649)', async () => {
     install(article({ isUnchecked: true, replacedBy: { articleId: 'article-5', number: 'OL-5W30-NEU', name: 'Motoröl 5W-30 neu', isActive: true } }), [])
     renderPage('/parts/articles/article-1?dialog=check')
     await screen.findByText('OL-5W30-NEU · Motoröl 5W-30 neu')
     expect(screen.queryByText(t('parts.state.check.title'))).toBeNull()
     expect(screen.queryByRole('button', { name: new RegExp(t('parts.articles.actions.removeSuccessor')) })).toBeNull()
-    await openMenu(user)
-    for (const key of ['successor', 'alternative', 'check', 'deactivate', 'keep', 'takeOff', 'merge']) {
-      expect(screen.queryByRole('menuitem', { name: new RegExp(t(`parts.articles.actions.${key}`)) })).toBeNull()
-    }
+    // Nothing is left to do, so the page draws no empty «⋯».
+    expect(screen.queryByRole('button', { name: t('common.moreActions') })).toBeNull()
   })
 
   it('a merged article shows every change disabled with the reason and opens no dialog from the URL (ruling 205)', async () => {

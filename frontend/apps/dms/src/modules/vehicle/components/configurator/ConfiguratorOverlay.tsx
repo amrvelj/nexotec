@@ -139,6 +139,11 @@ export function ConfiguratorOverlay({
   const [resyncOpen, setResyncOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // The page is long and the refusal stands at its top: a save refused from further down brings it into view.
+  const errorRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+  }, [error])
   // KAN-1286 (Anto, 21.12.2026): leaving with something typed asks «Eingaben verwerfen?». Typed means:
   // in the first step, an identification the host did not prefill; while configuring, a draft that
   // differs from the one configuring began with, or last saved — and an identification typed in
@@ -880,7 +885,11 @@ export function ConfiguratorOverlay({
         onTabChange={(id) => focusRefusedEntry(pageRef.current) || setSection(id as Section)}
       />
 
-      {error && <Alert color="red">{error}</Alert>}
+      {error && (
+        <Alert ref={errorRef} color="red">
+          {error}
+        </Alert>
+      )}
 
       {section === 'specification' && (
         <Stack gap="lg">

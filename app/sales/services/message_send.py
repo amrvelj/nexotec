@@ -6,8 +6,9 @@ the document, so Sales runs the send — every call goes down the layers:
 
 1. the document, in the acting Betrieb (another Betrieb's is 404), and its
    offer or contract: the contact, the number, the vehicle;
-   An offer without a number was never generated: 409 `offer_not_generated`
-   (KAN-1695);
+   A draft was never generated, whether or not it still has a number from before:
+   409 `offer_not_generated` (KAN-1695). So no draft the daily job deletes was
+   ever sent since;
 2. **the recipient and the consent verdict** from Contacts
    (`contact.public.message_recipient`): the address on the channel, the
    correspondence language, the letter opening and whether this send may go;
@@ -68,7 +69,7 @@ from app.sales.i18n import t
 from app.sales.message_types import OFFER, SALES_CONTRACT
 from app.sales.models.contract import SalesContract
 from app.sales.models.document import DocumentOwnerType, SalesDocument
-from app.sales.models.offer import SalesOffer
+from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.services.document import get_document_or_404, render_document_pdf
 from app.sales.services.document_basics import printed_day
 
@@ -105,7 +106,7 @@ def _owner(db: Session, document: SalesDocument) -> SalesOffer | SalesContract:
 def _number(owner: SalesOffer | SalesContract) -> str:
     if isinstance(owner, SalesContract):
         return owner.contract_number
-    if owner.offer_number is None:
+    if owner.offer_number is None or owner.status == OfferStatus.DRAFT:
         # KAN-1695: what the seller previews on a draft is not an offer yet; a message would name none.
         raise ConflictError(
             "This offer was not generated yet; its document cannot be sent.", details={"reason": OFFER_NOT_GENERATED}

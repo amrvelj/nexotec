@@ -226,7 +226,8 @@ def test_every_language_has_its_words_for_a_document_without_a_number(language):
     assert t(language, "offer.numberFollows").startswith("(")
 
 
-def test_a_draft_s_document_cannot_be_sent(client):
+@pytest.mark.parametrize("number", [None, "O-000777"], ids=["without a number", "with its number from before"])
+def test_a_draft_s_document_cannot_be_sent(client, db_session, number):
     seller = create_user(client, create_dealership(client))
     offer = client.post("/v1/sales/offers", headers=_as(seller)).json()
     client.patch(
@@ -235,6 +236,8 @@ def test_a_draft_s_document_cannot_be_sent(client):
         headers={**_as(seller), "If-Match": str(offer["version"])},
     )
     document = client.post(f"/v1/sales/offers/{offer['id']}/documents", headers=_as(seller)).json()
+    db_session.get(SalesOffer, uuid.UUID(offer["id"])).offer_number = number
+    db_session.commit()
 
     options = client.get(f"/v1/sales/documents/{document['id']}/send-options", headers=_as(seller))
     sent = client.post(f"/v1/sales/documents/{document['id']}/send", json={"channel": "email"}, headers=_as(seller))
@@ -325,13 +328,16 @@ class TestMigration:
             assert conn.scalar(sa.text("SELECT count(*) FROM sales_offer WHERE edited_at <> updated_at")) == 0
 
     @_postgres_only
-    def test_an_offer_sent_with_its_stand_in_number_keeps_it(self, db_session, engine):
+    @pytest.mark.parametrize(
+        "since", ["status = 'open'", "status = 'cancelled', status_before_cancel = 'open'"], ids=["sent", "cancelled since"]
+    )
+    def test_an_offer_sent_with_its_stand_in_number_keeps_it(self, db_session, engine, since):
         offer = _ready_draft(db_session)
         offer_id = offer.id
         db_session.commit()
         self._run(engine, _MIGRATION.downgrade)
         with engine.begin() as conn:
-            conn.execute(sa.text("UPDATE sales_offer SET status = 'open'"))
+            conn.execute(sa.text(f"UPDATE sales_offer SET {since}"))
 
         self._run(engine, _MIGRATION.upgrade)
 
