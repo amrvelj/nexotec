@@ -9,7 +9,7 @@ paths:
   - "frontend/apps/dms/src/shared/persistedPreferenceStorage*"
   - "frontend/apps/dms/src/layout/recentRecords*"
 ---
-<!-- Maintainer note. KAN-1613, KAN-1655, KAN-1645. Last verified 2026-12-27. -->
+<!-- Maintainer note. KAN-1613, KAN-1655, KAN-1645, KAN-1844. Last verified 2026-12-28. -->
 
 # What the browser holds belongs to one person in one Betrieb
 
@@ -20,8 +20,9 @@ paths:
   nothing into the next session's cache, whichever way its page would, and its 401 does not end that session. No page
   does anything for it. A request that must be heard anyway (`{ outlivesSession: true }`: the change of session itself,
   a user's own preferences) writes nothing of a session and is listed in
-  `architecture/requests-end-with-their-session.test.ts`. What outlives its page asks `auth/signedInUser.ts` who is
-  signed in now, never `useAuth()`.
+  `architecture/requests-end-with-their-session.test.ts`. A sign-in where nobody was ends what was asked before it too
+  (KAN-1844): a late answer to the opening `/auth/me` neither ends nor replaces it; reading the session from the cookie
+  ends nothing. What outlives its page asks `auth/signedInUser.ts` who is signed in now, never `useAuth()`.
 - **The page is mounted anew at the same address** (ADR-509; `shared/sessionDuties.tsx::PerSession`, both shells),
   so no notice, chosen location, ticked row or open overlay of the Betrieb before stays. A refused switch and a session
   read again mount nothing. Router state answered once is dropped (`navigate(…, { state: null })`), or the new mount
