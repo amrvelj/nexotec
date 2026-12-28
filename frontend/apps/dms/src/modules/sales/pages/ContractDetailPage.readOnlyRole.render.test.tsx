@@ -158,8 +158,9 @@ describe('a pending contract read by a role that may not write contracts (KAN-16
     expect(button('common.moreActions')).toBeNull()
     await screen.findByText('Werksgarantie')
     for (const role of ['textbox', 'checkbox', 'combobox', 'spinbutton']) expect(screen.queryAllByRole(role), role).toEqual([])
-    // The section's invitation to complete the contract goes with its inputs.
+    // The section's invitation to complete the contract goes with its inputs, the terms' to choose too.
     expect(screen.queryByText(t('contractDetail.edit.title'))).toBeNull()
+    expect(screen.queryByText(t('contractDetail.terms.hint'))).toBeNull()
     // Said of an offer, so not on a contract somebody else can still change.
     expect(screen.queryByText(t('offerWorkspace.vehicleChanged.readOnly'))).toBeNull()
   })
