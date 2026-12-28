@@ -120,6 +120,9 @@ function answer(method: string, path: string, search: URLSearchParams, session: 
   if (path === '/me/support-session') return { session: null }
   if (path === '/service-orders/contact-counts') return contactOrderCounts(search)
   if (/^\/dealerships\/[^/]+\/aftersales\/service-packages$/.test(path)) return NO_PACKAGES
+  // KAN-1784: «Mein Tag» of the workshop (`MyDayRead`, whose `jobs` the server always sends) and its search.
+  if (path === '/technician/today') return { jobs: [], runningClock: null }
+  if (path === '/technician/jobs') return []
   // Every list the screen behind the sidebar reads: empty.
   const empty = { items: [], nextCursor: null, total: 0, totalIsEstimate: false }
   // The vehicle register's one search box answers in its own shape (`VehicleSearchResult`).
