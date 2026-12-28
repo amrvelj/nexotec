@@ -164,5 +164,7 @@
   "user_last_manager_of_sister": "A user of this business is the last Betriebs-Admin of another business. Give that business another Betriebs-Admin first.",
   "vat_rate_out_of_range": "The VAT rate is from 0 to below 100 % with at most two decimals, e.g. 8.10.",
   "read_without_prices_writer": "«May read, without prices» is not available for a role that works in this module itself.",
-  "finance_reads_every_figure": "The role «Finance» reads every module with prices; this setting cannot be changed."
+  "finance_reads_every_figure": "The role «Finance» reads every module with prices; this setting cannot be changed.",
+  "ageing_alert_threshold_below_one": "Each day of a stock age alert is a whole number from 1.",
+  "ageing_alert_threshold_repeated": "Each day of a stock age alert may appear only once."
 }

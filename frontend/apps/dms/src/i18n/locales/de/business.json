@@ -256,5 +256,21 @@
     "label": "Grund der Änderung",
     "hint": "Der Betrieb ist aktiv. Sein Betriebs-Admin liest den Grund unter «Änderungen durch Nexotec».",
     "missing": "Geben Sie an, warum Sie das ändern."
+  },
+  "ageingAlerts": {
+    "title": "Standzeit-Hinweise",
+    "hint": "Nach wie vielen Tagen im Lager die Betriebs-Admins erfahren, dass ein Fahrzeug lange steht. Jeder Tag wird pro Fahrzeug einmal gemeldet. Die Farben der Standzeit in der Lagerliste bleiben, wie sie sind.",
+    "choice": "Hinweise senden",
+    "default": "Standard: nach {{list}} Tagen",
+    "own": "Eigene Tage",
+    "none": "Keine Hinweise",
+    "days": "Tage im Lager",
+    "daysHint": "Ganze Tage ab 1, durch Komma getrennt, z. B. 30, 60, 90. Jeder Tag nur einmal.",
+    "noneNote": "Die Betriebs-Admins erhalten keine Standzeit-Hinweise mehr.",
+    "problems": {
+      "empty": "Mindestens einen Tag angeben.",
+      "invalid": "Nur ganze Tage ab 1 angeben, z. B. 30, 60, 90.",
+      "repeated": "Jeden Tag nur einmal angeben."
+    }
   }
 }

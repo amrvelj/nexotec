@@ -448,6 +448,11 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
           setGenerateOpen(false)
           navigate(`/sales/offers/${id}`)
         }}
+        onCopied={(copy) => {
+          queryClient.setQueryData(['sales-offer', copy.id], copy)
+          setGenerateOpen(false)
+          navigate(`/sales/offers/${copy.id}`)
+        }}
       />
 
     </Stack>

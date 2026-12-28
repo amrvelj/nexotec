@@ -28,6 +28,9 @@ const REASON_KEYS: Record<string, string> = {
   default_conflict: 'apiRefusal.reasons.default_conflict',
   // KAN-844 — the VAT rate the dealership PATCH refuses (app/core/money.py's range, ADR-215).
   vat_rate_out_of_range: 'apiRefusal.reasons.vat_rate_out_of_range',
+  // KAN-1628 — the ageing hints' days.
+  ageing_alert_threshold_below_one: 'apiRefusal.reasons.ageing_alert_threshold_below_one',
+  ageing_alert_threshold_repeated: 'apiRefusal.reasons.ageing_alert_threshold_repeated',
   // KAN-229: the session policy outside the ruled bounds.
   session_idle_minutes_out_of_bounds: 'apiRefusal.reasons.session_idle_minutes_out_of_bounds',
   session_absolute_hours_out_of_bounds: 'apiRefusal.reasons.session_absolute_hours_out_of_bounds',
