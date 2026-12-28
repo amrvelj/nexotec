@@ -1,7 +1,8 @@
 """Aftersales' export declaration (KAN-218; FR-A-44): the Betrieb's workshop
 orders with their jobs, the customer's answers (KAN-811) and positions (KAN-810), the stays of
 the cars with the workshop status (KAN-813), and the service catalogue's
-packages with their positions (KAN-818) and the «Schnellwahl» (KAN-1667). They are all the Betrieb's
+packages with their positions (KAN-818), the «Schnellwahl» (KAN-1667), and the due dates with
+the garage's own kinds (KAN-1529). They are all the Betrieb's
 own (`tenant_id`); the contacts they name are exported for the Betrieb's
 relationship through `references`."""
 
@@ -11,6 +12,7 @@ from collections.abc import Mapping, Sequence
 from sqlalchemy import ScalarResult, select, union
 from sqlalchemy.orm import Session
 
+from app.aftersales.models.due_date import ServiceDueDate, ServiceDueKind
 from app.aftersales.models.order_planning import (
     ServiceOrderBooking,
     ServiceOrderBookingRelease,
@@ -79,6 +81,9 @@ class AftersalesExporter(TableExporter):
             # KAN-964: versions taken back, and Finance's word that it invoiced one.
             _tenant(ServiceOrderBillingWithdrawal),
             _tenant(ServiceOrderBillingInvoice),
+            # KAN-1529: the due dates of the Betrieb's cars and the garage's own kinds.
+            _tenant(ServiceDueKind),
+            _tenant(ServiceDueDate),
         )
 
     def references(self, db: Session, scope: ExportScope) -> Mapping[str, frozenset[uuid.UUID]]:

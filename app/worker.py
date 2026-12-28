@@ -22,6 +22,7 @@ import sys
 import time
 
 from app.aftersales.public import (
+    oldest_due_date_label_age_seconds,
     oldest_order_label_age_seconds,
     oldest_package_label_age_seconds,
 )
@@ -166,6 +167,8 @@ def _heartbeat(db, transport: InProcessTransport) -> None:
     record_label_age_seconds("aftersales.order", order_label_age)
     package_label_age = oldest_package_label_age_seconds(db)
     record_label_age_seconds("aftersales.package", package_label_age)
+    due_date_label_age = oldest_due_date_label_age_seconds(db)
+    record_label_age_seconds("aftersales.due_date", due_date_label_age)
     agreement_label_age = oldest_agreement_contact_label_age_seconds(db)
     record_label_age_seconds("platform.labour_rate_agreement", agreement_label_age)
     record_label_age_seconds("parts.supplier", parts_public.oldest_supplier_label_age_seconds(db))
@@ -191,6 +194,7 @@ def _heartbeat(db, transport: InProcessTransport) -> None:
             "planningLocationLabelAgeSeconds": planning_location_label_age,
             "workshopOrderLabelAgeSeconds": order_label_age,
             "servicePackageLabelAgeSeconds": package_label_age,
+            "dueDateLabelAgeSeconds": due_date_label_age,
             "labourRateAgreementLabelAgeSeconds": agreement_label_age,
             "valuationConfigurationLabelAgeSeconds": valuation_configuration_label_age,
         },

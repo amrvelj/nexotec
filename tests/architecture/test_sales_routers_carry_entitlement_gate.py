@@ -66,8 +66,9 @@ _CONFIGURATOR = frozenset({ModuleCode.SALES, ModuleCode.AFTERSALES})
 _AFTERSALES_GATED = {
     # (at least this many routes, exactly this many routers). KAN-814: the technician's clock, a third;
     # KAN-814 part 3: the desk's view of an order's clocks and its corrections (D3, D21), a fourth;
-    # KAN-816: «Rechnungsbereit» (D11), a fifth; KAN-1668: how many orders a contact has, a sixth.
-    "app.aftersales.api.": (21, 6),
+    # KAN-816: «Rechnungsbereit» (D11), a fifth; KAN-1668: how many orders a contact has, a sixth;
+    # KAN-1529: the due dates and the garage's own kinds (build slice 11), a seventh.
+    "app.aftersales.api.": (21, 7),
     # KAN-808: the planner resources (S7); KAN-809: the planner page — a router each.
     "app.planning.api.": (19, 2),
 }

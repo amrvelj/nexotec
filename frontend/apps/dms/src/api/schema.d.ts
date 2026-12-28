@@ -4123,6 +4123,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/due-date-kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Due Date Kinds */
+        get: operations["list_due_date_kinds_v1_due_date_kinds_get"];
+        put?: never;
+        /** Create Due Date Kind */
+        post: operations["create_due_date_kind_v1_due_date_kinds_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/due-date-kinds/{kind_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Due Date Kind */
+        get: operations["get_due_date_kind_v1_due_date_kinds__kind_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change Due Date Kind */
+        patch: operations["change_due_date_kind_v1_due_date_kinds__kind_id__patch"];
+        trace?: never;
+    };
+    "/v1/due-dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Due Dates Of Car
+         * @description The car's due dates at the token's Betrieb — open, proposed and closed. A sister Betrieb's
+         *     are not among them (check 1224).
+         */
+        get: operations["list_due_dates_of_car_v1_due_dates_get"];
+        put?: never;
+        /** Create Due Date */
+        post: operations["create_due_date_v1_due_dates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/due-dates/{due_date_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Due Date */
+        get: operations["get_due_date_v1_due_dates__due_date_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change Due Date */
+        patch: operations["change_due_date_v1_due_dates__due_date_id__patch"];
+        trace?: never;
+    };
     "/v1/healthz": {
         parameters: {
             query?: never;
@@ -14085,6 +14161,197 @@ export interface components {
             logoSize?: components["schemas"]["LogoSize"] | null;
             /** Pagenumbers */
             pageNumbers?: boolean | null;
+        };
+        /**
+         * DueDateCreate
+         * @description A due date added by hand. With neither `dueOn` nor `dueMileage`, the kind proposes them (its
+         *     months from today, its kilometres from the car's last mileage here).
+         */
+        DueDateCreate: {
+            /** Duemileage */
+            dueMileage?: number | null;
+            /** Dueon */
+            dueOn?: string | null;
+            kind: components["schemas"]["DueKind"];
+            /** Note */
+            note?: string | null;
+            /** Ownkindid */
+            ownKindId?: string | null;
+            /**
+             * Vehicleid
+             * Format: uuid
+             */
+            vehicleId: string;
+        };
+        /**
+         * DueDateDismissal
+         * @description Why a due date was dismissed — the reasons slice 11 names (3.4, 3.6, 3.7, 3.9), and a merge's.
+         * @enum {string}
+         */
+        DueDateDismissal: "done_elsewhere" | "vehicle_gone" | "by_mistake" | "rested_out" | "keeper_changed" | "order_cancelled" | "record_merged";
+        /**
+         * DueDateKindRead
+         * @description The garage's own kind a due date has, as it is now (switched off included).
+         */
+        DueDateKindRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Isactive */
+            isActive: boolean;
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations: {
+                [key: string]: string;
+            };
+        };
+        /** DueDateList */
+        DueDateList: {
+            /** Items */
+            items: components["schemas"]["DueDateRead"][];
+        };
+        /** DueDateRead */
+        DueDateRead: {
+            /** Closedat */
+            closedAt: string | null;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Declinedjobid */
+            declinedJobId: string | null;
+            dismissalReason: components["schemas"]["DueDateDismissal"] | null;
+            /** Duemileage */
+            dueMileage: number | null;
+            /** Dueon */
+            dueOn: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["DueKind"];
+            /** Note */
+            note: string | null;
+            ownKind: components["schemas"]["DueDateKindRead"] | null;
+            state: components["schemas"]["DueDateState"];
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /**
+             * Vehicleid
+             * Format: uuid
+             */
+            vehicleId: string;
+            /** Vehiclelabel */
+            vehicleLabel: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * DueDateState
+         * @enum {string}
+         */
+        DueDateState: "proposed" | "open" | "done" | "dismissed";
+        /**
+         * DueDateUpdate
+         * @description The fields sent change (If-Match); `null` empties one. Date and mileage may not both end up empty.
+         */
+        DueDateUpdate: {
+            /** Duemileage */
+            dueMileage?: number | null;
+            /** Dueon */
+            dueOn?: string | null;
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * DueKind
+         * @description The kind of a due date (3.1): the four fixed ones, and `own` — a kind the garage added,
+         *     named by `own_kind_id`.
+         * @enum {string}
+         */
+        DueKind: "service" | "mfk" | "declined_work" | "warranty_end" | "own";
+        /**
+         * DueKindCreate
+         * @description A kind of the garage's own: the name as typed, a name per language (de, fr, it, en), months
+         *     and kilometres. Either interval may be empty.
+         */
+        DueKindCreate: {
+            /**
+             * Isactive
+             * @default true
+             */
+            isActive?: boolean;
+            /** Kilometres */
+            kilometres?: number | null;
+            /** Months */
+            months?: number | null;
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations?: {
+                [key: string]: string;
+            } | null;
+        };
+        /** DueKindList */
+        DueKindList: {
+            /** Fixedkinds */
+            fixedKinds: components["schemas"]["DueKind"][];
+            /** Items */
+            items: components["schemas"]["DueKindRead"][];
+        };
+        /** DueKindRead */
+        DueKindRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Isactive */
+            isActive: boolean;
+            /** Kilometres */
+            kilometres: number | null;
+            /** Months */
+            months: number | null;
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations: {
+                [key: string]: string;
+            };
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * DueKindUpdate
+         * @description The fields sent change (If-Match); `isActive: false` switches the kind off. A kind is never
+         *     deleted.
+         */
+        DueKindUpdate: {
+            /** Isactive */
+            isActive?: boolean | null;
+            /** Kilometres */
+            kilometres?: number | null;
+            /** Months */
+            months?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Nametranslations */
+            nameTranslations?: {
+                [key: string]: string;
+            } | null;
         };
         /**
          * EarlierOdometerRead
@@ -36264,6 +36531,306 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentLinkSenderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_due_date_kinds_v1_due_date_kinds_get: {
+        parameters: {
+            query?: {
+                /** @description Only the kinds offered for a new due date. */
+                active?: boolean;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueKindList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_due_date_kind_v1_due_date_kinds_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DueKindCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueKindRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_due_date_kind_v1_due_date_kinds__kind_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                kind_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueKindRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_due_date_kind_v1_due_date_kinds__kind_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                kind_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DueKindUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueKindRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_due_dates_of_car_v1_due_dates_get: {
+        parameters: {
+            query: {
+                /** @description The car whose due dates at this business are read. */
+                vehicleId: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueDateList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_due_date_v1_due_dates_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DueDateCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueDateRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_due_date_v1_due_dates__due_date_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                due_date_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueDateRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_due_date_v1_due_dates__due_date_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                due_date_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DueDateUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueDateRead"];
                 };
             };
             /** @description Validation Error */

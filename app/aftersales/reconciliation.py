@@ -50,6 +50,7 @@ from typing import Any
 from sqlalchemy import ColumnElement
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
+from app.aftersales.models.due_date import ServiceDueDate, ServiceDueKind
 from app.aftersales.models.order_planning import (
     ServiceOrderBooking,
     ServiceOrderBookingRelease,
@@ -109,7 +110,8 @@ ACTOR_TABLES = (ServiceOrder, ServiceOrderJob, ServiceOrderJobAnswer, ServiceOrd
                 ServiceOrderBookingRelease, ServiceOrderClock, ServiceOrderWorkFollow,
                 ServiceOrderWorkEnd, ServiceOrderClockCorrection, ServiceOrderQualityCheck,
                 ServiceOrderTimeToBill, ServiceOrderBillingPackage, ServiceStayPayment,
-                ServiceOrderBillingWithdrawal, ServiceOrderBillingInvoice, ServiceQuickChoice, ServiceQuickChoiceEntry)
+                ServiceOrderBillingWithdrawal, ServiceOrderBillingInvoice, ServiceQuickChoice, ServiceQuickChoiceEntry,
+                ServiceDueKind, ServiceDueDate)
 
 # A release decision still pending after this is a finding (the repair runs daily).
 _RELEASE_GRACE = dt.timedelta(days=1)
@@ -303,6 +305,21 @@ CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
         source_row_id_column=ServiceStay.id,
         source_fk_column=ServiceStay.vehicle_configuration_id,
         nullable=True,
+    ),
+    # KAN-1529: a due date's car (rule 2), and one still on a merged record after the merge consumer.
+    vehicle_reference_check(
+        label="service_due_date.vehicle_id -> vehicle_mdm.id",
+        source_model=ServiceDueDate,
+        source_row_id_column=ServiceDueDate.id,
+        source_fk_column=ServiceDueDate.vehicle_id,
+    ),
+    StateCheck(
+        label="service_due_date.vehicle_id names a merged vehicle record",
+        source_model=ServiceDueDate,
+        source_row_id_column=ServiceDueDate.id,
+        where=lambda: vehicle_is_merged(
+            ServiceDueDate.vehicle_id, updated_before=utcnow() - _MERGE_GRACE, correlate=ServiceDueDate
+        ),
     ),
     location_reference_check(
         label="service_stay.location_id -> location.id",
