@@ -216,5 +216,6 @@
     "deliveryDate": "Übergabe am (freiwillig)",
     "submit": "Bestätigen"
   },
+  "openOffer": "Offerte {{offerNumber}} öffnen",
   "signedAt": "Unterzeichnet am {{date}}"
 }

@@ -23,6 +23,9 @@ Their `reconciliation.py` asks:
   to another live record than the one the source row names (KAN-935).
 - `configuration_vin_distinct_from` — an EXISTS: the configuration carries a
   VIN, and another one.
+- `vehicle_vin_of` / `configuration_vin_of` — a scalar subquery: the VIN the
+  record, or the configuration, carries (NULL for none), so Stock can tell two
+  of its cars that are one car by any of the VINs they carry (KAN-1805).
 
 Builders only: each reads nothing itself — the reconciliation run executes
 it. Each EXISTS correlates to `correlate` when it is given, as the checks it
@@ -37,7 +40,7 @@ import datetime as dt
 from collections.abc import Callable
 from typing import Any
 
-from sqlalchemy import ColumnElement, Exists, Select, select
+from sqlalchemy import ColumnElement, Exists, ScalarSelect, Select, select
 from sqlalchemy.orm import DeclarativeBase, InstrumentedAttribute, aliased
 
 from app.core.reconciliation import ReferenceCheck
@@ -206,6 +209,19 @@ def configuration_names_another_record(
         ),
         correlate,
     )
+
+
+def vehicle_vin_of(vehicle_id: _Column) -> ScalarSelect[Any]:
+    """The VIN the record `vehicle_id` names carries; NULL when it names none."""
+
+    return select(VehicleMdm.vin).where(VehicleMdm.id == vehicle_id).scalar_subquery()
+
+
+def configuration_vin_of(configuration_id: _Column) -> ScalarSelect[Any]:
+    """The VIN the configuration `configuration_id` names carries; NULL when it
+    carries none or names no configuration."""
+
+    return select(VehicleConfiguration.vin).where(VehicleConfiguration.id == configuration_id).scalar_subquery()
 
 
 def configuration_vin_distinct_from(

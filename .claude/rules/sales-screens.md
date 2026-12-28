@@ -32,7 +32,7 @@ KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last ve
   buyer (missing parts beside it), missing parts, a held figure, an unsaved edit; an early press
   says it and focuses that part (`data-offer-part`).
 - **«Zuletzt begonnen»** (KAN-1695, `RecentDraftsCard.tsx`), the one place that shows a draft: on a new offer nothing was
-  entered in, the user's own drafts (at most five); gone for good at the first entry. «Weiterfahren» replaces the empty
+  entered in, the drafts the user started or is responsible for (KAN-1842; at most five); gone for good at the first entry. «Weiterfahren» replaces the empty
   offer in the history, so the way out leads to where the user came from.
 - What the five pricing inputs hold back (a negative figure, a discount above the price): `ui-number-fields.md`.
 - **An offer with a live contract** (sales.md) renders read-only in the draft workspace — disabled

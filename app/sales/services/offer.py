@@ -637,7 +637,7 @@ def list_offers(
     params: SortPageParams,
 ) -> tuple[list[SalesOffer], str | None, int, bool]:
     """Never a draft (KAN-1695; Anto, 27.12.2026): not on the contact, not on the stock car. Whoever
-    started one is offered it again on a new offer (`recent_drafts.py`)."""
+    started one or is responsible for it is offered it again on a new offer (`recent_drafts.py`)."""
 
     stmt = select(SalesOffer).where(
         SalesOffer.tenant_id == tenant_id, SalesOffer.deleted_at.is_(None), SalesOffer.status != OfferStatus.DRAFT

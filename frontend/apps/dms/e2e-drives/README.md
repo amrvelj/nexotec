@@ -124,7 +124,11 @@ reads that folder too.
 `.github/workflows/drives.yml` runs the drives on staging after every merge to main, and on a
 dispatch on main. Render deploys main by itself and tells GitHub nothing, so the robot starts on
 the same push, installs, and waits until staging's `/v1/healthz` names the merged commit (Render's
-`RENDER_GIT_COMMIT`; 30 minutes at most). Then, one command of `support/robot.ts` per step:
+`RENDER_GIT_COMMIT`) five times in a row, five seconds apart (30 minutes at most): Render still
+answers 502 now and then in the first seconds after the switch (KAN-1840). For the same reason the
+robot sends a read, its sign-in and the request for the reset again, up to three times and saying so
+in the log, when a 502, 503 or 504 answers it; never the delivery of events, whose second answer could say
+«nothing pending» while the first is still at work. Then, one command of `support/robot.ts` per step:
 
 1. the Geschäftsführer delivers the pending events (the drain on demand, KAN-962 D2, ADR-263) - a
    new Betrieb's starting sets arrive that way; a drive that needs events between two of its steps

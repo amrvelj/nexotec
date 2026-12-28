@@ -65,7 +65,8 @@ paths:
   figures and totals from `GET …/stock-items/figures` (the list's search and filters; «Lagerwert» a `STOCK_FIGURE`, «Marge»
   with its percent a `MARGIN_FIGURE`; withheld, each goes with its column, KAN-872),
   folded from «Ansicht» per user (`list:stock.keyFigures`). «Kundenansicht» (header button, session only, not in
-  Gruppenbestand): a fixed customer set, cars not in the pipeline, `searchIn=vehicle`, no figures, filters or row menu; a row
-  opens the car in «Kundenansicht» (KAN-1265 PR 14b).
+  Gruppenbestand): a fixed customer set, every car with a sale price, in stock or ordered (`effectivePrice:greaterThan:0`;
+  KAN-1363, Anto, 24.12.2026, option C), `searchIn=vehicle`, no figures, filters or row menu; a row opens the car in
+  «Kundenansicht» (KAN-1265 PR 14b).
   Group stock is on the same toolbar line (its Betrieb filter, its own views; ADR-404). «Liefertermin» shows
   the week (`ui-formats.md`), sorted and filtered by the day underneath (field `expectedDelivery`; Anto, 24.12.2026).

@@ -382,7 +382,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
         </Alert>
       )}
 
-      {/* KAN-1695: the user's own drafts, while nothing is entered in this new offer. */}
+      {/* KAN-1695: the drafts begun lately, while nothing is entered in this new offer. */}
       <RecentDraftsCard offerId={id} untouched={isUntouchedOffer(offer) && !readOnly && !editPending && !tradeInUnsaved} />
 
       {/* KAN-426: disabled fieldsets (`LockedWhile`) make every input and

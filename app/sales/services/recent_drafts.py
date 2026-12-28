@@ -1,5 +1,5 @@
-"""The drafts a seller recently started, suggested on an empty new offer (KAN-1695; Anto, 27.12.2026,
-option A): the one place that shows a draft. Every list leaves drafts out (`offer.list_offers`,
+"""The drafts a seller recently started or was handed, suggested on an empty new offer (KAN-1695; Anto,
+27.12.2026, option A; KAN-1842): the one place that shows a draft. Every list leaves drafts out (`offer.list_offers`,
 `deal.list_deals`), and an untouched one is removed after `UNTOUCHED_FOR`."""
 
 import datetime as dt
@@ -28,9 +28,10 @@ def list_recent_drafts(
     except_offer_id: uuid.UUID | None = None,
     now: dt.datetime | None = None,
 ) -> Sequence[Row[Any]]:
-    """The newest changed first, at most `RECENT_DRAFTS_SHOWN`: this user's own (who started the draft,
-    `created_by`, not who is responsible for it), in this Betrieb, with a contact or a car, still to be
-    continued (a live contract makes the offer read-only, KAN-408)."""
+    """The newest changed first, at most `RECENT_DRAFTS_SHOWN`: the drafts this user started (`created_by`) or
+    is responsible for (`owner_user_id`: a leaver's drafts go to a colleague, who found them nowhere; KAN-1842,
+    Anto, 28.12.2026), in this Betrieb, with a contact or a car, still to be continued (a live contract makes
+    the offer read-only, KAN-408)."""
 
     car = func.coalesce(SalesOffer.vehicle_label, SalesOffer.configuration_label)
     contracted = (
@@ -44,7 +45,7 @@ def list_recent_drafts(
         )
         .where(
             SalesOffer.tenant_id == tenant_id,
-            SalesOffer.created_by == user_id,
+            or_(SalesOffer.created_by == user_id, SalesOffer.owner_user_id == user_id),
             SalesOffer.status == OfferStatus.DRAFT,
             SalesOffer.deleted_at.is_(None),
             SalesOffer.edited_at > (now or utcnow()) - UNTOUCHED_FOR,

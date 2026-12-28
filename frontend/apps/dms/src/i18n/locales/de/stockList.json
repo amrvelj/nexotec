@@ -101,8 +101,7 @@
     "end": "Kundenansicht beenden",
     "notice": "Kundenansicht: Die Liste zeigt nur Fahrzeuge im Verkauf und nur Angaben für den Kunden.",
     "searchPlaceholder": "Suchen: Modell, Farbe …",
-    "price": "Preis CHF (inkl. MWST)",
-    "priceOnRequest": "auf Anfrage"
+    "price": "Preis CHF (inkl. MWST)"
   },
   "columnsShort": {
     "firstRegistrationDate": "1. Inv.",

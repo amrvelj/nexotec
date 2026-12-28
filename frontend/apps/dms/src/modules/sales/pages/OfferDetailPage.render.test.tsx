@@ -50,6 +50,7 @@ describe('OfferCreateRedirectPage — one create per visit, under a key (KAN-266
     const creates = backend.callsTo(/^\/sales\/offers$/, 'POST')
     expect(creates).toHaveLength(1)
     expect(creates[0].headers.get('Idempotency-Key')).toBeTruthy()
+    expect(creates[0].body).toEqual({ reuseEmpty: true }) // KAN-1816: the user's own empty offer, if there is one
   })
 })
 

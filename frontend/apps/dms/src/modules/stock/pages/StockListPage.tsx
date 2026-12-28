@@ -93,8 +93,12 @@ const CUSTOMER_COLUMNS = [
   'locationLabel',
   'effectivePrice',
 ]
-/** «Kundenansicht» lists only cars for sale: a pipeline car is not yet (Anto, answer 2 «A»). */
-const FOR_SALE = 'lifecycleStatus:isNot:pipeline'
+/** «Kundenansicht» lists every car with a sale price, in stock or ordered (KAN-1363; Anto,
+ * 24.12.2026, option C, replacing KAN-1205's answer 2 «A»): an ordered car may carry a price and be
+ * published online since KAN-1264, so the customer view shows it too. A car without a price — in
+ * stock or not — is left out. The server refuses a price at or below zero (`price_not_positive`),
+ * so «above zero» is «has a price»; a bound drops a record without a value (ADR-377 (3)). */
+const FOR_SALE = 'effectivePrice:greaterThan:0'
 
 export function StockListPage() {
   const { t, i18n } = useTranslation()
@@ -586,8 +590,8 @@ export function StockListPage() {
     ], gridSchema, [...(marginShown ? [] : ['margin']), ...(stockPricesShown ? [] : ['purchasePrice'])])
   }, [t, locale, carFacts, gridSchema, marginShown, stockPricesShown])
 
-  // KAN-1205: «Kundenansicht»'s own fixed set, its price named for the customer and «auf Anfrage»
-  // where the car has none yet.
+  // KAN-1205: «Kundenansicht»'s own fixed set, its price named for the customer. Every car it lists
+  // has a price (KAN-1363, `FOR_SALE`).
   const customerColumns: GridColumnDef<StockItemRead>[] = useMemo(
     () =>
       CUSTOMER_COLUMNS.flatMap((id): GridColumnDef<StockItemRead>[] => {
@@ -601,9 +605,7 @@ export function StockListPage() {
               // Its heading is longer than the seller's «Effektivpreis».
               meta: { ...column.meta, width: 196 },
               cell: ({ row }) =>
-                row.original.effectivePrice != null
-                  ? formatCurrencyChf(Number(row.original.effectivePrice))
-                  : t('stockList.customerView.priceOnRequest'),
+                row.original.effectivePrice != null ? formatCurrencyChf(Number(row.original.effectivePrice)) : '—',
             } as GridColumnDef<StockItemRead>,
           ]
         }
