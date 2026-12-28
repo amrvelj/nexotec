@@ -240,16 +240,21 @@ function WebsiteField({
     }
     if (await save({ website: draft.trim() || null })) setEditing(false)
   }
-  // «Neu laden» shows the stored value again: the typed one was refused.
-  const reload = () => {
+  // «Neu laden» shows the stored value again: the typed one was refused. Escape leaves the editor on
+  // the stored value whatever the refusal was, as the kit's InlineEditField does.
+  const cancel = () => {
     clearRefusal()
+    setDraft(value ?? '')
     setEditing(false)
+  }
+  const reload = () => {
+    cancel()
     onReload()
   }
   return (
     <KeyValueRow label={label}>
       {editing ? (
-        <div>
+        <div data-field-editor>
           <TextInput
             autoFocus
             size="xs"
@@ -257,7 +262,10 @@ function WebsiteField({
             value={draft}
             disabled={saving}
             onChange={(e) => setDraft(e.currentTarget.value)}
-            onKeyDown={(e) => e.key === 'Enter' && void commit()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void commit()
+              else if (e.key === 'Escape') cancel()
+            }}
             onBlur={(e) => !leavesForTheRefusal(e) && void commit()}
           />
           <FieldRefusal refusal={refusal} onReload={reload} reloadLabel={reloadLabel} />
@@ -346,16 +354,21 @@ function NotesField({
     }
     if (await save({ notes: draft.trim() || null })) setEditing(false)
   }
-  // «Neu laden» shows the stored value again: the typed one was refused.
-  const reload = () => {
+  // «Neu laden» shows the stored value again: the typed one was refused. Escape leaves the editor on
+  // the stored value whatever the refusal was, as the kit's InlineEditField does.
+  const cancel = () => {
     clearRefusal()
+    setDraft(value ?? '')
     setEditing(false)
+  }
+  const reload = () => {
+    cancel()
     onReload()
   }
   return (
     <KeyValueRow label={label}>
       {editing ? (
-        <div>
+        <div data-field-editor>
           <Textarea
             autoFocus
             size="xs"
@@ -365,6 +378,7 @@ function NotesField({
             value={draft}
             disabled={saving}
             onChange={(e) => setDraft(e.currentTarget.value)}
+            onKeyDown={(e) => e.key === 'Escape' && cancel()}
             onBlur={(e) => !leavesForTheRefusal(e) && void commit()}
           />
           <FieldRefusal refusal={refusal} onReload={reload} reloadLabel={reloadLabel} />

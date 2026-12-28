@@ -47,6 +47,15 @@ function openPage(start: Partial<ContactRead> = {}, refuse: () => unknown = STAL
   return backend
 }
 
+/** The picks a multi-select shows as pills, read inside the field named `label` — never the
+ * dropdown's options. */
+function pills(label: string): string[] {
+  const input = screen.getByRole('textbox', { name: label })
+  const field = input.closest('.mantine-MultiSelect-root, .mantine-InputWrapper-root')
+  if (!field) throw new Error(`no field wrapper for ${label}`)
+  return [...field.querySelectorAll('.mantine-Pill-label')].map((pill) => pill.textContent ?? '')
+}
+
 const BOXES = [
   { label: 'Nicht kontaktieren', start: {}, sent: { lifecycleStatus: 'do_not_contact' } },
   { label: 'Marketing-Einwilligung', start: { marketingConsent: false }, sent: { marketingConsent: true } },
@@ -199,7 +208,40 @@ describe('«Neu laden» after a refused save reads the contact again (KAN-1699, 
     await user.click(await screen.findByRole('textbox', { name: 'Rollen' }))
     await user.click(await screen.findByRole('option', { name: 'Kunde' }))
     await screen.findByRole('alert')
-    const field = screen.getByRole('textbox', { name: 'Rollen' }).closest('.mantine-MultiSelect-root, .mantine-InputWrapper-root') ?? document.body
-    expect(within(field as HTMLElement).getByText('Kunde')).toBeInTheDocument()
+    expect(pills('Rollen')).toEqual(['Lieferant', 'Kunde'])
+  })
+
+  it('Kontaktgruppen keeps the refused pick, and «Neu laden» shows the stored groups again', async () => {
+    openPage()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('textbox', { name: 'Kontaktgruppen' }))
+    await user.click(await screen.findByRole('option', { name: 'Flotte' }))
+    const alert = await screen.findByRole('alert')
+    expect(pills('Kontaktgruppen')).toEqual(['Flotte'])
+    await user.click(within(alert).getByRole('button', { name: 'Neu laden' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(pills('Kontaktgruppen')).toEqual([])
+  })
+})
+
+describe('Escape leaves a refused text on the stored value (KAN-1699, review)', () => {
+  it.each([
+    { label: 'Website', typed: 'www.muster.ch' },
+    { label: 'Notizen', typed: 'Ruft nur abends an' },
+  ])('$label after a refusal that is no stale version: Escape closes the editor and sends nothing', async ({ label, typed }) => {
+    const backend = openPage({}, FORBIDDEN)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: `${label} bearbeiten` }))
+    await user.type(screen.getByRole('textbox', { name: label }), typed)
+    await user.tab()
+    expect(within(await screen.findByRole('alert')).queryByRole('button')).toBeNull()
+    await user.click(screen.getByRole('textbox', { name: label }))
+
+    await user.keyboard('{Escape}')
+
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: label })).toBeNull())
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByText(typed)).toBeNull()
+    expect(backend.callsTo(/^\/contacts\/c1$/, 'PATCH')).toHaveLength(1)
   })
 })

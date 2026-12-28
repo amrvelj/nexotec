@@ -36,9 +36,11 @@ export function useRefusableSave(onSaveField: SaveField, isConflict?: (err: unkn
   return { save, saving, refusal, clearRefusal, reloadLabel }
 }
 
-/** True when focus moves from an editor that saves on blur into its refusal («Neu laden»): no save
+/** True when focus moves from an editor that saves on blur into its own refusal (inside the same
+ * `[data-field-editor]`) («Neu laden»): no save
  * then, or the refused value would be sent again before the reload. */
 export function leavesForTheRefusal(e: FocusEvent): boolean {
   const next = e.relatedTarget
-  return next instanceof Element && next.closest('[data-field-refusal]') !== null
+  const editor = e.currentTarget.closest('[data-field-editor]')
+  return next instanceof Element && editor !== null && editor.contains(next) && next.closest('[data-field-refusal]') !== null
 }
