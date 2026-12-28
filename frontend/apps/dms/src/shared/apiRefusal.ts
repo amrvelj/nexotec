@@ -366,6 +366,8 @@ const REASON_KEYS: Record<string, string> = {
       'trade_in_chassis_number_requires_configuration',
       // KAN-574 — a valuation names its car; a trade-in is a car.
       'trade_in_valuation_names_no_car',
+      // KAN-1786 — a valuation of another car than the deal's trade-in car.
+      'trade_in_valuation_other_car',
       // KAN-955 — a contract's confirmation takes the trade-in into stock.
       'trade_in_needs_brand_and_model',
       'ui_translation_blank',
