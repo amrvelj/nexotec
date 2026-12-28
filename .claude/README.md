@@ -115,7 +115,8 @@ ticket whose number its subject starts with (a subject without one: to the ticke
   signed (as ADR-129): a rail, not a boundary - `rebuild` trusts what the branch says, and prints it.
 - **The hand-over of a run** needs, on top of PR, CI and push: every ticket sealed; the final PASS from the
   **confirming review** (`TICKET: RUN`), which a ticket's own PASS never replaces, even when it names the final commit; and for
-  every ticket a write to its page after the push that first carried its last commit. A parked ticket
+  every ticket a write that sets its Status to In Review (or Done), after the push that first carried its last commit:
+  a note or a picture put on its page while the run goes on hands nothing over. A parked ticket
   does not let the run stop, and its code may not stay on the branch. One ticket reviewed in slices needs the
   confirming review too.
 - **A ticket taken off** has every commit undone by its exact revert, compared patch by patch; a revert that changes
