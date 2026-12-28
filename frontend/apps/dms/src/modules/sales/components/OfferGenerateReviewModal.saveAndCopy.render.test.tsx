@@ -20,12 +20,12 @@ const COPY = { ...OFFER, id: 'o2', version: 1 } as unknown as SalesOfferRead
 
 let answerTheCopy = () => {}
 
-function install({ failFirstCopy = false, copyNeverAnswers = false } = {}) {
+function install({ failFirstCopy = false, copyNeverAnswers = false, finalizeTakesMs = 0 } = {}) {
   let copies = 0
   return installFakeBackend([
     { method: 'POST', match: /^\/sales\/offers\/o1\/documents$/, handler: () => ({ __status: 201, body: { id: 'd1', version: 1, correspondenceLanguage: 'de' } }) },
     { method: 'GET', match: /^\/sales\/documents\/d1\/pdf$/, handler: () => ({}) },
-    { method: 'POST', match: /^\/sales\/offers\/o1\/finalize$/, handler: () => SAVED },
+    { method: 'POST', match: /^\/sales\/offers\/o1\/finalize$/, handler: () => (finalizeTakesMs ? new Promise((resolve) => setTimeout(() => resolve(SAVED), finalizeTakesMs)) : SAVED) },
     {
       method: 'POST',
       match: /^\/sales\/offers\/o1\/copy$/,
@@ -110,10 +110,12 @@ describe('OfferGenerateReviewModal — «Bestätigen und kopieren» (KAN-1564)',
     await waitFor(() => expect(queryClient.getQueryData(['sales-offer', 'o1'])).toEqual(SAVED))
   })
 
-  it('a dialog let go while its copy goes unanswered leaves to the saved offer', { timeout: 20_000 }, async () => {
+  // The dialog's 30 s (ADR-466) start with the finalize, the client's limit on the copy (KAN-1719) only
+  // with the copy: a finalize of 10 s lets the dialog go 10 s before the copy is refused.
+  it('a dialog let go while its copy goes unanswered leaves to the saved offer', async () => {
     const onFinalized = vi.fn()
     const onClose = vi.fn()
-    install({ copyNeverAnswers: true })
+    install({ copyNeverAnswers: true, finalizeTakesMs: 10_000 })
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
     try {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
@@ -121,6 +123,9 @@ describe('OfferGenerateReviewModal — «Bestätigen und kopieren» (KAN-1564)',
       await user.click(await saveAndCopy())
       // ADR-466: the dialog lets go after 30 seconds without an answer.
       await act(() => vi.advanceTimersByTimeAsync(REQUEST_LIMIT_MS))
+      // The copy is still asked for: no refusal yet, only the saved offer to leave to.
+      expect(screen.queryByText(i18n.t('offerWorkspace.generate.copyError'))).toBeNull()
+      expect(unansweredFakeRequests().some((request) => request.includes('/copy'))).toBe(true)
       await user.keyboard('{Escape}')
 
       await waitFor(() => expect(onFinalized).toHaveBeenCalledWith(SAVED))
