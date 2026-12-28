@@ -3,6 +3,7 @@ import { Alert, Badge, Button, Card, Checkbox, Group, Loader, Stack, Table, Text
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../../../api/client'
+import { noAnswerText } from '../../../../shared/apiRefusal'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { ALL_SPEC_FIELDS, CODED_FIELDS, specFieldLabelKey } from '../../configurationOptions'
 import { useReferenceLabelLookup, type ReferenceLabelLookup } from '../../hooks/useReferenceLabelLookup'
@@ -12,7 +13,8 @@ export interface ConfigurationResyncPanelProps {
   configurationId: string
   version: number
   onClose: () => void
-  onApplied: (configuration: ConfigurationRead) => void
+  /** The answer, and the fields that were ticked (the API's names): only those changed (KAN-1703). */
+  onApplied: (configuration: ConfigurationRead, fields: ReadonlySet<string>) => void
 }
 
 // The five coded fields sit on the carriers beside the spec block; their
@@ -78,16 +80,17 @@ export function ConfigurationResyncPanel({ configurationId, version, onClose, on
     setSubmitting(true)
     setError(null)
     try {
+      const ticked = new Set(chosen)
       const updated = await api.patch<ConfigurationRead>(
         `/configurations/${configurationId}/resync`,
-        { fields: [...chosen] },
+        { fields: [...ticked] },
         { 'If-Match': String(version) },
       )
       setChosen(new Set())
       missing.reset()
-      onApplied(updated)
-    } catch {
-      setError(t('configurator.resync.error'))
+      onApplied(updated, ticked)
+    } catch (err) {
+      setError(noAnswerText(t, err) ?? t('configurator.resync.error'))
     } finally {
       setSubmitting(false)
     }

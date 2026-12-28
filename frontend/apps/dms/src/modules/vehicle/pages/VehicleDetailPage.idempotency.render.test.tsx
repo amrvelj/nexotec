@@ -218,7 +218,7 @@ describe('VehicleDetailPage — a failed save says so and keeps its key (KAN-269
     expect(retryKey).toBe(failedKey)
   })
 
-  it('a dropped connection on an odometer save shows the tab\'s translated fallback', async () => {
+  it('a dropped connection on an odometer save says in the UI language that it may be saved (KAN-1719)', async () => {
     await i18n.changeLanguage('de')
     const user = userEvent.setup()
     install({ failFirst: 'odometer-network' })
@@ -228,7 +228,7 @@ describe('VehicleDetailPage — a failed save says so and keeps its key (KAN-269
     enterDate(screen.getByLabelText(i18n.t('vehicleDetail.odometer.date')), '2026-01-01')
     await user.click(screen.getByRole('button', { name: i18n.t('vehicleDetail.odometer.record') }))
 
-    expect((await screen.findByRole('alert')).textContent).toBe(i18n.t('vehicleDetail.odometer.saveError'))
+    expect((await screen.findByRole('alert')).textContent).toBe(i18n.t('common.noAnswer.write'))
   })
 
   it('a failed accessory is said in the UI language, keeps the input, and the retry reuses the key', async () => {

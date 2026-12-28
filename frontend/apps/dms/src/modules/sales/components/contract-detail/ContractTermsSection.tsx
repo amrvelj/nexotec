@@ -9,7 +9,7 @@ import { CHOICE_FIELD, contractTermMissing } from './useContractTerms'
 export interface ContractTermsSectionProps {
   query: UseQueryResult<SalesContractTermsRead>
   isPending: boolean
-  /** The signed-in user may write contracts; otherwise the lists only show. */
+  /** The signed-in user may write contracts; otherwise the chosen text is said, not picked (KAN-1649). */
   canWrite: boolean
   /** The host's own PATCH through its save queue; it says a refusal itself. */
   onPick: (patch: Record<string, unknown>) => Promise<void>
@@ -47,15 +47,20 @@ export function ContractTermsSection({ query, isPending, canWrite, onPick }: Con
         </Alert>
       ) : (
         <Stack gap="md">
-          <Text size="sm" c="dimmed">
-            {isPending ? t('contractDetail.terms.hint') : t('contractDetail.terms.signedHint')}
-          </Text>
+          {/* The open contract's hint asks for a choice: only of a user who makes it (KAN-1649). */}
+          {(canWrite || !isPending) && (
+            <Text size="sm" c="dimmed">
+              {isPending ? t('contractDetail.terms.hint') : t('contractDetail.terms.signedHint')}
+            </Text>
+          )}
           {terms.map((term) => {
             const field = isPending ? CHOICE_FIELD[term.slot] : undefined
             const label = t(`contractDetail.terms.slot.${term.slot}`)
+            const hasChoice = field !== undefined && (term.choices.length > 0 || term.chosenUnavailable)
+            const chosen = term.choices.find((choice) => choice.code === term.code)
             return (
               <Stack key={term.slot} gap={4} data-testid={`contract-term-${term.slot}`}>
-                {field && (term.choices.length > 0 || term.chosenUnavailable) ? (
+                {hasChoice && canWrite ? (
                   <Select
                     label={label}
                     data={term.choices.map((choice) => ({ value: choice.code, label: nameOf(choice) }))}
@@ -66,13 +71,20 @@ export function ContractTermsSection({ query, isPending, canWrite, onPick }: Con
                       onPick({ [field]: code }).catch(() => {})
                     }}
                     allowDeselect={false}
-                    disabled={!canWrite}
                     maw={480}
                   />
                 ) : (
-                  <Text size="sm" fw={500}>
-                    {label}
-                  </Text>
+                  <>
+                    <Text size="sm" fw={500}>
+                      {label}
+                    </Text>
+                    {hasChoice && term.chosenUnavailable && (
+                      <Text size="sm" c="red">
+                        {t('contractDetail.terms.noLongerListed')}
+                      </Text>
+                    )}
+                    {hasChoice && !term.chosenUnavailable && chosen && <Text size="sm">{nameOf(chosen)}</Text>}
+                  </>
                 )}
                 {term.text !== null ? (
                   <Text size="sm" style={{ whiteSpace: 'pre-line' }}>

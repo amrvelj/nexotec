@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
+import { CommissioningBounds } from './shared/commissioning/CommissioningBounds'
 import { CommissioningProvider } from './shared/commissioning/CommissioningProvider'
 import { ProtectedRoute, STATUS_PATH } from './shared/routes/ProtectedRoute'
 import { RequireEntitlement } from './shared/routes/RequireEntitlement'
@@ -116,9 +117,11 @@ function ProtectedLayout() {
   return (
     <ProtectedRoute>
       <DmsShell>
-        <RouteSuspense fill={false}>
-          <Outlet />
-        </RouteSuspense>
+        <CommissioningBounds>
+          <RouteSuspense fill={false}>
+            <Outlet />
+          </RouteSuspense>
+        </CommissioningBounds>
       </DmsShell>
     </ProtectedRoute>
   )

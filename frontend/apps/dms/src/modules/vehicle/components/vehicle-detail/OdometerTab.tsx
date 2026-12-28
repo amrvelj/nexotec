@@ -16,7 +16,8 @@ import { DateField } from '../../../../shared/DateField'
 interface OdometerTabProps {
   readings: VehicleOdometerReadingRead[]
   loading: boolean
-  onAdd: (value: number, readingDate: string, source: OdometerSource) => Promise<void>
+  /** Absent for a role that may not write the vehicle: the readings without the form (KAN-1649). */
+  onAdd?: (value: number, readingDate: string, source: OdometerSource) => Promise<void>
   /** KAN-468 — the header's «record …» action asks for the form: the first
    * input takes the focus, then the request is handed back. */
   focusRequested?: boolean
@@ -59,6 +60,7 @@ export function OdometerTab({ readings, loading, onAdd, focusRequested = false, 
   // KAN-269 (ADR-035): a failed save says so and keeps what was typed, so
   // the retry — under the same Idempotency-Key — is one click away.
   const submit = async () => {
+    if (!onAdd) return
     if (focusRefusedEntry(formRef.current)) return
     const complete = missing.guard()
     const taken = mileage.guard()
@@ -81,19 +83,21 @@ export function OdometerTab({ readings, loading, onAdd, focusRequested = false, 
 
   return (
     <Stack gap="md">
-      <Group ref={formRef} align="flex-end">
-        <MileageField ref={valueInput} label={t('vehicleDetail.odometer.value')} {...mileage.field} error={missing.error('value')} />
-        <DateField label={t('vehicleDetail.odometer.date')} value={date} onChange={setDate} error={missing.error('date')} />
-        <Select
-          label={t('vehicleDetail.odometer.source')}
-          data={SOURCES.map((s) => ({ value: s, label: t(`vehicleDetail.odometer.sourceLabel.${s}`) }))}
-          value={source}
-          onChange={(v) => setSource((v as OdometerSource) ?? 'manual')}
-        />
-        <Button leftSection={<Plus size={14} />} onClick={() => void submit()} loading={submitting}>
-          {t('vehicleDetail.odometer.record')}
-        </Button>
-      </Group>
+      {onAdd && (
+        <Group ref={formRef} align="flex-end">
+          <MileageField ref={valueInput} label={t('vehicleDetail.odometer.value')} {...mileage.field} error={missing.error('value')} />
+          <DateField label={t('vehicleDetail.odometer.date')} value={date} onChange={setDate} error={missing.error('date')} />
+          <Select
+            label={t('vehicleDetail.odometer.source')}
+            data={SOURCES.map((s) => ({ value: s, label: t(`vehicleDetail.odometer.sourceLabel.${s}`) }))}
+            value={source}
+            onChange={(v) => setSource((v as OdometerSource) ?? 'manual')}
+          />
+          <Button leftSection={<Plus size={14} />} onClick={() => void submit()} loading={submitting}>
+            {t('vehicleDetail.odometer.record')}
+          </Button>
+        </Group>
+      )}
 
       {error && (
         <Alert color="red" role="alert">

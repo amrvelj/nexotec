@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../api/client'
 import type { BookingOutcomeRead, BookingRead, ConfirmedWarningWrite, ResourceList } from '../../../api/types'
-import { apiRefusalText, isStaleVersion } from '../../../shared/apiRefusal'
+import { apiRefusalText, asksToReload, isStaleVersion, noAnswerText } from '../../../shared/apiRefusal'
 import { wallClock, zurichDateTime, zurichInstant } from '../plannerTime'
 import { bookedJobTitle } from '../bookedJob'
 import { unconfirmedWarnings, warningText } from '../warningText'
@@ -52,7 +52,7 @@ export function BookingDialog({ booking, planningPath, dealershipId, people, wor
   const [personIds, setPersonIds] = useState<string[]>([])
   const [workplaceIds, setWorkplaceIds] = useState<string[]>([])
   const [warnings, setWarnings] = useState<ConfirmedWarningWrite[] | null>(null)
-  const [refusal, setRefusal] = useState<{ text: string; stale: boolean } | null>(null)
+  const [refusal, setRefusal] = useState<{ text: string; title?: string; reload: boolean } | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [confirmRelease, setConfirmRelease] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -128,7 +128,9 @@ export function BookingDialog({ booking, planningPath, dealershipId, people, wor
       setWarnings(shown)
       return
     }
-    setRefusal({ text: apiRefusalText(t, err, 'planner.booking.failed'), stale: isStaleVersion(err) })
+    const text = isStaleVersion(err) ? t('planner.booking.conflict') : apiRefusalText(t, err, 'planner.booking.failed')
+    // Without an answer nobody knows whether it was refused (KAN-1719).
+    setRefusal({ text, title: noAnswerText(t, err) ? undefined : t('planner.booking.refusedTitle'), reload: asksToReload(err) })
   }
 
   const submit = async () => {
@@ -275,10 +277,10 @@ export function BookingDialog({ booking, planningPath, dealershipId, people, wor
           </Alert>
         )}
         {refusal && (
-          <Alert color="red" variant="light" icon={<CircleAlert size={16} />} title={t('planner.booking.refusedTitle')} role="alert">
+          <Alert color="red" variant="light" icon={<CircleAlert size={16} />} title={refusal.title} role="alert">
             <Stack gap={4}>
-              <Text size="sm">{refusal.stale ? t('planner.booking.conflict') : refusal.text}</Text>
-              {refusal.stale && (
+              <Text size="sm">{refusal.text}</Text>
+              {refusal.reload && (
                 <Group>
                   <Button size="xs" variant="light" onClick={() => { onSaved(); onClose() }}>
                     {t('planner.booking.reload')}

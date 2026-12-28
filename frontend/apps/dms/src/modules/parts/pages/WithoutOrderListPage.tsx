@@ -26,6 +26,7 @@ import type { PartsWithoutOrderList, PartWithoutOrderRead } from '../../../api/t
 import { useAuth } from '../../../auth/AuthContext'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { useReadsWithPrices } from '../../../auth/useReadsWithPrices'
+import { closeOnly } from '../../../shared/closeOnly'
 import { useDataGridLabels } from '../../../shared/grid/useDataGridLabels'
 import { useGridPreferences } from '../../../shared/grid/useGridPreferences'
 import { useSavedViews } from '../../../shared/grid/useSavedViews'
@@ -358,9 +359,9 @@ export function WithoutOrderListPage() {
       <WriteOffDialog
         row={writingOff}
         reasonsListed={list.data?.writeOffReasonsListed ?? false}
-        onClose={() => setWritingOff(null)}
+        onClose={() => setWritingOff(closeOnly(writingOff))}
         onDone={(done) => {
-          setWritingOff(null)
+          setWritingOff(closeOnly(writingOff))
           setWrittenOff(done.documentNumber)
           void queryClient.invalidateQueries({ queryKey })
         }}

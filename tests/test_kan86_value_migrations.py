@@ -205,6 +205,8 @@ def _seed_one_row_each(conn, tables: list[sa.Table]) -> dict[str, dict[str, obje
                 row[column.name] = _python_default(column)
         if table.name == "integration_connection":
             row["scope"], row["tenant_id"] = _platform_scope(table), None
+        if table.name == "sales_offer":
+            row["offer_number"] = "O-000001"  # a sent offer always carries its number (KAN-1695)
         if table.name == "vehicle_odometer_reading":
             row["service_stay_moment"] = None  # set with the stay it belongs to, or not at all (KAN-935)
         conn.execute(table.insert().values(**row))

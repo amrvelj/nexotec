@@ -38,7 +38,8 @@ small; ADR-047 addendum, ADR-081, ADR-105, ADR-107. Last verified against main@e
 - **Registration:** consumers in `app/consumer_registry.py` (KAN-1083, ADR-333: one function per consuming context, every `consumer_name` a literal; `app/worker.py::register_handlers` delegates; per event type the registration order is the run order) (event type +
   `consumer_name`), daily jobs in `app/daily_job_registry.py::register_daily_jobs` (KAN-865), run in registration order by
   `app/core/daily_scheduler.py`. A repair is registered after `reconciliation.run_all`;
-  Vehicle's configuration purge is last (retention, not a repair).
+  Vehicle's configuration purge is last (retention, not a repair). Sales deletes a draft offer 30 days after its last
+  change (`sales.drafts.purge_untouched`, ADR-508; `app/sales/services/draft_retention.py`).
 - **A daily job that raises is retried the same day**, 1 min doubling to 1 h: the first failure
   of an episode logs ERROR, retries WARNING, a still-failing episode re-alarms after 24 h, the
   first success logs "daily job recovered". The episode lives in process memory.

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import i18n from '../../i18n'
 import { api } from '../../api/client'
@@ -77,12 +77,15 @@ const routes = (who: 'staff' | 'betriebsAdmin' = 'staff'): FakeRoute[] => [
 function AdministrationProbe() {
   const { dealershipId, entitlements, activated, byStaff, needsReason, ready } = useAdministeredDealership()
   const { activeDealership } = useAuth()
+  const queryClient = useQueryClient()
+  const save = async () => queryClient.setQueryData(['probe'], await api.put<{ of: string }>(`/dealerships/${dealershipId}/probe`, {}))
   const probe = useQuery({ queryKey: ['probe'], queryFn: () => api.get<{ of: string }>(`/dealerships/${dealershipId}/probe`), enabled: ready })
   return (
     <div>
       <div data-testid="administered">{JSON.stringify({ dealershipId, entitlements, activated, byStaff, needsReason })}</div>
       <div data-testid="signed-in-to">{activeDealership?.id}</div>
       <div data-testid="probe">{probe.data?.of ?? '…'}</div>
+      <button onClick={() => void save()}>save the probe</button>
     </div>
   )
 }
@@ -175,6 +178,25 @@ describe('«Verwaltung öffnen» (KAN-914 criterion 13)', () => {
     expect(screen.getByTestId('path')).toHaveTextContent('/platform/dealerships/all')
     expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull()
     expect(await hrefs()).toContain('/contacts')
+  })
+
+  it('a save of the last Betrieb that answers after another was opened writes nothing into its screens (KAN-1645)', async () => {
+    let answer = () => {}
+    const waits = new Promise<void>((resolve) => { answer = resolve })
+    const backend = renderApp([
+      ...routes(),
+      { method: 'PUT', match: /\/probe$/, handler: async (req) => { await waits; return { of: `saved for ${req.pathname.split('/')[2]}` } } },
+    ])
+    await openFromRow('Garage Süd')
+    await userEvent.click(await screen.findByRole('button', { name: 'save the probe' }))
+    await waitFor(() => expect(backend.callsTo(/\/probe$/, 'PUT')).toHaveLength(1))
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('shell.commissioning.end') }))
+    await openFromRow('Garage Nord')
+    await waitFor(() => expect(screen.getByTestId('probe')).toHaveTextContent('nord'))
+
+    answer()
+    await act(() => new Promise<void>((resolve) => { setTimeout(resolve, 30) }))
+    expect(screen.getByTestId('probe')).toHaveTextContent(/^nord$/)
   })
 
   it('shows nothing of the last Betrieb after another was opened', async () => {

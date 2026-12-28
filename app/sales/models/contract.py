@@ -189,6 +189,9 @@ class SalesContract(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, Timestam
     )
     trade_in_label: Mapped[str | None] = mapped_column(String(200), nullable=True)
     trade_in_vin: Mapped[str | None] = mapped_column(String(17), nullable=True)
+    # KAN-1621: SalesOffer's columns, copied at creation, frozen at confirmation.
+    trade_in_first_registration: Mapped[dt.date | None] = mapped_column(Date(), nullable=True)
+    trade_in_mileage: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # C-F (KAN-10) — a trade-in captured through the valuation path in
     # `record` mode (FR-C-12's carve-out, S-D11) carries the valuation's
     # configuration; trade_in_label is its display label. No vehicle-mdm

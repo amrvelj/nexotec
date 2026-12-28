@@ -52,5 +52,6 @@
   "not_a_business_account": "Please sign in with your company's account, not a private one.",
   "not_an_administrator": "Only an administrator of your organisation can connect the business mailbox.",
   "provider_declined": "The sign-in at the provider was cancelled or refused.",
-  "tenant_bound_elsewhere": "This mailbox's organisation is already connected to a business of another group."
+  "tenant_bound_elsewhere": "This mailbox's organisation is already connected to a business of another group.",
+  "connection_test_not_available": "This connection cannot be tested here. A marketplace shows itself at the next transmission, a mailbox at sign-in and when sending."
 }

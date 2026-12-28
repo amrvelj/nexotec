@@ -2,13 +2,14 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Route, Routes, useLocation } from 'react-router-dom'
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import en from '../../../i18n/locales/en'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, status } from '../../../test/fakeBackend'
 import { contact, contactPage } from '../../../test/fixtures'
+import { ContactCreateDialog } from './ContactCreateDialog'
 import { ContactCreateFlow } from './ContactCreateFlow'
 import { ContactCreatePage } from '../pages/ContactCreatePage'
 import { ContactsListPage } from '../pages/ContactsListPage'
@@ -389,5 +390,59 @@ describe('the create surface is a dialog (KAN-48, FR-05 / FR-20)', () => {
     }
     // and exactly one file defines the form and its type choice
     expect(read('./ContactCreateFlow.tsx')).toMatch(/contactCreate\.steps\.type/)
+  })
+})
+
+// KAN-1700 (ADR-466) — the form sends, the dialog around it is left: Escape and ✕ wait with «Abbrechen».
+describe('ContactCreateDialog — held while the contact is sent (KAN-1700)', () => {
+  it('closes at rest, not while it sends, and again once it was refused', async () => {
+    const user = userEvent.setup()
+    let refuse: () => void = () => {}
+    const answered = new Promise<void>((resolve) => {
+      refuse = resolve
+    })
+    const backend = installFakeBackend([
+      { match: /^\/contacts\/duplicate-check$/, handler: () => ({ items: [], nextCursor: null }) },
+      {
+        method: 'POST',
+        match: /^\/contacts$/,
+        handler: async () => {
+          await answered
+          return status(503, { error: { code: 'unavailable', message: 'Try again.', details: null } })
+        },
+      },
+    ])
+    const onClose = vi.fn()
+    renderWithProviders(<ContactCreateDialog opened onClose={onClose} onCreated={() => {}} />)
+    const dialog = await screen.findByRole('dialog')
+    const cross = () => within(dialog).getByRole('button', { name: i18n.t('common.overlay.close') })
+    const cancel = () => within(dialog).getByRole('button', { name: i18n.t('contactCreate.actions.cancel') })
+    const leaveEveryWay = () => {
+      fireEvent.keyDown(dialog, { key: 'Escape' })
+      fireEvent.click(cross())
+      fireEvent.click(document.querySelector('.mantine-Modal-overlay')!)
+      fireEvent.click(cancel())
+    }
+
+    await formShown()
+    await user.type(dialog.querySelector<HTMLInputElement>('input[data-path="firstName"]')!, 'Anna')
+    await user.type(dialog.querySelector<HTMLInputElement>('input[data-path="lastName"]')!, 'Muster')
+    await user.click(within(dialog).getByRole('button', { name: new RegExp(i18n.t('contactDetail.contactPoints.addEmail'), 'i') }))
+    await user.type(dialog.querySelector<HTMLInputElement>('input[type="email"]')!, 'anna@example.ch')
+    await user.click(within(dialog).getByRole('button', { name: i18n.t('contactDetail.contactPoints.save') }))
+    leaveEveryWay()
+    expect(onClose).toHaveBeenCalledTimes(4)
+
+    await user.click(within(dialog).getByRole('button', { name: i18n.t('contactCreate.actions.submit') }))
+    await waitFor(() => expect(backend.callsTo(/^\/contacts$/, 'POST')).toHaveLength(1))
+    expect(cross()).toBeDisabled()
+    expect(cancel()).toBeDisabled()
+    leaveEveryWay()
+    expect(onClose).toHaveBeenCalledTimes(4)
+
+    refuse()
+    expect(await within(dialog).findByText(i18n.t('contactCreate.errors.createFailed'))).toBeInTheDocument()
+    leaveEveryWay()
+    expect(onClose).toHaveBeenCalledTimes(8)
   })
 })

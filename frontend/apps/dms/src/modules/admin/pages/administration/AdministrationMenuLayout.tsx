@@ -1,11 +1,12 @@
 import { Stack, Text, Title } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { Link, Outlet, useLocation } from 'react-router-dom'
+import { Link, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { LinkTabs, PageTitle, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { isPlatformStaff } from '../../../../auth/administrationAccess'
 import { useAuth } from '../../../../auth/AuthContext'
 import { administrationMenuAt, administrationTabPath, entitledTabs } from '../../../../shared/administrationMenus'
 import { useAdministeredDealership } from '../../../../shared/useAdministeredDealership'
+import { useWayOutWithoutModule } from '../../../../shared/useWayOutWithoutModule'
 
 /**
  * A menu of «Verwaltung» (Dealer Administration, revision 1.3; KAN-910
@@ -18,7 +19,8 @@ import { useAdministeredDealership } from '../../../../shared/useAdministeredDea
  *
  * One component for every menu, those of «Nexotec» too (criterion 31): which one
  * this is, is read from the address (`shared/administrationMenus.ts`). A tab that
- * is platform staff's alone is not offered to anyone else (criterion 32).
+ * is platform staff's alone is not offered to anyone else (criterion 32). A tab whose
+ * module the Betrieb does not have is left (KAN-1655).
  *
  * The page is a column that fills the window, so a tab that is a process
  * («Betrieb aufnehmen») has its bar at the window's foot (ADR-378).
@@ -40,7 +42,9 @@ export function AdministrationMenuLayout() {
   useSetBreadcrumb(
     !menu || beneathTab ? null : [t(groupLabelKey), t(menu.labelKey), ...(active ? [t(active.labelKey)] : [])],
   )
+  const wayOut = useWayOutWithoutModule(active?.module)
   if (!menu) return <Outlet />
+  if (wayOut) return <Navigate to={wayOut} replace />
 
   const tabs = entitledTabs(menu, entitlements).filter((tab) => isStaff || !tab.staffOnly)
   return (

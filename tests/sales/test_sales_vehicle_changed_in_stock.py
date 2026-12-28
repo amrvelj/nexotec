@@ -37,6 +37,7 @@ from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.schemas.contract import ContractUpdate
 from app.sales.services.contract import create_contract, update_contract
 from app.sales.services.vehicle_change import dismiss_vehicle_change, refresh_vehicle
+from tests.sales.offer_support import as_sent
 from tests.sales.test_sales_lifecycle_reservation import _dealership
 from tests.sales.test_sales_offer_refinements import _offer_with_vehicle, _stock_item
 from tests.token_support import dealer_group_of
@@ -267,7 +268,7 @@ def test_dismiss_clears_the_flag_and_keeps_the_frozen_price(db_session):
 
 def test_refresh_and_dismiss_need_a_flag_and_an_editable_deal(db_session):
     _, _, offer = _flagged_offer(db_session)
-    db_session.execute(update(SalesOffer).where(SalesOffer.id == offer.id).values(status=OfferStatus.OPEN))
+    as_sent(db_session, offer.id)
     db_session.commit()
     db_session.expire_all()
     sent = db_session.get(SalesOffer, offer.id)
@@ -328,8 +329,7 @@ def test_the_deal_grid_filters_by_the_flag(client, db_session):
     other_item = _stock_item(db_session, dealership.id)
     other = _offer_with_vehicle(db_session, dealership.id, other_item)
     for o in (offer, other):
-        db_session.execute(update(SalesOffer).where(SalesOffer.id == o.id).values(status=OfferStatus.OPEN))
-        db_session.execute(update(SalesDeal).where(SalesDeal.id == o.id).values(status="open"))
+        as_sent(db_session, o.id)
     db_session.commit()
     token = create_access_token(
         user_id=uuid.uuid4(), tenant_id=dealership.id, group_id=dealer_group_of(str(dealership.id)),

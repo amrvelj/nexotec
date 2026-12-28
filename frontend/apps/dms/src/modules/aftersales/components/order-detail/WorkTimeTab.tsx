@@ -5,6 +5,7 @@ import { Clock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { slate } from '@nexotec/ui-kit'
 import type { OrderClockRead, ServiceOrderPositionRead, ServiceOrderRead } from '../../../../api/types'
+import { closeOnly } from '../../../../shared/closeOnly'
 import { formatNumber } from '../../../../shared/format'
 import { formatLabourTime } from '../../serviceOrderOptions'
 import { zurichDateTime } from '../../../planning'
@@ -198,9 +199,9 @@ export function WorkTimeTab({
         path={correcting ? `/service-orders/${order.id}/clocks/${correcting.id}/corrections` : ''}
         requireReason
         withDates
-        onClose={() => setCorrecting(null)}
+        onClose={() => setCorrecting(closeOnly(correcting))}
         onSaved={() => {
-          setCorrecting(null)
+          setCorrecting(closeOnly(correcting))
           reload()
           // KAN-1266: a corrected clock opens the position's time to bill again (decision 81).
           onReload?.()
@@ -210,9 +211,9 @@ export function WorkTimeTab({
       <DoneForDialog
         order={order}
         position={doneFor}
-        onClose={() => setDoneFor(null)}
+        onClose={() => setDoneFor(closeOnly(doneFor))}
         onOrder={(updated) => {
-          setDoneFor(null)
+          setDoneFor(closeOnly(doneFor))
           onOrder?.(updated)
           reload()
         }}
@@ -221,9 +222,9 @@ export function WorkTimeTab({
       <AddTimeDialog
         order={order}
         position={adding}
-        onClose={() => setAdding(null)}
+        onClose={() => setAdding(closeOnly(adding))}
         onSaved={() => {
-          setAdding(null)
+          setAdding(closeOnly(adding))
           reload()
           // The order's time to bill opens again and its workshop status follows (decision 81).
           onReload?.()

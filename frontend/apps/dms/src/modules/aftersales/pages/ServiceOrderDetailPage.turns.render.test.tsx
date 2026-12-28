@@ -7,6 +7,7 @@ import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, type FakeRequest, type FakeRoute } from '../../../test/fakeBackend'
 import type { BillingRead, ServiceOrderRead } from '../../../api/types'
+import { REQUEST_LIMIT_MS } from '../../../api/requestLimits'
 import { ServiceOrderDetailPage } from './ServiceOrderDetailPage'
 import { doneOrder } from '../test/closingPage'
 import { ORDER_ID, order } from '../test/serviceOrderFixtures'
@@ -39,10 +40,16 @@ function open(slow: (request: FakeRequest) => boolean = () => false, start: Part
   let shown = order({ driver: { contactId: 'contact-9', label: 'Luca Fahrer' }, advisorUserId: null, advisorLabel: null, ...start })
   let costCeiling = '500.00'
   let isSlow = slow
+  let silence: { on: (request: FakeRequest) => boolean; written: boolean } | null = null
   let readsFail = false
   const waiting: (() => void)[] = []
-  const answer = (request: FakeRequest, make: () => unknown): unknown =>
-    isSlow(request) ? new Promise((resolve) => waiting.push(() => resolve(make()))) : make()
+  const answer = (request: FakeRequest, make: () => unknown): unknown => {
+    if (silence?.on(request)) {
+      if (silence.written) make()
+      return new Promise(() => {})
+    }
+    return isSlow(request) ? new Promise((resolve) => waiting.push(() => resolve(make()))) : make()
+  }
   const change = (request: FakeRequest, make: () => unknown) =>
     answer(request, () => {
       if (request.headers.get('If-Match') !== String(shown.version)) {
@@ -100,12 +107,21 @@ function open(slow: (request: FakeRequest) => boolean = () => false, start: Part
     readsFail: (fail: boolean) => {
       readsFail = fail
     },
+    /** These requests are never answered; `written`: the server did what they asked all the same. */
+    fallSilent: (on: (request: FakeRequest) => boolean, written = true) => {
+      silence = { on, written }
+    },
+    speakAgain: (slowNow = isSlow) => {
+      silence = null
+      isSlow = slowNow
+    },
     /** Somebody else changes the order. */
     changeElsewhere: () => {
       shown = { ...shown, version: shown.version + 1 }
     },
     /** Every change sent, under which version. */
     sent: () => backend.calls.filter((call) => call.method !== 'GET').map((call) => [call.body, call.headers.get('If-Match')]),
+    keys: () => backend.calls.filter((call) => call.method === 'POST').map((call) => call.headers.get('Idempotency-Key')),
   }
 }
 
@@ -311,31 +327,106 @@ describe("the order page's changes take turns, each under the version the last o
     expect(await screen.findByTestId('closing-page')).toBeInTheDocument()
   })
 
-  it('an answer that comes after its dialog was given up closes no dialog opened since', async () => {
-    const server = open((request) => request.method === 'POST', { noShowRefusal: null })
-    await allFree()
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    const openFromMenu = async (action: string) => {
+  describe('a request nobody answers (KAN-1719)', () => {
+    const NOT_ANSWERED = t('common.noAnswer.write')
+    const reads = (request: FakeRequest) => request.method === 'GET' && ORDER_PATH.test(request.pathname)
+    const withClock = () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+      return userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    }
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+    const openFromMenu = async (user: UserEvent, action: string) => {
       await user.click(screen.getByRole('button', { name: t('common.moreActions') }))
       await user.click(await screen.findByRole('menuitem', { name: t(action) }))
     }
-    await openFromMenu('serviceOrder.noShow.action')
-    const noShow = await screen.findByRole('dialog', { name: t('serviceOrder.noShow.title') })
-    await user.click(within(noShow).getByRole('button', { name: t('serviceOrder.noShow.submit') }))
-    await waitFor(() => expect(server.waiting).toHaveLength(1))
-    act(() => void vi.advanceTimersByTime(30_000))
-    await user.click(within(noShow).getByRole('button', { name: t('common.cancel') }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
-    await openFromMenu('serviceOrder.arrival.title')
-    const arrival = await screen.findByRole('dialog', { name: t('serviceOrder.arrival.title') })
-    const submit = () => within(arrival).getByRole('button', { name: t('serviceOrder.arrival.submit'), hidden: true })
-    expect(submit()).toBeDisabled()
-    server.go()
-    // The change's turn is over: the late answer has come.
-    await waitFor(() => expect(submit()).toBeEnabled())
-    await act(() => vi.advanceTimersByTimeAsync(1_000))
-    expect(screen.getByRole('dialog', { name: t('serviceOrder.arrival.title') })).toBeInTheDocument()
+    it('a change ends after its limit in words that it may be saved, and the next one goes once the order is read again', async () => {
+      const server = open()
+      await allFree()
+      const user = withClock()
+      server.fallSilent(patch)
+      await user.click(await removeDriver())
+      await waitFor(() => expect(server.sent()).toHaveLength(1))
+      await pass(REQUEST_LIMIT_MS - 1_000)
+      expect(screen.queryByText(NOT_ANSWERED)).not.toBeInTheDocument()
+      await allHeld()
+
+      // The server wrote it and speaks again; it takes its time over the order.
+      server.speakAgain(reads)
+      await pass(1_000)
+      expect(await screen.findByText(NOT_ANSWERED)).toBeInTheDocument()
+      expect(advisor()).toBeDisabled()
+      expect(changeOf('contact')).toBeDisabled()
+      server.go()
+      await waitFor(() => expect(changeOf('contact')).toBeEnabled())
+      expect(screen.queryByRole('button', { name: t('serviceOrder.overview.removeDriver') })).not.toBeInTheDocument()
+      await chooseMarco(user)
+      await waitFor(() => expect(server.sent()).toEqual([[{ driverContactId: null }, '3'], [{ advisorUserId: MARCO.id }, '4']]))
+      expect(screen.queryByText(STALE)).not.toBeInTheDocument()
+    })
+
+    it('an order that is not read again either holds the changes, and «Neu laden» lets them go', async () => {
+      const server = open()
+      await allFree()
+      const user = withClock()
+      server.fallSilent(patch)
+      await user.click(await removeDriver())
+      await waitFor(() => expect(server.sent()).toHaveLength(1))
+      server.fallSilent(() => true)
+      await pass(REQUEST_LIMIT_MS)
+      expect(await screen.findByText(NOT_ANSWERED)).toBeInTheDocument()
+      await pass(REQUEST_LIMIT_MS)
+      const alert = await screen.findByTestId('order-not-read-again')
+      expect(changeOf('contact')).toBeDisabled()
+      expect(advisor()).toBeDisabled()
+
+      server.speakAgain()
+      await user.click(within(alert).getByRole('button', { name: t('serviceOrder.reload') }))
+      await waitFor(() => expect(changeOf('contact')).toBeEnabled())
+      expect(screen.queryByTestId('order-not-read-again')).not.toBeInTheDocument()
+    })
+
+    it('sent again from its dialog it goes under the same Idempotency-Key, so the server never does it twice', async () => {
+      const server = open()
+      await allFree()
+      const user = withClock()
+      server.fallSilent((request) => request.method === 'POST', false)
+      await user.click(screen.getByTestId('jobs-add'))
+      const dialog = within(await screen.findByRole('dialog'))
+      await user.type(dialog.getByRole('textbox'), 'Bremsen')
+      const add = dialog.getByRole('button', { name: t('serviceOrder.jobs.dialog.add') })
+      await user.click(add)
+      await waitFor(() => expect(server.sent()).toHaveLength(1))
+      await pass(REQUEST_LIMIT_MS)
+      expect(await dialog.findByText(NOT_ANSWERED)).toBeInTheDocument()
+      expect(dialog.getByRole('button', { name: t('serviceOrder.reload') })).toBeInTheDocument()
+      server.speakAgain()
+      await waitFor(() => expect(add).toBeEnabled())
+      await user.click(add)
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      const [first, second] = server.keys()
+      expect(first).toBeTruthy()
+      expect(second).toBe(first)
+    })
+
+    it('an answer that comes after its dialog was given up closes no dialog opened since, and changes nothing', async () => {
+      const server = open((request) => request.method === 'POST', { noShowRefusal: null })
+      await allFree()
+      const user = withClock()
+      await openFromMenu(user, 'serviceOrder.noShow.action')
+      const noShow = await screen.findByRole('dialog', { name: t('serviceOrder.noShow.title') })
+      await user.click(within(noShow).getByRole('button', { name: t('serviceOrder.noShow.submit') }))
+      await waitFor(() => expect(server.waiting).toHaveLength(1))
+      await pass(REQUEST_LIMIT_MS)
+      await user.click(within(noShow).getByRole('button', { name: t('common.cancel') }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+      await openFromMenu(user, 'serviceOrder.arrival.title')
+      const arrival = await screen.findByRole('dialog', { name: t('serviceOrder.arrival.title') })
+      server.go()
+      await pass(1_000)
+      expect(screen.getByRole('dialog', { name: t('serviceOrder.arrival.title') })).toBeInTheDocument()
+      expect(within(arrival).getByRole('button', { name: t('serviceOrder.arrival.submit') })).toBeEnabled()
+    })
   })
 })

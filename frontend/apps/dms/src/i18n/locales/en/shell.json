@@ -158,6 +158,11 @@
   "commissioning": {
     "banner": "You are working in the business {{name}}",
     "end": "End",
-    "loadError": "The business {{name}} could not be loaded. Please try again."
+    "loadError": "The business {{name}} could not be loaded. Please try again.",
+    "notHere": {
+      "title": "Not available in this business",
+      "body": "You are working in the business {{name}}. This page shows Nexotec's own data. “{{end}}” closes the business and opens the page.",
+      "toAdministration": "To the business's administration"
+    }
   }
 }

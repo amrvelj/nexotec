@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Alert, Button, FileInput, Group, Stack, Text } from '@mantine/core'
 import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { BusyButton } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { PublishingProfileRead } from '../../../../api/types'
 import { apiRefusalText } from '../../../../shared/apiRefusal'
@@ -76,16 +77,15 @@ export function AgbDocumentField({
               error={missing.error('file')}
               clearable
             />
-            <Button
+            <BusyButton
               size="xs"
-              disabled={upload.isPending}
-              loading={upload.isPending}
+              busy={upload.isPending}
               onClick={() => {
                 if (missing.guard() && file) upload.mutate(file)
               }}
             >
               {t('publishing.agb.upload')}
-            </Button>
+            </BusyButton>
             {document && (
               <Button size="xs" variant="subtle" color="red" loading={remove.isPending} onClick={() => remove.mutate()}>
                 {t('publishing.agb.remove')}

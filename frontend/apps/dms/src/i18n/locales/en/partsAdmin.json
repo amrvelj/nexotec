@@ -82,7 +82,6 @@
     "translation": "Name in {{language}}",
     "markup": "Markup in percent",
     "markupHint": "The markup on the purchase price, from 0 to 9999.99 %. It proposes a sales price only when the article has neither a price set by hand nor a list price. Empty: no price is proposed from the purchase price.",
-    "markupInvalid": "The markup lies between 0 and 9999.99 %.",
     "withoutAsking": "May be added without asking",
     "withoutAskingHint": "Stock articles of this group may be added to an accepted order without asking, as long as the limit allows. The line is marked «Added without asking».",
     "pairwise": "In pairs",

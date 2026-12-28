@@ -20,6 +20,7 @@ import {
   sortRowsInBrowser,
   toggleColumnVisibility,
 } from '@nexotec/ui-kit'
+import { closeOnly } from '../../../shared/closeOnly'
 import { useUiPreferencesContext } from '../../../shared/UiPreferencesContext'
 import { useReferenceValueOptions } from '../../../shared/useReferenceValueOptions'
 import { api } from '../../../api/client'
@@ -179,7 +180,7 @@ export function MappingGapsQueue({ paramPrefix = '' }: MappingGapsQueueProps) {
       const body = { canonicalListCode: resolvingGap.codeGroup, canonicalValueCode: valueCode }
       await api.post(path, body, resolveKey.headers([path, body]))
       resolveKey.renew()
-      setResolvingGap(null)
+      setResolvingGap(closeOnly(resolvingGap))
       await queryClient.invalidateQueries({ queryKey: ['vehicle-mdm', GRID_KEY] })
     } catch (err) {
       setResolveError(apiRefusalText(t, err, 'mappingGaps.resolveModal.error'))
@@ -400,7 +401,7 @@ export function MappingGapsQueue({ paramPrefix = '' }: MappingGapsQueueProps) {
 
       <FormDialog
         opened={resolvingGap !== null}
-        onClose={() => setResolvingGap(null)}
+        onClose={() => setResolvingGap(closeOnly(resolvingGap))}
         title={t('mappingGaps.resolveModal.title')}
         onSubmit={submitResolve}
         submitLabel={t('mappingGaps.resolveModal.confirm')}

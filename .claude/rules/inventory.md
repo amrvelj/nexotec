@@ -139,7 +139,7 @@ Its sub-areas have their own inventory-*.md. Last verified against main@e3ef324 
 - **A car the Betrieb holds is never taken in twice** (KAN-1263; Anto's ruling 5): held = any item not out
   of stock (`left_stock_at IS NULL`), pipeline or bought. `GET …/stock-items/held` (`services/stock_holding.py`)
   names it by a **whole** VIN (the item's, its record's, or only its configuration's), Stammnummer, current plate
-  or `vehicleId`; not held, partial or another Betrieb's is 200 with an empty list. The create checks the VIN
-  whatever is sent — without `vin`, its configuration's ISO VIN, under a per-(tenant, VIN) lock; checked, not stored.
+  or `vehicleId`; not held, partial or another Betrieb's is 200 with an empty list. The create checks the VIN sent,
+  else its configuration's ISO VIN (checked, not stored); other ways it arrives: `inventory-vin-correction.md`.
 - Stock numbers come from the Betrieb's `stock_number` range in the caller's transaction
   (`services/stock_number.py`, ADR-443).

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { Alert, Button, Modal, Stack, Text } from '@mantine/core'
+import { Alert, Modal, Stack, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Ban, CalendarCheck, Car, CarFront, KeyRound, Plus, ReceiptText, UserCheck, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -14,6 +14,7 @@ import { apiRefusalText } from '../../../shared/apiRefusal'
 import { clockDateTime } from '../phone/workshopTime'
 import { CancelServiceOrderDialog } from '../components/CancelServiceOrderDialog'
 import { ContactOrdersLine } from '../components/ContactOrdersLine'
+import { OrderNotReadAgain } from '../components/OrderNotReadAgain'
 import { jobTitle } from '../jobTitle'
 import { AnswerDialog } from '../components/order-detail/AnswerDialog'
 import { AppointmentDialog, type AppointmentKind } from '../components/order-detail/AppointmentDialog'
@@ -154,8 +155,11 @@ export function ServiceOrderDetailPage() {
 
   const setOrder = (updated: ServiceOrderRead) => {
     const before = queryClient.getQueryData<ServiceOrderRead>(['service-order', id])
-    if (before) setReleaseNotice(releasedByChange(before, updated))
-    queryClient.setQueryData(['service-order', id], updated)
+    // The answer of a change sent again under its Idempotency-Key is the first one's: never over a newer order (KAN-1719).
+    if (!before || updated.version >= before.version) {
+      if (before) setReleaseNotice(releasedByChange(before, updated))
+      queryClient.setQueryData(['service-order', id], updated)
+    }
     void queryClient.invalidateQueries({ queryKey: ['service-orders'] })
     // A booking made or released from the order is the planner page's too.
     void queryClient.invalidateQueries({ queryKey: ['planner'] })
@@ -181,24 +185,13 @@ export function ServiceOrderDetailPage() {
   }, [askedSection])
   // KAN-1689: one change of the page at a time (`orderTurns.ts`). A reading asked for that failed holds the
   // changes until the order is read: they would go under the version before.
-  const turns = usePageTurns()
-  const { whileReading } = turns
-  const { refetch } = orderQuery
-  const [unreadSince, setUnreadSince] = useState<number | null>(null)
-  const unread = unreadSince !== null && unreadSince === orderQuery.dataUpdatedAt
-  const reload = useCallback(
-    () =>
-      whileReading(async () => {
-        const read = await refetch()
-        setUnreadSince(read.isError ? read.dataUpdatedAt : null)
-      }),
-    [refetch, whileReading],
-  )
+  const turns = usePageTurns(orderQuery)
+  const { reload, underWay } = turns
   // «Abschluss» sends changes of its own: asked for while one is being saved, it opens right after it.
   const [closingAsked, setClosingAsked] = useState(false)
   useEffect(() => {
-    if (closingAsked && !turns.pending) navigate(serviceOrderClosingHref(id))
-  }, [closingAsked, turns.pending, navigate, id])
+    if (closingAsked && !underWay) navigate(serviceOrderClosingHref(id))
+  }, [closingAsked, underWay, navigate, id])
 
   // KAN-1266 criterion 3: the former tab «Verrechnung» is the page «Abschluss».
   if (tabParam === 'billing') return <Navigate to={serviceOrderClosingHref(id)} replace />
@@ -320,16 +313,7 @@ export function ServiceOrderDetailPage() {
         overflowActions={menu}
       />
 
-      {orderQuery.isError && (
-        <Alert color="red" role="alert" title={t('serviceOrderPage.notReadAgain.title')} data-testid="order-not-read-again">
-          <Stack gap="xs" align="flex-start">
-            <span>{t('serviceOrderPage.notReadAgain.body')}</span>
-            <Button size="xs" variant="default" loading={turns.pending} onClick={() => void reload()}>
-              {t('serviceOrder.reload')}
-            </Button>
-          </Stack>
-        </Alert>
-      )}
+      {orderQuery.isError && <OrderNotReadAgain loading={underWay} onReload={() => void reload()} />}
 
       <OrderProgressLine order={order} />
 
@@ -537,5 +521,5 @@ export function ServiceOrderDetailPage() {
       />
     </Stack>
   )
-  return <OrderTurnsContext.Provider value={{ ...turns, pending: turns.pending || unread }}>{content}</OrderTurnsContext.Provider>
+  return <OrderTurnsContext.Provider value={turns}>{content}</OrderTurnsContext.Provider>
 }

@@ -52,5 +52,6 @@
   "not_a_business_account": "Acceda con l'account della sua azienda, non con un account privato.",
   "not_an_administrator": "Solo un amministratore della sua organizzazione può collegare la casella dell'azienda.",
   "provider_declined": "L'accesso presso il fornitore è stato interrotto o rifiutato.",
-  "tenant_bound_elsewhere": "L'organizzazione di questa casella è già collegata a un'azienda di un altro gruppo."
+  "tenant_bound_elsewhere": "L'organizzazione di questa casella è già collegata a un'azienda di un altro gruppo.",
+  "connection_test_not_available": "Questo collegamento non può essere testato qui. Un marketplace si verifica alla prossima trasmissione, una casella di posta all'accesso e all'invio."
 }

@@ -3,7 +3,7 @@ import { Alert, Button, Group, Select, Stack, Table, Text, TextInput } from '@ma
 import { AlertTriangle, Info, ScanSearch } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
-import { ChfInput, Picker, type PickerRow } from '@nexotec/ui-kit'
+import { ChfInput, focusRefusedEntry, Picker, type PickerRow } from '@nexotec/ui-kit'
 import { figureOf, type NumberEntry } from '../../../../shared/numberEntry'
 import { useFieldHint } from '../../../../shared/useFieldHint'
 import { api, ApiError } from '../../../../api/client'
@@ -553,8 +553,9 @@ function BestMatch({ typeApprovalNumber, firstRegistrationDate, onConfirm }: Bes
     source: source ? undefined : t('configurator.bestMatch.missing.source'),
   })
 
+  const fieldsRef = useRef<HTMLDivElement>(null)
   const ask = async () => {
-    if (!missing.guard() || newPrice === '' || !source) return
+    if (focusRefusedEntry(fieldsRef.current) || !missing.guard() || newPrice === '' || !source) return
     setLoading(true)
     setError(null)
     try {
@@ -576,7 +577,7 @@ function BestMatch({ typeApprovalNumber, firstRegistrationDate, onConfirm }: Bes
     : ''
 
   return (
-    <Stack gap="xs" data-testid="best-match">
+    <Stack ref={fieldsRef} gap="xs" data-testid="best-match">
       <Text fw={600} size="sm">
         {t('configurator.bestMatch.title')}
       </Text>

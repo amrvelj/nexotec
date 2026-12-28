@@ -413,19 +413,27 @@ def update_stock_item(
         "and pending contracts that name it are told it is gone. 409 with the first reason as `details.reason` and "
         "every one in `details.reasons`: `stock_item_delete_left_stock`, `stock_item_delete_bought` (a stornoed car "
         "too), `stock_item_delete_reserved`, `stock_item_delete_contract_live` (a trade-in whose contract is not "
-        "cancelled), `stock_item_delete_listed` (`details.channels`), `stock_item_delete_ledger`, "
-        "`stock_item_delete_purchase_draft` — the read's `deleteBlockedBy`. 404 once it is deleted."
+        "cancelled), `stock_item_delete_listed` (`details.channels`), `stock_item_delete_purchase_draft` — the read's "
+        "`deleteBlockedBy` — and `stock_item_delete_ledger` when `bookedEntries` is not the number of Wagenbuch "
+        "entries the car has (the read's `bookedOnDelete.entryCount`): amounts nobody was told of. 404 once it is "
+        "deleted."
     ),
 )
 def delete_stock_item(
     stock_item_id: uuid.UUID,
+    booked_entries: int = Query(
+        default=0,
+        ge=0,
+        alias="bookedEntries",
+        description="How many Wagenbuch entries the person was told of before deleting (KAN-1727).",
+    ),
     if_match: int = Depends(require_if_match),
     principal: Principal = Depends(require_write("stock_items")),
     db: Session = Depends(get_db),
 ) -> None:
     item = stock_item_service.get_stock_item_for_update_or_404(db, principal.tenant_id, stock_item_id)
     check_version(item.version, if_match, entity_name="StockItem")
-    stock_item_deletion.delete_stock_item(db, item=item, actor_id=principal.user_id)
+    stock_item_deletion.delete_stock_item(db, item=item, actor_id=principal.user_id, entries_named=booked_entries)
 
 
 @router.post("/inventory/stock-items/{stock_item_id}/configuration", response_model=StockItemRead)
@@ -436,7 +444,9 @@ def attach_configuration(
     principal: Principal = Depends(require_write("stock_items")),
     db: Session = Depends(get_db),
 ):
-    """KAN-463 — «Konfiguration zuordnen» for an item without one."""
+    """KAN-463 — «Konfiguration zuordnen» for an item without one. KAN-1558: a configuration whose VIN
+    another car the Betrieb holds in stock carries — on its item, its record or its configuration — is
+    refused (409 `vin_already_in_stock`, naming the holder)."""
 
     item = stock_item_service.get_stock_item_for_update_or_404(db, principal.tenant_id, stock_item_id)
     check_version(item.version, if_match, entity_name="StockItem")

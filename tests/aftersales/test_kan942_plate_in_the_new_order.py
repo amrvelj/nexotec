@@ -20,7 +20,8 @@ from app.vehicle.consumers import handle_order_plate_answered_message
 from app.vehicle.models.configuration import VehicleConfiguration
 from app.vehicle.models.plate import PlateSource, VehiclePlate
 from app.vehicle.models.vehicle_mdm import VehicleMdm
-from app.vehicle.services.plate import end_plate, swiss_today
+from app.vehicle.services import plate as plate_service
+from app.vehicle.services.plate import current_plates, end_plate, swiss_today
 from tests.aftersales.service_order_support import (
     create_order,
     headers,
@@ -199,6 +200,40 @@ def test_a_plate_recorded_today_ends_tonight_and_nobody_is_asked_again(client, d
     entered = _ok(_enter_vin(client, betrieb, order, unique_vin()))
     [plate] = _plates_of(db_session, entered["vehicleId"])
     assert (plate.valid_from, plate.valid_to) == (swiss_today() + A_DAY, None)
+
+
+def test_the_same_car_typed_twice_in_a_day_still_carries_its_plate_tomorrow(
+    client, db_session, betrieb, contact, monkeypatch
+):
+    """KAN-1664: the desk took the car for another one («Nein, neues Fahrzeug») and its VIN says it is the
+    one that carries the plate since today. The answer ended the plate with today, so it is the car's
+    again from tomorrow; the assignment that ended stays in the register as it is."""
+
+    first = _ok(
+        create_order(client, betrieb, contact.id, None, vehicleConfigurationId=_before_vin(db_session, betrieb)), 201
+    )
+    vin = unique_vin()
+    car = _ok(_enter_vin(client, betrieb, first, vin))["vehicleId"]
+    [recorded] = _plates_of(db_session, car)
+    second = _ok(
+        create_order(client, betrieb, contact.id, None, vehicleConfigurationId=_before_vin(db_session, betrieb),
+                     plateMoveFrom=[_ref(recorded)]),
+        201,
+    )
+    _deliver(db_session)
+
+    entered = _ok(_enter_vin(client, betrieb, second, vin))
+
+    assert (entered["vehicleId"], entered["vehiclePlate"]) == (car, PLATE)
+    db_session.expire_all()
+    today, tomorrow = swiss_today(), swiss_today() + A_DAY
+    days = sorted((row.valid_from, row.valid_to) for row in _plates_of(db_session, car))
+    assert days == [(today, today), (tomorrow, None)]
+    group_id, car_id = betrieb.group_id, uuid.UUID(car)
+    now = plate_service._clock()
+    for later in range(3):
+        monkeypatch.setattr(plate_service, "_clock", lambda days=later: now + days * A_DAY)
+        assert current_plates(db_session, group_id=group_id, vehicle_ids=[car_id]) == {car_id: PLATE}, later
 
 
 def test_a_wechselschild_waits_on_the_configuration_and_the_vin_forms_the_pair(

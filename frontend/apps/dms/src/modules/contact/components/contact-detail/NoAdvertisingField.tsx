@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import type { ContactRead, ContactUpdateInput } from '../../../../api/types'
 import { useInlineEditRefusal } from '../../../../shared/useInlineEditRefusal'
 import { formatDate } from '../../../../shared/format'
+import { YesNo } from './ReadOnlyValue'
 
 /**
  * KAN-1683 — «Keine Werbung»: the person objected to advertising. Set and
@@ -17,10 +18,13 @@ export function NoAdvertisingField({
   contact,
   locale,
   onSaveField,
+  disabled = false,
 }: {
   contact: Pick<ContactRead, 'noAdvertising' | 'noAdvertisingAt' | 'noAdvertisingByLabel'>
   locale: string
   onSaveField: (patch: Partial<ContactUpdateInput>) => Promise<unknown> | void
+  /** The user may not write the contact: the answer, its day and who set it (KAN-1649). */
+  disabled?: boolean
 }) {
   const { t } = useTranslation()
   const { describeError } = useInlineEditRefusal()
@@ -43,13 +47,17 @@ export function NoAdvertisingField({
   return (
     <KeyValueRow label={label}>
       <Stack gap={2} align="flex-end">
-        <Checkbox
-          aria-label={label}
-          checked={contact.noAdvertising}
-          disabled={saving}
-          onChange={(e) => void save(e.currentTarget.checked)}
-          styles={{ root: { display: 'inline-flex' } }}
-        />
+        {disabled ? (
+          <YesNo value={contact.noAdvertising} />
+        ) : (
+          <Checkbox
+            aria-label={label}
+            checked={contact.noAdvertising}
+            disabled={saving}
+            onChange={(e) => void save(e.currentTarget.checked)}
+            styles={{ root: { display: 'inline-flex' } }}
+          />
+        )}
         {contact.noAdvertisingAt && (
           <Text fz="xs" c="dimmed">
             {t('contactDetail.overview.noAdvertisingSet', {

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { Ban, ExternalLink, FileSignature, RotateCcw, Trash2, UserCheck } from 'lucide-react'
 import { Stack, Text, Textarea } from '@mantine/core'
 import { FormDialog, type RowMenuAction, type RowMenuGroups } from '@nexotec/ui-kit'
@@ -297,6 +298,11 @@ export function useContractLifecycle(options: { onReopened?: (contract: SalesCon
 
 type OfferVersion = Pick<SalesOfferRead, 'version'>
 
+/** The question a dialog asks about an offer, by its number; a draft has none until it is generated (KAN-1695). */
+function offerDialogTitle(t: TFunction, dialog: 'offerDetail.deleteDialog' | 'offerDetail.cancelDialog', offerNumber: string | null): string {
+  return offerNumber ? t(`${dialog}.title`, { offerNumber }) : t(`${dialog}.titleWithoutNumber`)
+}
+
 /** «Wieder öffnen» and «Löschen» (KAN-928 PR-2). A list row carries no
  * version, so the offer is read first; a screen that holds it passes it as
  * `known`, so its own version guards the write (a stale one is a 409). The
@@ -310,7 +316,7 @@ export function useOfferLifecycle(options: { onReopened?: (offer: SalesOfferRead
   const reopenKey = useIdempotencyKey()
   const [error, setError] = useState<string | null>(null)
   const [pendingOfferId, setPendingOfferId] = useState<string | null>(null)
-  const [confirming, setConfirming] = useState<{ offerId: string; offerNumber: string; known?: OfferVersion } | null>(null)
+  const [confirming, setConfirming] = useState<{ offerId: string; offerNumber: string | null; known?: OfferVersion } | null>(null)
 
   const refreshLists = (offerId: string) =>
     Promise.all([
@@ -343,7 +349,7 @@ export function useOfferLifecycle(options: { onReopened?: (offer: SalesOfferRead
     }
   }
 
-  const askDelete = (offerId: string, offerNumber: string, known?: OfferVersion) => {
+  const askDelete = (offerId: string, offerNumber: string | null, known?: OfferVersion) => {
     setError(null)
     setConfirming({ offerId, offerNumber, known })
   }
@@ -372,7 +378,7 @@ export function useOfferLifecycle(options: { onReopened?: (offer: SalesOfferRead
       opened
       destructive
       onClose={() => setConfirming(null)}
-      title={t('offerDetail.deleteDialog.title', { offerNumber: confirming.offerNumber })}
+      title={offerDialogTitle(t, 'offerDetail.deleteDialog', confirming.offerNumber)}
       submitLabel={t('offerDetail.actions.delete')}
       cancelLabel={t('common.cancel')}
       submitting={pendingOfferId === confirming.offerId}
@@ -439,13 +445,13 @@ export function useCancelOffer(options: { onCancelled?: (offer: SalesOfferRead) 
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const key = useIdempotencyKey()
-  const [asking, setAsking] = useState<{ offerId: string; offerNumber: string; known?: OfferVersion } | null>(null)
+  const [asking, setAsking] = useState<{ offerId: string; offerNumber: string | null; known?: OfferVersion } | null>(null)
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [pendingOfferId, setPendingOfferId] = useState<string | null>(null)
   const missing = useMissingFields({ reason: reason.trim() ? undefined : t('offerDetail.cancelDialog.reasonMissing') })
 
-  const askCancel = (offerId: string, offerNumber: string, known?: OfferVersion) => {
+  const askCancel = (offerId: string, offerNumber: string | null, known?: OfferVersion) => {
     setError(null)
     setReason('')
     missing.reset()
@@ -493,7 +499,7 @@ export function useCancelOffer(options: { onCancelled?: (offer: SalesOfferRead) 
         setAsking(null)
         setReason('')
       }}
-      title={t('offerDetail.cancelDialog.title', { offerNumber: asking.offerNumber })}
+      title={offerDialogTitle(t, 'offerDetail.cancelDialog', asking.offerNumber)}
       submitLabel={t('offerDetail.actions.cancel')}
       cancelLabel={t('common.cancel')}
       submitting={pendingOfferId === asking.offerId}
@@ -542,6 +548,7 @@ export interface DealRowMenuTarget extends TakeOverTarget, CreateContractTarget 
  * Verträge») render: «Öffnen», «Übernehmen», and on an offer row
  * «Vertrag erstellen» for a role that may write contracts (hidden otherwise,
  * ADR-104) — same items, order and disabled reasons on every screen.
+ * «Übernehmen» writes the row's own deal, so it asks that deal's right (KAN-1649).
  */
 export function buildDealRowActions(
   t: (key: string, options?: Record<string, unknown>) => string,
@@ -569,6 +576,7 @@ export function buildDealRowActions(
   }
 ): RowMenuGroups {
   const { offerId, contractId } = row
+  const canTakeOver = (row.entityType === 'offer' ? handlers.canWriteOffers : handlers.canWriteContracts) === true
   const cancelledContract =
     handlers.canWriteContracts === true && row.entityType === 'contract' && row.status === 'cancelled' && contractId != null
   const cancelledOffer =
@@ -587,7 +595,7 @@ export function buildDealRowActions(
   return {
     navigate: [{ label: t('salesList.rowActions.open'), icon: <ExternalLink size={16} />, onClick: handlers.onOpen }],
     edit: [
-      buildDealTakeOverAction(t, row, handlers.currentUserId, handlers.onTakeOver),
+      ...(canTakeOver ? [buildDealTakeOverAction(t, row, handlers.currentUserId, handlers.onTakeOver)] : []),
       ...(cancelledOffer && handlers.onReopenOffer
         ? [buildReopenOfferAction(t, busy, () => handlers.onReopenOffer?.(offerId))]
         : []),

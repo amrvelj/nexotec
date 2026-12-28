@@ -36,6 +36,7 @@ from app.core.notifications import Notification, get_notification_sender
 from app.integration.models.connection import IntegrationConnection
 from app.integration.models.notification import IntegrationNotification, NotificationKind
 from app.integration.models.provider import IntegrationProvider
+from app.integration.services.demo_providers import connection_shown_to_dealers
 from app.platform.public import list_dealer_manager_emails
 
 EXPIRY_WARNING_THRESHOLDS_DAYS = (30, 14, 7)
@@ -96,7 +97,9 @@ def check_and_send_expiry_warnings(db: Session, *, today: dt.date | None = None)
     sent: list[IntegrationNotification] = []
     connections = db.scalars(
         select(IntegrationConnection).where(
-            IntegrationConnection.expires_at.is_not(None), IntegrationConnection.enabled.is_(True)
+            IntegrationConnection.expires_at.is_not(None),
+            IntegrationConnection.enabled.is_(True),
+            connection_shown_to_dealers(),  # KAN-1637: a notice names its provider
         )
     ).all()
     for connection in connections:

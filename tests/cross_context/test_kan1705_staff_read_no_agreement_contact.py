@@ -13,8 +13,9 @@ import uuid
 import pytest
 
 from app.contact.models.contact import Contact, ContactLifecycleStatus
-from app.core.auth import AccessRole, create_access_token
+from app.core.auth import AccessRole, Principal, create_access_token, get_current_principal
 from app.core.permissions import ModuleCode
+from app.main import app
 from app.platform.organisation.models.module_entitlement import ModuleEntitlement
 from app.platform.organisation.services import labour_rates as rates_service
 from tests import setup_checklist_support as s
@@ -116,5 +117,26 @@ def test_the_betriebs_own_roles_read_the_contact_as_before(client, db_session, a
     colleague = s.manager(client, db_session, dealership_id)
 
     rows = _list(client, dealership_id, _headers(colleague["id"], dealership_id, roles={role}, manager=False))
+
+    assert [(row["contactId"], row["contactLabel"]) for row in rows] == [(str(insurer.id), _NAME)] * 2
+
+
+# KAN-221 PR-3 fixes the token's roles: the user's (as its tests state it) or staff's own.
+@pytest.mark.parametrize("roles", [frozenset(), frozenset({AccessRole.PLATFORM_ADMIN})], ids=["users", "staffs"])
+def test_a_support_session_reads_the_contact_as_the_user_it_supports(client, db_session, agreed, roles):
+    """KAN-1711: `acting_for` is a support session (D-A-05, D-A-24): a reason, a banner, a log — the
+    staff member sees what the manager he acts for sees."""
+
+    dealership_id, boss, insurer, _ = agreed
+    acting = Principal(
+        user_id=uuid.uuid4(), tenant_id=dealership_id, group_id=dealer_group_of(dealership_id),
+        memberships=frozenset({dealership_id}), active_location_id=None, roles=roles, is_dealer_manager=True,
+        mfa=True, acting_for=uuid.UUID(boss["id"]),
+    )
+    app.dependency_overrides[get_current_principal] = lambda: acting
+    try:
+        rows = _list(client, dealership_id, {})
+    finally:
+        app.dependency_overrides.pop(get_current_principal, None)
 
     assert [(row["contactId"], row["contactLabel"]) for row in rows] == [(str(insurer.id), _NAME)] * 2

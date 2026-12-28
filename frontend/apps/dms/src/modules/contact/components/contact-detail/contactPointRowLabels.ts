@@ -27,6 +27,8 @@ export function contactPointRowLabels(t: (key: string, options?: Record<string, 
     labelHint: t('contactDetail.contactPoints.labelHint'),
     consentHint: t('contactDetail.contactPoints.consentHint'),
     hintIcon: t('common.fieldHintIcon'),
+    yes: t('common.yes'),
+    no: t('common.no'),
     rowActions: (label: string) => t('contactDetail.contactPoints.rowActions', { label }),
   }
 }

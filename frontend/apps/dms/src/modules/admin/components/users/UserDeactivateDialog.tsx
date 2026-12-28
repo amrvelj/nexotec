@@ -17,7 +17,7 @@ import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { ownedGroupLabel, reassignmentProblemText, refusalText, userDisplayName } from '../../userOptions'
 import { formatNumber } from '../../../../shared/format'
-import { apiRefusalText } from '../../../../shared/apiRefusal'
+import { apiRefusalText, noAnswerText } from '../../../../shared/apiRefusal'
 
 export interface UserDeactivateDialogProps {
   opened: boolean
@@ -134,7 +134,9 @@ export function UserDeactivateDialog({ opened, onClose, dealershipId, user, coll
         onDone(result)
       }
     } catch (err) {
-      if (err instanceof ApiError && err.status === 400) setError(refusalText(t, err)) // the last-manager rule, in the UI language
+      const noAnswer = noAnswerText(t, err)
+      if (noAnswer) setError(noAnswer)
+      else if (err instanceof ApiError && err.status === 400) setError(refusalText(t, err)) // the last-manager rule, in the UI language
       else if (err instanceof ApiError && err.status === 409) setError(t('usersAdmin.form.conflict'))
       else if (err instanceof ApiError && err.status === 422 && Array.isArray(err.details?.problems)) {
         setError(t('usersAdmin.deactivate.incomplete'))

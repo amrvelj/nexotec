@@ -19,7 +19,7 @@ quote the recipient), and every failure translated into the
   24-hour window) → `ProviderRequestError`, never charged to the breaker —
   one bad number must not switch the channel off;
 - a rate limit (429; Meta codes 4, 80007, 130429, 131048, 131056) →
-  `ProviderRejectedError`;
+  `ProviderAccountLimitError`, a `ProviderRejectedError`;
 - 5xx, a transport failure → `ProviderTransportError`; a timeout →
   `ProviderTimeoutError`.
 
@@ -78,6 +78,7 @@ from app.integration.adapters.messaging_base import (
     check_message,
 )
 from app.integration.errors import (
+    ProviderAccountLimitError,
     ProviderConfigurationError,
     ProviderNoAnswerError,
     ProviderNotEntitledError,
@@ -290,7 +291,7 @@ class TwilioSmsAdapter(_HttpMessagingAdapter):
                 + ") — check the recipient's number and the sender."
             )
         if status == 429:
-            raise ProviderRejectedError("Twilio refused the message (HTTP 429): the account's rate limit is reached.")
+            raise ProviderAccountLimitError("Twilio refused the message (HTTP 429): the account's rate limit is reached.")
         raise ProviderTransportError(f"Twilio failed to answer (HTTP {status}).")
 
     def send(self, message: OutboundMessage) -> SentMessage:
@@ -349,7 +350,7 @@ class MetaWhatsAppAdapter(_HttpMessagingAdapter):
         if status == 401 or numeric in _META_TOKEN_REFUSED:
             raise ProviderRejectedError("Meta refused the access token — check the token and test again.")
         if status == 429 or numeric in _META_RATE_LIMITED:
-            raise ProviderRejectedError("Meta refused the message: the account's rate limit is reached.")
+            raise ProviderAccountLimitError("Meta refused the message: the account's rate limit is reached.")
         if numeric == _META_OUTSIDE_WINDOW:
             raise ProviderRequestError(
                 "Meta refused the message: outside the 24-hour window only an approved template may be sent."

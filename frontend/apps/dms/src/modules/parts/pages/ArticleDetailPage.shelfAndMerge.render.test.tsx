@@ -4,6 +4,7 @@ import { screen, waitFor } from '@testing-library/react'
 import { Route, Routes, useLocation, useParams } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
+import { keyByKey } from '../../../test/keyByKey'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, installFakeBackend, status } from '../../../test/fakeBackend'
 import type { PartsArticleRead } from '../../../api/types'
@@ -102,6 +103,28 @@ describe('«Ins Lager nehmen» and «Aus dem Lager nehmen» (KAN-963, T3; module
     expect(put.body).toEqual({
       locations: [{ locationId: 'location-2', storagePlace: 'F-12', minimum: null, target: null, preferredSupplierContactId: 'contact-9' }],
     })
+  })
+
+  // KAN-1797: «0.5» pieces became 5.
+  it.each(['minimum', 'target'] as const)('«0.5» as the %s of an article counted in pieces stands as typed and is refused', async (key) => {
+    const user = userEvent.setup()
+    const backend = install(article({ unitTakesDecimals: false }))
+    renderPage()
+    await openMenu(user)
+    await user.click(await menuItem('parts.articles.actions.keep'))
+    await waitFor(() => expect((screen.getByRole('textbox', { name: (n) => n.startsWith(t('parts.dialog.location')) }) as HTMLInputElement).value).toBe('Filiale'))
+    await user.type(field(t('parts.dialog.storagePlace')), 'F-12')
+    const quantity = field(t(`parts.dialog.${key}`))
+    expect(await keyByKey(user, quantity, '0.5')).toEqual(['0', '0.', '0.5'])
+    await user.click(screen.getByRole('button', { name: t('parts.articles.actions.keep') }))
+    expect(await screen.findByText('Nur ganze Zahlen')).toBeInTheDocument()
+    expect(quantity).toHaveValue('0.5')
+    expect(backend.callsTo(/stock-keeping$/, 'PUT')).toHaveLength(0)
+
+    await keyByKey(user, quantity, '5')
+    await user.click(screen.getByRole('button', { name: t('parts.articles.actions.keep') }))
+    await waitFor(() => expect(backend.callsTo(/stock-keeping$/, 'PUT')).toHaveLength(1))
+    expect(backend.callsTo(/stock-keeping$/, 'PUT')[0].body).toMatchObject({ locations: [{ [key]: '5' }] })
   })
 
   it('an article «in the house» shows «Ins Lager nehmen» disabled with the reason (ruling 192)', async () => {

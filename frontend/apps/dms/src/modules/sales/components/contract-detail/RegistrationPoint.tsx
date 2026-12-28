@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, Checkbox, Group, Radio, Stack, Text, TextInput } from '@mantine/core'
+import { Square, SquareCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge, focusRefusedEntry } from '@nexotec/ui-kit'
+import { Badge, focusRefusedEntry, purple, slate } from '@nexotec/ui-kit'
 import type { SalesContractRegistrationPointRead, SalesContractRegistrationPointUpdate, SalesContractRegistrationRead } from '../../../../api/types'
 import { useFieldHint } from '../../../../shared/useFieldHint'
 import { DateField } from '../../../../shared/DateField'
@@ -101,13 +102,25 @@ export function RegistrationPoint({ point, paper, canWrite, blockedBy, onSave }:
     <Stack ref={rowRef} gap={6} data-testid={`registration-point-${code}`}>
       <Group justify="space-between" gap="sm">
         <Group gap="xs">
-          <Checkbox
-            label={label}
-            checked={done}
-            disabled={!editable}
-            aria-describedby={blockedBy}
-            onChange={(e) => void save({ state: e.currentTarget.checked ? 'done' : 'open' })}
-          />
+          {canWrite ? (
+            <Checkbox
+              label={label}
+              checked={done}
+              disabled={!editable}
+              aria-describedby={blockedBy}
+              onChange={(e) => void save({ state: e.currentTarget.checked ? 'done' : 'open' })}
+            />
+          ) : (
+            // KAN-1649: for a role that may not write contracts a mark, never a disabled box (ADR-104).
+            <Group gap="sm" wrap="nowrap">
+              {done ? (
+                <SquareCheck size={20} color={purple[6]} role="img" aria-label={t('common.yes')} />
+              ) : (
+                <Square size={20} color={slate[4]} role="img" aria-label={t('common.no')} />
+              )}
+              <Text size="sm">{label}</Text>
+            </Group>
+          )}
           {point.optional && (
             <Text size="sm" c="dimmed">
               {t('contractDetail.registration.optional')}

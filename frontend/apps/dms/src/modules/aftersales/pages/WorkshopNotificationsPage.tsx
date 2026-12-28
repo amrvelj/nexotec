@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { PhoneShell } from '@nexotec/ui-kit'
 import { formatDocumentTitle } from '../../../shared/documentTitle'
-import { useSessionNotice } from '../../../shared/sessionDuties'
+import { usePhoneNotice } from '../phone/PhoneNotice'
 import { NotificationInbox } from '../../account'
 import { PhoneMenu } from '../phone/PhoneMenu'
 
@@ -15,7 +15,7 @@ import { PhoneMenu } from '../phone/PhoneMenu'
 export function WorkshopNotificationsPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const notice = useSessionNotice()
+  const notice = usePhoneNotice()
   const title = t('notifications.title')
   return (
     <PhoneShell

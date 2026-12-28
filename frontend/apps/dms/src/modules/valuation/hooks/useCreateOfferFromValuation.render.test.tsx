@@ -5,6 +5,7 @@ import { cleanup, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../test/fakeBackend'
+import i18n from '../../../i18n'
 import { useCreateOfferFromValuation } from './useCreateOfferFromValuation'
 
 // KAN-720: «Offerte aus dieser Bewertung erstellen» once succeeded is done.
@@ -19,7 +20,7 @@ import { useCreateOfferFromValuation } from './useCreateOfferFromValuation'
 const OFFER = { id: 'off-1', offerNumber: 'O-000017', version: 1, contactId: null, tradeInValuationId: null }
 
 function Trigger() {
-  const { run } = useCreateOfferFromValuation()
+  const { run, error } = useCreateOfferFromValuation()
   const location = useLocation()
   return (
     <>
@@ -27,6 +28,7 @@ function Trigger() {
         go
       </button>
       <p>at {location.pathname}</p>
+      {error && <p>{error.text}</p>}
     </>
   )
 }
@@ -52,5 +54,19 @@ describe('useCreateOfferFromValuation — a successful run is final (KAN-720)', 
 
     expect(backend.callsTo(/^\/sales\/offers$/, 'POST')).toHaveLength(1)
     expect(backend.callsTo(/\/trade-in\/valuation$/, 'POST')).toHaveLength(1)
+  })
+
+  it('a trade-in nobody answered is not said to have failed (KAN-1719)', async () => {
+    const drop = () => {
+      throw new TypeError('Failed to fetch')
+    }
+    installFakeBackend([
+      { method: 'POST', match: /^\/sales\/offers$/, handler: () => OFFER },
+      { method: 'POST', match: /^\/sales\/offers\/off-1\/trade-in\/valuation$/, handler: drop },
+    ])
+    renderWithProviders(<Trigger />, { route: '/valuations/val-1' })
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'go' }))
+    expect(await screen.findByText(i18n.t('common.noAnswer.write'))).toBeTruthy()
   })
 })

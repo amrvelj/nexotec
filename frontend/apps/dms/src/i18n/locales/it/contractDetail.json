@@ -120,6 +120,7 @@
     "none": "Nessun testo disponibile; il contratto non stampa nulla qui.",
     "missing": "Nessun testo disponibile. Questo testo figura sempre sul contratto: senza di esso il contratto non può essere né stampato né confermato. In Amministrazione › Azienda › Testi standard, attivi «Attivo» e «Testo predefinito per questa posizione» per il testo.",
     "noValue": "Questo testo contiene un segnaposto senza valore per questo contratto e non può essere stampato.",
+    "noLongerListed": "Il testo scelto non è più nell'elenco dell'azienda.",
     "unavailable": "Il testo scelto non è più nell'elenco dell'azienda. Ne scelga un altro.",
     "loadFailed": "Non è stato possibile caricare i testi del contratto.",
     "confirmBlocked": "Un testo del contratto non può essere stampato. Verifichi i testi del contratto.",

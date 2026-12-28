@@ -27,15 +27,15 @@ import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { OfferWorkspaceContent } from './OfferWorkspacePage'
 import { StockDetailContent } from '../../stock'
 import type { SalesOfferRead } from '../../../api/types'
-import { apiRefusalText } from '../../../shared/apiRefusal'
+import { apiRefusalText, noAnswerText } from '../../../shared/apiRefusal'
 import { translatedSalesDealStatusLabel, translatedSalesEntityTypeLabel } from '../salesOptions'
 import { VehicleChangedBanner } from '../components/deal-workspace/InventoryChangedBanner'
 import { PageLoading } from '../../../shared/PageLoading'
 
-/** `/sales/offers/new` — the confirmed reference prototype allocates a
- * number and opens an empty draft before anything is chosen; this route
- * does exactly that (POST, then redirect to the real id) rather than
- * rendering a separate "new" form. The container-based generation
+/** `/sales/offers/new` — an empty draft exists before anything is chosen,
+ * as in the reference prototype; it has no number until it is generated
+ * (KAN-1695). This route creates it (POST, then redirect to the real id)
+ * rather than rendering a separate "new" form. The container-based generation
  * workspace itself (Kunde/Fahrzeug/Preisaufbau/Eintauschfahrzeug/Leasing)
  * is PR-2 — this page is the minimal PR-1 shell that makes an offer
  * viewable at all.
@@ -77,9 +77,9 @@ export function OfferCreateRedirectPage() {
   if (failure) {
     return (
       <Stack gap="sm" align="flex-start">
-        {/* The title says what failed; the body says why, or that the request
-            itself did not get through. */}
-        <Alert color="red" role="alert" title={t('offerDetail.errors.createFailed')}>
+        {/* The title says what failed; the body says why. Without an answer nobody
+            knows whether it did (KAN-1719): the body alone says that. */}
+        <Alert color="red" role="alert" title={noAnswerText(t, failure.error) ? undefined : t('offerDetail.errors.createFailed')}>
           {apiRefusalText(t, failure.error, 'common.requestFailed')}
         </Alert>
         <Button
@@ -99,7 +99,8 @@ export function OfferCreateRedirectPage() {
 export function OfferDetailPage() {
   const { id } = useParams<{ id: string }>()
   if (!id) return null
-  return <OfferDetailContent offerId={id} />
+  // Keyed: «Weiterfahren» (KAN-1695) opens another offer here, which starts with none of this one's state.
+  return <OfferDetailContent key={id} offerId={id} />
 }
 
 export interface OfferDetailContentProps {
@@ -247,7 +248,7 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
         labels={{ moreActions: t('common.moreActions') }}
         entityMark={<Handshake size={24} />}
         title={offer.vehicleLabel ?? t('offerDetail.untitled')}
-        businessKey={offer.offerNumber}
+        businessKey={offer.offerNumber ?? t('salesEnums.withoutNumber')}
         badges={
           <>
             {/* KAN-1002: the offer says what it is and its state («Offen»,
@@ -288,7 +289,9 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
         alternativeAction={liveContractId || (offer.status !== 'cancelled' && createContractAction) ? copyAction : undefined}
         overflowActions={{
           edit: [
-            buildDealTakeOverAction(t, { entityType: 'offer', ...offer }, takeOver.currentUserId, () => void takeOver.takeOver('offer', id, offer)),
+            ...(canWriteOffers
+              ? [buildDealTakeOverAction(t, { entityType: 'offer', ...offer }, takeOver.currentUserId, () => void takeOver.takeOver('offer', id, offer))]
+              : []),
             ...(reopenAction ? [reopenAction] : []),
           ],
           ...(createContractAction ? { createFrom: [createContractAction] } : {}),
@@ -350,6 +353,7 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
           // before the click. Disabled is disabled — no reason line under a
           // field (Anto, 2026-10-29); «Übernehmen» names the contract.
           disabled={offer.liveContractNumber != null}
+          canWrite={canWriteOffers}
         />
       )}
 

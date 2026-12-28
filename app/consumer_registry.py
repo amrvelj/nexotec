@@ -529,7 +529,8 @@ def _vehicle(transport: InProcessTransport) -> None:
     # in stock, fed by Stock's own facts (the item got its record; the item
     # left stock): the identity PATCH refuses a VIN change on such a car
     # without asking Stock, and the Vehicle 360 links to «VIN korrigieren».
-    # KAN-949: `vin_assigned` also lets the bought car's record learn the car.
+    # KAN-949: `vin_assigned` also lets the bought car's record learn the car;
+    # KAN-1643: `purchased` the km of a stornoed car booked again.
     for event_type, consumer_name, handler in stock_fact_consumers():
         transport.register(event_type, consumer_name=consumer_name, handler=handler)
     # KAN-1339 (ADR-043 as amended): the cars a dealer group has dealt with, for the list «Fahrzeuge».

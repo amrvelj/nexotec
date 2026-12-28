@@ -189,6 +189,69 @@ def test_a_plate_recorded_on_the_other_car_today_moves_tomorrow(db_session, deal
     assert (held.valid_to, row.valid_from) == (swiss_today(), swiss_today() + A_DAY)
 
 
+def test_a_car_whose_plate_ends_the_day_it_began_carries_it_again_from_tomorrow_once(db_session, dealership):
+    """KAN-1664: what the register has for it is over tonight, so a VIN typed again records the plate, one
+    assignment however often the car is typed that day."""
+
+    held = _held(db_session, dealership, valid_from=swiss_today(), valid_to=swiss_today())
+    vin = db_session.get(VehicleMdm, held.vehicle_id).vin
+
+    _assign(db_session, dealership, vin=vin)
+    _assign(db_session, dealership, vin=vin)
+
+    [ended, carried] = sorted(_plates(db_session, held.vehicle_id), key=lambda row: row.valid_from)
+    assert (ended.id, ended.valid_to, ended.version) == (held.id, swiss_today(), held.version)
+    assert (carried.valid_from, carried.valid_to, carried.source) == (
+        swiss_today() + A_DAY, None, PlateSource.WORKSHOP_BEFORE_VIN
+    )
+
+
+@pytest.mark.parametrize("valid_to", [0, 5], ids=["ends_today", "ends_later"])
+def test_a_plate_the_register_ends_on_a_known_day_is_not_prolonged(db_session, dealership, valid_to):
+    """The car carries the plate today, as typed, and somebody entered when it gives it up."""
+
+    held = _held(db_session, dealership, valid_to=swiss_today() + valid_to * A_DAY)
+
+    _assign(db_session, dealership, vin=db_session.get(VehicleMdm, held.vehicle_id).vin)
+
+    assert [row.id for row in _plates(db_session, held.vehicle_id)] == [held.id]
+
+
+def test_a_car_that_gave_its_plate_to_another_from_tomorrow_does_not_take_it_back(db_session, dealership):
+    held = _held(db_session, dealership, valid_from=swiss_today(), valid_to=swiss_today())
+    other = _held(db_session, dealership, valid_from=swiss_today() + A_DAY)
+
+    _assign(db_session, dealership, vin=db_session.get(VehicleMdm, held.vehicle_id).vin)
+
+    assert [row.id for row in _plates(db_session, held.vehicle_id)] == [held.id]
+    db_session.refresh(other)
+    assert other.valid_to is None
+
+
+def test_a_car_whose_own_assignment_leaves_today_is_asked_about_the_partner_and_joins_it_tomorrow(
+    db_session, dealership
+):
+    partner = _held(db_session, dealership)
+    own_car = _car(db_session)
+    leaving = seed_plate(
+        db_session, vehicle_id=own_car, group_id=dealership.dealer_group_id, plate=PLATE,
+        valid_from=swiss_today(), valid_to=swiss_today(), wechselschild_with=partner,
+    )
+    vin = db_session.get(VehicleMdm, own_car).vin
+    db_session.refresh(partner)
+
+    with pytest.raises(ConflictError) as refused:
+        _assign(db_session, dealership, vin=vin)
+    assert [holder["plateId"] for holder in refused.value.details["holders"]] == [str(partner.id)]
+
+    _assign(db_session, dealership, vin=vin, answer=PlateAnswer(wechselschild_with=_ref(partner)))
+
+    [first, second] = sorted(_plates(db_session, own_car), key=lambda row: row.valid_from)
+    assert (first.id, second.valid_from, second.valid_to) == (leaving.id, swiss_today() + A_DAY, None)
+    db_session.refresh(partner)
+    assert (second.plate_group_id, partner.valid_to) == (partner.plate_group_id, None)
+
+
 def test_a_wechselschild_stays_on_both_cars(db_session, dealership):
     held = _held(db_session, dealership)
 

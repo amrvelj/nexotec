@@ -34,6 +34,7 @@ export interface ContactRowMenuHandlers {
    * menu the same way `buildValuationRowMenu` gates out what a list can't
    * cleanly do. */
   onMergeInto?: () => void
+  /** Passed only to a user who may write vehicle links (`contact_vehicle_links`, KAN-1649). */
   onLinkVehicle?: () => void
   /**
    * KAN-58 — `POST /sales/contracts` now accepts `contactId` directly, so
@@ -67,18 +68,23 @@ export function buildContactRowMenu(
   // KAN-464 Q3: whether the user may write the customer role's data
   // (`contact_customer_role`). Without it, the credit block and the merge of
   // a contact are not offered — the server refuses both (403).
-  { mayWriteCustomerRole = true }: { mayWriteCustomerRole?: boolean } = {},
+  // KAN-1649: whether he may write contacts at all (`contacts`). Without it nothing
+  // that changes the contact is offered — do-not-contact, both blocks, the merge.
+  {
+    mayWriteContact = true,
+    mayWriteCustomerRole = true,
+  }: { mayWriteContact?: boolean; mayWriteCustomerRole?: boolean } = {},
 ): ContactRowMenu {
   const isDoNotContact = contact.lifecycleStatus === 'do_not_contact'
   const isBlocked = contact.creditBlock
   // KAN-464 (Q1): a credit block is the customer role's — a contact without
   // it is offered none (a block already standing can always be lifted).
   const holdsCustomer = contact.roles === undefined || contact.roles.includes('customer')
-  const canBeBlocked = mayWriteCustomerRole && (isBlocked || holdsCustomer)
+  const canBeBlocked = mayWriteContact && mayWriteCustomerRole && (isBlocked || holdsCustomer)
   // KAN-810: «Gesperrt» is the customer role's too, offered on the same terms.
   const isContactBlocked = contact.blocked
-  const canBeContactBlocked = mayWriteCustomerRole && (isContactBlocked || holdsCustomer)
-  const canBeMerged = mayWriteCustomerRole || !holdsCustomer
+  const canBeContactBlocked = mayWriteContact && mayWriteCustomerRole && (isContactBlocked || holdsCustomer)
+  const canBeMerged = mayWriteContact && (mayWriteCustomerRole || !holdsCustomer)
   const isMerged = contact.lifecycleStatus === 'merged'
 
   const newOfferDisabledReason = isDoNotContact ? t('contactRowMenu.newOfferDisabledDoNotContact') : undefined
@@ -124,16 +130,20 @@ export function buildContactRowMenu(
 
   const edit: RowMenuGroups['edit'] = [
     ...(linkVehicle ? [linkVehicle] : []),
-    {
-      label: isDoNotContact ? t('contactRowMenu.removeDoNotContact') : t('contactRowMenu.setDoNotContact'),
-      icon: <Ban size={16} />,
-      onClick: handlers.onToggleDoNotContact,
-      // KAN-464 Q3: lifting it on a contact chooses the contact's status,
-      // which only who may write the customer role does; setting it is open.
-      ...(isDoNotContact && holdsCustomer && !mayWriteCustomerRole
-        ? { disabled: true, disabledReason: t('contactRowMenu.removeDoNotContactCustomerRole') }
-        : {}),
-    },
+    ...(mayWriteContact
+      ? [
+          {
+            label: isDoNotContact ? t('contactRowMenu.removeDoNotContact') : t('contactRowMenu.setDoNotContact'),
+            icon: <Ban size={16} />,
+            onClick: handlers.onToggleDoNotContact,
+            // KAN-464 Q3: lifting it on a contact chooses the contact's status,
+            // which only who may write the customer role does; setting it is open.
+            ...(isDoNotContact && holdsCustomer && !mayWriteCustomerRole
+              ? { disabled: true, disabledReason: t('contactRowMenu.removeDoNotContactCustomerRole') }
+              : {}),
+          },
+        ]
+      : []),
     ...(canBeBlocked
       ? [
           {

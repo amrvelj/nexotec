@@ -32,6 +32,7 @@ import {
   type NavGroupConfig,
   type SidebarIndicator,
 } from '@nexotec/ui-kit'
+import { noAnswerText } from '../shared/apiRefusal'
 import { useStatusPage } from '../shared/useStatusPage'
 import { useAuth } from '../auth/AuthContext'
 import { isPlatformStaff, useMayAdministerBetrieb } from '../auth/administrationAccess'
@@ -44,6 +45,7 @@ import type {
   ContactPage,
   PartsArticlePage,
   ReadableModule,
+  SalesContractPage,
   SalesDealPage,
   ServiceOrderPage,
   StatusState,
@@ -61,7 +63,9 @@ import { useNavGroupsOpen } from './useNavGroupsOpen'
 import { useUnreadNotificationCount } from '../shared/useNotifications'
 import { useCommissioning } from '../shared/commissioning/useCommissioning'
 import { useAdministeredDealership } from '../shared/useAdministeredDealership'
-import { useApplyUiLanguage, useRebindPush, useSessionNotice } from '../shared/sessionDuties'
+import { PerSession, useApplyUiLanguage, useRebindPush, useSessionNotice } from '../shared/sessionDuties'
+import { isAnythingTyped } from '../shared/typedEntries'
+import { useQuestionBefore } from '../shared/useDiscardQuestion'
 import { formatDocumentTitle } from '../shared/documentTitle'
 import { ResetGridLayoutsDialog } from './ResetGridLayoutsDialog'
 import { NewMenu } from './NewMenu'
@@ -256,10 +260,12 @@ async function readable<T>(read: () => Promise<T>): Promise<T | null> {
  * rule, KAN-872). Stock's search finds a car by its Stammnummer and
  * Kontrollschild too (Vehicle names the car, `vehicle.public.search_targets`).
  *
- * KAN-1332 (ADR-445): `draftByNumber` lets a draft offer be found by its
- * whole number, though the Sales list never shows one. An article's number is
- * free text, so many articles can hold what was typed: the one whose number it
- * is comes from a read of its own and stands first.
+ * KAN-1332 (ADR-445): an article's number is free text, so many articles can hold what was typed: the
+ * one whose number it is comes from a read of its own and stands first. A draft offer is found by
+ * nothing (KAN-1695).
+ *
+ * KAN-1641 (ADR-501): a cancelled contract gives the deal's one row on the Sales list back to its
+ * offer, so the contract whose number was typed is a read of its own too, and stands first.
  *
  * KAN-910 criterion 33: the screens of «Verwaltung» and «Nexotec» the sidebar shows this user are
  * found by name too, after the records (`screens`, `layout/screenSearch.ts`). `recordsAnswer` is
@@ -292,13 +298,17 @@ function buildGlobalSearch(
         readsScreen(readableModules, '/parts') && dealershipId && asksForAnArticle(query)
           ? `/dealerships/${dealershipId}/parts/articles`
           : null
-      const [contacts, vehicles, stock, deals, valuations, orders, articleOfThatNumber, articlesFound] = await Promise.all([
+      const [contacts, vehicles, stock, deals, contractOfThatNumber, valuations, orders, articleOfThatNumber, articlesFound] = await Promise.all([
         // Contacts and vehicles are every role's and every Betrieb's: any refusal there is a failed search.
         api.get<ContactPage>(`/contacts?q=${q}&limit=${limit}`),
         api.get<VehicleSearchResult>(`/vehicle-mdm/search?q=${q}`),
         readsScreen(readableModules, '/stock') ? readable(() => api.get<StockItemPage>(`/inventory/stock-items?q=${q}&limit=${limit}`)) : null,
         readsScreen(readableModules, '/sales')
-          ? readable(() => api.get<SalesDealPage>(`/sales/deals?q=${q}&draftByNumber=true&limit=${limit}`))
+          ? readable(() => api.get<SalesDealPage>(`/sales/deals?q=${q}&limit=${limit}`))
+          : null,
+        // Every contract number holds a figure (its range's counter).
+        readsScreen(readableModules, '/sales') && /\d/.test(query)
+          ? readable(() => api.get<SalesContractPage>(`/sales/contracts?number=${q}&limit=1`))
           : null,
         readsScreen(readableModules, '/valuations') ? readable(() => api.get<ValuationPage>(`/valuations?q=${q}&limit=${limit}`)) : null,
         readsScreen(readableModules, '/aftersales')
@@ -343,13 +353,17 @@ function buildGlobalSearch(
         })
       }
       if (deals) {
+        const withoutARow = (contractOfThatNumber?.items ?? [])
+          .filter((c) => !deals.items.some((d) => d.contractId === c.id))
+          .map((c) => ({ ...c, entityType: 'contract' as const, number: c.contractNumber, contractId: c.id }))
         groups.push({
           key: 'deals',
           label: t('shell.nav.sales'),
-          items: deals.items.map((d) => ({
+          // An offer listed only for its cancelled contract (KAN-1788) is that contract's answer, given above it.
+          items: [...withoutARow, ...deals.items.filter((d) => !d.cancelledContractNumber)].slice(0, limit).map((d) => ({
             id: d.id,
-            identifier: d.number,
-            label: d.contactLabel ?? d.vehicleLabel ?? d.number,
+            identifier: d.number ?? t('salesEnums.withoutNumber'),
+            label: d.contactLabel ?? d.vehicleLabel ?? t(`salesEnums.entityType.${d.entityType}`),
             // The shell reaches no module (module-boundaries.test.ts): the entity type's label by its key.
             sublabel: [
               t(`salesEnums.entityType.${d.entityType}`),
@@ -357,7 +371,7 @@ function buildGlobalSearch(
               d.entityType === 'contract' && d.offerNumber?.toLowerCase().includes(query.toLowerCase())
                 ? `${t('salesEnums.entityType.offer')} ${d.offerNumber}`
                 : null,
-              d.status === 'draft' ? t('salesEnums.dealStatus.draft') : null,
+              d.status === 'cancelled' ? t('salesEnums.dealStatus.cancelled') : null,
               d.contactLabel ? d.vehicleLabel : null,
             ]
               .filter(Boolean)
@@ -534,6 +548,7 @@ function DmsShellInner({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
   const { sidebarCollapsed, uiLanguage, setSidebarCollapsed, setUiLanguage } = useUiPreferencesContext()
   const [switchError, setSwitchError] = useState<string | null>(null)
+  const beforeSwitch = useQuestionBefore(isAnythingTyped)
   // KAN-946 — «Alle Grid-Layouts zurücksetzen» asks first (UI/UX Specification, «Global reset»).
   const [resetGridsOpen, setResetGridsOpen] = useState(false)
 
@@ -604,7 +619,8 @@ function DmsShellInner({ children }: { children: ReactNode }) {
     staleTime: Infinity,
   })
 
-  useRememberOpened(location.pathname, mfaEnrolmentRequired ? undefined : activeDealership?.id)
+  // KAN-1706: with a customer's Betrieb open the address of a record of Nexotec's own opens nothing.
+  useRememberOpened(location.pathname, mfaEnrolmentRequired || commissioning ? undefined : activeDealership?.id)
 
   if (!user) return <>{children}</>
   // KAN-946: only the shortcuts that work (the review). KAN-1101 added the grid's ↑ ↓, ⌘↵ and
@@ -691,18 +707,24 @@ function DmsShellInner({ children }: { children: ReactNode }) {
             }
           : undefined,
         onSwitchDealership: (dealershipId) => {
-          setSwitchError(null)
-          // KAN-237 — a refused switch is said, in the UI language, and
-          // the active dealership stays as it was. A 401 has already ended
-          // the session (AuthProvider) and routes to the login screen, so
-          // it gets no message here.
-          switchDealership(dealershipId).catch((err: unknown) => {
-            if (err instanceof ApiError && err.status === 401) return
-            setSwitchError(
-              err instanceof ApiError && err.status === 403
-                ? t('shell.switchDealershipError.notAMember')
-                : t('shell.switchDealershipError.failed')
-            )
+          // KAN-1655: the page is mounted anew (`PerSession`), so typed entries are asked about first (ADR-401).
+          beforeSwitch.leave(() => {
+            setSwitchError(null)
+            // KAN-237 — a refused switch is said, in the UI language, and
+            // the active dealership stays as it was. A 401 has already ended
+            // the session (AuthProvider) and routes to the login screen, so
+            // it gets no message here.
+            switchDealership(dealershipId).catch((err: unknown) => {
+              if (err instanceof ApiError && err.status === 401) return
+              setSwitchError(
+                noAnswerText(t, err) ??
+                  t(
+                    err instanceof ApiError && err.status === 403
+                      ? 'shell.switchDealershipError.notAMember'
+                      : 'shell.switchDealershipError.failed',
+                  ),
+              )
+            })
           })
         },
         // KAN-452 — the public Terms of Use and Privacy Policy, at the foot
@@ -729,7 +751,8 @@ function DmsShellInner({ children }: { children: ReactNode }) {
         ),
         // KAN-1259 (ADR-380 (1)): «+ Neu», grouped choices from any screen.
         actions: commissioning ? undefined : <NewMenu entitlements={entitlements} />,
-        breadcrumbRoot: { label: t('shell.nav.dashboard'), href: '/', icon: <LayoutDashboard size={14} /> },
+        // With a customer's Betrieb open there is none: the dashboard is Nexotec's own (KAN-1706).
+        breadcrumbRoot: commissioning ? undefined : { label: t('shell.nav.dashboard'), href: '/', icon: <LayoutDashboard size={14} /> },
         linkComponent: Link,
       }}
       // KAN-275 — ADR-081 (option D): staging runs no outbox worker, so no
@@ -747,26 +770,29 @@ function DmsShellInner({ children }: { children: ReactNode }) {
           content still renders within the same BreadcrumbProvider —
           useSetBreadcrumb(null) on the embedded side is what stops that
           from being a problem, not moving the provider around it. */}
-      <OverlayProvider closeLabel={t('common.overlay.close')}>
-        {/* KAN-237 — the DMS's refused-action pattern: an inline red
-            alert above the content, dismissable, never the ADR-084
-            notice strip (that slot is for deployment-level notices). */}
-        {switchError && (
-          <Alert
-            color="red"
-            role="alert"
-            mb="md"
-            withCloseButton
-            closeButtonLabel={t('shell.switchDealershipError.dismiss')}
-            onClose={() => setSwitchError(null)}
-          >
-            {switchError}
-          </Alert>
-        )}
-        {/* KAN-946: what the breadcrumb says while the screen's code is on its way. */}
-        <PendingTrailContext.Provider value={pendingTrail(visibleGroups, activeHref, t)}>{children}</PendingTrailContext.Provider>
-        <ResetGridLayoutsDialog opened={resetGridsOpen} onClose={() => setResetGridsOpen(false)} />
-      </OverlayProvider>
+      <PerSession>
+        <OverlayProvider closeLabel={t('common.overlay.close')}>
+          {/* KAN-237 — the DMS's refused-action pattern: an inline red
+              alert above the content, dismissable, never the ADR-084
+              notice strip (that slot is for deployment-level notices). */}
+          {switchError && (
+            <Alert
+              color="red"
+              role="alert"
+              mb="md"
+              withCloseButton
+              closeButtonLabel={t('shell.switchDealershipError.dismiss')}
+              onClose={() => setSwitchError(null)}
+            >
+              {switchError}
+            </Alert>
+          )}
+          {/* KAN-946: what the breadcrumb says while the screen's code is on its way. */}
+          <PendingTrailContext.Provider value={pendingTrail(visibleGroups, activeHref, t)}>{children}</PendingTrailContext.Provider>
+          <ResetGridLayoutsDialog opened={resetGridsOpen} onClose={() => setResetGridsOpen(false)} />
+        </OverlayProvider>
+      </PerSession>
+      {beforeSwitch.question}
     </AppShell>
   )
 }

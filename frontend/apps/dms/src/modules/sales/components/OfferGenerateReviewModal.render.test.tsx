@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
@@ -20,7 +20,7 @@ import { OfferGenerateReviewModal } from './OfferGenerateReviewModal'
 
 const OFFER = {
   id: 'o1',
-  offerNumber: 'O-000001',
+  offerNumber: null, // KAN-1695: a draft takes its number when it is confirmed
   status: 'draft',
   version: 5,
   costBasis: null,
@@ -59,6 +59,8 @@ function install({ failFirstBuild = false, failFirstFinalize = false } = {}) {
 const buildKeys = (backend: ReturnType<typeof install>) =>
   backend.callsTo(/\/documents$/, 'POST').map((call) => call.headers.get('Idempotency-Key'))
 
+/** The previewed document names no number yet. */
+const previewTitle = () => i18n.t('salesEnums.entityType.offer')
 const retryButton = () => screen.findByRole('button', { name: i18n.t('common.retry') })
 const confirmButton = () => screen.findByRole('button', { name: i18n.t('offerWorkspace.generate.confirm') })
 
@@ -166,7 +168,7 @@ describe('OfferGenerateReviewModal — straight to the review (KAN-1331)', () =>
 
     expect(screen.getByText(i18n.t('offerWorkspace.generate.building'))).toBeInTheDocument()
     expect(await confirmButton()).toBeInTheDocument()
-    expect(await screen.findByTitle(i18n.t('offerWorkspace.generate.previewTitle', { number: 'O-000001' }))).toBeInTheDocument()
+    expect(await screen.findByTitle(previewTitle())).toBeInTheDocument()
     // The seller-only panel stands beside the document (ADR-063).
     expect(screen.getByText(i18n.t('offerWorkspace.pricing.internalOnly'))).toBeInTheDocument()
     expect(buildKeys(backend)).toHaveLength(1)
@@ -287,7 +289,7 @@ describe('OfferGenerateReviewModal — straight to the review (KAN-1331)', () =>
 // ADR-063: the rendered document is reviewed first. A PDF that could not be read showed a spinner
 // for ever, beside a «Bestätigen» that finalised the offer nobody had seen.
 describe('OfferGenerateReviewModal — nothing to confirm before the document is seen (KAN-1331)', () => {
-  const PREVIEW = () => i18n.t('offerWorkspace.generate.previewTitle', { number: 'O-000001' })
+  const PREVIEW = previewTitle
   const noConfirm = () => expect(screen.queryByRole('button', { name: i18n.t('offerWorkspace.generate.confirm') })).toBeNull()
 
   it('a document that cannot be read says so; read again it can be confirmed, without a second build', async () => {
@@ -395,5 +397,52 @@ describe('OfferGenerateReviewModal — a negative margin is said before the docu
     renderWithProviders(<OfferGenerateReviewModal opened offer={OFFER} onClose={() => {}} onFinalized={() => {}} />)
     await confirmButton()
     expect(screen.queryByTestId('negative-margin')).not.toBeInTheDocument()
+  })
+})
+
+// ADR-466 — closed while «Bestätigen» was on its way, a refused offer looked as if it had gone out.
+describe('OfferGenerateReviewModal — held while it sends (KAN-1700)', () => {
+  const cross = () => screen.getByRole('button', { name: i18n.t('common.overlay.close') })
+  const leave = () => {
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    fireEvent.click(cross())
+    fireEvent.click(document.querySelector('.mantine-Modal-overlay')!)
+  }
+
+  it('is not left while the document is built or the offer is confirmed, and is in between and after', async () => {
+    const user = userEvent.setup()
+    const answer: (() => void)[] = []
+    const onItsWay = () => new Promise<void>((resolve) => void answer.push(resolve))
+    installFakeBackend([
+      {
+        method: 'POST',
+        match: /^\/sales\/offers\/o1\/documents$/,
+        handler: async () => (await onItsWay(), { __status: 201, body: { id: 'd1', version: 1, correspondenceLanguage: 'de' } }),
+      },
+      { method: 'GET', match: /^\/sales\/documents\/d\d+\/pdf$/, handler: () => ({}) },
+      { method: 'POST', match: /^\/sales\/offers\/o1\/finalize$/, handler: async () => (await onItsWay(), unavailable()) },
+    ])
+    const onClose = vi.fn()
+    renderWithProviders(<OfferGenerateReviewModal opened offer={OFFER} onClose={onClose} onFinalized={() => {}} />)
+
+    await waitFor(() => expect(answer).toHaveLength(1))
+    expect(cross()).toBeDisabled()
+    leave()
+    expect(onClose).not.toHaveBeenCalled()
+
+    answer[0]()
+    const confirm = await confirmButton()
+    leave()
+    expect(onClose).toHaveBeenCalledTimes(3)
+
+    await user.click(confirm)
+    await waitFor(() => expect(answer).toHaveLength(2))
+    leave()
+    expect(onClose).toHaveBeenCalledTimes(3)
+
+    answer[1]()
+    expect(await screen.findByText(i18n.t('offerWorkspace.generate.finalizeError'))).toBeInTheDocument()
+    leave()
+    expect(onClose).toHaveBeenCalledTimes(6)
   })
 })

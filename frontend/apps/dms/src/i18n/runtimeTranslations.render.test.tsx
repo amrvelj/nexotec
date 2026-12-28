@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
 import { useTranslation } from 'react-i18next'
 
+import { REQUEST_LIMIT_MS } from '../api/requestLimits'
 import i18n from './index'
 import {
   FIRST_PAINT_BUDGET_MS,
@@ -68,6 +69,34 @@ describe('runtime UI strings (KAN-209)', () => {
     expect(mapCall?.[1]?.credentials).toBe('omit')
     // English, the fallback, is fetched at start too.
     expect(backend.callsTo(/^\/i18n\/en$/, 'GET')).toHaveLength(1)
+  })
+
+  it('gives up on an answer that never comes, so that the language is asked for again (KAN-1719)', async () => {
+    await act(async () => {
+      await startRuntimeTranslations()
+    })
+    const limit = new AbortController()
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal)
+    const served = globalThis.fetch
+    globalThis.fetch = ((_: string, init?: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('', 'TimeoutError')))
+      })) as typeof fetch
+    const hanging = reloadPublishedTranslations()
+    await vi.waitFor(() => expect(timeout).toHaveBeenCalledWith(REQUEST_LIMIT_MS))
+    globalThis.fetch = served
+    timeout.mockRestore()
+    published = { de: { 'common.retry': 'Neu versuchen' } }
+    version = 2
+
+    limit.abort()
+    await act(async () => {
+      await hanging
+      await reloadPublishedTranslations()
+    })
+
+    render(<Probe />)
+    expect(screen.getByTestId('published')).toHaveTextContent('Neu versuchen')
   })
 
   it('shows a changed value without a rebuild, and the bundle again once it is taken back', async () => {

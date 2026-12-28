@@ -112,7 +112,7 @@ describe('OfferDetailPage — a failed create or copy says so and keeps its key 
     expect(retryKey).toBe(failedKey)
   })
 
-  it('a dropped create names what failed and that the request did not get through', async () => {
+  it('a dropped create says that the offer may be there, not that it failed (KAN-1719)', async () => {
     await i18n.changeLanguage('it')
     const backend = installFakeBackend([
       {
@@ -126,14 +126,13 @@ describe('OfferDetailPage — a failed create or copy says so and keeps its key 
     renderWithProviders(<OfferCreateRedirectPage />, { route: '/sales/offers/new' })
 
     const alert = await screen.findByRole('alert')
-    expect(alert.textContent).toContain(i18n.t('offerDetail.errors.createFailed'))
-    expect(alert.textContent).toContain(i18n.t('common.requestFailed'))
+    expect(alert.textContent).toBe(i18n.t('common.noAnswer.write'))
 
     // Switching the UI language rewords the failure; only Retry sends again.
     await act(async () => {
       await i18n.changeLanguage('fr')
     })
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain(i18n.t('common.requestFailed')))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain(i18n.t('common.noAnswer.write')))
     expect(backend.callsTo(/^\/sales\/offers$/, 'POST')).toHaveLength(1)
   })
 
@@ -159,7 +158,7 @@ describe('OfferDetailPage — a failed create or copy says so and keeps its key 
 
     const copy = await screen.findByRole('button', { name: i18n.t('offerDetail.actions.copy') })
     await user.click(copy)
-    expect((await screen.findByRole('alert')).textContent).toBe(i18n.t('offerDetail.errors.copyFailed'))
+    expect((await screen.findByRole('alert')).textContent).toBe(i18n.t('common.noAnswer.write'))
     await waitFor(() => expect(copy).toBeEnabled())
 
     await user.click(copy)

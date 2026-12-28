@@ -43,8 +43,10 @@ from app.core.own_session import own_session
 from app.integration.adapters.ai_base import AI_CATEGORY
 from app.integration.adapters.auto_i_dat_mock import MockAutoIDatAdapter
 from app.integration.adapters.base import ProviderAdapter
+from app.integration.adapters.mail_base import MAIL_CATEGORY
 from app.integration.adapters.messaging_base import MESSAGING_CATEGORY
 from app.integration.errors import (
+    ConnectionFailure,
     ProviderAccountRefusedError,
     ProviderConfigurationError,
     ProviderGatewayError,
@@ -80,6 +82,8 @@ _NON_PRODUCTION_DEPLOYMENTS = frozenset(
 
 
 class ConnectionDisabledError(ProviderGatewayError):
+    failure = ConnectionFailure.SWITCHED_OFF
+
     def __init__(self, connection_id: uuid.UUID) -> None:
         super().__init__(f"Connection {connection_id} is disabled.")
 
@@ -92,6 +96,8 @@ class SandboxConnectionOnProductionError(ProviderGatewayError):
     (`_NON_PRODUCTION_DEPLOYMENTS`) every call on it is refused before the
     provider is reached, with an audit row; "Test connection" turns the
     card's badge to error like any other failure."""
+
+    failure = ConnectionFailure.TEST_ACCESS_ONLY
 
     def __init__(self, connection_id: uuid.UUID) -> None:
         super().__init__(
@@ -523,6 +529,11 @@ def _maybe_capture_payload(
         db.commit()
 
 
+# KAN-1799: the categories whose adapters have no access check a test could run.
+CONNECTION_TEST_NOT_AVAILABLE = "connection_test_not_available"
+_CATEGORIES_WITHOUT_A_TEST = frozenset({"marketplace", MAIL_CATEGORY})
+
+
 def test_connection(
     db: Session, *, connection: IntegrationConnection, actor_id: uuid.UUID | None = None
 ) -> IntegrationConnection:
@@ -531,11 +542,13 @@ def test_connection(
     entitlements (`entitlement_probes.access_check`: for the identAPI the
     login plus `GET /caption/code`, for the demo provider its German
     captions, `fetch_captions("de")`), then the entitlement probes. Updates
-    status/last_verified_at/last_error directly.
+    status/last_verified_at/last_error/last_failure directly.
 
     Any `ProviderGatewayError` — a refusal, a rejected login, a maintenance
     window, a transport failure, an open circuit — becomes `ERROR` with the
-    exception's message in `last_error`, never an HTTP 500. That holds only
+    exception's message in `last_error` (Nexotec staff's) and its kind in
+    `last_failure` (the sentence the dealer reads, KAN-1637), never an HTTP
+    500. That holds only
     because adapters translate what their third-party client throws into that
     type (`app/integration/errors.py`); this function deliberately does NOT
     catch `Exception`, which would file a programmer error under "the
@@ -544,7 +557,10 @@ def test_connection(
     A marketplace connection has no such probe (`MarketplaceAdapter` has no
     access check), so it is refused with a 409 before anything is
     resolved: nothing is logged, the breaker is not charged, and a healthy
-    connection is not marked `ERROR` for a call that never happened.
+    connection is not marked `ERROR` for a call that never happened. KAN-1799:
+    a mail connection (`calendar_mail`) is refused the same way — its adapters
+    check nothing without a user's mailbox grant, and the grant and the send
+    are where a mail connection proves itself (Administration › Mail).
 
     KAN-38 PR 2b: once the access check has succeeded, also probes the
     capabilities `services/entitlement_probes.py` can probe honestly and
@@ -557,8 +573,11 @@ def test_connection(
     """
 
     provider = provider_service.get_provider_or_404(db, connection.provider_id)
-    if provider.category == "marketplace":
-        raise ConflictError(f"Connection testing is not available for {provider.display_name}.")
+    if provider.category in _CATEGORIES_WITHOUT_A_TEST:
+        raise ConflictError(
+            f"Connection testing is not available for {provider.display_name}.",
+            details={"reason": CONNECTION_TEST_NOT_AVAILABLE, "providerCode": provider.provider_code},
+        )
 
     # KAN-488: the identAPI's access check is the login plus
     # `GET /caption/code` (metered rows `oauth_discovery` on a cold cache,
@@ -590,10 +609,12 @@ def test_connection(
         )
         connection.status = ConnectionStatus.ERROR
         connection.last_error = str(exc)
+        connection.last_failure = exc.failure
     else:
         connection.status = ConnectionStatus.CONNECTED
         connection.last_verified_at = utcnow()
         connection.last_error = None
+        connection.last_failure = None
         healthy = True
     db.commit()
     if healthy and not verifies_itself:

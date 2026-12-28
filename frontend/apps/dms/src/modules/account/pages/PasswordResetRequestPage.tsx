@@ -21,7 +21,7 @@ export function PasswordResetRequestPage() {
     setBusy(true)
     setError(null)
     try {
-      await api.post('/auth/password-reset/request', { email })
+      await api.post('/auth/password-reset/request', { email }, undefined, { mayRepeat: true })
       setSent(true)
     } catch (err) {
       setError(apiRefusalText(t, err, 'common.requestFailed'))

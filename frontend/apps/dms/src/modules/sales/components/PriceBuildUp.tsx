@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Group, NumberInput, Select, Stack, Text } from '@mantine/core'
+import { Group, Select, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { ChfInput, ProgressiveDisclosure } from '@nexotec/ui-kit'
+import { ChfInput, NumberInput, ProgressiveDisclosure } from '@nexotec/ui-kit'
 import { asFigure } from '../../../shared/numberEntry'
 import { invalidReason, numberFieldError, useDebouncedNumberField } from '../../../shared/useDebouncedNumberField'
-import { formatCurrencyChf } from '../../../shared/format'
+import { formatCurrencyChf, formatNumber } from '../../../shared/format'
 import type { SalesPricedDealRead } from '../../../api/types'
 import { NegativeMarginNotice } from './NegativeMarginNotice'
 
@@ -29,6 +29,9 @@ export interface PriceBuildUpProps {
    * own prop, and a NumberInput shows no steppers (they act on pointer-down,
    * which a disabled fieldset does not stop). */
   disabled?: boolean
+  /** KAN-1649 (ADR-104) — without the right to write the deal its base price and discount are lines
+   * of the build-up like the others, not inputs. */
+  canWrite?: boolean
 }
 
 function row(label: string, value: string, opts?: { bold?: boolean; negative?: boolean }) {
@@ -67,7 +70,7 @@ function discountMax(type: string, deal: SalesPricedDealRead): number | undefine
   return type === 'amount' ? Number(deal.totalBeforeDiscount ?? 0) : undefined
 }
 
-export function PriceBuildUp({ deal, onDiscountChange, onManualBasePriceChange, onUnsavedChange, onHeldChange, disabled = false }: PriceBuildUpProps) {
+export function PriceBuildUp({ deal, onDiscountChange, onManualBasePriceChange, onUnsavedChange, onHeldChange, disabled = false, canWrite = true }: PriceBuildUpProps) {
   const { t } = useTranslation()
 
   // KAN-8 — local, debounced state; see useDebouncedNumberField's own
@@ -160,14 +163,21 @@ export function PriceBuildUp({ deal, onDiscountChange, onManualBasePriceChange, 
   if (deal.vehicleSnapshotFrozenAt == null && deal.vehicleSource !== 'manual') {
     return (
       <Text size="sm" c="dimmed">
-        {t('offerWorkspace.pricing.emptyHint')}
+        {canWrite ? t('offerWorkspace.pricing.emptyHint') : t('common.notSet')}
       </Text>
     )
   }
 
+  const savedDiscount =
+    deal.discountType == null || deal.discountValue == null
+      ? t('offerWorkspace.pricing.noDiscount')
+      : deal.discountType === 'percent'
+        ? `${formatNumber(Number(deal.discountValue))} %`
+        : formatCurrencyChf(Number(deal.discountValue))
+
   return (
     <Stack gap="xs">
-      {deal.vehicleSource === 'manual' ? (
+      {deal.vehicleSource === 'manual' && canWrite ? (
         <ChfInput
           label={t('offerWorkspace.pricing.manualBasePrice')}
           disabled={disabled}
@@ -178,7 +188,7 @@ export function PriceBuildUp({ deal, onDiscountChange, onManualBasePriceChange, 
           onBlur={onManualBasePriceBlur}
         />
       ) : (
-        row(t('offerWorkspace.pricing.basePrice'), deal.basePrice != null ? formatCurrencyChf(Number(deal.basePrice)) : '—')
+        row(t(deal.vehicleSource === 'manual' ? 'offerWorkspace.pricing.manualBasePrice' : 'offerWorkspace.pricing.basePrice'), deal.basePrice != null ? formatCurrencyChf(Number(deal.basePrice)) : '—')
       )}
       {deal.optionsTotal != null && Number(deal.optionsTotal) > 0 &&
         row(t('offerWorkspace.pricing.optionsTotal'), formatCurrencyChf(Number(deal.optionsTotal)))}
@@ -186,7 +196,8 @@ export function PriceBuildUp({ deal, onDiscountChange, onManualBasePriceChange, 
       {deal.accessoriesTotal != null && Number(deal.accessoriesTotal) > 0 &&
         row(t('offerWorkspace.pricing.accessoriesTotal'), formatCurrencyChf(Number(deal.accessoriesTotal)))}
 
-      <Stack gap={4} role="group" aria-labelledby={discountHeading}>
+      {!canWrite && row(t('offerWorkspace.pricing.discountScope'), savedDiscount)}
+      {canWrite && <Stack gap={4} role="group" aria-labelledby={discountHeading}>
         {/* KAN-1328: what the discount is taken off, said where it is entered. */}
         <Text id={discountHeading} size="sm" fw={600}>
           {t('offerWorkspace.pricing.discountScope')}
@@ -228,7 +239,7 @@ export function PriceBuildUp({ deal, onDiscountChange, onManualBasePriceChange, 
             />
           )}
         </Group>
-      </Stack>
+      </Stack>}
       {deal.discountAmount != null &&
         Number(deal.discountAmount) > 0 &&
         row(t('offerWorkspace.pricing.discount'), `− ${formatCurrencyChf(Number(deal.discountAmount))}`, { negative: true })}

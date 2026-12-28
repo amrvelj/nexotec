@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Button, Group, Modal, NumberInput, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
+import { Button, Group, Modal, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { FormDialog } from '@nexotec/ui-kit'
+import { FormDialog, NumberInput } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import { fetchEveryPage } from '../../../api/fetchEveryPage'
 import type { LocationList, PartsArticleRead, PartsSupplierRead } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
+import { figureOf, type NumberEntry } from '../../../shared/numberEntry'
 import { useMissingFields } from '../../../shared/useMissingFields'
+import { useOptionalNumberEntry } from '../../../shared/useOptionalNumberEntry'
 import { decimalOrNull } from '../partsOptions'
 import { ArticleRefusal } from './ArticleRefusal'
 
@@ -56,10 +58,20 @@ export function KeepOnShelfDialog({ opened, article, onClose, onSaved, onReload 
   const [error, setError] = useState<unknown>(null)
   const required = t('parts.dialog.required')
   const chosen = locationId ?? free[0]?.id ?? null
+  // KAN-1797: a quantity in a unit without decimals is a whole one; a fraction stays as typed and is refused.
+  const whole = !article.unitTakesDecimals
+  const fraction = (entry: NumberEntry) => {
+    const figure = figureOf(entry)
+    return whole && figure !== '' && !Number.isInteger(figure) ? t('common.wholeNumber') : undefined
+  }
   const missing = useMissingFields({
     locationId: chosen === null ? required : undefined,
     storagePlace: storagePlace.trim() === '' ? required : undefined,
+    minimum: fraction(minimum),
+    target: fraction(target),
   })
+  const minimumInput = useOptionalNumberEntry(minimum, setMinimum, { whole })
+  const targetInput = useOptionalNumberEntry(target, setTarget, { whole })
 
   useEffect(() => {
     if (!opened) return
@@ -105,7 +117,6 @@ export function KeepOnShelfDialog({ opened, article, onClose, onSaved, onReload 
     }
   }
 
-  const scale = article.unitTakesDecimals ? 3 : 0
   const everywhere = locations.isSuccess && free.length === 0
   // Nothing to keep it at — every active location has it, or the locations could not be read: a
   // notice saying why, with one button, not a form whose submit does nothing.
@@ -167,8 +178,8 @@ export function KeepOnShelfDialog({ opened, article, onClose, onSaved, onReload 
             searchable
             clearable
           />
-          <NumberInput label={t('parts.dialog.minimum')} value={minimum} onChange={setMinimum} min={0} decimalScale={scale} />
-          <NumberInput label={t('parts.dialog.target')} value={target} onChange={setTarget} min={0} decimalScale={scale} />
+          <NumberInput label={t('parts.dialog.minimum')} {...minimumInput.field(missing.error('minimum'))} min={0} decimalScale={3} />
+          <NumberInput label={t('parts.dialog.target')} {...targetInput.field(missing.error('target'))} min={0} decimalScale={3} />
         </SimpleGrid>
         {proposalLost && (
           <Text fz="xs" c="dimmed">

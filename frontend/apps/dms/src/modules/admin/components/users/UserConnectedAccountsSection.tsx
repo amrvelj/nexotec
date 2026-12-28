@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../../../../api/client'
 import type { ConnectedAccountManagerListRead, ConnectedAccountManagerRead } from '../../../../api/types'
+import { noAnswerText } from '../../../../shared/apiRefusal'
 import { ConnectedAccountsTable } from '../../../account'
 
 /**
@@ -31,7 +32,7 @@ export function UserConnectedAccountsSection({ dealershipId, userId }: { dealers
         setError(t('account.connected.conflict'))
         // The row as it stands now, so its button matches it.
         void queryClient.invalidateQueries({ queryKey: key })
-      } else setError(t('common.requestFailed'))
+      } else setError(noAnswerText(t, err) ?? t('common.requestFailed'))
     },
   })
 

@@ -68,7 +68,7 @@ export function LoginPage() {
     setBusy(true)
     setError(null)
     try {
-      const result = await api.post<LoginStepResponse>('/auth/mfa/verify', { challengeId: step.challengeId, code })
+      const result = await api.post<LoginStepResponse>('/auth/mfa/verify', { challengeId: step.challengeId, code }, undefined, { mayRepeat: true })
       if (result.session) land(result.session)
     } catch (err) {
       setError(failure(err, t('auth.login.codeInvalid')))
@@ -82,14 +82,19 @@ export function LoginPage() {
     setBusy(true)
     setError(null)
     try {
-      const options = await api.post<PasskeyOptionsResponse>('/auth/mfa/passkey/options', {
-        challengeId: step.challengeId,
-      })
+      const options = await api.post<PasskeyOptionsResponse>(
+        '/auth/mfa/passkey/options',
+        { challengeId: step.challengeId },
+        undefined,
+        { mayRepeat: true },
+      )
       const credential = await assertPasskey(options.options)
-      const result = await api.post<LoginStepResponse>('/auth/mfa/passkey/verify', {
-        challengeId: step.challengeId,
-        credential,
-      })
+      const result = await api.post<LoginStepResponse>(
+        '/auth/mfa/passkey/verify',
+        { challengeId: step.challengeId, credential },
+        undefined,
+        { mayRepeat: true },
+      )
       if (result.session) land(result.session)
     } catch (err) {
       setError(err instanceof ApiError ? failure(err, t('auth.login.passkeyFailed')) : t('auth.login.passkeyFailed'))

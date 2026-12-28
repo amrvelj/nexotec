@@ -102,6 +102,7 @@ from app.integration.errors import (
     ProviderAnswerEmptyError,
     ProviderAnswerOutOfScopeError,
     ProviderConfigurationError,
+    ProviderMemberRequiredError,
     ProviderNotEntitledError,
     ProviderRejectedError,
     ProviderRequestError,
@@ -273,7 +274,7 @@ class AutoIDatIdentAdapter:
 
     def _access_token(self) -> str:
         if self._enrols_a_user() and self._user is None:
-            raise ProviderConfigurationError(self._no_user_reason or NO_ACTOR_REASON)
+            raise ProviderMemberRequiredError(self._no_user_reason or NO_ACTOR_REASON)
         return self._oauth.access_token(
             connection_id=self._connection.id,
             cache_key=self._cache_key(),
@@ -856,7 +857,7 @@ def _http_client() -> httpx.Client:
 
 
 # The three ways a production call can have nobody to enrol, each its own
-# sentence in `last_error` (the dealer manager, or platform staff, reads it).
+# sentence in `last_error` (Nexotec staff read it; a dealer reads `member_required`).
 # A sandbox call enrols nobody and meets none of them (KAN-765).
 NO_ACTOR_REASON = NO_USER_TO_ENROL_REASON
 NO_TENANT_REASON = (

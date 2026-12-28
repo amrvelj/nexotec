@@ -4,9 +4,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useSetBreadcrumb } from '@nexotec/ui-kit'
 import { useFieldHint } from '../../../shared/useFieldHint'
+import { useTypedEntries } from '../../../shared/typedEntries'
 import { api, ApiError } from '../../../api/client'
 import type { MeRead, MeUpdate } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
+import { noAnswerText } from '../../../shared/apiRefusal'
 import { useUiPreferencesContext } from '../../../shared/UiPreferencesContext'
 import { ME_KEY, phoneForApi } from '../accountKeys'
 import { AccountPhotoCard } from '../components/AccountPhotoCard'
@@ -99,16 +101,17 @@ export function AccountProfilePage() {
         void queryClient.invalidateQueries({ queryKey: ME_KEY })
       }
       else if (err instanceof ApiError && err.status === 422) setError(t('account.profile.invalid'))
-      else setError(t('common.requestFailed'))
+      else setError(noAnswerText(t, err) ?? t('common.requestFailed'))
     },
   })
 
+  const changes = loaded && form ? changesOf(loaded, form) : {}
+  const dirty = Object.keys(changes).length > 0
+  useTypedEntries(dirty)
   if (me.isError) {
     return <Alert color="red" role="alert">{t('common.requestFailed')}</Alert>
   }
   if (!loaded || !form) return null
-  const changes = changesOf(loaded, form)
-  const dirty = Object.keys(changes).length > 0
   const set = (field: keyof ProfileForm, value: string) => {
     setForm({ ...form, [field]: value })
     setSaved(false)

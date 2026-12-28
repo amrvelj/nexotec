@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 import { ApiError } from '../../api/client'
 import type { ChartOfAccountsVariant, FranchiseType, PeriodLockPolicy, QrReferenceType } from '../../api/types'
-import { refusedField } from '../../shared/apiRefusal'
+import { noAnswerText, refusedField } from '../../shared/apiRefusal'
 
 /**
  * KAN-203 — Dealer Administration, the Betrieb: the option lists and the
@@ -71,6 +71,8 @@ const FIELD_LABEL_KEYS: Record<string, string> = {
 
 /** The one text a Business-screen refusal renders, in the UI language. */
 export function businessRefusalText(t: TFunction, err: unknown): string {
+  const noAnswer = noAnswerText(t, err)
+  if (noAnswer) return noAnswer
   if (!(err instanceof ApiError)) return t('common.requestFailed')
   const reason = err.details?.reason
   if (typeof reason === 'string' && REASON_KEYS[reason]) return t(REASON_KEYS[reason])

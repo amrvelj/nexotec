@@ -1,5 +1,15 @@
 {
   "title": "Crea offerta",
+  "recentDrafts": {
+    "title": "Iniziate di recente",
+    "body": "Le sue bozze degli ultimi 30 giorni. Senza modifiche, una bozza viene eliminata dopo 30 giorni.",
+    "withoutContact": "Senza contatto",
+    "withoutVehicle": "Senza veicolo",
+    "changedToday": "modificata oggi, {{time}}",
+    "changedYesterday": "modificata ieri, {{time}}",
+    "changedOn": "modificata il {{date}}",
+    "continue": "Continua"
+  },
   "requirement": {
     "required": "Obbligatorio",
     "optional": "Facoltativo"
@@ -111,7 +121,6 @@
     "title": "Genera offerta",
     "building": "Il documento viene generato nella lingua di corrispondenza del contatto…",
     "buildError": "Impossibile generare il documento.",
-    "previewTitle": "Offerta {{number}}",
     "regenerate": "Rigenera",
     "confirm": "Conferma",
     "finalizeError": "Impossibile confermare l’offerta.",

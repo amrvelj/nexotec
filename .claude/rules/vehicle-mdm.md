@@ -113,19 +113,6 @@ the invariants. Last verified against main@e3ef324 (2026-12-21). -->
   `vehicle.vehicle_plate.recorded` / `.ended` carry car and validity, **never the plate value**. Every write
   service of Vehicle has a production caller (`test_vehicle_write_services_have_a_caller.py`).
 
-## A bought stock car's record learns the car (KAN-949)
-- `vehicle.record_on_stock_purchase` (ADR-325) consumes `inventory.pipeline_vehicle.vin_assigned` (payload since
-  KAN-949, additive: `configurationId`, `odometerKm`; `services/stock_purchase_record.py`): links the
-  item's configuration to the record (taking the record's VIN when it carries none; one linked to
-  another car or naming another VIN is left alone; audited `linked_on_stock_purchase`,
-  `configuration.updated`), fills the record's catalogue variant (`matched`) and first registration
-  **only where empty** (audited `update`, ADR-119's `summary_changed`), and records the mileage
-  (the item's, else the configuration's) as source `stock_purchase` — a source a hand-entered reading
-  may not claim (422). A fact from before KAN-949 names no configuration.
-- Cars bought before (KAN-1089, ADR-328): `scripts/backfill_vehicle_record_from_stock_purchase.py`
-  through the consumer's own write; one reading at most, judged as of its date; `--commit` refuses
-  while a `vin_assigned` fact is unapplied.
-
 ## A plate read is a plain read (ADR-361 supersedes ADR-085; Anto, 2026-12-11)
 - Plates are not restricted: no per-user limit, no refusal, no withheld flag and **no
   audit row** for a read. Every read of `VehiclePlate` lives in `services/plate.py` and names the
@@ -147,7 +134,7 @@ the invariants. Last verified against main@e3ef324 (2026-12-21). -->
   `vehicle.public.VehicleSummary` carries changes — and only then (a Stammnummer, a status, a first
   registration in the same year, a refused write publish nothing); payload `vehicleId`, `version`,
   `changedFields` and the whole `summary`; `tenant_id` null (vehicle-mdm is global). After creation only
-  KAN-949's consumer and KAN-1089's backfill (below) write a record's `catalogue_variant_id`. Any new writer of a summary field calls `publish_summary_changed_if_changed` with the
+  KAN-949's consumer and KAN-1089's backfill (`vehicle-stock-purchase.md`) write a record's `catalogue_variant_id`. Any new writer of a summary field calls `publish_summary_changed_if_changed` with the
   summary read before its write. **Ruled exception:** a brand rename publishes nothing; contacts'
   Vehicles tabs catch up by the nightly label refresh (Anto;
   `test_a_brand_rename_reaches_the_vehicles_tab_the_next_morning`).
@@ -164,4 +151,5 @@ the invariants. Last verified against main@e3ef324 (2026-12-21). -->
   «Allocate to contact» (`POST /v1/vehicle-mdm/{id}/allocate`) and holders
   (`GET /v1/vehicle-mdm/{id}/party-roles`) are served from the composition root
   `app/api/v1/vehicle_parties.py`, same paths and shapes; no `app/vehicle` module outside
-  `reconciliation.py` (ADR-107) imports `app.contact`.
+  `reconciliation.py` (ADR-107) imports `app.contact`. Allocating asks `vehicle_mdm`, as every other write of the
+  car (one flag in `buildVehicleRowMenu`); ending an entry asks `contact_vehicle_links` (KAN-1649).

@@ -15,7 +15,11 @@ row: a snapshot is never made up afterwards, so their documents stay the
 only record of them.
 
 The database refuses UPDATE and DELETE (`refuse_changes_on`). A soft delete
-of the offer (`deleted_at`) leaves its versions, as FR-S-13 asks.
+of the offer (`deleted_at`) leaves its versions, as FR-S-13 asks. One DELETE
+passes (KAN-1695, ADR-508): a version whose offer is gone for good. An
+offer goes only while it is a draft (`offer.py`, its own refusal),
+30 days after its last change (`services/draft_retention.py`): it was never
+sent, so its versions record nothing anybody was given.
 """
 
 import datetime as dt
@@ -23,10 +27,10 @@ import enum
 import uuid
 from typing import Any
 
-from sqlalchemy import JSON, Index, Integer, String, UniqueConstraint
+from sqlalchemy import DDL, JSON, Index, Integer, String, UniqueConstraint, event
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.append_only import refuse_changes_on
+from app.core.append_only import REFUSED_SQLSTATE, refuse_changes_on
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, utcnow
 from app.core.enum_type import StoredEnum
 from app.core.types import GUID, UTCDateTime
@@ -82,5 +86,19 @@ class SalesContractVersion(_VersionColumns, Base):
     buyer_address: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
 
 
+# `app.core.append_only`'s own function for the table, with the one DELETE let through. The Sales
+# migration `d5f2a8c03e71` installs the same text.
+_REFUSE_WHILE_THE_OFFER_EXISTS = (
+    "CREATE OR REPLACE FUNCTION sales_offer_version_refuse_change() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN "
+    "IF TG_OP = 'DELETE' AND NOT EXISTS (SELECT 1 FROM sales_offer WHERE id = OLD.offer_id) THEN RETURN OLD; END IF; "
+    "RAISE EXCEPTION '% on sales_offer_version is refused: its rows are never changed (ADR-276)', TG_OP "
+    f"USING ERRCODE = '{REFUSED_SQLSTATE}'; END $$"
+)
+
 refuse_changes_on(SalesOfferVersion.__table__)  # type: ignore[arg-type]
+event.listen(  # after the line above, whose function it replaces
+    SalesOfferVersion.__table__,
+    "after_create",
+    DDL(_REFUSE_WHILE_THE_OFFER_EXISTS.replace("%", "%%")).execute_if(dialect="postgresql"),
+)
 refuse_changes_on(SalesContractVersion.__table__)  # type: ignore[arg-type]

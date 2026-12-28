@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../api/client'
 import type { ConnectedAccountListRead, ConnectedAccountRead } from '../../../api/types'
+import { noAnswerText } from '../../../shared/apiRefusal'
 import { ConnectedAccountsTable } from '../components/ConnectedAccountsTable'
 import { CONNECTED_KEY } from '../accountKeys'
 
@@ -37,7 +38,7 @@ export function AccountConnectedAccountsPage() {
         setError(t('account.connected.conflict'))
         // The row as it stands now, so its button matches it.
         void queryClient.invalidateQueries({ queryKey: CONNECTED_KEY })
-      } else setError(t('common.requestFailed'))
+      } else setError(noAnswerText(t, err) ?? t('common.requestFailed'))
     },
   })
 

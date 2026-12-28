@@ -16,6 +16,10 @@ Fahrzeug» has ended the other car's assignment, and «Wechselschild» waits on 
   is not recorded; the register takes only canton and number.
 - The register moves a plate by the day: one recorded on the other car today ends there today, and
   starts here tomorrow. One that began and ended there today is leaving: it is not asked about.
+- The same holds for the car itself (KAN-1664): typed twice in a day and once answered «neues Fahrzeug»,
+  its assignment began and ends today. The VIN says that it is this car, so it carries the plate again
+  from tomorrow, in an assignment of its own. One that ends today after an earlier start was ended by
+  somebody who knew the car, and stays so.
 - A plate that goes to another car on a later day (a sold car's delivery) is recorded up to the day
   before; only a car that carries it today is asked about.
 """
@@ -106,9 +110,13 @@ def _planned(
         for row in resolve_plate(db, group_id=group_id, plate=plate, canton=canton, include_historical=True)
         if row.valid_to is None or row.valid_to >= today
     ]
-    if any(row.vehicle_id == vehicle_id for row in live):
+    own = [row for row in live if row.vehicle_id == vehicle_id]
+    if any(not leaves_on(row, today) for row in own):
         return None
-    valid_from = today
+    # KAN-1664: an assignment of its own that leaves today is followed by the next one tomorrow.
+    earliest = today + dt.timedelta(days=1) if own else today
+    live = [row for row in live if row.vehicle_id != vehicle_id]
+    valid_from = earliest
     current = [row for row in live if row.valid_from <= today]
     if not answer.given:
         if shared_with_id is not None and [row.id for row in current] == [shared_with_id]:
@@ -117,7 +125,7 @@ def _planned(
             valid_from = today + dt.timedelta(days=1)
     if answer.move_from:
         # `record_plate` ends the other car's assignment the day before this one starts.
-        valid_from = max([today, *(row.valid_from + dt.timedelta(days=1) for row in current)])
+        valid_from = max([earliest, *(row.valid_from + dt.timedelta(days=1) for row in current)])
     later = [row.valid_from for row in live if row.valid_from > today]
     valid_to = min(later) - dt.timedelta(days=1) if later else None
     if valid_to is not None and valid_to < valid_from:
