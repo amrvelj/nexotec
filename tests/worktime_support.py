@@ -1,4 +1,5 @@
-"""KAN-1872 test support: worktime rows written straight to the tables."""
+"""KAN-1872 test support: worktime rows written straight to the tables, and a Betrieb whose manager
+calls the API."""
 
 from __future__ import annotations
 
@@ -6,13 +7,20 @@ import datetime as dt
 import uuid
 from collections.abc import Iterable
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.audit_model import AuditEvent
+from app.core.auth import create_access_token
 from app.core.base import utcnow
+from app.platform.organisation.models.dealership import Location
 from app.worktime.models.fixed_break import WorktimeBreak
 from app.worktime.models.pattern import WorktimePattern, WorktimePatternDay
 from app.worktime.models.person import WorktimePerson
 from app.worktime.models.template import WorktimeTemplate, WorktimeTemplateDay
+from tests import setup_checklist_support as s
+from tests.identity_support import create_dealership
+from tests.token_support import dealer_group_of
 
 HOURS = {
     "week": 1,
@@ -86,3 +94,64 @@ def add_break(
     db.add(row)
     db.flush()
     return row
+
+
+# --- the API ------------------------------------------------------------------------------------
+
+ZNUENI = {
+    "name": "Znüni", "startsAt": "09:00", "endsAt": "09:20", "weekdays": [1, 2, 3, 4, 5], "locationId": None,
+    "countsAsWorkingTime": False,
+}
+DAY_JSON = {"startsAt": "07:30", "endsAt": "12:00", "secondStartsAt": "13:00", "secondEndsAt": "17:00"}
+FULL = {
+    "name": "Werkstatt Vollzeit", "stamps": True, "twoWeeks": False, "isFullTime": True,
+    "days": [{"weekday": weekday, **DAY_JSON} for weekday in range(1, 6)],
+}
+
+
+def headers_of(dealership_id, *, roles=frozenset(), manager=False, version=None, user_id=None) -> dict[str, str]:
+    token = create_access_token(
+        user_id=user_id or uuid.uuid4(),
+        tenant_id=dealership_id,
+        group_id=dealer_group_of(dealership_id),
+        roles=frozenset(roles),
+        is_dealer_manager=manager,
+    )
+    return {"Authorization": f"Bearer {token}", **({"If-Match": str(version)} if version is not None else {})}
+
+
+class Betrieb:
+    def __init__(self, client, db):
+        self.client, self.db = client, db
+        self.id = uuid.UUID(create_dealership(client))
+        self.boss_id = uuid.UUID(s.manager(client, db, self.id)["id"])
+        self.seat = db.scalar(select(Location.id).where(Location.tenant_id == self.id))
+
+    def call(self, method, path, body=None, *, version=None, status=200, **headers):
+        response = self.client.request(
+            method, f"/v1/dealerships/{self.id}/worktime/{path}", json=body,
+            headers={**headers_of(self.id, manager=True, version=version, user_id=self.boss_id), **headers},
+        )
+        assert response.status_code == status, response.text
+        return response.json() if response.content else None
+
+    def refused(self, method, path, body, status, reason, **kw):
+        details = self.call(method, path, body, status=status, **kw)["error"]["details"]
+        assert details["reason"] == reason
+        return details
+
+    def audits(self, entity_type):
+        self.db.expire_all()
+        return list(
+            self.db.scalars(
+                select(AuditEvent)
+                .where(AuditEvent.tenant_id == self.id, AuditEvent.entity_type == entity_type)
+                .order_by(AuditEvent.created_at, AuditEvent.id)
+            )
+        )
+
+    def employee(self, first_name: str, last_name: str, **fields) -> uuid.UUID:
+        user = s.manager(
+            self.client, self.db, self.id, isDealerManager=False, firstName=first_name, lastName=last_name, **fields
+        )
+        return uuid.UUID(user["id"])

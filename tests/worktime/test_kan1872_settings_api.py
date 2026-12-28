@@ -9,8 +9,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import sessionmaker
 
-from app.core.audit_model import AuditEvent
-from app.core.auth import AccessRole, create_access_token
+from app.core.auth import AccessRole
 from app.platform.organisation.models.dealership import Location
 from app.worktime.models.fixed_break import WorktimeBreak
 from app.worktime.models.template import WorktimeTemplate, WorktimeTemplateDay
@@ -18,63 +17,12 @@ from app.worktime.services import templates as service
 from app.worktime.services.locks import lock_settings
 from app.worktime.services.weeks import DayHours
 from tests import setup_checklist_support as s
-from tests.identity_support import PasswordLogin, cookie_headers, create_dealership
+from tests.identity_support import PasswordLogin, cookie_headers
 from tests.platform_tenant_support import ensure_platform_tenant
 from tests.postgres_only import ROW_LOCKS
-from tests.token_support import dealer_group_of
+from tests.worktime_support import DAY_JSON as HOURS
+from tests.worktime_support import FULL, ZNUENI, Betrieb, headers_of
 from tests.worktime_support import HOURS as DAY
-
-ZNUENI = {
-    "name": "Znüni", "startsAt": "09:00", "endsAt": "09:20", "weekdays": [1, 2, 3, 4, 5], "locationId": None,
-    "countsAsWorkingTime": False,
-}
-HOURS = {"startsAt": "07:30", "endsAt": "12:00", "secondStartsAt": "13:00", "secondEndsAt": "17:00"}
-FULL = {
-    "name": "Werkstatt Vollzeit", "stamps": True, "twoWeeks": False, "isFullTime": True,
-    "days": [{"weekday": weekday, **HOURS} for weekday in range(1, 6)],
-}
-
-
-def _headers(dealership_id, *, roles=frozenset(), manager=False, version=None, user_id=None) -> dict[str, str]:
-    token = create_access_token(
-        user_id=user_id or uuid.uuid4(),
-        tenant_id=dealership_id,
-        group_id=dealer_group_of(dealership_id),
-        roles=frozenset(roles),
-        is_dealer_manager=manager,
-    )
-    return {"Authorization": f"Bearer {token}", **({"If-Match": str(version)} if version is not None else {})}
-
-
-class Betrieb:
-    def __init__(self, client, db):
-        self.client, self.db = client, db
-        self.id = uuid.UUID(create_dealership(client))
-        self.boss_id = uuid.UUID(s.manager(client, db, self.id)["id"])
-        self.seat = db.scalar(select(Location.id).where(Location.tenant_id == self.id))
-
-    def call(self, method, path, body=None, *, version=None, status=200, **headers):
-        response = self.client.request(
-            method, f"/v1/dealerships/{self.id}/worktime/{path}", json=body,
-            headers={**_headers(self.id, manager=True, version=version, user_id=self.boss_id), **headers},
-        )
-        assert response.status_code == status, response.text
-        return response.json() if response.content else None
-
-    def refused(self, method, path, body, status, reason, **kw):
-        details = self.call(method, path, body, status=status, **kw)["error"]["details"]
-        assert details["reason"] == reason
-        return details
-
-    def audits(self, entity_type):
-        self.db.expire_all()
-        return list(
-            self.db.scalars(
-                select(AuditEvent)
-                .where(AuditEvent.tenant_id == self.id, AuditEvent.entity_type == entity_type)
-                .order_by(AuditEvent.created_at, AuditEvent.id)
-            )
-        )
 
 
 @pytest.fixture()
@@ -276,9 +224,9 @@ def test_no_role_reads_or_writes_them_and_another_betrieb_does_not_find_them(cli
     other = Betrieb(client, db_session)
     for method, path, body in _requests(betrieb):
         address = f"/v1/dealerships/{betrieb.id}/worktime/{path}"
-        colleague = client.request(method, address, json=body, headers=_headers(betrieb.id, roles=every_role, version=1))
+        colleague = client.request(method, address, json=body, headers=headers_of(betrieb.id, roles=every_role, version=1))
         assert colleague.status_code == 403, (method, path)
-        stranger = client.request(method, address, json=body, headers=_headers(other.id, manager=True, version=1))
+        stranger = client.request(method, address, json=body, headers=headers_of(other.id, manager=True, version=1))
         assert stranger.status_code == 404, (method, path)
         if "/" in path:  # somebody else's id under one's own path
             other.call(method, path, body, version=1, status=404)
@@ -288,7 +236,7 @@ def test_no_role_reads_or_writes_them_and_another_betrieb_does_not_find_them(cli
 def test_the_platform_tenant_has_none(client, db_session):
     platform_id = uuid.UUID(ensure_platform_tenant(client))
     for path in ("breaks", "templates"):
-        answer = client.get(f"/v1/dealerships/{platform_id}/worktime/{path}", headers=_headers(platform_id, manager=True))
+        answer = client.get(f"/v1/dealerships/{platform_id}/worktime/{path}", headers=headers_of(platform_id, manager=True))
         assert answer.status_code == 404
 
 

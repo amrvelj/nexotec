@@ -14,7 +14,7 @@ a line). Written by KAN-1872 (2026-12-28). -->
   only: users, locations, holidays, settings, notifications. `test_context_dependency_direction.py` holds both
   directions. Planning judges bookings from its own copy, fed by worktime's facts; no request of the planner calls
   into worktime (rule 11).
-- **It owns** the working pattern of a person, the pattern templates and the fixed breaks (built: the tables);
+- **It owns** the working pattern of a person, the pattern templates and the fixed breaks (built: tables, API, fact);
   presences, absences, balances and the month's sheet come with their tickets.
 - **No money:** no wage, rate or cost of a person in any table, payload or screen (ruling 255).
 - **`worktime_person`**: one per user and Betrieb, made on the first write. Its `version` stands for all of the
@@ -32,13 +32,26 @@ a line). Written by KAN-1872 (2026-12-28). -->
   balances are built.
 - **The settings API** (`…/worktime/breaks`, `…/worktime/templates`; matrix row `worktime_settings`, the manager's alone):
   Verwaltung, so staff reach it and it opens before activation, and behind no module gate: working time is part of every
-  Betrieb. A PUT replaces the whole record; one that says what is stored writes nothing. The session guard names these two
-  modules, never the package: a router for a person's time is work and must not pass there.
+  Betrieb. A PUT replaces the whole record; one that says what is stored writes nothing. The session guard names
+  these modules and `api/patterns.py`, never the package: a router for presences or absences is work and must not pass
+  there.
 - **«Vollzeit» moves:** giving it to a template takes it off the one that had it, with a new version and an audit row of
   its own, under the Betrieb's `lock_settings`. A full week has at least one working day.
 - **Minutes (`services/weeks.py`, pure):** unpaid breaks are taken off as far as they lie within the hours, overlapping
   ones once; a two-week rhythm counts as the average, kept exact and rounded only for reading. A template, which has no
   location, is measured with the breaks that hold everywhere.
+- **A person's patterns (`…/worktime/people/{user_id}/patterns`; matrix row `working_patterns`, the manager's alone):** the
+  person and their superior (`platform.public.get_line_manager_id`) read too, checked in the endpoint; anybody else 403.
+  If-Match is the person's version, 0 before the first write; every answer is the person's whole state. Hours are entered
+  only for who works in the Betrieb now; a leaver's stay readable.
+- **Never backwards:** a pattern with `valid_from` before today (Zurich) is never changed or removed
+  (`worktime_pattern_frozen`); a further one starts today or later, a person's only one on any day. So once one has
+  started there is no way back to «hours unknown».
+- **Targets (`services/targets.py`):** a person is measured with the breaks that hold everywhere and those of the primary
+  location; the percent is that week by the «Vollzeit» template's week, both with this person's breaks; no such template,
+  or nothing left of it: hours, no percent.
+- **`worktime.pattern.changed` (`services/pattern_facts.py`):** the person's whole state with `version`, in the write's own
+  transaction. `patterns: []`: hours unknown. A write that changes nothing states nothing.
 - **Every table carries `tenant_id`**, child tables too, and a child's foreign key is composite with it.
 - **Labels:** `worktime.person_labels` and `worktime.break_locations` (`services/labels.py`, rules in
   `events-worker.md`); gauges `worktime.person` and `worktime.break_location`.

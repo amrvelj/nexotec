@@ -99,7 +99,7 @@ def test_only_administration_routes_pass_the_activation_gate():
     """The gate is judged by the route's endpoint module: every platform route,
     the Betrieb's integration connections, the agreed labour rate (KAN-806) and the planner's resources
     (KAN-808, S7), the service catalogue (KAN-818, S1) Parts' units, article groups and reasons (KAN-963)
-    and the breaks and pattern templates (KAN-1872) pass; no other module route does."""
+    and the breaks, pattern templates and users' patterns (KAN-1872) pass; no other module route does."""
 
     allowed, gated = set(), set()
     for path, route in api_routes(app.routes):
@@ -123,10 +123,11 @@ def test_only_administration_routes_pass_the_activation_gate():
         if route.endpoint.__module__.startswith("app.planning.")
         and route.endpoint.__module__.startswith(_ADMINISTRATION_MODULE_PREFIXES)
     } == {"app.planning.api.resources"}
-    # Of worktime, the breaks and the pattern templates (KAN-1872), each by its own module: a router
-    # for a person's time is no administration and is not let through by the package's name.
+    # Of worktime, the breaks, the pattern templates and the users' patterns (KAN-1872), each by its own module: a router
+    # for presences or absences is no administration and is not let through by the package's name.
     assert {prefix for prefix in _ADMINISTRATION_MODULE_PREFIXES if prefix.startswith("app.worktime")} == {
         "app.worktime.api.breaks",
+        "app.worktime.api.patterns",
         "app.worktime.api.templates",
     }
     # Of Parts, only the lists of Verwaltung › Werkstatt (KAN-963).

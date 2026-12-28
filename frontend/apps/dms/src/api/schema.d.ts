@@ -4076,6 +4076,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/worktime/people/{user_id}/patterns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Patterns */
+        get: operations["read_patterns_v1_dealerships__dealership_id__worktime_people__user_id__patterns_get"];
+        put?: never;
+        /** Add Pattern */
+        post: operations["add_pattern_v1_dealerships__dealership_id__worktime_people__user_id__patterns_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/worktime/people/{user_id}/patterns/{pattern_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Pattern */
+        put: operations["change_pattern_v1_dealerships__dealership_id__worktime_people__user_id__patterns__pattern_id__put"];
+        post?: never;
+        /**
+         * Remove Pattern
+         * @description Answers the patterns that are left, with the person's new version.
+         */
+        delete: operations["remove_pattern_v1_dealerships__dealership_id__worktime_people__user_id__patterns__pattern_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/worktime/templates": {
         parameters: {
             query?: never;
@@ -25885,6 +25924,111 @@ export interface components {
             /** Weekday */
             weekday: number;
         };
+        /** WorktimePatternDayRead */
+        WorktimePatternDayRead: {
+            /**
+             * Endsat
+             * Format: time
+             */
+            endsAt: string;
+            /** Secondendsat */
+            secondEndsAt?: string | null;
+            /** Secondstartsat */
+            secondStartsAt?: string | null;
+            /**
+             * Startsat
+             * Format: time
+             */
+            startsAt: string;
+            /** Targetminutes */
+            targetMinutes: number;
+            /**
+             * Week
+             * @default 1
+             */
+            week?: number;
+            /** Weekday */
+            weekday: number;
+        };
+        /** WorktimePatternRead */
+        WorktimePatternRead: {
+            /** Breakstakenoff */
+            breaksTakenOff: string[];
+            /** Days */
+            days: components["schemas"]["WorktimePatternDayRead"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Maychange */
+            mayChange: boolean;
+            /** Percent */
+            percent: number | null;
+            /** Stamps */
+            stamps: boolean;
+            /** Templateadapted */
+            templateAdapted: boolean;
+            /** Templatename */
+            templateName: string | null;
+            /** Twoweeks */
+            twoWeeks: boolean;
+            /**
+             * Validfrom
+             * Format: date
+             */
+            validFrom: string;
+            /** Validto */
+            validTo: string | null;
+            /** Weekminutes */
+            weekMinutes: number;
+            /**
+             * Weekonestartson
+             * Format: date
+             */
+            weekOneStartsOn: string;
+        };
+        /**
+         * WorktimePatternWrite
+         * @description The whole pattern, on create and on change.
+         */
+        WorktimePatternWrite: {
+            /** Days */
+            days: components["schemas"]["WorktimeDay"][];
+            /** Stamps */
+            stamps: boolean;
+            /** Templateid */
+            templateId?: string | null;
+            /**
+             * Twoweeks
+             * @default false
+             */
+            twoWeeks?: boolean;
+            /**
+             * Validfrom
+             * Format: date
+             */
+            validFrom: string;
+        };
+        /** WorktimePersonPatternsRead */
+        WorktimePersonPatternsRead: {
+            current: components["schemas"]["WorktimePatternRead"] | null;
+            /** Earlier */
+            earlier: components["schemas"]["WorktimePatternRead"][];
+            /** Fullweekminutes */
+            fullWeekMinutes: number | null;
+            /** Upcoming */
+            upcoming: components["schemas"]["WorktimePatternRead"][];
+            /**
+             * Userid
+             * Format: uuid
+             */
+            userId: string;
+            /** Userlabel */
+            userLabel: string;
+            /** Version */
+            version: number;
+        };
         /** WorktimeTemplateList */
         WorktimeTemplateList: {
             /** Items */
@@ -36559,6 +36703,165 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_patterns_v1_dealerships__dealership_id__worktime_people__user_id__patterns_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                user_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimePersonPatternsRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_pattern_v1_dealerships__dealership_id__worktime_people__user_id__patterns_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                user_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorktimePatternWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimePersonPatternsRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_pattern_v1_dealerships__dealership_id__worktime_people__user_id__patterns__pattern_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                user_id: string;
+                pattern_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorktimePatternWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimePersonPatternsRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_pattern_v1_dealerships__dealership_id__worktime_people__user_id__patterns__pattern_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                user_id: string;
+                pattern_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimePersonPatternsRead"];
+                };
             };
             /** @description Validation Error */
             422: {

@@ -23,8 +23,9 @@ from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityErr
 from app.core.text_collation import TextSortKey
 from app.core.text_fold import fold_name
 from app.worktime.models.template import WorktimeTemplate, WorktimeTemplateDay
-from app.worktime.services.breaks import unpaid_breaks_everywhere
+from app.worktime.services.breaks import unpaid_breaks_at
 from app.worktime.services.locks import lock_settings
+from app.worktime.services.rows import audited_days, day_hours_of
 from app.worktime.services.weeks import DayHours, check_days, shown_minutes, week_minutes
 
 ENTITY_TYPE = "worktime_template"
@@ -55,15 +56,13 @@ def _days_of(db: Session, template_ids: Collection[uuid.UUID]) -> dict[uuid.UUID
         .where(WorktimeTemplateDay.template_id.in_(template_ids))
         .order_by(WorktimeTemplateDay.week, WorktimeTemplateDay.weekday)
     ):
-        found[day.template_id].append(
-            DayHours(day.week, day.weekday, day.starts_at, day.ends_at, day.second_starts_at, day.second_ends_at)
-        )
+        found[day.template_id].append(day_hours_of(day))
     return found
 
 
 def _views(db: Session, dealership_id: uuid.UUID, rows: Sequence[WorktimeTemplate]) -> list[TemplateView]:
     days = _days_of(db, [row.id for row in rows])
-    breaks = unpaid_breaks_everywhere(db, dealership_id=dealership_id)
+    breaks = unpaid_breaks_at(db, dealership_id=dealership_id, location_id=None)
     return [
         TemplateView(
             row, days[row.id], shown_minutes(week_minutes(days[row.id], two_weeks=row.two_weeks, breaks=breaks))
@@ -87,6 +86,31 @@ def template_view(db: Session, row: WorktimeTemplate) -> TemplateView:
     return _views(db, row.tenant_id, [row])[0]
 
 
+def template_or_422(db: Session, *, dealership_id: uuid.UUID, template_id: uuid.UUID) -> tuple[WorktimeTemplate, list[DayHours]]:
+    """The template a pattern is copied from; 422 `worktime_template_unknown` when it is gone or
+    another Betrieb's."""
+
+    row = db.scalar(
+        select(WorktimeTemplate).where(WorktimeTemplate.id == template_id, WorktimeTemplate.tenant_id == dealership_id)
+    )
+    if row is None:
+        raise UnprocessableEntityError(
+            "The template is not one of this business's.", details={"reason": "worktime_template_unknown"}
+        )
+    return row, _days_of(db, [row.id])[row.id]
+
+
+def full_week_template(db: Session, *, dealership_id: uuid.UUID) -> tuple[WorktimeTemplate, list[DayHours]] | None:
+    """The template marked «Vollzeit», or None."""
+
+    row = db.scalar(
+        select(WorktimeTemplate).where(
+            WorktimeTemplate.tenant_id == dealership_id, WorktimeTemplate.is_full_time.is_(True)
+        )
+    )
+    return (row, _days_of(db, [row.id])[row.id]) if row is not None else None
+
+
 def _locked_or_404(db: Session, *, dealership_id: uuid.UUID, template_id: uuid.UUID) -> WorktimeTemplate:
     row = db.scalar(
         select(WorktimeTemplate)
@@ -99,24 +123,13 @@ def _locked_or_404(db: Session, *, dealership_id: uuid.UUID, template_id: uuid.U
     return row
 
 
-def _plain_day(day: DayHours) -> dict[str, Any]:
-    return {
-        "week": day.week,
-        "weekday": day.weekday,
-        "startsAt": day.starts_at.strftime("%H:%M"),
-        "endsAt": day.ends_at.strftime("%H:%M"),
-        "secondStartsAt": day.second_starts_at.strftime("%H:%M") if day.second_starts_at else None,
-        "secondEndsAt": day.second_ends_at.strftime("%H:%M") if day.second_ends_at else None,
-    }
-
-
 def _snapshot(row: WorktimeTemplate, days: Sequence[DayHours]) -> dict[str, Any]:
     return {
         "name": row.name,
         "stamps": row.stamps,
         "twoWeeks": row.two_weeks,
         "isFullTime": row.is_full_time,
-        "days": [_plain_day(day) for day in days],
+        "days": audited_days(days),
     }
 
 

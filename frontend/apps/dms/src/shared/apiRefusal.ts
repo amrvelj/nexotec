@@ -489,11 +489,16 @@ const REASON_KEYS: Record<string, string> = {
       'planning_workplace_name_taken',
       'planning_workplace_only',
       'planning_working_hours_invalid',
-      // KAN-1872 — the Betrieb's fixed breaks and pattern templates.
+      // KAN-1872 — the Betrieb's fixed breaks, pattern templates and people's working patterns.
       'worktime_break_invalid',
       'worktime_full_week_empty',
       'worktime_name_taken',
+      'worktime_pattern_date_taken',
+      'worktime_pattern_frozen',
       'worktime_pattern_invalid',
+      'worktime_pattern_starts_before_today',
+      'worktime_person_not_in_dealership',
+      'worktime_template_unknown',
       // KAN-808 PR-1c — the planner's bookings and rules (section 3.8; ADR-221).
       'planning_booking_needs_a_resource',
       'planning_booking_needs_reference',

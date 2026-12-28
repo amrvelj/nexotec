@@ -1057,6 +1057,9 @@ def test_no_hard_delete_endpoint_exists_for_fk_target_entities(client):
         # that keeps its name only.
         "/v1/dealerships/{dealership_id}/worktime/breaks/{break_id}",
         "/v1/dealerships/{dealership_id}/worktime/templates/{template_id}",
+        # A person's working pattern that has not started before today: its fact states the person's
+        # whole state by user id, never the pattern's id, and the audit row keeps what it said.
+        "/v1/dealerships/{dealership_id}/worktime/people/{user_id}/patterns/{pattern_id}",
         # KAN-963: a unit, an article group or a reason of Parts' lists. Parts' own rows; no
         # other context holds their ids. Nothing uses an entry before the article exists; the
         # refusal for an entry in use (409) arrives with the article, in the same ticket.

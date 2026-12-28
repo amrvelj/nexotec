@@ -30,7 +30,7 @@ const SHOWN: Record<string, Show> = {
       'financingEffectiveRatePct', 'financingNominalRatePct', 'financingProvider', 'financingTermMonths', 'firstName',
       'headerNoteDe', 'headerNoteEn', 'headerNoteFr', 'headerNoteIt', 'hrNumber', 'label', 'lastName', 'lastValue', 'leadEmail',
       'legalName', 'letterheadAddressOverride', 'mandant', 'markupPercent', 'name', 'pattern', 'phone', 'rank', 'reason',
-      'salesAdvisorCode', 'sessionAbsoluteHours', 'sessionIdleMinutes', 'startValue', 'title', 'tradeName', 'uid', 'vatNumber',
+      'salesAdvisorCode', 'sessionAbsoluteHours', 'sessionIdleMinutes', 'startValue', 'templateName', 'title', 'tradeName', 'uid', 'vatNumber',
       'vatRate', 'website', 'websiteDomain',
     ].map((field) => [field, asWritten]),
   ),

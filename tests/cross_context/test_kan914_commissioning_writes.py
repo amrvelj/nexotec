@@ -51,6 +51,13 @@ class Commissioning:
     def location(self) -> dict:
         return self.call("GET", "/locations")["items"][0]
 
+    def staff_made_user(self) -> str:
+        body = {
+            "firstName": "Sandra", "lastName": "Meier", "email": new_email("sandra"), "role": "technician",
+            "accessRoles": ["aftersales"], "isDealerManager": False,
+        }
+        return self.call("POST", "/users", json=body, ok=201)["id"]
+
     def audited(self, entity_type: str, action: str) -> AuditEvent:
         """The newest audit row of that write: the dealer's Betrieb as subject, the employee as actor."""
 
@@ -242,6 +249,24 @@ def test_breaks_and_pattern_templates(work):
     assert work.audited("worktime_template", "create").after["name"] == "Vollzeit"
     work.call("DELETE", f"/worktime/templates/{template['id']}", version=1, ok=204)
     assert work.audited("worktime_template", "delete").before["name"] == "Vollzeit"
+
+
+def test_a_users_working_pattern(work):
+    user_id = work.staff_made_user()
+    path = f"/worktime/people/{user_id}/patterns"
+    monday = {"weekday": 1, "startsAt": "07:30", "endsAt": "12:00"}
+    pattern = {"validFrom": "2099-01-05", "stamps": True, "days": [monday]}
+    kept = work.call("POST", path, version=0, json=pattern, ok=201)["upcoming"][0]
+    row = work.audited("worktime_person", "create")
+    assert (row.before, row.after["userId"], row.after["validFrom"]) == (None, user_id, "2099-01-05")
+    work.call("PUT", f"{path}/{kept['id']}", version=1, json={**pattern, "stamps": False})
+    row = work.audited("worktime_person", "update")
+    assert (row.before["stamps"], row.after["stamps"]) == (True, False)
+    [change, entered] = [r for r in work.call("GET", "/staff-changes")["items"] if r["area"] == "working_time"]
+    assert (change["subject"], [c["field"] for c in change["changes"]]) == ("Sandra Meier", ["stamps"])
+    assert (entered["kind"], entered["subject"]) == ("created", "Sandra Meier")
+    work.call("DELETE", f"{path}/{kept['id']}", version=2)
+    assert work.audited("worktime_person", "delete").before["validFrom"] == "2099-01-05"
 
 
 def test_service_catalogue(work):

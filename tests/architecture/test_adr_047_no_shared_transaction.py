@@ -453,6 +453,8 @@ _READS = {
     "app.platform.public.is_platform_dealership",
     # KAN-371: the History tab's Betrieb and user names, group-scoped; a SELECT only.
     "app.platform.public.get_group_display_labels",
+    # KAN-1872: a user's superior, who may read that person's working hours; a SELECT only.
+    "app.platform.public.get_line_manager_id",
     # KAN-722: the offboarded Betriebe of a group and their sole authors, which the
     # History tab of a group contact hides; a SELECT only.
     "app.platform.public.get_offboarded_audit_attribution",
