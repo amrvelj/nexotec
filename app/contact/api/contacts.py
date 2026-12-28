@@ -434,9 +434,8 @@ def get_contact_audit_log(
     principal: Principal = Depends(require_read("contacts")),
     db: Session = Depends(get_db),
 ):
-    """Who reads the contact reads its change log (Anto, 2026-12-24; KAN-1584). The other audit logs keep the
-    row `audit_logs`."""
-
+    # Who reads the contact reads its change log (Anto, 2026-12-24; KAN-1584). The other audit logs keep the
+    # row `audit_logs`.
     contact_common_service.get_contact_or_404(db, principal.group_id, contact_id)
     # KAN-722: without an offboarded sister Betrieb's entries.
     events = contact_service.list_contact_history(db, group_id=principal.group_id, contact_id=contact_id)

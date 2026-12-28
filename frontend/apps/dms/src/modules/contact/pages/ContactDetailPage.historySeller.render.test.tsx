@@ -57,6 +57,8 @@ describe('contact detail — «Verlauf» for a seller (KAN-1584)', () => {
 
     expect(await screen.findByText(/Uster → Wetzikon/)).toBeInTheDocument()
     expect(screen.getByText(/Anna Muster/)).toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('contactDetail.errors.failedToLoadHistory'))).not.toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('apiRefusal.forbidden'))).not.toBeInTheDocument()
     expect(backend.callsTo(/\/audit-log$/, 'GET')).toHaveLength(1)
   })
 })

@@ -747,8 +747,9 @@ def test_a_contacts_change_log_is_404_outside_its_group(client):
 
 
 def test_the_change_log_logs_no_field_the_contact_hides():
-    """KAN-1584 criterion 4: what the contact's own read leaves out is redacted in the log. A field that joins
-    `_AUDITED_FIELDS` without being on the read fails here."""
+    """KAN-1584 criterion 4: a field of the contact itself that its read leaves out is redacted in the log. One
+    that joins `_AUDITED_FIELDS` without being on the read fails here. Not covered: the entries for phones, addresses,
+    roles, vehicles, merges and external ids, which other services write with keys of their own."""
 
     shown = set(ContactRead.model_fields) | {
         "address_street", "address_house_number", "address_postal_code", "address_locality", "address_canton",
