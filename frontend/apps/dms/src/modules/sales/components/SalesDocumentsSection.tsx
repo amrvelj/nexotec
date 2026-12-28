@@ -88,10 +88,12 @@ export function SalesDocumentsSection({
   // generate that succeeds renews it: the next click is a new version.
   const generateKey = useIdempotencyKey()
   // KAN-1649 (ADR-104) — a document is generated with the deal's own right; reading, opening and
-  // downloading one asks none, and «Senden» has its own below.
+  // downloading one asks none.
   const canGenerate = useCanWrite(ownerType === 'offer' ? 'sales_offers' : 'sales_contracts')
-  // KAN-217 PR-6 — the one send dialog, for the version shown.
-  const canSend = useCanWrite('contact_send_dialog')
+  // KAN-217 PR-6 — the one send dialog, for the version shown. It asks the deal's right too, as the
+  // server does (KAN-1841; Anto, 2026-12-28).
+  const canUseSendDialog = useCanWrite('contact_send_dialog')
+  const canSend = canUseSendDialog && canGenerate
   const [sending, setSending] = useState<object | null>(null) // one object for each opening of the dialog
   const [sendNotice, setSendNotice] = useState<{ tone: 'success' | 'unknown' | 'failed'; text: string } | null>(null)
 

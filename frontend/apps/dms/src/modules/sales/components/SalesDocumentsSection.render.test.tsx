@@ -4,7 +4,7 @@ import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { installFakeBackend, status } from '../../../test/fakeBackend'
+import { installFakeBackend, readerSession, status } from '../../../test/fakeBackend'
 import { SalesDocumentsSection } from './SalesDocumentsSection'
 
 // KAN-266 — "Dokument erzeugen" carries an Idempotency-Key, and every
@@ -307,5 +307,41 @@ describe('SalesDocumentsSection — a contract text that cannot print (KAN-1329)
 
     renderWithProviders(<SalesDocumentsSection ownerType="offer" ownerId="o1" contractTextsBlocked />)
     expect(await screen.findByRole('button', { name: i18n.t('salesDocuments.generate') })).toBeEnabled()
+  })
+})
+
+// KAN-1841 (Anto, 28.12.2026) — «Senden» asks the deal's own right beside the send dialog's.
+describe('SalesDocumentsSection — who may send (KAN-1841)', () => {
+  const show = async (ownerType: 'offer' | 'contract', writableCapabilities: string[]) => {
+    installFakeBackend([
+      readerSession({}, { writableCapabilities }),
+      {
+        method: 'GET',
+        match: /^\/sales\/(offers|contracts)\/x1\/documents$/,
+        handler: () => ({ items: [{ id: 'd1', version: 1, correspondenceLanguage: 'de', renderedAt: '2026-12-28T08:00:00Z', lastDelivery: null }], nextCursor: null }),
+      },
+      { method: 'GET', match: /^\/sales\/documents\/d1\/pdf$/, handler: () => ({}) },
+    ])
+    renderWithProviders(<SalesDocumentsSection ownerType={ownerType} ownerId="x1" />)
+    await screen.findByRole('button', { name: new RegExp(i18n.t('salesDocuments.documentNumber', { n: 1 })) })
+  }
+  const send = () => screen.queryByRole('button', { name: i18n.t('salesDocuments.send.action') })
+
+  it.each([
+    ['offer', ['contact_send_dialog', 'sales_offers']],
+    ['contract', ['contact_send_dialog', 'sales_contracts']],
+  ] as const)('offers it on the %s to who may write the deal', async (ownerType, writable) => {
+    await show(ownerType, [...writable])
+    await waitFor(() => expect(send()).not.toBeNull())
+  })
+
+  it.each([
+    ['offer', ['contact_send_dialog', 'sales_contracts']],
+    ['contract', ['contact_send_dialog', 'sales_offers']],
+    ['contract', ['contact_send_dialog', 'parts']],
+    ['contract', ['sales_contracts']],
+  ] as const)('does not offer it on the %s to who holds only %j', async (ownerType, writable) => {
+    await show(ownerType, [...writable])
+    expect(send()).toBeNull()
   })
 })

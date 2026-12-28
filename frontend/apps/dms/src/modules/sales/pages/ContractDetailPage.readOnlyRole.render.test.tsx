@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
@@ -210,10 +210,12 @@ describe('a pending contract read by a role that may not write contracts (KAN-16
     expect(within(missing).queryAllByRole('button')).toEqual([])
   })
 
-  it('may still send a document with that right alone (parts)', async () => {
+  // KAN-1841: sending a contract is an act of the sale.
+  it('may open a document but not send it, although the send dialog is open to that role (parts)', async () => {
     renderContract(['contact_send_dialog', 'parts'])
     await loaded()
-    await waitFor(() => expect(button('salesDocuments.send.action')).not.toBeNull())
+    await screen.findByRole('button', { name: new RegExp(i18n.t('salesDocuments.documentNumber', { n: 1 })) })
+    expect(button('salesDocuments.send.action')).toBeNull()
     expect(button('salesDocuments.generate')).toBeNull()
     expect(button('contractDetail.actions.confirm')).toBeNull()
   })

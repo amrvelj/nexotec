@@ -688,8 +688,11 @@ def writable_capabilities(
     )
 
 
-def require_write(capability: str):
-    """Dependency factory: `Depends(require_write("contacts"))`.
+def refuse_unless_may_write(capability: str, *, principal: Principal, settings: ReadSettings) -> None:
+    """403 unless this principal may write the row: the matrix, and the row's module read with prices.
+
+    `require_write` is this as a route's dependency. A route calls it itself only where the row depends
+    on what it has loaded: a sales document is sent with the right of the deal it belongs to (KAN-1841).
 
     A row of a module the Betrieb sets reading for is written only by who reads that module with
     prices (KAN-872, ADR-370 as amended 2026-12-25): a person whose only open reading of the module
@@ -698,15 +701,27 @@ def require_write(capability: str):
     writes the module can never be set «ohne Preise» (422 `read_without_prices_writer`); this closes
     the case of two roles, a reader «ohne Preise» beside a writer whose cell is closed."""
 
-    CAPABILITY_MATRIX[capability]  # an unknown row fails at import, as before
+    if not may_write(capability, roles=principal.roles, is_dealer_manager=principal.is_dealer_manager):
+        raise ForbiddenError(f"Not permitted to write '{capability}'.")
     module = _MODULE_OF_ROW.get(capability)
-
     if module is None:
+        return
+    readable = readable_modules(roles=principal.roles, is_dealer_manager=principal.is_dealer_manager, settings=settings)
+    if not readable.get(module, False):
+        raise ForbiddenError(f"Not permitted to write '{capability}': the module '{module.value}' is read without prices.")
+
+
+def require_write(capability: str):
+    """Dependency factory: `Depends(require_write("contacts"))` (`refuse_unless_may_write`). The Betrieb's
+    read settings are read only for a row of a module that has them."""
+
+    CAPABILITY_MATRIX[capability]  # an unknown row fails at import, as before
+
+    if capability not in _MODULE_OF_ROW:
 
         def _check(principal: Principal = Depends(get_current_principal)) -> Principal:
-            if may_write(capability, roles=principal.roles, is_dealer_manager=principal.is_dealer_manager):
-                return principal
-            raise ForbiddenError(f"Not permitted to write '{capability}'.")
+            refuse_unless_may_write(capability, principal=principal, settings=_NO_SETTINGS)
+            return principal
 
         return _check
 
@@ -714,13 +729,7 @@ def require_write(capability: str):
         principal: Principal = Depends(get_current_principal),
         settings: ReadSettings = Depends(principal_read_settings),
     ) -> Principal:
-        if not may_write(capability, roles=principal.roles, is_dealer_manager=principal.is_dealer_manager):
-            raise ForbiddenError(f"Not permitted to write '{capability}'.")
-        readable = readable_modules(roles=principal.roles, is_dealer_manager=principal.is_dealer_manager, settings=settings)
-        if not readable.get(module, False):
-            raise ForbiddenError(
-                f"Not permitted to write '{capability}': the module '{module.value}' is read without prices."
-            )
+        refuse_unless_may_write(capability, principal=principal, settings=settings)
         return principal
 
     return _check_module

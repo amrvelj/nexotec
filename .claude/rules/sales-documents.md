@@ -63,6 +63,8 @@ Last verified against main@e3ef324 (2026-12-21). -->
   e-mail or a secure link (`platform.public.issue_document_link`) to SMS/WhatsApp, and delivers through
   `integration.public.deliver_message` (`integration-channels.md`). Each side commits its own work
   (ADR-047); Sales writes nothing, and an unused link expires in 14 days.
+  It asks the right to write the deal beside `contact_send_dialog` (KAN-1841; Anto, 2026-12-28): `sales_offers` for an
+  offer's document, `sales_contracts` for a contract's, after the document is found (404 first); «Senden» follows it.
 - **Versions (FR-S-13; KAN-928 PR-3, ADR-352).** Each generated document writes one immutable row,
   `sales_offer_version` / `sales_contract_version` (`services/versions.py`), in the document's transaction:
   the vehicle snapshot, the pricing build-up, the trade-in and a contract's legal texts as JSON, the actor and his name as they
