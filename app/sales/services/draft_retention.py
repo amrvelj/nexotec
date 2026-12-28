@@ -2,7 +2,8 @@
 its last change, by the daily job `sales.drafts.purge_untouched` (`app/sales/daily_jobs.py`).
 
 - **Untouched** is `edited_at`: nobody changed the offer, its lines or its trade-in since. A refreshed
-  label, a followed contact merge or a stock price flagged on it is no change.
+  label, a followed contact merge or a stock price flagged on it is no change. An empty offer that «Offerte
+  erstellen» takes again begins anew, its 30 days too (KAN-1816).
 - **What goes**: the offer, its line items, its preview documents with their versions, and its deal row. A
   copy made from it stays and only loses the link to its source. Nothing in another context names a draft:
   it reserves no car and holds no valuation, so nothing is released there (rule 12). A configuration it

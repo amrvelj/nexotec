@@ -6,7 +6,7 @@ import datetime as dt
 import uuid
 
 import pytest
-from sqlalchemy import func, select, update
+from sqlalchemy import func, null, select, text, update
 from sqlalchemy.orm import sessionmaker
 
 from app.core.base import utcnow
@@ -18,9 +18,9 @@ from app.sales.schemas.line_item import LineItemAccessoryInput, LineItemsReplace
 from app.sales.schemas.offer import OfferUpdate
 from app.sales.services.contract import create_contract
 from app.sales.services.draft_retention import purge_untouched_drafts
-from app.sales.services.empty_offer import take_empty_offer
+from app.sales.services.empty_offer import _ENTRIES, take_empty_offer
 from app.sales.services.line_items import replace_line_items
-from app.sales.services.offer import create_offer, update_offer
+from app.sales.services.offer import copy_offer, create_offer, update_offer
 from app.sales.services.trade_in import set_trade_in
 from tests.identity_support import create_dealership, create_user
 from tests.postgres_only import ROW_LOCKS
@@ -159,13 +159,52 @@ def test_one_emptied_again_is_not_taken_either(client, seller):
     assert _press(client, seller).json()["id"] != entered["id"]
 
 
-def test_a_copy_starts_at_version_1_and_is_not_empty(client, seller):
+def test_nor_a_copy_which_starts_at_version_1(client, seller):
     source = _press(client, seller).json()
     _change(client, seller, source, {"leasingTermMonths": 48})
     copy = client.post(f"{OFFERS}/{source['id']}/copy", headers=_as(seller))
     assert (copy.status_code, copy.json()["version"]) == (201, 1), copy.text
 
     assert _press(client, seller).json()["id"] not in (source["id"], copy.json()["id"])
+
+
+def test_nor_a_copy_whose_source_was_deleted(db_session):
+    """The 30-day job deletes the source, and the copy loses the one link that called it a copy (KAN-1695)."""
+
+    tenant, me = uuid.uuid4(), uuid.uuid4()
+    source = create_offer(db_session, tenant_id=tenant, actor_id=me)
+    _the_leasing(db_session, source, me)
+    copy_id = copy_offer(db_session, source=source, actor_id=me).id
+    long_ago = utcnow() - dt.timedelta(days=31)
+    db_session.execute(update(SalesOffer).where(SalesOffer.id == source.id).values(edited_at=long_ago))
+    db_session.commit()
+    assert purge_untouched_drafts(db_session, now=utcnow()) == 1
+    db_session.expire_all()
+    copy = db_session.get(SalesOffer, copy_id)
+    assert (copy.version, copy.copied_from_offer_id, copy.leasing_term_months) == (1, None, 48)
+
+    assert take_empty_offer(db_session, tenant_id=tenant, user_id=me) is None
+
+
+def test_nor_one_that_was_printed(client, seller):
+    """The screen cannot print an empty offer; the API can, and a document raises no version."""
+
+    printed = _press(client, seller).json()
+    assert client.post(f"{OFFERS}/{printed['id']}/documents", headers=_as(seller)).status_code == 201
+    assert client.get(f"{OFFERS}/{printed['id']}", headers=_as(seller)).json()["version"] == 1
+
+    assert _press(client, seller).json()["id"] != printed["id"]
+
+
+def test_nor_one_with_a_line(db_session):
+    tenant, me = uuid.uuid4(), uuid.uuid4()
+    offer = create_offer(db_session, tenant_id=tenant, actor_id=me)
+    _an_accessory(db_session, offer, me)
+    empty = {column.name: null() for column in _ENTRIES}
+    db_session.execute(update(SalesOffer).where(SalesOffer.id == offer.id).values(version=1, **empty))
+    db_session.commit()
+
+    assert take_empty_offer(db_session, tenant_id=tenant, user_id=me) is None
 
 
 @pytest.mark.parametrize(
@@ -226,6 +265,7 @@ def test_one_being_written_to_in_another_tab_is_passed_over(db_session, engine):
     offer_id = create_offer(db_session, tenant_id=tenant, actor_id=me).id
     with sessionmaker(engine)() as other_tab:
         other_tab.execute(select(SalesOffer.id).where(SalesOffer.id == offer_id).with_for_update())
+        db_session.execute(text("SET LOCAL lock_timeout = '2s'"))  # one that waited would fail here, not hang
         assert take_empty_offer(db_session, tenant_id=tenant, user_id=me) is None
         other_tab.rollback()
     db_session.rollback()
