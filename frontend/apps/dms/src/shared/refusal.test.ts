@@ -28,3 +28,11 @@ describe('a refusal is final (KAN-1084)', () => {
     }
   })
 })
+
+describe('a query with a `retry` of its own (KAN-1719)', () => {
+  it('asks `retryUnlessRefused` for the count, so a missing answer is waited for twice, never four times', () => {
+    const files = import.meta.glob('../**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+    const own = Object.entries(files).filter(([path, source]) => !path.includes('.test.') && /failureCount\s*</.test(source))
+    expect(own.map(([path]) => path)).toEqual(['./refusal.ts'])
+  })
+})

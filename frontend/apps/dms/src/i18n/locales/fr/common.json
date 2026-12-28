@@ -28,6 +28,7 @@
   "loading": "Chargement…",
   "requestFailed": "La requête a échoué. Veuillez réessayer.",
   "noAnswer": {
+    "title": "Pas de réponse du serveur",
     "write": "Le serveur n'a pas répondu. Votre saisie a peut-être tout de même été enregistrée. Rechargez et vérifiez avant de réessayer.",
     "read": "Le serveur n'a pas répondu. Veuillez réessayer.",
     "earlierAttempt": "Votre première tentative est arrivée au serveur. Rechargez et vérifiez si elle a été enregistrée avant de réessayer."
@@ -219,7 +220,10 @@
   "notBetween": "Doit être compris entre {{lowest}} et {{highest}}",
   "paste": {
     "noFigure": "Le texte collé n'est pas un nombre univoque et n'a pas été repris. Saisissez le nombre.",
-    "twoReadings": "« {{text}} » peut signifier {{asDecimal, number}} ou {{asThousands, number}} et n'a pas été repris. Saisissez le nombre."
+    "twoReadings": "« {{text}} » peut signifier {{asDecimal, number}} ou {{asThousands, number}} et n'a pas été repris. Saisissez le nombre.",
+    "tooFine_one": "{{count, number}} décimale au plus est possible ici. Le texte collé n'a pas été repris. Saisissez le nombre.",
+    "tooFine_many": "{{count, number}} décimales au plus sont possibles ici. Le texte collé n'a pas été repris. Saisissez le nombre.",
+    "tooFine_other": "{{count, number}} décimales au plus sont possibles ici. Le texte collé n'a pas été repris. Saisissez le nombre."
   },
   "noMatches": "Aucun résultat",
   "typeToSearch": "Saisissez un terme de recherche",

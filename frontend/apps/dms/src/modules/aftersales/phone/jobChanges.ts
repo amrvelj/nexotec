@@ -52,13 +52,15 @@ export function useRefusedChanges(): RefusedChange[] {
   }))
 }
 
-/** The next change of a job takes the words of the ones before it away; `key` names the only one meant. */
+/** The next change of a job takes the words of the ones before it away; `key` names the only one meant.
+ * What was saved has nothing left to say, on whichever job: it goes too. */
 export function forgetChanges(queryClient: QueryClient, jobId: string, key?: string) {
   const cache = queryClient.getMutationCache()
   for (const mutation of cache.findAll(OF_A_JOB)) {
     const change = changeOf(mutation)!
-    const answered = mutation.state.status !== 'pending'
-    if (answered && change.job.jobId === jobId && (key === undefined || key === change.key)) cache.remove(mutation)
+    const { status } = mutation.state
+    const meant = change.job.jobId === jobId && (key === undefined || key === change.key)
+    if (status === 'success' || (status !== 'pending' && meant)) cache.remove(mutation)
   }
 }
 

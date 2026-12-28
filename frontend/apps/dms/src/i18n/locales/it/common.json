@@ -28,6 +28,7 @@
   "loading": "Caricamento…",
   "requestFailed": "La richiesta non è riuscita. Riprovi.",
   "noAnswer": {
+    "title": "Nessuna risposta dal server",
     "write": "Il server non ha risposto. I dati inseriti potrebbero essere stati salvati comunque. Ricarichi e verifichi prima di riprovare.",
     "read": "Il server non ha risposto. Riprovi.",
     "earlierAttempt": "Il primo tentativo è arrivato al server. Ricarichi e verifichi se è stato salvato prima di riprovare."
@@ -219,7 +220,10 @@
   "notBetween": "Deve essere compreso tra {{lowest}} e {{highest}}",
   "paste": {
     "noFigure": "Il testo incollato non è un numero univoco e non è stato ripreso. Inserisca il numero.",
-    "twoReadings": "«{{text}}» può significare {{asDecimal, number}} o {{asThousands, number}} e non è stato ripreso. Inserisca il numero."
+    "twoReadings": "«{{text}}» può significare {{asDecimal, number}} o {{asThousands, number}} e non è stato ripreso. Inserisca il numero.",
+    "tooFine_one": "Qui è possibile al massimo {{count, number}} decimale. Il testo incollato non è stato ripreso. Inserisca il numero.",
+    "tooFine_many": "Qui sono possibili al massimo {{count, number}} decimali. Il testo incollato non è stato ripreso. Inserisca il numero.",
+    "tooFine_other": "Qui sono possibili al massimo {{count, number}} decimali. Il testo incollato non è stato ripreso. Inserisca il numero."
   },
   "noMatches": "Nessun risultato",
   "typeToSearch": "Inserisca un termine di ricerca",

@@ -53,7 +53,8 @@ interface Field {
   prefix: string;
   suffix: string;
   units: readonly string[];
-  decimals: boolean;
+  /** The most decimals the field takes; undefined for any number of them. */
+  decimals: number | undefined;
 }
 
 /**
@@ -84,9 +85,12 @@ function pasteInto(input: HTMLInputElement, pasted: string, { prefix, suffix, un
   if (own.includes(".") && !/^\d+$/.test(read.figure)) return { refused: { reason: "noFigure" } };
   let figure = own.includes(".") ? before + read.figure + after : read.figure;
 
-  if (!decimals && figure.includes(".")) {
-    if (/\.\d*[1-9]/.test(figure)) return { refused: { reason: "fraction" } };
-    figure = figure.replace(/\..*$/, "");
+  const point = figure.indexOf(".");
+  if (point >= 0 && decimals !== undefined && figure.length - point - 1 > decimals) {
+    // The library would cut what is too many without a word: «0.125» became 0.12.
+    const kept = point + 1 + decimals;
+    if (/[1-9]/.test(figure.slice(kept))) return { refused: decimals === 0 ? { reason: "fraction" } : { reason: "tooFine", most: decimals } };
+    figure = figure.slice(0, decimals === 0 ? point : kept);
   }
   const sign = figure.startsWith("-") ? "-" : "";
   const text = sign + prefix + figure.slice(sign.length) + suffix;
@@ -134,7 +138,7 @@ export function NumberInput({
 
   const input = useRef<HTMLInputElement | null>(null);
   const [notTaken, setNotTaken] = useState<{ reason: PasteRefusal; over: Entry } | null>(null);
-  const field: Field = { prefix, suffix, units: pasteUnits, decimals: props.allowDecimal !== false && props.decimalScale !== 0 };
+  const field: Field = { prefix, suffix, units: pasteUnits, decimals: props.allowDecimal === false ? 0 : props.decimalScale };
   const latest = useRef({ field, entry });
   useEffect(() => {
     latest.current = { field, entry };

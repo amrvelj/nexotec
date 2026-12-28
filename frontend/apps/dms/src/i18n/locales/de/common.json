@@ -28,6 +28,7 @@
   "loading": "Lädt…",
   "requestFailed": "Die Anfrage ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
   "noAnswer": {
+    "title": "Keine Antwort vom Server",
     "write": "Der Server hat nicht geantwortet. Ihre Eingabe ist vielleicht trotzdem gespeichert. Laden Sie neu und prüfen Sie das, bevor Sie es noch einmal versuchen.",
     "read": "Der Server hat nicht geantwortet. Bitte versuchen Sie es noch einmal.",
     "earlierAttempt": "Ihr erster Versuch ist beim Server angekommen. Laden Sie neu und prüfen Sie, ob er gespeichert ist, bevor Sie es noch einmal versuchen."
@@ -215,7 +216,9 @@
   "notBetween": "Muss zwischen {{lowest}} und {{highest}} liegen",
   "paste": {
     "noFigure": "Der eingefügte Text ist keine eindeutige Zahl und wurde nicht übernommen. Bitte eintippen.",
-    "twoReadings": "«{{text}}» kann {{asDecimal, number}} oder {{asThousands, number}} heissen und wurde nicht übernommen. Bitte eintippen."
+    "twoReadings": "«{{text}}» kann {{asDecimal, number}} oder {{asThousands, number}} heissen und wurde nicht übernommen. Bitte eintippen.",
+    "tooFine_one": "Hier ist höchstens {{count, number}} Nachkommastelle möglich. Der eingefügte Text wurde nicht übernommen. Bitte eintippen.",
+    "tooFine_other": "Hier sind höchstens {{count, number}} Nachkommastellen möglich. Der eingefügte Text wurde nicht übernommen. Bitte eintippen."
   },
   "noMatches": "Keine Treffer",
   "typeToSearch": "Suchbegriff eingeben",

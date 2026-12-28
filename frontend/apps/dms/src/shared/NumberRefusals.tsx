@@ -19,6 +19,8 @@ export function NumberRefusals({ children }: { children: ReactNode }) {
           return t('common.paste.noFigure')
         case 'fraction':
           return t('common.wholeNumber')
+        case 'tooFine':
+          return t('common.paste.tooFine', { count: refusal.most })
         case 'outside': {
           const { min, max } = refusal
           if (min === undefined) return t('common.notAbove', { limit: max })

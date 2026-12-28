@@ -72,6 +72,18 @@ describe('DmsShell — «Alle Grid-Layouts zurücksetzen» (KAN-946)', () => {
 
     expect(await within(dialog).findByText(i18n.t('shell.resetGridLayouts.failed'))).toBeInTheDocument()
   })
+
+  it('a reset nobody answered is not said to have failed (KAN-1719)', async () => {
+    const drop = () => {
+      throw new TypeError('Failed to fetch')
+    }
+    installFakeBackend([UI_PREFS, { method: 'DELETE', match: /\/me\/grid-layouts$/, handler: drop }])
+    const dialog = await openResetDialog()
+
+    await userEvent.click(within(dialog).getByRole('button', { name: i18n.t('shell.resetGridLayouts.confirm') }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(i18n.t('common.noAnswer.write'))
+  })
 })
 
 function Grid({ gridKey }: { gridKey: string }) {

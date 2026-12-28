@@ -25,7 +25,7 @@ import type {
   IntegrationProviderPage,
   IntegrationProviderRead,
 } from '../../../api/types'
-import { apiRefusalText } from '../../../shared/apiRefusal'
+import { apiRefusalText, noAnswerText } from '../../../shared/apiRefusal'
 
 /**
  * WP-6 PR-7; KAN-222 moved it under Dealer Administration
@@ -335,7 +335,11 @@ function ConnectDialog({
       }
       onConnected()
     } catch (err) {
-      setSecretFailure(apiRefusalText(t, err, 'integrationsList.connectModal.secretFailedFallback'))
+      // Without an answer nobody knows whether the secret is stored (KAN-1719).
+      setSecretFailure(
+        noAnswerText(t, err) ??
+          t('integrationsList.connectModal.secretFailed', { reason: apiRefusalText(t, err, 'integrationsList.connectModal.secretFailedFallback') }),
+      )
       onCreatedWithoutSecret()
     } finally {
       setSubmitting(false)
@@ -364,7 +368,7 @@ function ConnectDialog({
       <Modal opened onClose={onClose} title={t('integrationsList.connectModal.title', { provider: provider.displayName })}>
         <Stack gap="sm">
           <Text size="sm" c="red" role="alert">
-            {t('integrationsList.connectModal.secretFailed', { reason: secretFailure })}
+            {secretFailure}
           </Text>
           <Text size="sm">{t('integrationsList.connectModal.secretFailedRepair')}</Text>
           <Group justify="flex-end">

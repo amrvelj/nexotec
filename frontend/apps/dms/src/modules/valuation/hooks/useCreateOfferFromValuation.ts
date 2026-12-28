@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../../api/client'
 import type { SalesOfferRead, ValuationRead } from '../../../api/types'
-import { apiRefusalText } from '../../../shared/apiRefusal'
+import { apiRefusalText, noAnswerText } from '../../../shared/apiRefusal'
 import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 
 export interface CreateOfferFromValuationError {
@@ -97,9 +97,10 @@ export function useCreateOfferFromValuation(): {
         inFlight.current = false
         pending.current = { valuationId: valuation.id, offerId: offer.id }
         setError({
-          text: t('valuationDetail.errors.createOfferTradeInFailed', {
-            reason: apiRefusalText(t, err, 'valuationDetail.errors.createOfferFailed'),
-          }),
+          // Without an answer nobody knows whether the trade-in was taken over (KAN-1719).
+          text:
+            noAnswerText(t, err) ??
+            t('valuationDetail.errors.createOfferTradeInFailed', { reason: apiRefusalText(t, err, 'valuationDetail.errors.createOfferFailed') }),
           offer: { id: offer.id },
         })
       }

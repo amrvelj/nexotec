@@ -16,7 +16,7 @@ paths:
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/DetailsTab.tsx"
 ---
 <!-- Maintainer note. ADR-485, ADR-NEW-1714. Split out of ui-forms.md by KAN-1714 (2026-12-27), which it had
-outgrown. How a figure is written and pasted: ui-formats.md. Last verified against main@e3ef324 (2026-12-21). -->
+outgrown. How a figure is written and pasted: ui-formats.md. Last verified against main@459bda06 (2026-12-27). -->
 
 # Number fields
 

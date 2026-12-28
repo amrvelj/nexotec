@@ -238,6 +238,16 @@ describe("a pasted figure in a plain number field (KAN-1718)", () => {
     expect(input.value).toBe("5");
   });
 
+  it("a figure finer than the field is refused, not cut; zeros behind it are no figure", async () => {
+    const { input, onChange, paste } = setup("number", 3, { decimalScale: 2 });
+    await paste("0.125");
+    expect(screen.getByRole("alert")).toHaveTextContent("refusé: tooFine");
+    expect(input.value).toBe("3");
+    expect(onChange).not.toHaveBeenCalled();
+    await paste("0,500");
+    expect(onChange).toHaveBeenLastCalledWith(0.5);
+  });
+
   it("without the app's words it is still marked, never silent", async () => {
     render(
       <MantineProvider theme={testTheme}>

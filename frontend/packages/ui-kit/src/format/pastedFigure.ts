@@ -20,7 +20,9 @@ export type PasteRefusal =
   /** Another notation, another currency or unit, two figures, no figure. */
   | { reason: "noFigure" }
   /** The figure is clear, but the field takes none with decimals. */
-  | { reason: "fraction" };
+  | { reason: "fraction" }
+  /** The figure is clear, but finer than the field: «0.125» where an amount has two decimals. */
+  | { reason: "tooFine"; most: number };
 
 const NO_FIGURE: PastedFigure = { refused: { reason: "noFigure" } };
 

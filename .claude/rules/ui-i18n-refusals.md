@@ -33,7 +33,8 @@ KAN-1164/KAN-1275 (2026-12-21): a locale file of another namespace does not need
   existing-record notice, both built from `t(...)`).
 - **A change nobody answered is unknown, not refused** (KAN-1719, ADR-NEW-1719): `NoAnswerError` (`api/client.ts`: the limit passed,
   or the connection was lost while online) says `common.noAnswer.write`, a read `common.noAnswer.read`. A helper with
-  wording of its own asks `noAnswerText` first. The typed values and the Idempotency-Key stay (`useIdempotencyKey`, renewed only
-  after an answer), so sending again does it once; the reload is offered where `asksToReload(err)`. A 409 with
+  wording of its own asks `noAnswerText` first, and no title or frame around it says «nicht möglich». The typed values and the
+  Idempotency-Key stay (`useIdempotencyKey`, renewed only after a success), so sending again does it once; a create without a key
+  (KAN-1789) may be done twice. The reload is offered where `asksToReload(err)`. A 409 with
   `details.idempotencyKey` (the first attempt still runs, or was another text) is `common.noAnswer.earlierAttempt`. Only a request that
   saves nothing the user entered passes `{ mayRepeat: true }` (a sign-in, a suggested text): it is said as a read.

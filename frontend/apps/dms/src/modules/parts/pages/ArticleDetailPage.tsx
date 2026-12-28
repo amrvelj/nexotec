@@ -3,7 +3,7 @@ import { ActionIcon, Alert, Box, Button, Group, SimpleGrid, Stack, Text } from '
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { BadgeCheck, Cog, Pencil, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Badge, DetailHeader, DetailTabs, OverviewCard, SpecGrid, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import type { PartsArticleLocationRead, PartsArticlePriceRead, PartsArticleRead, PartsArticleRefRead, PartsArticleUpdate } from '../../../api/types'
@@ -93,10 +93,12 @@ export function ArticleDetailPage() {
   }
   // A dialog closes itself, never the one opened after it (KAN-1719), as on the order's page: an answer comes to the
   // `onSaved` of the render it was sent from, so the address is read as it is then. Another article is another page.
-  const address = useRef({ id, dialog, setDialog })
-  address.current = { id, dialog, setDialog }
+  // The same dialog opened again is another entry of the browser's history, so its `opening` differs.
+  const { key: opening } = useLocation()
+  const address = useRef({ id, dialog, opening, setDialog })
+  address.current = { id, dialog, opening, setDialog }
   const closeDialog = (sent: ArticleDialogParam) => {
-    if (address.current.id === id && address.current.dialog === sent) address.current.setDialog(null)
+    if (address.current.id === id && address.current.dialog === sent && address.current.opening === opening) address.current.setDialog(null)
   }
   const setArticle = (saved: PartsArticleRead) => {
     // An answer made before the article on screen is not shown over it.

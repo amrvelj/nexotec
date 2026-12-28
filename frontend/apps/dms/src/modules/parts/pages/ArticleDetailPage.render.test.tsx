@@ -73,6 +73,7 @@ function renderPage(route = '/parts/articles/article-1') {
             <ArticleDetailPage />
             <Search />
             <Link to="?dialog=edit">to the other dialog</Link>
+            <Link to="?dialog=deactivate">to the same dialog</Link>
           </>
         }
       />
@@ -333,6 +334,24 @@ describe('the article\'s links and states (KAN-963, T3; decisions 121, 122)', ()
     await act(() => new Promise((resolve) => setTimeout(resolve, 100)))
     expect(edit).toBeInTheDocument()
     expect(screen.getByTestId('search')).toHaveTextContent('?dialog=edit')
+  })
+
+  it('KAN-1719: the same dialog opened again is another one: the late answer to the first leaves it open', async () => {
+    const user = userEvent.setup()
+    let answer = () => {}
+    const backend = install(article(), ['parts_articles'], () => new Promise((resolve) => (answer = () => resolve(article({ name: 'Motoröl neu', version: 4 })))))
+    renderPage('/parts/articles/article-1?dialog=deactivate')
+    await user.click(await screen.findByRole('button', { name: t('parts.articles.actions.deactivate') }))
+    await waitFor(() => expect(backend.callsTo(ARTICLE, 'PATCH')).toHaveLength(1))
+    await user.click(screen.getByText('to the other dialog'))
+    await screen.findByRole('dialog', { name: t('parts.dialog.editTitle') })
+    await user.click(screen.getByText('to the same dialog'))
+    await screen.findByText(t('parts.state.deactivate.title'))
+    answer()
+    await waitFor(() => expect(screen.getAllByText('Motoröl neu').length).toBeGreaterThan(0))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)))
+    expect(screen.getByTestId('search')).toHaveTextContent('?dialog=deactivate')
+    expect(screen.getByText(t('parts.state.deactivate.title'))).toBeInTheDocument()
   })
 
   it('KAN-1719: an answer made before the article on screen is not shown over it', async () => {
