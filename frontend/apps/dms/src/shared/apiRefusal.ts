@@ -366,6 +366,8 @@ const REASON_KEYS: Record<string, string> = {
       'trade_in_chassis_number_requires_configuration',
       // KAN-574 — a valuation names its car; a trade-in is a car.
       'trade_in_valuation_names_no_car',
+      // KAN-1786 — a valuation of another car than the deal's trade-in car.
+      'trade_in_valuation_other_car',
       // KAN-955 — a contract's confirmation takes the trade-in into stock.
       'trade_in_needs_brand_and_model',
       'ui_translation_blank',
@@ -588,6 +590,8 @@ const REASON_KEYS: Record<string, string> = {
       // a provider flipped to «no sandbox» while sandbox connections remain.
       'provider_has_no_sandbox',
       'provider_sandbox_connections_exist',
+      // KAN-1799 — «Verbindung testen» on a connection whose provider has no check (a marketplace, a mailbox).
+      'connection_test_not_available',
       // KAN-796 — the KAN-217 send route: integration's delivery refusals …
       'recipient_refused',
       'channel_not_offered',

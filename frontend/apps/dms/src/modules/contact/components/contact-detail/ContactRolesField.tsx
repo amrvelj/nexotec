@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { useCanWrite } from '../../../../auth/useCanWrite'
 import { MultiSelect, Text } from '@mantine/core'
-import type { ContactRole, ContactUpdateInput } from '../../../../api/types'
+import type { ContactRole } from '../../../../api/types'
 import { FormDialog, KeyValueRow } from '@nexotec/ui-kit'
 import { useTranslation } from 'react-i18next'
 import { translatedRoleOptions } from '../../contactOptions'
+import { FieldRefusal } from './FieldRefusal'
+import { useRefusableSave, type SaveField } from './useRefusableSave'
 
 /**
  * KAN-464 — the roles the contact holds (Kunde, Lieferant), edited inline
@@ -21,10 +23,14 @@ export function ContactRolesField({
   label,
   value,
   onSaveField,
+  isConflict,
+  onReload,
 }: {
   label: string
   value: ContactRole[]
-  onSaveField: (patch: Partial<ContactUpdateInput>) => Promise<unknown> | void
+  onSaveField: SaveField
+  isConflict?: (err: unknown) => boolean
+  onReload?: () => void
 }) {
   const { t } = useTranslation()
   const mayWriteCustomerRole = useCanWrite('contact_customer_role')
@@ -32,17 +38,24 @@ export function ContactRolesField({
     option.value === 'customer' && !mayWriteCustomerRole ? { ...option, disabled: true } : option,
   )
   const [pending, setPending] = useState<ContactRole[] | null>(null)
-  const [saving, setSaving] = useState(false)
+  // KAN-1699: a refused change keeps the picked roles beside the refusal, as the groups and tags do;
+  // once saved, or on «Neu laden», the field shows the stored roles again.
+  const { save, saving, refusal, clearRefusal, reloadLabel } = useRefusableSave(onSaveField, isConflict)
+  const [refused, setRefused] = useState<ContactRole[] | null>(null)
+  const saveRoles = async (next: ContactRole[]) => {
+    setRefused(next)
+    if (await save({ roles: next })) setRefused(null)
+  }
+  const reload = () => {
+    clearRefusal()
+    setRefused(null)
+    onReload?.()
+  }
 
   const confirm = async () => {
     if (!pending) return
-    setSaving(true)
-    try {
-      await onSaveField({ roles: pending })
-    } finally {
-      setSaving(false)
-      setPending(null)
-    }
+    await saveRoles(pending)
+    setPending(null)
   }
 
   return (
@@ -51,16 +64,17 @@ export function ContactRolesField({
         size="xs"
         aria-label={label}
         data={options}
-        value={value}
+        value={refusal && refused ? refused : value}
         onChange={(raw) => {
           const next = raw as ContactRole[]
           // The customer role stays as it is for a user who may not give it.
           if (!mayWriteCustomerRole && value.includes('customer') !== next.includes('customer')) return
           if (value.includes('customer') && !next.includes('customer')) setPending(next)
-          else void onSaveField({ roles: next })
+          else void saveRoles(next)
         }}
         comboboxProps={{ withinPortal: true }}
       />
+      <FieldRefusal refusal={refusal} onReload={onReload && reload} reloadLabel={reloadLabel} />
       <FormDialog
         opened={pending !== null}
         onClose={() => setPending(null)}
