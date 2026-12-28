@@ -91,6 +91,9 @@ export function PlatformUsersPage() {
   const [reason, setReason] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // KAN-1782: a refusal is read in the dialog that was sent, which stays open with what was typed; on the page
+  // (`error`) only once that dialog was left.
+  const [refusal, setRefusal] = useState<string | null>(null)
 
   // Every holder, page by page (at most EVERY_PAGE_MAX_PAGES) — a short list (a handful of staff).
   const staff = useQuery({
@@ -99,7 +102,8 @@ export function PlatformUsersPage() {
     retry: false,
   })
   const forbidden = staff.error instanceof ApiError && staff.error.status === 403
-  const refresh = () => void queryClient.invalidateQueries({ queryKey: STAFF_KEY })
+  const reread = () => queryClient.invalidateQueries({ queryKey: STAFF_KEY })
+  const refresh = () => void reread()
 
   const grant = useMutation({
     mutationFn: (_opening: object) =>
@@ -108,6 +112,7 @@ export function PlatformUsersPage() {
         lastName: draft.lastName.trim(),
         email: draft.email.trim(),
       }),
+    onMutate: () => setRefusal(null),
     onSuccess: (entry, opening) => {
       setGranting(closeOnly(opening))
       // What is typed for somebody else since stays (KAN-1719).
@@ -116,21 +121,25 @@ export function PlatformUsersPage() {
       setNotice(t('supportSessions.staff.grantDialog.done', { email: entry.email }))
       refresh()
     },
-    onError: (err) => setError(apiRefusalText(t, err, 'supportSessions.staff.grantDialog.error')),
+    onError: (err, opening) => (granting === opening ? setRefusal : setError)(apiRefusalText(t, err, 'supportSessions.staff.grantDialog.error')),
   })
   const revoke = useMutation({
     mutationFn: (entry: PlatformStaffEntry) =>
       api.post<PlatformStaffRevoked>(`/platform/staff/${entry.id}/revoke`, { reason: reason.trim() }, { 'If-Match': String(entry.version) }),
+    onMutate: () => setRefusal(null),
     onSuccess: (_result, entry) => {
       setRevoking(closeOnly(entry))
       setError(null)
       setNotice(t('supportSessions.staff.revokeDialog.done', { name: fullName(entry) }))
       refresh()
     },
-    onError: (err, entry) => {
-      setRevoking(closeOnly(entry))
-      setError(apiRefusalText(t, err, 'supportSessions.staff.revokeDialog.error'))
-      refresh()
+    onError: async (err, entry) => {
+      const shown = revoking === entry ? setRefusal : setError
+      shown(apiRefusalText(t, err, 'supportSessions.staff.revokeDialog.error'))
+      // The dialog goes on from the holder as re-read: what it says is what the next «entziehen» sends.
+      await reread()
+      const now = queryClient.getQueryData<PlatformStaffEntry[]>(STAFF_KEY)?.find((row) => row.id === entry.id)
+      setRevoking((open) => (open === entry && now ? now : open))
     },
   })
 
@@ -329,6 +338,7 @@ export function PlatformUsersPage() {
           icon: <UserMinus size={16} />,
           onClick: () => {
             setReason('')
+            setRefusal(null)
             revokeMissing.reset()
             setRevoking(row)
           },
@@ -348,6 +358,11 @@ export function PlatformUsersPage() {
   const revokeMissing = useMissingFields({
     reason: reason.trim() === '' ? t('supportSessions.staff.revokeDialog.missing.reason') : undefined,
   })
+  const refusalNotice = refusal && (
+    <Alert color="red" role="alert">
+      {refusal}
+    </Alert>
+  )
 
   return (
     <Stack gap="md">
@@ -362,6 +377,7 @@ export function PlatformUsersPage() {
           <Button
             leftSection={<UserPlus size={16} />}
             onClick={() => {
+              setRefusal(null)
               grantMissing.reset()
               setGranting({})
             }}
@@ -491,6 +507,7 @@ export function PlatformUsersPage() {
             error={grantMissing.error('email')}
             required
           />
+          {refusalNotice}
         </Stack>
       </FormDialog>
 
@@ -523,6 +540,7 @@ export function PlatformUsersPage() {
               minRows={2}
               required
             />
+            {refusalNotice}
           </Stack>
         )}
       </FormDialog>
