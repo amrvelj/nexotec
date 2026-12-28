@@ -22,6 +22,9 @@ export interface VehicleChangedBannerProps {
   onDismiss?: () => Promise<unknown>
   /** A save in flight or an unsaved price: the actions wait for it. */
   busy?: boolean
+  /** KAN-1649 (ADR-104): the user's role may not write this deal. The change is said, without the
+   * actions and without «kann nicht mehr geändert werden», which is not why they are missing. */
+  canWrite?: boolean
 }
 
 /**
@@ -35,14 +38,14 @@ export interface VehicleChangedBannerProps {
  * «Fahrzeug nicht mehr im Lager» (KAN-926; Anto, 2026-12-11) takes its place on a deal whose stock car
  * was deleted: no action, and only where the car can still be changed does it ask for another one.
  */
-export function VehicleChangedBanner({ vehicleRemovedAt, vehicleChangedAt, vehicleChangedFields, onRefresh, onDismiss, busy = false }: VehicleChangedBannerProps) {
+export function VehicleChangedBanner({ vehicleRemovedAt, vehicleChangedAt, vehicleChangedFields, onRefresh, onDismiss, busy = false, canWrite = true }: VehicleChangedBannerProps) {
   const { t } = useTranslation()
   const [running, setRunning] = useState<'refresh' | 'dismiss' | null>(null)
   const [error, setError] = useState<string | null>(null)
   if (vehicleRemovedAt) {
     return (
       <Alert color="yellow" icon={<PackageX size={18} />} title={t('offerWorkspace.vehicleRemoved.title')} data-testid="vehicle-removed-banner">
-        <Text size="sm">{t(onRefresh ? 'offerWorkspace.vehicleRemoved.chooseAnother' : 'offerWorkspace.vehicleRemoved.body')}</Text>
+        <Text size="sm">{t(onRefresh && canWrite ? 'offerWorkspace.vehicleRemoved.chooseAnother' : 'offerWorkspace.vehicleRemoved.body')}</Text>
       </Alert>
     )
   }
@@ -66,7 +69,7 @@ export function VehicleChangedBanner({ vehicleRemovedAt, vehicleChangedAt, vehic
     <Alert color="yellow" icon={<RefreshCw size={18} />} title={t('offerWorkspace.vehicleChanged.title')} data-testid="vehicle-changed-banner">
       <Stack gap="xs">
         <Text size="sm">{fields ? t('offerWorkspace.vehicleChanged.fieldsLine', { fields }) : t('offerWorkspace.vehicleChanged.noFields')}</Text>
-        {onRefresh && onDismiss ? (
+        {!canWrite ? null : onRefresh && onDismiss ? (
           <Group gap="xs">
             <Button size="xs" variant="light" loading={running === 'refresh'} disabled={busy || running !== null} onClick={() => void run('refresh', onRefresh)}>
               {t('offerWorkspace.vehicleChanged.refresh')}

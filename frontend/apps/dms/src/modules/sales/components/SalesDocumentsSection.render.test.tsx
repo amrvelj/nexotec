@@ -221,7 +221,8 @@ describe('SalesDocumentsSection — a cancelled offer generates no document (KAN
 
     expect(await screen.findByRole('button', { name: i18n.t('salesDocuments.generate') })).toBeDisabled()
     expect(screen.getByText(i18n.t('salesDocuments.contractCancelled'))).toBeInTheDocument()
-    expect(await screen.findByText(i18n.t('salesDocuments.documentNumber', { n: 1 }))).toBeInTheDocument()
+    // Its row in the list; the preview beside it carries the same name.
+    expect(await screen.findByRole('button', { name: new RegExp(i18n.t('salesDocuments.documentNumber', { n: 1 })) })).toBeInTheDocument()
     expect(backend.callsTo(/\/documents$/, 'POST')).toHaveLength(0)
   })
 

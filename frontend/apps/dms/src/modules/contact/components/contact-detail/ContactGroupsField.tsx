@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge, KeyValueRow } from '@nexotec/ui-kit'
 import type { ContactUpdateInput } from '../../../../api/types'
 import { useContactGroups } from '../../hooks/useContactGroups'
+import { ReadOnlyBadges } from './ReadOnlyValue'
 
 /**
  * KAN-466 — the contact groups picker (full replace, like tags). It offers
@@ -78,14 +79,22 @@ export function ContactGroupsField({
   label,
   value,
   onSaveField,
+  disabled = false,
 }: {
   label: string
   value: string[]
   onSaveField: (patch: Partial<ContactUpdateInput>) => Promise<unknown> | void
+  /** The user may not write the contact: its groups alone (KAN-1649). */
+  disabled?: boolean
 }) {
+  const groups = useContactGroups()
   return (
     <KeyValueRow label={label}>
-      <ContactGroupsPicker label={label} value={value} onChange={(next) => void onSaveField({ contactGroups: next })} />
+      {disabled ? (
+        <ReadOnlyBadges labels={value.map(groups.label)} />
+      ) : (
+        <ContactGroupsPicker label={label} value={value} onChange={(next) => void onSaveField({ contactGroups: next })} />
+      )}
     </KeyValueRow>
   )
 }

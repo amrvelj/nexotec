@@ -137,6 +137,9 @@ export function RowMenu({ groups, ariaLabel, trigger, link }: RowMenuProps) {
     return () => element.removeEventListener(EDIT_SHORTCUT_EVENT, listener);
   }, [hasEdit]);
 
+  // KAN-1649 (ADR-104): every entry hidden for a role leaves nothing to open — so no trigger either.
+  if (sections.length === 0) return null;
+
   return (
     <>
       {hasEdit && <span ref={editRef} hidden {...{ [EDIT_SHORTCUT_ATTRIBUTE]: "" }} />}

@@ -154,12 +154,12 @@ describe('a cancelled contract — «Wieder öffnen» in its overflow (KAN-928)'
   })
 
   it('is hidden from a role that may not write contracts', async () => {
-    const user = userEvent.setup()
     detail({}, [], WITHOUT_CONTRACTS)
     renderDetail()
 
-    await openOverflow(user)
-    expect(screen.queryByRole('menuitem', { name: new RegExp(reopen()) })).toBeNull()
+    // Every entry of a contract's menu writes the contract, so the menu goes with them (KAN-1649).
+    await screen.findByText(i18n.t('salesDocuments.empty'))
+    expect(screen.queryByRole('button', { name: i18n.t('common.moreActions') })).toBeNull()
   })
 
   it('reads in French', async () => {

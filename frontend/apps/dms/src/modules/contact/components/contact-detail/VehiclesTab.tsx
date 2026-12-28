@@ -53,8 +53,9 @@ export function VehiclesTab({
   // KAN-31: the tab had no way to add a vehicle at all — the only path
   // was the detail header's overflow, easy to miss. Opens the same
   // LinkVehicleModal that overflow action already uses; never a second
-  // implementation of "link a vehicle".
-  onAdd: () => void
+  // implementation of "link a vehicle". Absent for a session that may not
+  // write vehicle links: neither button is drawn (KAN-1649).
+  onAdd?: () => void
   /** KAN-583 (ruling 2A): «Eintrag beenden» — ends a current entry now, or
    * cancels a planned one (it stays as «planned, never started»). Offered
    * only when the session may write vehicle links (KAN-430). */
@@ -277,11 +278,13 @@ export function VehiclesTab({
           {endError}
         </Alert>
       )}
-      <Group justify="flex-end" mb="xs">
-        <Button size="xs" variant="default" leftSection={<Plus size={14} />} onClick={onAdd}>
-          {t('contactDetail.vehicles.addAction')}
-        </Button>
-      </Group>
+      {onAdd && (
+        <Group justify="flex-end" mb="xs">
+          <Button size="xs" variant="default" leftSection={<Plus size={14} />} onClick={onAdd}>
+            {t('contactDetail.vehicles.addAction')}
+          </Button>
+        </Group>
+      )}
       <DataGrid<ContactVehicleRead>
         columns={columns}
         rows={rows}
@@ -330,7 +333,7 @@ export function VehiclesTab({
           icon: <Car size={24} />,
           title: t('contactDetail.vehicles.emptyState.title'),
           description: t('contactDetail.vehicles.emptyState.description'),
-          action: (
+          action: onAdd && (
             <Button size="xs" onClick={onAdd}>
               {t('contactDetail.vehicles.addAction')}
             </Button>

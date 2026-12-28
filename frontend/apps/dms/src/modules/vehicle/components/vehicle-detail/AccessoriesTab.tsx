@@ -11,8 +11,9 @@ import { useMissingFields } from '../../../../shared/useMissingFields'
 interface AccessoriesTabProps {
   accessories: VehicleAccessoryRead[]
   loading: boolean
-  onAdd: (accessoryType: string, description: string, validFrom: string) => Promise<void>
-  onRemove: (accessoryId: string) => Promise<void>
+  /** Both absent for a role that may not write the vehicle: the list alone (KAN-1649). */
+  onAdd?: (accessoryType: string, description: string, validFrom: string) => Promise<void>
+  onRemove?: (accessoryId: string) => Promise<void>
   /** KAN-468 — the header's «record …» action asks for the form: the first
    * input takes the focus, then the request is handed back. */
   focusRequested?: boolean
@@ -49,7 +50,7 @@ export function AccessoriesTab({
   // what was typed, so the retry — under the same Idempotency-Key — is one
   // click away.
   const submit = async () => {
-    if (!missing.guard()) return
+    if (!onAdd || !missing.guard()) return
     setSubmitting(true)
     setError(null)
     try {
@@ -65,6 +66,7 @@ export function AccessoriesTab({
   }
 
   const remove = async (accessoryId: string) => {
+    if (!onRemove) return
     setError(null)
     try {
       await onRemove(accessoryId)
@@ -75,13 +77,15 @@ export function AccessoriesTab({
 
   return (
     <Stack gap="md">
-      <Group align="flex-end">
-        <TextInput ref={typeInput} label={t('vehicleDetail.accessories.type')} value={type} onChange={(e) => setType(e.currentTarget.value)} error={missing.error('type')} />
-        <TextInput label={t('vehicleDetail.accessories.description')} value={description} onChange={(e) => setDescription(e.currentTarget.value)} />
-        <Button leftSection={<Plus size={14} />} onClick={() => void submit()} loading={submitting}>
-          {t('vehicleDetail.accessories.add')}
-        </Button>
-      </Group>
+      {onAdd && (
+        <Group align="flex-end">
+          <TextInput ref={typeInput} label={t('vehicleDetail.accessories.type')} value={type} onChange={(e) => setType(e.currentTarget.value)} error={missing.error('type')} />
+          <TextInput label={t('vehicleDetail.accessories.description')} value={description} onChange={(e) => setDescription(e.currentTarget.value)} />
+          <Button leftSection={<Plus size={14} />} onClick={() => void submit()} loading={submitting}>
+            {t('vehicleDetail.accessories.add')}
+          </Button>
+        </Group>
+      )}
 
       {error && (
         <Alert color="red" role="alert">
@@ -119,7 +123,7 @@ export function AccessoriesTab({
                   <Table.Td>{formatDateOnly(a.validFrom, locale)}</Table.Td>
                   <Table.Td>{a.validTo ? formatDateOnly(a.validTo, locale) : ''}</Table.Td>
                   <Table.Td>
-                    {!closed && (
+                    {onRemove && !closed && (
                       <ActionIcon variant="subtle" color="red" size="sm" onClick={() => void remove(a.id)} aria-label={t('vehicleDetail.accessories.remove')}>
                         <X size={14} />
                       </ActionIcon>

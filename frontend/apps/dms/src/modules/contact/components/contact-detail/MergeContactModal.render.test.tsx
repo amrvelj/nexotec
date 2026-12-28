@@ -428,7 +428,7 @@ describe('MergeContactModal — held while the merge is sent (KAN-1700)', () => 
   })
 
   it('no answer for thirty seconds: it says so, and can be closed', async () => {
-    const { user, onClose, refuse } = await sent()
+    const { user, onClose } = await sent()
     await user.click(screen.getByLabelText(i18n.t('contactDetail.merge.confirm')))
     vi.useFakeTimers()
     try {
@@ -440,7 +440,7 @@ describe('MergeContactModal — held while the merge is sent (KAN-1700)', () => 
     } finally {
       vi.useRealTimers()
     }
-    refuse()
-    await screen.findByText(i18n.t('apiRefusal.reasons.merge_target_merged'))
+    // The request ends with the dialog's hold (KAN-1719, `REQUEST_LIMIT_MS`): the merge may have happened.
+    expect(await screen.findByText(i18n.t('common.noAnswer.write'))).toBeInTheDocument()
   })
 })

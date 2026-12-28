@@ -548,6 +548,7 @@ export interface DealRowMenuTarget extends TakeOverTarget, CreateContractTarget 
  * Verträge») render: «Öffnen», «Übernehmen», and on an offer row
  * «Vertrag erstellen» for a role that may write contracts (hidden otherwise,
  * ADR-104) — same items, order and disabled reasons on every screen.
+ * «Übernehmen» writes the row's own deal, so it asks that deal's right (KAN-1649).
  */
 export function buildDealRowActions(
   t: (key: string, options?: Record<string, unknown>) => string,
@@ -575,6 +576,7 @@ export function buildDealRowActions(
   }
 ): RowMenuGroups {
   const { offerId, contractId } = row
+  const canTakeOver = (row.entityType === 'offer' ? handlers.canWriteOffers : handlers.canWriteContracts) === true
   const cancelledContract =
     handlers.canWriteContracts === true && row.entityType === 'contract' && row.status === 'cancelled' && contractId != null
   const cancelledOffer =
@@ -593,7 +595,7 @@ export function buildDealRowActions(
   return {
     navigate: [{ label: t('salesList.rowActions.open'), icon: <ExternalLink size={16} />, onClick: handlers.onOpen }],
     edit: [
-      buildDealTakeOverAction(t, row, handlers.currentUserId, handlers.onTakeOver),
+      ...(canTakeOver ? [buildDealTakeOverAction(t, row, handlers.currentUserId, handlers.onTakeOver)] : []),
       ...(cancelledOffer && handlers.onReopenOffer
         ? [buildReopenOfferAction(t, busy, () => handlers.onReopenOffer?.(offerId))]
         : []),

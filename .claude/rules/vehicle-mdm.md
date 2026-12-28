@@ -151,4 +151,5 @@ the invariants. Last verified against main@e3ef324 (2026-12-21). -->
   «Allocate to contact» (`POST /v1/vehicle-mdm/{id}/allocate`) and holders
   (`GET /v1/vehicle-mdm/{id}/party-roles`) are served from the composition root
   `app/api/v1/vehicle_parties.py`, same paths and shapes; no `app/vehicle` module outside
-  `reconciliation.py` (ADR-107) imports `app.contact`.
+  `reconciliation.py` (ADR-107) imports `app.contact`. Allocating asks `vehicle_mdm`, as every other write of the
+  car (one flag in `buildVehicleRowMenu`); ending an entry asks `contact_vehicle_links` (KAN-1649).

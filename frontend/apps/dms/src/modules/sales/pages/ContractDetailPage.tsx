@@ -122,8 +122,10 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   // may lie under it as an overlay, ADR-059).
   const pageRef = useRef<HTMLDivElement>(null)
   const overlay = useOverlay()
-  // KAN-928 — «Wieder öffnen» on a cancelled contract.
+  // Every endpoint this page writes to asks this one right; without it the contract is read
+  // (KAN-1649, ADR-104): no action, no input, the same values as text.
   const canWriteContracts = useCanWrite('sales_contracts')
+  // KAN-928 — «Wieder öffnen» on a cancelled contract.
   const contractLifecycle = useContractLifecycle()
   // KAN-1331 — the trade-in form, open and changed, holds signing as well (KAN-288). Only its own
   // «Speichern» saves it, so the seller is told what to do, not that it is being saved.
@@ -467,6 +469,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
     deal: contract,
     patch: patchContract,
     save: saves.save,
+    canWrite: canWriteContracts,
   }
   // ADR-059 — the buyer's and the stock record open over the contract, never
   // instead of it.
@@ -487,8 +490,11 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
 
   // KAN-1330: everything that keeps «Vertrag bestätigen» back, said on the page at once, each with
   // the way to settle it. The button's own reason names the first only; a save on its way is no gap.
-  const goTo = (part: string) => () =>
-    goToDealPart(pageRef.current?.querySelector<HTMLElement>(`[data-contract-part="${part}"]`))
+  // Without the right to write the contract nothing on it settles one: named, no link.
+  const goTo = (part: string) =>
+    canWriteContracts
+      ? () => goToDealPart(pageRef.current?.querySelector<HTMLElement>(`[data-contract-part="${part}"]`))
+      : undefined
   const missingItems: ContractMissingItem[] = !isPending
     ? []
     : [
@@ -508,18 +514,18 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   })
   // KAN-405: the responsible seller while the contract is pending — also on
   // one priced without inputs, whose seller alone may change (Anto, 2026-10-28).
-  const ownerSelect = <DealOwnerSelect deal={contract} onChange={(ownerUserId) => patchContract({ ownerUserId })} />
+  const ownerSelect = <DealOwnerSelect deal={contract} onChange={(ownerUserId) => patchContract({ ownerUserId })} canWrite={canWriteContracts} />
 
   // KAN-928 — «Wieder öffnen» on a cancelled contract (the list row's own
   // definition, ADR-061); hidden for a role that may not write contracts.
   const reopenAction =
-    canWriteContracts && contract.status === 'cancelled'
+    contract.status === 'cancelled'
       ? buildReopenContractAction(t, contract, contractLifecycle.pendingContractId === contract.id, () =>
           void contractLifecycle.reopen(contract.id, contract)
         )
       : null
 
-  const overflowActions: RowMenuGroups = {
+  const overflowActions: RowMenuGroups | undefined = !canWriteContracts ? undefined : {
     navigate: [],
     edit: [takeOverAction, ...(reopenAction ? [reopenAction] : [])],
     destructive: [
@@ -596,7 +602,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
             )}
           </>
         }
-        primaryAction={{
+        primaryAction={!canWriteContracts ? undefined : {
           label: isConfirmed ? t('contractDetail.actions.requestInvoice') : t('contractDetail.actions.confirm'),
           onClick: runPrimaryAction,
           disabled: isConfirmed
@@ -653,7 +659,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       {isPending && pricedWithoutInputs && (
         <Stack gap="md" data-testid="contract-priced-without-inputs">
           <Alert color="gray">
-            {hasNoBuyer ? t('contractDetail.edit.pricedWithoutInputsNoBuyer') : t('apiRefusal.reasons.contract_priced_without_inputs')}
+            {hasNoBuyer && canWriteContracts ? t('contractDetail.edit.pricedWithoutInputsNoBuyer') : t('apiRefusal.reasons.contract_priced_without_inputs')}
           </Alert>
           {editError && (
             <Alert color="red" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={() => setEditError(null)}>
@@ -662,7 +668,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
           )}
           {ownerSelect}
           <div data-contract-part="contact" tabIndex={-1}>
-            <DealContactContainer ownerType="contract" deal={contract} patch={patchContract} onOpenContact={openContactOverlay} />
+            <DealContactContainer ownerType="contract" deal={contract} patch={patchContract} onOpenContact={openContactOverlay} canWrite={canWriteContracts} />
           </div>
         </Stack>
       )}
@@ -673,6 +679,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
           vehicleRemovedAt={contract.vehicleRemovedFromStockAt}
           vehicleChangedAt={contract.vehicleChangedAt}
           vehicleChangedFields={contract.vehicleChangedFields}
+          canWrite={canWriteContracts}
           // An entry held for the seller is no save under way: a new price may be what lets it through.
           busy={saves.pending > 0 || (isSaving && !heldReason)}
           {...(pricedWithoutInputs
@@ -686,10 +693,12 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
 
       {isPending && !pricedWithoutInputs && (
         <Stack ref={editRef} gap="md" data-testid="contract-edit">
-          <div>
-            <Title order={4}>{t('contractDetail.edit.title')}</Title>
-            <Text size="sm" c="dimmed">{t('contractDetail.edit.hint')}</Text>
-          </div>
+          {canWriteContracts && (
+            <div>
+              <Title order={4}>{t('contractDetail.edit.title')}</Title>
+              <Text size="sm" c="dimmed">{t('contractDetail.edit.hint')}</Text>
+            </div>
+          )}
           {editError && (
             <Alert color="red" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={() => setEditError(null)}>
               {editError}
@@ -697,25 +706,25 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
           )}
           {ownerSelect}
           <div data-contract-part="contact" tabIndex={-1}>
-            <DealContactContainer ownerType="contract" deal={contract} patch={patchContract} onOpenContact={openContactOverlay} />
+            <DealContactContainer ownerType="contract" deal={contract} patch={patchContract} onOpenContact={openContactOverlay} canWrite={canWriteContracts} />
           </div>
           <div data-contract-part="vehicle" tabIndex={-1}>
             <DealVehicleContainer {...containerProps} onOpenStockItem={openStockItemOverlay} />
           </div>
           <div data-contract-part="pricing" tabIndex={-1}>
             <DealPricingContainer {...containerProps} onOpenStockItem={openStockItemOverlay} onUnsavedChange={setPricingUnsaved} onHeldChange={setPricingHeld}>
-              <DealDepositFields deal={contract} patch={patchContract} onUnsavedChange={setDepositUnsaved} onHeldChange={setDepositHeld} />
+              <DealDepositFields deal={contract} patch={patchContract} onUnsavedChange={setDepositUnsaved} onHeldChange={setDepositHeld} canWrite={canWriteContracts} />
             </DealPricingContainer>
           </div>
           <DealTradeInContainer {...containerProps} onUnsavedChange={setTradeInUnsaved} />
           {/* KAN-943 — the offer's leasing figures, edited here while pending. */}
-          <DealLeasingContainer deal={contract} patch={patchContract} onUnsavedChange={setLeasingUnsaved} onHeldChange={setLeasingHeld} />
+          <DealLeasingContainer deal={contract} patch={patchContract} onUnsavedChange={setLeasingUnsaved} onHeldChange={setLeasingHeld} canWrite={canWriteContracts} />
         </Stack>
       )}
 
       {/* KAN-943 — a contract past editing shows the figures it was signed with. */}
       {!(isPending && !pricedWithoutInputs) && contract.financing === 'leasing' && (
-        <DealLeasingContainer deal={contract} patch={patchContract} readOnly />
+        <DealLeasingContainer deal={contract} patch={patchContract} readOnly canWrite={canWriteContracts} />
       )}
 
       {/* KAN-1329 (FR-S-15): the warranty and payment line the seller picks, with the two fixed

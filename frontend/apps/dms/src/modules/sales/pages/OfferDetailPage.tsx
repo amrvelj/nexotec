@@ -289,7 +289,9 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
         alternativeAction={liveContractId || (offer.status !== 'cancelled' && createContractAction) ? copyAction : undefined}
         overflowActions={{
           edit: [
-            buildDealTakeOverAction(t, { entityType: 'offer', ...offer }, takeOver.currentUserId, () => void takeOver.takeOver('offer', id, offer)),
+            ...(canWriteOffers
+              ? [buildDealTakeOverAction(t, { entityType: 'offer', ...offer }, takeOver.currentUserId, () => void takeOver.takeOver('offer', id, offer))]
+              : []),
             ...(reopenAction ? [reopenAction] : []),
           ],
           ...(createContractAction ? { createFrom: [createContractAction] } : {}),
@@ -351,6 +353,7 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
           // before the click. Disabled is disabled — no reason line under a
           // field (Anto, 2026-10-29); «Übernehmen» names the contract.
           disabled={offer.liveContractNumber != null}
+          canWrite={canWriteOffers}
         />
       )}
 

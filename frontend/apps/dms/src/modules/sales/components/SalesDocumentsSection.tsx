@@ -87,19 +87,23 @@ export function SalesDocumentsSection({
   // server replays the version it built instead of building another. Every
   // generate that succeeds renews it: the next click is a new version.
   const generateKey = useIdempotencyKey()
+  // KAN-1649 (ADR-104) — a document is generated with the deal's own right; reading, opening and
+  // downloading one asks none, and «Senden» has its own below.
+  const canGenerate = useCanWrite(ownerType === 'offer' ? 'sales_offers' : 'sales_contracts')
   // KAN-217 PR-6 — the one send dialog, for the version shown.
   const canSend = useCanWrite('contact_send_dialog')
   const [sending, setSending] = useState<object | null>(null) // one object for each opening of the dialog
   const [sendNotice, setSendNotice] = useState<{ tone: 'success' | 'unknown' | 'failed'; text: string } | null>(null)
 
-  const blockedByContract = ownerType === 'offer' && liveContractNumber != null
-  const blockedByCancellation = ownerType === 'offer' && offerCancelled && !blockedByContract
-  const blockedByContractCancellation = ownerType === 'contract' && contractCancelled
-  const blockedByTexts = ownerType === 'contract' && contractTextsBlocked && !blockedByContractCancellation
-  const blockedByEdit = ownerType === 'contract' && editPendingReason !== undefined && !blockedByContractCancellation
+  const blockedByContract = canGenerate && ownerType === 'offer' && liveContractNumber != null
+  const blockedByCancellation = canGenerate && ownerType === 'offer' && offerCancelled && !blockedByContract
+  const blockedByContractCancellation = canGenerate && ownerType === 'contract' && contractCancelled
+  const blockedByTexts = canGenerate && ownerType === 'contract' && contractTextsBlocked && !blockedByContractCancellation
+  const blockedByEdit = canGenerate && ownerType === 'contract' && editPendingReason !== undefined && !blockedByContractCancellation
   // The deal refuses a new document — an offer's live contract, a cancellation
   // of either, a contract text that cannot print, or an entry on a contract that
-  // is not saved — and the section says which beneath the button (ADR-061).
+  // is not saved — and the section says which beneath the button (ADR-061). A reason of the
+  // button's, so it goes with it.
   const documentRefused =
     blockedByContract || blockedByCancellation || blockedByContractCancellation || blockedByTexts || blockedByEdit
 
@@ -235,16 +239,18 @@ export function SalesDocumentsSection({
           )}
           {/* KAN-948 (ADR-061): the screen's one primary is the header's; a
               section's own action is never a second filled button. */}
-          <Button
-            size="xs"
-            variant="default"
-            leftSection={<FileText size={14} />}
-            loading={generating}
-            disabled={documentRefused}
-            onClick={() => void generate()}
-          >
-            {t('salesDocuments.generate')}
-          </Button>
+          {canGenerate && (
+            <Button
+              size="xs"
+              variant="default"
+              leftSection={<FileText size={14} />}
+              loading={generating}
+              disabled={documentRefused}
+              onClick={() => void generate()}
+            >
+              {t('salesDocuments.generate')}
+            </Button>
+          )}
         </Group>
       </Group>
 

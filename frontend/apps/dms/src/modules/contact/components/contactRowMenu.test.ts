@@ -33,6 +33,32 @@ const newContractItem = (menu: ReturnType<typeof buildContactRowMenu>) =>
 const newOfferItem = (menu: ReturnType<typeof buildContactRowMenu>) =>
   createFrom(menu).find((a) => a.label === 'contactRowMenu.newOffer')!
 
+describe('buildContactRowMenu by right (KAN-1649)', () => {
+  const labels = (menu: ReturnType<typeof buildContactRowMenu>) =>
+    Object.values(menu.overflow).flatMap((group: RowMenuAction[] | undefined) => (group ?? []).map((a) => a.label))
+
+  it('without `contacts` nothing that changes the contact is offered, a standing block included', () => {
+    const blocked = cust({ lifecycleStatus: 'do_not_contact', creditBlock: true, creditBlockReason: 'x', blocked: true })
+    for (const c of [cust(), blocked]) {
+      const menu = buildContactRowMenu(
+        t,
+        c,
+        handlers({ onNewOffer: undefined, onNewContract: undefined, onMergeInto: vi.fn() }),
+        { mayWriteContact: false, mayWriteCustomerRole: true },
+      )
+      expect(labels(menu)).toEqual(['contactRowMenu.copyContactNumber'])
+      expect(menu.primary).toBeUndefined()
+      expect(menu.alternative).toBeUndefined()
+    }
+  })
+
+  it('another right keeps its own entry: an offer, a vehicle link', () => {
+    const menu = buildContactRowMenu(t, cust(), handlers({ onNewContract: undefined, onLinkVehicle: vi.fn() }), { mayWriteContact: false })
+    expect(labels(menu)).toEqual(['contactRowMenu.linkVehicle', 'contactRowMenu.newOffer', 'contactRowMenu.copyContactNumber'])
+    expect(menu.primary?.label).toBe('contactRowMenu.newOffer')
+  })
+})
+
 describe('buildContactRowMenu (KAN-44 / ADR-061 anti-drift, FR-21/FR-22)', () => {
   it('a credit-blocked contact may be QUOTED but not CONTRACTED — and the block reason is named', () => {
     const menu = buildContactRowMenu(t, cust({ creditBlock: true, creditBlockReason: 'Overdue invoice 4471' }), handlers())

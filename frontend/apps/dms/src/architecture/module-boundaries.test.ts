@@ -322,6 +322,9 @@ describe('frontend modules keep their boundary (KAN-636, ADR-161)', () => {
       'modules/sales/components/deal-workspace/DealWorkspaceContainers.tsx',
       'modules/sales/pages/ContractDetailPage.tsx',
       'modules/stock/components/stock-detail/EvaluationTab.tsx',
+      // «Bewertung anfordern» asks what a new valuation takes (KAN-1649).
+      'modules/vehicle/pages/VehicleDetailPage.tsx',
+      'modules/vehicle/pages/VehiclesListPage.tsx',
     ])
     // And contact's: the Vehicle 360, the deal workspace, the contract page, the offer workspace, valuation,
     // the purchase's supplier (KAN-465), the workshop order's parties (KAN-810), the stock detail's deals
