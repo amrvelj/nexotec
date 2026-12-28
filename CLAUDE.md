@@ -11,9 +11,8 @@ right.
 ## What this file is
 
 - Rules true in **every** session. Rulings for one area
-  live in `.claude/rules/` and load when you read a file there. Workflows are skills
-  (`/ticket`, `/verify`, `/spec-review`, `/architect`, `/drift-audit`, `/staging-nightly`). Enforcement is hooks
-  that block — `.claude/README.md` explains each gate.
+  live in `.claude/rules/` and load when you read a file there. Workflows are skills.
+  Enforcement is hooks that block — `.claude/README.md` explains each gate.
 - **No build status.** What is planned or open is in Notion
   (Build Sequence, Gap Analysis, Kanban). Status tables go stale, Notion's too:
   the code settles "built" / "not built".
@@ -56,7 +55,7 @@ Target Architecture's "Roadmap to the target" table (Stages A–F) is superseded
   `npx vitest run` in `frontend/apps/dms` or `frontend/packages/ui-kit`
 - API types: `make generate-frontend-types` — `schema.d.ts` is generated, never edited or read whole: `scripts/dev/api-type <Name|/v1/path>`
 - Run it: the desktop preview (`.claude/launch.json`; stop Docker's `app` first, both want :8000), or `make up`
-- Gates: `scripts/dev/gate status`: what the push and the hand-over still need
+- `scripts/dev/gate status`: what the push and the hand-over still need
 
 CI (Route B): the merge gate is the session's `scripts/dev/check`; GitHub runs `pr-light` (`pr.yml`) per PR, drafts too, the full suite nightly on `main` (`test.yml`; a red night opens an issue); `drives.yml` on staging per merge (no gate).
 
@@ -69,7 +68,7 @@ CI (Route B): the merge gate is the session's `scripts/dev/check`; GitHub runs `
   Architecture when it is one, tell Anto in one plain sentence, do not wait. Mixed: decide the technical part, ask the business part. Asking: Anto in the conversation (his desk, a project thread) → a choice put to him there (options, recommendation, what each costs);
   nobody reads the session (a scheduled run, an unwatched cloud session) or the question stays unanswered → a callout atop the ticket (question, options, recommendation, work so far, branch), Status **Anto Review**, stop that ticket once the work not depending on the answer is done.
 - A ticket needs Anto at the desk, no question (a preserved or setup edit, his sign-in, password or click elsewhere, he asked to watch) → Status **Attended Session**, property Yes, a new ticket too; only Anto starts it. Attended, nothing is parked: the prompt asks him.
-- Small PRs. A large change ships as a numbered sequence, each mergeable with green CI; a non-gate tooling-, test-, comment- or doc-only one merges itself (ADR-362).
+- One PR per run (ADR-403): a session's tickets share one branch and draft PR, never cut for size; each keeps its commits (`KAN-n:`), review, screenshot and hand-over; one waiting for Anto leaves the branch. A non-gate tooling-, test-, comment- or doc-only PR merges itself (ADR-362).
 - A decision taken while building is an ADR in the Target Architecture, not a PR comment; a defect or open question found then gets its own Kanban ticket at once.
 - **Work is not done when the code merges:** the module PRD's status says what shipped and the
   Gap Analysis cites the PR, then merge — every time, named in the ticket or not, in the same session.
@@ -144,8 +143,8 @@ Stubs keep every context in the contract: never delete one or put its concerns e
 11. **No user-facing request needs more than two synchronous hops.** A third hop means a
     projection is missing, not a call to add.
 12. **A write spanning two contexts is a call with a compensating action, never a shared
-    transaction** (ADR-047) — each side commits its own work. It would work today (one shared
-    database); that is why it is forbidden. The import-linter cannot catch it; `test_adr_047_no_shared_transaction.py`
+    transaction** (ADR-047) — each side commits its own work. It would work today; that is why it is
+    forbidden. The import-linter cannot catch it; `test_adr_047_no_shared_transaction.py`
     does (its ruled exceptions: `tests-architecture.md`). A contact merge reaches Sales only through `contact.merged`.
 
 ## Preserve verbatim — already correct, do not "improve"

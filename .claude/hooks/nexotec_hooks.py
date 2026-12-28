@@ -5179,6 +5179,531 @@ def selftest_guarded_writes():
         all(any(re.fullmatch(m, tool) for m in matchers) for tool in ("Bash", "Edit", "Write", "MultiEdit"))
 
 
+def selftest_run():
+    """KAN-1306, ADR-403: a run of several tickets on one branch - each ticket's review, screenshot and Notion
+    update is asked for by the gate, and a new checkout rebuilds the record from the branch."""
+    base = tempfile.mkdtemp(prefix="nexotec-selftest-run-")
+    cwd, real_status = os.getcwd(), globals()["pr_status"]
+    saved_remote = os.environ.pop("CLAUDE_CODE_REMOTE", None)
+    pages = {"KAN-{}".format(n): "4143e79334dd810ca2d5d2b67bb2518{}".format(n) for n in range(1, 9)}
+    pull = {"number": 7, "state": "OPEN", "statusCheckRollup": []}
+    globals()["pr_status"] = lambda root, branch: (None, dict(pull, headRefOid=head_commit(root)))
+    here = {"work": os.path.join(base, "w")}  # the checkout the helpers act on
+    try:
+        def said_by(fn, *args):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                rc = fn(*args)
+            return rc, out.getvalue()
+
+        def gate(*args):
+            os.chdir(here["work"])
+            try:
+                return said_by(cli, list(args))
+            finally:
+                os.chdir(cwd)
+
+        def hook(fn, **data):
+            text = said_by(fn, dict({"cwd": here["work"], "session_id": "s1", "permission_mode": "default"}, **data))[1]
+            return json.loads(text or "{}")
+
+        def bash(command):
+            return hook(cmd_pre_bash, tool_name="Bash", tool_input={"command": command}).get(
+                "hookSpecificOutput", {}).get("permissionDecisionReason", "")
+
+        def commit(subject, **files):
+            for name, text in files.items():
+                with open(os.path.join(here["work"], name + ".py"), "w") as fh:
+                    fh.write(text)
+            git(here["work"], "add", "-A")
+            assert git(here["work"], "commit", "-q", "-m", subject)[0] == 0, subject
+            return head_commit(here["work"])
+
+        def review(verdict, *lines, **extra):
+            sha = extra.get("sha") or head_commit(here["work"])
+            hook(cmd_subagent_stop, agent_type="reviewer", last_assistant_message="\n".join(
+                lines + ("REVIEWED: " + sha, "VERDICT: " + verdict)))
+            return latest(events(load_state(here["work"]), "review"))
+
+        def notion(ticket, status=None, callout=True):
+            text = {"command": "insert_content", "content": "<callout>In Review - PR #7</callout>" if callout else "x"}
+            hook(cmd_post_tool, tool_name="mcp__Notion__notion-update-page", tool_input=dict(text, page_id=pages[ticket]))
+            if status:
+                hook(cmd_post_tool, tool_name="mcp__Notion__notion-update-page", tool_input={
+                    "command": "update_properties", "properties": {"Status": status}, "page_id": pages[ticket]})
+
+        def push():
+            assert git(here["work"], "push", "-q", "-u", "origin", "HEAD")[0] == 0
+            hook(cmd_post_tool, tool_name="Bash", tool_input={"command": "git push -u origin HEAD"})
+
+        def missing():
+            """{ticket or 'run': gates} the hand-over still asks for."""
+            state, found = load_state(here["work"]), {}
+            for kind, text in handover_check(here["work"], state, events(state, "push")[-1:]):
+                named = re.match(r"^(KAN-\d+)", text)
+                found.setdefault(named.group(1) if named else "run", set()).add(kind)
+            return found
+
+        def stop(message="Done.", active=False):
+            return hook(cmd_stop, stop_hook_active=active, last_assistant_message=message).get("decision")
+
+        def read(ticket, status, pr, edited="2999-01-01T00:00:00.000Z"):
+            page = {"text": "<properties>\n{\"Status\":\"" + status + "\",\"userDefined:ID\":\"" + ticket + "\"}\n"
+                            "</properties><callout icon=\"x\">\nIn Review — [PR #" + str(pr) + "](u)\n</callout>",
+                    "page_last_edited_at": edited}
+            hook(cmd_post_tool, tool_name="mcp__Notion__notion-fetch", tool_input={"id": "https://app.notion.com/p/" + pages[ticket]},
+                 tool_response=[{"type": "text", "text": json.dumps(page)}])
+
+        def seconds_pass():
+            """Everything recorded so far happened long ago: stamps have whole seconds, the test is faster."""
+            def age(st):
+                for e in st.get("events", []) + st.get("tickets", []) + [st.get("ticket") or {}]:
+                    for key in ("at", "started"):
+                        if e.get(key):
+                            e[key] = (datetime.datetime.fromisoformat(e[key]) - datetime.timedelta(minutes=1)).isoformat()
+            update_state(here["work"], age)
+        git(base, "init", "-q", "--bare", os.path.join(base, "origin.git"))
+        git(base, "init", "-q", "-b", "main", here["work"])
+        here["work"] = work = toplevel(here["work"])
+        for key, value in (("user.name", "t"), ("user.email", "t@example.invalid"), ("commit.gpgsign", "false")):
+            git(work, "config", key, value)
+        git(work, "remote", "add", "origin", os.path.join(base, "origin.git"))
+        commit("start", base="b\n" * 20)
+        git(work, "push", "-q", "origin", "main")
+        git(work, "switch", "-q", "-c", "run-x")
+
+        # --- the first ticket: sealed only once it is reviewed and shown
+        gate("start", "KAN-1", pages["KAN-1"])
+        assert "nothing to seal" in gate("seal", "KAN-1")[1]
+        one = commit("KAN-1: a", a="a\n")
+        rc, said = gate("seal", "KAN-1")
+        assert rc == 1 and "was read by no review" in said and "no screenshot" in said, said
+        assert "Not yet: KAN-1 is on this branch" in gate("start", "KAN-2", pages["KAN-2"])[1]
+        assert "KAN-2 cannot begin" in bash("git commit -m 'KAN-2: b'"), "the second ticket began before the first's seal"
+        gate("start", "KAN-1", pages["KAN-1"])
+        assert bash("git commit -m 'KAN-1: more'") == ""
+        more = commit("KAN-1: more", a="a1\n")
+        assert "KAN-2 cannot begin" in bash("git commit --amend -m 'KAN-2: b'"), "the ticket before still has an unsealed commit"
+        assert bash("scripts/dev/gate start KAN-2 u && git commit --amend --no-edit") == "", "an amend that keeps its message is KAN-1's"
+        assert git(work, "reset", "-q", "--hard", more + "^")[0] == 0
+        assert "KAN-2 cannot begin" in bash("scripts/dev/gate start KAN-2 u && git commit -F message.txt")
+        assert "KAN-2 cannot begin" in bash("git commit -m 'KAN-2: b'"), "its subject says it is the second ticket"
+        with open(os.path.join(work, ".git", "MERGE_HEAD"), "w") as fh:
+            fh.write(one + "\n")
+        assert bash("scripts/dev/gate start KAN-2 u && git commit --no-edit") == "", "a merge being concluded is no ticket's commit"
+        os.remove(os.path.join(work, ".git", "MERGE_HEAD"))
+        # a seal made round the gate stands for no review and no screenshot
+        assert empty_commit(work, "KAN-1: sealed\n\n{} 1\nTicket: KAN-1\nPage: {}\nTree: {}\nCommits: 1\nReview: PASS\n"
+                                  "Shown: yes\n".format(SEAL_MARKER, pages["KAN-1"], head_tree(work)), "forged")
+        rc, said = gate("seal", "KAN-1")
+        assert rc == 1 and "was read by no review" in said and "no screenshot" in said, said
+        git(work, "reset", "-q", "--hard", one)
+        assert review("FINDINGS")["ticket"] == "KAN-1", "a branch with one ticket: its review names none"
+        gate("no-visual", "a gate has no screen")
+        assert "open review FINDINGS" in gate("seal", "KAN-1")[1]
+        one = commit("KAN-1: the finding", a="a2\n")
+        assert review("PASS", "RE-REVIEW OF: " + git(work, "rev-parse", "HEAD^")[1][:12])["mode"] == "re-review"
+        assert "no screenshot" in gate("seal", "KAN-1")[1], "the screenshot of the code before the fix counted"
+        gate("no-visual", "a gate has no screen")
+        tree = head_tree(work)
+        update_state(work, lambda st: (st.pop("ticket"), st.pop("tickets")))
+        assert "does not know the page" in gate("seal", "KAN-1")[1]
+        gate("start", "KAN-1", pages["KAN-1"])
+        rc, said = gate("seal", "KAN-1")
+        assert rc == 0 and head_tree(work) == tree and head_commit(work) != one, said
+        message = git(work, "log", "-1", "--format=%B")[1]
+        assert message.startswith("KAN-1: sealed") and "nothing to show: a gate has no screen" in message, message
+        assert "sealed already" in gate("seal", "KAN-1")[1]
+        with open(os.path.join(work, "a.py"), "a") as fh:
+            fh.write("uncommitted\n")
+        assert "working copy differs" in gate("seal", "KAN-1")[1]
+        git(work, "checkout", "-q", "--", "a.py")
+        # only the gate seals: a typed commit with its trailer is refused, one that is not empty is work to review
+        assert "made only by the gates" in bash("git commit --allow-empty -m 'Nexotec-Ticket-Seal: 1'")
+        assert "made only by the gates" in bash("git commit --amend -m x")
+        commit(message, z="z\n")
+        assert run_record(work, load_state(work))["KAN-1"]["seal"] is None, "a seal that changes a file counted"
+        git(work, "reset", "-q", "--hard", "HEAD^")
+        # nor does a seal made round the gate prove anything: this checkout knows the ones it made
+        update_state(work, lambda st: st.__setitem__("seals", {}))
+        assert run_record(work, load_state(work))["KAN-1"]["seal"] is None and "did not make" in gate("status")[1]
+        rc, said = gate("rebuild")
+        assert rc == 1 and "made in this checkout, not by the gate" in said, said
+        update_state(work, lambda st: know_seals(st, "made", [head_commit(work)]))
+        assert run_record(work, load_state(work))["KAN-1"]["seal"]
+        # a seal and a push in one line: the check's evidence commit would end up below the seal
+        assert "follows `scripts/dev/gate seal`" in bash("scripts/dev/gate seal KAN-1 && git push")
+
+        # --- the second: what is recorded belongs to the ticket that was active, or that the review names
+        gate("start", "KAN-2", pages["KAN-2"])
+        assert bash("git commit -m 'KAN-2: b'") == ""
+        # a first commit without the number counts for the ticket before it; the reword the gate asks for is allowed
+        slip = commit("b", b="b\n")
+        assert "KAN-2: ..." in commit_name_note(work) and "cannot begin" in bash("git commit -m 'KAN-2: b'")
+        assert bash("git commit --amend -m 'KAN-2: b'") == "", "the gate refused the reword it asks for"
+        # several of them are reverted, as the gate says too: what came and went after a seal does not open it
+        commit("c", c="c\n")
+        assert "cannot begin" in bash("git commit --amend -m 'KAN-2: c'"), "one amend forgave two stray commits"
+        git(work, "revert", "--no-edit", "HEAD")
+        assert commit_name_note(work) == "", "it asked to reword a revert"
+        assert "cannot begin" in bash("git commit -m 'KAN-2: b'"), "one of two was taken back"
+        git(work, "revert", "--no-edit", slip)
+        assert bash("git commit -m 'KAN-2: b'") == "", "the way out the gate names is refused"
+        git(work, "revert", "--no-edit", "HEAD")
+        assert "cannot begin" in bash("git commit -m 'KAN-2: b'"), "a commit that was brought back counted as gone"
+        git(work, "revert", "--no-edit", "HEAD")
+        assert bash("git commit -m 'KAN-2: b'") == "", "taken back once more, it is gone again"
+        git(work, "reset", "-q", "--hard", slip + "^")
+        # taking back what the seal covers opens it, until that is undone too
+        git(work, "revert", "--no-edit", one)
+        assert not run_record(work, load_state(work))["KAN-1"]["seal"], "sealed code was taken back under its seal"
+        git(work, "revert", "--no-edit", "HEAD")
+        assert run_record(work, load_state(work))["KAN-1"]["seal"], "back to the sealed code"
+        git(work, "reset", "-q", "--hard", slip)
+        # and a wrong number that is taken back is no ticket that left the run
+        git(work, "commit", "-q", "--amend", "-m", "KAN-12: b")
+        git(work, "revert", "--no-edit", "HEAD")
+        assert run_record(work, load_state(work))["KAN-12"]["off"] and bash("git commit -m 'KAN-2: b'") == ""
+        assert "KAN-12" not in str(run_problems(work, load_state(work), run_record(work, load_state(work)), {})), \
+            "a wrong number that was taken back owes a callout on a page the gate does not know"
+        assert git(work, "reset", "-q", "--hard", slip + "^")[0] == 0
+        two = commit("KAN-2: b", b="b\n")
+        commit("a note without a number", c="c\n")
+        assert "gate counts it for KAN-2" in commit_name_note(work)
+        # taking back a commit of main is this ticket's work, whatever number main's subject has
+        commit("Revert \"KAN-900: on main\"\n\nThis reverts commit {}.".format("9" * 40), c="c2\n")
+        gate("start", "KAN-1", pages["KAN-1"])
+        gate("no-visual", "of the first ticket")
+        gate("start", "KAN-2", pages["KAN-2"])
+        assert "no screenshot" in gate("seal", "KAN-2")[1], "what another ticket showed counted"
+        gate("no-visual", "none")
+        assert review("PASS")["ticket"] is None, "a review that names no ticket was given one on a run"
+        assert set(run_record(work, load_state(work))) == {"KAN-1", "KAN-2"}
+        push()
+        want = {"run": {"review"}, "KAN-1": {"notion"}, "KAN-2": {"review", "notion"}}
+        assert missing() == want, missing()
+        gate("start", "KAN-1", pages["KAN-1"])
+        gate("waive", "all", "for KAN-1")
+        assert missing() == {"KAN-2": {"review"}}, "`all` covered another ticket's review, or not every ticket's page"
+        update_state(work, lambda st: st.__setitem__("events", [e for e in st["events"] if e["kind"] != "waiver"]))
+        gate("start", "KAN-2", pages["KAN-2"])
+        review("PASS", "TICKET: KAN-1")  # another ticket's review reads none of KAN-2's commits
+        review("PASS", "TICKET: KAN-2", "SLICE FROM: " + two)  # nor does a slice that starts after its first commit
+        for elsewhere in ("f" * 40, git(work, "commit-tree", head_tree(work), "-m", "of no branch")[1]):
+            review("PASS", "TICKET: KAN-2", "SLICE FROM: " + elsewhere)
+        # asked of the seal: an unsealed ticket always misses «review» in the hand-over
+        assert "was read by no review" in gate("seal", "KAN-2")[1], "a slice that does not reach a commit read it"
+        # nor a re-review that stands on the review of the ticket before
+        assert review("PASS", "TICKET: KAN-2", "RE-REVIEW OF: " + one)["verdict"] == "REREVIEW-REFUSED"
+        assert "was not one of KAN-2" in gate("review-scope", one)[1] and "was read by no review" in gate("seal", "KAN-2")[1]
+        review("PASS", "TICKET: KAN-2", sha=two)
+        assert gate("seal", "KAN-2")[0] == 0, "two slices that cover the ticket did not count"
+        push()
+        assert missing() == {"run": {"review"}, "KAN-1": {"notion"}, "KAN-2": {"notion"}}, missing()
+        # a waiver of one ticket's review is none of the confirming one, which is waived once the ticket is sealed
+        update_state(work, lambda st: st["events"].append({"kind": "waiver", "gate": "review", "ticket": "KAN-2", "at": now(),
+                                                           "tree": head_tree(work)}))
+        assert "run" in missing(), "waiving one ticket's review waived the run's"
+        assert "confirming review" in gate("waive", "review", "no reviewer")[1] and "run" not in missing()
+        update_state(work, lambda st: st.__setitem__("events", [e for e in st["events"] if e["kind"] != "waiver"]))
+        # the last ticket's PASS names the final code, and still is no confirming review of the run
+        last = head_commit(work)
+        review("PASS", "TICKET: KAN-2")
+        assert "run" in missing(), "a ticket's own review passed for the confirming one"
+        review("FINDINGS", "TICKET: KAN-2")
+        assert "review" in missing()["KAN-2"], "a finding on a sealed ticket left its seal standing"
+        review("PASS", "TICKET: KAN-2")
+        assert review("PASS", "TICKET: RUN", "RE-REVIEW OF: " + last)["verdict"] == "REREVIEW-REFUSED"
+        assert "ticket's own" in gate("review-scope", last, "RUN")[1] and "allowed" in gate("review-scope", last)[1]
+        assert review("FINDINGS", "TICKET: RUN")["ticket"] == "RUN"
+        assert run_record(work, load_state(work))["KAN-1"]["seal"], "a finding on the run undid a seal by itself"
+
+        # --- a finding on the run reopens that one ticket: its fix is read, shown and sealed again
+        gate("start", "KAN-1", pages["KAN-1"])
+        commit("KAN-1: found by the confirming review", a="a3\n")
+        assert missing()["KAN-1"] == {"review", "screenshot", "notion"} and "review" not in missing()["KAN-2"], missing()
+        review("PASS", "TICKET: RUN", "RE-REVIEW OF: " + last)
+        assert missing()["KAN-1"] == {"screenshot", "notion"}, missing()
+        gate("no-visual", "none")
+        assert gate("seal", "KAN-1")[0] == 0
+        # every ticket needs its own Notion update, made after its code was pushed
+        notion("KAN-1", "In Review")
+        seconds_pass()
+        push()
+        assert missing() == {"KAN-1": {"notion"}, "KAN-2": {"notion"}}, missing()
+        assert "RUN GOES ON:" in hook(cmd_stop, last_assistant_message="Done.")["reason"]
+        gate("start", "KAN-1", pages["KAN-1"])
+        assert stop("RUN GOES ON: hardly") == "block", "every ticket is sealed: what is left is the hand-over"
+        assert stop() == "block"
+        gate("waive", "all", "Notion is down")
+        assert missing() == {}, missing()
+        update_state(work, lambda st: st.__setitem__("events", [e for e in st["events"] if e["kind"] != "waiver"]))
+        gate("waive", "notion", "KAN-1's page is locked")
+        assert missing() == {"KAN-2": {"notion"}}, "a waiver for one ticket covered the other"
+        update_state(work, lambda st: st.__setitem__("events", [e for e in st["events"] if e["kind"] != "waiver"]))
+        read("KAN-1", "In Review", 7)
+        assert "KAN-1" in missing(), "the page read back stood for the write in the checkout that built the ticket"
+        notion("KAN-1", "Anto Review")
+        assert missing() == {"KAN-1": {"notion"}, "KAN-2": {"notion"}} and stop() == "block", \
+            "a parked ticket let the run stop, or its code stay in the PR"
+        notion("KAN-1", "In Review")
+        assert missing() == {"KAN-2": {"notion"}}, missing()
+        notion("KAN-2", "In Review")
+        assert missing() == {} and stop() is None and "complete for the last push" in gate("status")[1]
+        assert "Run      : KAN-1 sealed" in gate("status")[1]
+
+        # --- a clean merge of main keeps the seals and carries the confirming PASS; no ticket is updated again
+        git(work, "switch", "-q", "main")
+        commit("main moves", m="m\n")
+        git(work, "push", "-q", "origin", "main")
+        git(work, "switch", "-q", "run-x")
+        git(work, "merge", "-q", "--no-edit", "origin/main")
+        assert "the reviewer's PASS" in str(hook(cmd_post_tool, tool_name="Bash", tool_input={"command": "git merge origin/main"}))
+        seconds_pass()
+        push()
+        assert missing() == {}, missing()
+
+        # --- the run goes on after a push: a stop between two tickets keeps the hand-over open
+        assert stop("RUN GOES ON: KAN-3 is next") is None  # handed over, nothing open
+        gate("start", "KAN-3", pages["KAN-3"])
+        three = commit("KAN-3: c", d="d\n")
+        assert missing() == {"run": {"review", "push"}, "KAN-3": {"review", "screenshot", "notion"}}, missing()
+        # the commit's own subject counts, not only the active ticket
+        for typed in ("-m 'KAN-4: d'", "-qm 'KAN-4: d'", "--message='KAN-4: d'", "-F - <<'EOF'\nKAN-4: d\nEOF", "-m \"$(cat <<'EOF'\nKAN-4: d\nEOF\n)\""):
+            assert "KAN-4 cannot begin" in bash("git commit " + typed), typed
+        assert bash("git commit -m 'KAN-3: d'") == "" == bash("git commit -m 'KAN-1: d'")
+        assert stop() == "block" and stop("RUN GOES ON: KAN-3 is half built") is None and handover_open(load_state(work))
+        # neither the run's re-review nor another ticket's stands for the review of a ticket that began since
+        reviewed = latest(events(load_state(work), "review"), ticket="RUN")["commit"]
+        assert review("PASS", "TICKET: RUN", "RE-REVIEW OF: " + reviewed)["verdict"] == "PASS"
+        assert missing()["KAN-3"] == {"review", "screenshot", "notion"}, missing()
+        assert review("PASS", "TICKET: KAN-2", "RE-REVIEW OF: " + last)["verdict"] == "PASS"
+        assert missing()["KAN-3"] == {"review", "screenshot", "notion"}, missing()
+        # it goes on only with a ticket started since the push, and with every ticket before it sealed
+        seconds_pass()
+        push()
+        assert stop("RUN GOES ON: KAN-3") == "block", "the pushed ticket's own hand-over was put off"
+        gate("start", "KAN-4", pages["KAN-4"])
+        assert stop("RUN GOES ON: KAN-4") == "block", "a run went on over an unsealed ticket"
+        gate("start", "KAN-3", pages["KAN-3"])
+        update_state(work, lambda st: st.__setitem__("tickets", [t for t in st["tickets"] if t["id"] != "KAN-4"]))
+        # a ticket that parks half-way leaves nothing: exact reverts take it off, and its page says why
+        four = commit("KAN-3: more of it", d="d2\n")
+        git(work, "revert", "--no-edit", four)
+        assert not run_record(work, load_state(work))["KAN-3"]["off"], "half of a ticket passed for none of it"
+        git(work, "revert", "--no-commit", three)
+        commit("Revert \"KAN-3: c\"\n\nThis reverts commit {}.".format(three), e="slipped in\n")
+        assert not run_record(work, load_state(work))["KAN-3"]["off"], "a revert that changes something else too"
+        git(work, "reset", "-q", "--hard", "HEAD^")
+        git(work, "revert", "--no-edit", three)
+        assert run_record(work, load_state(work))["KAN-3"]["off"]
+        assert "left the run" in gate("seal", "KAN-3")[1]
+        assert missing()["KAN-3"] == {"notion"}, missing()
+        notion("KAN-3", callout=False)
+        assert "KAN-3" in missing()
+        notion("KAN-3", "In Review")
+        assert "KAN-3" in missing(), "a ticket that left the branch passed on a page that says it is handed over"
+        notion("KAN-3", "Anto Review")
+        assert "KAN-3" not in missing(), missing()
+        # taken back, it stands again
+        git(work, "revert", "--no-edit", "HEAD")
+        assert not run_record(work, load_state(work))["KAN-3"]["off"]
+        git(work, "reset", "-q", "--hard", "HEAD^")
+
+        # --- Anto's approval of a preserved file holds for its ticket, whichever ticket of the run is active
+        update_state(work, lambda st: st.__setitem__("preserved_approvals", [
+            {"path": "app/core/auth.py", "blob": "x", "ticket": "KAN-1"}]))
+        os.makedirs(os.path.join(work, "app", "core"))
+        with open(os.path.join(work, "app", "core", "auth.py"), "w") as fh:
+            fh.write("approved\n")
+        assert preserved_drift(work), "an unapproved preserved file passed"
+        blob = working_blobs(work)["app/core/auth.py"]
+        update_state(work, lambda st: st["preserved_approvals"][0].__setitem__("blob", blob))
+        assert active_ticket(load_state(work)) == "KAN-3" and not preserved_drift(work)
+        update_state(work, lambda st: st["preserved_approvals"][0].__setitem__("ticket", "KAN-9"))
+        assert preserved_drift(work), "another branch's approval counted"
+        update_state(work, lambda st: st["preserved_approvals"][0].__setitem__("ticket", None))
+        assert preserved_drift(work), "an approval given with no ticket active held for a ticket"
+        shutil.rmtree(os.path.join(work, "app"))
+
+        # --- the session is lost: a new checkout rebuilds the record, and only the unsealed ticket is lost
+        gate("start", "KAN-4", pages["KAN-4"])
+        commit("KAN-4: never sealed", f="f\n")
+        push()
+        subprocess.run(["git", "clone", "-q", "-b", "run-x", os.path.join(base, "origin.git"), os.path.join(base, "w2")],
+                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        here["work"] = work = toplevel(os.path.join(base, "w2"))
+        for key, value in (("user.name", "t"), ("user.email", "t@example.invalid"), ("commit.gpgsign", "false")):
+            git(work, "config", key, value)
+        assert load_state(work) == {}
+        assert "gate rebuild" in said_by(cmd_session_start, {"cwd": work, "session_id": "s2"})[1]
+        # a ticket started here before another session sealed it is taken over too; a seal committed here is not
+        gate("start", "KAN-1", pages["KAN-1"])
+        update_state(work, lambda st: [t.__setitem__("started", "2000-01-01T00:00:00+00:00") for t in st["tickets"] + [st["ticket"]]])
+        remote = head_commit(work)
+        commit("KAN-5: never read", g="g\n")
+        assert empty_commit(work, "KAN-5: sealed\n\n{} 1\nTicket: KAN-5\nPage: {}\nTree: {}\n".format(
+            SEAL_MARKER, pages["KAN-5"], head_tree(work)), "by hand")
+        rc, said = gate("rebuild")
+        record = run_record(work, load_state(work))
+        assert rc == 0 and "KAN-5 carries a seal that was made in this checkout" in said and record["KAN-1"]["seal"], said
+        assert not record["KAN-5"]["seal"], "a seal made here round the gate was taken over"
+        assert built_elsewhere(load_state(work), "KAN-1"), "taken over, yet its page read back would not count"
+        assert "carries a seal" in gate("rebuild")[1] and not run_record(work, load_state(work))["KAN-5"]["seal"]
+        git(work, "reset", "-q", "--hard", remote)
+        os.remove(state_path(work))
+        git(work, "worktree", "add", "-q", "--detach", os.path.join(base, "w3"), "HEAD~3")
+        assert not made_here(toplevel(os.path.join(base, "w3")), git(work, "rev-parse", "HEAD~3")[1]), "a new worktree made it"
+        git(base, "init", "-q", "-b", "run-x", os.path.join(base, "w4"))
+        git(os.path.join(base, "w4"), "pull", "-q", os.path.join(base, "origin.git"), "run-x")
+        assert head_commit(os.path.join(base, "w4")) == remote and not made_here(os.path.join(base, "w4"), remote)
+        rc, said = gate("rebuild")
+        assert rc == 0 and "KAN-1 sealed" in said and "KAN-3 taken off" in said and "lost: KAN-4" in said, said
+        assert registered(load_state(work), "KAN-2")["page_id"] == pages["KAN-2"]
+        assert gate("rebuild")[0] == 0 and len(events(load_state(work), "push")) == 1, "the push was rebuilt twice"
+        assert missing() == {"run": {"review"}, "KAN-1": {"notion"}, "KAN-2": {"notion"}, "KAN-3": {"notion"},
+                             "KAN-4": {"review", "screenshot", "notion"}}, missing()
+        assert stop() == "block", "the new session could leave the run's hand-over"
+        # when a ticket was first pushed is not known here: its seal's own time counts, not the last push's
+        update_state(work, lambda st: events(st, "push")[-1].__setitem__("at", "2999-06-01T00:00:00+00:00"))
+        read("KAN-1", "In Progress", 7)
+        read("KAN-1", "In Review", 6)
+        read("KAN-1", "In Review", 7, edited="2000-01-01T00:00:00.000Z")
+        assert "KAN-1" in missing(), "a page that is not handed over, or for another PR, counted"
+        read("KAN-1", "In Review", 7)
+        read("KAN-2", "Done", 7)
+        assert set(missing()) == {"run", "KAN-3", "KAN-4"}, missing()
+        told = str(run_problems(work, load_state(work), run_record(work, load_state(work)), {}))
+        assert "read it (notion-fetch)" in told and "gate waive notion" in told, told
+        read("KAN-3", "Anto Review", 7, edited="2000-01-01T00:00:00.000Z")
+        assert "KAN-3" in missing(), "its page was written before it was taken off"
+        for handed_over in ("In Review", "Done"):
+            read("KAN-3", handed_over, 7)
+            assert "KAN-3" in missing(), "a ticket taken off is still handed over on its page"
+        read("KAN-3", "Anto Review", 7)
+        assert set(missing()) == {"run", "KAN-4"}, missing()
+
+        # --- close: the PR's title cannot name every ticket, its seal does; the last one ends the hand-over
+        messages = git(work, "log", "--reverse", "--format=%B%x02", "origin/main..HEAD")[1].split("\x02")
+        messages = [m.lstrip("\n") for m in messages]
+        assert [sealed_in(messages, "KAN-{}".format(n)) for n in range(1, 6)] == [True, True, False, False, False]
+        assert not sealed_in(messages + ["KAN-1: after its seal"], "KAN-1"), "a seal that was opened again counted"
+        titled = {"number": 7, "title": "Run 1", "head": {"ref": "run-x"}}
+        assert pick_ticket_pull("KAN-1", titled, [], 7)[0] is None
+        assert pick_ticket_pull("KAN-1", titled, [], 7, lambda p: True)[0] is titled
+        gate("start", "KAN-1", pages["KAN-1"])
+        assert "Left of the run: KAN-2" in gate("close", "--abandon")[1] and handover_open(load_state(work))
+        gate("start", "KAN-2", pages["KAN-2"])
+        gate("close", "--abandon")
+        assert not handover_open(load_state(work))
+
+        # --- one ticket reviewed in slices needs the confirming review too: the last slice names the final code
+        git(work, "switch", "-q", "-c", "kan-5-x", "--no-track", "origin/main")
+        gate("start", "KAN-5", pages["KAN-5"])
+        first = commit("KAN-5: slice one", g="g\n")
+        commit("KAN-5: slice two", h="h\n")
+        push()
+        assert "screenshot" in missing()["run"], "a branch with one ticket was handed over without a screenshot"
+        gate("no-visual", "none")
+        read("KAN-5", "In Review", 7)
+        assert missing() == {"run": {"review", "notion"}}, "a page read back passed for a ticket built here"
+        read("KAN-5", "Anto Review", 7)
+        assert stop() == "block", "a page read back passed for the write that parks a ticket"
+        gate("start", "KAN-5", pages["KAN-5"])
+        assert stop("RUN GOES ON: more") == "block", "a branch with one ticket is no run"
+        notion("KAN-5", "In Review")
+        review("PASS", "TICKET: KAN-5", "SLICE FROM: " + first)
+        assert missing() == {"run": {"review"}, "KAN-5": {"review"}}, missing()
+        review("PASS", "TICKET: RUN")
+        assert missing() == {"KAN-5": {"review"}}, missing()
+        review("PASS", "TICKET: KAN-5", sha=first)
+        assert missing() == {}, missing()
+        # ...and a ticket started here that left no commit of its own number still owes its page a word
+        update_state(work, lambda st: register_ticket(st, {"id": "KAN-6", "page_id": pages["KAN-6"], "head": first,
+                                                           "started": now()}))
+        assert missing() == {}, "a ticket that was only registered, never written to, owes nothing"
+        notion("KAN-6", "In Progress", callout=False)
+        assert missing() == {"KAN-6": {"notion"}}, missing()
+        notion("KAN-6", "Attended Session")
+        assert missing() == {}, missing()
+        # one that was started on another branch of this checkout owes this branch nothing
+        update_state(work, lambda st: register_ticket(st, {"id": "KAN-7", "page_id": pages["KAN-7"], "head": "0" * 40,
+                                                           "started": now()}))
+        notion("KAN-7", "In Progress", callout=False)
+        assert missing() == {}, missing()
+        # nor does a ticket that was built on another branch, though it was started where this one begins
+        git(work, "branch", "kan-8-x", git(work, "commit-tree", head_tree(work), "-p", "HEAD", "-m", "KAN-8: elsewhere")[1])
+        update_state(work, lambda st: register_ticket(st, {"id": "KAN-8", "page_id": pages["KAN-8"], "started": now(),
+                                                           "head": git(work, "rev-parse", "origin/main")[1]}))
+        # (the commit above grew on this branch: set aside, not built elsewhere)
+        notion("KAN-8", "In Review", callout=False)
+        assert missing() == {"KAN-8": {"notion"}}, "what was set aside from this branch counted as built elsewhere"
+        for message, owed in (("a note\n\nKAN-8 is only named here", True), ("KAN-8: elsewhere", False)):
+            git(work, "branch", "-f", "kan-8-x", git(work, "commit-tree", head_tree(work), "-p", "origin/main", "-m", message)[1])
+            assert ("KAN-8" in missing()) is owed, message
+        git(work, "branch", "-m", "kan-8-x", "kan-8-parked")
+        assert missing() == {"KAN-8": {"notion"}}, "a parked ticket's side branch counted as another branch"
+        git(work, "branch", "-m", "kan-8-parked", "kan-8-x")
+        # the run's first ticket, reset away: nothing on the branch leads to its commit any more, the branch's log does
+        tip = head_commit(work)
+        git(work, "reset", "-q", "--hard", "origin/main")
+        commit("KAN-8: half", h="h\n")
+        git(work, "branch", "-f", "kan-8-x")
+        git(work, "reset", "-q", "--hard", tip)
+        assert missing() == {"KAN-8": {"notion"}}, "the run's first ticket, set aside, counted as built elsewhere"
+        update_state(work, lambda st: st.__setitem__("tickets", [t for t in st["tickets"] if t["id"] != "KAN-8"]))
+        # a waiver given for a ticket that is not in the PR excuses nothing of the one that is
+        push()
+        gate("start", "KAN-6", pages["KAN-6"])
+        for kind in ("notion", "screenshot", "review"):
+            gate("waive", kind, "for KAN-6")
+        update_state(work, lambda st: st.__setitem__("events", [e for e in st["events"] if e["kind"] not in ("notion", "novisual", "review")]))
+        assert missing() == {"run": {"notion", "screenshot", "review"}}, missing()
+        gate("start", "KAN-5", pages["KAN-5"])
+        for kind in ("notion", "screenshot", "review"):
+            gate("waive", kind, "for KAN-5")
+        assert missing() == {}, missing()
+        update_state(work, lambda st: (st.__setitem__("events", [e for e in st["events"] if e["kind"] != "waiver"]),
+                                       st.__setitem__("tickets", [t for t in st["tickets"] if t["id"] != "KAN-6"])))
+        gate("no-visual", "none")
+        review("PASS")
+        notion("KAN-5", "In Review")
+        assert missing() == {}, missing()
+        # a parked ticket that left the branch does not let the session stop before the finished one is handed over
+        gate("start", "KAN-4", pages["KAN-4"])
+        commit("KAN-4: half of it", f="f\n")
+        git(work, "revert", "--no-edit", "HEAD")
+        push()
+        notion("KAN-4", "Anto Review")
+        update_state(work, lambda st: st.__setitem__("events", [e for e in st["events"] if e.get("ticket") != "KAN-5" or
+                                                                e["kind"] != "notion"]))
+        assert live_tickets(run_record(work, load_state(work))) == ["KAN-5"] and stop() == "block", \
+            "a parked ticket excused the finished one from its Notion update"
+        # nor does its review stand for the finished one's (the earlier ones read this very code: out of the way)
+        update_state(work, lambda st: st.__setitem__("events", [e for e in st["events"] if e["kind"] != "review"]))
+        review("PASS", "TICKET: KAN-4")
+        assert "review" in missing()["run"], "the review of a ticket that left stood for the one that is in the PR"
+        review("PASS", "TICKET: KAN-5")
+        assert "review" not in missing()["run"]
+        # a review recorded before KAN-1306 names no ticket and counts, also once a merge of main carried it over
+        update_state(work, lambda st: [e.pop("ticket", None) for e in st["events"] if e["kind"] == "review"] and None)
+        branch = current_branch(work)
+        git(work, "switch", "-q", "main")
+        commit("main moves on", zz="z\n")
+        git(work, "push", "-q", "origin", "main")
+        git(work, "switch", "-q", branch)
+        assert git(work, "merge", "-q", "--no-edit", "origin/main")[0] == 0
+        push()
+        carry_merge_evidence(work)
+        assert "review" not in missing()["run"], "a carried review without a ticket stopped counting"
+    finally:
+        os.chdir(cwd)
+        globals()["pr_status"] = real_status
+        if saved_remote is not None:
+            os.environ["CLAUDE_CODE_REMOTE"] = saved_remote
+        shutil.rmtree(base, ignore_errors=True)
+
+
 def selftest():
     """Cheap assertions run by scripts/dev/check whenever .claude/ changes."""
     def words(command):
@@ -6382,6 +6907,7 @@ def selftest():
             os.environ["CLAUDE_CODE_REMOTE"] = saved_remote
         shutil.rmtree(repo, ignore_errors=True)
     selftest_guarded_writes()
+    selftest_run()
     print("hooks selftest: ok")
     return 0
 
