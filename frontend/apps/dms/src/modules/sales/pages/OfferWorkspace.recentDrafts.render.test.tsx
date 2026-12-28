@@ -19,8 +19,10 @@ const EMPTY = {
   tradeInVin: null, tradeInValuationId: null, tradeInValue: null, version: 1,
   leasingDownPayment: null, leasingTermMonths: null, leasingKmPerYear: null,
   liveContractId: null, liveContractNumber: null, ownerUserId: null, ownerLabel: null,
+  // As the server sends them for a new offer: «Leasing» is never «not_started» (priced_deal.py).
   containers: [
     container('contact', 'required'), container('vehicle', 'required'), container('pricing', 'required'), container('trade_in', 'optional'),
+    container('leasing', 'optional', 'placeholder'),
   ],
 } as unknown as SalesOfferRead
 const STARTED = { ...EMPTY, id: 'laura', contactLabel: 'Laura Muster', vehicleSource: 'manual', vehicleLabel: 'Škoda Enyaq 85', version: 6 } as SalesOfferRead
