@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.planning.models.booking import (
+    BlockReason,
     Booking,
     BookingChange,
     BookingKind,
@@ -117,6 +118,8 @@ class BookingRecord:
     overruled_warnings: tuple[OverruledWarningRecord, ...]
     released_at: dt.datetime | None
     version: int
+    # A block's reason (ADR-518); None for every other kind.
+    block_reason: BlockReason | None = None
 
 
 @dataclass(frozen=True)
@@ -223,6 +226,7 @@ def records_of(db: Session, bookings: Sequence[Booking]) -> list[BookingRecord]:
             overruled_warnings=tuple(warnings[booking.id]),
             released_at=booking.released_at,
             version=booking.version,
+            block_reason=booking.block_reason,
         )
         for booking in bookings
     ]

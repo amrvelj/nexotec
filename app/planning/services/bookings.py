@@ -12,8 +12,8 @@ Every write, in this order:
 4. checks the booking's shape (422): a work booking holds exactly one
    workplace and zero or more people, for a job on a car of a reference; a
    drop-off or pick-up slot one or more resources for a reference; a block one
-   or more resources and an optional note of at most 200 characters (Anto,
-   2026-11-25). The resources are active and at one location, and that
+   or more resources, its reason (ADR-518; «Sonstiges» when none is named) and
+   an optional note of at most 200 characters (Anto, 2026-11-25). The resources are active and at one location, and that
    location is active;
 5. reads O6 and O7 at that location (`planner_settings`): work and slots start
    and end on the grid, a slot is O7 long; a block reads neither;
@@ -72,6 +72,7 @@ from app.core.idempotency import find_cached_response, store_response
 from app.core.relative_dates import session_zone
 from app.planning.models.booking import (
     NOTE_LENGTH,
+    BlockReason,
     Booking,
     BookingChange,
     BookingKind,
@@ -372,6 +373,7 @@ def _audit(booking: Booking, resource_ids: Sequence[uuid.UUID]) -> dict[str, Any
         "jobId": str(booking.job_id) if booking.job_id else None,
         "vehicleId": str(booking.vehicle_id) if booking.vehicle_id else None,
         "note": booking.note,
+        "blockReason": booking.block_reason.value if booking.block_reason else None,
         "replanCause": booking.replan_cause.value if booking.replan_cause else None,
     }
 
@@ -643,16 +645,24 @@ def block(
     starts_at: dt.datetime,
     ends_at: dt.datetime,
     note: str | None = None,
+    reason: BlockReason = BlockReason.OTHER,
     idempotency_key: str | None,
 ) -> BookingOutcome:
     """Blocks one or more resources: always possible, on any minute; the
-    bookings it hits are marked «neu einplanen» (cause `blocked`)."""
+    bookings it hits are marked «neu einplanen» (cause `blocked`). The reason
+    is one of the fixed list (ADR-518), «Sonstiges» when the caller names none."""
 
     cleaned = note.strip() if note is not None else None
     if cleaned is not None and len(cleaned) > NOTE_LENGTH:
         raise _refuse("planning_note_too_long", f"A block's note is at most {NOTE_LENGTH} characters.", maxLength=NOTE_LENGTH)
     path = "planning.block"
-    body = {"startsAt": _iso(starts_at), "endsAt": _iso(ends_at), "resourceIds": _ids(resource_ids), "note": note}
+    body = {
+        "startsAt": _iso(starts_at),
+        "endsAt": _iso(ends_at),
+        "resourceIds": _ids(resource_ids),
+        "note": note,
+        "reason": reason.value,
+    }
     lock_bookings(db, dealership_id)
     replayed = _replay(db, dealership_id=dealership_id, idempotency_key=idempotency_key, path=path, body=body)
     if replayed is not None:
@@ -684,6 +694,7 @@ def block(
         starts_at=start,
         ends_at=end,
         note=cleaned or None,
+        block_reason=reason,
         created_by=actor_id,
         updated_by=actor_id,
     )

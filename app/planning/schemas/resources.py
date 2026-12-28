@@ -10,6 +10,7 @@ from pydantic import AfterValidator, ConfigDict, Field
 from app.core.i18n import SwissLanguage
 from app.core.schemas import CamelModel
 from app.core.validators import DecimalStr
+from app.core.workshop_departments import WorkshopDepartment
 from app.planning.models.lists import NAME_LENGTH
 from app.planning.models.resource import ResourceKind
 
@@ -28,6 +29,8 @@ SortOrder = Annotated[int, Field(ge=0, le=9999)]
 Rank = Annotated[int, Field(ge=1, le=99)]
 # Counted time = clocked time × factor (above 0, at most 9.99, two decimals).
 CountedTimeFactor = Annotated[DecimalStr, Field(gt=0, le=Decimal("9.99"), max_digits=3, decimal_places=2)]
+# One or several of the three workshop departments (ruling 293; ADR-518), each once.
+Departments = Annotated[list[WorkshopDepartment], Field(min_length=1, max_length=len(WorkshopDepartment))]
 
 
 # --- the lists --------------------------------------------------------------------------------
@@ -52,6 +55,8 @@ class TechnicianTypeRead(WorkplaceTypeRead):
     rank: int | None
     # None: counted time is clocked time.
     counted_time_factor: Decimal | None
+    # «Nur zusammen mit einer ausgebildeten Person» (ruling 286; ADR-518).
+    only_with_trained_person: bool
 
 
 class QualificationRead(_EntryRead):
@@ -100,12 +105,15 @@ class WorkplaceTypeUpdate(_EntryUpdate):
 class TechnicianTypeCreate(_EntryCreate):
     rank: Rank | None = None
     counted_time_factor: CountedTimeFactor | None = None
+    only_with_trained_person: bool = False
 
 
 class TechnicianTypeUpdate(_EntryUpdate):
     # null clears the rank or the factor.
     rank: Rank | None = None
     counted_time_factor: CountedTimeFactor | None = None
+    # null leaves it as it is.
+    only_with_trained_person: bool | None = None
 
 
 class QualificationCreate(_EntryCreate):
@@ -158,6 +166,10 @@ class ResourceRead(CamelModel):
     technician_type_id: uuid.UUID | None
     qualification_ids: list[uuid.UUID]
     working_hours: list[WorkingDay]
+    # The workshop departments it belongs to, in the list's order; one at least (ruling 293).
+    departments: list[WorkshopDepartment]
+    # A workplace where a car only stands (ADR-518); null for a person.
+    is_parking_place: bool | None
     # Whether the resource appears in the planner.
     is_active: bool
     sort_order: int
@@ -178,6 +190,8 @@ class PersonCreate(CamelModel):
     technician_type_id: uuid.UUID | None = None
     qualification_ids: list[uuid.UUID] = Field(default_factory=list, max_length=100)
     sort_order: SortOrder = 0
+    # Not sent: Werkstatt.
+    departments: Departments | None = None
 
 
 class WorkplaceCreate(CamelModel):
@@ -188,6 +202,9 @@ class WorkplaceCreate(CamelModel):
     location_id: uuid.UUID
     workplace_type_id: uuid.UUID | None = None
     sort_order: SortOrder = 0
+    # Not sent: Werkstatt.
+    departments: Departments | None = None
+    is_parking_place: bool = False
 
 
 ResourceCreate = Annotated[PersonCreate | WorkplaceCreate, Field(discriminator="kind")]
@@ -195,7 +212,8 @@ ResourceCreate = Annotated[PersonCreate | WorkplaceCreate, Field(discriminator="
 
 class ResourceUpdate(CamelModel):
     """Each field sent is changed; a field of the other kind is refused.
-    `workplaceTypeId` and `technicianTypeId` clear with null. A field no
+    `workplaceTypeId` and `technicianTypeId` clear with null; `departments`
+    replaces the set, null leaves it. A field no
     resource has (`userId`, `kind`, …) is a schema 422, never silently dropped."""
 
     model_config = ConfigDict(extra="forbid")
@@ -207,6 +225,9 @@ class ResourceUpdate(CamelModel):
     qualification_ids: list[uuid.UUID] | None = Field(default=None, max_length=100)
     is_active: bool | None = None
     sort_order: SortOrder | None = None
+    departments: Departments | None = None
+    # A workplace's; null leaves it.
+    is_parking_place: bool | None = None
 
 
 class PersonCandidateRead(CamelModel):

@@ -52,7 +52,8 @@
     "workplaces": "Postes de travail",
     "note": "Note",
     "noteHint": "Facultatif, 200 caractères au plus.",
-    "none": "– aucun –"
+    "none": "– aucun –",
+    "blockReason": "Motif"
   },
   "booking": {
     "title": "Modifier la réservation",
@@ -108,5 +109,16 @@
     "marked_one": "Une réservation est maintenant marquée « à replanifier ».",
     "marked_other": "{{count, number}} réservations sont maintenant marquées « à replanifier ».",
     "marked_many": "{{count, number}} réservations sont maintenant marquées « à replanifier »."
+  },
+  "departments": {
+    "workshop": "Atelier",
+    "body_shop": "Carrosserie",
+    "paint_shop": "Peinture"
+  },
+  "blockReasons": {
+    "absent": "Absence",
+    "school": "École",
+    "course": "Cours",
+    "other": "Autre"
   }
 }

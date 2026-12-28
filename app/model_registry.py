@@ -95,7 +95,7 @@ from app.parts.models.stock import StockMovement as PartsStockMovement
 from app.parts.models.supplier import Supplier as PartsSupplier
 from app.planning.models.booking import Booking, BookingResource, OverruledWarning
 from app.planning.models.lists import Qualification, TechnicianType, WorkplaceType
-from app.planning.models.resource import Resource, ResourceQualification, WorkingHours
+from app.planning.models.resource import Resource, ResourceDepartment, ResourceQualification, WorkingHours
 from app.planning.models.starting_set import StartingSet
 from app.platform.administration.models.dealership_reset import TestDealershipReset
 from app.platform.administration.models.export_job import ExportJob
@@ -309,6 +309,7 @@ __all__ = [
     "ReferenceList",
     "ReferenceValue",
     "Resource",
+    "ResourceDepartment",
     "ResourceQualification",
     "RoleReadAccess",
     "SalesContract",

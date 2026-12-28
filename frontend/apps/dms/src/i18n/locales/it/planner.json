@@ -52,7 +52,8 @@
     "workplaces": "Postazioni di lavoro",
     "note": "Nota",
     "noteHint": "Facoltativa, al massimo 200 caratteri.",
-    "none": "– nessuna –"
+    "none": "– nessuna –",
+    "blockReason": "Motivo"
   },
   "booking": {
     "title": "Modifica prenotazione",
@@ -108,5 +109,16 @@
     "marked_one": "Una prenotazione è ora segnata «da ripianificare».",
     "marked_other": "{{count, number}} prenotazioni sono ora segnate «da ripianificare».",
     "marked_many": "{{count, number}} prenotazioni sono ora segnate «da ripianificare»."
+  },
+  "departments": {
+    "workshop": "Officina",
+    "body_shop": "Carrozzeria",
+    "paint_shop": "Verniciatura"
+  },
+  "blockReasons": {
+    "absent": "Assenza",
+    "school": "Scuola",
+    "course": "Corso",
+    "other": "Altro"
   }
 }

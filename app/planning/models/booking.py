@@ -5,7 +5,9 @@ for a time.
   people for one job on one car. A *drop-off* or *pick-up* slot holds one or
   more resources of any kind for a reference (the order). A *block* holds one
   or more resources with an optional note (at most 200 characters) and no
-  reference (Anto, 2026-11-25).
+  reference (Anto, 2026-11-25), and its reason from a fixed list (slice 6,
+  3.2; ADR-518): «Abwesend», «Schule», «Kurs», «Sonstiges» — no reason about
+  health. A block written before the reason existed reads «Sonstiges».
 - **Time** is a half-open interval `[starts_at, ends_at)` of instants (UTC);
   two bookings that only touch do not overlap.
 - **The caller's references** are other contexts' ids, each with the label
@@ -54,6 +56,21 @@ class BookingKind(enum.StrEnum):
     DROP_OFF = "drop_off"
     PICK_UP = "pick_up"
     BLOCK = "block"
+
+
+class BlockReason(enum.StrEnum):
+    """Why a resource is blocked (slice 6, 3.2; ADR-518). The list has no reason
+    about health, on purpose; a note says more, and is never shown on a wall
+    screen or a phone."""
+
+    # «Abwesend»
+    ABSENT = "absent"
+    # «Schule» (the apprentice's school day)
+    SCHOOL = "school"
+    # «Kurs»
+    COURSE = "course"
+    # «Sonstiges»
+    OTHER = "other"
 
 
 class BookingStatus(enum.StrEnum):
@@ -130,6 +147,7 @@ class Booking(PrimaryKeyMixin, PlanningTenantMixin, VersionedMixin, TimestampMix
             "OR (kind <> 'block' AND reference_id IS NOT NULL AND note IS NULL)",
             name="ck_planning_booking_reference",
         ),
+        CheckConstraint("(kind = 'block') = (block_reason IS NOT NULL)", name="ck_planning_booking_block_reason"),
         CheckConstraint(
             "kind <> 'work' OR (job_id IS NOT NULL AND vehicle_id IS NOT NULL)", name="ck_planning_booking_work"
         ),
@@ -202,6 +220,8 @@ class Booking(PrimaryKeyMixin, PlanningTenantMixin, VersionedMixin, TimestampMix
     vehicle_label_refreshed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     # A block's note.
     note: Mapped[str | None] = mapped_column(String(NOTE_LENGTH), nullable=True)
+    # A block's reason (ADR-518); null for every other kind.
+    block_reason: Mapped[BlockReason | None] = mapped_column(StoredEnum(BlockReason, length=16), nullable=True)
 
     replan_cause: Mapped[ReplanCause | None] = mapped_column(StoredEnum(ReplanCause, length=32), nullable=True)
     replan_since: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)

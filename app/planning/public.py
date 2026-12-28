@@ -56,6 +56,7 @@ from collections.abc import Collection, Sequence
 from sqlalchemy.orm import Session
 
 from app.planning.models.booking import (
+    BlockReason,
     BookingChange,
     BookingKind,
     BookingStatus,
@@ -201,9 +202,11 @@ def block(
     starts_at: dt.datetime,
     ends_at: dt.datetime,
     note: str | None = None,
+    reason: BlockReason = BlockReason.OTHER,
     idempotency_key: str,
 ) -> BookingOutcome:
-    """Blocks one or more resources, on any minute, with an optional note (at
+    """Blocks one or more resources, on any minute, for a reason of the fixed
+    list (ADR-518; «Sonstiges» when none is named) with an optional note (at
     most 200 characters). Always possible; the bookings it hits are marked
     «neu einplanen». Commits."""
 
@@ -215,6 +218,7 @@ def block(
         starts_at=starts_at,
         ends_at=ends_at,
         note=note,
+        reason=reason,
         idempotency_key=idempotency_key,
     )
 
@@ -309,6 +313,7 @@ __all__ = [
     "BOOKING_MARKED_FOR_REPLANNING_EVENT",
     "BOOKING_MOVED_EVENT",
     "BOOKING_RELEASED_EVENT",
+    "BlockReason",
     "BookedResource",
     "BookingChange",
     "BookingKind",
