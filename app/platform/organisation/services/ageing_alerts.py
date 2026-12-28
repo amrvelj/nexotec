@@ -28,8 +28,9 @@ def get_ageing_alert_thresholds(db: Session, dealership_ids: Collection[uuid.UUI
     (D-A-04). Any other — still being set up, suspended, offboarded, without
     the module, or an id naming nothing — is absent from the answer.
 
-    Only a threshold of at least one day counts: the API takes any list of
-    whole numbers. An own list without one means no alert."""
+    Only a threshold of at least one day counts: the API refuses any other
+    since KAN-1628, and a list stored before it may still hold one. An own
+    list without one (`[]`, the screen's «Keine Hinweise») means no alert."""
 
     if not dealership_ids:
         return {}

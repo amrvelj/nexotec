@@ -72,6 +72,7 @@ export const onDemandTexts: TextSource = {
     dataExport: 'admin',
     dealOwner: 'sales',
     documentLink: 'core',
+    handoverTrial: 'sales',
     integrationEnums: 'core',
     integrationsList: 'admin',
     labourRates: 'admin',

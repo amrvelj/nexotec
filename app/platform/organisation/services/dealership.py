@@ -424,6 +424,27 @@ def _assert_vat_rate(vat_rate: Decimal | None) -> None:
         )
 
 
+def _assert_ageing_alert_thresholds(thresholds: list[int] | None) -> list[int] | None:
+    """KAN-1628 (PRD-Stock FR-I-14): the days on the lot at which the managers
+    are told a car stands long. Null is the default (30/60/90), an empty list
+    «no alerts»; every day is at least 1 and named once. Stored ascending, as
+    the nightly check and the screen read it."""
+
+    if thresholds is None:
+        return None
+    if any(days < 1 for days in thresholds):
+        raise UnprocessableEntityError(
+            "Each ageing alert threshold is a number of days of at least 1.",
+            details={"reason": "ageing_alert_threshold_below_one", "field": "ageingAlertThresholds"},
+        )
+    if len(set(thresholds)) != len(thresholds):
+        raise UnprocessableEntityError(
+            "Each ageing alert threshold is named once.",
+            details={"reason": "ageing_alert_threshold_repeated", "field": "ageingAlertThresholds"},
+        )
+    return sorted(thresholds)
+
+
 def update_dealership(
     db: Session, *, dealership: Dealership, data: DealershipUpdate, actor_id: uuid.UUID, actor_is_staff: bool = False
 ) -> Dealership:
@@ -471,6 +492,8 @@ def update_dealership(
 
     if "vat_rate" in changes:
         _assert_vat_rate(changes["vat_rate"])
+    if "ageing_alert_thresholds" in changes:
+        changes["ageing_alert_thresholds"] = _assert_ageing_alert_thresholds(changes["ageing_alert_thresholds"])
 
     if "status" in data.model_fields_set:
         _assert_status_change(dealership, changes.get("status"), actor_is_staff=actor_is_staff)

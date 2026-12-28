@@ -124,7 +124,11 @@
     "regenerate": "Régénérer",
     "confirm": "Confirmer",
     "finalizeError": "L’offre n’a pas pu être confirmée.",
-    "changedMeanwhile": "L’offre a été modifiée entre-temps. Régénérez le document et vérifiez-le avant de confirmer."
+    "changedMeanwhile": "L’offre a été modifiée entre-temps. Régénérez le document et vérifiez-le avant de confirmer.",
+    "confirmAndCopy": "Confirmer et copier",
+    "copyError": "L’offre est confirmée. La copie pour la variante suivante n’a pas pu être créée.",
+    "copyAgain": "Copier à nouveau",
+    "toSavedOffer": "Vers l’offre"
   },
   "lineItems": {
     "factoryOptionsTitle": "Options d’usine",

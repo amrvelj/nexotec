@@ -124,7 +124,11 @@
     "regenerate": "Rigenera",
     "confirm": "Conferma",
     "finalizeError": "Impossibile confermare l’offerta.",
-    "changedMeanwhile": "L’offerta è stata modificata nel frattempo. Rigeneri il documento e lo verifichi prima di confermare."
+    "changedMeanwhile": "L’offerta è stata modificata nel frattempo. Rigeneri il documento e lo verifichi prima di confermare.",
+    "confirmAndCopy": "Conferma e copia",
+    "copyError": "L’offerta è confermata. Impossibile creare la copia per la variante successiva.",
+    "copyAgain": "Copia di nuovo",
+    "toSavedOffer": "All’offerta"
   },
   "lineItems": {
     "factoryOptionsTitle": "Optional di fabbrica",

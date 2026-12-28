@@ -64,7 +64,8 @@
       "contactDetail",
       "offerWorkspace",
       "contractDetail",
-      "valuationCreate"
+      "valuationCreate",
+      "handoverTrial"
     ],
     "workshop": [
       "quickChoice",

@@ -115,11 +115,22 @@ describe('the menus with several tabs', () => {
 })
 
 describe('a menu with one tab (criterion 16)', () => {
+  // KAN-1628: Verkauf has two tabs since «Bestand»; the menu with one tab for a Betrieb's user is
+  // Nexotec's «Inhalte», whose other tabs are staff's. (The old case passed only while the session
+  // had not loaded yet, before its entitlements showed the second tab.)
   it('shows no tab bar and names the tab as the section heading under the page title', async () => {
-    const { crumbs } = renderMenus('/administration/sales/publishing')
-    expect(await screen.findByRole('heading', { level: 2, name: 'Veröffentlichung' })).toBeInTheDocument()
-    expect(screen.getAllByRole('heading').map((h) => `${h.tagName} ${h.textContent}`)).toEqual(['H1 Verkauf', 'H2 Veröffentlichung'])
+    renderMenus('/platform/content/reference')
+    expect(await screen.findByText('screen of reference')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getAllByRole('heading').map((h) => `${h.tagName} ${h.textContent}`)).toEqual(['H1 Inhalte', 'H2 Referenzdaten']),
+    )
     expect(screen.queryByRole('navigation')).toBeNull()
+  })
+
+  it('a menu of two tabs shows them as its bar: Verkauf with «Veröffentlichung» and «Bestand» (KAN-1628)', async () => {
+    const { crumbs } = renderMenus('/administration/sales/publishing')
+    const bar = await screen.findByRole('navigation', { name: 'Verkauf' })
+    expect(within(bar).getAllByRole('link').map((link) => link.textContent)).toEqual(['Veröffentlichung', 'Bestand'])
     expect(screen.getByText('screen of publishing')).toBeInTheDocument()
     await waitFor(() => expect(crumbs.at(-1)).toEqual(['Verwaltung', 'Verkauf', 'Veröffentlichung']))
   })

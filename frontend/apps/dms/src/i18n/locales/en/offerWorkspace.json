@@ -124,7 +124,11 @@
     "regenerate": "Regenerate",
     "confirm": "Confirm",
     "finalizeError": "The offer could not be confirmed.",
-    "changedMeanwhile": "The offer was changed in the meantime. Regenerate the document and review it before you confirm."
+    "changedMeanwhile": "The offer was changed in the meantime. Regenerate the document and review it before you confirm.",
+    "confirmAndCopy": "Confirm and copy",
+    "copyError": "The offer is confirmed. The copy for the next variant could not be created.",
+    "copyAgain": "Copy again",
+    "toSavedOffer": "To the offer"
   },
   "lineItems": {
     "factoryOptionsTitle": "Factory options",
