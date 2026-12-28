@@ -101,8 +101,7 @@
     "end": "Esci dalla vista cliente",
     "notice": "Vista cliente: la lista mostra solo i veicoli in vendita e solo i dati per il cliente.",
     "searchPlaceholder": "Cerca: modello, colore …",
-    "price": "Prezzo CHF (IVA incl.)",
-    "priceOnRequest": "su richiesta"
+    "price": "Prezzo CHF (IVA incl.)"
   },
   "columnsShort": {
     "firstRegistrationDate": "1ª immatr.",

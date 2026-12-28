@@ -24,10 +24,12 @@ _BUILDERS = (
     "configuration_reference_check",
     "configuration_untaken",
     "configuration_vin_distinct_from",
+    "configuration_vin_of",
     "vehicle_is_merged",
     "vehicle_reference_check",
     "vehicle_vin_differs",
     "vehicle_vin_distinct_from",
+    "vehicle_vin_of",
 )
 
 

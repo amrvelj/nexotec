@@ -45,6 +45,15 @@ const UNPRICED = car({
   id: 's2', stockNumber: 'S-000007', vehicleLabel: 'Audi A4 Avant', effectivePrice: null, vin: 'WAUZZZ8K0AA000007', margin: null,
   marginPercent: null,
 })
+// KAN-1363: two ordered cars, one with a sale price, one without.
+const ORDERED_PRICED = car({
+  id: 's3', stockNumber: 'S-000008', vehicleLabel: 'Škoda Enyaq 85', vin: null, lifecycleStatus: 'pipeline', inStockAt: null,
+  daysInStock: null, ageingBucket: null, effectivePrice: '51900.00', purchaseDate: null, purchasePrice: null,
+})
+const ORDERED_UNPRICED = car({
+  id: 's4', stockNumber: 'S-000009', vehicleLabel: 'Cupra Born', vin: null, lifecycleStatus: 'pipeline', inStockAt: null,
+  daysInStock: null, ageingBucket: null, effectivePrice: null, purchaseDate: null, purchasePrice: null, margin: null, marginPercent: null,
+})
 const page = (items: StockItemRead[], total = items.length): StockItemPage => ({ items, nextCursor: null, total, totalIsEstimate: false })
 const FIGURES: StockFiguresRead = {
   vehicles: 2, stockValue: '43000.00', prices: '27900.00', averageDaysInStock: 51, overRedDays: 1, margin: '4309.07',
@@ -65,7 +74,13 @@ function stockBackend(figures: StockFiguresRead = FIGURES) {
           const filter = req.params.get('filter')
           return page([], filter === null ? 2 : filter === 'purchaseDate:isEmpty' ? 0 : 1)
         }
-        return page(req.params.get('filter') === 'effectivePrice:isEmpty' ? [UNPRICED] : [GOLF, UNPRICED])
+        const filter = req.params.get('filter')
+        if (filter === 'effectivePrice:isEmpty') return page([UNPRICED])
+        // «Kundenansicht»'s own filter, as the server applies it: a price above zero.
+        if (filter === 'effectivePrice:greaterThan:0') {
+          return page([GOLF, UNPRICED, ORDERED_PRICED, ORDERED_UNPRICED].filter((c) => c.effectivePrice != null && Number(c.effectivePrice) > 0))
+        }
+        return page([GOLF, UNPRICED])
       },
     },
     { match: /^\/inventory\/stock-items\/figures$/, handler: () => figures },
@@ -172,7 +187,7 @@ describe('StockListPage on the new grid (KAN-1205)', () => {
 describe('«Kundenansicht» (KAN-1205)', () => {
   const start = () => screen.getByRole('button', { name: i18n.t('stockList.customerView.start') })
 
-  it('lists only cars for sale with what a customer may see, searches only the car, and ends with one click', async () => {
+  it('lists only cars with a sale price with what a customer may see, searches only the car, and ends with one click', async () => {
     const backend = stockBackend()
     renderWithProviders(<StockListPage />, { route: `/stock?filters=${encodeURIComponent(JSON.stringify([{ id: 'p', fieldId: 'condition', type: 'select', condition: 'is', value: 'used' }]))}` })
     await screen.findByText('S-000006')
@@ -181,8 +196,9 @@ describe('«Kundenansicht» (KAN-1205)', () => {
     expect(await screen.findByText(i18n.t('stockList.customerView.notice'))).toBeInTheDocument()
     await waitFor(() => {
       const call = listCalls(backend).at(-1)!
-      // Not yet for sale: a pipeline car. The user's internal filters are not applied.
-      expect(call.params.getAll('filter')).toEqual(['lifecycleStatus:isNot:pipeline'])
+      // KAN-1363 (Anto, option C): every car with a sale price, in stock or ordered. The user's
+      // internal filters are not applied.
+      expect(call.params.getAll('filter')).toEqual(['effectivePrice:greaterThan:0'])
       expect(call.params.get('searchIn')).toBe('vehicle')
     })
     const headings = screen.getAllByRole('columnheader').map((h) => h.textContent?.trim() ?? '')
@@ -197,11 +213,14 @@ describe('«Kundenansicht» (KAN-1205)', () => {
     expect(screen.queryByRole('button', { name: /^Filter/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Ohne Preis/ })).toBeNull()
     expect(screen.getByPlaceholderText(i18n.t('stockList.customerView.searchPlaceholder'))).toBeInTheDocument()
-    // A car without a price is «auf Anfrage».
-    const audi = screen.getByText('S-000007').closest('[role="row"]') as HTMLElement
-    expect(within(audi).getByText(i18n.t('stockList.customerView.priceOnRequest'))).toBeInTheDocument()
+    // KAN-1363: an ordered car with a price is listed; a car without one, in stock (S-000007) or
+    // ordered (S-000009), is not.
+    expect(screen.getByText('S-000008')).toBeInTheDocument()
+    expect(screen.queryByText('S-000007')).toBeNull()
+    expect(screen.queryByText('S-000009')).toBeNull()
     // KAN-1265 PR 14b (ruling zz): a row opens the car — its page in «Kundenansicht», the same switch.
-    expect(audi.querySelector(':scope > a.dg-row-link')?.getAttribute('href')).toMatch(/^\/stock\/[^/]+$/)
+    const golf = screen.getByText('S-000006').closest('[role="row"]') as HTMLElement
+    expect(golf.querySelector(':scope > a.dg-row-link')?.getAttribute('href')).toMatch(/^\/stock\/[^/]+$/)
 
     await userEvent.click(screen.getByRole('button', { name: i18n.t('stockList.customerView.end') }))
     await waitFor(() => expect(listCalls(backend).at(-1)!.params.getAll('filter')).toEqual(['condition:is:used']))

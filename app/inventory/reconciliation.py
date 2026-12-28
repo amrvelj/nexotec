@@ -12,8 +12,10 @@ apply_finance_invoice_issued instead.
 """
 
 import datetime as dt
+import uuid
+from typing import Any
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import ColumnElement, Select, and_, func, or_, select, union_all
 from sqlalchemy.orm import Session, aliased
 
 from app.contact.public import contact_is_merged, contact_reference_check
@@ -22,13 +24,14 @@ from app.core.reconciliation import ReconciliationRun, ReferenceCheck, RowsCheck
 from app.inventory.models.cancelled_contract import InventoryCancelledContract
 from app.inventory.models.marketplace_feed_due import MarketplaceFeedDue
 from app.inventory.models.sales_contract import InventorySalesContract
-from app.inventory.models.stock_item import StockItem
+from app.inventory.models.stock_item import StockItem, not_deleted
 from app.inventory.models.stock_item_ledger import StockItemLedger
 from app.inventory.models.stock_item_publishing import PublishingState, StockItemPublishing, TransmissionStatus
 from app.inventory.models.stock_item_purchase_draft import StockItemPurchaseDraft
 from app.inventory.models.website_listing import StockItemWebsiteListing
 from app.inventory.services.feed_window import CAP as FEED_WINDOW_CAP
 from app.inventory.services.feed_window import OVERDUE as FEED_OVERDUE
+from app.inventory.services.stock_item import trade_in_ref
 from app.platform.public import (
     NumberRangeDocumentType,
     actor_reference_checks,
@@ -43,9 +46,11 @@ from app.vehicle.public import (
     configuration_reference_check,
     configuration_untaken,
     configuration_vin_distinct_from,
+    configuration_vin_of,
     vehicle_is_merged,
     vehicle_reference_check,
     vehicle_vin_distinct_from,
+    vehicle_vin_of,
 )
 
 CONTEXT = "inventory"
@@ -247,6 +252,65 @@ def _two_live_items_name_one_record() -> StateCheck:
     )
 
 
+# KAN-1805: the `pipeline_ref` every trade-in a contract's confirmation takes in carries,
+# `contract:<id>:trade_in` (`trade_in_ref`): its two ends.
+_TRADE_IN_REF_START, _TRADE_IN_REF_END = trade_in_ref(uuid.UUID(int=0)).split(str(uuid.UUID(int=0)))
+
+
+def _two_held_items_carry_one_vin() -> StateCheck:
+    """KAN-1805 (rule 10): two cars the Betrieb holds (not out of stock, not
+    deleted) that carry one VIN — on the item itself, on its vehicle-mdm
+    record or only on its configuration, in any pairing. Since KAN-1558 the
+    four ways a VIN arrives refuse such a second car (ADR-503); this reports a
+    pair that was there before, or came in another way. It reports both cars
+    and never repairs: the Betrieb sells or deletes one.
+
+    Left out, as `stock_holding.py` leaves them unasked: a pair of two trade-ins
+    contracts' confirmations took in (one valuation may back several contracts,
+    Anto, KAN-101), and anything that is not an ISO VIN — a pre-1981 chassis
+    number is unique only with its make (KAN-535). VINs are compared upper-cased
+    and trimmed, so a configuration's own spelling names the same car."""
+
+    def held(vin: Any) -> Select[Any]:
+        car_vin = func.upper(func.trim(vin))
+        return select(
+            StockItem.id.label("item_id"),
+            StockItem.tenant_id.label("tenant_id"),
+            (
+                StockItem.pipeline_ref.startswith(_TRADE_IN_REF_START, autoescape=True)
+                & StockItem.pipeline_ref.endswith(_TRADE_IN_REF_END, autoescape=True)
+            ).label("trade_in"),
+            car_vin.label("vin"),
+        ).where(StockItem.left_stock_at.is_(None), not_deleted(), func.char_length(car_vin) == 17)
+
+    def car_vins() -> Any:
+        return union_all(
+            held(StockItem.vin),
+            held(vehicle_vin_of(StockItem.vehicle_id)),
+            held(configuration_vin_of(StockItem.configuration_id)),
+        ).subquery()
+
+    def in_a_pair() -> ColumnElement[bool]:
+        one, other = car_vins(), car_vins()
+        pairs = select(one.c.item_id).join(
+            other,
+            and_(
+                other.c.tenant_id == one.c.tenant_id,
+                other.c.vin == one.c.vin,
+                other.c.item_id != one.c.item_id,
+                ~and_(one.c.trade_in.is_(True), other.c.trade_in.is_(True)),
+            ),
+        )
+        return StockItem.id.in_(pairs)
+
+    return StateCheck(
+        label="two held stock items carry one VIN (on the item, its vehicle_mdm record or its configuration)",
+        source_model=StockItem,
+        source_row_id_column=StockItem.id,
+        where=lambda: in_a_pair() & not_deleted(),
+    )
+
+
 def _vin_differs_from_its_configuration() -> StateCheck:
     """KAN-557 (KAN-544): a bought car still in stock whose configuration
     names another VIN — the configurator edited it away from the car's
@@ -321,6 +385,7 @@ CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
     _draft_on_a_bought_car(),
     _draft_of_another_betrieb(),
     _two_live_items_name_one_record(),
+    _two_held_items_carry_one_vin(),
     _vin_differs_from_its_configuration(),
     _projection_differs_from_its_contract(),
     _contract_missing_from_the_projection(),

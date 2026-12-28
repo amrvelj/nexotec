@@ -599,10 +599,12 @@ _READS = {
     "app.vehicle.public.configuration_reference_check",
     "app.vehicle.public.configuration_untaken",
     "app.vehicle.public.configuration_vin_distinct_from",
+    "app.vehicle.public.configuration_vin_of",  # KAN-1805: a scalar subquery for reconciliation, SELECT only
     "app.vehicle.public.vehicle_is_merged",
     "app.vehicle.public.vehicle_reference_check",
     "app.vehicle.public.vehicle_vin_differs",
     "app.vehicle.public.vehicle_vin_distinct_from",
+    "app.vehicle.public.vehicle_vin_of",  # KAN-1805: as configuration_vin_of
     # KAN-1129 (superseding ADR-085): a plate read is no longer audited, so these commit nothing —
     # SELECTs of the group's plate register (the hand-over check also names the other car).
     "app.vehicle.public.check_plate_handover",
