@@ -7,9 +7,14 @@ number back, and concurrent callers wait on the range's row lock.
 
 The range continues each Betrieb's `S-` sequence. Until every environment runs
 this code, the counter Stock numbered with before (`stock_number_sequence`) is
-locked first, passed as `continue_after` and kept in step — an instance still
-on the old code during a rolling deploy, or after a rollback, takes the same
-row lock and numbers after the range, and the range after it. Lock order
+locked first, passed as `continue_after` and kept in step, so code from before
+KAN-1335 takes the same row lock and numbers after the range, and the range
+after it. Such code runs after a rollback, or in a worker that has not been
+deployed yet: the pipeline's consumers number stock items too
+(`services/pipeline.py`), and a worker is a service of its own, deployed on its
+own (docker-compose; on Render not provisioned, KAN-234). The web service never
+runs old and new side by side: it has a disk, so Render stops the old instance
+before the new one starts (`render.yaml`, KAN-402). Lock order
 everywhere: Stock's counter row, then Platform's range row.
 """
 

@@ -1,7 +1,7 @@
 """KAN-1335 (ADR-109, ADR-443): contracts and stock numbers draw from the
 Betrieb's ranges in Platform and continue the sequence their modules numbered
-with before; no number is issued twice, an instance still running the old code
-during a rolling deploy included; the screen shows the true last number and a
+with before; no number is issued twice, the old code numbering in turn
+included (after a rollback, or a worker not yet deployed); the screen shows the true last number and a
 frozen range; the nightly check reports a record whose number its range does
 not know.
 """
@@ -159,7 +159,7 @@ def test_a_rolled_back_record_gives_its_number_back(db_session, kind):
     assert kind.allocate(db_session, dealership.id) == f"{kind.prefix}-000004"
 
 
-# --- a rolling deploy: the old code numbers too -----------------------------------------
+# --- the old code numbers too (a rollback, a worker not yet deployed) ------------------
 
 
 def test_old_and_new_code_in_turn_never_repeat_a_number(db_session, kind):
