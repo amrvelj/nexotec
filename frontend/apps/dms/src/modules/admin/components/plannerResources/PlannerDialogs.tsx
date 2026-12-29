@@ -26,8 +26,9 @@ import { useFieldHint } from '../../../../shared/useFieldHint'
 import { useOptionalNumberEntry } from '../../../../shared/useOptionalNumberEntry'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { RefusalAlert } from './RefusalAlert'
-import { entryName, useRefusal } from './refusal'
-import { WEEKDAYS, weekToForm } from './workingHours'
+import { entryName } from './refusal'
+import { useSave } from './useSave'
+import { WEEKDAYS, weekToForm } from '../workingTime/weekForm'
 
 const LANGUAGES = ['de', 'fr', 'it', 'en'] as const
 
@@ -41,24 +42,6 @@ export interface ListEntryBody {
   rank?: number | null
   countedTimeFactor?: string | null
   isMandatory?: boolean
-}
-
-/** Runs a save, keeping its refusal on the dialog (a stale version offers a reload). */
-function useSave(fallbackKey?: string) {
-  const { refusal, refuse, clear, reloadLabel } = useRefusal(fallbackKey)
-  const [submitting, setSubmitting] = useState(false)
-  const submit = async (call: () => Promise<void>) => {
-    setSubmitting(true)
-    clear()
-    try {
-      await call()
-    } catch (err) {
-      refuse(err)
-    } finally {
-      setSubmitting(false)
-    }
-  }
-  return { refusal, reloadLabel, submitting, submit }
 }
 
 const isTechnicianType = (entry: ListEntry | null): entry is TechnicianTypeRead =>

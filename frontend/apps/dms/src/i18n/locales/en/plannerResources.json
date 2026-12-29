@@ -134,8 +134,7 @@
     "endsAt": "End",
     "secondStartsAt": "Start after the break",
     "secondEndsAt": "End after the break",
-    "off": "Day off",
-    "invalid": "The times on {{day}} do not fit: each time ends after it starts, and the second starts after the first ends."
+    "off": "Day off"
   },
   "missing": {
     "name": "Enter a name.",

@@ -134,8 +134,7 @@
     "endsAt": "Ende",
     "secondStartsAt": "Beginn nach der Pause",
     "secondEndsAt": "Ende nach der Pause",
-    "off": "Arbeitsfrei",
-    "invalid": "Die Zeiten am {{day}} passen nicht: Jede Zeit endet nach ihrem Beginn, und die zweite beginnt nach dem Ende der ersten."
+    "off": "Arbeitsfrei"
   },
   "missing": {
     "name": "Geben Sie einen Namen ein.",

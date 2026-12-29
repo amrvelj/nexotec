@@ -136,8 +136,7 @@
     "endsAt": "Fine",
     "secondStartsAt": "Inizio dopo la pausa",
     "secondEndsAt": "Fine dopo la pausa",
-    "off": "Libero",
-    "invalid": "Gli orari di {{day}} non concordano: ogni fascia termina dopo il suo inizio e la seconda inizia dopo la fine della prima."
+    "off": "Libero"
   },
   "missing": {
     "name": "Inserisca un nome.",

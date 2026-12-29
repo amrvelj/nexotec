@@ -117,3 +117,8 @@ export function formatStammnummer(value: string): string {
 export function formatKilometres(km: number): string {
   return `${formatNumber(km)} km`
 }
+
+/** KAN-1872 — working time in hours and minutes: «8:10», «40:50». */
+export function formatHoursMinutes(minutes: number): string {
+  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`
+}

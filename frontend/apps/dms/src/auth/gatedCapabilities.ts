@@ -56,5 +56,7 @@ export const GATED_CAPABILITIES = [
   'vehicle_mdm',
   // KAN-814 part 4b: the technician's clock — on a phone, the start page opens his day (P1).
   'workshop_clock',
+  // KAN-1872: the fixed breaks and pattern templates — the Betriebs-Admin alone reads and writes them.
+  'worktime_settings',
 ] as const
 export type GatedCapability = (typeof GATED_CAPABILITIES)[number]

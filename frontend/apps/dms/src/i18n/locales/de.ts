@@ -109,6 +109,7 @@ import ns_valuationsList from './de/valuationsList.json'
 import ns_vehicleCreate from './de/vehicleCreate.json'
 import ns_vehicleDetail from './de/vehicleDetail.json'
 import ns_vehiclesList from './de/vehiclesList.json'
+import ns_workingTime from './de/workingTime.json'
 import ns_workshop from './de/workshop.json'
 import ns_workshopAdmin from './de/workshopAdmin.json'
 
@@ -201,6 +202,7 @@ const bundle = {
   vehicleCreate: ns_vehicleCreate,
   vehicleDetail: ns_vehicleDetail,
   vehiclesList: ns_vehiclesList,
+  workingTime: ns_workingTime,
   workshop: ns_workshop,
   workshopAdmin: ns_workshopAdmin,
 }

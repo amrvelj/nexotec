@@ -136,8 +136,7 @@
     "endsAt": "Fin",
     "secondStartsAt": "Début après la pause",
     "secondEndsAt": "Fin après la pause",
-    "off": "Non travaillé",
-    "invalid": "Les heures du {{day}} ne concordent pas : chaque plage se termine après son début, et la deuxième commence après la fin de la première."
+    "off": "Non travaillé"
   },
   "missing": {
     "name": "Saisissez un nom.",

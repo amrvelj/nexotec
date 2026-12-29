@@ -3,6 +3,8 @@ paths:
   - "app/worktime/**"
   - "alembic/versions/worktime/**"
   - "tests/worktime/**"
+  - "frontend/apps/dms/src/modules/admin/components/workingTime/**"
+  - "frontend/apps/dms/src/modules/admin/pages/WorkingTimePage*"
 ---
 <!-- Maintainer note. ADR-522 (Target Architecture) and «PRD - Time & Absence»
 https://app.notion.com/p/4443e79334dd81d683e3e6a8597104c2 (binding; read the section before building against
@@ -32,9 +34,12 @@ a line). Written by KAN-1872 (2026-12-28). -->
   balances are built.
 - **The settings API** (`…/worktime/breaks`, `…/worktime/templates`; matrix row `worktime_settings`, the manager's alone):
   Verwaltung, so staff reach it and it opens before activation, and behind no module gate: working time is part of every
-  Betrieb. A PUT replaces the whole record; one that says what is stored writes nothing. The session guard names
+  Betrieb. A PUT replaces the whole record and every field is required, so none is reset by being left out; one that says what is stored writes nothing. The session guard names
   these modules and `api/patterns.py`, never the package: a router for presences or absences is work and must not pass
   there.
+- **Its screen:** Verwaltung › Betrieb › «Arbeitszeit» (`WorkingTimePage`), one list at a time (`?list=templates`). The week
+  form (`WeekFields`, `weekForm.ts`) is one for templates and patterns: it holds a time it cannot read as typed, and
+  a refused day is named at the day. No sentence there promises stamping or absences before they are built.
 - **«Vollzeit» moves:** giving it to a template takes it off the one that had it, with a new version and an audit row of
   its own, under the Betrieb's `lock_settings`. A full week has at least one working day.
 - **Minutes (`services/weeks.py`, pure):** unpaid breaks are taken off as far as they lie within the hours, overlapping
