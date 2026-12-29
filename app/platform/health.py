@@ -1,3 +1,4 @@
+import logging
 import os
 import re
 
@@ -10,6 +11,8 @@ from app.core.deployment_environment import DeploymentEnvironment, current_deplo
 from app.db import get_db
 
 router = APIRouter(tags=["health"])
+
+logger = logging.getLogger(__name__)
 
 # KAN-1171: the commit a deploy from git runs, as Render names it to the process (RENDER_GIT_COMMIT).
 # Only a full SHA is shown: any other value in the variable is left out, never echoed.
@@ -51,8 +54,11 @@ def readyz(db: Session = Depends(get_db)) -> JSONResponse:
     code the taxonomy was never meant to carry.
     """
 
+    # KAN-1837: the route needs no login, so a failure answers one fixed body. The driver's own text
+    # can name the host, port, database and user; it goes to the log only, never into the answer.
     try:
         db.execute(text("SELECT 1"))
-    except Exception as exc:  # noqa: BLE001 — any DB failure means not ready, whatever the driver raises
-        return JSONResponse(status_code=503, content={"status": "not_ready", "reason": str(exc)})
+    except Exception:  # noqa: BLE001 — any DB failure means not ready, whatever the driver raises
+        logger.exception("readiness check failed: the database did not answer")
+        return JSONResponse(status_code=503, content={"status": "not_ready"})
     return JSONResponse(status_code=200, content={"status": "ready"})
