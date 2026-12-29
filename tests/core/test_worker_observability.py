@@ -235,6 +235,8 @@ observability.record_dead_letter_count(0)
 observability.record_consumer_lag_seconds("inventory.sales_contract_confirmed", 3)
 observability.record_reconciliation_age_seconds(60)
 observability.record_label_age_seconds("vehicle_party.vehicle", 120)
+observability.record_due_work_lag_seconds(30)
+observability.record_due_work_dead_count(0)
 data = reader.get_metrics_data()
 print(json.dumps({
     "metrics": sorted({m.name for rm in data.resource_metrics for sm in rm.scope_metrics for m in sm.metrics}),
@@ -268,6 +270,8 @@ def test_with_an_otlp_endpoint_the_heartbeat_alarm_gauges_are_exported_from_the_
 
     assert probe["metrics"] == [
         "dms.consumer.lag_seconds",
+        "dms.due_work.dead_count",  # KAN-1592
+        "dms.due_work.lag_seconds",  # KAN-1592
         "dms.label.age_seconds",
         "dms.outbox.dead_letter_count",
         "dms.outbox.lag_seconds",
