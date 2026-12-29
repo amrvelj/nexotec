@@ -3,6 +3,7 @@ away; the absence stands until the superior or a manager decides; one change at 
 
 import datetime as dt
 import json
+import uuid
 
 import pytest
 from sqlalchemy import select
@@ -29,6 +30,10 @@ def asked(garage, row, entry=PeriodEntry(THU, MON), actor=None):
     return garage.act(absences.ask_change, actor or garage.marco, row, entry=entry)
 
 
+def _open(garage, row, *, of=None):
+    return absences.open_changes_of(garage.db, dealership_id=of or garage.id, absence_ids=[row.id])
+
+
 def changes(garage) -> list[WorktimeAbsenceChange]:
     garage.db.expire_all()
     stmt = select(WorktimeAbsenceChange).where(WorktimeAbsenceChange.tenant_id == garage.id)
@@ -41,7 +46,8 @@ def test_the_absence_stands_until_the_superior_approves_the_change(garage, appro
     [change] = changes(garage)
     assert (change.state.value, change.cancels, change.first_day, change.last_day) == ("requested", False, THU, MON)
     assert (change.asked_by, change.asked_by_name) == (garage.marco.user_id, "Marco Rossi")
-    assert absences.open_changes_of(garage.db, [row.id]) == {row.id: change}
+    assert _open(garage, row) == {row.id: change}
+    assert _open(garage, row, of=uuid.uuid4()) == {}
     assert garage.facts()[-1].payload["period"]["lastDay"] == "2027-05-07"
 
     row = garage.act(absences.decide_change, garage.sandra, row, approve=True)
@@ -49,7 +55,7 @@ def test_the_absence_stands_until_the_superior_approves_the_change(garage, appro
     [change] = changes(garage)
     assert (change.state.value, change.decided_by_name) == ("approved", "Sandra Meier")
     assert change.decided_at is not None
-    assert absences.open_changes_of(garage.db, [row.id]) == {}
+    assert _open(garage, row) == {}
     assert garage.stated()[2:] == [
         ("changed", "change_requested", "approved", 3), ("changed", "change_approved", "approved", 4)
     ]

@@ -206,6 +206,17 @@ def test_a_sample_whose_new_name_the_betrieb_uses_keeps_its_own(betrieb):
     assert betrieb.audits("worktime_starting_set")[-1].after["skipped"] == ["sickness"]
 
 
+def test_a_change_of_language_that_renames_nothing_says_so(betrieb):
+    for row in betrieb.call("GET", LIST)["items"]:
+        if row["name"] != "Krankheit":
+            betrieb.call("POST", f"{LIST}/{row['id']}/confirmation", version=1)
+    betrieb.call("POST", LIST, {**PIKETT, "name": "Maladie"}, status=201)
+    _consume(betrieb, _set_language(betrieb, "fr"))
+    assert _names(betrieb)["sickness"] == "Krankheit"
+    said = betrieb.audits("worktime_starting_set")[-1]
+    assert (said.action, said.after["absenceCategories"], said.after["skipped"]) == ("starting_set_renamed", [], ["sickness"])
+
+
 def test_another_change_and_a_betrieb_without_the_set_rename_nothing(betrieb):
     before_the_set = _set_language(betrieb, "fr")
     _consume(betrieb, before_the_set)

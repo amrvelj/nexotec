@@ -222,15 +222,17 @@ def _open_absence(
     return row, category, standing
 
 
-def open_changes_of(db: Session, absence_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, WorktimeAbsenceChange]:
-    """The change that waits for a decision, by its absence. For absences the caller has read in its
-    own Betrieb."""
+def open_changes_of(
+    db: Session, *, dealership_id: uuid.UUID, absence_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, WorktimeAbsenceChange]:
+    """The change that waits for a decision, by its absence."""
 
     if not absence_ids:
         return {}
     rows = db.scalars(
         select(WorktimeAbsenceChange)
         .where(
+            WorktimeAbsenceChange.tenant_id == dealership_id,
             WorktimeAbsenceChange.absence_id.in_(absence_ids),
             WorktimeAbsenceChange.state == AbsenceState.REQUESTED,
         )
@@ -240,7 +242,7 @@ def open_changes_of(db: Session, absence_ids: Collection[uuid.UUID]) -> dict[uui
 
 
 def _refuse_beside_an_open_change(db: Session, row: WorktimeAbsence) -> None:
-    if open_changes_of(db, [row.id]):
+    if open_changes_of(db, dealership_id=row.tenant_id, absence_ids=[row.id]):
         raise ConflictError(
             "A change of this absence waits for a decision.", details={"reason": "worktime_change_already_asked"}
         )
@@ -618,7 +620,7 @@ def decide_change(
     row, category, standing = _open_absence(db, dealership_id=dealership_id, actor=actor, absence_id=absence_id)
     _refuse_own_decision(standing)
     check_version(row.version, expected_version, entity_name="Absence")
-    asked = open_changes_of(db, [row.id]).get(row.id)
+    asked = open_changes_of(db, dealership_id=row.tenant_id, absence_ids=[row.id]).get(row.id)
     if asked is None:
         raise _not_open()
     before, now, name = _audited(row), utcnow(), _name_of(db, actor.user_id)
@@ -656,7 +658,7 @@ def withdraw_change(
     if not standing.is_self:
         raise _the_persons_own_act()
     check_version(row.version, expected_version, entity_name="Absence")
-    asked = open_changes_of(db, [row.id]).get(row.id)
+    asked = open_changes_of(db, dealership_id=row.tenant_id, absence_ids=[row.id]).get(row.id)
     if asked is None:
         raise _not_open()
     before = _audited(row)

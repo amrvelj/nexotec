@@ -1,5 +1,6 @@
 """KAN-1873: absences over the API: request, approve, enter for somebody, change, and who gets a 404."""
 
+import dataclasses
 import datetime as dt
 import uuid
 
@@ -216,8 +217,33 @@ def test_the_auditor_reads_their_own_and_writes_nothing(garage):
     ask(g, g.sandra, "POST", f"absences/{row.id}/approval", role=AccessRole.AUDITOR, version=1, status=403)
     for role in set(AccessRole) - {AccessRole.AUDITOR}:
         assert may_write("own_time", roles=frozenset({role}), is_dealer_manager=False)
-    # One gate stands before the routes both rows share.
-    assert CAPABILITY_MATRIX["own_time"] == CAPABILITY_MATRIX["team_time"]
+
+
+def test_somebody_elses_absence_asks_the_team_row_and_ones_own_the_own_row(garage, monkeypatch):
+    """The same roles hold both rows today; the day they part, each act follows its own."""
+
+    g = garage
+    his, hers = g.enter(g.sandra, of=g.marco), g.enter(g.sandra)
+    preview = {"categoryId": str(g.kinds["sickness"]), "firstDay": FRI.isoformat(), "lastDay": FRI.isoformat()}
+
+    def acts(who, row, status):
+        path = f"people/{who.user_id}"
+        ask(g, g.sandra, "GET", f"{path}/absence-preview", params=preview, status=status)
+        ask(g, g.sandra, "POST", f"{path}/absences", body(g, "sickness", first=FRI), status=201 if status == 200 else status)
+        ask(g, g.sandra, "PUT", f"absences/{row.id}", body(g, note="neu"), version=1, status=status)
+        ask(g, g.sandra, "POST", f"absences/{row.id}/withdrawal", version=2, status=status)
+
+    def with_nobody_writing(patch, row):
+        closed = dataclasses.replace(CAPABILITY_MATRIX[row], write_roles=frozenset())
+        patch.setitem(CAPABILITY_MATRIX, row, closed)
+
+    with monkeypatch.context() as patch:
+        with_nobody_writing(patch, "own_time")
+        acts(g.sandra, hers, 403)
+        acts(g.marco, his, 200)
+    with monkeypatch.context() as patch:
+        with_nobody_writing(patch, "team_time")
+        acts(g.marco, g.enter(g.sandra, of=g.marco), 403)
 
 
 def test_the_same_key_enters_one_absence(garage):

@@ -7,7 +7,8 @@ route that mentions an absence asks here, and none builds a label itself.
 - An absence nobody has approved yet is known to those four only.
 - The whole absence, with its note, the reason of a refusal and its history, opens to the person, the
   superior and a manager. The planner sees the category, never the note.
-- A Nexotec account is shown none of it, whatever its flags say.
+- A Nexotec account is shown no category and opens no absence, whatever its flags say, in a support session
+  too: it reads no more than that somebody is away.
 """
 
 import uuid

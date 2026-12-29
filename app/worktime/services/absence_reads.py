@@ -126,7 +126,7 @@ def absence_views(
         .order_by(WorktimeAbsenceHistory.happened_at, WorktimeAbsenceHistory.id)
     ):
         history[entry.absence_id].append(entry)
-    changes = open_changes_of(db, ids)
+    changes = open_changes_of(db, dealership_id=dealership_id, absence_ids=ids)
     asked = {absence_id: asked_period_of(change) for absence_id, change in changes.items()}
 
     # One count for all of them: the person's hours and holidays are read once.

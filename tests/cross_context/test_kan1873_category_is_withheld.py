@@ -3,8 +3,10 @@ the person never receives the category of an absence, from no route.
 
 - The shapes: a field that can say what an absence is stands in a response only on the routes listed here,
   so a later read cannot carry one unseen.
-- The answers: with a sickness on record, every GET of the app the fixture can fill is asked as each
-  colleague and as staff, and neither the category nor the note is in any body.
+- The answers: with a sickness on record, one approved and one refused, entered as the app enters it, so that
+  its history, its audit rows and its facts stand too, every GET of the app the fixture can fill is asked as
+  each colleague and as staff, and neither the category nor the note nor the reason of
+  the refusal is in any body.
 """
 
 import re
@@ -14,19 +16,20 @@ import uuid
 import pytest
 from pydantic import BaseModel
 
-from app.core.auth import AccessRole, create_access_token
+from app.core.auth import AccessRole, Principal, create_access_token, get_current_principal
 from app.core.permissions import ModuleCode
 from app.main import app
 from app.planning.public import planned_user_ids
 from app.platform.organisation.models.dealership import Dealership
 from app.platform.organisation.services.entitlement import list_active_modules, set_entitlements
 from app.worktime.schemas import absences as shapes
-from app.worktime.services import viewers
+from app.worktime.services import absences, viewers
+from app.worktime.services.absence_periods import PeriodEntry
+from app.worktime.services.absences import AbsenceEntry, Actor
 from tests.cross_context.test_kan1873_who_sees_a_category import House
 from tests.route_walk import api_routes
 from tests.token_support import dealer_group_of
-from tests.worktime_absence_support import THU
-from tests.worktime_support import absence
+from tests.worktime_absence_support import FRI, THU, TODAY
 
 A = AccessRole
 BASE = "/v1/dealerships/{dealership_id}/worktime"
@@ -141,7 +144,8 @@ def test_no_worktime_response_holds_a_block_nobody_typed():
 
 # --- the answers ---------------------------------------------------------------------------------
 
-CATEGORY, FRENCH, NOTE = "Zebrakrankheit", "Maladie du zèbre", "Okapi im Wartezimmer"
+CATEGORY, FRENCH = "Zebrakrankheit", "Maladie du zèbre"
+NOTE, REASON = "Okapi im Wartezimmer", "Der Tapir fehlt auch schon"
 # The two lists of the kinds themselves: about nobody.
 _KIND_LISTS = {f"{BASE}/absence-choices", f"{BASE}/absence-categories"}
 
@@ -149,15 +153,28 @@ _KIND_LISTS = {f"{BASE}/absence-choices", f"{BASE}/absence-categories"}
 @pytest.fixture()
 def house(client, db_session, monkeypatch):
     monkeypatch.setattr(viewers, "_planned_people", planned_user_ids)
+    monkeypatch.setattr(absences, "today", lambda: TODAY)
     found = House(client, db_session)
     # Every module, so that every module's reads answer.
     set_entitlements(
         db_session, dealership=db_session.get(Dealership, found.id), modules=set(ModuleCode), actor_id=found.boss_id
     )
     found.sickness.name, found.sickness.name_translations = CATEGORY, {"fr": FRENCH}
-    found.rows = [absence(found.sickness, who, THU, note=NOTE) for who in (found.marco, found.vera)]
-    db_session.add_all(found.rows)
+    found.sickness.needs_approval = True
     db_session.commit()
+    sandra = Actor(found.sandra, is_manager=False)
+
+    def asked(user_id, day, decide, **fields):
+        row = absences.enter(
+            db_session, dealership_id=found.id, actor=Actor(user_id, is_manager=False), user_id=user_id,
+            entry=AbsenceEntry(found.sickness.id, PeriodEntry(day, day), NOTE),
+        )
+        row = decide(db_session, dealership_id=found.id, actor=sandra, absence_id=row.id, expected_version=1, **fields)
+        db_session.commit()
+        return row
+
+    found.rows = [asked(who, THU, absences.approve) for who in (found.marco, found.vera)]
+    found.refused = asked(found.marco, FRI, absences.refuse, refusal_reason=REASON)
     return found
 
 
@@ -187,6 +204,7 @@ def _gets(house):
         "dealership_id": house.id, "user_id": house.marco, "absence_id": house.rows[0].id, "category_id": house.sickness.id,
         "location_id": house.seat,
     }
+    yield f"{BASE}/absences/{{absence_id}}", f"/v1/dealerships/{house.id}/worktime/absences/{house.refused.id}", {}
     for path, route in api_routes(app.routes):
         if "GET" not in route.methods or route.endpoint.__name__ == "spa_catch_all" or path in _KIND_LISTS:
             continue
@@ -200,7 +218,7 @@ def _gets(house):
 
 def _tells(response) -> list[str]:
     text = response.text
-    return [word for word in (CATEGORY, FRENCH, NOTE, "z\\u00e8bre") if word in text]
+    return [word for word in (CATEGORY, FRENCH, NOTE, REASON, "z\\u00e8bre") if word in text]
 
 
 def _colleagues(house) -> dict[str, dict[str, str]]:
@@ -259,3 +277,50 @@ def test_who_may_know_reads_it(client, house):
         f"/v1/dealerships/{house.id}/worktime/absences/{house.rows[0].id}", headers=_headers(house, A.SALES, user_id=house.sandra)
     )
     assert {CATEGORY, FRENCH, NOTE} <= set(_tells(hers))
+    refused = client.get(
+        f"/v1/dealerships/{house.id}/worktime/absences/{house.refused.id}", headers=_headers(house, A.SALES, user_id=house.sandra)
+    )
+    assert {CATEGORY, FRENCH, NOTE, REASON} <= set(_tells(refused))
+
+
+@pytest.mark.parametrize("roles", [frozenset(), frozenset({A.PLATFORM_ADMIN})], ids=["the_users", "staffs"])
+def test_a_support_session_reads_that_somebody_is_away_and_no_more(client, house, roles):
+    """D-A-05, ADR-496: it reaches the Betrieb's work, acting for the manager, and is told no category; it opens
+    nobody's absence and writes none. No token carries `acting_for` yet, so the principal is given."""
+
+    house.db.expire_all()
+    principal = Principal(
+        user_id=uuid.uuid4(), tenant_id=house.id, group_id=dealer_group_of(house.id), memberships=frozenset({house.id}),
+        active_location_id=None, roles=roles, is_dealer_manager=True, entitlements=list_active_modules(house.db, house.id),
+        entitlements_version=house.db.get(Dealership, house.id).entitlements_version,
+        amr=frozenset({"pwd", "otp", "mfa"}), mfa=True, acting_for=house.boss_id,
+    )
+    base, one, his = f"/v1/dealerships/{house.id}/worktime", f"absences/{house.rows[0].id}", f"people/{house.marco}"
+    days = {"from": THU.isoformat(), "to": THU.isoformat()}
+    period = {"firstDay": FRI.isoformat(), "lastDay": FRI.isoformat()}
+    whole = {
+        "categoryId": str(house.sickness.id), **period, "weekdays": None, "excludedDays": [], "part": "whole",
+        "startsAt": None, "endsAt": None, "note": None,
+    }
+    app.dependency_overrides[get_current_principal] = lambda: principal
+    try:
+        away = client.get(f"{base}/away", params=days)
+        assert [day["label"]["name"] for person in away.json()["items"] for day in person["days"]] == [None, None]
+        assert _tells(away) == []
+        assert client.get(f"{base}/people-i-lead").json() == {"items": [], "all": False}
+        preview = {"categoryId": whole["categoryId"], **period}
+        for path, params in ((one, {}), (f"{his}/absences", {}), (f"{his}/absence-preview", preview)):
+            assert client.get(f"{base}/{path}", params=params).status_code == 404, path
+        for method, path, body in (
+            ("POST", f"{his}/absences", whole), ("PUT", one, whole), ("POST", f"{one}/withdrawal", None),
+            ("POST", f"{one}/approval", None), ("POST", f"{one}/refusal", {"reason": "nein"}),
+            ("POST", f"{one}/change-request", {"period": None}), ("POST", f"{one}/change-request/approval", None),
+        ):
+            assert client.request(method, f"{base}/{path}", json=body, headers={"If-Match": "2"}).status_code == 404, path
+        told = [
+            path for path, url, params in _gets(house)
+            if path.startswith(BASE) and _tells(client.get(url, params=params))
+        ]
+        assert told == []
+    finally:
+        app.dependency_overrides.pop(get_current_principal, None)

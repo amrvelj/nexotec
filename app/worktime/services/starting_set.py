@@ -159,7 +159,7 @@ def rename_samples(db: Session, *, dealership_id: uuid.UUID, source_event_id: uu
     language; the old name moves into the translations. How many were renamed.
 
     The language is re-read, never taken from the fact: facts arrive in any order. A sample whose new
-    name another entry of the Betrieb bears keeps its own, and the audit row names it."""
+    name another entry of the Betrieb bears keeps its own, and the audit row names it, also when no other was renamed."""
 
     lock_settings(db, dealership_id)
     marker_id = _marker_id(db, dealership_id)
@@ -193,7 +193,7 @@ def rename_samples(db: Session, *, dealership_id: uuid.UUID, source_event_id: uu
         db.flush()
         restate_absences_of(db, row)
         renamed.append({"id": str(row.id), "seedCode": row.seed_code, "from": old_name, "name": new_name})
-    if not renamed:
+    if not renamed and not skipped:
         return 0
     record_audit_event(
         db,

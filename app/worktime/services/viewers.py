@@ -40,7 +40,7 @@ def register_planned_people(reader: PlannedPeople) -> None:
 @dataclass(frozen=True)
 class Viewer:
     user_id: uuid.UUID
-    # A Nexotec account: whatever else holds, it is shown no category.
+    # A Nexotec account, in a support session too: whatever else holds, it is shown no category.
     is_staff: bool
     is_manager: bool
     # Whose superior they are.
@@ -52,7 +52,8 @@ class Viewer:
 def viewer_of(db: Session, principal: Principal, *, people: Iterable[PersonFacts]) -> Viewer:
     """The reader in their active Betrieb, towards `people` (`platform.public.list_people`)."""
 
-    if AccessRole.PLATFORM_ADMIN in principal.roles:
+    # A support session may carry the roles and the manager's flag of the user it acts for.
+    if AccessRole.PLATFORM_ADMIN in principal.roles or principal.acting_for is not None:
         return Viewer(user_id=principal.user_id, is_staff=True, is_manager=False)
     if principal.is_dealer_manager:
         return Viewer(user_id=principal.user_id, is_staff=False, is_manager=True)

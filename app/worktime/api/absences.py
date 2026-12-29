@@ -17,7 +17,7 @@ from app.core.auth import Principal
 from app.core.concurrency import require_if_match
 from app.core.errors import ForbiddenError, NotFoundError
 from app.core.idempotent_route import IdempotentRoute
-from app.core.permissions import may_write, require_read, require_write
+from app.core.permissions import may_write, read_settings_of, refuse_unless_may_write, require_read, require_write
 from app.core.person_day import DayPart, Period
 from app.db import get_db
 from app.platform.public import PersonFacts, list_people
@@ -65,8 +65,8 @@ _PERSON = f"{BASE}/people/{{user_id}}"
 _ABSENCE = f"{BASE}/absences/{{absence_id}}"
 _CHANGE = f"{_ABSENCE}/change-request"
 _READ = require_read("own_time")
-# What the person does with their own; what the person or who leads them does; what only the latter does.
-# The same roles write both rows, and the auditor neither.
+# What only the person does with their own; what only who leads them does. What either does reads first and
+# asks the row once it knows whose absence it is (`_refuse_unless_writes_for`).
 _WRITE_OWN = require_write("own_time")
 _WRITE_TEAM = require_write("team_time")
 
@@ -84,6 +84,18 @@ def _reader(db: Session, principal: Principal) -> tuple[Viewer, list[PersonFacts
 
 def _actor(principal: Principal) -> Actor:
     return Actor(user_id=principal.user_id, is_manager=principal.is_dealer_manager)
+
+
+def _row_for(principal: Principal, user_id: uuid.UUID) -> str:
+    return "own_time" if user_id == principal.user_id else "team_time"
+
+
+def _refuse_unless_writes_for(db: Session, principal: Principal, user_id: uuid.UUID) -> None:
+    """403 unless their role writes this person's absences: their own, or somebody else's."""
+
+    refuse_unless_may_write(
+        _row_for(principal, user_id), principal=principal, settings=read_settings_of(db, principal)
+    )
 
 
 def _open_person(
@@ -179,8 +191,7 @@ def _shape(view: AbsenceView) -> WorktimeAbsenceRead:
 def _read(
     db: Session, principal: Principal, *, dealership_id: uuid.UUID, user_id: uuid.UUID, rows: list[WorktimeAbsence]
 ) -> list[WorktimeAbsenceRead]:
-    row = "own_time" if user_id == principal.user_id else "team_time"
-    writes = may_write(row, roles=principal.roles, is_dealer_manager=principal.is_dealer_manager)
+    writes = may_write(_row_for(principal, user_id), roles=principal.roles, is_dealer_manager=principal.is_dealer_manager)
     views = absence_views(
         db,
         dealership_id=dealership_id,
@@ -279,13 +290,14 @@ def preview_absence(
     weekdays: Annotated[list[int] | None, Query(max_length=7)] = None,
     excluded_days: Annotated[list[dt.date] | None, Query(alias="excludedDays", max_length=MAX_SPAN_DAYS)] = None,
     absence_id: uuid.UUID | None = Query(default=None, alias="absenceId"),
-    principal: Principal = Depends(_WRITE_OWN),
+    principal: Principal = Depends(_READ),
     db: Session = Depends(get_db),
 ):
     """What this absence would be, before it is sent; `absenceId`: of an absence that is to be changed.
     Asked only by who may enter it. Writes nothing."""
 
     viewer, people = _open_person(db, principal, dealership_id=dealership_id, user_id=user_id)
+    _refuse_unless_writes_for(db, principal, user_id)
     standing = standing_of(db, dealership_id=dealership_id, actor=_actor(principal), user_id=user_id)
     if standing is None:
         raise ForbiddenError(
@@ -350,12 +362,13 @@ def enter_absence(
     dealership_id: uuid.UUID,
     user_id: uuid.UUID,
     body: WorktimeAbsenceWrite,
-    principal: Principal = Depends(_WRITE_OWN),
+    principal: Principal = Depends(_READ),
     db: Session = Depends(get_db),
 ):
     """«Absenz beantragen» by the person, «Absenz erfassen» by the superior or a manager."""
 
     _open_person(db, principal, dealership_id=dealership_id, user_id=user_id)
+    _refuse_unless_writes_for(db, principal, user_id)
     row = service.enter(
         db, dealership_id=dealership_id, actor=_actor(principal), user_id=user_id, entry=_absence_entry(body)
     )
@@ -383,10 +396,11 @@ def change_absence(
     absence_id: uuid.UUID,
     body: WorktimeAbsenceWrite,
     if_match: int = Depends(require_if_match),
-    principal: Principal = Depends(_WRITE_OWN),
+    principal: Principal = Depends(_READ),
     db: Session = Depends(get_db),
 ):
-    _open_absence(db, principal, dealership_id=dealership_id, absence_id=absence_id)
+    opened = _open_absence(db, principal, dealership_id=dealership_id, absence_id=absence_id)
+    _refuse_unless_writes_for(db, principal, opened.user_id)
     row = service.change(
         db,
         dealership_id=dealership_id,
@@ -403,12 +417,13 @@ def withdraw_absence(
     dealership_id: uuid.UUID,
     absence_id: uuid.UUID,
     if_match: int = Depends(require_if_match),
-    principal: Principal = Depends(_WRITE_OWN),
+    principal: Principal = Depends(_READ),
     db: Session = Depends(get_db),
 ):
     """The person takes a request back; an approved absence is cancelled."""
 
-    _open_absence(db, principal, dealership_id=dealership_id, absence_id=absence_id)
+    opened = _open_absence(db, principal, dealership_id=dealership_id, absence_id=absence_id)
+    _refuse_unless_writes_for(db, principal, opened.user_id)
     row = service.withdraw(
         db,
         dealership_id=dealership_id,
