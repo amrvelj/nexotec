@@ -83,7 +83,8 @@
     "startsAt": "Geben Sie den Beginn ein.",
     "endsAt": "Geben Sie das Ende ein.",
     "endsBeforeStart": "Das Ende liegt nach dem Beginn.",
-    "weekdays": "Wählen Sie mindestens einen Tag."
+    "weekdays": "Wählen Sie mindestens einen Tag.",
+    "validFrom": "Geben Sie den Tag ein, ab dem das Modell gilt."
   },
   "weekdaysShort": {
     "1": "Mo",
@@ -93,5 +94,51 @@
     "5": "Fr",
     "6": "Sa",
     "7": "So"
+  },
+  "person": {
+    "title": "Arbeitszeitmodell, gültig ab {{date}}",
+    "untitled": "Arbeitszeitmodell",
+    "loadError": "Die Arbeitszeit dieser Person konnte nicht geladen werden.",
+    "add": "Neues Modell ab …",
+    "first": "Arbeitszeit erfassen",
+    "cannotEnter": "Nur für aktive oder eingeladene Benutzer",
+    "empty": "Noch keine Arbeitszeit erfasst. Solange sie fehlt, warnt der Planer bei dieser Person nicht, wenn sie ausserhalb ihrer Arbeitszeit eingeplant wird.",
+    "notYet": "Heute gilt noch kein Modell. Das erste beginnt am {{date}}.",
+    "template": "Vorlage «{{name}}»",
+    "templateAdapted": "Vorlage «{{name}}», angepasst",
+    "percent": "{{value}} %",
+    "target": "Soll",
+    "targetWithout": "Soll, ohne {{breaks}}",
+    "thisWeek": "diese Woche",
+    "weekTotal": "Total",
+    "total": "Woche",
+    "totalOf": "Woche · {{percent}} von {{full}}",
+    "average": "Woche im Schnitt",
+    "averageOf": "Woche im Schnitt · {{percent}} von {{full}}",
+    "noFullTime": "Kein Arbeitszeitmodell des Betriebs gilt als Vollzeit. Darum fehlt hier das Pensum in Prozent.",
+    "toTemplates": "Arbeitszeitmodelle öffnen",
+    "stamping": "Stempeln",
+    "doesNotStamp": "Stempelt nicht",
+    "stampsNote": "Gilt mit dem Modell. Ändern Sie es mit einem neuen Modell.",
+    "upcoming": "Kommende Modelle",
+    "earlier": "Frühere Modelle",
+    "since": "ab {{from}}",
+    "range": "{{from}} bis {{to}}",
+    "perWeek": "{{hours}} pro Woche",
+    "deleteTitle": "Modell löschen",
+    "deleteBody": "Das Modell ab {{date}} löschen? Danach gilt das Modell davor weiter.",
+    "deleteOnlyBody": "Das Modell ab {{date}} löschen? Danach ist für diese Person keine Arbeitszeit mehr bekannt.",
+    "deleteFirstBody": "Das Modell ab {{date}} löschen? Bis zum nächsten Modell ist dann keine Arbeitszeit bekannt.",
+    "dialog": {
+      "first": "Arbeitszeit erfassen",
+      "add": "Neues Modell",
+      "edit": "Modell bearbeiten",
+      "validFrom": "Gültig ab",
+      "template": "Vorlage",
+      "templateHint": "Füllt die Woche unten aus. Sie können sie danach für diese Person anpassen.",
+      "noTemplate": "Keine Vorlage",
+      "weekOne": "Woche 1 beginnt am Montag, {{date}}.",
+      "untilNext": "Gilt bis {{date}}, danach beginnt das nächste bereits erfasste Modell."
+    }
   }
 }

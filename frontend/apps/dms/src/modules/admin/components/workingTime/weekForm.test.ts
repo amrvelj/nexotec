@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { daysToForm, formToDays, proposedDay, weekdaysText, weekToForm, withSecondWeek, type DayForm } from './weekForm'
+import { daysToForm, formToDays, mondayOf, proposedDay, shiftedDay, type DayForm, weekOn, weekToForm, weekdaysText, withSecondWeek, workingDaysText } from './weekForm'
 
 // KAN-1872 — the week's form of a template and a pattern, mirroring the API's checks
 // (`worktime_pattern_invalid`) so a slip is named at its day before it is sent.
@@ -51,5 +51,23 @@ describe('a working week as a form', () => {
     const name = (weekday: number) => ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'][weekday - 1]
     const written = [[1, 2, 3, 4, 5], [5, 1, 4, 3], [6, 7], [6], []].map((weekdays) => weekdaysText(weekdays, name))
     expect(written).toEqual(['Mo–Fr', 'Mo, Mi–Fr', 'Sa, So', 'Sa', ''])
+  })
+})
+
+describe('the two-week rhythm', () => {
+  it('starts week 1 on the Monday of the first day and alternates, over the year end and before it', () => {
+    expect(mondayOf('2027-01-01')).toBe('2026-12-28')
+    expect(mondayOf('2027-01-04')).toBe('2027-01-04')
+    expect(mondayOf('2027-01-10')).toBe('2027-01-04')
+    expect(shiftedDay('2027-03-01', -1)).toBe('2027-02-28')
+    const days = ['2026-12-31', '2027-01-03', '2027-01-04', '2027-01-10', '2027-01-11', '2026-12-27', '2027-04-05']
+    expect(days.map((day) => weekOn('2026-12-28', day))).toEqual([1, 1, 2, 2, 1, 2, 1])
+  })
+
+  it('names the working days of both weeks, and a week without any', () => {
+    const name = (weekday: number) => 'MDMDFSS'[weekday - 1]
+    const day = (week: number, weekday: number) => ({ week, weekday })
+    expect(workingDaysText({ twoWeeks: false, days: [day(1, 1), day(1, 2), day(1, 3)] }, name, 'frei')).toBe('M–M')
+    expect(workingDaysText({ twoWeeks: true, days: [day(1, 5)] }, name, 'frei')).toBe('F / frei')
   })
 })

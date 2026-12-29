@@ -4,6 +4,7 @@ import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ShieldCheck, UserCog, UserPlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import {
   Badge,
   type ColumnRegistryEntry,
@@ -25,19 +26,15 @@ import {
   PrimaryActionButton,
 } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../api/client'
-import type { GridSchemaRead, LocationList, OwnershipTransfersRead, UserAdminRead, UserDeactivatedRead, UserPage, UserStatus, UserUpdate } from '../../../api/types'
-import { useAuth } from '../../../auth/AuthContext'
-import { UserDeactivateDialog } from '../components/users/UserDeactivateDialog'
-import { closeOnly } from '../../../shared/closeOnly'
+import type { GridSchemaRead, UserAdminRead, UserPage, UserStatus } from '../../../api/types'
 import { UserAvatar } from '../../../shared/UserAvatar'
-import { UserFormDialog } from '../components/users/UserFormDialog'
-import { buildUserRowMenu } from '../components/users/userRowMenu'
+import { userPath, useUserRowMenu } from '../components/users/useUserRowMenu'
 import { useFilterConditionLabels } from '../../../shared/grid/useFilterConditionLabels'
 import { useGridToolbarLabels } from '../../../shared/grid/useGridToolbarLabels'
 import { useFilterEditorLabels } from '../../../shared/grid/useFilterEditorLabels'
 import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../shared/grid/useGridFilterLabels'
+import { useRowMenuLinkLabels } from '../../../shared/grid/useRowMenuLinkLabels'
 import { useGridPreferences } from '../../../shared/grid/useGridPreferences'
-import { useIdempotencyKey } from '../../../shared/useIdempotencyKey'
 import { useSavedViews } from '../../../shared/grid/useSavedViews'
 import { useUiPreferencesContext } from '../../../shared/UiPreferencesContext'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
@@ -49,15 +46,13 @@ import {
   buildUserFilterFields,
   displayUserStatus,
   employmentStatusLabel,
-  ownedGroupLabel,
-  refusalText,
   userDisplayName,
   userRoleLabel,
   userStatusLabel,
   userStatusTone,
 } from '../userOptions'
 import { useAdministeredDealership } from '../../../shared/useAdministeredDealership'
-import { formatDateOnly, formatDateTime, todayLocalIsoDate } from '../../../shared/format'
+import { formatDateOnly, formatDateTime } from '../../../shared/format'
 import { useDataGridLabels } from '../../../shared/grid/useDataGridLabels'
 import { defaultVisibilityOf } from '../../../shared/grid/gridDefaults'
 import { sortableFieldsOf } from '../../../shared/grid/gridSchema'
@@ -96,7 +91,6 @@ export function UsersListPage() {
   const { t, i18n } = useTranslation()
   const dataGridLabels = useDataGridLabels()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
-  const { user: me } = useAuth()
   const { dealershipId } = useAdministeredDealership()
   const { density, setDensity } = useUiPreferencesContext()
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: DEFAULT_SORT })
@@ -108,6 +102,7 @@ export function UsersListPage() {
   const headingFilterLabels = useHeadingFilterLabels()
   const sortedBy = useGridSortedByLabel()
   const queryClient = useQueryClient()
+  const rowMenuLinkLabels = useRowMenuLinkLabels()
   const [searchParams, patchSearchParams] = useSearchParamsPatch()
   const statusParam = searchParams.get('status') ?? undefined
   const chip: Chip = isChip(statusParam) ? statusParam : 'all'
@@ -151,14 +146,6 @@ export function UsersListPage() {
   }, [debouncedQuery])
 
   const [appliedViewId, setAppliedViewId] = useState<string | null>(null)
-  const [actionError, setActionError] = useState<string | null>(null)
-  const [actionNotice, setActionNotice] = useState<string | null>(null)
-  const [form, setForm] = useState<{ user: UserAdminRead | null } | null>(null) // without a user: an invitation
-  // The reassignment dialog: deactivating a user, or handing over what a
-  // (deactivated) user still owns — the retry after a module failed.
-  const [reassigning, setReassigning] = useState<{ user: UserAdminRead; mode: 'deactivate' | 'transfer' } | null>(null)
-  const resendKey = useIdempotencyKey()
-
   const usersKey = ['users', dealershipId] as const
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, error, refetch, isRefetching } =
     useInfiniteQuery({
@@ -181,31 +168,9 @@ export function UsersListPage() {
   const forbidden = (error instanceof ApiError && error.status === 403) || (schemaError instanceof ApiError && schemaError.status === 403)
   const schemaFailed = schemaError !== null && !forbidden
 
-  // The pickers' data: the Betrieb's sites and its people (line manager,
-  // the receivers of a leaver's records). Loaded once the list is allowed.
-  const locations = useQuery({
-    queryKey: [...usersKey, 'locations'],
-    queryFn: () => api.get<LocationList>(`/dealerships/${dealershipId}/locations`),
-    enabled: dealershipId !== '' && !forbidden,
-  })
-  const colleagues = useQuery({
-    queryKey: [...usersKey, 'colleagues'],
-    // Every person of the Betrieb, page by page: the line-manager picker and
-    // the receivers of a leaver's records must not stop at the first page.
-    queryFn: async () => {
-      const items: UserAdminRead[] = []
-      let cursor: string | null = null
-      do {
-        const page: UserPage = await api.get<UserPage>(
-          `/dealerships/${dealershipId}/users?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
-        )
-        items.push(...page.items)
-        cursor = page.nextCursor ?? null
-      } while (cursor)
-      return { items }
-    },
-    enabled: dealershipId !== '' && !forbidden,
-  })
+  // What can be done to a user, with its dialogs: shared with the user's own page (ADR-061).
+  const menu = useUserRowMenu(dealershipId, { enabled: !forbidden })
+  const { locations, colleagues } = menu
 
   // Each tab's count, a one-row read of its status alone — never the current search or filters.
   const viewCounts = useQueries({
@@ -231,53 +196,8 @@ export function UsersListPage() {
     return (id: string | null | undefined) => (id ? (byId.get(id) ?? '—') : '—')
   }, [colleagues.data])
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: usersKey })
   // Refresh reads the rows and the tabs' counts again (the counts sit under the same key).
-  const refreshAll = () => void invalidate()
-
-  const say = (err: unknown, fallbackKey: string) => {
-    // A refusal with a reason code (the last-manager rule) in the UI language;
-    // one without says the action failed in the action's own words (KAN-437).
-    setActionError(refusalText(t, err, fallbackKey))
-    if (err instanceof ApiError && err.status === 409) void invalidate()
-  }
-
-  const resendInvitation = async (user: UserAdminRead) => {
-    setActionError(null)
-    try {
-      const path = `/dealerships/${dealershipId}/users/${user.id}/invitations`
-      await api.post(path, undefined, resendKey.headers([path]))
-      resendKey.renew()
-      await invalidate()
-    } catch (err) {
-      say(err, 'usersAdmin.actions.resendFailed')
-    }
-  }
-
-  const setStatus = async (user: UserAdminRead, status: 'active' | 'suspended') => {
-    setActionError(null)
-    try {
-      // A reactivation after a termination brings the employment back too, and
-      // one after an expired window clears it — the nightly job would otherwise
-      // deactivate the person again that night (KAN-200 lifecycle).
-      const expired = user.validTo !== null && user.validTo !== undefined && user.validTo < todayLocalIsoDate()
-      const body: UserUpdate =
-        status === 'active'
-          ? {
-              status,
-              ...(user.employmentStatus === 'terminated' ? { employmentStatus: 'active' as const } : {}),
-              ...(expired ? { validTo: null } : {}),
-            }
-          : { status }
-      await api.patch<UserAdminRead>(`/dealerships/${dealershipId}/users/${user.id}`, body, { 'If-Match': String(user.version) })
-      // FR-A-12: an end date is never dropped silently — the manager is told,
-      // and sets the new one in the edit dialog.
-      if (status === 'active' && expired) setActionNotice(t('usersAdmin.actions.validToCleared', { name: userDisplayName(user), date: formatDateOnly(user.validTo!, locale) }))
-      await invalidate()
-    } catch (err) {
-      say(err, 'usersAdmin.actions.statusFailed')
-    }
-  }
+  const refreshAll = () => void queryClient.invalidateQueries({ queryKey: usersKey })
 
   const columns: GridColumnDef<UserAdminRead>[] = useMemo(() => {
     const text = (
@@ -624,28 +544,10 @@ export function UsersListPage() {
     />
   )
 
-  const onSaved = async () => {
-    setForm(closeOnly(form))
-    await invalidate()
-  }
-  const onReassigned = async (result: UserDeactivatedRead | OwnershipTransfersRead, mode: 'deactivate' | 'transfer') => {
-    setReassigning(closeOnly(reassigning))
-    // A module that failed leaves its records with the person: said here, with
-    // the retry at hand (the row menu's hand-over). The reason is a stable
-    // code (`module_failed`, or the module's own refusal), never an exception.
-    if (result.failed && result.failed.length > 0) {
-      const groups = result.failed
-        .map((f) => `${ownedGroupLabel(t, f.module, f.group)} (${t([`usersAdmin.failureReason.${f.reason}`, 'usersAdmin.failureReason.module_failed'])})`)
-        .join('; ')
-      setActionError(t(mode === 'deactivate' ? 'usersAdmin.actions.handOverFailedAfterDeactivation' : 'usersAdmin.actions.handOverFailed', { groups }))
-    }
-    await invalidate()
-  }
-
   return (
     <Stack gap="md">
       <Group justify="flex-end">
-        <PrimaryActionButton leftSection={<UserPlus size={16} />} onClick={() => setForm({ user: null })} disabled={forbidden}>
+        <PrimaryActionButton leftSection={<UserPlus size={16} />} onClick={menu.invite} disabled={forbidden}>
           {t('usersAdmin.invite')}
         </PrimaryActionButton>
       </Group>
@@ -655,16 +557,7 @@ export function UsersListPage() {
           {t('usersAdmin.forbidden.body')}
         </Alert>
       )}
-      {actionError && (
-        <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={() => setActionError(null)}>
-          {actionError}
-        </Alert>
-      )}
-      {actionNotice && (
-        <Alert color="yellow" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={() => setActionNotice(null)}>
-          {actionNotice}
-        </Alert>
-      )}
+      {menu.notices}
 
       <DataGrid<UserAdminRead>
         columns={servedColumns}
@@ -673,11 +566,9 @@ export function UsersListPage() {
         sort={sort}
         onSortChange={setSort}
         density={density}
-        // ADR-061: the row menu is the one definition — a deactivated user is
-        // not edited (the API refuses; the menu says why), so a click does nothing.
-        onRowActivate={(row) => {
-          if (row.status !== 'deactivated') setForm({ user: row })
-        }}
+        rowHref={(row) => userPath(row.id)}
+        rowMenuLinkLabels={rowMenuLinkLabels}
+        linkComponent={Link}
         // A failed schema read is said, never an endless skeleton (as the valuations, KAN-461 PR-4a).
         loading={!schemaFailed && !forbidden && (isLoading || gridSchema === undefined)}
         refetching={isRefetching && !isLoading}
@@ -691,21 +582,7 @@ export function UsersListPage() {
         isFiltered={isFiltered}
         columnLayout={columnLayout}
         onColumnLayoutChange={gridPrefs.setColumnLayout}
-        rowActions={(row) =>
-          buildUserRowMenu(
-            t,
-            row,
-            {
-              onEdit: () => setForm({ user: row }),
-              onResendInvitation: () => void resendInvitation(row),
-              onSuspend: () => void setStatus(row, 'suspended'),
-              onReactivate: () => void setStatus(row, 'active'),
-              onHandOver: () => setReassigning({ user: row, mode: 'transfer' }),
-              onDeactivate: () => setReassigning({ user: row, mode: 'deactivate' }),
-            },
-            { isSelf: row.id === me?.id },
-          )
-        }
+        rowActions={menu.groups}
         labels={{ ...dataGridLabels, sortedBy }}
         toolbar={toolbar}
         headingFilters={{
@@ -719,7 +596,7 @@ export function UsersListPage() {
           title: t('usersAdmin.emptyState.title'),
           description: t('usersAdmin.emptyState.description'),
           action: (
-            <Button onClick={() => setForm({ user: null })} disabled={forbidden}>
+            <Button onClick={menu.invite} disabled={forbidden}>
               {t('usersAdmin.invite')}
             </Button>
           ),
@@ -744,26 +621,7 @@ export function UsersListPage() {
         }}
       />
 
-      <UserFormDialog
-        opened={form !== null}
-        onClose={() => setForm(closeOnly(form))}
-        dealershipId={dealershipId}
-        user={form?.user ?? null}
-        locations={locations.data?.items ?? []}
-        colleagues={colleagues.data?.items ?? []}
-        selfId={me?.id ?? ''}
-        onSaved={() => void onSaved()}
-        onMembershipsChanged={() => void invalidate()}
-      />
-      <UserDeactivateDialog
-        opened={reassigning !== null}
-        onClose={() => setReassigning(closeOnly(reassigning))}
-        dealershipId={dealershipId}
-        user={reassigning?.user ?? null}
-        mode={reassigning?.mode ?? 'deactivate'}
-        colleagues={colleagues.data?.items ?? []}
-        onDone={(result) => void onReassigned(result, reassigning?.mode ?? 'deactivate')}
-      />
+      {menu.dialogs}
     </Stack>
   )
 }

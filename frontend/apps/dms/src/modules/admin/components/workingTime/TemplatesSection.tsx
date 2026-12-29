@@ -19,7 +19,7 @@ import { useUiPreferencesContext } from '../../../../shared/UiPreferencesContext
 import { ConfirmDialog } from '../plannerResources/PlannerDialogs'
 import { SectionHead } from './SectionHead'
 import { TemplateDialog } from './TemplateDialog'
-import { weekdaysText } from './weekForm'
+import { workingDaysText } from './weekForm'
 import { templatesQuery, workingTimeKey, worktimePath } from './workingTimeQueries'
 
 const GRID_KEY = 'administration.working-time.templates'
@@ -52,12 +52,8 @@ export function TemplatesSection({ dealershipId, canWrite, switcher }: { dealers
 
   const columns: GridColumnDef<WorktimeTemplateRead>[] = useMemo(() => {
     const yesNo = (value: boolean) => t(value ? 'common.yes' : 'common.no')
-    const daysOf = (row: WorktimeTemplateRead, week: number) =>
-      weekdaysText(
-        row.days.filter((day) => (day.week ?? 1) === week).map((day) => day.weekday),
-        (weekday) => t(`workingTime.weekdaysShort.${weekday}`),
-      ) || t('workingTime.week.off')
-    const days = (row: WorktimeTemplateRead) => (row.twoWeeks ? `${daysOf(row, 1)} / ${daysOf(row, 2)}` : daysOf(row, 1))
+    const days = (row: WorktimeTemplateRead) =>
+      workingDaysText(row, (weekday) => t(`workingTime.weekdaysShort.${weekday}`), t('workingTime.week.off'))
     const rhythm = (row: WorktimeTemplateRead) => t(row.twoWeeks ? 'workingTime.templates.twoWeeks' : 'workingTime.templates.oneWeek')
     return [
       {

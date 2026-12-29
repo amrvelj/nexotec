@@ -5,6 +5,7 @@ paths:
   - "tests/worktime/**"
   - "frontend/apps/dms/src/modules/admin/components/workingTime/**"
   - "frontend/apps/dms/src/modules/admin/pages/WorkingTimePage*"
+  - "frontend/apps/dms/src/modules/admin/pages/UserDetailPage*"
 ---
 <!-- Maintainer note. ADR-522 (Target Architecture) and «PRD - Time & Absence»
 https://app.notion.com/p/4443e79334dd81d683e3e6a8597104c2 (binding; read the section before building against
@@ -40,6 +41,9 @@ a line). Written by KAN-1872 (2026-12-28). -->
 - **Its screen:** Verwaltung › Betrieb › «Arbeitszeit» (`WorkingTimePage`), one list at a time (`?list=templates`). The week
   form (`WeekFields`, `weekForm.ts`) is one for templates and patterns: it holds a time it cannot read as typed, and
   a refused day is named at the day. No sentence there promises stamping or absences before they are built.
+- **A person's screen (Z.10):** the user's own page, `?tab=worktime` (`PersonWorkingTime`). The pattern in force is text,
+  never fields: a change is «Neues Modell ab …»; only one that has not started (`mayChange`) has a row menu. Its
+  template is matched by name. Somebody of a sister Betrieb, no user of this one (404), has this tab alone.
 - **«Vollzeit» moves:** giving it to a template takes it off the one that had it, with a new version and an audit row of
   its own, under the Betrieb's `lock_settings`. A full week has at least one working day.
 - **Minutes (`services/weeks.py`, pure):** unpaid breaks are taken off as far as they lie within the hours, overlapping

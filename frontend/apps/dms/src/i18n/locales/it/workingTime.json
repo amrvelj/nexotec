@@ -83,7 +83,8 @@
     "startsAt": "Inserisca l'inizio.",
     "endsAt": "Inserisca la fine.",
     "endsBeforeStart": "La fine deve essere dopo l'inizio.",
-    "weekdays": "Scelga almeno un giorno."
+    "weekdays": "Scelga almeno un giorno.",
+    "validFrom": "Inserisca il giorno da cui vale il modello."
   },
   "weekdaysShort": {
     "1": "Lu",
@@ -93,5 +94,51 @@
     "5": "Ve",
     "6": "Sa",
     "7": "Do"
+  },
+  "person": {
+    "title": "Modello di orario, valido dal {{date}}",
+    "untitled": "Modello di orario",
+    "loadError": "Non è stato possibile caricare l'orario di lavoro di questa persona.",
+    "add": "Nuovo modello dal …",
+    "first": "Registra l'orario di lavoro",
+    "cannotEnter": "Solo per utenti attivi o invitati",
+    "empty": "Nessun orario di lavoro ancora registrato. Finché manca, il pianificatore non avvisa quando questa persona viene pianificata fuori dal suo orario di lavoro.",
+    "notYet": "Oggi non vale ancora nessun modello. Il primo inizia il {{date}}.",
+    "template": "Dal modello «{{name}}»",
+    "templateAdapted": "Dal modello «{{name}}», adattato",
+    "percent": "{{value}} %",
+    "target": "Previsto",
+    "targetWithout": "Previsto, senza {{breaks}}",
+    "thisWeek": "questa settimana",
+    "weekTotal": "Totale",
+    "total": "Settimana",
+    "totalOf": "Settimana · {{percent}} di {{full}}",
+    "average": "Settimana in media",
+    "averageOf": "Settimana in media · {{percent}} di {{full}}",
+    "noFullTime": "Nessun modello di orario dell'azienda vale come tempo pieno. Per questo qui manca il grado di occupazione in percento.",
+    "toTemplates": "Apri i modelli di orario",
+    "stamping": "Timbrature",
+    "doesNotStamp": "Non timbra",
+    "stampsNote": "Vale con il modello. Per cambiarlo, registri un nuovo modello.",
+    "upcoming": "Modelli futuri",
+    "earlier": "Modelli precedenti",
+    "since": "dal {{from}}",
+    "range": "{{from}} al {{to}}",
+    "perWeek": "{{hours}} a settimana",
+    "deleteTitle": "Elimina il modello",
+    "deleteBody": "Eliminare il modello valido dal {{date}}? Continua poi a valere il modello precedente.",
+    "deleteOnlyBody": "Eliminare il modello valido dal {{date}}? L'orario di lavoro di questa persona non sarà più noto.",
+    "deleteFirstBody": "Eliminare il modello valido dal {{date}}? Fino al modello successivo l'orario di lavoro non sarà noto.",
+    "dialog": {
+      "first": "Registra l'orario di lavoro",
+      "add": "Nuovo modello",
+      "edit": "Modifica il modello",
+      "validFrom": "Valido dal",
+      "template": "Modello di base",
+      "templateHint": "Compila la settimana qui sotto. Può poi adattarla per questa persona.",
+      "noTemplate": "Nessun modello di base",
+      "weekOne": "La settimana 1 inizia lunedì {{date}}.",
+      "untilNext": "Vale fino al {{date}}, poi inizia il modello successivo già registrato."
+    }
   }
 }

@@ -110,3 +110,38 @@ export function weekdaysText(weekdays: readonly number[], name: (weekday: number
     .flatMap((run) => (run.length > 2 ? [`${name(run[0])}–${name(run[run.length - 1])}`] : run.map(name)))
     .join(', ')
 }
+
+const dayNumber = (isoDate: string) => Date.parse(`${isoDate}T00:00:00Z`) / 86_400_000
+
+/** A calendar day moved by whole days, without a time or a zone in it. */
+export function shiftedDay(isoDate: string, days: number): string {
+  const [year, month, day] = isoDate.split('-').map(Number)
+  const moved = new Date(Date.UTC(year, month - 1, day + days))
+  const two = (value: number) => String(value).padStart(2, '0')
+  return `${moved.getUTCFullYear()}-${two(moved.getUTCMonth() + 1)}-${two(moved.getUTCDate())}`
+}
+
+/** The Monday of the week a calendar day lies in: in a two-week rhythm week 1 starts on the one of
+ * the pattern's first day. */
+export const mondayOf = (isoDate: string) => shiftedDay(isoDate, -((new Date(`${isoDate}T00:00:00Z`).getUTCDay() + 6) % 7))
+
+/** Which week of a two-week rhythm a calendar day lies in. */
+export function weekOn(weekOneStartsOn: string, isoDate: string): WeekNumber {
+  const weeks = (dayNumber(mondayOf(isoDate)) - dayNumber(weekOneStartsOn)) / 7
+  return weeks % 2 === 0 ? 1 : 2
+}
+
+/** The working days of a pattern or a template: «Mo–Do», in a two-week rhythm «Mo–Do / Mo–Fr»;
+ * `off` for a week without any. */
+export function workingDaysText(
+  pattern: { twoWeeks: boolean; days: readonly Pick<WorktimeDay, 'week' | 'weekday'>[] },
+  name: (weekday: number) => string,
+  off: string,
+): string {
+  const of = (week: number) =>
+    weekdaysText(
+      pattern.days.filter((day) => (day.week ?? 1) === week).map((day) => day.weekday),
+      name,
+    ) || off
+  return pattern.twoWeeks ? `${of(1)} / ${of(2)}` : of(1)
+}

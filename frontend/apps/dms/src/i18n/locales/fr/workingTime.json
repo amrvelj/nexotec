@@ -83,7 +83,8 @@
     "startsAt": "Saisissez le début.",
     "endsAt": "Saisissez la fin.",
     "endsBeforeStart": "La fin doit être après le début.",
-    "weekdays": "Choisissez au moins un jour."
+    "weekdays": "Choisissez au moins un jour.",
+    "validFrom": "Saisissez le jour à partir duquel le modèle est valable."
   },
   "weekdaysShort": {
     "1": "Lu",
@@ -93,5 +94,51 @@
     "5": "Ve",
     "6": "Sa",
     "7": "Di"
+  },
+  "person": {
+    "title": "Modèle d'horaire, valable dès le {{date}}",
+    "untitled": "Modèle d'horaire",
+    "loadError": "Le temps de travail de cette personne n'a pas pu être chargé.",
+    "add": "Nouveau modèle dès le …",
+    "first": "Saisir le temps de travail",
+    "cannotEnter": "Uniquement pour les utilisateurs actifs ou invités",
+    "empty": "Aucun temps de travail saisi pour l'instant. Tant qu'il manque, le planning n'avertit pas lorsque cette personne est planifiée en dehors de son temps de travail.",
+    "notYet": "Aucun modèle n'est encore valable aujourd'hui. Le premier commence le {{date}}.",
+    "template": "D'après le modèle « {{name}} »",
+    "templateAdapted": "D'après le modèle « {{name}} », adapté",
+    "percent": "{{value}} %",
+    "target": "Théorique",
+    "targetWithout": "Théorique, sans {{breaks}}",
+    "thisWeek": "cette semaine",
+    "weekTotal": "Total",
+    "total": "Semaine",
+    "totalOf": "Semaine · {{percent}} de {{full}}",
+    "average": "Semaine en moyenne",
+    "averageOf": "Semaine en moyenne · {{percent}} de {{full}}",
+    "noFullTime": "Aucun modèle d'horaire de l'entreprise ne vaut comme plein temps. C'est pourquoi le taux d'occupation en pour cent manque ici.",
+    "toTemplates": "Ouvrir les modèles d'horaire",
+    "stamping": "Timbrage",
+    "doesNotStamp": "Ne timbre pas",
+    "stampsNote": "Vaut avec le modèle. Pour le changer, saisissez un nouveau modèle.",
+    "upcoming": "Modèles à venir",
+    "earlier": "Modèles précédents",
+    "since": "dès le {{from}}",
+    "range": "{{from}} au {{to}}",
+    "perWeek": "{{hours}} par semaine",
+    "deleteTitle": "Supprimer le modèle",
+    "deleteBody": "Supprimer le modèle valable dès le {{date}} ? Le modèle précédent continue alors de s'appliquer.",
+    "deleteOnlyBody": "Supprimer le modèle valable dès le {{date}} ? Le temps de travail de cette personne ne sera alors plus connu.",
+    "deleteFirstBody": "Supprimer le modèle valable dès le {{date}} ? Jusqu'au modèle suivant, le temps de travail ne sera alors pas connu.",
+    "dialog": {
+      "first": "Saisir le temps de travail",
+      "add": "Nouveau modèle",
+      "edit": "Modifier le modèle",
+      "validFrom": "Valable dès le",
+      "template": "Modèle de base",
+      "templateHint": "Remplit la semaine ci-dessous. Vous pouvez ensuite l'adapter pour cette personne.",
+      "noTemplate": "Aucun modèle de base",
+      "weekOne": "La semaine 1 commence le lundi {{date}}.",
+      "untilNext": "Valable jusqu'au {{date}}, puis le modèle suivant déjà saisi commence."
+    }
   }
 }

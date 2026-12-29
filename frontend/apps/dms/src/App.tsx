@@ -46,6 +46,7 @@ const OnboardingPage = lazyPage(() => import('./modules/admin/pages/OnboardingPa
 const UsersListPage = lazyPage(() => import('./modules/admin/pages/UsersListPage'), 'UsersListPage', ['account', 'admin'])
 const BusinessAddressPage = lazyPage(() => import('./modules/admin/pages/administration/BusinessAddressPage'), 'BusinessAddressPage', ['admin'])
 const LocationsListPage = lazyPage(() => import('./modules/admin/pages/LocationsListPage'), 'LocationsListPage', ['admin'])
+const UserDetailPage = lazyPage(() => import('./modules/admin/pages/UserDetailPage'), 'UserDetailPage', ['account', 'admin'])
 const LocationDetailPage = lazyPage(() => import('./modules/admin/pages/LocationDetailPage'), 'LocationDetailPage', ['admin'])
 const BrandingPage = lazyPage(() => import('./modules/admin/pages/BrandingPage'), 'BrandingPage', ['admin'])
 const PublishingPage = lazyPage(() => import('./modules/admin/pages/PublishingPage'), 'PublishingPage', ['admin'])
@@ -191,6 +192,7 @@ export default function App() {
                   <Route path="locations/:locationId" element={<LocationDetailPage />} />
                   {/* KAN-200: manager-only at the API. */}
                   <Route path="users" element={<UsersListPage />} />
+                  <Route path="users/:userId" element={<UserDetailPage />} />
                   {/* KAN-1872: fixed breaks and pattern templates; manager-only at the API. */}
                   <Route path="working-time" element={<WorkingTimePage />} />
                   {/* KAN-872 (ADR-348): what each role may read here; manager-only at the API. */}

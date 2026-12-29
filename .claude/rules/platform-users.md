@@ -58,6 +58,7 @@ paths:
   - "frontend/apps/dms/src/auth/gatedCapabilities.ts"
   - "frontend/apps/dms/src/auth/useCanWrite*"
   - "frontend/apps/dms/src/modules/admin/pages/UsersListPage*"
+  - "frontend/apps/dms/src/modules/admin/pages/UserDetailPage*"
   - "frontend/apps/dms/src/modules/admin/components/users/**"
   - "frontend/apps/dms/src/modules/admin/pages/AccountRecoveryPage*"
   - "frontend/apps/dms/src/modules/account/**/*ccount*"
@@ -103,6 +104,8 @@ from platform.md by KAN-614, 2026-11-10. Last verified against main@e3ef324 (202
   the home, `dealership_membership.is_dealer_manager` per sister (default false, never copied).
   Switch-dealership mints the target's flag (`user_service.is_dealer_manager_in`). The
   last-active-manager rule (FR-A-13) and the manager e-mail list count active memberships too.
+- A user has a page (`UserDetailPage`, `/users/:userId`): «Zugriff», read only, and «Arbeitszeit». List and page share
+  one row menu with its dialogs, `useUserRowMenu`; «Bearbeiten» is the one place a user is changed.
 - Memberships are granted and ended (`valid_to`; the row stays) by platform staff or by a manager of
   the home who also manages the target — a manager of one side gets 404; the home itself and a
   `platform_admin` are 422. Every write audits before/after and the granter, mirrored into the

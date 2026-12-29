@@ -83,7 +83,8 @@
     "startsAt": "Enter the start.",
     "endsAt": "Enter the end.",
     "endsBeforeStart": "The end is after the start.",
-    "weekdays": "Choose at least one day."
+    "weekdays": "Choose at least one day.",
+    "validFrom": "Enter the day the pattern applies from."
   },
   "weekdaysShort": {
     "1": "Mon",
@@ -93,5 +94,51 @@
     "5": "Fri",
     "6": "Sat",
     "7": "Sun"
+  },
+  "person": {
+    "title": "Working pattern, valid from {{date}}",
+    "untitled": "Working pattern",
+    "loadError": "This person's working time could not be loaded.",
+    "add": "New pattern from …",
+    "first": "Enter working time",
+    "cannotEnter": "Only for active or invited users",
+    "empty": "No working time entered yet. While it is missing, the planner does not warn when this person is booked outside their working hours.",
+    "notYet": "No pattern applies today. The first one starts on {{date}}.",
+    "template": "Template “{{name}}”",
+    "templateAdapted": "Template “{{name}}”, adapted",
+    "percent": "{{value}}%",
+    "target": "Target",
+    "targetWithout": "Target, without {{breaks}}",
+    "thisWeek": "this week",
+    "weekTotal": "Total",
+    "total": "Week",
+    "totalOf": "Week · {{percent}} of {{full}}",
+    "average": "Average week",
+    "averageOf": "Average week · {{percent}} of {{full}}",
+    "noFullTime": "None of the business's working patterns counts as full time, so no percentage is shown here.",
+    "toTemplates": "Open working patterns",
+    "stamping": "Clocking",
+    "doesNotStamp": "Does not clock",
+    "stampsNote": "Applies with the pattern. To change it, enter a new pattern.",
+    "upcoming": "Upcoming patterns",
+    "earlier": "Earlier patterns",
+    "since": "from {{from}}",
+    "range": "{{from}} to {{to}}",
+    "perWeek": "{{hours}} per week",
+    "deleteTitle": "Delete pattern",
+    "deleteBody": "Delete the pattern from {{date}}? The pattern before it then continues to apply.",
+    "deleteOnlyBody": "Delete the pattern from {{date}}? This person's working time is then no longer known.",
+    "deleteFirstBody": "Delete the pattern from {{date}}? Until the next pattern starts, no working time is known.",
+    "dialog": {
+      "first": "Enter working time",
+      "add": "New pattern",
+      "edit": "Edit pattern",
+      "validFrom": "Valid from",
+      "template": "Template",
+      "templateHint": "Fills in the week below. You can then adapt it for this person.",
+      "noTemplate": "No template",
+      "weekOne": "Week 1 starts on Monday, {{date}}.",
+      "untilNext": "Valid until {{date}}, then the next pattern already entered starts."
+    }
   }
 }
