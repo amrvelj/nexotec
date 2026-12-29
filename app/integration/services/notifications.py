@@ -33,7 +33,7 @@ from sqlalchemy.orm import Session
 from app.core import outbox
 from app.core.base import utcnow
 from app.core.notifications import Notification, get_notification_sender
-from app.core.relative_dates import session_zone, today_in_session_zone
+from app.core.relative_dates import day_in_session_zone, today_in_session_zone
 from app.integration.models.connection import IntegrationConnection
 from app.integration.models.notification import IntegrationNotification, NotificationKind
 from app.integration.models.provider import IntegrationProvider
@@ -93,13 +93,6 @@ def _send_and_record(
     return row
 
 
-def swiss_day(at: dt.datetime) -> dt.date:
-    """The calendar day `at` falls on in Switzerland (the session zone). A notice's day — `sent_date`, the
-    days a warning counts down — is the day the manager reads, never the UTC clock's (KAN-1795)."""
-
-    return at.astimezone(session_zone()).date()
-
-
 def check_and_send_expiry_warnings(db: Session, *, today: dt.date | None = None) -> list[IntegrationNotification]:
     today = today or today_in_session_zone(utcnow())[0]
     sent: list[IntegrationNotification] = []
@@ -115,7 +108,8 @@ def check_and_send_expiry_warnings(db: Session, *, today: dt.date | None = None)
             continue  # platform-scope — no dealer manager to notify
         if connection.expires_at is None:  # SQL-filtered above; narrows the type for mypy
             continue
-        days_remaining = (swiss_day(connection.expires_at) - today).days
+        # A notice's day is the Swiss day the manager reads, never the UTC clock's (KAN-1795).
+        days_remaining = (day_in_session_zone(connection.expires_at) - today).days
         if days_remaining not in EXPIRY_WARNING_THRESHOLDS_DAYS:
             continue
         if _expiry_warning_already_sent(db, connection_id=connection.id, threshold_days=days_remaining, sent_date=today):

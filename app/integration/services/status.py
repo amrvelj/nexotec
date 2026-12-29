@@ -38,6 +38,7 @@ import uuid
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.relative_dates import day_in_session_zone
 from app.core.status import StatusItem, StatusState
 from app.core.text_collation import TextSortKey
 from app.integration.adapters.messaging_base import META_WHATSAPP, TWILIO
@@ -46,7 +47,6 @@ from app.integration.models.notification import IntegrationNotification, Notific
 from app.integration.models.provider import IntegrationProvider
 from app.integration.models.secret_ref import IntegrationSecretRef, SecretSlot
 from app.integration.services.demo_providers import connection_shown_to_dealers
-from app.integration.services.notifications import swiss_day
 from app.integration.settings import public_api_base_url
 
 SOURCE = "integration"
@@ -57,11 +57,14 @@ _LINK = "/administration/advanced/integrations"
 def _expiry_announced(connection: IntegrationConnection, last_warning_sent: dt.date | None) -> bool:
     """Whether this context already sent an expiry notice for the current
     expiry — one sent before the 30-day window was about an earlier one. Both
-    days are Swiss days, as `sent_date` is (KAN-1795)."""
+    days are Swiss days, as `sent_date` is (KAN-1795), and the window opens on the
+    Swiss day the countdown says 30 — 30 calendar days before the expiry's Swiss
+    day, never the Swiss day of the instant 30 × 24 h earlier, which a change to
+    or from summer time in between moves by one."""
 
     if connection.expires_at is None or last_warning_sent is None:
         return False
-    return last_warning_sent >= swiss_day(connection.expires_at - dt.timedelta(days=EXPIRY_WARNING_DAYS))
+    return last_warning_sent >= day_in_session_zone(connection.expires_at) - dt.timedelta(days=EXPIRY_WARNING_DAYS)
 
 
 def _item(
@@ -76,6 +79,8 @@ def _item(
         state, message = StatusState.BLOCKED, "expired"
     elif expires_at is not None and expires_at - now <= dt.timedelta(days=EXPIRY_WARNING_DAYS):
         state, message = StatusState.WARNING, "expiring"
+        # Whole days left, counted from now (elapsed time, no calendar day): it may read one less than the
+        # notice's Swiss-day countdown late in the evening (KAN-1795, decided so).
         params["days"] = max(0, (expires_at - now).days)
         notified_by_source = _expiry_announced(connection, last_warning_sent)
     elif connection.status == ConnectionStatus.NOT_CONFIGURED:
