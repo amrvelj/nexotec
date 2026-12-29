@@ -14,14 +14,15 @@ The package is the aggregate: a change is a PUT of the whole package with
 If-Match on its version. A package is never deleted — `isActive: false`
 takes it out of the offer (check 45). Beside it stands the «Schnellwahl»
 (KAN-1667), an aggregate of its own: the list read carries it, `PUT …/quick-choice`
-replaces it with If-Match on its own version. Every POST honours an Idempotency-Key
+replaces it with If-Match on its own version. KAN-1389 (slice 6, 3.1): a package carries what its
+work needs (`needs`), and the kinds of work stand beside the catalogue under `…/aftersales/work-kinds`. Every POST honours an Idempotency-Key
 (the route class). A route decides no rule: it calls the service.
 """
 
 import uuid
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.aftersales.models.service_package import ServicePackage, ServicePackagePosition
@@ -36,8 +37,17 @@ from app.aftersales.schemas.service_package import (
     ServicePackageRead,
     ServicePackageWrite,
 )
-from app.aftersales.services import package_quick_choice
+from app.aftersales.schemas.work_needs import (
+    NamedEntryRead,
+    NeedsRead,
+    NeedsWrite,
+    WorkKindList,
+    WorkKindRead,
+    WorkKindWrite,
+)
+from app.aftersales.services import package_quick_choice, work_kinds
 from app.aftersales.services import service_packages as service
+from app.aftersales.services.work_needs import NeedSet, NeedsInput
 from app.core.auth import Principal
 from app.core.concurrency import require_if_match
 from app.core.errors import NotFoundError
@@ -129,13 +139,40 @@ def _articles_of(db: Session, dealership_id: uuid.UUID,
     )
 
 
+def needs_read(needs: NeedSet) -> NeedsRead:
+    """KAN-1389: the three needs as a package, a kind of work or a job holds them."""
+
+    return NeedsRead(
+        technician_type=(
+            NamedEntryRead(id=needs.technician_type.id, name=needs.technician_type.label)
+            if needs.technician_type else None
+        ),
+        qualifications=[NamedEntryRead(id=entry.id, name=entry.label) for entry in needs.qualifications],
+        workplace_type=(
+            NamedEntryRead(id=needs.workplace_type.id, name=needs.workplace_type.label)
+            if needs.workplace_type else None
+        ),
+        no_workplace_needed=needs.no_workplace_needed,
+    )
+
+
+def needs_input(body: NeedsWrite) -> NeedsInput:
+    return NeedsInput(
+        technician_type_id=body.technician_type_id,
+        qualification_ids=tuple(body.qualification_ids),
+        workplace_type_id=body.workplace_type_id,
+        no_workplace_needed=body.no_workplace_needed,
+    )
+
+
 def _read(package: ServicePackage, positions: list[ServicePackagePosition],
-          articles: dict[uuid.UUID, ArticleForPackage] | None = None) -> ServicePackageRead:
+          articles: dict[uuid.UUID, ArticleForPackage] | None = None, *, needs: NeedSet) -> ServicePackageRead:
     return ServicePackageRead(
         id=package.id,
         name=package.name,
         name_translations=dict(package.name_translations or {}),
         is_active=package.is_active,
+        needs=needs_read(needs),
         positions=[_position_read(position, articles) for position in positions],
         version=package.version,
         updated_at=package.updated_at,
@@ -167,6 +204,7 @@ def _input(body: ServicePackageWrite) -> service.PackageInput:
             )
             for item in body.positions
         ],
+        needs=needs_input(body.needs) if body.needs is not None else None,
     )
 
 
@@ -181,8 +219,9 @@ def list_service_packages(
     packages = service.list_packages(db, dealership_id=dealership_id, active_only=active)
     positions = service.positions_of(db, [package.id for package in packages])
     articles = _articles_of(db, dealership_id, [row for rows in positions.values() for row in rows])
+    needs = service.needs_of_packages(db, packages)
     return ServicePackageList(
-        items=[_read(package, positions[package.id], articles) for package in packages],
+        items=[_read(package, positions[package.id], articles, needs=needs[package.id]) for package in packages],
         quick_choice=_quick_choice_read(package_quick_choice.read_quick_choice(db, dealership_id=dealership_id)),
     )
 
@@ -198,7 +237,8 @@ def create_service_package(
     package, positions = service.create_package(
         db, dealership_id=dealership_id, actor_id=principal.user_id, data=_input(body)
     )
-    return _read(package, positions, _articles_of(db, dealership_id, positions))
+    return _read(package, positions, _articles_of(db, dealership_id, positions),
+                 needs=service.needs_of_packages(db, [package])[package.id])
 
 
 @router.get(_BASE + "/articles", response_model=list[PackageArticleChoice])
@@ -255,7 +295,8 @@ def get_service_package(
     _guard(db, dealership_id, principal)
     package = service.get_package_or_404(db, dealership_id=dealership_id, package_id=package_id)
     positions = service.positions_of(db, [package.id])[package.id]
-    return _read(package, positions, _articles_of(db, dealership_id, positions))
+    return _read(package, positions, _articles_of(db, dealership_id, positions),
+                 needs=service.needs_of_packages(db, [package])[package.id])
 
 
 @router.put(_BASE + "/{package_id}", response_model=ServicePackageRead)
@@ -276,4 +317,96 @@ def change_service_package(
         actor_id=principal.user_id,
         data=_input(body),
     )
-    return _read(package, positions, _articles_of(db, dealership_id, positions))
+    return _read(package, positions, _articles_of(db, dealership_id, positions),
+                 needs=service.needs_of_packages(db, [package])[package.id])
+
+
+# --- the kinds of work (KAN-1389, AS6-01; slice 6, 3.1, ruling 31) ------------------------------
+#
+# Verwaltung → Werkstatt beside the catalogue (A-RULE-0), on the same matrix row and gates: the
+# role aftersales reads (the desk picks a kind on a job), the manager writes. The kind is the
+# aggregate: PUT of the whole kind and DELETE, both with If-Match on its version.
+
+_KINDS = "/dealerships/{dealership_id}/aftersales/work-kinds"
+
+
+def _kind_read(kind, needs: NeedSet) -> WorkKindRead:
+    return WorkKindRead(
+        id=kind.id, name=kind.name, name_translations=dict(kind.name_translations or {}),
+        needs=needs_read(needs), version=kind.version, updated_at=kind.updated_at,
+    )
+
+
+@router.get(_KINDS, response_model=WorkKindList)
+def list_work_kinds(
+    dealership_id: uuid.UUID,
+    principal: Principal = Depends(_READ),
+    db: Session = Depends(get_db),
+):
+    _guard(db, dealership_id, principal)
+    kinds = work_kinds.list_work_kinds(db, dealership_id=dealership_id)
+    needs = work_kinds.needs_of_kinds(db, kinds)
+    return WorkKindList(items=[_kind_read(kind, needs[kind.id]) for kind in kinds])
+
+
+@router.post(_KINDS, response_model=WorkKindRead, status_code=201)
+def create_work_kind(
+    dealership_id: uuid.UUID,
+    body: WorkKindWrite,
+    principal: Principal = Depends(_WRITE),
+    db: Session = Depends(get_db),
+):
+    _guard(db, dealership_id, principal)
+    kind = work_kinds.create_work_kind(
+        db, dealership_id=dealership_id, actor_id=principal.user_id, name=body.name,
+        name_translations=body.name_translations, needs=needs_input(body.needs),
+    )
+    return _kind_read(kind, work_kinds.needs_of(db, kind))
+
+
+@router.get(_KINDS + "/{work_kind_id}", response_model=WorkKindRead)
+def get_work_kind(
+    dealership_id: uuid.UUID,
+    work_kind_id: uuid.UUID,
+    principal: Principal = Depends(_READ),
+    db: Session = Depends(get_db),
+):
+    _guard(db, dealership_id, principal)
+    kind = work_kinds.get_work_kind_or_404(db, dealership_id=dealership_id, work_kind_id=work_kind_id)
+    return _kind_read(kind, work_kinds.needs_of(db, kind))
+
+
+@router.put(_KINDS + "/{work_kind_id}", response_model=WorkKindRead)
+def change_work_kind(
+    dealership_id: uuid.UUID,
+    work_kind_id: uuid.UUID,
+    body: WorkKindWrite,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(_WRITE),
+    db: Session = Depends(get_db),
+):
+    _guard(db, dealership_id, principal)
+    kind = work_kinds.change_work_kind(
+        db, dealership_id=dealership_id, work_kind_id=work_kind_id, expected_version=if_match,
+        actor_id=principal.user_id, name=body.name, name_translations=body.name_translations,
+        needs=needs_input(body.needs),
+    )
+    return _kind_read(kind, work_kinds.needs_of(db, kind))
+
+
+@router.delete(_KINDS + "/{work_kind_id}", status_code=204)
+def delete_work_kind(
+    dealership_id: uuid.UUID,
+    work_kind_id: uuid.UUID,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(_WRITE),
+    db: Session = Depends(get_db),
+):
+    """A kind no longer wanted; a job keeps the copy it took and the name it was picked under."""
+
+    _guard(db, dealership_id, principal)
+    work_kinds.delete_work_kind(
+        db, dealership_id=dealership_id, work_kind_id=work_kind_id, expected_version=if_match,
+        actor_id=principal.user_id,
+    )
+    return Response(status_code=204)

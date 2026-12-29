@@ -52,7 +52,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.aftersales.models.order_planning import ReleaseCause
@@ -72,6 +72,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderPosition,
     live_job,
 )
+from app.aftersales.models.work_needs import ServiceOrderJobQualification
 from app.aftersales.services import (
     additions,
     answers,
@@ -225,6 +226,8 @@ def delete_job(
     keep = answered is not None or job.addition_number is not None
     db.flush()
     if not keep:
+        # KAN-1389: its needs go with it (a removed job keeps them, as it keeps its answers).
+        db.execute(delete(ServiceOrderJobQualification).where(ServiceOrderJobQualification.job_id == job.id))
         db.delete(job)
     else:
         job.removed_at, job.removed_by, job.updated_by = utcnow(), actor_id, actor_id

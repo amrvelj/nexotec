@@ -19,7 +19,7 @@ import datetime as dt
 import enum
 import uuid
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import EmailStr, Field, ValidationInfo, field_validator, model_validator
 from pydantic.alias_generators import to_camel
@@ -849,6 +849,29 @@ class ContactDuplicateCandidate(CamelModel):
 
 class ContactDuplicateCandidateList(CamelModel):
     items: list[ContactDuplicateCandidate]
+
+
+class ContactCandidate(CamelModel):
+    """KAN-1516 (slice 10, O-5): a contact that fits a typed person, and on what it fits."""
+
+    id: uuid.UUID
+    contact_number: str
+    contact_type: ContactType
+    first_name: str | None = None
+    last_name: str | None = None
+    company_name: str | None = None
+    primary_phone: str | None = None
+    primary_email: str | None = None
+    lifecycle_status: ContactLifecycleStatus
+    # `email`, `phone`, `name`: what the typed person shares with this contact.
+    matched_on: list[Literal["email", "phone", "name"]]
+
+
+class ContactCandidateList(CamelModel):
+    items: list[ContactCandidate]
+    # The one exact hit, picked beforehand so the advisor confirms with one click; null when the
+    # typed details fit nobody exactly or point at more than one contact (check 1136).
+    picked_id: uuid.UUID | None = None
 
 
 class ContactVehicleCreate(CamelModel):

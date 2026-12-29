@@ -2,8 +2,9 @@
 technician types and qualifications.
 
 A name typed once with optional translations (ruling 176), a place in the
-list, and per list its own fields: a technician type's rank and
-counted-time factor, a qualification's «mandatory» flag (stored only, Anto
+list, and per list its own fields: a technician type's rank,
+counted-time factor and «nur zusammen mit einer ausgebildeten Person» (ruling
+286; ADR-518), a qualification's «mandatory» flag (stored only, Anto
 2026-11-25). Names are unique per list, ignoring case.
 
 A workplace or technician type copied from Nexotec's starting set is a
@@ -49,7 +50,9 @@ class ListSpec:
 
 
 WORKPLACE_TYPES = ListSpec(WorkplaceType, "planning_workplace_type", (), True)
-TECHNICIAN_TYPES = ListSpec(TechnicianType, "planning_technician_type", ("rank", "counted_time_factor"), True)
+TECHNICIAN_TYPES = ListSpec(
+    TechnicianType, "planning_technician_type", ("rank", "counted_time_factor", "only_with_trained_person"), True
+)
 QUALIFICATIONS = ListSpec(Qualification, "planning_qualification", ("is_mandatory",), False)
 
 _BASE_FIELDS = ("name", "name_translations", "sort_order")
@@ -205,7 +208,7 @@ def change_entry(
             _refuse_taken_name(db, spec, dealership_id, value, other_than=entry.id)
         elif field == "name_translations":
             value = clean_translations(value)
-        elif field in {"sort_order", "is_mandatory"} and value is None:
+        elif field in {"sort_order", "is_mandatory", "only_with_trained_person"} and value is None:
             # Not nullable: an explicit null leaves them as they are.
             continue
         setattr(entry, field, value)

@@ -43,6 +43,11 @@ factor of the technician's type when a clock starts (ruling 46). Part 2b: the
 two writes that never refuse, `follow_work_start` (decision 43) and
 `end_work_of_job` (decision 85), `services/work_follow.py`.
 
+KAN-1389 (AS6-01, ADR-517): the planner lists as Aftersales names them in what a job needs —
+`list_entries_of` and `all_list_entries` (frozen `ListEntryRecord`s: list, name, rank), the
+reconciliation predicate `list_entry_not_of_dealership`, and `grid_minutes_or_none` (O6 at a
+location, for the hours to plan of a job with none, section 3.1).
+
 KAN-1336: `planner_resources_checklist_item`, planning's item on the setup
 checklist, registered by the composition root `app/checklist_registry.py`.
 """
@@ -56,6 +61,7 @@ from collections.abc import Collection, Sequence
 from sqlalchemy.orm import Session
 
 from app.planning.models.booking import (
+    BlockReason,
     BookingChange,
     BookingKind,
     BookingStatus,
@@ -89,8 +95,16 @@ from app.planning.services.labels import (
     refresh_location_labels,
     refresh_person_labels,
 )
+from app.planning.services.list_records import (
+    ListEntryRecord,
+    PlannerList,
+    all_list_entries,
+    list_entries_of,
+    list_entry_not_of_dealership,
+)
 from app.planning.services.person_records import PersonRecord
 from app.planning.services.person_records import person_of_user as _person_of_user
+from app.planning.services.planner_settings import grid_minutes_or_none as _grid_minutes_or_none
 from app.planning.services.planner_settings import register_settings as _register_settings
 from app.planning.services.reconciliation_targets import booking_reference_check, booking_starts_elsewhere
 from app.planning.services.setup_checklist import planner_resources_checklist_item
@@ -201,9 +215,11 @@ def block(
     starts_at: dt.datetime,
     ends_at: dt.datetime,
     note: str | None = None,
+    reason: BlockReason = BlockReason.OTHER,
     idempotency_key: str,
 ) -> BookingOutcome:
-    """Blocks one or more resources, on any minute, with an optional note (at
+    """Blocks one or more resources, on any minute, for a reason of the fixed
+    list (ADR-518; «Sonstiges» when none is named) with an optional note (at
     most 200 characters). Always possible; the bookings it hits are marked
     «neu einplanen». Commits."""
 
@@ -215,6 +231,7 @@ def block(
         starts_at=starts_at,
         ends_at=ends_at,
         note=note,
+        reason=reason,
         idempotency_key=idempotency_key,
     )
 
@@ -298,6 +315,12 @@ def vehicle_ids_on_bookings(db: Session) -> set[uuid.UUID]:
     return _bookings.vehicle_ids_on_bookings(db)
 
 
+def grid_minutes_or_none(db: Session, *, dealership_id: uuid.UUID, location_id: uuid.UUID) -> int | None:
+    """O6 `planning.grid_minutes` at the location (its own value, else the Betrieb's); None while not set."""
+
+    return _grid_minutes_or_none(db, dealership_id=dealership_id, location_id=location_id)
+
+
 def register_settings() -> None:
     """Declares O6 `planning.grid_minutes` and O7 `planning.slot_minutes`."""
 
@@ -309,6 +332,7 @@ __all__ = [
     "BOOKING_MARKED_FOR_REPLANNING_EVENT",
     "BOOKING_MOVED_EVENT",
     "BOOKING_RELEASED_EVENT",
+    "BlockReason",
     "BookedResource",
     "BookingChange",
     "BookingKind",
@@ -318,10 +342,12 @@ __all__ = [
     "ConfirmedWarning",
     "LabelledId",
     "LabelledJob",
+    "ListEntryRecord",
     "NotPlannedBecause",
     "OverruleBasis",
     "OverruledWarningRecord",
     "PersonRecord",
+    "PlannerList",
     "PlanningExporter",
     "Reference",
     "ReplanCause",
@@ -331,6 +357,7 @@ __all__ = [
     "WorkEndOutcome",
     "WorkStartOutcome",
     "WorkStartResult",
+    "all_list_entries",
     "block",
     "book",
     "booking_reference_check",
@@ -338,6 +365,9 @@ __all__ = [
     "bookings_of_reference",
     "end_work_of_job",
     "follow_work_start",
+    "grid_minutes_or_none",
+    "list_entries_of",
+    "list_entry_not_of_dealership",
     "move",
     "move_bookings_of_merged_vehicle",
     "oldest_location_label_age_seconds",

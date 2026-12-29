@@ -24,7 +24,8 @@
     "createTitle": "Ajouter un type de technicien",
     "editTitle": "Modifier le type de technicien",
     "deleteTitle": "Supprimer le type de technicien",
-    "noFactor": "Temps pointé"
+    "noFactor": "Temps pointé",
+    "onlyWithTrainedPerson": "Seulement avec une personne formée"
   },
   "qualifications": {
     "title": "Qualifications",
@@ -107,7 +108,9 @@
     "empty": "Aucune ressource pour l'instant. Ajoutez des personnes et des postes de travail pour que le planning puisse les réserver.",
     "emptyAtLocation": "Ce site n'a encore aucune ressource.",
     "locationInactive": "Site inactif",
-    "tableLabel": "Ressources du site {{location}}"
+    "tableLabel": "Ressources du site {{location}}",
+    "parkingPlace": "Place de stationnement",
+    "parkingPlaceHint": "Un véhicule y est seulement garé ; on n'y travaille pas."
   },
   "resourceDialog": {
     "personCreateTitle": "Ajouter une personne",
@@ -144,5 +147,8 @@
     "person": "Choisissez une personne.",
     "workplaceName": "Saisissez le nom du poste de travail.",
     "location": "Choisissez un site."
+  },
+  "departments": {
+    "label": "Secteurs"
   }
 }

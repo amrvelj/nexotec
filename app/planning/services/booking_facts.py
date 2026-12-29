@@ -15,7 +15,8 @@ Payload: `bookingId`, `dealershipId`, `kind`, `status`, `startsAt`, `endsAt`,
 `resources` (`[{resourceId, kind, label}]`; the label is a workplace's
 name or a person's user name as it stood then — KAN-812, the order's
 planning tab), `reference` (`{type, id, label}` or
-null), `jobId`, `vehicleId`, `note`, `replan` (`{cause, since,
+null), `jobId`, `vehicleId`, `note`, `blockReason` (a block's reason,
+ADR-518; null for every other kind), `replan` (`{cause, since,
 causedByBookingId, causedByResourceId}` or null), `overruledWarnings` (the
 codes this change was made against; empty for every other change) and the
 booking's `version` after the write. `publish` adds and flushes in the
@@ -71,6 +72,7 @@ def payload_of(record: BookingRecord, *, overruled: Collection[WarningCode] = ()
         "jobId": _id(record.job.id if record.job else None),
         "vehicleId": _id(record.vehicle.id if record.vehicle else None),
         "note": record.note,
+        "blockReason": record.block_reason.value if record.block_reason is not None else None,
         "replan": (
             {
                 "cause": record.replan.cause.value,

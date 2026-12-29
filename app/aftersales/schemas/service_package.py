@@ -9,6 +9,7 @@ from pydantic import Field
 
 from app.aftersales.models.service_order import LabourTimeUnit
 from app.aftersales.models.service_package import PackagePositionKind
+from app.aftersales.schemas.work_needs import NeedsRead, NeedsWrite
 from app.core.schemas import CamelModel
 from app.core.validators import DecimalStr
 
@@ -38,6 +39,9 @@ class ServicePackageWrite(CamelModel):
     name_translations: dict[str, str] | None = None
     is_active: bool = True
     positions: list[PackagePositionWrite] = Field(default_factory=list, max_length=100)
+    # KAN-1389 (slice 6, 3.1): what the package's work needs. Absent keeps what the package has
+    # (the catalogue screen of today sends none); sent, it replaces all three.
+    needs: NeedsWrite | None = None
 
 
 class PackageTimeRead(CamelModel):
@@ -81,6 +85,8 @@ class ServicePackageRead(CamelModel):
     name_translations: dict[str, str]
     is_active: bool
     positions: list[PackagePositionRead]
+    # KAN-1389: what its work needs, copied onto a job with its positions.
+    needs: NeedsRead
     version: int
     updated_at: dt.datetime
 

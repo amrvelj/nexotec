@@ -142,8 +142,10 @@ describe('CopyConfigurationSection (KAN-220)', () => {
             { subset: 'settings', key: 'testarea.wait_minutes', outcome: 'skipped', label: null, language: null, reason: 'setting_value_stale' },
             // KAN-1670: the other Betrieb's reservation of ownership is off.
             { subset: 'standard_texts', key: 'contract.title_retention.standard', outcome: 'skipped', label: 'Vorbehalt', language: 'de', reason: 'standard_text_always_on' },
+            // KAN-1389: a package whose need the target's planner lists lack is skipped whole.
+            { subset: 'service_catalogue', key: 'Hochvolt-Service', outcome: 'skipped', label: 'Hochvolt-Service', language: null, reason: 'planner_need_missing' },
           ],
-          counts: { created: 1, overwritten: 0, unchanged: 0, skipped: 2 },
+          counts: { created: 1, overwritten: 0, unchanged: 0, skipped: 3 },
         }),
       },
     ])
@@ -165,6 +167,11 @@ describe('CopyConfigurationSection (KAN-220)', () => {
     expect(table.getAllByText('Einstellungen')).toHaveLength(2)
     expect(
       table.getByText('Der Text ist im anderen Betrieb ausgeschaltet. Seine Position steht auf jedem Kaufvertrag, deshalb muss er aktiv sein.'),
+    ).toBeInTheDocument()
+    expect(
+      table.getByText(
+        'Dieser Betrieb hat in seinen Planer-Listen keinen Eintrag mit dem Namen eines Bedarfs dieses Pakets (Technikertyp, Qualifikation oder Arbeitsplatztyp).',
+      ),
     ).toBeInTheDocument()
   })
 

@@ -20,6 +20,7 @@ exists now rather than then.
 
 import datetime as dt
 import enum
+import secrets
 import uuid
 from decimal import Decimal
 
@@ -33,6 +34,7 @@ from sqlalchemy import (
     Integer,
     PrimaryKeyConstraint,
     String,
+    UniqueConstraint,
     false,
     text,
     true,
@@ -390,9 +392,24 @@ class LocationType(str, enum.Enum):
     ADMIN = "admin"
 
 
+# KAN-1504 (ADR-519; slice 10, O-1/O-2): the code in the address of a location's public page. Random
+# and unguessable (16 bytes from the OS's generator, 22 characters of the URL-safe alphabet), it names
+# the location and nothing else; an unauthenticated route gets its tenant from one lookup of it
+# (`organisation/services/public_page.py`). Every location holds one from its creation.
+PUBLIC_PAGE_CODE_BYTES = 16
+PUBLIC_PAGE_CODE_LENGTH = 22
+
+
+def new_public_page_code() -> str:
+    """A fresh page code: `secrets.token_urlsafe` of 16 bytes, always 22 characters."""
+
+    return secrets.token_urlsafe(PUBLIC_PAGE_CODE_BYTES)
+
+
 class Location(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMixin, Base):
     __tablename__ = "location"
     __table_args__ = (
+        UniqueConstraint("public_page_code", name="uq_location_public_page_code"),
         # A partial unique index, so the rows still without a code do not collide.
         Index(
             "uq_location_tenant_id_code",
@@ -471,3 +488,10 @@ class Location(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMixi
 
     # Parts fills it (the PRD: added now for the same reason calendar_ref was).
     warehouse_ref: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
+    # KAN-1504 (ADR-519): the public page's code (above). Unique across every Betrieb, since the code
+    # alone resolves the page; byte order (a code, not a word). Showing it to the manager and
+    # replacing it are AS10-03's.
+    public_page_code: Mapped[str] = mapped_column(
+        String(PUBLIC_PAGE_CODE_LENGTH), nullable=False, default=new_public_page_code, info=IDENTIFIER_TEXT
+    )

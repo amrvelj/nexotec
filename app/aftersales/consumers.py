@@ -3,7 +3,8 @@
 - `contact.merged` → `aftersales.contact_merged`: the orders naming the
   duplicate as customer, invoice recipient or driver move to the survivor.
 - `vehicle.vehicle_mdm.merged` → `aftersales.vehicle_merged`: the orders
-  naming the merged record move to the record the car lives on now.
+  naming the merged record move to the record the car lives on now, and
+  (KAN-1529) so do its due dates (`services/due_date_merge.py`).
 
 - `vehicle.vehicle_plate.recorded` / `.ended` → `aftersales.car_names_on_plate_*`
   (KAN-942): the orders and stays naming the car take the name its plate
@@ -22,10 +23,11 @@ order's time (decision 12).
 """
 
 import logging
+import uuid
 
 from sqlalchemy.orm import Session
 
-from app.aftersales.services import order_references, planner_follow
+from app.aftersales.services import due_date_merge, order_references, planner_follow
 from app.core.outbox_model import OutboxMessage
 from app.planning.public import (
     BOOKING_BOOKED_EVENT,
@@ -60,7 +62,14 @@ def handle_contact_merged_message(db: Session, message: OutboxMessage) -> None:
 
 def handle_vehicle_merged_message(db: Session, message: OutboxMessage) -> None:
     moved = order_references.handle_vehicle_merged(db, message)
-    logger.info("%s: %d workshop order(s) moved", VEHICLE_MERGED_CONSUMER, len(moved))
+    # KAN-1529: the car's due dates follow under the same merge lock, the orders taken first.
+    due_dates = due_date_merge.repoint_due_dates_on_vehicle_merge(
+        db, duplicate_vehicle_id=message.aggregate_id,
+        survivor_vehicle_id=uuid.UUID((message.payload or {})["mergedIntoVehicleId"]),
+    )
+    logger.info(
+        "%s: %d workshop order(s), %d due date(s) moved", VEHICLE_MERGED_CONSUMER, len(moved), len(due_dates)
+    )
 
 
 def handle_plate_fact_message(db: Session, message: OutboxMessage) -> None:

@@ -194,7 +194,8 @@ def _target_state(engine, target: str) -> tuple:
         )
         packages = catalogue.list_packages(db, dealership_id=uuid.UUID(target))
         contents = sorted(
-            (p.name, p.version, p.is_active, str(catalogue.snapshot(p, catalogue.positions_of(db, [p.id])[p.id])))
+            (p.name, p.version, p.is_active, str(catalogue.snapshot(p, catalogue.positions_of(db, [p.id])[p.id],
+                                                              catalogue.needs_of_packages(db, [p])[p.id])))
             for p in packages
         )
     audit = len(_rows(engine, AuditEvent, tenant_id=uuid.UUID(target)))
