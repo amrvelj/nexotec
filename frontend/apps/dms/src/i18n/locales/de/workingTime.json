@@ -82,7 +82,7 @@
     "name": "Geben Sie einen Namen ein.",
     "startsAt": "Geben Sie den Beginn ein.",
     "endsAt": "Geben Sie das Ende ein.",
-    "endsBeforeStart": "Das Ende liegt nach dem Beginn.",
+    "endsBeforeStart": "Das Ende muss nach dem Beginn liegen.",
     "weekdays": "Wählen Sie mindestens einen Tag.",
     "validFrom": "Geben Sie den Tag ein, ab dem das Modell gilt."
   },

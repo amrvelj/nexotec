@@ -160,7 +160,7 @@ describe('the fixed breaks', () => {
     await user.click(within(dialog).getByRole('checkbox', { name: 'Samstag' }))
     await user.click(within(dialog).getByRole('checkbox', { name: 'Dienstag' }))
     await user.click(save(dialog))
-    expect(within(dialog).getByText(t('workingTime.missing.endsBeforeStart'))).toBeInTheDocument()
+    expect(within(dialog).getByText('Das Ende muss nach dem Beginn liegen.')).toBeInTheDocument()
     expect(backend.callsTo(at('breaks'), 'POST')).toHaveLength(0)
 
     await user.clear(within(dialog).getByRole('textbox', { name: /^Bis/ }))

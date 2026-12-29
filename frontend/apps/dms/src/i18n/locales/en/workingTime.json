@@ -82,7 +82,7 @@
     "name": "Enter a name.",
     "startsAt": "Enter the start.",
     "endsAt": "Enter the end.",
-    "endsBeforeStart": "The end is after the start.",
+    "endsBeforeStart": "The end must come after the start.",
     "weekdays": "Choose at least one day.",
     "validFrom": "Enter the day the pattern applies from."
   },
