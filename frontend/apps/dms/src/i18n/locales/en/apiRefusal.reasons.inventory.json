@@ -2,6 +2,8 @@
   "accounting_period_closed": "The accounting period for this date is closed. Choose a date in an open period.",
   "category_automatic_only": "This category is only ever booked automatically, never by hand.",
   "vehicle_left_stock": "This vehicle has already left stock and cannot be reserved.",
+  "vehicle_reserved": "This vehicle is reserved (contract {{contractNumber}}). A second contract is not possible.",
+  "vehicle_reserved_unnamed": "This vehicle is reserved. A second contract is not possible.",
   "wagenbuch_closed": "This vehicle has been sold — its vehicle ledger takes no new entries.",
   "purchase_requires_vat_rate": "This business has no VAT rate yet. Enter it in Administration, then book the purchase.",
   "purchase_requires_vin": "This vehicle cannot be purchased without its VIN.",

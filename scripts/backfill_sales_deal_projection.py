@@ -7,7 +7,7 @@ kept the row in its shape although its offer was free again (KAN-409) — so a
 revived offer was missing from the grid, its seller's filter and the
 unassigned queue, and an open offer cannot be edited to heal its row. The
 rows to fix are exactly the ones the nightly checks report
-(app.sales.reconciliation's deal-row StateChecks); each is re-projected
+(app.sales.services.deal_row_checks, a StateCheck each); each is re-projected
 through the production writer, `upsert_deal_projection`, from its live
 entity. Nothing else is written and nothing is published: the row is a
 projection of facts already true.
@@ -44,8 +44,8 @@ from app.db import SessionLocal
 from app.sales.models.contract import SalesContract
 from app.sales.models.deal import SalesDeal
 from app.sales.models.offer import SalesOffer
-from app.sales.reconciliation import deal_row_checks
 from app.sales.services.deal_projection import upsert_deal_projection
+from app.sales.services.deal_row_checks import deal_row_checks
 
 
 @dataclass(frozen=True)

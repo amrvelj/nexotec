@@ -2,6 +2,8 @@
   "accounting_period_closed": "La période comptable de cette date est clôturée. Choisissez une date dans une période ouverte.",
   "category_automatic_only": "Cette catégorie est comptabilisée uniquement de manière automatique, jamais à la main.",
   "vehicle_left_stock": "Ce véhicule a déjà quitté le stock et ne peut pas être réservé.",
+  "vehicle_reserved": "Ce véhicule est réservé (contrat {{contractNumber}}). Un deuxième contrat n'est pas possible.",
+  "vehicle_reserved_unnamed": "Ce véhicule est réservé. Un deuxième contrat n'est pas possible.",
   "wagenbuch_closed": "Ce véhicule est vendu : son Wagenbuch n’accepte plus de nouvelles écritures.",
   "purchase_requires_vat_rate": "L'entreprise n'a pas encore de taux de TVA. Saisissez-le dans l'administration, puis enregistrez l'achat.",
   "purchase_requires_vin": "Ce véhicule ne peut pas être acheté sans son VIN.",

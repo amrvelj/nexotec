@@ -44,5 +44,10 @@
   "registration_keeper_is_buyer": "Questo contatto è l'acquirente e quindi già il detentore. Scelga un detentore solo se è un'altra persona.",
   "registration_keeper_merged": "Questo contatto è stato unito a un altro. Scelga come detentore il contatto in cui è stato unito.",
   "registration_point_not_listed": "Questo punto non è più nell'elenco, perché nel frattempo qualcuno ha cambiato chi immatricola. L'elenco è stato ricaricato.",
-  "registration_vehicle_unknown": "Questo veicolo non ha ancora una scheda veicolo. I punti si potranno evadere non appena esiste."
+  "registration_vehicle_unknown": "Questo veicolo non ha ancora una scheda veicolo. I punti si potranno evadere non appena esiste.",
+  "contract_not_confirmed": "Il contratto non è confermato. L'arrivo della permuta si annota dopo la conferma.",
+  "no_trade_in": "Questo contratto non ha una permuta.",
+  "trade_in_already_received": "L'arrivo della permuta è già annotato, dal {{date}}.",
+  "trade_in_not_received": "L'arrivo della permuta non è annotato; non c'è nulla da annullare.",
+  "trade_in_received_not_by_seller": "Questa annotazione è arrivata con la richiesta di fattura o la consegna e non può essere annullata."
 }

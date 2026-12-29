@@ -15,6 +15,7 @@ from app.inventory.schemas.stock_item import StockItemCreate
 from app.inventory.services.reservation import release, reserve, reserve_for_contract
 from app.inventory.services.stock_item import create_stock_item
 from tests.race_support import LOCK_WAIT_SECONDS
+from tests.sales_contract_projection_support import deliver_contract_fact, state_named_car
 
 
 def _make_item(db_session, tenant_id, **overrides):
@@ -48,6 +49,39 @@ def test_second_reserve_on_same_item_is_409(db_session):
         reserve(
             db_session, tenant_id=tenant_id, stock_item_id=item.id, contract_id=uuid.uuid4(), idempotency_key="k2"
         )
+
+
+@pytest.mark.parametrize("entry", [reserve, reserve_for_contract], ids=["reserve", "reserve_for_contract"])
+@pytest.mark.parametrize("told", ["never", "in_the_outbox", "in_the_projection"])
+def test_the_refusal_names_the_contract_that_holds_the_car(db_session, entry, told):
+    """KAN-1587 (ADR-420): by id, and by the number Stock knows — its own copy,
+    else the one a fact still in the outbox carries, else null."""
+
+    tenant_id, holder = uuid.uuid4(), uuid.uuid4()
+    item = _make_item(db_session, tenant_id)
+    reserve(db_session, tenant_id=tenant_id, stock_item_id=item.id, contract_id=holder, idempotency_key="k1")
+    # The same contract id in another Betrieb says nothing here.
+    state_named_car(
+        db_session, tenant_id=uuid.uuid4(), contract_id=holder, stock_item_id=item.id, contract_number="V-9999"
+    )
+    if told != "never":
+        fact = state_named_car(
+            db_session, tenant_id=tenant_id, contract_id=holder, stock_item_id=item.id, contract_number="V-0042"
+        )
+        if told == "in_the_projection":
+            deliver_contract_fact(db_session, fact)
+            fact.payload = {**fact.payload, "contractNumber": None}
+            db_session.commit()
+
+    with pytest.raises(ConflictError) as refused:
+        entry(db_session, tenant_id=tenant_id, stock_item_id=item.id, contract_id=uuid.uuid4(), idempotency_key="k2")
+
+    assert refused.value.details == {
+        "reason": "vehicle_reserved",
+        "stockItemId": str(item.id),
+        "reservedByContractId": str(holder),
+        "reservedByContractNumber": None if told == "never" else "V-0042",
+    }
 
 
 def test_reserve_is_idempotent_by_key_same_payload_replays(db_session):

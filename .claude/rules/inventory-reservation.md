@@ -32,8 +32,14 @@ KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21). -->
   `reserve_for_contract` and `release`. `reserve_for_contract` is idempotent by (item, contract):
   the contract's live reservation if it holds one, a fresh one if the item is free (a compensation
   released the first), else 409. `reserve` and `reserve_for_contract` refuse a car that has left
-  stock (409 `vehicle_left_stock`) or was deleted (409 `vehicle_removed_from_stock`, KAN-926), after the same-contract replay. Each compensating release is
+  stock (409 `vehicle_left_stock`) or was deleted (409 `vehicle_removed_from_stock`, KAN-926), after the same-contract replay.
+  A car another contract holds is 409 `vehicle_reserved` with `reservedByContractId` and `reservedByContractNumber` (Stock's copy, else the outbox's; may be null; KAN-1587). Each compensating release is
   keyed per reservation.
+- **The nightly orphan sweep** `inventory.orphaned_reservations.release`, after `reconciliation.run_all`, frees a car only
+  when its contract is cancelled (per life, KAN-928), or, after an hour (Sales commits the reservation before the
+  contract), missing or pending on another car or none (ADR-420). A signed contract keeps all it holds, a car it no longer
+  names too. Status and named car are Stock's contract projection's: a fact not yet applied, or a car never stated, keeps
+  the car (`events-stock-sales.md`). A failed release logs ERROR, retried next night.
 - **The HTTP reserve and release endpoints** sit on the matrix's «Stock reservation» row — no user
   write, so only platform staff — and are `IdempotentRoute`s: the route holds the client's
   optional key and calls `reserve_without_key()`/`release_without_key()`, so a replay returns the

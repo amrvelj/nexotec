@@ -26,6 +26,7 @@ import {
 } from '../components/deal-workspace/DealWorkspaceContainers'
 import { SalesDocumentsSection } from '../components/SalesDocumentsSection'
 import { SalesVersionsSection } from '../components/SalesVersionsSection'
+import { TradeInArrival, showsTradeInArrival } from '../components/contract-detail/TradeInArrival'
 import { RequestInvoiceDialog, type RequestInvoiceBody } from '../components/contract-detail/RequestInvoiceDialog'
 import { HandoverSection } from '../components/contract-detail/HandoverSection'
 import { ContractTermsSection } from '../components/contract-detail/ContractTermsSection'
@@ -657,6 +658,15 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
         <Anchor component={Link} to={`/sales/offers/${contract.offerId}`} size="sm" fw={600} style={{ alignSelf: 'flex-start' }}>
           {t('contractDetail.openOffer', { offerNumber: contract.offerNumber ?? '' }).trim()}
         </Anchor>
+      )}
+      {/* KAN-1566 (FR-S-33): «Eintausch ist da», noted with one click on a signed contract. */}
+      {showsTradeInArrival(contract) && (
+        <TradeInArrival
+          contract={contract}
+          canWrite={canWriteContracts}
+          onWritten={(updated) => queryClient.setQueryData(['sales-contract', id], updated)}
+          onRefused={() => void contractQuery.refetch()}
+        />
       )}
       {contract.financing && <Text size="sm" c="dimmed">{t('contractDetail.financing')}: {t(`salesEnums.financing.${contract.financing}`)}</Text>}
 

@@ -124,6 +124,10 @@ pending/frozen contract, do-not-contact) stays in sales.md, which loads beside t
   Confirming a manual configuration makes a pipeline item, created reserved by Stock and released
   on `sales.contract.cancelled`; Sales records it on the contract from `inventory.stock_item.added`
   (`vehicle_source` stays `manual`) and makes no reservation call for it.
+- **«Eintausch ist da»** (KAN-1566, FR-S-33): `services/trade_in_arrival.py` alone writes the contract's four
+  `trade_in_received_*` fields: a seller's click on a confirmed contract (only that note can be taken back),
+  `request_invoice` at the latest (refusing nothing), later the handover record. Its facts
+  `sales.contract.trade_in_received` (day, source, car, contact, responsible seller's id) and `…_taken_back` carry no name, no amount.
 - **A failed confirmation compensates** (releases its reservation, reverts "used") under the
   contract's row lock on its own session, after ending its transactions; nothing once signed or
   without the row's lock (logged, left to the nightly run). Confirmation consumes the trade-in valuation first, then reserves the car

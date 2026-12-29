@@ -19,7 +19,8 @@ all, only ONE active reservation per item, checked under a row lock.
 There is no time-based expiry in v1 — only release() (called on contract
 cancellation, or as a failed confirmation's compensation) or the nightly
 orphan sweep (app.inventory.services.reservation_sweep, KAN-122: frees a
-reservation whose contract is not signed) clears one.
+reservation whose contract is cancelled, missing or on another car, KAN-1587)
+clears one.
 
 KAN-158 — a manual configuration's pipeline item is reserved by Stock itself
 when its consumer creates the item (reserve_and_flush, in the consumer's
@@ -45,7 +46,7 @@ from app.core.uuid7 import uuid7
 from app.inventory.models.cancelled_contract import InventoryCancelledContract
 from app.inventory.models.stock_item import ReservationState, StockItem, not_deleted
 from app.inventory.services import website_listing
-from app.inventory.services.sales_contract import newest_life
+from app.inventory.services.sales_contract import newest_contract_number, newest_life
 from app.inventory.services.stock_item_events import stock_item_event
 
 
@@ -100,11 +101,7 @@ def _reserve(
     if item is None:
         raise NotFoundError(f"Stock item {stock_item_id} was not found.")
     _refuse_if_left_stock(item)
-    if item.reservation_state == ReservationState.RESERVED:
-        raise ConflictError(
-            f"Stock item {stock_item_id} already carries an active reservation.",
-            details={"stockItemId": str(stock_item_id)},
-        )
+    _refuse_if_reserved(db, item)
 
     reservation_id = reserve_and_flush(db, item=item, contract_id=contract_id)
 
@@ -178,11 +175,7 @@ def reserve_for_contract(
             details={"reason": "vehicle_removed_from_stock", "stockItemId": str(item.id)},
         )
     _refuse_if_left_stock(item)
-    if item.reservation_state == ReservationState.RESERVED:
-        raise ConflictError(
-            f"Stock item {stock_item_id} already carries an active reservation.",
-            details={"stockItemId": str(stock_item_id)},
-        )
+    _refuse_if_reserved(db, item)
 
     reservation_id = reserve_and_flush(db, item=item, contract_id=contract_id)
 
@@ -260,6 +253,26 @@ def _refuse_if_left_stock(item: StockItem) -> None:
             f"Stock item {item.stock_number} has left stock — it cannot be reserved.",
             details={"reason": "vehicle_left_stock", "stockItemId": str(item.id)},
         )
+
+
+def _refuse_if_reserved(db: Session, item: StockItem) -> None:
+    """One active reservation per car. The refusal names the contract that
+    holds it (KAN-1587, ADR-420), so the seller can be told which: its number
+    is Stock's own copy, null while Stock has none."""
+
+    if item.reservation_state != ReservationState.RESERVED:
+        return
+    holder = item.reserved_by_contract_id
+    number = newest_contract_number(db, tenant_id=item.tenant_id, contract_id=holder) if holder is not None else None
+    raise ConflictError(
+        f"Stock item {item.id} already carries an active reservation.",
+        details={
+            "reason": "vehicle_reserved",
+            "stockItemId": str(item.id),
+            "reservedByContractId": str(holder) if holder is not None else None,
+            "reservedByContractNumber": number,
+        },
+    )
 
 
 def reserve_and_flush(db: Session, *, item: StockItem, contract_id: uuid.UUID) -> uuid.UUID:
