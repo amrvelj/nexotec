@@ -76,8 +76,8 @@ def test_the_status_page_reads_a_warning_against_the_swiss_window():
 
 def test_the_status_window_counts_calendar_days_across_a_change_of_summer_time():
     # Expires 10 November 23:30 in Switzerland (22:30 UTC, winter time); the 30-day warning went on 11 October
-    # (summer time). The instant 30 × 24 h earlier is 11 October 00:30 UTC, 02:30 Swiss summer time: the
-    # 12th would be wrong by a day, so the notice already sent would read as not sent.
+    # (summer time). The instant 30 × 24 h earlier is 11 October 22:30 UTC, 12 October 00:30 Swiss summer
+    # time: the 12th would be wrong by a day, so the notice already sent would read as not sent.
     connection = IntegrationConnection(expires_at=dt.datetime(2026, 11, 10, 22, 30, tzinfo=dt.UTC))
 
     assert status_service._expiry_announced(connection, dt.date(2026, 10, 11)) is True
