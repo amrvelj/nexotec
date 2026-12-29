@@ -95,7 +95,7 @@ it('walks the three tabs of «Verkauf», the five of «Werkstatt» and the secti
   expect(PAGES.map(([path]) => path)).toEqual([
     '/administration/sales/publishing',
     '/administration/sales/stock', // KAN-1628: «Bestand», licensed with `sales` like Stock
-    '/administration/sales/valuations', // KAN-1435: «Bewertungen», as valuations are
+    '/administration/sales/valuations', // KAN-1435: «Bewertungen», licensed with `sales` like valuations
     ...['labour-rates', 'service-catalogue', 'planner-resources', 'article-groups', 'parts'].map((tab) => `/administration/workshop/${tab}`),
     '/administration/advanced/base-values',
   ])
