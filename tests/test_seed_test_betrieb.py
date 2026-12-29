@@ -1743,6 +1743,30 @@ def test_a_step_the_seed_left_half_done_is_finished_by_the_next_run(
     assert len(_get(client, "/v1/inventory/stock-items?limit=50", gf)["items"]) == len(samples.STOCK_CARS)
 
 
+def test_a_contract_a_run_left_unsigned_is_signed_by_the_next_run(seed, catalogue, db_session, client, monkeypatch):
+    """Its car is reserved since the contract was created (KAN-1588), which does not mean signed."""
+
+    real = seed_setup._Api.call
+
+    def refuse_the_signing(self, step, method, path, **request):
+        if step.startswith("Confirming the contract "):
+            raise seed_setup._Refused(step, self.client.get("/v1/no-such-path"), "refused here")
+        return real(self, step, method, path, **request)
+
+    monkeypatch.setattr(seed_setup._Api, "call", refuse_the_signing)
+    with pytest.raises(SystemExit):
+        seed()
+    _, gf = _manager(client, db_session)
+    [left] = _get(client, "/v1/sales/contracts?limit=50", gf)["items"]
+    assert (left["status"], _stock(client, gf)["reserved"]["reservationState"]) == ("pending", "reserved")
+
+    monkeypatch.setattr(seed_setup._Api, "call", real)
+    seed()
+
+    [signed] = _get(client, "/v1/sales/contracts?limit=50", gf)["items"]
+    assert (signed["id"], signed["status"]) == (left["id"], "confirmed")
+
+
 def test_a_sale_goes_from_the_seeded_offer_to_rechnung_anfordern(seed, catalogue, db_session, client):
     """The exit criterion's sale, at the API: the seller takes Laura Muster's open offer to a contract,
     confirms it and asks for the invoice. Asking needs the car's purchase in Sales' replica, which comes
