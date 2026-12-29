@@ -63,6 +63,7 @@
     "validFrom": "Gültig ab",
     "validTo": "Gültig bis",
     "current": "aktuell",
+    "voided": "berichtigt, war nie gültig",
     "none": "Keine Kontrollschilder erfasst",
     "wechselschild": "Wechselschild",
     "fromWorkshop": "Werkstatt, vor der VIN",

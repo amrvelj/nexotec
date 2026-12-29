@@ -769,6 +769,23 @@ def _invoice_requested_with_plate(db_session, engine, monkeypatch):
     return message, plates
 
 
+def _contract_states_its_plate(db_session, engine, monkeypatch):
+    """KAN-1379 — a contract states the plate its car carries: on the car once, whatever number of times
+    the statement arrives."""
+
+    from tests.vehicle.test_kan1379_sale_plate import _car, _fact, _plate
+
+    car = _car(db_session)
+    message = _fact(uuid.uuid4(), car, 1, _plate("ZH 137901", dt.date(2026, 12, 20)))
+    db_session.add(message)
+    db_session.commit()
+
+    def plates(db: Session) -> int:
+        return db.scalar(select(func.count()).select_from(VehiclePlate).where(VehiclePlate.vehicle_id == car))
+
+    return message, plates
+
+
 def _vehicle_summary_changed(db_session, engine, monkeypatch):
     """KAN-186 — a VIN correction on vehicle-mdm, from the real producer: the
     contact's party row naming the car takes the corrected VIN, once."""
@@ -2140,6 +2157,7 @@ _FIXTURES: dict[str, Fixture] = {
     "platform.web_push_on_notification": _notification_delivered,
     "platform.web_push_on_digest": _digest_released,
     "vehicle.plate_on_invoice_requested": _invoice_requested_with_plate,
+    "vehicle.plate_on_contract_plate_recorded": _contract_states_its_plate,
     "contact.vehicle_party_labels_on_summary_changed": _vehicle_summary_changed,
     "contact.vehicle_parties_on_vehicle_merged": _vehicle_merged,
     "inventory.stock_items_on_vehicle_merged": _stock_items_on_vehicle_merged,

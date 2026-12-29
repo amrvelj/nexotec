@@ -66,6 +66,10 @@ _NOT_PLATE_LOOKUP_FUNCTIONS = {
     # KAN-1664: the locks a merge of two known VEHICLE records takes on the duplicate's plates; it
     # answers nothing.
     "lock_for_merge",
+    # KAN-1379: the locks of a contract's plate correction, over a loaded row and one exact plate, and the
+    # write that voids that row; neither answers anything.
+    "lock_for_replacement",
+    "void_assignment",
     # KAN-467: the Swiss calendar day a plate is "current" on — a clock,
     # it reads no row at all.
     "swiss_today",

@@ -47,6 +47,7 @@ from app.vehicle.models.provider import (
     VariantOptionProviderCode,
     VariantProviderCode,
 )
+from app.vehicle.models.sale_plate import VehicleSalePlate
 from app.vehicle.models.stock_holding import VehicleStockHolding
 from app.vehicle.models.vehicle_history import VehicleAccessory, VehicleCustodyEvent, VehicleOdometerReading
 from app.vehicle.models.vehicle_mdm import VehicleMdm, VehicleNumberSequence
@@ -94,6 +95,15 @@ class VehicleExporter(TableExporter):
             _tenant(DealerPlateAssignment),
             _tenant(VehicleStockHolding),
             register_export_table(),
+            _tenant(
+                VehicleSalePlate,
+                in_archive=False,
+                exclusion_reason=(
+                    "Which of a contract's plate statements was applied to the group's shared plate register; "
+                    "the contract is in this archive with its plate."
+                ),
+                marks_write=False,
+            ),
             ExportedTable(
                 table=_odometer,
                 scope=lambda scope: _odometer.c.recording_tenant_id == scope.dealership_id,

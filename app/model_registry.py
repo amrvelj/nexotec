@@ -193,6 +193,7 @@ from app.vehicle.models.provider import (
     VariantOptionProviderCode,
     VariantProviderCode,
 )
+from app.vehicle.models.sale_plate import VehicleSalePlate
 from app.vehicle.models.stock_holding import VehicleStockHolding
 from app.vehicle.models.vehicle_history import VehicleAccessory, VehicleOdometerReading
 from app.vehicle.models.vehicle_history import VehicleCustodyEvent as VehicleMdmCustodyEvent
@@ -418,6 +419,7 @@ __all__ = [
     "VehicleOdometerReading",
     "VehicleParty",
     "VehiclePlate",
+    "VehicleSalePlate",
     "VehicleStockHolding",
     "WorkingHours",
     "WorkplaceType",
