@@ -95,6 +95,24 @@ _label_age_gauge = _alarm_meter.create_gauge(
     unit="s",
 )
 
+# KAN-1592 (ADR-427, rule 10): work that falls due at a moment (`app/core/due_work.py`).
+_due_work_lag_gauge = _alarm_meter.create_gauge(
+    "dms.due_work.lag_seconds", description="How late the oldest pending due row is.", unit="s"
+)
+_due_work_dead_gauge = _alarm_meter.create_gauge(
+    "dms.due_work.dead_count", description="Due rows on the dead-letter list (their last attempt failed)."
+)
+
+
+def record_due_work_lag_seconds(seconds: float | None) -> None:
+    """None (nothing overdue) records 0: the healthy reading, not a missing one."""
+
+    _due_work_lag_gauge.set(seconds or 0.0)
+
+
+def record_due_work_dead_count(count: int) -> None:
+    _due_work_dead_gauge.set(count)
+
 
 def record_outbox_lag_seconds(seconds: float | None) -> None:
     if seconds is not None:

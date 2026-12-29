@@ -139,6 +139,17 @@
         "unavailable": "Google n'a pas pu être joint. Réessayez plus tard."
       },
       "checkError": "La vérification n'a pas pu être effectuée."
+    },
+    "worker": {
+      "title": "Service d'arrière-plan",
+      "subtitle": "Distribue les événements, exécute les tâches nocturnes et effectue ce qui arrive à échéance à une heure donnée. Sans lui, rien de cela ne se fait dans cet environnement.",
+      "loadError": "L'état du service d'arrière-plan n'a pas pu être chargé.",
+      "state": {
+        "running": "En marche",
+        "absent": "Ne tourne pas dans cet environnement"
+      },
+      "lastBeat": "Dernier signe de vie : {{date}}",
+      "neverBeat": "N'a encore jamais tourné dans cet environnement."
     }
   }
 }
