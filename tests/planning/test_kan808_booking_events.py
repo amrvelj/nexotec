@@ -20,6 +20,7 @@ _KEYS = {
     "jobId",
     "vehicleId",
     "note",
+    "blockReason",  # KAN-1390 (ADR-518)
     "replan",
     "overruledWarnings",
     "version",
@@ -73,6 +74,7 @@ def test_the_four_booking_events_share_one_payload_shape(client, db_session):
         "jobId": str(service.id),
         "vehicleId": str(golf.id),
         "note": None,
+        "blockReason": None,
         "replan": None,
         "overruledWarnings": [],
         "version": 1,
@@ -83,5 +85,7 @@ def test_the_four_booking_events_share_one_payload_shape(client, db_session):
     )
     assert marked["replan"]["causedByBookingId"] == str(blocked.booking.id)
     block = events[2].payload
-    assert (block["kind"], block["note"], block["reference"], block["jobId"]) == ("block", "Defekt", None, None)
+    assert (block["kind"], block["note"], block["blockReason"], block["reference"], block["jobId"]) == (
+        "block", "Defekt", "other", None, None,
+    )
     assert (events[4].payload["status"], events[4].payload["version"]) == ("released", 2)

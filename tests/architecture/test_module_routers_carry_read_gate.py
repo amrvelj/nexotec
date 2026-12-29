@@ -5,8 +5,9 @@ read the setting too, but a write route names only its write row; the module gat
 
 Every route served from a module's API packages carries its module's gate, after the entitlement
 gate (a module switched off stays 404 for everyone, D-A-04) — and no other route carries one.
-The one ruled exception is the technician's phone (`app.aftersales.api.workshop`): his own work,
-not a read of the workshop (ADR-348; KAN-869 is his default).
+The ruled exceptions: the technician's phone (`app.aftersales.api.workshop`): his own work,
+not a read of the workshop (ADR-348; KAN-869 is his default); and online booking's public routes
+(`app.aftersales.api.public_booking`, ADR-519), which carry no principal at all.
 """
 
 from __future__ import annotations
@@ -22,7 +23,12 @@ _MODULE_OF_PACKAGE = {
     "app.planning.api.": ReadModule.WORKSHOP,
     "app.parts.api.": ReadModule.WORKSHOP,
 }
-_NOT_GATED = {"app.aftersales.api.workshop": "the technician's phone — his own work, not a read of the workshop"}
+_NOT_GATED = {
+    "app.aftersales.api.workshop": "the technician's phone — his own work, not a read of the workshop",
+    # KAN-1504 (ADR-519): a stranger's page, no principal, so no role to read with; its tenant and the module
+    # are judged in the lookup of the page's code (`test_public_routes_have_no_principal.py`).
+    "app.aftersales.api.public_booking": "online booking's public page — no principal, no role, no module read",
+}
 
 
 # `require_administration_entitlement` is `require_entitlement` on a module's own Verwaltung router

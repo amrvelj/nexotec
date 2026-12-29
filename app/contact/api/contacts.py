@@ -27,6 +27,8 @@ from app.contact.schemas.contact import (
     ContactAdvisorOption,
     ContactAdvisorOptionList,
     ContactBlockRequest,
+    ContactCandidate,
+    ContactCandidateList,
     ContactCreate,
     ContactCreditBlockRequest,
     ContactDuplicateCandidate,
@@ -55,6 +57,7 @@ from app.contact.schemas.contact import (
 from app.contact.schemas.legal_basis import LegalBasisCreate, LegalBasisRead
 from app.contact.services import addresses as addresses_service
 from app.contact.services import contact as contact_service
+from app.contact.services import contact_candidates as contact_candidates_service
 from app.contact.services import contact_channels as contact_channels_service
 from app.contact.services import contact_common as contact_common_service
 from app.contact.services import contact_grid
@@ -151,6 +154,26 @@ def duplicate_check(
     return ContactDuplicateCandidateList(
         items=[ContactDuplicateCandidate.model_validate(row) for row in rows]
     )
+
+
+@router.get("/contacts/candidates", response_model=ContactCandidateList)
+def list_contact_candidates(
+    email: str | None = Query(default=None, max_length=254),
+    phone: str | None = Query(default=None, max_length=40),
+    first_name: str | None = Query(default=None, alias="firstName", max_length=100),
+    last_name: str | None = Query(default=None, alias="lastName", max_length=100),
+    principal: Principal = Depends(require_read("contacts")),
+    db: Session = Depends(get_db),
+):
+    """KAN-1516 (slice 10, O-5; ADR-515): the contacts of the caller's group that fit a typed
+    person — the same e-mail or phone first, then the same name — and the one exact hit, picked
+    beforehand. The matching of an online booking reads it; it writes nothing. Declared before
+    `/contacts/{contact_id}` so the literal path is matched first."""
+
+    rows, picked = contact_candidates_service.candidates_for_typed_person(
+        db, group_id=principal.group_id, email=email, phone=phone, first_name=first_name, last_name=last_name
+    )
+    return ContactCandidateList(items=[ContactCandidate.model_validate(row) for row in rows], picked_id=picked)
 
 
 @router.get("/contacts/advisor-options", response_model=ContactAdvisorOptionList)

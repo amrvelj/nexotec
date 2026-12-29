@@ -781,6 +781,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/contacts/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Contact Candidates
+         * @description KAN-1516 (slice 10, O-5; ADR-515): the contacts of the caller's group that fit a typed
+         *     person — the same e-mail or phone first, then the same name — and the one exact hit, picked
+         *     beforehand. The matching of an online booking reads it; it writes nothing. Declared before
+         *     `/contacts/{contact_id}` so the literal path is matched first.
+         */
+        get: operations["list_contact_candidates_v1_contacts_candidates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/contacts/duplicate-check": {
         parameters: {
             query?: never;
@@ -1286,6 +1309,46 @@ export interface paths {
         put: operations["change_service_package_v1_dealerships__dealership_id__aftersales_service_packages__package_id__put"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/aftersales/work-kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Work Kinds */
+        get: operations["list_work_kinds_v1_dealerships__dealership_id__aftersales_work_kinds_get"];
+        put?: never;
+        /** Create Work Kind */
+        post: operations["create_work_kind_v1_dealerships__dealership_id__aftersales_work_kinds_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/aftersales/work-kinds/{work_kind_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Work Kind */
+        get: operations["get_work_kind_v1_dealerships__dealership_id__aftersales_work_kinds__work_kind_id__get"];
+        /** Change Work Kind */
+        put: operations["change_work_kind_v1_dealerships__dealership_id__aftersales_work_kinds__work_kind_id__put"];
+        post?: never;
+        /**
+         * Delete Work Kind
+         * @description A kind no longer wanted; a job keeps the copy it took and the name it was picked under.
+         */
+        delete: operations["delete_work_kind_v1_dealerships__dealership_id__aftersales_work_kinds__work_kind_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4100,6 +4163,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/due-date-kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Due Date Kinds */
+        get: operations["list_due_date_kinds_v1_due_date_kinds_get"];
+        put?: never;
+        /** Create Due Date Kind */
+        post: operations["create_due_date_kind_v1_due_date_kinds_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/due-date-kinds/{kind_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Due Date Kind */
+        get: operations["get_due_date_kind_v1_due_date_kinds__kind_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change Due Date Kind */
+        patch: operations["change_due_date_kind_v1_due_date_kinds__kind_id__patch"];
+        trace?: never;
+    };
+    "/v1/due-dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Due Dates Of Car
+         * @description The car's due dates at the token's Betrieb — open, proposed and closed. A sister Betrieb's
+         *     are not among them (check 1224).
+         */
+        get: operations["list_due_dates_of_car_v1_due_dates_get"];
+        put?: never;
+        /** Create Due Date */
+        post: operations["create_due_date_v1_due_dates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/due-dates/{due_date_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Due Date */
+        get: operations["get_due_date_v1_due_dates__due_date_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change Due Date */
+        patch: operations["change_due_date_v1_due_dates__due_date_id__patch"];
+        trace?: never;
+    };
     "/v1/healthz": {
         parameters: {
             query?: never;
@@ -6419,6 +6558,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/public/booking/{pageCode}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Probe Public Booking Page
+         * @description KAN-1504: whether the booking page of this code may be shown. Unauthenticated; the code alone names the location. Every refusal is the same 404.
+         */
+        get: operations["probe_public_booking_page_v1_public_booking__pageCode__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/readyz": {
         parameters: {
             query?: never;
@@ -7838,6 +7997,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/service-orders/{order_id}/jobs/{job_id}/hours-to-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Job Hours To Plan
+         * @description Check 605 (ruling 279): the hours to plan typed on the job; null clears them.
+         */
+        put: operations["set_job_hours_to_plan_v1_service_orders__order_id__jobs__job_id__hours_to_plan_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/service-orders/{order_id}/jobs/{job_id}/needs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Job Needs
+         * @description Check 602: the advisor's needs replace the job's; the package they came from is unchanged.
+         */
+        put: operations["set_job_needs_v1_service_orders__order_id__jobs__job_id__needs_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/service-orders/{order_id}/jobs/{job_id}/positions": {
         parameters: {
             query?: never;
@@ -7869,6 +8068,26 @@ export interface paths {
          * @description D13 «from the catalogue» (KAN-818, check 44): the package's positions copied into the job.
          */
         post: operations["add_service_package_v1_service_orders__order_id__jobs__job_id__service_packages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/service-orders/{order_id}/jobs/{job_id}/work-kind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Pick Job Work Kind
+         * @description Check 603 (ruling 31): the job takes the needs of the kind of work picked, as a copy.
+         */
+        put: operations["pick_job_work_kind_v1_service_orders__order_id__jobs__job_id__work_kind_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9887,9 +10106,14 @@ export interface components {
         };
         /**
          * BlockCreate
-         * @description Block people and/or workplaces, with an optional note (Anto, 2026-11-25).
+         * @description Block people and/or workplaces, for a reason of the fixed list (ADR-518)
+         *     with an optional note (Anto, 2026-11-25). Without `blockReason` the reason
+         *     is «Sonstiges»: the field is not required, so a caller written before it
+         *     existed is not broken (a newly required field is a contract change).
          */
         BlockCreate: {
+            /** @default other */
+            blockReason?: components["schemas"]["BlockReason"];
             /**
              * Endsat
              * Format: date-time
@@ -9905,6 +10129,14 @@ export interface components {
              */
             startsAt: string;
         };
+        /**
+         * BlockReason
+         * @description Why a resource is blocked (slice 6, 3.2; ADR-518). The list has no reason
+         *     about health, on purpose; a note says more, and is never shown on a wall
+         *     screen or a phone.
+         * @enum {string}
+         */
+        BlockReason: "absent" | "school" | "course" | "other";
         /**
          * BlockingCondition
          * @description `field` is the marketplace's OWN field name (never inventory's own
@@ -10009,6 +10241,7 @@ export interface components {
         };
         /** BookingRead */
         BookingRead: {
+            blockReason: components["schemas"]["BlockReason"] | null;
             /**
              * Endsat
              * Format: date-time
@@ -12085,6 +12318,40 @@ export interface components {
             reason?: string | null;
         };
         /**
+         * ContactCandidate
+         * @description KAN-1516 (slice 10, O-5): a contact that fits a typed person, and on what it fits.
+         */
+        ContactCandidate: {
+            /** Companyname */
+            companyName?: string | null;
+            /** Contactnumber */
+            contactNumber: string;
+            contactType: components["schemas"]["ContactType"];
+            /** Firstname */
+            firstName?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lastname */
+            lastName?: string | null;
+            lifecycleStatus: components["schemas"]["ContactLifecycleStatus"];
+            /** Matchedon */
+            matchedOn: ("email" | "phone" | "name")[];
+            /** Primaryemail */
+            primaryEmail?: string | null;
+            /** Primaryphone */
+            primaryPhone?: string | null;
+        };
+        /** ContactCandidateList */
+        ContactCandidateList: {
+            /** Items */
+            items: components["schemas"]["ContactCandidate"][];
+            /** Pickedid */
+            pickedId?: string | null;
+        };
+        /**
          * ContactCreate
          * @description contact_type is immutable after creation (not settable via
          *     ContactUpdate below) — gates which of the individual-only
@@ -14129,6 +14396,197 @@ export interface components {
             pageNumbers?: boolean | null;
         };
         /**
+         * DueDateCreate
+         * @description A due date added by hand. With neither `dueOn` nor `dueMileage`, the kind proposes them (its
+         *     months from today, its kilometres from the car's last mileage here).
+         */
+        DueDateCreate: {
+            /** Duemileage */
+            dueMileage?: number | null;
+            /** Dueon */
+            dueOn?: string | null;
+            kind: components["schemas"]["DueKind"];
+            /** Note */
+            note?: string | null;
+            /** Ownkindid */
+            ownKindId?: string | null;
+            /**
+             * Vehicleid
+             * Format: uuid
+             */
+            vehicleId: string;
+        };
+        /**
+         * DueDateDismissal
+         * @description Why a due date was dismissed — the reasons slice 11 names (3.4, 3.6, 3.7, 3.9), and a merge's.
+         * @enum {string}
+         */
+        DueDateDismissal: "done_elsewhere" | "vehicle_gone" | "by_mistake" | "rested_out" | "keeper_changed" | "order_cancelled" | "record_merged";
+        /**
+         * DueDateKindRead
+         * @description The garage's own kind a due date has, as it is now (switched off included).
+         */
+        DueDateKindRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Isactive */
+            isActive: boolean;
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations: {
+                [key: string]: string;
+            };
+        };
+        /** DueDateList */
+        DueDateList: {
+            /** Items */
+            items: components["schemas"]["DueDateRead"][];
+        };
+        /** DueDateRead */
+        DueDateRead: {
+            /** Closedat */
+            closedAt: string | null;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Declinedjobid */
+            declinedJobId: string | null;
+            dismissalReason: components["schemas"]["DueDateDismissal"] | null;
+            /** Duemileage */
+            dueMileage: number | null;
+            /** Dueon */
+            dueOn: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["DueKind"];
+            /** Note */
+            note: string | null;
+            ownKind: components["schemas"]["DueDateKindRead"] | null;
+            state: components["schemas"]["DueDateState"];
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /**
+             * Vehicleid
+             * Format: uuid
+             */
+            vehicleId: string;
+            /** Vehiclelabel */
+            vehicleLabel: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * DueDateState
+         * @enum {string}
+         */
+        DueDateState: "proposed" | "open" | "done" | "dismissed";
+        /**
+         * DueDateUpdate
+         * @description The fields sent change (If-Match); `null` empties one. Date and mileage may not both end up empty.
+         */
+        DueDateUpdate: {
+            /** Duemileage */
+            dueMileage?: number | null;
+            /** Dueon */
+            dueOn?: string | null;
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * DueKind
+         * @description The kind of a due date (3.1): the four fixed ones, and `own` — a kind the garage added,
+         *     named by `own_kind_id`.
+         * @enum {string}
+         */
+        DueKind: "service" | "mfk" | "declined_work" | "warranty_end" | "own";
+        /**
+         * DueKindCreate
+         * @description A kind of the garage's own: the name as typed, a name per language (de, fr, it, en), months
+         *     and kilometres. Either interval may be empty.
+         */
+        DueKindCreate: {
+            /**
+             * Isactive
+             * @default true
+             */
+            isActive?: boolean;
+            /** Kilometres */
+            kilometres?: number | null;
+            /** Months */
+            months?: number | null;
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations?: {
+                [key: string]: string;
+            } | null;
+        };
+        /** DueKindList */
+        DueKindList: {
+            /** Fixedkinds */
+            fixedKinds: components["schemas"]["DueKind"][];
+            /** Items */
+            items: components["schemas"]["DueKindRead"][];
+        };
+        /** DueKindRead */
+        DueKindRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Isactive */
+            isActive: boolean;
+            /** Kilometres */
+            kilometres: number | null;
+            /** Months */
+            months: number | null;
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations: {
+                [key: string]: string;
+            };
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * DueKindUpdate
+         * @description The fields sent change (If-Match); `isActive: false` switches the kind off. A kind is never
+         *     deleted.
+         */
+        DueKindUpdate: {
+            /** Isactive */
+            isActive?: boolean | null;
+            /** Kilometres */
+            kilometres?: number | null;
+            /** Months */
+            months?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Nametranslations */
+            nameTranslations?: {
+                [key: string]: string;
+            } | null;
+        };
+        /**
          * EarlierOdometerRead
          * @description KAN-1265 PR 12b (Anto, 25.12.2026, rulings ii, jj): the km known of the car before its booking, as the
          *     booking will compare it (`services/odometer_mark.py`) — the purchase's hint «Zuletzt erfasst: … km» and its
@@ -14766,6 +15224,18 @@ export interface components {
          * @enum {string}
          */
         HolidayRule: "fixed_date" | "easter_offset" | "naefelser_fahrt" | "jeune_genevois" | "federal_fast_monday";
+        /** HoursToPlanRead */
+        HoursToPlanRead: {
+            /** Hours */
+            hours: string | null;
+            source: components["schemas"]["HoursToPlanSource"] | null;
+        };
+        /**
+         * HoursToPlanSource
+         * @description Where a job's hours to plan come from (section 3.1).
+         * @enum {string}
+         */
+        HoursToPlanSource: "typed" | "sold" | "grid_step";
         /**
          * IdentificationNote
          * @description Why the waterfall did what it did — rendered as a hint, never as an
@@ -14936,6 +15406,38 @@ export interface components {
             name: string;
         };
         /**
+         * JobHoursToPlanWrite
+         * @description The hours to plan typed on the job, in hours (two decimals); null clears them.
+         */
+        JobHoursToPlanWrite: {
+            /** Hours */
+            hours?: string | null;
+        };
+        /** JobNeedsRead */
+        JobNeedsRead: {
+            /** Noworkplaceneeded */
+            noWorkplaceNeeded: boolean;
+            /** Qualifications */
+            qualifications: components["schemas"]["NamedEntryRead"][];
+            source: components["schemas"]["JobNeedsSource"] | null;
+            state: components["schemas"]["JobNeedsState"];
+            technicianType: components["schemas"]["NamedEntryRead"] | null;
+            workKind: components["schemas"]["NamedEntryRead"] | null;
+            workplaceType: components["schemas"]["NamedEntryRead"] | null;
+        };
+        /**
+         * JobNeedsSource
+         * @description Where a job's needs came from (ADR-517). None stored: nobody gave the job needs.
+         * @enum {string}
+         */
+        JobNeedsSource: "package" | "work_kind" | "typed";
+        /**
+         * JobNeedsState
+         * @description What the planner says about a job's needs (section 3.1).
+         * @enum {string}
+         */
+        JobNeedsState: "unknown" | "none" | "named";
+        /**
          * JobPackageCopy
          * @description D13: put a package from the catalogue onto the job.
          */
@@ -14964,11 +15466,13 @@ export interface components {
             hoursPlanned: string;
             /** Hourssold */
             hoursSold: string | null;
+            hoursToPlan: components["schemas"]["HoursToPlanRead"];
             /**
              * Jobid
              * Format: uuid
              */
             jobId: string;
+            needsState: components["schemas"]["JobNeedsState"];
             /** People */
             people: number;
         };
@@ -14998,6 +15502,7 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            needs: components["schemas"]["JobNeedsRead"];
             /** Positions */
             positions: components["schemas"]["PositionRead"][];
             /** Sortindex */
@@ -15022,6 +15527,17 @@ export interface components {
         JobUpdate: {
             /** Name */
             name: string;
+        };
+        /**
+         * JobWorkKindPick
+         * @description Ruling 31: the kind of work picked on the job; the job takes its needs as a copy.
+         */
+        JobWorkKindPick: {
+            /**
+             * Workkindid
+             * Format: uuid
+             */
+            workKindId: string;
         };
         /**
          * KnownCarRead
@@ -16661,6 +17177,45 @@ export interface components {
         /** MySupportSessionRead */
         MySupportSessionRead: {
             session: components["schemas"]["SupportSessionBanner"] | null;
+        };
+        /**
+         * NamedEntryRead
+         * @description A planner list entry (or a kind of work) by id, with the name it was read under.
+         */
+        NamedEntryRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** NeedsRead */
+        NeedsRead: {
+            /** Noworkplaceneeded */
+            noWorkplaceNeeded: boolean;
+            /** Qualifications */
+            qualifications: components["schemas"]["NamedEntryRead"][];
+            technicianType: components["schemas"]["NamedEntryRead"] | null;
+            workplaceType: components["schemas"]["NamedEntryRead"] | null;
+        };
+        /**
+         * NeedsWrite
+         * @description The three needs (decision 11), each optional: the Betrieb's planner list entries by id.
+         */
+        NeedsWrite: {
+            /**
+             * Noworkplaceneeded
+             * @default false
+             */
+            noWorkplaceNeeded?: boolean;
+            /** Qualificationids */
+            qualificationIds?: string[];
+            /** Techniciantypeid */
+            technicianTypeId?: string | null;
+            /** Workplacetypeid */
+            workplaceTypeId?: string | null;
         };
         /**
          * NewPriceSource
@@ -18941,6 +19496,8 @@ export interface components {
         };
         /** PersonCreate */
         PersonCreate: {
+            /** Departments */
+            departments?: components["schemas"]["WorkshopDepartment"][] | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -19669,6 +20226,15 @@ export interface components {
             requiredConfigKeys?: string[] | null;
             /** Supportssandbox */
             supportsSandbox?: boolean | null;
+        };
+        /**
+         * PublicBookingPageProbe
+         * @description The page exists and may be shown: nothing but the code the caller typed. The page's read
+         *     (the Betrieb, the location, its hours and services) is AS10-05's.
+         */
+        PublicBookingPageProbe: {
+            /** Pagecode */
+            pageCode: string;
         };
         /**
          * PublicStockListingRead
@@ -21101,6 +21667,8 @@ export interface components {
              * Format: date-time
              */
             createdAt: string;
+            /** Departments */
+            departments: components["schemas"]["WorkshopDepartment"][];
             /**
              * Id
              * Format: uuid
@@ -21108,6 +21676,8 @@ export interface components {
             id: string;
             /** Isactive */
             isActive: boolean;
+            /** Isparkingplace */
+            isParkingPlace: boolean | null;
             kind: components["schemas"]["ResourceKind"];
             /**
              * Locationid
@@ -21140,12 +21710,17 @@ export interface components {
         /**
          * ResourceUpdate
          * @description Each field sent is changed; a field of the other kind is refused.
-         *     `workplaceTypeId` and `technicianTypeId` clear with null. A field no
+         *     `workplaceTypeId` and `technicianTypeId` clear with null; `departments`
+         *     replaces the set, null leaves it. A field no
          *     resource has (`userId`, `kind`, …) is a schema 422, never silently dropped.
          */
         ResourceUpdate: {
+            /** Departments */
+            departments?: components["schemas"]["WorkshopDepartment"][] | null;
             /** Isactive */
             isActive?: boolean | null;
+            /** Isparkingplace */
+            isParkingPlace?: boolean | null;
             /** Locationid */
             locationId?: string | null;
             /** Name */
@@ -21565,6 +22140,7 @@ export interface components {
             nameTranslations: {
                 [key: string]: string;
             };
+            needs: components["schemas"]["NeedsRead"];
             /** Positions */
             positions: components["schemas"]["PackagePositionRead"][];
             /**
@@ -21591,6 +22167,7 @@ export interface components {
             nameTranslations?: {
                 [key: string]: string;
             } | null;
+            needs?: components["schemas"]["NeedsWrite"] | null;
             /** Positions */
             positions?: components["schemas"]["PackagePositionWrite"][];
         };
@@ -23513,6 +24090,11 @@ export interface components {
             nameTranslations?: {
                 [key: string]: string;
             } | null;
+            /**
+             * Onlywithtrainedperson
+             * @default false
+             */
+            onlyWithTrainedPerson?: boolean;
             /** Rank */
             rank?: number | null;
             /**
@@ -23548,6 +24130,8 @@ export interface components {
             nameTranslations: {
                 [key: string]: string;
             };
+            /** Onlywithtrainedperson */
+            onlyWithTrainedPerson: boolean;
             /** Rank */
             rank: number | null;
             /** Seedcode */
@@ -23567,6 +24151,8 @@ export interface components {
             nameTranslations?: {
                 [key: string]: string;
             } | null;
+            /** Onlywithtrainedperson */
+            onlyWithTrainedPerson?: boolean | null;
             /** Rank */
             rank?: number | null;
             /** Sortorder */
@@ -25506,6 +26092,46 @@ export interface components {
              */
             workplaceId: string;
         };
+        /** WorkKindList */
+        WorkKindList: {
+            /** Items */
+            items: components["schemas"]["WorkKindRead"][];
+        };
+        /** WorkKindRead */
+        WorkKindRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations: {
+                [key: string]: string;
+            };
+            needs: components["schemas"]["NeedsRead"];
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * WorkKindWrite
+         * @description A new kind of work, or the whole kind on a change (PUT with If-Match).
+         */
+        WorkKindWrite: {
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations?: {
+                [key: string]: string;
+            } | null;
+            needs?: components["schemas"]["NeedsWrite"];
+        };
         /**
          * WorkingDay
          * @description One working weekday (ISO: 1 = Monday … 7 = Sunday), local times to the
@@ -25540,6 +26166,13 @@ export interface components {
         };
         /** WorkplaceCreate */
         WorkplaceCreate: {
+            /** Departments */
+            departments?: components["schemas"]["WorkshopDepartment"][] | null;
+            /**
+             * Isparkingplace
+             * @default false
+             */
+            isParkingPlace?: boolean;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -25631,6 +26264,12 @@ export interface components {
             /** Unit */
             unit: string;
         };
+        /**
+         * WorkshopDepartment
+         * @description A workshop department, in the order the board shows its tabs.
+         * @enum {string}
+         */
+        WorkshopDepartment: "workshop" | "body_shop" | "paint_shop";
         /**
          * WorkshopFailedCheckRead
          * @description KAN-888: the order's quality check while it failed and the fail is still open (decision 58:
@@ -27240,6 +27879,44 @@ export interface operations {
             };
         };
     };
+    list_contact_candidates_v1_contacts_candidates_get: {
+        parameters: {
+            query?: {
+                email?: string | null;
+                phone?: string | null;
+                firstName?: string | null;
+                lastName?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactCandidateList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     duplicate_check_v1_contacts_duplicate_check_get: {
         parameters: {
             query: {
@@ -28821,6 +29498,194 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ServicePackageRead"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_work_kinds_v1_dealerships__dealership_id__aftersales_work_kinds_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkKindList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_work_kind_v1_dealerships__dealership_id__aftersales_work_kinds_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkKindWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkKindRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_work_kind_v1_dealerships__dealership_id__aftersales_work_kinds__work_kind_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                work_kind_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkKindRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_work_kind_v1_dealerships__dealership_id__aftersales_work_kinds__work_kind_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                work_kind_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkKindWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkKindRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_work_kind_v1_dealerships__dealership_id__aftersales_work_kinds__work_kind_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                work_kind_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -36350,6 +37215,306 @@ export interface operations {
             };
         };
     };
+    list_due_date_kinds_v1_due_date_kinds_get: {
+        parameters: {
+            query?: {
+                /** @description Only the kinds offered for a new due date. */
+                active?: boolean;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueKindList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_due_date_kind_v1_due_date_kinds_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DueKindCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueKindRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_due_date_kind_v1_due_date_kinds__kind_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                kind_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueKindRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_due_date_kind_v1_due_date_kinds__kind_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                kind_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DueKindUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueKindRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_due_dates_of_car_v1_due_dates_get: {
+        parameters: {
+            query: {
+                /** @description The car whose due dates at this business are read. */
+                vehicleId: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueDateList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_due_date_v1_due_dates_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DueDateCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueDateRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_due_date_v1_due_dates__due_date_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                due_date_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueDateRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_due_date_v1_due_dates__due_date_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                due_date_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DueDateUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueDateRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     healthz_v1_healthz_get: {
         parameters: {
             query?: never;
@@ -41742,6 +42907,37 @@ export interface operations {
             };
         };
     };
+    probe_public_booking_page_v1_public_booking__pageCode__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pageCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicBookingPageProbe"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     readyz_v1_readyz_get: {
         parameters: {
             query?: never;
@@ -45056,6 +46252,88 @@ export interface operations {
             };
         };
     };
+    set_job_hours_to_plan_v1_service_orders__order_id__jobs__job_id__hours_to_plan_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                order_id: string;
+                job_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobHoursToPlanWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_job_needs_v1_service_orders__order_id__jobs__job_id__needs_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                order_id: string;
+                job_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NeedsWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     add_position_v1_service_orders__order_id__jobs__job_id__positions_post: {
         parameters: {
             query?: never;
@@ -45124,6 +46402,47 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pick_job_work_kind_v1_service_orders__order_id__jobs__job_id__work_kind_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                order_id: string;
+                job_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobWorkKindPick"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

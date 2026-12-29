@@ -88,6 +88,20 @@ export function order(overrides: Partial<ServiceOrderRead> = {}): ServiceOrderRe
   return { qualityCheckRefusal, ...built, hasAnswerableJob: overrides.hasAnswerableJob ?? built.jobs.some((job) => !job.stopped) }
 }
 
+/** KAN-1389: what a job needs, as the server answers a job nobody gave needs. */
+const UNKNOWN_NEEDS = {
+  technicianType: null,
+  qualifications: [],
+  workplaceType: null,
+  noWorkplaceNeeded: false,
+  state: 'unknown',
+  source: null,
+  workKind: null,
+} as const satisfies ServiceOrderRead['jobs'][number]['needs']
+
+/** KAN-1389: its needs unknown, its hours to plan the labour time sold. */
+const PLAN_NEEDS = { needsState: 'unknown', hoursToPlan: { hours: '0.7500', source: 'sold' } } as const
+
 function buildOrder(overrides: Partial<ServiceOrderRead>): ServiceOrderRead {
   return {
     ...summary(),
@@ -122,6 +136,8 @@ function buildOrder(overrides: Partial<ServiceOrderRead>): ServiceOrderRead {
         hoursBilled: null,
         timeClocked: false,
         workWithoutAnswer: false,
+        // KAN-1389: a job typed by hand, nobody gave it needs.
+        needs: UNKNOWN_NEEDS,
       },
     ],
     totals: {
@@ -253,7 +269,7 @@ export function planning(overrides: Partial<OrderPlanningRead> = {}): OrderPlann
     noShowHistory: [],
     noShowPossible: false,
     noShowRefusal: 'service_order_no_show_no_appointment',
-    jobs: [{ jobId: JOB_ID, hoursSold: '0.7500', hoursPlanned: '0', people: 0, bookable: true, bookings: [] }],
+    jobs: [{ jobId: JOB_ID, hoursSold: '0.7500', hoursPlanned: '0', people: 0, bookable: true, bookings: [], ...PLAN_NEEDS }],
     ...overrides,
   }
 }
@@ -278,6 +294,7 @@ export function plannedOnTwoPeople(): OrderPlanningRead {
         hoursPlanned: '4.0000',
         people: 2,
         bookable: true,
+        ...PLAN_NEEDS,
         bookings: [
           {
             bookingId: 'booking-1',

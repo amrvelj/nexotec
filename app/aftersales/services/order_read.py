@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
+from collections.abc import Callable
 from decimal import Decimal
 from fractions import Fraction
 from typing import Any
@@ -68,11 +69,19 @@ from app.aftersales.schemas.service_order import (
     UnitPriceRead,
     VatLineRead,
 )
+from app.aftersales.schemas.work_needs import (
+    HoursToPlanRead,
+    HoursToPlanSource,
+    JobNeedsRead,
+    JobNeedsState,
+    NamedEntryRead,
+)
 from app.aftersales.services import (
     additions,
     appointment,
     billing,
     departure,
+    job_needs,
     no_shows,
     order_bookings,
     order_money,
@@ -85,6 +94,7 @@ from app.aftersales.services.car_before_vin import configuration_plates
 from app.aftersales.services.car_mileage import mileage_now
 from app.aftersales.services.positions import RateProposal, TimeUnitInForce
 from app.aftersales.services.service_order import ENTITY_TYPE, answerable_order_ids, waiting_for_answer_ids
+from app.aftersales.services.work_needs import NamedEntry, NeedSet
 from app.contact.public import contact_phone_to_call
 from app.core.audit import list_audit_events
 from app.core.base import utcnow
@@ -481,6 +491,8 @@ def order_read(
     )
 
     job_by_id = {job.id: job for job in every_job}
+    # KAN-1389: the live jobs' needs in one read, none while no job was given needs (KAN-996).
+    needs = job_needs.needs_of_jobs(db, jobs)
 
     def agreed_of(replaced: ServiceOrderPosition) -> MoneyLine | None:
         return additions.agreed_line(
@@ -537,6 +549,7 @@ def order_read(
             addition_of_job_id=job.addition_of_job_id,
             addition_number=job.addition_number,
             addition_more=_amount(*more) if (more := additions.addition_more(job, positions, agreed_of)) else None,
+            needs=_job_needs_read(job, needs[job.id]),
         )
 
     db.refresh(order, ["workshop_status", "quality_check_failed"])
@@ -569,7 +582,7 @@ def order_read(
         contact_phone=contact_phone_to_call(db, order.contact_id),
         planning=planning_read(
             db, order=order, group_id=group_id, jobs=jobs, positions=positions,
-            stays=stays, no_show_refusal=no_show_refusal, now=now,
+            stays=stays, no_show_refusal=no_show_refusal, now=now, needs=needs,
         ),
         quality_checks=[
             QualityCheckRead(id=c.id, passed=c.passed, note=c.note, checked_by=c.checked_by,
@@ -651,6 +664,33 @@ def _no_show_read(row: ServiceOrderNoShow, users: dict) -> NoShowRead:
     )
 
 
+def _entry(entry: NamedEntry | None) -> NamedEntryRead | None:
+    return NamedEntryRead(id=entry.id, name=entry.label) if entry is not None else None
+
+
+def _job_needs_read(job: ServiceOrderJob, needs: NeedSet) -> JobNeedsRead:
+    """KAN-1389 (section 3.1): the job's needs as stored, and what the planner says of them."""
+
+    return JobNeedsRead(
+        technician_type=_entry(needs.technician_type),
+        qualifications=[NamedEntryRead(id=entry.id, name=entry.label) for entry in needs.qualifications],
+        workplace_type=_entry(needs.workplace_type),
+        no_workplace_needed=needs.no_workplace_needed,
+        state=JobNeedsState(job_needs.needs_state(job, needs)),
+        source=job.needs_source,
+        work_kind=(
+            NamedEntryRead(id=job.work_kind_id, name=job.work_kind_label or "") if job.work_kind_id is not None else None
+        ),
+    )
+
+
+def _hours_to_plan_read(
+    job: ServiceOrderJob, positions: list[ServiceOrderPosition], grid_minutes: Callable[[], int | None]
+) -> HoursToPlanRead:
+    hours, source = job_needs.hours_to_plan(job, positions, grid_minutes=grid_minutes)
+    return HoursToPlanRead(hours=hours, source=HoursToPlanSource(source) if source is not None else None)
+
+
 def planning_read(
     db: Session,
     *,
@@ -661,9 +701,13 @@ def planning_read(
     stays: list[ServiceStay],
     no_show_refusal: NoShowMenuRefusal | None,
     now: dt.datetime,
+    needs: dict[uuid.UUID, NeedSet],
 ) -> OrderPlanningRead:
     """PL3 (criterion 1) and the marks of section 3.9 (criterion 5), from
-    Aftersales' projection of the order's bookings, its times and its stay."""
+    Aftersales' projection of the order's bookings, its times and its stay. KAN-1389: per job
+    whether its needs are known and its hours to plan (section 3.1)."""
+
+    grid_minutes = job_needs.order_grid_minutes(db, order)
 
     rows = order_bookings.bookings_of(db, order.id)
     by_id = {row.booking_id: row for row in rows}
@@ -689,6 +733,8 @@ def planning_read(
             people=len(people),
             bookable=job.answer_state is not JobAnswerState.DECLINED and job.stopped_at is None,
             bookings=[_booking_read(row, now) for row in work],
+            needs_state=JobNeedsState(job_needs.needs_state(job, needs[job.id])),
+            hours_to_plan=_hours_to_plan_read(job, positions, grid_minutes),
         )
 
     return OrderPlanningRead(

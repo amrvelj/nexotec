@@ -19,7 +19,13 @@ from sqlalchemy.orm import Session
 from app.core.reconciliation import ReconciliationRun, ReferenceCheck, StateCheck, run_reconciliation
 from app.planning.models.booking import Booking, BookingResource, OverruledWarning
 from app.planning.models.lists import Qualification, TechnicianType, WorkplaceType
-from app.planning.models.resource import Resource, ResourceKind, ResourceQualification, WorkingHours
+from app.planning.models.resource import (
+    Resource,
+    ResourceDepartment,
+    ResourceKind,
+    ResourceQualification,
+    WorkingHours,
+)
 from app.planning.models.starting_set import StartingSet
 from app.platform.public import (
     actor_reference_checks,
@@ -49,6 +55,7 @@ def _tenant_checks() -> list[ReferenceCheck | StateCheck]:
             Qualification,
             Resource,
             ResourceQualification,
+            ResourceDepartment,
             WorkingHours,
             Booking,
             BookingResource,

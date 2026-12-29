@@ -153,6 +153,8 @@ UNTYPED = {
     "ContractTermChoiceRead.titles": "texts",
     "VersionRead.terms": "the legal texts as printed on the customer's contract, no money (KAN-1329)",
     "EquipmentRead.provider_ausstattung": "the provider's equipment codes and texts, no money",
+    "DueDateKindRead.name_translations": "texts",
+    "DueKindRead.name_translations": "texts",
     "PartsArticleGroupRead.name_translations": "texts",
     "PartsReasonRead.name_translations": "texts",
     "PartsUnitRead.name_translations": "texts",
@@ -160,6 +162,7 @@ UNTYPED = {
     "ServicePackageRead.name_translations": "texts",
     "TechnicianTypeRead.name_translations": "texts",
     "WorkplaceTypeRead.name_translations": "texts",
+    "WorkKindRead.name_translations": "texts",
 }
 
 

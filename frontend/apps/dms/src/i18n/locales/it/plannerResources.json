@@ -24,7 +24,8 @@
     "createTitle": "Aggiungi un tipo di tecnico",
     "editTitle": "Modifica il tipo di tecnico",
     "deleteTitle": "Elimina il tipo di tecnico",
-    "noFactor": "Tempo timbrato"
+    "noFactor": "Tempo timbrato",
+    "onlyWithTrainedPerson": "Solo insieme a una persona formata"
   },
   "qualifications": {
     "title": "Qualifiche",
@@ -107,7 +108,9 @@
     "empty": "Ancora nessuna risorsa. Aggiunga persone e postazioni di lavoro affinché la pianificazione possa prenotarle.",
     "emptyAtLocation": "Questa sede non ha ancora risorse.",
     "locationInactive": "Sede inattiva",
-    "tableLabel": "Risorse della sede {{location}}"
+    "tableLabel": "Risorse della sede {{location}}",
+    "parkingPlace": "Posto di parcheggio",
+    "parkingPlaceHint": "Qui un veicolo è solo parcheggiato; non vi si lavora."
   },
   "resourceDialog": {
     "personCreateTitle": "Aggiungi una persona",
@@ -144,5 +147,8 @@
     "person": "Scelga una persona.",
     "workplaceName": "Inserisca il nome della postazione.",
     "location": "Scelga una sede."
+  },
+  "departments": {
+    "label": "Reparti"
   }
 }

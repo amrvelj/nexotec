@@ -10,7 +10,8 @@ shape (ADR-202): `serviceOrderId`, `orderNumber`, `state`, `locationId`,
 `orderDate`, `contactId`, `invoiceRecipientContactId`, `driverContactId`,
 `vehicleId`, `cancelledAt`, `cancelledBy`, `cancelReason`. Nothing consumes
 them yet. KAN-837, KAN-818: the gauges of the two nightly label refreshes
-(`oldest_order_label_age_seconds`, `oldest_package_label_age_seconds`), for
+(`oldest_order_label_age_seconds`, `oldest_package_label_age_seconds`; KAN-1529:
+`oldest_due_date_label_age_seconds`), for
 the worker's heartbeat; KAN-818: the catalogue's part in «copy configuration
 from a sister Betrieb» (`ServiceCatalogueCopier`, registered at the
 composition root). The refreshes themselves are not here (KAN-865): the daily
@@ -58,6 +59,7 @@ from app.aftersales.services.configuration_reference import (
     vehicles_named_by_service_orders,
 )
 from app.aftersales.services.data_export import AftersalesExporter
+from app.aftersales.services.due_date_labels import oldest_due_date_label_age_seconds
 from app.aftersales.services.order_grid import service_order_grid_schema
 from app.aftersales.services.order_references import oldest_order_label_age_seconds
 from app.aftersales.services.package_labels import oldest_package_label_age_seconds
@@ -86,6 +88,7 @@ __all__ = [
     "SelfCheckOfDay",
     "ServiceCatalogueCopier",
     "ServiceOrderState",
+    "oldest_due_date_label_age_seconds",
     "oldest_order_label_age_seconds",
     "oldest_package_label_age_seconds",
     "record_invoice_issued",

@@ -115,10 +115,17 @@ _FRONT_DOOR_PATHS = frozenset(
 )
 
 
-def is_front_door(path: str) -> bool:
-    """A path where neither guard judges the session cookie (KAN-1064)."""
+# KAN-1504 (ADR-519; slice 10, O-13): the public pages — a stranger's routes, never a staff
+# session's. Their tenant comes from the page's own code, never from a token, so neither guard
+# judges a cookie or a bearer here: a dead staff cookie in the visitor's browser is answered like
+# any other call, and a live one is not touched — a public call is no activity of the session.
+PUBLIC_PREFIX = "/v1/public/"
 
-    return not path.startswith("/v1/") or path.rstrip("/") in _FRONT_DOOR_PATHS
+
+def is_front_door(path: str) -> bool:
+    """A path where neither guard judges the session cookie (KAN-1064, KAN-1504)."""
+
+    return not path.startswith("/v1/") or path.startswith(PUBLIC_PREFIX) or path.rstrip("/") in _FRONT_DOOR_PATHS
 
 
 def _token_from(request: Request) -> str | None:

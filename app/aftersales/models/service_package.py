@@ -38,6 +38,7 @@ from sqlalchemy import JSON, Boolean, CheckConstraint, ForeignKey, Integer, Nume
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.aftersales.models.service_order import TIME_TYPE, WORK_UNITS_PER_HOUR_TYPE, LabourTimeUnit
+from app.aftersales.models.work_needs import NeedsMixin, needs_checks
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, VersionedMixin
 from app.core.enum_type import StoredEnum
 from app.core.text_collation import IDENTIFIER_TEXT
@@ -75,8 +76,13 @@ POSITION_SHAPE = (
 )
 
 
-class ServicePackage(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMixin, Base):
+class ServicePackage(NeedsMixin, PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMixin, Base):
+    """KAN-1389 (slice 6, 3.1; ADR-517): the package also carries what its work needs — a
+    technician type, qualifications (`ServicePackageQualification`), a workplace type or «kein
+    Arbeitsplatz nötig» — copied onto a job with its positions, never linked."""
+
     __tablename__ = "service_package"
+    __table_args__ = needs_checks("service_package")
 
     name: Mapped[str] = mapped_column(String(PACKAGE_NAME_LENGTH), nullable=False)
     # Ruling 176: {language: name} for the languages given; none means «as typed».
