@@ -114,6 +114,10 @@ export function formatStammnummer(value: string): string {
 
 /** KAN-924 — a distance in kilometres, with its unit: «48'500 km». Grids and
  * detail screens alike, so a mileage reads the same everywhere. */
+/** The characters of a six-digit mileage as `formatKilometres` writes it («142'300 km»): a used car's
+ * ordinary reading, so a column that holds one is sized by it (KAN-1806). */
+export const KILOMETRES_LENGTH = 10
+
 export function formatKilometres(km: number): string {
   return `${formatNumber(km)} km`
 }

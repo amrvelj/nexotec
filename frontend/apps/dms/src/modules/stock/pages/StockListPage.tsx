@@ -49,7 +49,7 @@ import {
   translatedStockReservationLabel,
 } from '../stockOptions'
 import { stockViewOf, stockViews, type StockViewId } from '../stockViews'
-import { calendarWeek, DATE_LENGTH, formatCurrencyChf, formatDate, formatDateOnly, formatNumber, formatKilometres } from '../../../shared/format'
+import { calendarWeek, DATE_LENGTH, formatCurrencyChf, formatDate, formatDateOnly, formatNumber, formatKilometres, KILOMETRES_LENGTH } from '../../../shared/format'
 import { VIN_LENGTH } from '../../../shared/vin'
 import { GroupStockGrid } from '../components/GroupStockGrid'
 import { buildStockGroupColumns } from '../columns/stockGroupColumns'
@@ -311,7 +311,8 @@ export function StockListPage() {
         id: 'odometerKm',
         header: t('stockList.columnsShort.odometerKm'),
         cell: ({ row }) => (row.original.odometerKm != null ? formatKilometres(row.original.odometerKm) : '—'),
-        meta: { width: 104, align: 'right', columnLabel: t('stockList.columns.odometerKm') },
+        // KAN-1806: a six-digit mileage in full, by its characters: at 104 px it read «142'300 …».
+        meta: { width: columnWidthForChars(KILOMETRES_LENGTH), align: 'right', columnLabel: t('stockList.columns.odometerKm') },
       },
       // KAN-1321 (Anto, 22.12.2026, KAN-1205): Treibstoff, Getriebe and PS after «Kilometerstand».
       ...carFactColumns(t, carFacts),
