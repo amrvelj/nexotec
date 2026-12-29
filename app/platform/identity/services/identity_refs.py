@@ -15,8 +15,9 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.platform.identity.models.user import User
-from app.platform.identity.services import user_reads
+from app.core.auth import AccessRole
+from app.platform.identity.models.user import User, UserStatus
+from app.platform.identity.services import user_location, user_reads
 
 
 @dataclasses.dataclass(frozen=True)
@@ -55,9 +56,72 @@ def list_active_users_acting_in(db: Session, *, dealership_id: uuid.UUID) -> lis
     return [_acting_user(row) for row in user_reads.list_active_users_acting_in(db, dealership_id=dealership_id)]
 
 
-
 def get_line_manager_id(db: Session, *, dealership_id: uuid.UUID, user_id: uuid.UUID) -> uuid.UUID | None:
     """The user's superior («Vorgesetzte Person»). It is set in the user's own Betrieb and names a
     colleague there, so in a Betrieb where they are only a member the answer is None."""
 
     return db.scalar(select(User.line_manager_user_id).where(User.id == user_id, User.tenant_id == dealership_id))
+
+
+@dataclasses.dataclass(frozen=True)
+class PersonFacts:
+    """A person who works in a Betrieb, as its working time reads them (KAN-1873). Department,
+    superior and primary location are facts of the user's own Betrieb: None where they are only a
+    member."""
+
+    user_id: uuid.UUID
+    label: str
+    department: str | None
+    # The code of the «Funktion» on the user's page (`UserRole`), never an access role.
+    job_title: str
+    line_manager_user_id: uuid.UUID | None
+    primary_location_id: uuid.UUID | None
+    # Whether this is their own Betrieb, not one they are a member of.
+    is_home: bool
+
+
+def _is_staff(row: User) -> bool:
+    return AccessRole.PLATFORM_ADMIN.value in row.access_roles
+
+
+def list_people(db: Session, *, dealership_id: uuid.UUID) -> list[PersonFacts]:
+    """Everyone who works in the Betrieb, active or invited, by name; never a Nexotec account. Two
+    queries, however many they are."""
+
+    rows = [
+        row for row in user_reads.list_active_users_acting_in(db, dealership_id=dealership_id) if not _is_staff(row)
+    ]
+    primary = user_location.primary_location_ids(db, dealership_id=dealership_id, user_ids=[row.id for row in rows])
+    people = []
+    for row in rows:
+        is_home = row.tenant_id == dealership_id
+        people.append(
+            PersonFacts(
+                user_id=row.id,
+                label=_acting_user(row).label,
+                department=row.department if is_home else None,
+                job_title=row.role.value,
+                line_manager_user_id=row.line_manager_user_id if is_home else None,
+                primary_location_id=primary.get(row.id),
+                is_home=is_home,
+            )
+        )
+    return people
+
+
+def list_superiors_of(db: Session, *, dealership_id: uuid.UUID, user_id: uuid.UUID) -> list[ActingUser]:
+    """Who decides for this person in the Betrieb and is told: the superior, else every manager of
+    the Betrieb, by name. Never the person, never a Nexotec account, and only who is active: somebody
+    invited cannot sign in yet, so a request would wait for nobody. Empty when the person is the only
+    manager and has no superior."""
+
+    active = {
+        row.id: row
+        for row in user_reads.list_active_users_acting_in(db, dealership_id=dealership_id)
+        if row.status is UserStatus.ACTIVE and row.id != user_id and not _is_staff(row)
+    }
+    superior_id = get_line_manager_id(db, dealership_id=dealership_id, user_id=user_id)
+    if superior_id is not None and superior_id in active:
+        return [_acting_user(active[superior_id])]
+    managers = set(user_reads.list_dealer_manager_ids(db, dealership_id=dealership_id))
+    return [_acting_user(row) for row in active.values() if row.id in managers]

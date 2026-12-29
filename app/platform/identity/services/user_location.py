@@ -6,7 +6,7 @@ location exists). Flushes, never commits: the caller's user write owns the
 transaction."""
 
 import uuid
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -115,13 +115,24 @@ def get_primary_location_id(db: Session, *, dealership_id: uuid.UUID, user_id: u
     primary site of that Betrieb, and a deactivated site prints nothing new;
     both answer None, so the document prints for the seat. A SELECT only."""
 
-    return db.scalar(
-        select(UserLocation.location_id)
+    return primary_location_ids(db, dealership_id=dealership_id, user_ids=[user_id]).get(user_id)
+
+
+def primary_location_ids(
+    db: Session, *, dealership_id: uuid.UUID, user_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, uuid.UUID]:
+    """`get_primary_location_id` for many users, in one query; who has none is absent."""
+
+    if not user_ids:
+        return {}
+    rows = db.execute(
+        select(UserLocation.user_id, UserLocation.location_id)
         .join(Location, Location.id == UserLocation.location_id)
         .where(
-            UserLocation.user_id == user_id,
+            UserLocation.user_id.in_(user_ids),
             UserLocation.is_primary.is_(True),
             Location.tenant_id == dealership_id,
             Location.is_active.is_(True),
         )
     )
+    return {user_id: location_id for user_id, location_id in rows}
