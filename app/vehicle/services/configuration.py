@@ -191,6 +191,34 @@ def get_configuration_or_404(
     return config
 
 
+def lock_configuration_or_404(
+    db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.UUID
+) -> VehicleConfiguration:
+    """KAN-1803: the read of a write that compares `If-Match` — the row's lock taken with it
+    (`FOR NO KEY UPDATE`, the lock its own UPDATE takes), so a second save sent at the same moment
+    waits for the first to commit and then reads the version it left: refused as stale, never a lost
+    save. Taken before Stock's locks (KAN-1558's are advisory and never wait on this row), so no two
+    writers wait for each other. 404 as `get_configuration_or_404`."""
+
+    config = db.scalar(
+        select(VehicleConfiguration)
+        .options(
+            selectinload(VehicleConfiguration.options).selectinload(
+                VehicleConfigurationOption.equipment_feature_links
+            )
+        )
+        .where(
+            VehicleConfiguration.id == configuration_id,
+            VehicleConfiguration.tenant_id == tenant_id,
+        )
+        .with_for_update(key_share=True)
+        .execution_options(populate_existing=True)
+    )
+    if config is None:
+        raise NotFoundError(f"Configuration {configuration_id} was not found.")
+    return config
+
+
 def _copy_spec_block_from_variant(config: VehicleConfiguration, variant: ModelVariant) -> None:
     for field in _ALL_SPEC_FIELDS:
         setattr(config, field, getattr(variant, field))

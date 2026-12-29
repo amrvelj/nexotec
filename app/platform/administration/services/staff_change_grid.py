@@ -120,7 +120,9 @@ _REMOVED = (
 # Audited, but nothing was entered or changed: a secret used by an adapter, a payload read. A support
 # session is the page's other list.
 NOT_A_CHANGE_ENTITIES = ("support_session", "integration_call_payload")
-NOT_A_CHANGE_ACTIONS = ("secret_resolved", "break_glass_read", "sandbox_refused_in_production")
+NOT_A_CHANGE_ACTIONS = (
+    "secret_resolved", "break_glass_read", "sandbox_refused_in_production", "demo_refused_in_production"
+)
 
 # The writes whose `reason` a person typed. Anywhere else the column holds a sentence of the system's, in
 # English, that no screen asked anybody for: it is not shown as a reason.

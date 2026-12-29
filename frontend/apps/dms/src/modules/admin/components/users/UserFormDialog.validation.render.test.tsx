@@ -120,6 +120,39 @@ describe('UserFormDialog — the invitation is checked before it is sent (KAN-11
     expect(errorOf(field(dialog, /^E-Mail \(Anmeldung\)/))).toBeNull()
   })
 
+  // KAN-1830: a taken address was «Dieser Benutzer wurde inzwischen geändert» above the form, which was untrue.
+  it('a taken e-mail address is said at «E-Mail» as taken, naming no Betrieb, and not as a change by somebody else', async () => {
+    const user = userEvent.setup()
+    installFakeBackend([
+      {
+        method: 'POST',
+        match: USERS_POST,
+        handler: () =>
+          status(409, {
+            error: {
+              code: 'conflict',
+              message: 'A user with this email address already exists.',
+              details: { reason: 'user_email_taken', field: 'email', email: 'dana@example.ch' },
+            },
+          }),
+      },
+    ])
+    renderInvite()
+    const dialog = within(await screen.findByRole('dialog'))
+    await user.type(field(dialog, /^Vorname/), 'Dana')
+    await user.type(field(dialog, /^Nachname/), 'Vogel')
+    await user.type(field(dialog, /^E-Mail \(Anmeldung\)/), 'dana@example.ch')
+    await user.click(dialog.getByRole('button', { name: i18n.t('usersAdmin.form.invite') }))
+
+    const said = i18n.t('apiRefusal.reasons.user_email_taken')
+    await waitFor(() => expect(errorOf(field(dialog, /^E-Mail \(Anmeldung\)/))).toBe(said))
+    expect(said).toContain('bereits einen Benutzer mit dieser E-Mail-Adresse')
+    expect(said).not.toMatch(/Betrieb/)
+    expect(screen.queryByText(i18n.t('usersAdmin.form.conflict'))).not.toBeInTheDocument()
+    expect(screen.queryByText(/already exists/)).not.toBeInTheDocument()
+    await waitFor(() => expect(field(dialog, /^E-Mail \(Anmeldung\)/)).toHaveFocus())
+  })
+
   it('a 422 naming two fields says each at its own field, a too-long name as such', async () => {
     const user = userEvent.setup()
     installFakeBackend([

@@ -73,7 +73,7 @@ Verify it's up:
 curl http://localhost:8000/v1/healthz
 # {"status":"ok"}
 curl http://localhost:8000/v1/readyz
-# {"status":"ready"} — or 503 {"status":"not_ready", ...} if the database isn't reachable
+# {"status":"ready"} — or 503 {"status":"not_ready"} if the database isn't reachable (the reason goes to the log only)
 ```
 
 ## Running the whole stack (WP-2 PR-3)

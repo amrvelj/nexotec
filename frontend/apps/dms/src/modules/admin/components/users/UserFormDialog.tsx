@@ -261,6 +261,11 @@ export function UserFormDialog({ opened, onClose, dealershipId, user, locations,
                 : null
       if (text) said[field] = { value: form[field], text }
     }
+    // KAN-1830: a taken address is said at «E-Mail», in the words of its reason (another user, in any Betrieb,
+    // has it). Not «inzwischen geändert»: that sentence stays the stale version's alone.
+    if (err instanceof ApiError && err.status === 409 && err.details?.reason === 'user_email_taken') {
+      said.email = { value: form.email, text: t('apiRefusal.reasons.user_email_taken') }
+    }
     const saidFields = CHECKED_FIELDS.filter((field) => said[field])
     if (saidFields.length > 0) {
       setServerFieldErrors(said)
