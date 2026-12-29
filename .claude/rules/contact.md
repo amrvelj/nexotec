@@ -144,7 +144,7 @@ The customer role, who writes it, the credit block and «Gesperrt»: `contact-ro
 ## History and labels
 - Group-wide contact history must be served from an event-built projection keyed by `group_id`
   (reporting), never by fan-out across dealerships (rule 11). **Not built:** the History tab shows
-  the audit log, its ids named on read (ADR-093) — a sister Betrieb and its users only while the
+  the audit log, for everybody who reads the contact (row `contacts`, KAN-1584), its ids named on read (ADR-093) — a sister Betrieb and its users only while the
   group's read is enabled (ADR-030); an id nothing names renders as a translated marker, never a
   bare UUID.
 - **An offboarded Betrieb's entries leave the History tab** (KAN-722; Anto, 2026-11-15), and exactly

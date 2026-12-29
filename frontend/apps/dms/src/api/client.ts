@@ -59,7 +59,8 @@ function toApiError(status: number, errorBody: ApiErrorBody | null): ApiError {
 // and ProtectedRoute then routes to the login screen. Clearing a session
 // that is already gone changes nothing, so the 401 that `/auth/me` answers
 // a signed-out visitor (on /login or a reset/invitation screen) routes nowhere and
-// cannot loop. There is no token-refresh call to exempt: the session is one
+// cannot loop; once they have signed in, an answer that late is not heard
+// (KAN-1844, `endTheSessionOfRequests`). There is no token-refresh call to exempt: the session is one
 // httpOnly cookie, renewed only by signing in again.
 type UnauthorizedListener = () => void
 const unauthorizedListeners = new Set<UnauthorizedListener>()
@@ -116,7 +117,7 @@ function reportWrite(method: string | undefined) {
 let session = 0
 const nobody = () => new Promise<never>(() => undefined)
 
-/** Said by `auth/holderOfTheCache.ts` alone: the user or the Betrieb changes now. */
+/** Said by `auth/holderOfTheCache.ts` alone: the user or the Betrieb changes now, or somebody signs in. */
 export function endTheSessionOfRequests(): void {
   session += 1
 }

@@ -2,6 +2,7 @@
 paths:
   - "app/sales/reconciliation.py"
   - "app/sales/services/deal_projection.py"
+  - "app/sales/services/deal_row_checks.py"
   - "app/sales/services/stock_item_purchase.py"
   - "app/sales/models/**"
   - "tests/sales/test_sales_invoiceable_replica.py"

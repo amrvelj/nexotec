@@ -17,6 +17,8 @@ for them. Last verified against main@6df7f04 (2026-12-25). -->
   another car asks before it moves). Once requested it stays visible but disabled, naming the day, and the header
   carries «Rechnung angefordert am … von …» (KAN-1176: `invoiceRequestedByLabel`, the name as it stood; the day alone
   on a contract requested before).
+- **«Eintausch ist da»** (`TradeInArrival`; KAN-1566, FR-S-33): a line of a signed contract with a trade-in, never of a
+  legacy one; one click notes it and asks nothing, «Zurücknehmen» only on a seller's own note.
 - **«Vertragstexte»** (`ContractTermsSection`; KAN-1329, FR-S-15): while pending, the seller picks the warranty and the
   payment line and reads what will print in the contract's language, Nexotec's samples marked «Vorlage — bitte prüfen»;
   own wording is entered in Verwaltung › Betrieb › Standardtexte (A-RULE-0). A text that cannot print,

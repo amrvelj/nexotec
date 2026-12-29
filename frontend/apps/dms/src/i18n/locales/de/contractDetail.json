@@ -217,5 +217,15 @@
     "submit": "Bestätigen"
   },
   "openOffer": "Offerte {{offerNumber}} öffnen",
-  "signedAt": "Unterzeichnet am {{date}}"
+  "signedAt": "Unterzeichnet am {{date}}",
+  "tradeInArrival": {
+    "withContact": "Eintausch {{vehicle}}: noch beim Kontakt.",
+    "note": "Eintausch ist da",
+    "notedBy": "Eintausch ist da seit {{date}} · vermerkt von {{name}}",
+    "noted": "Eintausch ist da seit {{date}}",
+    "withInvoiceRequest": "Eintausch ist da seit {{date}} · mit der Rechnungsanforderung",
+    "withHandover": "Eintausch ist da seit {{date}} · mit der Übergabe",
+    "takeBack": "Zurücknehmen",
+    "failed": "Der Vermerk zum Eintausch konnte nicht gespeichert werden. Versuchen Sie es noch einmal."
+  }
 }

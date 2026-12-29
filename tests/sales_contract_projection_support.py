@@ -10,6 +10,7 @@ them delivers them itself.
 
 import contextlib
 import re
+import uuid
 from collections.abc import Iterator
 
 from sqlalchemy import Engine, event, select
@@ -17,9 +18,11 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.base import utcnow
 from app.core.consumer import consume_once
+from app.core.outbox import OutboxEvent
+from app.core.outbox import publish as outbox_publish
 from app.core.outbox_model import OutboxMessage, OutboxStatus
 from app.inventory.consumers import handle_sales_contract_fact_message
-from app.inventory.services.sales_contract import CONSUMERS, record_backfill
+from app.inventory.services.sales_contract import CONSUMERS, VEHICLE_CHANGED, record_backfill
 
 
 def pending_contract_facts(db: Session) -> list[OutboxMessage]:
@@ -48,6 +51,39 @@ def feed_projection(db: Session) -> int:
         message.published_at = utcnow()
     db.commit()
     return len(messages)
+
+
+def state_named_car(
+    db: Session,
+    *,
+    tenant_id: uuid.UUID,
+    contract_id: uuid.UUID,
+    stock_item_id: uuid.UUID | None,
+    contract_number: str = "V-0001",
+    reopen_count: int = 0,
+) -> OutboxMessage:
+    """KAN-1587: a pending contract's car set, changed or removed, as Sales'
+    `sales.contract.vehicle_changed` states it. Committed, not delivered."""
+
+    message = outbox_publish(
+        db,
+        OutboxEvent(
+            event_type=VEHICLE_CHANGED,
+            tenant_id=tenant_id,
+            producer="sales",
+            aggregate_type="sales_contract",
+            aggregate_id=contract_id,
+            payload={
+                "contractId": str(contract_id),
+                "contractNumber": contract_number,
+                "reopenCount": reopen_count,
+                "previousStockItemId": None,
+                "stockItemId": str(stock_item_id) if stock_item_id is not None else None,
+            },
+        ),
+    )
+    db.commit()
+    return message
 
 
 def record_backfill_run(db: Session) -> None:

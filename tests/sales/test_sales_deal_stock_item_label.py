@@ -14,9 +14,9 @@ from sqlalchemy import update
 from app.core.auth import AccessRole, create_access_token
 from app.core.reconciliation import find_rows_in_state
 from app.sales.models.deal import SalesDeal
-from app.sales.reconciliation import deal_row_checks
 from app.sales.schemas.offer import OfferUpdate
 from app.sales.services.contract import create_contract
+from app.sales.services.deal_row_checks import deal_row_checks
 from app.sales.services.offer import update_offer
 from scripts.backfill_sales_deal_projection import reproject
 from tests.sales.test_sales_offer_refinements import _make_dealership, _offer_with_vehicle, _stock_item
