@@ -200,8 +200,8 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       if (details.currentVersion != null) return t('contractDetail.errors.editRefused.staleVersion')
       if (details.reason === 'contract_not_pending') return t('apiRefusal.reasons.contract_not_pending')
       if (details.reason === 'contract_priced_without_inputs') return t('apiRefusal.reasons.contract_priced_without_inputs')
-      // KAN-1588: the car picked for this contract is another contract's.
-      if (details.reason === 'vehicle_reserved') {
+      // KAN-1588: the car picked for this contract is another contract's, sold or deleted.
+      if (['vehicle_reserved', 'vehicle_left_stock', 'vehicle_removed_from_stock'].includes(String(details.reason))) {
         return (
           <ReservedCarRefusal
             error={err}

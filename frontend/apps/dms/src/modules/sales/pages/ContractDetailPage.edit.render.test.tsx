@@ -201,20 +201,14 @@ describe('ContractDetailPage — a pending contract can be completed (KAN-67)', 
     expect(screen.queryByText(/can no longer be edited/)).not.toBeInTheDocument()
   })
 
-  it('another contract holds the car picked: says so with its number, a link, and what to do (KAN-1588)', async () => {
+  /** Picks the stock car «Seat Leon» for the contract; the server refuses it with `details`. */
+  async function pickACarRefusedWith(details: Record<string, unknown>) {
     const user = userEvent.setup()
     installFakeBackend([
       {
         method: 'PATCH',
         match: /^\/sales\/contracts\/k1$/,
-        handler: () =>
-          status(409, {
-            error: {
-              code: 'conflict',
-              message: 'This vehicle is already reserved for another contract',
-              details: { reason: 'vehicle_reserved', reservedByContractId: 'k9', reservedByContractNumber: 'V-000009' },
-            },
-          }),
+        handler: () => status(409, { error: { code: 'conflict', message: 'Refused in English', details } }),
       },
       {
         match: /^\/inventory\/stock-items/,
@@ -227,10 +221,23 @@ describe('ContractDetailPage — a pending contract can be completed (KAN-67)', 
     await user.click(await screen.findByRole('button', { name: i18n.t('offerWorkspace.vehicle.search') }))
     await user.type(await screen.findByPlaceholderText(i18n.t('offerWorkspace.vehicle.searchPlaceholder')), 'Leon')
     await user.click(await screen.findByText('Seat Leon'))
+  }
+
+  it('another contract holds the car picked: says so with its number, a link, and what to do (KAN-1588)', async () => {
+    await pickACarRefusedWith({ reason: 'vehicle_reserved', reservedByContractId: 'k9', reservedByContractNumber: 'V-000009' })
 
     const holder = await screen.findByRole('link', { name: 'V-000009' })
     expect(holder).toHaveAttribute('href', '/sales/contracts/k9')
     expect(holder.closest('[role=alert]')).toHaveTextContent('Dieses Fahrzeug ist reserviert (Vertrag V-000009). Wählen Sie ein anderes Fahrzeug.')
+  })
+
+  it.each([
+    ['vehicle_left_stock', 'Dieses Fahrzeug hat den Bestand bereits verlassen und kann nicht reserviert werden.'],
+    ['vehicle_removed_from_stock', 'Das Fahrzeug wurde im Lager gelöscht. Wählen Sie ein anderes Fahrzeug.'],
+  ])('the car picked cannot be reserved (%s): says why (KAN-1588)', async (reason, sentence) => {
+    await pickACarRefusedWith({ reason })
+
+    expect(await screen.findByText(sentence)).toBeInTheDocument()
   })
 
   it('a confirmed contract is frozen: no containers to edit', async () => {

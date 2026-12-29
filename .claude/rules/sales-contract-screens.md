@@ -25,7 +25,7 @@ for them. Last verified against main@6df7f04 (2026-12-25). -->
   or a missing reservation of ownership or AGB, disables «Vertrag bestätigen».
   A signed contract shows the words it was signed with.
 - **«Vertrag bestätigen» asks once** (`ConfirmContractDialog`; KAN-1563, Anto 24.12.2026, A; FR-S-11):
-  what it does (signed, frozen, the car reserved), «Unterzeichnet am: heute» shown and never
+  what it does (signed, frozen), «Unterzeichnet am: heute» shown and never
   editable, the delivery day optional (it fills «Übergabe»). A signed contract shows «Unterzeichnet am»,
   and the document the signing wrote, selected in place of the one before it (KAN-955);
   «Senden» is off while the document list is read again or could not be. Disabled, «Vertrag bestätigen» says

@@ -115,7 +115,7 @@ pending/frozen contract, do-not-contact) stays in sales.md, which loads beside t
   KAN-1623): a signed contract prints that address from then on, one signed before it the current one. After signing
   none is written by itself.
   A standard text nobody can fill (422) or a legal text the Betrieb lacks (409 `contract_text_missing`) leaves the
-  new contract without one and refuses the signing before anything is reserved.
+  new contract without one and refuses the signing.
 - **What signing puts into stock names brand and model** (Anto, KAN-955): the ordered car and a configured trade-in,
   by their configurations as they stand (422 `configuration_needs_brand_and_model`, `trade_in_needs_brand_and_model`).
   It renames nothing: the contract keeps its names; Stock takes the configuration's (`inventory.md`).
@@ -138,6 +138,6 @@ pending/frozen contract, do-not-contact) stays in sales.md, which loads beside t
   `sales.contract.trade_in_received` (day, source, car, contact, responsible seller's id) and `…_taken_back` carry no name, no amount.
 - **A failed confirmation compensates** (reverts "used"; the car stays the pending contract's, KAN-1588) under the
   contract's row lock on its own session, after ending its transactions; nothing once signed or
-  without the row's lock (logged, left to the nightly run). Confirmation consumes the trade-in valuation first, then reserves the car
+  without the row's lock (logged, left to the nightly run). Confirmation consumes the trade-in valuation first, then asks for the car again
   (`valuation-trade-in-contract.md`); an expired one refuses it, and a car that left stock cannot be signed
   again (`vehicle_left_stock`), nor one deleted from it (`vehicle_removed_from_stock`, refused before either; KAN-926).

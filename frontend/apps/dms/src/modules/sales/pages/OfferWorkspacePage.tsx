@@ -336,11 +336,6 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
         </Group>
       </Group>
       {offerCancel.dialog}
-      {contractFromOffer.error && (
-        <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={contractFromOffer.clearError}>
-          {contractFromOffer.error}
-        </Alert>
-      )}
       {takeOver.error && (
         <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={takeOver.clearError}>
           {takeOver.error}
