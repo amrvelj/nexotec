@@ -3,8 +3,9 @@ reserves the new car, fails its own commit, ends its transaction (which releases
 lock) and then gives the car back; the second request takes the lock in that gap, is handed the same
 reservation (reserve_for_contract is idempotent by item and contract) and commits with it. The first
 one's compensation must not then release it: a contract on a car that is no longer reserved is the
-double sale ADR-054's reservation axis exists to prevent. And a confirmation Stock refuses answers at
-once, whoever waits for the contract.
+double sale ADR-054's reservation axis exists to prevent. Two confirmations meet in the same gap over
+the trade-in's valuation: the failed one never takes «used» back from under the signature of the
+other. And a confirmation Stock refuses answers at once, whoever waits for the contract.
 
 Row-lock interleaving needs Postgres; SQLite has no row locks.
 """
@@ -19,13 +20,16 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.orm import sessionmaker
 
+import app.sales.services.contract as contract_module
 import app.sales.services.contract_reservation as reservation_module
 from app.core.errors import ConflictError
+from app.core.outbox_model import OutboxMessage
 from app.inventory.models.stock_item import ReservationState, StockItem
 from app.inventory.public import release
 from app.sales.models.contract import ContractStatus, SalesContract
 from app.sales.schemas.contract import ContractUpdate
 from app.sales.services.contract import confirm_contract, get_contract_or_404, update_contract
+from app.valuation.services.valuation import derive_status
 from tests.race_support import LOCK_WAIT_SECONDS
 from tests.sales.test_sales_contract_edit import (
     _contact_born_contract,
@@ -35,6 +39,7 @@ from tests.sales.test_sales_contract_edit import (
 )
 from tests.sales.test_sales_lifecycle_reservation import _dealership
 from tests.sales.test_sales_offer_refinements import _stock_item
+from tests.sales.test_sales_trade_in_valuation_use import _reload_valuation, _trade_in_contract, _valuation
 
 pytestmark = pytest.mark.skipif(
     not os.environ.get("DMS_TEST_DATABASE_URL"), reason="row-lock interleaving needs Postgres"
@@ -181,6 +186,76 @@ def test_a_change_queued_behind_a_failing_one_commits_and_the_compensation_undoe
     assert seen == ["blocked"]  # the second change was queued on the lock before the first failed
     assert released == []  # the compensation found the contract on this car and undid nothing
     change.is_reserved_for_the_contract(db_session)
+
+
+def test_a_failed_confirmation_never_reverts_used_under_the_signature_of_a_concurrent_one(db_session, engine):
+    """The first confirmation marks the valuation used and fails its commit; the second one, already
+    waiting for the contract, signs it on that same valuation. Its own contract is no other signed
+    one to `_revert_use`, so only the check of `signed_at` under the lock keeps it «used»."""
+
+    dealership_id, group_id = _dealership(db_session).id, uuid.uuid4()
+    valuation_id = _valuation(db_session, dealership_id, group_id).id
+    contract, _item = _trade_in_contract(
+        db_session, dealership_id, group_id, _reload_valuation(db_session, valuation_id)
+    )
+    contract_id = contract.id
+    db_session.commit()
+    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    second_holds_the_lock = threading.Event()
+    answer: dict[str, object] = {}
+    seen: list[str] = []
+
+    def confirm(session, *, locked=lambda: None) -> SalesContract:
+        held = get_contract_or_404(session, dealership_id, contract_id, for_update=True)
+        locked()
+        return confirm_contract(
+            session, contract=held, group_id=group_id, actor_id=uuid.uuid4(), session_factory=lambda: factory()
+        )
+
+    def second_confirmation() -> None:
+        session = factory()
+        try:
+            answer["status"] = confirm(session, locked=second_holds_the_lock.set).status
+        except BaseException as exc:  # noqa: BLE001 — asserted below, never swallowed
+            answer["error"] = exc
+        finally:
+            session.close()
+
+    second = threading.Thread(target=second_confirmation)
+    real_compensate = contract_module.compensate_confirmation
+
+    def commit_failing_once_the_second_waits():
+        second.start()
+        seen.append(_blocked_on_a_lock_or_done(engine, second))
+        raise RuntimeError("the first confirmation's commit fails")
+
+    def compensate_once_the_second_holds_the_lock(*args, **kwargs):
+        assert second_holds_the_lock.wait(LOCK_WAIT_SECONDS), "the second never took the contract's lock"
+        return real_compensate(*args, **kwargs)
+
+    first = factory()
+    try:
+        with (
+            patch.object(first, "commit", side_effect=commit_failing_once_the_second_waits),
+            patch.object(
+                contract_module, "compensate_confirmation", side_effect=compensate_once_the_second_holds_the_lock
+            ),
+        ):
+            with pytest.raises(RuntimeError, match="the first confirmation's commit fails"):
+                confirm(first)
+            second.join(LOCK_WAIT_SECONDS)
+    finally:
+        second_holds_the_lock.set()
+        first.close()
+
+    assert not second.is_alive()
+    assert "error" not in answer, answer.get("error")
+    assert (seen, answer["status"]) == (["blocked"], ContractStatus.CONFIRMED)
+    assert derive_status(_reload_valuation(db_session, valuation_id)) == "used"
+    reverted = db_session.query(OutboxMessage).filter_by(
+        aggregate_id=valuation_id, event_type="valuation.valuation.use_reverted"
+    )
+    assert reverted.count() == 0
 
 
 def _stock_contract(db_session):

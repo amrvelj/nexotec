@@ -6932,8 +6932,11 @@ export interface paths {
          * @description KAN-928 (FR-S-10, «Wieder öffnen»; Anto, 2026-12-11, option 1): a
          *     contract cancelled before signing is pending again. 409
          *     `contract_not_cancelled`, `contract_signed_before_cancel` (a signed
-         *     contract stays closed), `offer_cancelled`, `offer_already_contracted`;
-         *     the buyer is held to the attach rules again (`contact_do_not_contact`,
+         *     contract stays closed), `offer_cancelled`, `offer_already_contracted`.
+         *     It holds its stock car again (KAN-1588): 409 `vehicle_reserved` when
+         *     another contract has it meanwhile, `vehicle_removed_from_stock` or
+         *     `vehicle_left_stock` when it is gone; the contract stays cancelled. The
+         *     buyer is held to the attach rules again (`contact_do_not_contact`,
          *     `contact_merged`). Read without a lock here: the service locks the offer
          *     before the contract (`sales.md`) and checks If-Match under that lock.
          */

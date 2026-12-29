@@ -9,15 +9,17 @@ transaction" — the last such call, the contact merge's legacy-transaction
 re-point, became an event in KAN-185). A future Sales caller (WP-8) calls this from OUTSIDE its
 own contract-write transaction, with its own Idempotency-Key, a timeout
 and one retry on its side — this module's only obligation is that ITS
-half is atomic and idempotent on its own. Sales confirms through
-reserve_for_contract(), idempotent by (item, contract) rather than by key
-alone, because a replay may follow a compensating release (KAN-114).
+half is atomic and idempotent on its own. Sales asks through
+reserve_for_contract(), from the contract's creation on (KAN-1588), idempotent
+by (item, contract) rather than by key alone, because a replay may follow a
+compensating release (KAN-114).
 
 Reservation is allowed while pipeline (a factory order already sold is
 the ordinary case, not an edge case) — no lifecycle_status check here at
 all, only ONE active reservation per item, checked under a row lock.
 There is no time-based expiry in v1 — only release() (called on contract
-cancellation, or as a failed confirmation's compensation) or the nightly
+cancellation, when a pending contract takes another car or none, or when the
+write that asked for the car failed) or the nightly
 orphan sweep (app.inventory.services.reservation_sweep, KAN-122: frees a
 reservation whose contract is cancelled, missing or on another car, KAN-1587)
 clears one.

@@ -13,6 +13,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import sessionmaker
 
+from app.core.base import utcnow
 from app.core.errors import ConflictError
 from app.core.outbox_model import OutboxMessage
 from app.inventory.models.stock_item import ReservationState, StockItem
@@ -159,6 +160,19 @@ def test_a_second_contract_on_the_car_is_refused_and_leaves_nothing(desk):
     # The refused one used no number up.
     after = desk.contract_on(desk.car()).contract_number
     assert int(after.rsplit("-", 1)[-1]) == int(number.rsplit("-", 1)[-1]) + 1
+
+
+def test_no_contract_is_made_on_a_car_that_left_stock(desk):
+    car = desk.car()
+    car.left_stock_at = utcnow()
+    desk.db.commit()
+
+    with pytest.raises(ConflictError) as refusal:
+        desk.contract_on(car)
+    desk.db.rollback()
+
+    assert refusal.value.details == {"reason": "vehicle_left_stock", "stockItemId": str(car.id)}
+    assert desk.contracts() == 0 and desk.holder(car) is None
 
 
 def test_two_sellers_at_the_same_moment_get_one_contract(desk, engine):
