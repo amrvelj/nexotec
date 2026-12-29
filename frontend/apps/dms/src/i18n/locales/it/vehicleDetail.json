@@ -63,6 +63,7 @@
     "validFrom": "Valido dal",
     "validTo": "Valido fino al",
     "current": "attuale",
+    "voided": "corretta, mai stata valida",
     "none": "Nessuna targa registrata",
     "wechselschild": "Targa interscambiabile",
     "fromWorkshop": "Officina, prima del VIN",

@@ -665,10 +665,9 @@ def _open_offer(api: Api, customer: dict[str, Any], car: dict[str, Any], seller_
 
 
 def _signed_contract(api: Api, customer: dict[str, Any], car: dict[str, Any], seller_id: str) -> None:
-    """The customer's contract for the stock car, confirmed, so the car is reserved for it."""
+    """The customer's contract for the stock car, confirmed. The car is reserved from the contract's
+    creation on (KAN-1588): reserved alone does not say that a run cut off in between signed it."""
 
-    if car["reservationState"] == "reserved":
-        return
     contracts = api.call(
         "Searching for the sample contract",
         "GET",
@@ -678,8 +677,8 @@ def _signed_contract(api: Api, customer: dict[str, Any], car: dict[str, Any], se
     if _one(contracts, status="confirmed") or _one(contracts, status="invoiced"):
         return
     contract = _one(contracts, status="pending")
-    if contract is None and contracts:
-        return  # every contract for it cancelled: the Betrieb's doing, left as it is
+    if contract is None and (contracts or car["reservationState"] == "reserved"):
+        return  # every contract for it cancelled, or another's: the Betrieb's doing, left as it is
     if contract is None:
         offer = _open_offer(api, customer, car, seller_id)
         if offer is None:

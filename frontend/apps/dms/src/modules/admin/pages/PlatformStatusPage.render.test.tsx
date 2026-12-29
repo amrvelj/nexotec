@@ -196,4 +196,27 @@ describe('PlatformStatusPage (KAN-223)', () => {
     expect(within(panel).getByText(t('statusPage.platform.businessProfile.state.working'))).toBeInTheDocument()
     expect(within(panel).queryByText((text) => text.includes('SERVICE_DISABLED'))).toBeNull()
   })
+
+  // KAN-1592 (ADR-427): staff see whether the background worker runs in this environment.
+  it('says the worker runs, with its last sign of life', async () => {
+    installFakeBackend([
+      { method: 'GET', match: /^\/platform\/status-incidents$/, handler: () => ({ items: [] }) },
+      { method: 'GET', match: /^\/platform\/worker-status$/, handler: () => ({ running: true, lastBeatAt: '2026-12-29T14:00:00Z' }) },
+    ])
+    renderWithProviders(<PlatformStatusPage />, { route: '/platform/status' })
+    const panel = await screen.findByRole('region', { name: t('statusPage.platform.worker.title') })
+    expect(await within(panel).findByText(t('statusPage.platform.worker.state.running'))).toBeInTheDocument()
+    expect(within(panel).getByText((text) => text.startsWith(t('statusPage.platform.worker.lastBeat', { date: '' }).trim()))).toBeInTheDocument()
+  })
+
+  it('says the worker does not run in an environment where it never beat', async () => {
+    installFakeBackend([
+      { method: 'GET', match: /^\/platform\/status-incidents$/, handler: () => ({ items: [] }) },
+      { method: 'GET', match: /^\/platform\/worker-status$/, handler: () => ({ running: false, lastBeatAt: null }) },
+    ])
+    renderWithProviders(<PlatformStatusPage />, { route: '/platform/status' })
+    const panel = await screen.findByRole('region', { name: t('statusPage.platform.worker.title') })
+    expect(await within(panel).findByText(t('statusPage.platform.worker.state.absent'))).toBeInTheDocument()
+    expect(within(panel).getByText(t('statusPage.platform.worker.neverBeat'))).toBeInTheDocument()
+  })
 })

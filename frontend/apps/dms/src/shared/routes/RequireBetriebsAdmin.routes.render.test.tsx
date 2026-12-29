@@ -30,6 +30,7 @@ const PAGES_IN_MENUS = [
   'company', 'locations', 'locations/:locationId', 'users', 'users/:userId', 'working-time', 'read-access', 'contact-groups', 'texts',
   'publishing',
   'stock',
+  'valuations',
   'labour-rates', 'service-catalogue', 'planner-resources', 'article-groups', 'parts',
   ...ADVANCED_SECTIONS.map((section) => section.id),
 ]

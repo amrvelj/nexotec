@@ -356,6 +356,7 @@ def _projection_differs_from_its_contract() -> StateCheck:
             invoice_requested_at=InventorySalesContract.invoice_requested_at,
             stock_item_id=InventorySalesContract.stock_item_id,
             reopen_count=InventorySalesContract.reopen_count,
+            named_stock_item=(InventorySalesContract.named_stock_item_id, InventorySalesContract.named_stock_item_known),
             changed_before=utcnow() - _OUTBOX_LAG_GRACE,
         ).correlate(InventorySalesContract),
     )

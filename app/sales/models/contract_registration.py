@@ -13,14 +13,16 @@ who registers hides points and never deletes them (`services/contract_registrati
 which are on the list).
 
 These are Sales' notes on this sale, never facts of the car: the MFK day and the papers go to no
-other context. The plate's value is not here (HO-05), only its kind.
+other context. The plate alone does (KAN-1379): «Kontrollschilder» holds what was typed and what the
+contract last stated of it (`services/contract_plate.py`); which car carries it is Vehicle's fact.
 """
 
 import datetime as dt
 import enum
 import uuid
+from typing import Any
 
-from sqlalchemy import Boolean, Date, String, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Date, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, VersionedMixin
@@ -100,6 +102,18 @@ class SalesContractRegistrationPoint(PrimaryKeyMixin, TenantScopedMixin, Version
     previous_document_received: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )
+    # KAN-1379, on «Kontrollschilder» only: the plate the car leaves with, in the register's one spelling
+    # («ZH 123456», its canton in it), and the other cars' assignments the user agreed to move it from
+    # (`[{plateId, version}]`), kept while the car's day is open.
+    plate: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    plate_move_from: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
+    # What the contract stated last (`sales.contract.plate_recorded`): the plate, from which day, the
+    # statement's number and when it was made. They follow from the list, so writing them does not move
+    # the point's version.
+    sent_plate: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    sent_plate_from: Mapped[dt.date | None] = mapped_column(Date(), nullable=True)
+    plate_revision: Mapped[int] = mapped_column(Integer(), nullable=False, default=0, server_default="0")
+    sent_plate_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     # Who set it to done or «entfällt», by the name as it stood, and when; null while it is open.
     # The log keeps every earlier tick and take-back.
     closed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)

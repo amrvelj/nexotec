@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Alert, Button, Group, Paper, Skeleton, Stack, Table, Text, Title } from '@mantine/core'
+import { Button, Group, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@nexotec/ui-kit'
@@ -11,6 +11,7 @@ import { formatNumber } from '../../../../shared/format'
 import { useIdempotencyKey } from '../../../../shared/useIdempotencyKey'
 import { ConfirmDialog } from '../../../../shared/ConfirmDialog'
 import { entryName } from '../../../../shared/displayNames'
+import { OwnListSection, RowButtons } from '../listSection/OwnListSection'
 import { PartsEntryDialog, type PartsEntry, type PartsList } from './PartsEntryDialog'
 
 const LIST_PATHS: Record<PartsList, string> = {
@@ -99,144 +100,98 @@ export function PartsListSection({
     setBusy(null)
   }
 
-  return (
-    <Stack gap="xs" component="section" aria-label={title}>
-      <Group justify="space-between" align="flex-start" wrap="nowrap">
-        <div>
-          <Title order={headingOrder}>{title}</Title>
-          {/* The four reason lists share one note, shown once above them (PartsSettingsPage). */}
-          {!kind && (
-            <Text c="dimmed" fz="sm">
-              {t(`${words}.note`)}
-            </Text>
-          )}
-          {anySample && (
-            <Text c="dimmed" fz="sm">
-              {t('partsAdmin.samples.note')}
-            </Text>
-          )}
-        </div>
-        {canWrite && query.data && (
-          <Button size="xs" style={{ flexShrink: 0 }} onClick={() => setDialog({ entry: null })}>
-            {t(`${words}.add`)}
+  const cells = (entry: PartsEntry): ReactNode[] => {
+    const nameCell = (
+      <Group gap="xs">
+        <Text fz="sm">{name(entry)}</Text>
+        {isSample(entry) && <Badge tone="warning">{t('partsAdmin.samples.badge')}</Badge>}
+        {isDefault(entry) && <Badge tone="purple">{t('partsAdmin.articleGroups.defaultBadge')}</Badge>}
+      </Group>
+    )
+    if (group) {
+      const { markupPercent, mayAddWithoutAsking, pairwise } = entry as PartsArticleGroupRead
+      return [
+        nameCell,
+        markupPercent === null
+          ? t('partsAdmin.articleGroups.noMarkup')
+          : t('partsAdmin.articleGroups.markupValue', { percent: formatNumber(Number(markupPercent), 2) }),
+        tick(mayAddWithoutAsking, t('partsAdmin.articleGroups.withoutAsking')),
+        tick(pairwise, t('partsAdmin.articleGroups.pairwise')),
+      ]
+    }
+    if (unit) {
+      return [nameCell, t((entry as PartsUnitRead).takesDecimals ? 'partsAdmin.units.decimals' : 'partsAdmin.units.wholeOnly')]
+    }
+    return [nameCell]
+  }
+
+  const actions = (entry: PartsEntry): ReactNode => {
+    const shown = name(entry)
+    return (
+      <>
+        {group && !isDefault(entry) && (
+          <Button
+            size="compact-xs"
+            variant="default"
+            aria-label={t('partsAdmin.articleGroups.makeDefaultNamed', { name: shown })}
+            loading={busy === `default:${entry.id}`}
+            onClick={() => void act(entry, 'default', 'partsAdmin.articleGroups.makeDefaultError')}
+          >
+            {t('partsAdmin.articleGroups.makeDefault')}
           </Button>
         )}
-      </Group>
-      {query.isError && (
-        <Alert color="red" role="alert">
-          {apiRefusalText(t, query.error, 'partsAdmin.loadError')}
-        </Alert>
-      )}
-      {actionError !== null && (
-        <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={() => setActionError(null)}>
-          {apiRefusalText(t, actionError.error, actionError.fallbackKey)}
-        </Alert>
-      )}
-      {query.isLoading && <Skeleton height={80} radius="md" />}
-      {query.data && entries.length === 0 && (
-        <Text c="dimmed" fz="sm">
-          {t(`${words}.empty`)}
-        </Text>
-      )}
-      {entries.length > 0 && (
-        <Paper withBorder radius="md">
-          <Table aria-label={title} verticalSpacing="xs">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{t('partsAdmin.columns.name')}</Table.Th>
-                {group && <Table.Th>{t('partsAdmin.columns.markup')}</Table.Th>}
-                {group && <Table.Th>{t('partsAdmin.columns.withoutAsking')}</Table.Th>}
-                {group && <Table.Th>{t('partsAdmin.columns.pairwise')}</Table.Th>}
-                {unit && <Table.Th>{t('partsAdmin.columns.takesDecimals')}</Table.Th>}
-                <Table.Th aria-label={t('partsAdmin.columns.actions')} />
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {entries.map((entry) => {
-                const shown = name(entry)
-                const groupEntry = entry as PartsArticleGroupRead
-                return (
-                  <Table.Tr key={entry.id}>
-                    <Table.Td>
-                      <Group gap="xs">
-                        <Text fz="sm">{shown}</Text>
-                        {isSample(entry) && <Badge tone="warning">{t('partsAdmin.samples.badge')}</Badge>}
-                        {isDefault(entry) && <Badge tone="purple">{t('partsAdmin.articleGroups.defaultBadge')}</Badge>}
-                      </Group>
-                    </Table.Td>
-                    {group && (
-                      <Table.Td>
-                        {groupEntry.markupPercent === null
-                          ? t('partsAdmin.articleGroups.noMarkup')
-                          : t('partsAdmin.articleGroups.markupValue', {
-                              percent: formatNumber(Number(groupEntry.markupPercent), 2),
-                            })}
-                      </Table.Td>
-                    )}
-                    {group && (
-                      <Table.Td>{tick(groupEntry.mayAddWithoutAsking, t('partsAdmin.articleGroups.withoutAsking'))}</Table.Td>
-                    )}
-                    {group && <Table.Td>{tick(groupEntry.pairwise, t('partsAdmin.articleGroups.pairwise'))}</Table.Td>}
-                    {unit && (
-                      <Table.Td>
-                        {t(
-                          (entry as PartsUnitRead).takesDecimals ? 'partsAdmin.units.decimals' : 'partsAdmin.units.wholeOnly',
-                        )}
-                      </Table.Td>
-                    )}
-                    <Table.Td>
-                      {canWrite && (
-                        <Group gap="xs" justify="flex-end" wrap="nowrap">
-                          {group && !isDefault(entry) && (
-                            <Button
-                              size="compact-xs"
-                              variant="default"
-                              aria-label={t('partsAdmin.articleGroups.makeDefaultNamed', { name: shown })}
-                              loading={busy === `default:${entry.id}`}
-                              onClick={() => void act(entry, 'default', 'partsAdmin.articleGroups.makeDefaultError')}
-                            >
-                              {t('partsAdmin.articleGroups.makeDefault')}
-                            </Button>
-                          )}
-                          {isSample(entry) && (
-                            <Button
-                              size="compact-xs"
-                              variant="light"
-                              aria-label={t('partsAdmin.samples.confirmNamed', { name: shown })}
-                              loading={busy === `confirmation:${entry.id}`}
-                              onClick={() => void act(entry, 'confirmation', 'partsAdmin.samples.confirmError')}
-                            >
-                              {t('partsAdmin.samples.confirm')}
-                            </Button>
-                          )}
-                          <Button
-                            size="compact-xs"
-                            variant="default"
-                            aria-label={t('partsAdmin.actions.editNamed', { name: shown })}
-                            onClick={() => setDialog({ entry })}
-                          >
-                            {t('partsAdmin.actions.edit')}
-                          </Button>
-                          <Button
-                            size="compact-xs"
-                            variant="subtle"
-                            color="red"
-                            aria-label={t('partsAdmin.actions.deleteNamed', { name: shown })}
-                            onClick={() => setDeleting(entry)}
-                          >
-                            {t('partsAdmin.actions.delete')}
-                          </Button>
-                        </Group>
-                      )}
-                    </Table.Td>
-                  </Table.Tr>
-                )
-              })}
-            </Table.Tbody>
-          </Table>
-        </Paper>
-      )}
+        {isSample(entry) && (
+          <Button
+            size="compact-xs"
+            variant="light"
+            aria-label={t('partsAdmin.samples.confirmNamed', { name: shown })}
+            loading={busy === `confirmation:${entry.id}`}
+            onClick={() => void act(entry, 'confirmation', 'partsAdmin.samples.confirmError')}
+          >
+            {t('partsAdmin.samples.confirm')}
+          </Button>
+        )}
+        <RowButtons
+          edit={{
+            label: t('partsAdmin.actions.edit'),
+            named: t('partsAdmin.actions.editNamed', { name: shown }),
+            onClick: () => setDialog({ entry }),
+          }}
+          remove={{
+            label: t('partsAdmin.actions.delete'),
+            named: t('partsAdmin.actions.deleteNamed', { name: shown }),
+            onClick: () => setDeleting(entry),
+          }}
+        />
+      </>
+    )
+  }
 
+  return (
+    <OwnListSection
+      title={title}
+      headingOrder={headingOrder}
+      // The four reason lists share one note, shown once above them (PartsSettingsPage).
+      notes={[kind ? null : t(`${words}.note`), anySample ? t('partsAdmin.samples.note') : null]}
+      addLabel={t(`${words}.add`)}
+      onAdd={canWrite && query.data ? () => setDialog({ entry: null }) : undefined}
+      loadError={query.isError ? apiRefusalText(t, query.error, 'partsAdmin.loadError') : null}
+      actionError={actionError && apiRefusalText(t, actionError.error, actionError.fallbackKey)}
+      onDismissActionError={() => setActionError(null)}
+      loading={query.isLoading}
+      rows={query.data?.items}
+      emptyText={t(`${words}.empty`)}
+      columns={[
+        t('partsAdmin.columns.name'),
+        ...(group
+          ? [t('partsAdmin.columns.markup'), t('partsAdmin.columns.withoutAsking'), t('partsAdmin.columns.pairwise')]
+          : []),
+        ...(unit ? [t('partsAdmin.columns.takesDecimals')] : []),
+      ]}
+      actionsLabel={t('partsAdmin.columns.actions')}
+      cells={cells}
+      actions={canWrite ? actions : undefined}
+    >
       {dialog && (
         <PartsEntryDialog
           list={list}
@@ -273,6 +228,6 @@ export function PartsListSection({
           }}
         />
       )}
-    </Stack>
+    </OwnListSection>
   )
 }

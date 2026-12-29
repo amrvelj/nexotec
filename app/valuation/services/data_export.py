@@ -1,5 +1,5 @@
 """Valuation's export declaration (KAN-218; FR-A-44; tenant-private,
-ADR-029): the Betrieb's valuations with their deductions and contract carries.
+ADR-029): the Betrieb's valuations with their deductions and contract carries, and its own list of deductions.
 The provider quotes the valuations were computed from stay out of the file:
 they are the provider's licensed output (residual tables, the provider's own
 messages), not the Betrieb's record — the valuation keeps the figures the
@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.export import ExportedTable, ExportScope, TableExporter, table_of
 from app.valuation.models.contract_carry import ValuationContractCarry
+from app.valuation.models.deduction_preset import ValuationDeductionPreset
 from app.valuation.models.valuation import (
     Valuation,
     ValuationDeduction,
@@ -34,6 +35,7 @@ class ValuationExporter(TableExporter):
         return (
             _tenant(Valuation),
             _tenant(ValuationDeduction),
+            _tenant(ValuationDeductionPreset),
             _tenant(ValuationContractCarry),
             _tenant(ValuationNumberSequence),
             _tenant(

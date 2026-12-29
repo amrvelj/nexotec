@@ -1,7 +1,8 @@
 """KAN-523 — a sold car leaves with its plate: entered at «Rechnung anfordern»
-(Anto, 2026-11-01), carried on `sales.contract.invoice_requested`, recorded
-on the car's vehicle-mdm record in the delivering Betrieb's group register by
-the vehicle consumer, and found by the search box.
+(Anto, 2026-11-01), kept on the contract's registration and stated in
+`sales.contract.plate_recorded` (KAN-1379), recorded on the car's vehicle-mdm
+record in the delivering Betrieb's group register by the vehicle consumer, and
+found by the search box.
 
 A plate current on another car of the group is refused until the user
 confirms the move (Anto, 2026-11-01: "Ask before moving, yes"), as Vehicle
@@ -25,7 +26,7 @@ from app.core.outbox_model import OutboxMessage
 from app.db import SessionLocal
 from app.sales.services.contract import request_invoice
 from app.sales.services.invoice_handover import HandoverPlate
-from app.vehicle.consumers import handle_invoice_requested_message
+from app.vehicle.consumers import handle_contract_plate_recorded_message
 from app.vehicle.models.plate import VehiclePlate
 from app.vehicle.services.plate import resolve_plate
 from app.vehicle.services.vehicle_mdm import create_vehicle_mdm
@@ -50,9 +51,6 @@ def _the_swiss_day_stands_still(monkeypatch):
     assert freeze_swiss_clock(monkeypatch) == TODAY
 
 
-SOLD_VIN = "WVGZZZE2ZNP000004"  # what _stock_buys_it promotes the car with
-
-
 @pytest.fixture()
 def app_sessions_on_the_test_engine(monkeypatch, engine):
     """The plate check runs on a session of its own, from app.db.SessionLocal."""
@@ -72,18 +70,28 @@ def _invoiceable_contract(db_session, engine):
     return dealership, contract, item
 
 
-def _invoice_message(db_session, contract) -> OutboxMessage:
-    return db_session.scalars(
-        select(OutboxMessage).where(
-            OutboxMessage.event_type == "sales.contract.invoice_requested", OutboxMessage.aggregate_id == contract.id
+def _messages(db_session, contract, event_type: str) -> list[OutboxMessage]:
+    return list(
+        db_session.scalars(
+            select(OutboxMessage).where(OutboxMessage.event_type == event_type, OutboxMessage.aggregate_id == contract.id)
         )
-    ).one()
+    )
+
+
+def _invoice_message(db_session, contract) -> OutboxMessage:
+    [message] = _messages(db_session, contract, "sales.contract.invoice_requested")
+    return message
+
+
+def _plate_message(db_session, contract) -> OutboxMessage:
+    [message] = _messages(db_session, contract, "sales.contract.plate_recorded")
+    return message
 
 
 def _deliver(db_session, message) -> bool:
     return consume_once(
-        db_session, message=message, consumer_name="vehicle.plate_on_invoice_requested",
-        handler=handle_invoice_requested_message,
+        db_session, message=message, consumer_name="vehicle.plate_on_contract_plate_recorded",
+        handler=handle_contract_plate_recorded_message,
     )
 
 
@@ -103,12 +111,16 @@ def test_the_plate_entered_at_rechnung_anfordern_is_on_the_car_and_found_by_sear
         plate=HandoverPlate(plate="zh 123 456", canton="zh"), session_factory=_session_factory(engine),
     )
 
-    message = _invoice_message(db_session, contract)
+    message = _plate_message(db_session, contract)
     payload = message.payload
     assert (payload["plate"], payload["canton"], payload["moveFrom"]) == ("ZH 123456", "ZH", [])
-    assert (payload["vehicleId"], payload["vin"], payload["groupId"]) == (str(item.vehicle_id), SOLD_VIN, str(group))
-    assert payload["requestedOn"] == TODAY.isoformat()
-    assert payload["requestedBy"] == str(actor)
+    assert (payload["vehicleId"], payload["groupId"]) == (str(item.vehicle_id), str(group))
+    assert (payload["validFrom"], payload["revision"], payload["replaces"]) == (TODAY.isoformat(), 1, None)
+    assert payload["recordedBy"] == str(actor)
+    # The invoice request says who asked and when; the plate has one fact, not two.
+    asked = _invoice_message(db_session, contract).payload
+    assert (asked["plate"], asked["canton"], asked["vehicleId"], asked["vin"]) == (None, None, None, None)
+    assert (asked["requestedOn"], asked["requestedBy"]) == (TODAY.isoformat(), str(actor))
     # Nothing is on the car until vehicle-mdm consumes the event.
     assert resolve_plate(db_session, group_id=group, plate="ZH 123456", canton="ZH") == []
 
@@ -116,11 +128,13 @@ def test_the_plate_entered_at_rechnung_anfordern_is_on_the_car_and_found_by_sear
 
     [row] = resolve_plate(db_session, group_id=group, plate="ZH 123456", canton="ZH")
     assert row.vehicle_id == item.vehicle_id
-    assert row.valid_from == TODAY  # no delivery date: the day invoicing was requested
+    assert row.valid_from == TODAY  # «eingelöst am» is open: the day invoicing was requested
     assert row.recording_tenant_id == dealership.id
 
 
-def test_the_plate_is_valid_from_the_delivery_date(db_session, engine):
+def test_the_delivery_date_says_nothing_about_the_plate(db_session, engine):
+    """KAN-1379: it is «Auslieferung geplant», and plans move. Until then the plate was dated from it."""
+
     dealership, contract, item = _invoiceable_contract(db_session, engine)
     contract.delivery_date = dt.date(2026, 11, 20)
     db_session.commit()
@@ -129,10 +143,10 @@ def test_the_plate_is_valid_from_the_delivery_date(db_session, engine):
         db_session, contract=contract, actor_id=uuid.uuid4(), group_id=dealership.dealer_group_id,
         plate=HandoverPlate(plate="123456", canton="BE"), session_factory=_session_factory(engine),
     )
-    _deliver(db_session, _invoice_message(db_session, contract))
+    _deliver(db_session, _plate_message(db_session, contract))
 
     row = db_session.scalars(select(VehiclePlate).where(VehiclePlate.vehicle_id == item.vehicle_id)).one()
-    assert (row.plate, row.valid_from) == ("BE 123456", dt.date(2026, 11, 20))
+    assert (row.plate, row.valid_from) == ("BE 123456", TODAY)
 
 
 def test_without_a_plate_nothing_is_recorded(db_session, engine):
@@ -144,7 +158,7 @@ def test_without_a_plate_nothing_is_recorded(db_session, engine):
     assert {k: message.payload[k] for k in ("plate", "canton", "vehicleId", "vin", "moveFrom")} == {
         "plate": None, "canton": None, "vehicleId": None, "vin": None, "moveFrom": [],
     }
-    assert _deliver(db_session, message) is True
+    assert _messages(db_session, contract, "sales.contract.plate_recorded") == []
     assert db_session.scalar(select(func.count()).select_from(VehiclePlate)) == 0
 
 
@@ -162,9 +176,11 @@ def test_the_request_is_audited_without_the_plate_value(db_session, engine):
     ).one()
     assert audit.actor_id == actor
     assert audit.after == {
-        "deliveryDate": None, "requestedOn": TODAY.isoformat(), "withPlate": True, "plateMovedFromOtherVehicle": False,
+        "deliveryDate": None, "requestedOn": TODAY.isoformat(), "withPlate": True,
     }
-    assert "123456" not in str(audit.after)
+    rows = db_session.scalars(select(AuditEvent).where(AuditEvent.entity_id == contract.id)).all()
+    assert {row.action for row in rows} >= {"invoice_requested", "plate_recorded", "registration_point_changed"}
+    assert not [row.action for row in rows if "123456" in f"{row.before} {row.after}"]
 
 
 def test_a_plate_on_another_car_of_the_group_is_refused_naming_it_and_nothing_is_published(db_session, engine):
@@ -183,7 +199,9 @@ def test_a_plate_on_another_car_of_the_group_is_refused_naming_it_and_nothing_is
     assert [h["vehicleId"] for h in details["holders"]] == [str(old_car.id)]
     db_session.rollback()
     assert db_session.scalar(
-        select(func.count()).select_from(OutboxMessage).where(OutboxMessage.event_type == "sales.contract.invoice_requested")
+        select(func.count()).select_from(OutboxMessage).where(
+            OutboxMessage.event_type.in_(["sales.contract.invoice_requested", "sales.contract.plate_recorded"])
+        )
     ) == 0
 
 
@@ -198,7 +216,7 @@ def test_the_confirmed_move_ends_the_old_cars_assignment_the_day_before(db_sessi
         plate=HandoverPlate(plate="ZH 123456", canton="ZH", move_from=[(old.id, old.version)]),
         session_factory=_session_factory(engine),
     )
-    message = _invoice_message(db_session, contract)
+    message = _plate_message(db_session, contract)
     assert message.payload["moveFrom"] == [{"plateId": str(old.id), "version": old.version}]
     _deliver(db_session, message)
 
@@ -232,7 +250,7 @@ def test_another_groups_plate_is_neither_named_nor_moved(db_session, engine):
         db_session, contract=contract, actor_id=uuid.uuid4(), group_id=dealership.dealer_group_id,
         plate=HandoverPlate(plate="ZH 123456", canton="ZH"), session_factory=_session_factory(engine),
     )
-    _deliver(db_session, _invoice_message(db_session, contract))
+    _deliver(db_session, _plate_message(db_session, contract))
 
     db_session.refresh(theirs)
     assert theirs.valid_to is None
@@ -272,7 +290,7 @@ def test_a_second_request_is_refused_and_a_repeated_event_records_the_plate_once
     assert refused.value.details["reason"] == "invoice_already_requested"
     db_session.rollback()
 
-    first = _invoice_message(db_session, contract)
+    first = _plate_message(db_session, contract)
     republished = OutboxMessage(
         event_type=first.event_type, event_version=first.event_version, occurred_at=first.occurred_at,
         tenant_id=first.tenant_id, producer=first.producer, aggregate_type=first.aggregate_type,
@@ -307,7 +325,7 @@ def test_a_plate_moved_by_someone_else_meanwhile_is_not_recorded_silently(db_ses
     db_session.commit()
 
     with pytest.raises(ConflictError):
-        _deliver(db_session, _invoice_message(db_session, contract))
+        _deliver(db_session, _plate_message(db_session, contract))
     db_session.rollback()
     db_session.refresh(old)
     assert old.valid_to is None
@@ -353,7 +371,7 @@ def test_api_the_refusal_names_the_other_car_and_the_answer_moves_it(client, db_
         user=user,
     )
     assert answered.status_code == 200, answered.text
-    assert _invoice_message(db_session, contract).payload["moveFrom"] == [
+    assert _plate_message(db_session, contract).payload["moveFrom"] == [
         {"plateId": holder["plateId"], "version": holder["version"]}
     ]
 
@@ -363,7 +381,7 @@ def test_api_a_plate_needs_its_canton(client, db_session, engine):
     dealership, contract, _item = _invoiceable_contract(db_session, engine)
 
     assert _post(client, dealership, contract, {"plate": "123456"}).status_code == 422
-    assert _post(client, dealership, contract, {"moveFrom": [{"plateId": str(uuid.uuid4()), "version": 1}]}).status_code == 422
+    assert _post(client, dealership, contract, {"canton": "ZH"}).status_code == 422
 
 
 @pytest.mark.usefixtures("app_sessions_on_the_test_engine")

@@ -256,6 +256,19 @@
       "write": []
     },
     {
+      "label": "Valuation deductions (Abzüge bei Bewertungen)",
+      "key": "valuation_deduction_presets",
+      "read": [
+        "aftersales",
+        "auditor",
+        "finance",
+        "inventory",
+        "parts",
+        "sales"
+      ],
+      "write": []
+    },
+    {
       "label": "Audit logs",
       "key": "audit_logs",
       "read": [

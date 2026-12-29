@@ -9,6 +9,7 @@ paths:
   - "app/core/consumer.py"
   - "app/core/reconciliation*.py"
   - "app/core/daily_scheduler*.py"
+  - "app/core/due_work*.py"
   - "app/core/observability.py"
   - "app/*/daily_jobs.py"
   - "app/*/consumers.py"
@@ -43,6 +44,14 @@ small; ADR-047 addendum, ADR-081, ADR-105, ADR-107. Last verified against main@e
 - **A daily job that raises is retried the same day**, 1 min doubling to 1 h: the first failure
   of an episode logs ERROR, retries WARNING, a still-failing episode re-alarms after 24 h, the
   first success logs "daily job recovered". The episode lives in process memory.
+- **Work that falls due at a moment is a due row** (KAN-1592, ADR-427; `app/core/due_work.py`), never a daily job that
+  scans: the owner writes it in its own transaction (`schedule_due`, a key unique per handler; the same key again moves
+  it), takes it back with `withdraw_due`, and registers a handler (`register_due_handler`, with a time budget, Postgres's
+  `statement_timeout`). The worker's loop runs `run_due_work` each cycle: each row locked `SKIP LOCKED`, its handler in a
+  savepoint of that transaction, marked done before the commit; the handler re-checks its condition and makes an effect
+  outside the database safe to repeat. A failure retries after 1 min, then 2 min; the third goes `dead` with an ERROR. A handler's failure is counted in its own transaction after the savepoint, the row still locked (no other worker runs it before its pause); a failure after the handler (the done-marking, the commit) counts as the handler's: both roll back, the attempt is counted in a new transaction while the row is still due by the cycle's clock.
+  Gauges `dms.due_work.lag_seconds`, `dms.due_work.dead_count`. The worker's heartbeat (`worker_heartbeat`, every 30 s)
+  is read by `worker_state` — `/platform/status` shows it (`GET /v1/platform/worker-status`, staff).
 - The worker reports ERROR lines to Sentry and exports the heartbeat's gauges over OTLP, each
   inert while its `DMS_*` variable is unset, as its own service `<DMS_OTEL_SERVICE_NAME>-worker`
   beside the web's (ADR-105).
@@ -94,4 +103,4 @@ small; ADR-047 addendum, ADR-081, ADR-105, ADR-107. Last verified against main@e
   worker» notice's button; 403 in production) by a platform admin or, since KAN-962 PR-6, the manager of
   the active test Betrieb (`is_test_dealership`; `platform.public.on_demand_delivery`, which the session's
   `mayDeliverEventsOnDemand` asks too). No daily job; then
-  every marketplace feed recorded as due is sent, window or not (KAN-1032, `feed_window.send_due(flush=True)`).
+  every marketplace feed recorded as due is sent, window or not (KAN-1032, `feed_window.send_due(flush=True)`). Due rows (KAN-1592) are not run by the drain yet: KAN-1912.

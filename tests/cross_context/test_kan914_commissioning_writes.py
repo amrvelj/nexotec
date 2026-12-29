@@ -308,6 +308,22 @@ def test_parts_master_data(work):
     assert work.audited("parts_reason", "create").after["name"] == "Bruch"
 
 
+def test_the_valuations_deductions(work):
+    """KAN-1435: the list «Abzüge»; the page «Änderungen durch Nexotec» names the row and what became of it."""
+
+    path = "/valuations/deduction-presets"
+    row = work.call("POST", path, json={"label": "Kratzer", "amount": "600.00"}, ok=201)
+    row = work.call("PATCH", f"{path}/{row['id']}", version=row["version"], json={"amount": "650.00"})
+    changed = work.audited("valuation_deduction_preset", "deduction_preset_changed")
+    assert (changed.before["amount"], changed.after["amount"]) == ("600.00", "650.00")
+    work.call("DELETE", f"{path}/{row['id']}", version=row["version"], ok=204)
+
+    listed = work.call("GET", "/staff-changes?limit=100")["items"]
+    assert [(item["area"], item["kind"], item["subject"]) for item in listed if item["area"] == "valuations"] == [
+        ("valuations", kind, "Kratzer") for kind in ("removed", "changed", "created")
+    ]
+
+
 def test_users_and_the_flag(work):
     body = {
         "firstName": "Maria", "lastName": "Chefin", "email": new_email("maria"), "role": "gm",

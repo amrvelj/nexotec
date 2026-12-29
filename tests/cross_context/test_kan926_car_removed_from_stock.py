@@ -3,8 +3,9 @@ says «Fahrzeug nicht mehr im Lager» on them.
 
 - `inventory.stock_item.deleted` marks every draft and open offer and every pending contract on the car,
   once, in Sales' own transaction, audited, no new version; the deal row follows. Nothing else is touched.
-- Another car on the deal clears it, a contract takes it over from its offer, and a deal reopened after
-  the deletion is marked then.
+- Another car on the deal clears it, and an offer reopened after the deletion is marked then.
+- A contract holds its car since KAN-1588, so the pending contracts here are from before that; none is
+  made from a marked offer or reopened on a deleted car.
 - There is nothing to refresh or to ignore (409), and such a contract is not confirmed (409) before the
   trade-in's valuation is used or anything is reserved.
 - An offer copied from one whose car is gone starts without a car.
@@ -39,10 +40,12 @@ from app.sales.models.deal import SalesDeal
 from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.schemas.offer import OfferUpdate
 from app.sales.services import contract as contract_module
+from app.sales.services import contract_reservation
 from app.sales.services.contract import cancel_contract, confirm_contract, create_contract
 from app.sales.services.contract_reopen import reopen_contract
 from app.sales.services.offer import cancel_offer, copy_offer, reopen_offer, update_offer
 from app.sales.services.vehicle_change import dismiss_vehicle_change, refresh_vehicle
+from tests.sales.contract_support import from_before_the_rule
 from tests.sales.offer_support import as_sent
 from tests.sales.test_sales_lifecycle_reservation import _dealership, _session_factory, _stock_contract
 from tests.sales.test_sales_offer_refinements import _offer_with_vehicle
@@ -75,10 +78,13 @@ def _deliver(db, message: OutboxMessage) -> None:
 
 
 def _pending_contract(db, tenant_id, item) -> SalesContract:
-    return create_contract(
+    """From before KAN-1588: since then Stock does not delete the car of a pending contract."""
+
+    contract = create_contract(
         db, tenant_id=tenant_id, offer=None, actor_id=uuid.uuid4(), stock_item_id=item.id,
         vehicle_label=item.vehicle_label, group_id=uuid.uuid4(),
     )
+    return from_before_the_rule(db, contract)
 
 
 def _audits(db, deal_id) -> list[AuditEvent]:
@@ -133,6 +139,31 @@ def test_the_open_deals_on_the_car_are_marked_and_no_other(db_session):
     handle_stock_item_deleted_message(db_session, message)
     db_session.commit()
     assert len(_audits(db_session, draft.id)) == 1
+
+
+def test_stock_keeps_the_car_of_a_pending_contract_until_the_contract_is_cancelled(db_session, engine):
+    """KAN-1588: the car is reserved from the contract's creation on."""
+
+    dealership = _dealership(db_session)
+    item = _pipeline_car(db_session, dealership.id)
+    contract = create_contract(
+        db_session, tenant_id=dealership.id, offer=None, actor_id=uuid.uuid4(), stock_item_id=item.id,
+        vehicle_label=item.vehicle_label, group_id=dealership.dealer_group_id,
+    )
+    db_session.expire_all()
+
+    with pytest.raises(ConflictError) as refused:
+        _delete_in_stock(db_session, item)
+    db_session.rollback()
+    assert refused.value.details["reason"] == "stock_item_delete_reserved"
+
+    cancel_contract(
+        db_session, contract=contract, reason="Kunde überlegt", actor_id=uuid.uuid4(),
+        session_factory=_session_factory(engine),
+    )
+    db_session.expire_all()
+    _delete_in_stock(db_session, item)
+    assert item.deleted_at is not None
 
 
 def test_another_betriebs_deal_is_never_marked(db_session):
@@ -195,37 +226,45 @@ def test_there_is_nothing_to_refresh_or_to_ignore(db_session):
     assert _marked(db_session, SalesOffer, offer.id)
 
 
-def test_a_contract_takes_the_notice_over_from_its_offer(db_session):
-    tenant_id, _, offer = _marked_offer(db_session)
+def test_no_contract_is_made_from_an_offer_whose_car_is_gone(db_session):
+    tenant_id, item, offer = _marked_offer(db_session)
 
-    contract = create_contract(db_session, tenant_id=tenant_id, offer=offer, actor_id=uuid.uuid4())
+    with pytest.raises(ConflictError) as refused:
+        create_contract(db_session, tenant_id=tenant_id, offer=offer, actor_id=uuid.uuid4())
+    db_session.rollback()
 
-    assert contract.vehicle_removed_from_stock_at == offer.vehicle_removed_from_stock_at
-    assert _marked(db_session, SalesDeal, offer.id)  # the contract's row now
+    assert refused.value.details == {"reason": _REASON, "stockItemId": str(item.id)}
+    assert db_session.scalars(select(SalesContract).where(SalesContract.tenant_id == tenant_id)).all() == []
+    assert _marked(db_session, SalesOffer, offer.id) and _marked(db_session, SalesDeal, offer.id)
 
 
-def test_a_deal_reopened_after_the_deletion_is_marked_then(db_session):
+def test_an_offer_reopened_after_the_deletion_is_marked_then_and_a_contract_is_not_reopened(db_session, engine):
     dealership = _dealership(db_session)
     item = _pipeline_car(db_session, dealership.id)
     offer = _offer_with_vehicle(db_session, dealership.id, item, group_id=dealership.dealer_group_id)
     contract = _pending_contract(db_session, dealership.id, item)
     cancel_offer(db_session, offer=offer, reason="Kunde überlegt", actor_id=uuid.uuid4())
-    cancel_contract(db_session, contract=contract, reason="Kunde überlegt", actor_id=uuid.uuid4())
+    cancel_contract(
+        db_session, contract=contract, reason="Kunde überlegt", actor_id=uuid.uuid4(),
+        session_factory=_session_factory(engine),
+    )
     _deliver(db_session, _delete_in_stock(db_session, item))
     assert not _marked(db_session, SalesOffer, offer.id)
 
     reopen_offer(db_session, offer=offer, group_id=dealership.dealer_group_id, actor_id=uuid.uuid4())
-    reopen_contract(
-        db_session, contract=contract, group_id=dealership.dealer_group_id, version_seen=contract.version,
-        actor_id=uuid.uuid4(),
-    )
+    with pytest.raises(ConflictError) as refused:
+        reopen_contract(
+            db_session, contract=contract, group_id=dealership.dealer_group_id, version_seen=contract.version,
+            actor_id=uuid.uuid4(),
+        )
+    db_session.rollback()
 
-    for model, deal_id, reason in (
-        (SalesOffer, offer.id, "sales.offer.reopened"), (SalesContract, contract.id, "sales.contract.reopened"),
-    ):
-        assert _marked(db_session, model, deal_id)
-        assert _marked(db_session, SalesDeal, deal_id)
-        assert [a.reason for a in _audits(db_session, deal_id)] == [reason]
+    assert _marked(db_session, SalesOffer, offer.id) and _marked(db_session, SalesDeal, offer.id)
+    assert [a.reason for a in _audits(db_session, offer.id)] == ["sales.offer.reopened"]
+    assert refused.value.details == {"reason": _REASON, "stockItemId": str(item.id)}
+    db_session.expire_all()
+    assert db_session.get(SalesContract, contract.id).status == ContractStatus.CANCELLED
+    assert _audits(db_session, contract.id) == []
 
 
 @pytest.mark.parametrize("told", [True, False], ids=["Sales was told", "Sales was not told yet"])
@@ -233,6 +272,7 @@ def test_such_a_contract_is_not_confirmed(db_session, engine, monkeypatch, told)
     dealership = _dealership(db_session)
     group_id = dealership.dealer_group_id
     contract, item, _ = _stock_contract(db_session, dealership.id, group_id)
+    from_before_the_rule(db_session, contract)
     message = _delete_in_stock(db_session, item)
     if told:
         _deliver(db_session, message)
@@ -242,7 +282,7 @@ def test_such_a_contract_is_not_confirmed(db_session, engine, monkeypatch, told)
         )
         db_session.commit()
         monkeypatch.setattr(contract_module, "consume_valuation_for_contract", lambda *a, **k: pytest.fail("used"))
-        monkeypatch.setattr(contract_module, "reserve_for_contract", lambda *a, **k: pytest.fail("reserved"))
+        monkeypatch.setattr(contract_reservation, "reserve_for_contract", lambda *a, **k: pytest.fail("reserved"))
     db_session.refresh(contract)
 
     with pytest.raises(ConflictError) as refused:

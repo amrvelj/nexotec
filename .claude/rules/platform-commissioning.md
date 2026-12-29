@@ -8,6 +8,7 @@ paths:
   - "app/planning/api/resources.py"
   - "app/aftersales/api/service_packages.py"
   - "app/parts/api/master_data.py"
+  - "app/valuation/api/deduction_presets_admin.py"
   - "tests/cross_context/test_kan914_*.py"
   - "tests/platform/test_kan914_*.py"
   - "tests/cross_context/test_kan1705_staff_read_no_agreement_contact.py"
@@ -32,12 +33,12 @@ ADR-472, ADR-473; KAN-1705, KAN-1706, KAN-1711, ADR-496. Last verified 2026-12-2
   it — no contact, offer, stock or order; of its part master the names the service catalogue's picker offers
   (`…/aftersales/service-packages/articles`). `require_tenant_match` lets staff through on a path id.
 - **The module gate on Verwaltung's module routers** (`app.planning.api.resources`,
-  `app.aftersales.api.service_packages`, `app.parts.api.master_data`) is
+  `app.aftersales.api.service_packages`, `app.parts.api.master_data`, `app.valuation.api.deduction_presets_admin`) is
   `require_administration_entitlement(ModuleCode.X)`: for staff the modules of the Betrieb **in the path**
   decide, read at the request (404 without the module); a dealer user is judged by the token as by
   `require_entitlement`, stale-token 401 included. Never opened inside `require_entitlement`: that one also
   stands on working routes with the Betrieb in the path (parts articles and suppliers, the planner's day).
-  A fourth router is an ADR
+  A fifth router is an ADR (the fourth: ADR-526)
   (`test_sales_routers_carry_entitlement_gate.py`, `test_kan914_staff_module_gate.py`). Labour rates ask the
   path's Betrieb themselves (`platform-labour-rates.md`).
 - **A Betrieb's work is shut to staff by the working gate** (KAN-1711, ADR-496), for it names the Betrieb's

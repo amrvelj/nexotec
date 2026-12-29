@@ -4083,6 +4083,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/valuations/deduction-presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Administered Deduction Presets */
+        get: operations["list_administered_deduction_presets_v1_dealerships__dealership_id__valuations_deduction_presets_get"];
+        put?: never;
+        /**
+         * Add Administered Deduction Preset
+         * @description 409 `valuation_deduction_preset_label_taken`, `valuation_deduction_preset_limit`.
+         */
+        post: operations["add_administered_deduction_preset_v1_dealerships__dealership_id__valuations_deduction_presets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/valuations/deduction-presets/{preset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Administered Deduction Preset */
+        delete: operations["remove_administered_deduction_preset_v1_dealerships__dealership_id__valuations_deduction_presets__preset_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Change Administered Deduction Preset
+         * @description Name, amount, place. 409 `valuation_deduction_preset_label_taken`.
+         */
+        patch: operations["change_administered_deduction_preset_v1_dealerships__dealership_id__valuations_deduction_presets__preset_id__patch"];
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/worktime/absence-categories": {
         parameters: {
             query?: never;
@@ -6963,6 +7005,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/platform/worker-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Worker Status
+         * @description Whether the background worker runs in this environment (KAN-1592, ADR-427): its heartbeat
+         *     is at most five minutes old. Without it no event is delivered, no nightly job and no work that
+         *     falls due at a moment runs here (Render's staging provisions none, ADR-081).
+         */
+        get: operations["get_worker_status_v1_platform_worker_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/public/booking/{pageCode}": {
         parameters: {
             query?: never;
@@ -7268,6 +7332,10 @@ export interface paths {
          *     points never collide. «MFK» is added to the garage's list by saving it open. 409
          *     `contract_not_signed`, `registration_point_not_listed`, `registration_vehicle_unknown`; 422
          *     `registration_field_not_of_point`, `registration_day_missing`, `registration_day_future`.
+         *
+         *     KAN-1379: the plate typed at «Kontrollschilder» is stated to the vehicles' register once «eingelöst
+         *     am» is set, and every correction after it. 409 `plate_current_on_other_vehicle` names the group's
+         *     other car until `moveFrom` confirms the move; 422 `plate_invalid`, `plate_canton_invalid`.
          */
         put: operations["save_contract_registration_point_v1_sales_contracts__contract_id__registration_points__code__put"];
         post?: never;
@@ -7291,8 +7359,11 @@ export interface paths {
          * @description KAN-928 (FR-S-10, «Wieder öffnen»; Anto, 2026-12-11, option 1): a
          *     contract cancelled before signing is pending again. 409
          *     `contract_not_cancelled`, `contract_signed_before_cancel` (a signed
-         *     contract stays closed), `offer_cancelled`, `offer_already_contracted`;
-         *     the buyer is held to the attach rules again (`contact_do_not_contact`,
+         *     contract stays closed), `offer_cancelled`, `offer_already_contracted`.
+         *     It holds its stock car again (KAN-1588): 409 `vehicle_reserved` when
+         *     another contract has it meanwhile, `vehicle_removed_from_stock` or
+         *     `vehicle_left_stock` when it is gone; the contract stays cancelled. The
+         *     buyer is held to the attach rules again (`contact_do_not_contact`,
          *     `contact_merged`). Read without a lock here: the service locks the offer
          *     before the contract (`sales.md`) and checks If-Match under that lock.
          */
@@ -7314,9 +7385,11 @@ export interface paths {
         put?: never;
         /**
          * Request Invoice
-         * @description «Rechnung anfordern» (ADR-046). KAN-523: the optional body carries the
-         *     plate the car leaves with — 409 `plate_current_on_other_vehicle` names
-         *     the group's other car until `moveFrom` confirms the move.
+         * @description «Rechnung anfordern» (ADR-046). KAN-523, KAN-1379: the optional body types the
+         *     plate the car leaves with, when the registration has none yet (409
+         *     `invoice_plate_already_set` for another one, `registration_point_not_listed` «ohne
+         *     Einlösung») — 409 `plate_current_on_other_vehicle` names the group's other car until
+         *     `moveFrom` confirms the move.
          */
         post: operations["request_invoice_v1_sales_contracts__contract_id__request_invoice_post"];
         delete?: never;
@@ -9000,6 +9073,48 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/valuations/deduction-presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Deduction Presets */
+        get: operations["list_deduction_presets_v1_valuations_deduction_presets_get"];
+        put?: never;
+        /**
+         * Add Deduction Preset
+         * @description 409 `valuation_deduction_preset_label_taken`, `valuation_deduction_preset_limit`.
+         */
+        post: operations["add_deduction_preset_v1_valuations_deduction_presets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/valuations/deduction-presets/{preset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Deduction Preset */
+        delete: operations["remove_deduction_preset_v1_valuations_deduction_presets__preset_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Change Deduction Preset
+         * @description Name, amount, place. 409 `valuation_deduction_preset_label_taken`.
+         */
+        patch: operations["change_deduction_preset_v1_valuations_deduction_presets__preset_id__patch"];
         trace?: never;
     };
     "/v1/valuations/grid-schema": {
@@ -13651,7 +13766,9 @@ export interface components {
          * @description KAN-523 — «Rechnung anfordern» with the plate the car leaves with
          *     (Anto, 2026-11-01: entered in this step). `plate` and `canton` together,
          *     or neither («ohne Kontrollschild»). The body is optional: a request
-         *     without one hands the car over without a plate, as before.
+         *     without one types no plate. A plate the registration has already
+         *     (KAN-1379) is used without being sent; another one is 409
+         *     `invoice_plate_already_set`.
          *
          *     When the plate is current on another car of the dealer group the request
          *     is refused (409 `plate_current_on_other_vehicle`, the cars in
@@ -13676,6 +13793,22 @@ export interface components {
             total: number;
             /** Totalisestimate */
             totalIsEstimate: boolean;
+        };
+        /**
+         * ContractPlateRead
+         * @description The plate this contract gave its car, and its first day there. Which plate a car has now is the
+         *     vehicles' register's to say: somebody may have ended it there since.
+         */
+        ContractPlateRead: {
+            /** Canton */
+            canton: string;
+            /** Plate */
+            plate: string;
+            /**
+             * Validfrom
+             * Format: date
+             */
+            validFrom: string;
         };
         /** ContractRead */
         ContractRead: {
@@ -13826,6 +13959,8 @@ export interface components {
          *     saved it. `closedAt` and by whom (the name as it stood) are set while it is done or «entfällt».
          */
         ContractRegistrationPointRead: {
+            /** Canton */
+            canton?: string | null;
             /** Closedat */
             closedAt?: string | null;
             /** Closedbylabel */
@@ -13845,6 +13980,8 @@ export interface components {
              * @default false
              */
             optional?: boolean;
+            /** Plate */
+            plate?: string | null;
             plateKind?: components["schemas"]["RegistrationPlateKind"] | null;
             /**
              * Previousdocumentreceived
@@ -13862,12 +13999,22 @@ export interface components {
          * ContractRegistrationPointUpdate
          * @description One point, replaced whole; an empty body is an open point without a date. A field the point
          *     does not have is refused.
+         *
+         *     `plate` with its `canton`, on «Kontrollschilder»: null clears it, and a body without the field leaves
+         *     the plate as it is. `moveFrom` answers 409 `plate_current_on_other_vehicle`: exactly the listed
+         *     assignments at their versions, on «Kontrollschilder» and on «eingelöst am».
          */
         ContractRegistrationPointUpdate: {
+            /** Canton */
+            canton?: string | null;
             /** Date */
             date?: string | null;
             /** Insurer */
             insurer?: string | null;
+            /** Movefrom */
+            moveFrom?: components["schemas"]["PlateMoveAnswer"][];
+            /** Plate */
+            plate?: string | null;
             plateKind?: components["schemas"]["RegistrationPlateKind"] | null;
             /**
              * Previousdocumentreceived
@@ -13883,6 +14030,7 @@ export interface components {
          *     `If-Match`; 0 while nobody saved one. Each point has its own beside it.
          */
         ContractRegistrationRead: {
+            assignedPlate?: components["schemas"]["ContractPlateRead"] | null;
             /**
              * Contractid
              * Format: uuid
@@ -14620,6 +14768,43 @@ export interface components {
             amount: string;
             /** Label */
             label: string;
+        };
+        /** DeductionPresetCreate */
+        DeductionPresetCreate: {
+            /** Amount */
+            amount?: string | null;
+            /** Label */
+            label: string;
+        };
+        /** DeductionPresetList */
+        DeductionPresetList: {
+            /** Items */
+            items: components["schemas"]["DeductionPresetRead"][];
+        };
+        /** DeductionPresetRead */
+        DeductionPresetRead: {
+            /** Amount */
+            amount: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Sortindex */
+            sortIndex: number;
+            /** Version */
+            version: number;
+        };
+        /** DeductionPresetUpdate */
+        DeductionPresetUpdate: {
+            /** Amount */
+            amount?: string | null;
+            /** Label */
+            label?: string | null;
+            /** Sortindex */
+            sortIndex?: number | null;
         };
         /** DeductionRead */
         DeductionRead: {
@@ -22961,7 +23146,7 @@ export interface components {
          * @description The part of the Verwaltung a change was made in, as the screens name it.
          * @enum {string}
          */
-        StaffChangeArea: "business" | "bank_accounts" | "number_ranges" | "locations" | "branding" | "standard_texts" | "settings" | "labour_rates" | "working_time" | "planner" | "service_catalogue" | "parts" | "users" | "sign_in" | "modules" | "publishing" | "ai_prompts" | "integrations" | "other";
+        StaffChangeArea: "business" | "bank_accounts" | "number_ranges" | "locations" | "branding" | "standard_texts" | "settings" | "labour_rates" | "working_time" | "planner" | "service_catalogue" | "parts" | "users" | "sign_in" | "modules" | "publishing" | "valuations" | "ai_prompts" | "integrations" | "other";
         /**
          * StaffChangeField
          * @description One field of the write, by the name the audit log keeps (camelCase). A value is given where it is
@@ -26604,6 +26789,17 @@ export interface components {
                 [key: string]: string;
             } | null;
             needs?: components["schemas"]["NeedsWrite"];
+        };
+        /**
+         * WorkerStatusRead
+         * @description Whether the background worker runs in this environment (KAN-1592, ADR-427): it beat within
+         *     the last five minutes. `lastBeatAt` is null when it never beat here.
+         */
+        WorkerStatusRead: {
+            /** Lastbeatat */
+            lastBeatAt: string | null;
+            /** Running */
+            running: boolean;
         };
         /**
          * WorkingDay
@@ -38254,6 +38450,158 @@ export interface operations {
             };
         };
     };
+    list_administered_deduction_presets_v1_dealerships__dealership_id__valuations_deduction_presets_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeductionPresetList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_administered_deduction_preset_v1_dealerships__dealership_id__valuations_deduction_presets_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeductionPresetCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeductionPresetRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_administered_deduction_preset_v1_dealerships__dealership_id__valuations_deduction_presets__preset_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                preset_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_administered_deduction_preset_v1_dealerships__dealership_id__valuations_deduction_presets__preset_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                preset_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeductionPresetUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeductionPresetRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_categories_v1_dealerships__dealership_id__worktime_absence_categories_get: {
         parameters: {
             query?: never;
@@ -45292,6 +45640,39 @@ export interface operations {
             };
         };
     };
+    get_worker_status_v1_platform_worker_status_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkerStatusRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     probe_public_booking_page_v1_public_booking__pageCode__get: {
         parameters: {
             query?: never;
@@ -49840,6 +50221,152 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ValuationRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_deduction_presets_v1_valuations_deduction_presets_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeductionPresetList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_deduction_preset_v1_valuations_deduction_presets_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeductionPresetCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeductionPresetRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_deduction_preset_v1_valuations_deduction_presets__preset_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                preset_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_deduction_preset_v1_valuations_deduction_presets__preset_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                preset_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeductionPresetUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeductionPresetRead"];
                 };
             };
             /** @description Validation Error */

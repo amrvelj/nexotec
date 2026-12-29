@@ -135,6 +135,17 @@
         "unavailable": "Google war nicht erreichbar. Versuchen Sie es später erneut."
       },
       "checkError": "Die Prüfung konnte nicht ausgeführt werden."
+    },
+    "worker": {
+      "title": "Hintergrunddienst",
+      "subtitle": "Liefert die Ereignisse aus, führt die nächtlichen Aufgaben aus und erledigt, was zu einer Uhrzeit fällig wird. Ohne ihn geschieht in dieser Umgebung nichts davon.",
+      "loadError": "Der Zustand des Hintergrunddienstes konnte nicht geladen werden.",
+      "state": {
+        "running": "Läuft",
+        "absent": "Läuft nicht in dieser Umgebung"
+      },
+      "lastBeat": "Letztes Lebenszeichen: {{date}}",
+      "neverBeat": "In dieser Umgebung noch nie gelaufen."
     }
   }
 }

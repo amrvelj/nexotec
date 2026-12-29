@@ -131,6 +131,7 @@ export const onDemandTexts: TextSource = {
     valuationDetail: 'sales',
     valuationEnums: 'core',
     valuationQuote: 'sales',
+    valuationSettings: 'admin',
     valuationSource: 'core',
     valuationsList: 'sales',
     vehicleCreate: 'core',

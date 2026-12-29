@@ -381,6 +381,9 @@ const REASON_KEYS: Record<string, string> = {
       'unknown_fields',
       'unrecognised_identifier',
       'use_deactivate_endpoint',
+      // KAN-1435 — the Betrieb's own list of deductions.
+      'valuation_deduction_preset_label_taken',
+      'valuation_deduction_preset_limit',
       'valuation_expired',
       // KAN-928 — «Kontakt zuordnen» on a valuation that names one.
       'valuation_has_contact',
@@ -511,8 +514,8 @@ const REASON_KEYS: Record<string, string> = {
       'planning_work_needs_job_and_vehicle',
       'planning_work_needs_one_workplace',
       'planning_workplace_taken',
-      // KAN-523 — the plate a sold car leaves with, at «Rechnung anfordern».
-      'invoice_plate_vehicle_unknown',
+      // KAN-1379 — the plate a sold car leaves with is on its registration already.
+      'invoice_plate_already_set',
       // KAN-539 — «Rechnung anfordern» once per contract.
       'invoice_already_requested',
       // KAN-1566 — «Eintausch ist da» and taking it back.

@@ -320,6 +320,7 @@ def test_the_worker_loop_runs_the_pass(monkeypatch):
     monkeypatch.setattr(worker, "poll_once", lambda db, transport: _NoClaims())
     monkeypatch.setattr(worker, "run_due_daily_jobs", lambda db: [])
     monkeypatch.setattr(worker, "_heartbeat", lambda db, transport: None)
+    monkeypatch.setattr(worker, "_run_due_work", lambda: None)  # KAN-1592: not this test's
     for name in ("register_daily_jobs", "register_process_registries"):
         monkeypatch.setattr(worker, name, lambda: None)
     monkeypatch.setattr(worker, "register_handlers", lambda transport: None)
@@ -340,6 +341,7 @@ def test_the_worker_loop_survives_a_pass_that_raises(monkeypatch, caplog):
     monkeypatch.setattr(worker, "poll_once", lambda db, transport: _NoClaims())
     monkeypatch.setattr(worker, "run_due_daily_jobs", lambda db: [])
     monkeypatch.setattr(worker, "_heartbeat", lambda db, transport: None)
+    monkeypatch.setattr(worker, "_run_due_work", lambda: None)  # KAN-1592: not this test's
     for name in ("register_daily_jobs", "register_process_registries"):
         monkeypatch.setattr(worker, name, lambda: None)
     monkeypatch.setattr(worker, "register_handlers", lambda transport: None)

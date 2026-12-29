@@ -107,7 +107,12 @@ def test_a_role_without_the_reading_right_still_gets_403(client, db_session):
 
 # The contexts whose every other route stays shut to staff.
 _MODULE_PACKAGES = tuple(f"app.{name}.api." for name in ("sales", "inventory", "valuation", "aftersales", "planning", "parts"))
-_OPENED = ("app.planning.api.resources", "app.aftersales.api.service_packages", "app.parts.api.master_data")
+_OPENED = (
+    "app.planning.api.resources",
+    "app.aftersales.api.service_packages",
+    "app.parts.api.master_data",
+    "app.valuation.api.deduction_presets_admin",
+)
 
 
 def test_staff_stay_locked_out_of_every_working_screen_of_the_modules(client, db_session, staff):

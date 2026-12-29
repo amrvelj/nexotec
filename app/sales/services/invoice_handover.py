@@ -1,30 +1,18 @@
-"""KAN-523 — the plate a sold car leaves with, entered at «Rechnung anfordern»
-(Anto, 2026-11-01: "within the «Rechnung anfordern» process. This will be
-merged once into «Rechnung generieren»" — so it belongs to the invoicing
-step, not to a screen of its own).
+"""What «Rechnung anfordern» hands on, and the Swiss day Sales reads (KAN-523; Anto, 2026-11-01).
 
-Sales stores no plate. It asks vehicle-mdm whether the plate can be recorded
-on the car (a read, on a short-lived session of its own; naming the group's
-other car is a plain read since KAN-1129), and hands the answer on
-in `sales.contract.invoice_requested`, whose vehicle consumer records it
-(`app/vehicle/consumers.py`). A plate current on another car of the group is
-refused until the user confirms the move (Anto, 2026-11-01: ask, as Vehicle
-360 does), and the confirmation travels as `moveFrom`.
+The plate the car leaves with is one value on the contract's registration since KAN-1379
+(`contract_plate.py`): the dialog shows it, or types it when it is empty there, and
+`sales.contract.plate_recorded` takes it to the car. `sales.contract.invoice_requested` carries none any
+more; its keys stay, empty, because consumers know them (ADR-253: additive only).
 """
 
 import datetime as dt
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from zoneinfo import ZoneInfo
 
-from sqlalchemy.orm import Session
-
 from app.core.config import get_settings
-from app.core.errors import ConflictError
-from app.inventory.public import get_stock_item_vehicle
-from app.sales.models.contract import SalesContract
-from app.vehicle.public import PlateVersionRef, check_plate_handover
 
 
 @dataclass(frozen=True)
@@ -43,6 +31,12 @@ def _clock() -> dt.datetime:
     return dt.datetime.now(dt.UTC)
 
 
+def now() -> dt.datetime:
+    """The moment of a request; its stamp and its Swiss day come from one reading."""
+
+    return _clock()
+
+
 def swiss_day(moment: dt.datetime) -> dt.date:
     """The day of an instant in Switzerland — never the UTC day."""
 
@@ -50,27 +44,16 @@ def swiss_day(moment: dt.datetime) -> dt.date:
 
 
 def swiss_today() -> dt.date:
-    """The day invoicing is requested, in Switzerland."""
+    """Today in Switzerland."""
 
     return swiss_day(_clock())
 
 
-def handover_payload(
-    db: Session,
-    *,
-    contract: SalesContract,
-    group_id: uuid.UUID,
-    actor_id: uuid.UUID | None,
-    plate: HandoverPlate | None,
-    requested_on: dt.date,
-    session_factory: Callable[[], Session],
-) -> dict:
-    """The event's handover fields (the contract in `app/vehicle/consumers.py`);
-    the car's `vehicleId` and `vin` with a plate only — without one there is
-    nothing for vehicle-mdm to record. Raises the register's refusals for a plate that cannot be recorded, before
-    the caller writes anything."""
+def handover_payload(*, group_id: uuid.UUID, actor_id: uuid.UUID | None, requested_on: dt.date) -> dict:
+    """The event's handover fields. A row published before KAN-1379 names the plate and the car here, and
+    `vehicle.plate_on_invoice_requested` still records it."""
 
-    fields: dict = {
+    return {
         "vehicleId": None,
         "vin": None,
         "groupId": str(group_id),
@@ -80,36 +63,3 @@ def handover_payload(
         "requestedOn": requested_on.isoformat(),
         "requestedBy": str(actor_id) if actor_id else None,
     }
-    if plate is None:
-        return fields
-    vehicle: dict = {"vehicleId": None, "vin": None}
-    if contract.stock_item_id is not None:
-        vehicle = get_stock_item_vehicle(db, tenant_id=contract.tenant_id, stock_item_id=contract.stock_item_id)
-    if vehicle["vehicleId"] is None:
-        raise ConflictError(
-            f"The vehicle of contract {contract.contract_number} has no vehicle record to carry a plate.",
-            details={"reason": "invoice_plate_vehicle_unknown"},
-        )
-
-    short_lived = session_factory()
-    try:
-        check = check_plate_handover(
-            short_lived,
-            group_id=group_id,
-            vehicle_id=vehicle["vehicleId"],
-            plate=plate.plate,
-            canton=plate.canton,
-            valid_from=contract.delivery_date or requested_on,
-            move_from=[PlateVersionRef(plate_id, version) for plate_id, version in plate.move_from],
-        )
-    finally:
-        short_lived.close()
-
-    fields["vehicleId"] = str(vehicle["vehicleId"])
-    fields["vin"] = vehicle["vin"]
-    fields["plate"] = check.plate
-    fields["canton"] = check.canton
-    fields["moveFrom"] = (
-        [] if check.already_on_vehicle else [{"plateId": str(p), "version": v} for p, v in plate.move_from]
-    )
-    return fields

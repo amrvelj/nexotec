@@ -32,8 +32,8 @@ confirm or sign (the carry rows stay in valuation-trade-in.md: `trade_in.py` wri
   several contracts** (Anto) — the same VIN may be in pipeline twice, never twice in stock. Past
   `valid_until` it refuses the confirmation (`trade_in_valuation_expired`); a draft does not. If
   the reservation or the contract's commit fails, `revert_valuation_use` undoes "used" only when
-  that confirmation set it and no other signed contract carries it; each compensation runs even if
-  the other fails, and neither once signed or without the contract row's lock (`sales-contracts.md`). **Cancelling a signed contract leaves it used**
+  that confirmation set it and no other signed contract carries it, never once signed or without
+  the contract row's lock (`sales-contracts.md`); the car stays reserved (KAN-1588). **Cancelling a signed contract leaves it used**
   (ADR-066). **Only a signed deal uses a valuation.**
 - **The signing hands the buyer over** (Anto, KAN-928): a signed contract's buyer becomes the contact of
   its trade-in valuation when it names none (`contract_carry.take_buyer_as_contact`, its own commit after the

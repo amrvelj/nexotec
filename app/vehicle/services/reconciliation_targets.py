@@ -26,6 +26,8 @@ Their `reconciliation.py` asks:
 - `vehicle_vin_of` / `configuration_vin_of` — a scalar subquery: the VIN the
   record, or the configuration, carries (NULL for none), so Stock can tell two
   of its cars that are one car by any of the VINs they carry (KAN-1805).
+- `sale_plate_applied` — an EXISTS: the plate a contract stated has reached the
+  register, at this statement or a later one (KAN-1379).
 
 Builders only: each reads nothing itself — the reconciliation run executes
 it. Each EXISTS correlates to `correlate` when it is given, as the checks it
@@ -45,6 +47,7 @@ from sqlalchemy.orm import DeclarativeBase, InstrumentedAttribute, aliased
 
 from app.core.reconciliation import ReferenceCheck
 from app.vehicle.models.configuration import VehicleConfiguration
+from app.vehicle.models.sale_plate import VehicleSalePlate
 from app.vehicle.models.vehicle_mdm import VehicleMdm
 
 _Column = ColumnElement[Any] | InstrumentedAttribute[Any]
@@ -237,4 +240,18 @@ def configuration_vin_distinct_from(
             VehicleConfiguration.vin.is_distinct_from(vin),
         ),
         correlate,
+    )
+
+
+def sale_plate_applied(*, tenant_id: _Column, contract_id: _Column, revision: _Column) -> Exists:
+    """Vehicle applied the plate statement `revision` of the contract, or a later one."""
+
+    return (
+        select(VehicleSalePlate.id)
+        .where(
+            VehicleSalePlate.tenant_id == tenant_id,
+            VehicleSalePlate.contract_id == contract_id,
+            VehicleSalePlate.revision >= revision,
+        )
+        .exists()
     )

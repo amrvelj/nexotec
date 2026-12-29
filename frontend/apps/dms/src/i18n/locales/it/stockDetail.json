@@ -126,7 +126,7 @@
     "attachError": "Non è stato possibile assegnare la configurazione. Riprovi.",
     "edit": "Modifica configurazione",
     "editContract": "Modifica contratto",
-    "reservedByContract": "Un contratto riserva questo veicolo. Finché lo riserva, la configurazione resta invariata: può essere modificata solo dopo l'annullamento del contratto.",
+    "reservedByContract": "Un contratto riserva questo veicolo. Finché lo riserva, la configurazione resta invariata: può essere modificata solo quando il contratto è annullato o ha un altro veicolo.",
     "reloadDetails": "Ricarica i dati del catalogo",
     "reloadDetailsHint": "Richiede di nuovo ad auto-i-dat opzioni, colori, dati pneumatici, immagini ed etichetta energia e sostituisce i dati salvati di questa azienda.",
     "reloadDetailsError": "I dati del catalogo non sono stati ricaricati.",
@@ -209,8 +209,8 @@
       "purchasePrice": "{{price}} si discosta molto dal prezzo di acquisto ({{reference}}): più del triplo o meno di un terzo.",
       "valuation": "{{price}} si discosta molto dalla valutazione ({{reference}}): più del triplo o meno di un terzo."
     },
-    "reservedBy": "Questo veicolo è riservato dal contratto {{contract}}. Il contratto mantiene il suo prezzo.",
-    "reservedByUnnamed": "Questo veicolo è riservato da un contratto. Il contratto mantiene il suo prezzo.",
+    "reservedBy": "Questo veicolo è riservato dal contratto {{contract}}. Il prezzo nel contratto non cambia da solo.",
+    "reservedByUnnamed": "Questo veicolo è riservato da un contratto. Il prezzo nel contratto non cambia da solo.",
     "notConfirmed": "Non salvato — il prezzo non è stato confermato."
   },
   "offersContracts": {

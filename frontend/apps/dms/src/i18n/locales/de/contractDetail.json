@@ -15,14 +15,19 @@
     },
     "editRefused": {
       "staleVersion": "Der Vertrag wurde inzwischen geändert. Die aktuelle Fassung ist geladen – bitte die Änderung erneut vornehmen.",
-      "generic": "Die Änderung konnte nicht gespeichert werden."
+      "generic": "Die Änderung konnte nicht gespeichert werden.",
+      "vehicleReserved": "Dieses Fahrzeug ist reserviert (Vertrag {{contractNumber}}). Wählen Sie ein anderes Fahrzeug.",
+      "vehicleReserved_unnamed": "Dieses Fahrzeug ist reserviert. Wählen Sie ein anderes Fahrzeug."
     },
     "cancelRefused": {
       "title": "Vertrag nicht storniert",
       "staleVersion": "Dieser Vertrag hat sich seit dem Laden der Seite geändert. Er wurde neu geladen — bitte prüfen und erneut stornieren.",
       "generic": "Der Vertrag konnte nicht storniert werden. Bitte erneut versuchen."
     },
-    "reopenFailed": "Der Vertrag konnte nicht wieder geöffnet werden. Bitte erneut versuchen."
+    "reopenFailed": "Der Vertrag konnte nicht wieder geöffnet werden. Bitte erneut versuchen.",
+    "reopenReserved": "Dieses Fahrzeug ist inzwischen reserviert (Vertrag {{contractNumber}}). Der Vertrag kann nicht wieder geöffnet werden.",
+    "reopenReserved_unnamed": "Dieses Fahrzeug ist inzwischen reserviert. Der Vertrag kann nicht wieder geöffnet werden.",
+    "reopenCarDeleted": "Das Fahrzeug wurde im Lager gelöscht. Der Vertrag kann nicht wieder geöffnet werden."
   },
   "actions": {
     "confirm": "Vertrag bestätigen",
@@ -49,6 +54,12 @@
     "price": "Preis",
     "terms": "Vertragstexte"
   },
+  "plate": {
+    "wechselschildHint": "Ein Wechselschild erfassen Sie beim Fahrzeug.",
+    "moveIsFinal": "War das Kontrollschild falsch getippt, bekommt das andere Fahrzeug es bei einer Korrektur nicht von selbst zurück.",
+    "moveBeforeStart": "Das andere Fahrzeug trägt dieses Kontrollschild erst seit diesem Tag oder später. Klären Sie es beim Fahrzeug.",
+    "endThere": "Dieses Kontrollschild ist noch auf dem Fahrzeug {{vehicle}} erfasst. Beenden Sie es zuerst dort und wählen Sie danach erneut."
+  },
   "requestInvoice": {
     "title": "Rechnung anfordern",
     "hint": "Mit welchem Kontrollschild übergeben Sie das Fahrzeug? Es wird beim Fahrzeug erfasst und ist in der Suche auffindbar.",
@@ -59,12 +70,13 @@
     "requested": "Die Rechnung ist angefordert.",
     "requestedWithPlate": "Die Rechnung ist angefordert. {{plate}} wird beim Fahrzeug erfasst.",
     "error": "Die Rechnung konnte nicht angefordert werden.",
-    "moveBeforeStart": "Das Kontrollschild ist auf dem anderen Fahrzeug erst ab einem Tag nach dem Liefertermin dieses Vertrags erfasst und kann deshalb nicht verschoben werden. Fordern Sie die Rechnung ohne Kontrollschild an und klären Sie das Kontrollschild im Fahrzeug-360.",
     "missing": {
       "choice": "Wählen Sie, ob mit oder ohne Kontrollschild.",
       "canton": "Wählen Sie den Kanton.",
       "plate": "Geben Sie die Nummer des Kontrollschilds ein."
-    }
+    },
+    "plateFromRegistration": "Es ist bei «Einlösung» erfasst und wird dort geändert.",
+    "withoutRegistration": "Das Fahrzeug wird ohne Einlösung verkauft. Es gibt kein Kontrollschild."
   },
   "stats": {
     "grossPrice": "Verkaufspreis",
@@ -207,11 +219,17 @@
     "keeperRemove": "Käufer ist Halter",
     "remark": "Bemerkung zur Einlösung",
     "saveFailed": "Die Einlösung konnte nicht gespeichert werden.",
-    "loadFailed": "Die Einlösung konnte nicht geladen werden."
+    "loadFailed": "Die Einlösung konnte nicht geladen werden.",
+    "plateFrom": "Dem Fahrzeug zugewiesen ab {{date}}.",
+    "plateWaits": "Wird dem Fahrzeug zugewiesen, sobald «Eingelöst am» gesetzt oder die Rechnung angefordert ist.",
+    "plateWaitsForInvoice": "Wird dem Fahrzeug zugewiesen, sobald die Rechnung angefordert ist.",
+    "plateMove": "Verschieben und speichern",
+    "doneTitle": "Bereits erledigt, beim Strassenverkehrsamt prüfen",
+    "donePlate": "Kontrollschild {{plate}} dem Fahrzeug zugewiesen ab {{date}}"
   },
   "confirmDialog": {
     "title": "Vertrag bestätigen?",
-    "what": "Mit der Bestätigung gilt der Vertrag als vom Käufer unterzeichnet: Er wird eingefroren und das Fahrzeug für ihn reserviert. Danach lässt er sich nicht mehr bearbeiten.",
+    "what": "Mit der Bestätigung gilt der Vertrag als vom Käufer unterzeichnet: Er wird eingefroren. Danach lässt er sich nicht mehr bearbeiten.",
     "signedOn": "Unterzeichnet am: heute, {{date}}",
     "deliveryDate": "Übergabe am (freiwillig)",
     "submit": "Bestätigen"

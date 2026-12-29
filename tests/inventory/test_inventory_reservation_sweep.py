@@ -287,8 +287,8 @@ def test_a_signed_contract_keeps_a_car_it_does_not_name(db_session, engine, name
 
 
 def test_the_ordered_car_of_a_signed_manual_configuration_is_kept(db_session, engine, backfilled):
-    """K-12: Stock creates it reserved for the contract, whose confirmation named no
-    stock car. That null is not «it names none»: the projection stays untold."""
+    """K-12: Stock creates it reserved for the contract, which said at its creation that
+    it names no stock car (KAN-1588). Its signature keeps the car, not its name."""
 
     dealership = _dealership(db_session)
     contract = _confirmed_manual_contract(db_session, engine, dealership)
@@ -296,7 +296,7 @@ def test_the_ordered_car_of_a_signed_manual_configuration_is_kept(db_session, en
     db_session.commit()
     feed_projection(db_session)
     named = named_cars(db_session, tenant_id=dealership.id, contract_ids=[contract.id])[contract.id]
-    assert named == NamedCar(known=False, stock_item_id=None)
+    assert named == NamedCar(known=True, stock_item_id=None)
 
     result = release_orphaned_reservations(db_session, now=_later())
 

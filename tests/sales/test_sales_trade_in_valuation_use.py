@@ -26,7 +26,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core.errors import ConflictError
 from app.core.outbox_model import OutboxMessage
-from app.inventory.models.stock_item import ReservationState, StockItem, StockItemCondition
+from app.inventory.models.stock_item import StockItem, StockItemCondition
 from app.inventory.schemas.stock_item import StockItemCreate
 from app.inventory.services.pipeline import handle_sales_contract_confirmed
 from app.inventory.services.stock_item import create_stock_item, get_stock_item_or_404
@@ -171,7 +171,7 @@ def test_confirming_twice_is_refused_by_status_not_by_the_valuation(db_session, 
     assert derive_status(_reload_valuation(db_session, valuation.id)) == "used"
 
 
-def test_an_expired_valuation_refuses_confirmation_before_anything_is_reserved(db_session, engine):
+def test_an_expired_valuation_refuses_confirmation_before_stock_is_asked(db_session, engine):
     dealership = _dealership(db_session)
     group_id = uuid.uuid4()
     valuation = _valuation(db_session, dealership.id, group_id)
@@ -186,12 +186,11 @@ def test_an_expired_valuation_refuses_confirmation_before_anything_is_reserved(d
 
     db_session.rollback()
     db_session.expire_all()
-    assert get_stock_item_or_404(db_session, dealership.id, item.id).reservation_state == ReservationState.NONE
-    # The valuation is consumed before the reservation, so a refusal never
-    # reserves and releases (review finding D; KAN-114's stale-cache path).
+    # The car stays the contract's, reserved once, at its creation (KAN-1588).
+    assert get_stock_item_or_404(db_session, dealership.id, item.id).reserved_by_contract_id == contract.id
     assert db_session.query(OutboxMessage).filter_by(
         aggregate_id=item.id, event_type="inventory.stock_item.reserved"
-    ).count() == 0
+    ).count() == 1
     assert db_session.get(type(contract), contract.id).status == ContractStatus.PENDING
     assert derive_status(_reload_valuation(db_session, valuation.id)) == "expired"
 
@@ -246,10 +245,11 @@ def test_a_draft_past_its_validity_date_is_still_accepted(db_session, engine):
     assert derive_status(_reload_valuation(db_session, valuation.id)) == "used"
 
 
-def test_a_failed_contract_commit_reverts_used_and_releases_the_reservation(db_session, engine):
+def test_a_failed_contract_commit_reverts_used_and_keeps_the_car(db_session, engine):
     """ADR-047: the valuation call committed on its own, so the failure of
     Sales's own transaction is repaired by a compensating call — never by
-    rolling both back together."""
+    rolling both back together. The contract is still pending, and a pending
+    contract holds its car (KAN-1588)."""
 
     dealership = _dealership(db_session)
     group_id = uuid.uuid4()
@@ -264,7 +264,7 @@ def test_a_failed_contract_commit_reverts_used_and_releases_the_reservation(db_s
 
     db_session.rollback()
     db_session.expire_all()
-    assert get_stock_item_or_404(db_session, dealership.id, item.id).reservation_state == ReservationState.NONE
+    assert get_stock_item_or_404(db_session, dealership.id, item.id).reserved_by_contract_id == contract.id
     assert db_session.get(type(contract), contract.id).status == ContractStatus.PENDING
     assert derive_status(_reload_valuation(db_session, valuation.id)) == "valid"
     assert db_session.query(OutboxMessage).filter_by(
@@ -312,7 +312,7 @@ def test_a_refused_reservation_reverts_used(db_session, engine):
 
     with (
         patch(
-            "app.sales.services.contract.reserve_for_contract",
+            "app.sales.services.contract_reservation.reserve_for_contract",
             side_effect=ConflictError("already reserved", details={"stockItemId": "x"}),
         ),
         pytest.raises(ConflictError),
@@ -324,9 +324,9 @@ def test_a_refused_reservation_reverts_used(db_session, engine):
     assert db_session.get(type(contract), contract.id).status == ContractStatus.PENDING
 
 
-def test_a_failing_release_does_not_stop_the_valuation_revert_or_mask_the_error(db_session, engine):
-    """Review finding B: each compensating action runs on its own, and the
-    error the caller sees is the one that failed the confirmation."""
+def test_a_failing_revert_does_not_mask_the_error(db_session, engine):
+    """Review finding B: the error the caller sees is the one that failed the
+    confirmation. What stays «used» is the nightly report's (KAN-115)."""
 
     dealership = _dealership(db_session)
     group_id = uuid.uuid4()
@@ -335,13 +335,16 @@ def test_a_failing_release_does_not_stop_the_valuation_revert_or_mask_the_error(
 
     with (
         patch("app.sales.services.contract.upsert_deal_projection", side_effect=RuntimeError("boom")),
-        patch("app.sales.services.contract_compensation.release", side_effect=OSError("inventory unreachable")),
+        patch(
+            "app.sales.services.contract_compensation.revert_valuation_use",
+            side_effect=OSError("valuation unreachable"),
+        ),
         pytest.raises(RuntimeError, match="boom"),
     ):
         _confirm(db_session, engine, contract, group_id)
 
     db_session.rollback()
-    assert derive_status(_reload_valuation(db_session, valuation.id)) == "valid"
+    assert derive_status(_reload_valuation(db_session, valuation.id)) == "used"
 
 
 def test_cancelling_a_signed_contract_leaves_the_valuation_used(db_session, engine):

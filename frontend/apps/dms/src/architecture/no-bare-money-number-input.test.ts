@@ -157,6 +157,8 @@ describe('a CHF amount is never typed into a bare NumberInput (KAN-168)', () => 
         'modules/stock/components/stock-detail/CarPurchaseInPlace.tsx',
         'modules/stock/components/stock-detail/RecordCostDialog.tsx',
         'modules/valuation/components/ValuationCreateDialog.tsx',
+        // KAN-1435: a deduction of the Betrieb's own list.
+        'modules/admin/components/valuationSettings/DeductionPresetDialog.tsx',
         // KAN-943: the leasing down payment, moved out of OfferWorkspacePage to serve the contract too.
         'modules/sales/components/deal-workspace/DealLeasingContainer.tsx',
         // KAN-810: a position's price, net and incl. VAT (D13).

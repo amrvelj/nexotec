@@ -46,6 +46,7 @@
     "sign_in": "Security",
     "modules": "Modules",
     "publishing": "Publishing",
+    "valuations": "Valuations",
     "ai_prompts": "AI texts",
     "integrations": "Integrations",
     "other": "Other"
@@ -256,6 +257,7 @@
     "withdrawnAt": "Withdrawn",
     "workingHours": "Working hours",
     "workplaceTypeId": "Workplace type",
-    "yearlyReset": "Start again every year"
+    "yearlyReset": "Start again every year",
+    "sortIndex": "Order"
   }
 }

@@ -62,6 +62,7 @@ ACTION_PLATE_RECORDED = "plate_recorded"
 ACTION_PLATE_ENDED = "plate_ended"
 ACTION_PLATE_VEHICLE_CORRECTED = "plate_vehicle_corrected"
 ACTION_PLATE_GROUPED = "plate_wechselschild_formed"
+ACTION_PLATE_VOIDED = "plate_voided"
 PLATE_RECORDED_EVENT = "vehicle.vehicle_plate.recorded"
 PLATE_ENDED_EVENT = "vehicle.vehicle_plate.ended"
 
@@ -120,7 +121,19 @@ def _try_normalise(*, canton: str, plate: str) -> tuple[str, str] | None:
         return None
 
 
+def was_valid(row: VehiclePlate) -> bool:
+    """False for a voided assignment (`void_assignment`): it was never true and covers no day. Every reader
+    of the register leaves those out; `WAS_VALID` is the same in SQL."""
+
+    return row.valid_to is None or row.valid_to >= row.valid_from
+
+
+WAS_VALID = or_(VehiclePlate.valid_to.is_(None), VehiclePlate.valid_to >= VehiclePlate.valid_from)
+
+
 def overlaps(row: VehiclePlate, *, valid_from: dt.date, valid_to: dt.date | None) -> bool:
+    if not was_valid(row):
+        return False
     starts_before_new_ends = valid_to is None or row.valid_from <= valid_to
     ends_after_new_starts = row.valid_to is None or row.valid_to >= valid_from
     return starts_before_new_ends and ends_after_new_starts
@@ -163,6 +176,40 @@ def lock_for_merge(db: Session, *, duplicate_id: uuid.UUID, survivor_id: uuid.UU
             attempt.commit()
             return
         attempt.rollback()
+
+
+def lock_for_replacement(
+    db: Session,
+    *,
+    group_id: uuid.UUID,
+    vehicle_id: uuid.UUID,
+    replaced: VehiclePlate | None,
+    plate: tuple[str, str] | None,
+) -> None:
+    """The locks of a correction (KAN-1379), which holds two plates: the one it takes back and the one it
+    records, `plate` as (canton, plate). Both plates' locks in the order a merge takes them, then every car
+    either is on, in one go. Taking the first plate back and then calling `record_plate` would take a car
+    before a plate and could wait for a merge that waits for it. `replaced` is read again under its lock."""
+
+    plates: set[tuple[uuid.UUID, str, str]] = set()
+    if replaced is not None:
+        plates |= {(replaced.group_id, replaced.canton, replaced.plate)}
+    if plate is not None:
+        plates |= {(group_id, *normalise_kontrollschild(canton=plate[0], plate=plate[1]))}
+    for register, canton, number in sorted(plates):
+        lock_plate(db, group_id=register, plate=number, canton=canton)
+    cars = {vehicle_id}
+    for register, canton, number in plates:
+        cars |= set(
+            db.scalars(
+                select(VehiclePlate.vehicle_id).where(
+                    VehiclePlate.group_id == register, VehiclePlate.plate == number, VehiclePlate.canton == canton
+                )
+            )
+        )
+    list_values.lock_cars(db, cars)
+    if replaced is not None:
+        db.refresh(replaced)
 
 
 def _audit_after(row: VehiclePlate) -> dict[str, object]:
@@ -308,6 +355,7 @@ def check_plate_recording(
     valid_to: dt.date | None = None,
     move_from: Sequence[PlateVersionRef] = (),
     wechselschild_with: PlateVersionRef | None = None,
+    replaces_from: dt.date | None = None,
 ) -> PlateRecordingCheck:
     """KAN-523 — `record_plate`'s refusals, asked before a caller commits to
     a recording it will only make later (Sales' «Rechnung anfordern»: the
@@ -319,7 +367,9 @@ def check_plate_recording(
     carries over the validity is no refusal here — the recording would be a
     no-op, as a second invoice request for the same car is. Sales names no
     Wechselschild (a car handed over leaves with its own plate); the workshop
-    may, and asks before the car has a record (`vehicle_id` None, KAN-942)."""
+    may, and asks before the car has a record (`vehicle_id` None, KAN-942).
+    `replaces_from`: the first day of this car's own assignment the recording takes back (KAN-1379); it
+    is not in the way, and another car the plate was on in the days gained is asked about."""
 
     _refuse_move_and_wechselschild(move_from=move_from, wechselschild_with=wechselschild_with)
     canton, plate = normalise_kontrollschild(canton=canton, plate=plate)
@@ -328,7 +378,11 @@ def check_plate_recording(
             VehiclePlate.group_id == group_id, VehiclePlate.plate == plate, VehiclePlate.canton == canton
         )
     ).all()
-    overlapping = [r for r in rows if overlaps(r, valid_from=valid_from, valid_to=valid_to)]
+    overlapping = [
+        r for r in rows
+        if overlaps(r, valid_from=valid_from, valid_to=valid_to)
+        and not (r.vehicle_id == vehicle_id and r.valid_from == replaces_from)
+    ]
     if any(r.vehicle_id == vehicle_id for r in overlapping):
         return PlateRecordingCheck(canton=canton, plate=plate, already_on_vehicle=True)
     holders = sorted((r for r in overlapping if r.vehicle_id != vehicle_id), key=lambda r: r.valid_from)
@@ -504,6 +558,40 @@ def end_plate(
     return row
 
 
+def sale_assignment_from(
+    db: Session,
+    *,
+    group_id: uuid.UUID,
+    recording_tenant_id: uuid.UUID,
+    vehicle_id: uuid.UUID,
+    plate: str,
+    canton: str,
+    valid_from: dt.date,
+    recorded_since: dt.datetime,
+) -> VehiclePlate | None:
+    """The assignment of a known car a sale of this Betrieb recorded before contracts remembered theirs
+    (KAN-1379): this plate, from this day, recorded at `recorded_since` or later; None when there is
+    none, or when it was voided."""
+
+    rows = db.scalars(
+        select(VehiclePlate)
+        .where(
+            VehiclePlate.group_id == group_id,
+            VehiclePlate.vehicle_id == vehicle_id,
+            VehiclePlate.plate == plate,
+            VehiclePlate.canton == canton,
+            VehiclePlate.valid_from == valid_from,
+            VehiclePlate.recording_tenant_id == recording_tenant_id,
+            VehiclePlate.source == PlateSource.REGISTER,
+            VehiclePlate.created_at >= recorded_since,
+            WAS_VALID,
+        )
+        .order_by(VehiclePlate.id.desc())
+        .limit(1)
+    )
+    return rows.one_or_none()
+
+
 def locked_assignment(db: Session, plate_id: uuid.UUID) -> VehiclePlate | None:
     """One assignment by its own id, never by a plate, under its plate's lock and read again there."""
 
@@ -523,6 +611,7 @@ def correct_assignment(
     actor_id: uuid.UUID | None,
     tenant_id: uuid.UUID,
     reason: str,
+    action: str = ACTION_PLATE_VEHICLE_CORRECTED,
 ) -> None:
     """An assignment recorded with a wrong VIN (KAN-1630) is `vehicle_id`'s, or ends on `valid_to`.
     Under the plate's lock (`locked_assignment`); `corrected_plate.py` decides which and when."""
@@ -535,7 +624,7 @@ def correct_assignment(
     list_values.refresh_list_rows(db, [left, vehicle_id])  # KAN-1112
     record_audit_event(
         db, entity_type=PLATE_ENTITY_TYPE, entity_id=row.id, tenant_id=tenant_id,
-        action=ACTION_PLATE_VEHICLE_CORRECTED, actor_id=actor_id, before=before, after=_audit_after(row), reason=reason,
+        action=action, actor_id=actor_id, before=before, after=_audit_after(row), reason=reason,
     )
     # A fact per car whose plate this changed: consumers read the car's plate again from here.
     if left != vehicle_id:
@@ -543,6 +632,19 @@ def correct_assignment(
         _publish_fact(db, row, PLATE_RECORDED_EVENT, tenant_id=tenant_id)
     else:
         _publish_fact(db, row, PLATE_RECORDED_EVENT if valid_to is None else PLATE_ENDED_EVENT, tenant_id=tenant_id)
+
+
+def void_assignment(
+    db: Session, row: VehiclePlate, *, actor_id: uuid.UUID | None, tenant_id: uuid.UUID, reason: str
+) -> None:
+    """The assignment was typed wrong and never true (KAN-1379): its last day is the one before its first,
+    so it covers no day and no lookup finds it, while the row and its change log stay. Ending it instead
+    would leave the wrong plate on the car until midnight. Under `lock_for_replacement`."""
+
+    correct_assignment(
+        db, row, vehicle_id=row.vehicle_id, valid_to=row.valid_from - dt.timedelta(days=1),
+        actor_id=actor_id, tenant_id=tenant_id, reason=reason, action=ACTION_PLATE_VOIDED,
+    )
 
 
 def resolve_plate(
@@ -558,7 +660,7 @@ def resolve_plate(
     vehicle_plate rows by plate. Default is "valid today"; include_historical
     is an explicit, separate opt-in, never the default (FR-V-06). Returns 0,
     1, or 2 rows (a Wechselschild pair); a value that is no Kontrollschild
-    finds nothing.
+    finds nothing. A voided assignment (KAN-1379) was never true and is no history either.
     """
 
     normalised = _try_normalise(canton=canton, plate=plate)
@@ -567,7 +669,10 @@ def resolve_plate(
     canton, plate = normalised
     as_of = as_of or swiss_today()
     stmt = select(VehiclePlate).where(
-        VehiclePlate.group_id == group_id, VehiclePlate.plate == plate, VehiclePlate.canton == canton
+        VehiclePlate.group_id == group_id,
+        VehiclePlate.plate == plate,
+        VehiclePlate.canton == canton,
+        WAS_VALID,
     )
     if not include_historical:
         stmt = stmt.where(
@@ -589,7 +694,7 @@ def list_plates_for_vehicle(db: Session, *, vehicle_id: uuid.UUID, group_id: uui
         db.scalars(
             select(VehiclePlate)
             .where(VehiclePlate.vehicle_id == vehicle_id, VehiclePlate.group_id == group_id)
-            .order_by(VehiclePlate.valid_from.desc())
+            .order_by(VehiclePlate.valid_from.desc(), VehiclePlate.id.desc())
         ).all()
     )
 
@@ -680,6 +785,7 @@ def next_plate_change_of(vehicle_id: Any, *, group_id: Any, today: dt.date) -> C
             VehiclePlate.group_id == group_id,
             VehiclePlate.vehicle_id == vehicle_id,
             or_(ahead, VehiclePlate.valid_to >= today),
+            WAS_VALID,
         )
         .correlate_except(VehiclePlate)
         .scalar_subquery()

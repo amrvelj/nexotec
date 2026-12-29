@@ -37,6 +37,7 @@ from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.schemas.contract import ContractUpdate
 from app.sales.services.contract import create_contract, update_contract
 from app.sales.services.vehicle_change import dismiss_vehicle_change, refresh_vehicle
+from tests.sales.contract_support import from_before_the_rule
 from tests.sales.offer_support import as_sent
 from tests.sales.test_sales_lifecycle_reservation import _dealership
 from tests.sales.test_sales_offer_refinements import _offer_with_vehicle, _stock_item
@@ -139,8 +140,9 @@ def test_a_price_change_flags_the_open_offer_and_the_pending_contract_only(db_se
     dealership = _dealership(db_session)
     item = _stock_item(db_session, dealership.id)
     offer = _offer_with_vehicle(db_session, dealership.id, item)
+    # From before KAN-1588, when two contracts could name one car.
+    confirmed = from_before_the_rule(db_session, _pending_contract_on(db_session, dealership.id, item))
     contract = _pending_contract_on(db_session, dealership.id, item)
-    confirmed = _pending_contract_on(db_session, dealership.id, item)
     db_session.execute(
         update(SalesContract).where(SalesContract.id == confirmed.id).values(status=ContractStatus.CONFIRMED)
     )

@@ -14,10 +14,10 @@ export interface ConfirmContractBody {
 
 /**
  * KAN-1563 (Anto, 24.12.2026, A) — «Vertrag bestätigen» asks once and says what it does
- * (PRD Sales FR-S-11: «signed and ready?»): the contract counts as signed, is frozen and the
- * car is reserved. It is signed today — shown, never editable (the day of a signature on
- * paper is written on the paper's «Ort, Datum» line). The agreed delivery day is optional
- * and fills the contract's «Übergabe».
+ * (PRD Sales FR-S-11: «signed and ready?»): the contract counts as signed and is frozen; its car
+ * is reserved since it was created (KAN-1588). It is signed today — shown, never editable (the day
+ * of a signature on paper is written on the paper's «Ort, Datum» line). The agreed delivery day is
+ * optional and fills the contract's «Übergabe».
  */
 export function ConfirmContractDialog({
   opened,
