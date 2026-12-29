@@ -103,6 +103,7 @@ import ns_valuationCreate from './de/valuationCreate.json'
 import ns_valuationDetail from './de/valuationDetail.json'
 import ns_valuationEnums from './de/valuationEnums.json'
 import ns_valuationQuote from './de/valuationQuote.json'
+import ns_valuationSettings from './de/valuationSettings.json'
 import ns_valuationSource from './de/valuationSource.json'
 import ns_valuationsList from './de/valuationsList.json'
 import ns_vehicleCreate from './de/vehicleCreate.json'
@@ -195,6 +196,7 @@ const bundle = {
   valuationDetail: ns_valuationDetail,
   valuationEnums: ns_valuationEnums,
   valuationQuote: ns_valuationQuote,
+  valuationSettings: ns_valuationSettings,
   valuationSource: ns_valuationSource,
   valuationsList: ns_valuationsList,
   vehicleCreate: ns_vehicleCreate,

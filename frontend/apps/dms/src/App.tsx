@@ -50,6 +50,7 @@ const LocationDetailPage = lazyPage(() => import('./modules/admin/pages/Location
 const BrandingPage = lazyPage(() => import('./modules/admin/pages/BrandingPage'), 'BrandingPage', ['admin'])
 const PublishingPage = lazyPage(() => import('./modules/admin/pages/PublishingPage'), 'PublishingPage', ['admin'])
 const StockSettingsPage = lazyPage(() => import('./modules/admin/pages/StockSettingsPage'), 'StockSettingsPage', ['admin'])
+const ValuationSettingsPage = lazyPage(() => import('./modules/admin/pages/ValuationSettingsPage'), 'ValuationSettingsPage', ['admin'])
 const LetterheadPage = lazyPage(() => import('./modules/admin/pages/LetterheadPage'), 'LetterheadPage', ['admin'])
 const StandardTextsPage = lazyPage(() => import('./modules/admin/pages/StandardTextsPage'), 'StandardTextsPage', ['admin'])
 const AiAdministrationPage = lazyPage(() => import('./modules/admin/pages/AiAdministrationPage'), 'AiAdministrationPage', ['sales', 'admin'])
@@ -201,6 +202,8 @@ export default function App() {
                   <Route path="publishing" element={<PublishingPage />} />
                   {/* KAN-1628: the ageing hints; the Betriebs-Admin's, like every Verwaltung screen. */}
                   <Route path="stock" element={<StockSettingsPage />} />
+                  {/* KAN-1435: the Betrieb's own deductions. */}
+                  <Route path="valuations" element={<ValuationSettingsPage />} />
                 </Route>
                 <Route path="/administration/workshop" element={<AdministrationMenuLayout />}>
                   <Route index element={<MovedAddress to="/administration/workshop/labour-rates" />} />

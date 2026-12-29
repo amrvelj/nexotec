@@ -83,6 +83,8 @@ export const ADMINISTRATION_MENUS: readonly AdministrationMenu[] = [
       { id: 'publishing', labelKey: 'shell.nav.publishing', module: 'sales' },
       // KAN-1628 (FR-I-14): the Betrieb's own settings for its stock; Stock is licensed with `sales`.
       { id: 'stock', labelKey: 'shell.nav.stockSettings', module: 'sales' },
+      // KAN-1435 (FR-A-67): the Betrieb's own deductions; valuations are licensed with `sales`.
+      { id: 'valuations', labelKey: 'shell.nav.valuations', module: 'sales' },
     ],
   },
   {

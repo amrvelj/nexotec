@@ -10,6 +10,7 @@ paths:
   - "frontend/apps/dms/src/modules/valuation/**"
   - "frontend/packages/ui-kit/src/components/Valuation*Badge.tsx"
   - "tests/valuation/test_kan*.py"
+  - "frontend/apps/dms/src/modules/admin/components/listSection/**"
 ---
 <!-- Maintainer note. PRD-Vehicles (FR-V-09, FR-V-17); ADR-029, ADR-048 as amended, ADR-066, ADR-070, ADR-270.
 KAN-615 (2026-11-13) cut it to the invariants; what the confirmation, Sales and Stock do with a
