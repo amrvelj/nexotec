@@ -12,6 +12,7 @@ paths:
   - "tests/parts/test_kan963_master_data_api.py"
   - "tests/parts/test_parts_settings.py"
   - "frontend/apps/dms/src/modules/admin/components/partsAdmin/**"
+  - "frontend/apps/dms/src/modules/admin/components/listSection/**"
   - "frontend/apps/dms/src/modules/admin/pages/workshop/ArticleGroupsPage*"
   - "frontend/apps/dms/src/modules/admin/pages/workshop/PartsSettingsPage*"
   - "app/checklist_registry.py"
