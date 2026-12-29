@@ -14,7 +14,9 @@ from `DMS_ENVIRONMENT` alone, which fails closed: a value that does not parse
 counts as production (KAN-499).
 
 Display and access only: whether a call may run is the gateway's own rule
-(`gateway.SandboxConnectionOnProductionError`, KAN-489)."""
+(`gateway.SandboxConnectionOnProductionError`, KAN-489), and on production the
+gateway refuses every call to a demo provider, whatever the connection's
+environment (`gateway.DemoProviderOnProductionError`, KAN-1801)."""
 
 from sqlalchemy import ColumnElement, select, true
 

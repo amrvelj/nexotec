@@ -67,6 +67,7 @@ from app.integration.services import entitlement_probes, metering, resilience
 from app.integration.services import providers as provider_service
 from app.integration.services import retention as retention_service
 from app.integration.services.connection_refs import ConnectionRef
+from app.integration.services.demo_providers import DEMO_PROVIDER_CODES
 
 logger = logging.getLogger("app.integration.gateway")
 
@@ -102,6 +103,25 @@ class SandboxConnectionOnProductionError(ProviderGatewayError):
     def __init__(self, connection_id: uuid.UUID) -> None:
         super().__init__(
             f"Connection {connection_id} is a sandbox (test access) connection; "
+            "it is never used on the production server."
+        )
+
+
+class DemoProviderOnProductionError(ProviderGatewayError):
+    """KAN-1801: a demo provider (`demo_providers.DEMO_PROVIDER_CODES`, today
+    `auto_i_dat_mock`) answers invented vehicle data. On production it is hidden
+    from dealers (KAN-1637), and a connection to it that exists there all the
+    same, whatever its environment, never runs: every call is refused before an
+    adapter is built, with an audit row, as a test access is (KAN-489). Which
+    deployment this is fails closed the same way: an unknown name counts as
+    production. The dealer's sentence is the test access's, since a demo access
+    is one; Nexotec staff read this message in `last_error`."""
+
+    failure = ConnectionFailure.TEST_ACCESS_ONLY
+
+    def __init__(self, connection_id: uuid.UUID) -> None:
+        super().__init__(
+            f"Connection {connection_id} is to a demo provider with invented data; "
             "it is never used on the production server."
         )
 
@@ -178,6 +198,27 @@ def _refuse_sandbox_on_production(
     gateway_db.commit()
     logger.warning("sandbox connection %s refused on a production deployment", connection.id)
     raise SandboxConnectionOnProductionError(connection.id)
+
+
+def _refuse_demo_provider_on_production(
+    gateway_db: Session, connection: IntegrationConnection, *, actor_id: uuid.UUID | None, purpose: str
+) -> None:
+    """KAN-1801 (`DemoProviderOnProductionError`): the same posture and the same
+    audit as `_refuse_sandbox_on_production`, on the gateway's own session."""
+
+    if current_deployment_environment() in _NON_PRODUCTION_DEPLOYMENTS:
+        return
+    provider = provider_service.get_provider_or_404(gateway_db, connection.provider_id)
+    if provider.provider_code not in DEMO_PROVIDER_CODES:
+        return
+    record_audit_event(
+        gateway_db, entity_type=_AUDIT_ENTITY_TYPE, entity_id=connection.id, tenant_id=connection.tenant_id,
+        action="demo_refused_in_production", actor_id=actor_id,
+        after={"providerCode": provider.provider_code, "environment": connection.environment.value, "purpose": purpose},
+    )
+    gateway_db.commit()
+    logger.warning("demo provider connection %s refused on a production deployment", connection.id)
+    raise DemoProviderOnProductionError(connection.id)
 
 
 def _resolve_adapter(
@@ -365,6 +406,7 @@ def call_capability(
     with own_session(db) as gateway_db:
         factory = _adapter_factory(gateway_db, connection)
         _refuse_sandbox_on_production(gateway_db, connection, actor_id=actor_id, purpose=purpose or capability)
+        _refuse_demo_provider_on_production(gateway_db, connection, actor_id=actor_id, purpose=purpose or capability)
         # The provider lookup was a read: end its transaction so the
         # connection goes back to the pool for the length of the caller's
         # block — and of the adapter's own construction, which may wait on

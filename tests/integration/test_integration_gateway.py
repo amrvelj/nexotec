@@ -15,6 +15,7 @@ from app.core.auth import create_access_token
 from app.core.config import get_settings
 from app.integration.adapters.auto_i_dat_mock import MockAutoIDatAdapter
 from app.integration.errors import (
+    ConnectionFailure,
     ProviderConfigurationError,
     ProviderGatewayError,
     ProviderTimeoutError,
@@ -279,7 +280,9 @@ def test_a_sandbox_connection_is_refused_only_on_a_production_deployment(db_sess
 
 def test_a_production_connection_is_used_on_a_production_deployment(db_session, monkeypatch):
     monkeypatch.setattr(get_settings(), "environment", "production")
-    provider = _make_provider(db_session)
+    # KAN-1801: a provider that is no demo one (the mock adapter stands in for its own).
+    monkeypatch.setitem(gateway._ADAPTER_FACTORIES, "kan1801_real_provider", lambda *_: MockAutoIDatAdapter())
+    provider = _make_provider(db_session, provider_code="kan1801_real_provider", display_name="A real provider")
     connection = connection_service.create_connection(
         db_session, tenant_id=uuid.uuid4(),
         data=ConnectionCreate(provider_id=provider.id, display_name="auto-i-dat", environment=ConnectionEnvironment.PRODUCTION),
@@ -301,6 +304,77 @@ def test_test_connection_shows_the_production_refusal_on_the_card(db_session, mo
 
     assert tested.status == ConnectionStatus.ERROR
     assert "never used on the production server" in tested.last_error
+
+
+# --- KAN-1801: a demo provider never answers on the production server -----------
+
+
+def _make_production_connection(db_session, provider):
+    return connection_service.create_connection(
+        db_session, tenant_id=uuid.uuid4(),
+        data=ConnectionCreate(provider_id=provider.id, display_name="auto-i-dat (mock)", environment=ConnectionEnvironment.PRODUCTION),
+        actor_id=uuid.uuid4(),
+    )
+
+
+@pytest.mark.parametrize(
+    ("deployment", "refused"),
+    [
+        ("production", True),
+        ("prod", True),
+        ("no-such-deployment", True),  # an unknown name fails closed (KAN-499)
+        ("staging", False),
+        ("development", False),
+        ("test", False),
+    ],
+)
+def test_a_demo_provider_connection_is_refused_on_production_before_its_adapter_is_built(
+    db_session, monkeypatch, deployment, refused
+):
+    monkeypatch.setattr(get_settings(), "environment", deployment)
+    built = []
+    monkeypatch.setitem(
+        gateway._ADAPTER_FACTORIES, "auto_i_dat_mock", lambda *_: built.append(1) or MockAutoIDatAdapter()
+    )
+    charged = []
+    monkeypatch.setattr(resilience, "record_failure", charged.append)
+    provider = _make_provider(db_session)
+    connection = _make_production_connection(db_session, provider)  # «Produktion», not a test access
+    actor_id = uuid.uuid4()
+
+    if refused:
+        with pytest.raises(gateway.DemoProviderOnProductionError), gateway.call_capability(
+            db_session, connection=connection, capability="vehicle_data", actor_id=actor_id
+        ) as adapter:
+            adapter.fetch_variant("FZ100001")
+        assert built == []
+        assert db_session.query(IntegrationCallLog).count() == 0
+        assert charged == []
+        events = list_audit_events(
+            db_session, entity_type="integration_connection", entity_id=connection.id, tenant_id=None
+        )
+        refusal = [event for event in events if event.action == "demo_refused_in_production"]
+        assert len(refusal) == 1
+        assert refusal[0].actor_id == actor_id
+        assert refusal[0].tenant_id == connection.tenant_id
+    else:
+        with gateway.call_capability(db_session, connection=connection, capability="vehicle_data") as adapter:
+            adapter.fetch_variant("FZ100001")
+        assert built == [1]
+        assert db_session.query(IntegrationCallLog).count() == 1
+
+
+def test_test_connection_of_a_demo_provider_on_production_fails_as_a_test_access(db_session, monkeypatch):
+    monkeypatch.setattr(get_settings(), "environment", "production")
+    provider = _make_provider(db_session)
+    connection = _make_production_connection(db_session, provider)
+
+    tested = gateway.test_connection(db_session, connection=connection)
+
+    assert tested.status == ConnectionStatus.ERROR
+    assert tested.last_failure == ConnectionFailure.TEST_ACCESS_ONLY
+    assert "demo provider" in tested.last_error
+    assert db_session.query(IntegrationCallLog).count() == 0
 
 
 def test_call_capability_logs_error_status_and_reraises_on_failure(db_session):
