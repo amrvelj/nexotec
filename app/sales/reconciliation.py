@@ -555,8 +555,7 @@ CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
         label="sales_contract_registration_point.sent_plate not applied by vehicle_sale_plate",
         source_model=SalesContractRegistrationPoint,
         source_row_id_column=SalesContractRegistrationPoint.id,
-        where=lambda: (SalesContractRegistrationPoint.plate_revision > 0)
-        & (SalesContractRegistrationPoint.updated_at < utcnow() - dt.timedelta(days=1))
+        where=lambda: (SalesContractRegistrationPoint.sent_plate_at < utcnow() - dt.timedelta(days=1))
         & ~sale_plate_applied(
             tenant_id=SalesContractRegistrationPoint.tenant_id,
             contract_id=SalesContractRegistrationPoint.contract_id,

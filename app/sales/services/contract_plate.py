@@ -17,7 +17,7 @@ taken back and another choice of who registers need no rule of their own.
 The register is asked before a plate is kept or stated (`vehicle.public.check_plate_handover`, on a
 session of its own, reads only): a plate on another car of the group is refused until the user agrees to
 move it. Agreed before the day is known, the answer waits with the plate (`plate_move_from`) and is put to
-the register again when the plate is stated.
+the register again when the plate is stated; when it no longer fits, the user is asked anew.
 
 The log says that a plate was stated, corrected or withdrawn, never which one.
 """
@@ -43,7 +43,7 @@ from app.sales.models.contract_registration import (
 )
 from app.sales.services.contract_events import contract_envelope, stock_item_named
 from app.sales.services.contract_registration import Points, listed_codes
-from app.sales.services.invoice_handover import swiss_day, swiss_today
+from app.sales.services.invoice_handover import now, swiss_day, swiss_today
 from app.vehicle.public import PlateVersionRef, check_plate_handover
 
 PLATE_RECORDED_EVENT = "sales.contract.plate_recorded"
@@ -130,19 +130,19 @@ def state_plate(
     actor_id: uuid.UUID | None,
     move_from: Moves = (),
     typed: bool = False,
-    requested_on: dt.date | None = None,
+    requested_at: dt.datetime | None = None,
     session_factory: Callable[[], Session],
 ) -> CarriedPlate | None:
     """States the plate the car carries now when it is another than the one stated last, and returns it.
     `typed`: the plate was changed by this very write, so the register is asked even while it waits.
-    `requested_on`: the day of the invoice request this call belongs to; else the contract's own.
+    `requested_at`: the invoice request this call belongs to; else the contract's own.
     `contract` is locked and `points` are its rows; the caller commits, and a refusal leaves nothing."""
 
     row = points.get(RegistrationPointCode.PLATES)
     if row is None:
         return None
-    if requested_on is None and contract.invoice_requested_at is not None:
-        requested_on = swiss_day(contract.invoice_requested_at)
+    requested_at = requested_at or contract.invoice_requested_at
+    requested_on = swiss_day(requested_at) if requested_at is not None else None
     carried = carried_plate(contract, mode=mode, points=points, requested_on=requested_on)
     stated = stated_plate(points)
     moves: list[dict[str, Any]] = []
@@ -159,8 +159,8 @@ def state_plate(
     vehicle_id = sold_vehicle_id(db, contract)
     if vehicle_id is None:
         raise vehicle_unknown(contract)
-    invoiced = contract.invoice_requested_at
     row.plate_revision += 1
+    row.sent_plate_at = now()
     row.sent_plate = carried.plate if carried is not None else None
     row.sent_plate_from = carried.valid_from if carried is not None else None
     if carried is not None:
@@ -185,7 +185,7 @@ def state_plate(
                 "moveFrom": moves,
                 "recordedBy": str(actor_id) if actor_id else None,
                 # Tells an older sale's assignment from an entry made in Vehicles before it (ADR-529).
-                "invoiceRequestedAt": invoiced.isoformat() if invoiced is not None else None,
+                "invoiceRequestedAt": requested_at.isoformat() if requested_at is not None else None,
             },
         ),
     )
@@ -217,17 +217,20 @@ def _ask_the_register(
     group_id: uuid.UUID,
     session_factory: Callable[[], Session],
 ) -> list[dict[str, Any]]:
-    """The moves this plate goes with, once the register lets it be recorded; raises its refusals. The
-    answer given now counts, else the one kept with the plate. The contract's own assignment of the same
-    plate is not in the way: the statement replaces it."""
+    """The moves this plate goes with, once the register lets it be recorded; raises its refusals. None
+    when no other car has the plate (any more), whatever was answered. Else the answer given now counts,
+    or the one kept with the plate; a kept one that no longer fits (the other car's entry changed) is
+    asked again, naming the cars as they are. The contract's own assignment of the same plate is not in
+    the way: the statement replaces it."""
 
     vehicle_id = sold_vehicle_id(db, contract)
     if vehicle_id is None:
         raise vehicle_unknown(contract)
-    moves = list(move_from) or [(uuid.UUID(kept["plateId"]), kept["version"]) for kept in row.plate_move_from or []]
+    kept = [(uuid.UUID(move["plateId"]), move["version"]) for move in row.plate_move_from or []]
     short_lived = session_factory()
-    try:
-        check = check_plate_handover(
+
+    def ask(moves: Moves) -> None:
+        check_plate_handover(
             short_lived,
             group_id=group_id,
             vehicle_id=vehicle_id,
@@ -237,8 +240,21 @@ def _ask_the_register(
             move_from=[PlateVersionRef(plate_id, version) for plate_id, version in moves],
             replaces_from=stated.valid_from if stated is not None and stated.plate == wanted.plate else None,
         )
+
+    try:
+        try:
+            ask([])
+            return []
+        except ConflictError as question:
+            moves = list(move_from) or kept
+            if not moves:
+                raise
+            try:
+                ask(moves)
+            except ConflictError:
+                if move_from:
+                    raise
+                raise question from None
     finally:
         short_lived.close()
-    if check.already_on_vehicle:
-        return []
     return [{"plateId": str(plate_id), "version": version} for plate_id, version in moves]

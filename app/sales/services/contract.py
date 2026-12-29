@@ -770,7 +770,7 @@ def request_invoice(
         actor_id=actor_id,
         move_from=move_from or (plate.move_from if plate is not None else ()),
         typed=typed,
-        requested_on=requested_on,
+        requested_at=requested_at,
         session_factory=session_factory,
     )
     record_audit_event(

@@ -1,8 +1,8 @@
 """The plate a sold car leaves with, on the registration's «Kontrollschilder» (KAN-1379, HO-05)
 
-Five columns on `sales_contract_registration_point`, used by the point `plates` alone: the plate as typed,
+Six columns on `sales_contract_registration_point`, used by the point `plates` alone: the plate as typed,
 the other cars' assignments the user agreed to move it from while the car's day is open, and what the
-contract last stated (`sales.contract.plate_recorded`): the plate, its first day and the statement's number.
+contract last stated (`sales.contract.plate_recorded`): the plate, its first day, the statement's number and time.
 
 Backfill: until now the plate was typed in «Rechnung anfordern» and went out in
 `sales.contract.invoice_requested`; Sales kept none of it. The outbox keeps every event, so each contract
@@ -82,6 +82,7 @@ def upgrade() -> None:
     op.add_column(_TABLE, sa.Column("sent_plate", sa.String(length=16), nullable=True))
     op.add_column(_TABLE, sa.Column("sent_plate_from", sa.Date(), nullable=True))
     op.add_column(_TABLE, sa.Column("plate_revision", sa.Integer(), nullable=False, server_default="0"))
+    op.add_column(_TABLE, sa.Column("sent_plate_at", sa.DateTime(timezone=True), nullable=True))
     if context.is_offline_mode():
         op.execute(
             "-- KAN-1379 plate backfill skipped: it reads rows and needs a live database. A plate handed over with "
@@ -92,5 +93,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    for column in ("plate_revision", "sent_plate_from", "sent_plate", "plate_move_from", "plate"):
+    for column in ("sent_plate_at", "plate_revision", "sent_plate_from", "sent_plate", "plate_move_from", "plate"):
         op.drop_column(_TABLE, column)

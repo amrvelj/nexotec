@@ -94,12 +94,12 @@ def test_the_plate_waits_until_the_car_is_registered(client, db_session, today):
 
     typed = _point(_ok(_type(client, contract_id, headers, "ZH 137901", plateKind="new")), PLATES)
     assert (typed["plate"], typed["canton"], typed["plateKind"], typed["state"]) == ("ZH 137901", "ZH", "new", "open")
-    assert _get(client, contract_id, headers)["plateOnVehicle"] is None
+    assert _get(client, contract_id, headers)["assignedPlate"] is None
     assert _facts(db_session, contract_id) == []
 
     registered = today - 2 * A_DAY
     read = _ok(_register(client, contract_id, headers, registered))
-    assert read["plateOnVehicle"] == _stated("ZH 137901", registered)
+    assert read["assignedPlate"] == _stated("ZH 137901", registered)
     [fact] = _facts(db_session, contract_id)
     assert _said(fact) == _stated("ZH 137901", registered)
     assert (fact["revision"], fact["replaces"], fact["moveFrom"]) == (1, None, [])
@@ -148,10 +148,10 @@ def test_what_says_the_car_has_no_plate_takes_it_back(client, db_session, today)
 
     # «Ohne Einlösung» has no such point; back to the garage, it is there as it was.
     version = _get(client, contract_id, headers)["version"]
-    assert _ok(_edit(client, contract_id, headers, version, mode="none"))["plateOnVehicle"] is None
+    assert _ok(_edit(client, contract_id, headers, version, mode="none"))["assignedPlate"] is None
     assert _said(_facts(db_session, contract_id)[-1]) == NOTHING
     back = _ok(_edit(client, contract_id, headers, version + 1, mode="garage"))
-    assert back["plateOnVehicle"] == _stated("ZH 137901", today)
+    assert back["assignedPlate"] == _stated("ZH 137901", today)
 
     # «Entfällt» and «kein Schild» clear it.
     dropped = _point(_ok(_type(client, contract_id, headers, "ZH 137901", state="not_applicable")), PLATES)
@@ -175,7 +175,7 @@ def test_a_caller_that_does_not_know_the_field_leaves_the_plate(client, db_sessi
     same = _ok(_save(client, contract_id, headers, PLATES, 2, state="done", plateKind="own", plate="137 901", canton="zh"))
     assert _point(same, PLATES)["version"] == 2
     cleared = _ok(_save(client, contract_id, headers, PLATES, 2, state="open", plate=None, canton=None))
-    assert (_point(cleared, PLATES)["plate"], cleared["plateOnVehicle"]) == (None, None)
+    assert (_point(cleared, PLATES)["plate"], cleared["assignedPlate"]) == (None, None)
 
 
 # --- the register is asked ------------------------------------------------------------------------
@@ -230,6 +230,40 @@ def test_the_other_car_is_asked_about_again_when_it_changed_meanwhile(client, db
     assert _facts(db_session, contract_id)[0]["moveFrom"] == answer
 
 
+def test_an_answer_kept_with_the_plate_is_asked_again_when_the_other_car_s_entry_changed(
+    client, db_session, today
+):
+    contract_id, headers = _seller(db_session, client)
+    other = _another_car_with(db_session, contract_id, "ZH 137901")
+    _ok(_type(client, contract_id, headers, "ZH 137901", moveFrom=[{"plateId": str(other.id), "version": other.version}]))
+    other.version += 1
+    db_session.commit()
+
+    for refused in (_register(client, contract_id, headers, today), _register(client, contract_id, headers, today)):
+        refusal = _refused(refused, 409)
+        assert refusal["reason"] == "plate_current_on_other_vehicle"
+        [holder] = refusal["holders"]
+        assert (holder["plateId"], holder["version"]) == (str(other.id), other.version)
+
+    answer = [{"plateId": str(other.id), "version": other.version}]
+    _ok(_register(client, contract_id, headers, today, moveFrom=answer))
+    assert _facts(db_session, contract_id)[0]["moveFrom"] == answer
+
+
+def test_a_kept_answer_about_a_car_that_no_longer_has_the_plate_moves_nothing(client, db_session, today):
+    contract_id, headers = _seller(db_session, client)
+    other = _another_car_with(db_session, contract_id, "ZH 137901")
+    _ok(_type(client, contract_id, headers, "ZH 137901", moveFrom=[{"plateId": str(other.id), "version": other.version}]))
+    other.valid_to = today - A_DAY
+    db_session.commit()
+
+    _ok(_register(client, contract_id, headers, today))
+
+    assert _facts(db_session, contract_id)[0]["moveFrom"] == []
+    [logged] = _log(db_session, contract_id, "plate_recorded")
+    assert logged.after["movedFromOtherVehicle"] is False
+
+
 def test_another_day_of_the_same_plate_is_no_obstacle_to_itself(client, db_session, today):
     """The register has the contract's own entry; the statement replaces it."""
 
@@ -263,6 +297,25 @@ def test_the_plate_belongs_to_its_point_and_comes_with_its_canton(client, db_ses
     assert _refused(_save(client, contract_id, headers, "papers_in", 0, moveFrom=move), 422)["fields"] == ["moveFrom"]
     for half in ({"plate": "123"}, {"canton": "ZH"}):
         assert _save(client, contract_id, headers, PLATES, 0, state="open", **half).status_code == 422
+
+
+def test_a_cancelled_contract_still_says_what_was_done(client, db_session, today):
+    """A cancellation takes nothing back: neither the registration nor the plate (FR-S-32)."""
+
+    contract_id, headers = _signed(client, db_session)
+    _ok(_type(client, contract_id, headers, "ZH 137901"))
+    _ok(_register(client, contract_id, headers, today))
+    version = db_session.get(SalesContract, contract_id).version
+    cancelled = client.post(
+        f"/v1/sales/contracts/{contract_id}/cancel", json={"reason": "Kunde tritt zurück"},
+        headers={**headers, "If-Match": str(version)},
+    )
+    assert cancelled.status_code == 200, cancelled.text
+
+    read = _get(client, contract_id, headers)
+    assert (_point(read, REGISTERED)["state"], _point(read, REGISTERED)["date"]) == ("done", today.isoformat())
+    assert read["assignedPlate"] == _stated("ZH 137901", today)
+    assert len(_facts(db_session, contract_id)) == 1
 
 
 def test_a_pending_contract_takes_no_plate(client, db_session):
@@ -312,6 +365,8 @@ def test_the_invoice_request_uses_the_plate_that_is_there(client, db_session, en
     assert _post(client, dealership, contract).status_code == 200
     [fact] = _facts(db_session, contract.id)
     assert (_said(fact), fact["revision"]) == (_stated("ZH 137901", today), 1)
+    db_session.refresh(contract)
+    assert fact["invoiceRequestedAt"] == contract.invoice_requested_at.isoformat()
 
     # The day it was registered is entered later: the plate gets that day.
     _ok(_register(client, contract.id, headers, today - A_DAY))
@@ -343,7 +398,7 @@ def test_a_plate_typed_in_the_dialog_is_on_the_list_afterwards(client, db_sessio
     read = _get(client, contract.id, headers)
     point = _point(read, PLATES)
     assert (point["plate"], point["state"], point["version"]) == ("ZH 137901", "open", 2)
-    assert read["plateOnVehicle"] == _stated("ZH 137901", today)
+    assert read["assignedPlate"] == _stated("ZH 137901", today)
 
 
 def test_a_car_nobody_registers_takes_no_plate_in_the_dialog(client, db_session, engine, today):
@@ -402,12 +457,12 @@ def test_the_backfill_brings_back_the_plate_an_older_request_carried(client, db_
     assert _backfill(db_session) == 2
     assert _backfill(db_session) == 0
 
-    assert _get(client, dated, headers)["plateOnVehicle"] == _stated("ZH 137901", dt.date(2027, 1, 20))
+    assert _get(client, dated, headers)["assignedPlate"] == _stated("ZH 137901", dt.date(2027, 1, 20))
     kept = _point(_get(client, undated, other), PLATES)
     assert (kept["plate"], kept["state"], kept["plateKind"], kept["version"]) == ("BE 77", "done", "own", 1)
-    assert _get(client, undated, other)["plateOnVehicle"] == _stated("BE 77", dt.date(2027, 1, 10))
+    assert _get(client, undated, other)["assignedPlate"] == _stated("BE 77", dt.date(2027, 1, 10))
     for contract_id, seller in ((without, third), (dropped, fourth), (unregistered, fifth)):
-        assert _get(client, contract_id, seller)["plateOnVehicle"] is None
+        assert _get(client, contract_id, seller)["assignedPlate"] is None
 
     # A correction names the plate the older request had recorded.
     _ok(_register(client, dated, headers, today))
@@ -428,9 +483,13 @@ def test_a_statement_the_register_never_took_is_reported(client, db_session, tod
 
     assert reported() == 0
     db_session.execute(
-        update(SalesContractRegistrationPoint).values(updated_at=dt.datetime.now(dt.UTC) - 2 * A_DAY)
+        update(SalesContractRegistrationPoint)
+        .where(SalesContractRegistrationPoint.sent_plate_at.is_not(None))
+        .values(sent_plate_at=dt.datetime.now(dt.UTC) - 2 * A_DAY)
     )
     db_session.commit()
+    # A save of the point that says nothing new about the plate does not start the day again.
+    _ok(_type(client, contract_id, headers, "ZH 137901", state="done"))
     assert reported() == 1
 
     message = db_session.scalars(

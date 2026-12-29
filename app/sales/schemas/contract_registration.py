@@ -44,7 +44,8 @@ class ContractRegistrationPointRead(CamelModel):
 
 
 class ContractPlateRead(CamelModel):
-    """The plate the sold car carries because of this contract, and its first day."""
+    """The plate this contract gave its car, and its first day there. Which plate a car has now is the
+    vehicles' register's to say: somebody may have ended it there since."""
 
     plate: str
     canton: str
@@ -67,7 +68,7 @@ class ContractRegistrationRead(CamelModel):
     paper: RegistrationPaper | None = None
     points: list[ContractRegistrationPointRead]
     # Null while the plate waits for its day, or there is none.
-    plate_on_vehicle: ContractPlateRead | None = None
+    assigned_plate: ContractPlateRead | None = None
     # «Papiere offen», the Sales list's mark.
     open: bool
     version: int = 0

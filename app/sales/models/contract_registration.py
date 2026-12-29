@@ -107,11 +107,13 @@ class SalesContractRegistrationPoint(PrimaryKeyMixin, TenantScopedMixin, Version
     # (`[{plateId, version}]`), kept while the car's day is open.
     plate: Mapped[str | None] = mapped_column(String(16), nullable=True)
     plate_move_from: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
-    # What the contract stated last (`sales.contract.plate_recorded`), from which day, and its number.
-    # They follow from the list, so writing them does not move the point's version.
+    # What the contract stated last (`sales.contract.plate_recorded`): the plate, from which day, the
+    # statement's number and when it was made. They follow from the list, so writing them does not move
+    # the point's version.
     sent_plate: Mapped[str | None] = mapped_column(String(16), nullable=True)
     sent_plate_from: Mapped[dt.date | None] = mapped_column(Date(), nullable=True)
     plate_revision: Mapped[int] = mapped_column(Integer(), nullable=False, default=0, server_default="0")
+    sent_plate_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     # Who set it to done or «entfällt», by the name as it stood, and when; null while it is open.
     # The log keeps every earlier tick and take-back.
     closed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)

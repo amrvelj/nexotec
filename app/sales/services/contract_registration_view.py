@@ -5,8 +5,8 @@ the list as it stands, with what is worked out on read.
   registered, the annulled Fahrzeugausweis for any other; unnamed while the condition is unknown.
 - **«abgelaufen»** is a mark: an insurance proof from the 30th day after its date.
 - **A car without its vehicle record** (a factory order, a purchase not booked) takes no point yet.
-- **The plate the car carries** because of this contract, from which day (KAN-1379): what a cancelled
-  sale has to undo is read here too.
+- **The plate the contract gave its car**, from which day (KAN-1379): what a cancelled sale has to undo
+  is read here too. Which plate the car has now is the vehicles' register's to say.
 """
 
 import datetime as dt
@@ -77,7 +77,7 @@ class RegistrationView:
     vehicle_known: bool
     paper: RegistrationPaper | None
     points: list[PointView]
-    plate_on_vehicle: CarriedPlate | None
+    assigned_plate: CarriedPlate | None
     open: bool
     version: int
     updated_at: dt.datetime | None
@@ -114,7 +114,7 @@ def registration_view(db: Session, contract: SalesContract) -> RegistrationView:
         vehicle_known=sold_vehicle_id(db, contract) is not None,
         paper=paper_of(contract),
         points=_point_views(listed_codes(contract, mode=mode, points=points), mode, points, today),
-        plate_on_vehicle=stated_plate(points),
+        assigned_plate=stated_plate(points),
         open=is_open(contract, mode, points),
         version=registration.version if registration else 0,
         updated_at=registration.updated_at if registration else None,

@@ -13349,7 +13349,8 @@ export interface components {
         };
         /**
          * ContractPlateRead
-         * @description The plate the sold car carries because of this contract, and its first day.
+         * @description The plate this contract gave its car, and its first day there. Which plate a car has now is the
+         *     vehicles' register's to say: somebody may have ended it there since.
          */
         ContractPlateRead: {
             /** Canton */
@@ -13582,6 +13583,7 @@ export interface components {
          *     `If-Match`; 0 while nobody saved one. Each point has its own beside it.
          */
         ContractRegistrationRead: {
+            assignedPlate?: components["schemas"]["ContractPlateRead"] | null;
             /**
              * Contractid
              * Format: uuid
@@ -13595,7 +13597,6 @@ export interface components {
             /** Open */
             open: boolean;
             paper?: components["schemas"]["RegistrationPaper"] | null;
-            plateOnVehicle?: components["schemas"]["ContractPlateRead"] | null;
             /** Points */
             points: components["schemas"]["ContractRegistrationPointRead"][];
             /** Remark */
