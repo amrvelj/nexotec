@@ -455,6 +455,8 @@ _READS = {
     "app.platform.public.get_group_display_labels",
     # KAN-1872: a user's superior, who may read that person's working hours; a SELECT only.
     "app.platform.public.get_line_manager_id",
+    # KAN-1873: the people of a Betrieb, with their superiors, for who sees what of an absence; SELECTs only.
+    "app.platform.public.list_people",
     # KAN-1873: who decides on a person's absence, and the days nobody works at the person's
     # location (its public holidays and closures); SELECTs only.
     "app.platform.public.list_superiors_of",

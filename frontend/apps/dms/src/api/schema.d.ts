@@ -4083,6 +4083,251 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/worktime/absence-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Categories
+         * @description The Betrieb's categories, the deactivated ones included. The first read copies Nexotec's
+         *     starting set.
+         */
+        get: operations["list_categories_v1_dealerships__dealership_id__worktime_absence_categories_get"];
+        put?: never;
+        /** Create Category */
+        post: operations["create_category_v1_dealerships__dealership_id__worktime_absence_categories_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/worktime/absence-categories/{category_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Category */
+        put: operations["update_category_v1_dealerships__dealership_id__worktime_absence_categories__category_id__put"];
+        post?: never;
+        /** Delete Category */
+        delete: operations["delete_category_v1_dealerships__dealership_id__worktime_absence_categories__category_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/worktime/absence-categories/{category_id}/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Category
+         * @description «Bestätigen»: a sample is kept as it is and becomes the Betrieb's own.
+         */
+        post: operations["confirm_category_v1_dealerships__dealership_id__worktime_absence_categories__category_id__confirmation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/worktime/absence-choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Absence Choices
+         * @description The kinds an absence can be, the active ones in the Betrieb's order. The first read copies Nexotec's
+         *     starting set.
+         */
+        get: operations["list_absence_choices_v1_dealerships__dealership_id__worktime_absence_choices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/worktime/absences/{absence_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Absence */
+        get: operations["read_absence_v1_dealerships__dealership_id__worktime_absences__absence_id__get"];
+        /** Change Absence */
+        put: operations["change_absence_v1_dealerships__dealership_id__worktime_absences__absence_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/worktime/absences/{absence_id}/approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Absence */
+        post: operations["approve_absence_v1_dealerships__dealership_id__worktime_absences__absence_id__approval_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/worktime/absences/{absence_id}/change-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask Change
+         * @description The person asks for another period, or that the absence falls away. It stands until that is decided.
+         */
+        post: operations["ask_change_v1_dealerships__dealership_id__worktime_absences__absence_id__change_request_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/worktime/absences/{absence_id}/change-request/approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Change */
+        post: operations["approve_change_v1_dealerships__dealership_id__worktime_absences__absence_id__change_request_approval_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/worktime/absences/{absence_id}/change-request/refusal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refuse Change */
+        post: operations["refuse_change_v1_dealerships__dealership_id__worktime_absences__absence_id__change_request_refusal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/worktime/absences/{absence_id}/change-request/withdrawal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw Change */
+        post: operations["withdraw_change_v1_dealerships__dealership_id__worktime_absences__absence_id__change_request_withdrawal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/worktime/absences/{absence_id}/refusal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refuse Absence */
+        post: operations["refuse_absence_v1_dealerships__dealership_id__worktime_absences__absence_id__refusal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/worktime/absences/{absence_id}/withdrawal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw Absence
+         * @description The person takes a request back; an approved absence is cancelled.
+         */
+        post: operations["withdraw_absence_v1_dealerships__dealership_id__worktime_absences__absence_id__withdrawal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/worktime/away": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Away
+         * @description The people away on a day from `from` to `to`, by name, each day with its part and what the absence is
+         *     called to this reader. `locationId`: only the people of that location.
+         */
+        get: operations["list_away_v1_dealerships__dealership_id__worktime_away_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/worktime/breaks": {
         parameters: {
             query?: never;
@@ -4114,6 +4359,72 @@ export interface paths {
         post?: never;
         /** Delete Break */
         delete: operations["delete_break_v1_dealerships__dealership_id__worktime_breaks__break_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/worktime/people-i-lead": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List People I Lead
+         * @description For whom the reader enters absences: a superior's people, everybody but themselves for a manager.
+         */
+        get: operations["list_people_i_lead_v1_dealerships__dealership_id__worktime_people_i_lead_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/worktime/people/{user_id}/absence-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Absence
+         * @description What this absence would be, before it is sent; `absenceId`: of an absence that is to be changed.
+         *     Asked only by who may enter it. Writes nothing.
+         */
+        get: operations["preview_absence_v1_dealerships__dealership_id__worktime_people__user_id__absence_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/worktime/people/{user_id}/absences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Person Absences
+         * @description Those that touch the days from `from` to `to`, in every state, the latest first; without them, from
+         *     a year back to two years ahead.
+         */
+        get: operations["list_person_absences_v1_dealerships__dealership_id__worktime_people__user_id__absences_get"];
+        put?: never;
+        /**
+         * Enter Absence
+         * @description «Absenz beantragen» by the person, «Absenz erfassen» by the superior or a manager.
+         */
+        post: operations["enter_absence_v1_dealerships__dealership_id__worktime_people__user_id__absences_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -9340,6 +9651,23 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AbsenceColour
+         * @description A name, not a value: each screen has its own shade for it.
+         * @enum {string}
+         */
+        AbsenceColour: "green" | "red" | "blue" | "cyan" | "grey" | "yellow" | "violet";
+        /**
+         * AbsenceOccasion
+         * @description What happened to an absence, once each: its history, and the occasion its fact names.
+         * @enum {string}
+         */
+        AbsenceOccasion: "requested" | "reported" | "entered" | "approved" | "refused" | "changed" | "withdrawn" | "cancelled" | "change_requested" | "change_approved" | "change_refused" | "change_withdrawn";
+        /**
+         * AbsenceState
+         * @enum {string}
+         */
+        AbsenceState: "requested" | "approved" | "refused" | "withdrawn";
+        /**
          * AccessRole
          * @description Functional roles (WP-2 PR-2, Roles & Permissions RP-3). `dealer_admin`
          *     is gone — "runs the dealership" and "may use this module" were the same
@@ -13799,11 +14127,21 @@ export interface components {
             /** Userlabel */
             userLabel: string;
         };
+        /**
+         * CountHint
+         * @enum {string}
+         */
+        CountHint: "hours_unknown" | "holidays_unknown";
         /** CurrentLegalDocuments */
         CurrentLegalDocuments: {
             /** Items */
             items: components["schemas"]["LegalDocumentRead"][];
         };
+        /**
+         * DayPart
+         * @enum {string}
+         */
+        DayPart: "whole" | "morning" | "afternoon" | "hours";
         /** DealPage */
         DealPage: {
             /** Items */
@@ -22609,6 +22947,11 @@ export interface components {
             vin: string;
         };
         /**
+         * SkipReason
+         * @enum {string}
+         */
+        SkipReason: "no_work" | "public_holiday" | "extra_free_day" | "other_absence";
+        /**
          * SlotKind
          * @enum {string}
          */
@@ -26531,6 +26874,425 @@ export interface components {
          * @enum {string}
          */
         WorkshopStatus: "not_planned" | "planned" | "car_here" | "in_work" | "work_done" | "checked" | "ready_for_pickup" | "handed_over";
+        /** WorktimeAbsenceAskedChange */
+        WorktimeAbsenceAskedChange: {
+            /** Cancels */
+            cancels: boolean;
+            period: components["schemas"]["WorktimeAbsencePeriodRead"] | null;
+            state: components["schemas"]["AbsenceState"];
+        };
+        /** WorktimeAbsenceCategoryList */
+        WorktimeAbsenceCategoryList: {
+            /** Items */
+            items: components["schemas"]["WorktimeAbsenceCategoryRead"][];
+        };
+        /** WorktimeAbsenceCategoryRead */
+        WorktimeAbsenceCategoryRead: {
+            colour: components["schemas"]["AbsenceColour"];
+            /** Countsasworkingtime */
+            countsAsWorkingTime: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Inuse */
+            inUse: boolean;
+            /** Isactive */
+            isActive: boolean;
+            /** Issample */
+            isSample: boolean;
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations: {
+                [key: string]: string;
+            };
+            /** Needsapproval */
+            needsApproval: boolean;
+            /** Sortorder */
+            sortOrder: number;
+            /** Takesholidaydays */
+            takesHolidayDays: boolean;
+            /** Version */
+            version: number;
+            /** Visibletoall */
+            visibleToAll: boolean;
+        };
+        /**
+         * WorktimeAbsenceCategoryWrite
+         * @description The whole category, on create and on change. Every field is required: one left out would be a
+         *     silent change.
+         */
+        WorktimeAbsenceCategoryWrite: {
+            colour: components["schemas"]["AbsenceColour"];
+            /** Countsasworkingtime */
+            countsAsWorkingTime: boolean;
+            /** Isactive */
+            isActive: boolean;
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations: {
+                [key: string]: string;
+            };
+            /** Needsapproval */
+            needsApproval: boolean;
+            /** Sortorder */
+            sortOrder: number;
+            /** Takesholidaydays */
+            takesHolidayDays: boolean;
+            /** Visibletoall */
+            visibleToAll: boolean;
+        };
+        /**
+         * WorktimeAbsenceChangeRequest
+         * @description What the person asks to become of an approved absence. null: that it falls away.
+         */
+        WorktimeAbsenceChangeRequest: {
+            period: components["schemas"]["WorktimeAbsencePeriodWrite"] | null;
+        };
+        /**
+         * WorktimeAbsenceChoice
+         * @description A category that is offered. It says nothing about a person.
+         */
+        WorktimeAbsenceChoice: {
+            colour: components["schemas"]["AbsenceColour"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations: {
+                [key: string]: string;
+            };
+            /** Needsapproval */
+            needsApproval: boolean;
+            /** Takesholidaydays */
+            takesHolidayDays: boolean;
+        };
+        /** WorktimeAbsenceChoiceList */
+        WorktimeAbsenceChoiceList: {
+            /** Items */
+            items: components["schemas"]["WorktimeAbsenceChoice"][];
+        };
+        /**
+         * WorktimeAbsenceHistoryDetails
+         * @description The absence as it stood after it.
+         */
+        WorktimeAbsenceHistoryDetails: {
+            /** Category */
+            category: string;
+            change?: components["schemas"]["WorktimeAbsenceAskedChange"] | null;
+            /**
+             * Notechanged
+             * @default false
+             */
+            noteChanged?: boolean;
+            period: components["schemas"]["WorktimeAbsencePeriodRead"];
+            /** Refusalreason */
+            refusalReason?: string | null;
+            state: components["schemas"]["AbsenceState"];
+        };
+        /** WorktimeAbsenceHistoryRead */
+        WorktimeAbsenceHistoryRead: {
+            /** Actorname */
+            actorName: string;
+            details: components["schemas"]["WorktimeAbsenceHistoryDetails"];
+            /**
+             * Happenedat
+             * Format: date-time
+             */
+            happenedAt: string;
+            occasion: components["schemas"]["AbsenceOccasion"];
+        };
+        /** WorktimeAbsenceInTheWay */
+        WorktimeAbsenceInTheWay: {
+            /**
+             * Firstday
+             * Format: date
+             */
+            firstDay: string;
+            /**
+             * Lastday
+             * Format: date
+             */
+            lastDay: string;
+        };
+        /**
+         * WorktimeAbsenceKind
+         * @description The category of an absence, for who may open it.
+         */
+        WorktimeAbsenceKind: {
+            colour: components["schemas"]["AbsenceColour"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Isactive */
+            isActive: boolean;
+            /** Name */
+            name: string;
+            /** Nametranslations */
+            nameTranslations: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * WorktimeAbsenceLabelRead
+         * @description What an absence is called to this reader. All null: they may know that the person is away, not why.
+         */
+        WorktimeAbsenceLabelRead: {
+            colour: components["schemas"]["AbsenceColour"] | null;
+            /** Name */
+            name: string | null;
+            /** Nametranslations */
+            nameTranslations: {
+                [key: string]: string;
+            } | null;
+        };
+        /** WorktimeAbsenceList */
+        WorktimeAbsenceList: {
+            /** Items */
+            items: components["schemas"]["WorktimeAbsenceRead"][];
+        };
+        /**
+         * WorktimeAbsenceMay
+         * @description What the reader may do with it now. The screen offers exactly these.
+         */
+        WorktimeAbsenceMay: {
+            /** Askcancellation */
+            askCancellation: boolean;
+            /** Askchange */
+            askChange: boolean;
+            /** Change */
+            change: boolean;
+            /** Decide */
+            decide: boolean;
+            /** Decidechange */
+            decideChange: boolean;
+            /** Withdraw */
+            withdraw: boolean;
+            /** Withdrawchange */
+            withdrawChange: boolean;
+        };
+        /** WorktimeAbsenceOpenChange */
+        WorktimeAbsenceOpenChange: {
+            /**
+             * Askedat
+             * Format: date-time
+             */
+            askedAt: string;
+            /** Askedbyname */
+            askedByName: string;
+            /** Days */
+            days: string | null;
+            period: components["schemas"]["WorktimeAbsencePeriodRead"] | null;
+        };
+        /** WorktimeAbsencePeriodRead */
+        WorktimeAbsencePeriodRead: {
+            /** Endsat */
+            endsAt: string | null;
+            /** Excludeddays */
+            excludedDays: string[];
+            /**
+             * Firstday
+             * Format: date
+             */
+            firstDay: string;
+            /**
+             * Lastday
+             * Format: date
+             */
+            lastDay: string;
+            part: components["schemas"]["DayPart"];
+            /** Startsat */
+            startsAt: string | null;
+            /** Weekdays */
+            weekdays: number[] | null;
+        };
+        /**
+         * WorktimeAbsencePeriodWrite
+         * @description The whole period; every field is required, for one left out would be a silent change.
+         */
+        WorktimeAbsencePeriodWrite: {
+            /** Endsat */
+            endsAt: string | null;
+            /** Excludeddays */
+            excludedDays: string[];
+            /**
+             * Firstday
+             * Format: date
+             */
+            firstDay: string;
+            /**
+             * Lastday
+             * Format: date
+             */
+            lastDay: string;
+            part: components["schemas"]["DayPart"];
+            /** Startsat */
+            startsAt: string | null;
+            /** Weekdays */
+            weekdays: number[] | null;
+        };
+        /** WorktimeAbsencePreview */
+        WorktimeAbsencePreview: {
+            /** Awaycolleagues */
+            awayColleagues: components["schemas"]["WorktimeAwayColleague"][];
+            /** Days */
+            days: string | null;
+            /** Department */
+            department: string | null;
+            /** Goesto */
+            goesTo: string[];
+            hint: components["schemas"]["CountHint"] | null;
+            overlaps: components["schemas"]["WorktimeAbsenceInTheWay"] | null;
+            resultingState: components["schemas"]["AbsenceState"];
+            /** Skipped */
+            skipped: components["schemas"]["WorktimeSkippedDay"][];
+        };
+        /** WorktimeAbsenceRead */
+        WorktimeAbsenceRead: {
+            category: components["schemas"]["WorktimeAbsenceKind"];
+            /** Days */
+            days: string | null;
+            /** Decidedat */
+            decidedAt: string | null;
+            /** Decidedbyname */
+            decidedByName: string | null;
+            /** Endsat */
+            endsAt: string | null;
+            /**
+             * Enteredat
+             * Format: date-time
+             */
+            enteredAt: string;
+            /** Enteredbyname */
+            enteredByName: string;
+            /** Excludeddays */
+            excludedDays: string[];
+            /**
+             * Firstday
+             * Format: date
+             */
+            firstDay: string;
+            hint: components["schemas"]["CountHint"] | null;
+            /** History */
+            history: components["schemas"]["WorktimeAbsenceHistoryRead"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Lastday
+             * Format: date
+             */
+            lastDay: string;
+            may: components["schemas"]["WorktimeAbsenceMay"];
+            /** Note */
+            note: string | null;
+            openChange: components["schemas"]["WorktimeAbsenceOpenChange"] | null;
+            part: components["schemas"]["DayPart"];
+            /** Refusalreason */
+            refusalReason: string | null;
+            /** Startsat */
+            startsAt: string | null;
+            state: components["schemas"]["AbsenceState"];
+            /**
+             * Userid
+             * Format: uuid
+             */
+            userId: string;
+            /** Userlabel */
+            userLabel: string;
+            /** Version */
+            version: number;
+            /** Weekdays */
+            weekdays: number[] | null;
+        };
+        /** WorktimeAbsenceRefusal */
+        WorktimeAbsenceRefusal: {
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * WorktimeAbsenceWrite
+         * @description The whole absence, on create and on change.
+         */
+        WorktimeAbsenceWrite: {
+            /**
+             * Categoryid
+             * Format: uuid
+             */
+            categoryId: string;
+            /** Endsat */
+            endsAt: string | null;
+            /** Excludeddays */
+            excludedDays: string[];
+            /**
+             * Firstday
+             * Format: date
+             */
+            firstDay: string;
+            /**
+             * Lastday
+             * Format: date
+             */
+            lastDay: string;
+            /** Note */
+            note: string | null;
+            part: components["schemas"]["DayPart"];
+            /** Startsat */
+            startsAt: string | null;
+            /** Weekdays */
+            weekdays: number[] | null;
+        };
+        /** WorktimeAwayColleague */
+        WorktimeAwayColleague: {
+            label: components["schemas"]["WorktimeAbsenceLabelRead"];
+            /** Userlabel */
+            userLabel: string;
+        };
+        /** WorktimeAwayDay */
+        WorktimeAwayDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Endsat */
+            endsAt: string | null;
+            label: components["schemas"]["WorktimeAbsenceLabelRead"];
+            part: components["schemas"]["DayPart"];
+            /** Startsat */
+            startsAt: string | null;
+            state: components["schemas"]["AbsenceState"];
+        };
+        /** WorktimeAwayList */
+        WorktimeAwayList: {
+            /** Items */
+            items: components["schemas"]["WorktimeAwayPerson"][];
+        };
+        /** WorktimeAwayPerson */
+        WorktimeAwayPerson: {
+            /** Days */
+            days: components["schemas"]["WorktimeAwayDay"][];
+            /** Department */
+            department: string | null;
+            /**
+             * Userid
+             * Format: uuid
+             */
+            userId: string;
+            /** Userlabel */
+            userLabel: string;
+        };
         /** WorktimeBreakList */
         WorktimeBreakList: {
             /** Items */
@@ -26619,6 +27381,23 @@ export interface components {
             week?: number;
             /** Weekday */
             weekday: number;
+        };
+        /** WorktimeLedPeople */
+        WorktimeLedPeople: {
+            /** All */
+            all: boolean;
+            /** Items */
+            items: components["schemas"]["WorktimeLedPerson"][];
+        };
+        /** WorktimeLedPerson */
+        WorktimeLedPerson: {
+            /**
+             * Userid
+             * Format: uuid
+             */
+            userId: string;
+            /** Userlabel */
+            userLabel: string;
         };
         /** WorktimePatternDayRead */
         WorktimePatternDayRead: {
@@ -26721,6 +27500,25 @@ export interface components {
             userLabel: string;
             /** Version */
             version: number;
+        };
+        /**
+         * WorktimeSkippedDay
+         * @description A day, or half of one, that does not count.
+         */
+        WorktimeSkippedDay: {
+            cause: components["schemas"]["SkipReason"];
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Name */
+            name: string | null;
+            /** Nametranslations */
+            nameTranslations: {
+                [key: string]: string;
+            };
+            part: components["schemas"]["DayPart"];
         };
         /** WorktimeTemplateList */
         WorktimeTemplateList: {
@@ -37436,6 +38234,633 @@ export interface operations {
             };
         };
     };
+    list_categories_v1_dealerships__dealership_id__worktime_absence_categories_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeAbsenceCategoryList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_category_v1_dealerships__dealership_id__worktime_absence_categories_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorktimeAbsenceCategoryWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeAbsenceCategoryRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_category_v1_dealerships__dealership_id__worktime_absence_categories__category_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                category_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorktimeAbsenceCategoryWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeAbsenceCategoryRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_category_v1_dealerships__dealership_id__worktime_absence_categories__category_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                category_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_category_v1_dealerships__dealership_id__worktime_absence_categories__category_id__confirmation_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                category_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeAbsenceCategoryRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_absence_choices_v1_dealerships__dealership_id__worktime_absence_choices_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeAbsenceChoiceList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_absence_v1_dealerships__dealership_id__worktime_absences__absence_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                absence_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeAbsenceRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_absence_v1_dealerships__dealership_id__worktime_absences__absence_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                absence_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorktimeAbsenceWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeAbsenceRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_absence_v1_dealerships__dealership_id__worktime_absences__absence_id__approval_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                absence_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeAbsenceRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_change_v1_dealerships__dealership_id__worktime_absences__absence_id__change_request_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                absence_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorktimeAbsenceChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeAbsenceRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_change_v1_dealerships__dealership_id__worktime_absences__absence_id__change_request_approval_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                absence_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeAbsenceRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refuse_change_v1_dealerships__dealership_id__worktime_absences__absence_id__change_request_refusal_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                absence_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorktimeAbsenceRefusal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeAbsenceRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_change_v1_dealerships__dealership_id__worktime_absences__absence_id__change_request_withdrawal_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                absence_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeAbsenceRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refuse_absence_v1_dealerships__dealership_id__worktime_absences__absence_id__refusal_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                absence_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorktimeAbsenceRefusal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeAbsenceRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_absence_v1_dealerships__dealership_id__worktime_absences__absence_id__withdrawal_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                absence_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeAbsenceRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_away_v1_dealerships__dealership_id__worktime_away_get: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                locationId?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeAwayList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_breaks_v1_dealerships__dealership_id__worktime_breaks_get: {
         parameters: {
             query?: never;
@@ -37576,6 +39001,168 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_people_i_lead_v1_dealerships__dealership_id__worktime_people_i_lead_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeLedPeople"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_absence_v1_dealerships__dealership_id__worktime_people__user_id__absence_preview_get: {
+        parameters: {
+            query: {
+                categoryId: string;
+                firstDay: string;
+                lastDay: string;
+                part?: components["schemas"]["DayPart"];
+                startsAt?: string | null;
+                endsAt?: string | null;
+                weekdays?: number[] | null;
+                excludedDays?: string[] | null;
+                absenceId?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                user_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeAbsencePreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_person_absences_v1_dealerships__dealership_id__worktime_people__user_id__absences_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                user_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeAbsenceList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enter_absence_v1_dealerships__dealership_id__worktime_people__user_id__absences_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                user_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorktimeAbsenceWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorktimeAbsenceRead"];
+                };
             };
             /** @description Validation Error */
             422: {

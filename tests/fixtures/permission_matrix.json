@@ -347,6 +347,39 @@
       "write": []
     },
     {
+      "label": "Own time: stamps, days, balances, own absences",
+      "key": "own_time",
+      "read": null,
+      "write": [
+        "sales",
+        "aftersales",
+        "parts",
+        "inventory",
+        "finance",
+        "technician"
+      ]
+    },
+    {
+      "label": "Time and absences of the people one is «Vorgesetzter» of",
+      "key": "team_time",
+      "read": null,
+      "write": [
+        "sales",
+        "aftersales",
+        "parts",
+        "inventory",
+        "finance",
+        "technician"
+      ]
+    },
+    {
+      "label": "That a colleague is absent, without the category",
+      "key": "colleague_absence",
+      "read": null,
+      "write": [],
+      "manager_can_write": false
+    },
+    {
       "label": "Planner resources",
       "key": "planner_resources",
       "read": [

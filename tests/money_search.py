@@ -13,8 +13,8 @@ from pydantic import BaseModel
 
 MONEY_WORDS = ("price", "amount", "net", "gross", "vat", "rate", "total", "cost", "rounding", "chf", "money")
 
-# The Decimals a technician reads, each a time (never money).
-TIME_FIELDS = {"quantity", "work_units_per_hour", "hours", "clocked_minutes", "counted_minutes"}
+# The Decimals a technician reads, each a time (never money); `days`: of an absence (KAN-1873).
+TIME_FIELDS = {"days", "quantity", "work_units_per_hour", "hours", "clocked_minutes", "counted_minutes"}
 
 
 def models_in(annotation: typing.Any) -> typing.Iterator[type[BaseModel]]:

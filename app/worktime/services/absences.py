@@ -38,9 +38,9 @@ from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.concurrency import check_version
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError, UnprocessableEntityError
-from app.core.person_day import Period, days_of, periods_overlap
+from app.core.person_day import Period, periods_overlap
 from app.core.relative_dates import today_in_session_zone
-from app.platform.public import get_user_display_labels, list_superiors_of
+from app.platform.public import get_user_display_labels
 from app.worktime.models.absence import (
     AbsenceOccasion,
     AbsenceState,
@@ -59,19 +59,12 @@ from app.worktime.services.absence_periods import (
     stated_period,
     store_period,
 )
+from app.worktime.services.absence_rights import Actor, Standing, is_theirs_to_move, past_days_of, standing_of
 from app.worktime.services.locks import lock_settings
 from app.worktime.services.person_hours import person_hours
 from app.worktime.services.platform_refs import person_label_for
 
 ENTITY_TYPE = "worktime_absence"
-
-
-@dataclass(frozen=True)
-class Actor:
-    """Who acts, from the token."""
-
-    user_id: uuid.UUID
-    is_manager: bool
 
 
 @dataclass(frozen=True)
@@ -83,35 +76,8 @@ class AbsenceEntry:
     note: str | None = None
 
 
-@dataclass(frozen=True)
-class _Standing:
-    """How the actor stands to the person."""
-
-    is_self: bool
-    # A manager's own absence, and nobody stands above them.
-    unled: bool = False
-
-    @property
-    def bound(self) -> bool:
-        """Held to what a person may do with their own absence."""
-
-        return self.is_self and not self.unled
-
-
 def today() -> dt.date:
     return today_in_session_zone()[0]
-
-
-def _standing(db: Session, *, dealership_id: uuid.UUID, actor: Actor, user_id: uuid.UUID) -> _Standing | None:
-    """None: neither the person nor somebody who leads them."""
-
-    is_self = actor.user_id == user_id
-    if actor.is_manager and not is_self:
-        return _Standing(is_self=False)
-    above = {user.id for user in list_superiors_of(db, dealership_id=dealership_id, user_id=user_id)}
-    if is_self:
-        return _Standing(is_self=True, unled=actor.is_manager and not above)
-    return _Standing(is_self=False) if actor.user_id in above else None
 
 
 # --- what is refused -----------------------------------------------------------------------
@@ -136,29 +102,29 @@ def _the_persons_own_act() -> ForbiddenError:
 
 
 def _refuse_ending_the_past(period: Period) -> None:
-    past = days_of(period, period.first_day, today() - dt.timedelta(days=1))
+    past = past_days_of(period, today=today())
     if past:
         raise _in_the_past(past[0])
 
 
 def _refuse_moving_the_past(before: Period, after: Period) -> None:
-    yesterday = today() - dt.timedelta(days=1)
-    old, new = (days_of(period, period.first_day, yesterday) for period in (before, after))
+    old, new = (past_days_of(period, today=today()) for period in (before, after))
     same_part = (before.part, before.starts_at, before.ends_at) == (after.part, after.starts_at, after.ends_at)
     if old != new or (old and not same_part):
-        raise _in_the_past(min(set(old) ^ set(new), default=(old or [yesterday])[0]))
+        raise _in_the_past(min(set(old) ^ set(new), default=old[0] if old else today()))
 
 
-def _refuse_overlap(
+def absence_in_the_way(
     db: Session,
     *,
     dealership_id: uuid.UUID,
     user_id: uuid.UUID,
     period: Period,
-    category: WorktimeAbsenceCategory,
-    standing: _Standing,
     other_than: uuid.UUID | None = None,
-) -> None:
+) -> tuple[WorktimeAbsence, bool] | None:
+    """The person's first live absence that takes some of the same time, and whether it takes holiday days.
+    A single one and a weekly series are never in each other's way."""
+
     stmt = (
         select(WorktimeAbsence, WorktimeAbsenceCategory.takes_holiday_days)
         .join(WorktimeAbsenceCategory, WorktimeAbsenceCategory.id == WorktimeAbsence.category_id)
@@ -180,27 +146,44 @@ def _refuse_overlap(
         stmt = stmt.where(WorktimeAbsence.id != other_than)
     others = db.execute(stmt).all()
     if not others:
-        return
+        return None
     hours = person_hours(db, dealership_id=dealership_id, user_id=user_id)
     for other, takes_holiday_days in others:
-        if periods_overlap(period, period_of(other), hours.intervals_on) is None:
-            continue
-        dates = {"firstDay": other.first_day.isoformat(), "lastDay": other.last_day.isoformat()}
-        reported_ill = standing.bound and not category.needs_approval
-        if reported_ill and takes_holiday_days and other.state is AbsenceState.APPROVED:
-            raise ConflictError(
-                "Inside approved holidays the superior shortens them and enters this absence.",
-                details={"reason": "worktime_absence_inside_holidays", **dates},
-            )
+        if periods_overlap(period, period_of(other), hours.intervals_on) is not None:
+            return other, takes_holiday_days
+    return None
+
+
+def _refuse_overlap(
+    db: Session,
+    *,
+    dealership_id: uuid.UUID,
+    user_id: uuid.UUID,
+    period: Period,
+    category: WorktimeAbsenceCategory,
+    standing: Standing,
+    other_than: uuid.UUID | None = None,
+) -> None:
+    found = absence_in_the_way(
+        db, dealership_id=dealership_id, user_id=user_id, period=period, other_than=other_than
+    )
+    if found is None:
+        return
+    other, takes_holiday_days = found
+    dates = {"firstDay": other.first_day.isoformat(), "lastDay": other.last_day.isoformat()}
+    reported_ill = standing.bound and not category.needs_approval
+    if reported_ill and takes_holiday_days and other.state is AbsenceState.APPROVED:
         raise ConflictError(
-            "The person is away then already.", details={"reason": "worktime_absence_overlaps", **dates}
+            "Inside approved holidays the superior shortens them and enters this absence.",
+            details={"reason": "worktime_absence_inside_holidays", **dates},
         )
+    raise ConflictError("The person is away then already.", details={"reason": "worktime_absence_overlaps", **dates})
 
 
 # --- reading what a write needs ------------------------------------------------------------
 
 
-def _category_on_offer(db: Session, *, dealership_id: uuid.UUID, category_id: uuid.UUID) -> WorktimeAbsenceCategory:
+def category_on_offer(db: Session, *, dealership_id: uuid.UUID, category_id: uuid.UUID) -> WorktimeAbsenceCategory:
     category = db.scalar(
         select(WorktimeAbsenceCategory)
         .where(WorktimeAbsenceCategory.id == category_id, WorktimeAbsenceCategory.tenant_id == dealership_id)
@@ -215,7 +198,7 @@ def _category_on_offer(db: Session, *, dealership_id: uuid.UUID, category_id: uu
 
 def _open_absence(
     db: Session, *, dealership_id: uuid.UUID, actor: Actor, absence_id: uuid.UUID
-) -> tuple[WorktimeAbsence, WorktimeAbsenceCategory, _Standing]:
+) -> tuple[WorktimeAbsence, WorktimeAbsenceCategory, Standing]:
     """The absence, locked, its category, and how the actor stands to the person. 404 for who may not open
     it: that it exists is told to nobody else."""
 
@@ -227,7 +210,7 @@ def _open_absence(
         .execution_options(populate_existing=True)
     )
     standing = (
-        _standing(db, dealership_id=dealership_id, actor=actor, user_id=row.user_id) if row is not None else None
+        standing_of(db, dealership_id=dealership_id, actor=actor, user_id=row.user_id) if row is not None else None
     )
     if row is None or standing is None:
         raise NotFoundError("The absence was not found.")
@@ -358,7 +341,7 @@ def enter(
     """«Absenz beantragen» and «Krank melden» by the person, «Absenz erfassen» by who leads them."""
 
     period = checked_period(entry.period)
-    standing = _standing(db, dealership_id=dealership_id, actor=actor, user_id=user_id)
+    standing = standing_of(db, dealership_id=dealership_id, actor=actor, user_id=user_id)
     if standing is None:
         raise ForbiddenError(
             "Absences are entered by the person, their superior or a manager.",
@@ -369,7 +352,7 @@ def enter(
         raise _in_the_past(period.first_day)
 
     lock_settings(db, dealership_id)
-    category = _category_on_offer(db, dealership_id=dealership_id, category_id=entry.category_id)
+    category = category_on_offer(db, dealership_id=dealership_id, category_id=entry.category_id)
     _refuse_overlap(
         db, dealership_id=dealership_id, user_id=user_id, period=period, category=category, standing=standing
     )
@@ -404,13 +387,9 @@ def enter(
 
 
 def _refuse_unless_theirs_to_move(
-    row: WorktimeAbsence, category: WorktimeAbsenceCategory, standing: _Standing
+    row: WorktimeAbsence, category: WorktimeAbsenceCategory, standing: Standing
 ) -> None:
-    """Only a live absence moves; an approved one that needed approval, not by the person alone."""
-
-    if row.state not in LIVE_STATES:
-        raise _not_open()
-    if standing.bound and row.state is AbsenceState.APPROVED and category.needs_approval:
+    if not is_theirs_to_move(row.state, needs_approval=category.needs_approval, standing=standing):
         raise _not_open()
 
 
@@ -440,7 +419,7 @@ def change(
                 "The person cancels the absence and enters the other one anew.",
                 details={"reason": "worktime_absence_category_fixed"},
             )
-        category = _category_on_offer(db, dealership_id=dealership_id, category_id=entry.category_id)
+        category = category_on_offer(db, dealership_id=dealership_id, category_id=entry.category_id)
     if standing.bound:
         _refuse_moving_the_past(old_period, period)
     _refuse_overlap(
@@ -522,7 +501,7 @@ def _why(refusal_reason: str | None) -> str:
     return why
 
 
-def _refuse_own_decision(standing: _Standing) -> None:
+def _refuse_own_decision(standing: Standing) -> None:
     if standing.is_self:
         raise ForbiddenError(
             "Nobody decides on their own request.", details={"reason": "worktime_absence_own_decision"}
